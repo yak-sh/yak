@@ -266,14 +266,12 @@ transcript (any entity wearing `session`) with `using{model}` and
 in the same transcript for any page subscribed to see. `questions` beside the
 entry are answered by the `typesafe/jev` model as `answer` rows (a choice, a
 yes-or-no, a score), and a command marked `"model": true` is one the model may
-call. One call answered at once is a post to `./api/ai/run`, or `env.AI.run` in
-a worker, and a question about a picture is one of those, the picture inside it.
-Every call spends the space's monthly budget, weighed in dollars by the model's
-price.
+call. A vision transcript can read an image the app uploaded. One call answered
+at once is a post to `./api/ai/run`, or `env.AI.run` in a worker. Platform
+models spend the space's monthly budget at the model's price.
 
-Deeper: <https://yaks.app/docs/models.md> — the rows that ask and the rows that
-come back, typed questions, one call at once, asking about a picture, who may
-ask, and the models and their prices.
+Deeper: <https://yaks.app/docs/models.md> — text and vision models, embeddings,
+speech, image generation, and the space's allowance.
 
 ## Voice Calls
 
@@ -318,8 +316,10 @@ A worker and a page's scripts may be TypeScript and may import npm packages:
 name the packages in a `package.json`, and `app_deploy` compiles them, pinning
 the versions it installed in `package-lock.json`.
 
-Deeper: <https://yaks.app/docs/code.md> — env, routes, keys, limits, whole
-workers to copy, and TypeScript and npm packages.
+Deeper: <https://yaks.app/docs/code.md> — env, routes, keys, TypeScript and npm
+packages, and
+[Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows)
+with uploaded scans and rows for review.
 
 ## Workflow Steps From Claude Code
 

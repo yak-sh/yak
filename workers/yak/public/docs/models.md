@@ -15,7 +15,8 @@ guide:
     binding, speech spoken and heard through ./api/speech (a recording posted
     or kept at ./api/blob and heard whole, or a microphone heard live over a
     WebSocket, each with its speakers' turns), image
-    input, the commands a model may call, who may call a model,
+    input from an uploaded image, document extraction workflows,
+    the commands a model may call, who may call a model,
     and model prices and how platform and connected models are paid for.
 ---
 
@@ -30,6 +31,25 @@ writes a row that asks; the app's store calls the model and writes the answer
 back as rows. A connected model uses the app's integration, and its key stays in
 the space's vault. A page subscribed to the transcript receives the answer when
 it is written.
+
+## Models and media by task
+
+An agent connected to yaks.app can write and read an app's model requests and
+replies using `graph_apply` and `graph_query` scoped to that app. The same app
+permissions and space allowance apply whether the write comes from the agent, a
+page, or a worker.
+
+| Task                                 | App or agent entry point                                                                                                                                                                                                                                                                            |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ask a text model                     | Write a [transcript entry](#transcripts-entries-and-turns), or make a [synchronous call](#synchronous-calls-with-apiairun).                                                                                                                                                                         |
+| Read a scan or photo                 | Send an [uploaded image](#image-input-vision-models) to a vision model. [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows) turns its answer into app rows for review.                                                                                        |
+| Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
+| Transcribe a recording or microphone | [Deepgram](#speech-with-apispeech) through `./api/speech/hear` or `./api/speech/listen`, using the space allowance.                                                                                                                                                                                 |
+| Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator's `speech_new`, billed to the connected account.                                                                                                                                                  |
+| Generate an image                    | [GPT Image](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                                            |
+| Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
+| Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
+| Run a workflow                       | [Workflow rules and recorded calls](https://yaks.app/docs/code#workflow-rules-and-calls) run in the store. The person's own agent can also [answer a builder step](https://yaks.app/docs/steps) using its own tools and subscription.                                                               |
 
 ## Transcripts, entries and turns
 
@@ -175,34 +195,11 @@ The reply is an `entry` with `attachment.artifact` pointing to an `artifact`
 row, as with audio, and the page shows it from `./api/blob/<artifact-id>`. A
 prompt OpenAI declines receives a `refusal` entry.
 
-For reference-based generation or editing, add an entry for each image before
-the prompt entry in the same write. Each `attachment` names an `artifact` in
-this app and explicitly sets `audience: 'model'`. Existing uploads can instead
-use `attachment.blob` with their upload's SHA-256 address. `content.body` labels
-how the model should use it:
-
-    await apply([
-      {
-        entity: { eid: '$reference' },
-        entry: { session: easel, seq: 1 },
-        attachment: { artifact: referenceArtifact, audience: 'model' },
-        content: { body: referenceInstructions },
-      },
-      {
-        entity: { eid: '$picture' },
-        entry: { session: easel, seq: 2 },
-        content: { body: prompt },
-        using: { provider: 'openai', model: 'gpt-image-2.6-flare' },
-        sending: { input: { size: '1024x1024', quality: 'low' } },
-      },
-    ])
-
-The model receives reference images in entry order, their labels, and the newest
-prompt. GPT Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB
-each and 20 MiB together through the app transcript. A reference from another
-app or unsupported image input refuses the turn before a provider call.
-Generated output attachments remain for display unless explicitly attached to a
-later request with `audience: 'model'`.
+For reference-based generation or editing, use the same
+[image attachments](#image-input-vision-models) as a vision transcript. GPT
+Image accepts up to 16 PNG, JPEG or WebP references, at most 14 MiB each and 20
+MiB together through the app transcript. Generated output attachments remain for
+display until explicitly attached to a later request with `audience: 'model'`.
 
 Reference requests reserve a finite cost estimate from the same space budget.
 The provider's measured text, image input and output usage settles once, even if
@@ -587,11 +584,34 @@ before the socket opens, with the HTTP refusal every endpoint uses.
 
 ## Image input (vision models)
 
-A vision model takes the image inside the request, in the same single call:
-`@cf/meta/llama-4-scout-17b-16e-instruct` reads a message whose `content` is a
-list of parts, the text as a `text` part and the image as an `image_url` part
-holding a `data:` URL. A transcript's entries hold text only, so an image is
-sent this way.
+A transcript can send an image already in the app's store and retain the reply.
+Write an entry with `attachment{blob, audience: 'model'}` for each input image
+before the prompt entry in the same write. Set `blob` to the SHA-256 address
+returned as `upload().eid`. For an image generated by a model, set
+`attachment.artifact` to the reply's artifact address instead. Add a label in
+`content.body`. The model receives the images and their labels in entry order.
+
+For example, in a new transcript, write the following entry with `seq: 1` and
+the prompt entry with `seq: 2` and `using{provider, model}` in the same batch:
+
+    {
+      entity: { eid: '$reference' },
+      entry: { session: transcript, seq: 1 },
+      attachment: { blob: uploaded.eid, audience: 'model' },
+      content: { body: 'Source scan' },
+    }
+
+The store reads the bytes from the app that owns the transcript. A missing,
+unsupported or oversized image writes a `refusal` entry before the provider
+call. Use PNG, JPEG or WebP and preserve enough resolution to read the print. To
+read a stored image into typed rows for review, see
+[Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows).
+
+### Inline images in synchronous calls
+
+For a synchronous call, send an `image_url` part whose URL is a `data:` URL
+containing the bytes. The example uses the vision-capable model at
+`./api/ai/run` named `@cf/meta/llama-4-scout-17b-16e-instruct`.
 
 Downscale the photo first, as for an upload (`smaller()` on
 [Files and Uploads](/docs/files)); 1024 pixels on its long side is enough for
