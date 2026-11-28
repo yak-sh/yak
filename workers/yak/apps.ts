@@ -2917,7 +2917,8 @@ let routeApp = (
     time: env.CLOCK,
     memory: env.STORE,
     public: edge,
-    copyFirst: edge && fixed(url.pathname),
+    copyFirst: edge && (fixed(url.pathname) || uploaded(url.pathname) ||
+      dataAtEdge(req, url.pathname)),
     used: copied,
     regional: region && nearby
       ? { region, door: nearby, spaces: env.REGIONAL_ROUTE_SPACES }
@@ -3623,12 +3624,14 @@ let served = async (
     return passed(true)
   }
   let assets = fixedBytes || data ? undefined : await declaredOf(env, app)
-  let edgeWorker = edge && !person && !dir.stale && !app.fence &&
-    mode(app.access) == 'public' && !!app.version && !walls &&
-    fence.cacheWorker(assets, path)
+  let sharedWorker = app.worker !== '' && mode(app.access) == 'public' &&
+    !!app.version && !walls && !fixedBytes &&
+    assets?.cache_worker !== false && assets?.cache_worker?.length !== 0
+  let edgeWorker = edge && sharedWorker && !person && !dir.stale &&
+    !app.fence && fence.cacheWorker(assets, path)
   if (edge && !data && !edgeWorker && !keeps(app, path, assets)) return passed()
   if (
-    !edge && !fixedBytes && !assets?.cache_worker?.length &&
+    !edge && !fixedBytes && !sharedWorker &&
     !keepable(app, undefined, assets)
   ) {
     unkept(req, env, bare, c)
@@ -3927,24 +3930,26 @@ let served = async (
   // the worker's, while it runs. A page the worker asked for is filled with
   // the worker's answer, so it is read none.
   let copy = !itself && fence.page(path) ? copyFor(env, space, app) : null
-  let file = mayRead && !edgeWorker
-    ? asset(
-      req,
-      env,
-      space,
-      app,
-      who,
-      path,
-      at,
-      c,
-      copy,
-      bare,
-      walls ? () => storing(env, space!, app!, who, at) : undefined,
-      itself || dir.stale || !who.person
-        ? undefined
-        : () => wake(env, storeName(space!, app!)),
-    )
-    : null
+  let readFile = () =>
+    mayRead
+      ? asset(
+        req,
+        env,
+        space,
+        app,
+        who,
+        path,
+        at,
+        c,
+        copy,
+        bare,
+        walls ? () => storing(env, space!, app!, who, at) : undefined,
+        itself || dir.stale || !who.person
+          ? undefined
+          : () => wake(env, storeName(space!, app!)),
+      )
+      : null
+  let file = edgeWorker ? null : readFile()
   file?.catch(() => {})
   // The worker runs ahead of the page's gate (@yaks/platform/ladder `behind`).
   // What it may do as the app is `env.APP` and nothing else; its `env.STORE`
@@ -3963,8 +3968,8 @@ let served = async (
     ? null
     : await c.time('worker', () =>
       ran(env, space!, app!, req, who, browserClaims(routing, person, who)))
-  let workerAge = edgeWorker && own ? workerMaxAge(own) : 0
-  if (edgeWorker && !workerAge) {
+  let workerAge = edgeWorker && own && own.status != 404 ? workerMaxAge(own) : 0
+  if (edgeWorker && own && own.status != 404 && !workerAge) {
     await own?.body?.cancel()
     return passed()
   }
@@ -4009,7 +4014,9 @@ let served = async (
       bare,
     )
   }
-  let page = answering == 'files' ? await file ?? own ?? nothingHere(env) : own!
+  let page = answering == 'files'
+    ? await (edgeWorker ? readFile() : file) ?? own ?? nothingHere(env)
+    : own!
   if (page != own) await own?.body?.cancel()
   // File pages already pass through woven(). Worker pages use the same
   // reporter, streamed, with what they load of the release's files moved to
@@ -4072,6 +4079,9 @@ let served = async (
   // Site's page is counted by the gateway that sends it (page-cache.ts). A
   // member's is never kept: it is woven for them (`wearing`).
   if (edge) {
+    // A worker can answer even where its anonymous 404 let the file serve.
+    // The signed-in request must still run it with that person's standing.
+    if (edgeWorker && !worker) workerAge = 300
     return marked(
       keep(
         reporting(page, req, at, app),

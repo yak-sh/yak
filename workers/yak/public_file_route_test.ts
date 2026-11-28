@@ -154,9 +154,9 @@ test("a stranger's file reads ask the directory once, until a write's fence", as
   assert(after.status >= 300, `a private app answered ${after.status}`)
 })
 
-test("Site keeps a worker app's release bytes, and not its pages", async () => {
+test("Site keeps a public worker app's release bytes and file fallback", async () => {
   assert(await keeps('/walked/api/client.js'))
-  assert(!await keeps('/walked/'))
+  assert(await keeps('/walked/'))
 })
 
 test("an app that declares its worker's routes leaves every other path to its files", async () => {

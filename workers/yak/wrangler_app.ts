@@ -363,9 +363,9 @@ export let allowlist = (value: unknown): Parsed => {
         if (shared == null) {
           no(
             'assets.cache_worker',
-            'expected a list of app paths such as ["/p/*"]',
+            'expected false or a list of app paths such as ["/p/*"]',
           )
-        } else if (shared.length) {
+        } else {
           config.assets = { ...config.assets, cache_worker: shared }
         }
       }

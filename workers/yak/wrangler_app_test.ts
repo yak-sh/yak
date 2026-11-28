@@ -422,4 +422,7 @@ test('assets.cache_worker is carried into the app release', () => {
     [],
     [],
   ])
+  assertEquals(parse('{"assets":{"cache_worker":false}}').config.assets, {
+    cache_worker: false,
+  })
 })

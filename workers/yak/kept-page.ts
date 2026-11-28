@@ -27,9 +27,9 @@ import {
 } from '@yaks/platform/kept'
 import type { Fetcher } from './env.ts'
 import { PATHS } from './variant.ts'
-import { COOKIE } from '@yaks/platform/cookie'
+import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
 import { signInAt } from '@yaks/platform/routes'
-import { claimed } from './site-data.ts'
+import { claimed, SPACE } from './site-data.ts'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
 // the same one (kernel.ts says the same of the apex's pages).
@@ -56,6 +56,14 @@ let passes = (site: object, keys: string[]) => {
   let held = passing.get(site), now = Date.now()
   return !!held && keys.some((key) => (held.get(key) ?? 0) > now)
 }
+
+// Site runs a public worker without cookies. Apps can use their own cookies
+// independently of the platform session, so those requests go to the gateway.
+let appCookies = (req: Request) =>
+  (req.headers.get('cookie') ?? '').split(';').some((part) => {
+    let name = part.trim().split('=', 1)[0]
+    return name && name != COOKIE && name != HOST_COOKIE && name != SPACE
+  })
 
 /** The part of a request clock this path uses; the front Worker keeps none. */
 export type Timer = {
@@ -86,6 +94,7 @@ export let asked = async (
   let path = new URL(req.url).pathname
   if (!shareable(req, path)) return null
   let read = dataAtEdge(req, path) ? publicRead(path) : null
+  if (!read && !fixed(path) && !uploaded(path) && appCookies(req)) return null
   let browser = data?.browser
   if (read && (session || !data || read == 'who' && !browser)) return null
   let search = new URL(req.url).search

@@ -1525,7 +1525,7 @@ let unwoven = (html: string) =>
   html.replace(/<script data-yak-at[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<meta[^>]*>\n?/g, '')
 
-test('Site keeps explicitly public worker pages and the files outside its routes', async () => {
+test('Site keeps public worker pages and their release file fallbacks by default', async () => {
   await using scenario = platform()
   let { env, dir } = scenario
   let { app } = await seeded(env, 'public', dir)
@@ -1533,12 +1533,6 @@ test('Site keeps explicitly public worker pages and the files outside its routes
   await released(env, source, {
     'index.html': '<head></head><body>Home</body>',
     'data/list.json': '[1]',
-    'wrangler.jsonc': JSON.stringify({
-      assets: {
-        run_worker_first: ['/p/*', '/dynamic'],
-        cache_worker: ['/p/*'],
-      },
-    }),
   })
   await stamp(env, {
     entities: [{ entity: { eid: app.eid }, app: { source } }],
@@ -1549,10 +1543,16 @@ test('Site keeps explicitly public worker pages and the files outside its routes
       fetch: (req: Request) => {
         let url = new URL(req.url)
         calls.push(url.pathname)
+        if (url.pathname.endsWith('/') || url.pathname.endsWith('.json')) {
+          return Promise.resolve(new Response(null, { status: 404 }))
+        }
         return Promise.resolve(
           new Response(url.search, {
             headers: {
-              'cache-control': 'public, max-age=0, s-maxage=240',
+              'content-type': 'text/html',
+              'cache-control': url.pathname.endsWith('/dynamic')
+                ? 'no-store'
+                : 'public, no-cache',
               ...url.searchParams.has('vary') ? { vary: 'Cookie' } : {},
             },
           }),
@@ -1575,17 +1575,23 @@ test('Site keeps explicitly public worker pages and the files outside its routes
   let problem = await held('/p/1', '?q=a%26b')
   assertEquals(
     problem.headers.get('cache-control'),
-    'public, max-age=240, must-revalidate',
+    'public, max-age=300, must-revalidate',
   )
   assertEquals(
     problem.headers.get('x-yak-browser-cache'),
-    'public, max-age=0, s-maxage=240',
+    'public, no-cache',
   )
   assertEquals(JSON.parse(problem.headers.get(SEEN)!).stranger, true)
-  assertEquals(await problem.text(), '?q=a%26b')
+  assertStringIncludes(await problem.text(), '?q=a%26b')
   assertEquals((await held('/p/1', '?vary')).status, 204)
   assertEquals((await held('/dynamic')).status, 204)
-  assertEquals(calls, ['/cookbook/p/1', '/cookbook/p/1'])
+  assertEquals(calls, [
+    '/cookbook/',
+    '/cookbook/data/list.json',
+    '/cookbook/p/1',
+    '/cookbook/p/1',
+    '/cookbook/dynamic',
+  ])
 })
 
 test('worker HTML carries its reporter without changing its page or headers', async () => {

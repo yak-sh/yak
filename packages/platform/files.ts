@@ -26,9 +26,9 @@ export type Assets = {
    * A list declares the app's routes: every other path is its files', and a
    * page with no file there is no route (`missingOf`). */
   run_worker_first?: true | string[]
-  /** Worker routes that may opt in to anonymous edge caching with
-   * `Cache-Control: public, s-maxage=…`. */
-  cache_worker?: string[]
+  /** Worker routes eligible for signed-out edge caching. Unset allows every
+   * worker route. `false` disables caching of worker responses. */
+  cache_worker?: false | string[]
 }
 
 /** What serving reads of an app's wrangler config: its server source
@@ -110,11 +110,13 @@ export let declared = (assets: Assets | undefined): boolean =>
   Array.isArray(assets?.run_worker_first)
 
 export let cacheWorker = (assets: Assets | undefined, path: string): boolean =>
-  !!assets?.cache_worker?.some((glob) => covers(glob, path)) &&
+  assets?.cache_worker !== false &&
+  (assets?.cache_worker?.some((glob) => covers(glob, path)) ?? true) &&
   workerFirst(assets, path)
 
-/** The positive app path globs `cache_worker` accepts. */
-export let cacheWorkerPaths = (value: unknown): string[] | null => {
+/** The optional scope of `cache_worker`. */
+export let cacheWorkerPaths = (value: unknown): false | string[] | null => {
+  if (value === false) return false
   let paths = firsts(value)
   return Array.isArray(paths) && paths.every((path) => path.startsWith('/'))
     ? paths
@@ -375,7 +377,7 @@ export let serving = (text: string): Serving => {
     ...(handling ? { not_found_handling: handling } : {}),
     ...(open?.length ? { public: open } : {}),
     ...(first ? { run_worker_first: first } : {}),
-    ...(shared?.length ? { cache_worker: shared } : {}),
+    ...(shared != null ? { cache_worker: shared } : {}),
   }
   if (Object.keys(assets).length) config.assets = assets
   return config

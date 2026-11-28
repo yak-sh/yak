@@ -553,19 +553,24 @@ export type Said = Partial<Seen> & { [who in Alone]?: true } & {
   worker?: number
 }
 
-/** A worker can explicitly share a response to an anonymous request for a
- * URI. Browser freshness is independent of this shared-cache lifetime. */
+/** Site's lifetime for a public worker response. The browser still sees the
+ * worker's cache rule, including its revalidation directive. */
 export let workerMaxAge = (answer: Response): number => {
   let cache = (answer.headers.get('cache-control') ?? '').toLowerCase()
     .split(',').map((directive) => directive.trim())
   let vary = answer.headers.get('vary')?.trim().toLowerCase()
   if (
     answer.status != 200 || answer.headers.has('set-cookie') ||
-    vary && vary != 'accept-encoding' || !cache.includes('public') ||
-    cache.some((d) => /^(?:private|no-cache|no-store)(?:=|$)/.test(d))
+    vary && vary != 'accept-encoding' ||
+    cache.some((d) => /^(?:private|no-store)(?:=|$)/.test(d))
   ) return 0
   let shared = cache.find((d) => /^s-maxage=\d+$/.test(d))
-  return Math.min(300, Number(shared?.slice('s-maxage='.length) ?? 0))
+  if (shared) return Math.min(300, Number(shared.slice('s-maxage='.length)))
+  let type = answer.headers.get('content-type') ?? ''
+  return cache.includes('public') ||
+      /^(?:text\/html|application\/json)\b/i.test(type)
+    ? 300
+    : 0
 }
 
 /** An address no kept page may answer: the gateway serves it itself. A pass
@@ -696,7 +701,9 @@ export let kept = async (
   headers.delete(KEEP)
   headers.set(
     BROWSER,
-    cache && !read ? answer.headers.get('cache-control') ?? '' : UNKEPT,
+    cache && !read
+      ? answer.headers.get('cache-control') ?? (alone.worker ? UNKEPT : '')
+      : UNKEPT,
   )
   // Withdrawals purge uploads by app. Revalidation bounds a missed purge.
   let lifetime = read
