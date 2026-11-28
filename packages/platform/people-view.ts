@@ -13,12 +13,13 @@
  *
  * @module
  */
-import { createElement as h, type ReactNode as Kids } from 'react'
+import { createElement as h, memo, type ReactNode as Kids } from 'react'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { Time } from '@yaks/ui/Time'
 import type { Bundle } from '@yaks/graph'
@@ -33,6 +34,7 @@ import {
   type Invitable,
   invitableOf,
   type PeopleAct,
+  type PeopleFields,
 } from './people-rows.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { heading, labeled, option, said, send } from './page-parts.ts'
@@ -43,6 +45,7 @@ import { managePath } from './routes.ts'
 export type PeopleView = {
   person: string
   space: { eid: string; slug: string }
+  invite?: PeopleFields
 }
 
 /** An app of the space, which an invitation may name. */
@@ -97,8 +100,7 @@ let named = (s: { slug: string; title: string }) => s.title || s.slug
 
 // A label for what may be left empty.
 let optional = (label: Kids) => [
-  label,
-  ' ',
+  typeof label == 'string' ? `${label} ` : label,
   h(Form.Optional, null, '(optional)'),
 ]
 
@@ -128,8 +130,12 @@ let acting = (
 // Inviting someone (member_add): a friend or their address, the whole space
 // or one app, what they may do there, and a note for the letter if the owner
 // wants one.
-let inviting = (at: PeopleView, rows: PeopleRows) => {
-  let friends = rows.friends
+let Inviting = memo(({ at, friends, apps }: {
+  at: PeopleView
+  friends: Invitable[]
+  apps: PeopleApp[]
+}) => {
+  let draft = at.invite ?? {}
   return h(
     Card,
     null,
@@ -155,8 +161,10 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
           h(
             Field,
             { choose: true, id: 'invite-friend', name: 'friend' },
-            option('', 'Someone else, by email', true),
-            friends.map((f) => option(f.person, f.name, false)),
+            option('', 'Someone else, by email', !draft.friend),
+            friends.map((f) =>
+              option(f.person, f.name, f.person == draft.friend)
+            ),
           ),
         )
         : null,
@@ -166,6 +174,7 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
         h(Field, {
           id: 'invite-email',
           name: 'invite',
+          defaultValue: draft.email,
           type: 'email',
           required: !friends.length,
           autocomplete: 'off',
@@ -179,8 +188,10 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
         h(
           Field,
           { choose: true, id: 'invite-app', name: 'app' },
-          option('', 'Every app here', true),
-          rows.apps.map((a) => option(a.slug, a.title || a.slug, false)),
+          option('', 'Every app here', !draft.app),
+          apps.map((a) =>
+            option(a.slug, a.title || a.slug, a.slug == draft.app)
+          ),
         ),
         'Invited to one app, they can open that app and nothing else here.',
       ),
@@ -190,8 +201,8 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
         h(
           Field,
           { choose: true, id: 'invite-role', name: 'role' },
-          option('editor', 'Change things', true),
-          option('viewer', 'Only look', false),
+          option('editor', 'Change things', draft.role != 'viewer'),
+          option('viewer', 'Only look', draft.role == 'viewer'),
         ),
       ),
       labeled(
@@ -202,6 +213,7 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
           id: 'invite-note',
           placeholder: 'Tell them why you’re inviting them…',
           name: 'note',
+          defaultValue: draft.note,
           rows: 2,
           maxlength: 500,
         }),
@@ -210,7 +222,7 @@ let inviting = (at: PeopleView, rows: PeopleRows) => {
       said(),
     ),
   )
-}
+})
 
 // One person's row: their name, then one line of where they stand, their
 // address first.
@@ -222,18 +234,18 @@ let holding = (p: Holder) =>
     h(
       Rows.Meta,
       null,
-      p.email ? `${p.email} · ` : null,
+      `${p.email ? `${p.email} · ` : ''}${p.role}${
+        p.held == 'invite' ? ' · ' : ''
+      }`,
       p.held == 'invite'
-        ? [
-          `${p.role} · `,
-          h(
-            'span',
-            { className: 'People_Waiting' },
-            p.sent ? ['invited ', h(Time, { at: p.sent }), ', '] : 'invited, ',
-            'not accepted yet',
-          ),
-        ]
-        : p.role,
+        ? h(
+          'span',
+          { className: 'People_Waiting' },
+          p.sent
+            ? ['invited ', h(Time, { at: p.sent }), ', not accepted yet']
+            : 'invited, not accepted yet',
+        )
+        : null,
     ),
   )
 
@@ -281,27 +293,56 @@ let actions = (at: PeopleView, p: Holder, app?: string) => {
   return again || off ? h(Rows.Actions, null, again, off) : null
 }
 
+let HolderRow = memo(({ at, app, ...p }: Holder & {
+  at: PeopleView
+  app?: string
+}) => h(Rows.Item, { as: 'li' }, holding(p), actions(at, p, app)))
+
 // A card listing `all`, each beside what the owner may do to them.
-let list = (at: PeopleView, title: string, all: Holder[], app?: string) =>
+let list = (
+  at: PeopleView,
+  key: string,
+  title: string,
+  all: Holder[],
+  app?: string,
+) =>
   all.length
     ? h(
       Card,
-      null,
+      { key },
       heading(title),
       h(
         Rows,
         { as: 'ul' },
-        all.map((p) =>
-          h(
-            Rows.Item,
-            { as: 'li', key: p.place },
-            holding(p),
-            actions(at, p, app),
-          )
-        ),
+        all.map((p) => h(HolderRow, { ...p, key: p.place, at, app })),
       ),
     )
     : null
+
+let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
+  h(
+    Rows.Item,
+    { as: 'li' },
+    h(
+      'span',
+      null,
+      `${possessive(named(o))} Operator · ${
+        o.role == 'viewer' ? 'only looks' : 'changes things'
+      }`,
+    ),
+    h(
+      Rows.Actions,
+      null,
+      pressing(
+        at,
+        'operatorOut',
+        hidden('unreach', o.operator),
+        'Remove',
+        `Remove ${possessive(named(o))} Operator`,
+      ),
+    ),
+  )
+)
 
 // The Operators of other spaces working here (operator-reach.ts): each with
 // what it may do and a Remove, then the owner's other spaces whose Operator
@@ -312,28 +353,11 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
     s.eid != at.space.eid && !ins.some((o) => o.operator == s.eid)
   )
   let items = ins.map((o) =>
-    h(
-      Rows.Item,
-      { as: 'li', key: o.operator },
-      h(
-        'span',
-        null,
-        `${possessive(named(o))} Operator · ${
-          o.role == 'viewer' ? 'only looks' : 'changes things'
-        }`,
-      ),
-      h(
-        Rows.Actions,
-        null,
-        pressing(
-          at,
-          'operatorOut',
-          hidden('unreach', o.operator),
-          'Remove',
-          `Remove ${possessive(named(o))} Operator`,
-        ),
-      ),
-    )
+    h(OperatorRow, {
+      ...o,
+      key: o.operator,
+      at,
+    })
   )
   let form = offered.length
     ? acting(
@@ -367,7 +391,7 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
   return items.length || form
     ? h(
       Card,
-      null,
+      { key: 'operators' },
       heading('Operators from other spaces'),
       items.length ? h(Rows, { as: 'ul' }, items) : null,
       form,
@@ -380,8 +404,13 @@ export let peopleView = (at: PeopleView, rows: PeopleRows): Kids => {
   let on = (eid: string, held: Holder['held']) =>
     rows.holders.filter((p) => p.on == eid && p.held == held)
   return [
-    inviting(at, rows),
-    list(at, 'Members · every app', [
+    h(Inviting, {
+      key: 'inviting',
+      at,
+      friends: rows.friends,
+      apps: rows.apps,
+    }),
+    list(at, at.space.eid, 'Members · every app', [
       ...on(at.space.eid, 'seat'),
       ...on(at.space.eid, 'invite'),
     ]),
@@ -389,6 +418,7 @@ export let peopleView = (at: PeopleView, rows: PeopleRows): Kids => {
     rows.apps.map((a) =>
       list(
         at,
+        a.eid,
         `${a.title || a.slug} · this app only`,
         [...on(a.eid, 'grant'), ...on(a.eid, 'invite')],
         a.slug,
@@ -396,3 +426,15 @@ export let peopleView = (at: PeopleView, rows: PeopleRows): Kids => {
     ),
   ]
 }
+
+/** The server's People view and the status and content the page graph updates. */
+export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
+  h(Notice, {
+    key: 'status',
+    mod: 'negative',
+    role: 'status',
+    'data-people-status': '',
+    hidden: true,
+  }),
+  h('div', { key: 'content', 'data-people-content': '' }, peopleView(at, rows)),
+]

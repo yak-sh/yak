@@ -12,13 +12,18 @@
  *
  * @module
  */
-import { fragment } from '@yaks/html/dom'
-import type { Client } from '@yaks/client'
-import { mint } from '@yaks/graph'
-import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import type { Client, Watch } from '@yaks/client'
+import { hydrate, render } from '@yaks/react/draw'
+import { leaving, PAGE } from '@yaks/ui/navigate'
 import { refusal, tell } from './account-browser.ts'
-import { pageGraph } from './page-graph.ts'
-import { type PeopleAct, peopleWords } from './people-rows.ts'
+import { drawn, pageGraph } from './page-graph.ts'
+import {
+  PEOPLE_ACTS,
+  type PeopleAct,
+  peopleFields,
+  peopleWords,
+  peopleWrite,
+} from './people-rows.ts'
 import {
   peopleLines,
   peopleRows,
@@ -31,102 +36,70 @@ import { sideWords } from './side-rows.ts'
 /** The People view. */
 export let VIEW = '[data-view="people"]'
 
-// What a redraw leaves: the rows the page carried for its first paint.
-let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
-
-// A form by what it writes and the row it is on, the same across redraws.
-let keyOf = (form: HTMLFormElement) =>
-  `${form.dataset.people}:${
-    form.querySelector<HTMLInputElement>('input[type=hidden]')?.value ?? ''
-  }`
-
-/** Draw `root` again from `rows`, once they are in: the owner holds a seat,
- * so there is always one holder. */
-export let drawPeople = (
-  root: HTMLElement,
-  view: PeopleView,
-  rows: Watched,
-): void => {
-  if (!rows.holders.length) return
-  let next = root.cloneNode(false) as HTMLElement
-  next.append(
-    fragment(root.ownerDocument, peopleView(view, peopleRows(view, rows))),
-  )
-  morph(root, next, KEPT)
-}
-
-// What each form writes, from what it holds.
-type Form = HTMLFormElement
-let ACTS: Record<PeopleAct, (f: Form) => Record<string, string>> = {
-  memberAdd: (f) => {
-    let friend = text(f, 'friend')
-    return {
-      ...friend ? { friend } : { email: text(f, 'invite') },
-      ...given(f, 'app', 'role', 'note'),
-    }
-  },
-  memberRemove: (f) => ({ email: text(f, 'remove'), ...given(f, 'app') }),
-  inviteAgain: (f) => ({ invite: text(f, 'again') }),
-  operatorAdmit: (f) => ({
-    operator: text(f, 'operator'),
-    ...given(f, 'role'),
-  }),
-  operatorOut: (f) => ({ operator: text(f, 'unreach') }),
-}
-
-// What the field `name` of `f` holds, trimmed.
-let text = (f: Form, name: string) =>
-  (f.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? '').trim()
-
-// The fields among `names` that hold something.
-let given = (f: Form, ...names: string[]) =>
-  Object.fromEntries(
-    names.flatMap((n) => text(f, n) ? [[n, text(f, n)]] : []),
-  )
-
 /** Keep the People view `root` drawn from `graph`, and write its forms
- * through it; the answer lets go of both. */
+ * through it. */
 export let bindPeople = (
   root: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
 ): () => void => {
   let view = JSON.parse(root.dataset.peopleView!) as PeopleView
-  let watches = Object.entries(peopleLines(view)).map(([name, line]) =>
-    [name, graph.watch(line)] as const
-  )
-  // What each form last said, said again after a redraw draws it afresh.
-  let told = new Map<string, [string, boolean]>()
-  let say = (form: HTMLFormElement, words: string, refused = false) => {
-    told.set(keyOf(form), [words, refused])
-    tell(form, words, refused)
-  }
-  let draw = () => {
-    drawPeople(
-      root,
-      view,
-      Object.fromEntries(
-        watches.map(([name, w]) => [name, w.value]),
-      ) as Watched,
-    )
-    for (let form of root.querySelectorAll<HTMLFormElement>('[data-people]')) {
-      let was = told.get(keyOf(form))
-      if (was) tell(form, ...was)
+  let content = root.querySelector<HTMLElement>('[data-people-content]')!
+  let status = root.querySelector<HTMLElement>('[data-people-status]')!
+  let seed = drawn(view.person, root)?.rows
+  let lines = Object.entries(peopleLines(view)) as [keyof Watched, string][]
+  let watches = new Map<keyof Watched, Watch>()
+  let failed = new Map<keyof Watched, string>()
+  let rows = Object.fromEntries(
+    lines.map(([name]) => [name, seed ?? []]),
+  ) as Watched
+  for (let [name, line] of lines) {
+    try {
+      watches.set(name, graph.watch(line))
+    } catch (error) {
+      failed.set(name, error instanceof Error ? error.message : String(error))
+      globalThis.reportError?.(error)
     }
   }
-  let off = watches.map(([, w]) => w.subscribe(draw))
+  let paint = () => peopleView(view, peopleRows(view, rows))
+  let mounted = !!seed
+  if (mounted) hydrate(paint(), content)
+  let draw = () => {
+    let changed = false
+    for (let [name, watch] of watches) {
+      if (watch.refused) failed.set(name, watch.refused)
+      else failed.delete(name)
+      if (watch.ready && !watch.refused && rows[name] !== watch.value) {
+        rows[name] = watch.value
+        changed = true
+      }
+    }
+    let message = [...new Set(failed.values())].join(' ')
+    status.textContent = message ? `People could not refresh. ${message}` : ''
+    status.hidden = !message
+    if (changed && rows.holders.length) {
+      render(paint(), content)
+      mounted = true
+    }
+  }
+  let off = [...watches.values()].map((watch) => watch.subscribe(draw))
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
     let act = form.dataset.people as PeopleAct | undefined
-    if (!act || !ACTS[act]) return
+    if (!act || !PEOPLE_ACTS.includes(act)) return
     e.preventDefault()
     let button = form.querySelector<HTMLButtonElement>('[type=submit]')
     if (button) button.disabled = true
-    say(form, '')
+    tell(form, '')
     try {
-      let answered = await graph.mutate([{
-        entity: { eid: mint() },
-        [act]: { space: view.space.eid, ...ACTS[act](form) },
-      }])
+      let fields = peopleFields(
+        act,
+        (name) =>
+          (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? '')
+            .trim(),
+      )
+      let answered = await graph.mutate([
+        peopleWrite(act, view.space.eid, fields),
+      ])
       let said = answered.map((b) => (b[act] as { said?: string })?.said)
         .find(Boolean)
       // An invitation sent leaves the form ready for the next one.
@@ -135,9 +108,9 @@ export let bindPeople = (
           '[name=invite],[name=note]',
         )
       ) typed.value = ''
-      say(form, said ?? 'Saved.')
+      tell(form, said ?? 'Saved.')
     } catch (error) {
-      say(form, refusal(error, 'That did not go through. Try again.'), true)
+      tell(form, refusal(error, 'That did not go through. Try again.'), true)
     } finally {
       if (button) button.disabled = false
     }
@@ -147,7 +120,8 @@ export let bindPeople = (
   return () => {
     root.removeEventListener('submit', submit)
     for (let stop of off) stop()
-    for (let [, w] of watches) w.close()
+    for (let watch of watches.values()) watch.close()
+    if (mounted) render(null, content)
   }
 }
 

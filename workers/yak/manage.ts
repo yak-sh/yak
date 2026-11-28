@@ -32,6 +32,12 @@ import { desk as deskPage } from './desk-pages.ts'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
 import type { LogoSize } from '@yaks/platform/space-logo'
+import {
+  peopleAct,
+  type PeopleFields,
+  peopleFields,
+  peopleWrite,
+} from '@yaks/platform/people-rows'
 import { peopleLines } from '@yaks/platform/people-view'
 import { CallError } from '@yaks/tools/errors'
 import {
@@ -856,6 +862,7 @@ let desk = async (
   who: Owner,
   view: Exclude<SpaceView, Talk | 'versions'>,
   said?: Said,
+  peopleInvite?: PeopleFields,
 ): Promise<Response> => {
   reached('desk', null)
   let owner = who.person
@@ -967,6 +974,7 @@ let desk = async (
   reached('desk_read', null)
   let page = deskPage({
     person: who.person,
+    peopleInvite,
     // Apps' and New app's rows carry the agents connected, where in hand; a
     // space's Settings, Domains and Trash carry each of their lines'.
     drawn: drawn ? [...drawn, ...connected ?? []] : held &&
@@ -1285,6 +1293,37 @@ let saved = async (
       : answered(req, env, { say: 'Saved.' })
   }
   let form = await req.formData().catch(() => new FormData())
+  if (view == 'people') {
+    let act = peopleAct(form)
+    if (!act) return refused('people', { say: 'Choose an action.', no: true })
+    let fields = peopleFields(
+      act,
+      (name) => String(form.get(name) ?? '').trim(),
+    )
+    // Keep both fields if the person typed an address before choosing a friend.
+    let draft = act == 'memberAdd'
+      ? { ...fields, email: String(form.get('invite') ?? '') }
+      : undefined
+    let { peopleApply } = await import('./people-writes.ts')
+    try {
+      let [done] = await peopleApply(
+        [peopleWrite(act, space.eid, fields)],
+        env,
+        dir,
+        who,
+      )
+      return answered(req, env, { say: (done[act] as { said: string }).said })
+    } catch (error) {
+      if (!(error instanceof CallError)) throw error
+      let said = { say: sentence(error.message), no: true }
+      return refusal(
+        req,
+        said,
+        () => desk(req, env, dir, space, who, view, said, draft),
+      )
+    }
+  }
+
   // The connections page's buttons (connections.ts): each is one form with a
   // `do`, answered with the page saying what came of it, or sent on to a
   // service to sign in there.

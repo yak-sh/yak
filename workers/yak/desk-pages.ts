@@ -26,9 +26,9 @@ import { countsOf } from '@yaks/platform/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/platform/page-parts'
 import { heldRows, spacePageView } from '@yaks/platform/space-pages-view'
 import {
+  peopleContent,
   peopleRows,
   type PeopleView,
-  peopleView,
 } from '@yaks/platform/people-view'
 import {
   accountView,
@@ -399,12 +399,13 @@ let peoplePage = (at: DeskPage) => {
   let view: PeopleView = {
     person: at.person,
     space: { eid: at.spaceEid, slug: at.space },
+    invite: at.peopleInvite,
   }
   let rows = at.drawn
   return h(
     'div',
     { 'data-view': 'people', 'data-people-view': JSON.stringify(view) },
-    peopleView(
+    peopleContent(
       view,
       peopleRows(view, {
         holders: rows,

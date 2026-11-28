@@ -619,6 +619,26 @@ test('a tab reads who is in a space its person owns, and invites and takes peopl
   equal(await rowsOf(ada, INVITABLE), [])
 })
 
+test('a plain People form writes through the same acts as the page graph', async () => {
+  let cy = await signIn(k)
+  let adas = (await k.dir.space('adas'))!
+  let post = (body: Record<string, string>) =>
+    k.at(k.host, '/manage/adas/people', {
+      method: 'POST',
+      headers: { cookie: ada.cookie, origin: `https://${k.host}` },
+      body: new URLSearchParams(body),
+    })
+  let bad = await post({ invite: ada.email, note: 'Keep this note' })
+  let refused = await bad.text()
+  equal(refused.includes('Keep this note'), true)
+  equal(refused.includes('Nothing here yet'), false)
+  let sent = await post({ invite: cy.email, role: 'viewer' })
+  equal(sent.status, 303)
+  equal((await k.dir.invite(adas.eid, cy.person))?.role, 'viewer')
+  equal((await post({ remove: cy.email })).status, 303)
+  equal(await k.dir.invite(adas.eid, cy.person), null)
+})
+
 test('an Updates page loads the scripts that take its card actions and draw its cards again, with the rows it was drawn from', async () => {
   let own = await k.dir.own(bea.person)
   await tellIn(own.eid, bea.person)

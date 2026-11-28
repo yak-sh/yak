@@ -685,6 +685,7 @@ export type DeskPage = {
   presenceHidden?: boolean
   /** what was typed into the new space form, when it was refused */
   made?: { title: string; slug: string; operator?: string }
+  peopleInvite?: import('@yaks/platform/people-rows').PeopleFields
   /** the rows a page drawn from the page graph's reads was drawn from, which
    * it carries for its first paint (@yaks/platform/page-graph `drawnRows`) */
   drawn?: Bundle[]

@@ -12,7 +12,7 @@ import {
   SPACE,
   watched,
 } from './people_fixture_test.ts'
-import { holderRows, holders } from './people-rows.ts'
+import { admitted, holderRows, holders } from './people-rows.ts'
 
 let names = (root: Element) =>
   [...root.querySelectorAll('.Rows_Name')].map((n) => n.textContent)
@@ -31,7 +31,10 @@ let bound = (
 
 let flush = () => new Promise((r) => setTimeout(r, 0))
 
-let press = (at: ReturnType<typeof bound>, form: HTMLFormElement) => {
+let press = (
+  at: Pick<ReturnType<typeof bound>, 'window'>,
+  form: HTMLFormElement,
+) => {
   form.dispatchEvent(
     new at.window.Event('submit', { bubbles: true, cancelable: true }),
   )
@@ -61,6 +64,39 @@ test('until its rows are in, the People page stays as the server drew it', () =>
   let before = root.innerHTML
   bindPeople(root, graph((b) => Promise.resolve(b)))
   equal(root.innerHTML, before)
+})
+
+test('a failed Operator query keeps the drawn rows and the forms working', async () => {
+  let { root, window } = page(watched({
+    admitted: [{
+      operator: 'space-bake',
+      slug: 'bake',
+      title: 'Bake',
+      role: 'editor',
+    }],
+  }))
+  let g = graph((bundles) => Promise.resolve(bundles))
+  let stop = bindPeople(root, {
+    watch(line) {
+      let w = g.watch(line)
+      return line == admitted(SPACE.eid)
+        ? { ...w, ready: false, refused: 'Operator access did not load.' }
+        : { ...w, ready: false }
+    },
+    mutate: g.mutate,
+  })
+  equal(
+    root.querySelector('[data-people-status]')?.textContent,
+    'People could not refresh. Operator access did not load.',
+  )
+  equal(root.querySelectorAll('[data-people=operatorOut]').length, 1)
+  let form = root.querySelector<HTMLFormElement>('[data-people=operatorOut]')!
+  await press({ window }, form)
+  equal(g.wrote[0][0].operatorOut, {
+    space: SPACE.eid,
+    operator: 'space-bake',
+  })
+  stop()
 })
 
 test('an invitation is written through the page graph, and its form says what came of it', async () => {

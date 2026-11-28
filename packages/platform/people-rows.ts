@@ -6,7 +6,7 @@
  *   one place somebody holds or is offered in the space or one of its apps
  *   (a seat, a grant, an invitation not yet accepted), with what to call
  *   them, in the page's order. `place` is the row holding it.
- * - `admitted{space, operator, slug, title, role}`: the Operator of another
+ * - `operatorAdmission{space, operator, slug, title, role}`: the Operator of another
  *   space let in to work here, and what it may do.
  * - `invitable{person, name, rank}`: each of the person's confirmed friends,
  *   whom an invitation may name by picking them, by name.
@@ -28,7 +28,7 @@
  *
  * @module
  */
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import peopleJson from './vocab/people.vocab.json' with { type: 'json' }
@@ -62,7 +62,7 @@ export type Admitted = {
 }
 
 let HOLDERS = '.holder.space='
-let ADMITTED = '.admitted.space='
+let ADMITTED = '.operatorAdmission.space='
 
 /** The line of who holds or is offered a place in the space `eid`. */
 export let holders = (eid: string): string => HOLDERS + eid
@@ -100,6 +100,43 @@ export let PEOPLE_ACTS = [
 /** One of {@link PEOPLE_ACTS}. */
 export type PeopleAct = typeof PEOPLE_ACTS[number]
 
+/** The fields of a People form. */
+export type PeopleFields = Record<string, string>
+
+/** The People act named by a plain form's fields. */
+export let peopleAct = (form: Pick<FormData, 'has'>): PeopleAct | undefined =>
+  PEOPLE_ACTS.find((act) => form.has(FIELDS[act][0]))
+
+let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
+  memberAdd: ['invite', 'email', 'app', 'role', 'note'],
+  memberRemove: ['remove', 'email', 'app'],
+  inviteAgain: ['again', 'invite'],
+  operatorAdmit: ['operator', 'operator', 'role'],
+  operatorOut: ['unreach', 'operator'],
+}
+
+/** The fields a People form writes, read from the browser or a plain POST. */
+export let peopleFields = (
+  act: PeopleAct,
+  get: (name: string) => string,
+): PeopleFields => {
+  let [field, target, ...optional] = FIELDS[act]
+  let friend = act == 'memberAdd' ? get('friend') : ''
+  let fields: PeopleFields = friend ? { friend } : { [target]: get(field) }
+  for (let name of optional) {
+    let value = get(name)
+    if (value) fields[name] = value
+  }
+  return fields
+}
+
+/** The write and its fresh identity, whether the graph or a plain form sent it. */
+export let peopleWrite = (
+  act: PeopleAct,
+  space: string,
+  fields: PeopleFields,
+): Bundle => ({ entity: { eid: mint() }, [act]: { ...fields, space } })
+
 /** Whether `bundles` are the People page's acts. */
 export let peopleWrites = (bundles: Bundle[]): boolean =>
   bundles.length > 0 &&
@@ -126,7 +163,7 @@ export let admittedRows = (
 ): Bundle[] =>
   all.map((a) => ({
     entity: { eid: derivedEid(`admitted|${person}|${space}|${a.operator}`) },
-    admitted: { space, ...a },
+    operatorAdmission: { space, ...a },
   }))
 
 /** `person`'s confirmed friends as rows, `all` by name. */
@@ -155,7 +192,9 @@ export let holdersOf = (rows: Bundle[]): Holder[] =>
 /** The Operators `rows` hold, by name. */
 export let admittedOf = (rows: Bundle[]): Admitted[] =>
   rows.flatMap((r) =>
-    r.admitted ? [r.admitted as Admitted & { space: string }] : []
+    r.operatorAdmission
+      ? [r.operatorAdmission as Admitted & { space: string }]
+      : []
   )
     .map(({ space: _, ...a }) => a)
     .sort((a, b) => (a.title || a.slug).localeCompare(b.title || b.slug))

@@ -12,12 +12,13 @@ import {
   invitableRows,
 } from './people-rows.ts'
 import {
+  peopleContent,
   peopleLines,
   peopleRows,
   type PeopleView,
-  peopleView,
   type Watched,
 } from './people-view.ts'
+import { drawnRows } from './page-graph.ts'
 import { appRows, spaceRows } from './side-rows.ts'
 
 export let ADA = 'person-ada'
@@ -84,7 +85,14 @@ export let page = (rows: Watched = watched()) => {
     h(
       'div',
       { 'data-view': 'people', 'data-people-view': JSON.stringify(view) },
-      peopleView(view, peopleRows(view, rows)),
+      peopleContent(view, peopleRows(view, rows)),
+      h('script', {
+        type: 'application/json',
+        'data-page-graph': '',
+        dangerouslySetInnerHTML: {
+          __html: drawnRows(view.person, Object.values(rows).flat()),
+        },
+      }),
     ),
   )
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)

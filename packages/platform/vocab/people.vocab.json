@@ -63,7 +63,7 @@
         "rank"
       ]
     },
-    "admitted": {
+    "operatorAdmission": {
       "$id": "urn:uuid:344846ea-8043-4373-94df-6a513cfadef9",
       "component": true,
       "type": "object",
