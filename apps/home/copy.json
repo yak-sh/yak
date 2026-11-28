@@ -1232,12 +1232,19 @@
     "content": {
       "title": "Your content",
       "yours": "The apps you make and everything you put in them are yours. We don't claim to own any of it. You give us permission to store it, copy it and show it to the people you've shared it with, as needed to host it.",
-      "responsible": "You're responsible for what you and your guests put in an app, and for having the right to put it there. Don't use yaks.app for medical records, card numbers, or other information subject to strict legal requirements."
+      "responsible": "You're responsible for what you and your guests put in an app, and for having the right to put it there. Don't use yaks.app for medical records, card numbers, or other information subject to strict legal requirements. The Face recognition section governs biometric data processed through that feature."
     },
     "use": {
       "title": "Acceptable use",
       "lists": "Our %{policy} lists what isn't allowed. It is part of these terms.",
+      "unlawful": "Using yaks.app in violation of applicable law is a breach of these terms.",
       "policy": "acceptable use policy"
+    },
+    "face-recognition": {
+      "title": "Face recognition",
+      "controller": "If you enable face recognition for your space, you must have authority to act for it. The person or organization that operates the space and decides why and how to use face recognition is the controller of that processing.",
+      "duties": "The controller must use face recognition lawfully. Before processing anyone's face for recognition, the controller must give the required notices and obtain and document any required consent or written release from that person or their legally authorized representative. The controller must establish and follow a lawful retention and deletion schedule, honor privacy requests, and instruct us to delete data when required.",
+      "processor": "For face recognition provided by yaks.app, we act as the space's processor and process face recognition data only on the controller's documented instructions to provide the feature, except as required by law. We keep face templates within the space and do not use them to train our models or to match faces across spaces. Each party remains responsible for its own obligations under applicable law."
     },
     "visibility": {
       "title": "App visibility",

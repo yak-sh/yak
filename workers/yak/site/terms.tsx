@@ -8,7 +8,7 @@ export let Terms = () => (
     copy='terms'
     path='/terms'
   >
-    <Top at='terms.top' updated='2026-11-24T00:00:00Z' />
+    <Top at='terms.top' updated='2026-11-28T00:00:00Z' />
     <Section at='terms.about' says={{ reach: { mail } }}>
       <p className='Prose_Text' {...text('terms.about.operator')} />
       <Postal at='terms.about.address' />
@@ -20,7 +20,12 @@ export let Terms = () => (
       at='terms.use'
       says={{
         lists: { policy: link('/acceptable-use', 'terms.use.policy') },
+        unlawful: {},
       }}
+    />
+    <Section
+      at='terms.face-recognition'
+      says={{ controller: {}, duties: {}, processor: {} }}
     />
     <Section at='terms.visibility' says={{ setting: {} }} />
     <Section
