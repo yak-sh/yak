@@ -1,5 +1,5 @@
 // The box's watch over yaks.app, as one service with two looks: the deploy
-// catch-up each minute, and the usage watch each hour (usage.ts). One process
+// catch-up each minute, and the usage watch (usage.ts). One process
 // takes it, under the `@yaks/admin` lease.
 //
 // The deploy catch-up (catchup.ts decides; this looks and acts) reads
@@ -89,8 +89,13 @@ import {
 } from './deploys.ts'
 import {
   type Answer,
+  BURST,
+  BURST_QUERY,
+  bursts,
+  burstVariables,
   HOUR,
   jumps,
+  MINUTE,
   QUERY,
   readings,
   report as jumped,
@@ -114,9 +119,8 @@ export type Options = {
   /** ms main's head may take to go live once its build was asked for
    * (default {@link BOUND}) */
   bound?: number
-  /** a Cloudflare token that reads the account's analytics,
-   * `{"secret": "CF_USAGE_TOKEN"}` in the config, read at each hour's look;
-   * a look without one passes its hour */
+  /** Cloudflare's account analytics token, read at each look.
+   * `{"secret": "CF_USAGE_TOKEN"}` in the config. */
   analytics?: string
   /** the Cloudflare account the usage watch reads */
   account?: string
@@ -656,9 +660,8 @@ let latest = async (g: Graph): Promise<Deployed[]> =>
 
 let SETTLED: Step[] = ['live', 'held', 'done']
 
-/** Look at main every {@link EVERY}, and at the last hour's usage once an
- * hour, until shutdown; or each once with an aborted signal, the way a
- * one-shot command runs a service. */
+/** Watch main and Cloudflare usage until shutdown. An already aborted
+ * signal runs each look once for a one-shot command. */
 export let service = async (
   host: Pick<Host, 'graph' | 'vault' | 'config' | 'report'>,
   options: Options = {},
@@ -674,7 +677,8 @@ export let service = async (
   }
   await Promise.all([
     catchUp(host.graph, options, signal, doors, report),
-    watch(usage, signal, doors, report),
+    watch(usage?.hour, hourly, signal, doors, report),
+    watch(usage?.burst, rapid, signal, doors, report),
   ])
 }
 
@@ -768,47 +772,42 @@ export let releases = (
   }
 }
 
-/** Where the usage watch reads: the account's analytics for an hour (ms, on
- * the hour) and the two days before it, nothing while it has no token to read
- * them with, or no account to read at all. */
-export type Usage =
-  | ((hour: number) => Promise<Answer | undefined>)
-  | undefined
+type ReadUsage = (since: number) => Promise<Answer | undefined>
+export type Usage = { hour: ReadUsage; burst?: ReadUsage } | undefined
 
-/** Cloudflare's analytics, with the token read each time it is asked, so a
- * token that could not be read for one look is read again for the next. */
-export let analytics = (options: Options): Usage =>
-  options.account
-    ? async (hour) => {
-      let token = options.analytics
-      if (!token) return undefined
-      let data = answered(
-        await ask<Answer>(
-          { CF_ANALYTICS_TOKEN: token },
-          QUERY,
-          variables(options.account!, hour),
-        ),
-      )
-      if (!data) throw new Error('analytics answered no data')
-      return data
-    }
-    : undefined
+/** Cloudflare's analytics, with the token read each time it is asked. */
+export let analytics = (options: Options): Usage => {
+  let account = options.account
+  if (!account) return undefined
+  let read = async (query: string, vars: Record<string, string>) => {
+    let token = options.analytics
+    if (!token) return undefined
+    let data = answered(
+      await ask<Answer>({ CF_ANALYTICS_TOKEN: token }, query, vars),
+    )
+    if (!data) throw new Error('analytics answered no data')
+    return data
+  }
+  return {
+    hour: (since) => read(QUERY, variables(account, since)),
+    burst: (since) => read(BURST_QUERY, burstVariables(account, since)),
+  }
+}
 
 /** How long after an hour ends its analytics are read: Cloudflare's datasets
  * hold an hour within minutes of its end. */
 export let SETTLE = 10 * 60_000
+let BURST_SETTLE = 2 * MINUTE
 
-/** How long Cloudflare's analytics may go unanswered before the usage watch
- * reports it: two looks after the first that failed, each riding out about
- * eight seconds of resends (@yaks/cloudflare/api `resent`). A token
- * over Cloudflare's API limit is refused (429) for the next five minutes,
- * which the look after the first can land inside. */
+/** How long Cloudflare's analytics may go unanswered before reporting an
+ * outage. The five-minute rate-limit window and the retries within each
+ * look can account for shorter interruptions. */
 export let OUTAGE = 10 * EVERY
 
 /** One look at an hour's usage: every jump it finds, reported, or none
  * without a token to look with. */
 export let look = async (
-  usage: NonNullable<Usage>,
+  usage: ReadUsage,
   report: Report,
   hour: number,
 ) => {
@@ -823,8 +822,34 @@ export let look = async (
   return found
 }
 
+let lookBurst = async (usage: ReadUsage, report: Report, since: number) => {
+  let answer = await usage(since)
+  if (!answer) return
+  for (let { error, context } of bursts(answer, since)) {
+    await report(error, context)
+  }
+}
+
+type Schedule = {
+  since: (now: number) => number
+  every: number
+  look: (usage: ReadUsage, report: Report, since: number) => Promise<unknown>
+}
+
+let hourly: Schedule = {
+  since: (now) => Math.floor((now - SETTLE) / HOUR) * HOUR - HOUR,
+  every: 5 * EVERY,
+  look,
+}
+let rapid: Schedule = {
+  since: (now) => Math.floor((now - BURST_SETTLE) / MINUTE) * MINUTE - BURST,
+  every: MINUTE,
+  look: lookBurst,
+}
+
 let watch = async (
-  usage: Usage,
+  usage: ReadUsage | undefined,
+  schedule: Schedule,
   signal: AbortSignal,
   doors: Pick<Doors, 'now' | 'wait'>,
   report: Report,
@@ -834,21 +859,19 @@ let watch = async (
   // whether the failing has been reported.
   let done = -Infinity, down: number | undefined, told = false
   for (;;) {
-    let hour = Math.floor((doors.now() - SETTLE) / HOUR) * HOUR - HOUR
-    if (hour > done) {
+    let since = schedule.since(doors.now())
+    if (since > done) {
       let at = doors.now()
       try {
-        await look(usage, report, hour)
-        done = hour
+        await schedule.look(usage, report, since)
+        done = since
         down = undefined
         told = false
       } catch (error) {
-        // The next look asks for the same hour, and the failing is one report
-        // until a look succeeds again. A look Cloudflare could not answer
-        // (`Unavailable`, its own failure through every resend) is a line in
-        // the log until none has been answered for OUTAGE; any other failure
-        // is reported at once. A look with no token passes its hour, so a
-        // token that cannot be read is asked for once an hour.
+        // A failure is reported once until a look succeeds again.
+        // Cloudflare's own failures through every retry (`Unavailable`)
+        // are logged until the outage lasts OUTAGE. Other failures are
+        // reported at once.
         down ??= at
         let outage = error instanceof Unavailable
         if (outage && doors.now() - down < OUTAGE) {
@@ -871,7 +894,7 @@ let watch = async (
       }
     }
     if (signal.aborted) return
-    await doors.wait(5 * EVERY, signal)
+    await doors.wait(schedule.every, signal)
     if (signal.aborted) return
   }
 }

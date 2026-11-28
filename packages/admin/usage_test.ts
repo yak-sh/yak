@@ -124,7 +124,7 @@ test('a look reports every jump it finds', async () => {
 test('a look with no token to read analytics with passes its hour quietly', async () => {
   let sent: unknown[] = []
   let usage = analytics({ account: 'a', analytics: undefined })!
-  equal(await look(usage, (error) => void sent.push(error), at), [])
+  equal(await look(usage.hour, (error) => void sent.push(error), at), [])
   equal(sent, [])
 })
 

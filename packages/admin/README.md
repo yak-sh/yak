@@ -434,18 +434,24 @@ an eid derived from the hour, so a look repeated after a restart lands once. It
 reports through the box's spool, never through the platform tracker's Worker, so
 a jump in that tracker is still heard.
 
-Each report carries the start of its measured hour. When resolving a jump,
-record the fix's deploy timestamp with `yak bug resolve --live`. An hour that
-starts before the deploy still counts in the bug's history. A jump in an hour
-that starts at or after the deploy can reopen it.
+The watch also checks Durable Object storage each minute over the previous
+five-minute window, allowing two minutes for Cloudflare's metrics to arrive.
+250,000 writes or 250 million reads in one object triggers a report at once.
+These thresholds represent $0.25 at overage rates. Overlapping windows that end
+in the same five-minute bucket share one occurrence per object and metric. The
+hourly watch continues to report sustained increases and includes the invocation
+breakdown.
 
-A look that fails is tried again five minutes later, for the same hour. A query
-Cloudflare fails on its own side (a 5xx or a 429) is sent again within each look
-(@yaks/cloudflare/api `resent`), and a look it fails through every resend is a
-log line; once Cloudflare has not answered for five minutes, the outage is
-reported once, with the last failure as its cause. Any other failure, such as a
-token refused 401 or 403, is reported at once. Either is one report until a look
-succeeds.
+Each report carries the start of its measured window. When resolving a jump,
+record the fix's deploy timestamp with `yak bug resolve --live`. A window
+starting before the deploy stays in the bug's history. A jump in a window
+starting at or after the deploy can reopen it.
+
+An hourly query retries after five minutes. The storage query takes a fresh
+reading at the next minute. A 5xx or 429 also retries within each look
+(@yaks/cloudflare/api `resent`). After ten minutes of failed looks the watch
+reports the outage. Other failures, including a 401 or 403, are reported at
+once.
 
 ```json
 {
@@ -459,8 +465,8 @@ succeeds.
 ```
 
 `analytics` is an account-owned Cloudflare token with Account Analytics Read
-alone, read at each hour's look; an hour whose look finds no token is passed
-over, and without `account` there is no usage watch.
+alone. Each look reads it and skips the query if it is missing. The usage watch
+runs when `account` is set.
 
 ## Facets
 

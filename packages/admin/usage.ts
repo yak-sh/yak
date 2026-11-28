@@ -1,11 +1,8 @@
 // The usage watch: what each Worker and each Durable Object on the account did
-// in the last hour, beside what it does in an ordinary hour. Cloudflare keeps
-// the numbers (its GraphQL Analytics API, read hourly by service.ts), so the
-// watch keeps none: each look reads the hour and the two days before it, and
-// a jump is a bug the box's reporter files, which reaches an agent through
-// heal like any other. The box's tracker hears it from its spool, so a jump
-// in the platform tracker itself is still filed while that tracker is the one
-// misbehaving.
+// in the last hour, beside what it does in an ordinary hour. A rolling
+// five-minute read also finds short, expensive storage bursts. Cloudflare
+// keeps the numbers and the box's reporter files jumps through its spool, so
+// the platform tracker can hear about a jump in its own usage.
 //
 // A subject's normal is its median hour over the 48 before (an hour it did
 // nothing counts as nothing). An hour is past its normal when it is at least
@@ -38,6 +35,8 @@
 import { derivedEid } from '@yaks/graph/identity'
 
 export let HOUR = 3_600_000
+export let MINUTE = 60_000
+export let BURST = 5 * MINUTE
 /** The hours a subject's normal is the median of. */
 export let BEFORE = 48
 /** How many times its normal an hour must be to be past it. */
@@ -123,6 +122,21 @@ export let QUERY =
   }
 }`
 
+export let BURST_QUERY =
+  `query Burst($account: String!, $since: Time!, $until: Time!) {
+  viewer {
+    accounts(filter: {accountTag: $account}) {
+      stored: durableObjectsPeriodicGroups(
+        limit: 10000
+        filter: {datetime_geq: $since, datetime_lt: $until}
+      ) {
+        dimensions { namespaceId objectId name }
+        sum { rowsRead rowsWritten }
+      }
+    }
+  }
+}`
+
 type Group = {
   dimensions: Record<string, string | undefined>
   sum: Record<string, number>
@@ -146,6 +160,12 @@ export let variables = (account: string, hour: number) => ({
   last: new Date(hour).toISOString(),
 })
 
+export let burstVariables = (account: string, since: number) => ({
+  account,
+  since: new Date(since).toISOString(),
+  until: new Date(since + BURST).toISOString(),
+})
+
 /** One subject's hours of one metric. */
 export type Series = {
   /** `worker <script>` or `object <namespace> <object>` */
@@ -159,6 +179,18 @@ export type Who = {
   said: string
   tags: Record<string, string>
 }
+
+let object = (d: Group['dimensions']) => `object ${d.namespaceId} ${d.objectId}`
+
+let owner = (d: Group['dimensions'], name = d.name): Who => ({
+  said: `Durable Object ${d.objectId?.slice(0, 12)}` +
+    (name ? ` (named ${name})` : '') + ` in namespace ${d.namespaceId}`,
+  tags: {
+    namespace: String(d.namespaceId),
+    object: String(d.objectId),
+    ...name ? { name } : {},
+  },
+})
 
 /** The answer as series, and who each subject is. */
 export let readings = (answer: Answer) => {
@@ -175,8 +207,6 @@ export let readings = (answer: Answer) => {
       series.set(key, s)
     }
   }
-  let object = (d: Group['dimensions']) =>
-    `object ${d.namespaceId} ${d.objectId}`
   for (let g of account.workers ?? []) {
     let subject = `worker ${g.dimensions.scriptName}`
     who.set(subject, {
@@ -188,15 +218,7 @@ export let readings = (answer: Answer) => {
   let identify = (g: Group) => {
     let d = g.dimensions, subject = object(d)
     let name = d.name || who.get(subject)?.tags.name
-    who.set(subject, {
-      said: `Durable Object ${d.objectId?.slice(0, 12)}` +
-        (name ? ` (named ${name})` : '') + ` in namespace ${d.namespaceId}`,
-      tags: {
-        namespace: String(d.namespaceId),
-        object: String(d.objectId),
-        ...name ? { name } : {},
-      },
-    })
+    who.set(subject, owner(d, name))
     return subject
   }
   for (let g of account.stored ?? []) {
@@ -319,6 +341,60 @@ export class UsageJump extends Error {
   override name = 'UsageJump'
 }
 
+let faultOf = (subject: string, metric: Metric) =>
+  `usage jump|${subject}|${metric.name}`
+
+// An object that spends a quarter dollar on one kind of rows in five
+// minutes is worth reporting immediately. The hourly watch still detects
+// smaller sustained increases. Group by identity because a name can change
+// within a window.
+let burstLimits = { rowsRead: 250e6, rowsWritten: 250_000 }
+
+export let bursts = (answer: Answer, since: number) => {
+  let groups = new Map<string, Group>()
+  for (let row of answer.viewer?.accounts?.[0]?.stored ?? []) {
+    let key = object(row.dimensions)
+    let group = groups.get(key)
+    groups.set(key, {
+      dimensions: row.dimensions.name
+        ? row.dimensions
+        : group?.dimensions ?? row.dimensions,
+      sum: {
+        rowsRead: (group?.sum.rowsRead ?? 0) + (row.sum.rowsRead ?? 0),
+        rowsWritten: (group?.sum.rowsWritten ?? 0) + (row.sum.rowsWritten ?? 0),
+      },
+    })
+  }
+  let at = new Date(since).toISOString()
+  let bucket = new Date(Math.floor((since + BURST - 1) / BURST) * BURST)
+    .toISOString()
+  return [...groups].flatMap(([subject, group]) =>
+    Object.entries(burstLimits).flatMap(([name, limit]) => {
+      let value = group.sum[name]
+      if (value < limit) return []
+      let who = owner(group.dimensions), metric = METRICS[name]
+      let fault = faultOf(subject, metric)
+      return [{
+        error: new UsageJump(
+          `${who.said} ${metric.did} ${count(value)} ${metric.unit} in the ` +
+            `five minutes from ${at} (Cloudflare's analytics).`,
+        ),
+        context: {
+          fault,
+          eid: derivedEid(`${fault}|burst|${bucket}`),
+          windowStart: at,
+          tags: {
+            ...who.tags,
+            metric: name,
+            value: String(value),
+            minutes: '5',
+          },
+        },
+      }]
+    })
+  )
+}
+
 /// report({ subject: 'worker w', metric: METRICS.cpuTimeUs, hour: 0, value: 1.3e9, normal: 126.5e6, running: 3 }).error.message.split(' in the hour')[0] -> 'worker w spent 1,300 CPU seconds'
 /** A jump as the tracker files it: the error, and the context that groups
  * every hour of one subject's metric on one bug, an hour's report landing
@@ -326,7 +402,7 @@ export class UsageJump extends Error {
 export let report = (jump: Jump, who?: Who) => {
   let { subject, metric, hour, value, normal, running } = jump
   let said = (n: number) => count(n / (metric.per ?? 1))
-  let fault = `usage jump|${subject}|${metric.name}`
+  let fault = faultOf(subject, metric)
   let at = new Date(hour).toISOString()
   let times = normal ? `, ${+(value / normal).toFixed(1)} times` : ''
   let stayed = running > 1

@@ -462,7 +462,7 @@ let watched = async (fails: ('down' | 'refused')[]) => {
       { every: 0, account: 'a', analytics: 't' },
       stop.signal,
       f.doors,
-      usage,
+      { hour: usage },
     )
   } finally {
     console.warn = warn
@@ -478,6 +478,57 @@ test("the usage watch says Cloudflare's analytics is down once it has stayed dow
     '(Unavailable: analytics: HTTP 500)',
   ])
   equal(await watched(['refused', 'refused']), ['analytics: HTTP 403'])
+})
+
+test('the usage watch reports a storage burst before the hour closes', async () => {
+  let f = fixture({ sha: HEAD })
+  let stop = new AbortController()
+  let until = Date.parse('2026-11-28T17:14:00Z')
+  f.at.now = until - MIN
+  f.doors.wait = (ms, signal) => {
+    if (ms == MIN) {
+      f.at.now += MIN
+      return Promise.resolve()
+    }
+    return new Promise((resolve) =>
+      signal.addEventListener('abort', () => resolve(), { once: true })
+    )
+  }
+  let reports: [string | undefined, string | undefined, number][] = []
+  await service(
+    host(f.g, (_error, context) => {
+      reports.push([context?.fault, context?.windowStart, f.at.now])
+    }),
+    { every: 5 * MIN },
+    stop.signal,
+    f.doors,
+    {
+      hour: () => Promise.resolve(undefined),
+      burst: (since) => {
+        let crossing = f.at.now == until
+        if (crossing) stop.abort()
+        equal(since, f.at.now - 7 * MIN)
+        return Promise.resolve({
+          viewer: {
+            accounts: [{
+              stored: [{
+                dimensions: { namespaceId: 'ns', objectId: 'proof' },
+                sum: {
+                  rowsRead: 42.4e6,
+                  rowsWritten: crossing ? 270_673 : 220_318,
+                },
+              }],
+            }],
+          },
+        })
+      },
+    },
+  )
+  equal(reports, [[
+    'usage jump|object ns proof|rowsWritten',
+    '2026-11-28T17:07:00.000Z',
+    until,
+  ]])
 })
 
 test('a look cut off by shutdown is not reported', async () => {
