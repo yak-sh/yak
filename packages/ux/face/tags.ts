@@ -18,7 +18,12 @@ export type TagStore = {
 export type Tag = { face: string; person: string }
 export type Match = { face: string; person?: string; score: number }
 export type Frame = { eid: string; url: string; alt?: string }
-export type Portrait = { component: string; property: string }
+export type Portrait = {
+  component: string
+  property: string
+  /** The app may also keep a portrait through a related record. */
+  present?: (person: string) => boolean | Promise<boolean>
+}
 export type NameClue = {
   label: string
   text?: string
@@ -141,6 +146,7 @@ export let fillPortrait = async (
   person: string,
   field: Portrait,
 ): Promise<void> => {
+  if (await field.present?.(person)) return
   let [row] = await store.query(line`.entity.eid=${person} *`)
   if (!row || set(row, field) != null) return
   let [best] = await store.query(
