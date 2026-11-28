@@ -8,13 +8,16 @@ import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { bindUploads } from './upload-browser.ts'
 
-test('the kit drop zone takes a folder and shows progress on its queued file', async () => {
+test('the kit drop zone shows a storage refusal and can retry the same folder', async () => {
   let { document, Event } = parseHTML('<html><body><main></main></body></html>')
   let root = document.querySelector('main')!
   let file = new File(['photo'], 'lake.jpg', { type: 'image/jpeg' })
   let eid = mint()
   let rows: UploadBundle[] = []
+  let checked = Promise.withResolvers<UploadInput[]>()
   let begun = Promise.withResolvers<UploadInput[]>()
+  let attempts = 0
+  let refusal = 'These files won’t fit in browser storage.'
   let update = () => {}
   let queue: UploadQueue = {
     ready: Promise.resolve(),
@@ -30,6 +33,10 @@ test('the kit drop zone takes a folder and shows progress on its queued file', a
       close: () => {},
     }),
     add: (files) => {
+      if (attempts++ == 0) {
+        checked.resolve(Array.from(files))
+        return Promise.reject(new Error(refusal))
+      }
       begun.resolve(Array.from(files))
       return Promise.resolve([eid])
     },
@@ -68,6 +75,13 @@ test('the kit drop zone takes a folder and shows progress on its queued file', a
       },
     })
     root.querySelector('.Drop_Zone')!.dispatchEvent(event)
+    equal(await checked.promise, [{ file, path: 'Holiday/lake.jpg' }])
+    await Promise.resolve()
+    equal(root.querySelector('[role=status]')?.textContent, refusal)
+    equal(root.querySelector('.Drop_Item'), null)
+    let retry = root.querySelector('button')!
+    equal(retry.textContent, 'Retry')
+    retry.dispatchEvent(new Event('click', { bubbles: true }))
     equal(await begun.promise, [{ file, path: 'Holiday/lake.jpg' }])
     await Promise.resolve()
 

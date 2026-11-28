@@ -7,6 +7,5 @@ export let ask = <T>(req: IDBRequest<T>): Promise<T> =>
 export let done = (tx: IDBTransaction): Promise<void> =>
   new Promise((ok, no) => {
     tx.oncomplete = () => ok()
-    tx.onerror = () => no(tx.error)
     tx.onabort = () => no(tx.error)
   })

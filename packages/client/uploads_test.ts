@@ -1,6 +1,6 @@
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { clock, equal, ok, test } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { routes } from '@yaks/blob/routes'
 import { memoryBlobs } from '@yaks/blob/store'
@@ -101,10 +101,44 @@ let interrupted = (signal: AbortSignal) =>
     })
   })
 
+test('upload admission checks the whole batch against unused browser space', async () => {
+  let files = [photo(1), photo(2)]
+  let bytes = files.reduce((sum, file) => sum + file.size, 0)
+  let usage = 1, requests = 0
+  let queue = uploads({
+    ...disk(),
+    scope: 'photos',
+    online: () => false,
+    ask: () => Promise.reject(new Error('Offline')),
+    storage: {
+      estimate: () => Promise.resolve({ quota: bytes, usage }),
+      persist: () => {
+        requests++
+        return Promise.resolve(false)
+      },
+    },
+  })
+  let watch = queue.watch()
+  try {
+    await throws(() => queue.add(files), 'won’t fit in browser storage')
+    equal(watch.value, [])
+    equal(requests, 0)
+
+    usage = 0
+    equal((await queue.add(files)).length, 2)
+    equal(watch.value.length, 2)
+    equal(requests, 1)
+  } finally {
+    watch.close()
+    queue.close()
+  }
+})
+
 test('a photo batch resumes after reopening halfway, then after an offline interval', async () => {
   let { server, ask } = fixtures()
   let opts = disk()
   let online = true, limit = 4, started = 0, inFlight = 0, most = 0
+  let requests = 0
   let names: string[] = []
   let page = client(loadVocab({}), [], { vault: false })
   let open = () =>
@@ -112,6 +146,12 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       ...opts,
       scope: 'photos',
       online: () => online,
+      storage: {
+        persist: () => {
+          requests++
+          return Promise.resolve(false)
+        },
+      },
       ask: async (path, init) => {
         if (++started > limit) return await interrupted(init.signal!)
         inFlight++
@@ -143,6 +183,7 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
     let second = open()
     try {
       await second.ready
+      equal(requests, 2)
       equal(page.read('.upload.status=done').length, 4)
       let threeQuarters = await until(second, (rows) => complete(rows) == 6)
       online = false

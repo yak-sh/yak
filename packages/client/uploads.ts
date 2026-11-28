@@ -46,6 +46,11 @@ let message = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)) ||
   'The file could not be uploaded'
 
+let noSpace = () =>
+  new Error(
+    'These files won’t fit in browser storage. Free up space or let queued uploads finish, then retry.',
+  )
+
 /** Effects and scope of a queue. Use a separate scope for each app and owner. */
 export type UploadOptions = {
   scope: string | ((signal: AbortSignal) => Promise<string>)
@@ -55,6 +60,7 @@ export type UploadOptions = {
   events?: EventTarget
   online?: () => boolean
   locks?: Pick<LockManager, 'request'>
+  storage?: Partial<Pick<StorageManager, 'estimate' | 'persist'>>
   report?: (error: unknown) => void
 }
 
@@ -83,6 +89,20 @@ export let uploads = (
   let online = opts.online ?? (() => globalThis.navigator?.onLine !== false)
   let locks = opts.locks ?? globalThis.navigator?.locks
   let report = opts.report ?? ((error: unknown) => console.error(error))
+  let storage = opts.storage ?? globalThis.navigator?.storage
+  let askedToKeep = false
+  let keep = async () => {
+    if (askedToKeep) return
+    askedToKeep = true
+    await storage?.persist?.()
+  }
+  let estimate = async () => await storage?.estimate?.()
+  let checkSpace = async (bytes: number) => {
+    let { quota, usage } = await estimate().catch(report) ?? {}
+    if (quota != null && usage != null && bytes > Math.max(0, quota - usage)) {
+      throw noSpace()
+    }
+  }
   let life = new AbortController()
   let stopped = life.signal
   let disk: ReturnType<typeof uploadDisk>
@@ -264,6 +284,9 @@ export let uploads = (
     }
     let rows = await disk.list()
     stopped.throwIfAborted()
+    if (rows.some((row) => !row.upload_result && row.upload.bytes > 0)) {
+      void keep().catch(report)
+    }
     await publish(rows)
     initialized = true
     pump()
@@ -332,12 +355,19 @@ export let uploads = (
       if (!entries.length) return []
       await ready()
       stopped.throwIfAborted()
+      let bytes = entries.reduce((sum, { file }) => sum + file.size, 0)
+      await checkSpace(bytes)
+      stopped.throwIfAborted()
       let at = new Date(time.now()).toISOString()
       let batch = entries.map(({ file, row }) => ({
         file,
         row: { ...row, upload: { ...row.upload, queue: scope, at } },
       }))
-      await disk.add(batch)
+      await disk.add(batch).catch((error) => {
+        if (error?.name == 'QuotaExceededError') throw noSpace()
+        throw error
+      })
+      if (bytes > 0) void keep().catch(report)
       let ids = batch.map(({ row }) => row.eid)
       if (!stopped.aborted) {
         channel?.postMessage(ids)
