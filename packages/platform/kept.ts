@@ -601,11 +601,13 @@ export let keepable = (
  * the page drawn for an outsider: whatever else it served the person is
  * everyone's, kept at its own key, or theirs alone, which is never kept.
  * An upload at `path` is kept only until its servability must be asked again,
- * with neither stale answers nor cached misses. */
+ * with neither stale answers nor cached misses. A directory-copy fallback
+ * can answer the visitor while both caches bypass it. */
 export let kept = async (
   answer: Response,
   personal = false,
   path = '',
+  cache = true,
 ): Promise<Response> => {
   let upload = uploaded(path)
   let tags = answer.headers.get(KEEP)
@@ -615,16 +617,22 @@ export let kept = async (
     return new Response(null, {
       status: 204,
       headers: {
-        'cache-control': upload || answer.headers.has(NOW) ? UNKEPT : KEPT,
+        'cache-control': !cache || upload || answer.headers.has(NOW)
+          ? UNKEPT
+          : KEPT,
       },
     })
   }
   let headers = new Headers(answer.headers)
   headers.delete(KEEP)
-  headers.set(BROWSER, answer.headers.get('cache-control') ?? '')
+  headers.set(
+    BROWSER,
+    cache ? answer.headers.get('cache-control') ?? '' : UNKEPT,
+  )
   // Removed uploads stop serving after this keep, including during an outage.
-  headers.set('cache-control', upload ? FRESH : KEPT)
-  headers.set(TAGS, tags)
+  headers.set('cache-control', !cache ? UNKEPT : upload ? FRESH : KEPT)
+  if (cache) headers.set(TAGS, tags)
+  else headers.delete(TAGS)
   return new Response(answer.body, { status: answer.status, headers })
 }
 

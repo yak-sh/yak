@@ -91,6 +91,7 @@ import * as apps from './apps.ts'
 import { sealed } from '@yaks/platform/kept'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
+import { anonymousPage, copyOf } from './directory-copy.ts'
 import type { Step } from './domains.ts'
 import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
@@ -218,7 +219,10 @@ let settling = async (
 // where their addresses say they are.
 let domainRoute = async (req: Request, env: Env, host: string) => {
   if (!foreign(host, env)) return null
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    copy: anonymousPage(req) ? copyOf(env) : undefined,
+    time: env.CLOCK,
+  })
   let domain = await dir.domain(host)
   if (domain?.target && domain.host.trashed) {
     return new Response(

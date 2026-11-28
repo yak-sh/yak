@@ -12,6 +12,8 @@ import { bucket } from './testing.ts'
 import { pageAt, SEEN } from '@yaks/platform/kept'
 import { sign } from './lib/token.ts'
 import { fetch as siteFetch } from './site.ts'
+import { asked } from './kept-page.ts'
+import { wrap } from './kernel.ts'
 import { EDGE_REGION } from '@yaks/platform/regional-route'
 import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/platform/regional-serving-copy'
 import { ServingCopy, type ServingCopyState } from '@yaks/platform/serving-copy'
@@ -108,6 +110,12 @@ let fixture = (
           ? rows
           : q.startsWith('.space.slug=')
           ? [rows[0]]
+          : q.startsWith('.hostname.name=')
+          ? rows.some((r) =>
+              q.startsWith(`.hostname.name=${r.hostname?.name}&`)
+            )
+            ? rows
+            : []
           : [rows[1]]
       let answer = url.pathname == '/reads'
         ? Response.json(
@@ -221,6 +229,81 @@ let sitePage = await (async () => {
 test('directory serving: Site does not cache a page rendered from the copy', () => {
   equal([sitePage.first, sitePage.status], [200, 200])
   ok(sitePage.cache?.includes('no-store'))
+})
+
+let domainPages = await (async () => {
+  let f = fixture()
+  let host = 'her.com'
+  f.rows.push({
+    entity: { eid: 'host' },
+    hostname: { name: host, serves: 'a', stage: 'active' },
+  })
+  let request = new Request(`https://${host}/`)
+  let siteHeaders: Headers
+  let site = {
+    fetch: async (req: Request) => {
+      let answer = await siteFetch(req, f.env)
+      siteHeaders = answer.headers
+      return answer
+    },
+  }
+  let first = await site.fetch(new Request(pageAt(host, '/', null)))
+  let tags = first.headers.get('cache-tag')
+  let body = await first.text()
+  await continuations()
+  f.stall()
+
+  let forward = (req: Request) =>
+    Promise.resolve(new Response(null, { headers: { 'x-routed-to': req.url } }))
+  let forwarded = watching(wrap(request, f.env, forward))
+  let signedIn = watching(wrap(
+    new Request(request, { headers: { cookie: 'yak_session=not-a-session' } }),
+    f.env,
+    forward,
+  ))
+  let fromSite = watching(
+    asked(
+      request,
+      site,
+      host,
+      null,
+      { time: (_name, run) => run(), include: () => {} },
+      () => {},
+    ).then((page) => page ?? new Response(null, { status: 204 })),
+  )
+  await f.deadlines()
+  let served = fromSite.answer()
+  let routed = forwarded.answer().headers.get('x-routed-to')
+  let edgeCache = siteHeaders!.get('cache-control')
+  let edgeTags = siteHeaders!.get('cache-tag')
+
+  await f.door.begin()
+  let fenced = watching(site.fetch(new Request(pageAt(host, '/', null))))
+  await f.deadlines()
+  return {
+    tags,
+    samePage: await served.text() == body,
+    status: served.status,
+    cache: served.headers.get('cache-control'),
+    edgeCache,
+    edgeTags,
+    routed,
+    signedIn: signedIn.pending(),
+    fenced: fenced.pending(),
+  }
+})()
+test('directory serving: a custom domain answers through Site and the gateway during a directory stall', () => {
+  equal(domainPages, {
+    tags: 'app:a,space:s,host:host',
+    samePage: true,
+    status: 200,
+    cache: 'private, no-store',
+    edgeCache: 'private, no-store',
+    edgeTags: null,
+    routed: 'https://ada.yaks.app/cookbook/',
+    signedIn: true,
+    fenced: true,
+  })
 })
 
 let cachedPage = await (async () => {

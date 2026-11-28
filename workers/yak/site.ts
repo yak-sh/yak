@@ -106,23 +106,26 @@ let checksum = async (body: string) =>
 let atDomain = async (asked: Request, env: Env, host: string) => {
   let asset = fingerprinted(new URL(asked.url).pathname)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: asset ? copyOf(env) : undefined,
+    copy: copyOf(env),
+    memory: env.STORE,
     copyFirst: asset,
     time: env.CLOCK,
     public: true,
   })
   let at = await dir.domain(host)
   if (
-    !at?.target || !ready({ ...at.target, host: at.host }) || at.host.to ||
+    !at?.target || at.host.trashed ||
+    !ready({ ...at.target, host: at.host }) || at.host.to ||
     handedOff(host, new URL(asked.url).pathname, env)
   ) {
-    return passed()
+    return passed(dir.stale)
   }
   let page = await edged(
     aim(asked, host, at.target, env),
     env,
-    asset ? dir : undefined,
+    dir,
   )
+  if (dir.stale) page.headers.set(COPIED, '1')
   let tags = page.headers.get(KEEP)
   if (tags) page.headers.set(KEEP, `${tags},${hostTag(at.host.eid)}`)
   return page
@@ -239,12 +242,12 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       )
     let copied = page.headers.has(COPIED)
     page.headers.delete(COPIED)
-    let answer = await kept(
+    return kept(
       page,
       personal(req.url),
       new URL(asked.url).pathname,
+      !copied,
     )
-    return copied ? uncached(answer) : answer
   }
   let root = `/${encodeURIComponent(apex(env))}`
   let path = new URL(req.url).pathname
