@@ -190,12 +190,18 @@ test('recognition checks consent, uses the private index and clears it when disa
     enabled: true,
     matches: [{ face: b, person, score: 1 }],
   })
+  let dormant = await store('/dormant', { method: 'POST' }, KERNEL)
+  equal(dormant.status, 200, await dormant.text())
   await set(false)
+  let revived = await store('/revive', { method: 'POST' }, KERNEL)
+  equal(revived.status, 200, await revived.text())
   equal(await lookup('?face=' + a), {
     enabled: false,
     matches: [],
     clusters: [],
   })
+  await set(true)
+  equal(await lookup('?face=' + a), { enabled: true, matches: [] })
 })
 
 test('folder recipe records every photo step and completes review after a person confirms', async () => {

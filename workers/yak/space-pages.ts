@@ -234,7 +234,7 @@ let settle = async (
           appStore(env.STORE, space, app, env).consume(
             '/face/clear',
             (answer) => {
-              if (!answer.ok) {
+              if (!answer.ok && answer.status != 404) {
                 throw new Error(
                   `Clearing face templates in ${app.slug} returned ${answer.status}`,
                 )

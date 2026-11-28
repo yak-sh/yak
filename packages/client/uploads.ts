@@ -341,9 +341,15 @@ export let uploads = (
       let remote = new Map(
         (await saved.list(scope)).map((row) => [row.eid, row]),
       )
+      let completed = await saved.completed(
+        rows.filter((row) =>
+          row.registered && !row.upload_result && !remote.has(row.eid)
+        ),
+      )
       let local: UploadRow[] = []
       for (let row of rows) {
         let record = remote.get(row.eid)
+        let result = completed.get(row.eid)
         remote.delete(row.eid)
         if (record && !row.upload_result) {
           let patch = (cached: UploadRow): UploadRow => ({
@@ -353,6 +359,11 @@ export let uploads = (
           })
           await disk.change(row.eid, patch)
           local.push(row.upload_failed?.missing ? row : patch(row))
+        } else if (result) {
+          local.push(
+            await disk.change(row.eid, (cached) => finish(cached, result)) ??
+              finish(row, result),
+          )
         } else if (row.registered && !row.upload_result) {
           await disk.remove(row.eid)
         } else {

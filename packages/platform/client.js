@@ -481,9 +481,13 @@ export let store = (base, {
             }
           },
           store: () =>
-            owner == 'anonymous'
-              ? undefined
-              : { by: owner, readOnce: query, apply: client.apply, group },
+            owner == 'anonymous' ? undefined : {
+              by: owner,
+              readOnce: query,
+              apply: client.apply,
+              group,
+              blobUrl: (eid) => new URL('blob/' + eid, base).pathname,
+            },
           ask: (path, init, eid) => {
             let headers = new Headers(init.headers)
             headers.set(UPLOAD_OWNER, owner)

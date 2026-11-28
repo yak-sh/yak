@@ -5460,7 +5460,10 @@ export class Store extends Durable {
           throw e
         }
       }
-      if (kernel && path == '/move' && request.method == 'POST') {
+      if (
+        kernel && ['/move', '/face/clear'].includes(path) &&
+        request.method == 'POST'
+      ) {
         await this.#ensureStarted(request)
         if (this.#refused) return this.#stalled()
         let leave = await this.#enter(false)

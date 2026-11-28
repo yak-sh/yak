@@ -312,6 +312,72 @@ test('a browser without its upload cache recovers the app’s pending list', asy
   }
 })
 
+test('a named upload committed during a reload reopens as completed', async () => {
+  let k = await kernel()
+  let slug = unique('uploadreceipt')
+  let them = await seed(k, [{ slug, apps: ['photos'] }])
+  let host = `${slug}.yaks.app`
+  let indexedDB = new IDBFactory()
+  let sent = Promise.withResolvers<Response>()
+  let reply = Promise.withResolvers<void>()
+  let posts = 0
+  let open = (interrupt = false) =>
+    mod.store(`https://${host}/photos/api/`, {
+      fetch: async (url, init) => {
+        let headers = new Headers(init?.headers)
+        headers.set('cookie', them.cookie)
+        let answer = await k.at(host, url.pathname + url.search, {
+          ...init,
+          headers: Object.fromEntries(headers),
+        })
+        if (url.pathname.endsWith('/api/blob') && init?.method == 'POST') {
+          posts++
+          if (interrupt) {
+            sent.resolve(answer.clone())
+            await reply.promise
+            init.signal?.throwIfAborted()
+          }
+        }
+        return answer
+      },
+      loadUploads: () =>
+        Promise.resolve({ uploads: (opts) => uploads({ ...opts, indexedDB }) }),
+    })
+  let first = open(true), next = open()
+  try {
+    let queue = await first.uploads('crop-photos')
+    let [eid] = await queue.add([
+      new File([png], 'cake.png', {
+        type: 'image/png',
+      }),
+    ])
+    let response = await sent.promise
+    assertEquals(response.status, 200)
+    let { eid: blob, attachment, mime, bytes, w, h } = await response.json()
+    first.close()
+    reply.resolve()
+
+    let reopened = await next.uploads('crop-photos')
+    await reopened.ready
+    let [row] = reopened.watch().value
+    assertEquals(row.entity.eid, eid)
+    assertEquals(row.upload_result, {
+      blob,
+      attachment,
+      mime,
+      bytes,
+      w,
+      h,
+      url: `/photos/api/blob/${blob}`,
+    })
+    assertEquals(posts, 1)
+  } finally {
+    reply.resolve()
+    first.close()
+    next.close()
+  }
+})
+
 test('a small upload is one trip to the bucket', async () => {
   let k = await kernel()
   let slug = unique('tripbox')
