@@ -32,9 +32,19 @@ import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
 import { SHARED } from './page-imports.ts'
+import { cornerTools } from '../../packages/platform/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
 let of = (specifier: string) => new URL(import.meta.resolve(specifier))
+
+// Each classic script can be woven inline or loaded on its own.
+let cornerPiece = (name: string): Asset => ({
+  name,
+  body: async () => {
+    let piece = await Deno.readTextFile(here('../../packages/platform/' + name))
+    return `;(() => {\nlet { inCorner, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
+  },
+})
 
 // What the page scripts leave to the page to load once (./page-imports.ts).
 let external = Object.keys(SHARED)
@@ -61,7 +71,9 @@ export let ASSETS: Asset[] = [
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   { name: '_dates.js', bundle: here('./dates-browser.ts'), named: true },
-  // Edit mode on an app's page, loaded by its pencil (public/edit.js).
+  cornerPiece('badge.js'),
+  cornerPiece('edit.js'),
+  // Edit mode on an app's page, loaded by its pencil.
   { name: '_edit.js', bundle: of('@yaks/platform/edit-mode') },
   // React and React DOM, for every platform page (./page-imports.ts).
   { name: '_react.js', bundle: here('./page-react.ts'), named: true },

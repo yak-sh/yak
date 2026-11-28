@@ -67,6 +67,8 @@ node_modules
 
 # Every browser script the deploy builds (workers/yak/assets.ts).
 /workers/yak/public/_*.js
+/workers/yak/public/badge.js
+/workers/yak/public/edit.js
 /workers/yak/public/push.js
 /workers/yak/public/worker.js
 

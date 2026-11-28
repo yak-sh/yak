@@ -13,14 +13,12 @@
 // `send`).
 //
 // The pencil: Pressed, it loads edit mode (edit-mode.ts, at the app's
-// `./api/_edit.js`) and the app's store client, and the panel to its left
+// `./api/_edit.js`) and the app's store client, and the panel beside it
 // counts the person's changes and saves them (`./api/save`, save.ts). Edit
 // mode stays on across a reload of the tab until Done.
 //
-// It is drawn as the badge is (badge.js): a closed shadow root on an element
-// of its own beside <body>, which the page's styles cannot reach and an app
-// redrawing its body leaves standing. Where the badge shows in the same
-// corner, the pencil rides above it. Its tag says where the Operator's chat
+// The controls share a fixed corner with the badge (corner.js). Its tag
+// says where the Operator's chat
 // for this app is (`data-yak-edit`), where its note is (`data-yak-note`),
 // where a save's time is sent (`data-yak-interaction`), and where the app's
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
@@ -29,26 +27,26 @@
   let CSS = `
 :host {
   all: initial !important;
-  position: fixed !important;
-  z-index: 2147483647 !important;
-  right: calc(8px + env(safe-area-inset-right, 0px)) !important;
-  bottom: calc(var(--rise, 0px) + 8px + env(safe-area-inset-bottom, 0px)) !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  gap: 6px !important;
-  max-width: calc(100vw - 16px) !important;
+  position: relative !important;
+  display: block !important;
+  pointer-events: none !important;
   font: 500 13px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif !important;
 }
 @media print {
   :host { display: none !important }
 }
 .panel {
+  position: absolute;
+  inset: var(--yaks-corner-panel, auto calc(100% + 6px) 0 auto);
+  width: max-content;
+  pointer-events: auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px 10px;
-  max-width: min(360px, calc(100vw - 62px));
+  max-width: min(360px, calc(100vw - 62px
+    - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   box-sizing: border-box;
   padding: 8px 10px;
   border: 1px solid #e3d3bf;
@@ -64,6 +62,7 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+  pointer-events: auto;
   -webkit-tap-highlight-color: transparent;
 }
 .panel button {
@@ -88,7 +87,7 @@ button {
 .pencil:disabled { opacity: 0.6; cursor: progress }
 button:focus-visible, a:focus-visible { outline: 2px solid #4c773e; outline-offset: 2px }
 svg { width: 18px; height: 18px }
-.stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px }
+.stack { display: flex; flex-direction: var(--yaks-corner-stack, column); gap: 6px }
 @media (prefers-color-scheme: dark) {
   .panel, .pencil, .panel button {
     border-color: #4d3d34;
@@ -114,16 +113,7 @@ svg { width: 18px; height: 18px }
   let noted = script?.dataset.yakNote
   let KEPT = 'yaks:editing:' + at
   let host = document.createElement('yaks-edit')
-  let root = host.attachShadow({ mode: 'closed' })
-  if ('adoptedStyleSheets' in root) {
-    let sheet = new CSSStyleSheet()
-    sheet.replaceSync(CSS)
-    root.adoptedStyleSheets = [sheet]
-  } else {
-    let style = document.createElement('style')
-    style.textContent = CSS
-    root.append(style)
-  }
+  let root = shade(host, CSS)
   let panel = document.createElement('div')
   panel.className = 'panel'
   panel.setAttribute('role', 'group')
@@ -232,40 +222,12 @@ svg { width: 18px; height: 18px }
   }
   pencil.addEventListener('click', () => mode ? close() : start())
 
-  // Above the badge (badge.js) where it shows in this corner; at the corner
-  // where it does not.
-  let rise = () => {
-    let badge = document.querySelector('yaks-badge')
-    let r = badge?.getBoundingClientRect()
-    let under = r && r.height && r.bottom > innerHeight - 80 &&
-      r.top < innerHeight && r.right > innerWidth - 80
-    host.style.setProperty('--rise', under ? `${innerHeight - r.top}px` : '0px')
-  }
-  let soon = 0
-  let again = () => {
-    soon ||= requestAnimationFrame(() => {
-      soon = 0
-      rise()
-    })
-  }
-  let wear = () => {
-    document.documentElement.append(host)
-    rise()
-    addEventListener('resize', again)
-    addEventListener('scroll', again, { passive: true })
-    new MutationObserver(again).observe(document.documentElement, {
-      childList: true,
-      attributes: true,
-      subtree: false,
-    })
-    let badge = document.querySelector('yaks-badge')
-    if (badge) new MutationObserver(again).observe(badge, { attributes: true })
+  inCorner(host)
+  withBody(() => {
     let on = false
     try {
       on = sessionStorage.getItem(KEPT) == '1'
     } catch { /* no storage: edit mode starts off */ }
     if (on) start()
-  }
-  if (document.body) wear()
-  else document.addEventListener('DOMContentLoaded', wear, { once: true })
+  })
 })()

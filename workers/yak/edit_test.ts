@@ -1,4 +1,4 @@
-// The corner of an app's pages (public/edit.js), its note to the Operator and
+// The corner of an app's pages, its badge, note to the Operator and
 // its pencil: who is sent it, how it is woven, and that it draws beside the
 // page rather than in it. Edit mode itself is edit-mode_test.ts.
 import { equal, ok, test } from '@yaks/testing'
@@ -10,9 +10,10 @@ import { assets } from './binding-probe.ts'
 import { chatPath } from '@yaks/platform/routes'
 
 let ASSETS = assets()
-let code = await Deno.readTextFile(
-  new URL('./public/edit.js', import.meta.url),
-)
+let script = async (name: string) =>
+  (await ASSETS.fetch(new Request('https://assets.invalid/' + name))).text()
+let code = await script('edit.js')
+let badge = await script('badge.js')
 let space = { slug: 'ada' } as Space
 let app = { slug: 'cookbook' } as App
 let CHAT = `https://yaks.app${chatPath('ada')}?app=cookbook`
@@ -62,20 +63,44 @@ test('the pencil is woven after the badge, saying where the chat is', async () =
   ok(!(await woven()).scripts.some((s) => s.textContent == code))
 })
 
-let drawn = (attrs: string) => {
+let box = (left: number, top: number, right: number, bottom: number) =>
+  ({ left, top, right, bottom }) as DOMRect
+
+let drawn = (
+  attrs: string,
+  { badged = false, position = 'static', barBottom = 800 } = {},
+) => {
   let win = parseHTML(
-    `<html><head><script data-yak-at="/cookbook/" ${attrs}></script></head><body><h2>Dues</h2><p>Paid in May.</p></body></html>`,
+    `<html><head><script data-yak-at="/cookbook/" ${attrs}></script></head><body><h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer></body></html>`,
   )
   let doc = win.document
   Object.defineProperty(doc, 'currentScript', {
     value: doc.querySelector('script'),
   })
+  Object.defineProperty(doc.documentElement, 'clientHeight', { value: 800 })
+  Object.defineProperty(doc.documentElement, 'clientWidth', { value: 390 })
+  let bar = doc.querySelector('footer')!
+  bar.getBoundingClientRect = () => box(0, 750, 390, barBottom)
+  let control = doc.querySelector('button')!
+  control.getClientRects = () => [box(300, 755, 390, 800)] as never
+  doc.elementsFromPoint = () => [doc.querySelector('yaks-corner')!]
   let stored = new Map<string, string>()
-  // The closed root opened, so a test can press what is in it.
+  let roots = new Map<Element, ShadowRoot>()
   let attach = win.HTMLElement.prototype.attachShadow
   win.HTMLElement.prototype.attachShadow = function (this: HTMLElement) {
-    return roots[roots.push(attach.call(this, { mode: 'open' })) - 1]
+    let root = attach.call(this, { mode: 'closed' })
+    roots.set(this, root)
+    if (this.localName == 'yaks-corner') {
+      this.getBoundingClientRect = () =>
+        this.getAttribute('at') == 'raised'
+          ? box(280, 620, 382, 742)
+          : this.getAttribute('at') == 'bl'
+          ? box(8, 670, 110, 792)
+          : box(280, 670, 382, 792)
+    }
+    return root
   }
+  let opened: unknown[][] = []
   let world = {
     document: doc,
     open: (...args: unknown[]) => opened.push(args),
@@ -86,23 +111,35 @@ let drawn = (attrs: string) => {
       removeItem: (k: string) => stored.delete(k),
     },
     addEventListener: () => {},
-    requestAnimationFrame: () => 0,
     MutationObserver: class {
       observe() {}
     },
-    innerHeight: 800,
-    innerWidth: 390,
+    getComputedStyle: (el: Element) => ({
+      visibility: 'visible',
+      position: el == bar ? position : 'static',
+      top: 'auto',
+      right: 'auto',
+      bottom: '0px',
+      left: 'auto',
+    }),
   }
-  new Function(...Object.keys(world), code)(...Object.values(world))
-  return doc
+  try {
+    for (let source of badged ? [badge, code] : [code]) {
+      new Function(...Object.keys(world), source)(...Object.values(world))
+    }
+  } finally {
+    win.HTMLElement.prototype.attachShadow = attach
+  }
+  let host = doc.querySelector<HTMLElement>('yaks-corner')!
+  return { doc, host, root: roots.get(host)!, roots, opened }
 }
-let roots: ShadowRoot[] = [], opened: unknown[][] = []
 
 test("the note opens yaks.app's own page with the passage, never sending from this one", () => {
-  let doc = drawn(
+  let { doc, root, roots, opened } = drawn(
     `data-yak-edit="${CHAT}" data-yak-note="${NOTE}" data-yak-version="7"`,
   )
-  let note = roots.at(-1)!.querySelector<HTMLButtonElement>('.note')!
+  let tools = roots.get(root.querySelector('yaks-edit')!)!
+  let note = tools.querySelector<HTMLButtonElement>('.note')!
   ok(!note.hidden)
   let p = doc.querySelector('p')!
   doc.getSelection = () =>
@@ -124,13 +161,36 @@ test("the note opens yaks.app's own page with the passage, never sending from th
   })
   equal(name, '_blank')
   ok(features.includes('noopener'))
-  ok(!doc.querySelector('textarea') && !roots.at(-1)!.querySelector('form'))
+  ok(!doc.querySelector('textarea') && !tools.querySelector('form'))
 })
 
 test('it draws beside the body, where a page redrawing its body leaves it', () => {
-  let doc = drawn(`data-yak-edit="${CHAT}"`)
-  let host = doc.querySelector('yaks-edit')!
+  let { doc, host } = drawn(`data-yak-edit="${CHAT}"`)
   equal(host.parentNode, doc.documentElement)
+  equal(host.getAttribute('at'), 'br')
   doc.body.innerHTML = '<p>Redrawn</p>'
-  ok(doc.querySelector('yaks-edit'))
+  equal(doc.querySelector('yaks-corner'), host)
+})
+
+test('the badge and pencil share the placement above a pinned bottom bar', () => {
+  let { doc, host, root } = drawn(
+    `data-yak-badge="https://yaks.app/" data-yak-edit="${CHAT}"`,
+    { badged: true, position: 'fixed' },
+  )
+  equal(doc.querySelectorAll('yaks-corner').length, 1)
+  equal(host.getAttribute('at'), 'raised')
+  equal(host.style.getPropertyValue('--yaks-corner-rise'), '50px')
+  equal(
+    [...root.children].filter((el) => el.localName.startsWith('yaks-'))
+      .map((el) => el.localName),
+    ['yaks-edit', 'yaks-badge'],
+  )
+})
+
+test('the corner avoids a sticky bar only when it is at its inset', () => {
+  let at = (barBottom: number) =>
+    drawn(`data-yak-edit="${CHAT}"`, { position: 'sticky', barBottom })
+      .host.getAttribute('at')
+  equal(at(800), 'raised')
+  equal(at(795), 'br')
 })
