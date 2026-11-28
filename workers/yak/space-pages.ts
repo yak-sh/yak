@@ -29,11 +29,10 @@ import { CallError } from '@yaks/tools/errors'
 import { shelf } from './apps.ts'
 import { offerDomain } from './app-transfer.ts'
 import { caught } from './defects.ts'
-import { appStore, type Directory, type Space, walkTo } from './directory.ts'
+import { type Directory, type Space, walkTo } from './directory.ts'
 import { chooseDomain } from './domain-renewal.ts'
 import { domainOffers, included, ownedDomains, pointDomain } from './domains.ts'
 import type { Env } from './env.ts'
-import { KERNEL } from './meta.ts'
 import { restoredAddress, untrash } from './erase.ts'
 import { sentence } from './html.ts'
 import { logoed } from './logo.ts'
@@ -227,26 +226,6 @@ let settle = async (
           : null,
       }],
     }, vouched(who))
-    if (!set.faceRecognition) {
-      let apps = await dir.apps(space)
-      await Promise.all(
-        apps.map((app) =>
-          appStore(env.STORE, space, app, env).consume(
-            '/face/clear',
-            (answer) => {
-              if (!answer.ok && answer.status != 404) {
-                throw new Error(
-                  `Clearing face templates in ${app.slug} returned ${answer.status}`,
-                )
-              }
-              return answer.body?.cancel() ?? Promise.resolve()
-            },
-            { method: 'POST' },
-            KERNEL,
-          )
-        ),
-      )
-    }
   }
   // The library is no app at all, so choosing it takes the word off the app
   // that has it.

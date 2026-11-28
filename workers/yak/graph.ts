@@ -3156,8 +3156,7 @@ export class Store extends Durable {
     }
     let upload = keptAt(env, space, app)
     let activation = async () => {
-      let setting = (await dir.at(space.eid))
-        ?.faceRecognition
+      let setting = await dir.recognition(space.eid)
       return setting?.terms == RECOGNITION_TERMS ? setting.at : undefined
     }
     return {

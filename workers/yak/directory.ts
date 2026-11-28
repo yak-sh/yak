@@ -3,6 +3,7 @@ import type {
   Offer as TransferOffer,
 } from '@yaks/platform/app-transfer'
 import { appStanding } from '@yaks/platform/app-authority'
+import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import type { ByDay } from '@yaks/ui/chart'
 import {
   type Asked,
@@ -873,6 +874,7 @@ export type Row = MeteredRow & {
   byline?: Record<string, never>
   badge_hidden?: Record<string, never>
   face_recognition?: { by: Id; at: string; terms: string }
+  effect?: { handler: string; target: Id }
   operator?: {
     name?: string | null
     voice?: string | null
@@ -3798,6 +3800,16 @@ export let directoryRows = (rows: {
     at: async (eid: string) => {
       let row = await one(line`.entity.eid=${eid}`)
       return row?.space ? spaceOf(row) : null
+    },
+    // Read consent and outstanding cleanup together so turning recognition
+    // back on cannot expose templates kept under the previous consent.
+    recognition: async (eid: string): Promise<Space['faceRecognition']> => {
+      let rows = await query(
+        line`(.entity.eid=${eid} .face_recognition)|(.effect.handler=${CLEAR_FACE_TEMPLATES} .effect.target=${eid})`,
+      )
+      if (rows.some((row) => row.effect)) return
+      let consent = rows.find((row) => row.face_recognition)?.face_recognition
+      if (consent) return { ...consent, by: idOf(consent.by) }
     },
     // One app by eid, with the space it belongs to — what an installed app's
     // pin names (`installed.of`), and how an offer is read back.

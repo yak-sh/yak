@@ -2206,6 +2206,14 @@
       },
       "$comment": "A build of yaks.app the kernel asked main's deploy hook for, and the commit it asked for: the build's own record names none (builds.ts)."
     },
+    "clear_face_templates": {
+      "effect": true,
+      "target": ".space",
+      "removed": [
+        "face_recognition"
+      ],
+      "description": "Clear a space’s app stores of face templates after its owner turns off recognition."
+    },
     "face_recognition": {
       "$id": "urn:uuid:3f8b2d8f-353c-4b4e-8adc-9c7023cdc048",
       "component": true,

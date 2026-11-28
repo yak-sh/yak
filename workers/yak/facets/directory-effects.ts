@@ -16,7 +16,9 @@ import { DAILY as GIT } from '../git.ts'
 import { EVERY as KILLS } from '../kills.ts'
 import { DAILY as TRASH } from '../trash.ts'
 import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
-import { directoryRows, idOf, type Row } from '../directory.ts'
+import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
+import { appStore, directoryRows, idOf, type Row } from '../directory.ts'
+import { KERNEL } from '../meta.ts'
 import { rewarding } from '../reward.ts'
 import { plans } from '../payments.ts'
 import { carry } from '../support-reply.ts'
@@ -89,9 +91,39 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store
   if (!at.meta) return {}
   let dir = () => inStore(at)
+  let stores = at.env.STORE
   return {
     ...drawingIcons(at, dir()),
     ...drawingSplashes(at, dir()),
+    ...stores
+      ? {
+        [CLEAR_FACE_TEMPLATES]: async ({ entity }) => {
+          let directory = dir()
+          let space = await directory.at(entity.eid)
+          if (!space) return
+          for (let app of await directory.apps(space)) {
+            await appStore(stores, space, app, at.env).consume(
+              '/face/clear',
+              async (answer) => {
+                await answer.body?.cancel()
+                if (answer.ok || answer.status == 404) return
+                let error = new Error(
+                  `Clearing face templates in ${app.slug} returned ${answer.status}`,
+                )
+                let after = Number(answer.headers.get('retry-after')) * 1000
+                throw answer.status == 429
+                  ? Object.assign(error, {
+                    retry: { after: Number.isFinite(after) ? after : 0 },
+                  })
+                  : error
+              },
+              { method: 'POST' },
+              KERNEL,
+            )
+          }
+        },
+      } satisfies Handlers
+      : {},
     delete_retired_files: async (event, _tx, _write, attempt) => {
       if (!at.env.BLOBS) return
       await retired(

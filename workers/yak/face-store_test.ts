@@ -1,7 +1,7 @@
 import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
-import { equal, ok, test, until } from '@yaks/testing'
+import { clock, equal, ok, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
 import { appStore, storeName } from './directory.ts'
@@ -106,7 +106,9 @@ test('recognition checks consent, uses the private index and clears it when disa
   let requests: string[] = []
   let vector = new Float32Array(512)
   vector[0] = 1
+  let time = clock(Date.now())
   await using p = platform({
+    CLOCK: time,
     ONNX: {
       fetch: (req: Request) => {
         requests.push(new URL(req.url).pathname)
@@ -201,6 +203,13 @@ test('recognition checks consent, uses the private index and clears it when disa
     clusters: [],
   })
   await set(true)
+  equal(await lookup('?face=' + a), {
+    enabled: false,
+    matches: [],
+    clusters: [],
+  })
+  await time.advance(0)
+  await p.settled()
   equal(await lookup('?face=' + a), { enabled: true, matches: [] })
 })
 
