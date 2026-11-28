@@ -113,6 +113,14 @@ export let cacheWorker = (assets: Assets | undefined, path: string): boolean =>
   !!assets?.cache_worker?.some((glob) => covers(glob, path)) &&
   workerFirst(assets, path)
 
+/** The positive app path globs `cache_worker` accepts. */
+export let cacheWorkerPaths = (value: unknown): string[] | null => {
+  let paths = firsts(value)
+  return Array.isArray(paths) && paths.every((path) => path.startsWith('/'))
+    ? paths
+    : null
+}
+
 /** What answers a page with no file (`resolve`): the config's own
  * `not_found_handling`, and where it says none but declares the app's routes,
  * the nearest 404.html, since a path no route names is no page of the app. */
@@ -361,15 +369,13 @@ export let serving = (text: string): Serving => {
   let handling = NOT_FOUND.find((n) => n == not_found_handling)
   let open = publicAssets(paths)
   let first = firsts(run_worker_first)
-  let shared = firsts(cache_worker)
+  let shared = cacheWorkerPaths(cache_worker)
   let assets: Assets = {
     ...(dir ? { directory: dir } : {}),
     ...(handling ? { not_found_handling: handling } : {}),
     ...(open?.length ? { public: open } : {}),
     ...(first ? { run_worker_first: first } : {}),
-    ...(Array.isArray(shared) && shared.every((glob) => glob.startsWith('/'))
-      ? { cache_worker: shared }
-      : {}),
+    ...(shared?.length ? { cache_worker: shared } : {}),
   }
   if (Object.keys(assets).length) config.assets = assets
   return config

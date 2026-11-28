@@ -412,3 +412,14 @@ test('assets.run_worker_first declares the routes, and refuses what is no path',
     assertEquals(refused.length > 0, true, no)
   }
 })
+
+test('assets.cache_worker is carried into the app release', () => {
+  let { config, report, refused } = parse(
+    '{"assets":{"run_worker_first":["/p/*"],"cache_worker":["/p/*"]}}',
+  )
+  assertEquals([config.assets, report, refused], [
+    { run_worker_first: ['/p/*'], cache_worker: ['/p/*'] },
+    [],
+    [],
+  ])
+})

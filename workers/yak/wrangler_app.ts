@@ -4,6 +4,7 @@
 import { migrationMetadata } from './app_migrations.ts'
 import {
   type Assets,
+  cacheWorkerPaths,
   firsts,
   folder,
   jsonc,
@@ -305,7 +306,13 @@ export let allowlist = (value: unknown): Parsed => {
     } else {
       keys(
         assets,
-        ['directory', 'not_found_handling', 'public', 'run_worker_first'],
+        [
+          'directory',
+          'not_found_handling',
+          'public',
+          'run_worker_first',
+          'cache_worker',
+        ],
         'assets.',
       )
       let handling = NOT_FOUND.find((n) => n == assets.not_found_handling)
@@ -350,6 +357,17 @@ export let allowlist = (value: unknown): Parsed => {
             'expected true, or a list of paths of the app such as ["/p/*", "/do/*"], each starting with / (or !/ for one the worker is not asked about)',
           )
         } else config.assets = { ...config.assets, run_worker_first: first }
+      }
+      if ('cache_worker' in assets) {
+        let shared = cacheWorkerPaths(assets.cache_worker)
+        if (shared == null) {
+          no(
+            'assets.cache_worker',
+            'expected a list of app paths such as ["/p/*"]',
+          )
+        } else if (shared.length) {
+          config.assets = { ...config.assets, cache_worker: shared }
+        }
       }
     }
   }
