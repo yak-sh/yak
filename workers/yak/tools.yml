@@ -698,9 +698,11 @@ store_inspect:
     Name seq to dry-run one held write and
     report phase durations and bundle count. Only
     the space owner can inspect it; connect with that owner's account.
-    Send the space slug and active app slug from app_list(), or a trash eid
-    from app_list(space)'s trash list to inspect a retained store without
-    restoring it. A store handle is not an app id. A dry run with seq needs
+    Use app_list() to find the space. Set app to an active app slug in
+    app_list(space: '<space slug>'), or use an eid from that space's trash list
+    to inspect a retained store without restoring it. A bare Store's direct
+    /inspect route needs no app argument because the request already targets
+    the Store. A dry run with seq needs
     the app running; omit seq to inspect it while trashed. The dry run rolls back every graph batch;
     this tool never retries or applies the write.
 store_writes:

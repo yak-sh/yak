@@ -6046,7 +6046,10 @@ let OURS: Row[] = [
       type: 'object',
       properties: {
         space: SPACE,
-        app: STORED_APP,
+        app: str(
+          "the app in this space, using its slug from app_list(space: '<space slug>') " +
+            "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
+        ),
         seq: { type: 'integer', minimum: 1 },
         eid: { type: 'string', minLength: 1, maxLength: 256 },
         since: { type: 'string', format: 'date-time' },
