@@ -439,7 +439,9 @@ let owed = (
  * value) is never kept, so no step acts on it, and it reads nothing. */
 let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
   let v = (context?.graph as Graph | undefined)?.vocab
-  if (!v || !tx.bindings || context?.admission) return bundles
+  if (!bundles.length || !v || !tx.bindings || context?.admission) {
+    return bundles
+  }
   return after(steps(tx), (all) => {
     let list = all.filter((s) => s.when == 'write' && !s.fires)
     let commit = all.filter((s) => s.when == 'commit' && !s.fires)

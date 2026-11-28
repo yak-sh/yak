@@ -13,7 +13,7 @@ RUN cd onnx && npm ci --omit=dev --ignore-scripts \
   && ln -s ../../onnx node_modules/@yaks/onnx
 COPY onnx/*.ts ./onnx/
 COPY face/*.ts face/package.json face/yunet.json ./face/
-COPY --from=weights /models/*.onnx ./face/
+COPY --from=weights --chmod=0444 /models/*.onnx ./face/
 USER node
 EXPOSE 8080
 CMD ["node", "/code/face/serve.ts"]

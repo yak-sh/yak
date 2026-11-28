@@ -68,6 +68,24 @@ test('a step runs again for its case when a value it bound changes', async () =>
   equal((await read('.workflow_case')).length, 1)
 })
 
+test('repeating an unchanged write does not run a step against other rows', async () => {
+  let { apply, read, flow } = fixture()
+  let order = { entity: { eid: 'o1' }, order: { item: 'kettle' } }
+  await apply([
+    order,
+    { entity: { eid: 's1' }, shipment: { order: 'o1' } },
+  ])
+  await flow('orders', {
+    ...ask,
+    match: '$o .order; $s .shipment.order=$o',
+  })
+  await apply([order])
+  equal(await read('.call'), [])
+
+  await apply([{ ...order, order: { item: 'teapot' } }])
+  equal((await read('.call')).length, 1)
+})
+
 test('a row in a step’s bracket anchors it: a new member runs it again', async () => {
   let { apply, read, flow } = fixture()
   await flow('orders', { ...ask, match: '$o .order; [$s .shipment.order=$o]' })
