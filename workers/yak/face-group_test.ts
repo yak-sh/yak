@@ -74,14 +74,17 @@ test('confirming and merging unnamed groups keeps every prior face confirmation'
   equal(rows.map((row) => (row.identified as Comp).by), [ADA, ADA, ADA])
 })
 
-// A vision model that reads "Nora Park" from the second clue, over an app
-// holding the naming workflow and one face on an uploaded photo.
-let naming = async () => {
+let nora = JSON.stringify({
+  name: 'Nora Park',
+  clues: [{ number: 2, quote: 'Nora Park' }],
+})
+
+// A vision model that reads "Nora Park" from the second clue, answering as
+// `said` puts it, over an app holding the naming workflow and one face on an
+// uploaded photo.
+let naming = async (said = (json: string) => json) => {
   let v = await vale(() => ({
-    response: JSON.stringify({
-      name: 'Nora Park',
-      clues: [{ number: 2, quote: 'Nora Park' }],
-    }),
+    response: said(nora),
     usage: { prompt_tokens: 20, completion_tokens: 5 },
   }), {
     access: 'private',
@@ -142,7 +145,7 @@ let naming = async () => {
     let [row] = await v.read(line`.entity.eid=${face} ?identified`)
     return row.identified as Comp | undefined
   }
-  return { face, ask }
+  return { face, ask, asked: () => JSON.stringify(v.asked) }
 }
 
 test('a photo clue workflow returns evidence without assigning the proposed name', async () => {
@@ -159,6 +162,9 @@ test('a photo clue workflow returns evidence without assigning the proposed name
 })
 
 test('an untagged face can be named from photo clues and stays untagged', async () => {
-  let { face, ask } = await naming()
+  let { face, ask, asked } = await naming((json) =>
+    'Based on the clues:\n\n```\n' + json + '\n```\n\nClue 2 names her.'
+  )
   equal(await ask([], { face }), undefined)
+  ok(asked().includes('\\"selected\\":true'))
 })
