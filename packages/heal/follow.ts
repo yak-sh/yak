@@ -20,6 +20,11 @@ let APP = ' If its occurrences are tagged `source: app`, it broke in a ' +
   "app, and if the app's own code did, archive the bug with `bug_archive`, " +
   'its reason saying why.'
 
+let rollout = (bug: string, url: string) =>
+  url == 'yaks.app'
+    ? `If the fix needs new code in a Durable Object, put \`Fixes-Platform-Bug: ${bug}\` in the commit trailers. Workers Builds uses it to update the objects during promotion.`
+    : ''
+
 /** One tracker bug always names the same work item. */
 export let taskEid = (bug: string): string => identityEid('heal_task', [bug])
 
@@ -164,6 +169,7 @@ export let follow = (
         scope ? `, in space ${scope}` : ''
       }.`,
       `\`${command('show', bug, url, scope)}\``,
+      rollout(bug, url),
       'Once the fix is live, your last step is to resolve the bug with its ' +
       'explanation, which completes this task.',
       `\`${
@@ -177,7 +183,7 @@ export let follow = (
       'Resolve it only once you have fixed its cause and seen the fix live. ' +
       'A bug that stopped, went quiet or passed on a rerun is not fixed: ' +
       'find why it happened and fix that.',
-    ].join('\n\n')
+    ].filter(Boolean).join('\n\n')
   return async (bugs, url, mutate, scope) => {
     bugs = bugs.filter((bug) => bug.bug)
     let { fix, home, fixers } = decide(
@@ -397,7 +403,10 @@ export let follow = (
           task: {},
           doc: {
             title,
-            body: `Fix ${where}. ${read}${/^https?:/.test(url) ? '' : APP}`,
+            body: [
+              `Fix ${where}. ${read}${/^https?:/.test(url) ? '' : APP}`,
+              rollout(evidence, url),
+            ].filter(Boolean).join('\n\n'),
           },
           filed: { ...(project ? { project } : {}), priority: 1 },
           ...held,

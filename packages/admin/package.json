@@ -9,6 +9,7 @@
     "./cli": "./cli.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
+    "./deploy-fixes": "./deploy-fixes.ts",
     "./watched": "./watched.ts"
   },
   "description": "Platform operations on yaks.app as a selected connection: sign-in links, fee, stores, deploys, logs, rollback and revert. Unpublished: installed into the box's own yak.",

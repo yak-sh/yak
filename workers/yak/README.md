@@ -123,11 +123,16 @@ mistake returns its usual refusal. An immediate update can interrupt an active
 Builder, whose next incarnation recovers checkpointed Operator work.
 
 The deploy also uses immediate updates when the demo space's recipe box API
-returns a 5xx or takes more than 10 seconds to answer. To hurry a version that
-is already live, use
+returns a 5xx or takes more than 10 seconds to answer. A fix that needs new
+Durable Object code uses the Git trailer `Fixes-Platform-Bug: <bug eid>` on its
+commit. A platform bug tracked only as a task can name its `T-…` instead.
+Workers Builds checks the commits since the serving release and applies
+immediate updates on their first promotion, even if the probe answers or the
+upload is reused. To hurry an already-serving version during an incident, use
 `npx wrangler versions deploy <version>@100% --yes --durable-objects-code-update-mode immediate`.
-To see a fix live in an object, compare the `version` tag on what it reports
-with `admin_deploys`.
+To verify the directory adopted a fix, compare `running.version.id` from
+`store_inspect(space=yak, app=platform)` with the kernel version from
+`admin_deploys`.
 
 ## Workers Builds
 

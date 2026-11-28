@@ -35,6 +35,7 @@ import {
   WRANGLER_VERSION,
 } from '@yaks/cloudflare/wrangler'
 import { WATCHED } from '@yaks/admin/watched'
+import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import {
   commits,
   credentials,
@@ -42,6 +43,7 @@ import {
   messageOf,
   type Reads,
   reads,
+  shaIn,
   sole,
 } from '@yaks/cloudflare/deployed'
 export { stale } from '@yaks/cli/dependencies'
@@ -530,6 +532,7 @@ export let kernelStep = async (
   },
   read: Reads = cloudflare,
   root = dir,
+  fixes?: (serving?: string) => Promise<string[]>,
 ): Promise<string[]> => {
   let said = argv.indexOf('--message')
   if (!output || said < 0 || argv.includes('--dry-run')) return args
@@ -564,6 +567,20 @@ export let kernelStep = async (
     )
     return detail?.id == version ? detail : null
   })
+  let requested = kept(args, UPDATE_MODE)
+  let bugFixes = !requested.length && fixes
+    ? await fixes(
+      shaIn(messageOf(live)) ?? shaIn(messageOf(await annotation())),
+    )
+    : []
+  let override = bugFixes.length ? [UPDATE_MODE, 'immediate'] : []
+  if (bugFixes.length) {
+    console.log(
+      `Durable Objects update immediately for platform fixes ${
+        bugFixes.join(', ')
+      }.`,
+    )
+  }
   if (
     await sameServing(digest, deployments, annotation)
   ) {
@@ -579,14 +596,13 @@ export let kernelStep = async (
       '--message',
       message,
       ...env,
+      ...requested,
+      ...override,
     ]
   }
-  let annotated = [...args]
+  let annotated = [...args, ...override]
   annotated[annotated.indexOf('--message') + 1] = message
-  if (
-    graph &&
-    !args.some((a) => a == UPDATE_MODE || a.startsWith(`${UPDATE_MODE}=`))
-  ) {
+  if (graph && !requested.length && !override.length) {
     let previous = graphOf(messageOf(live)) ??
       graphOf(messageOf(await annotation()))
     if (previous != graph) {
@@ -1269,9 +1285,9 @@ export let aheadOf = async (
 // kept failing for 17 minutes after the fix 5ab8a7a98 went live, until the same
 // version was deployed again with immediate updates (T-2903, T-2954). So the
 // deploy probes production beside its preparation, and when production does
-// not answer, the version goes live with immediate updates: every object takes
-// the new code within a minute, and a busy Operator's interrupted turn is asked
-// again. When production answers, the deploy is deferred as configured.
+// not answer, the version goes live with immediate updates. Fixes named in
+// Git also take immediate updates even when the public probe answers. The
+// Builder resumes checkpointed Operator work after an immediate update.
 
 /** The door each environment's deploy probes: the recipe box of the demo space
  * (M-37804), whose API asks the Directory for the space and its Store for the
@@ -1289,6 +1305,15 @@ export let PROBE_WAIT = 10_000
 /** Wrangler's flag for how Durable Objects take a deployment's code. Only the
  * steps that go live (`deploy`, `versions deploy`) take it. */
 export let UPDATE_MODE = '--durable-objects-code-update-mode'
+
+let kept = (args: string[], ...flags: string[]) =>
+  args.flatMap((a, i) =>
+    flags.includes(a)
+      ? [a, args[i + 1]]
+      : flags.some((f) => a.startsWith(`${f}=`))
+      ? [a]
+      : []
+  )
 
 /// environment(['deploy']) -> 'production'
 /// environment(['deploy', '--env', 'staging']) -> 'staging'
@@ -1356,14 +1381,6 @@ let MIGRATING = /pending Durable Object migration/
  * its triggers (crons, queue consumers, routes). */
 export let staged = (args: string[]) => {
   let at = args.indexOf(command(args)!)
-  let kept = (...flags: string[]) =>
-    args.flatMap((a, i) =>
-      flags.includes(a)
-        ? [a, args[i + 1]]
-        : flags.some((f) => a.startsWith(`${f}=`))
-        ? [a]
-        : []
-    )
   return {
     upload: without(UPDATE_MODE, [
       ...args.slice(0, at),
@@ -1376,9 +1393,13 @@ export let staged = (args: string[]) => {
       'deploy',
       `${version}@100%`,
       '--yes',
-      ...kept('--env', '-e', '-c', '--config', '--message', UPDATE_MODE),
+      ...kept(args, '--env', '-e', '-c', '--config', '--message', UPDATE_MODE),
     ],
-    triggers: ['triggers', 'deploy', ...kept('--env', '-e', '-c', '--config')],
+    triggers: [
+      'triggers',
+      'deploy',
+      ...kept(args, '--env', '-e', '-c', '--config'),
+    ],
   }
 }
 
@@ -1662,7 +1683,14 @@ if (import.meta.main) {
           upload.start(true)
           return upload.work
         },
-        async () => await kernelStep(argv, await bundle),
+        async () =>
+          await kernelStep(
+            argv,
+            await bundle,
+            cloudflare,
+            dir,
+            (serving) => pendingFixes((...args) => git(dir, ...args), serving),
+          ),
       ),
     () => made.all,
   )

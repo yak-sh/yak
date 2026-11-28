@@ -40,6 +40,7 @@ import {
   uploadSibling,
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
+import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { ASSETS } from './assets.ts'
 
 let apiFailure =
@@ -1115,10 +1116,11 @@ for (
 let kernelDeploy = (
   commit: string,
   serving?: string,
-  { executor, flags = [], graph }: {
+  { executor, flags = [], graph, fixes }: {
     executor?: string
     flags?: readonly string[]
     graph?: string
+    fixes?: Parameters<typeof kernelStep>[4]
   } = {},
 ) => {
   let argv = ['deploy', ...flags, '--message', commit]
@@ -1139,6 +1141,7 @@ let kernelDeploy = (
     { args, output: join(built, 'out'), executor, graph },
     read,
     built,
+    fixes,
   )
 }
 let uploaded = await kernelDeploy('a')
@@ -1198,6 +1201,31 @@ test('a changed graph read interface updates objects immediately at promotion', 
     graph,
   })
   assert(!ordinary.includes(UPDATE_MODE))
+})
+
+test('a platform fix in the pending range updates objects at promotion even when its own build was skipped', async () => {
+  let serving = 'a'.repeat(40)
+  let fixes = (base?: string) =>
+    pendingFixes((command, flag, range) =>
+      Promise.resolve({
+        code: 0,
+        out: command == 'log' && flag.includes('Fixes-Platform-Bug') &&
+            range == `${serving}..HEAD`
+          ? 'T-4355'
+          : '',
+      }), base)
+  let args = await kernelDeploy('newer commit', `${serving} older`, { fixes })
+  let steps = staged(args)
+  assert(!steps.upload.includes(UPDATE_MODE))
+  assertEquals(steps.promote('v2').slice(-2), [UPDATE_MODE, 'immediate'])
+})
+
+test('a platform fix also updates objects when promotion reuses the serving upload', async () => {
+  let args = await kernelDeploy('fix', made, {
+    fixes: () => Promise.resolve(['T-4355']),
+  })
+  assertEquals(args.slice(0, 3), ['versions', 'deploy', 'v1@100%'])
+  assertEquals(args.slice(-2), [UPDATE_MODE, 'immediate'])
 })
 
 test('a changed module, asset, config, flag or executor uploads; a source map or metafile does not', async () => {
@@ -1337,7 +1365,7 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
   assertEquals(await deploy('Uploaded yak'), [1])
 })
 
-test('a deploy updates Durable Objects immediately only while production fails its probe', async () => {
+test('a failed production probe requests immediate updates', async () => {
   let mode = async (
     answer: (signal: AbortSignal) => Promise<Response>,
     args = ['deploy'],
