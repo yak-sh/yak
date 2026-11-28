@@ -255,15 +255,17 @@ test('a copy past the engine’s parameters is written as literals', () => {
 })
 
 test('a table’s index hint is left off a relation written out', () => {
-  let r = limited(select({
-    with: [seen],
-    cols: [col('id')],
-    from: raw('"seen" as "s" not indexed'),
-  }))
-  equal(
-    r.sql,
-    'select "id" from (select "id" from "item" where "k" = ?) as "s"',
-  )
+  for (let hint of ['not indexed', 'indexed by "item_k"']) {
+    let r = limited(select({
+      with: [seen],
+      cols: [col('id')],
+      from: raw(`"seen" as "s" ${hint}`),
+    }))
+    equal(
+      r.sql,
+      'select "id" from (select "id" from "item" where "k" = ?) as "s"',
+    )
+  }
 })
 
 test('a relation that names its columns, or leaves the planner to choose, stays in the with', () => {

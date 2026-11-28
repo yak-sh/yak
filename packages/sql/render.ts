@@ -1266,7 +1266,7 @@ let unfolded = (
 }
 
 // One naming of a relation as a source: its name's place, whether the source
-// is given another name there, and the place of a `not indexed` after it.
+// is given another name there, and the place of an index hint after it.
 type Use = { at: number; end: number; alias: boolean; hint?: number[] }
 
 // Where the statement names `d` as a source before piece `until`, each with
@@ -1293,15 +1293,21 @@ let named = (
     if (source && after?.kind != 'open') {
       let alias = after?.kind == 'name' ||
         after?.kind == 'word' && after.text == 'as'
-      // `not indexed` is said of a table, and a subquery has no index.
+      // `not indexed` and `indexed by` are said of a table, and a subquery
+      // has no index.
       let hint = k + (!alias ? 1 : after.kind == 'name' ? 2 : 3)
-      let unindexed = t[hint]?.kind == 'word' && t[hint].text == 'not' &&
-        t[hint + 1]?.kind == 'word' && t[hint + 1].text == 'indexed'
+      let word = (i: number, text: string) =>
+        t[i]?.kind == 'word' && t[i].text == text
+      let last = word(hint, 'not') && word(hint + 1, 'indexed')
+        ? hint + 1
+        : word(hint, 'indexed') && word(hint + 1, 'by')
+        ? hint + 2
+        : undefined
       uses.push({
         at: p.at,
         end: p.end,
         alias,
-        ...unindexed ? { hint: [t[hint - 1].end, t[hint + 1].end] } : {},
+        ...last != null ? { hint: [t[hint - 1].end, t[last].end] } : {},
       })
       continue
     }
