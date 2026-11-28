@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { address, decode, encode } from './store.ts'
-import { fileBlobs } from './file.ts'
+import { address, decode, encode } from '@yaks/blob/store'
+import { fileBlobs } from './blobs.ts'
 
 test('the file backend stores one file per address', async () => {
   let dir = await Deno.makeTempDir()

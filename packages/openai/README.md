@@ -279,7 +279,7 @@ Image generation is opt-in. Supply an external binary store through the existing
 
 ```ts
 import { artifactStore } from '@yaks/blob/identify'
-import { fileBlobs } from '@yaks/blob/file'
+import { fileBlobs } from '@yaks/file/blobs'
 import { responses } from '@yaks/openai'
 
 const apiKey = Deno.env.get('OPENAI_API_KEY')!

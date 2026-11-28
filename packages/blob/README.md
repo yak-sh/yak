@@ -105,7 +105,6 @@ host records that, and refuses the store to a config without @yaks/blob
 | `@yaks/blob/graph`      | `plugins(host)`: the graph plugin over the host's blob store, and `required`: a store it wrote requires it                                                                     |
 | `@yaks/blob/routes`     | `routes(host, options)` and route settings                                                                                                                                     |
 | `@yaks/blob/identify`   | `contentType`, `artifactStore`: host byte detection and artifact storage                                                                                                       |
-| `@yaks/blob/file`       | `fileBlobs(dir)`, `artifactsAt`: the filesystem store, which only a runtime with files loads                                                                                   |
 | `@yaks/blob/backend`    | `Backend`, `backend`: a configured artifact backend, its directory store given by the host                                                                                     |
 | `@yaks/blob/store`      | `Blobs`, `memoryBlobs()`, `address`: the store shape and the memory store, without the rest of the package                                                                     |
 | `@yaks/blob/serve`      | the HTTP responses above, `matches` among them, without the rest of the package                                                                                                |
@@ -211,7 +210,7 @@ table and columns holding body text. It can rename `table`, `key` and `value`,
 whose defaults are `blob_text`, `sha` and `value`. Existing tables must have the
 matching shape.
 
-`fileBlobs` comes from `@yaks/blob/file`, which imports `@yaks/file/io`, so a
+`fileBlobs` comes from `@yaks/file/blobs`, beside the filesystem boundary, so a
 Worker or a browser tab never loads it. It creates the directory on the first
 write, and reads return `undefined` on filesystem errors. Pass only validated
 SHA-256 addresses to this low-level adapter: it joins the supplied key directly
@@ -562,7 +561,7 @@ type. Text with valid UTF-8 keeps a valid declared type; unknown bytes use
 import { equal } from '@yaks/testing'
 import { artifactBytes } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { fileBlobs } from '@yaks/blob/file'
+import { fileBlobs } from '@yaks/file/blobs'
 
 let dir = await Deno.makeTempDir()
 try {
@@ -798,14 +797,14 @@ properties remain in the SQLite text table. The routes keep bytes in the host's
 artifact store (`host.artifacts`), else its blob store (`host.blobs`), and mount
 no door when it has neither; they never open a database connection, and they
 never build a store from configuration, so a host without files, a Worker, never
-loads `@yaks/blob/file`. A host builds the configured store with
+loads `@yaks/file/blobs`. A host builds the configured store with
 `@yaks/blob/backend`:
 
 - `{ "via": "sqlite" }`: the host's blob store (`host.blobs`). A host using
   `sqliteBlobs(statements)` lends the text table, which rejects invalid UTF-8
   uploads.
 - `{ "via": "file", "dir": "..." }`: a directory for binary or text uploads,
-  made by the host's `files` (a box gives `@yaks/blob/file` `fileBlobs`).
+  made by the host's `files` (a box gives `@yaks/file/blobs` `fileBlobs`).
 - `{ via: 'object', bucket, prefix? }`: an object-store binding supplied in
   code, not serializable JSON configuration.
 

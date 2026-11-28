@@ -59,7 +59,7 @@
  * - **One byte-store interface.** {@link Blobs} is `has`, `get` and `put` over
  *   `Uint8Array`, keyed by {@link address}. Three implementations ship with the
  *   package: {@link sqliteBlobs} (a table beside your rows — synchronous, and
- *   the only one SQL can read through), `fileBlobs` (a directory, from `@yaks/blob/file`), and
+ *   the only one SQL can read through), `fileBlobs` (a directory, from `@yaks/file/blobs`), and
  *   {@link objectBlobs} (an S3-shaped bucket, R2 included).
  * - **Two read paths.** Over SQL, {@link blobRead} resolves the address in the
  *   statement itself; over any other store, {@link hydrate} resolves the
@@ -71,7 +71,7 @@
  * The core — the keyword, the plugin, the interface, and the SQLite store —
  * imports no platform API, so the same code runs on a server, in a worker, and
  * in a browser tab. `fileBlobs` is the one store that needs a filesystem, so it
- * is its own entry, `@yaks/blob/file`, which those runtimes never load.
+ * lives in @yaks/file (`@yaks/file/blobs`), which those runtimes never load.
  *
  * @module
  */

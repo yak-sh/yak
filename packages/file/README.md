@@ -57,6 +57,11 @@ addressed `local://` (written the first time a graph asks), and
 the graph once per graph; a volume written later is seen by processes started
 after it.
 
+`@yaks/file/blobs` is @yaks/blob's store over a directory: `fileBlobs(dir)`
+keeps the bytes stored under each address in `<dir>/<sha>`, and
+`artifactsAt(path)` is the one beside a file-backed graph. It lives here, by the
+filesystem, so @yaks/blob itself loads none.
+
 ## What fills a disk
 
 A host that lists `@yaks/file` among its plugins runs its duty

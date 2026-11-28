@@ -8,7 +8,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Item } from '@yaks/model'
 import { artifactBytes, memoryBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
-import { fileBlobs } from '@yaks/blob/file'
+import { fileBlobs } from '@yaks/file/blobs'
 import { harness } from './testing.ts'
 
 const png = Uint8Array.from(

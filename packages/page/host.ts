@@ -18,7 +18,7 @@ import { command as processCommand } from '@yaks/process/command'
 // their bytes or stay addresses.
 
 import type { Blobs } from '@yaks/blob'
-import { fileBlobs } from '@yaks/blob/file'
+import { fileBlobs } from '@yaks/file/blobs'
 import type { Archive } from './freeze.ts'
 
 /** The configuration `@yaks/page` reads. */

@@ -2,7 +2,7 @@
 // and readers. Text properties keep their separate SQL store.
 //
 // The stores a runtime may lack come from its host: a directory store is
-// `host.files` (@yaks/blob/file `fileBlobs`, given by a box), so a Worker or a
+// `host.files` (@yaks/file/blobs `fileBlobs`, given by a box), so a Worker or a
 // browser tab that loads this module never loads the filesystem.
 import { type Bucket, objectBlobs } from './object.ts'
 import type { Blobs } from './store.ts'

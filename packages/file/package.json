@@ -9,11 +9,13 @@
     "./occupancy": "./occupancy.ts",
     "./service": "./service.ts",
     "./views": "./views.ts",
-    "./io": "./io.ts"
+    "./io": "./io.ts",
+    "./blobs": "./blobs.ts"
   },
   "license": "Apache-2.0",
   "description": "Files as entities: a path read in a root (a repository's tree, or a volume a machine mounts), the lines of a file an entity sits at, and what fills each volume of a machine, day by day.",
   "dependencies": {
+    "@yaks/blob": "0.2.30",
     "@yaks/fp": "0.2.23",
     "@yaks/graph": "0.2.33",
     "@yaks/inspect": "0.2.30",

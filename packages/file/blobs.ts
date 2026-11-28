@@ -3,21 +3,22 @@
 // is the right one for large or binary content — nothing reads it but this
 // package, and a filesystem is very good at handing back a big file.
 //
-// It is its own entry (`@yaks/blob/file`), so a runtime without files, a
-// Worker or a browser tab, never loads the filesystem boundary.
+// It lives here, beside the filesystem boundary, as its own entry
+// (`@yaks/file/blobs`): @yaks/blob itself never loads a filesystem, so a
+// Worker or a browser tab using it never does.
 //
 // No part of the name comes from a caller: the file is named by the address,
 // which this package computes, so no path can escape the directory.
 
-import { mkdir, readFile, writeFile } from '@yaks/file/io'
-import { type Blobs, memoryBlobs } from './store.ts'
+import { type Blobs, memoryBlobs } from '@yaks/blob/store'
+import { mkdir, readFile, writeFile } from './io.ts'
 
 /**
  * A {@link Blobs} over a directory: `<dir>/<sha>` holds the bytes stored under
  * `sha`. The directory is created on the first write.
  *
  * ```ts
- * import { fileBlobs } from '@yaks/blob/file'
+ * import { fileBlobs } from '@yaks/file/blobs'
  * import { env } from '@yaks/process/env'
  *
  * let store = fileBlobs(`${env.get('HOME')}/.blobs`)
