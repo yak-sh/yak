@@ -795,7 +795,9 @@ equal(
   true,
 )
 equal(
-  compile(parse('.book .distinct=book.price'), vocab).sql.includes('as value'),
+  compile(parse('.book .distinct=book.price'), vocab).sql.includes(
+    'as "value"',
+  ),
   true,
 )
 ```

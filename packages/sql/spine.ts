@@ -123,7 +123,7 @@ export let backedDialect = (
   return {
     ...base,
     spine: `${rows(spine)} as ${q(spine)}`,
-    membership: `${self} as eid`,
+    membership: `${self} as "eid"`,
     // A journal record is never deleted, and never tombstoned.
     live: () => ({ sql: '1', params: [] }),
     ownerKey: (b) => b == 'entity' ? owner : d.ownerKey(b),

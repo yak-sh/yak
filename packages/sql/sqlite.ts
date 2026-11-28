@@ -24,7 +24,7 @@ import { groupBy } from '@yaks/fp'
 import type { Prop, Scalar, Vocab } from '@yaks/vocab'
 import { binaryOperand, timeEdges, type Value } from '@yaks/query/core'
 import { bounded, type Frag, spelled } from './ast.ts'
-import { literal, nest, relationOf, tableOf } from './render.ts'
+import { literal, nest, q, relationOf, tableOf } from './render.ts'
 
 // The type a value is coerced to before comparison — the vocabulary's property
 // category flattened to the one name the lowerings switch on.
@@ -189,12 +189,10 @@ export let indexName = (
     : plain
 }
 
-let q = (name: string) => `"${name}"`
-
 let table = (comp: string): string => q(comp)
 
 let ownerKey = (base: string): string =>
-  base == 'entity' ? '"entity"."id"' : `"${base}"."entity"`
+  base == 'entity' ? '"entity"."id"' : `${q(base)}."entity"`
 
 // A column read, quoted. The `eid` of a component is its integer owner column;
 // a reference column holds an integer id, projected to the referent's eid
@@ -202,16 +200,16 @@ let ownerKey = (base: string): string =>
 // compares eids with eids.
 let col = (comp: string, prop: string, v: Vocab): string | null => {
   if (comp == 'entity' && v.prop(comp, prop)?.category != 'ref') {
-    return `"entity"."${prop}"`
+    return `"entity".${q(prop)}`
   }
-  if (prop == 'eid') return `"${comp}"."entity"`
+  if (prop == 'eid') return `${q(comp)}."entity"`
   let c = v.prop(comp, prop)
   if (!c) return null
   return c.category == 'ref'
-    ? `(select __re.eid from entity __re where __re.id = "${comp}"."${
-      field(prop)
-    }")`
-    : `"${comp}"."${field(prop)}"`
+    ? `(select "__re"."eid" from "entity" as "__re" where "__re"."id" = ${
+      q(comp)
+    }.${q(field(prop))})`
+    : `${q(comp)}.${q(field(prop))}`
 }
 
 // Keep generated SQL bounded. Large lists still take one bind, and NUL
@@ -241,18 +239,18 @@ export let refEqAt = (
 (c, eids, negate) => {
   let values = eids.length == 1 || stable ? undefined : referenceValues(eids)
   let hit = eids.length == 1
-    ? { sql: `${c} = (select id from ${from} where eid = ?)`, params: eids }
+    ? { sql: `${c} = (select "id" from ${from} where "eid" = ?)`, params: eids }
     : values
     ? {
-      sql: `${c} in (select "__key".id from (values ${values}) as "__ids" ` +
-        `cross join ${from} as "__key" where "__key".eid = "__ids".column1)`,
+      sql: `${c} in (select "__key"."id" from (values ${values}) as "__ids" ` +
+        `cross join ${from} as "__key" where "__key"."eid" = "__ids"."column1")`,
       params: [],
     }
     : {
       // Resolve a finite eid set from its values, never from stale estimates
       // of the identity table (which can predate retained transcript growth).
-      sql: `${c} in (select "__key".id from json_each(?) as "__ids" ` +
-        `cross join ${from} as "__key" where "__key".eid = "__ids".value)`,
+      sql: `${c} in (select "__key"."id" from "json_each"(?) as "__ids" ` +
+        `cross join ${from} as "__key" where "__key"."eid" = "__ids"."value")`,
       params: [JSON.stringify(eids)],
     }
   return negate
@@ -300,7 +298,7 @@ let among = (c: string, vals: (string | number)[]): Frag =>
 // `coalesce`) reads the list's first entry again for every row it tests.
 let listed = (c: string, vals: (string | number)[]): Frag =>
   vals.length == 1 ? { sql: `${c} = ?`, params: vals } : {
-    sql: `${c} in (select value from json_each(?))`,
+    sql: `${c} in (select "value" from "json_each"(?))`,
     params: [JSON.stringify(vals)],
   }
 
@@ -477,7 +475,7 @@ export let sqlite: Dialect = {
   among,
   name: 'sqlite',
   spine: '"entity"',
-  membership: '"entity"."eid" as eid',
+  membership: '"entity"."eid" as "eid"',
   live: (owner = '"entity"."id"') => {
     let alias = 't'
     // The owner may come from a component named like our local alias.
@@ -485,22 +483,22 @@ export let sqlite: Dialect = {
     let tomb = q(alias)
     return {
       sql:
-        `not exists (select 1 from tombstone ${tomb} where ${tomb}."entity" = ${owner})`,
+        `not exists (select 1 from "tombstone" as ${tomb} where ${tomb}."entity" = ${owner})`,
       params: [],
     }
   },
   table,
   ownerKey,
-  joinOn: (comp, base) => `"${comp}"."entity" = ${ownerKey(base)}`,
+  joinOn: (comp, base) => `${q(comp)}."entity" = ${ownerKey(base)}`,
   col,
-  presence: (comp) => ({ sql: `"${comp}"."entity" is not null`, params: [] }),
+  presence: (comp) => ({ sql: `${q(comp)}."entity" is not null`, params: [] }),
   archetypeSource: (v, keyed) =>
-    keyed ? '"entity"' : `"entity" indexed by "${archetypeIndex(v)}"`,
+    keyed ? '"entity"' : `"entity" indexed by ${q(archetypeIndex(v))}`,
   archetypeIndex,
   archetype: (owner) =>
     owner == null
       ? '"entity"."archetype"'
-      : `(select "__a"."archetype" from entity "__a" where "__a".id = ${owner})`,
+      : `(select "__a"."archetype" from "entity" as "__a" where "__a"."id" = ${owner})`,
   eq,
   ne,
   cmp,

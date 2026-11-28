@@ -521,8 +521,8 @@ test('a spine value that is no operand list keeps the column road', () => {
 
 test('the membership statement excludes graves and answers one eid', () => {
   let { sql } = compile(parse('.task.priority>=1'), v)
-  assert(sql.startsWith('select "entity"."eid" as eid from '), sql)
-  assert(sql.includes('not exists (select 1 from tombstone'), sql)
+  assert(sql.startsWith('select "entity"."eid" as "eid" from '), sql)
+  assert(sql.includes('not exists (select 1 from "tombstone"'), sql)
 })
 
 test('.refs= seeks each column and cuts its terms to what a compound may carry', () => {
@@ -628,7 +628,7 @@ test('reference equality compares indexed keys, not projected eids', () => {
   let one = compile(parse('.note.about=target'), v)
   assert(
     one.sql.includes(
-      '"note"."about" = (select id from "entity" where eid = ?)',
+      '"note"."about" = (select "id" from "entity" where "eid" = ?)',
     ),
     one.sql,
   )
@@ -639,8 +639,8 @@ test('reference equality compares indexed keys, not projected eids', () => {
   let many = compile(parse(`.note.about=${targets}`), v)
   assert(
     many.sql.includes(
-      '"note"."about" in (select "__key".id from json_each(?) as "__ids" ' +
-        'cross join "entity" as "__key" where "__key".eid = "__ids".value)',
+      '"note"."about" in (select "__key"."id" from "json_each"(?) as "__ids" ' +
+        'cross join "entity" as "__key" where "__key"."eid" = "__ids"."value")',
     ),
     many.sql,
   )

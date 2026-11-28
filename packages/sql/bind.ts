@@ -663,8 +663,7 @@ let site = (ctx: Ctx, owner = ctx.owner ?? ctx.d.ownerKey('entity')): Site => ({
     return raw(ctx.d.ownerKey(comp))
   },
   share: (q) => share(ctx, q),
-  from: (comp, as) =>
-    raw(`${source(ctx, comp)} as "${as.replaceAll('"', '""')}"`),
+  from: (comp, as) => raw(`${source(ctx, comp)} as ${q(as)}`),
 })
 
 // The first `prefix` and a number that names nothing the texts, the
@@ -1219,7 +1218,7 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
 // alias of its own, because `as "__p1"` follows it. Read from its stored
 // relation, that relation lists only the columns in `reads`, where given.
 let source = (ctx: Ctx, comp: string, reads?: string[]) => {
-  let text = ctx.d.source?.(comp) ?? `"${comp}"`
+  let text = ctx.d.source?.(comp) ?? q(comp)
   return reads && text == relationOf(ctx.v, comp)
     ? relationOf(ctx.v, comp, '', '', (c) => reads.includes(c))
     : text
@@ -1230,7 +1229,7 @@ let source = (ctx: Ctx, comp: string, reads?: string[]) => {
 // uses, @yaks/sqlite's `prefixed`) reach the same column under the name it gave
 // it.
 let refKey = (ctx: Ctx, comp: string, prop: string): string =>
-  ctx.d.refCol?.(comp, prop) ?? `"${comp}"."${prop}"`
+  ctx.d.refCol?.(comp, prop) ?? `${q(comp)}.${q(prop)}`
 let isRef = (v: Vocab, comp: string, prop: string) =>
   v.prop(comp, prop)?.category == 'ref'
 
@@ -1286,7 +1285,9 @@ let chain = (ctx: Ctx, hops: Hop[], start: string): string => {
   for (let i = 1; i < hops.length - 1; i++) {
     let h = hops[i]
     target =
-      `(select "__p${i}"."${h.prop}" from ${source(ctx, h.comp)} as "__p${i}"` +
+      `(select "__p${i}".${q(h.prop)} from ${
+        source(ctx, h.comp)
+      } as "__p${i}"` +
       ` where "__p${i}"."entity" = ${target})`
   }
   return target
@@ -1312,7 +1313,7 @@ let backThrough = (ctx: Ctx, hops: Hop[], set: Query): Query =>
       cols: [as(col('entity', alias), 'id')],
       from: index
         ? { t: 'table', name: comp, as: alias, indexed: index }
-        : raw(`${table} as "${alias}"`),
+        : raw(`${table} as ${q(alias)}`),
       where: among(col(field(prop), alias), targets),
     })
   }, set)
@@ -1405,7 +1406,7 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
   let rows = (i: number, where: Cond): Query =>
     select({
       cols: [col(hops[i].comp == 'entity' ? 'id' : 'entity', at(i))],
-      from: raw(`${source(ctx, hops[i].comp)} as "${at(i)}"`),
+      from: raw(`${source(ctx, hops[i].comp)} as ${q(at(i))}`),
       where,
     })
   let n = hops.length - 1, leaf = hops[n]
@@ -1535,13 +1536,15 @@ let leafRead = (ctx: Ctx, leaf: Hop, target: string): Read => {
     return {
       expr: `(select "__pr"."eid" from ${source(ctx, 'entity')} as "__pl"` +
         ` join ${source(ctx, 'entity')} "__pr"` +
-        ` on "__pr"."id" = "__pl"."${leaf.prop}" where "__pl"."id" = ${target})`,
+        ` on "__pr"."id" = "__pl".${
+          q(leaf.prop)
+        } where "__pl"."id" = ${target})`,
       tag: 'eid',
     }
   }
   if (leaf.comp == 'entity') {
     return {
-      expr: `(select "__pl"."${leaf.prop}" from ${
+      expr: `(select "__pl".${q(leaf.prop)} from ${
         source(ctx, 'entity')
       } as "__pl" where "__pl"."id" = ${target})`,
       tag: 'text',
@@ -1563,16 +1566,18 @@ let leafRead = (ctx: Ctx, leaf: Hop, target: string): Read => {
   if (def?.category == 'ref') {
     return {
       expr: `(select "__pr"."eid" from ${source(ctx, leaf.comp)} as "__pl"` +
-        ` join ${
-          source(ctx, 'entity')
-        } "__pr" on "__pr"."id" = "__pl"."${leaf.prop}"` +
+        ` join ${source(ctx, 'entity')} "__pr" on "__pr"."id" = "__pl".${
+          q(leaf.prop)
+        }` +
         ` where "__pl"."entity" = ${target})`,
       tag: 'eid',
     }
   }
   return {
     expr:
-      `(select "__pl"."${leaf.prop}" from ${source(ctx, leaf.comp)} as "__pl"` +
+      `(select "__pl".${q(leaf.prop)} from ${
+        source(ctx, leaf.comp)
+      } as "__pl"` +
       ` where "__pl"."entity" = ${target})`,
     tag: def ? tagOf(def) : 'text',
   }
@@ -1764,7 +1769,7 @@ let referrers = (
   let addressed = values.length == 1
     ? render(eq(col('eid'), val(values[0])), ctx.v)
     : renderStable(among(col('eid'), each(values)), ctx.v)
-  let ids = `(select id from ${
+  let ids = `(select "id" from ${
     ctx.d.unscoped?.('entity') ?? source(ctx, 'entity')
   } where ${addressed.sql})`
   let term = ([c, p]: [string, string]) =>
@@ -1966,7 +1971,7 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       indexedRelation(branch, [x], ctx.d.spine, {
         cols: ctx.d.admitted
           ? ['"entity".*']
-          : [`${ctx.d.ownerKey('entity')} as id`],
+          : [`${ctx.d.ownerKey('entity')} as "id"`],
         joins,
         where,
       }),
@@ -1996,7 +2001,7 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   }
   let test = cond({
     sql: `${ctx.d.ownerKey('entity')} in (${
-      ctx.d.admitted ? `select id from (${candidates.sql})` : candidates.sql
+      ctx.d.admitted ? `select "id" from (${candidates.sql})` : candidates.sql
     })`,
     params: candidates.params,
   })
@@ -2370,8 +2375,10 @@ let walk = (ctx: Ctx, c: Walk): Cond => {
   let to = refKey(ctx, root.comp, root.prop)
   hops.slice(1).forEach((h, i) => {
     let a = `__w${i + 1}`
-    from += ` join ${source(ctx, h.comp)} as "${a}" on "${a}"."entity" = ${to}`
-    to = `"${a}"."${h.prop}"`
+    from += ` join ${source(ctx, h.comp)} as ${q(a)} on ${
+      q(a)
+    }."entity" = ${to}`
+    to = `${q(a)}.${q(h.prop)}`
   })
   let step = `select ${ctx.d.ownerKey(root.comp)} as "from", ${to} as "to"` +
     ` from ${from}`
@@ -3069,7 +3076,7 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
         )
       }
       let start =
-        `(select "__forward"."${root.prop}" from ${
+        `(select "__forward".${q(root.prop)} from ${
           source(ctx, root.comp)
         } as "__forward"` +
         ` where "__forward"."entity" = ${ctx.d.ownerKey('entity')})`
@@ -3273,13 +3280,13 @@ let selectionScreen = (
       screening,
       correlated: true,
     }),
-    cols: [raw(`${d.ownerKey('entity')} as id`)],
+    cols: [raw(`${d.ownerKey('entity')} as "id"`)],
     order: [],
   }
   return {
     ...render({
       ...admits,
-      cols: [raw(`${d.ownerKey('entity')} as id`)],
+      cols: [raw(`${d.ownerKey('entity')} as "id"`)],
       order: [],
     }, vocab),
     keyed,
@@ -3290,7 +3297,7 @@ let selectionScreen = (
           ...bound({ ...query, clauses: indexed }, vocab, frozen, d, [], {
             screening,
           }),
-          cols: [raw(`${d.ownerKey('entity')} as id`)],
+          cols: [raw(`${d.ownerKey('entity')} as "id"`)],
           order: [],
         }, vocab)
       : undefined,
@@ -3469,15 +3476,15 @@ let resolveField = (
     let start = hops.length == 1
       ? owner!
       : owner != null
-      ? `(select "__pa"."${root.prop}" from ${source(ctx, root.comp)}` +
+      ? `(select "__pa".${q(root.prop)} from ${source(ctx, root.comp)}` +
         ` as "__pa" where "__pa"."entity" = ${owner})`
       : (ctx.tables.add(root.comp), refKey(ctx, root.comp, root.prop))
     let target = chain(ctx, hops, start)
     read = leafRead(ctx, leaf, target)
     if (keyed(ctx, leaf)) {
       let id = leaf.comp == 'entity' ? 'id' : 'entity'
-      key = `(select "__pk"."${leaf.prop}" from ${source(ctx, leaf.comp)}` +
-        ` as "__pk" where "__pk"."${id}" = ${target})`
+      key = `(select "__pk".${q(leaf.prop)} from ${source(ctx, leaf.comp)}` +
+        ` as "__pk" where "__pk".${q(id)} = ${target})`
     }
   }
   if (!read) throw new Unsupported('a computed property here', pathStr)
@@ -3819,16 +3826,16 @@ let indexedRelation = (
       // it keeps, plus one per archetype, where `archetype in (…)` reads every
       // owner of all of them to sort.
       from: ordered && page != null && ctx.candidates.arms
-        ? (({ sql, params }) => raw(`(${sql}) as "${alias}"`, params))(
+        ? (({ sql, params }) => raw(`(${sql}) as ${q(alias)}`, params))(
           merged(ctx.candidates.arms, ordered),
         )
         : raw(
           `(${ctx.candidates.sql}${
             ordered ? ` order by "entity"."id" ${ordered} limit -1` : ''
-          }) as "${alias}"`,
+          }) as ${q(alias)}`,
           ctx.candidates.params,
         ),
-      order: ordered ? [raw(`"${alias}"."id" ${ordered}`)] : s.order,
+      order: ordered ? [raw(`${q(alias)}."id" ${ordered}`)] : s.order,
       joins: [
         ...ctx.candidates.whole ? [] : [{
           how: 'cross',
@@ -3866,7 +3873,7 @@ let indexedRelation = (
   let indexed: Select = {
     ...s,
     from: gated
-      ? raw(`(${gated.sql}) as "${root.comp}"`, gated.params)
+      ? raw(`(${gated.sql}) as ${q(root.comp)}`, gated.params)
       : raw(src),
     // The presence filter was elided when its table was the planned spine.
     // An indexed predicate can replace that spine; keep requiring its rows. A
@@ -4283,7 +4290,7 @@ export let prepared = (
         let alive = live(owner)
         let at = owner ?? '"entity"."id"'
         let none = kept.map((t, i) =>
-          `not exists (select 1 from "${t}" "@kept${i}" ` +
+          `not exists (select 1 from ${q(t)} "@kept${i}" ` +
           `where "@kept${i}"."entity" = ${at})`
         )
         return { ...alive, sql: [`(${alive.sql})`, ...none].join(' and ') }
@@ -4544,7 +4551,7 @@ let limited = (ast: And, ctx: Ctx): Frag | undefined => {
     let q = lower({ kind: 'and', clauses: [...cs, limit] }, branch, [])
     let arm = render({
       ...q,
-      cols: [raw(`${ctx.d.ownerKey('entity')} as id`)],
+      cols: [raw(`${ctx.d.ownerKey('entity')} as "id"`)],
     }, ctx.v)
     let held: Param[] = [...marks.values()]
     return held
@@ -4628,7 +4635,7 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     }, [])
     let arm = render({
       ...q,
-      cols: [raw(`${ctx.d.ownerKey('entity')} as id`)],
+      cols: [raw(`${ctx.d.ownerKey('entity')} as "id"`)],
     }, ctx.v)
     return select({
       from: from(raw(arm.sql, arm.params, arm.table, arm.origin)),
@@ -4797,7 +4804,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     )
     let newest = render({
       ...few,
-      cols: [raw(`${ctx.d.ownerKey('entity')} as id`)],
+      cols: [raw(`${ctx.d.ownerKey('entity')} as "id"`)],
     }, ctx.v)
     return sparse(ahead(
       ctx,
@@ -5002,7 +5009,7 @@ let arm = (
   }, [])
   let read = render({
     ...q,
-    cols: [raw(`${ctx.d.ownerKey('entity')} as id`)],
+    cols: [raw(`${ctx.d.ownerKey('entity')} as "id"`)],
     limit: typeof n == 'number'
       ? val(n)
       : { t: 'case', arms: [[n, val(0)]], else: val(limit) },
@@ -5176,7 +5183,7 @@ let lower = (
     readsStored(stored, ctx.v, counted.comp)
   ) {
     return rel(ctx.d.table(counted.comp), {
-      cols: [`'' as value`, as(count(), 'n')],
+      cols: [`'' as "value"`, as(count(), 'n')],
       joins: [],
       where: cond(ctx.d.live(ctx.d.ownerKey(counted.comp))),
     })
@@ -5233,7 +5240,7 @@ let lower = (
   // key so that every aggregate comes back in the same value-and-count shape.
   if (counting) {
     return finished(relation(ctx.d.spine, {
-      cols: [`'' as value`, as(count(), 'n')],
+      cols: [`'' as "value"`, as(count(), 'n')],
       joins: joinsOf(ctx),
       where,
     }))
@@ -5261,7 +5268,7 @@ let lower = (
       ? `${expr} is not null`
       : `${expr} is not null and ${value} != ''`
     return finished(relation(ctx.d.spine, {
-      cols: [`${value} as value`, ...tally ? [as(count(), 'n')] : []],
+      cols: [`${value} as "value"`, ...tally ? [as(count(), 'n')] : []],
       joins: joinsOf(ctx),
       where: and(cond({ sql: held, params: [] }), where),
       group: key ?? value,
@@ -5362,10 +5369,11 @@ let lower = (
   let paged = joinsOf(ctx)
   // Then the projected columns, if `.fields` asked for any.
   let fields = find<Fields>(cs, 'fields')
-  let cols = [ctx.d.membership]
+  let cols: (string | Cond)[] = [ctx.d.membership]
   for (let f of fields?.fields ?? []) {
-    let { expr, tag } = resolveField(ctx, f.path.join('.'), undefined, true)
-    cols.push(`${ctx.d.project(expr, tag)} as "${f.path.join('.')}"`)
+    let path = f.path.join('.')
+    let { expr, tag } = resolveField(ctx, path, undefined, true)
+    cols.push(as(raw(ctx.d.project(expr, tag)), path))
   }
   // A numbered component page need not sort that component's whole history.
   // Try a bounded prefix in the exact requested order. Only when it holds a
@@ -5465,7 +5473,7 @@ let lower = (
       where: TRUE,
       order: [...new Set(ordered)],
     })
-    let matching = rel(`"${prefix}" as "entity"`, {
+    let matching = rel(`${q(prefix)} as "entity"`, {
       cols: [owner + ' as "id"'],
       joins: paged,
       // Presence was elided when its component became the planned spine.
@@ -5473,7 +5481,7 @@ let lower = (
       where: and(windowed, probed(ctx, ctx.present)),
       order: ordered,
     })
-    let full = raw(`exists (select 1 from "${hits}" limit 1 offset ?)`, [
+    let full = raw(`exists (select 1 from ${q(hits)} limit 1 offset ?)`, [
       limit.n - 1,
     ])
     let fallback = relation(ctx.d.spine, {
@@ -5489,7 +5497,7 @@ let lower = (
       t: 'compound',
       op: 'union all',
       parts: [
-        select({ cols: [raw('"id"')], from: raw(`"${hits}"`), where: full }),
+        select({ cols: [raw('"id"')], from: raw(`${q(hits)}`), where: full }),
         select({
           cols: [raw('"id"')],
           from: raw(`(${slow.sql})`, slow.params),
@@ -5596,11 +5604,11 @@ let lower = (
   if (limit && held) {
     let list = fresh(ctx, [held.sql], '__backlinks_')
     let many = raw(
-      `exists (select 1 from "${list}" limit 1 offset ${MANY})`,
+      `exists (select 1 from ${q(list)} limit 1 offset ${MANY})`,
     )
     let listed = (walk: boolean) =>
       cond({
-        sql: `${walk ? '+' : ''}${owner} in (select * from "${list}")`,
+        sql: `${walk ? '+' : ''}${owner} in (select * from ${q(list)})`,
         params: [],
       })
     // The walk reads the store's own entity rows where a scoped spine lets
@@ -6004,7 +6012,7 @@ let ghostly = (
   let held = history.held!, about = history.about!
   let rel = (comp: string): string => {
     if (comp == 'entity' || computed(vocab, comp)) {
-      return d.source?.(comp) ?? `"${comp}"`
+      return d.source?.(comp) ?? q(comp)
     }
     let props = vocab.props(comp).flatMap((name) => {
       let p = vocab.prop(comp, name)
@@ -6042,7 +6050,7 @@ let ghostly = (
     },
     source: rel,
     table: (comp) =>
-      comp == 'entity' ? d.table(comp) : `${rel(comp)} "${comp}"`,
+      comp == 'entity' ? d.table(comp) : `${rel(comp)} ${q(comp)}`,
   }
 }
 
@@ -6577,7 +6585,6 @@ let visible = (
   // the statement is lowered: a caller that keeps the statement (./kept.ts)
   // never writes them again.
   let ctes = new Map<string, () => Cte>()
-  let quoted = (name: string) => `"${name.replaceAll('"', '""')}"`
   let aspects = Object.entries(visibility.components ?? {})
   let masked = !!vocab.prop('entity', 'archetype') && aspects.length > 0
   // The deleted as they last were (`ghostly`), where a backing keeps history.
@@ -6598,7 +6605,7 @@ let visible = (
       !scope && !(comp != 'entity' && visibility.entity) &&
       !(comp == 'entity' && masked)
     ) {
-      return base.source?.(comp) ?? quoted(comp)
+      return base.source?.(comp) ?? q(comp)
     }
     let name = `__visible_${comp}`
     if (!ctes.has(name)) {
@@ -6606,7 +6613,7 @@ let visible = (
       let cte: Cte | undefined
       ctes.set(name, () => cte ??= admits(comp, name, scope))
     }
-    return quoted(name)
+    return q(name)
   }
   // The rows of `comp` the visibility admits, as the relation named `name`,
   // the deleted among them where `graves` asks.
@@ -6678,7 +6685,7 @@ let visible = (
         and(
           exists(select({
             cols: [val(1)],
-            from: raw(`${base.source?.(name) ?? quoted(name)} as "__aspect"`),
+            from: raw(`${base.source?.(name) ?? q(name)} as "__aspect"`),
             where: eq(raw('"__aspect"."entity"'), raw('"__visible"."id"')),
           })),
           not(permits(policy, raw('"__visible"."id"'))),
@@ -6688,7 +6695,7 @@ let visible = (
       // a lettered id reads `prefix` beside `num`.
       cols = [
         ...['id', 'eid', 'num', 'prefix'].map((p) =>
-          raw(`"__visible".${quoted(p)}`)
+          raw(`"__visible".${q(p)}`)
         ),
         raw('"__visible"."archetype" as "__stored_archetype"'),
         as(
@@ -6703,7 +6710,7 @@ let visible = (
       shared: true,
       q: select({
         cols,
-        from: raw(`${base.source?.(comp) ?? quoted(comp)} as "__visible"`),
+        from: raw(`${base.source?.(comp) ?? q(comp)} as "__visible"`),
         where: and(...where),
       }),
     }
@@ -6723,7 +6730,7 @@ let visible = (
         () => cte ??= admits('entity', name, visibility.entity, true),
       )
     }
-    return quoted(name)
+    return q(name)
   }
   let scoped: Dialect = {
     ...base,
@@ -6732,25 +6739,25 @@ let visible = (
     admitted: !masked ? base.spine : undefined,
     joined: (comp, cols) =>
       visibility.components?.[comp]
-        ? `${source(comp)} as ${quoted(comp)}`
+        ? `${source(comp)} as ${q(comp)}`
         : base.table(comp, cols),
     source,
-    unscoped: (comp) => base.source?.(comp) ?? quoted(comp),
+    unscoped: (comp) => base.source?.(comp) ?? q(comp),
     scoped: true,
     // The scoped entity relation already excludes graves, including every
     // referenced target. Its outer selector need not probe them again.
     live: visibility.entity ? () => ({ sql: '1', params: [] }) : base.live,
-    table: (comp) => `${source(comp)} as ${quoted(comp)}`,
+    table: (comp) => `${source(comp)} as ${q(comp)}`,
     // A driving component's owner joins the scoped entity spine, so its
     // whole-entity restriction is already enforced there. Other component
     // sources, and aspect-owned drivers, still read the scoped relation.
     indexed: (comp, index) =>
       visibility.components?.[comp]
-        ? `${source(comp)} as ${quoted(comp)}`
+        ? `${source(comp)} as ${q(comp)}`
         : base.indexed?.(comp, index) ?? base.table(comp),
     owned: (comp) =>
       visibility.components?.[comp]
-        ? `${source(comp)} as ${quoted(comp)}`
+        ? `${source(comp)} as ${q(comp)}`
         : base.owned?.(comp) ?? base.table(comp),
     // A shape names unmasked components only (the catalog declines the rest),
     // so the stored archetype answers it exactly. The candidates it seeks
@@ -6770,8 +6777,8 @@ let visible = (
     col: (comp, prop, v) =>
       v.prop(comp, prop)?.category == 'ref'
         ? `(select "__re"."eid" from ${named()} as "__re" where "__re"."id" = ${
-          quoted(comp)
-        }.${quoted(field(prop))})`
+          q(comp)
+        }.${q(field(prop))})`
         : base.col(comp, prop, v),
     refEq: (c, eids, negate) => refEqAt(named(), opts.stable)(c, eids, negate),
   }
@@ -6812,8 +6819,8 @@ let visible = (
       (name, alias, src) =>
         gated(src) ? src : !vocab.comp(name) ? table(name, alias) : raw(
           `${
-            owned.has(src) ? base.source?.(name) ?? quoted(name) : source(name)
-          } as ${quoted(alias ?? name)}`,
+            owned.has(src) ? base.source?.(name) ?? q(name) : source(name)
+          } as ${q(alias ?? name)}`,
         ),
     )
   }
@@ -6946,7 +6953,7 @@ let anchorWhere = (after: After): Frag =>
 let anchor = (ctx: Ctx, after: After, field = 'id'): Frag => {
   let where = anchorWhere(after)
   return {
-    sql: `(select "__cur"."${field}" from ${
+    sql: `(select "__cur".${q(field)} from ${
       source(ctx, 'entity')
     } as "__cur" where ${where.sql})`,
     params: where.params,

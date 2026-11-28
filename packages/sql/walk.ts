@@ -28,13 +28,13 @@ import { identity } from './ident.ts'
 // `42` any holding it — @yaks/id), so one syntax serves both.
 let seed = (target: string): Frag => {
   let id = identity('eid', target)
-  if (!id) return { sql: 'eid = ?', params: [target] }
+  if (!id) return { sql: '"eid" = ?', params: [target] }
   let arms = [
-    ...id.eids.map((eid): Frag => ({ sql: 'eid = ?', params: [eid] })),
+    ...id.eids.map((eid): Frag => ({ sql: '"eid" = ?', params: [eid] })),
     ...id.numbered.map(({ num, prefix }): Frag =>
       prefix
-        ? { sql: '(num = ? and prefix = ?)', params: [num, prefix] }
-        : { sql: 'num = ?', params: [num] }
+        ? { sql: '("num" = ? and "prefix" = ?)', params: [num, prefix] }
+        : { sql: '"num" = ?', params: [num] }
     ),
   ]
   return {
@@ -51,16 +51,16 @@ let reached = (c: Walk, step: Frag): Frag => {
   let s = seed(c.target)
   let bounded = c.depth != null
   return {
-    sql: `with recursive __walk(id${bounded ? ', depth' : ''}) as (` +
-      ` select id${bounded ? ', 0' : ''} from entity where ${s.sql}` +
-      ` union select d."${there}"${bounded ? ', __walk.depth + 1' : ''}` +
-      ` from (${step.sql}) d` +
-      ` join __walk on d."${here}" = __walk.id` +
-      (bounded ? ` where __walk.depth < ?` : '') +
-      `) select id from __walk where ` +
+    sql: `with recursive "__walk"("id"${bounded ? ', "depth"' : ''}) as (` +
+      ` select "id"${bounded ? ', 0' : ''} from "entity" where ${s.sql}` +
+      ` union select "d"."${there}"${bounded ? ', "__walk"."depth" + 1' : ''}` +
+      ` from (${step.sql}) as "d"` +
+      ` join "__walk" on "d"."${here}" = "__walk"."id"` +
+      (bounded ? ` where "__walk"."depth" < ?` : '') +
+      `) select "id" from "__walk" where ` +
       (bounded
-        ? `depth > 0`
-        : `id != (select id from entity where ${s.sql}) limit ${WALK_LIMIT}`),
+        ? `"depth" > 0`
+        : `"id" != (select "id" from "entity" where ${s.sql}) limit ${WALK_LIMIT}`),
     params: c.depth != null
       ? [...s.params, ...step.params, c.depth]
       : [...s.params, ...step.params, ...s.params],

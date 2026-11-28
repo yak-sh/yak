@@ -130,9 +130,10 @@ let prefixed = (
     ...sqlite,
     name: `sqlite:${pre}`,
     spine: `${from('entity')} ${q(pre + 'entity')}`,
-    membership: `${q(pre + 'entity')}."eid" as eid`,
+    membership: `${q(pre + 'entity')}."eid" as "eid"`,
     live: (owner = `${q(pre + 'entity')}."id"`) => ({
-      sql: `not exists (select 1 from tombstone ${q(pre + 'tomb')} where ` +
+      sql:
+        `not exists (select 1 from "tombstone" as ${q(pre + 'tomb')} where ` +
         `${q(pre + 'tomb')}."entity" = ${owner})`,
       params: [],
     }),

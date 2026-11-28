@@ -407,18 +407,26 @@ let list = (es: Expr[], c: Ctx): string => es.map((e) => expr(e, c)).join(', ')
 
 let names = (ns: string[]): string => ns.map(q).join(', ')
 
+// SQLite folds ASCII case when resolving an identifier.
+let nameKey = (name: string): string =>
+  name.replace(/[A-Z]/g, (c) => c.toLowerCase())
+
 let source: (s: Source, c: Ctx) => string = kept((s: Source, c: Ctx) => {
   if (s.t == 'raw') return expr(s, c)
   let as = s.as ? ` as ${q(s.as)}` : ''
   if (s.t == 'from') return `(${query(s.q, inner(c))})${as}`
   let schema = s.schema ? `${q(s.schema)}.` : ''
-  let indexed = s.indexed === false
+  let cte = !s.schema && !s.physical && c.ctes?.has(nameKey(s.name))
+  // Only a physical table can carry an index hint.
+  let indexed = cte || s.args
+    ? ''
+    : s.indexed === false
     ? ' not indexed'
     : s.indexed
     ? ` indexed by ${q(s.indexed)}`
     : ''
   if (
-    !s.args && !s.physical && (s.schema || !c.ctes?.has(s.name)) &&
+    !s.args && !s.physical && !cte &&
     renamed(c.v, s.name)
   ) {
     let as = s.as ?? s.name
@@ -575,8 +583,11 @@ let joins = (js: Join[] | undefined, c: Ctx): string =>
   ).join('')
 
 let within = (c: Ctx, ctes?: Cte[]): Ctx =>
-  c.v && ctes?.length
-    ? { ...c, ctes: new Set([...c.ctes ?? [], ...ctes.map((t) => t.name)]) }
+  ctes?.length
+    ? {
+      ...c,
+      ctes: new Set([...c.ctes ?? [], ...ctes.map((t) => nameKey(t.name))]),
+    }
     : c
 
 let withs = (ctes: Cte[] | undefined, c: Ctx): string =>

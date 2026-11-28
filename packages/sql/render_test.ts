@@ -1,5 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
+import { open } from '../sqlite/db.ts'
 import {
   and,
   as,
@@ -265,6 +266,46 @@ test('a table’s index hint is left off a relation written out', () => {
       r.sql,
       'select "id" from (select "id" from "item" where "k" = ?) as "s"',
     )
+  }
+})
+
+test('keyword names work on a table and on a CTE that shadows it', () => {
+  let db = open(':memory:')
+  try {
+    db.query({
+      t: 'create table',
+      name: 'group',
+      cols: [{ name: 'indexed', type: 'integer' }],
+    })
+    db.query({
+      t: 'create index',
+      name: 'order',
+      on: 'group',
+      cols: [col('indexed')],
+    })
+    db.query({
+      t: 'insert',
+      into: 'group',
+      cols: ['indexed'],
+      rows: [[val(3)]],
+    })
+    let q = select({
+      cols: [as(col('indexed', 'select'), 'where')],
+      from: table('group', 'select', 'order'),
+    })
+    equal(db.query(q), [{ where: 3 }])
+    let shadowed = {
+      ...q,
+      with: [{
+        name: 'group',
+        materialized: true,
+        q: select({ cols: [as(val(7), 'indexed')] }),
+      }],
+    }
+    equal(db.query(render(shadowed)), [{ where: 7 }])
+    equal(db.query(limited(shadowed)), [{ where: 7 }])
+  } finally {
+    db.close()
   }
 })
 
