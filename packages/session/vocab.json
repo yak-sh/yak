@@ -315,7 +315,7 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "a session’s lock on the entity it is stored on",
+      "description": "an exclusive claim on the entity it is stored on, held by a harness session or a shared app actor",
       "properties": {
         "session": {
           "$id": "urn:uuid:7b17c220-b6d9-4d24-80e8-36b122b62a21",
@@ -323,6 +323,24 @@
           "ref": "session",
           "death": "release",
           "description": "the session holding it — when that session’s entity dies the lock goes and the entity lives"
+        },
+        "by": {
+          "$id": "urn:uuid:aa935773-02d6-4bf4-96a1-db5a6d0cb5f6",
+          "type": "string",
+          "ref": "entity",
+          "death": "release",
+          "description": "the durable actor holding a shared app claim"
+        },
+        "until": {
+          "$id": "urn:uuid:37045a18-45c0-49a1-921a-47ebc8b1472a",
+          "type": "string",
+          "format": "date-time",
+          "description": "when a shared app claim becomes available again"
+        },
+        "token": {
+          "$id": "urn:uuid:4187688f-9499-47e9-ba79-2e232eab613e",
+          "type": "string",
+          "description": "a new identifier each time a shared app claim is taken or renewed"
         },
         "at": {
           "$id": "urn:uuid:ade50e9e-f2a6-46c1-b072-3246cf6fb23f",

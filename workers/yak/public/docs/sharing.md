@@ -36,7 +36,9 @@ names of people, organizations and places from those rows whenever a page or
 command needs them. Use the current app's store and relative URLs for its pages
 and API, so a copy works at its own address. Follow
 [Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
-for pages that use the store.
+for pages that use the store. For work shared by several people or agents, use
+the [shared work queue](./kits.md#shared-work-queue) and keep all collaboration
+state in the app’s graph so another actor can resume it.
 
 Keep interface text such as headings, labels and instructions editable in
 [`copy.json`](https://yaks.app/docs/copy.md). Write personal records, names and

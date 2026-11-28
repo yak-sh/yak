@@ -6,6 +6,105 @@
   },
   "title": "workflow",
   "$defs": {
+    "work_attempt": {
+      "$id": "urn:uuid:3127cd42-fba6-447b-b7e3-e70e37071cc1",
+      "component": true,
+      "type": "object",
+      "description": "one attempt on a task, including unsuccessful attempts; doc holds the report and created holds when and by whom it was recorded",
+      "properties": {
+        "task": {
+          "$id": "urn:uuid:8488552b-9d07-43d6-bbaa-f2c274efa718",
+          "type": "string",
+          "ref": "task",
+          "death": "cascade",
+          "description": "the task being worked on"
+        },
+        "scope": {
+          "$id": "urn:uuid:3eb9b0bd-ec8c-4ebf-b12d-78514d384cc7",
+          "type": "string",
+          "description": "where or what was checked, including its bounds"
+        },
+        "query": {
+          "$id": "urn:uuid:08ae4cf5-bf01-4683-aa55-1e5d4d55090b",
+          "type": "string",
+          "description": "the exact search, inputs or procedure that was tried"
+        },
+        "outcome": {
+          "$id": "urn:uuid:d26ab15a-12ee-4ccd-bb50-065106d7623d",
+          "type": "string",
+          "enum": [
+            "found",
+            "partial",
+            "negative",
+            "blocked"
+          ],
+          "description": "how the attempt turned out"
+        },
+        "source": {
+          "$id": "urn:uuid:ff0e77b4-d8bb-4208-ac3e-31fe8f8d8db1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the source consulted, when it has a row"
+        },
+        "next": {
+          "$id": "urn:uuid:8343f5f8-273d-4e0d-88fe-4a51a7f7be41",
+          "type": "string",
+          "description": "the next step suggested by this attempt"
+        }
+      },
+      "required": [
+        "task",
+        "scope",
+        "query",
+        "outcome"
+      ]
+    },
+    "work_evidence": {
+      "$id": "urn:uuid:dd527057-7511-482f-84aa-d4bd91c50dab",
+      "component": true,
+      "type": "object",
+      "description": "evidence for a task, with the finding in doc and a reference to the original",
+      "properties": {
+        "task": {
+          "$id": "urn:uuid:f3bd613b-fd9d-4569-8866-6ee940b407ce",
+          "type": "string",
+          "ref": "task",
+          "death": "cascade",
+          "description": "the task this evidence concerns"
+        },
+        "source": {
+          "$id": "urn:uuid:41ec5fe3-8910-4613-a09c-aea0ce96d7f1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the source entity for this evidence"
+        },
+        "locator": {
+          "$id": "urn:uuid:06bbc6a8-a882-49e6-b87b-7b132b2cf1c9",
+          "type": "string",
+          "description": "the place within the source, such as a page, row or section"
+        }
+      },
+      "required": [
+        "task",
+        "source"
+      ]
+    },
+    "work_question": {
+      "$id": "urn:uuid:9e89ff81-2f39-4d56-b000-1018f55ab55b",
+      "component": true,
+      "type": "object",
+      "description": "a question on a comment thread; completed marks that it has an answer",
+      "properties": {}
+    },
+    "work_handoff": {
+      "$id": "urn:uuid:6a1f6dc4-f60b-472c-a2f6-bb0f8dbf2302",
+      "component": true,
+      "type": "object",
+      "description": "a handoff note on a comment thread with the next action in its doc body",
+      "properties": {}
+    },
     "step": {
       "$id": "urn:uuid:367ef366-6170-408c-8495-24e9b6796faf",
       "component": true,

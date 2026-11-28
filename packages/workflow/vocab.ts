@@ -7,7 +7,7 @@ import doc from './vocab.json' with { type: 'json' }
 import manifest from './package.json' with { type: 'json' }
 
 /** `step`, `workflow`, `workflow_case`, `made` and `step_due`, and the effects that
- * run steps, in the form `loadVocab` accepts. */
+ * run steps and the shared queue’s history records, in the form `loadVocab` accepts. */
 export let workflowDoc: VocabDoc = doc as VocabDoc
 
 /** What this package is: its manifest's description, the one place it is

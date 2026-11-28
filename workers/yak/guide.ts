@@ -199,6 +199,13 @@ For each page that uses the store, call guide with page store and follow
     url(env, '/docs/store.md#live-data-and-collaboration')
   }).
 
+For an app where several people or agents work together, use the shared
+work queue from @yaks/workflow/queue. Keep all coordination state in the
+app's graph, including claims, attempts and their results, sources,
+questions and handoffs, so work can resume in another session. See ${
+    url(env, '/docs/store.md#shared-work-queues')
+  }.
+
 Use @yaks/client at ./api/client.js. Read with useRows(app, filter) on kit
 pages. Plain JavaScript pages use:
 

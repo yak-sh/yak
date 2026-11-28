@@ -37,7 +37,9 @@ the markdown an assistant reads.
 
 Follow
 [Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
-when building or changing a page that uses the store.
+when building or changing a page that uses the store. Use
+[Shared work queues](./docs/store.md#shared-work-queues) for apps where several
+people or agents work together.
 
 Every app gets `@yaks/client` at `./api/client.js`, bound to its own store. Read
 live data with `useRows` on kit pages or `subscribe` on plain JavaScript pages.

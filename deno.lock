@@ -6255,6 +6255,7 @@
             "npm:@yaks/tools@0.2.30",
             "npm:@yaks/tui@0.2.24",
             "npm:@yaks/ui@0.2.30",
+            "npm:@yaks/ux@0.2.23",
             "npm:@yaks/vocab@0.2.32",
             "npm:@yaks/wake@0.2.24",
             "npm:linkedom@~0.18.12",

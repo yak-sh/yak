@@ -16,6 +16,8 @@ deno add jsr:@yaks/workflow
 | Import                   | Exports                                                                                                                                                                                         |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/workflow`         | `workflows`, `handlers`, `rerun`, `bindingKey`, `steps`, `Step`, `DEPTH`, `CASE`, `DUE`, `RUN`, `FIRE`; `fill`, `writes`; `feeds`, `needs`; `flow`, `open`, `named`; `outdated`; the vocabulary |
+| `@yaks/workflow/queue`   | `WorkQueue`, the live queue and history built from the UI kits                                                                                                                                  |
+| `@yaks/workflow/work`    | Task history queries and patches for claims, attempts, evidence, questions and handoffs                                                                                                         |
 | `@yaks/workflow/vocab`   | `workflowDoc`, `docs`, `description`                                                                                                                                                            |
 | `@yaks/workflow/graph`   | `plugins()`: the step runner                                                                                                                                                                    |
 | `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                      |
@@ -124,3 +126,26 @@ call, and a task filed to someone says who.
 
 It replaces an app's Workflow tab on yaks.app (packages/platform/app-made.ts
 `runs`, drawn from @yaks/builders `workflow`) once app workflows are steps.
+
+## A shared work queue
+
+Attach a queue to an app using
+[WorkQueue](https://yaks.app/docs/kits.md#shared-work-queue). It uses the task,
+comment, claim and commit vocabulary. A live task can be claimed for an hour and
+renewed. The queue derives availability from the claim’s expiry and uses graph
+preconditions to protect a collaborator’s claim from stale actions.
+
+Keep the history as rows.
+`work_attempt{task, scope, query, outcome, source,
+next}` records what was
+tried, including a negative result. `work_evidence{task, source, locator}` links
+a finding to an original. `work_question{}` and `work_handoff{}` label comments
+with a question or the next action. A question carries `completed{by, at, via}`
+after a reply. `commit{target, repo, message}` keeps a landed change by SHA.
+
+A graph outside yaks.app can compose these words with the task and comment
+vocabulary and pick `claim` from `@yaks/session/vocab` and `commit` from
+`@yaks/git/vocab`. Use `tasksQuery` and `historyQuery(taskEid)` for reads or
+pass an app’s client to `WorkQueue`. Call `claimWork` with the task as read and
+apply its bundles in one write. Use a fresh token from `mint()` for take and
+renew. Workflow steps can read or create the same rows.

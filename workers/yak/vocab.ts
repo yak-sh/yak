@@ -23,6 +23,7 @@ import { keyKeywords } from '@yaks/key'
 import { memberKeywords } from '@yaks/member'
 import { idKeywords, prefixes } from '@yaks/id'
 import { fenceKeywords } from '@yaks/platform/fence'
+import { appLending } from '@yaks/platform/config'
 import type { Series } from '@yaks/graph/storage'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
@@ -103,8 +104,22 @@ let everywhere = once(() =>
 // itself (@yaks/ux `kitDocs`); a `_` one is a store's own machinery (its
 // journal, its lenses), which the platform turns on; and a package's tools,
 // rules and effects stay with the processes its configuration binds.
+let lendingOf = (pkg: string): (typeof vocabFacets)[string] => {
+  let facet = vocabFacets[pkg]
+  let shared = appLending[pkg]
+  return !shared ? facet : {
+    ...facet,
+    docs: [
+      ...facet?.docs ?? [],
+      ...shared.flatMap(({ use, words }) =>
+        selected(vocabFacets[use]?.docs ?? [], words, use)
+      ),
+    ],
+  }
+}
+
 let entriesOf = (pkg: string) =>
-  (vocabFacets[pkg]?.docs ?? []).flatMap((d) => Object.entries(d.$defs ?? {}))
+  (lendingOf(pkg)?.docs ?? []).flatMap((d) => Object.entries(d.$defs ?? {}))
     .filter(([name, s]) =>
       s?.component === true && s.sync != 'none' && !name.startsWith('_')
     )
@@ -114,8 +129,8 @@ let entriesOf = (pkg: string) =>
  * packages are added (`configured`): each package's `./vocab` components, less
  * every name the store already speaks (`mine` names the app's own). A
  * dependency adds words and never changes one: an extension stays only where
- * it extends a word one of these packages lends. A package with no `./vocab`
- * lends nothing.
+ * it extends a word one of these packages lends. A package can also lend
+ * shared words from another package's vocabulary.
  */
 export let lent = (
   packages: string[],
@@ -135,7 +150,7 @@ export let lent = (
       s?.extends === true ? lending.has(name) : !held.has(name)
     ).map(([name]) => name)
     return names.length
-      ? [[vocabFacets[pkg], {}, pkg, [...new Set(names)], ['vocab']]]
+      ? [[lendingOf(pkg), {}, pkg, [...new Set(names)], ['vocab']]]
       : []
   })
 }

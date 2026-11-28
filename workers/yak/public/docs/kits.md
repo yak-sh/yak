@@ -7,8 +7,8 @@ guide:
   description: >-
     Building an app's screens from the platform's kits: @yaks/ui's parts
     (Card, Form, Button, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
-    and charts) and @yaks/ux's behaviour (Fields for labelled controls, Submit
-    for a form whose typing is kept as a draft until it is saved and which says
+    and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour
+    (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says
     when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json,
     a TypeScript page module, dressing the page with wear(), giving the parts
     the app's own colours and type in the theme's custom property names, words
@@ -163,6 +163,44 @@ can edit it.
 Follow
 [Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
 when writing an app with the kits.
+
+## Shared work queue
+
+Use `WorkQueue` from `@yaks/workflow/queue` when several people or agents work
+from the same set of tasks. The component reads the app’s live graph and writes
+to the same task history agents see. It includes task creation, claims,
+attempts, evidence, questions and handoffs. Read
+[Shared work queues](./store.md#shared-work-queues) for what to store.
+
+Add `"@yaks/workflow": "platform"` to the dependencies above. Point the page’s
+module at this code. The host page supplies the styles, the client and its
+drafts. Use a stable `place` for each queue page.
+
+```ts ignore
+import { h, render } from 'preact'
+import { composition } from '@yaks/ui/ui'
+import { wear } from '@yaks/ui/wear'
+import { WorkQueue } from '@yaks/workflow/queue'
+
+let { default: app, apply, drafts, me } = await import(
+  new URL('api/client.js', document.baseURI).href
+)
+let root = document.querySelector('#app')!
+let desk = drafts()
+let identity = me()
+await wear(composition)
+
+let draw = (actor?: string) => {
+  render(h(WorkQueue, { app, apply, drafts: desk, place: 'work', actor }), root)
+}
+draw()
+let who = await identity
+if (who.writes && who.person) draw(who.person)
+```
+
+If the app already has pages for its sources, pass
+`sourceLink: (eid) => ({ label, href })` so a reader can open the source from
+the task history. The stored evidence always points at the source’s eid.
 
 ## The visitors' book
 

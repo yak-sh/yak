@@ -605,7 +605,8 @@ grouped approximately by function, **not** by dependency order.
   commits, or when its wake fires. A `workflow` contains steps, a case
   (`workflow_case`) is one item moving through, and `made` says which case and
   step wrote a row. A workflow's page draws its map and its cases, in a browser
-  and a terminal.
+  and a terminal. It also provides a shared task queue with attempt history,
+  evidence, questions and handoffs.
 - **[@yaks/dreaming](./dreaming)** — what an agent works on when nothing else is
   asking for its attention: a `dream`, which runs as a @yaks/builders builder,
   and the `recall` it consolidates.

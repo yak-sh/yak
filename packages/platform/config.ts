@@ -73,6 +73,14 @@ export let behind: Plug[] = [
   { use: 'yak/log', facets: ['graph'] },
 ]
 
+/** Shared words that come with a platform dependency's app feature. */
+export let appLending: Record<string, { use: string; words: string[] }[]> = {
+  '@yaks/workflow': [
+    { use: '@yaks/session', words: ['claim'] },
+    { use: '@yaks/git', words: ['commit'] },
+  ],
+}
+
 export let appConfig: Config = {
   plugins: storePlugins([
     ...ahead,
@@ -216,7 +224,18 @@ export let appConfig: Config = {
     },
     // Steps stored as rows (D-483): run in a write, after it commits through
     // the effect pool, or when a step's wake fires.
-    '@yaks/workflow',
+    {
+      use: '@yaks/workflow',
+      words: [
+        'step',
+        'workflow',
+        'workflow_case',
+        'made',
+        'step_due',
+        'step_run',
+        'step_fire',
+      ],
+    },
     { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },
     '@yaks/rtc',
     'yak/app',

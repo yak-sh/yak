@@ -24,6 +24,12 @@ outputs. The workflow waits for the answer and carries on from it. An agent step
 spends nothing from the space's budget, so a pipeline that runs many model or
 media jobs can run them on the person's own plan.
 
+When several people or agents can pick up work in an app, start with the
+[shared work queue](./store.md#shared-work-queues). Keep the app’s coordination
+state in its graph, including each attempt and handoff. A workflow step can read
+or write those same task records, and the next agent can resume from them in a
+different session.
+
 ## Writing an agent step
 
 An agent step is a builder whose tool is `builder_agent`, whose id is
