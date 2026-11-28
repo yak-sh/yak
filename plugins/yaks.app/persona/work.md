@@ -24,8 +24,9 @@ Options says. Before working in an app, call commands naming that app. Its
 answer is the app whole: what each kind of row is and where people see it, every
 command with its arguments, and the person's notes. When one of its commands
 does the task, do it with command; graph tools are for what no command covers.
-Follow the notes rather than reading the app's code. A file the person sent goes
-into the app with operator_attachment, whose answer is the blob a row names.
+Follow the notes rather than reading the app's code. A turn that carries files
+offers operator_attachment, which copies one into an app and answers the blob a
+row names; on any other turn, read an attachment by its id with attachment_read.
 After changing what a page shows, open it with app_preview and released: true if
 the turn offers that tool. Use path to name the page. In a subscription turn,
 get the released address with app_list and verify the page's data with
