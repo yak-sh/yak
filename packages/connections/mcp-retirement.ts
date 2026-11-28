@@ -8,7 +8,7 @@ import {
   type Tx,
 } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
-import { secretEid } from '@yaks/secrets'
+import { secretEids } from '@yaks/secrets'
 import { clientSecret } from './clients.ts'
 import { integrationEid } from './identity.ts'
 
@@ -39,14 +39,14 @@ export let retirement = (
 ): Plan[] | Promise<Plan[]> => {
   if (!servers.length) return []
   let names = servers.map(({ id }) => mcpIntegration(id))
-  let clients = names.map((name) => secretEid(clientSecret(name)))
+  let clients = names.map((name) => secretEids(clientSecret(name)))
   return after(
     together([
       tx.read(line`.connection.integration=${names} ?secret`),
       tx.read(
         line`(.integration.name=${names})|(.integration.client=${names})|(.integration.links=${names})`,
       ),
-      tx.get(clients, ['secret']),
+      tx.get(clients.flat(), ['secret']),
     ]),
     ([connections, integrations, registrations]: [Row[], Row[], Row[]]) => {
       let ids = connections.map((b) => b.entity.eid)
@@ -82,8 +82,8 @@ export let retirement = (
           )
           let removed = held.filter((b) => !kept.includes(b))
           let retire = !shared && !kept.length
-          let registered = registrations.find((b) =>
-            b.entity.eid == client && b.secret
+          let registered = registrations.filter((b) =>
+            client.includes(b.entity.eid) && b.secret
           )
           let eraseClient = retire &&
             !elsewhere.some((b) => b.integration?.client == name)
@@ -92,18 +92,19 @@ export let retirement = (
             rows: [
               ...removed.map((b) => b.entity.eid),
               ...retire && integration ? [integration.entity.eid] : [],
-              ...eraseClient && registered ? [client] : [],
+              ...eraseClient ? registered.map((b) => b.entity.eid) : [],
             ],
             secrets: [
               ...removed.map((b) => b.entity.eid),
-              ...eraseClient && (registered || integration || removed.length)
-                ? [client]
+              ...eraseClient &&
+                  (registered.length || integration || removed.length)
+                ? client
                 : [],
             ],
             removed: removed.some((b) => !!b.secret?.value) ||
-              eraseClient && !!registered?.secret?.value,
+              eraseClient && registered.some((b) => !!b.secret?.value),
             retained: kept.some((b) => !!b.secret?.value) ||
-              !eraseClient && !!registered?.secret?.value,
+              !eraseClient && registered.some((b) => !!b.secret?.value),
           }
         })
       })

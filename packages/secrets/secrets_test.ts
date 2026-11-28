@@ -233,12 +233,23 @@ test('deleting a secret, or its component, drops it from the vault', async () =>
   let { g, vault, a, b } = deletingSecrets
   assert(a)
   assert(b)
-  await g.apply([unsealed('A')])
+  await g.apply(unsealed('A'))
   await g.apply([{ entity: { eid: secretEid('B') }, secret: null }])
   assertEquals(vault.all(), [])
   assertEquals(await sentinelOf(vault, 'A'), undefined)
   assertEquals(await sentinelOf(vault, 'B'), undefined)
   assertEquals(await reveal(vault, 'A', none), undefined)
+})
+
+test('removing a secret by name removes it at either of its eids', async () => {
+  let { g, vault } = setup()
+  let [kept] = await g.apply([
+    { entity: { eid: '$s' }, secret: { name: 'C', value: 'fixture' } },
+  ])
+  assertNotEquals(kept!.entity.eid, secretEid('C'))
+  await g.apply(unsealed('C'))
+  assertEquals(await reveal(vault, 'C', none), undefined)
+  assertEquals(vault.all(), [])
 })
 
 // A vault in memory that notes every drop it is asked for, failing one with
@@ -290,7 +301,7 @@ let dropTime = clock()
 let redropping = await holding(dropping(transient()), dropTime)
 test('a drop the vault calls retryable is tried again until it lands', async () => {
   let { g, vault, reported } = redropping
-  let deleting = g.apply([unsealed('A')])
+  let deleting = g.apply(unsealed('A'))
   await until(dropTime.pending)
   await dropTime.advance(2_000)
   await deleting
@@ -325,7 +336,7 @@ await rehearsed.g.apply([sealed('A', 'two'), sealed('B', 'three')], {
 })
 let checkedValue = await reveal(rehearsed.vault, 'A')
 let checkedNew = rehearsed.vault.read(secretEid('B'))
-await rehearsed.g.apply([unsealed('A')], { check: true })
+await rehearsed.g.apply(unsealed('A'), { check: true })
 let checkedUnseal = await reveal(rehearsed.vault, 'A')
 let refusedSeal = await Promise.resolve(rehearsed.g.apply([{
   ...sealed('A', 'two'),

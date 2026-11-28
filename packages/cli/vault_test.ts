@@ -38,7 +38,7 @@ test('the file vault is private files, one per secret, and follows no symlink', 
       0o600,
     )
     assertEquals(vault.all().map(([e]) => e), [eid])
-    await g.apply([unsealed('A')])
+    await g.apply(unsealed('A'))
     assertEquals(vault.all(), [])
     Deno.writeTextFileSync(`${dir}/outside`, 'outside the vault')
     Deno.symlinkSync(`${dir}/outside`, `${dir}/secrets/${eid}.json`)

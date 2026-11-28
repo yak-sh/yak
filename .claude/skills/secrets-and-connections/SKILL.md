@@ -221,7 +221,7 @@ and `failed{reason}` when sealing was given up on; the value is then gone and
 has to be given again. The original failure reaches the host's reporter; the
 secret holds its operation's outcome. A successful seal removes `failed`.
 Deleting the entity, or its `secret` component, moves the credential into
-private vault trash (`unsealed(name)` is that bundle). Rotation also retains the
+private vault trash (`unsealed(name)` is those bundles, one for each eid the name can be kept at). Rotation also retains the
 previous value there. Restoring the graph record recovers the latest retained
 value for its eid and handle when there is no active credential. The Vault
 interface offers `trash()`, `restore(id)` and `purge(id)`; restore archives any

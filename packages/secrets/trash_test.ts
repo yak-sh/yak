@@ -23,7 +23,7 @@ let g = graph({
 await g.apply([sealed('trash-proof', 'first')])
 let eid = secretEid('trash-proof')
 await g.apply([sealed('trash-proof', 'second')])
-await g.apply([unsealed('trash-proof')])
+await g.apply(unsealed('trash-proof'))
 
 test('removed credentials stop resolving, while each retained version remains recoverable', async () => {
   equal(await reveal(vault, 'trash-proof', { env: () => undefined }), undefined)
@@ -56,7 +56,7 @@ await restored.apply([sealed('restored-secret', 'retained')])
 let restoredEid = secretEid('restored-secret')
 let restoredHandle = restoredVault.read(restoredEid)!.handle
 await restored.apply([sealed('restored-secret', 'latest')])
-await restored.apply([unsealed('restored-secret')])
+await restored.apply(unsealed('restored-secret'))
 
 test('restoring a graph secret by its old handle restores its retained credential', async () => {
   await restored.apply([{
@@ -81,7 +81,7 @@ let history = graph({
 await history.apply([sealed('history-secret', 'original')])
 let historyEid = secretEid('history-secret')
 let originalHandle = historyVault.read(historyEid)!.handle
-await history.apply([unsealed('history-secret')])
+await history.apply(unsealed('history-secret'))
 await history.apply([sealed('history-secret', 'recovered')])
 let replacementHandle = historyVault.read(historyEid)!.handle
 

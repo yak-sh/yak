@@ -1,5 +1,5 @@
 import { line } from '@yaks/query'
-import { secretEid } from '@yaks/secrets'
+import { secretEids } from '@yaks/secrets'
 import { BROKERS, brokerSecret } from './brokers.ts'
 import { clientSecret } from './clients.ts'
 import { connectable, type Integration, type Read } from './integrations.ts'
@@ -18,9 +18,9 @@ export let configuredSignIns = async (
 ): Promise<Set<string>> => {
   let setups = integrations.filter((i) => i.built).map((i) => {
     let name = setupOf(i)
-    return { i, eid: name ? secretEid(name) : undefined }
+    return { i, eids: name ? secretEids(name) : [] }
   })
-  let ids = [...new Set(setups.flatMap(({ eid }) => eid ? [eid] : []))]
+  let ids = [...new Set(setups.flatMap(({ eids }) => eids))]
   let rows = ids.length
     ? await read(
       line`.entity.eid=${ids}&.secret.value&!provisional&!failed&.fields=entity.eid`,
@@ -28,7 +28,9 @@ export let configuredSignIns = async (
     : []
   let kept = new Set(rows.map((row) => row.entity.eid))
   return new Set(
-    setups.filter(({ i, eid }) => connectable(i, eid && kept.has(eid)))
+    setups.filter(({ i, eids }) =>
+      connectable(i, eids.some((e) => kept.has(e)))
+    )
       .map(({ i }) => i.name),
   )
 }

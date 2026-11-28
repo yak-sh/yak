@@ -78,7 +78,7 @@ test('a secret sealed through the graph is ciphertext in D1', async () => {
   ).all<{ k: string; v: string }>()
   assert(results.every((r) => !atob(r.v).includes('plain-value')))
   assertEquals((await vault.all()).map(([e]) => e), [secretEid('A')])
-  await g.apply([unsealed('A')])
+  await g.apply(unsealed('A'))
   assertEquals(await vault.all(), [])
 })
 

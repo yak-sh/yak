@@ -12,7 +12,9 @@ export let secretEid = (name: string): Eid => identityEid('secret', [name])
 
 let current = eidOf(secretsDoc, 'secret')
 
-/** The two addresses of a named secret during the migration. */
+/** The two addresses of a named secret during the migration: every lookup
+ * and removal by name goes through these, so a secret is found at whichever
+ * one it is kept. */
 export let secretEids = (
   name: string,
 ): Eid[] => [...new Set([current(name), secretEid(name)])]
@@ -24,11 +26,6 @@ export let sealed = (name: string, value: string): Bundle => ({
   secret: { name, value },
 })
 
-/** The bundle that forgets one, value and all. */
-export let unsealed = (
-  name: string,
-  eid: string = secretEid(name),
-): Bundle => ({
-  entity: { eid },
-  tombstone: {},
-})
+/** The bundles that forget one, value and all, at either of its eids. */
+export let unsealed = (name: string): Bundle[] =>
+  secretEids(name).map((eid) => ({ entity: { eid }, tombstone: {} }))
