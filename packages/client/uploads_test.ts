@@ -69,6 +69,7 @@ let complete = (rows: UploadBundle[]) =>
 let disk = () => ({
   indexedDB: new IDBFactory(),
   events: new EventTarget(),
+  broadcast: () => undefined,
   report: (error: unknown) => {
     throw error
   },

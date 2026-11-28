@@ -1665,15 +1665,15 @@ test(
         Error,
         'is already in the trash',
       )
-      // Any other door's refusal names the apps the space does hold.
+      // Any other door's refusal says where the space's apps are listed.
       let missing = await assertRejects(
         () => agent.tool('app_files', { ...scratch, op: 'list' }),
         Error,
-        'app slug from app_list',
+        `app_list(space: '${jeff54}') lists active app slugs and trash eids`,
       )
       assertMatch(
         missing.message,
-        new RegExp(`^no app scratch in ${jeff54} — its apps are \\w`),
+        new RegExp(`^no app scratch in ${jeff54}\\.`),
       )
       // The Operator's store, named after its page, is told its doors.
       await assertRejects(

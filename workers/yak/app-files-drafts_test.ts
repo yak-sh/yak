@@ -147,9 +147,11 @@ test('draft-only apps are listed, and a trashed one names the drafts and how to 
   let app = await made('draft-only')
   let args = { app: `${space.slug}/${app}`, op: 'list' }
   let ids = (await fanned(app)).value!.drafts as string[]
+  // A slug one letter off is refused with the app it was likely meant for.
   let unknown = await throws(
-    () => run('app_files', { ...args, app: `${space.slug}/unknown` }),
-    /its apps are [^.]*\bdraft-only\b/,
+    () =>
+      run('app_files', { ...args, app: `${space.slug}/${app.slice(0, -1)}` }),
+    new RegExp(`Closest app names: [^.]*\\b${app}\\b`),
   ) as Error
   let listedSpace = unknown.message.match(/app_list\(space: '(.*?)'\)/)![1]
   let listing = () => run('app_list', { space: listedSpace })

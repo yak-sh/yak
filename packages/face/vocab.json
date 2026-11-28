@@ -88,6 +88,7 @@
     },
     "face_detect": {
       "tool": true,
+      "title": "Find faces in a photo",
       "description": "Find faces in an uploaded photo and save a portrait per face. Pass crop=false for detection alone.",
       "input": {
         "photo": {
@@ -107,6 +108,8 @@
     },
     "face_crop": {
       "tool": true,
+      "title": "Save a face's portrait",
+      "idempotent": true,
       "description": "Save or retrieve a portrait crop for a detected face.",
       "input": {
         "face": {
@@ -175,6 +178,8 @@
     "face_embed": {
       "$id": "urn:uuid:6d79dc7a-537a-4175-934f-0ff90472b266",
       "tool": true,
+      "title": "Compute a face's recognition vector",
+      "idempotent": true,
       "description": "Compute the face’s recognition vector in a space that enabled recognition.",
       "required": [
         "face",
@@ -197,6 +202,8 @@
     "face_identify": {
       "$id": "urn:uuid:4ee4335e-133e-40e7-9b66-6b113b5e4177",
       "tool": true,
+      "title": "Confirm who a face shows",
+      "idempotent": true,
       "description": "Confirm a face’s person in this app.",
       "required": [
         "face",
@@ -220,6 +227,9 @@
     "face_unidentify": {
       "$id": "urn:uuid:57265a6f-c095-4b87-8069-d45586c1ed17",
       "tool": true,
+      "title": "Remove who a face shows",
+      "destructive": true,
+      "idempotent": true,
       "description": "Remove the confirmed person from a face.",
       "required": [
         "face"
@@ -236,6 +246,9 @@
     "face_forget": {
       "$id": "urn:uuid:b6031f3b-fe42-49c7-be33-ce1a640e267b",
       "tool": true,
+      "title": "Forget a face's recognition vector",
+      "destructive": true,
+      "idempotent": true,
       "description": "Delete the recognition vector for a face.",
       "required": [
         "face"

@@ -77,6 +77,9 @@ export type UploadOptions = {
   locks?: Pick<LockManager, 'request'>
   storage?: Partial<Pick<StorageManager, 'estimate'>>
   report?: (error: unknown) => void
+  /** Open the channel tabs share a queue's changes on; none keeps them apart.
+   * A page opens a BroadcastChannel. */
+  broadcast?: (name: string) => BroadcastChannel | undefined
 }
 
 /** Add resumable uploads to a page client. When a host has no page graph yet,
@@ -105,6 +108,11 @@ export let uploads = (
   let locks = opts.locks ?? globalThis.navigator?.locks
   let report = opts.report ?? ((error: unknown) => console.error(error))
   let storage = opts.storage ?? globalThis.navigator?.storage
+  let broadcast = opts.broadcast ??
+    ((name: string) =>
+      globalThis.document && globalThis.BroadcastChannel
+        ? new BroadcastChannel(name)
+        : undefined)
   let estimate = async () => await storage?.estimate?.()
   let checkSpace = async (bytes: number) => {
     let { quota, usage } = await estimate().catch(report) ?? {}
@@ -355,8 +363,8 @@ export let uploads = (
     }
     stopped.throwIfAborted()
     // Browser tabs may look at the same queue. Only metadata crosses tabs.
-    if (globalThis.document && globalThis.BroadcastChannel) {
-      channel = new BroadcastChannel('yaks:upload-queue:' + scope)
+    channel = broadcast('yaks:upload-queue:' + scope)
+    if (channel) {
       let update = async (data: QueueChange) => {
         if (stopped.aborted) return
         if ('cancelled' in data) return await remove(data.cancelled)
