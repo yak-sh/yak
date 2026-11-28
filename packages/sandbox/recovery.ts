@@ -11,6 +11,7 @@ type State = {
 }
 type Archive = {
   createMultipartUpload(key: string): Promise<{
+    uploadId: string
     uploadPart(part: number, bytes: Uint8Array): Promise<Part>
     complete(parts: Part[]): Promise<unknown>
     abort(): Promise<void>
@@ -147,9 +148,21 @@ let archived = async (
     for await (let content of chunks(box.read(), PART)) {
       received += content.length
       let part = parts.length + 1
-      parts.push(
-        await patient(() => upload.uploadPart(part, content), pause, 3),
-      )
+      let uploaded = await patient(
+        () => upload.uploadPart(part, content),
+        pause,
+        3,
+      ).catch((error) => {
+        console.warn('workbench snapshot part failed', {
+          key,
+          uploadId: upload.uploadId,
+          part,
+          bytes: content.length,
+          error: String(error),
+        })
+        throw error
+      })
+      parts.push(uploaded)
     }
     if (received != size) throw new Error('workbench snapshot is incomplete')
     await upload.complete(parts)

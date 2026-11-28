@@ -89,6 +89,9 @@ export let busy = (e: unknown): boolean => {
   let { status, statusCode, message } = Object(e)
   let http = Number(status ?? statusCode)
   return BUSY.includes(bucketCode(e) ?? 0) ||
+    // workerd uses this fallback when the HTTP error has no CF-R2-Error
+    // header. Uploading the same numbered part can safely be sent again.
+    message === 'uploadPart: Unspecified error (0)' ||
     http >= 500 && http < 600 ||
     typeof message == 'string' &&
       /\b(?:HTTP|status(?: code)?)[: =]+5\d\d\b/i.test(message)

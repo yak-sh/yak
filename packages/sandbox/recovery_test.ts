@@ -19,17 +19,15 @@ let fixture = () => {
   let archive = new Uint8Array()
   let restoreFailure = false
   let writeFailure = false
-  let failures = new Map<Stage, number>()
+  let failures = new Map<Stage, { left: number; message: string }>()
   let waits: number[] = []
   let reads = 0
   let aborted = 0
   let fault = (stage: Stage) => {
-    let left = failures.get(stage) ?? 0
-    if (!left) return
-    failures.set(stage, left - 1)
-    return new Error(
-      `${stage}: We encountered an internal error. Please try again. (10001)`,
-    )
+    let failure = failures.get(stage)
+    if (!failure?.left) return
+    failure.left--
+    return new Error(`${stage}: ${failure.message}`)
   }
   let box = {
     live: () => Promise.resolve(awake),
@@ -78,6 +76,7 @@ let fixture = () => {
         if (error) return Promise.reject(error)
         let parts: Uint8Array[] = []
         return Promise.resolve({
+          uploadId: key,
           uploadPart: (partNumber, bytes) => {
             let error = fault('uploadPart')
             if (error) return Promise.reject(error)
@@ -143,8 +142,12 @@ let fixture = () => {
     failWrite: (fail: boolean) => {
       writeFailure = fail
     },
-    fail: (stage: Stage, times: number) => {
-      failures.set(stage, times)
+    fail: (
+      stage: Stage,
+      left: number,
+      message = 'We encountered an internal error. Please try again. (10001)',
+    ) => {
+      failures.set(stage, { left, message })
     },
     stop: () => {
       awake = false
@@ -222,6 +225,42 @@ for (
     equal(bench.files.get('/workspace/report'), 'unique')
   })
 }
+
+let unspecified = 'Unspecified error (0)'
+let idle = (bench: ReturnType<typeof fixture>) =>
+  bench.idle(() => Promise.resolve(false), bench.stop)
+
+test('idle shutdown retries an unspecified R2 part error in the same upload', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'latest')
+  bench.fail('uploadPart', 1, unspecified)
+  await idle(bench)
+  equal([bench.waits.length, bench.reads, bench.aborted], [1, 1, 0])
+  equal(bench.awake, false)
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'latest')
+})
+
+test('idle shutdown preserves live work and the previous head if R2 parts keep failing', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'previous')
+  await bench.save()
+  let before = [...bench.state], objects = [...bench.objects]
+  bench.files.set('/workspace/report', 'latest')
+  bench.fail('uploadPart', 9, unspecified)
+  await throws(() => idle(bench), unspecified)
+  equal(bench.aborted, 3)
+  equal(bench.awake, true)
+  equal(bench.files.get('/workspace/report'), 'latest')
+  equal([...bench.state], before)
+  equal([...bench.objects], objects)
+  await idle(bench)
+  equal(bench.awake, false)
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'latest')
+})
 
 test('an exhausted snapshot leaves the previous head and the running workbench intact', async () => {
   let bench = fixture()
