@@ -24,9 +24,9 @@ test('graph_apply names the entity and field when a text replacement has no text
 
 test('graph_apply distinguishes an empty batch from a bundle with no change', async () => {
   for (let arg of ['bundles', 'entities']) {
-    await throws(
-      () => owner.tool('graph_apply', { space: other, [arg]: [] }),
-      'The batch is empty',
+    equal(
+      JSON.parse(await owner.tool('graph_apply', { space: other, [arg]: [] })),
+      [],
     )
   }
   await throws(

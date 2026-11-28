@@ -532,9 +532,9 @@ export let AIM =
   'in the selected space is used. If routing cannot select an app, supply ' +
   'app: "<space>/<app>" on the call or add "$app": "<space>/<app>" beside ' +
   '"entity" on a bundle. A single $app names the destination for the batch. ' +
-  'An empty bundles array or a batch with only addresses and no routable ' +
-  'changes is refused. A routed batch that leaves the stored data unchanged ' +
-  'can return an empty result.'
+  'An empty bundles array succeeds with an empty result. A nonempty batch ' +
+  'with no routable changes, such as entity addresses alone, is refused. ' +
+  'A routed batch that leaves the stored data unchanged can return an empty result.'
 
 export let UNDO =
   'Nothing deleted here is lost by a simple mistake. To undo: ' +
