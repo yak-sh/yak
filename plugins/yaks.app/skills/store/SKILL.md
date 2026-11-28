@@ -1,6 +1,6 @@
 ---
 name: store
-description: "Frontend Data (yaks.app). The frontend data API, ./api/client.js, in full: every function it exports; apply, query, search, subscribe, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; the created.by author stamp on a row; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
+description: "Frontend Data (yaks.app). Live data and collaboration in every app with subscribe and apply. The frontend data API, ./api/client.js, in full: every function it exports; apply, query, search, subscribe, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; the created.by author stamp on a row; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
 ---
 
 # Frontend Data
@@ -11,6 +11,34 @@ that client in full: what each function accepts and returns, what a write sends,
 what a read returns, who may do either, and the HTTP endpoints underneath. The
 filter syntax used inside `query('…')` has its own page, Query Syntax:
 <https://yaks.app/docs/querying.md>.
+
+## Live data and collaboration
+
+Use the app's store client at `./api/client.js` on every page that displays or
+changes store data. Subscribe to the rows each view renders from its first load,
+including views first rendered on the server. `subscribe(filter, draw)` gives
+the view its initial rows and calls `draw` again when the answer changes. Use
+`subscribe(...).ready` when other work needs the first rows. Reserve `query()`
+and one-time requests for snapshot operations such as a read before a
+conditional write.
+
+Save shared changes with `apply()`. Draw from the subscription so the same save
+appears in this tab and in every open view of the same data, including another
+person's page. Keep unsaved input while the view updates and wait for the write
+receipt before showing the change as saved.
+
+On a kit page, use a component effect that returns the subscription's stop
+function, as in the
+[UI Kits example](https://yaks.app/docs/kits.md#the-visitors-book). For a page
+with a server-synced `@yaks/client` graph, use `watch()` or `@yaks/ux`'s
+`useRows(front, filter)` or `useWatch(watch)` for live reads. Its `mutate()`
+sends shared writes through the store's apply endpoint. `@yaks/client` exports
+the `client()` graph constructor. The hosted `./api/client.js` module supplies
+its own store-bound `subscribe()` and `apply()` functions.
+
+Check collaboration in two views of the same store. Save in one and see the
+change appear in the other without refreshing. Check edits and deletes the app
+supports as well as new rows.
 
 ## Importing the client with relative paths
 
@@ -82,7 +110,7 @@ according to its own `access` setting, whoever is asking:
     import { store } from './api/client.js'
 
     let lending = store('/lending/api/')
-    let loans = await lending.query('.loan')
+    lending.subscribe('.loan', drawLoans)
 
 `store(base, {clock})` keeps the store's waits on `clock` instead of the
 browser's timers: the outbox's and an upload's retries, and the socket's
@@ -499,8 +527,9 @@ which keeps what the person has open and playing.
   another subscription or is publishing a relayed value. Call `stop()` when the
   view it feeds is torn down.
 - Subscribe to rows. An aggregate filter like `.count` returns no rows, so the
-  callback is always handed an empty array. Poll an aggregate with `query`
-  instead.
+  callback is always handed an empty array. For a live count, count matching
+  rows in the subscription or subscribe to a stored summary row. Use `query` for
+  an aggregate snapshot.
 - Keep the number of subscriptions small. A socket stores its subscription
   declarations in about 2 KB of state so that it survives hibernation, and a
   declaration past that limit is refused without any error reaching the page.
@@ -603,12 +632,14 @@ What `me()` returns:
 The store stamps every row with who wrote it, and a stamp is a component like
 any other: it is returned when the filter names it.
 
-    for (let e of await query('.doc&.created')) draw(e, e.created.by?.name)
+    subscribe('.doc&.created', (rows) => {
+      draw(rows.map((row) => ({ row, author: row.created.by?.name })))
+    })
 
 `created.at` is when the row was written, and `created.by` is who wrote it.
 Where this store knows the person, `created.by` is returned as `{eid, name}`
-rather than a bare eid, so _one_ query draws a list with its authors' names,
-without drawing "someone" and asking again.
+rather than a bare eid, so one subscription draws a list with its authors'
+names, without drawing "someone" and asking again.
 
 This applies to every reference, not only to that stamp: any property that
 points at an entity is returned with the name when the store knows that entity

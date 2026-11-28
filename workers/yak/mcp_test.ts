@@ -293,7 +293,7 @@ test(
       assertEquals(toolCheck(schema)({ $defs: {} }), [])
       assert(toolCheck(schema)(summary).length > 0)
 
-      // What a model reads before anything else: the address, the four
+      // What a model reads before anything else: the address, the five
       // steps, and the store a page writes to — enough to build the first
       // app with its data without opening anything (T-32481).
       for (
@@ -305,10 +305,10 @@ test(
           'app_new',
           'app_files',
           'app_deploy',
-          "import { apply, me, query, search, subscribe } from './api/client.js'",
+          './api/client.js',
           'vocab.json',
           "subscribe('.doc', draw)",
-          'not localStorage',
+          uriOf('store'),
           // Who an app is for is part of making it (T-32504).
           "access 'open'",
           'member_add',

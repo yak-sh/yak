@@ -35,6 +35,10 @@ the markdown an assistant reads.
 
 ## Frontend Data
 
+Follow
+[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
+when building or changing a page that uses the store.
+
 Every app is served a client at `./api/client.js` for reading and writing the
 app's own store: `apply` saves, `query` lists, `search` searches, `subscribe` is
 a query that keeps calling back as rows change, `upload` saves bytes, and `me`
@@ -47,12 +51,11 @@ relative path from the page's own folder: the platform gives each page a
 wherever the app is served or installed. A page in a folder reaches the client
 at `../api/client.js`.
 
-    import { apply, me, query, search, subscribe, upload }
-      from './api/client.js'
+    import { apply, subscribe } from './api/client.js'
 
+    subscribe('.doc', draw)
     await apply({ entity: { eid: '$cake' },
                   doc: { title: 'Lemon cake', body: '3 lemons...' } })
-    let recipes = await query('.doc')
 
 An entity is a bundle, `{entity: {eid}, ...components}`; a `$alias` in place of
 the eid creates one. Never mint or invent a UUID by hand: use a `$alias`, or an

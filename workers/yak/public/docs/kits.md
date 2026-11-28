@@ -90,6 +90,11 @@ let { apply, drafts, subscribe } = await import(
 )
 ```
 
+The visitors' book below subscribes in `useEffect`, returns the stop function
+for cleanup, and saves with `apply`. Follow
+[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
+for the store pattern and the hooks for a page with an `@yaks/client` graph.
+
 ## Stylesheets for server-rendered pages
 
 Declare `"@yaks/ui": "platform"` in `package.json` and link the kit stylesheets

@@ -771,12 +771,15 @@ The rename is a patch: an upload with no name keeps the existing name. Send
 `cake.png`, then the same bytes as `the cake.png`, then a third time off a
 canvas with no name at all, and the row's name is `the cake.png`.
 
-**To list uploads, query the use rows, not the content rows.**
-`query('.attachment')` returns every file the app holds:
+**To list uploads, subscribe to the use rows.** `subscribe('.attachment', draw)`
+keeps the list current as uploads appear, change or disappear.
 
-    for (let f of await query('.attachment')) {
-      draw(`./api/blob/${f.attachment.blob}`, f.attachment.name)
-    }
+    subscribe('.attachment', (rows) => {
+      draw(rows.map(({ attachment }) => ({
+        url: `./api/blob/${attachment.blob}`,
+        name: attachment.name,
+      })))
+    })
 
 `.blob` is not that list — a long `doc.body` is stored as a blob row too.
 

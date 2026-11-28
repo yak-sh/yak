@@ -176,12 +176,15 @@ address, `<space>.<app>@yaks.app`, listing the items and the total
 (<https://yaks.app/docs/mail.md>), and a reply to it is stored in the app's
 store as mail the seller can read.
 
-An order is a row, so the seller's order list is a query:
+Subscribe to orders to keep the seller's list current as payments come in.
 
-    import { me, query } from './api/client.js'
+    import { me, subscribe } from './api/client.js'
 
     let mine = await me()
-    if (mine.writes) draw(await query('.order&?doc'))
+    if (mine.writes) subscribe('.order&?doc', draw)
+
+See
+[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration).
 
 The whole query syntax works on orders (<https://yaks.app/docs/querying.md>):
 `.order.status=paid`, `.order.total_cents>=5000`, or a bare word for full-text

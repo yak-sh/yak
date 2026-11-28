@@ -246,7 +246,9 @@ and `via` (eid). **`updated`** — the same three. Who wrote the row and when. Y
 rarely write either: the store stamps the writer and the time itself, and a
 listing omits them unless the query asks for them.
 
-    for (let e of await query('.doc&.created')) draw(e, e.created.by?.name)
+See
+[Author names on rows](https://yaks.app/docs/store.md#author-names-on-rows-createdby)
+for an example that draws a live list with its authors' names.
 
 `created.at` is **when this store first received the row**, and it cannot be set
 to an earlier time, by a page or by `graph_apply`. So a row with a date of its

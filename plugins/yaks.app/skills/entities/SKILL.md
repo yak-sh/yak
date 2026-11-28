@@ -163,16 +163,18 @@ your bundle: the apps in reach are the apps you may read, and nothing else.
 name. Use it to read a sibling app's components that your app has not declared
 as uses:
 
-    import { query, store } from './api/client.js'
+    import { store } from './api/client.js'
 
     let lending = store('/lending/api/')
-    let loans = await lending.query('.loan&?doc')
+    lending.subscribe('.loan&?doc', drawLoans)
 
 Every app in a space shares one hostname, so the address is a path, not a URL:
 `/lending/api/`. It resolves against the page's own origin, and the trailing
 slash is optional (the endpoints are under it either way). Your own app is a
-path like any other, so `store('/reading/api/')` is the same store as the bare
-`query` you imported.
+path like any other, so `store('/reading/api/')` uses the same store as the
+functions imported directly from the reading app's client. Follow
+[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
+when drawing or saving rows from a page.
 
 These are that app's own endpoints, so that app's `access` decides: a `private`
 sibling answers its members only, whoever is asking, and a `public` one accepts
@@ -244,12 +246,13 @@ One call then writes the components of both apps:
 
 `doc` and `book` are written to the reading list and `loan` to lending; the
 alias is minted once, so both parts are the same entity. Each app's own page
-draws its own components (the reading list's `query('.book&?doc')` never
-mentions loans), and the lending page can read both of its declared components
-through one query:
+draws its own components (the reading list's `subscribe('.book&?doc', draw)`
+never mentions loans), and the lending page can read both of its declared
+components through one query:
 
-    let out = await query('.book&?loan&?doc')
-    for (let b of out) draw(b.doc.title, b.loan?.due)
+    subscribe('.book&?loan&?doc', (rows) => {
+      draw(rows.map((book) => ({ title: book.doc.title, due: book.loan?.due })))
+    })
 
 The person's agent can read the whole entity at once, without naming an app:
 

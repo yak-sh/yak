@@ -34,7 +34,9 @@ data. Use the person's request, existing app and supplied data to decide what to
 build and show. Keep their records and settings in rows in the app's store. Read
 names of people, organizations and places from those rows whenever a page or
 command needs them. Use the current app's store and relative URLs for its pages
-and API, so a copy works at its own address.
+and API, so a copy works at its own address. Follow
+[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
+for pages that use the store.
 
 Keep interface text such as headings, labels and instructions editable in
 [`copy.json`](https://yaks.app/docs/copy.md). Write personal records, names and
@@ -708,7 +710,7 @@ store's slug in capitals unless `binding` names another) and passes it to
 
     let env = await (await fetch('./api/env')).json()
     let shop = store(env.SHOP)
-    let orders = await shop.query('.order')
+    shop.subscribe('.order', drawOrders)
 
 The app reads and writes there as whoever is using it, with their own role in
 that app, never more. A sandboxed app reaches the store it is attached to, and

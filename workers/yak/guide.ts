@@ -189,19 +189,19 @@ app in it. Either way the invitation is mailed to them, and nothing is theirs
 until they accept it with the one click in that letter, signed in with that
 address; then they land on the page it names.
 
-Its data belongs in the app's own store, not localStorage — so it is the same
-on their phone and their laptop, and so you can read and repair it yourself.
-The page gets it in one line, from the app's own address:
+Keep app data in the app's own store so it is shared across people and devices.
+For each page that uses the store, call guide with page store and follow
+"Live data and collaboration" (${
+    url(env, '/docs/store.md#live-data-and-collaboration')
+  }).
 
-  import { apply, me, query, search, subscribe } from './api/client.js'
+  import { apply, me, subscribe } from './api/client.js'
 
   subscribe('.doc', draw)             // what the page draws, and again
                                        // whenever it changes, on any device
   let who = await me()                 // who is looking, asked beside it
   await apply({ entity: { eid: '$r' },
                 doc: { title: 'Lemon cake', body: '3 lemons...' } })
-  let all = await query('.doc')       // everything, oldest first
-  let some = await search('lemon')     // full-text search, ranked
 
 A page loads in one round when every read it starts with goes out at once:
 subscribe to what it draws, every kind in one line ('(.recipe|.chore)&?doc'),
