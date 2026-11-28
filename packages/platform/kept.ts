@@ -309,7 +309,7 @@ export let FRESH = 'public, max-age=30, must-revalidate'
 
 let RELEASE_PAGE = 'public, max-age=300, stale-while-revalidate=86400'
 let RELEASE_ASSET = 'public, max-age=86400, must-revalidate'
-let PUBLIC_QUERY = 'public, max-age=5, must-revalidate'
+let PUBLIC_READ = 'public, max-age=10, must-revalidate'
 
 /** The header a kept answer names its purge tags in. */
 export let TAGS = 'cache-tag'
@@ -486,15 +486,13 @@ export let publicRead = (path: string): PublicRead | null => {
     : null
 }
 
-/** Explicitly fresh queries and credentialed reads keep their usual door. */
+/** Public snapshots tolerate ordinary browser revalidation for their short
+ * edge lifetime. Explicit live queries and no-store requests bypass it. */
 export let dataAtEdge = (req: Request, path = new URL(req.url).pathname) => {
   let read = publicRead(path)
   if (
     !read || req.method != 'GET' || req.cache == 'no-store' ||
-    req.cache == 'no-cache' || req.cache == 'reload' ||
-    /(?:no-cache|no-store|max-age=0)\b/i.test(
-      req.headers.get('cache-control') ?? '',
-    )
+    /(?:^|,)\s*no-store\s*(?:,|$)/i.test(req.headers.get('cache-control') ?? '')
   ) return false
   return read != 'query' || new URL(req.url).searchParams.get('live') != '1'
 }
@@ -680,9 +678,9 @@ export let kept = async (
     cache && !read ? answer.headers.get('cache-control') ?? '' : UNKEPT,
   )
   // Removed uploads stop serving after this keep, including during an outage.
-  let lifetime = read == 'query'
-    ? PUBLIC_QUERY
-    : read || upload
+  let lifetime = read
+    ? PUBLIC_READ
+    : upload
     ? FRESH
     : alone.app && answer.ok && fixed(path) && keptLong(headers.get(BROWSER))
     ? RELEASE_ASSET
