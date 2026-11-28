@@ -31,6 +31,7 @@
 import { type App, type Directory, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
+import { closestApps } from '@yaks/platform/names'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'
 import { commandAt, toolsOf } from './app-command.ts'
@@ -391,11 +392,10 @@ export let runCommand = async (
   if (said && !mine.length) {
     throw refuse(
       'missing',
-      `no app ${said} — ${
-        all.length
-          ? `you can reach ${all.map((r) => at(r.space, r.app)).join(', ')}`
-          : 'you have no apps yet; app_new makes one'
-      }`,
+      `no app ${said}. app_list() lists your apps.` +
+        (all.length
+          ? closestApps(said, all.map((r) => at(r.space, r.app)))
+          : ' You have no apps yet. app_new makes one.'),
     )
   }
   let found: { space: Space; app: App; tool: ToolDef }[] = []

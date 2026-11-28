@@ -1,6 +1,7 @@
 // The names a platform and its clients both speak: its own host, the shape of
 // a space's or an app's slug, the store its directory lives in, and the paths
 // a client posts to that are not an app's.
+import { CLOSE, score } from '@yaks/names'
 
 /** The platform's own host. A deployment may stand at another (workers/yak
  * host.ts `apex`); the product is always called this. */
@@ -16,6 +17,19 @@ export let REPO = 'https://github.com/yak-sh/yak'
 
 /** A space's or an app's slug. */
 export let SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+
+let appSlug = (name: string) =>
+  name.slice(name.lastIndexOf('/') + 1).replace(/\.[0-9a-f]{6}$/i, '')
+
+/** A few retryable app names, using the slug even if the caller sent a handle. */
+export let closestApps = (asked: string, names: string[]): string => {
+  let slug = appSlug(asked)
+  let close = names.map((name) => ({ name, rank: score(slug, appSlug(name)) }))
+    .filter(({ rank }) => rank >= CLOSE)
+    .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name))
+    .slice(0, 3).map(({ name }) => name)
+  return close.length ? ` Closest app names: ${close.join(', ')}.` : ''
+}
 
 /** The store the directory lives in, named the way every app's store is. Its
  * slugs are the platform's own and never move, so the name is a constant.

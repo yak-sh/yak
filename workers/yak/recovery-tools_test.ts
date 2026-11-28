@@ -7,7 +7,7 @@ cleanup(() => k.stop())
 let space = unique('recovery')
 let other = unique('recovery')
 let them = await seed(k, [
-  { slug: other, apps: ['shelf'] },
+  { slug: other, apps: ['shell', 'shelfs', 'shelf', 'shelve', 'recipes'] },
   { slug: space, apps: ['notes'] },
 ])
 let owner = connector(k, them.cookie)
@@ -22,6 +22,46 @@ await owner.tool('graph_apply', {
   bundles: [{ entity: { eid: '$row' }, doc: { title: 'Saved' } }],
 })
 await owner.tool('app_delete', { space, app: 'notes' })
+
+for (
+  let [name, args] of [
+    ['app_files', { op: 'list' }],
+    ['store_inspect', {}],
+  ] as const
+) {
+  test(`${name} suggests a few active app slugs and how to list them all`, async () => {
+    let app = 'shelv.f52dc2'
+    let { message } = await throws(
+      () => owner.tool(name, { space: other, app, ...args }),
+      `no app ${app} in ${other}`,
+    ) as Error
+    let hints = /Closest app names: ([^.]+)/.exec(message)?.[1].split(', ')
+    equal(hints, ['shelve', 'shelf', 'shell'])
+    ok(message.includes(`app_list(space: '${other}')`), message)
+    let listed = await owner.narrow(
+      'app_list',
+      { space: other },
+      '.result[0].output.value.spaces[0].apps | map(.slug)',
+    )
+    equal((listed as string[]).sort(), [
+      'recipes',
+      'shelf',
+      'shelfs',
+      'shell',
+      'shelve',
+    ])
+    await owner.tool(name, { space: other, app: hints![0], ...args })
+  })
+}
+
+test('a missing name in a space with only trashed apps points to its trash', async () => {
+  let { message } = await throws(
+    () => owner.tool('store_inspect', { space, app: 'note' }),
+    `no app note in ${space}`,
+  ) as Error
+  ok(message.includes(`app_list(space: '${space}')`), message)
+  ok(!message.includes('Closest app names:'), message)
+})
 
 test('an owner inspects a trashed store by its slug or listed eid without restoring it', async () => {
   for (let app of ['notes', trash]) {

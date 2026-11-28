@@ -18,7 +18,7 @@ import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
-import { SLUG } from '@yaks/platform/names'
+import { closestApps, SLUG } from '@yaks/platform/names'
 import type { Steps } from '@yaks/tools/title'
 import type { Image } from '@yaks/tools/value'
 import {
@@ -302,7 +302,7 @@ let ownStore = (space: Space) =>
   `with self: true, and the platform's admin with yak admin query|apply ` +
   `${space.slug} --operator. `
 
-/** The refusal of an app a space does not hold, naming the ones it does. Said
+/** The refusal of an app a space does not hold, suggesting nearby slugs. Said
  * only to a member: the caller's seat is admitted first. `apps` is the
  * space's apps where the caller read them already. */
 export let noApp = async (
@@ -310,11 +310,12 @@ export let noApp = async (
   space: Space,
   slug: unknown,
   apps?: App[],
+  retained = false,
 ) => {
   let here = (apps ?? await ctx.dir.apps(space))
     .filter((a) => a.space == space.eid)
   let kept = here.filter((a) => a.trashed && a.slug == slug)
-  if (kept.length && !space.trashed) {
+  if (!retained && kept.length && !space.trashed) {
     let drafts = await ctx.dir.openDraftsOf(kept)
     let recover = kept.flatMap((app) => {
       let ids = drafts.get(app.eid)!
@@ -325,16 +326,16 @@ export let noApp = async (
   let held = here.filter((a) => !a.trashed).map((a) => a.slug)
   return refuse(
     'missing',
-    `no app ${slug} in ${space.slug} — ${
-      held.length
-        ? `its apps are ${listed(held)}`
-        : 'it has no apps yet; app_new makes one'
-    }. ${
-      slug == 'operator' ? ownStore(space) : ''
-    }Send space: '${space.slug}' and app: '<app slug from app_list>'. ` +
-      `app_list(space: '${space.slug}') lists active apps and the trash; ` +
-      'store_inspect and store_writes also accept the trash eid listed there. ' +
-      'Use an active app slug or a trash eid, not a store handle.',
+    `no app ${slug} in ${space.slug}. ` +
+      `app_list(space: '${space.slug}') lists active app slugs and trash eids.` +
+      closestApps(String(slug), held) +
+      (held.length
+        ? ''
+        : ' This space has no active apps. app_new makes one.') +
+      (slug == 'operator' ? ` ${ownStore(space).trimEnd()}` : '') +
+      (retained
+        ? ' Use an active app slug or the eid listed for a deleted app.'
+        : ' Use an active app slug. store_inspect and store_writes accept trash eids.'),
   )
 }
 
@@ -923,12 +924,7 @@ let reached = async (
       )
       if (refused) throw refused
       if (!app || app.space != space.eid) {
-        throw trash
-          ? refuse(
-            'missing',
-            `no app ${slug} in ${space.slug} — use the app eid from app_list for a deleted app`,
-          )
-          : await noApp(scope, space, slug, page?.roster ?? undefined)
+        throw await noApp(scope, space, slug, page?.roster ?? undefined, trash)
       }
       await awake(scope, space, who, trash ? undefined : app)
       admitted(ctx, space, who, who.guest ? [app] : page?.roster)

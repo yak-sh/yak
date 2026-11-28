@@ -1197,8 +1197,8 @@ let inspectsApp = async (ctx: Ctx, args: Args) => {
 }
 
 let STORED_APP = str(
-  'the active app slug, or the trash eid from app_list(space) to inspect ' +
-    'the retained store without restoring it',
+  "the app slug listed by app_list(space: '<space slug>'), or the eid " +
+    'from its trash to inspect a retained store without restoring it',
 )
 
 // Asking for the gallery (gallery.ts, T-34476), from either door that takes
