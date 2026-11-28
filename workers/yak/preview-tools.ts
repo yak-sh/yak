@@ -2,7 +2,16 @@
 // the roster is needed while the app and preview routers are loading.
 import { APP, runOf, SPACE, str } from './tool.ts'
 import { type Row, worded } from './tool-words.ts'
-import { FIND, MOST, RENDER, STEP } from '@yaks/platform/browser-visit'
+import {
+  FIND,
+  MOST,
+  PREVIEW_WAIT,
+  PREVIEW_WAIT_EXAMPLE,
+  PREVIEW_WAIT_HELP,
+  PREVIEW_WAIT_RANGE,
+  RENDER,
+  STEP,
+} from '@yaks/platform/browser-visit'
 
 let seconds = (ms: number) => String(ms / 1000)
 let word = (description: string) => ({ ...str(description), minLength: 1 })
@@ -59,11 +68,17 @@ export let tools = [worded(
                 'with type, focus the visible element matching this selector',
               ),
               press: word('press a key, such as Enter or PageDown'),
-              wait: { type: 'integer', minimum: 0, maximum: 3000 },
+              wait: {
+                type: 'integer',
+                ...PREVIEW_WAIT,
+                description: PREVIEW_WAIT_RANGE,
+                examples: [PREVIEW_WAIT_EXAMPLE],
+              },
             },
           },
           description:
-            "Up to six interactions in the browser, in order, before taking the screenshot. Each step is tap, type (optionally with into), press, or wait (0 to 3000 milliseconds); {press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
+            'Use up to six steps with tap, type (optionally with into), press, or wait. ' +
+            "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },
         draft: str(
           'Pass an open draft id when several drafts are open. Omit draft to ' +
@@ -86,6 +101,7 @@ export let tools = [worded(
     },
     run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
     slots: {
+      wait: PREVIEW_WAIT_HELP,
       render: seconds(RENDER),
       step: seconds(STEP),
       most: seconds(MOST),

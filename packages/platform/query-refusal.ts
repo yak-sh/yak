@@ -2,6 +2,9 @@
 import { tokens } from '@yaks/query/core'
 import { appList, PLATFORM_STORE } from './names.ts'
 
+type Advice = { message: string; code?: string }
+let advise = (message: string): Advice => ({ message })
+
 let trashList = (space?: string) =>
   `${appList(space)} lists ` +
   "retained apps and their eids in the Trash section. To restore one, call app_restore(app: '<eid>')."
@@ -21,14 +24,17 @@ export let queryRefusal = async (
   line: string,
   at?: string,
   page = false,
-): Promise<string | undefined> => {
+): Promise<Advice | undefined> => {
   if (!(error instanceof Error)) return
   let message = error.message
+  let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
   if (word == 'in' && !page) {
-    return '.in= chooses which app to query. Include a filter for its rows, ' +
-      `for example q: ".doc&.in=${at ?? 'recipes'}".`
+    return advise(
+      '.in= chooses which app to query. Include a filter for its rows, ' +
+        `for example q: ".doc&.in=${at ?? 'recipes'}".`,
+    )
   }
   let sessionProp = /^\.session is a property, not a component/.test(message)
   let operator = sessionProp ? 'session' : word
@@ -41,7 +47,7 @@ export let queryRefusal = async (
     let hint = `.${operator} is a component in the space's Operator store. ` +
       `In that space’s Operator, add self: true to graph_query with q: '.${operator}'. ` +
       `Platform admins can use yak admin query ${here} '.${operator}' --operator.`
-    return sessionProp ? `${message}\n${hint}` : hint
+    return sessionProp ? explain(`${message}\n${hint}`) : advise(hint)
   }
   let tombstone = word == 'tombstone'
   let property = /unknown property: app\.trashed\b/.test(message)
@@ -50,20 +56,32 @@ export let queryRefusal = async (
         /^\.app\.trashed\b|^\.(?:trashed|tombstone)$/.test(part)
       )
   if (at == PLATFORM_STORE && (tombstone || trash)) {
-    return (property ? `${message}. ` : '') +
-      `Apps in the trash carry trashed{at, by} alongside app. In ${PLATFORM_STORE} ` +
-      `send q: '${trashQuery}'. To list trash in your own spaces, ${trashList()}`
+    return advise(
+      (property ? `${message}. ` : '') +
+        `Apps in the trash carry trashed{at, by} alongside app. In ${PLATFORM_STORE} ` +
+        `send q: '${trashQuery}'. To list trash in your own spaces, ${trashList()}`,
+    )
   }
-  if (trash) return trashList(space)
+  if (trash) return advise(trashList(space))
   if (tombstone) {
-    return `App queries read live entities. ${trashList(space)} ` +
-      'For a deleted data row, send ' +
-      "store_inspect(space: '<space slug>', app: '<app slug>', " +
-      "eid: '<row eid>'). Use since and until to count deletions in a time window. " +
-      'store_restore puts the store back to a moment before the deletion.'
+    return advise(
+      `App queries read live entities. ${trashList(space)} ` +
+        'For a deleted data row, send ' +
+        "store_inspect(space: '<space slug>', app: '<app slug>', " +
+        "eid: '<row eid>'). Use since and until to count deletions in a time window. " +
+        'store_restore puts the store back to a moment before the deletion.',
+    )
+  }
+  if (word == 'app') {
+    return explain(
+      'This space has no component named app. Call graph_schema to see the ' +
+        'components and properties you can query.',
+    )
   }
   if (word || /^\.\w+ is a property, not a component/.test(message)) {
-    return `${message}\nTo sort by a property, give its full component.property ` +
-      'name, for example .order=-created.at for newest first.'
+    return explain(
+      `${message}\nTo sort by a property, give its full component.property ` +
+        'name, for example .order=-created.at for newest first.',
+    )
   }
 }

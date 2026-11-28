@@ -611,6 +611,7 @@ let TAKES: Record<string, string> = {
   discard: 'draft when several drafts are open',
 }
 let OPS = Object.keys(TAKES)
+let NEEDS_OP = 'op is required unless you send file data for a write.'
 
 // app_files' arguments.
 let FILES_INPUT: Shape = {
@@ -621,8 +622,8 @@ let FILES_INPUT: Shape = {
     op: {
       type: 'string',
       enum: OPS,
-      description: OPS.map((op) => `${op}: ${TAKES[op]}`).join('; ') +
-        '. Left out, a call with files, content or base64 is a write',
+      description: NEEDS_OP + ' ' +
+        OPS.map((op) => `${op}: ${TAKES[op]}`).join('; '),
     },
     draft: str(
       'Pass an open draft id when several drafts are open, or to choose ' +
@@ -736,8 +737,7 @@ let CONTENTISH = ['contents', 'text', 'body', 'code', 'source', 'html', 'data']
 // The refusal of a call with no op and nothing to write (the schema refuses an
 // op it does not list): the likely fix first, read off what the call did send,
 // then any argument the tool has no use for, since a caller that left the op
-// out has often guessed a name too (`contents` for `content`). Only a call
-// that says nothing to guess from hears every op with what it takes.
+// out has often guessed a name too (`contents` for `content`).
 let opless = (args: Args) => {
   let stray = Object.keys(args).filter((k) => !(k in FILES_INPUT.properties))
   let unused = stray.length ? ` app_files takes no ${stray.join(', ')}.` : ''
@@ -750,24 +750,25 @@ let opless = (args: Args) => {
     : args.sha != null || args.at != null
     ? 'restore'
     : null
-  if (meant) return `Set op: '${meant}'. ${meant} takes ${TAKES[meant]}.`
+  if (meant) {
+    return `${NEEDS_OP} Set op: '${meant}'. ${meant} takes ${TAKES[meant]}.`
+  }
   let named = stray.find((k) => CONTENTISH.includes(k))
   if (named) {
     return `Send the file's text as content, not ${named}: a write takes ` +
       `${TAKES.write}, and may leave op out.${unused}`
   }
   if (!stray.length && args.path != null) {
-    return `no op for ${args.path}: set op: 'read' to read it, or send ` +
+    return `${NEEDS_OP} Set op: 'read' to read ${args.path}, or send ` +
       'its content to write it.'
   }
   if (!stray.length) {
-    return "no op: set op: 'list' to list the app's files, or op: 'read' " +
-      'to read every text file. A write sends path and content, or files, ' +
-      'and may leave op out.'
+    return NEEDS_OP + " Set op: 'list' to list the app's files or " +
+      "op: 'read' to read every text file."
   }
-  return 'no op, and no content, base64 or files to write. op is one of ' +
+  return NEEDS_OP + ' The available operations are ' +
     OPS.map((op) => `${op} (${TAKES[op]})`).join('; ') +
-    `; a write may leave op out.${unused}`
+    `.${unused}`
 }
 
 // An app_files refusal of an argument ends with the whole shape its op takes

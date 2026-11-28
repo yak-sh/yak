@@ -54,6 +54,10 @@ test('graph_query refusals in a checks app speak its words', async () => {
         ['.entity.eid=""', 'Copy entity.eid from a result'],
         ['.check&.refs=', 'is written !refs for absence'],
         ['.check&!refs', '!comment.target for absence'],
+        [
+          '.app',
+          'This space has no component named app. Call graph_schema',
+        ],
         ['.app&.trashed', `app_list(space: '${space}')`],
       ]
     ) {

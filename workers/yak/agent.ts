@@ -558,19 +558,14 @@ let held = (
             )
             throw new CallError(
               e.name,
-              hint ?? e.message,
+              hint?.message ?? e.message,
               `Try q: ${lines.join(' or ')}.`,
             )
           }
         }
       }
       if (hint) {
-        throw refuse(
-          e instanceof Error && hint.startsWith(e.message + '\n')
-            ? e.name
-            : 'arguments',
-          hint,
-        )
+        throw refuse(hint.code ?? 'arguments', hint.message)
       }
       throw e
     }

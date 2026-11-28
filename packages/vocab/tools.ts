@@ -308,7 +308,19 @@ export const errorsText = (
     let words = node === undefined && e.keyword != 'false'
       ? undefined
       : fault(e.keyword, node, at(value, e.instanceLocation))
-    to(words ?? e.error.replace(/\.$/, ''))
+    let reason = words ?? e.error.replace(/\.$/, '')
+    let field = at(schema, e.keywordLocation.replace(/\/[^/]*$/, ''))
+    if (
+      isNode(field) && Array.isArray(field.examples) && field.examples.length
+    ) {
+      let description = typeof field.description == 'string'
+        ? ` ${field.description.replace(/\.$/, '')}.`
+        : ''
+      reason += `.${description} For example, use ${
+        JSON.stringify(field.examples[0])
+      }.`
+    }
+    to(reason)
   }
   return [...new Set(said)].join('; ')
 }

@@ -2203,7 +2203,8 @@ let queryStore = async (
     return rejection(
       e,
       { request: 'GET /api/query', space: space.slug, app: app.slug },
-      await queryRefusal(e, line ?? '', `${space.slug}/${app.slug}`, true),
+      (await queryRefusal(e, line ?? '', `${space.slug}/${app.slug}`, true))
+        ?.message,
     )
   }
 }

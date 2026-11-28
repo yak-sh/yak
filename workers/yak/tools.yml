@@ -229,9 +229,8 @@ app_files:
     Store structured records as app rows and refer to uploads by blob eid.
     JS and TS scripts can access the
     same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
-    the app slug shown by app_list. Set op for every operation except write,
-    which can be inferred from its file data: a read needs op: read. To see what an app holds, call
-    it with op: list first.
+    the app slug shown by app_list. op is required unless you send file data
+    for a write. Use op: list to list files or op: read to read their contents.
     op is one of:
     write (or op left out): requires path and either content (text) or
     base64 (bytes) for one file, or files: [{path, content}, …] for several.
@@ -496,8 +495,7 @@ app_preview:
     taller page, scroll before the capture with a step such as {press:
     'PageDown'} or {press: 'End'}, or call again with more of them. Use up
     to six steps to tap a control, type into a field, press a key or wait
-    (0 to 3000 milliseconds) in the same browser before capturing it. The
-    browser gives the page
+    in the same browser before capturing it. {{wait}} The browser gives the page
     {{render}} seconds to load and be captured and {{step}} more for each
     step, {{most}} seconds at most; wait and wait steps get time of their own
     besides. A step's element has {{find}} seconds to show. A released preview of a private

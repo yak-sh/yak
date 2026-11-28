@@ -111,6 +111,22 @@ test('a public release opens as a visitor sees it', async () => {
   assertStringIncludes(String(said.text), 'The open release')
 })
 
+test('a refused preview step explains how to write a wait', async () => {
+  for (
+    let [steps, example] of [
+      [[{ pause: 500 }], '{wait: 500}'],
+      [[{ wait: 3001 }], 'For example, use 500'],
+    ] as const
+  ) {
+    let refusal = await assertRejects(
+      () => agent.answer('app_preview', { space, app: 'shut', steps }),
+      Error,
+    )
+    assertStringIncludes(refusal.message, '0 through 3000 milliseconds')
+    assertStringIncludes(refusal.message, example)
+  }
+})
+
 test('a released private preview executes steps in its signed-in browser', async () => {
   let start = did.length
   let said = await agent.answer('app_preview', {

@@ -731,8 +731,11 @@ test(
       // nothing to guess from hears every op with what it takes.
       for (
         let [args, said] of [
-          [{}, "no op: set op: 'list' to list the app's files"],
-          [{ path: 'a.js' }, "no op for a.js: set op: 'read' to read it"],
+          [
+            {},
+            "op is required unless you send file data for a write. Set op: 'list'",
+          ],
+          [{ path: 'a.js' }, "Set op: 'read' to read a.js"],
           [
             { path: 'a.js', contents: 'x' },
             "Send the file's text as content, not contents: a write takes " +

@@ -124,13 +124,26 @@ export type Step =
   | { offline: boolean }
   | { eval: string }
 
+export let PREVIEW_WAIT = {
+  minimum: 0,
+  maximum: 3000,
+}
+export let PREVIEW_WAIT_EXAMPLE = 500
+export let PREVIEW_WAIT_RANGE =
+  `A wait step takes a whole number from ${PREVIEW_WAIT.minimum} through ` +
+  `${PREVIEW_WAIT.maximum} milliseconds.`
+export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
+  ` For example, {wait: ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+
 /** The interaction steps accepted by an app preview. */
 export let previewSteps = (value: unknown): Step[] => {
   if (value == null) return []
   let refused = () =>
     new CallError(
       'arguments',
-      'steps takes up to six actions: {tap: selector}, {type: text, into?: selector}, {press: key}, or {wait: milliseconds (0–3000)}',
+      'Use up to six steps. Each takes {tap: selector}, ' +
+        '{type: text, into?: selector}, {press: key}, or {wait: milliseconds}. ' +
+        PREVIEW_WAIT_HELP,
     )
   if (!Array.isArray(value) || value.length > 6) throw refused()
   let word = (v: unknown) => typeof v == 'string' && v.length > 0
@@ -147,8 +160,8 @@ export let previewSteps = (value: unknown): Step[] => {
     let [key] = keys
     if ((key == 'tap' || key == 'press') && word(step[key])) return step
     if (
-      key == 'wait' && Number.isInteger(step.wait) && step.wait >= 0 &&
-      step.wait <= 3000
+      key == 'wait' && Number.isInteger(step.wait) &&
+      step.wait >= PREVIEW_WAIT.minimum && step.wait <= PREVIEW_WAIT.maximum
     ) return step
     throw refused()
   })
