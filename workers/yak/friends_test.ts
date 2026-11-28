@@ -1,4 +1,12 @@
-import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
+import { flushSync } from 'react-dom'
+import { bindPeople, VIEW } from '@yaks/platform/people-browser'
+import type { Bundle } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { suggestion } from '@yaks/platform/friends'
@@ -9,7 +17,7 @@ import {
   messagesOf,
 } from '@yaks/platform/account-rows'
 import { noted } from '@yaks/notify/whereabouts'
-import { connector, kernel, pressPeople, saveAccount, signIn } from './probe.ts'
+import { connector, kernel, saveAccount, signIn, wrote } from './probe.ts'
 import { managePath, talkPath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { APP_FRIEND, APP_FRIENDS } from '@yaks/platform/app-friends'
@@ -150,19 +158,69 @@ await connector(k, eve.cookie).tool('app_new', {
 })
 
 test('an owner invites a friend by picking them, never typing their email', async () => {
-  let page = await (await k.at(k.host, `/manage/${eveSpace.slug}/people`, {
+  let page = await k.at(k.host, managePath('people', eveSpace.slug), {
     headers: { cookie: eve.cookie },
-  })).text()
-  assertStringIncludes(page, `value="${fay.person}"`)
-  let sent = await pressPeople(k, eve, eveSpace.slug, 'memberAdd', {
-    friend: fay.person,
-    app: 'gift',
   })
-  assertEquals(sent, { status: 200, said: 'Invitation sent.' })
-  assertEquals(
-    !!await k.dir.invite((await k.dir.app(eveSpace, 'gift'))!.eid, fay.person),
-    true,
-  )
+  assertEquals(page.status, 200)
+  let { document, window } = parseHTML(await page.text())
+  let root = document.querySelector<HTMLElement>(VIEW)!
+  let sent: Promise<Bundle[]> | undefined
+  let stop = bindPeople(root, {
+    watch: (query) => ({
+      query,
+      value: [],
+      ready: false,
+      subscribe: () => () => {},
+      close: () => {},
+    }),
+    mutate: (bundles) =>
+      sent = (async () => {
+        assertEquals(bundles[0].memberAdd, {
+          space: eveSpace.eid,
+          friend: fay.person,
+          app: 'gift',
+          role: 'editor',
+        })
+        let response = await wrote(k, eve, bundles)
+        assertEquals(response.status, 200)
+        return await response.json()
+      })(),
+  })
+  try {
+    let field = root.querySelector<HTMLInputElement>('[role=combobox]')!
+    // Account titles in this fixture fall back to the part before the @.
+    field.value = fay.email.split('@')[0]
+    let fire = (node: HTMLElement, type: string) =>
+      flushSync(() =>
+        node.dispatchEvent(
+          new window.Event(type, { bubbles: true, cancelable: true }),
+        )
+      )
+    fire(field, 'input')
+    let choice = root.querySelector<HTMLElement>('[role=option]')
+    assert(choice)
+    fire(choice, 'click')
+    assertEquals(field.value, '')
+    let form = root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+    assertEquals(
+      form.querySelector('.Chip')?.textContent,
+      choice.textContent + '×',
+    )
+    for (let option of form.querySelectorAll('[name=app] option')) {
+      option.toggleAttribute('selected', option.getAttribute('value') == 'gift')
+    }
+    fire(form, 'submit')
+    assert(sent, 'The invite form did not write to the page graph.')
+    assertEquals(
+      ((await sent)[0].memberAdd as { said: string }).said,
+      'Invitation sent.',
+    )
+    assert(
+      await k.dir.invite((await k.dir.app(eveSpace, 'gift'))!.eid, fay.person),
+    )
+  } finally {
+    stop()
+  }
 })
 
 test('an app is offered to a friend by picking them', async () => {

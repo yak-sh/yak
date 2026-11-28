@@ -625,11 +625,16 @@ test('People offers members of other owned spaces only to the destination owner'
   let cy = await signIn(k)
   let adas = (await k.dir.space('adas'))!
   let other = await k.dir.own(ada.person)
+  let borrowed = await k.dir.own(bea.person)
   let seat = crypto.randomUUID()
+  let visiting = crypto.randomUUID()
   await k.dir.apply({
     entities: [{
       entity: { eid: seat },
       member: { space: other.eid, person: cy.person, role: 'viewer' },
+    }, {
+      entity: { eid: visiting },
+      member: { space: borrowed.eid, person: ada.person, role: 'editor' },
     }],
   })
   try {
@@ -643,9 +648,19 @@ test('People offers members of other owned spaces only to the destination owner'
       (await choices(ada, other.eid)).some((p) => p.person == cy.person),
       false,
     )
+    equal(
+      (await choices(ada, adas.eid)).some((p) => p.person == bea.person),
+      false,
+    )
     equal(await choices(bea, adas.eid), [])
+    equal(await choices(ada, borrowed.eid), [])
   } finally {
-    await k.dir.apply({ entities: [{ entity: { eid: seat }, $delete: true }] })
+    await k.dir.apply({
+      entities: [seat, visiting].map((eid) => ({
+        entity: { eid },
+        $delete: true,
+      })),
+    })
   }
 })
 

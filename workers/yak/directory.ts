@@ -2649,12 +2649,16 @@ export type Listing = {
 // `at` walks to, and their apps: each place by the row that holds it and its
 // walk to the space, and whom it names by the same walk back from them
 // (`people`, `listing`).
-let placed = (at: Built) => {
+let placed = (at: Built, offers = true) => {
   let places = [
     ['member', line`space${sub(at)}`],
     ['grant', line`app.app.space${sub(at)}`],
-    ['invite', line`to${sub(at)}`],
-    ['invite', line`to.app.space${sub(at)}`],
+    ...offers
+      ? [
+        ['invite', line`to${sub(at)}`],
+        ['invite', line`to.app.space${sub(at)}`],
+      ] as const
+      : [],
   ] as const
   return [
     ...places.map(([held, to]) => line`(.${held}.${sub(to)})`),
@@ -4604,6 +4608,39 @@ export let directoryRows = (rows: {
       let at = 'path' in spaces ? spaces.path : line`=${spaces}`
       let rows = await query(chain(placed(at), '|'))
       return { held: heldOf(rows), persons: personsOf(rows) }
+    },
+    // Invitation choices from other spaces the caller owns. Read seats and
+    // possible matches together so a People page can ask alongside its space.
+    inviteRoster: async (
+      person: string,
+      destination: string | Promise<string>,
+    ): Promise<Map<string, Known> | null> => {
+      let mine = line`.members_space.member.person=${person}`
+      let [rows, seats, space] = await Promise.all([
+        query(chain([
+          line`(.app.space${sub(mine)})`,
+          ...placed(mine, false),
+        ], '|')),
+        decided.seats(person, 'owner'),
+        destination,
+      ])
+      let owned = new Set(
+        seats.filter((s) => !s.space.trashed)
+          .map((s) => s.space.eid),
+      )
+      if (!owned.delete(space)) return null
+      let apps = new Set(
+        rows.flatMap((r) =>
+          r.app && owned.has(idOf(r.app.space)) ? [r.entity.eid] : []
+        ),
+      )
+      let eligible = new Set(
+        heldOf(rows)
+          .filter((h) => h.held == 'seat' ? owned.has(h.on) : apps.has(h.on))
+          .map((h) => h.person),
+      )
+      eligible.delete(person)
+      return new Map([...personsOf(rows)].filter(([id]) => eligible.has(id)))
     },
     // How many invitations this person has sent in the hour it names. Fresh:
     // two invitations a second apart must not both read the same count.

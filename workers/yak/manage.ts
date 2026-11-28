@@ -674,7 +674,12 @@ let rowsAhead = (
     ]
   }
   if (view == 'people') {
-    return [dir.people(walk), dir.admits(walk), standingWith(dir, person)]
+    return [
+      dir.people(walk),
+      dir.admits(walk),
+      standingWith(dir, person),
+      dir.inviteRoster(person, walk.eid),
+    ]
   }
   if (view == 'operator') {
     return [
