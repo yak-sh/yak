@@ -439,10 +439,9 @@ let workersAi: Plug = {
 }
 
 // OpenAI, on a key of the platform's: by default the "yaks.app images"
-// project's, which may use only the GPT Image models, so OpenAI answers an
-// app's image asks and refuses the rest, and searches nothing. The Operator's
-// key searches the web (`web`). `OPENAI_API` is a probe's door to somewhere
-// other than OpenAI.
+// project's, which may use only the GPT Image models. Apps use the models
+// project for text and vision turns. The Operator's key searches the web
+// (`web`). `OPENAI_API` is a probe's door to another endpoint.
 //
 // No request runs in background mode: there OpenAI also declares a
 // conversation's `additional_tools` ahead of its cached prefix, so every
@@ -450,10 +449,11 @@ let workersAi: Plug = {
 // whole conversation into the cache (T-2432). A deploy gives a running
 // Operator thirty minutes to finish (wrangler.toml), which is what kept turns
 // from being cut.
-let openai = (key = 'OPENAI_API_KEY', web = false): Plug => ({
+let openai = (key = 'OPENAI_API_KEY', web = false, textKey?: string): Plug => ({
   use: '@yaks/openai',
   with: {
     key: { secret: key },
+    ...textKey ? { textKey: { secret: textKey } } : {},
     base: { binding: 'OPENAI_API' },
     web,
     images: false,
@@ -527,7 +527,11 @@ export let images = {
  * Worker holds that is no credential (a setting, a binding), carried as it
  * is. */
 export let serving: Config = {
-  plugins: [workersAi, '@yaks/openrouter', openai()],
+  plugins: [
+    workersAi,
+    '@yaks/openrouter',
+    openai('OPENAI_API_KEY', false, 'OPENAI_MODELS_KEY'),
+  ],
 }
 
 /** The names a yaks app already asks `./api/ai/run` and its worker's `AI`

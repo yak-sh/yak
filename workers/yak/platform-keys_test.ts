@@ -29,9 +29,15 @@ let eleven = endpoints(globalThis).open((req) => {
   asked.push(req.headers.get('xi-api-key') ?? '')
   return Promise.resolve(new Response(new Uint8Array([0xff, 0xfb, 1, 2])))
 })
+let mailSent: (string | null)[] = []
 let p = platform('platform keys', {
   VAULT: d1() as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
+  MAIL_VIA: 'resend',
+  MAIL_FETCH: (input, init) => {
+    mailSent.push(new Request(input, init).headers.get('authorization'))
+    return Promise.resolve(Response.json({ id: 'accepted' }))
+  },
 })
 let c = ctxOf(p.env)
 // The directory's own rows, the `yak` space and its `platform` app among them.
@@ -77,6 +83,24 @@ test('reading a phone address or looking for an unknown provider does not read c
     calling: true,
   })
   assertEquals(reads, 0)
+})
+
+test('the OAuth sign-in form uses the platform vault for sign-in mail', async () => {
+  await given('resend-bot', 'RESEND_PLATFORM_TOKEN', 'mail-key', [
+    'api.resend.com',
+  ])
+  let { handler } = await import('./kernel.ts')
+  let response = await handler.fetch(
+    new Request('https://yaks.app/login', {
+      method: 'POST',
+      body: new URLSearchParams({ address: 'login@example.test' }),
+    }),
+    fresh(),
+  )
+  assertEquals(response.status, 200)
+  await response.text()
+  await p.settled()
+  assertEquals(mailSent, ['Bearer mail-key'])
 })
 
 test('a Worker secret answers until its connection is given, and the connection over it after', async () => {

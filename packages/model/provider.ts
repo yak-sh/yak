@@ -74,6 +74,11 @@ export type ProviderFacet = {
   /** the hosts those models call with these options: where a host may send a
    * credential it puts in their calls, and nowhere else */
   hosts?: (options: Record<string, unknown>) => string[]
+  /** The options to carry when another host runs a single model request. */
+  modelOptions?: (
+    options: Record<string, unknown>,
+    model: string,
+  ) => Record<string, unknown>
   /** its own door, each call held to what `spending` affords, for a host
    * that passes a caller's input to the provider as it is */
   native?: (

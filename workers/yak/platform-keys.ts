@@ -13,7 +13,7 @@ import { overlaid } from '@yaks/host/config'
 import { turns } from '@yaks/fp'
 import { line } from '@yaks/query'
 import { caught } from './defects.ts'
-import type { Env } from './env.ts'
+import { type Env, hasStore } from './env.ts'
 import { inFlight } from './lib/shared.ts'
 import { vaulted } from './vault.ts'
 
@@ -92,12 +92,13 @@ let overlay = (env: object): Held => {
 export let platformKeys = async (
   env: Partial<Env>,
 ): Promise<Record<string, string>> => {
-  if (!env.STORE || !vaulted(env)) return {}
+  if (!hasStore(env) || !vaulted(env)) return {}
   let [{ keysOf }, { ctxOf }] = await Promise.all([
     import('@yaks/connections'),
     import('./connections.ts'),
   ])
-  let c = ctxOf({ ...env, STORE: env.STORE })
+  // OAuth's environment inherits the Worker's bindings.
+  let c = ctxOf(env)
   let [app] = await c.graph.read(line`.app.store=${PLATFORM_STORE}`)
   return app ? await keysOf(c, app.entity.eid) : {}
 }

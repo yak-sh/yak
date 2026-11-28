@@ -428,6 +428,10 @@ export type Env = {
   REALTIME_API?: string
 }
 
+export let hasStore = (
+  env: Partial<Env>,
+): env is Partial<Env> & Pick<Env, 'STORE'> => !!env.STORE
+
 // One part's handler shape: a request and its env, nothing else.
 export type Handler = (req: Request, env: Env) => Promise<Response>
 

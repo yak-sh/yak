@@ -200,7 +200,7 @@ export let lending = async (
           let context = (model?.model as Comp | undefined)?.context as
             | number
             | undefined
-          let providerInfo = await freeze(at.env, at.app!, provider)
+          let providerInfo = await freeze(at.env, at.app!, provider, req.model)
           let prior = await reservation({ STORE: at.env.STORE! }, call)
           let quote = prior
             ? quoted(

@@ -33,6 +33,7 @@ import { workersAi } from '@yaks/workers-ai'
 import { memoryBlobs, objectBlobs } from '@yaks/blob'
 import { artifactStore } from '@yaks/blob/identify'
 import { assertRejects } from '@std/assert'
+import { PLATFORM_STORE } from '@yaks/platform/names'
 
 import * as apps from './apps.ts'
 import { ctxOf } from './connections.ts'
@@ -41,6 +42,7 @@ import { as as signedIn, visit } from './serving-probe.ts'
 import { cleanup, test, until } from '@yaks/testing'
 import { hosting } from './inference.ts'
 import { vale } from './models-probe.ts'
+import { frozen, granted } from './providers.ts'
 import {
   type Env as ExecutorEnv,
   run as infer,
@@ -898,6 +900,127 @@ let direct = (
   answer: Parameters<typeof vale>[0],
   options?: Parameters<typeof vale>[1],
 ) => vale(answer, { deploy: false, ...options })
+
+test('a model request and a Store alarm both use the platform vault', async () => {
+  let model = 'gpt-6-luna'
+  let posts: string[] = []
+  let v = await vale(() => ({ response: 'Workers AI' }), {
+    env: {
+      VAULT: d1() as unknown as D1Like,
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
+      MODEL_FETCH: (input, init) => {
+        let req = new Request(input, init)
+        if (req.url.includes('qwen3-embedding')) {
+          return Promise.resolve(
+            new Response(
+              'Text Embeddings • Qwen\nContext Window | 8,192 tokens\nUnit Pricing | $0 per M input tokens',
+            ),
+          )
+        }
+        let path = new URL(req.url).pathname
+        if (path == '/v1/models') {
+          return Promise.resolve(Response.json({
+            data: [{ id: model }],
+          }))
+        }
+        if (req.method == 'GET') {
+          return Promise.resolve(new Response('- 1,050,000 context window'))
+        }
+        assertEquals(req.headers.get('authorization'), 'Bearer models-key')
+        if (path == '/v1/responses/input_tokens') {
+          return Promise.resolve(Response.json({ input_tokens: 10 }))
+        }
+        posts.push(path)
+        let message = { role: 'assistant', content: 'Welcome.' }
+        if (path == '/v1/chat/completions') {
+          return Promise.resolve(Response.json({
+            choices: [{ message }],
+            usage: { prompt_tokens: 10, completion_tokens: 2 },
+          }))
+        }
+        return Promise.resolve(
+          new Response(
+            [
+              {
+                type: 'response.output_item.done',
+                item: {
+                  type: 'message',
+                  content: [{ type: 'output_text', text: message.content }],
+                },
+              },
+              {
+                type: 'response.completed',
+                response: {
+                  id: 'response',
+                  model,
+                  status: 'completed',
+                  usage: { input_tokens: 10, output_tokens: 2 },
+                },
+              },
+            ].map((event) => 'data: ' + JSON.stringify(event) + '\n\n').join(
+              '',
+            ),
+            { headers: { 'content-type': 'text/event-stream' } },
+          ),
+        )
+      },
+    },
+  })
+  let c = ctxOf(v.env)
+  let [app] = await c.graph.read(q`.app.store=${PLATFORM_STORE}&*`)
+  for (
+    let [binding, key] of [
+      ['OPENAI_MODELS_KEY', 'models-key'],
+      ['OPENAI_API_KEY', 'images-key'],
+    ]
+  ) {
+    let [connection] = await c.graph.apply(
+      await need(c.graph.read, {
+        owner: String((app.app as Comp).space),
+        app: app.entity.eid,
+        integration: 'openai-api',
+        binding,
+        separate: true,
+      }),
+    )
+    await connect(c, connection.entity.eid, { key })
+  }
+
+  let answer = await v.run({
+    model: '@cf/zai-org/glm-5.3-flash',
+    input: { messages: [{ role: 'user', content: 'Hello.' }], max_tokens: 32 },
+  })
+  assertEquals([answer.status, answer.said.response], [200, 'Welcome.'])
+
+  let session = crypto.randomUUID()
+  let rows = asking(session, model)
+  rows[1].using = { provider: 'openai', model }
+  rows[1].sending = { tokens: 32 }
+  assertEquals((await v.send('/apply', rows)).status, 200)
+  await v.alarm()
+  await v.settled()
+  let [reply] = await v.read(`.entry.session=${session}&.output&.content&*`)
+  assertEquals(reply && said(reply), 'Welcome.')
+  assertEquals(posts, ['/v1/chat/completions', '/v1/responses'])
+
+  // Hosted execution may freeze and exchange the credentials in cold isolates.
+  let options = async (model: string) =>
+    (await frozen({ ...v.env }, v.app.eid, 'openai', model)).with
+  let images = await options('gpt-image-2.6-flare')
+  let text = await options(model)
+  assert(typeof images.key == 'string' && typeof text.key == 'string')
+  assert(images.key != text.key)
+  let grants = await granted({ ...v.env }, 'openai')
+  assertEquals(grants, [
+    { sentinel: images.key, value: 'images-key', hosts: ['api.openai.com'] },
+    {
+      sentinel: text.key,
+      value: 'models-key',
+      hosts: ['api.openai.com'],
+    },
+  ])
+  assert(!/images-key|models-key|textKey/.test(JSON.stringify([images, text])))
+})
 
 test('./api/ai/run bounds the final answered call and concurrent spend to the space cap', async () => {
   let v = await direct(({ input }) => ({

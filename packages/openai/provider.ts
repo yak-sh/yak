@@ -38,14 +38,18 @@ export type SignedIn = {
   refresh: (stale: TransportCredential) => Promise<Credential>
 }
 
+type Key = () => string | undefined
+
 /** OpenAI's credential: `OPENAI_API_KEY`, else the person's ChatGPT grant,
  * refreshed through their connection when the Codex backend refuses it. */
 export let signedIn = (
   lent: Pick<Lent, 'env' | 'key' | 'refresh'>,
-  own?: string,
+  own?: string | Key,
 ): SignedIn => {
-  let keyed = (): Credential | undefined =>
-    own ? { token: own, base: OPENAI } : fromEnv(lent.env)
+  let keyed = (): Credential | undefined => {
+    let token = typeof own == 'function' ? own() : own
+    return token ? { token, base: OPENAI } : fromEnv(lent.env)
+  }
   let credential = async (): Promise<Credential> => {
     let key = keyed()
     if (key) return key
@@ -75,10 +79,10 @@ export let signedIn = (
 let opened = (
   lent: Pick<Lent, 'env' | 'key'>,
   base: string,
-  own?: string,
+  key: Key,
 ): Pick<SignedIn, 'credential'> => ({
   credential: async () => ({
-    token: own ?? fromEnv(lent.env)?.token ?? await lent.key('openai') ?? '',
+    token: key() ?? fromEnv(lent.env)?.token ?? await lent.key('openai') ?? '',
     base: base.replace(/\/+$/, ''),
   }),
 })
@@ -106,6 +110,8 @@ export type Options = {
   gateway?: { account?: string; id?: string; token?: string }
   /** the API key to call with, before `OPENAI_API_KEY` and the lent key */
   key?: string
+  /** the API key for conversational models when images use a separate key */
+  textKey?: string
   /** names its own door answers (`native`), each the OpenAI model that
    * answers it */
   aliases?: Record<string, string>
@@ -125,6 +131,13 @@ let aimed = (options: Options): string | undefined => {
 export let hosts = (options: Options = {}): string[] => [
   new URL(aimed(options) ?? OPENAI).host,
 ]
+
+/** A single request only needs the key of the model it calls. Keep it
+ * under `key` so existing executors can read it. */
+export let modelOptions = (options: Options, model: string): Options => {
+  let { textKey, ...shared } = options
+  return { ...shared, key: image(model) ? shared.key : textKey ?? shared.key }
+}
 
 /** Explicit options override the setting; otherwise images are on. */
 export let configuredImages = (
@@ -154,6 +167,8 @@ export let providers = (
     lent.env('HARNESS_IMAGES'),
   )
   let base = aimed(options), token = options.gateway?.token
+  let textKey = () => options.textKey ?? options.key
+  let imageKey = () => options.key
   // OpenAI's own API keeps each reply (`store`), so the next request sends
   // only what followed it and names it (`previous_response_id`): on a key,
   // or through the AI Gateway to OpenAI. The Codex backend a ChatGPT grant
@@ -163,18 +178,19 @@ export let providers = (
     ? false
     : base
     ? true
-    : !!(options.key || fromEnv(lent.env))
+    : !!(textKey() || fromEnv(lent.env))
   // OpenAI's own API keeps a cached prefix for at least its documented
   // model's retention, so each reply records when its prefix expires, and a session
   // sends the instructions it cached until then. Nothing documents a lifetime
   // for the Codex backend or another endpoint: unknown there.
   let retention = store ? 'openai-default' as const : undefined
-  let signing = base
-    ? {
-      ...opened(lent, base, options.key),
-      authentication: 'optional' as const,
-    }
-    : signedIn(lent, options.key)
+  let signing = (key: Key) =>
+    base
+      ? {
+        ...opened(lent, base, key),
+        authentication: 'optional' as const,
+      }
+      : signedIn(lent, key)
   let headers = {
     ...options.headers,
     ...token ? { 'cf-aig-authorization': `Bearer ${token}` } : {},
@@ -186,7 +202,7 @@ export let providers = (
     () =>
       import('./responses.ts').then(({ responses }) =>
         responses({
-          ...signing,
+          ...signing(textKey),
           account: dir ? accountEid(dir) : undefined,
           headers,
           fetch: lent.fetch,
@@ -215,7 +231,7 @@ export let providers = (
     },
   )
   let pictures = generations({
-    credential: signing.credential,
+    credential: signing(imageKey).credential,
     headers,
     fetch: lent.fetch,
     media: { store: lent.store, maxBytes: images?.maxBytes },
@@ -252,7 +268,7 @@ export let native = (
   return door(lent, {
     aliases: options.aliases,
     base: aimed(options),
-    key: options.key ?? fromEnv(lent.env)?.token,
+    key: options.textKey ?? options.key ?? fromEnv(lent.env)?.token,
     headers: {
       ...options.headers,
       ...token ? { 'cf-aig-authorization': `Bearer ${token}` } : {},

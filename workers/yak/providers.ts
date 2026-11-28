@@ -29,8 +29,9 @@ import { answering, providing, serving } from './config.ts'
 import { plugged, setting } from './provider-names.ts'
 import { ctxOf } from './connections.ts'
 import { vaultOf } from './vault.ts'
-import type { Env } from './env.ts'
+import { type Env, hasStore } from './env.ts'
 import { background, invocationKey } from './defects.ts'
+import { keyed } from './platform-keys.ts'
 
 /** What the platform lends a provider for its own agents (the Operator, the
  * builder): the transport it holds as it lends and its settings. Nobody is
@@ -152,10 +153,10 @@ export let connection = async (
   app: string,
   integration: string,
 ): Promise<string> => {
-  if (!env.STORE) {
+  if (!hasStore(env)) {
     throw new ModelError('unbound', 'This app has no integration store')
   }
-  let c = ctxOf({ ...env, STORE: env.STORE })
+  let c = ctxOf(env)
   let link = await resolve(c, app, integration)
   if (!link) {
     let title = (await known(c.graph.read, integration))?.title ?? integration
@@ -190,9 +191,11 @@ export let frozen = async (
   env: Partial<Env>,
   app: string,
   name: string,
+  model: string,
   config: Config = serving,
 ): Promise<{ name: string; key: string; with: Options }> => {
-  let { plug } = serves(env, name, config)
+  env = await keyed(env)
+  let { plug, facet } = serves(env, name, config)
   let paid = credentials(env, plug)
   if (!bare(plug) && named(plug, 'secret').length && !paid.length) {
     throw new ModelError('unbound', `yaks.app holds no key for ${name}`)
@@ -205,21 +208,23 @@ export let frozen = async (
   let options = revealed(given(plug), {
     secret: (s) => sentinels.get(s),
     binding: (s) => setting(env, s),
-  })
+  }) as Options
+  let picked = facet?.modelOptions?.(options, model) ?? options
   return {
     name,
     key: bare(plug) ? await connection(env, app, name) : '',
-    with: JSON.parse(JSON.stringify(options)),
+    with: JSON.parse(JSON.stringify(picked)),
   }
 }
 
 /** What a hosted call of provider `name` may exchange its credentials of the
  * platform's for, and only on the way to the hosts the provider calls. */
-export let granted = (
+export let granted = async (
   env: Partial<Env>,
   name: string,
   config: Config = serving,
 ): Promise<Grant[]> => {
+  env = await keyed(env)
   let { plug, options, facet } = serves(env, name, config)
   let hosts = facet?.hosts?.(options) ?? []
   return Promise.all(

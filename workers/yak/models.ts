@@ -1,6 +1,6 @@
 // Providers lent to each app store; model offerings come from successful answers.
 import { type Line, line, whole } from '@yaks/query'
-import type { Handlers } from '@yaks/effects'
+import type { Handler, Handlers } from '@yaks/effects'
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import {
@@ -51,6 +51,7 @@ import { bare, connection, served } from './providers.ts'
 import { names, planting } from './provider-names.ts'
 import { serving } from './config.ts'
 import { visitorKey } from '@yaks/workerd/rate'
+import { keyed } from './platform-keys.ts'
 
 export let guess = (sent: unknown) =>
   Math.ceil(JSON.stringify(sent ?? '').length / 4)
@@ -191,7 +192,7 @@ export let recovering = async (at: Stored, call: string) => {
   // A receipt that names no provider is from before receipts named one, when
   // only the first could make media.
   let provider = receipt?.provider ?? names(at.env, serving)[0]
-  let model = provided(at)[provider]
+  let model = provided(at, await keyed(at.env))[provider]
   if (!model?.recover) {
     throw new ModelError(
       'media_provider',
@@ -322,10 +323,9 @@ let lent = (at: Stored) => (plug: Plug): Lent => {
   }
 }
 
-/** The models an app's store is lent, by the provider name each serves
- * under. */
-export let provided = (at: Stored): Record<string, Model> =>
-  served(at.env, lent(at), serving)
+// The store's providers on the current platform credentials.
+let provided = (at: Stored, env: Stored['env']): Record<string, Model> =>
+  served(env, lent(at), serving)
 
 let modelRows = (graph: {
   read(query: Line): Bundle[] | Promise<Bundle[]>
@@ -344,23 +344,16 @@ let modelRows = (graph: {
   },
 })
 
-/**
- * The store's transcript runner, registered on its registry: `session_run`
- * run here, lent the providers config.ts `serving` names, each metered
- * against the app's space, and the app's marked commands. The store's effect pool keeps each run while the write that asked
- * for it answers immediately; the result arrives through the subscription.
- */
-export let asking = (at: Stored): Handlers => {
-  if (at.meta || !at.app) return {}
+let transcripts = (at: Stored, app: string, env: Stored['env']): Handlers => {
   let price = async (name: string) => {
     let [row] = await at.graph.get([identityEid('model', [name])])
     return row?.price as Price | undefined
   }
   let lent: Record<string, Model> = {}
-  for (let [name, model] of Object.entries(provided(at))) {
+  for (let [name, model] of Object.entries(provided(at, env))) {
     lent[name] = accounted(
       at.env,
-      payer(at.app),
+      payer(app),
       model,
       price,
       (req) => whoseOf(at, req.conversation),
@@ -375,8 +368,8 @@ export let asking = (at: Stored): Handlers => {
     undefined,
     (provider) => lending(at, provider),
   )
-  let run = running(at.graph, {
-    holder: at.app,
+  return running(at.graph, {
+    holder: app,
     model: lent[first],
     resolveModel: async (using, model) => {
       // A turn may precede the app's first deploy. Provider identities are
@@ -398,12 +391,23 @@ export let asking = (at: Stored): Handlers => {
     toolSnapshot: () => Promise.resolve(tooled(at)),
     report: (error, _, phase) => at.broke(`model ${phase}`, error),
   })
-  return {
-    session_input: run.session_input,
-    session_run: run.session_run,
-    session_resume: run.session_resume,
-    session_result: run.session_result,
-  }
+}
+
+/** The store's model effects, metered against the app's space. The first
+ * effect loads the platform keys before composing the runner. Every effect
+ * uses the same overlay, so a Store alarm sees credential changes too. */
+export let asking = (at: Stored): Handlers => {
+  let { app, env, meta } = at
+  if (meta || !app) return {}
+  let run: Handlers | undefined
+  return Object.fromEntries(
+    ['session_input', 'session_run', 'session_resume', 'session_result']
+      .map((name) => [name, async (...args: Parameters<Handler>) => {
+        let keys = await keyed(env)
+        run ??= transcripts(at, app, keys)
+        return run[name](...args)
+      }]),
+  )
 }
 
 // How each way a model call fails is answered at the door: the allowance
@@ -506,7 +510,6 @@ export let modelRun: Answer = async (
         'asked as its provider takes it',
     )
   }
-  let { keyed } = await import('./platform-keys.ts')
   env = await keyed(env)
   let conversation = req.headers.get('x-session-affinity') || asked.session_id
   let graph = metaOf(appStore(env.STORE, space, app, env), KERNEL)

@@ -147,7 +147,12 @@ let paying = () =>
 
 test("a hosted call carries the platform's credential as a sentinel, granted only to its provider's hosts", async () => {
   let env = paying()
-  let { name, key, with: options } = await frozen(env, 'app', 'openai')
+  let { name, key, with: options } = await frozen(
+    env,
+    'app',
+    'openai',
+    'gpt-image-2.6-flare',
+  )
   let sent = JSON.stringify(options)
   assertEquals([name, key, sent.includes('platform-key')], [
     'openai',
@@ -164,12 +169,12 @@ test("a hosted call carries the platform's credential as a sentinel, granted onl
 
 test("a provider the platform doesn't pay for is refused where the app has no connection", async () => {
   await assertRejects(
-    () => frozen({} as Env, 'app', 'openrouter'),
+    () => frozen({} as Env, 'app', 'openrouter', 'm'),
     Error,
     'This app has no integration store',
   )
   await assertRejects(
-    () => frozen({} as Env, 'app', 'nobody'),
+    () => frozen({} as Env, 'app', 'nobody', 'm'),
     Error,
     'serves no nobody',
   )
