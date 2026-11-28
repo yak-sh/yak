@@ -63,7 +63,8 @@ When it runs:
   step's writer.
 - A step whose match names a word the store does not have runs nowhere and is
   reported once, to the `report` the host gives `plugins()` (else
-  `console.error`). It never refuses a write, the write that fixes it included.
+  `console.error`). It never refuses a write, the write that fixes it included,
+  and that write, rewriting or deleting the step, does not report it.
 
 A step calls out by writing a row: `call{to, args}` for a tool
 ([@yaks/tools](../tools)), with `using{…}` for a model, and whoever answers the

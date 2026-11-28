@@ -102,6 +102,19 @@ test('a binding’s key holds its bracket’s members as a set', () => {
   equal(bindingKey(bound(member('k1', 'f1'), member('k2', 'f3'))) == a, false)
 })
 
+test('a step that cannot run is reported once, never by the write rewriting it', async () => {
+  let said: string[] = []
+  let { apply, flow } = fixture((e) => said.push(String(e)))
+  await flow(
+    'counts',
+    { ...ask, eid: 'tally', match: '$o .order, tallies>=1' },
+    { ...ask, eid: 'count', match: '$o .order, counts>=1' },
+  )
+  await apply([{ entity: { eid: 'tally' }, step: { match: '$o .order' } }])
+  await apply([{ entity: { eid: 'o1' }, order: {} }])
+  equal(said.map((s) => s.match(/step (\w+)/)?.[1]), ['count'])
+})
+
 test('a person’s step is a task, and the next step matches its completion', async () => {
   let { apply, read, flow } = fixture()
   await flow('orders', {

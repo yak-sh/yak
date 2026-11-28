@@ -236,18 +236,26 @@ export type Report = (error: unknown) => void
 
 // A step that cannot be asked (its match names a word the store does not
 // have) is told once to `report`, and runs nowhere: it never refuses a write,
-// the write that fixes it included.
+// the write that fixes it included. That write is not told of it: the steps
+// are read as stored, so a write rewriting or deleting a step's row would
+// otherwise report the very match it replaces.
+type Tell = (s: Step, e: unknown) => void
 let told = new Set<string>()
-let tell = (s: Step, e: unknown, report?: Report) => {
-  let said = `${s.eid} ${s.match}`
-  if (!report || told.has(said)) return
-  told.add(said)
-  report(
-    new Error(
-      `step ${s.eid} cannot run: ${e instanceof Error ? e.message : e}`,
-      { cause: e },
-    ),
+let teller = (report: Report, batch: Bundle[]): Tell => {
+  let fixing = new Set(
+    batch.filter((b) => 'step' in b || b.$delete).map((b) => b.entity.eid),
   )
+  return (s, e) => {
+    let said = `${s.eid} ${s.match}`
+    if (fixing.has(s.eid) || told.has(said)) return
+    told.add(said)
+    report(
+      new Error(
+        `step ${s.eid} cannot run: ${e instanceof Error ? e.message : e}`,
+        { cause: e },
+      ),
+    )
+  }
 }
 
 // `f`, or what `fail` makes of its error, thrown or rejected.
@@ -283,7 +291,7 @@ let bound = (
   vocab: Vocab,
   steps: Step[],
   batch: Bundle[],
-  report?: Report,
+  tell?: Tell,
 ): Row[] | Promise<Row[]> => {
   let list = steps
   if (!list.length || !tx.bindings) return []
@@ -305,7 +313,7 @@ let bound = (
           (out, [p, i]) =>
             after(
               attempt(() => bindings([p], batch, covers), (e) => {
-                tell(owners[i], e, report)
+                tell?.(owners[i], e)
                 return [[]]
               }),
               (one) => [...out, one[0] ?? []],
@@ -403,9 +411,9 @@ let owed = (
   v: Vocab,
   list: Step[],
   batch: Bundle[],
-  report?: Report,
+  tell?: Tell,
 ): Bundle[] | Promise<Bundle[]> =>
-  after(bound(tx, v, list, batch, report), (rows) => {
+  after(bound(tx, v, list, batch, tell), (rows) => {
     if (!rows.length) return batch
     let depth = depthOf(batch)
     if (depth >= DEPTH) throw looping(rows.map((r) => r.step))
@@ -436,9 +444,10 @@ let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
     let list = all.filter((s) => s.when == 'write' && !s.fires)
     let commit = all.filter((s) => s.when == 'commit' && !s.fires)
     if (!list.length && !commit.length) return bundles
+    let tell = report && teller(report, bundles)
     let ran = new Set<string>()
     let round = (batch: Bundle[]): Bundle[] | Promise<Bundle[]> =>
-      after(bound(tx, v, list, batch, report), (rows) => {
+      after(bound(tx, v, list, batch, tell), (rows) => {
         let next = rows.filter((r) => !ran.has(key(r)))
         for (let r of next) ran.add(key(r))
         if (!next.length) return batch
@@ -449,7 +458,7 @@ let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
       })
     return after(
       list.length ? round(bundles) : bundles,
-      (batch) => commit.length ? owed(tx, v, commit, batch, report) : batch,
+      (batch) => commit.length ? owed(tx, v, commit, batch, tell) : batch,
     )
   })
 }

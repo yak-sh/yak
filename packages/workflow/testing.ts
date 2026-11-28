@@ -18,7 +18,7 @@ import { wakeDoc, wakes } from '@yaks/wake'
 import { loadVocab, metaDoc } from '@yaks/vocab'
 import { effectDoc, effects } from '@yaks/effects'
 import { workflowDoc } from './vocab.ts'
-import { handlers, workflows } from './run.ts'
+import { handlers, type Report, workflows } from './run.ts'
 
 let shop = {
   $defs: {
@@ -61,8 +61,8 @@ type Db = ReturnType<typeof open>
 
 /** One process over the store in `db`: its graph, and `settle` to work the
  * effect pool. `defer` leaves the runs its own commits owe to whoever works
- * the pool next. */
-export let process = (db: Db, defer = false) => {
+ * the pool next; a step that cannot run is told to `report`. */
+export let process = (db: Db, defer = false, report?: Report) => {
   let fx = effects(vocab, {
     defer,
     write: (b) => g.apply(b, { trusted: true }),
@@ -78,7 +78,7 @@ export let process = (db: Db, defer = false) => {
       journal(log({ rows: (s) => db.query(s), vocab }), vocab),
       edges(vocab),
       wakes(),
-      workflows(),
+      workflows(report),
       fx,
     ],
   })
@@ -88,7 +88,7 @@ export let process = (db: Db, defer = false) => {
 
 /** A fresh store: the graph, a write, a read, and `flow` to write a
  * workflow holding some steps. */
-export let fixture = () => {
+export let fixture = (report?: Report) => {
   let db = open(':memory:')
   let store = storage(db, vocab, {
     backed: backed(vocab),
@@ -107,7 +107,7 @@ export let fixture = () => {
       _comp: { name },
     })),
   ], { trusted: true })
-  let { g, settle } = process(db)
+  let { g, settle } = process(db, false, report)
   let apply = async (b: Bundle[]) => {
     let out = await g.apply(b)
     await settle()
