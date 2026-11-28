@@ -14,6 +14,7 @@ publicHoistPattern:
 allowBuilds:
   esbuild: true
   sharp: true
+  onnxruntime-node: false
   workerd: true
 # linkedom calls a listener an event bubbles to with the event's target as
 # `this`, where Preact looks for its handler; the patch calls it with the

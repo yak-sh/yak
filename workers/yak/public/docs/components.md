@@ -870,9 +870,9 @@ The complete list of reserved names:
     domain_order domain_refunded domain_refused domain_registered
     domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
     domain_transfer_answer draft draft_rows draft_writer durable_retirement
-    edge effect email entity entry error event exception execution failed
-    favorite featured fee feed feedback file file_retirement filed finding
-    fired form form_guest form_mail form_phone form_post former
+    edge effect email entity entry error event exception execution face
+    failed favorite featured fee feed feedback file file_retirement filed
+    finding fired form form_guest form_mail form_phone form_post former
     free_ai_budget free_spaces friend_invite fund fund_receipt gallery
     geocode gift gitobj grant grants_listed handoff_spent heard heard_turn
     hearing held holds home hook hostname image inference install installed
@@ -887,15 +887,15 @@ The complete list of reserved names:
     order output output_of outreach_batch outreach_letter outreach_read
     outreach_trial outreach_write outreach_written own_number parent pending
     person person_name persona phone phone_line phone_login phone_release
-    phone_slow plan play_invite preview price pro_grant product project
-    proposed provider provisional public_file published push_subscription
-    quarantined question questions rating reads recalled recipient
-    reconnecting ref referenced refund_failed refund_request refund_retry
-    refund_sale refund_sent refusal refusal_report register_domain
-    register_writes registration relationship release_remake release_view
-    renew_domain_order renew_domains renew_transferred_domain report
-    report_refusals repository representation requires restored result
-    retired revision role_free_spaces rtc rtc_lapse sale_access
+    phone_slow plan play_invite portrait preview price pro_grant product
+    project proposed provider provisional public_file published
+    push_subscription quarantined question questions rating reads recalled
+    recipient reconnecting ref referenced refund_failed refund_request
+    refund_retry refund_sale refund_sent refusal refusal_report
+    register_domain register_writes registration relationship release_remake
+    release_view renew_domain_order renew_domains renew_transferred_domain
+    report report_refusals repository representation requires restored
+    result retired revision role_free_spaces rtc rtc_lapse sale_access
     sale_artifact satisfies screen screenshot secret seeded seller sender
     sending serves service_checkout service_quote session session_input
     session_result session_resume session_run sessions_ended sfu shared

@@ -46,6 +46,11 @@ grouped approximately by function, **not** by dependency order.
 
 ## Package index
 
+- **[@yaks/onnx](./onnx)** runs CPU ONNX models and decodes oriented image
+  pixels for inference.
+- **[@yaks/face](./face)** detects faces in uploaded photos and saves portrait
+  crops through app and workflow tools.
+
 - **[@yaks/events](./events)** — Calendar event rows, pure occurrence expansion
   and iCalendar feeds.
 

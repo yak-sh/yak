@@ -1,0 +1,39 @@
+# @yaks/face
+
+`face_detect` takes the SHA-256 eid returned by an app's `POST ./api/blob`. It
+writes one `face{photo, box, score}` per detection, plus `portrait{artifact}`
+for its JPEG crop. Retrieve the crop at `./api/blob/<artifact>`. The boxes and
+landmarks are relative to the oriented photo's dimensions. The landmark order is
+right eye, left eye, nose, right mouth corner and left mouth corner.
+
+Pass `crop: false` to keep detection and cropping as separate workflow steps. A
+step writes a `call{to, args}` for `face_detect`, then a step matching each
+detected face can call `face_crop` with its eid. Both calls keep their outcome
+in the app store. Repeating a detection on the same bytes and model finds the
+same entities. Face tools require an app editor. The photo limit is 32 MiB, and
+a detection returns up to 100 faces.
+
+The package supplies the YuNet descriptor, tensor decoding, tiling, suppression,
+portrait geometry, and five-landmark alignment. The container downloads the
+pinned, [MIT-licensed YuNet weights][yunet] and checks their SHA-256 before
+loading them.
+
+## Detection and crop timing
+
+The native process on the development host scanned the first 100 sorted JPEGs
+from [COCO128][coco] with one warm-up image. The scan includes image decode,
+YuNet, and JPEG encoding for all detections. It took 2.39 s wall time and 2.78 s
+CPU, with a 20 ms median and 34 ms p95. It produced 45 JPEGs totaling 287 KB.
+These small photos benchmark the preview pass.
+
+At [Cloudflare's published rates][containers], the measured CPU and a half-vCPU
+runtime give about **$0.0009 in active container time per 1,000
+photos**. At [R2 rates][r2], 450 portrait writes, one to two object reads
+per photo, and a month of portrait storage add about **$0.0024–$0.0028**. These
+are marginal estimates before included usage, cold starts, idle container time,
+Worker and Durable Object charges. Large photos can run multiple tiles.
+
+[yunet]: https://github.com/opencv/opencv_zoo/tree/47534e27c9851bb1128ccc0102f1145e27f23f98/models/face_detection_yunet
+[coco]: https://docs.ultralytics.com/datasets/detect/coco128/
+[containers]: https://developers.cloudflare.com/containers/platform/pricing/
+[r2]: https://developers.cloudflare.com/r2/pricing/

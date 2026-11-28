@@ -1,0 +1,72 @@
+import { holding } from '@yaks/blob/stream'
+import { CallError } from '@yaks/tools/errors'
+import {
+  CROP_LIMIT,
+  FACE_LIMIT,
+  type Found,
+  type Photo,
+  type Photos,
+} from './protocol.ts'
+
+export type Fetch = (request: Request) => Promise<Response>
+
+let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
+  let req = new Request('http://onnx' + path, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/octet-stream',
+      'x-yak-photo-bytes': String(photo.size),
+      ...box ? { 'x-yak-face-box': box } : {},
+    },
+    body: photo.bytes,
+    signal: AbortSignal.timeout(60_000),
+  })
+  let res = await fetch(req)
+  if (res.status == 422) {
+    let why = (await res.text()).slice(0, 200)
+    throw new CallError('photo', why)
+  }
+  if (!res.ok || !res.body) {
+    await res.body?.cancel()
+    throw new Error(`ONNX service returned ${res.status}`)
+  }
+  return res.body
+}
+
+let lines = async function* (
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<Found> {
+  let rest = '', count = 0
+  let decoder = new TextDecoder('utf-8', { fatal: true })
+  for await (let part of body) {
+    rest += decoder.decode(part, { stream: true })
+    let end: number
+    while ((end = rest.indexOf('\n')) >= 0) {
+      if (++count > FACE_LIMIT || end > CROP_LIMIT) {
+        throw new Error('ONNX scan response exceeded its bounds')
+      }
+      yield JSON.parse(rest.slice(0, end)) as Found
+      rest = rest.slice(end + 1)
+    }
+    if (rest.length > CROP_LIMIT) {
+      throw new Error('ONNX scan response is oversized')
+    }
+  }
+  if (rest || decoder.decode()) {
+    throw new Error('ONNX scan response ended mid-record')
+  }
+}
+
+/** An app host's client for the private inference service. */
+export let photos = (fetch: Fetch): Photos => ({
+  scan: async function* (photo, crop) {
+    yield* lines(await call(fetch, '/scan?crop=' + crop, photo))
+  },
+  crop: async (photo, box) => {
+    let stream = await call(fetch, '/crop', photo, JSON.stringify(box))
+    let bytes = await holding({ stream }, CROP_LIMIT)
+    if (bytes instanceof Uint8Array) return bytes
+    await bytes.stream.cancel()
+    throw new Error('ONNX returned an oversized crop')
+  },
+})

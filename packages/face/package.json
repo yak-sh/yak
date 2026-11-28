@@ -1,0 +1,24 @@
+{
+  "name": "@yaks/face",
+  "version": "0.2.0",
+  "description": "Finds faces in uploaded photos and stores portrait crops.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./vocab": "./vocab.ts",
+    "./tools": "./tools.ts",
+    "./service": "./service.ts",
+    "./client": "./client.ts"
+  },
+  "dependencies": {
+    "@yaks/blob": "0.2.30",
+    "@yaks/graph": "0.2.33",
+    "@yaks/onnx": "0.2.0",
+    "@yaks/tools": "0.2.30",
+    "@yaks/vocab": "0.2.32"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.30"
+  }
+}

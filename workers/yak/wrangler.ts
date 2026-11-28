@@ -203,6 +203,7 @@ export let SIBLINGS = [
   'outbound/wrangler.toml',
   'esbuild/wrangler.toml',
   'raster/wrangler.toml',
+  'onnx/wrangler.toml',
   'browser/wrangler.toml',
   'sandbox/wrangler.toml',
   QUERY,
@@ -273,6 +274,22 @@ export let served = (
   return out
 }
 
+// For images with an allowlist of context directories, hashing the Docker
+// input need not read unrelated packages. Other ignore patterns conservatively
+// fall back to hashing the entire context.
+let dockerRoots = (file: string): string[] | undefined => {
+  let rules = io.readTextFileSync(file).split(/\r?\n/)
+    .map((line) => line.trim()).filter((line) => line && !line.startsWith('#'))
+  if (rules.shift() != '*' || !rules.includes('**/node_modules')) return
+  let roots = []
+  for (let rule of rules) {
+    if (rule == '**/node_modules') continue
+    if (!/^![a-zA-Z0-9_-]+$/.test(rule)) return
+    roots.push(rule.slice(1))
+  }
+  return roots
+}
+
 let imageInputs = (
   path: string,
   root: string,
@@ -282,11 +299,12 @@ let imageInputs = (
   let add = (file: string) => {
     out[relative(root, file)] = io.readFileSync(file)
   }
-  let walk = (at: string) => {
+  let walk = (at: string, restricted: boolean) => {
     for (let entry of io.readDirSync(at)) {
       let file = join(at, entry.name)
-      if (entry.isDirectory) walk(file)
-      else if (entry.isFile) add(file)
+      if (entry.isDirectory && (!restricted || entry.name != 'node_modules')) {
+        walk(file, restricted)
+      } else if (entry.isFile) add(file)
     }
   }
   for (let { image, image_build_context: context } of all) {
@@ -300,7 +318,17 @@ let imageInputs = (
     }
     if (stat.isDirectory) file = join(file, 'Dockerfile')
     add(file)
-    walk(context ? join(dirname(path), context) : dirname(file))
+    let at = context ? join(dirname(path), context) : dirname(file)
+    let ignore = file + '.dockerignore'
+    let roots: string[] | undefined
+    try {
+      io.statSync(ignore)
+      add(ignore)
+      roots = dockerRoots(ignore)
+    } catch (e) {
+      if (!io.isNotFound(e)) throw e
+    }
+    for (let name of roots ?? ['']) walk(join(at, name), roots != null)
   }
   return out
 }

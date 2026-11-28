@@ -587,6 +587,7 @@ export let SOURCES: Record<string, string> = {
   texts: 'Texts',
   browser: 'Browser',
   scripts: 'Scripts',
+  onnx: 'ONNX inference',
   models: 'Other models',
 }
 

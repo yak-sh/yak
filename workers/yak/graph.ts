@@ -204,6 +204,14 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
+import { photos } from '@yaks/face/client'
+import type { Access as FaceAccess } from '@yaks/face/tools'
+import { roomFor, Untaken } from '@yaks/blob/upload'
+import { addressOf } from '@yaks/blob'
+import { CallError } from '@yaks/tools/errors'
+import { ModelError } from '@yaks/model'
+import { keptAt } from './uploads.ts'
+import { tabbed } from './model-spend.ts'
 import {
   col,
   type Driver,
@@ -1802,6 +1810,7 @@ export class Store extends Durable {
           return { ...options, domain: apex(this.#bind) }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
+        if (plugin == '@yaks/face') return { ...options, access: this.#faces }
         if (plugin == '@yaks/rtc') {
           return { ...options, realtime: realtimeOf(this.#bind) }
         }
@@ -3095,6 +3104,77 @@ export class Store extends Durable {
 
   #patch(bundles: Bundle[]) {
     this.#graph.storage.tx((tx) => tx.patch(bundles))
+  }
+
+  // Face tools use the same app prefix and quota as uploads, and the same
+  // budget as the app's models. This binding is private to the Store.
+  #faces: FaceAccess = async (call, graph) => {
+    let env = this.#bind as Env
+    let eid = this.#get('app')
+    if (!eid || !env.STORE || !env.BLOBS || !env.ONNX) {
+      throw new Error('Face inference is unbound in this store')
+    }
+    let dir = this.#directory()
+    let found = this.#expires?.context ?? await dir.appAt(eid)
+    if (!found || found.space.trashed || found.app.trashed) {
+      throw new CallError('app', 'This app is unavailable')
+    }
+    let { app, space } = found
+    let actor = instrumentActor(who(call))
+    let person = this.#authority(actor)?.person ?? actor?.by ?? null
+    let level = person == eid
+      ? 'editor'
+      : person
+      ? await dir.role(space, person) ??
+        (await dir.grant(app, person))?.access ?? null
+      : null
+    if (level != 'editor' && level != 'owner') {
+      throw new CallError('access', 'An app editor can find and crop faces')
+    }
+    let upload = keptAt(env, space, app)
+    return {
+      read: graph.scope({ person, level }),
+      open: (eid) => upload.store.open!(eid),
+      keep: async (jpeg) => {
+        let address = await addressOf(jpeg)
+        try {
+          await roomFor(upload, address, jpeg.byteLength)
+        } catch (error) {
+          if (error instanceof Untaken) {
+            throw new CallError(error.code, error.message)
+          }
+          throw error
+        }
+        await upload.store.put(address, jpeg)
+        return { address, media_type: 'image/jpeg', size: jpeg.byteLength }
+      },
+      photos: photos(async (request) => {
+        let quote = 60 * 0.00002056
+        let hold = await tabbed(
+          env,
+          space,
+          (left) => left >= quote ? { dollars: quote } : null,
+          call.entity.eid,
+          {
+            source: 'onnx',
+            person: person ?? undefined,
+          },
+        ).catch((error) => {
+          if (error instanceof ModelError && error.code == 'limit') {
+            throw new CallError('limit', error.message)
+          }
+          throw error
+        })
+        let start = performance.now()
+        try {
+          return await env.ONNX!.fetch(request)
+        } finally {
+          await hold.settle(
+            Math.min(60, (performance.now() - start) / 1000) * 0.00002056,
+          )
+        }
+      }),
+    }
   }
 
   // ---- the calls (T-37605) -------------------------------------------------

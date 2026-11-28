@@ -1,0 +1,50 @@
+name = "yak-onnx"
+main = "index.ts"
+account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
+compatibility_date = "2026-06-01"
+workers_dev = false
+preview_urls = false
+minify = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[[durable_objects.bindings]]
+name = "INFERENCE"
+class_name = "Inference"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Inference"]
+
+[[containers]]
+class_name = "Inference"
+image = "../../../packages/onnx/Dockerfile"
+image_build_context = "../../../packages"
+instance_type = "standard-1"
+max_instances = 1
+
+[env.staging]
+name = "yak-onnx-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.observability.logs]
+enabled = true
+invocation_logs = true
+
+[[env.staging.durable_objects.bindings]]
+name = "INFERENCE"
+class_name = "Inference"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Inference"]
+
+[[env.staging.containers]]
+class_name = "Inference"
+image = "../../../packages/onnx/Dockerfile"
+image_build_context = "../../../packages"
+instance_type = "standard-1"
+max_instances = 1

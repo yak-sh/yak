@@ -1,0 +1,16 @@
+{
+  "name": "@yaks/onnx",
+  "version": "0.2.0",
+  "description": "Runs ONNX models from data and decodes raster images for inference.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./native": "./native.ts",
+    "./image": "./image.ts"
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1",
+    "sharp": "0.35.5"
+  }
+}

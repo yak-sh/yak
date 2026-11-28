@@ -1,0 +1,133 @@
+{
+  "$id": "urn:uuid:f4ee0edd-b151-4d8e-85bb-65094c519b67",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Faces",
+  "$defs": {
+    "face": {
+      "type": "object",
+      "component": true,
+      "description": "One face detected in a photo. Its geometry is relative to the oriented image.",
+      "required": [
+        "photo",
+        "box",
+        "score"
+      ],
+      "properties": {
+        "photo": {
+          "type": "string",
+          "ref": "entity",
+          "description": "The entity at the source photo’s blob address.",
+          "$id": "urn:uuid:a05f03bc-9be9-4fc8-8ee7-cf03b291b264",
+          "death": "cascade",
+          "index": true
+        },
+        "box": {
+          "type": "object",
+          "description": "Rectangle as fractions of the oriented photo width and height.",
+          "required": [
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "y": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "w": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "h": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false,
+          "$id": "urn:uuid:54ff7961-2f64-410a-9aa8-f2f28c7f7c69"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "$id": "urn:uuid:f49585cd-097d-4819-a744-8abae6daff09"
+        }
+      },
+      "additionalProperties": false,
+      "$id": "urn:uuid:93247549-3205-4566-a401-754b2b9a1df1"
+    },
+    "portrait": {
+      "type": "object",
+      "component": true,
+      "description": "The JPEG portrait cropped from a detected face.",
+      "required": [
+        "artifact"
+      ],
+      "properties": {
+        "artifact": {
+          "type": "string",
+          "ref": "artifact",
+          "description": "The saved portrait bytes.",
+          "$id": "urn:uuid:2b8f69a7-65e0-457b-870b-1a5760487de4",
+          "death": "release"
+        }
+      },
+      "additionalProperties": false,
+      "$id": "urn:uuid:4d53299f-fd55-4f3a-9366-bb92d7830f1d"
+    },
+    "face_detect": {
+      "tool": true,
+      "description": "Find faces in an uploaded photo and save a portrait per face. Pass crop=false for detection alone.",
+      "input": {
+        "photo": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The SHA-256 eid the app’s upload returned."
+        },
+        "crop": {
+          "type": "boolean",
+          "description": "Save portraits with detection, true by default."
+        }
+      },
+      "$id": "urn:uuid:5563dba7-d336-44d2-94fa-46e441688914",
+      "required": [
+        "photo"
+      ]
+    },
+    "face_crop": {
+      "tool": true,
+      "description": "Save or retrieve a portrait crop for a detected face.",
+      "input": {
+        "face": {
+          "type": "string",
+          "ref": "face",
+          "description": "A detected face in this store."
+        }
+      },
+      "$id": "urn:uuid:7061b446-ce29-427f-b047-59ecf7a2fdb3",
+      "required": [
+        "face"
+      ]
+    }
+  },
+  "kinds": {
+    "face": {
+      "$id": "urn:uuid:93247549-3205-4566-a401-754b2b9a1df1",
+      "required": [
+        "face"
+      ],
+      "description": "A detected face, with a portrait when one has been cropped."
+    }
+  }
+}

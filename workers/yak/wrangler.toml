@@ -561,6 +561,10 @@ service = "yak-tracker"
 binding = "ESBUILD"
 service = "yak-esbuild"
 
+[[services]]
+binding = "ONNX"
+service = "yak-onnx"
+
 # What draws an app's icon.svg as the icon.png a home screen reads (raster.ts):
 # yak-raster (raster/), a Worker of its own so resvg's WebAssembly is compiled
 # by the isolates that draw and never by the kernel's. This Worker's deploy
@@ -934,6 +938,10 @@ service = "yak-tracker"
 [[env.staging.services]]
 binding = "ESBUILD"
 service = "yak-esbuild-staging"
+
+[[env.staging.services]]
+binding = "ONNX"
+service = "yak-onnx-staging"
 
 [[env.staging.services]]
 binding = "RASTER"

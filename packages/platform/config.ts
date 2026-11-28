@@ -183,6 +183,7 @@ export let appConfig: Config = {
       ],
     },
     { use: '@yaks/blob', words: ['artifact', 'representation'] },
+    { use: '@yaks/face', facets: toolFacets },
     '@yaks/openai',
     '@yaks/openrouter',
     {
