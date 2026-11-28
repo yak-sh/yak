@@ -268,6 +268,8 @@ export type Door =
 /// door({ path: '/api/who', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/who' }
 /// door({ path: '/api/query', method: 'GET', reads: false, waiting: true }) -> { to: 'nothing', status: 503 }
 /// door({ path: '/api/blob', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
+/// door({ path: '/api/blob/ab12', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/blob/ab12' }
+/// door({ path: '/api/blob/ab12', method: 'DELETE', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 /// door({ path: '/api/storage', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
@@ -282,7 +284,9 @@ export let door = (
   if (path.startsWith('/api/')) {
     if (waiting) return { to: 'nothing', status: 503 }
     let at = path.slice(4)
-    if (!DOORS.includes(at)) return { to: 'nothing', status: 404 }
+    // The app's uploads read as on the released app: a photo, a crop.
+    let file = at.startsWith('/blob/') && (method == 'GET' || method == 'HEAD')
+    if (!file && !DOORS.includes(at)) return { to: 'nothing', status: 404 }
     if (reads && (at == '/apply' || (at == '/storage' && method != 'GET'))) {
       return { to: 'nothing', status: 403 }
     }
