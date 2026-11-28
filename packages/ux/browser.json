@@ -17,6 +17,7 @@
     "./fit-list",
     "./swipe",
     "./image-fallback",
-    "./upload"
+    "./upload",
+    "./face-tagger"
   ]
 }

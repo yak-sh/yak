@@ -1,0 +1,147 @@
+import { resolvers } from '@yaks/fp'
+import { type Bundle, identityEid, mint } from '@yaks/graph'
+import { line } from '@yaks/query'
+
+export type Watch = {
+  readonly value: Bundle[]
+  subscribe: (listener: (rows: Bundle[]) => void) => () => void
+  close?: () => void
+}
+
+/** The app store client returned by the platform's client.js. */
+export type TagStore = {
+  watch: (query: string) => Watch
+  query: (query: string) => Promise<Bundle[]>
+  apply: (bundles: Bundle[]) => unknown
+}
+
+export type Tag = { face: string; person: string }
+export type Match = { face: string; person?: string; score: number }
+export type Frame = { eid: string; url: string; alt?: string }
+export type Portrait = { component: string; property: string }
+export type Face = Bundle & {
+  face: {
+    photo: string
+    box: { x: number; y: number; w: number; h: number }
+    score: number
+  }
+  portrait?: { artifact: string }
+  identified?: { person: string }
+}
+
+/** A face row projected with its portrait and confirmed person. */
+export let faces = (photo: string): string =>
+  line`.face.photo=${photo} ?portrait ?identified`
+
+/** Read private, ephemeral similarity suggestions. */
+export let lookup = async (
+  url: URL,
+  face: string,
+  untagged: boolean,
+  signal?: AbortSignal,
+): Promise<Match[]> => {
+  let at = new URL('face/matches', url)
+  at.searchParams.set('face', face)
+  if (untagged) at.searchParams.set('untagged', '1')
+  let response = await fetch(at, { signal })
+  if (!response.ok) throw new Error('Face suggestions could not be loaded')
+  return (await response.json()).matches ?? []
+}
+
+let calls = async (
+  store: TagStore,
+  name: string,
+  args: Record<string, string>[],
+) => {
+  let to = identityEid('tool', [name])
+  let rows = args.map((args) => ({
+    entity: { eid: mint() },
+    call: { to, args },
+  }))
+  let eids = rows.map((row) => row.entity.eid)
+  let watch = store.watch(line`(.result.call=${eids}|.output.source=${eids}) *`)
+  let timer = AbortSignal.timeout(60_000)
+  let { promise, resolve, reject } = resolvers<void>()
+  let timeout = () => reject(new Error('The tags are still being saved'))
+  let check = (rows: Bundle[]) => {
+    let failure = rows.find((row) => row.refusal || row.exception)
+    if (failure) {
+      reject(
+        new Error(
+          String(
+            (failure.content as { body?: string })?.body ??
+              'The face could not be tagged',
+          ),
+        ),
+      )
+    } else if (rows.filter((row) => row.result).length >= eids.length) resolve()
+  }
+  let stop = watch.subscribe(check)
+  check(watch.value)
+  timer.addEventListener('abort', timeout, { once: true })
+  try {
+    await Promise.all([
+      promise,
+      Promise.resolve().then(() => store.apply(rows)),
+    ])
+  } finally {
+    timer.removeEventListener('abort', timeout)
+    stop()
+    watch.close?.()
+  }
+}
+
+/** Confirm one or more tags with a call row for each face. */
+export let confirmTags = async (
+  store: TagStore,
+  tags: Tag[],
+): Promise<void> => {
+  if (tags.length) await calls(store, 'face_identify', tags)
+}
+
+/** Remove the identified person from a face. */
+export let removeTag = async (store: TagStore, face: string): Promise<void> =>
+  await calls(store, 'face_unidentify', [{ face }])
+
+let set = (row: Bundle | undefined, { component, property }: Portrait) =>
+  (row?.[component] as Record<string, unknown> | undefined)?.[property]
+
+/** Fill an empty portrait with the highest-scoring confirmed crop.
+ * A concurrent manual selection wins through the graph's precondition. */
+export let fillPortrait = async (
+  store: TagStore,
+  person: string,
+  field: Portrait,
+): Promise<void> => {
+  let [row] = await store.query(line`.entity.eid=${person} *`)
+  if (!row || set(row, field) != null) return
+  let [best] = await store.query(
+    line`.identified.person=${person} .face .portrait .order=-face.score .limit=1`,
+  ) as Face[]
+  if (!best?.portrait) return
+  let { component, property } = field
+  try {
+    await store.apply([{
+      entity: { eid: person },
+      [component]: { [property]: best.portrait.artifact },
+      $was: { [component]: { [property]: null } },
+    }])
+  } catch (error) {
+    let [after] = await store.query(line`.entity.eid=${person} *`)
+    if (set(after, field) == null) throw error
+  }
+}
+
+/** Rank matching people first and show each only once. */
+export let rankPeople = (found: Bundle[], suggestions: Match[]): Bundle[] => {
+  let by = new Map(found.map((row) => [row.entity.eid, row]))
+  let ranked: Bundle[] = []
+  for (let match of suggestions) {
+    let row = match.person && by.get(match.person)
+    if (row) {
+      ranked.push(row)
+      by.delete(row.entity.eid)
+    }
+  }
+  return [...ranked, ...by.values()]
+}

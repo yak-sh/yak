@@ -215,6 +215,47 @@
           "description": "Current draft values, including nested repeat entries"
         }
       }
+    },
+    "FaceTagger": {
+      "$id": "urn:uuid:340d5b3c-f404-474d-8742-3c56e75acc30",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "The photo and person being reviewed in one page\u2019s face tagger.",
+      "properties": {
+        "face": {
+          "$id": "urn:uuid:4bbc45a7-2b27-4e18-b6c6-cb4b67e7bba8",
+          "type": "string"
+        },
+        "person": {
+          "$id": "urn:uuid:7d7943f7-b56c-42ee-b374-d79427e6778f",
+          "type": "string"
+        },
+        "text": {
+          "$id": "urn:uuid:3a9abf7d-a731-4700-9914-fa85289c4792",
+          "type": "string"
+        },
+        "say": {
+          "$id": "urn:uuid:28ce7ed2-d5df-4156-9b30-a1a2d877d889",
+          "type": "string"
+        },
+        "busy": {
+          "$id": "urn:uuid:2be1ec07-a558-405e-99b8-2c587f6e541b",
+          "type": "boolean"
+        },
+        "rejected": {
+          "$id": "urn:uuid:4a3c47b5-062a-429f-bbf1-b707bb52c246",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "active": {
+          "$id": "urn:uuid:10603844-00a5-4d55-824e-5540fa5eb4d2",
+          "type": "integer"
+        }
+      }
     }
   }
 }

@@ -901,3 +901,17 @@ sends shows it in the frame of the press: the pressed button (else the form)
 takes `aria-busy="true"` until the next page replaces this one. A send a script
 prevents, one into another tab and a dialog's close are left to the page. A page
 restored by Back drops the mark.
+
+## Face tagger
+
+`bindFaceTagger(root, {store, api, photo, people, label, portrait})` from
+`@yaks/ux/face-tagger` mounts a photo with its live face boxes. Pass the app's
+`client.js` store, the app's API directory as a URL, and
+`photo: {eid, url, alt}`. Set `people` to the component that describes a person
+in the app. `label(row)` may supply their display name.
+
+Choosing a person records a confirmation and offers similar untagged faces. You
+can reject individual suggestions before confirming the rest. Set
+`portrait: {component, property}` to fill an empty person portrait from their
+best confirmed crop. The returned function unmounts the tagger and closes its
+subscriptions.

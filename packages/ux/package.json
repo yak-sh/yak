@@ -16,7 +16,8 @@
     "./fit-list": "./fit-list.ts",
     "./swipe": "./swipe.ts",
     "./image-fallback": "./image-fallback.ts",
-    "./upload": "./upload-browser.ts"
+    "./upload": "./upload-browser.ts",
+    "./face-tagger": "./face/FaceTagger.ts"
   },
   "license": "Apache-2.0",
   "description": "Controlled components for editing, navigation, fields and submissions. Page state lives in graph bundles; durable drafts belong to the host.",
