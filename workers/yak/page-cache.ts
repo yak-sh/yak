@@ -33,26 +33,41 @@
 import type { Env } from './env.ts'
 import {
   type Alone,
+  dataAtEdge,
   keep as keeping,
   opens,
+  type PublicRead,
+  publicRead,
   recordsUse,
   scope,
   type Seen,
   UNKEPT_AT,
 } from '@yaks/platform/kept'
 import { asked as askedOf, remember } from './kept-page.ts'
-import { hostOf, MOUNT } from '@yaks/platform/routes'
+import { apex } from '@yaks/platform/host'
+import { hostOf, MOUNT, platform, spaceDoor } from '@yaks/platform/routes'
 import type { Clock } from './timing.ts'
 import { scheduleUse, wake } from './used.ts'
 import { seen, viewed } from './views.ts'
+import { browserOf } from './session.ts'
+import { possiblePerson } from './directory-copy.ts'
+import { caught } from './defects.ts'
 
 /** What a page of an app owes as the gateway answers it: its count
  * (views.ts), and its store booted where a browser goes on to run it, since
  * the page's scripts ask the store next (used.ts `wake`). yak-front does the
  * same for a page it answers from the edge (front.ts `kept`). */
-export let shown = (env: Env, req: Request, page: Response, at: Seen) => {
+export let shown = (
+  env: Env,
+  req: Request,
+  page: Response,
+  at: Seen,
+  signedIn: boolean,
+) => {
   viewed(env, req, page, at)
-  if (at.store && opens(page)) wake(env, at.store)
+  if (signedIn && req.method == 'GET' && at.store && opens(page)) {
+    wake(env, at.store)
+  }
 }
 
 /** An answer Site may keep (@yaks/platform/kept `keep`), saying which app it
@@ -71,13 +86,18 @@ export let keep = (
     | null,
   statuses?: number[],
   alone?: Alone,
+  read?: PublicRead,
 ) =>
   keeping(
     page,
     {
       space,
       app,
-      seen: space ? app ? seen(space, app) : { space: space.slug } : {},
+      seen: space
+        ? app
+          ? { ...seen(space, app), ...read ? { read } : {} }
+          : { space: space.slug }
+        : {},
     },
     statuses,
     alone,
@@ -129,9 +149,38 @@ export let asked = (
       req.headers.get(MOUNT),
       c,
       (answer, at) => {
-        shown(env, req, answer, at)
+        shown(env, req, answer, at, !!session)
         if (answer.status < 400 && recordsUse(req)) scheduleUse(env, at.app)
       },
       session,
     )
     : Promise.resolve(null)
+
+/** A first visit still gets its usual browser seal from the gateway. The
+ * public read can come from Site while the gateway issues that seal. */
+export let data = async (req: Request, env: Env, c: Clock) => {
+  let host = hostOf(req, env), path = new URL(req.url).pathname
+  if (
+    !env.SITE || !env.SESSION_SECRET || host == apex(env) ||
+    platform(host, path, env) || spaceDoor(path) || !dataAtEdge(req, path) ||
+    possiblePerson(req)
+  ) return null
+  let browser = await browserOf(req, env.SESSION_SECRET, env)
+  if (!browser) return null
+  return await askedOf(
+    req,
+    env.SITE,
+    host,
+    req.headers.get(MOUNT),
+    c,
+    (_res, at) => {
+      if (publicRead(path) == 'query') scheduleUse(env, at.app)
+    },
+    null,
+    undefined,
+    { browser: { via: browser.via, apex: apex(env) } },
+  ).catch((error) => {
+    caught(error, { request: 'Site public read', path })
+    return null
+  })
+}

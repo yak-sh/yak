@@ -1489,7 +1489,8 @@ let router = async (worker?: Handler, first?: string[]) => {
     space,
     app,
     worker,
-    at: (path: string) => apps.fetch(visit(path), env),
+    at: (path: string, init?: RequestInit) =>
+      apps.fetch(visit(path, init), env),
     put: (key: string, body: string) =>
       files.held.set(key, new TextEncoder().encode(body)),
   }
@@ -2107,7 +2108,7 @@ test('a space in the trash serves nothing, and its owner restores it', async () 
 
 // ---- env.APP: the worker as the app's own gatekeeper (T-34303) --------------
 
-test('a direct open starts the app store alongside its worker', async () => {
+test('a signed-in open starts the app store alongside its worker', async () => {
   let order: string[] = []
   await using k = await router(() => {
     order.push('worker')
@@ -2131,12 +2132,12 @@ test('a direct open starts the app store alongside its worker', async () => {
       }
     },
   }
-  let page = await k.at('/')
+  let page = await k.at('/', { headers: { cookie: await as(ADA) } })
   assertStringIncludes(await page.text(), 'worker page')
   assertEquals(order, ['wake', 'worker'])
 })
 
-test('a verified HTML file starts its store before rendering its body', async () => {
+test('a signed-in HTML file read starts its store before rendering its body', async () => {
   await using k = await router()
   k.put('ada/cookbook/index.html', '<body>file page</body>')
   let name = storeName(k.space, k.app)
@@ -2181,12 +2182,12 @@ test('a verified HTML file starts its store before rendering its body', async ()
       )
     },
   }
-  let page = await k.at('/')
+  let page = await k.at('/', { headers: { cookie: await as(ADA) } })
   assertStringIncludes(await page.text(), 'file page')
   assertEquals(order, [name, 'body'])
 })
 
-test('Site starts a worker page’s readable store before handing off', async () => {
+test('Site hands off worker pages without starting their Store', async () => {
   for (let access of ['public', 'private'] as const) {
     await using k = await router(() => {
       throw Error('Site called the app worker')
@@ -2217,7 +2218,7 @@ test('Site starts a worker page’s readable store before handing off', async ()
     assertEquals(wakes, [])
     let answer = await apps.edged(visit('/'), k.env)
     assertEquals(answer.status, 204)
-    assertEquals(wakes, access == 'public' ? [storeName(k.space, k.app)] : [])
+    assertEquals(wakes, [])
   }
 })
 

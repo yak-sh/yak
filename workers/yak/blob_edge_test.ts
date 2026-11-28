@@ -10,7 +10,7 @@ import * as apps from './apps.ts'
 import * as files from './files.ts'
 import * as site from './site.ts'
 import { type FrontEnv, serve } from './front/front.ts'
-import { platform, seeded, visit } from './serving-probe.ts'
+import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
 
 // The runtime's cache boundary, with expiry controlled by the caller. No
 // stale answer is offered unless the origin explicitly permits one.
@@ -58,6 +58,79 @@ let cache = (draw: (req: Request) => Promise<Response>, now: () => number) => {
     },
   }
 }
+
+let reads = await (async () => {
+  let time = clock(Date.now())
+  let { env } = platform({ CLOCK: time })
+  let { dir, space, app } = await seeded(env)
+  await metaOf(appStore(env.STORE, space, app, env)).apply([{
+    entity: { eid: crypto.randomUUID() },
+    doc: { title: 'A public answer' },
+  }], KERNEL)
+  let edge = cache((req) => site.fetch(req, env), time.now)
+  let forwarded = 0
+  env.SITE = edge
+  let front = {
+    APEX: 'yaks.app',
+    CLI: { fetch: () => Promise.resolve(new Response(null, { status: 404 })) },
+    SITE: edge,
+    KERNEL: { fetch: (req: Request) => (forwarded++, apps.fetch(req, env)) },
+    QUERY: { fetch: (req: Request) => (forwarded++, apps.query(req, env)) },
+    USES: { used: () => {} },
+    STORE: env.STORE!,
+  } as FrontEnv
+  return {
+    edge,
+    forwarded: () => forwarded,
+    get: (path: string, headers?: HeadersInit) =>
+      serve(visit(`/cookbook/api/${path}`, { headers }), front, {
+        waitUntil: () => {},
+      }),
+    private: () =>
+      dir.apply({
+        entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
+      }, KERNEL),
+    time,
+  }
+})()
+
+test('public query and who reuse Site without sharing browser identity or query parameters', async () => {
+  let first = await reads.get('who')
+  let cookie = first.headers.get('set-cookie')!.split(';')[0]
+  let stranger = await first.json()
+  let fills = reads.edge.misses()
+  let referer = 'https://ada.yaks.app/cookbook/page?from=reader'
+  let who = await reads.get('who', { cookie, referer })
+  assertEquals(who.headers.get('set-cookie'), null)
+  assertEquals(await who.json(), {
+    ...stranger,
+    signIn: `https://yaks.app/login?return=${encodeURIComponent(referer)}`,
+  })
+  assertEquals(reads.edge.misses(), fills)
+  let before = reads.forwarded()
+  let query = 'query?q=.doc%26limit%3D1'
+  let cold = await reads.get(query, { cookie })
+  let data = await cold.json()
+  assertEquals(data[0].doc.title, 'A public answer')
+  let warm = await reads.get(query, { cookie })
+  assertEquals(await warm.json(), data)
+  assertStringIncludes(warm.headers.get('server-timing')!, 'edge;desc="HIT"')
+  let other = await reads.get('query?.doc.title=Different', { cookie })
+  assertEquals(await other.json(), [])
+  assertEquals(reads.forwarded(), before)
+
+  let owner = await reads.get('who', { cookie: await as(ADA) })
+  assertEquals((await owner.json()).person, ADA)
+  let fresh = await reads.get(`${query}&live=1`, { cookie })
+  assertEquals(await fresh.json(), data)
+  assertEquals(reads.forwarded(), before + 2)
+
+  await reads.private()
+  await reads.time.advance(5_000)
+  let privateApp = await reads.get(query, { cookie })
+  assertEquals(privateApp.status, 401)
+  await privateApp.body?.cancel()
+})
 
 let fixture = async (access = 'public', published = false) => {
   let time = clock(Date.now())

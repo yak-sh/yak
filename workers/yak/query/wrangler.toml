@@ -34,6 +34,11 @@ APEX = "yaks.app"
 WORKER_NAME = "yak-query"
 ENVIRONMENT = "production"
 
+[[services]]
+binding = "SITE"
+service = "yak"
+entrypoint = "Site"
+
 # SESSION_SECRET is provisioned to match the serving kernel.
 [[durable_objects.bindings]]
 name = "STORE"
@@ -99,6 +104,11 @@ binding = "CF_VERSION_METADATA"
 APEX = "yaks.fyi"
 WORKER_NAME = "yak-query-staging"
 ENVIRONMENT = "staging"
+
+[[env.staging.services]]
+binding = "SITE"
+service = "yak-staging"
+entrypoint = "Site"
 
 [[env.staging.durable_objects.bindings]]
 name = "STORE"

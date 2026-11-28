@@ -77,11 +77,7 @@ import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { parse as parseRedirects, sentOn } from './redirects.ts'
 import { prefixOf, VERSION } from './files.ts'
 import { appCopy, type Copy, filled } from './page-copy.ts'
-import {
-  askedFor as publishedAt,
-  door as publicDoor,
-  served as publicFile,
-} from './public-files.ts'
+import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
   type App,
   appStore,
@@ -200,7 +196,14 @@ import { digest } from '@yaks/graph/sha256'
 import { edits, mode, reads, writes } from '@yaks/member'
 import { ACROSS } from './door.ts'
 import { type Clock, clock, timed } from './timing.ts'
-import { asked, keep, shown, told, unkept } from './page-cache.ts'
+import {
+  asked,
+  data as edgeData,
+  keep,
+  shown,
+  told,
+  unkept,
+} from './page-cache.ts'
 import { SITE_CHECKED } from './kept-page.ts'
 import {
   type Alone,
@@ -208,12 +211,14 @@ import {
   assetKept,
   browserImmutable,
   CLIENT,
+  dataAtEdge,
   fixed,
   immutable,
   keepable,
   loadsAsset,
   NAMED_CLIENT,
   passed,
+  publicRead,
   recordsUse,
   staticCaching,
   uploaded,
@@ -2819,7 +2824,11 @@ let appFetch = (
     let res = await browsing(
       req,
       env,
-      (r) => answer(r, c, req, siteChecked),
+      async (r) =>
+        (!siteChecked && dataAtEdge(r, path)
+          ? await edgeData(r, env, c)
+          : null) ??
+          await answer(r, c, req, siteChecked),
       remember,
     )
     return timed(
@@ -3334,6 +3343,13 @@ let queryAnswer = async (
   return walls ? walled(reported) : reported
 }
 
+// Site reads the same public projection as the query Worker. No visitor's
+// instrument, credentials or personal copy reaches the fill. Site's key
+// preserves the page version used for a query's vocabulary.
+let publicData = (app: App, req: Request, path: string) =>
+  mode(app.access) == 'public' && !sandboxed(app) && !!app.version &&
+  dataAtEdge(req, path)
+
 let aheadOfApp = async (
   env: Env,
   { space, read: { home } }: AppRoute,
@@ -3349,7 +3365,7 @@ let aheadOfApp = async (
   // counted as the home app's page view — at the bare hostname, which is
   // where the home app is mounted.
   if (early) {
-    shown(env, req, early.page, seen(space, early.app))
+    shown(env, req, early.page, seen(space, early.app), !!who.person)
     let page = early.page
     if (
       page.body &&
@@ -3414,19 +3430,6 @@ let served = async (
   )
   let { url, dir, direct, identity } = routed
   let step = await routed.step
-  // Site can wake a readable Store as soon as it recognizes the worker page.
-  // The gateway and the app's callbacks can join that boot.
-  let wakePage = (
-      edge && step.to == 'app' && step.app.worker && !sandboxed(step.app) &&
-      !dir.stale && req.method == 'GET' && fence.page(step.path) &&
-      !appApi(step.path) && !formPath(step.path, req) &&
-      reads(mode(step.app.access), step.read.role ?? null)
-    )
-    ? () => wake(env, storeName(step.space, step.app))
-    : null
-  let published = step.to == 'app' && step.app.publishing?.length &&
-    step.app.publishing.includes(publishedAt(step.path) ?? '')
-  if (!published) wakePage?.()
   // What Site keeps from a directory copy says so, and is kept for now only
   // (site.ts).
   let marked = (answer: Response) => {
@@ -3526,7 +3529,7 @@ let served = async (
     // `asked`).
     let slash = redirect(step.href)
     if (
-      req.method == 'GET' && step.app.worker !== '' &&
+      person && req.method == 'GET' && step.app.worker !== '' &&
       reads(mode(step.app.access), routing.role ?? null)
     ) {
       warmApp(env, space, step.app)
@@ -3604,18 +3607,23 @@ let served = async (
     }
     let page = reporting(open, req, bare, app)
     if (edge) return keep(page, space, app)
-    shown(env, req, page, seen(space, app))
+    shown(env, req, page, seen(space, app), !!person)
     return page
   }
   // Nor does the gateway ask Site about the addresses of an app it keeps
   // nothing of for a while. An app with a worker may declare the paths it is
   // asked about (its release's `assets`), and every other path is its files'.
-  if (published) wakePage?.()
   // Fixed assets and uploads have their own door, including any release
   // settings it needs to check access. Site can classify them from the path.
   let fixedBytes = fixed(path) || uploaded(path)
-  let assets = fixedBytes ? undefined : await declaredOf(env, app)
-  if (edge && !keeps(app, path, assets)) return passed()
+  let data = edge && publicRead(path)
+  if (
+    data && (person || app.fence || dir.stale || !publicData(app, req, path))
+  ) {
+    return passed(true)
+  }
+  let assets = fixedBytes || data ? undefined : await declaredOf(env, app)
+  if (edge && !data && !keeps(app, path, assets)) return passed()
   if (!edge && !fixedBytes && !keepable(app, undefined, assets)) {
     unkept(req, env, bare, c)
   }
@@ -3732,8 +3740,25 @@ let served = async (
   let wall = (res: Response) => walls ? walled(res) : res
   if (to.to == 'api') {
     let apiPath = to.door
-    if (!edge && apiPath == '/query') {
-      return queryAnswer(env, dir, c, step, access)
+    if (apiPath == '/query') {
+      if (!edge) return queryAnswer(env, dir, c, step, access)
+      if (!data) return passed(true)
+      let answer = await queryStore(
+        apiAsk(req, env, dir, space, app, apiPath, who),
+        dir,
+        c,
+        true,
+      )
+      return marked(
+        keep(
+          reporting(answer, req, at, app),
+          space,
+          app,
+          [200],
+          undefined,
+          data,
+        ),
+      )
     }
     // A worker coming back with a grant for a visit's store holds no app
     // role, just like the browser it answered.
@@ -3756,7 +3781,7 @@ let served = async (
     // Upload representations get a short keep revalidated against their rows;
     // release assets and platform modules are kept as pages are.
     if (edge) {
-      if (!fixed(path) && !uploaded(path)) return passed()
+      if (!data && !fixed(path) && !uploaded(path)) return passed()
       return marked(
         keep(
           reporting(
@@ -3767,7 +3792,9 @@ let served = async (
           ),
           space,
           app,
-          uploaded(path) ? [200] : [200, 302, 404],
+          data || uploaded(path) ? [200] : [200, 302, 404],
+          undefined,
+          data || undefined,
         ),
       )
     }
@@ -3860,7 +3887,7 @@ let served = async (
     ? await iconAsked(req, env, space, app)
     : null
   if (icon && !icon.named) {
-    if (mayRead && app.worker !== '') warmApp(env, space, app)
+    if (who.person && mayRead && app.worker !== '') warmApp(env, space, app)
     let page = reporting(redirect(icon.at(at), 307), req, at, app)
     return edge ? marked(keep(page, space, app, [307])) : wall(page)
   }
@@ -3907,7 +3934,7 @@ let served = async (
       copy,
       bare,
       walls ? () => storing(env, space!, app!, who, at) : undefined,
-      itself || dir.stale
+      itself || dir.stale || !who.person
         ? undefined
         : () => wake(env, storeName(space!, app!)),
     )
@@ -3919,7 +3946,8 @@ let served = async (
   // refuses exactly what the page would have.
   let working = app.worker !== '' && fence.workerFirst(assets, path)
   if (
-    mayRead && !itself && app.worker && working && req.method == 'GET' &&
+    who.person && mayRead && !itself && app.worker && working &&
+    req.method == 'GET' &&
     fence.page(path)
   ) {
     // The worker can query its store before the page is sent.
@@ -4047,7 +4075,7 @@ let served = async (
   // what an app answered: the `/api/` doors returned above, a file that is not
   // HTML is not a page, and the platform's own pages — the space index, the
   // trash, a wrong address — never come back through here.
-  shown(env, req, page, seen(space, app))
+  shown(env, req, page, seen(space, app), !!who.person)
   if (page.status < 400) scheduleBy(env, who, app.eid)
   return wall(reporting(page, req, at, app))
 }

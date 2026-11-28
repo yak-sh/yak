@@ -9,11 +9,13 @@ import { EDGE_REGION, edgeRegion } from '@yaks/platform/regional-route'
 import { hit } from '@yaks/workerd/cache'
 import {
   BROWSER,
+  dataAtEdge,
   fixed,
   FRESH,
   KEPT,
   listingAt,
   pageAt,
+  publicRead,
   type Said,
   scope,
   SEEN,
@@ -26,6 +28,7 @@ import {
 import type { Fetcher } from './env.ts'
 import { PATHS } from './variant.ts'
 import { COOKIE } from '@yaks/platform/cookie'
+import { signInAt } from '@yaks/platform/routes'
 import { claimed } from './site-data.ts'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at
@@ -78,11 +81,22 @@ export let asked = async (
   count: (answer: Response, at: Seen) => void,
   session: string | null = null,
   signal?: AbortSignal,
+  data?: { browser?: { via: string; apex: string } },
 ) => {
   let path = new URL(req.url).pathname
   if (!shareable(req, path)) return null
+  let read = dataAtEdge(req, path) ? publicRead(path) : null
+  let browser = data?.browser
+  if (read && (session || !data || read == 'who' && !browser)) return null
   let search = new URL(req.url).search
-  let key = pageAt(host, path, mount, undefined, search)
+  let key = pageAt(
+    host,
+    path,
+    mount,
+    undefined,
+    search,
+    req.headers.get('x-yak-version'),
+  )
   // The app this path could be: the one its first segment names, or the
   // front page, whose mount is the whole hostname.
   let first = /^\/[^/]+\//.exec(path)?.[0]
@@ -93,7 +107,7 @@ export let asked = async (
   if (
     passes(site, [
       key,
-      ...uploaded(path) || fixed(path)
+      ...read || uploaded(path) || fixed(path)
         ? []
         : mounts.map((at) => scope(host, mount, at)),
     ])
@@ -126,7 +140,8 @@ export let asked = async (
       return null
     }
     // A hit carries the old render's timing, not work done for this view.
-    if (!hit(got)) c.include(got.headers.get('server-timing'))
+    if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
+    else c.include(got.headers.get('server-timing'))
     let said = got.headers.get(SEEN)
     if (!said) {
       await got.body?.cancel()
@@ -148,6 +163,10 @@ export let asked = async (
     }
   }
   let { got, at } = kept
+  if (read && at.read != read) {
+    await got.body?.cancel()
+    return null
+  }
   let headers = new Headers(got.headers)
   headers.set('cache-control', headers.get(BROWSER) || 'private, no-cache')
   for (
@@ -167,14 +186,27 @@ export let asked = async (
   let to = headers.get('location')
   if (to && search && !to.includes('?')) headers.set('location', to + search)
   let etag = headers.get('etag')
-  let answer = etag && matches(req.headers.get('if-none-match'), etag)
+  if (read == 'who') {
+    for (let name of ['content-length', 'content-encoding', 'etag']) {
+      headers.delete(name)
+    }
+  }
+  let answer = read == 'who' && browser
+    ? Response.json({
+      ...await got.json() as Record<string, unknown>,
+      signIn: signInAt(req.headers.get('referer') || req.url, {
+        APEX: browser.apex,
+      }),
+      via: browser.via,
+    }, { headers })
+    : etag && matches(req.headers.get('if-none-match'), etag)
     ? new Response(null, { status: 304, headers })
     : new Response(req.method == 'HEAD' ? null : got.body, {
       status: got.status,
       headers,
     })
   if (!answer.body) await got.body?.cancel()
-  if (at.handle) answer = claimed(req, answer, at.handle)
+  if (!read && at.handle) answer = claimed(req, answer, at.handle)
   if (at.app && at.slug && at.space) count(answer, at as Seen)
   return answer
 }

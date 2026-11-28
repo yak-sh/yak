@@ -62,8 +62,11 @@ let gateway = (origin: (visitor: Request) => Response, counting = false) => {
     site,
     views,
     env,
-    get: (url = 'https://ada.yaks.app/cookbook/', init: RequestInit = {}) =>
-      asked(new Request(url, init), env, clock()),
+    get: (
+      url = 'https://ada.yaks.app/cookbook/',
+      init: RequestInit = {},
+      session: string | null = null,
+    ) => asked(new Request(url, init), env, clock(), session),
   }
 }
 
@@ -130,7 +133,7 @@ test('a page kept at the edge tells the browser whose its storage is', async () 
 
 // The page's scripts ask its store next, so a page a browser runs starts it
 // (used.ts `wake`), sent or revalidated, and bytes it loads start nothing.
-test('a page the gateway answers from the edge starts its store', async () => {
+test('a page the gateway answers from the edge starts its store for a signed-in visitor', async () => {
   let reached: string[] = []
   let STORE = {
     idFromName: (name: string) => name,
@@ -156,7 +159,7 @@ test('a page the gateway answers from the edge starts its store', async () => {
   Object.assign(g.env, { STORE, CLOCK: time })
   let get = async (url?: string, init?: RequestInit) => {
     let held: Promise<void>[] = []
-    await within(g.env, {}, () => g.get(url, init), undefined, {
+    await within(g.env, {}, () => g.get(url, init, 'session'), undefined, {
       retain: (work) => held.push(work),
     })
     await Promise.all(held)

@@ -28,10 +28,12 @@ import {
 } from '../kept-page.ts'
 import { page as documentPath } from '@yaks/platform/files'
 import {
+  dataAtEdge,
   fixed,
   opens,
   packageAt,
   packagePath,
+  publicRead,
   recordsUse,
   scope,
   sealed,
@@ -141,6 +143,15 @@ export let settled = (req: Request, now = Date.now(), env: Host = {}) => {
 let session = (req: Request, env: Host) => {
   let token = routedCookie(req, env)
   return token && claimed(token)?.person ? token : null
+}
+
+// An existing anonymous browser seal can route to a public query. The
+// gateway still verifies the browser before identifying it in /who.
+let browser = (req: Request, env: Host): boolean => {
+  let token = routedCookie(req, env)
+  let claims = token && claimed(token)
+  return !!claims && typeof claims == 'object' && !('person' in claims) &&
+    typeof claims.via == 'string'
 }
 
 // What an answer from here says about the time it took, under the same names
@@ -259,6 +270,7 @@ export let kept = (
     !foreign(host, env) && host.slice(0, -apex(env).length - 1).includes('.')
   ) return null
   if (spaceDoor(path)) return null
+  let person = session(req, env)
   return asked(
     req,
     env.SITE,
@@ -267,7 +279,7 @@ export let kept = (
     timer(said),
     (answer, at) => {
       // Site's accepted answer names the Store for the page's first data call.
-      if (at.store && opens(answer)) {
+      if (person && req.method == 'GET' && at.store && opens(answer)) {
         let store = at.store
         ctx.waitUntil(
           wakeStore(
@@ -281,7 +293,10 @@ export let kept = (
       if (env.VIEWS && isView(answer)) {
         env.VIEWS.writeDataPoint(pointOf(req as Visited, answer, at))
       }
-      if (answer.status < 400 && recordsUse(req) && !remembered(at.app)) {
+      if (
+        answer.status < 400 && publicRead(path) != 'who' &&
+        recordsUse(req) && !remembered(at.app)
+      ) {
         ctx.waitUntil(
           Promise.resolve(env.USES.used(at.app)).catch((e) =>
             report(e, env, ctx, 'front used', req)
@@ -289,8 +304,9 @@ export let kept = (
         )
       }
     },
-    session(req, env),
+    person,
     signal,
+    publicRead(path) == 'query' && browser(req, env) ? {} : undefined,
   )
 }
 
@@ -416,8 +432,12 @@ let serving = async (
     ? collapsed(req)
     : null
   let manage = manageRequest && managed(new URL(manageRequest.url).pathname)
-  let appLoad = host != apex(env) && (documentPath(path) || fixed(path)) &&
+  let appLoad = host != apex(env) &&
+    (documentPath(path) || fixed(path)) &&
     shareable(req, path) && !spaceDoor(path)
+  let publicData = host != apex(env) && publicRead(path) == 'query' &&
+    browser(req, env) &&
+    dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
   let refused: number | null = null
   try {
     if (cli(req, env)) {
@@ -454,10 +474,10 @@ let serving = async (
     'legacy' in manage && manage.legacy == 'connections'
   )
   let forwarded = req
-  if (appLoad || req.headers.has(SITE_CHECKED)) {
+  if (appLoad || publicData || req.headers.has(SITE_CHECKED)) {
     let headers = new Headers(req.headers)
     headers.delete(SITE_CHECKED)
-    if (appLoad) headers.set(SITE_CHECKED, '1')
+    if (appLoad || publicData) headers.set(SITE_CHECKED, '1')
     forwarded = new Request(req, { headers })
   }
   let query: Response | undefined

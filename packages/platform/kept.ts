@@ -307,6 +307,10 @@ export let UNKEPT = 'private, no-store'
 /** What a browser is told of a listing's lifetime: the edge's is its own. */
 export let FRESH = 'public, max-age=30, must-revalidate'
 
+let RELEASE_PAGE = 'public, max-age=300, stale-while-revalidate=86400'
+let RELEASE_ASSET = 'public, max-age=86400, must-revalidate'
+let PUBLIC_QUERY = 'public, max-age=5, must-revalidate'
+
 /** The header a kept answer names its purge tags in. */
 export let TAGS = 'cache-tag'
 
@@ -362,10 +366,18 @@ export let pageAt = (
   // by is kept (`NAMED`): a version (`v`), the list's mark (`display`). A
   // shared link's `ref` or an ad's `utm_*` names the same page.
   search = '',
+  // A query from an older release may speak its own vocabulary.
+  pageVersion: string | null = null,
 ): string =>
   `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${session ? `&who=${heldBy(session)}` : ''}${named(search, '&')}`
+  }${session ? `&who=${heldBy(session)}` : ''}${
+    publicRead(path) == 'query'
+      ? `&q=${encodeURIComponent(search)}${
+        pageVersion == null ? '' : `&pv=${encodeURIComponent(pageVersion)}`
+      }`
+      : named(search, '&')
+  }`
 
 // What the platform names an address by in its query.
 let NAMED = ['display', 'v']
@@ -390,7 +402,11 @@ export let visitor = (url: string, asking?: Request): Request | null => {
   let host = decoded(pathname.slice(2, at))
   if (host == null) return null
   let mount = searchParams.get('mount')
+  let path = pathname.slice(at)
+  let query = publicRead(path) == 'query'
   let headers = new Headers(mount ? { [MOUNT]: mount } : {})
+  let pageVersion = query ? searchParams.get('pv') : null
+  if (pageVersion != null) headers.set('x-yak-version', pageVersion)
   let session = asking && cookieValue(asking.headers.get('cookie'))
   if (session && searchParams.get('who') == heldBy(session)) {
     headers.set('cookie', `${COOKIE}=${session}`)
@@ -399,7 +415,9 @@ export let visitor = (url: string, asking?: Request): Request | null => {
   // which moves the moment an upload is withdrawn, so only this keep's own
   // freshness bounds a removed upload.
   return new Request(
-    `https://${host}${pathname.slice(at)}${named(search, '?')}`,
+    `https://${host}${path}${
+      query ? searchParams.get('q') ?? '' : named(search, '?')
+    }`,
     { headers },
   )
 }
@@ -456,6 +474,31 @@ export let uploaded = (path: string): boolean => {
   return !!blob && !!addressed(blob)?.eid
 }
 
+/** The read-only app doors whose public answer can be shared. */
+export type PublicRead = 'query' | 'who'
+
+export let publicRead = (path: string): PublicRead | null => {
+  let api = appApiPath(path)
+  return api == '/query'
+    ? 'query'
+    : api == '/who' || api == '/me'
+    ? 'who'
+    : null
+}
+
+/** Explicitly fresh queries and credentialed reads keep their usual door. */
+export let dataAtEdge = (req: Request, path = new URL(req.url).pathname) => {
+  let read = publicRead(path)
+  if (
+    !read || req.method != 'GET' || req.cache == 'no-store' ||
+    req.cache == 'no-cache' || req.cache == 'reload' ||
+    /(?:no-cache|no-store|max-age=0)\b/i.test(
+      req.headers.get('cache-control') ?? '',
+    )
+  ) return false
+  return read != 'query' || new URL(req.url).searchParams.get('live') != '1'
+}
+
 /** Loading a page's media shares the page's activity receipt. A direct
  * download or an API client reading an upload records its own use. */
 export let recordsUse = (req: Request): boolean =>
@@ -473,7 +516,7 @@ export let shareable = (
   !req.headers.has('authorization') && !req.headers.has('x-yak-caller') &&
   !req.headers.has('range') &&
   !req.headers.has('upgrade') && !bearing(req) &&
-  (fixed(path) || uploaded(path) ||
+  (fixed(path) || uploaded(path) || dataAtEdge(req, path) ||
     !assetAtPage(req, path) &&
       !/^(?:\/[^/]+)?\/(?:api\/|_web(?:\/|$))/.test(path)) &&
   !path.includes('/~') && !previews(path)
@@ -503,7 +546,9 @@ export type Alone = 'stranger' | 'outsider'
 
 /** What Site says of a kept page: what it `Seen`s, and whom it is for
  * alone. */
-export type Said = Partial<Seen> & { [who in Alone]?: true }
+export type Said = Partial<Seen> & { [who in Alone]?: true } & {
+  read?: PublicRead
+}
 
 /** An address no kept page may answer: the gateway serves it itself. A pass
  * `now` holds for this answer only: neither Site nor the gateway keeps it. */
@@ -516,7 +561,7 @@ export let passed = (now = false): Response =>
 export type Of = {
   space: { eid: string } | null
   app: { eid: string; fence?: string | null } | null
-  seen: Partial<Seen>
+  seen: Said
 }
 
 /** An answer Site may keep, tagged for its purge and saying what it is (`Of`):
@@ -611,15 +656,18 @@ export let kept = async (
   path = '',
   cache = true,
 ): Promise<Response> => {
-  let upload = uploaded(path)
+  let upload = uploaded(path), read = publicRead(path)
   let tags = answer.headers.get(KEEP)
   let alone = JSON.parse(answer.headers.get(SEEN) ?? '{}') as Said
-  if (!tags || personal && !alone.outsider || upload && answer.status != 200) {
+  if (
+    !tags || personal && !alone.outsider ||
+    (upload || read) && answer.status != 200 || read && alone.read != read
+  ) {
     await answer.body?.cancel()
     return new Response(null, {
       status: 204,
       headers: {
-        'cache-control': !cache || upload || answer.headers.has(NOW)
+        'cache-control': !cache || upload || read || answer.headers.has(NOW)
           ? UNKEPT
           : KEPT,
       },
@@ -629,10 +677,19 @@ export let kept = async (
   headers.delete(KEEP)
   headers.set(
     BROWSER,
-    cache ? answer.headers.get('cache-control') ?? '' : UNKEPT,
+    cache && !read ? answer.headers.get('cache-control') ?? '' : UNKEPT,
   )
   // Removed uploads stop serving after this keep, including during an outage.
-  headers.set('cache-control', !cache ? UNKEPT : upload ? FRESH : KEPT)
+  let lifetime = read == 'query'
+    ? PUBLIC_QUERY
+    : read || upload
+    ? FRESH
+    : alone.app && answer.ok && fixed(path) && keptLong(headers.get(BROWSER))
+    ? RELEASE_ASSET
+    : alone.app && !alone.stranger && !alone.outsider && answer.ok
+    ? RELEASE_PAGE
+    : KEPT
+  headers.set('cache-control', cache ? lifetime : UNKEPT)
   if (cache) headers.set(TAGS, tags)
   else headers.delete(TAGS)
   return new Response(answer.body, { status: answer.status, headers })

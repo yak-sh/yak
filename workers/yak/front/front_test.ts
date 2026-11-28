@@ -263,9 +263,8 @@ test("a custom domain's kept page answers from the edge by its hostname", async 
 })
 
 // The page's scripts ask its store next, so a page a browser runs starts it,
-// sent or revalidated; bytes it loads start nothing, and nor does a page kept
-// before it said its store.
-test('a kept page starts the store its scripts ask next', async () => {
+// A signed-in person's page can start the store its scripts ask next.
+test('only a signed-in GET of a kept page starts its store', async () => {
   let store = JSON.stringify({
     app: 'a',
     space: 'ada',
@@ -273,14 +272,30 @@ test('a kept page starts the store its scripts ask next', async () => {
     store: 'ada/recipes.abc123',
   })
   let script = { 'content-type': 'text/javascript', [SEEN]: store }
+  let cookie = `yak_session=${
+    body({
+      person: crypto.randomUUID(),
+      via: crypto.randomUUID(),
+      exp: days(60),
+    })
+  }`
   let cases: [Response, RequestInit, string[]][] = [
     [page({ [SEEN]: store }), {
-      headers: { [SEEN]: '{"store":"ada/other"}', 'x-store': 'ada/other' },
+      headers: {
+        cookie,
+        [SEEN]: '{"store":"ada/other"}',
+        'x-store': 'ada/other',
+      },
     }, ['ada/recipes.abc123']],
-    [page({ [SEEN]: store }), { headers: { 'if-none-match': '"v1"' } }, [
-      'ada/recipes.abc123',
-    ]],
-    [page({ [SEEN]: store }), { method: 'HEAD' }, ['ada/recipes.abc123']],
+    [
+      page({ [SEEN]: store }),
+      { headers: { cookie, 'if-none-match': '"v1"' } },
+      [
+        'ada/recipes.abc123',
+      ],
+    ],
+    [page({ [SEEN]: store }), { method: 'HEAD', headers: { cookie } }, []],
+    [page({ [SEEN]: store }), {}, []],
     [page(script), {}, []],
     [page(), {}, []],
   ]
