@@ -55,7 +55,7 @@ import {
 // answered at all. A deploy in v1 is a version bump, since an
 // app's files serve live from its blob store — and the version it bumps to is
 // kept, files and all, so app_rollback can put it back.
-import { declarationOf, keepDeclaration } from './declaration.ts'
+import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import type { Reload } from '@yaks/platform'
 import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
@@ -1445,24 +1445,6 @@ let homesIn = async (ctx: Ctx, space: Space, slug: string, app?: App) => {
   return { said, homes }
 }
 
-// The bytes a serving release declared, even if its editable files have since
-// moved. Rollback needs these to distinguish a borrow being withdrawn from a
-// property another app still declares.
-let releasedDoc = async (
-  ctx: Ctx,
-  blobs: Objects,
-  app: App,
-): Promise<VocabDoc> => {
-  if (!app.version) return {}
-  let at = (await ctx.dir.deploys(app)).find((v) => v.version == app.version)
-  if (!at) throw refuse('missing', `no v${app.version} of ${app.slug}`)
-  let file = VOCABS.find((name) => at.files[name])
-  if (!file) return {}
-  let bytes = await pins(blobs).get(at.files[file])
-  if (!bytes) throw refuse('missing', `no blob for ${at.files[file]}`)
-  return appDoc(decoded(bytes), file)
-}
-
 // The app's data files, as text (seed.ts) — the seed ones for a release, the
 // ones a path names for store_load. Only the named ones are read: an app's
 // bytes are its pictures as well as its pages, and neither caller has any
@@ -1826,12 +1808,12 @@ let published = async (
       Promise.all(
         all.filter((one) =>
           one.eid != app.eid && !one.trashed && !sandboxed(one)
-        ).map((one) => releasedDoc(ctx, blobs, one)),
+        ).map((one) => releasedDoc(ctx.dir, blobs, one)),
       )
     )
-  // A home release may withdraw a property its borrower still declares.
-  // Build its next declaration from its own file and the serving files of
-  // peers, rather than treating an empty column as permission to erase it.
+  // A home release may withdraw a component or property its borrower still
+  // declares. Build its next declaration from its own file and the serving
+  // manifests of peers.
   let current = said.get(app.slug)?.$defs ?? {}
   let changed = Object.entries(current).some(([name, schema]) =>
     !(name in (split.mine.$defs ?? {})) ||
@@ -1851,11 +1833,10 @@ let published = async (
           schema: defs[name] ?? current[name],
         }]),
       )
-      for (
-        let [name, props] of Object.entries(
-          homed(peer, homeWords).grows[app.slug] ?? {},
-        )
-      ) {
+      let borrowed = homed(peer, homeWords)
+      for (let name of Object.keys(borrowed.uses)) {
+        let props = borrowed.grows[app.slug]?.[name]
+        if (defs[name] && !props) continue
         defs[name] = {
           ...(defs[name] ?? current[name] ?? peer.$defs?.[name]),
           component: true,
@@ -1868,7 +1849,7 @@ let published = async (
   let oldUses: Record<string, string> = JSON.parse(serving)
   let retired: Record<string, Record<string, string[]>> = {}
   if (Object.keys(oldUses).length) {
-    let previous = await releasedDoc(ctx, blobs, app)
+    let previous = await releasedDoc(ctx.dir, blobs, app)
     let gone = Object.entries(oldUses).flatMap(([name, slug]) =>
       Object.keys(previous.$defs?.[name]?.properties ?? {})
         .filter((prop) => !(prop in (manifest.$defs?.[name]?.properties ?? {})))

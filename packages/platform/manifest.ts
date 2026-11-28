@@ -34,6 +34,36 @@ export let GUIDE: string = url({}, '/docs.md')
 let object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v == 'object' && !Array.isArray(v)
 
+type Definitions = NonNullable<VocabDoc['$defs']>
+type Borrower = { slug: string; vocab: VocabDoc; uses: Record<string, string> }
+
+/** Give each recoverable word to its first borrower in directory order.
+ * A use whose declaration is gone can be dropped with its retiring home. */
+/// rehome('home', {}, [{ slug: 'borrower', vocab: {}, uses: { marker: 'home', note: 'other' } }])[0]!.uses -> { note: 'other' }
+export let rehome = <B extends Borrower>(
+  leaving: string,
+  words: Definitions,
+  borrowers: B[],
+): B[] => {
+  let homes = new Map<string, string>()
+  return borrowers.map((borrower) => {
+    let { slug, vocab } = borrower
+    let defs = { ...vocab.$defs }
+    let uses = { ...borrower.uses }
+    for (let [name, from] of Object.entries(uses)) {
+      if (from != leaving) continue
+      delete uses[name]
+      let schema = Object.hasOwn(words, name) ? words[name] : undefined
+      if (!object(schema)) continue
+      let at = homes.get(name) ?? slug
+      homes.set(name, at)
+      if (at == slug) defs[name] = schema
+      else uses[name] = at
+    }
+    return { ...borrower, vocab: { ...vocab, $defs: defs }, uses }
+  })
+}
+
 /** One component an app declared. Its own word is the most specific thing said
  * about a row — an entity wearing `recipe` is a recipe, not the `doc` it also
  * wears for its title — so it is a kind sorting before `doc` unless the

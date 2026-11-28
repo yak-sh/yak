@@ -1,14 +1,18 @@
 import { declarationsPrefix } from '@yaks/platform/file-root'
+import type { Objects } from '@yaks/blob'
+import { VOCABS } from '@yaks/platform/manifest'
+import { pins } from '@yaks/platform/versions'
 // Discovery reads release metadata in R2, never the app's Durable Object.
 // Deploy writes the accepted (including retained/borrowed words) declaration
 // before its directory pointer commits, so every release a pointer selects has
 // one.
 import type { VocabDoc } from '@yaks/vocab'
 import type { Tools } from '@yaks/tools/declared'
-import { type App, releaseOf, type Space } from './directory.ts'
+import { type App, type Directory, releaseOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { background, caught } from './defects.ts'
 import { sharing } from './lib/shared.ts'
+import { refuse } from './tool.ts'
 
 export type Declaration = { vocab: VocabDoc; tools: Tools }
 // Where an app's declarations are kept, and each one's name there.
@@ -92,6 +96,24 @@ export let declarationOf = (
       ),
     HELD,
   ).then((text): Declaration => JSON.parse(text))
+}
+
+/** The manifest the serving version shipped, before its borrowed words were
+ * assigned to their homes and independent of later editable drafts. */
+export let releasedDoc = async (
+  dir: Pick<Directory, 'deploys'>,
+  blobs: Objects,
+  app: App,
+): Promise<VocabDoc> => {
+  if (!app.version) return {}
+  let release = (await dir.deploys(app)).find((v) => v.version == app.version)
+  if (!release) throw refuse('missing', `no v${app.version} of ${app.slug}`)
+  let file = VOCABS.find((name) => release.files[name])
+  if (!file) return {}
+  let bytes = await pins(blobs).get(release.files[file])
+  if (!bytes) throw refuse('missing', `no blob for ${release.files[file]}`)
+  let { appDoc } = await import('./vocab.ts')
+  return appDoc(new TextDecoder().decode(bytes), file)
 }
 
 export let toolsOf = async (

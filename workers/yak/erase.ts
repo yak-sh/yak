@@ -1,6 +1,7 @@
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { planSettings } from '@yaks/platform/routes'
 import { ownedPrefix } from '@yaks/platform/file-root'
+import { rehome } from '@yaks/platform/manifest'
 import { storagePrefixes } from './held.ts'
 // Deletion first keeps a recoverable trash mark. Only an owner's confirmed
 // purge removes app stores, files or shared names; the daily sweep never does.
@@ -9,7 +10,7 @@ import { purgeParts } from '@yaks/blob'
 import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import { type Bundle, dead, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { declarationOf, keepDeclaration } from './declaration.ts'
+import { declarationOf, keepDeclaration, releasedDoc } from './declaration.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { componentsOf } from './vocab.ts'
 import { isTestAddress } from '@yaks/platform/bots'
@@ -631,11 +632,18 @@ let rehomed = async (
   app: App,
   who: Who,
 ): Promise<Bundle[]> => {
-  if (sandboxed(app)) return []
-  let home = await declarationOf(env, space, app)
-  // An app with no component declarations cannot be anyone's vocabulary
-  // home. Check its release metadata before waking stores to find borrowers.
-  if (!componentsOf([home.vocab]).length) return []
+  if (sandboxed(app) || !app.version && !app.declaration) return []
+  let home = await declarationOf(env, space, app).catch((error) => {
+    caught(error, {
+      request: 'read retiring declaration',
+      space: space.slug,
+      app: app.slug,
+    })
+    return null
+  })
+  // A readable, empty declaration has nothing to move. A missing declaration
+  // can still have borrowers whose releases tell us what they used.
+  if (home?.vocab && !componentsOf([home.vocab]).length) return []
   let peers = ranked(await dir.apps(space)).filter((one) =>
     one.eid != app.eid && !one.trashed && !sandboxed(one) && one.version
   )
@@ -651,7 +659,35 @@ let rehomed = async (
   }))
   users = users.filter(({ uses }) => Object.values(uses).includes(app.slug))
   if (!users.length) return []
-  let homes: Record<string, string> = {}
+  let words = { ...home?.vocab?.$defs }
+  for (let { app: one, uses } of users) {
+    let missing = Object.keys(uses).filter((name) =>
+      uses[name] == app.slug && (
+        !Object.hasOwn(words, name) || !words[name] ||
+        typeof words[name] != 'object' || Array.isArray(words[name])
+      )
+    )
+    if (!missing.length) continue
+    let original = await releasedDoc(dir, r2RawObjects(env.BLOBS), one)
+      .catch((error) => {
+        caught(error, {
+          request: 'recover borrowed declaration',
+          space: space.slug,
+          app: one.slug,
+        })
+        return null
+      })
+    for (let name of missing) {
+      let schema = original?.$defs?.[name]
+      if (schema) words[name] = schema
+    }
+  }
+  let borrowers = await Promise.all(users.map(async ({ app, uses }) => ({
+    app,
+    slug: app.slug,
+    uses,
+    ...await declarationOf(env, space, app),
+  })))
   let patches: Bundle[] = [{
     entity: { eid: app.eid },
     $was: {
@@ -661,21 +697,9 @@ let rehomed = async (
       },
     },
   }]
-  for (let { app: one, uses } of users) {
-    let declaration = await declarationOf(env, space, one)
-    let defs = { ...declaration.vocab.$defs }
-    for (let [name, slug] of Object.entries(uses)) {
-      if (slug != app.slug) continue
-      let at = homes[name] ??= one.slug
-      if (at == one.slug) {
-        let schema = home.vocab.$defs?.[name]
-        if (!schema) {
-          throw new Error(`${app.slug} has no declaration for ${name}`)
-        }
-        defs[name] = schema
-        delete uses[name]
-      } else uses[name] = at
-    }
+  for (
+    let { app: one, uses, vocab, tools } of rehome(app.slug, words, borrowers)
+  ) {
     let release = crypto.randomUUID()
     let draft = draftStore(env.STORE, space, one, release)
     let slot = (path: string, value: unknown) =>
@@ -688,10 +712,10 @@ let rehomed = async (
         { method: 'POST', body: JSON.stringify(value) },
         vouched(who),
       )
-    await slot('/vocab', { ...declaration.vocab, $defs: defs })
+    await slot('/vocab', vocab)
     await slot('/uses', uses)
     await keepDeclaration(env, space, one, release, {
-      ...declaration,
+      tools,
       vocab: await draft.consume('/vocab', async (r) => {
         if (!r.ok) throw await answered(r)
         return await r.json()

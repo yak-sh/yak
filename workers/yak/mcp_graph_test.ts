@@ -31,6 +31,8 @@ import { type Bundle, token } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { Ajv } from 'ajv'
 import type { Hit } from '@yaks/graph/hit'
+import { declarationOf, keepDeclaration } from './declaration.ts'
+import type { Env } from './env.ts'
 
 // A client holds every answer to the output schema its tool is listed with
 // and refuses the whole answer when one row does not fit. Every row here says
@@ -1736,6 +1738,74 @@ test('a page queries a borrowed word at its home', async () => {
     )
     assertEquals(kept.status, 200)
     assertEquals((await kept.json())[0].entity.eid, eid)
+  } finally {
+    await k.stop()
+  }
+})
+
+test('trash restores a borrowed marker missing from its home declaration', async () => {
+  let env!: Env
+  let k = await fresh({}, (seen) => env = seen)
+  let slug = unique('borrowed-marker')
+  try {
+    let them = await seed(k, [{ slug, apps: ['home', 'reader'] }])
+    let agent = connector(k, them.cookie)
+    let deploy = async (app: string, defs: Parameters<typeof vocabFile>[0]) => {
+      await agent.tool('app_files', {
+        space: slug,
+        app,
+        path: 'vocab.json',
+        content: vocabFile(defs),
+      })
+      return await agent.tool('app_deploy', { space: slug, app })
+    }
+    await deploy('home', { marked_page: {}, shelf_note: { words: txt } })
+    assertStringIncludes(
+      await deploy('reader', { marked_page: {} }),
+      'uses: marked_page from home',
+    )
+    await deploy('home', { shelf_note: { words: txt } })
+    let space = (await k.dir.space(slug))!
+    let home = (await k.dir.app(space, 'home'))!
+    let kept = await declarationOf(env, space, home)
+    assert(kept.vocab.$defs?.marked_page)
+
+    // Releases made before this fix dropped a property-free component even
+    // while another app borrowed it. Keep that old declaration as the input
+    // to the trash door.
+    let { marked_page: _, ...defs } = kept.vocab.$defs
+    let release = crypto.randomUUID()
+    await keepDeclaration(env, space, home, release, {
+      ...kept,
+      vocab: { ...kept.vocab, $defs: defs },
+    })
+    await k.dir.stamp({
+      entities: [{
+        entity: { eid: home.eid },
+        app: { declaration: release },
+      }],
+    })
+    assertStringIncludes(
+      await agent.tool('app_delete', { space: slug, app: 'home' }),
+      'is in the trash',
+    )
+    let saved = await agent.tool('graph_apply', {
+      space: slug,
+      app: 'reader',
+      entities: [{ entity: { eid: '$marked' }, marked_page: {} }],
+    })
+    let response = await k.at(
+      `${slug}.yaks.app`,
+      '/reader/api/query?.marked_page',
+      {
+        headers: { cookie: them.cookie },
+      },
+    )
+    assertEquals(response.status, 200)
+    assertEquals(
+      (await response.json())[0].entity.eid,
+      minted(saved, '$marked'),
+    )
   } finally {
     await k.stop()
   }
