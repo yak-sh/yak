@@ -774,20 +774,16 @@ test('a check that stalls keeps the preview and fails at its own deadline', asyn
   assertEquals(time.pending(), 0)
 })
 
-test('a missing media file leaves time for the rest of the accessibility audit', async () => {
+test('the preview audits the drawn page while its assets and frames are still pending', async () => {
   let time = clock()
   let p = page({
     world: (source) => {
       if (!source.includes('axe.run(document')) return axe(source)
       let engine = {
-        run: (_: unknown, options: { preload?: { timeout: number } }) =>
-          new Promise((done) => {
-            // Axe continues with its document checks when preload times out.
-            time.after(
-              options.preload?.timeout ?? 10_000,
-              () => done(axe(source)),
-            )
-          }),
+        run: (_: unknown, options: { preload?: boolean; iframes?: boolean }) =>
+          options.preload === false && options.iframes === false
+            ? Promise.resolve(axe(source))
+            : new Promise(() => {}),
       }
       return new Function('axe', 'document', `return ${source}`)(engine, {})
     },
@@ -798,11 +794,13 @@ test('a missing media file leaves time for the rest of the accessibility audit',
     undefined,
     time,
   )
-  await time.advance(CHECK - 1)
-  await time.advance(1)
+  await time.advance(CHECK)
   let result = await running
   assertEquals(result.image, 'png-bytes')
   assertEquals((result.accessibility as Audit).problems[0].rule, 'image-alt')
+  assertEquals(result.text, 'Meetings\nAgenda')
+  assertEquals(result.fit, WIDE)
+  assertEquals(result.duration, 0)
 })
 
 test('a slow load leaves the check its own time', async () => {
