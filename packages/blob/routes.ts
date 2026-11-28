@@ -50,7 +50,7 @@ import { Stale, status } from '@yaks/graph/errors'
 import { mediaType } from './content_type.ts'
 import { contentType } from './identify.ts'
 import { mimeOf } from './mime.ts'
-import type { Objects } from './object.ts'
+import { type Objects, sliceOf } from './object.ts'
 import { Gone, type Multipart, parts as inParts, Wrong } from './parts.ts'
 import {
   addressed,
@@ -123,8 +123,17 @@ export type Options = Omit<Upload, 'store'> & {
   /** The bytes at `sha` answering `seek`, a GET or HEAD and its range, where
    * a host reads them through a cache (default: from the store). */
   bytes?: (seek: Request, sha: string) => Promise<Response>
+  /** A named byte range in an object shared by several immutable files. */
+  slice?: (read: Read, sha: string) => Promise<Slice | null>
   /** what the host adds to the failures this door reports */
   tags?: Record<string, string>
+}
+
+export type Slice = {
+  object: string
+  offset: number
+  size: number
+  mime: string
 }
 
 // A refusal in the JSON shape every other endpoint here uses (@yaks/api),
@@ -430,6 +439,17 @@ export let routes = (
   // address is.
   let REDIRECT = 'private, max-age=604800'
 
+  let sliced = async (request: Request, sha: string) => {
+    let slice = await options.slice?.(read, sha)
+    if (!slice) return missing()
+    let { object, offset, size, mime } = slice
+    let part = sliceOf(await store.open?.(object), offset, size, sha)
+    if (!part) {
+      throw new Error(`the object slice at ${sha} is missing`)
+    }
+    return await servedOpen(part, { mime, etag: `"${sha}"` }, request)
+  }
+
   let get = async (request: Request) => {
     let address = addressed(below(request).join('/'))
     if (!address) return missing()
@@ -443,7 +463,7 @@ export let routes = (
           if (!(e instanceof Stale)) throw e
           rep = await current(sha)
         }
-        if (!rep) return missing()
+        if (!rep) return await sliced(request, sha)
         let to = new URL(request.url)
         to.pathname += `/${rep.eid}`
         return new Response(null, {

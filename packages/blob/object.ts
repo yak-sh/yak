@@ -162,6 +162,25 @@ export type Opened = {
   ) => Promise<ReadableStream<Uint8Array>>
 }
 
+/** View a bounded span of an opened object as a file in its own right. */
+export let sliceOf = (
+  object: Opened | null | undefined,
+  offset: number,
+  size: number,
+  version: string,
+): Opened | null => {
+  if (
+    !object || !Number.isSafeInteger(offset) || offset < 0 ||
+    !Number.isSafeInteger(size) || size < 1 || size > object.size - offset
+  ) return null
+  return {
+    size,
+    version,
+    read: ({ from, to } = { from: 0, to: size - 1 }) =>
+      object.read({ from: offset + from, to: offset + to }),
+  }
+}
+
 export type Loaded = { bytes: Uint8Array<ArrayBuffer>; version: string }
 
 type Pause = (ms: number) => Promise<void>

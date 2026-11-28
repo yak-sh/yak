@@ -47,54 +47,35 @@ let stages: Stage[] = [
   intake('uploads', 'Queue photo uploads', false),
   intake('opted', 'Queue authorized photo uploads', true),
   {
-    name: 'detect',
-    title: 'Find faces',
-    match: photo,
-    write: [call('face_detect', { photo: '$photo', crop: false })],
+    name: 'scan',
+    title: 'Find faces and crop portraits',
+    match: photo + ' !photo_scanned',
+    write: [call('face_scan_photo', { photo: '$photo' })],
     after: ['uploads', 'opted'],
   },
   {
-    name: 'crop',
-    title: 'Crop portraits',
-    match: photo + '; $face .face.photo=$photo !portrait',
-    write: [call('face_crop', { face: '$face' })],
-    after: ['detect'],
-  },
-  {
-    name: 'embed',
+    name: 'index',
     title: 'Index faces with permission',
-    match: photo +
-      '.authorized=true; $face .face.photo=$photo .portrait !face_embedded',
-    write: [call('face_embed', { face: '$face', authorized: true })],
-    after: ['crop'],
-  },
-  {
-    name: 'review',
-    title: 'Ask a person to review each face',
-    match: photo + '; $face .face.photo=$photo .portrait !identified',
-    write: [{
-      entity: { eid: '$review' },
-      task: {},
-      doc: { title: 'Identify face' },
-      face_review: { face: '$face' },
-    }],
-    after: ['crop'],
-  },
-  {
-    name: 'confirm',
-    title: 'Keep the confirmed tag',
-    match: photo +
-      '; $face .face.photo=$photo .identified; $review .face_review.face=$face !completed',
-    write: [{ entity: { eid: '$review' }, completed: {} }],
-    after: ['review'],
+    match: photo + '.authorized=true .photo_scanned !photo_indexed',
+    write: [call('face_index_photo', { photo: '$photo', authorized: true })],
+    after: ['scan'],
   },
 ]
 
 let stepId = (name: string) => derivedEid(`${photoWorkflow}|${name}`)
 
+/** The step that identifies the current recipe. */
+export let photoScanStep: string = stepId('scan')
+
 /** A workflow shared by an app's uploaded photos. Each photo gets a case.
- * Detection, cropping and indexing write individually visible calls. */
-export let photoRecipe = (): Bundle[] => [
+ * Scanning and optional indexing each record one call per photo. */
+export let photoRecipe = (replace = false): Bundle[] => [
+  ...replace
+    ? ['detect', 'crop', 'embed', 'review', 'confirm'].map((name) => ({
+      entity: { eid: stepId(name) },
+      $delete: true,
+    }))
+    : [],
   {
     entity: { eid: photoWorkflow },
     workflow: {},
@@ -106,7 +87,7 @@ export let photoRecipe = (): Bundle[] => [
       {
         entity: { eid },
         doc: { title },
-        step: { match, write, when: 'commit' },
+        step: { match, write, when: 'write' },
       },
       link(photoWorkflow, 'contains', eid),
       ...(after ?? []).map((name) => link(eid, 'requires', stepId(name))),

@@ -1,5 +1,5 @@
 import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
-import { FACE_MODEL } from '@yaks/face/protocol'
+import { FACE_MODEL, INDEX_RECORD } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
 import { clock, equal, ok, test, until } from '@yaks/testing'
@@ -232,10 +232,17 @@ test('recognition checks consent, uses the private index and clears it when disa
   equal(await rows.json(), [])
 })
 
-test('folder recipe records every photo step and completes review after a person confirms', async () => {
+test('a folder scan writes one face row per crop and reviews unconfirmed faces', async () => {
   let paths: string[] = []
   let vec = new Float32Array(512)
+  let other = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 3)
+  let second = { ...detection, box: { ...detection.box, x: 0.5 } }
   vec[0] = 1
+  let indexed = new Uint8Array(INDEX_RECORD * 2)
+  for (let offset of [0, INDEX_RECORD]) {
+    indexed[offset] = 1
+    indexed.set(new Uint8Array(vec.buffer), offset + 1)
+  }
   await using p = platform({
     ONNX: {
       fetch: (req: Request) => {
@@ -243,10 +250,13 @@ test('folder recipe records every photo step and completes review after a person
         paths.push(path)
         return Promise.resolve(
           path == '/scan'
-            ? new Response(JSON.stringify({ detection }) + '\n')
-            : path == '/crop'
-            ? new Response(portrait)
-            : new Response(vec.buffer),
+            ? new Response(
+              [
+                { detection, jpeg: portrait.toBase64() },
+                { detection: second, jpeg: other.toBase64() },
+              ].map((row) => JSON.stringify(row) + '\n').join(''),
+            )
+            : new Response(indexed),
         )
       },
     } as Env['ONNX'],
@@ -335,17 +345,54 @@ test('folder recipe records every photo step and completes review after a person
       { cause: error },
     )
   })
-  let review = await ready('.face_review !completed')
-  equal(paths, ['/scan', '/crop', '/embed'])
+  let scanned = await ready('.photo_indexed')
+  equal(scanned.entity.eid, photo)
+  equal(paths, ['/scan', '/index'])
   let [attachment] = await query('.attachment.group=' + photoGroup(true))
   equal(attachment.entity.eid, pending)
 
-  equal((review.face_review as { face: string }).face, face.entity.eid)
+  let found = await query('.face .portrait !identified')
+  equal(found.length, 2)
+  equal((await query('.artifact')).length, 0)
+  equal((await query('.face_review')).length, 0)
+  let batch = await addressOf(Uint8Array.of(...portrait, ...other))
+  let crops = [portrait, other]
+  for (let [index, jpeg] of crops.entries()) {
+    let artifact = await addressOf(jpeg)
+    let expected = {
+      artifact,
+      batch,
+      offset: index * jpeg.length,
+      bytes: jpeg.length,
+    }
+    equal(
+      found.find((row) =>
+        (row.portrait as { artifact: string }).artifact == artifact
+      )
+        ?.portrait,
+      expected,
+    )
+    let get = (headers: Record<string, string> = {}) =>
+      apps.fetch(
+        visit('/cookbook/api/blob/' + artifact, {
+          headers: { cookie, ...headers },
+        }),
+        p.env,
+      )
+    let full = await get()
+    equal(full.status, 200)
+    equal(full.headers.get('content-type'), 'image/jpeg')
+    equal(new Uint8Array(await full.arrayBuffer()), jpeg)
+    let part = await get({ range: 'bytes=3-4' })
+    equal(part.status, 206)
+    equal(part.headers.get('content-range'), 'bytes 3-4/5')
+    equal(new Uint8Array(await part.arrayBuffer()), jpeg.slice(3, 5))
+  }
   equal((await query('.workflow_case'))[0].workflow_case, {
     workflow: photoWorkflow,
     for: photo,
   })
-  equal((await query('.call .made')).length, 3)
+  equal((await query('.call .made')).length, 2)
   let tag = async (name: string) => {
     let r = await store('/call', {
       method: 'POST',
@@ -360,10 +407,31 @@ test('folder recipe records every photo step and completes review after a person
     equal(r.status, 200, await r.text())
   }
   await tag('face_identify')
-  equal((await ready('.face_review .completed')).entity.eid, review.entity.eid)
+  equal((await ready('.face .identified')).entity.eid, face.entity.eid)
+  equal((await query('.face .portrait !identified')).length, 1)
   await tag('face_unidentify')
-  equal((await ready('.face_review !completed')).entity.eid, review.entity.eid)
+  equal((await query('.face .portrait !identified')).length, 2)
   await tag('face_forget')
   equal((await ready('.face !face_embedded')).entity.eid, face.entity.eid)
-  equal(paths, ['/scan', '/crop', '/embed'])
+  equal(paths, ['/scan', '/index'])
+  await tag('face_crop')
+  let [kept] = await query('.artifact')
+  let removed = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{ entity: { eid: photo }, $delete: true }]),
+  }, ADA_OWNS)
+  equal(removed.status, 200, await removed.text())
+  equal(await query('.face'), [])
+  let saved = await apps.fetch(
+    visit('/cookbook/api/blob/' + kept.entity.eid, { headers: { cookie } }),
+    p.env,
+  )
+  equal(saved.status, 302)
+  let jpeg = await apps.fetch(
+    new Request(saved.headers.get('location')!, { headers: { cookie } }),
+    p.env,
+  )
+  let bytes = new Uint8Array(await jpeg.arrayBuffer())
+  equal(await addressOf(bytes), kept.entity.eid)
+  equal(paths, ['/scan', '/index'])
 })

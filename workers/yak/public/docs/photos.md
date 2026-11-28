@@ -6,8 +6,8 @@ guide:
   brief: folder uploads, face boxes, portrait crops, optional face recognition, and confirmation
   description: >-
     Add a resumable photo-folder drop zone and a live face tagger to an app.
-    Install the photo import workflow with detection, crop, embedding and
-    review steps. Enable recognition in the space's Settings after
+    Install the photo import workflow with detection, portrait crops and
+    optional indexing. Enable recognition in the space's Settings after
     agreeing to its terms. Confirm suggested people and fill portraits
     using the app's existing person records.
 ---
@@ -71,17 +71,19 @@ performed them.
 
 ## Workflow and app data
 
-The importer installs `photoRecipe()` from `@yaks/face/recipe` if the app does
-not already hold it. Each imported photo's `face_import{authorized}` starts a
-case. Steps write tool calls to `face_detect`, `face_crop` and, when authorized,
-`face_embed`. A `face_review{face}` waits for the tagger's confirmation and
-completes when the face belongs to a confirmed person.
+The importer installs `photoRecipe()` from `@yaks/face/recipe`. Each imported
+photo's `face_import{authorized}` starts a case. The case calls
+`face_scan_photo` once to find and crop faces and, when authorized,
+`face_index_photo` once to index them. The review queue reads faces with a
+portrait that still need a confirmed person.
 
-`face{photo, box, score}` points at the original blob. `portrait{artifact}`
-points at the crop at `./api/blob/<artifact>`. `identified{person, by, at}`
-points at the app's person entity. To use the same steps from your own workflow,
-upload a blob and write `importPhoto(eid, authorized)` from the recipe package.
-The recipe assigns one case per blob address.
+`face{photo, box, score}` points at the original blob. The face's
+`portrait{artifact, batch, offset, bytes}` gives the crop's address and where
+its JPEG is stored. Read the JPEG at `./api/blob/<artifact>`.
+`identified{person, by, at}` points at the app's person entity. To use the same
+steps from your own workflow, upload a blob and write
+`importPhoto(eid, authorized)` from the recipe package. The recipe assigns one
+case per blob address.
 
 See [Files and Uploads](./files) for upload limits and resumable queues.
 

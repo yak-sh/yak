@@ -25,7 +25,7 @@ export type Face = Bundle & {
     box: { x: number; y: number; w: number; h: number }
     score: number
   }
-  portrait?: { artifact: string }
+  portrait?: { artifact: string; batch?: string }
   identified?: { person: string }
   face_embedded?: { model: string }
 }
@@ -120,6 +120,9 @@ export let fillPortrait = async (
     line`.identified.person=${person} .face .portrait .order=-face.score .limit=1`,
   ) as Face[]
   if (!best?.portrait) return
+  if (best.portrait.batch) {
+    await calls(store, 'face_crop', [{ face: best.entity.eid }])
+  }
   let { component, property } = field
   try {
     await store.apply([{

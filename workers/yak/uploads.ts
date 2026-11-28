@@ -26,7 +26,7 @@ import { Denied, mode, stands } from '@yaks/member'
 import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/platform/refused'
-import { finishUpload, uploads } from '@yaks/platform/uploads'
+import { finishUpload, portraitSlice, uploads } from '@yaks/platform/uploads'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
@@ -216,7 +216,7 @@ export let servedTo = async (
 // `{error: {code, message}}` (@yaks/platform/refused), with its status and
 // the wait it asks for.
 let enveloped = async (answer: Response) => {
-  if (answer.ok || answer.status == 302 || answer.status == 304) return answer
+  if (answer.ok || [302, 304, 416].includes(answer.status)) return answer
   if (!answer.headers.get('content-type')?.includes('json')) return answer
   let said: Refusal & { code?: string } = await answer.json()
   let out = Response.json({
@@ -294,6 +294,7 @@ export let blobDoor = async (
         seek.headers.get('range'),
         seek.method,
       ),
+    slice: portraitSlice,
     tags: { space: space.slug, app: app.slug },
   })
   let route = door.find((r) => routed(r, req.method, url.pathname))

@@ -3,9 +3,20 @@ import type { Run } from '@yaks/onnx'
 import { InvalidImage, jpeg, pixels } from '@yaks/onnx/image'
 import { run as native } from '@yaks/onnx/native'
 import { portrait, type Rect } from './geometry.ts'
-import { FACE_LIMIT, type Found, PHOTO_LIMIT } from './protocol.ts'
+import {
+  FACE_LIMIT,
+  type Found,
+  INDEX_RECORD,
+  PHOTO_LIMIT,
+} from './protocol.ts'
 import { detect } from './yunet.ts'
-import { InvalidAlignment, recognizer } from './auraface.ts'
+import { InvalidAlignment, recognizer, represent } from './auraface.ts'
+
+let binary = (bytes: Uint8Array) =>
+  new Response(
+    bytes as Uint8Array<ArrayBuffer>,
+    { headers: { 'content-type': 'application/octet-stream' } },
+  )
 
 let holding = async (req: Request) => {
   let size = Number(req.headers.get('x-yak-photo-bytes'))
@@ -59,7 +70,8 @@ export let service =
     if (req.method == 'HEAD') return new Response(null)
     let { pathname, searchParams } = new URL(req.url)
     if (
-      req.method != 'POST' || !['/scan', '/crop', '/embed'].includes(pathname)
+      req.method != 'POST' ||
+      !['/scan', '/crop', '/embed', '/index'].includes(pathname)
     ) {
       return new Response(null, { status: 404 })
     }
@@ -73,18 +85,35 @@ export let service =
           bytes,
           mediaType: 'image/*',
         })
-        return new Response(
+        return binary(
           new Uint8Array(
             vector.buffer,
             vector.byteOffset,
             vector.byteLength,
-          ) as Uint8Array<ArrayBuffer>,
-          {
-            headers: { 'content-type': 'application/octet-stream' },
-          },
+          ),
         )
       }
       let image = await pixels(bytes)
+      if (pathname == '/index') {
+        let boxes: unknown = JSON.parse(
+          req.headers.get('x-yak-face-box') ?? 'null',
+        )
+        if (!Array.isArray(boxes) || boxes.length > FACE_LIMIT) {
+          throw new InvalidImage('Invalid face list')
+        }
+        let answer = new Uint8Array(boxes.length * INDEX_RECORD)
+        for (let [i, box] of boxes.map(bounds).entries()) {
+          let vector = await represent(image, box, run)
+          if (!vector) continue
+          let offset = i * INDEX_RECORD
+          answer[offset] = 1
+          answer.set(
+            new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength),
+            offset + 1,
+          )
+        }
+        return binary(answer)
+      }
       if (pathname == '/crop') {
         let box = bounds(
           JSON.parse(req.headers.get('x-yak-face-box') ?? 'null'),

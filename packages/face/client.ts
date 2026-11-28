@@ -4,8 +4,10 @@ import {
   CROP_LIMIT,
   FACE_LIMIT,
   type Found,
+  INDEX_RECORD,
   type Photo,
   type Photos,
+  VECTOR_BYTES,
 } from './protocol.ts'
 
 export type Fetch = (request: Request) => Promise<Response>
@@ -77,11 +79,28 @@ export let photos = (fetch: Fetch): Photos => ({
   embed: async (photo, box) => {
     let bytes = await into(
       await call(fetch, '/embed', photo, JSON.stringify(box)),
-      512 * 4,
+      VECTOR_BYTES,
     )
-    if (bytes.byteLength != 512 * 4) {
+    if (bytes.byteLength != VECTOR_BYTES) {
       throw new Error('Invalid AuraFace vector size')
     }
     return new Float32Array(bytes.buffer)
+  },
+  index: async (photo, boxes) => {
+    let size = boxes.length * INDEX_RECORD
+    let bytes = await into(
+      await call(fetch, '/index', photo, JSON.stringify(boxes)),
+      size,
+    )
+    if (bytes.byteLength != size) throw new Error('Invalid face index size')
+    return boxes.map((_, i) => {
+      let offset = i * INDEX_RECORD
+      let status = bytes[offset]
+      if (status == 0) return null
+      if (status != 1) throw new Error('Invalid face index record')
+      return new Float32Array(
+        bytes.slice(offset + 1, offset + INDEX_RECORD).buffer,
+      )
+    })
   },
 })

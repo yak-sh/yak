@@ -26,6 +26,7 @@ export type ImageIndex = {
   get: (eid: Eid, within?: Screen) => Float32Array | null
   nearest: Rank
   put: (eid: Eid, vector: Float32Array) => Promise<boolean>
+  putAll: (vectors: Map<Eid, Float32Array>) => Promise<Set<Eid>>
   drop: (eid: Eid) => void
   clear: () => void
 }
@@ -105,29 +106,13 @@ export let imageIndex = (db: Statements, model: string): ImageIndex => {
       from: table('entity'),
       where: eq(col('eid'), val(eid)),
     })
-  return {
-    get: (eid, within) => {
-      let [row] = every(eid, within)
-      return row ? unpack(row.vec as Uint8Array) : null
-    },
-    nearest: (query, limit, within): Near[] => {
-      let rows = every(undefined, within)
-      let ids = new Map(rows.map((row) => [Number(row.owner), String(row.eid)]))
-      let ranked = scored(
-        query,
-        rows.map((row) => ({
-          owner: Number(row.owner),
-          vector: unpack(row.vec as Uint8Array),
-        })),
-        { limit },
-      )
-      return ranked.map((row) => ({ ...row, entity: ids.get(row.owner)! }))
-    },
-    put: async (eid, vector) =>
-      await db.atomic(() => {
-        ensure()
+  let putAll = async (vectors: Map<Eid, Float32Array>) =>
+    await db.atomic(() => {
+      ensure()
+      let saved = new Set<Eid>()
+      for (let [eid, vector] of vectors) {
         let owned = owners(eid)
-        return db.query({
+        let rows = db.query({
           t: 'insert',
           into: images,
           cols: ['owner', 'model', 'vec'],
@@ -148,8 +133,32 @@ export let imageIndex = (db: Statements, model: string): ImageIndex => {
             set: { vec: col('vec', 'excluded') },
           }],
           returning: [col('owner')],
-        }).length > 0
-      }),
+        })
+        if (rows.length) saved.add(eid)
+      }
+      return saved
+    })
+  return {
+    get: (eid, within) => {
+      let [row] = every(eid, within)
+      return row ? unpack(row.vec as Uint8Array) : null
+    },
+    nearest: (query, limit, within): Near[] => {
+      let rows = every(undefined, within)
+      let ids = new Map(rows.map((row) => [Number(row.owner), String(row.eid)]))
+      let ranked = scored(
+        query,
+        rows.map((row) => ({
+          owner: Number(row.owner),
+          vector: unpack(row.vec as Uint8Array),
+        })),
+        { limit },
+      )
+      return ranked.map((row) => ({ ...row, entity: ids.get(row.owner)! }))
+    },
+    put: async (eid, vector) =>
+      (await putAll(new Map([[eid, vector]]))).has(eid),
+    putAll,
     drop: (eid) => {
       ensure()
       let [row] = db.query(owners(eid))

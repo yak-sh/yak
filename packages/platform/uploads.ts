@@ -9,6 +9,7 @@ import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { type File, type Naming, type Read, Untaken } from '@yaks/blob/upload'
+import type { Slice } from '@yaks/blob/routes'
 import { json } from './refused.ts'
 import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
 
@@ -147,4 +148,23 @@ export let uploads: Naming = {
   // model's `artifact`), and any attachment pointing at them.
   names: (sha) =>
     line`.entity.eid=${sha} .blob|.entity.eid=${sha} .artifact|.attachment.blob=${sha}|.attachment.artifact=${sha}`,
+}
+
+/** The JPEG at a portrait's address, held within its photo's crop batch. */
+export let portraitSlice = async (
+  read: Read,
+  sha: string,
+): Promise<Slice | null> => {
+  let [row] = await read(
+    line`.portrait.artifact=${sha} .portrait.batch .limit=1`,
+  )
+  let portrait = row?.portrait as Comp | undefined
+  if (!portrait) return null
+  let { batch, offset, bytes } = portrait
+  if (
+    typeof batch != 'string' || !/^[0-9a-f]{64}$/.test(batch) ||
+    typeof offset != 'number' || !Number.isSafeInteger(offset) || offset < 0 ||
+    typeof bytes != 'number' || !Number.isSafeInteger(bytes) || bytes < 1
+  ) throw new Error(`invalid portrait location for ${sha}`)
+  return { object: batch, offset, size: bytes, mime: 'image/jpeg' }
 }

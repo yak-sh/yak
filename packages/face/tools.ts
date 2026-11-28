@@ -1,12 +1,25 @@
 import { line } from '@yaks/query'
-import { type Artifact, type Opened } from '@yaks/blob'
-import { type Bundle, type Graph, type ReadOpts } from '@yaks/graph'
+import {
+  addressOf,
+  type Artifact,
+  holding,
+  type Opened,
+  sliceOf,
+} from '@yaks/blob'
+import { type Bundle, type Comp, type Graph, type ReadOpts } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
-import type { Detection } from './geometry.ts'
-import { FACE_MODEL, type Photo, PHOTO_LIMIT, type Photos } from './protocol.ts'
+import type { Detection, Rect } from './geometry.ts'
+import {
+  CROP_LIMIT,
+  FACE_MODEL,
+  type Photo,
+  PHOTO_LIMIT,
+  type Photos,
+} from './protocol.ts'
+import { portraits } from './portraits.ts'
 import weights from './yunet.json' with { type: 'json' }
 
 /** The app host lends its scoped blob store, reader and paid inference. */
@@ -14,13 +27,13 @@ export type FaceStore = {
   photos: Photos
   read: ReadOpts
   open: (eid: string) => Promise<Opened | null>
-  keep: (jpeg: Uint8Array) => Promise<Artifact>
+  keep: (address: string, bytes: Uint8Array) => Promise<void>
   /** An authenticated human, distinct from an app's own workflow actor. */
   person?: string
   recognition?: () => Promise<
     {
       get: (eid: string) => Float32Array | null
-      keep: (eid: string, vector: Float32Array) => Promise<boolean>
+      keep: (vectors: Map<string, Float32Array>) => Promise<Set<string>>
       drop: (eid: string) => void
     } | undefined
   >
@@ -32,7 +45,9 @@ export type Access = (
 ) => Promise<FaceStore>
 
 type Face = Detection & { photo: string }
-type Portrait = { artifact: string }
+type Portrait =
+  | { artifact: string; batch?: undefined }
+  | { artifact: string; batch: string; offset: number; bytes: number }
 
 let source = async (
   graph: Graph,
@@ -67,11 +82,23 @@ let artRow = (artifact: Artifact): Bundle => ({
   artifact,
 })
 
+let keepJpeg = async (at: FaceStore, jpeg: Uint8Array): Promise<Artifact> => {
+  let address = await addressOf(jpeg)
+  await at.keep(address, jpeg)
+  return { address, media_type: 'image/jpeg', size: jpeg.byteLength }
+}
+
 let scan = async (call: Bundle, graph: Graph, access: Access) => {
   let args = argsOf(call), crop = args.crop !== false
   let photo = String(args.photo), at = await access(call, graph)
   let found = new Map<string, Bundle>()
   let artifacts = new Map<string, Bundle>()
+  let packed = crop
+    ? new Map(
+      (await graph.read(line`.face.photo=${photo} .portrait.batch`, at.read))
+        .map((row) => [row.entity.eid, row.portrait]),
+    )
+    : new Map()
   for await (
     let { detection, jpeg } of at.photos.scan(
       await source(graph, at, photo),
@@ -80,9 +107,11 @@ let scan = async (call: Bundle, graph: Graph, access: Access) => {
   ) {
     let eid = faceEid(photo, detection.box)
     let row: Bundle = { entity: { eid }, face: { photo, ...detection } }
-    if (crop) {
+    if (packed.has(eid)) {
+      row.portrait = packed.get(eid)
+    } else if (crop) {
       if (!jpeg) throw new Error('The face service sent no portrait')
-      let artifact = await at.keep(Uint8Array.fromBase64(jpeg))
+      let artifact = await keepJpeg(at, Uint8Array.fromBase64(jpeg))
       row.portrait = { artifact: artifact.address }
       artifacts.set(artifact.address, artRow(artifact))
     }
@@ -91,20 +120,122 @@ let scan = async (call: Bundle, graph: Graph, access: Access) => {
   return [...artifacts.values(), ...found.values()]
 }
 
+let scanPhoto = async (call: Bundle, graph: Graph, access: Access) => {
+  let photo = String(argsOf(call).photo), at = await access(call, graph)
+  let [mark] = await graph.get([photo], ['photo_scanned'], at.read)
+  if (mark?.photo_scanned) return []
+  let saved = await graph.read(line`.face.photo=${photo} .portrait`, at.read)
+  let held = new Set(saved.map((row) => row.entity.eid))
+  let rows = new Map<string, Bundle>()
+  let input = await source(graph, at, photo)
+  let crops = async function* () {
+    for await (let { detection, jpeg } of at.photos.scan(input, true)) {
+      let eid = faceEid(photo, detection.box)
+      if (held.has(eid) || rows.has(eid)) continue
+      if (!jpeg) throw new Error('The face service sent no portrait')
+      rows.set(eid, { entity: { eid }, face: { photo, ...detection } })
+      yield { eid, jpeg: Uint8Array.fromBase64(jpeg) }
+    }
+  }
+  for (let [eid, portrait] of await portraits(crops(), at.keep)) {
+    rows.get(eid)!.portrait = portrait
+  }
+  return [
+    ...rows.values(),
+    { entity: { eid: photo }, photo_scanned: { count: rows.size + held.size } },
+  ]
+}
+
+let retain = async (
+  at: FaceStore,
+  { artifact, batch, offset, bytes }: Extract<Portrait, { batch: string }>,
+) => {
+  let opened = sliceOf(await at.open(batch), offset, bytes, artifact)
+  if (!opened) throw new Error(`Missing crop ${artifact}`)
+  let jpeg = await holding(
+    { stream: await opened.read(), size: bytes },
+    CROP_LIMIT,
+  )
+  if (!(jpeg instanceof Uint8Array)) {
+    await jpeg.stream.cancel()
+    throw new Error(`Oversized crop ${artifact}`)
+  }
+  if (await addressOf(jpeg) != artifact) {
+    throw new Error(`Corrupt crop ${artifact}`)
+  }
+  if (artifact != batch) await at.keep(artifact, jpeg)
+  return artRow({ address: artifact, media_type: 'image/jpeg', size: bytes })
+}
+
 let crop = async (call: Bundle, graph: Graph, access: Access) => {
   let eid = String(argsOf(call).face), at = await access(call, graph)
   let [row] = await graph.get([eid], ['face', 'portrait'], at.read)
   let face = row?.face as Face | undefined
   if (!face) throw new CallError('face', 'No detected face at that address')
-  let saved = (row.portrait as Portrait | undefined)?.artifact
+  let portrait = row.portrait as Portrait | undefined
+  let saved = portrait?.artifact
   let [held] = saved ? await graph.get([saved], ['artifact'], at.read) : []
   if (held?.artifact) return [row, held]
+  if (portrait?.batch) return [row, await retain(at, portrait)]
   let jpeg = await at.photos.crop(await source(graph, at, face.photo), face.box)
-  let artifact = await at.keep(jpeg)
+  let artifact = await keepJpeg(at, jpeg)
   return [artRow(artifact), {
     ...row,
     portrait: { artifact: artifact.address },
   }]
+}
+
+let indexPhoto = async (call: Bundle, graph: Graph, access: Access) => {
+  let { photo: id, authorized } = argsOf(call)
+  let photo = String(id), at = await access(call, graph)
+  let [row] = await graph.get(
+    [photo],
+    ['photo_indexed', 'face_import'],
+    at.read,
+  )
+  if (
+    authorized !== true ||
+    (row?.face_import as Comp | undefined)?.authorized !== true
+  ) {
+    throw new CallError('consent', 'Confirm permission to recognize this photo')
+  }
+  if (row?.photo_indexed) return []
+  let index = await at.recognition?.()
+  if (!index) {
+    throw new CallError('disabled', 'Face recognition is off for this space')
+  }
+  let faces = await graph.read(
+    line`.face.photo=${photo} .portrait !face_embedded`,
+    at.read,
+  )
+  let found = new Set<string>()
+  let pending: { eid: string; box: Rect }[] = []
+  for (let row of faces) {
+    let eid = row.entity.eid
+    if (index.get(eid)) found.add(eid)
+    else pending.push({ eid, box: (row.face as Face).box })
+  }
+  let vectors = new Map<string, Float32Array>()
+  // Bound each inference request, including for photos with a hundred faces.
+  for (let i = 0; i < pending.length; i += 16) {
+    let batch = pending.slice(i, i + 16)
+    let original = await source(graph, at, photo)
+    let answer = await at.photos.index(original, batch.map(({ box }) => box))
+    for (let [j, vector] of answer.entries()) {
+      if (vector) vectors.set(batch[j].eid, vector)
+    }
+  }
+  for (let eid of await index.keep(vectors)) found.add(eid)
+  return [
+    ...Array.from(found, (eid) => ({
+      entity: { eid },
+      face_embedded: { model: FACE_MODEL },
+    })),
+    {
+      entity: { eid: photo },
+      photo_indexed: { model: FACE_MODEL, skipped: faces.length - found.size },
+    },
+  ]
 }
 
 let embedding = async (call: Bundle, graph: Graph, access: Access) => {
@@ -129,7 +260,7 @@ let embedding = async (call: Bundle, graph: Graph, access: Access) => {
       await source(graph, at, face.photo),
       face.box,
     )
-    if (!await index.keep(eid, vector)) {
+    if (!(await index.keep(new Map([[eid, vector]]))).has(eid)) {
       throw new CallError('face', 'The face no longer exists')
     }
   }
@@ -199,6 +330,8 @@ export let runs = (
   })
   return {
     face_detect: (call, graph) => scan(call, graph, available),
+    face_scan_photo: (call, graph) => scanPhoto(call, graph, available),
+    face_index_photo: (call, graph) => indexPhoto(call, graph, available),
     face_crop: (call, graph) => crop(call, graph, available),
     face_embed: (call, graph) => embedding(call, graph, available),
     face_identify: (call, graph) => sign(call, graph, available, false),

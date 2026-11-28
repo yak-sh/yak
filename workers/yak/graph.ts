@@ -211,7 +211,6 @@ import { FACE_MODEL } from '@yaks/face/protocol'
 import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
-import { addressOf } from '@yaks/blob'
 import { CallError } from '@yaks/tools/errors'
 import { ModelError } from '@yaks/model'
 import { keptAt } from './uploads.ts'
@@ -3175,37 +3174,38 @@ export class Store extends Durable {
         return {
           get: index.get,
           drop: index.drop,
-          keep: async (face, vector) => {
+          keep: async (vectors) => {
             if (await activation() != accepted) {
               throw new CallError(
                 'disabled',
                 'Face recognition was turned off or changed',
               )
             }
-            return await index.put(face, vector)
+            return vectors.size ? await index.putAll(vectors) : new Set()
           },
         }
       },
       read: graph.scope({ person, level }),
       open: (eid) => upload.store.open!(eid),
-      keep: async (jpeg) => {
-        let address = await addressOf(jpeg)
+      keep: async (address, bytes) => {
         try {
-          await roomFor(upload, address, jpeg.byteLength)
+          await roomFor(upload, address, bytes.byteLength)
         } catch (error) {
           if (error instanceof Untaken) {
             throw new CallError(error.code, error.message)
           }
           throw error
         }
-        await upload.store.put(address, jpeg)
-        return { address, media_type: 'image/jpeg', size: jpeg.byteLength }
+        await upload.store.put(address, bytes)
       },
       photos: photos(async (request) => {
         if (!env.ONNX) {
           throw new Error('Face inference is unbound in this store')
         }
-        if (new URL(request.url).pathname == '/embed' && !await activation()) {
+        if (
+          ['/embed', '/index'].includes(new URL(request.url).pathname) &&
+          !await activation()
+        ) {
           throw new CallError(
             'disabled',
             'Face recognition is off for this space',

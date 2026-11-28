@@ -6,17 +6,17 @@ for its JPEG crop. Retrieve the crop at `./api/blob/<artifact>`. The boxes and
 landmarks are relative to the oriented photo's dimensions. The landmark order is
 right eye, left eye, nose, right mouth corner and left mouth corner.
 
-Pass `crop: false` to keep detection and cropping as separate workflow steps. A
-step writes a `call{to, args}` for `face_detect`, then a step matching each
-detected face can call `face_crop` with its eid. Both calls keep their outcome
-in the app store. Repeating a detection on the same bytes and model finds the
-same entities. Face tools require an app editor. The photo limit is 32 MiB, and
-a detection returns up to 100 faces.
+Pass `crop: false` to find faces without crops, and call `face_crop` with a face
+eid to save its portrait later. Repeating a detection on the same bytes and
+model finds the same entities. Face tools require an app editor. The photo limit
+is 32 MiB, and a detection returns up to 100 faces.
 
 `@yaks/face/recipe` is the photo import workflow as rows. In a page,
 `bindFaceImport` from `@yaks/face/import` installs it, uploads a folder of
-photos and lists the faces waiting for review, tagged with @yaks/ux's face
-tagger.
+photos and lists unconfirmed faces for review in @yaks/ux's face tagger. The
+workflow scans and crops a photo in one call. Each face row names its own JPEG
+by address. The JPEGs share a storage object, and the file door serves each crop
+as a separate resource. An authorized photo gets one indexing call.
 
 The package supplies the YuNet descriptor, tensor decoding, tiling, suppression,
 portrait geometry, and five-landmark alignment. The container downloads the

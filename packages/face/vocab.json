@@ -77,10 +77,28 @@
       "properties": {
         "artifact": {
           "type": "string",
-          "ref": "artifact",
-          "description": "The saved portrait bytes.",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The address of the saved JPEG bytes.",
           "$id": "urn:uuid:2b8f69a7-65e0-457b-870b-1a5760487de4",
-          "death": "release"
+          "index": true
+        },
+        "batch": {
+          "$id": "urn:uuid:eee40a75-372a-40d6-9a78-d74b18d857cf",
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The address of the object holding this JPEG with other crops."
+        },
+        "offset": {
+          "$id": "urn:uuid:11370744-0e96-45c0-a62b-f20af9349f13",
+          "type": "integer",
+          "minimum": 0,
+          "description": "The first byte of this JPEG within its batch."
+        },
+        "bytes": {
+          "$id": "urn:uuid:35dd19fc-8619-483e-8c37-65a4009a8c76",
+          "type": "integer",
+          "minimum": 1,
+          "description": "The length of the JPEG in its batch."
         }
       },
       "additionalProperties": false,
@@ -124,6 +142,75 @@
       "required": [
         "face"
       ]
+    },
+    "face_scan_photo": {
+      "$id": "urn:uuid:b5d4c12b-6e02-4478-ab3f-c3774094486f",
+      "tool": true,
+      "title": "Find and crop all faces in a photo",
+      "description": "Process an imported photo in one batch and record its scan.",
+      "destructive": false,
+      "idempotent": true,
+      "required": ["photo"],
+      "input": {
+        "photo": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The SHA-256 eid the app’s upload returned."
+        }
+      }
+    },
+    "photo_scanned": {
+      "$id": "urn:uuid:c8bddd62-86ec-4a38-9057-8c1994a4540d",
+      "component": true,
+      "type": "object",
+      "description": "The completed face scan of an imported photo, including photos with no detections.",
+      "required": ["count"],
+      "properties": {
+        "count": {
+          "$id": "urn:uuid:787f0ffe-e902-47c7-a5e7-188b22559a44",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "face_index_photo": {
+      "$id": "urn:uuid:b07aa598-3e41-405a-8b75-612efd3ebec3",
+      "tool": true,
+      "title": "Index the faces in an authorized photo",
+      "description": "Index the cropped faces in an imported photo with documented permission.",
+      "destructive": false,
+      "idempotent": true,
+      "required": ["photo", "authorized"],
+      "input": {
+        "photo": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The SHA-256 eid the app’s upload returned."
+        },
+        "authorized": {
+          "type": "boolean",
+          "description": "True after documenting any required notice, consent and release for the photo."
+        }
+      }
+    },
+    "photo_indexed": {
+      "$id": "urn:uuid:0c4f81f3-978d-4534-a192-02b18f0e1714",
+      "component": true,
+      "type": "object",
+      "description": "The completed recognition pass for this photo.",
+      "required": ["model", "skipped"],
+      "properties": {
+        "model": {
+          "$id": "urn:uuid:6f696f2a-e8e5-40b8-b3d3-1d3c0ac9a1a0",
+          "type": "string"
+        },
+        "skipped": {
+          "$id": "urn:uuid:e5f7e4cc-0650-4cac-89a5-fb90450c2425",
+          "type": "integer",
+          "minimum": 0,
+          "description": "Faces without usable alignment for this model."
+        }
+      }
     },
     "identified": {
       "$id": "urn:uuid:2bd643f8-5c65-4d47-b122-a6cf63de4356",

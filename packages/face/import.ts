@@ -15,7 +15,12 @@ import {
 } from '@yaks/ux/face-tagger'
 import { bindUploads } from '@yaks/ux/upload'
 import { uxDoc } from '@yaks/ux/vocab'
-import { photoGroup, photoRecipe, photoWorkflow } from './recipe.ts'
+import {
+  photoGroup,
+  photoRecipe,
+  photoScanStep,
+  photoWorkflow,
+} from './recipe.ts'
 
 export type ImportStore = TagStore & {
   uploads: (group: string) => Promise<UploadQueue>
@@ -44,13 +49,9 @@ let stateId = derivedEid('page|face-import')
 let Review = (
   { front, ...opts }: FaceImportProps & { front: Client },
 ): JSX.Element => {
-  let rows = useRows(opts.store, '.face_review !completed .limit=100')
-  let eids = rows.map((row) => (row.face_review as { face: string }).face)
   let faces = useRows(
     opts.store,
-    line`.entity.eid=${
-      eids.length ? eids : [stateId]
-    } .face ?portrait !identified`,
+    '.face .portrait !identified .limit=100',
   ) as Face[]
   let [state] = useRows(front, '.FaceImport')
   let chosen = state?.FaceImport as Picked | undefined
@@ -112,10 +113,12 @@ export let bindFaceImport = async (
   opts: FaceImportProps,
 ): Promise<() => void> => {
   let { store, authorized = false } = opts
-  let [installed] = await store.query(
-    line`.entity.eid=${photoWorkflow} .workflow`,
+  let installed = await store.query(
+    line`.entity.eid=${[photoWorkflow, photoScanStep]} (.workflow|.step)`,
   )
-  if (!installed) await store.apply(photoRecipe())
+  if (!installed.some((row) => row.entity.eid == photoScanStep)) {
+    await store.apply(photoRecipe(installed.length > 0))
+  }
   // Resume both groups. Only the active mode takes new files.
   let [own] = await Promise.all([
     store.uploads(photoGroup(authorized)),

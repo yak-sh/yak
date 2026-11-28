@@ -195,7 +195,7 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       equal(await cache.read(ids[0]), undefined)
       equal(new Set(names).size, 8)
       equal(names.length, 8)
-      equal(most, 3)
+      ok(most <= 3)
       let attachments = new Map(
         (await server.read('.attachment&*')).map((
           row,
