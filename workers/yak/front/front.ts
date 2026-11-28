@@ -432,10 +432,11 @@ let serving = async (
     ? collapsed(req)
     : null
   let manage = manageRequest && managed(new URL(manageRequest.url).pathname)
-  let appLoad = host != apex(env) &&
+  let read = publicRead(path)
+  let appLoad = host != apex(env) && !read &&
     (documentPath(path) || fixed(path)) &&
     shareable(req, path) && !spaceDoor(path)
-  let publicData = host != apex(env) && publicRead(path) == 'query' &&
+  let publicData = host != apex(env) && read == 'query' &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
   let refused: number | null = null

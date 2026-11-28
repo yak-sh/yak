@@ -140,8 +140,7 @@ export let asked = async (
       return null
     }
     // A hit carries the old render's timing, not work done for this view.
-    if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
-    else c.include(got.headers.get('server-timing'))
+    if (!hit(got)) c.include(got.headers.get('server-timing'))
     let said = got.headers.get(SEEN)
     if (!said) {
       await got.body?.cancel()
@@ -167,6 +166,7 @@ export let asked = async (
     await got.body?.cancel()
     return null
   }
+  if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
   let headers = new Headers(got.headers)
   headers.set('cache-control', headers.get(BROWSER) || 'private, no-cache')
   for (

@@ -99,9 +99,11 @@ test('public query and who reuse Site without sharing browser identity or query 
   let cookie = first.headers.get('set-cookie')!.split(';')[0]
   let stranger = await first.json()
   let fills = reads.edge.misses()
+  assertEquals(fills, 1)
   let referer = 'https://ada.yaks.app/cookbook/page?from=reader'
   let who = await reads.get('who', { cookie, referer })
   assertEquals(who.headers.get('set-cookie'), null)
+  assertStringIncludes(who.headers.get('server-timing')!, 'edge;desc="HIT"')
   assertEquals(await who.json(), {
     ...stranger,
     signIn: `https://yaks.app/login?return=${encodeURIComponent(referer)}`,
