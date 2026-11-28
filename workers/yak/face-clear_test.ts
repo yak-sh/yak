@@ -8,7 +8,7 @@ import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 let time = clock(Date.now())
 let p = platform({ CLOCK: time })
 let calls: string[] = []
-let active = 0, peak = 0, limited = false
+let active = 0, peak = 0, limited = false, unavailable = false
 let store = p.env.STORE
 p.env.STORE = {
   idFromName: store.idFromName,
@@ -28,6 +28,10 @@ p.env.STORE = {
           status: 429,
           headers: { 'retry-after': '5' },
         })
+      }
+      if (id == 'face-app-2' && !unavailable) {
+        unavailable = true
+        return new Response(null, { status: 503 })
       }
       return new Response(null, { status: 204 })
     },
@@ -88,6 +92,9 @@ test('a person with many spaces saves recognition settings while cleanup runs se
   await time.advance(0)
   await p.settled()
   equal(limited, true)
+  equal(unavailable, true)
+  let expected = ['ada/cookbook.aaa111', ...stores].sort()
+  equal([...new Set(calls)].sort(), expected)
   let tried = calls.length
   await time.advance(4999)
   await time.advance(0)
@@ -99,5 +106,5 @@ test('a person with many spaces saves recognition settings while cleanup runs se
 
   equal(peak, 1)
   equal(calls.filter((id) => id == 'face-app-1').length, 2)
-  equal([...new Set(calls)].sort(), ['ada/cookbook.aaa111', ...stores].sort())
+  equal(calls.filter((id) => id == 'face-app-2').length, 2)
 })

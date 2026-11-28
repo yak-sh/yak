@@ -101,26 +101,41 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           let directory = dir()
           let space = await directory.at(entity.eid)
           if (!space) return
+          let failures: unknown[] = []
+          let retryAfter: number | undefined
           for (let app of await directory.apps(space)) {
-            await appStore(stores, space, app, at.env).consume(
-              '/face/clear',
-              async (answer) => {
-                await answer.body?.cancel()
-                if (answer.ok || answer.status == 404) return
-                let error = new Error(
-                  `Clearing face templates in ${app.slug} returned ${answer.status}`,
-                )
-                let after = Number(answer.headers.get('retry-after')) * 1000
-                throw answer.status == 429
-                  ? Object.assign(error, {
-                    retry: { after: Number.isFinite(after) ? after : 0 },
-                  })
-                  : error
-              },
-              { method: 'POST' },
-              KERNEL,
-            )
+            try {
+              await appStore(stores, space, app, at.env).consume(
+                '/face/clear',
+                async (answer) => {
+                  await answer.body?.cancel()
+                  if (answer.ok || answer.status == 404) return
+                  if (answer.status == 429) {
+                    let after = Number(answer.headers.get('retry-after')) * 1000
+                    retryAfter = Math.max(
+                      retryAfter ?? 0,
+                      Number.isFinite(after) ? after : 0,
+                    )
+                  }
+                  throw new Error(
+                    `Clearing face templates in ${app.slug} returned ${answer.status}`,
+                  )
+                },
+                { method: 'POST' },
+                KERNEL,
+              )
+            } catch (error) {
+              failures.push(error)
+            }
           }
+          if (!failures.length) return
+          let error = new AggregateError(
+            failures,
+            failures.map(String).join('\n'),
+          )
+          throw retryAfter == null
+            ? error
+            : Object.assign(error, { retry: { after: retryAfter } })
         },
       } satisfies Handlers
       : {},
