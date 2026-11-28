@@ -1,0 +1,64 @@
+{
+  "$id": "urn:uuid:2ecf9a0a-7ea5-4265-a969-844facddf7bf",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/member": true
+  },
+  "title": "Pending uploads",
+  "$defs": {
+    "pending_upload": {
+      "$id": "urn:uuid:9afaf4d3-0520-404b-b2b8-4cf2bdf5d947",
+      "component": true,
+      "type": "object",
+      "description": "A file awaiting upload, private to the person who queued it. The same entity carries its attachment once the bytes arrive.",
+      "journal": false,
+      "properties": {
+        "by": {
+          "$id": "urn:uuid:a06f1a50-2809-4e69-838d-79fd8ddd493e",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "name": {
+          "$id": "urn:uuid:47aed878-7cf9-4dd2-a7d2-2611302e3106",
+          "type": "string"
+        },
+        "path": {
+          "$id": "urn:uuid:9e070594-1698-4423-b7bf-0c13d1595395",
+          "type": "string"
+        },
+        "mime": {
+          "$id": "urn:uuid:6c0e74f4-8212-41ec-ad5a-6f906fe6c64e",
+          "type": "string"
+        },
+        "bytes": {
+          "$id": "urn:uuid:210423d0-8df2-403d-900d-03514db95e3c",
+          "type": "integer"
+        },
+        "at": {
+          "$id": "urn:uuid:b1680286-f391-4e18-9c88-518405006f6f",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "personal": "by",
+      "status": {
+        "pending_upload_failed": "failed",
+        "default": "queued"
+      }
+    },
+    "pending_upload_failed": {
+      "$id": "urn:uuid:e9cc66f3-8f13-485b-93bb-1f4d19e335e8",
+      "component": true,
+      "type": "object",
+      "description": "Why an upload stopped and needs attention.",
+      "journal": false,
+      "properties": {
+        "reason": {
+          "$id": "urn:uuid:4dcd1003-0750-4617-8cb7-169b9d65ce20",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

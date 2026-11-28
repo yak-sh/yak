@@ -886,7 +886,8 @@ The complete list of reserved names:
     notify_trash oauth_grant occupancy occurrence offer openai opened
     openrouter operator operator_alerts operator_reach order output
     output_of outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written own_number parent pending person
+    outreach_write outreach_written own_number parent pending
+    pending_upload pending_upload_failed person
     person_name persona phone phone_line phone_login phone_release
     phone_slow plan play_invite portrait preview price pro_grant product
     project proposed provider provisional public_file published

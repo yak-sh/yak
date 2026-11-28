@@ -12,6 +12,7 @@ import {
   type UploadRow,
   uploadWords,
 } from './upload-rows.ts'
+import { type UploadStore, uploadStore } from './upload-store.ts'
 import type { Watch } from './watch.ts'
 
 export { type UploadBundle, uploadedBytes, uploadWords } from './upload-rows.ts'
@@ -37,7 +38,11 @@ export type UploadQueue = {
   close: () => void
 }
 
-type NetworkError = { status?: number; retry?: { after?: number } }
+type NetworkError = {
+  code?: string
+  status?: number
+  retry?: { after?: number }
+}
 type QueueChange = Eid[] | { result: UploadRow } | { cancelled: Eid }
 
 let transient = (error: unknown) => {
@@ -58,7 +63,13 @@ let noSpace = () =>
 /** Effects and scope of a queue. Use a separate scope for each app and owner. */
 export type UploadOptions = {
   scope: string | ((signal: AbortSignal) => Promise<string>)
-  ask: Ask
+  ask: (
+    path: Parameters<Ask>[0],
+    init: Parameters<Ask>[1],
+    eid?: Eid,
+  ) => ReturnType<Ask>
+  /** Supply the app's store after resolving the queue's scope. */
+  store?: () => UploadStore | undefined
   indexedDB?: IDBFactory
   clock?: Clock
   events?: EventTarget
@@ -104,13 +115,14 @@ export let uploads = (
   let life = new AbortController()
   let stopped = life.signal
   let disk: ReturnType<typeof uploadDisk>
+  let saved: ReturnType<typeof uploadStore> | undefined
   let scope: string
   let active = new Map<Eid, AbortController>()
+  let cancelling = new Set<Eid>()
   let retries = new Map<Eid, () => void>()
   let attempts = new Map<Eid, number>()
   let parallel = 3
   let initialized = false
-  let send = uploading(opts.ask)
   let source = box.watch('.upload&*', { remote: false })
   let mine = () =>
     (source.value as UploadBundle[]).filter((b) => b.upload.queue == scope)
@@ -169,6 +181,16 @@ export let uploads = (
     }])
   }
 
+  let register = async (rows: UploadRow[]) => {
+    if (!saved) return
+    await saved.add(rows)
+    await Promise.all(
+      rows.map(({ eid }) =>
+        disk.change(eid, (row) => ({ ...row, registered: true }))
+      ),
+    )
+  }
+
   let transfer = async (eid: Eid, signal: AbortSignal) => {
     signal.throwIfAborted()
     let row = await disk.read(eid)
@@ -182,8 +204,12 @@ export let uploads = (
       await changed(eid, missingUpload)
       return
     }
+    if (!row.registered) await register([row])
     signal.throwIfAborted()
     await publish([row], 'sending')
+    let send = uploading((path, init) =>
+      opts.ask(path, init, saved ? eid : undefined)
+    )
     let result = await send(file, {
       name: row.upload.name,
       signal,
@@ -218,6 +244,15 @@ export let uploads = (
 
   let waiting = async (eid: Eid, error: unknown, signal: AbortSignal) => {
     if (stopped.aborted) return
+    if (
+      !signal.aborted && saved &&
+      (error as NetworkError | null)?.code == 'pending_upload_gone'
+    ) {
+      await disk.remove(eid)
+      await remove(eid)
+      channel?.postMessage({ cancelled: eid })
+      return
+    }
     if (!online() || signal.aborted || transient(error)) {
       if (online() && !signal.aborted) retryIn(eid, error)
       let row = await disk.read(eid)
@@ -234,6 +269,9 @@ export let uploads = (
       eid,
       (row) => ({ ...row, upload_failed: { reason: message(error) } }),
     )
+    if ((await disk.read(eid))?.registered) {
+      await saved?.failed(eid, { reason: message(error) })
+    }
   }
 
   let run = async (eid: Eid, controller: AbortController) => {
@@ -256,7 +294,7 @@ export let uploads = (
       let eid = row.entity.eid
       if (
         row.upload_result || row.upload_failed || active.has(eid) ||
-        retries.has(eid)
+        retries.has(eid) || cancelling.has(eid)
       ) continue
       let controller = new AbortController()
       active.set(eid, controller)
@@ -288,6 +326,34 @@ export let uploads = (
     scope = typeof identify == 'string' ? identify : await identify(stopped)
     stopped.throwIfAborted()
     disk = uploadDisk(scope, opts.indexedDB)
+    let store = opts.store?.()
+    saved = store && uploadStore(store)
+    let rows = await disk.list()
+    if (saved) {
+      let remote = new Map(
+        (await saved.list(scope)).map((row) => [row.eid, row]),
+      )
+      let local: UploadRow[] = []
+      for (let row of rows) {
+        let record = remote.get(row.eid)
+        remote.delete(row.eid)
+        if (record && !row.upload_result) {
+          let patch = (cached: UploadRow): UploadRow => ({
+            ...cached,
+            registered: true,
+            upload_failed: record.upload_failed,
+          })
+          await disk.change(row.eid, patch)
+          local.push(row.upload_failed?.missing ? row : patch(row))
+        } else if (row.registered && !row.upload_result) {
+          await disk.remove(row.eid)
+        } else {
+          local.push(row)
+        }
+      }
+      rows = [...local, ...Array.from(remote.values(), missingUpload)]
+    }
+    stopped.throwIfAborted()
     // Browser tabs may look at the same queue. Only metadata crosses tabs.
     if (globalThis.document && globalThis.BroadcastChannel) {
       channel = new BroadcastChannel('yaks:upload-queue:' + scope)
@@ -307,8 +373,6 @@ export let uploads = (
       channel.onmessage = ({ data }: MessageEvent<QueueChange>) =>
         void update(data).catch(report)
     }
-    let rows = await disk.list()
-    stopped.throwIfAborted()
     await publish(rows)
     initialized = true
     pump()
@@ -381,18 +445,45 @@ export let uploads = (
       await checkSpace(bytes)
       stopped.throwIfAborted()
       let at = new Date(time.now()).toISOString()
-      let batch = entries.map(({ file, row }) => ({
-        file,
-        row: { ...row, upload: { ...row.upload, queue: scope, at } },
+      let missing = mine().filter((row) => row.upload_failed?.missing)
+      let batch = await Promise.all(entries.map(async ({ file, row }) => {
+        let match = missing.findIndex(({ upload }) =>
+          upload.path == row.upload.path && upload.bytes == file.size
+        )
+        let [again] = match < 0 ? [] : missing.splice(match, 1)
+        let cached = again && await disk.read(again.entity.eid)
+        return {
+          file,
+          row: again
+            ? {
+              eid: again.entity.eid,
+              upload: again.upload,
+              registered: cached ? cached.registered : saved && true as const,
+            }
+            : { ...row, upload: { ...row.upload, queue: scope, at } },
+        }
       }))
       await disk.add(batch).catch((error) => {
         if (error?.name == 'QuotaExceededError') throw noSpace()
         throw error
       })
       let ids = batch.map(({ row }) => row.eid)
+      let rows = batch.map(({ row }) => row)
+      let unsaved = rows.filter((row) => !row.registered)
+      if (saved && online() && unsaved.length) {
+        try {
+          await register(unsaved)
+        } catch (error) {
+          if (!transient(error) && (error as NetworkError)?.status != null) {
+            await Promise.all(unsaved.map(({ eid }) => disk.remove(eid)))
+            throw error
+          }
+          report(error)
+        }
+      }
       if (!stopped.aborted) {
+        await publish(rows)
         channel?.postMessage(ids)
-        await publish(batch.map(({ row }) => row))
         pump()
       }
       return ids
@@ -401,6 +492,8 @@ export let uploads = (
       await ready()
       stopped.throwIfAborted()
       resetRetry(eid)
+      let row = await disk.read(eid)
+      if (row?.registered) await saved?.failed(eid, null)
       await changed(
         eid,
         (row) =>
@@ -413,15 +506,21 @@ export let uploads = (
     cancel: async (eid) => {
       await ready()
       stopped.throwIfAborted()
-      let removed = await disk.remove(eid)
-      if (removed) channel?.postMessage({ cancelled: eid })
-      if (stopped.aborted) return
-      if (
-        removed ||
-        mine().some((row) =>
-          row.entity.eid == eid && row.upload_failed?.missing
-        )
-      ) await remove(eid)
+      let row = mine().find((row) => row.entity.eid == eid)
+      if (!row || row.upload_result || cancelling.has(eid)) return
+      cancelling.add(eid)
+      active.get(eid)?.abort()
+      try {
+        await saved?.cancel(eid)
+        let removed = await disk.remove(eid)
+        if (removed || row.upload_failed?.missing) {
+          channel?.postMessage({ cancelled: eid })
+          if (!stopped.aborted) await remove(eid)
+        }
+      } finally {
+        cancelling.delete(eid)
+        pump()
+      }
     },
     close: () => {
       life.abort()

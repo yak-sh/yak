@@ -2575,6 +2575,7 @@ export let storeApi = async (
     } else if (!mayRead) return refused('not_a_reader')
     return await blobDoor(req, env, space, app, store, path, {
       reader: headers,
+      owner: form ? null : who.person,
       writer: async () =>
         form ? headers : { ...headers, ...await named(env, who, app) },
     })

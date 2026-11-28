@@ -5,12 +5,12 @@
 // every host's file door writes for an app (@yaks/blob/routes `naming`). A
 // model's media is an `artifact` (@yaks/blob), which an attachment may name
 // instead.
-import type { Bundle, Comp } from '@yaks/graph'
+import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
-import type { Naming } from '@yaks/blob/upload'
+import { type File, type Naming, type Read, Untaken } from '@yaks/blob/upload'
 import { json } from './refused.ts'
-import { UPLOAD_OWNER } from './upload-client-path.ts'
+import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
 
 /** Where an app's file door answers, beside its pages. */
 export let UPLOADS = '/api/blob/'
@@ -33,6 +33,61 @@ let comp = (rows: Bundle[], eid: string, name: string) =>
   rows.find((r) => r.entity.eid == eid)?.[name] as Comp | undefined
 
 let text = (v: unknown) => typeof v == 'string' ? v : ''
+
+/** Convert the caller's pending row in the same transaction as the blob. */
+export let finishUpload =
+  (read: Read, owner: string | null) =>
+  async (request: Request, file: File): Promise<File> => {
+    let eid = request.headers.get(UPLOAD_ROW)
+    if (!eid) return file
+    if (!owner || !minted(eid) || !eid.includes('-')) {
+      throw new Untaken(
+        403,
+        'upload_owner_changed',
+        'This upload belongs to another person.',
+      )
+    }
+    let [row] = await read(line`.entity.eid=${eid}&*`)
+    let pending = row?.pending_upload as Comp | undefined
+    let attachment = row?.attachment as Comp | undefined
+    let created = row?.created as Comp | undefined
+    let rest = file.bundles.filter((b) => b.entity.eid != file.use)
+    if (attachment?.blob == file.sha && created?.by == owner) {
+      return { ...file, use: eid, bundles: rest }
+    }
+    if (pending?.by != owner) {
+      throw new Untaken(
+        409,
+        'pending_upload_gone',
+        'This file is no longer queued.',
+      )
+    }
+    if (pending.bytes != file.bytes) {
+      throw new Untaken(
+        400,
+        'upload_size_changed',
+        'Choose the original file again.',
+      )
+    }
+    return {
+      ...file,
+      use: eid,
+      bundles: [...rest, {
+        entity: { eid },
+        attachment: {
+          blob: file.sha,
+          mime: file.mime,
+          name: file.name,
+        },
+        pending_upload: null,
+        pending_upload_failed: null,
+        $was: {
+          pending_upload: { by: token(owner), at: token(pending.at) },
+          tombstone: { '': null },
+        },
+      }],
+    }
+  }
 
 /** The rows naming an app's uploads, and what they say. Bytes none of
  * `names` answers for are served no more, and retained for recovery from trash. */
@@ -75,6 +130,11 @@ export let uploads: Naming = {
         }],
       }
       : null
+  },
+  current: async (read, sha) => {
+    let rows = await read(line`.attachment.blob=${sha}&.limit=1`)
+    let use = rows[0]?.entity.eid
+    return use ? uploads.said(rows, { sha, use }) : null
   },
   // The content row while it carries the bytes (an upload's `blob`, a
   // model's `artifact`), and any attachment pointing at them.

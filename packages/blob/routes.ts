@@ -114,6 +114,8 @@ export type Options = Omit<Upload, 'store'> & {
   at?: string
   /** uploads in parts, where the store's bucket takes them */
   parts?: InParts
+  /** Let a host incorporate its pending record into the upload transaction. */
+  finish?: (request: Request, file: File) => Promise<File>
   /** Whether the representation `eid` of the bytes at `sha` is served, where
    * a host keeps that answer nearer than its graph (default {@link servable}
    * of the graph). */
@@ -178,6 +180,8 @@ export let routes = (
   let scope = options.scope ?? SCOPE
   let read: Read = (query) => host.graph.read(query as Taken)
   let where = (request: Request) => `${request.method} ${PREFIX}*`
+  let finish = (request: Request, file: File) =>
+    options.finish ? options.finish(request, file) : file
 
   // The address and the rest of the path below `at`.
   let below = (request: Request) =>
@@ -248,6 +252,7 @@ export let routes = (
         typeOf(request.headers.get('content-type'), name),
         name,
         as.check,
+        (file) => finish(request, file),
       )
       await as.write(file.bundles)
       return answer(file)
@@ -288,14 +293,17 @@ export let routes = (
     let { part, need, whole } = await going.up.post(bytes)
     if (!whole) return json({ part, need })
     let name = nameOf(said.name)
-    let file = await described(
-      read,
-      upload,
-      sha,
-      whole.head,
-      typeOf(said.mime, name),
-      name,
-      whole.bytes,
+    let file = await finish(
+      request,
+      await described(
+        read,
+        upload,
+        sha,
+        whole.head,
+        typeOf(said.mime, name),
+        name,
+        whole.bytes,
+      ),
     )
     // A completed upload remains recoverable if admission refuses its row.
     let as = await writer(request)
@@ -357,7 +365,7 @@ export let routes = (
     let said = naming.said(await read(line`.entity.eid=${[use, sha]}&*`), {
       sha,
       use,
-    })
+    }) ?? await naming.current?.(read, sha)
     if (!said) return null
     let rep = representation(scope, sha, said.mime, said.name)
     if ((await read(line`.entity.eid=${rep.eid}`)).length) return rep

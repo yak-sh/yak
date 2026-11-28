@@ -26,7 +26,7 @@ import { Denied, mode, stands } from '@yaks/member'
 import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/platform/refused'
-import { uploads } from '@yaks/platform/uploads'
+import { finishUpload, uploads } from '@yaks/platform/uploads'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
@@ -248,6 +248,7 @@ export let blobDoor = async (
   as: {
     reader: Record<string, string>
     writer: () => Promise<Record<string, string>>
+    owner?: string | null
   },
 ) => {
   let url = new URL(req.url)
@@ -280,6 +281,7 @@ export let blobDoor = async (
     // Only an upload is held to what the app takes.
     accepts: writing ? await acceptsOf(env, space, app) : undefined,
     at,
+    finish: finishUpload(reading(reader), as.owner ?? null),
     parts: { objects, bucket: env.BLOBS, prefix, ledger: uploadPrefix(prefix) },
     served: (sha, eid) =>
       servedTo(env, space, app, reader, sha, eid, req.cache),

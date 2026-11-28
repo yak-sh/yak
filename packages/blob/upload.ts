@@ -76,6 +76,8 @@ export type Naming = {
   /** What rows read at the use and the content say of the bytes, or null
    * where none names them. */
   said: (rows: Bundle[], at: { sha: string; use: string }) => Said | null
+  /** Find a named use when no canonical use exists at the content address. */
+  current?: (read: Read, sha: string) => Promise<Said | null>
   /** The query for the rows still naming the bytes at `sha`. While one
    * answers, the bytes are served. */
   names: (sha: string) => Built
@@ -308,11 +310,13 @@ export let settled = async (
   mime: string,
   name: string,
   check?: (rows: Bundle[]) => unknown,
+  finish?: (file: File) => File | Promise<File>,
 ): Promise<File> => {
   let { sha, head, size } = staged
   await roomFor(at, sha, size)
   let file = await described(read, at, sha, head, mime, name, size)
   admit(at, size, file.mime)
+  if (finish) file = await finish(file)
   await check?.(file.bundles)
   await staged.keep()
   return file

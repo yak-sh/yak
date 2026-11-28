@@ -9,7 +9,11 @@ import { carried } from './installs.ts'
 import { friendsOver } from './friends-at.ts'
 import { named } from './listing.ts'
 import { lineOf } from './page-query.ts'
-import { UPLOAD_CLIENT, UPLOAD_OWNER } from './upload-client-path.ts'
+import {
+  UPLOAD_CLIENT,
+  UPLOAD_OWNER,
+  UPLOAD_ROW,
+} from './upload-client-path.ts'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
 export { digest } from '@yaks/blob/browser'
@@ -41,6 +45,7 @@ let refused = (r, body) => {
     said?.message ?? said?.code ?? `${r.status} ${line || r.statusText}`,
   )
   if (said?.signIn) e.signIn = said.signIn
+  if (said?.code) e.code = said.code
   e.status = r.status
   return waits(e, r)
 }
@@ -452,7 +457,7 @@ export let store = (base, {
             signal.throwIfAborted()
             try {
               let who = await ask('who', { signal })
-              owner = who.person ?? 'anonymous'
+              owner = who?.person ?? who?.by ?? 'anonymous'
               return JSON.stringify([base.href, owner])
             } catch (error) {
               if (!busy(error)) throw error
@@ -460,9 +465,14 @@ export let store = (base, {
             }
           }
         },
-        ask: (path, init) => {
+        store: () =>
+          owner == 'anonymous'
+            ? undefined
+            : { by: owner, readOnce: query, apply: client.apply },
+        ask: (path, init, eid) => {
           let headers = new Headers(init.headers)
           headers.set(UPLOAD_OWNER, owner)
+          if (eid) headers.set(UPLOAD_ROW, eid)
           return ask(path, { ...init, headers })
         },
         clock,

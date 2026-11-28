@@ -92,7 +92,7 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
       let rows = tx.objectStore(ROWS), files = tx.objectStore(FILES)
       for (let { row, file } of entries) {
         files.add(file, row.eid)
-        rows.add(row)
+        rows.put(row)
       }
       await committed
     },

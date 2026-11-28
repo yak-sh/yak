@@ -21,7 +21,7 @@ export type Writing = {
 }
 
 export let writes = (opts: Writing): {
-  apply: (input: Patch | Patch[]) => Promise<Receipt>
+  apply: (input: Patch | Patch[], opts?: { key?: string }) => Promise<Receipt>
   outbox: Omit<Queue, 'submit'>
 } => {
   let queue: Queue | undefined
@@ -82,7 +82,10 @@ export let writes = (opts: Writing): {
   }
   // IndexedDB itself detects when the browser denies access in a sandbox.
   if ('indexedDB' in globalThis) void boot().catch(() => {})
-  let apply = async (input: Patch | Patch[]): Promise<Receipt> => {
+  let apply = async (
+    input: Patch | Patch[],
+    { key }: { key?: string } = {},
+  ): Promise<Receipt> => {
     let entities = structuredClone(Array.isArray(input) ? input : [input])
     let declared = entities.some((b) => b && comps(b as Bundle).length)
       ? await opts.words()
@@ -91,7 +94,7 @@ export let writes = (opts: Writing): {
     let receipt: Receipt = { ok: true, aliases: {}, bundles: [] }
     if (batch.stored.length || !batch.relay.length) {
       await boot()
-      receipt = await queue!.submit({ entities: batch.stored })
+      receipt = await queue!.submit({ entities: batch.stored }, key)
     }
     if (!batch.relay.length) return receipt
     let { sent, answer } = relayed(

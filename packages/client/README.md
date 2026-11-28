@@ -70,8 +70,11 @@ JSON. The blob door creates the attachment and confirms its address. On
 yaks.app, the bound client at `./api/client.js` supplies `uploads()` with the
 app's scope and transport already set.
 
-Call `queue.add(files)` to keep selected files in IndexedDB. It resolves after
-the file and its row are saved together. Call `queue.watch()` to observe
+Call `queue.add(files)` to keep selected files in IndexedDB. The signed-in app
+client also saves `pending_upload{by, name, path, bytes, mime, at}` to the app
+store before sending the file. The blob door converts the same entity into its
+attachment. Open the queue on another device to see which files need to be
+picked again. Call `queue.watch()` to observe
 `upload{path, name, bytes, mime, status}`, `upload_parts{size, sent}`, and
 `upload_result{blob, attachment, url, mime, bytes, w, h}`. Transient failures
 retry, and confirmed uploads release their local bytes. Use `queue.cancel(eid)`

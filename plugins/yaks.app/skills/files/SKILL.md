@@ -631,9 +631,12 @@ connection interruption. Reopen the app to resume uploads. Large files continue
 with the parts the server still needs. Keep the page open until it has saved the
 selected files to the queue.
 
-A browser can clear this cache under storage pressure. If an upload record is
-still available, the drop zone names the missing file so it can be selected
-again. Cancelling an upload or completing it releases the cached file.
+When you are signed in, the app store keeps your pending filenames and sizes. If
+the browser clears its cache, or you open the app on another device, the drop
+zone names the files to pick again. Pick the same file or folder to resume its
+existing upload. Cancelling deletes the pending row. Completing the upload turns
+it into an attachment. Both release the cached file. Guest queues use the
+browser cache.
 
 An app with its own picker can call `let queue = await uploads()` and then
 `await queue.add(input.files)`. `queue.watch()` returns the current queue rows

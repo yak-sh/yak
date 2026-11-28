@@ -11,6 +11,8 @@ import { assert, assertEquals, assertMatch } from '@std/assert'
 import { browser, connector, kernel, seed, unique } from './probe.ts'
 import { START } from '@yaks/blob'
 import * as mod from '@yaks/platform/client'
+import { uploads } from '@yaks/client/uploads'
+import { IDBFactory } from 'fake-indexeddb'
 
 // A tiny PNG and a tiny JPEG: header bytes a picture would really open with,
 // so the mime a page sends is a mime a page means and the door can read the
@@ -196,6 +198,119 @@ let pageDoor = await (async () => {
 let pngSha = await hex(png)
 let page = new TextEncoder().encode('<h1>hi</h1>')
 let pageSha = await hex(page)
+
+test('a browser without its upload cache recovers the app’s pending list', async () => {
+  let k = await kernel()
+  let slug = unique('uploadqueue')
+  let them = await seed(k, [{ slug, apps: ['dropbox'] }])
+  await connector(k, them.cookie).tool('app_set', {
+    space: slug,
+    app: 'dropbox',
+    access: 'open',
+  })
+  let host = `${slug}.yaks.app`
+  let base = `https://${host}/dropbox/api/`
+  let firstDisk = new IDBFactory()
+  let held = Promise.withResolvers<void>()
+  let open = (indexedDB: IDBFactory, pause = false) =>
+    mod.store(base, {
+      fetch: (url, init) => {
+        let headers = new Headers(init?.headers)
+        headers.set('cookie', them.cookie)
+        return k.at(host, url.pathname + url.search, {
+          ...init,
+          headers: Object.fromEntries(headers),
+        })
+      },
+      loadUploads: () =>
+        Promise.resolve({
+          uploads: (opts) =>
+            uploads({
+              ...opts,
+              indexedDB,
+              ask: async (path, init, eid) => {
+                if (pause) await held.promise
+                init.signal?.throwIfAborted()
+                return opts.ask(path, init, eid)
+              },
+            }),
+        }),
+    })
+  let first = open(firstDisk, true)
+  let fresh = open(new IDBFactory())
+  let resumed = open(firstDisk)
+  try {
+    let queue = await first.uploads()
+    let pickedAgain = new File([jpg], 'pick-again.jpg', { type: 'image/jpeg' })
+    let [kept, cancelled, replaced] = await queue.add([
+      {
+        file: new File([png], 'cake.png', { type: 'image/png' }),
+        path: 'Trip/cake.png',
+      },
+      new File([jpg], 'cancel.jpg', { type: 'image/jpeg' }),
+      pickedAgain,
+    ])
+    let guest = await k.at(host, '/dropbox/api/query?.pending_upload')
+    assertEquals(guest.status, 200)
+    assertEquals(await guest.json(), [])
+    first.close()
+    held.resolve()
+
+    let recovered = await fresh.uploads()
+    await recovered.ready
+    let missing = recovered.watch()
+    assertEquals(
+      missing.value.map((b) => [
+        b.upload.path,
+        b.upload.bytes,
+        b.upload_failed?.missing,
+      ]).sort(),
+      [
+        ['Trip/cake.png', png.byteLength, true],
+        ['cancel.jpg', jpg.byteLength, true],
+        ['pick-again.jpg', jpg.byteLength, true],
+      ].sort(),
+    )
+    await recovered.cancel(cancelled)
+    assertEquals(
+      missing.value.map((b) => b.entity.eid).sort(),
+      [kept, replaced].sort(),
+    )
+
+    let uploaded = (watch: ReturnType<typeof recovered.watch>, eid: string) => {
+      let done = Promise.withResolvers<void>()
+      let check = () => {
+        let row = watch.value.find((b) => b.entity.eid == eid)
+        if (row?.upload_result?.attachment == eid) done.resolve()
+        if (row?.upload_failed && !row.upload_failed.missing) {
+          done.reject(new Error(row.upload_failed.reason))
+        }
+      }
+      let off = watch.subscribe(check)
+      check()
+      return done.promise.finally(off)
+    }
+    assertEquals(await recovered.add([pickedAgain]), [replaced])
+    await uploaded(missing, replaced)
+
+    let continuing = await resumed.uploads()
+    await continuing.ready
+    await uploaded(continuing.watch(), kept)
+    assertEquals(await resumed.query('.pending_upload'), [])
+    let attachments = await resumed.query('.attachment')
+    assertEquals(
+      attachments.map((b: { entity: { eid: string } }) => b.entity.eid).sort(),
+      [kept, replaced].sort(),
+    )
+    let direct = await k.at(host, `/dropbox/api/blob/${pngSha}`)
+    assertEquals(direct.status, 302)
+  } finally {
+    held.resolve()
+    first.close()
+    fresh.close()
+    resumed.close()
+  }
+})
 
 test('a small upload is one trip to the bucket', async () => {
   let k = await kernel()

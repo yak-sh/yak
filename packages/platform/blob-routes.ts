@@ -7,7 +7,7 @@ import type { Accepts } from '@yaks/blob'
 import type { Route } from '@yaks/api/routed'
 import { routes as door } from '@yaks/blob/routes'
 import type { Options } from './lent.ts'
-import { UPLOADS, uploads } from './uploads.ts'
+import { finishUpload, UPLOADS, uploads } from './uploads.ts'
 
 export let routes = (
   host: Parameters<typeof door>[0],
@@ -16,5 +16,10 @@ export let routes = (
   door(host, {
     at: UPLOADS,
     naming: uploads,
+    finish: async (request, file) =>
+      await finishUpload(
+        (query) => host.graph.read(query),
+        (await host.who?.(request))?.by ?? null,
+      )(request, file),
     accepts: store.manifest().blob as Accepts | undefined,
   })

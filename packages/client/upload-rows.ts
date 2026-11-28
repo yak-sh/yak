@@ -12,6 +12,7 @@ export type Parts = { size: number; sent: number[] }
 export type UploadRow = {
   eid: Eid
   upload: FileInfo & { queue: string; at: string }
+  registered?: true
   hash?: FileHash
   upload_parts?: Parts
   upload_result?: Omit<Uploaded, 'eid'> & { blob: string }
@@ -21,7 +22,7 @@ export type UploadRow = {
 /** The rows of a queue restored from IndexedDB into the page's graph. */
 export type UploadBundle =
   & Bundle
-  & Omit<UploadRow, 'eid' | 'hash' | 'upload'>
+  & Omit<UploadRow, 'eid' | 'hash' | 'upload' | 'registered'>
   & {
     upload: UploadRow['upload'] & {
       status: 'queued' | 'sending' | 'waiting' | 'done' | 'failed'
