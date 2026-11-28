@@ -8,12 +8,15 @@ prompt:
   arguments:
     - name: what
       description: >-
-        What they want: "somewhere to keep recipes", "a chore board for the
-        house", "a page where my friends vote on a date".
+        What the person wants to make, in their own words or from the work
+        they want to turn into an app.
       required: true
 ---
 
 Make me something on yaks.app: {{what}}
+
+Before building, call guide with page sharing and follow "Building an
+installable app".
 
 Build it as an app there — its own address, its own store — and give me the link
 once app_deploy has released it and it opens; don't tell me it exists before

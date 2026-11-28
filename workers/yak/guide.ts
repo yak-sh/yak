@@ -70,6 +70,11 @@ them the link. It lives at their own address, opens on their phone, and keeps
 its data; a file on their computer or a page inside this conversation does
 none of that.
 
+Before making a new app, call guide with page sharing and follow
+"Building an installable app" (${
+    url(env, '/docs/sharing.md#building-an-installable-app')
+  }).
+
 A yaks app is an index.html and whatever files sit beside it, served live
 at <space>.${
     apex(env)

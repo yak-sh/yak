@@ -152,8 +152,9 @@ Fetch it beside the page's other first reads, not after them
 left", is a snippet with a slot, `"list.left": "%{count} items left"`, with the
 number placed where the slot is.
 
-Keep in code what is data rather than copy: what people saved in the app's
-store, and words that come from it, are never in `copy.json`.
+Read saved data from the app's store. See
+[Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
+for what belongs in the store and what ships with a copy.
 
 ## Editing on the page
 

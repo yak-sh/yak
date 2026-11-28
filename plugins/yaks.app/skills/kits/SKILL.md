@@ -141,6 +141,10 @@ The words a script draws come from `copy.json` too
 each element that shows a snippet its `data-copy` key, so the person's pencil
 can edit it.
 
+Follow
+[Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
+when writing an app with the kits.
+
 ## The visitors' book
 
 A form that keeps what a visitor types until the book has it, and the notes left

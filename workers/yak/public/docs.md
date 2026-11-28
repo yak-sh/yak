@@ -12,6 +12,10 @@ serves as built from a folder of the app
 graph of entities, and a small client for reading and writing it from the page.
 Apps in the same space can work with one entity across those stores.
 
+Follow
+[Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
+when making a new app.
+
 Make one with `app_new`, write files with `app_files` (the whole set in one
 call, as `files: [{path, content}, ...]`), and check the private draft with
 `app_preview(app, width: 390)` and `app_preview(app, width: 1280)`. Each call

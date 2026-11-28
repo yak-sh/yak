@@ -28,6 +28,8 @@ Before you write a new app's files, or change what an existing one does, read
 the guide, which every agent building on yaks.app is taught from: `guide` with
 no page for the recipe (the five steps, the store and `./api/client.js`), the
 page for each feature the app uses, and the design page before its first page.
+For a new app, call `guide` with page `sharing` and follow "Building an
+installable app".
 
 For a game, read `guide` with page `games`, design the whole game as its first
 section says, and build it from the game components that page names, imported

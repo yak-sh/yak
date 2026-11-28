@@ -1,6 +1,6 @@
 ---
 name: sharing
-description: "Access, Publishing and Installing (yaks.app). Who may read and write an app (the public, open and private access settings), inviting people with member_add to one app or the whole space, roles, inviting a friend to yaks.app with your own invite, letting the people an app's own rows list join it (join in vocab.json), a stranger's own copy of a private published app, kept by app_install(visit: true), and publishing and installing: app_publish, app_install, app_update, the gallery, an installed copy's independent data and borrowed connections, how it runs like the space's own apps and the sandboxed setting, attaching an app to another app's store with store_attach, version pinning, what an update does to the data people saved, and sharing a skill: published, reviewed, installed and updated with the same tools."
+description: "Access, Publishing and Installing (yaks.app). Who may read and write an app (the public, open and private access settings), inviting people with member_add to one app or the whole space, roles, inviting a friend to yaks.app with your own invite, letting the people an app's own rows list join it (join in vocab.json), a stranger's own copy of a private published app, kept by app_install(visit: true), building apps another space can use with its own data, and publishing and installing: app_publish, app_install, app_update, the gallery, an installed copy's independent data and borrowed connections, how it runs like the space's own apps and the sandboxed setting, attaching an app to another app's store with store_attach, version pinning, what an update does to the data people saved, and sharing a skill: published, reviewed, installed and updated with the same tools."
 ---
 
 # Access, Publishing and Installing
@@ -9,6 +9,28 @@ This page covers two subjects. The first is who may read and write one app: its
 `access` setting and its guest list. The second is how an app becomes a plugin
 that anybody can install a copy of: `app_publish`, `app_install`, `app_update`,
 what a copy shares, and what an update does to the data people already saved.
+
+## Building an installable app
+
+Build each new app so a copy can run in another space with that space's own
+data. Use the person's request, existing app and supplied data to decide what to
+build and show. Keep their records and settings in rows in the app's store. Read
+names of people, organizations and places from those rows whenever a page or
+command needs them. Use the current app's store and relative URLs for its pages
+and API, so a copy works at its own address.
+
+Keep interface text such as headings, labels and instructions editable in
+[`copy.json`](https://yaks.app/docs/copy.md). Write personal records, names and
+space-specific settings to the app's store with `graph_apply`. Keep them out of
+shipped files, including `copy.json` and seed files. Every installed copy gets
+the shipped files and runs their seed in its own store, so use a seed for
+defaults or sample rows suitable for every installer.
+
+Make the first screen usable with an empty store or only the shipped seed. Give
+the installer a way to add or import their own data and set any names the app
+displays. Publish only at the owner's request. Before publishing, check that the
+app works at another address with its own store. After `app_publish`, people can
+install from **Make your own copy** on the listing or call `app_install`.
 
 ## Access settings
 
