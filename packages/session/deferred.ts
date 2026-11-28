@@ -14,6 +14,7 @@
 import type { Bundle } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { CallError } from '@yaks/tools/errors'
+import { found } from '@yaks/tools/registry'
 import { toolEid } from '@yaks/tools/result'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { CALL } from './native.ts'
@@ -62,31 +63,35 @@ export let named = (name: string, known: Set<string>): string | undefined => {
 
 /**
  * The refusal of names a turn cannot load: a withheld tool with why it is
- * withheld, and a name no tool has with the tools that share a word with it,
- * so the next call names one that is there.
+ * withheld, and a name no tool has with the tools whose name, title or
+ * description say what its words do (@yaks/tools/registry `found`), so the
+ * next call names one that is there.
  *
  * ```ts
- * unknown(['notification_send'], ['mail_send', 'search', 'notify_me'])
- * // 'There is no tool called notification_send; nearest: mail_send. Load one by a name tool_load lists.'
- * unknown(['code_mode'], ['search'], new Map([['code_mode', 'it writes']]))
+ * let tool = (name: string, description: string) => ({ name, description })
+ * let tools = [
+ *   tool('mail_send', 'Send a letter.'),
+ *   tool('attachment_read', 'Read a file the person sent.'),
+ * ]
+ * unknown(['file_attach'], tools)
+ * // 'There is no tool called file_attach; nearest: attachment_read. Load one by a name tool_load lists.'
+ * unknown(['code_mode'], tools, new Map([['code_mode', 'it writes']]))
  * // 'code_mode is not held in this turn: it writes. Load one by a name tool_load lists.'
  * ```
  */
 export let unknown = (
   missing: string[],
-  names: string[],
+  tools: Pick<Tool, 'name' | 'title' | 'description'>[],
   withheld: Map<string, string> = new Map(),
 ): string => {
-  let words = (n: string) => n.split('__').at(-1)!.split('_')
-  let near = (n: string) =>
-    names.filter((k) => words(k).some((w) => words(n).includes(w))).sort()
-      .slice(0, 5)
+  let said = (t: (typeof tools)[number]) =>
+    `${t.name} ${t.title ?? ''} ${t.description}`
   return missing.map((n) => {
     let why = withheld.get(named(n, new Set(withheld.keys())) ?? '')
     if (why) return `${n} is not held in this turn: ${why.replace(/\.+$/, '')}`
-    let some = near(n)
+    let near = found(n.split('__').at(-1)!, tools, said).slice(0, 5)
     return `There is no tool called ${n}` +
-      (some.length ? `; nearest: ${some.join(', ')}` : '')
+      (near.length ? `; nearest: ${near.map((t) => t.name).join(', ')}` : '')
   }).join('. ') + `. Load one by a name ${LOAD} lists.`
 }
 
@@ -154,9 +159,7 @@ export let loading = (offered: Tool[], separate = false): Tool[] => {
       let names = (args.names ?? []) as string[]
       let held = names.flatMap((n) => named(n, sent) ?? [])
       let missing = names.filter((n) => !named(n, known) && !named(n, sent))
-      let refused = missing.length
-        ? unknown(missing, [...known, ...sent], withheld)
-        : ''
+      let refused = missing.length ? unknown(missing, tools, withheld) : ''
       let loaded = names.flatMap((n) => named(n, known) ?? [])
       if (!loaded.length && !held.length) throw new CallError('tool', refused)
       return [
@@ -176,7 +179,8 @@ export let loading = (offered: Tool[], separate = false): Tool[] => {
  * named or a call among them called.
  *
  * ```ts
- * import { toolEid } from '@yaks/tools/result'
+ * import { found } from '@yaks/tools/registry'
+import { toolEid } from '@yaks/tools/result'
  *
  * let tool = (name: string, deferred = false) =>
  *   ({ name, description: name, parameters: {}, deferred, run: () => name })

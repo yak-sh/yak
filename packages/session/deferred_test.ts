@@ -29,8 +29,24 @@ test('a deferred name loads, and a name already sent is held', async () => {
 test('a name no tool has is refused with the tools sharing a word with it', async () => {
   await throws(
     async () => await run(['text_send']),
-    'There is no tool called text_send; nearest: mail_send, notification_send',
+    'There is no tool called text_send; nearest: notification_send, mail_send.',
   )
+})
+
+test('a guessed name finds the tool whose description says what it does', async () => {
+  let tools = loading([
+    { ...tool('attachment_read', true), description: 'Read a file sent.' },
+    { ...tool('operator_retry', true), description: 'Retry the Operator.' },
+    { ...tool('operator_remove', true), description: 'Remove the Operator.' },
+    { ...tool('connection_attach', true), description: 'Link a service.' },
+  ])
+  let refusal = (name: string) =>
+    throws(
+      async () => await tools.at(-1)!.run({ names: [name] }),
+      `There is no tool called ${name}; nearest: attachment_read`,
+    )
+  await refusal('operator_attachment')
+  await refusal('file_read')
 })
 
 test('a withheld tool is neither offered nor listed, and loading it says why', async () => {

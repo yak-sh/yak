@@ -29,6 +29,61 @@ export type Registry = {
   subscribe: (changed: () => void) => () => void
 }
 
+// The words a search is made of, a guessed tool name's too: `file_attach` is
+// file and attach. Each is also found by its stem, so attach finds attachment
+// and files finds file.
+let termsOf = (words: string) =>
+  words.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+let stem = (term: string) => {
+  let bare = term.replace(/(ments?|ings?|ed|es|s)$/, '')
+  return bare.length >= 4 ? bare : term
+}
+
+/**
+ * The tools that hold some of a search's words in what `text` says of them,
+ * the most fitting first: a word counts more the fewer tools hold it, so one
+ * that says what a tool does (attachment) outweighs one most of them say
+ * (operator). With `every`, only tools holding each word are found.
+ *
+ * ```ts
+ * let tools = [
+ *   { name: 'attachment_read', description: 'Read a file the person sent.' },
+ *   { name: 'operator_retry', description: 'Retry an Operator turn.' },
+ *   { name: 'operator_remove', description: 'Remove an Operator.' },
+ * ]
+ * let said = (t: { name: string; description: string }) =>
+ *   `${t.name} ${t.description}`
+ * found('operator_attachment', tools, said).map((t) => t.name)[0]
+ * // 'attachment_read'
+ * found('file_attach', tools, said).map((t) => t.name) // ['attachment_read']
+ * found('read operator', tools, said, true) // []
+ * ```
+ */
+export let found = <T>(
+  words: string,
+  tools: readonly T[],
+  text: (tool: T) => string,
+  every = false,
+): T[] => {
+  let terms = [...new Set(termsOf(words))]
+  let texts = tools.map((t) => text(t).toLowerCase())
+  let held = terms.map((term) =>
+    texts.map((t) => t.includes(term) || t.includes(stem(term)))
+  )
+  let weight = held.map((h) =>
+    Math.log((tools.length + 1) / (h.filter(Boolean).length || 1))
+  )
+  return tools
+    .map((tool, i) => ({
+      tool,
+      hits: held.filter((h) => h[i]).length,
+      score: held.reduce((sum, h, w) => sum + (h[i] ? weight[w] : 0), 0),
+    }))
+    .filter(({ hits }) => hits && (!every || hits == terms.length))
+    .sort((a, b) => b.score - a.score)
+    .map(({ tool }) => tool)
+}
+
 let snapshot = ({ name, tools }: Provider) => ({
   name,
   tools: tools.map(namedTool),
@@ -103,16 +158,16 @@ export let registry = (providers: readonly Provider[] = []): Registry => {
         name: s.name,
         tools: [...s.tools],
       })),
-    search: (words) => {
-      let terms = words.toLowerCase().split(/\s+/).filter(Boolean)
-      return list().filter((t) => {
-        let text = `${t.name} ${t.description} ${
-          index.names.get(t.name)!.provider
-        }`
-          .toLowerCase()
-        return terms.every((term) => text.includes(term))
-      }).map((t) => describe(t.name)!)
-    },
+    search: (words) =>
+      found(
+        words,
+        list(),
+        (t) =>
+          `${t.name} ${t.title ?? ''} ${t.description} ${
+            index.names.get(t.name)!.provider
+          }`,
+        true,
+      ).map((t) => describe(t.name)!),
     replace: (name, tools) => {
       let next = new Map(sources)
       if (tools == null) next.delete(name)

@@ -39,6 +39,28 @@ export let keepResult = async (
   return resultSummary(id, value ?? null, bytes)
 }
 
+/**
+ * The refusal of a kept result the scope read does not hold, naming `where`
+ * it looked and how to read it in the scope its summary names: a result is
+ * kept in the space (or app, or catalogue) of the call that kept it, and
+ * code_mode's `results.read` reads only code_mode's own.
+ *
+ * ```ts
+ * missingResult('the space acme').message
+ * // 'That kept result is not in the space acme. Read it in the scope its summary names: result_query({space, app, id, query: "."}) with its space and app, or result_query({scope: "catalogue", id, query: "."}) when it says catalogue. In code_mode, results.read(id) reads only the space code_mode runs in; call result_query there the same way. If its summary names this scope, run the original query again.'
+ * ```
+ */
+export let missingResult = (where = 'this scope') =>
+  refuse(
+    'missing',
+    `That kept result is not in ${where}. Read it in the scope its summary ` +
+      'names: result_query({space, app, id, query: "."}) with its space and ' +
+      'app, or result_query({scope: "catalogue", id, query: "."}) when it ' +
+      'says catalogue. In code_mode, results.read(id) reads only the space ' +
+      'code_mode runs in; call result_query there the same way. If its ' +
+      'summary names this scope, run the original query again.',
+  )
+
 export let readResult = async (
   g: Graph,
   id: string,
@@ -52,12 +74,7 @@ export let readResult = async (
   if (
     !output?.reader || person.startsWith('public:') && output.reader != person
   ) {
-    throw refuse(
-      'missing',
-      'That kept result is missing from this scope. Use the space, app, or ' +
-        'catalogue scope from its summary. If the scope is already correct, ' +
-        'run the original query again.',
-    )
+    throw missingResult()
   }
   if (output.reader != person) {
     throw refuse(

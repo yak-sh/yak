@@ -6,22 +6,31 @@ import { resultDoor } from './build-door.ts'
 import { opened } from './anon.ts'
 import { queryResult } from './result-query.ts'
 import { resultOf } from './outlast.ts'
-import { keepResult, readResult } from './results.ts'
+import { keepResult, missingResult, readResult } from './results.ts'
 import { apart, APP, type Args, type Ctx, inSpace, SPACE } from './tool.ts'
 
 /** A running Operator already stands inside the space's durable graph. */
 export type ResultHost = { graph: Graph; person: string; space: string }
 
+// A refusal of a result the scope does not hold, naming the scope it read.
+let within = async <T>(where: string, read: () => Promise<T>): Promise<T> => {
+  try {
+    return await read()
+  } catch (error) {
+    if (error instanceof CallError && error.code == 'missing') {
+      throw missingResult(where)
+    }
+    throw error
+  }
+}
+
 export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
   args = { ...args }
   let publicly = async (path: string, body: Record<string, unknown>) => {
     let [{ space, app }] = await opened(ctx, args)
-    let value = await resultDoor(
-      ctx.env,
-      space,
-      'public:' + app.eid,
-      path,
-      body,
+    let value = await within(
+      `the public app ${space.slug}/${app.slug}`,
+      () => resultDoor(ctx.env, space, 'public:' + app.eid, path, body),
     )
     return value && typeof value == 'object' && 'id' in value
       ? { ...value, space: space.slug, app: app.slug }
@@ -34,13 +43,14 @@ export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
     if (
       !args.space && !args.app && (!ctx.person || args.scope == 'catalogue')
     ) {
-      let value = await resultDoor(
-        ctx.env,
-        { eid: 'public-results' },
-        'public:catalogue',
-        path,
-        body,
-      )
+      let value = await within('the catalogue', () =>
+        resultDoor(
+          ctx.env,
+          { eid: 'public-results' },
+          'public:catalogue',
+          path,
+          body,
+        ))
       return value && typeof value == 'object' && 'id' in value
         ? {
           ...value,
@@ -67,7 +77,10 @@ export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
       throw error
     }
     let { space } = admitted
-    let value = await resultDoor(ctx.env, space, ctx.person, path, body)
+    let value = await within(
+      `the space ${space.slug}`,
+      () => resultDoor(ctx.env, space, ctx.person!, path, body),
+    )
     return value && typeof value == 'object' && 'id' in value
       ? { ...value, space: space.slug }
       : value
@@ -79,11 +92,17 @@ export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
         : await door('keep', { value, source: source.entity.eid }),
     read: async (id: string) =>
       local
-        ? await readResult(local.graph, id, local.person)
+        ? await within(
+          'this space',
+          () => readResult(local.graph, id, local.person),
+        )
         : await door('read', { id }),
     query: async (id: string, query: string, source: Bundle) =>
       local
-        ? await queryResult(local.graph, id, query, source, local.person)
+        ? await within(
+          'this space',
+          () => queryResult(local.graph, id, query, source, local.person),
+        )
         : await door('query', { id, query, source: source.entity.eid }),
   }
 }

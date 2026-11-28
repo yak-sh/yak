@@ -88,6 +88,7 @@ test('a private result query names the recovery for a missing result or a differ
   let missing = await withReader(crypto.randomUUID(), person)
   equal(missing.code, 'missing')
   ok(missing.message.includes('run the original query again'))
+  ok(missing.message.includes('result_query({space, app, id'))
   let denied = await withReader(summary.id, crypto.randomUUID())
   equal(denied.code, 'access')
   ok(denied.message.includes('session that made it'))
