@@ -260,6 +260,8 @@ refused([
   ['?app .order=.num', '.order=.num: .order takes a property as comp.prop'],
   ['.order=-.num', '(.order=-created.at, .order=entity.num)'],
   ['.order=', 'or a ranking (hot; search with words; similar with .near)'],
+  ['.tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
+  ['.order=tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
   ['.tally=.filed.project', 'with no leading dot: .tally=filed.project'],
   ['.distinct=filed.', '.distinct=filed.project'],
   ['.fields=doc.title,.doc.body', 'with no leading dot: .fields=pin.x,pin.y'],

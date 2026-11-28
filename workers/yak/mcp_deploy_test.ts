@@ -34,6 +34,15 @@ test('deploying a closed draft names its replacement and keeps it open for retry
         .value!.draft
     let stale = await write('<h1>First</h1>')
     await agent.tool('app_deploy', { ...app, draft: stale })
+    let missing = await assertRejects(
+      () => agent.tool('app_deploy', { ...app, draft: 'null' }),
+      Error,
+      'There are no open drafts for notes. The live version is v1.',
+    )
+    assertStringIncludes(
+      missing.message,
+      'write the change with app_files first',
+    )
     let closed = await assertRejects(
       () => agent.tool('app_deploy', { ...app, draft: stale }),
       Error,

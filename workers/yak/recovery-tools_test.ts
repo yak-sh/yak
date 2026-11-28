@@ -29,7 +29,7 @@ test('graph_apply distinguishes an empty batch from a bundle with no change', as
       [],
     )
   }
-  await throws(
+  let { message } = await throws(
     () =>
       owner.tool('graph_apply', {
         space: other,
@@ -37,7 +37,16 @@ test('graph_apply distinguishes an empty batch from a bundle with no change', as
         bundles: [{ entity: { eid: '$address' } }],
       }),
     'No bundle has a change to route',
-  )
+  ) as Error
+  let example = /For example, bundles: (\[[^\n]+\])/.exec(message)?.[1]
+  ok(example, message)
+  let result = await owner.answer('graph_apply', {
+    space: other,
+    app: 'shelf',
+    check: true,
+    bundles: JSON.parse(example!.replace('<eid>', '$example')),
+  })
+  ok(result.rows.some((row) => (row.doc as { title?: string })?.title == '…'))
 })
 
 test('graph_apply shows a working $app example and counts a longer list of candidates', async () => {
@@ -102,6 +111,23 @@ for (
     ])
     await owner.tool(name, { space: other, app: hints![0], ...args })
   })
+
+  test(`${name} points a nonmember to their own app listing`, async () => {
+    let refusal = (app: string) =>
+      throws(
+        () => editor.tool(name, { space: other, app, ...args }),
+        'app_list()',
+      ) as Promise<Error>
+    let known = await refusal('shelf')
+    let missing = await refusal('nonexistent')
+    equal(known.message, missing.message)
+    let listed = await editor.narrow(
+      'app_list',
+      {},
+      '.result[0].output.value.spaces | map(.slug)',
+    ) as string[]
+    ok(listed.includes(space) && !listed.includes(other))
+  })
 }
 
 test('a missing name in a space with only trashed apps points to its trash', async () => {
@@ -155,6 +181,26 @@ test('an editor cannot inspect a trashed store or its retained writes', async ()
 })
 
 let admin = connector(k, k.owner.cookie)
+test('graph_query gives syntax and vocabulary guidance for ordering guesses', async () => {
+  let ask = (q: string) => admin.tool('graph_query', { app: 'yak/platform', q })
+  let order = '.order=-tool_refusal.at'
+  for (let guess of ['.tool_refusal.at:desc', '.order=tool_refusal.at:desc']) {
+    await throws(() => ask(`.tool_refusal&${guess}&.limit=1`), order)
+  }
+  ok(Array.isArray(JSON.parse(await ask(`.tool_refusal&${order}&.limit=1`))))
+
+  for (let guess of ['.slug', '.order=slug', '.grave']) {
+    let { message } = await throws(
+      () => ask(`.app&${guess}&.limit=1`),
+      '.order=-created.at',
+    ) as Error
+    ok(
+      message.includes(guess.includes('slug') ? '.app.slug' : '.grave'),
+      message,
+    )
+  }
+})
+
 for (let q of ['.app&.tombstone', '.app.trashed']) {
   test(`a directory query of ${q} teaches a query that lists the trashed app`, async () => {
     let no = await admin.tool('graph_query', { app: 'yak/platform', q })

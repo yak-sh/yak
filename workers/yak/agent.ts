@@ -564,7 +564,14 @@ let held = (
           }
         }
       }
-      if (hint) throw refuse('arguments', hint)
+      if (hint) {
+        throw refuse(
+          e instanceof Error && hint.startsWith(e.message + '\n')
+            ? e.name
+            : 'arguments',
+          hint,
+        )
+      }
       throw e
     }
   }

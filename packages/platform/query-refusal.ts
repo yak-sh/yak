@@ -1,9 +1,9 @@
 // Platform-specific advice for refused queries from app pages and agents.
 import { tokens } from '@yaks/query/core'
-import { PLATFORM_STORE } from './names.ts'
+import { appList, PLATFORM_STORE } from './names.ts'
 
 let trashList = (space?: string) =>
-  `${space ? `app_list(space: '${space}')` : 'app_list()'} lists ` +
+  `${appList(space)} lists ` +
   "retained apps and their eids in the Trash section. To restore one, call app_restore(app: '<eid>')."
 
 let trashQuery = '.app .trashed ?doc ?former'
@@ -61,5 +61,9 @@ export let queryRefusal = async (
       "store_inspect(space: '<space slug>', app: '<app slug>', " +
       "eid: '<row eid>'). Use since and until to count deletions in a time window. " +
       'store_restore puts the store back to a moment before the deletion.'
+  }
+  if (word || /^\.\w+ is a property, not a component/.test(message)) {
+    return `${message}\nTo sort by a property, give its full component.property ` +
+      'name, for example .order=-created.at for newest first.'
   }
 }

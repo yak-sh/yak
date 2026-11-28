@@ -21,6 +21,10 @@ export let SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
 let appSlug = (name: string) =>
   name.slice(name.lastIndexOf('/') + 1).replace(/\.[0-9a-f]{6}$/i, '')
 
+/** The app listing call for one space or for all spaces the caller can open. */
+export let appList = (space?: string): string =>
+  space ? `app_list(space: '${space}')` : 'app_list()'
+
 /** A few retryable app names, using the slug even if the caller sent a handle. */
 export let closestApps = (asked: string, names: string[]): string => {
   let slug = appSlug(asked)

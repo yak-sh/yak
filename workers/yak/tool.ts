@@ -19,7 +19,7 @@ import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
-import { closestApps, SLUG } from '@yaks/platform/names'
+import { appList, closestApps, SLUG } from '@yaks/platform/names'
 import type { Steps } from '@yaks/tools/title'
 import type { Image } from '@yaks/tools/value'
 import {
@@ -288,12 +288,13 @@ export let notMember = async (
 let yours = async (ctx: Pick<Ctx, 'dir' | 'person'>, seats?: Seat[]) => {
   let mine = seats ?? (ctx.person ? await ctx.dir.seats(ctx.person) : [])
   return mine.length
-    ? 'call app_list() without arguments to list all your spaces, or pass ' +
+    ? `call ${appList()} without arguments to list all your spaces, or pass ` +
       `one of your space slugs as space. Your spaces are ${
         listed(mine.map((s) => s.space.slug))
       }.`
-    : 'you are a member of no space yet. Get one by signing up at ' +
-      "https://yaks.app, or by accepting an invitation to someone's space."
+    : `you are a member of no space yet. Call ${appList()} to open your own space, ` +
+      'sign up at ' +
+      "https://yaks.app, or accept an invitation to someone's space."
 }
 
 // The space's Operator store, which a caller names as an app called
@@ -328,7 +329,7 @@ export let noApp = async (
   return refuse(
     'missing',
     `no app ${slug} in ${space.slug}. ` +
-      `app_list(space: '${space.slug}') lists active app slugs and trash eids.` +
+      `${appList(space.slug)} lists active app slugs and trash eids.` +
       closestApps(String(slug), held) +
       (held.length
         ? ''
@@ -621,14 +622,15 @@ let named = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
   if (!SLUG.test(slug)) {
     throw refuse(
       'arguments',
-      'space: pass a space slug or eid. app_list() lists the spaces this connection can open.',
+      `space: pass a space slug or eid. ${appList()} lists the spaces this connection can open.`,
     )
   }
   seats ??= ctx.person ? await ctx.dir.seats(ctx.person) : []
   if (seats.some(({ space }) => space.slug == slug || space.eid == slug)) {
     throw refuse(
       'access',
-      `this connection cannot open ${slug} — reconnect with an account or session that can open it.`,
+      `this connection cannot open ${slug} — ${appList()} lists the spaces it can open. ` +
+        'Reconnect with an account or session that can open the requested space.',
     )
   }
   throw refuse(
@@ -655,7 +657,8 @@ let callerIn = async (
   ) {
     throw refuse(
       'access',
-      `this credential does not open that space — connect with a credential that reaches ${space.slug}.`,
+      `this credential does not open that space — ${appList()} lists the spaces it can open. ` +
+        `To open ${space.slug}, connect with a credential that reaches it.`,
     )
   }
   let who = asCaller(

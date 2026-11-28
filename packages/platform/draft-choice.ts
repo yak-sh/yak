@@ -145,6 +145,16 @@ export let deployDraftRefusal = (
   drafts: Draft[],
   released: number | null,
 ): CallError => {
+  if (!drafts.length && released == null) {
+    let live = app.version == null
+      ? 'The app has no live version yet.'
+      : `The live version is v${app.version}.`
+    return new CallError(
+      'missing',
+      `There are no open drafts for ${app.slug}. ${live}`,
+      REDRAFT,
+    )
+  }
   let open = current(drafts)
   let ids = (ds: Draft[]) => ds.map((d) => d.eid).join(', ')
   let next = open.length == 1

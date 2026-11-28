@@ -124,8 +124,8 @@ test('a space that is not there is refused with the spaces the caller has', asyn
     ]),
     [
       'no space nottawa — call app_list() without arguments to list all your spaces, or pass one of your space slugs as space. Your spaces are nottawatownship, peterson.',
-      "no space nottawa — you are a member of no space yet. Get one by signing up at https://yaks.app, or by accepting an invitation to someone's space.",
-      'this connection cannot open nottawatownship — reconnect with an account or session that can open it.',
+      "no space nottawa — you are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.",
+      'this connection cannot open nottawatownship — app_list() lists the spaces it can open. Reconnect with an account or session that can open the requested space.',
       'peterson',
     ],
   )
@@ -152,7 +152,7 @@ test('a space named by its id is the space with that id', async () => {
     )
   assertEquals(await Promise.all([seat(dir(['peterson'])), seat(dir([]))]), [
     'peterson',
-    `no space ${id} — you are a member of no space yet. Get one by signing up at https://yaks.app, or by accepting an invitation to someone's space.`,
+    `no space ${id} — you are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.`,
   ])
 })
 

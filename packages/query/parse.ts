@@ -262,6 +262,16 @@ let whole = (raw: string): boolean => path(raw).every(Boolean)
 let ORDER = '.order takes a property as comp.prop with no leading dot, ' +
   '- first for descending (.order=-created.at, .order=entity.num), ' +
   'or a ranking (hot; search with words; similar with .near)'
+let ORDER_SUFFIX = /^(.*):(asc|desc)$/i
+let orderSpelling = (token: string, field: string) => {
+  let suffix = ORDER_SUFFIX.exec(field)
+  if (!suffix || !PATH.test(suffix[1])) return
+  let path = suffix[1].replace(/^\./, '')
+  throw spelled(
+    token,
+    `.order=${suffix[2].toLowerCase() == 'desc' ? '-' : ''}${path}`,
+  )
+}
 
 // The order's one qualifier, `[last]`: an entity with no value for the
 // property comes after every one with a value, either way. A ranking leaves no
@@ -486,6 +496,7 @@ export let parseDot = (token: string): Clause[] | null => {
     if (rest.startsWith('~')) {
       throw spelled(token, `${dotted ? '' : '.'}${head}~=${rest.slice(1)}`)
     }
+    if (dotted && bracket == null) orderSpelling(token, token)
     throw unknown(token)
   }
   let op: string = o[1]
@@ -513,6 +524,7 @@ export let parseDot = (token: string): Clause[] | null => {
   }
   // Rankings and the reverse-union: a value or presence, never a filter.
   if (pathStr == 'order' && op == '=') {
+    orderSpelling(token, val)
     if (!whole(val.replace(/^-/, ''))) {
       throw new SyntaxError(`${token}: ${ORDER}`)
     }

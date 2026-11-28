@@ -1108,7 +1108,7 @@ export let reach = (words: Words): Reach => {
   }> => {
     let { key, check = false, defaultSpace } = opts
     if (!bundles.length) {
-      throw refuse('bundles is empty. Send at least one entity change.')
+      return { bundles: [], aliases: {}, where: '' }
     }
     let { parts, aliases } = await routed(
       members,
@@ -1120,7 +1120,8 @@ export let reach = (words: Words): Reach => {
     if (!parts.length) {
       throw refuse(
         'No bundle has a change to route. Send a component patch, ' +
-          'a $delete, or a $was guard alongside the entity address.',
+          'a $delete, or a $was guard alongside the entity address. ' +
+          'For example, bundles: [{"entity":{"eid":"<eid>"},"doc":{"title":"…"}}].',
       )
     }
     if (parts.length > 1 && !check) {
