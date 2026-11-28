@@ -249,6 +249,22 @@ test('a kept page answers from the edge with no kernel, counted once', async () 
   assertEquals(f.points.length, 2)
 })
 
+test('a cold addressed upload waits for Site instead of starting a second origin read', async () => {
+  let time = clock()
+  let filled = Promise.withResolvers<Response>()
+  let f = front(() => filled.promise)
+  f.env.CLOCK = time
+  let address = `${at}api/blob/${'a'.repeat(64)}/${'b'.repeat(64)}`
+  let pending = f.go(address)
+  await time.advance(120)
+  assertEquals(f.asked.length, 1)
+  assertEquals(f.forwarded.length, 0)
+  filled.resolve(page({ 'content-type': 'application/octet-stream' }))
+  let res = await pending
+  assertEquals(await res.text(), '<body>kept</body>')
+  assertEquals(f.forwarded.length, 0)
+})
+
 // A custom domain is asked of Site by its own hostname, which reads whose it
 // is (site.ts `atDomain`), and a pass goes on to the kernel.
 test("a custom domain's kept page answers from the edge by its hostname", async () => {
@@ -315,12 +331,14 @@ test('only a signed-in GET of a kept page starts its store', async () => {
   }
 })
 
-// A kept forward is kept by its path alone; the visitor's query goes on with
-// them, so an ad's `utm_*` reaches the page it points at.
+// The visitor's query goes on with a forward, so an ad's `utm_*` reaches the
+// page it points at.
 test("a kept forward keeps the visitor's query", async () => {
   let f = front(() => page({ location: '/cookbook/' }))
   let res = await f.go('https://ada.yaks.app/cookbook?utm_source=x')
-  assertEquals(f.asked, [pageAt('ada.yaks.app', '/cookbook', null)])
+  assertEquals(f.asked, [
+    pageAt('ada.yaks.app', '/cookbook', null, undefined, '?utm_source=x'),
+  ])
   assertEquals(res.headers.get('location'), '/cookbook/?utm_source=x')
 })
 

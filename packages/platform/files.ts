@@ -26,6 +26,9 @@ export type Assets = {
    * A list declares the app's routes: every other path is its files', and a
    * page with no file there is no route (`missingOf`). */
   run_worker_first?: true | string[]
+  /** Worker routes that may opt in to anonymous edge caching with
+   * `Cache-Control: public, s-maxage=…`. */
+  cache_worker?: string[]
 }
 
 /** What serving reads of an app's wrangler config: its server source
@@ -105,6 +108,10 @@ export let workerFirst = (
 /** Whether a config declares the app's routes (`run_worker_first`). */
 export let declared = (assets: Assets | undefined): boolean =>
   Array.isArray(assets?.run_worker_first)
+
+export let cacheWorker = (assets: Assets | undefined, path: string): boolean =>
+  !!assets?.cache_worker?.some((glob) => covers(glob, path)) &&
+  workerFirst(assets, path)
 
 /** What answers a page with no file (`resolve`): the config's own
  * `not_found_handling`, and where it says none but declares the app's routes,
@@ -343,17 +350,26 @@ export let serving = (text: string): Serving => {
   if (typeof value.main == 'string') {
     config.main = value.main.replace(/^(?:\.\/)+/, '')
   }
-  let { directory, not_found_handling, public: paths, run_worker_first } =
-    value.assets ?? {}
+  let {
+    directory,
+    not_found_handling,
+    public: paths,
+    run_worker_first,
+    cache_worker,
+  } = value.assets ?? {}
   let dir = folder(directory)
   let handling = NOT_FOUND.find((n) => n == not_found_handling)
   let open = publicAssets(paths)
   let first = firsts(run_worker_first)
+  let shared = firsts(cache_worker)
   let assets: Assets = {
     ...(dir ? { directory: dir } : {}),
     ...(handling ? { not_found_handling: handling } : {}),
     ...(open?.length ? { public: open } : {}),
     ...(first ? { run_worker_first: first } : {}),
+    ...(Array.isArray(shared) && shared.every((glob) => glob.startsWith('/'))
+      ? { cache_worker: shared }
+      : {}),
   }
   if (Object.keys(assets).length) config.assets = assets
   return config

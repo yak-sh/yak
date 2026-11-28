@@ -309,6 +309,7 @@ export let FRESH = 'public, max-age=30, must-revalidate'
 
 let RELEASE_PAGE = 'public, max-age=300, stale-while-revalidate=86400'
 let RELEASE_ASSET = 'public, max-age=86400, must-revalidate'
+let UPLOAD = 'public, max-age=300, must-revalidate'
 let PUBLIC_READ = 'public, max-age=10, must-revalidate'
 
 /** The header a kept answer names its purge tags in. */
@@ -333,6 +334,8 @@ export let UNKEPT_AT = 'x-yak-unkept'
 export let SITE_TAG = 'site'
 /** The tag on every answer an app gave. */
 export let appTag = (eid: string): string => `app:${eid}`
+/** The tag on an app's addressed uploads, purged when one is withdrawn. */
+export let uploadTag = (eid: string): string => `uploads:${eid}`
 /** The tag on every answer in a space. */
 export let spaceTag = (eid: string): string => `space:${eid}`
 /** The tag on every answer at a custom domain's own address, by its hostname
@@ -356,15 +359,13 @@ let heldBy = (session: string) => sha256(session).slice(0, 32)
  * the digest of their session token, which only they hold, so nobody else's
  * request ever reads it, and a forged cookie names a key Site never filled. */
 /// pageAt('ada.yaks.app', '/menu/', '/menu/') -> 'https://site.invalid/@ada.yaks.app/menu/?g=8&mount=%2Fmenu%2F'
-/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=8&mount=%2Fmenu%2F&v=r.'
+/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=8&mount=%2Fmenu%2F&search=%3Fv%3Dr.%26utm_source%3Dx'
 export let pageAt = (
   host: string,
   path: string,
   mount: string | null,
   session?: string,
-  // The visitor's query, of which only what the platform names an address
-  // by is kept (`NAMED`): a version (`v`), the list's mark (`display`). A
-  // shared link's `ref` or an ad's `utm_*` names the same page.
+  // An app's worker can vary its response by any part of the query string.
   search = '',
   // A query from an older release may speak its own vocabulary.
   pageVersion: string | null = null,
@@ -376,6 +377,8 @@ export let pageAt = (
       ? `&q=${encodeURIComponent(search)}${
         pageVersion == null ? '' : `&pv=${encodeURIComponent(pageVersion)}`
       }`
+      : search && publicRead(path) != 'who' && !fixed(path) && !uploaded(path)
+      ? `&search=${encodeURIComponent(search)}`
       : named(search, '&')
   }`
 
@@ -416,7 +419,8 @@ export let visitor = (url: string, asking?: Request): Request | null => {
   // freshness bounds a removed upload.
   return new Request(
     `https://${host}${path}${
-      query ? searchParams.get('q') ?? '' : named(search, '?')
+      query ? searchParams.get('q') ?? '' : searchParams.get('search') ??
+        named(search, '?')
     }`,
     { headers },
   )
@@ -546,6 +550,22 @@ export type Alone = 'stranger' | 'outsider'
  * alone. */
 export type Said = Partial<Seen> & { [who in Alone]?: true } & {
   read?: PublicRead
+  worker?: number
+}
+
+/** A worker can explicitly share a response to an anonymous request for a
+ * URI. Browser freshness is independent of this shared-cache lifetime. */
+export let workerMaxAge = (answer: Response): number => {
+  let cache = (answer.headers.get('cache-control') ?? '').toLowerCase()
+    .split(',').map((directive) => directive.trim())
+  let vary = answer.headers.get('vary')?.trim().toLowerCase()
+  if (
+    answer.status != 200 || answer.headers.has('set-cookie') ||
+    vary && vary != 'accept-encoding' || !cache.includes('public') ||
+    cache.some((d) => /^(?:private|no-cache|no-store)(?:=|$)/.test(d))
+  ) return 0
+  let shared = cache.find((d) => /^s-maxage=\d+$/.test(d))
+  return Math.min(300, Number(shared?.slice('s-maxage='.length) ?? 0))
 }
 
 /** An address no kept page may answer: the gateway serves it itself. A pass
@@ -653,6 +673,7 @@ export let kept = async (
   personal = false,
   path = '',
   cache = true,
+  purgeUploads = false,
 ): Promise<Response> => {
   let upload = uploaded(path), read = publicRead(path)
   let tags = answer.headers.get(KEEP)
@@ -677,19 +698,25 @@ export let kept = async (
     BROWSER,
     cache && !read ? answer.headers.get('cache-control') ?? '' : UNKEPT,
   )
-  // Removed uploads stop serving after this keep, including during an outage.
+  // Withdrawals purge uploads by app. Revalidation bounds a missed purge.
   let lifetime = read
     ? PUBLIC_READ
     : upload
-    ? FRESH
+    ? purgeUploads && alone.app ? UPLOAD : FRESH
+    : alone.worker
+    ? `public, max-age=${alone.worker}, must-revalidate`
     : alone.app && answer.ok && fixed(path) && keptLong(headers.get(BROWSER))
     ? RELEASE_ASSET
-    : alone.app && !alone.stranger && !alone.outsider && answer.ok
+    : alone.app && !alone.outsider && answer.ok
     ? RELEASE_PAGE
     : KEPT
   headers.set('cache-control', cache ? lifetime : UNKEPT)
-  if (cache) headers.set(TAGS, tags)
-  else headers.delete(TAGS)
+  if (cache) {
+    headers.set(
+      TAGS,
+      upload && alone.app ? `${tags},${uploadTag(alone.app)}` : tags,
+    )
+  } else headers.delete(TAGS)
   return new Response(answer.body, { status: answer.status, headers })
 }
 

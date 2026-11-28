@@ -56,7 +56,7 @@ export let effects = (host: Host, options: Options): Handlers => {
       let { STORE } = at.env
       if (!STORE || !at.app || at.context) return
       try {
-        await withdrew({ STORE }, at.app)
+        await withdrew({ STORE, PURGER: at.env.PURGER }, at.app)
       } catch (error) {
         await attempt?.progressed()
         throw Object.assign(

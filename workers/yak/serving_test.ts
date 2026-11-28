@@ -76,6 +76,8 @@ import { r2RawObjects } from './lib/objects.ts'
 import { handler as gateway } from './kernel.ts'
 import { WAKE } from './door.ts'
 import { SITE_CHECKED } from './kept-page.ts'
+import { pageAt, SEEN } from '@yaks/platform/kept'
+import { fetch as siteFetch } from './site.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 
 let platform = (vars: Partial<Env> = {}, physical = false) => {
@@ -1522,6 +1524,69 @@ let hashed = async (text: string) =>
 let unwoven = (html: string) =>
   html.replace(/<script data-yak-at[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<meta[^>]*>\n?/g, '')
+
+test('Site keeps explicitly public worker pages and the files outside its routes', async () => {
+  await using scenario = platform()
+  let { env, dir } = scenario
+  let { app } = await seeded(env, 'public', dir)
+  let source = `ada/.releases/${app.eid}/${crypto.randomUUID()}`
+  await released(env, source, {
+    'index.html': '<head></head><body>Home</body>',
+    'data/list.json': '[1]',
+    'wrangler.jsonc': JSON.stringify({
+      assets: {
+        run_worker_first: ['/p/*', '/dynamic'],
+        cache_worker: ['/p/*'],
+      },
+    }),
+  })
+  await stamp(env, {
+    entities: [{ entity: { eid: app.eid }, app: { source } }],
+  })
+  let calls: string[] = []
+  env.DISPATCH = {
+    get: () => ({
+      fetch: (req: Request) => {
+        let url = new URL(req.url)
+        calls.push(url.pathname)
+        return Promise.resolve(
+          new Response(url.search, {
+            headers: {
+              'cache-control': 'public, max-age=0, s-maxage=240',
+              ...url.searchParams.has('vary') ? { vary: 'Cookie' } : {},
+            },
+          }),
+        )
+      },
+    }),
+  } as typeof env.DISPATCH
+  let held = (path: string, search = '') =>
+    siteFetch(
+      new Request(
+        pageAt('ada.yaks.app', '/cookbook' + path, null, undefined, search),
+      ),
+      env,
+    )
+  for (let [path, text] of [['/', 'Home'], ['/data/list.json', '[1]']]) {
+    let answer = await held(path)
+    assertEquals(answer.status, 200)
+    assertStringIncludes(await answer.text(), text)
+  }
+  let problem = await held('/p/1', '?q=a%26b')
+  assertEquals(
+    problem.headers.get('cache-control'),
+    'public, max-age=240, must-revalidate',
+  )
+  assertEquals(
+    problem.headers.get('x-yak-browser-cache'),
+    'public, max-age=0, s-maxage=240',
+  )
+  assertEquals(JSON.parse(problem.headers.get(SEEN)!).stranger, true)
+  assertEquals(await problem.text(), '?q=a%26b')
+  assertEquals((await held('/p/1', '?vary')).status, 204)
+  assertEquals((await held('/dynamic')).status, 204)
+  assertEquals(calls, ['/cookbook/p/1', '/cookbook/p/1'])
+})
 
 test('worker HTML carries its reporter without changing its page or headers', async () => {
   let csp = "default-src 'self'; script-src 'self'"

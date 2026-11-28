@@ -222,6 +222,7 @@ import {
   recordsUse,
   staticCaching,
   uploaded,
+  workerMaxAge,
 } from '@yaks/platform/kept'
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, refusal, serving } from './unseen.ts'
@@ -3622,8 +3623,14 @@ let served = async (
     return passed(true)
   }
   let assets = fixedBytes || data ? undefined : await declaredOf(env, app)
-  if (edge && !data && !keeps(app, path, assets)) return passed()
-  if (!edge && !fixedBytes && !keepable(app, undefined, assets)) {
+  let edgeWorker = edge && !person && !dir.stale && !app.fence &&
+    mode(app.access) == 'public' && !!app.version && !walls &&
+    fence.cacheWorker(assets, path)
+  if (edge && !data && !edgeWorker && !keeps(app, path, assets)) return passed()
+  if (
+    !edge && !fixedBytes && !assets?.cache_worker?.length &&
+    !keepable(app, undefined, assets)
+  ) {
     unkept(req, env, bare, c)
   }
   let calendarToken = /^\/calendar\/([a-zA-Z0-9_-]+)\.ics$/.exec(path)?.[1]
@@ -3920,7 +3927,7 @@ let served = async (
   // the worker's, while it runs. A page the worker asked for is filled with
   // the worker's answer, so it is read none.
   let copy = !itself && fence.page(path) ? copyFor(env, space, app) : null
-  let file = mayRead
+  let file = mayRead && !edgeWorker
     ? asset(
       req,
       env,
@@ -3956,6 +3963,11 @@ let served = async (
     ? null
     : await c.time('worker', () =>
       ran(env, space!, app!, req, who, browserClaims(routing, person, who)))
+  let workerAge = edgeWorker && own ? workerMaxAge(own) : 0
+  if (edgeWorker && !workerAge) {
+    await own?.body?.cancel()
+    return passed()
+  }
   // A write the worker made for a stranger on the sample gave them a store of
   // their own (above): their browser is told it holds one, and the page that
   // asked that its store moved, as the page's own write tells them.
@@ -4067,6 +4079,8 @@ let served = async (
         app,
         undefined,
         aloneOf(who) ?? undefined,
+        undefined,
+        workerAge || undefined,
       ),
     )
   }

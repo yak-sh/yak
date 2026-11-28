@@ -43,6 +43,15 @@ let cache = (draw: (req: Request) => Promise<Response>, now: () => number) => {
   }
   return {
     misses: () => misses,
+    evict: (tags: string[]) => {
+      for (let [key, value] of held) {
+        let tagged = new Headers(value.init.headers).get('cache-tag')?.split(
+          ',',
+        )
+        if (tags.some((tag) => tagged?.includes(tag))) held.delete(key)
+      }
+      return Promise.resolve()
+    },
     fetch: async (req: Request) => {
       // An incoming service request retains HTTP data, not Request.cache.
       req = new Request(req.url, { method: req.method, headers: req.headers })
@@ -141,9 +150,28 @@ test('public query and who reuse Site without sharing browser identity or query 
   await privateApp.body?.cancel()
 })
 
-let fixture = async (access = 'public', published = false) => {
+let fixture = async (access = 'public', published = false, purged = false) => {
   let time = clock(Date.now())
-  let { env, ring } = platform({ CLOCK: time })
+  let invalidated = 0
+  let remove: (tags: string[]) => Promise<void>
+  let { env, ring } = platform({
+    CLOCK: time,
+    ...purged
+      ? {
+        PURGER: {
+          idFromName: (name) => name,
+          get: () => ({
+            purge: (tags) => {
+              if (tags.some((tag) => tag.startsWith('uploads:'))) invalidated++
+              return remove(tags)
+            },
+          }),
+        },
+      }
+      : {},
+  })
+  let edge = cache((req) => site.fetch(req, env), time.now)
+  remove = edge.evict
   let { dir, space, app } = await seeded(env, access)
   let mark = async () => (await dir.app(space, app.slug))?.withdrawn
   await dir.apply({
@@ -186,7 +214,6 @@ let fixture = async (access = 'public', published = false) => {
     },
   } as Env['STORE']
   let inner = cache((req) => files.fetch(req, env), time.now)
-  let edge = cache((req) => site.fetch(req, env), time.now)
   env.FILES = inner
   let forwarded = 0
   let front = {
@@ -215,6 +242,7 @@ let fixture = async (access = 'public', published = false) => {
     // next alarm: until its app's mark moved (withdrawn.ts).
     drop: async () => {
       let was = await mark()
+      let purges = invalidated
       await graph.apply(
         file.bundles.filter((b) => !b.representation).map((b) => ({
           entity: b.entity,
@@ -222,7 +250,12 @@ let fixture = async (access = 'public', published = false) => {
         })),
         KERNEL,
       )
-      for (let n = 0; n < 100 && await mark() == was; n++) {
+      for (
+        let n = 0;
+        n < 100 &&
+        (await mark() == was || purged && invalidated == purges);
+        n++
+      ) {
         await time.advance(100)
         await ring()
       }
@@ -338,4 +371,18 @@ test('a published private app never exposes its uploads through Site', async () 
   assertEquals(privateBlob.forwarded(), 1)
   assertEquals(privateBlob.inner.misses(), 0)
   await answer.body?.cancel()
+})
+
+let purged = await fixture('public', false, true)
+test('withdrawing an upload evicts a still-fresh edge response', async () => {
+  let first = await purged.ask()
+  assertEquals(await first.text(), firstText)
+  await purged.time.advance(31_000)
+  let warm = await purged.ask()
+  assertEquals(await warm.text(), firstText)
+  assertEquals(purged.edge.misses(), 1)
+  await purged.drop()
+  let gone = await purged.ask()
+  assertEquals(gone.status, 404)
+  await gone.body?.cancel()
 })

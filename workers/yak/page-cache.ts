@@ -87,6 +87,7 @@ export let keep = (
   statuses?: number[],
   alone?: Alone,
   read?: PublicRead,
+  worker?: number,
 ) =>
   keeping(
     page,
@@ -95,7 +96,11 @@ export let keep = (
       app,
       seen: space
         ? app
-          ? { ...seen(space, app), ...read ? { read } : {} }
+          ? {
+            ...seen(space, app),
+            ...read ? { read } : {},
+            ...worker ? { worker } : {},
+          }
           : { space: space.slug }
         : {},
     },

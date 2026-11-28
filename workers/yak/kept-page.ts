@@ -154,6 +154,7 @@ export let asked = async (
   // Not a pass: the next stranger is answered from it.
   if (kept.at.stranger && session) {
     await kept.got.body?.cancel()
+    if (kept.at.worker) return null
     let own = pageAt(host, path, mount, session, search)
     kept = passes(site, [own]) ? null : await held(own, session)
     if (!kept?.at.outsider) {
@@ -181,8 +182,7 @@ export let asked = async (
   ) {
     headers.delete(name)
   }
-  // A kept forward is kept by its path alone, so the visitor's query, a
-  // shared link's `ref` or an ad's `utm_*`, goes on with them.
+  // A platform forward carries the visitor's query to its destination.
   let to = headers.get('location')
   if (to && search && !to.includes('?')) headers.set('location', to + search)
   let etag = headers.get('etag')

@@ -40,6 +40,7 @@ import {
   shareable,
   stranger,
   UNKEPT_AT,
+  uploaded,
 } from '@yaks/platform/kept'
 import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import {
@@ -433,9 +434,13 @@ let serving = async (
     : null
   let manage = manageRequest && managed(new URL(manageRequest.url).pathname)
   let read = publicRead(path)
-  let appLoad = host != apex(env) && !read &&
-    (documentPath(path) || fixed(path)) &&
-    shareable(req, path) && !spaceDoor(path)
+  let appAddress = host != apex(env) && !read && shareable(req, path) &&
+    !spaceDoor(path)
+  // An addressed upload miss has the same origin work through either door.
+  // Let Site finish its fill instead of racing it with a second read.
+  let appLoad = appAddress && !uploaded(path) &&
+    (documentPath(path) || fixed(path))
+  let appFile = appAddress && !appLoad && settled(req, at, env)
   let publicData = host != apex(env) && read == 'query' &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
@@ -475,10 +480,10 @@ let serving = async (
     'legacy' in manage && manage.legacy == 'connections'
   )
   let forwarded = req
-  if (appLoad || publicData || req.headers.has(SITE_CHECKED)) {
+  if (appLoad || appFile || publicData || req.headers.has(SITE_CHECKED)) {
     let headers = new Headers(req.headers)
     headers.delete(SITE_CHECKED)
-    if (appLoad || publicData) headers.set(SITE_CHECKED, '1')
+    if (appLoad || appFile || publicData) headers.set(SITE_CHECKED, '1')
     forwarded = new Request(req, { headers })
   }
   let query: Response | undefined

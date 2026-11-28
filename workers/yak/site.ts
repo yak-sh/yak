@@ -247,6 +247,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       personal(req.url),
       new URL(asked.url).pathname,
       !copied,
+      !!env.PURGER,
     )
   }
   let root = `/${encodeURIComponent(apex(env))}`
