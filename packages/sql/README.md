@@ -1045,9 +1045,9 @@ needs [@yaks/embedding](../embedding/README.md); edge-typed walks need
 filter read as a set (a count, an absence, a negation) and reverse child
 predicates reading entity metadata are unsupported. JSON-valued properties
 permit presence tests and whole-value projections, but not comparisons, ordering
-or aggregation. Some scalar comparisons also decline when SQLite cannot match
-their semantics, such as non-ASCII containment. [bind.ts](./bind.ts) states the
-restrictions.
+or aggregation. The `~=` predicate matches a literal substring of a text
+property with or without a substring index. Non-ASCII needles scan the matching
+component's values using Unicode lowercase.
 
 The package is pure TypeScript and uses `@yaks/query`, `@yaks/vocab` and
 `@yaks/id`. Execution requires a compatible driver and the expected layout;

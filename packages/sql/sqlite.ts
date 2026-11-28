@@ -25,6 +25,7 @@ import type { Prop, Scalar, Vocab } from '@yaks/vocab'
 import { binaryOperand, timeEdges, type Value } from '@yaks/query/core'
 import { bounded, type Frag, spelled } from './ast.ts'
 import { literal, nest, q, relationOf, tableOf } from './render.ts'
+import { unicode } from './unicode.ts'
 
 // The type a value is coerced to before comparison — the vocabulary's property
 // category flattened to the one name the lowerings switch on.
@@ -431,24 +432,29 @@ let ne = (
     { sql: `(coalesce(${inner.sql}, 0) = 0)`, params: inner.params }
 }
 
-// ~= is String(v).toLowerCase().includes(needle), and coalesce reads a
-// missing column as ''. A non-ASCII search string declines — SQLite folds
-// only ASCII case while JavaScript's is Unicode, so the two case foldings are
-// not the same, and an almost-right answer is refused. LIKE folds ASCII case
-// as it reads the text in place: lower() copied every text first, 7.8 s over
+// ~= is a literal substring test. Use Unicode lowering for a non-ASCII
+// needle because SQLite's built-in case conversions cover ASCII. LIKE folds
+// ASCII case as it reads the text in place: lower() copied every text first, 7.8 s over
 // the box's 2.2 GB of contents where LIKE takes 2.8. Its wildcards in the
 // needle are escaped, and a needle past LIKE's longest pattern (50,000 bytes)
 // is found with instr() over the lowered text.
-let ascii = (s: string) => [...s].every((ch) => ch.charCodeAt(0) < 128)
 let LIKE_MAX = 50_000
 let contains = (c: string, value: string): Frag | null => {
-  if (!ascii(value)) return null
   if (value == '') return { sql: `${c} is not null`, params: [] }
   let text = `coalesce(${asText(c)}, '')`
-  let pattern = `%${value.replace(/[\\%_]/g, '\\$&')}%`
-  return pattern.length < LIKE_MAX
-    ? { sql: `${text} like ? escape '\\'`, params: [pattern] }
-    : { sql: `instr(lower(${text}), lower(?)) > 0`, params: [value] }
+  let needle = value
+  let folded: Frag = { sql: text, params: [] }
+  if (/\P{ASCII}/u.test(value)) {
+    needle = value.toLowerCase()
+    folded = unicode(text, needle)
+  }
+  let { sql, params } = folded
+  let pattern = `%${needle.replace(/[\\%_]/g, '\\$&')}%`
+  return pattern.length < LIKE_MAX / 4 ||
+      pattern.length < LIKE_MAX &&
+        new TextEncoder().encode(pattern).length < LIKE_MAX
+    ? { sql: `${sql} like ? escape '\\'`, params: [...params, pattern] }
+    : { sql: `instr(lower(${sql}), lower(?)) > 0`, params: [...params, needle] }
 }
 
 // ---- time phrases (@yaks/query resolves the edges; this lowers them) ----

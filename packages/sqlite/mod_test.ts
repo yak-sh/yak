@@ -215,6 +215,31 @@ test('install() is idempotent', () => {
   assertEquals((s.read('.doc.title~=hi') as Bundle[])[0].entity.eid, 'x')
 })
 
+let substring = storage(mem(), shop)
+substring.install()
+substring.tx((tx) =>
+  tx.patch([
+    { entity: { eid: 'surname' }, doc: { title: 'Bror KÄLLBERG 50%_off' } },
+    { entity: { eid: 'dotted' }, doc: { title: 'İzmir and ΟΣ' } },
+    { entity: { eid: 'continuing' }, doc: { title: 'ΟΣΑ' } },
+    { entity: { eid: 'decoy' }, doc: { title: 'Kallberg 500Xoff' } },
+    { entity: { eid: 'unset' }, product: { price: 1 } },
+  ])
+)
+
+test('substring filters on unindexed text accept Unicode and literal punctuation', () => {
+  let ids = (needle: string) =>
+    (substring.read(`.doc.title~=${needle}`) as Bundle[])
+      .map((r) => r.entity.eid)
+  assertEquals(ids('ällb'), ['surname'])
+  assertEquals(ids('50%_off'), ['surname'])
+  assertEquals(ids('̇zmir'), ['dotted'])
+  assertEquals(ids('ος'), ['dotted'])
+  assertEquals(ids('οσ'), ['continuing'])
+  assertEquals(ids('Ö'), [])
+  assertEquals(ids('""'), ['surname', 'dotted', 'continuing', 'decoy'])
+})
+
 test('an OR filtered by one or several entity ids keeps their matches', () => {
   let s = storage(mem(), shop)
   s.install()

@@ -257,3 +257,19 @@ test('a file not holding the index yet reads every value', () => {
     ['n1'],
   )
 })
+
+test('an indexed property still finds Unicode matches the tokenizer can miss', () => {
+  let db = driver(new Database(':memory:'))
+  let store = storage(db, vocab)
+  store.install()
+  store.raise()
+  db.query(insert('entity', { id: 1, eid: 'n1' }))
+  db.query(insert('note', { entity: 1, text: 'İzmir' }))
+  adopt(db, fields)
+  equal(
+    db.query(compile(parse('.note.text~=i̇zmir'), vocab, {
+      extend: [search(fields, db)],
+    })).map((r) => r.eid),
+    ['n1'],
+  )
+})

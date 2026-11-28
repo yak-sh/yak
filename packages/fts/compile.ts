@@ -327,6 +327,9 @@ export let search = (
     // its trigrams are those characters'. A file without the tail index
     // (an older writer's) holds the marker, and every longer text with it.
     contains: (comp, prop, needle) => {
+      // SQLite's trigram tokenizer and Unicode lowercasing can disagree.
+      // Only use its candidates for the ASCII LIKE path.
+      if (/\P{ASCII}/u.test(needle)) return null
       let ix = indexes(fields, db?.stored?.v).find((ix) =>
         ix.trigram && ix.comp == comp && ix.props.includes(prop)
       )
