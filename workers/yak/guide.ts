@@ -190,6 +190,10 @@ until they accept it with the one click in that letter, signed in with that
 address; then they land on the page it names.
 
 Keep app data in the app's own store so it is shared across people and devices.
+Use app_files and sandbox_ship for code and interface assets. Put photos,
+PDFs, archives and other source data in uploads at ./api/blob and keep
+structured records as app rows. When a row needs an original, save its blob
+eid. See guide with page files for uploads.
 For each page that uses the store, call guide with page store and follow
 "Live data and collaboration" (${
     url(env, '/docs/store.md#live-data-and-collaboration')
@@ -349,9 +353,9 @@ an agent runs commands and keeps files while it works, for a script over an
 attachment, a CSV, an API call, or what genuinely must be compiled — Rust to
 WebAssembly for a chess engine, an image codec, a solver. sandbox_write puts a
 file in, sandbox_shell runs a command, sandbox_read reads a file out, and
-sandbox_ship copies files — pkg/*.wasm, pkg/*.js, or a whole dist folder with its
-subfolders — into the app, where they are served beside index.html. Its files
-are temporary; only what you ship survives. Every second the container is
+sandbox_ship stages code and interface assets — pkg/*.wasm, pkg/*.js, or a
+built dist folder — in the app's draft. It streams files over 32 MiB to
+the app's uploads and returns their /api/blob URLs. Every second the container is
 awake is charged to the space, so plan the commands, run them once, and ship.
 It has pinned Rust, Python, Go and Zig toolchains — zig cc is its C and C++
 compiler — plus wasm-bindgen and wasm-opt. Python includes pypdf, pdfplumber,

@@ -341,8 +341,10 @@ draft files. See
 The **sandbox** is a private Linux container in each space for native tools,
 Python libraries, package installs, WebAssembly compilers and builds such as
 Vite or Astro. `sandbox_write` puts a file in, `sandbox_shell` runs a command,
-`sandbox_read` reads a file out, and `sandbox_ship` copies files into an app.
-Its files are temporary: only what `sandbox_ship` copied into an app is kept.
+`sandbox_read` reads a file out, and `sandbox_ship` stages code and interface
+assets in an app's draft. Keep photos, PDFs, archives and other source data in
+uploads at `./api/blob`, and keep structured records as app rows. Files over 32
+MiB that `sandbox_ship` copies go directly to uploads.
 
 Python includes pypdf and pdfplumber for PDFs, python-docx for Word, openpyxl
 for Excel, python-pptx for PowerPoint, pandas for CSV and tabular data, and

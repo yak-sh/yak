@@ -38,29 +38,26 @@ type Env = Host & {
   BLOBS: Parameters<typeof recovery>[2] & Parameters<typeof snapshot>[0]
 }
 
-let streamed = async function* (stream: Promise<ReadableStream<Uint8Array>>) {
-  for await (let chunk of sdk.streamFile(await stream)) {
-    yield typeof chunk == 'string' ? new TextEncoder().encode(chunk) : chunk
-  }
-}
-
 export class Workbench extends sdk.Sandbox<Env> {
   override interceptHttps = true
   override sleepAfter = SLEEP
   private files = recovery(
-    filesystem({
-      live: () => this.ctx.container?.running === true,
-      start: () =>
-        admitted(() =>
-          super.startAndWaitForPorts({
-            cancellationOptions: {
-              instanceGetTimeoutMS: 30_000,
-              portReadyTimeoutMS: 120_000,
-            },
-          })
-        ),
-      exec: (command) => super.exec(command, { timeout: TIMEOUT }),
-    }, () => streamed(super.readFileStream(ARCHIVE_PATH))),
+    filesystem(
+      {
+        live: () => this.ctx.container?.running === true,
+        start: () =>
+          admitted(() =>
+            super.startAndWaitForPorts({
+              cancellationOptions: {
+                instanceGetTimeoutMS: 30_000,
+                portReadyTimeoutMS: 120_000,
+              },
+            })
+          ),
+        exec: (command) => super.exec(command, { timeout: TIMEOUT }),
+      },
+      () => this.archive(),
+    ),
     this.ctx.storage,
     this.env.BLOBS,
     String(this.ctx.id),
@@ -105,6 +102,26 @@ export class Workbench extends sdk.Sandbox<Env> {
   }
   prepare() {
     return this.use(() => Promise.resolve())
+  }
+  private raw(path: string) {
+    return super.readFile(path, { encoding: 'none' })
+  }
+  private async *archive() {
+    yield* (await this.raw(ARCHIVE_PATH)).content
+  }
+  readBytes(path: string) {
+    let { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+    let opened = Promise.withResolvers<{
+      stream: ReadableStream<Uint8Array>
+      size: number
+    }>()
+    // Keep the workspace active until the caller reads or cancels the stream.
+    this.use(async () => {
+      let { content, size } = await this.raw(path)
+      opened.resolve({ stream: readable, size })
+      await content.pipeTo(writable)
+    }).catch(opened.reject)
+    return opened.promise
   }
   override containerFetch(
     ...args: Parameters<sdk.Sandbox<Env>['containerFetch']>

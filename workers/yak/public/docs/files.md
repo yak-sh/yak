@@ -39,6 +39,12 @@ a `content`, or a list of them as `files: [{path, content}, …]`. The files sta
 in a private draft until `app_deploy` releases them. A refused deploy leaves the
 previous files, vocabulary and worker serving together.
 
+Use app files for code, configuration and interface assets such as icons. Keep
+photos, PDFs, archives and other source data in uploads at
+[`./api/blob`](#http-endpoints-for-uploads-apiblob), including files the builder
+brings in. Store structured records as app rows. When a record needs an original
+file, save its blob eid in the row.
+
 ### Drafts
 
 - Every write returns its draft id. Use `draft: '<id>'` to choose among several

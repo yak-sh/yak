@@ -224,7 +224,10 @@ app_files:
           doing: 'Restoring %{path}…'
           done: 'Restored %{path}'
   description: >-
-    Write, read and change an app's files. JS and TS scripts can access the
+    Write, read and change an app's code, configuration and interface assets.
+    Keep photos, PDFs, archives and other source data in uploads at ./api/blob.
+    Store structured records as app rows and refer to uploads by blob eid.
+    JS and TS scripts can access the
     same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
     the app slug shown by app_list. Set op for every operation except write,
     which can be inferred from its file data: a read needs op: read. To see what an app holds, call
@@ -429,8 +432,10 @@ sandbox_ship:
     doing: 'Copying sandbox files into %{app}…'
     done: 'Copied sandbox files into %{app}'
   description: >-
-    Copy files from the sandbox into the app's draft, as if app_files had
-    written them: a built site, a compiled .wasm, a file a script produced.
+    Copy code and interface assets from the sandbox into the app's draft,
+    such as a built site or a compiled .wasm. Keep photos, PDFs, archives and
+    other source data in uploads at ./api/blob. Store structured records as
+    app rows and refer to uploads by blob eid.
     Pass a draft id from app_files to choose where the files land. With
     draft omitted, this takes the latest draft of this conversation, then
     the newest draft you opened. The answer names the draft to preview and
@@ -441,10 +446,12 @@ sandbox_ship:
     or glob match lands under its own name, below the deepest folder its
     matches share: pkg/*.wasm lands beside index.html, and dist/* lands as
     dist does. into names a folder of the app to land them under instead of
-    its root, and replace: true makes that folder hold exactly what this
-    call copies, deleting each file an earlier copy left there (kept in its
+    its root, and replace: true makes that draft folder hold exactly what this
+    call stages there, deleting each earlier draft file (kept in its
     history). Two different files landing on one path are refused. The app
-    keeps the files independently of the sandbox. This call does
+    keeps the files independently of the sandbox. Files over 32 MiB are
+    streamed into the app's blob storage and returned with their /api/blob
+    URLs. Those uploads are available without app_deploy. This call does
     not itself destroy the sandbox. Binary files are copied as bytes, so a
     .wasm arrives intact. Waking the sandbox is metered by the second, as
     with sandbox_shell. To undo: these are written through app_files, so

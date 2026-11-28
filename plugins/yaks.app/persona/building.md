@@ -32,6 +32,11 @@ For pages that use the store, open `guide` with page `store` and follow "Live
 data and collaboration". For a new app, call `guide` with page `sharing` and
 follow "Building an installable app".
 
+Use `app_files` and `sandbox_ship` for code and interface assets. Put photos,
+PDFs, archives and other source data in uploads at `./api/blob` and keep
+structured records as app rows. Save the blob eid in any row that needs the
+original. Read `guide` with page `files` for the upload endpoints.
+
 For a game, read `guide` with page `games`, design the whole game as its first
 section says, and build it from the game components that page names, imported
 from their packages and never copied: the lit 3D scene and following camera for

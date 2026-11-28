@@ -24,6 +24,7 @@ minify = true
 
 [vars]
 APEX = "yaks.app"
+SANDBOX_TRANSPORT = "rpc"
 
 # Immutable workbench filesystem snapshots, retained until a person purges them.
 # The bucket's `workbench-abandoned-uploads` rule aborts a snapshot upload left
@@ -86,6 +87,7 @@ preview_urls = false
 
 [env.staging.vars]
 APEX = "yaks.fyi"
+SANDBOX_TRANSPORT = "rpc"
 
 [[env.staging.r2_buckets]]
 binding = "BLOBS"

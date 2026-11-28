@@ -17,6 +17,7 @@
 // here reads the deploy's own config instead (sandbox/wrangler.toml).
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
+import { fromChunks } from '@yaks/blob'
 import {
   assert,
   assertEquals,
@@ -61,6 +62,7 @@ import {
 } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { CallError } from '@yaks/tools/errors'
+import { connector, fresh, seed } from './probe.ts'
 
 let SECRET = 'a probe secret'
 // A wasm module's first eight bytes, as escapes — the point of the ship path
@@ -285,6 +287,55 @@ test('the machine tools write, run and read, and a ship copies out', async () =>
 
   // Every one of those touched the same container, under the space's own id.
   assertEquals([...box.alive], [named(space.eid, ADA)])
+})
+
+let mixedBox = sandboxes((cmd) =>
+  cmd.startsWith('find ')
+    ? { stdout: '0\t./dist\tindex.html\n0\t./dist\trecords.bin\n' }
+    : {}
+)
+let mixedKernel = await fresh({ WORKBENCH: mixedBox.WORKBENCH })
+let mixedOwner = await seed(mixedKernel, [{ slug: 'shipping', apps: ['site'] }])
+let mixedAgent = connector(mixedKernel, mixedOwner.cookie)
+
+test('a mixed sandbox ship serves large files as blobs and stages draft files', async () => {
+  let chunk = new Uint8Array(1024 * 1024).fill(0xff)
+  let tail = new Uint8Array([0xef, 0xbb, 0xbf, 0x00, 0xff])
+  let size = 32 * chunk.length + tail.length
+  mixedBox.files.set('/workspace/dist/index.html', '<h1>Records</h1>')
+  mixedBox.streams.set('/workspace/dist/records.bin', () => ({
+    size,
+    stream: fromChunks((async function* () {
+      for (let i = 0; i < 32; i++) yield chunk
+      yield tail
+    })()),
+  }))
+  let target = { space: 'shipping', app: 'site' }
+  let result = await mixedAgent.answer('sandbox_ship', {
+    ...target,
+    paths: ['dist'],
+    into: 'build',
+  })
+  let { draft, blobs: [blob] } = result.value as {
+    draft: string
+    blobs: { path: string; url: string; bytes: number }[]
+  }
+  assert(draft)
+  assertEquals([blob.path, blob.bytes], ['build/records.bin', size])
+  assertStringIncludes(result.text, blob.url)
+  let at = new URL(blob.url)
+  let found = await mixedKernel.at(at.host, at.pathname, {
+    headers: { range: 'bytes=-5', cookie: mixedOwner.cookie },
+  })
+  assertEquals(found.status, 206)
+  assertEquals(await found.bytes(), tail)
+  let draftFiles = await mixedAgent.answer('app_files', {
+    ...target,
+    op: 'list',
+    draft,
+  })
+  assertStringIncludes(draftFiles.text, 'build/index.html')
+  assert(!draftFiles.text.includes('records.bin'))
 })
 
 test('sandbox_exec, as the directory listed it, runs its cmd and answers as sandbox_shell does', async () => {

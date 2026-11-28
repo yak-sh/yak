@@ -24,6 +24,10 @@ export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
   // The environment each command was handed (sandbox.ts `signed`), in order.
   let env: Record<string, string>[] = []
   let files = new Map<string, string>()
+  let streams = new Map<
+    string,
+    () => { stream: ReadableStream<Uint8Array>; size: number }
+  >()
   let alive = new Set<string>()
   let retained = new Map<string, Map<string, string>>()
   let states = new Map<
@@ -146,6 +150,19 @@ export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
           : held,
       })
     },
+    readBytes: (path: string) => {
+      alive.add(name)
+      files = state(name).files
+      let open = streams.get(path)
+      if (open) return Promise.resolve(open())
+      let held = files.get(path)
+      if (held == null) return Promise.reject(new Error(`no file ${path}`))
+      let bytes = new TextEncoder().encode(held)
+      return Promise.resolve({
+        stream: new Blob([bytes]).stream(),
+        size: bytes.length,
+      })
+    },
     destroy: () => {
       retained.set(name, new Map(state(name).files))
       alive.delete(name)
@@ -157,6 +174,7 @@ export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
   return {
     ran,
     env,
+    streams,
     get files() {
       return files
     },

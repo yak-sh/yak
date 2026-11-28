@@ -74,7 +74,9 @@ import {
   type Put,
   stored as streamedTo,
 } from '@yaks/blob'
+import { Untaken } from '@yaks/blob/upload'
 import { blobPrefix, shaOf } from './blob-key.ts'
+import { belowFloor, uploaded } from './uploads.ts'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import {
   assetsIn,
@@ -209,7 +211,7 @@ import {
   retryEffects,
   said as writesSaid,
 } from './write-log.ts'
-import { KERNEL } from './meta.ts'
+import { KERNEL, metaOf } from './meta.ts'
 import { inspect as inspectStore } from './store-inspect.ts'
 // Only functions, and only ever called: tools.ts and standing.ts are a
 // cycle through declared.ts, so nothing from there may be read while this
@@ -3262,7 +3264,11 @@ export let fannedAt = async (
  * records it, bytes let go, once the last put is done, and `wrotePinned`
  * records them. A put that failed fails whichever of the two comes next.
  */
-export let pinning = (blobs: Objects, held: number) => {
+export let pinning = (
+  blobs: Objects,
+  held: number,
+  reuse = false,
+) => {
   let sent: Change[] = []
   let flying = new Set<Promise<void>>()
   let waiting = 0
@@ -3273,19 +3279,26 @@ export let pinning = (blobs: Objects, held: number) => {
   return {
     pin: async (file: { path: string; bytes: Put }) => {
       fail()
-      let bytes = await heldUpTo(file.bytes, PIECE)
+      let bytes = reuse && file.bytes instanceof Uint8Array
+        ? file.bytes
+        : await heldUpTo(file.bytes, PIECE)
       if (!(bytes instanceof Uint8Array)) {
         await Promise.all(flying)
         let { sha, size } = await streamedTo(prefixed(blobs, SHA), bytes)
-        sent.push({ path: file.path.replace(/^\/+/, ''), sha, size })
-        return fail()
+        let f = { path: file.path.replace(/^\/+/, ''), sha, size }
+        sent.push(f)
+        fail()
+        return f
       }
       await pictured([{ path: file.path, bytes }])
       let [{ path, sha, size }] = await hashed([{ path: file.path, bytes }])
       let f = { path, sha, size }
       sent.push(f)
       waiting += f.size
-      let put: Promise<void> = blobs.put(addressed(f.sha), bytes)
+      let key = addressed(f.sha)
+      let put: Promise<void> = (async () => {
+        if (!reuse || !await blobs.has(key)) await blobs.put(key, bytes)
+      })()
         .catch((error) => void (failed ??= { error }))
         .finally(() => {
           waiting -= f.size
@@ -3294,12 +3307,45 @@ export let pinning = (blobs: Objects, held: number) => {
       flying.add(put)
       while (waiting > held) await Promise.race(flying)
       fail()
+      return f
     },
     pinned: async () => {
       await Promise.all(flying)
       fail()
       return sent
     },
+  }
+}
+
+// Above the former SDK whole-file ceiling, ship puts data in the app's store.
+let SHIP_DRAFT_LIMIT = 32 * 1024 * 1024
+
+let shipBlob = async (
+  ctx: Ctx,
+  { space, app, who, store }: Awaited<ReturnType<typeof inApp>>,
+) => {
+  let denied = await belowFloor(ctx.env, space, app, who)
+  if (denied) throw refuse('access', denied.message)
+  let graph = metaOf(store, await byCaller(ctx, who))
+  return async (bytes: Put, path: string) => {
+    try {
+      let file = await uploaded(ctx.env, space, app, graph, bytes, {
+        mime: mimeOf(path),
+        name: path.split('/').at(-1)!,
+      })
+      return {
+        url: `${url(space, app, ctx.env)}api/blob/${file.path}`,
+        eid: file.sha,
+        bytes: file.bytes,
+      }
+    } catch (e) {
+      if (e instanceof Untaken) throw refuse(e.code, `${path}: ${e.message}`)
+      let status = (e as { status?: number })?.status
+      if (status && status < 500 && !(e instanceof CallError)) {
+        throw rejected(status, (e as Error).message)
+      }
+      throw e
+    }
   }
 }
 
@@ -5307,7 +5353,8 @@ let OURS: Row[] = [
       required: ['app', 'paths'],
     },
     run: async (ctx, args) => {
-      let { space, app, who } = await inApp(ctx, args, true)
+      let destination = await inApp(ctx, args, true)
+      let { space, app, who } = destination
       let asked = list(args.paths, 'paths').map(sandboxPath)
       if (!asked.length) {
         throw refuse('arguments', 'paths: at least one file to copy in')
@@ -5329,31 +5376,76 @@ let OURS: Row[] = [
         who,
         named,
       )
-      let files = await bench(ctx, space, async ({ provider, ref }) => {
-        ctx.doing?.('the sandbox is exporting files')
-        // One listing expands every glob and walks every folder at once, so
-        // a whole build costs one command rather than one per path.
-        let found = await provider.exec(ref, listing(asked))
-        let landings = landed(asked, found.stdout, into)
-        if (!landings.length) {
-          throw refuse(
-            'missing',
-            `nothing in the sandbox matches ${asked.join(', ')} — ` +
-              'sandbox_shell `ls` to see what the commands left',
-          )
-        }
-        // A file two paths both named is read once and lands at each.
-        let to = groupBy(landings, (l) => l.from)
-        let files = []
-        for await (let file of provider.export(ref, [...to.keys()])) {
-          for (let l of to.get(file.path) ?? []) {
-            files.push({ path: l.to, bytes: file.bytes })
+      let { files, blobs } = await bench(
+        ctx,
+        space,
+        async ({ provider, ref }) => {
+          ctx.doing?.('the sandbox is exporting files')
+          // One listing expands every glob and walks every folder at once, so
+          // a whole build costs one command rather than one per path.
+          let found = await provider.exec(ref, listing(asked))
+          let landings = landed(asked, found.stdout, into)
+          if (!landings.length) {
+            throw refuse(
+              'missing',
+              `nothing in the sandbox matches ${asked.join(', ')} — ` +
+                'sandbox_shell `ls` to see what the commands left',
+            )
           }
+          let pins = pinning(r2RawObjects(ctx.env.BLOBS), PIECE, true)
+          let files: Change[] = []
+          let blobs = []
+          let upload: ReturnType<typeof shipBlob> | undefined
+          // A file two paths both named is read once and lands at each.
+          for (let [from, to] of groupBy(landings, (l) => l.from)) {
+            let bytes = await provider.open(ref, from)
+            let path = to[0].to
+            try {
+              if (bytes.size > SHIP_DRAFT_LIMIT) {
+                let put = await (upload ??= shipBlob(ctx, destination))
+                let blob = await put(bytes, path)
+                blobs.push(...to.map(({ to: path }) => ({ path, ...blob })))
+              } else {
+                let held = await heldUpTo(bytes, SHIP_DRAFT_LIMIT)
+                if (!(held instanceof Uint8Array)) {
+                  await held.stream.cancel()
+                  throw new Error(`sandbox file grew during export: ${from}`)
+                }
+                if (held.byteLength != bytes.size) {
+                  throw new Error(
+                    `sandbox file changed length during export: ${from}`,
+                  )
+                }
+                let pinned = await pins.pin({ path, bytes: held })
+                files.push(...to.map(({ to: path }) => ({ ...pinned, path })))
+              }
+            } finally {
+              if (!bytes.stream.locked) {
+                await bytes.stream.cancel().catch(
+                  () => {},
+                )
+              }
+            }
+          }
+          await pins.pinned()
+          return { files, blobs }
+        },
+      )
+      let kept = blobs.map(({ path, bytes, url }) =>
+        `${path} (${size(bytes)}) → ${url}`
+      )
+      let stored = kept.length
+        ? `Stored in the app's blob storage (over 32 MiB): ${kept.join(', ')}.`
+        : ''
+      if (!files.length && !replace) {
+        return {
+          text: stored,
+          value: { draft: target?.eid ?? null, blobs },
+          space,
         }
-        return files
-      })
+      }
       ctx.doing?.('the files are being staged in the app draft')
-      let { paths, already, draft, drafts, gone } = await wroteAt(
+      let { paths, already, draft, drafts, gone } = await wrotePinned(
         ctx.env,
         space,
         app,
@@ -5380,8 +5472,9 @@ let OURS: Row[] = [
                 gone.join(', ')
               }`
               : ''
-          }; staged for app_deploy` + landedIn(app, who, draft, drafts),
-        value: { draft },
+          }; staged for app_deploy` + landedIn(app, who, draft, drafts) +
+          (stored ? `\n${stored}` : ''),
+        value: { draft, ...blobs.length ? { blobs } : {} },
         space,
       }
     },

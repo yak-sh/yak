@@ -43,9 +43,12 @@ export type Box = {
     path: string,
     opts?: { encoding?: string },
   ): Promise<{ content: string }>
+  readBytes(path: string): Promise<Bytes>
   destroy(): Promise<unknown>
   setSleepAfter?(after: string): unknown
 }
+
+type Bytes = { stream: ReadableStream<Uint8Array>; size: number }
 
 /** The sandboxes binding: a Durable Object namespace handing out one by name. */
 export type Sandboxes = {
@@ -256,9 +259,17 @@ export type CloudflareOptions = {
 /** Cloudflare's synchronous exec is also used to expand artifact globs. */
 export type CloudflareProvider = SandboxProvider & {
   exec(ref: SandboxRef, command: string): ReturnType<Box['exec']>
+  open(ref: SandboxRef, path: string): Promise<Bytes>
   /** writes one file's bytes, as `export` reads them: an absolute path is
    * kept, a relative one is under {@link CWD}, and its directory is made */
   put(ref: SandboxRef, file: SandboxFile): Promise<void>
+}
+
+let exported = (path: string) => {
+  if (!path || path.split('/').includes('..')) {
+    throw new Error(`cloudflare: invalid export path: ${path}`)
+  }
+  return path.startsWith('/') ? path : `${CWD}/${path}`
 }
 
 let base64 = (bytes: Uint8Array): string => {
@@ -357,6 +368,7 @@ export let cloudflareProvider = (
       writeFile: (path, content, opts) =>
         call((box) => box.writeFile(path, content, opts)),
       readFile: (path, opts) => call((box) => box.readFile(path, opts)),
+      readBytes: (path) => call((box) => box.readBytes(path)),
       destroy: () => call((box) => box.destroy()),
       setSleepAfter: (after) => call((box) => box.setSleepAfter?.(after)),
     }
@@ -468,6 +480,7 @@ export let cloudflareProvider = (
       })
     },
     exec: (ref, command) => boxOf(ref).exec(command, { cwd: CWD }),
+    open: (ref, path) => boxOf(ref).readBytes(exported(path)),
     put: async (ref, { path, bytes }) => {
       let box = boxOf(ref)
       let at = path.startsWith('/') ? path : `${CWD}/${path}`
@@ -480,11 +493,8 @@ export let cloudflareProvider = (
       // paths resolve from the deployed image's workspace.
       let box = boxOf(ref)
       for (let path of paths) {
-        if (!path || path.split('/').includes('..')) {
-          throw new Error(`cloudflare: invalid export path: ${path}`)
-        }
         let { content } = await box.readFile(
-          path.startsWith('/') ? path : `${CWD}/${path}`,
+          exported(path),
           { encoding: 'base64' },
         )
         yield {
