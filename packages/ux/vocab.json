@@ -254,6 +254,10 @@
         "active": {
           "$id": "urn:uuid:10603844-00a5-4d55-824e-5540fa5eb4d2",
           "type": "integer"
+        },
+        "naming": {
+          "$id": "urn:uuid:6c4a03b4-8eb4-4f49-8dd8-a348db964757",
+          "type": "boolean"
         }
       }
     },
@@ -272,6 +276,10 @@
         "face": {
           "$id": "urn:uuid:baf26711-c550-4200-87d6-5ef6f86f4edb",
           "type": "string"
+        },
+        "group": {
+          "$id": "urn:uuid:94fd7ce0-be93-4fcb-a915-ff0622d4d632",
+          "type": "boolean"
         }
       }
     }

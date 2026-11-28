@@ -16,6 +16,8 @@ import {
 import { bindUploads } from '@yaks/ux/upload'
 import { uxDoc } from '@yaks/ux/vocab'
 import {
+  faceNameRecipe,
+  faceNameStep,
   photoGroup,
   photoRecipe,
   photoScanStep,
@@ -42,7 +44,7 @@ let raster = (entry: UploadInput) => {
     /\.(jpe?g|png|webp|gif|tiff?|avif|hei[cf])$/i.test(file.name)
 }
 
-type Picked = { photo: string; face: string }
+type Picked = { photo: string; face: string; group?: boolean }
 let stateId = derivedEid('page|face-import')
 
 /** The live review queue produced by the photo workflow. */
@@ -53,6 +55,44 @@ let Review = (
     opts.store,
     '.face .portrait !identified .limit=100',
   ) as Face[]
+  let unnamed = useRows(opts.store, '.face_group !face_merged .limit=100')
+  let samples = unnamed.flatMap((row) => {
+    let face = (row.face_group as { sample?: string }).sample
+    return face ? [face] : []
+  })
+  let members = useRows(
+    opts.store,
+    line`.entity.eid=${samples.length ? samples : [stateId]} .face ?portrait`,
+  ) as Face[]
+  let select = (row: Face, group = false) =>
+    void front.mutate([{
+      entity: { eid: stateId },
+      FaceImport: { photo: row.face.photo, face: row.entity.eid, group },
+    }])
+  let tile = (row: Face, label: string, action: string, group = false) =>
+    h(
+      Rows.Item,
+      { key: row.entity.eid },
+      h(
+        Rows.Main,
+        null,
+        row.portrait && h('img', {
+          width: 48,
+          height: 48,
+          alt: '',
+          src: new URL('blob/' + row.portrait.artifact, opts.api).href,
+        }),
+      ),
+      h(
+        Rows.Actions,
+        null,
+        h(Button, {
+          type: 'button',
+          'aria-label': label,
+          onClick: () => select(row, group),
+        }, action),
+      ),
+    )
   let [state] = useRows(front, '.FaceImport')
   let chosen = state?.FaceImport as Picked | undefined
   return h(
@@ -63,37 +103,22 @@ let Review = (
       ? h(
         Rows,
         {},
-        ...faces.map((row, i) =>
-          h(
-            Rows.Item,
-            { key: row.entity.eid },
-            h(
-              Rows.Main,
-              null,
-              row.portrait && h('img', {
-                width: 48,
-                height: 48,
-                alt: '',
-                src: new URL('blob/' + row.portrait.artifact, opts.api).href,
-              }),
-            ),
-            h(
-              Rows.Actions,
-              null,
-              h(Button, {
-                type: 'button',
-                'aria-label': `Review face ${i + 1}`,
-                onClick: () =>
-                  void front.mutate([{
-                    entity: { eid: stateId },
-                    FaceImport: { photo: row.face.photo, face: row.entity.eid },
-                  }]),
-              }, 'Review'),
-            ),
-          )
-        ),
+        ...faces.map((row, i) => tile(row, `Review face ${i + 1}`, 'Review')),
       )
       : h('p', null, 'No faces waiting for review.'),
+    !!members.length &&
+      h(
+        'section',
+        { 'aria-label': 'Unnamed people' },
+        h('h2', null, 'Unnamed people'),
+        h(
+          Rows,
+          {},
+          ...members.map((row, i) =>
+            tile(row, `Review unnamed person ${i + 1}`, 'Review group', true)
+          ),
+        ),
+      ),
     chosen && h(FaceTagger, {
       ...opts,
       front,
@@ -102,7 +127,8 @@ let Review = (
         url: new URL('blob/' + chosen.photo, opts.api).href,
       },
       firstFace: chosen.face,
-      untagged: true,
+      untagged: !chosen.group,
+      suggestNames: true,
     }),
   )
 }
@@ -114,10 +140,19 @@ export let bindFaceImport = async (
 ): Promise<() => void> => {
   let { store, authorized = false } = opts
   let installed = await store.query(
-    line`.entity.eid=${[photoWorkflow, photoScanStep]} (.workflow|.step)`,
+    line`.entity.eid=${[
+      photoWorkflow,
+      photoScanStep,
+      faceNameStep,
+    ]} (.workflow|.step)`,
   )
   if (!installed.some((row) => row.entity.eid == photoScanStep)) {
-    await store.apply(photoRecipe(installed.length > 0))
+    await store.apply(
+      photoRecipe(installed.some((row) => row.entity.eid == photoWorkflow)),
+    )
+  }
+  if (!installed.some((row) => row.entity.eid == faceNameStep)) {
+    await store.apply(faceNameRecipe())
   }
   // Resume both groups. Only the active mode takes new files.
   let [own] = await Promise.all([

@@ -20,6 +20,8 @@ import {
   type Photos,
 } from './protocol.ts'
 import { portraits } from './portraits.ts'
+import { recordName, startName } from './names.ts'
+import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
 import weights from './yunet.json' with { type: 'json' }
 
 /** The app host lends its scoped blob store, reader and paid inference. */
@@ -279,26 +281,32 @@ let sign = async (
     throw new CallError('person', 'Sign in to confirm or remove a face tag')
   }
   let id = String(args.face)
-  let [face] = await graph.get([id], ['face'], at.read)
+  let [face] = await graph.get([id], ['face', 'identified'], at.read)
   if (!face?.face) {
     throw new CallError('face', 'No detected face at that address')
   }
   if (clear) {
+    let previous = (face.identified as Comp | undefined)?.person
     let reviews = graph.vocab.comp('completed')
       ? await graph.read(line`.face_review.face=${id} .completed`, at.read)
       : []
     return [
       { entity: { eid: id }, identified: null },
+      ...typeof previous == 'string'
+        ? await removeSample(graph, at, previous, id, call.entity.eid)
+        : [],
       ...reviews.map((review) => ({ entity: review.entity, completed: null })),
     ]
   }
   let person = String(args.person)
   let [held] = await graph.get([person], undefined, at.read)
-  if (!held) throw new CallError('person', 'No such person in this app')
+  if (!held || held.face_merged) {
+    throw new CallError('person', 'No such active person in this app')
+  }
   return [{
     entity: { eid: id },
     identified: { person, by: at.person, at: new Date().toISOString() },
-  }]
+  }, ...held.face_group ? [touched(held, call.entity.eid)] : []]
 }
 
 let forget = async (
@@ -329,6 +337,10 @@ export let runs = (
     )
   })
   return {
+    face_propose_name: (call, graph) => startName(call, graph, available),
+    face_record_name: recordName,
+    face_confirm_group: (call, graph) => confirmGroup(call, graph, available),
+    face_merge_group: (call, graph) => mergeGroup(call, graph, available),
     face_detect: (call, graph) => scan(call, graph, available),
     face_scan_photo: (call, graph) => scanPhoto(call, graph, available),
     face_index_photo: (call, graph) => indexPhoto(call, graph, available),

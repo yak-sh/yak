@@ -1,0 +1,138 @@
+import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { faceNameRecipe } from '@yaks/face/recipe'
+import { line } from '@yaks/query'
+import { equal, ok, test, until } from '@yaks/testing'
+import * as apps from './apps.ts'
+import { appStore } from './directory.ts'
+import { KERNEL } from './meta.ts'
+import { vale } from './models-probe.ts'
+import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
+
+let faceRows = (photo: string, ids: string[]): Bundle[] =>
+  ids.map((eid) => ({
+    entity: { eid },
+    face: { photo, box: { x: 0.1, y: 0.2, w: 0.1, h: 0.2 }, score: 0.9 },
+  }))
+
+let jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1)
+let photoFile = async (env: Parameters<typeof apps.fetch>[1], app: string) => {
+  let upload = await apps.fetch(
+    visit('/' + app + '/api/blob', {
+      method: 'POST',
+      headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
+      body: jpeg,
+    }),
+    env,
+  )
+  equal(upload.status, 200, await upload.clone().text())
+  return String((await upload.json()).eid)
+}
+
+test('confirming and merging unnamed groups keeps every prior face confirmation', async () => {
+  await using p = platform()
+  let { app, space } = await seeded(p.env, 'private')
+  let store = appStore(p.env.STORE, space, app)
+  let photo = await photoFile(p.env, 'cookbook')
+  let faces = [mint(), mint(), mint()]
+  let seededFaces = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify(faceRows(photo, faces)),
+  }, ADA_OWNS)
+  equal(seededFaces.status, 200, await seededFaces.text())
+  let call = async (name: string, args: Comp) => {
+    let result = await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name, args }),
+    }, { ...ADA_OWNS, ...KERNEL })
+    equal(result.status, 200, await result.clone().text())
+    return await result.json() as Bundle[]
+  }
+  let group = async (members: string[]) =>
+    (await call('face_confirm_group', { faces: members })).find((row) =>
+      row.face_group
+    )!
+      .entity.eid
+  let first = await group(faces.slice(0, 2))
+  let second = await group(faces.slice(2))
+  await call('face_merge_group', { group: first, person: second })
+  let person = mint()
+  await call('face_merge_group', {
+    group: second,
+    person,
+    create: { doc: { title: 'Nora' } },
+  })
+  let result = await store(
+    '/query?' + new URLSearchParams({
+      q: line`.face .identified.person=${person}`,
+    }),
+    {},
+    ADA_OWNS,
+  )
+  equal(result.status, 200)
+  let rows = await result.json() as Bundle[]
+  equal(rows.map((row) => row.entity.eid).sort(), faces.sort())
+  equal(rows.map((row) => (row.identified as Comp).by), [ADA, ADA, ADA])
+})
+
+test('a photo clue workflow returns evidence without assigning the proposed name', async () => {
+  let v = await vale(() => ({
+    response: JSON.stringify({
+      name: 'Nora Park',
+      clues: [{ number: 2, quote: 'Nora Park' }],
+    }),
+    usage: { prompt_tokens: 20, completion_tokens: 5 },
+  }), {
+    access: 'private',
+    env: {
+      MODEL_FETCH: () =>
+        Promise.resolve(
+          new Response(
+            '| Vision | Yes |\nContext Window | 131,000 tokens\n' +
+              'Unit Pricing | $0.27 per M input tokens, $0.85 per M output tokens',
+          ),
+        ),
+    },
+  })
+  let photo = await photoFile(v.env, 'vale')
+  let face = mint(), group = mint(), request = mint()
+  let details = await v.send('/apply', [
+    ...faceNameRecipe(),
+    ...faceRows(photo, [face]),
+    {
+      entity: { eid: face },
+      identified: { person: group, by: ADA, at: new Date().toISOString() },
+    },
+    { entity: { eid: group }, face_group: { sample: face } },
+  ])
+  equal(details.status, 200, await details.clone().text())
+  let pending = await v.send('/apply', [{
+    entity: { eid: request },
+    face_name_request: {
+      group,
+      photo,
+      clues: [{ label: 'Back of photo', text: 'The sitter is Nora Park.' }],
+    },
+  }])
+  equal(pending.status, 200, await pending.clone().text())
+  let [suggested] = await until(async () => {
+    await v.alarm()
+    await v.settled()
+    let rows = await v.read(line`.entity.eid=${request} .face_name_suggestion`)
+    return rows.length ? rows : undefined
+  }, { label: 'a name with its source' }).catch(async (error) => {
+    throw new Error(
+      JSON.stringify({
+        asked: v.asked.map(({ model, input }) => [model, Object.keys(input)]),
+        work: await v.read('(.call|.refusal|.output|.exception) * .limit=25'),
+      }),
+      { cause: error },
+    )
+  })
+  equal(suggested.face_name_suggestion, {
+    name: 'Nora Park',
+    clues: [{ label: 'Back of photo', text: 'Nora Park' }],
+  })
+  ok(v.asked.some((asked) => JSON.stringify(asked.input).includes('image_url')))
+  let [row] = await v.read(line`.entity.eid=${face} .identified`)
+  equal((row.identified as Comp).person, group)
+})

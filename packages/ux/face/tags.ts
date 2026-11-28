@@ -1,5 +1,5 @@
 import { resolvers } from '@yaks/fp'
-import { type Bundle, identityEid, mint } from '@yaks/graph'
+import { type Bundle, derivedEid, identityEid, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 
 export type Watch = {
@@ -19,6 +19,12 @@ export type Tag = { face: string; person: string }
 export type Match = { face: string; person?: string; score: number }
 export type Frame = { eid: string; url: string; alt?: string }
 export type Portrait = { component: string; property: string }
+export type NameClue = {
+  label: string
+  text?: string
+  source?: string
+  image?: string
+}
 export type Face = Bundle & {
   face: {
     photo: string
@@ -52,11 +58,12 @@ export let lookup = async (
 let calls = async (
   store: TagStore,
   name: string,
-  args: Record<string, string>[],
+  args: Record<string, unknown>[],
+  ids = args.map(() => mint()),
 ) => {
   let to = identityEid('tool', [name])
-  let rows = args.map((args) => ({
-    entity: { eid: mint() },
+  let rows = args.map((args, i) => ({
+    entity: { eid: ids[i] },
     call: { to, args },
   }))
   let eids = rows.map((row) => row.entity.eid)
@@ -103,6 +110,26 @@ export let confirmTags = async (
 /** Remove the identified person from a face. */
 export let removeTag = async (store: TagStore, face: string): Promise<void> =>
   await calls(store, 'face_unidentify', [{ face }])
+
+/** Confirm the selected faces as one unnamed person, in one write. */
+export let confirmGroup = async (store: TagStore, faces: string[]) => {
+  let call = mint()
+  await calls(store, 'face_confirm_group', [{ faces }], [call])
+  return derivedEid('face-group|' + call)
+}
+
+/** Transfer a group to a person, creating that person when supplied. */
+export let mergeGroup = async (
+  store: TagStore,
+  group: string,
+  person: string,
+  create?: Record<string, unknown>,
+) =>
+  await calls(store, 'face_merge_group', [{
+    group,
+    person,
+    ...create ? { create } : {},
+  }])
 
 let set = (row: Bundle | undefined, { component, property }: Portrait) =>
   (row?.[component] as Record<string, unknown> | undefined)?.[property]

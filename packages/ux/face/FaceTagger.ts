@@ -1,5 +1,5 @@
 import { type Client, client } from '@yaks/client'
-import { type Bundle, derivedEid } from '@yaks/graph'
+import { type Bundle, derivedEid, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { surface } from '@yaks/react/draw'
 import { Button, Choices, Field, Rows } from '@yaks/ui/parts'
@@ -18,6 +18,7 @@ import { useHits } from '../hits.ts'
 import { useRows } from '../rows.ts'
 import { uxDoc } from '../vocab.ts'
 import {
+  confirmGroup,
   confirmTags,
   type Face,
   faces,
@@ -25,11 +26,14 @@ import {
   type Frame,
   lookup,
   type Match,
+  mergeGroup,
+  type NameClue,
   type Portrait,
   rankPeople,
   removeTag,
   type TagStore,
 } from './tags.ts'
+import { NameProposal } from './NameProposal.ts'
 
 export type { Face, TagStore } from './tags.ts'
 
@@ -41,6 +45,9 @@ export type FaceTaggerProps = {
   people: string
   label?: (person: Bundle) => string
   portrait?: Portrait
+  createPerson?: (name: string) => Record<string, unknown>
+  suggestNames?: boolean
+  nameClues?: (group: string, photo: Frame) => NameClue[] | Promise<NameClue[]>
   /** Only show faces awaiting identification. */
   untagged?: boolean
   firstFace?: string
@@ -53,6 +60,7 @@ type State = {
   busy?: boolean
   active?: number
   say?: string
+  naming?: boolean
 }
 
 let labelOf = (row: Bundle) =>
@@ -227,6 +235,9 @@ export let FaceTagger = (
     people,
     label = labelOf,
     portrait,
+    createPerson = (name) => ({ [people]: {}, doc: { title: name } }),
+    suggestNames,
+    nameClues,
     untagged,
     firstFace,
   }:
@@ -245,6 +256,14 @@ export let FaceTagger = (
   let selection = s.face
   let active = rows.find((row) => row.entity.eid == selection)
   let model = active?.face_embedded?.model
+  let assigned = s.person ?? active?.identified?.person
+  let [person] = useRows(store, line`.entity.eid=${assigned ?? key} *`)
+  let group = person?.face_group && !person.face_merged
+    ? person.entity.eid
+    : undefined
+  let labelPerson = (row: Bundle) =>
+    row.face_group ? 'Unnamed person ' + row.entity.eid.slice(0, 6) : label(row)
+
   useEffect(() => {
     if (firstFace) {
       void patch({
@@ -253,6 +272,7 @@ export let FaceTagger = (
         rejected: [],
         text: '',
         active: 0,
+        naming: null,
       })
     }
   }, [firstFace])
@@ -261,7 +281,7 @@ export let FaceTagger = (
     report('')
     if (!selection) return
     let stop = new AbortController()
-    lookup(api, selection, !!s.person, stop.signal)
+    lookup(api, selection, !!assigned, stop.signal)
       .then((answer) => {
         if (!stop.signal.aborted) show(answer)
       })
@@ -269,35 +289,45 @@ export let FaceTagger = (
         if (!stop.signal.aborted) report(String(error.message ?? error))
       })
     return () => stop.abort()
-  }, [api, selection, s.person, model])
+  }, [api, selection, assigned, model])
 
   let search = useCallback(
     (q: string, _limit: number, signal?: AbortSignal) =>
       signal?.aborted ? Promise.resolve([]) : store.query(q),
     [store],
   )
-  let searchLine = !selection || s.person ? '' : [
+  let canChoose = s.naming || (!s.person && !group)
+  let searchLine = !selection || !canChoose ? '' : [
     s.text?.trim() ? encodeURIComponent(JSON.stringify(s.text.trim())) : '',
     '.' + people,
     '*',
     '.limit=12',
   ].filter(Boolean).join(' ')
   let choices = useHits(searchLine, 12, search)
-  let proposed = !s.person && !s.text?.trim()
+  let proposed = !assigned && !s.text?.trim()
     ? found.flatMap((match) => match.person ? [match.person] : [])
     : []
   let preferred = useHits(
-    proposed.length ? `${line`.entity.eid=${proposed}`} .${people} *` : '',
+    proposed.length
+      ? `${line`.entity.eid=${proposed}`} (.${people}|.face_group) !face_merged *`
+      : '',
     12,
     search,
     0,
   )
-  let options = rankPeople([...choices, ...preferred], found)
-  let likely = !s.text && !s.person && found[0]?.score >= 0.55
+  let groups = useHits(
+    s.naming ? '.face_group !face_merged * .limit=12' : '',
+    12,
+    search,
+    0,
+  )
+  let options = rankPeople([...choices, ...preferred, ...groups], found)
+    .filter((row) => row.entity.eid != group)
+  let likely = !s.text && !assigned && found[0]?.score >= 0.55
     ? options.find((row) => row.entity.eid == found[0]?.person)
     : undefined
 
-  let review = s.person
+  let review = assigned
     ? found.filter((match) =>
       !match.person && match.score >= 0.55 && !s.rejected?.includes(match.face)
     )
@@ -317,6 +347,7 @@ export let FaceTagger = (
       person: null,
       rejected: [],
       say: '',
+      naming: null,
     })
   }
   let job = async (run: () => Promise<void>) => {
@@ -334,16 +365,34 @@ export let FaceTagger = (
   let save = (selected: string[]) => (person: string) =>
     job(async () => {
       await confirmTags(store, selected.map((face) => ({ face, person })))
-      if (portrait) await fillPortrait(store, person, portrait)
+      if (
+        portrait && !options.find((row) =>
+          row.entity.eid == person
+        )?.face_group && person != group
+      ) {
+        await fillPortrait(store, person, portrait)
+      }
       void patch({
         person,
-        rejected: s.person ? review.map((row) => row.face) : [],
+        rejected: assigned ? review.map((row) => row.face) : [],
       })
     })
-  let [person] = useRows(
-    store,
-    line`.entity.eid=${active?.identified?.person ?? key} *`,
-  )
+  let startGroup = (selected: string[]) =>
+    job(async () => {
+      let person = await confirmGroup(store, selected)
+      void patch({ person, rejected: [] })
+    })
+  let move = (target: string, create?: Record<string, unknown>) =>
+    job(async () => {
+      if (!group) return
+      await mergeGroup(store, group, target, create)
+      if (
+        portrait && !options.find((row) => row.entity.eid == target)?.face_group
+      ) {
+        await fillPortrait(store, target, portrait)
+      }
+      void patch({ person: target, naming: null, text: '', rejected: [] })
+    })
   return h(
     'section',
     { className: 'FaceTagger', 'aria-label': 'Tag faces' },
@@ -367,21 +416,45 @@ export let FaceTagger = (
         disabled: !!s.busy,
         onClick: () => void save([selection])(likely.entity.eid),
       },
-      'Confirm ' + label(likely),
+      'Confirm ' + labelPerson(likely),
     ),
-    selection && !s.person && choose(
+    selection && canChoose && choose(
       id,
       s.text ?? '',
       options,
-      label,
+      labelPerson,
       (text) => void patch({ text, active: 0 }),
       Math.min(s.active ?? 0, Math.max(0, options.length - 1)),
       (active) => void patch({ active }),
-      save([selection]),
+      s.naming ? (target) => move(target) : save([selection]),
       () => pick(null),
       !!s.busy,
     ),
-    person && h('p', { className: 'FaceTagger_Name' }, label(person)),
+    selection && !assigned && h(Button, {
+      type: 'button',
+      disabled: !!s.busy,
+      onClick: () => void startGroup([selection]),
+    }, 'Keep as unnamed person'),
+    person && h('p', { className: 'FaceTagger_Name' }, labelPerson(person)),
+    group && !s.naming && h(Button, {
+      type: 'button',
+      disabled: !!s.busy,
+      onClick: () => void patch({ naming: true, text: '', active: 0 }),
+    }, 'Name or merge this group'),
+    group && s.naming && s.text?.trim() && h(Button, {
+      type: 'button',
+      disabled: !!s.busy,
+      onClick: () => void move(mint(), createPerson(s.text!.trim())),
+    }, 'Create ' + s.text.trim()),
+    group && suggestNames && h(NameProposal, {
+      store,
+      group,
+      photo,
+      clues: nameClues,
+      job,
+      busy: !!s.busy,
+      keep: (name) => void patch({ naming: true, text: name, active: 0 }),
+    }),
     active?.identified && h(Button, {
       type: 'button',
       disabled: !!s.busy,
@@ -391,11 +464,11 @@ export let FaceTagger = (
           void patch({ person: null, rejected: [] })
         }),
     }, 'Remove tag'),
-    !!review.length && s.person && similar(
+    !!review.length && assigned && !s.naming && similar(
       api,
       review,
       crops,
-      () => void save(review.map((row) => row.face))(s.person!),
+      () => void save(review.map((row) => row.face))(assigned),
       (face) => void patch({ rejected: [...s.rejected ?? [], face] }),
       !!s.busy,
     ),

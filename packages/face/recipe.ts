@@ -94,3 +94,45 @@ export let photoRecipe = (replace = false): Bundle[] => [
     ]
   }),
 ]
+
+let namingWorkflow = derivedEid('workflow|face-names')
+
+/** The workflow step that requests a candidate name from documentary clues. */
+export let faceNameStep: string = derivedEid(namingWorkflow + '|ask')
+
+/** The same request and evidence workflow for apps, agents and operators. */
+export let faceNameRecipe = (): Bundle[] => {
+  let reply = derivedEid(namingWorkflow + '|record')
+  return [
+    {
+      entity: { eid: namingWorkflow },
+      workflow: {},
+      doc: { title: 'Suggest names from photos' },
+    },
+    {
+      entity: { eid: faceNameStep },
+      doc: { title: 'Read the photo and clues' },
+      step: {
+        match: '$request .face_name_request !completed !cancelled',
+        write: [call('face_propose_name', { request: '$request' })],
+        when: 'write',
+      },
+    },
+    {
+      entity: { eid: reply },
+      doc: { title: 'Record the proposed name' },
+      step: {
+        match: '$request .face_name_request !completed !cancelled; ' +
+          '$session .session.source=$request; ' +
+          '$answer .entry.session=$session (.output|.refusal) .content',
+        write: [
+          call('face_record_name', { request: '$request', answer: '$answer' }),
+        ],
+        when: 'write',
+      },
+    },
+    link(namingWorkflow, 'contains', faceNameStep),
+    link(namingWorkflow, 'contains', reply),
+    link(reply, 'requires', faceNameStep),
+  ]
+}

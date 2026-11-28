@@ -150,7 +150,9 @@
       "description": "Process an imported photo in one batch and record its scan.",
       "destructive": false,
       "idempotent": true,
-      "required": ["photo"],
+      "required": [
+        "photo"
+      ],
       "input": {
         "photo": {
           "type": "string",
@@ -164,7 +166,9 @@
       "component": true,
       "type": "object",
       "description": "The completed face scan of an imported photo, including photos with no detections.",
-      "required": ["count"],
+      "required": [
+        "count"
+      ],
       "properties": {
         "count": {
           "$id": "urn:uuid:787f0ffe-e902-47c7-a5e7-188b22559a44",
@@ -180,7 +184,10 @@
       "description": "Index the cropped faces in an imported photo with documented permission.",
       "destructive": false,
       "idempotent": true,
-      "required": ["photo", "authorized"],
+      "required": [
+        "photo",
+        "authorized"
+      ],
       "input": {
         "photo": {
           "type": "string",
@@ -198,7 +205,10 @@
       "component": true,
       "type": "object",
       "description": "The completed recognition pass for this photo.",
-      "required": ["model", "skipped"],
+      "required": [
+        "model",
+        "skipped"
+      ],
       "properties": {
         "model": {
           "$id": "urn:uuid:6f696f2a-e8e5-40b8-b3d3-1d3c0ac9a1a0",
@@ -383,6 +393,232 @@
           "index": true
         }
       }
+    },
+    "face_group": {
+      "$id": "urn:uuid:026283e8-3b46-47de-835d-3b93e675d6c3",
+      "type": "object",
+      "component": true,
+      "description": "A person confirmed to appear in one or more faces, whose name is unknown.",
+      "properties": {
+        "sample": {
+          "$id": "urn:uuid:b1cf79b4-c91a-4b97-8d35-2b4a429aa1a6",
+          "type": "string",
+          "ref": "face",
+          "death": "release"
+        },
+        "touched": {
+          "$id": "urn:uuid:11355dde-a0e4-4e12-8baf-f65aa6d93006",
+          "type": "string",
+          "description": "The call that most recently added faces to the group."
+        }
+      }
+    },
+    "face_merged": {
+      "$id": "urn:uuid:ed7ec94e-efc0-4c2b-8720-0839e4c98d2e",
+      "type": "object",
+      "component": true,
+      "description": "The person or unnamed group that received this group’s faces.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:a216928d-1ebd-4286-9c4e-20ddbf205736",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        }
+      },
+      "required": [
+        "person"
+      ]
+    },
+    "face_confirm_group": {
+      "$id": "urn:uuid:472ea3dd-1154-4d74-b98d-61b532dcbef9",
+      "tool": true,
+      "title": "Confirm an unnamed person",
+      "description": "Confirm that the selected untagged faces show one person.",
+      "destructive": false,
+      "idempotent": true,
+      "input": {
+        "faces": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "ref": "face"
+          }
+        }
+      },
+      "required": [
+        "faces"
+      ]
+    },
+    "face_merge_group": {
+      "$id": "urn:uuid:62e9a5a5-c616-4ace-a63b-d8e9d8da964e",
+      "tool": true,
+      "title": "Merge an unnamed person",
+      "description": "Move every confirmed face in the group to one person or unnamed group.",
+      "destructive": false,
+      "idempotent": true,
+      "input": {
+        "group": {
+          "type": "string",
+          "ref": "face_group"
+        },
+        "person": {
+          "type": "string",
+          "description": "Existing person or the eid for a new person."
+        },
+        "create": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "App components of the new person, when creating one."
+        }
+      },
+      "required": [
+        "group",
+        "person"
+      ]
+    },
+    "face_name_request": {
+      "$id": "urn:uuid:7b191757-e9f2-4c2e-88e5-169f64cf5da7",
+      "type": "object",
+      "component": true,
+      "description": "Ask for a possible person’s name from an unnamed group’s photo and documentary evidence.",
+      "properties": {
+        "group": {
+          "$id": "urn:uuid:b2980bc9-00bf-4552-91df-6f8e6fc4a43c",
+          "type": "string",
+          "ref": "face_group",
+          "death": "cascade",
+          "index": true
+        },
+        "photo": {
+          "$id": "urn:uuid:39329649-f30f-424f-a3db-b501c3b048c9",
+          "type": "string",
+          "ref": "blob",
+          "death": "cascade"
+        },
+        "clues": {
+          "$id": "urn:uuid:3264d791-524c-406b-b121-5be41526589c",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 800
+              },
+              "source": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "group",
+        "photo"
+      ]
+    },
+    "face_name_suggestion": {
+      "$id": "urn:uuid:23dc362b-dbe4-4247-a1c1-02d291302a79",
+      "type": "object",
+      "component": true,
+      "description": "An unconfirmed name and the exact evidence it came from.",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:2399c895-e444-463b-9b65-17950cfc17fa",
+          "type": "string",
+          "maxLength": 160
+        },
+        "clues": {
+          "$id": "urn:uuid:9a4633f8-8170-4851-8629-5c884ddb3a59",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 800
+              },
+              "source": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "name",
+        "clues"
+      ]
+    },
+    "face_propose_name": {
+      "$id": "urn:uuid:872e39c0-f4cb-4cff-9bd8-53158a329519",
+      "tool": true,
+      "title": "Ask a vision model for a name",
+      "description": "Open a metered model turn from the group’s approved photo and documentary clues.",
+      "destructive": false,
+      "idempotent": true,
+      "input": {
+        "request": {
+          "type": "string",
+          "ref": "face_name_request"
+        }
+      },
+      "required": [
+        "request"
+      ]
+    },
+    "face_record_name": {
+      "$id": "urn:uuid:330e449d-709b-4fb0-9ff5-3c92f4aa0052",
+      "tool": true,
+      "title": "Record a proposed name",
+      "description": "Record a name and its evidence from the request’s model reply for people to review.",
+      "destructive": false,
+      "idempotent": true,
+      "discoverable": false,
+      "input": {
+        "request": {
+          "type": "string",
+          "ref": "face_name_request"
+        },
+        "answer": {
+          "type": "string",
+          "ref": "entry"
+        }
+      },
+      "required": [
+        "request",
+        "answer"
+      ],
+      "floor": "editor"
     }
   },
   "kinds": {

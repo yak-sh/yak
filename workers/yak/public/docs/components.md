@@ -873,7 +873,8 @@ The complete list of reserved names:
     domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
     domain_transfer_answer draft draft_rows draft_writer durable_retirement
     edge effect email entity entry error event exception execution face
-    face_embedded face_import face_recognition face_review failed favorite
+    face_embedded face_group face_import face_merged face_name_request
+    face_name_suggestion face_recognition face_review failed favorite
     featured fee feed feedback file file_retirement filed finding fired form
     form_guest form_mail form_phone form_post former free_ai_budget
     free_spaces friend_invite fund fund_receipt gallery geocode gift gitobj

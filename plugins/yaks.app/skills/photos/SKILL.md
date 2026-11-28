@@ -39,6 +39,20 @@ suggestions before confirming the rest. Remove a tag to put the face back in the
 review queue. An empty person portrait fills from the highest-scoring confirmed
 crop. An existing portrait stays in place.
 
+Choose **Keep as unnamed person** when you recognize a face but do not know the
+name. Confirm other matches to add them to that person. To revisit one, open
+**Unnamed people** and choose **Review group**. **Name or merge this group**
+moves the faces to another unnamed group, an existing person, or a new person.
+Supply `createPerson(name)` to return the app components for a new person when
+the app uses specific name fields.
+
+**Suggest a name from photo clues** sends the selected photo and evidence to a
+vision model. It displays the evidence beside any proposed name. The person
+reviewing the group can use the suggestion or dismiss it. Pass
+`nameClues(group, photo)` to supply relevant app records or a scan of the back
+of a photo. Each clue can include `label`, `text`, a `source` entity id and an
+`image` blob eid.
+
 To tag faces on a single photo, use `bindFaceTagger` from `@yaks/ux/face-tagger`
 with the same options and `photo: {eid, url, alt}`. Use the upload's returned
 blob eid and URL. The mount functions return a cleanup function for when the
@@ -75,6 +89,13 @@ its JPEG is stored. Read the JPEG at `./api/blob/<artifact>`.
 steps from your own workflow, upload a blob and write
 `importPhoto(eid, authorized)` from the recipe package. The recipe assigns one
 case per blob address.
+
+`face_group{sample, touched}` is an unnamed person. Each confirmed face points
+at it through `identified{person, by, at}`. A merge records
+`face_merged{person}` and moves the confirmed faces together. Assistants and
+apps can submit `face_name_request{group, photo, clues}`. The naming workflow
+reads the photo and the clue evidence, then saves
+`face_name_suggestion{name, clues}` on the request for review.
 
 See [Files and Uploads](./files) for upload limits and resumable queues.
 
