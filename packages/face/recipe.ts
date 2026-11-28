@@ -33,7 +33,11 @@ export let importPhoto = (eid: string, authorized = false): Bundle => ({
 let intake = (name: string, title: string, authorized: boolean): Stage => ({
   name,
   title,
-  match: `$photo .blob; $upload .attachment.group=${
+  match: `$photo .blob ${
+    authorized
+      ? '(!face_import.authorized|.face_import.authorized=false)'
+      : '!face_import'
+  }; $upload .attachment.group=${
     photoGroup(authorized)
   } .attachment.blob=$photo`,
   write: [importPhoto('$photo', authorized)],

@@ -398,10 +398,12 @@ let perform = (
   also: Bundle[] = [],
 ): unknown =>
   after(writing(tx, rows, []), (wrote) => {
-    let out = [...wrote, ...also]
+    let mark = (b: Bundle) => ({ ...b, [GEN]: depth })
+    // The owed run is removed in this write. Its removal can carry the
+    // depth for the whole batch while unchanged output patches stay idle.
+    let out = also.length ? [...wrote, ...also.map(mark)] : wrote.map(mark)
     if (!out.length) return null
-    let marked = out.map((b) => ({ ...b, [GEN]: depth }))
-    return write(who ? signed(marked, who) : marked)
+    return write(who ? signed(out, who) : out)
   })
 
 // The runs this batch owes its `commit` steps: a `step_due` for each binding

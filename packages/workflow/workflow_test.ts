@@ -86,6 +86,21 @@ test('repeating an unchanged write does not run a step against other rows', asyn
   equal((await read('.call')).length, 1)
 })
 
+test('an after-commit step that repeats a stored value leaves its dependents idle', async () => {
+  let { apply, read, flow } = fixture()
+  let order = { entity: { eid: 'o1' }, order: { item: 'kettle' } }
+  await apply([order])
+  await flow('orders', {
+    eid: 'intake',
+    match: '$s .shipment.order=$o',
+    write: [{ ...order, entity: { eid: '$o' } }],
+  }, ask)
+  await apply([{ entity: { eid: 's1' }, shipment: { order: 'o1' } }])
+  equal(await read('.call'), [])
+  await apply([{ ...order, order: { item: 'teapot' } }])
+  equal((await read('.call')).length, 1)
+})
+
 test('a row in a step’s bracket anchors it: a new member runs it again', async () => {
   let { apply, read, flow } = fixture()
   await flow('orders', { ...ask, match: '$o .order; [$s .shipment.order=$o]' })
