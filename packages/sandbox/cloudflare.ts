@@ -101,6 +101,30 @@ export let admitted = async <T>(
 
 let STATUS_WAIT = 5_000
 
+let UPDATE_WAIT = 5 * 60_000
+let UPDATE_POLL = 10_000
+
+// A kernel can take a deployment before its active workbench. Cloudflare
+// defers the object's update for up to five minutes. Only its missing stream
+// RPC means it has yet to update. A file error must still reach the caller.
+let afterUpdate = async <T>(read: () => Promise<T>, clock = system) => {
+  let until = clock.now() + UPDATE_WAIT
+  for (;;) {
+    try {
+      return await read()
+    } catch (error) {
+      let left = until - clock.now()
+      if (
+        left <= 0 || !(error instanceof Error) ||
+        !error.message.includes(
+          'RPC receiver does not implement the method "readBytes"',
+        )
+      ) throw error
+      await sleep(Math.min(left, UPDATE_POLL), undefined, clock)
+    }
+  }
+}
+
 /** Process status is a short, read-only control request. The HTTP SDK bounds
  * startup retries, but one unresponsive container read can consume minutes.
  * Cancel that read at the transport and try again. The container proxy's
@@ -253,6 +277,7 @@ export type CloudflareOptions = {
   restore?: (ref: SandboxRef, box: Box) => Promise<void>
   env?: () => Promise<Record<string, string>>
   retry?: <T>(send: () => T | Promise<T>) => Promise<T>
+  clock?: Clock
   sleepError?: (error: unknown) => void
 }
 
@@ -480,7 +505,11 @@ export let cloudflareProvider = (
       })
     },
     exec: (ref, command) => boxOf(ref).exec(command, { cwd: CWD }),
-    open: (ref, path) => boxOf(ref).readBytes(exported(path)),
+    open: (ref, path) => {
+      let at = exported(path)
+      let box = boxOf(ref)
+      return afterUpdate(() => box.readBytes(at), options.clock)
+    },
     put: async (ref, { path, bytes }) => {
       let box = boxOf(ref)
       let at = path.startsWith('/') ? path : `${CWD}/${path}`

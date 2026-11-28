@@ -445,6 +445,7 @@ export let workbench = async (
     prepare: prepared,
     trash: retained,
     retry: retrying(env),
+    clock: env.CLOCK,
     env: () => spend.signing ??= signed(env, idOf(ns, ref.id), space, person),
     sleepError: (e) =>
       caught(e, { request: 'sandbox sleep', space: space.slug }),

@@ -99,6 +99,39 @@ test('an unrelated startup failure is passed through without waiting', async () 
   equal(time.pending(), 0)
 })
 
+test('an export waits for its workbench to take the new stream RPC', async () => {
+  let time = clock()
+  let box = sandboxes().WORKBENCH
+  let arrived = Promise.withResolvers<void>()
+  let paths: string[] = []
+  let provider = cloudflareProvider({
+    ...box,
+    get: (name) => ({
+      ...box.get(name),
+      readBytes: (path) => {
+        paths.push(path)
+        if (paths.length == 1) {
+          arrived.resolve()
+          return Promise.reject(
+            new TypeError(
+              'The RPC receiver does not implement the method "readBytes".',
+            ),
+          )
+        }
+        return Promise.resolve({
+          stream: new Blob(['hello']).stream(),
+          size: 5,
+        })
+      },
+    }),
+  }, { ephemeral: true, clock: time })
+  let reading = provider.open({ id: 'test' }, 'letter.txt')
+  await arrived.promise
+  await time.advance(10_000)
+  equal(await new Response((await reading).stream).text(), 'hello')
+  equal(paths, ['/workspace/letter.txt', '/workspace/letter.txt'])
+})
+
 test('a retried start reads its process after an acknowledgement is lost', async () => {
   let command = 'write once'
   let sandbox = sandboxes()
