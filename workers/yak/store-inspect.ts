@@ -7,16 +7,26 @@ import type {
   Identity,
   StoreSize,
 } from '@yaks/sqlite'
-import { deletions, identity, inspect as size } from '@yaks/sqlite'
+import {
+  bindStorage,
+  deletions,
+  identity,
+  inspect as size,
+  requirements,
+} from '@yaks/sqlite'
+import { mainTables } from '@yaks/sqlite/physical'
 import type { Driver } from '@yaks/sql'
 import type { Event } from '@yaks/trace'
 import type { Door } from '@yaks/durable-object/door'
 import type { Version } from './running.ts'
 import { KERNEL } from './meta.ts'
+import { KV, shapeOf, slotsOf } from './store-schema.ts'
 import { rejected } from './tool.ts'
+import { versions } from '@yaks/platform/config'
 
 export type Inspection = {
   physical?: StoreSize
+  state?: 'empty' | 'never_loaded' | 'trashed'
   /** The Worker version the store runs. */
   running?: { version: Version | null }
   identity?: Identity
@@ -27,6 +37,29 @@ export type Inspection = {
     bundles: number | null
     ms: number
     phases: Record<string, number>
+  }
+}
+
+/** An unopened Store reads its layout from the declarations it already holds. */
+export let retained = (
+  db: Driver,
+  name: string,
+  dormant: boolean,
+): Inspection['state'] => {
+  let tables = mainTables(db)
+  let metadata = tables.some((r) => r.name == KV.name)
+  if (dormant && metadata) {
+    let { read } = slotsOf(() => db)
+    let shape = shapeOf(
+      read('name') ?? name,
+      read('vocab'),
+      requirements(db).includes(versions.use),
+    )
+    bindStorage(db, shape.vocab)
+  }
+  if (dormant) return 'trashed'
+  if (!tables.some((r) => r.name == 'entity')) {
+    return metadata ? 'empty' : 'never_loaded'
   }
 }
 

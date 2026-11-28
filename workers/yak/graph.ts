@@ -294,7 +294,11 @@ import {
   shareChannel,
 } from '@yaks/trace'
 import { type RequestState, sampleRequest, selectRequest } from '@yaks/timing'
-import { phases, physical as inspected } from './store-inspect.ts'
+import {
+  phases,
+  physical as inspected,
+  retained as inspectRetained,
+} from './store-inspect.ts'
 import { MOURN, MOURNED, mourned } from './deaths.ts'
 import { broadcast, drafted, released as releaseNotice } from './page-notice.ts'
 import { kinded, naming } from '@yaks/platform/app-subs'
@@ -5442,34 +5446,42 @@ export class Store extends Durable {
         return new Response(null, { status: 204 })
       }
     }
+    let inspecting = path == '/inspect'
+    if (inspecting && (!kernel || request.method != 'GET')) {
+      return json({ error: 'NotFound', message: 'no route' }, 404)
+    }
     let listing = waking && listingDoor(request, url, kernel)
     let name = request.headers.get('x-store')
-    if (waking && !listing && name) this.#prepare(name).catch(() => {})
-    if (!await this.#awake()) {
-      // The owner can inspect retained data without restoring the app or
-      // booting its graph, replaying writes, or starting its effects.
-      if (
-        kernel && request.method == 'GET' &&
-        ['/inspect', '/writes'].includes(path)
-      ) {
+    if (waking && !listing && !inspecting && name) {
+      this.#prepare(name).catch(() => {})
+    }
+    let awake = await this.#awake()
+    if (inspecting) {
+      try {
         let sql = driver(this.#ctx.storage, undefined, this.#measure)
-        let at = new URL(request.url).searchParams
-        if (path == '/writes') {
-          let seq = at.has('seq') ? Number(at.get('seq')) : undefined
-          return Response.json(writes(sql, seq, at.get('recent') == '1'))
+        let state = inspectRetained(sql, name ?? '', !awake)
+        if (state) {
+          return this.#physicalInspection(sql, url.searchParams, state) ??
+            refuse(
+              new Refused(
+                awake
+                  ? 'the store has no graph tables or write to dry-run'
+                  : 'a dry run needs the app running; omit seq for physical inspection, ' +
+                    'or app_restore with the trash eid from app_list before a dry run',
+              ),
+            )
         }
-        try {
-          let shown = inspected(sql, at)
-          return shown ? Response.json(shown) : refuse(
-            new Refused(
-              'a dry run needs the app running; omit seq for physical inspection, ' +
-                'or app_restore with the trash eid from app_list before a dry run',
-            ),
-          )
-        } catch (e) {
-          if (e instanceof RangeError) return refuse(new Refused(e.message))
-          throw e
-        }
+      } catch (e) {
+        if (stopped(e)) return refuse(e)
+        throw e
+      }
+    }
+    if (!awake) {
+      if (kernel && request.method == 'GET' && path == '/writes') {
+        let sql = driver(this.#ctx.storage, undefined, this.#measure)
+        let at = url.searchParams
+        let seq = at.has('seq') ? Number(at.get('seq')) : undefined
+        return Response.json(writes(sql, seq, at.get('recent') == '1'))
       }
       if (
         clearing || kernel && path == '/move' && request.method == 'POST'
@@ -5587,6 +5599,27 @@ export class Store extends Durable {
       // read answers as a stopped one does.
       if (stopped(error)) return refuse(error)
       throw error
+    }
+  }
+
+  #physicalInspection(
+    sql: Driver,
+    at: URLSearchParams,
+    state?: ReturnType<typeof inspectRetained>,
+  ): Response | undefined {
+    try {
+      let shown = inspected(sql, at)
+      if (!shown) return
+      return Response.json({
+        ...shown,
+        ...(state ? { state } : {}),
+        ...(shown.physical
+          ? { running: { version: versionOf(this.#bind.CF_VERSION_METADATA) } }
+          : {}),
+      })
+    } catch (e) {
+      if (e instanceof RangeError) return refuse(new Refused(e.message))
+      throw e
     }
   }
 
@@ -6267,24 +6300,8 @@ export class Store extends Durable {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
       let at = new URL(request.url).searchParams
-      try {
-        let shown = inspected(this.#sql, at)
-        if (shown) {
-          return Response.json({
-            ...shown,
-            ...(shown.physical
-              ? {
-                running: {
-                  version: versionOf(this.#bind.CF_VERSION_METADATA),
-                },
-              }
-              : {}),
-          })
-        }
-      } catch (e) {
-        if (e instanceof RangeError) return refuse(new Refused(e.message))
-        throw e
-      }
+      let physicalAnswer = this.#physicalInspection(this.#sql, at)
+      if (physicalAnswer) return physicalAnswer
       let seq = at.get('seq')
       let n = Number(seq)
       if (!Number.isSafeInteger(n) || n < 1) {

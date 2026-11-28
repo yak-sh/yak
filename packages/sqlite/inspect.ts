@@ -46,20 +46,23 @@ export let deletions = (db: Driver, window: DeletionWindow): Deletions => {
       'deletions needs since < until and a nonnegative cursor',
     )
   }
-  let rows = db.query(select({
-    cols: [
-      col('entity', 't'),
-      col('deleted_at', 't'),
-      ...window.eids ? [col('eid', 'e')] : [],
-    ],
-    from: table('tombstone', 't'),
-    joins: window.eids
-      ? [join(table('entity', 'e'), eq(col('id', 'e'), col('entity', 't')))]
-      : [],
-    where: gt(col('entity', 't'), lit(after)),
-    order: [col('entity', 't')],
-    limit: lit(1000),
-  }))
+  let tables = new Set(mainTables(db).map((r) => r.name))
+  let rows = !tables.has('tombstone') || (window.eids && !tables.has('entity'))
+    ? []
+    : db.query(select({
+      cols: [
+        col('entity', 't'),
+        col('deleted_at', 't'),
+        ...window.eids ? [col('eid', 'e')] : [],
+      ],
+      from: table('tombstone', 't'),
+      joins: window.eids
+        ? [join(table('entity', 'e'), eq(col('id', 'e'), col('entity', 't')))]
+        : [],
+      where: gt(col('entity', 't'), lit(after)),
+      order: [col('entity', 't')],
+      limit: lit(1000),
+    }))
   let minutes: Record<string, number> = {}, count = 0
   let graves: { eid: string; at: string }[] = []
   for (let row of rows) {
@@ -109,7 +112,9 @@ export let inspect = (
       Number(first.has(b)) - Number(first.has(a)) ||
       a.localeCompare(b)
     )
-  let buckets = populations(db)
+  let buckets = names.includes('entity') && names.includes('archetype')
+    ? populations(db)
+    : undefined
   let shown = names.slice(0, Math.max(0, Math.min(limit, 160))).map((name) => {
     let indexes = db.query({ t: 'pragma', name: 'index_list', arg: name })
       .map((r) => String(r.name))
@@ -138,11 +143,13 @@ export type Identity = {
 
 /** Identity and its archetype table set, never component values. */
 export let identity = (db: Driver, eid: string): Identity => {
-  let [row] = db.query(select({
-    cols: [col('id')],
-    from: table('entity'),
-    where: by({ eid }),
-  }))
+  let [row] = mainTables(db).some((r) => r.name == 'entity')
+    ? db.query(select({
+      cols: [col('id')],
+      from: table('entity'),
+      where: by({ eid }),
+    }))
+    : []
   if (!row) {
     return { eid, exists: false, tombstoned: false, tables: [], omitted: 0 }
   }

@@ -1,4 +1,4 @@
-import { equal, test, until } from '@yaks/testing'
+import { equal, match, test, until } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
 import { directory, fetch as directoryFetch, storeName } from './directory.ts'
 import { trash, untrash } from './erase.ts'
@@ -6,7 +6,10 @@ import { Store } from './graph.ts'
 import { PLATFORM_OBJECT, storeOf } from './door.ts'
 import { KERNEL } from './meta.ts'
 import { openIn } from './unseen.ts'
-import { declared, platform, slot } from './testing.ts'
+import { db, declared, platform, slot, state } from './testing.ts'
+import { mainTables } from '@yaks/sqlite/physical'
+import { population } from '../../packages/sqlite/population.ts'
+import { KV } from './store-schema.ts'
 import type { Wire } from '@yaks/durable-object'
 
 test('trash makes a store dormant across every wake and restore keeps its data', async () => {
@@ -45,6 +48,7 @@ test('trash makes a store dormant across every wake and restore keeps its data',
   await until(() => slot(ctx, 'weighed') != null, {
     label: 'initial size receipt',
   })
+  population(db(ctx))
   let closed = 0
   let ws = {
     send() {},
@@ -93,7 +97,22 @@ test('trash makes a store dormant across every wake and restore keeps its data',
     await incarnation.webSocketError(ws, new Error('gone'))
   }
   equal(statements, 0)
-  for (let incarnation of [store, new Store(ctx, p.env)]) {
+  // A reloaded object has the stored schema without the old driver's layout.
+  let cold = state(name, ctx.storage.checkpoint())
+  let reloaded = p.register(name + ':cold', cold, () => new Store(cold, p.env))
+  for (let incarnation of [store, reloaded]) {
+    let physical = await incarnation.fetch(
+      new Request('http://store/inspect', { headers: KERNEL }),
+    )
+    equal(physical.status, 200)
+    let shown = await physical.json()
+    equal(shown.state, 'trashed')
+    match(
+      shown.physical.shown.find((row: { name: string }) => row.name == 'doc'),
+      {
+        rows: 1,
+      },
+    )
     let inspect = await incarnation.fetch(
       new Request(
         `http://store/inspect?eid=${eid}`,
@@ -129,6 +148,47 @@ test('trash makes a store dormant across every wake and restore keeps its data',
   )
   equal(response.status, 200)
   equal((await response.json())[0].doc.title, 'Keep me')
+})
+
+test('inspection of a tableless Store describes it without opening its graph', async () => {
+  let name = 'checks/unopened'
+  let ctx = state(name, false)
+  await using p = platform('empty inspection probe')
+  let store = p.register(name, ctx, () => new Store(ctx, p.env))
+  let physical = () =>
+    store.fetch(
+      new Request('http://store/inspect', {
+        headers: { ...KERNEL, 'x-store': name },
+      }),
+    )
+  let answer = await physical()
+  equal(answer.status, 200)
+  match(await answer.json(), {
+    state: 'never_loaded',
+    physical: { tables: 0, shown: [], omitted: 0 },
+  })
+  let sql = db(ctx)
+  equal(mainTables(sql), [])
+  sql.query(KV)
+  match(await (await physical()).json(), { state: 'empty' })
+  equal(mainTables(sql).map((table) => table.name), [KV.name])
+  sql.query({ t: 'drop', kind: 'table', name: KV.name })
+  equal(
+    (await store.fetch(
+      new Request('http://store/dormant', {
+        method: 'POST',
+        headers: KERNEL,
+      }),
+    )).status,
+    200,
+  )
+  answer = await physical()
+  equal(answer.status, 200)
+  match(await answer.json(), {
+    state: 'trashed',
+    physical: { tables: 0, shown: [], omitted: 0 },
+  })
+  equal(mainTables(sql), [])
 })
 
 test('directory recovery delivers trash before the dormant store boots', async () => {
