@@ -41,9 +41,11 @@ let stem = (term: string) => {
 
 /**
  * The tools that hold some of a search's words in what `text` says of them,
- * the most fitting first: a word counts more the fewer tools hold it, so one
- * that says what a tool does (attachment) outweighs one most of them say
- * (operator). With `every`, only tools holding each word are found.
+ * the most fitting first: the tool `text` opens with the search as written
+ * (its name), then those holding it as written, then the rest by their words,
+ * each counting more the fewer tools hold it, so one that says what a tool
+ * does (attachment) outweighs one most of them say (operator). With `every`,
+ * only tools holding each word are found.
  *
  * ```ts
  * let tools = [
@@ -57,6 +59,8 @@ let stem = (term: string) => {
  * // 'attachment_read'
  * found('file_attach', tools, said).map((t) => t.name) // ['attachment_read']
  * found('read operator', tools, said, true) // []
+ * found('operator_remove', tools, said).map((t) => t.name)[0]
+ * // 'operator_remove'
  * ```
  */
 export let found = <T>(
@@ -66,6 +70,7 @@ export let found = <T>(
   every = false,
 ): T[] => {
   let terms = [...new Set(termsOf(words))]
+  let whole = words.trim().toLowerCase()
   let texts = tools.map((t) => text(t).toLowerCase())
   let held = terms.map((term) =>
     texts.map((t) => t.includes(term) || t.includes(stem(term)))
@@ -77,10 +82,14 @@ export let found = <T>(
     .map((tool, i) => ({
       tool,
       hits: held.filter((h) => h[i]).length,
+      named: text(tool).toLowerCase().startsWith(whole + ' '),
+      written: !!whole && texts[i].includes(whole),
       score: held.reduce((sum, h, w) => sum + (h[i] ? weight[w] : 0), 0),
     }))
     .filter(({ hits }) => hits && (!every || hits == terms.length))
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) =>
+      +b.named - +a.named || +b.written - +a.written || b.score - a.score
+    )
     .map(({ tool }) => tool)
 }
 

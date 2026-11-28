@@ -470,10 +470,13 @@ export let tool = (
   ...definition(registry.providers(), opts),
   run: async (asked) => {
     let { script, search, offset = 0, limit = 20 } = argsOf(asked)
-    let matches = catalog(registry).filter((e) =>
-      e.name != 'code_mode' &&
-      (!search || registry.search(String(search)).some((t) => t.name == e.name))
-    )
+    // A search lists what it finds the most fitting first.
+    let all = catalog(registry).filter((e) => e.name != 'code_mode')
+    let matches = search
+      ? registry.search(String(search)).flatMap((t) =>
+        all.filter((e) => e.name == t.name)
+      )
+      : all
     let start = Number(offset), end = start + Number(limit)
     let value = script === undefined
       ? {
