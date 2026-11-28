@@ -1305,24 +1305,27 @@ let arriving = async (
   store: Store,
   row: Bundle,
   entries: Bundle[],
+  root?: string,
 ): Promise<{ lines: Bundle[]; waiting: Bundle[] }> => {
   let own = comp(row, 'operator_session')
   let person = String(own?.person ?? '')
   if (
     !person ||
-    row.entity.eid != await rootAt(store, String(own?.space ?? ''), person)
+    row.entity.eid != (root ??
+        await rootAt(store, String(own?.space ?? ''), person))
   ) return NOTHING
   let drawn = new Set(entries.map((b) => b.entity.eid))
   let since = String(comp(entries[0], 'created')?.at ?? '')
   let requests = (await store.g.read(
-    q`.operator_request.person=${person} ?doc ?created .order=-created.at .limit=20`,
+    q`.operator_request.person=${person}${
+      sub(since ? q`&.created.at>=${since}` : q``)
+    } ?doc ?created .order=-created.at .limit=20`,
   )).filter((r) => {
     let asked = comp(r, 'operator_request')!
     return !(
       asked.session && asked.session != row.entity.eid || asked.task ||
       NOT_SAID.has(String(asked.channel)) ||
       drawn.has(inputOf(r.entity.eid)) ||
-      String(comp(r, 'created')?.at ?? '') < since ||
       !String(comp(r, 'doc')?.body ?? '').trim()
     )
   }).reverse()
@@ -1455,6 +1458,7 @@ export let conversationOf = async (
   mentions?: string,
   take?: number,
   wanted?: true | string,
+  root?: string,
 ): Promise<{
   task: string
   begun: string
@@ -1509,7 +1513,7 @@ export let conversationOf = async (
     let names = namer(seen)
     let view = await viewOf(store, entries, !!everyone)
     seen.helpers = await lined(store, seen.helpers, names, opens)
-    let arrived = helper ? NOTHING : await arriving(store, row, entries)
+    let arrived = helper ? NOTHING : await arriving(store, row, entries, root)
     let shown = [...entries, ...arrived.lines]
     // Words sent and not yet taken in are the turn under way: the newest
     // input, which the Operator answers next.
@@ -2626,6 +2630,7 @@ export let operatorRequest = async (
       typeof args.mentions == 'string' ? args.mentions : undefined,
       typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
       typeof args.line == 'string' ? args.line : args.lines ? true : undefined,
+      root,
     )
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {

@@ -77,14 +77,18 @@ export let spaceOf = (
  * (operator-channels.ts `handOver`), else the one `rootOf` begins for them. */
 export let rootAt = async (store: Store, space: string, person: string) => {
   let mine = rootOf(space, person)
-  let held = person
-    ? await store.g.read(
-      line`.operator_session.person=${person}&.operator_session.conversation=true&!spawned&.fields=entity.eid`,
-    )
-    : []
-  return held.length && !held.some((b) => b.entity.eid == mine)
-    ? held[0].entity.eid
-    : mine
+  if (!person) return mine
+  let [own] = await store.g.get([mine], ['operator_session', 'spawned'])
+  let session = own?.operator_session as
+    | { person?: string; conversation?: boolean }
+    | undefined
+  if (session?.person == person && session.conversation && !own.spawned) {
+    return mine
+  }
+  let [held] = await store.g.read(
+    line`.operator_session.person=${person}&.operator_session.conversation=true&!spawned&.fields=entity.eid`,
+  )
+  return held?.entity.eid ?? mine
 }
 
 /** What the helper `session` was asked, in a line: the first sentence it
