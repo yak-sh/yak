@@ -382,8 +382,9 @@ export let runs = (seams: Seams = {}): Runs => {
     graph_apply: (call, graph) => {
       let args = argsOf(call)
       let { q, bundles, edits, links, id, text, path, was } = args
+      let field = String(path ?? 'doc.body')
       if (id !== undefined && text === undefined) {
-        throw new Refused('id needs text')
+        throw new Refused(`send text to replace ${field} on entity ${id}`)
       }
       if (text !== undefined && id === undefined) {
         throw new Refused('text needs id')
@@ -397,7 +398,7 @@ export let runs = (seams: Seams = {}): Runs => {
           changes = [...changes, {
             id: String(id),
             text: [{
-              path: String(path ?? 'doc.body'),
+              path: field,
               replace: String(text),
               ...(was === undefined ? {} : { was: was as string | null }),
             }],

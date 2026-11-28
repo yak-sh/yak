@@ -2601,13 +2601,14 @@ export class Store extends Durable {
   // The words a read learned and answered under before writing them
   // (app-serving-authority.ts `unchanged`), written once its answer has left.
   #unwritten = new Set<Word>()
-  #writeHeld = () => {
-    for (let k of this.#unwritten) {
-      let v = this.#get(k)
-      if (v != null) this.#put(k, v)
-    }
-    this.#unwritten.clear()
-  }
+  #writeHeld = () =>
+    this.ceiling.free(() => {
+      for (let k of this.#unwritten) {
+        let v = this.#get(k)
+        if (v != null) this.#put(k, v)
+      }
+      this.#unwritten.clear()
+    })
 
   // Work behind an answer, a beat after its caller read it through (running.ts
   // `BEAT`, `onceRead`), so the answer never waits on that work's CPU or for
@@ -2649,9 +2650,9 @@ export class Store extends Durable {
     now: () => this.#now(),
     transport: () => this.#directoryTransport(),
     vouch: (value) => this.#vouch(value),
-    atomic: (run) => {
-      this.#atomic(run)
-    },
+    // Learning the directory's authority is store bookkeeping. A read
+    // must be able to follow a new policy even when app writes are stopped.
+    atomic: (run) => this.ceiling.free(() => this.#atomic(run)),
     bind: () => this.#build(),
     mode: (value) => this.#mode(value),
   })

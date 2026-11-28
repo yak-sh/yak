@@ -11,6 +11,17 @@ let them = await seed(k, [
   { slug: space, apps: ['notes'] },
 ])
 let owner = connector(k, them.cookie)
+
+test('graph_apply names the entity and field when a text replacement has no text', async () => {
+  let id = them.eids[`${other}/shelf`]
+  for (let path of [undefined, 'content.body']) {
+    await throws(
+      () => owner.tool('graph_apply', { id, path }),
+      `send text to replace ${path ?? 'doc.body'} on entity ${id}`,
+    )
+  }
+})
+
 let trash = them.eids[`${space}/notes`]
 let guest = await signIn(k)
 await owner.tool('member_add', { space, email: guest.email, role: 'editor' })

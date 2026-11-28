@@ -119,8 +119,8 @@ export class Stopped extends Error {
   retry: { after: number; defer: true }
   constructor(after: number, kind: Kind) {
     super(
-      `this store ${kind == 'read' ? 'read' : 'wrote'} more rows than it ` +
-        `may for now; try again in ${Math.ceil(after / 1000)} s`,
+      `this store is over its ${kind == 'read' ? 'read' : 'write'} limit; ` +
+        `try again in ${Math.ceil(after / 1000)} s`,
     )
     this.retry = { after, defer: true }
   }

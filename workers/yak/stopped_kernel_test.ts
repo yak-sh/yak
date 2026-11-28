@@ -3,7 +3,7 @@
 // read it refuses and a write it keeps, and so does the kernel's own catch
 // for a door that throws the refusal it met (kernel.ts).
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { connector, kernel, meta, seed, signIn, unique } from './probe.ts'
 
 let k = await kernel()
@@ -64,3 +64,37 @@ for (
     assert(wait > 0 && wait <= 60, `retry-after: ${wait}`)
   })
 }
+
+let crowded = 'stoppeddelete'
+let two = await seed(k, [{ slug: crowded, apps: ['home', 'borrower'] }])
+let owner = connector(k, two.cookie)
+let words = JSON.stringify({
+  $defs: { note: { properties: { text: { type: 'string' } } } },
+})
+for (let app of ['home', 'borrower']) {
+  await owner.tool('app_files', {
+    space: crowded,
+    app,
+    files: [{ path: 'vocab.json', content: words }],
+  })
+  await owner.tool('app_deploy', { space: crowded, app })
+}
+let borrower = two.eids[`${crowded}/borrower`]
+let [held] = await meta(k).query(`.entity.eid=${borrower}`)
+
+test('app_delete says why and how long a declaration move must wait', async () => {
+  k.ceiling((held.app as { store: string }).store).count({
+    shape: () => 'spent',
+    rowsRead: 0,
+    rowsWritten: 105_000,
+    returned: 0,
+  })
+  let args = { space: crowded, app: 'home' }
+  let e = await assertRejects(() => owner.tool('app_delete', args), Error)
+  assertMatch(
+    e.message,
+    /store is over its write limit; try again in [1-9]\d* s/,
+  )
+  let space = (await k.dir.at(two.eids[crowded]))!
+  assertEquals((await k.dir.app(space, 'home'))?.trashed, null)
+})

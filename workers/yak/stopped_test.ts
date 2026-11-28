@@ -358,3 +358,23 @@ test("a stopped Builder's alarm comes back when the window ends", async () => {
   let at = await h.ctx.storage.getAlarm() as number
   assert(at >= before + MINUTE && at <= Date.now() + MINUTE)
 })
+
+let inspectWhileStopped = await object()
+test('physical inspection still answers when a write-limited store learns a new policy revision', async () => {
+  let o = inspectWhileStopped
+  o.spend('written')
+  let r = await o.store.fetch(
+    new Request('http://store/inspect', {
+      headers: {
+        ...KERNEL,
+        'x-store': NAME,
+        'x-yak-app': WATCHED,
+        'x-yak-access': 'private',
+        'x-yak-policy': '1',
+      },
+    }),
+  )
+  assertEquals(r.status, 200, await r.clone().text())
+  let { physical } = await r.json()
+  assert(physical.shown.some((table: { name: string }) => table.name == 'doc'))
+})
