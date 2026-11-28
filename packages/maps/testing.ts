@@ -72,6 +72,7 @@ export let bucket = (files: Record<string, Uint8Array> = {}): Memory => {
       let { offset = 0, length = all.length } = o?.range ?? {}
       let part = all.slice(offset, offset + length)
       return Promise.resolve({
+        size: all.byteLength,
         etag: tags[key] ??= `"${++n}"`,
         body: new Blob([part]).stream(),
         arrayBuffer: () => Promise.resolve(part.buffer as ArrayBuffer),

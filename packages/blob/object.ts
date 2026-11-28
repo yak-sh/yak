@@ -259,7 +259,7 @@ export let wholeObject = async (
   bucket: Pick<Bucket, 'get'>,
   key: string,
   pause: Pause = sleep,
-) => {
+): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null> => {
   let object = await patient(() => bucket.get(key), pause)
   return object && {
     size: object.size,
