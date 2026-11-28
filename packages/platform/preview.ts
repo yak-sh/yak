@@ -247,6 +247,7 @@ export let DOORS: string[] = [
   '/me',
   '/graph',
   '/vocab.json',
+  '/face/matches',
 ]
 
 /** Which of a link's doors a request goes to. */
@@ -270,6 +271,7 @@ export type Door =
 /// door({ path: '/api/blob', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
 /// door({ path: '/api/blob/ab12', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/blob/ab12' }
 /// door({ path: '/api/blob/ab12', method: 'DELETE', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
+/// door({ path: '/api/face/matches', method: 'GET', reads: true, waiting: false }) -> { to: 'api', door: '/face/matches' }
 /// door({ path: '/api/storage', method: 'PUT', reads: true, waiting: false }) -> { to: 'nothing', status: 403 }
 /// door({ path: '/a%20b.css', method: 'GET', reads: false, waiting: false }) -> { to: 'page', file: '/a b.css' }
 /// door({ path: '/vocab.json', method: 'GET', reads: false, waiting: false }) -> { to: 'nothing', status: 404 }
