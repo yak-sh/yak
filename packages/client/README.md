@@ -74,9 +74,10 @@ Call `queue.add(files)` to keep selected files in IndexedDB. It resolves after
 the file and its row are saved together. Call `queue.watch()` to observe
 `upload{path, name, bytes, mime, status}`, `upload_parts{size, sent}`, and
 `upload_result{blob, attachment, url, mime, bytes, w, h}`. Transient failures
-retry, and confirmed uploads release their local bytes. Call `queue.close()`
-when closing the page client. The next queue for the same scope opens with the
-saved progress.
+retry, and confirmed uploads release their local bytes. Use `queue.cancel(eid)`
+to remove a pending upload and its cached file. IndexedDB is best-effort
+storage. Call `queue.close()` when closing the page client. The next queue for
+the same scope resumes the pending files the browser still holds.
 
 ## Exports
 

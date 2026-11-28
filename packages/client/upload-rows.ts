@@ -15,7 +15,7 @@ export type UploadRow = {
   hash?: FileHash
   upload_parts?: Parts
   upload_result?: Omit<Uploaded, 'eid'> & { blob: string }
-  upload_failed?: { reason: string }
+  upload_failed?: { reason: string; missing?: boolean }
 }
 
 /** The rows of a queue restored from IndexedDB into the page's graph. */
@@ -65,7 +65,7 @@ export let uploadWords: VocabDoc = {
     }),
     upload_sending: comp({}),
     upload_waiting: comp({}),
-    upload_failed: comp({ reason: string }),
+    upload_failed: comp({ reason: string, missing: { type: 'boolean' } }),
     upload_result: comp({
       blob: string,
       attachment: string,
@@ -77,6 +77,16 @@ export let uploadWords: VocabDoc = {
     }),
   },
 }
+
+export let missingFile = (path: string) => ({
+  reason: `Choose ${path} again. The browser no longer has this file.`,
+  missing: true,
+})
+
+export let missingUpload = (row: UploadRow): UploadRow => ({
+  ...row,
+  upload_failed: missingFile(row.upload.path),
+})
 
 export let showUpload = (
   { eid, ...row }: UploadRow,

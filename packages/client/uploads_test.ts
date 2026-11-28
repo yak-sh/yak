@@ -6,7 +6,9 @@ import { routes } from '@yaks/blob/routes'
 import { memoryBlobs } from '@yaks/blob/store'
 import { artifactDoc } from '@yaks/blob/vocab'
 import { IDBFactory } from 'fake-indexeddb'
+import { ask as request, done } from './idb-requests.ts'
 import { client } from './mod.ts'
+import { uploadDisk } from './upload-idb.ts'
 import {
   type UploadBundle,
   uploadedBytes,
@@ -104,7 +106,7 @@ let interrupted = (signal: AbortSignal) =>
 test('upload admission checks the whole batch against unused browser space', async () => {
   let files = [photo(1), photo(2)]
   let bytes = files.reduce((sum, file) => sum + file.size, 0)
-  let usage = 1, requests = 0
+  let usage = 1
   let queue = uploads({
     ...disk(),
     scope: 'photos',
@@ -112,22 +114,16 @@ test('upload admission checks the whole batch against unused browser space', asy
     ask: () => Promise.reject(new Error('Offline')),
     storage: {
       estimate: () => Promise.resolve({ quota: bytes, usage }),
-      persist: () => {
-        requests++
-        return Promise.resolve(false)
-      },
     },
   })
   let watch = queue.watch()
   try {
     await throws(() => queue.add(files), 'won’t fit in browser storage')
     equal(watch.value, [])
-    equal(requests, 0)
 
     usage = 0
     equal((await queue.add(files)).length, 2)
     equal(watch.value.length, 2)
-    equal(requests, 1)
   } finally {
     watch.close()
     queue.close()
@@ -137,8 +133,8 @@ test('upload admission checks the whole batch against unused browser space', asy
 test('a photo batch resumes after reopening halfway, then after an offline interval', async () => {
   let { server, ask } = fixtures()
   let opts = disk()
+  let cache = uploadDisk('photos', opts.indexedDB)
   let online = true, limit = 4, started = 0, inFlight = 0, most = 0
-  let requests = 0
   let names: string[] = []
   let page = client(loadVocab({}), [], { vault: false })
   let open = () =>
@@ -146,12 +142,6 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       ...opts,
       scope: 'photos',
       online: () => online,
-      storage: {
-        persist: () => {
-          requests++
-          return Promise.resolve(false)
-        },
-      },
       ask: async (path, init) => {
         if (++started > limit) return await interrupted(init.signal!)
         inFlight++
@@ -174,6 +164,9 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
     let halfway = await until(first, (rows) => complete(rows) == 4)
     equal(halfway.length, 8)
     equal(page.read('.upload.status=done').length, 4)
+    for (let row of halfway) {
+      equal(!!await cache.file(row.entity.eid), !row.upload_result)
+    }
     first.close()
 
     // A refresh makes a new graph and keeps the files in the same IndexedDB.
@@ -183,7 +176,6 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
     let second = open()
     try {
       await second.ready
-      equal(requests, 2)
       equal(page.read('.upload.status=done').length, 4)
       let threeQuarters = await until(second, (rows) => complete(rows) == 6)
       online = false
@@ -199,6 +191,7 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       opts.events.dispatchEvent(new Event('online'))
       let finished = await until(second, (rows) => complete(rows) == 8)
       equal(finished.map((row) => row.entity.eid).sort(), ids.sort())
+      equal(await cache.read(ids[0]), undefined)
       equal(new Set(names).size, 8)
       equal(names.length, 8)
       equal(most, 3)
@@ -222,8 +215,55 @@ test('a photo batch resumes after reopening halfway, then after an offline inter
       second.close()
     }
   } finally {
+    cache.close()
     first.close()
     page.close()
+  }
+})
+
+test('cancel clears cached files and reopening names a file missing from the cache', async () => {
+  let opts = disk()
+  let open = () =>
+    uploads({
+      ...opts,
+      scope: 'photos',
+      online: () => false,
+      ask: () => Promise.reject(new Error('Offline')),
+    })
+  let first = open()
+  let cache = uploadDisk('photos', opts.indexedDB)
+  try {
+    let [cancelled, missing] = await first.add([photo(1), photo(2)])
+    await first.cancel(cancelled)
+    equal(await cache.file(cancelled), undefined)
+    equal(await cache.read(cancelled), undefined)
+    first.close()
+
+    let db = await request(opts.indexedDB.open('yaks:uploads:photos', 1))
+    try {
+      let tx = db.transaction('files', 'readwrite')
+      let committed = done(tx)
+      tx.objectStore('files').delete(missing)
+      await committed
+    } finally {
+      db.close()
+    }
+
+    let reopened = open()
+    try {
+      await reopened.ready
+      let [row] = await until(reopened, (rows) => rows.length > 0)
+      equal(row.entity.eid, missing)
+      ok(row.upload_failed?.missing)
+      ok(row.upload_failed?.reason.includes('Choose photo-2.jpg again'))
+      await reopened.cancel(missing)
+      equal(await cache.read(missing), undefined)
+    } finally {
+      reopened.close()
+    }
+  } finally {
+    cache.close()
+    first.close()
   }
 })
 

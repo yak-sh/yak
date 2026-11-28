@@ -41,6 +41,7 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
       return Promise.resolve([eid])
     },
     retry: () => Promise.resolve(),
+    cancel: () => Promise.resolve(),
     close: () => {},
   }
   let off = bindUploads(root, queue, { accept: 'image/*' })
@@ -106,6 +107,14 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
     )
     equal(root.querySelector('.Drop_Item progress')?.getAttribute('value'), '2')
     equal(root.querySelector('[role=status]')?.textContent, '0 of 1 uploaded')
+
+    let reason =
+      'Choose Holiday/lake.jpg again. The browser no longer has this file.'
+    rows[0].upload_failed = { reason, missing: true }
+    update()
+    equal(root.querySelector('.Drop_Note')?.textContent, reason)
+    equal(root.querySelector('.Drop_Item button')?.textContent, 'Remove')
+    equal(root.querySelectorAll('.Drop_Item button').length, 1)
   } finally {
     off()
   }

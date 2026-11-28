@@ -625,11 +625,15 @@ bindUploads(document.querySelector<HTMLElement>('#uploads')!, await uploads())
 ```
 
 Call `uploads()` when the page opens so that it resumes work from an earlier
-visit. The queue keeps files in IndexedDB in this browser, scoped to the app and
-account. Once a file is queued, it can finish after a refresh, a closed tab, or
-an interruption in the connection. Reopen the app to resume a closed tab’s
-uploads. Large files continue with the parts the server still needs. Keep the
-page open until it has saved the selected files to the queue.
+visit. The queue caches files in IndexedDB in this browser, scoped to the app
+and account. Cached files can resume after a refresh, a closed tab, or a
+connection interruption. Reopen the app to resume uploads. Large files continue
+with the parts the server still needs. Keep the page open until it has saved the
+selected files to the queue.
+
+A browser can clear this cache under storage pressure. If an upload record is
+still available, the drop zone names the missing file so it can be selected
+again. Cancelling an upload or completing it releases the cached file.
 
 An app with its own picker can call `let queue = await uploads()` and then
 `await queue.add(input.files)`. `queue.watch()` returns the current queue rows

@@ -30,6 +30,7 @@ let item = (
   row: UploadBundle,
   online: boolean,
   retry: (eid: string) => void,
+  cancel: (eid: string) => void,
 ) => {
   let { upload, upload_failed: failure } = row
   return h(
@@ -42,11 +43,16 @@ let item = (
       value: uploadedBytes(row),
       max: upload.bytes || 1,
     }),
-    failure && h(Button, {
+    failure && !failure.missing && h(Button, {
       type: 'button',
       'aria-label': `Retry ${upload.path}`,
       onClick: () => retry(row.entity.eid),
     }, 'Retry'),
+    !row.upload_result && h(Button, {
+      type: 'button',
+      'aria-label': `${failure?.missing ? 'Remove' : 'Cancel'} ${upload.path}`,
+      onClick: () => cancel(row.entity.eid),
+    }, failure?.missing ? 'Remove' : 'Cancel'),
     failure && h(Drop.Note, {}, failure.reason),
   )
 }
@@ -212,7 +218,12 @@ export let bindUploads = (
         Drop.Chosen,
         { 'aria-label': 'Files' },
         rows.map((row) =>
-          item(row, queue.online, (eid) => void queue.retry(eid).catch(failed))
+          item(
+            row,
+            queue.online,
+            (eid) => void queue.retry(eid).catch(failed),
+            (eid) => void queue.cancel(eid).catch(failed),
+          )
         ),
       ),
     ))

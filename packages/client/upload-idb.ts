@@ -2,12 +2,13 @@
 // update only the row, and the final receipt replaces the bytes atomically.
 import type { Eid } from '@yaks/graph'
 import { ask, done } from './idb-requests.ts'
-import type { UploadRow } from './upload-rows.ts'
+import { missingUpload, type UploadRow } from './upload-rows.ts'
 
 type Entry = { row: UploadRow; file: Blob }
 type UploadDisk = {
   list: () => Promise<UploadRow[]>
   add: (entries: Entry[]) => Promise<void>
+  remove: (eid: Eid) => Promise<boolean>
   read: (eid: Eid) => Promise<UploadRow | undefined>
   file: (eid: Eid) => Promise<Blob | undefined>
   change: (
@@ -19,6 +20,17 @@ type UploadDisk = {
 
 let ROWS = 'rows'
 let FILES = 'files'
+
+let clearFinished = (rows: IDBObjectStore, files: IDBObjectStore) => {
+  let count = files.count()
+  count.onsuccess = () => {
+    if (count.result) return
+    let pending = rows.getAll() as IDBRequest<UploadRow[]>
+    pending.onsuccess = () => {
+      if (pending.result.every((row) => row.upload_result)) rows.clear()
+    }
+  }
+}
 
 export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
   let held: Promise<IDBDatabase> | undefined
@@ -32,8 +44,13 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
         req.result.createObjectStore(FILES)
       }
       req.onsuccess = () => {
-        req.result.onversionchange = () => req.result.close()
-        ok(req.result)
+        let opened = req.result
+        opened.onclose = () => held = undefined
+        opened.onversionchange = () => {
+          held = undefined
+          opened.close()
+        }
+        ok(opened)
       }
       req.onerror = () => no(req.error)
     }).catch((error) => {
@@ -44,10 +61,27 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
   let read = async <T>(store: string, eid: Eid): Promise<T | undefined> =>
     await ask((await db()).transaction(store).objectStore(store).get(eid))
   return {
-    list: async () =>
-      await ask<UploadRow[]>(
-        (await db()).transaction(ROWS).objectStore(ROWS).getAll(),
-      ),
+    list: async () => {
+      let tx = (await db()).transaction([ROWS, FILES], 'readwrite')
+      let committed = done(tx)
+      let rows = tx.objectStore(ROWS), files = tx.objectStore(FILES)
+      let listing = rows.getAll() as IDBRequest<UploadRow[]>
+      let keys = files.getAllKeys()
+      let finished = false
+      listing.onsuccess = () => {
+        finished = listing.result.every((row) => row.upload_result)
+        if (finished) {
+          rows.clear()
+          files.clear()
+        }
+      }
+      await committed
+      if (finished) return []
+      let present = new Set(keys.result)
+      return listing.result.map((row) =>
+        row.upload_result || present.has(row.eid) ? row : missingUpload(row)
+      )
+    },
     read: (eid) => read<UploadRow>(ROWS, eid),
     file: (eid) => read<Blob>(FILES, eid),
     add: async (entries) => {
@@ -61,6 +95,22 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
         rows.add(row)
       }
       await committed
+    },
+    remove: async (eid) => {
+      let tx = (await db()).transaction([ROWS, FILES], 'readwrite')
+      let committed = done(tx)
+      let rows = tx.objectStore(ROWS), files = tx.objectStore(FILES)
+      let request = rows.get(eid) as IDBRequest<UploadRow | undefined>
+      let removed = false
+      request.onsuccess = () => {
+        if (!request.result || request.result.upload_result) return
+        removed = true
+        rows.delete(eid)
+        files.delete(eid)
+        clearFinished(rows, files)
+      }
+      await committed
+      return removed
     },
     change: async (eid, patch) => {
       let tx = (await db()).transaction([ROWS, FILES], 'readwrite')
@@ -77,7 +127,11 @@ export let uploadDisk = (scope: string, factory?: IDBFactory): UploadDisk => {
         }
         next = patch(row)
         rows.put(next)
-        if (next.upload_result) tx.objectStore(FILES).delete(eid)
+        if (next.upload_result) {
+          let files = tx.objectStore(FILES)
+          files.delete(eid)
+          clearFinished(rows, files)
+        }
       }
       await committed
       return next

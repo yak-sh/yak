@@ -5,6 +5,8 @@ import { loadVocab } from '@yaks/vocab'
 import { type Client, client } from './client.ts'
 import { uploadDisk } from './upload-idb.ts'
 import {
+  missingFile,
+  missingUpload,
   showUpload,
   type UploadBundle,
   type UploadRow,
@@ -24,17 +26,19 @@ export type UploadWatch = Pick<Watch, 'close'> & {
 /** A file from a picker or a dropped directory entry with its relative path. */
 export type UploadInput = File | { file: File; path: string }
 
-/** A durable group of uploads to one app, with a local graph watch. */
+/** A group of uploads to one app, with a local graph watch. */
 export type UploadQueue = {
   readonly ready: Promise<void>
   readonly online: boolean
   watch: () => UploadWatch
   add: (files: Iterable<UploadInput> | ArrayLike<UploadInput>) => Promise<Eid[]>
   retry: (eid: Eid) => Promise<void>
+  cancel: (eid: Eid) => Promise<void>
   close: () => void
 }
 
 type NetworkError = { status?: number; retry?: { after?: number } }
+type QueueChange = Eid[] | { result: UploadRow } | { cancelled: Eid }
 
 let transient = (error: unknown) => {
   let status = (error as NetworkError | null)?.status
@@ -60,7 +64,7 @@ export type UploadOptions = {
   events?: EventTarget
   online?: () => boolean
   locks?: Pick<LockManager, 'request'>
-  storage?: Partial<Pick<StorageManager, 'estimate' | 'persist'>>
+  storage?: Partial<Pick<StorageManager, 'estimate'>>
   report?: (error: unknown) => void
 }
 
@@ -90,12 +94,6 @@ export let uploads = (
   let locks = opts.locks ?? globalThis.navigator?.locks
   let report = opts.report ?? ((error: unknown) => console.error(error))
   let storage = opts.storage ?? globalThis.navigator?.storage
-  let askedToKeep = false
-  let keep = async () => {
-    if (askedToKeep) return
-    askedToKeep = true
-    await storage?.persist?.()
-  }
   let estimate = async () => await storage?.estimate?.()
   let checkSpace = async (bytes: number) => {
     let { quota, usage } = await estimate().catch(report) ?? {}
@@ -128,6 +126,17 @@ export let uploads = (
   let publish = (rows: UploadRow[], phase?: 'sending' | 'waiting') =>
     box.graph.apply(rows.map((row) => showUpload(row, phase)))
 
+  let resetRetry = (eid: Eid) => {
+    retries.get(eid)?.()
+    retries.delete(eid)
+    attempts.delete(eid)
+  }
+  let remove = async (eid: Eid) => {
+    resetRetry(eid)
+    await box.graph.apply([{ entity: { eid }, $delete: true }])
+    active.get(eid)?.abort()
+  }
+
   let changed = async (
     eid: Eid,
     edit: (row: UploadRow) => UploadRow,
@@ -136,7 +145,7 @@ export let uploads = (
     let row = await disk.change(eid, edit)
     if (!row || stopped.aborted) return
     await publish([row], phase)
-    channel?.postMessage([eid])
+    channel?.postMessage(row.upload_result ? { result: row } : [eid])
   }
 
   let finish = (
@@ -149,16 +158,30 @@ export let uploads = (
     upload_result: { blob, ...result },
   })
 
+  let missing = async (eid: Eid) => {
+    let row = mine().find((row) => row.entity.eid == eid)
+    if (stopped.aborted || !row || row.upload_result) return
+    await box.graph.apply([{
+      entity: { eid },
+      upload_failed: missingFile(row.upload.path),
+      upload_sending: null,
+      upload_waiting: null,
+    }])
+  }
+
   let transfer = async (eid: Eid, signal: AbortSignal) => {
     signal.throwIfAborted()
     let row = await disk.read(eid)
-    if (!row) return
+    if (!row) return await missing(eid)
     if (row.upload_result || row.upload_failed) {
       if (!stopped.aborted) await publish([row])
       return
     }
     let file = await disk.file(eid)
-    if (!file) throw new Error('The browser no longer has this file')
+    if (!file) {
+      await changed(eid, missingUpload)
+      return
+    }
     signal.throwIfAborted()
     await publish([row], 'sending')
     let result = await send(file, {
@@ -267,26 +290,25 @@ export let uploads = (
     disk = uploadDisk(scope, opts.indexedDB)
     // Browser tabs may look at the same queue. Only metadata crosses tabs.
     if (globalThis.document && globalThis.BroadcastChannel) {
-      channel = new BroadcastChannel('yaks:uploads:' + scope)
-      channel.onmessage = ({ data }: MessageEvent<Eid[]>) => {
-        void Promise.all(data.map((eid) => disk.read(eid))).then(
-          async (rows) => {
-            if (stopped.aborted) return
-            await publish(
-              rows.filter((row): row is UploadRow =>
-                !!row && (!active.has(row.eid) || !!row.upload_result)
-              ),
-            )
-            pump()
-          },
-        ).catch(report)
+      channel = new BroadcastChannel('yaks:upload-queue:' + scope)
+      let update = async (data: QueueChange) => {
+        if (stopped.aborted) return
+        if ('cancelled' in data) return await remove(data.cancelled)
+        if ('result' in data) return await publish([data.result])
+        let rows = await Promise.all(data.map((eid) => disk.read(eid)))
+        if (stopped.aborted) return
+        await publish(
+          rows.filter((row): row is UploadRow =>
+            !!row && (!active.has(row.eid) || !!row.upload_result)
+          ),
+        )
+        pump()
       }
+      channel.onmessage = ({ data }: MessageEvent<QueueChange>) =>
+        void update(data).catch(report)
     }
     let rows = await disk.list()
     stopped.throwIfAborted()
-    if (rows.some((row) => !row.upload_result && row.upload.bytes > 0)) {
-      void keep().catch(report)
-    }
     await publish(rows)
     initialized = true
     pump()
@@ -367,7 +389,6 @@ export let uploads = (
         if (error?.name == 'QuotaExceededError') throw noSpace()
         throw error
       })
-      if (bytes > 0) void keep().catch(report)
       let ids = batch.map(({ row }) => row.eid)
       if (!stopped.aborted) {
         channel?.postMessage(ids)
@@ -379,11 +400,28 @@ export let uploads = (
     retry: async (eid) => {
       await ready()
       stopped.throwIfAborted()
-      retries.get(eid)?.()
-      retries.delete(eid)
-      attempts.delete(eid)
-      await changed(eid, (row) => ({ ...row, upload_failed: undefined }))
+      resetRetry(eid)
+      await changed(
+        eid,
+        (row) =>
+          row.upload_failed?.missing
+            ? row
+            : { ...row, upload_failed: undefined },
+      )
       pump()
+    },
+    cancel: async (eid) => {
+      await ready()
+      stopped.throwIfAborted()
+      let removed = await disk.remove(eid)
+      if (removed) channel?.postMessage({ cancelled: eid })
+      if (stopped.aborted) return
+      if (
+        removed ||
+        mine().some((row) =>
+          row.entity.eid == eid && row.upload_failed?.missing
+        )
+      ) await remove(eid)
     },
     close: () => {
       life.abort()
