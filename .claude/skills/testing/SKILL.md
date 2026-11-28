@@ -191,9 +191,8 @@ deno task test workers/yak/<file>_test.ts
 A test file, a directory or `--tag=<tag>` deliberately narrows coverage; it is
 useful for debugging, but does not establish that consumers elsewhere passed.
 A whole directory is not a quick check: `workers/yak` is over 600 files and
-about ten minutes in one runtime, and its output comes when it ends. A run
-expected to take a minute or more says so as it starts; stop it and run what
-your change reaches instead.
+about ten minutes in one runtime. A run expected to take a minute or more
+says so as it starts; stop it and run what your change reaches instead.
 Finish with the no-path
 command so dependency selection covers the change. There is no separate landing
 run or gate. When landing rebases onto new work, rerun it on that combination.
@@ -206,8 +205,10 @@ Deno reads so selection includes the consumers a change can break. A test that
 loads modules through an injected boundary can supply statically imported
 modules there; their dependencies then remain visible before the first run.
 
-The runner reports failures and one closing result line. `--verbose` expands
-the output when diagnosing a failure. Piping a run eats its exit code: read
+The runner reports failures and one closing result line. A run past a minute
+says how many tests have completed each minute, so a long run is not taken for
+a hung one; a test that stops progressing is named after 30 seconds, and the
+run ends after 60. `--verbose` expands the output when diagnosing a failure. Piping a run eats its exit code: read
 `${pipestatus[1]}` before acting. Budget behavior belongs to
 bin/test-budget.ts and bench/test-budget.json; avoid copying its implementation
 into a test or adding a timing assertion beside it.

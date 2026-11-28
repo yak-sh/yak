@@ -246,6 +246,27 @@ export let observe = async (
   read(pending + decoder.decode(), true)
 }
 
+/// news('deno', { count: 9, said: 4, name: 'a' }, 0, 20_000, true) -> 'test deno: 9 tests completed; now a'
+/// news('deno', { count: 9, said: 4, name: 'a' }, 0, 20_000, false) -> undefined
+/// news('deno', { count: 9, said: 4, name: 'a' }, 0, 60_000, false) -> 'test deno: 9 tests completed; now a'
+/// news('deno', { count: 9, said: 9, name: 'a' }, 31_000, 31_000, false) -> 'test deno: waiting 31s on a'
+/** What a platform's watch says, `since` it last said anything, of a run
+ * whose last test ended `idle` ago: how far it has come, every 15 seconds to
+ * a person watching (`verbose`) and every minute otherwise, since a run
+ * silent for minutes looks hung and gets stopped; and a wait to both. */
+export let news = (
+  name: string,
+  p: Pick<Progress, 'count' | 'name'> & { said: number },
+  idle: number,
+  since: number,
+  verbose: boolean,
+): string | undefined =>
+  p.count > p.said && since >= (verbose ? 15_000 : 60_000)
+    ? `test ${name}: ${p.count} tests completed; now ${p.name}`
+    : idle >= 30_000 && since >= 30_000
+    ? `test ${name}: waiting ${Math.floor(idle / 1000)}s on ${p.name}`
+    : undefined
+
 /** Loading a runtime or fixture has its own allowance. A short test idle
  * limit begins only once the file's tests start; a load that hangs still
  * ends, by the same own-time clock as a test. */
@@ -384,9 +405,9 @@ export let expected = (
 
 /// ahead(['a_test.ts'], () => 59_000, ['a']) -> undefined
 /// ahead(['a_test.ts', 'b_test.ts'], () => 240_000, ['w'])
-///   -> 'test: 2 files, about 8 min by what they took before. It prints when it ends. A change\'s own run is `deno task test` with no paths.'
+///   -> 'test: 2 files, about 8 min by what they took before. It says how far it has come each minute. A change\'s own run is `deno task test` with no paths.'
 /// ahead(['a_test.ts'], () => 90_000, [])
-///   -> 'test: 1 file, about 2 min by what they took before. It prints when it ends.'
+///   -> 'test: 1 file, about 2 min by what they took before. It says how far it has come each minute.'
 /** What a run that will take a minute or more says as it starts, so its
  * quiet is not taken for a hang; one naming paths is told of the change's
  * own run. */
@@ -400,7 +421,7 @@ export let ahead = (
   return [
     `test: ${run.length} file${run.length == 1 ? '' : 's'}, about ${
       Math.round(ms / 60_000)
-    } min by what they took before. It prints when it ends.`,
+    } min by what they took before. It says how far it has come each minute.`,
     paths.length ? "A change's own run is `deno task test` with no paths." : '',
   ].filter(Boolean).join(' ')
 }
@@ -707,20 +728,10 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       let name = runs[i].name
       let now = p.now()
       let idle = now - p.at
-      if (p.count > p.said && Date.now() - p.reported >= 15_000) {
-        // Progress is news to a person watching, not to an agent reading
-        // the run once it ends; a wait is news to both.
-        if (verbose) {
-          console.error(
-            `test ${name}: ${p.count} tests completed; now ${p.name}`,
-          )
-        }
+      let told = news(name, p, idle, Date.now() - p.reported, verbose)
+      if (told) {
+        console.error(told)
         p.said = p.count
-        p.reported = Date.now()
-      } else if (idle >= 30_000 && Date.now() - p.reported >= 30_000) {
-        console.error(
-          `test ${name}: waiting ${Math.floor(idle / 1000)}s on ${p.name}`,
-        )
         p.reported = Date.now()
       }
       if (stalled(p, now, idleLimit)) {
