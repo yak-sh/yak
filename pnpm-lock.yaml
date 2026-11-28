@@ -4354,6 +4354,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.32
         version: link:../vocab
+      '@yaks/workerd':
+        specifier: 0.2.24
+        version: link:../workerd
       '@yaks/yaml':
         specifier: 0.2.24
         version: link:../yaml

@@ -43,6 +43,7 @@ export type Bucket = {
     options?: { range: { offset: number; length: number } },
   ) => Promise<
     {
+      size: number
       etag: string
       body: ReadableStream<Uint8Array>
       arrayBuffer: () => Promise<ArrayBuffer>
@@ -190,9 +191,10 @@ let reading = async (
   head: { size: number; etag: string },
   range: { from: number; to: number } | undefined,
   pause: Pause,
+  initial?: ReadableStreamDefaultReader<Uint8Array>,
 ) => {
   let offset = range?.from ?? 0, end = range?.to ?? head.size - 1
-  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let reader = initial
   let cancelled = false, reason: unknown
   let next = () =>
     patient(
@@ -249,6 +251,27 @@ let reading = async (
       return reader?.cancel(why)
     },
   })
+}
+
+/** Open a whole object with a single GET. A first-chunk failure can still
+ * fail the response, and an interrupted body resumes at its last byte. */
+export let wholeObject = async (
+  bucket: Pick<Bucket, 'get'>,
+  key: string,
+  pause: Pause = sleep,
+) => {
+  let object = await patient(() => bucket.get(key), pause)
+  return object && {
+    size: object.size,
+    body: await reading(
+      bucket,
+      key,
+      object,
+      undefined,
+      pause,
+      object.body.getReader(),
+    ),
+  }
 }
 
 let open = async (

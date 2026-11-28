@@ -7,6 +7,7 @@ import {
   BucketUnavailable,
   objectBlobs,
   patient,
+  wholeObject,
 } from './object.ts'
 
 // That a real `R2Bucket` satisfies `Bucket` is checked by the compiler, in
@@ -36,6 +37,7 @@ let fake = (): Bucket & { keys: () => string[] } => {
       return Promise.resolve(
         part
           ? {
+            size: bytes!.byteLength,
             etag: String(bytes!.byteLength),
             body: new ReadableStream<Uint8Array>({
               start(controller) {
@@ -91,6 +93,21 @@ test('a prefix namespaces the keys without changing the address', async () => {
   await store.put('abc', encode('hello'))
   assertEquals(bucket.keys(), ['bodies/abc'])
   assertEquals(decode((await store.get('abc')) as Uint8Array), 'hello')
+})
+
+test('a whole read streams the object using the GET metadata', async () => {
+  let bucket = fake()
+  await bucket.put('key', encode('saved'))
+  let gets = 0
+  let file = await wholeObject({
+    get: (key) => {
+      gets++
+      return bucket.get(key)
+    },
+  }, 'key')
+  assertEquals(file?.size, 5)
+  assertEquals(await new Response(file?.body).text(), 'saved')
+  assertEquals(gets, 1)
 })
 
 test('an object-store read fetches only the requested byte span', async () => {
@@ -300,6 +317,7 @@ let cancelling = async (during: 'retry' | 'get') => {
     let first = ++gets == 1
     if (!first && during == 'get') await wait()
     return {
+      size: 5,
       etag: '5',
       body: new ReadableStream<Uint8Array>({
         start: (c) => {

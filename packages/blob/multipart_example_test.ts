@@ -22,6 +22,7 @@ let fixture = () => {
       return now(
         b
           ? {
+            size: b.length,
             etag: '',
             body: stream(b),
             arrayBuffer: () => now(b.slice().buffer),

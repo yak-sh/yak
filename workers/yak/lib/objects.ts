@@ -1,7 +1,14 @@
 // The platform's bucket, as the kernel reaches it: @yaks/blob's store keyed by
 // name over the `BLOBS` binding, with every trip counted on the request's
 // tally (hops.ts), which the request reports as `r2;dur=<n>`.
-import { type Bucket, bucketObjects, type Objects } from '@yaks/blob'
+import {
+  type Bucket,
+  bucketObjects,
+  type Objects,
+  wholeObject,
+} from '@yaks/blob'
+import { assetBytes } from '@yaks/platform/asset-bytes'
+import { addressed } from '@yaks/platform/versions'
 import { background, failing, streaming } from '../defects.ts'
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
@@ -88,6 +95,29 @@ export let r2RawObjects = (bucket: Bucket, pause = sleep): Objects => {
 /** The app's file keys, resolved through an immutable release index. */
 export let r2Objects = (bucket: Bucket): Objects =>
   releaseFiles(r2RawObjects(bucket))
+
+export let releasedBytes = (
+  req: Request,
+  env: ReleaseEnv,
+  asset: Parameters<typeof assetBytes>[1],
+  control: string,
+) =>
+  assetBytes(req, asset, control, {
+    whole: (sha) => {
+      hop('r2.get')
+      return elapsed('r2_asset_wait', async () => {
+        let file = await wholeObject(env.BLOBS, addressed(sha))
+        return file && { ...file, body: streaming(file.body) }
+      })
+    },
+    open: (sha) => r2RawObjects(env.BLOBS).open(addressed(sha)),
+  }, {
+    cache: env.FILE_CACHE,
+    hold: background,
+    failed: failing('release asset cache'),
+    clock: env.CLOCK,
+    patience: 30,
+  })
 
 type ReleaseEnv = Pick<Env, 'BLOBS' | 'FILE_CACHE' | 'CLOCK' | 'RELEASE_VIEWS'>
 

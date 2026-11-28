@@ -94,6 +94,7 @@ export let bucket = () => {
         let end = at + (options?.range.length ?? read.bytes.length)
         let part = read.bytes.slice(at, end)
         return Promise.resolve({
+          size: read.bytes.byteLength,
           etag: read.etag,
           body: new ReadableStream<Uint8Array>({
             start(controller) {

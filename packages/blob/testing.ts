@@ -111,6 +111,7 @@ export let memoryBucket = (): {
         options ? from + options.range.length : undefined,
       )
       return now({
+        size: bytes.length,
         etag: 'v',
         body: stream(part),
         arrayBuffer: () => now(part.buffer),

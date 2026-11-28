@@ -42,7 +42,12 @@ import { previewed } from './preview-html.ts'
 // door refused on purpose never becomes one (unseen.ts `refusal`): a
 // signed-out visitor sent to sign in is the platform working.
 import { type Host, url as hostUrl } from '@yaks/platform/host'
-import { r2Objects, r2RawObjects, releaseIndex } from './lib/objects.ts'
+import {
+  r2Objects,
+  r2RawObjects,
+  releasedBytes,
+  releaseIndex,
+} from './lib/objects.ts'
 import { generatedIconKey } from '@yaks/platform/app-icon'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
@@ -1551,25 +1556,6 @@ let versionedAsset = async (
   ) ?? json(404, 'no_such_file')
 }
 
-let contentBytes = async (
-  req: Request,
-  raw: ReturnType<typeof r2RawObjects>,
-  asset: Asset,
-  cache: string,
-) => {
-  let headers = {
-    'content-type': asset.type,
-    'cache-control': cache,
-    etag: etagOf(asset.sha),
-  }
-  if (unchanged(req, headers.etag)) {
-    return new Response(null, { status: 304, headers })
-  }
-  let object = await raw.open(pinnedAsset(asset.sha))
-  if (!object) throw new Error(`Missing released asset ${asset.sha}`)
-  return rangedOpen(object, req, headers)
-}
-
 // Where the browser sends what it notices on its own: the app's own report
 // door at the address the browser asked (a custom domain's, carried here),
 // named as an endpoint group, with nel asking for the failures that never
@@ -1721,16 +1707,16 @@ let appDoor = async (
     }
     let current = await inRelease(app.source)
     let cache = sharedFiles(app) ? immutable['cache-control'] : browserImmutable
-    if (current?.public) return contentBytes(req, raw, current, cache)
+    if (current?.public) return releasedBytes(req, env, current, cache)
     if (mayUse) {
-      if (current) return contentBytes(req, raw, current, cache)
+      if (current) return releasedBytes(req, env, current, cache)
       let asset = await keptAsset(raw, releasesPrefix(space, app), name, sha)
       return asset && await dir.released(app, asset.source)
-        ? contentBytes(req, raw, asset, cache)
+        ? releasedBytes(req, env, asset, cache)
         : json(404, 'no_such_file')
     }
     let offered = await inRelease(await offeredSource(dir, app))
-    if (offered) return contentBytes(req, raw, offered, cache)
+    if (offered) return releasedBytes(req, env, offered, cache)
     if (!current || app.worker === '') return refuse('not_a_reader')
     let url = new URL(req.url)
     url.pathname = url.pathname.slice(0, -`/api${path}`.length) +
@@ -1766,7 +1752,7 @@ let appDoor = async (
         },
       })
     }
-    return contentBytes(req, raw, current, cache)
+    return releasedBytes(req, env, current, cache)
   }
   let versioned = assetPath(path)
   if (versioned) {

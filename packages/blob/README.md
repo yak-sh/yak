@@ -268,6 +268,7 @@ let bucket: Bucket = {
       options ? start + options.range.length : undefined,
     )
     return {
+      size: bytes.length,
       etag: 'v1',
       body: new Response(part).body!,
       arrayBuffer: async () => part.buffer,
