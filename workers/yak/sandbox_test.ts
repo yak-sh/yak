@@ -607,16 +607,13 @@ test('the budget refuses in a sentence, and only after it is spent', async () =>
   await workbench(env, space, ADA, spend, now)
   assertEquals(spend.since, 0)
   clock = BUDGET * 1000 + 1
-  let said = await (async (): Promise<Error> => {
-    try {
-      await workbench(env, space, ADA, spend, now)
-      throw new Error('not refused')
-    } catch (e) {
-      return e as Error
-    }
-  })()
-  assertStringIncludes(said.message, `one build gets ${BUDGET}`)
-  assertStringIncludes(said.message, 'already shipped into the app is shipped')
+  let said = await assertRejects(
+    () => workbench(env, space, ADA, spend, now),
+    Error,
+    `each build gets ${BUDGET}`,
+  )
+  assertStringIncludes(said.message, 'Your deployed changes are still live')
+  assertStringIncludes(said.message, 'continue in a new build')
 })
 
 // The sandbox's sign-in (T-34387): every command runs with a placeholder for
@@ -934,14 +931,17 @@ test('a free space holds one sandbox awake, and each space counts its own', asyn
   let bob: Ctx = { ...ada, person: BOB }
   await tool('sandbox_shell').run(ada, { space: 'ada', command: 'ls' })
   let no = await assertRejects(
-    () => tool('sandbox_shell').run(bob, { space: 'ada', command: 'ls' }),
+    () => tool('sandbox_exec').run(bob, { space: 'ada', cmd: 'ls' }),
     Error,
-    'ada already has 1 sandbox awake for other members, and the free tier allows 1 at a time',
+    'ada has 1 sandbox awake for other members',
   )
   assertEquals((no as { code?: string }).code, 'limit')
+  assertStringIncludes(no.message, 'free plan, the space can have 1 awake')
+  assertStringIncludes(no.message, 'still use your apps and edit their files')
+  assertStringIncludes(no.message, 'Try again after')
   assertStringIncludes(
     no.message,
-    'Putting ada on the Plus plan allows more',
+    'the Plus plan in Settings',
   )
   await tool('sandbox_shell').run(bob, { space: 'ada2', command: 'ls' })
   // On the Plus plan, two; and once a place has lapsed, another wakes.
@@ -981,12 +981,15 @@ test("the month of sandbox time is the space's, and it refuses", async () => {
       },
     }],
   })
-  await assertRejects(
+  let no = await assertRejects(
     () =>
-      tool('sandbox_shell').run({ ...ctx, spend: undefined }, {
-        command: 'ls',
+      tool('sandbox_exec').run({ ...ctx, spend: undefined }, {
+        cmd: 'ls',
       }),
     Error,
     'compute seconds a month',
   )
+  assertStringIncludes(no.message, 'resets on the 1st')
+  assertStringIncludes(no.message, 'deploy plain HTML, CSS and JavaScript')
+  assertStringIncludes(no.message, 'the Plus plan in Settings')
 })

@@ -16,6 +16,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { REPLY_TO } from './mail.ts'
 import {
+  AWAKE,
   BUDGET,
   CURRENCY,
   FILES,
@@ -37,7 +38,6 @@ import { count, plans as refused } from '@yaks/platform/standing'
 import { GET_PLAN, installAt } from '@yaks/platform/routes'
 import { DEEPGRAM } from '@yaks/speech'
 import * as townships from './site/townships.tsx'
-import { AWAKE } from './sandbox.ts'
 import { sheeted } from './sheets.ts'
 import { kitSheets, WORN } from './sheet-assets.ts'
 import { CAP } from './invite.ts'

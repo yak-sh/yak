@@ -7,6 +7,7 @@ import type { Host } from './host.ts'
 import { planSettings } from './routes.ts'
 import {
   allowance,
+  AWAKE,
   BUDGET,
   budgeted,
   ceilings,
@@ -497,15 +498,41 @@ export let atCeiling = (
       `${space.slug}'s model and voice budget for this month is spent, and ` +
       `texts spend it too — texts go again on the 1st`,
     seconds: () =>
-      `${space.slug} is on ${planName(space.tier)}, which is ${
+      `${space.slug} has reached its limit of ${
         count(allowance('seconds', space.tier))
-      } compute seconds a month (the sandbox, and compiling ` +
-      `TypeScript and npm packages at app_deploy), and this month's are ` +
-      `spent — they come back on the 1st, and an app of html, css and js ` +
-      `needs none`,
+      } compute seconds a month on ${planName(space.tier)}. ` +
+      `That covers sandbox time and compiling TypeScript and npm packages. ` +
+      `The allowance resets on the 1st. You can still use your apps and ` +
+      `deploy plain HTML, CSS and JavaScript`,
   }[what]()
-  return `${said}. ${plans(space, env)}`
+  return `${said}. ${
+    what == 'seconds' ? computePlans(space, env) : plans(space, env)
+  }`
 }
+
+let computePlans = (space: Pick<Metered, 'slug' | 'tier'>, env: Host) => {
+  let settings = planSettings(space.slug, env)
+  if (space.tier == 'pro') {
+    return `You can review usage in Settings: ${settings}`
+  }
+  let next = planName(space.tier == 'plus' ? 'pro' : 'plus')
+  return `If you need a higher limit, you can upgrade this space to ${next} in Settings: ${settings}`
+}
+
+/** The space has reached its limit on sandboxes awake at the same time. */
+export let sandboxBusy = (
+  space: Pick<Metered, 'slug' | 'tier'>,
+  awake: number,
+  env: Host,
+): string =>
+  `${space.slug} has ${awake} sandbox${
+    awake == 1 ? '' : 'es'
+  } awake for other ` +
+  `members. On ${planName(space.tier)}, the space can have ${
+    AWAKE[space.tier ?? 'free']
+  } awake at a time. You can still use your apps and edit their files. ` +
+  "Try again after another member's sandbox goes idle. " +
+  computePlans(space, env)
 
 // What stops a newcomer's build at its budget, spent or too little for the
 // next call: their space holds one build (newcomer.ts `oneBuild`), and what

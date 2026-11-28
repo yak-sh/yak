@@ -86,14 +86,14 @@ import { sentinel } from '@yaks/secrets'
 import { directory, type Space, stamp } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import type { Tier } from '@yaks/platform/plans'
+import { AWAKE } from '@yaks/platform/plans'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Clock } from '@yaks/fp'
 import { type Grant, ledger, mint, tokenOf } from './grants.ts'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { refuse } from './tool.ts'
-import { plans } from '@yaks/platform/standing'
+import { sandboxBusy } from '@yaks/platform/standing'
 import { caught } from './defects.ts'
 import { elapsed } from './lib/hops.ts'
 import { type Meta, meta } from './meta.ts'
@@ -170,11 +170,6 @@ export let NO_BOX =
   'this runtime has none. Work through the other tools, and write an app ' +
   'in files a browser runs — html, css and js — so nothing needs compiling.'
 
-/** How many sandboxes one space may hold awake at once, by its plan
- * (D-131886). A sandbox is keyed per person and space (`named`), so each
- * member working in a space wakes one of the space's. */
-export let AWAKE: Record<Tier, number> = { free: 1, plus: 2, pro: 3 }
-
 // Who is awake in each space is the directory's: a `lent` row per person and
 // space (@yaks/sandbox/cloudflare `hold`), written by the platform, never by a
 // person. No directory bound (a probe, a test of the container alone) holds
@@ -189,19 +184,6 @@ let lendingOf = (
     apply: (bundles) => stamp(bound, { entities: bundles }),
   }
 }
-
-/** Past the space's limit. Said as the way out: wait, or the Plus plan. */
-export let tooAwake = (space: Space, awake: number, env: Host = {}) =>
-  `${space.slug} already has ${awake} sandbox${
-    awake == 1 ? '' : 'es'
-  } awake for other members, and the ${
-    space.tier == 'pro'
-      ? 'Pro plan'
-      : space.tier == 'plus'
-      ? 'Plus plan'
-      : 'free tier'
-  } allows ${AWAKE[space.tier ?? 'free']} at a time — wait: a sandbox ` +
-  `sleeps after a minute of inactivity. ${plans(space, env)}`
 
 /**
  * This person's sandbox in this space, counted awake — refused where other
@@ -222,14 +204,14 @@ export let awake = async (
     AWAKE[space.tier ?? 'free'],
     now,
   )
-  if (!was.held) throw refuse('limit', tooAwake(space, was.awake, env))
+  if (!was.held) throw refuse('limit', sandboxBusy(space, was.awake, env))
 }
 
-/** Past the budget. It says what is already built is built. */
-export let overBudget = (spent: number) =>
-  `I have had the workbench running for ${spent} seconds, and one build gets ` +
-  `${BUDGET}. Whatever is already shipped into the app is shipped — ask me ` +
-  'again and I will pick it up with a fresh one.'
+/** What a build says when it has spent its sandbox time. */
+let overBudget = (spent: number) =>
+  `This build has used ${spent} seconds of sandbox time and each build gets ` +
+  `${BUDGET}. Your deployed changes are still live, and you can keep editing app files. ` +
+  'Ask to continue in a new build if you need more sandbox time.'
 
 /** What a grant is made and unmade with: the secret it is sealed under and
  * the ledger it is written in (grants.ts). */

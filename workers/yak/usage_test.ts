@@ -853,7 +853,7 @@ test("the answer's requests by object and day, added across its groups", () => {
   )
 })
 
-test('all quota guidance uses space plan settings without promising a Plus upgrade', () => {
+test('quota guidance sends free and paid spaces to their own plan settings', () => {
   for (
     const what of [
       'apps',
@@ -864,15 +864,11 @@ test('all quota guidance uses space plan settings without promising a Plus upgra
       'models',
     ] as const
   ) {
-    const free = refusal(space(), what, { APEX: 'yaks.fyi' })
-    assertStringIncludes(free, 'https://yaks.fyi/manage/jeff/billing')
-    assertStringIncludes(free, 'Compare paid plans')
-    assert(!free.includes('checkout'))
-    if (what != 'apps') {
-      const paid = refusal(space({}, 'plus'), what)
-      assertStringIncludes(paid, 'Manage usage and plan settings')
-      assert(!paid.includes('Plus lifts'))
-      assert(!paid.includes('Compare paid plans'))
+    for (let tier of what == 'apps' ? [null] : [null, 'plus'] as const) {
+      let said = refusal(space({}, tier), what, { APEX: 'yaks.fyi' })
+      assertStringIncludes(said, 'https://yaks.fyi/manage/jeff/billing')
+      assert(!said.includes('checkout'))
+      if (tier == 'plus') assert(!said.includes('Plus lifts'))
     }
   }
 })

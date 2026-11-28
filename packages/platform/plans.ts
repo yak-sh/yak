@@ -210,6 +210,9 @@ export let SECONDS: Record<Tier, number> = {
   pro: 180_000,
 }
 
+/** How many sandboxes one space can have awake at once (D-131886). */
+export let AWAKE: Record<Tier, number> = { free: 1, plus: 2, pro: 3 }
+
 // What a tier costs a month, in whole dollars (D-32751). The number is
 // tax-inclusive: $12 is what a customer pays anywhere, so this is the whole
 // price rather than a subtotal something is added to. The payment provider
