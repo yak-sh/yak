@@ -20,6 +20,7 @@ import { drawn, pageGraph } from './page-graph.ts'
 import {
   PEOPLE_ACTS,
   type PeopleAct,
+  type PeopleFields,
   peopleFields,
   peopleWords,
   peopleWrite,
@@ -29,6 +30,7 @@ import {
   peopleRows,
   type PeopleView,
   peopleView,
+  type SendInvites,
   type Watched,
 } from './people-view.ts'
 import { sideWords } from './side-rows.ts'
@@ -60,7 +62,52 @@ export let bindPeople = (
       globalThis.reportError?.(error)
     }
   }
-  let paint = () => peopleView(view, peopleRows(view, rows))
+  let fieldsOf = (form: HTMLFormElement, act: PeopleAct) =>
+    peopleFields(
+      act,
+      (name) =>
+        (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? '')
+          .trim(),
+    )
+  let sendInvites: SendInvites = async (form, tokens) => {
+    let accepted = new Set<string>()
+    if (!tokens.length) {
+      tell(form, 'Choose a person or enter an email address.', true)
+      return accepted
+    }
+    tell(form, '')
+    let { email: _, friend: __, ...fields } = fieldsOf(form, 'memberAdd')
+    let results: string[] = []
+    let failed: string[] = []
+    for (let token of tokens) {
+      let target: PeopleFields = token.value.startsWith('friend:')
+        ? { friend: token.value.slice('friend:'.length) }
+        : { email: token.value }
+      try {
+        let [answer] = await graph.mutate([
+          peopleWrite('memberAdd', view.space.eid, { ...fields, ...target }),
+        ])
+        accepted.add(token.value)
+        results.push((answer.memberAdd as { said?: string })?.said ?? 'Saved.')
+      } catch (error) {
+        let message = 'That did not go through. Try again.'
+        try {
+          message = refusal(error, message)
+        } catch {
+          globalThis.reportError?.(error)
+        }
+        failed.push(tokens.length == 1 ? message : `${token.label}: ${message}`)
+      }
+    }
+    if (accepted.size == tokens.length) {
+      let note = form.querySelector<HTMLTextAreaElement>('[name=note]')
+      if (note) note.value = ''
+    }
+    let sent = accepted.size > 1 ? `${accepted.size} people saved.` : results[0]
+    tell(form, [sent, ...failed].filter(Boolean).join(' '), !!failed.length)
+    return accepted
+  }
+  let paint = () => peopleView(view, peopleRows(view, rows), sendInvites)
   let mounted = !!seed
   if (mounted) hydrate(paint(), content)
   let draw = () => {
@@ -85,29 +132,18 @@ export let bindPeople = (
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
     let act = form.dataset.people as PeopleAct | undefined
-    if (!act || !PEOPLE_ACTS.includes(act)) return
+    if (!act || act == 'memberAdd' || !PEOPLE_ACTS.includes(act)) return
     e.preventDefault()
     let button = form.querySelector<HTMLButtonElement>('[type=submit]')
     if (button) button.disabled = true
     tell(form, '')
     try {
-      let fields = peopleFields(
-        act,
-        (name) =>
-          (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? '')
-            .trim(),
-      )
+      let fields = fieldsOf(form, act)
       let answered = await graph.mutate([
         peopleWrite(act, view.space.eid, fields),
       ])
       let said = answered.map((b) => (b[act] as { said?: string })?.said)
         .find(Boolean)
-      // An invitation sent leaves the form ready for the next one.
-      for (
-        let typed of form.querySelectorAll<HTMLInputElement>(
-          '[name=invite],[name=note]',
-        )
-      ) typed.value = ''
       tell(form, said ?? 'Saved.')
     } catch (error) {
       tell(form, refusal(error, 'That did not go through. Try again.'), true)

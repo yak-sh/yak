@@ -109,6 +109,14 @@
           "$id": "urn:uuid:9a0da7e3-125d-4a04-acae-593ca91a32be",
           "type": "string"
         },
+        "space": {
+          "$id": "urn:uuid:76297b38-05c0-4c92-ad4d-503d59271d7b",
+          "type": "string"
+        },
+        "email": {
+          "$id": "urn:uuid:0de5897e-003e-46cd-bfbb-5541b780c4e1",
+          "type": "string"
+        },
         "rank": {
           "$id": "urn:uuid:7fa3d564-145c-4c45-9bdf-2ac0fadeb38b",
           "type": "integer"

@@ -13,7 +13,16 @@
  *
  * @module
  */
-import { createElement as h, memo, type ReactNode as Kids } from 'react'
+import {
+  createElement as h,
+  type FormEvent,
+  memo,
+  type ReactNode as Kids,
+  useState,
+} from 'react'
+import { sendable } from '@yaks/mail'
+import { type Token, TokenPicker } from '@yaks/ux/token-picker'
+import { Section } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -30,8 +39,8 @@ import {
   type Holder,
   holders,
   holdersOf,
-  INVITABLE,
   type Invitable,
+  invitable,
   invitableOf,
   type PeopleAct,
   type PeopleFields,
@@ -76,7 +85,7 @@ export let peopleLines = (view: PeopleView): Record<keyof Watched, string> => ({
   admitted: admitted(view.space.eid),
   apps: sideApps(view.space.eid),
   spaces: SIDE_SPACES,
-  friends: INVITABLE,
+  friends: invitable(view.space.eid),
 })
 
 /** What the page draws from `rows`. */
@@ -127,15 +136,55 @@ let acting = (
     ...kids,
   )
 
+/** Send each selected recipient through the graph and return those accepted. */
+export type SendInvites = (
+  form: HTMLFormElement,
+  tokens: readonly Token[],
+) => Promise<ReadonlySet<string>>
+
+let typed = (text: string): Token | undefined =>
+  sendable(text) ? { value: text, label: text } : undefined
+
 // Inviting someone (member_add): a friend or their address, the whole space
 // or one app, what they may do there, and a note for the letter if the owner
 // wants one.
-let Inviting = memo(({ at, friends, apps }: {
+let Inviting = memo(({ at, friends, apps, sendInvites }: {
   at: PeopleView
   friends: Invitable[]
   apps: PeopleApp[]
+  sendInvites?: SendInvites
 }) => {
   let draft = at.invite ?? {}
+  let choices = friends.map((p) => ({
+    value: p.email ?? `friend:${p.person}`,
+    label: p.name,
+  }))
+  let [tokens, setTokens] = useState<Token[]>([])
+  let [rev, clear] = useState(0)
+  let [busy, setBusy] = useState(false)
+  let submit = async (event: FormEvent<HTMLFormElement>) => {
+    if (!sendInvites) return
+    event.preventDefault()
+    if (busy) return
+    let form = event.currentTarget
+    let input = form.querySelector<HTMLInputElement>('#invite-email')!
+    let text = input.value.trim()
+    let extra = typed(text)
+    let selected = extra && !tokens.some((t) => t.value == extra.value)
+      ? [...tokens, extra]
+      : tokens
+    setBusy(true)
+    try {
+      let done = await sendInvites(form, text && !extra ? [] : selected)
+      setTokens((current) => current.filter((t) => !done.has(t.value)))
+      if (extra && done.has(extra.value)) {
+        input.value = ''
+        clear((r) => r + 1)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
   return h(
     Card,
     null,
@@ -153,33 +202,20 @@ let Inviting = memo(({ at, friends, apps }: {
     acting(
       at,
       'memberAdd',
-      { class: 'Page_Form' },
-      friends.length
-        ? labeled(
-          'invite-friend',
-          'A friend',
-          h(
-            Field,
-            { choose: true, id: 'invite-friend', name: 'friend' },
-            option('', 'Someone else, by email', !draft.friend),
-            friends.map((f) =>
-              option(f.person, f.name, f.person == draft.friend)
-            ),
-          ),
-        )
-        : null,
+      { class: 'Page_Form', onSubmit: sendInvites ? submit : undefined },
       labeled(
         'invite-email',
-        friends.length ? 'Or their email address' : 'Email address',
-        h(Field, {
+        'Recipients',
+        h(TokenPicker, {
+          key: rev,
           id: 'invite-email',
           name: 'invite',
-          defaultValue: draft.email,
-          type: 'email',
-          required: !friends.length,
-          autocomplete: 'off',
-          spellcheck: 'false',
-          placeholder: 'friend@example.com',
+          initial: rev ? undefined : draft.email,
+          placeholder: 'Find a person or enter an email',
+          choices,
+          tokens,
+          onTokens: setTokens,
+          typed,
         }),
       ),
       labeled(
@@ -218,7 +254,15 @@ let Inviting = memo(({ at, friends, apps }: {
           maxlength: 500,
         }),
       ),
-      h(Form.Actions, null, send('Send invitation')),
+      h(
+        Form.Actions,
+        null,
+        h(
+          Button,
+          { mod: 'go', type: 'submit', disabled: busy },
+          'Send invitation',
+        ),
+      ),
       said(),
     ),
   )
@@ -400,13 +444,18 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
 }
 
 /** The People page of `at.space`, drawn from `rows`. */
-export let peopleView = (at: PeopleView, rows: PeopleRows): Kids => {
+export let peopleView = (
+  at: PeopleView,
+  rows: PeopleRows,
+  sendInvites?: SendInvites,
+): Kids => {
   let on = (eid: string, held: Holder['held']) =>
     rows.holders.filter((p) => p.on == eid && p.held == held)
   return [
     h(Inviting, {
       key: 'inviting',
       at,
+      sendInvites,
       friends: rows.friends,
       apps: rows.apps,
     }),
@@ -436,5 +485,9 @@ export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
     'data-people-status': '',
     hidden: true,
   }),
-  h('div', { key: 'content', 'data-people-content': '' }, peopleView(at, rows)),
+  h(Section, {
+    key: 'content',
+    'data-people-content': '',
+    'aria-label': 'People in this space',
+  }, peopleView(at, rows)),
 ]

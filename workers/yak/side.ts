@@ -65,6 +65,7 @@ import {
   holdersSpace,
   INVITABLE,
   invitableRows,
+  invitableSpace,
 } from '@yaks/platform/people-rows'
 import { ranked } from './people.ts'
 import { offerRows, offersSpace } from '@yaks/platform/update-rows'
@@ -236,11 +237,48 @@ export let personRows = async (
       })),
     )
   }
-  if (line == INVITABLE) {
+  let inviting = invitableSpace(line)
+  if (line == INVITABLE || inviting) {
+    let [friends, seats] = await Promise.all([
+      friendsOf(dir, person),
+      inviting ? dir.seats(person) : [],
+    ])
+    if (
+      inviting &&
+      !seats.some((s) =>
+        s.role == 'owner' && !s.space.trashed && s.space.eid == inviting
+      )
+    ) return []
+    let owned = seats.filter((s) =>
+      s.role == 'owner' && !s.space.trashed && s.space.eid != inviting
+    )
+      .map((s) => s.space.eid)
+    let roster = await dir.people(owned)
+    let choices = new Map<
+      string,
+      { person: string; name: string; email?: string }
+    >()
+    for (let p of ranked(roster)) {
+      if (p.person != person && p.held != 'invite' && p.email) {
+        choices.set(p.person, {
+          person: p.person,
+          name: p.name || p.email,
+          email: p.email,
+        })
+      }
+    }
+    for (let f of friends) {
+      if (f.standing == 'friend') {
+        choices.set(f.person, {
+          person: f.person,
+          name: f.name,
+        })
+      }
+    }
     return invitableRows(
       person,
-      (await friendsOf(dir, person)).filter((f) => f.standing == 'friend')
-        .map(({ person, name }) => ({ person, name })),
+      [...choices.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      inviting,
     )
   }
   let people = holdersSpace(line) ?? admittedSpace(line)

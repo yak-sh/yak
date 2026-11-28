@@ -18,6 +18,7 @@
     "./swipe",
     "./image-fallback",
     "./upload",
+    "./token-picker",
     "./face-tagger"
   ]
 }

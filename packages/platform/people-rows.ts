@@ -8,7 +8,7 @@
  *   them, in the page's order. `place` is the row holding it.
  * - `operatorAdmission{space, operator, slug, title, role}`: the Operator of another
  *   space let in to work here, and what it may do.
- * - `invitable{person, name, rank}`: each of the person's confirmed friends,
+ * - `invitable{space, person, name, email, rank}`: each of the person's confirmed friends,
  *   whom an invitation may name by picking them, by name.
  *
  * The directory answers each as a read of the person, the first two only for
@@ -50,8 +50,8 @@ export type Holder = {
   sent: string | null
 }
 
-/** A confirmed friend an invitation may name. */
-export type Invitable = { person: string; name: string }
+/** A person an invitation may name. An email names someone from a roster. */
+export type Invitable = { person: string; name: string; email?: string }
 
 /** Another space's Operator let in to work here. */
 export type Admitted = {
@@ -78,12 +78,23 @@ export let holdersSpace = (line: string): string | undefined =>
 export let admittedSpace = (line: string): string | undefined =>
   line.startsWith(ADMITTED) ? line.slice(ADMITTED.length) : undefined
 
-/** The person's confirmed friends, whom an invitation may name. */
+/** The people an invitation may name. */
 export let INVITABLE = '.invitable'
+let INVITABLE_SPACE = `${INVITABLE}.space=`
+
+/** The invitation choices when inviting to this space. */
+export let invitable = (space: string): string => INVITABLE_SPACE + space
+
+/** The destination of an invitation choices query. */
+export let invitableSpace = (line: string): string | undefined =>
+  line.startsWith(INVITABLE_SPACE)
+    ? line.slice(INVITABLE_SPACE.length)
+    : undefined
 
 /** Whether the directory answers `line` as a read of the person. */
 export let peopleLine = (line: string): boolean =>
-  line == INVITABLE || holdersSpace(line) != undefined ||
+  line == INVITABLE || invitableSpace(line) != undefined ||
+  holdersSpace(line) != undefined ||
   admittedSpace(line) != undefined
 
 export let peopleWords: VocabDoc = peopleJson as VocabDoc
@@ -166,20 +177,28 @@ export let admittedRows = (
     operatorAdmission: { space, ...a },
   }))
 
-/** `person`'s confirmed friends as rows, `all` by name. */
-export let invitableRows = (person: string, all: Invitable[]): Bundle[] =>
+/** `person`'s invitation choices as rows, `all` by name. */
+export let invitableRows = (
+  person: string,
+  all: Invitable[],
+  space?: string,
+): Bundle[] =>
   all.map((f, rank) => ({
-    entity: { eid: derivedEid(`invitable|${person}|${f.person}`) },
-    invitable: { ...f, rank },
+    entity: {
+      eid: derivedEid(`invitable|${person}|${space ?? ''}|${f.person}`),
+    },
+    invitable: { ...f, ...space && { space }, rank },
   }))
 
-/** The friends `rows` hold, by name. */
+/** The invitation choices `rows` hold, by name. */
 export let invitableOf = (rows: Bundle[]): Invitable[] =>
   rows.flatMap((r) =>
-    r.invitable ? [r.invitable as Invitable & { rank: number }] : []
+    r.invitable
+      ? [r.invitable as Invitable & { rank: number; space?: string }]
+      : []
   )
     .sort((a, b) => a.rank - b.rank)
-    .map(({ person, name }) => ({ person, name }))
+    .map(({ rank: _, space: __, ...choice }) => choice)
 
 /** The holders `rows` hold, in the page's order. */
 export let holdersOf = (rows: Bundle[]): Holder[] =>

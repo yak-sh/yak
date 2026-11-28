@@ -69,6 +69,7 @@ export let watched = (
   friends: invitableRows(
     ADA,
     (at.friends ?? []).map((name) => ({ person: `person-${name}`, name })),
+    SPACE.eid,
   ),
 })
 

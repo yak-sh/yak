@@ -113,6 +113,8 @@ import {
   holders,
   holdersOf,
   INVITABLE,
+  invitable,
+  invitableOf,
   type PeopleAct,
 } from '@yaks/platform/people-rows'
 
@@ -617,6 +619,34 @@ test('a tab reads who is in a space its person owns, and invites and takes peopl
   )
   equal(await operators(), [])
   equal(await rowsOf(ada, INVITABLE), [])
+})
+
+test('People offers members of other owned spaces only to the destination owner', async () => {
+  let cy = await signIn(k)
+  let adas = (await k.dir.space('adas'))!
+  let other = await k.dir.own(ada.person)
+  let seat = crypto.randomUUID()
+  await k.dir.apply({
+    entities: [{
+      entity: { eid: seat },
+      member: { space: other.eid, person: cy.person, role: 'viewer' },
+    }],
+  })
+  try {
+    let choices = (who: Tab, space: string) =>
+      rowsOf(who, invitable(space)).then(invitableOf)
+    equal(
+      (await choices(ada, adas.eid)).find((p) => p.person == cy.person)?.email,
+      cy.email,
+    )
+    equal(
+      (await choices(ada, other.eid)).some((p) => p.person == cy.person),
+      false,
+    )
+    equal(await choices(bea, adas.eid), [])
+  } finally {
+    await k.dir.apply({ entities: [{ entity: { eid: seat }, $delete: true }] })
+  }
 })
 
 test('a plain People form writes through the same acts as the page graph', async () => {

@@ -17,6 +17,7 @@
     "./swipe": "./swipe.ts",
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",
+    "./token-picker": "./TokenPicker.ts",
     "./face-tagger": "./face/FaceTagger.ts"
   },
   "license": "Apache-2.0",

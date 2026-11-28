@@ -121,7 +121,7 @@ test('an invitation is written through the page graph, and its form says what ca
     role: 'editor',
   }])
   equal(said(form), ['Invitation sent.', false])
-  equal(email.value, '')
+  equal(form.querySelector<HTMLInputElement>('[name=invite]')!.value, '')
   // A redraw as the invitation comes in keeps what the form said.
   at.g.set(
     holders(SPACE.eid),
@@ -145,10 +145,34 @@ test('a refused invitation says why, and keeps what was typed', async () => {
     ))
   let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
   let email = form.querySelector<HTMLInputElement>('[name=invite]')!
-  email.value = 'nobody@example'
+  email.value = 'nobody@example.com'
   await press(at, form)
-  equal(email.value, 'nobody@example')
+  equal(email.value, 'nobody@example.com')
   equal(said(form), ['That address cannot be invited.', false])
+})
+
+test('a named recipient and an email are invited together with the chosen role', async () => {
+  let at = bound(watched({ friends: ['fay'] }))
+  let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+  let input = form.querySelector<HTMLInputElement>('[name=invite]')!
+  let type = async (text: string) => {
+    input.value = text
+    input.dispatchEvent(new at.window.Event('input', { bubbles: true }))
+    await flush()
+  }
+  await type('fa')
+  let option = form.querySelector<HTMLElement>('[role=option]')!
+  equal(option.textContent, 'fay')
+  option.dispatchEvent(new at.window.Event('click', { bubbles: true }))
+  await flush()
+  equal(!!form.querySelector('[aria-label="Remove fay"]'), true)
+  await type('bo@example.com')
+  await press(at, form)
+  equal(at.g.wrote.map(([b]) => b.memberAdd), [
+    { space: SPACE.eid, friend: 'person-fay', role: 'editor' },
+    { space: SPACE.eid, email: 'bo@example.com', role: 'editor' },
+  ])
+  equal(form.querySelector('[aria-label="Remove fay"]'), null)
 })
 
 test('each row button writes its act, naming the row', async () => {
