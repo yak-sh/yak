@@ -952,7 +952,8 @@ export let reach = (words: Words): Reach => {
       members.filter((o) => (o.name ?? o.at) == (m.name ?? m.at)).length > 1
         ? m.at
         : m.name ?? m.at
-    let slugs = (ms = members) => ms.map(called).join(', ')
+    let slugs = (ms = members) =>
+      ms.length > 3 ? `${ms.length} candidate apps` : ms.map(called).join(', ')
     let onBundle = (m?: Member) =>
       m ? `on the bundle, as "$app": "${called(m)}"` : 'on the bundle with $app'
     let remembered: Promise<Member | undefined> | undefined
@@ -1001,8 +1002,8 @@ export let reach = (words: Words): Reach => {
           let there = await preferred()
           if (there && declared.includes(there)) return there
           throw refuse(
-            `${name} means two things — ${slugs(homes)} declare it ` +
-              `differently; name one ${onBundle(homes[0])}`,
+            `${name} has different declarations across spaces; name an app ` +
+              `${onBundle(homes[0])} — ${slugs(homes)}`,
           )
         }
         return declared[0]
@@ -1024,8 +1025,8 @@ export let reach = (words: Words): Reach => {
       available()
       throw refuse(
         `which app should ${name} go in? name it ${
-          onBundle(members[0])
-        } — ${slugs()}`,
+          onBundle(mates[0] ?? members[0])
+        } — ${slugs(mates.length ? mates : members)}`,
       )
     }
     let parts = new Map<Member, Bundle[]>()

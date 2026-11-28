@@ -22,6 +22,27 @@ test('graph_apply names the entity and field when a text replacement has no text
   }
 })
 
+test('graph_apply shows a working $app example and counts a longer list of candidates', async () => {
+  let bundle = { entity: { eid: '$doc' }, doc: { title: 'Shared component' } }
+  let args = { space: other, check: true, bundles: [bundle] }
+  let { message } = await throws(
+    () => owner.tool('graph_apply', args),
+    '5 candidate apps',
+  ) as Error
+  let app = /"\$app": "([^"]+)"/.exec(message)?.[1]
+  ok(app, message)
+  ok(message.endsWith('5 candidate apps'), message)
+  let out = await owner.answer('graph_apply', {
+    ...args,
+    bundles: [{ ...bundle, $app: app }],
+  })
+  ok(
+    out.rows.some((b) =>
+      (b.doc as { title?: string })?.title == bundle.doc.title
+    ),
+  )
+})
+
 let trash = them.eids[`${space}/notes`]
 let guest = await signIn(k)
 await owner.tool('member_add', { space, email: guest.email, role: 'editor' })

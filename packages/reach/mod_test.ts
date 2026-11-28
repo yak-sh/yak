@@ -179,8 +179,8 @@ test('a refusal names the $app a caller should send', async () => {
     ).then((e) => e.message)
   assertEquals(
     await refused({ recipe: { serves: 4 } }),
-    'recipe means two things — jeff/recipes, mom/recipes declare it ' +
-      'differently; name one on the bundle, as "$app": "jeff/recipes"',
+    'recipe has different declarations across spaces; name an app ' +
+      'on the bundle, as "$app": "jeff/recipes" — jeff/recipes, mom/recipes',
   )
   assertEquals(
     await refused({ doc: { title: 'Soup' } }),
