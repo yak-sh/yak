@@ -8,6 +8,7 @@
     "strict": true
   },
   "entries": [
-    "./recipe"
+    "./recipe",
+    "./import"
   ]
 }

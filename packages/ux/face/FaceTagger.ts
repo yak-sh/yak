@@ -31,6 +31,8 @@ import {
   type TagStore,
 } from './tags.ts'
 
+export type { Face, TagStore } from './tags.ts'
+
 export type FaceTaggerProps = {
   store: TagStore
   api: URL

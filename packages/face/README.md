@@ -13,6 +13,11 @@ in the app store. Repeating a detection on the same bytes and model finds the
 same entities. Face tools require an app editor. The photo limit is 32 MiB, and
 a detection returns up to 100 faces.
 
+`@yaks/face/recipe` is the photo import workflow as rows. In a page,
+`bindFaceImport` from `@yaks/face/import` installs it, uploads a folder of
+photos and lists the faces waiting for review, tagged with @yaks/ux's face
+tagger.
+
 The package supplies the YuNet descriptor, tensor decoding, tiling, suppression,
 portrait geometry, and five-landmark alignment. The container downloads the
 pinned, [MIT-licensed YuNet weights][yunet] and checks their SHA-256 before

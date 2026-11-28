@@ -28,7 +28,7 @@ words of your own app.
 
 ```js ignore
 import store from './api/client.js'
-import { bindFaceImport } from '@yaks/ux/face-import'
+import { bindFaceImport } from '@yaks/face/import'
 
 const unmount = await bindFaceImport(document.querySelector('#photos'), {
   store,

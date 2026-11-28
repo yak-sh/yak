@@ -6202,9 +6202,6 @@ importers:
       '@yaks/client':
         specifier: 0.2.24
         version: link:../client
-      '@yaks/face':
-        specifier: 0.2.0
-        version: link:../face
       '@yaks/fp':
         specifier: 0.2.23
         version: link:../fp
@@ -7129,6 +7126,9 @@ importers:
       '@yaks/blob':
         specifier: 0.2.30
         version: link:../blob
+      '@yaks/client':
+        specifier: 0.2.24
+        version: link:../client
       '@yaks/edge':
         specifier: 0.2.24
         version: link:../edge
@@ -7144,9 +7144,18 @@ importers:
       '@yaks/query':
         specifier: 0.2.32
         version: link:../query
+      '@yaks/react':
+        specifier: 0.2.33
+        version: link:../react
       '@yaks/tools':
         specifier: 0.2.30
         version: link:../tools
+      '@yaks/ui':
+        specifier: 0.2.30
+        version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.23
+        version: link:../ux
       '@yaks/vocab':
         specifier: 0.2.32
         version: link:../vocab
@@ -7154,6 +7163,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.30
         version: link:../testing
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
 
   packages/onnx:
     dependencies:

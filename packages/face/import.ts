@@ -1,17 +1,21 @@
 import { type Client, client } from '@yaks/client'
 import type { UploadInput, UploadQueue } from '@yaks/client/uploads'
-import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { derivedEid } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { surface } from '@yaks/react/draw'
 import { Button, Rows } from '@yaks/ui/parts'
 import { loadVocab } from '@yaks/vocab'
 import { createElement as h, type JSX } from 'react'
-import { useRows } from '../rows.ts'
-import { bindUploads } from '../upload-browser.ts'
-import { uxDoc } from '../vocab.ts'
-import { FaceTagger, type FaceTaggerProps } from './FaceTagger.ts'
-import type { Face, TagStore } from './tags.ts'
+import { useRows } from '@yaks/ux'
+import {
+  type Face,
+  FaceTagger,
+  type FaceTaggerProps,
+  type TagStore,
+} from '@yaks/ux/face-tagger'
+import { bindUploads } from '@yaks/ux/upload'
+import { uxDoc } from '@yaks/ux/vocab'
+import { photoGroup, photoRecipe, photoWorkflow } from './recipe.ts'
 
 export type ImportStore = TagStore & {
   uploads: (group: string) => Promise<UploadQueue>
@@ -129,7 +133,10 @@ export let bindFaceImport = async (
         : Promise.reject(new Error('Choose a folder with photos'))
     },
   }, { accept, label: 'Import photos' })
-  let front = client(loadVocab(uxDoc), [], { vault: false, wireVault: false })
+  let front = client(loadVocab(uxDoc), [], {
+    vault: false,
+    wireVault: false,
+  })
   let ui = surface(review)
   ui.draw(h(Review, { ...opts, front }))
   return () => {

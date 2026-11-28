@@ -4306,14 +4306,19 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.30",
+            "npm:@yaks/client@0.2.24",
             "npm:@yaks/edge@0.2.24",
             "npm:@yaks/embedding@0.2.30",
             "npm:@yaks/graph@0.2.33",
             "npm:@yaks/onnx@0.2.0",
             "npm:@yaks/query@0.2.32",
+            "npm:@yaks/react@0.2.33",
             "npm:@yaks/testing@0.2.30",
             "npm:@yaks/tools@0.2.30",
-            "npm:@yaks/vocab@0.2.32"
+            "npm:@yaks/ui@0.2.30",
+            "npm:@yaks/ux@0.2.23",
+            "npm:@yaks/vocab@0.2.32",
+            "npm:react@19.3.0"
           ]
         }
       },
@@ -6069,7 +6074,6 @@
             "npm:@preact/signals-core@1.14.5",
             "npm:@yaks/client@0.2.24",
             "npm:@yaks/draft@0.2.24",
-            "npm:@yaks/face@0.2.0",
             "npm:@yaks/fp@0.2.23",
             "npm:@yaks/graph@0.2.33",
             "npm:@yaks/id@0.2.23",
