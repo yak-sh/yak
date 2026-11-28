@@ -745,22 +745,27 @@ export let updating = async (
  * A failure is reported, and never fails what it tells of. */
 export let tell = async (env: Env, space: Space, telling: Telling) => {
   try {
-    let response = await builderOf(env, space.eid)(() =>
-      new Request('https://builder/operator/tell', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-kernel': '1',
-          [SPACE]: space.eid,
-        },
-        body: JSON.stringify(telling),
-      })
-    )
-    if (!response.ok) {
-      throw new Error(`the Operator was not told (${response.status})`)
-    }
-    await response.body?.cancel()
+    await recordUpdate(env, space.eid, telling)
   } catch (e) {
     caught(e, { request: 'operator tell', space: space.slug })
+  }
+}
+
+/** Store an Update, surfacing delivery errors to a caller that retries. */
+export let recordUpdate = async (env: Env, space: string, telling: Telling) => {
+  let response = await builderOf(env, space)(() =>
+    new Request('https://builder/operator/tell', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-yak-kernel': '1',
+        [SPACE]: space,
+      },
+      body: JSON.stringify(telling),
+    })
+  )
+  await response.body?.cancel()
+  if (!response.ok) {
+    throw new Error(`the Operator was not told (${response.status})`)
   }
 }

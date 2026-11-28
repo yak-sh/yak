@@ -16,7 +16,7 @@ import { DAILY as GIT } from '../git.ts'
 import { EVERY as KILLS } from '../kills.ts'
 import { DAILY as TRASH } from '../trash.ts'
 import { DAILY as WRAP, forward, ROW } from '../rewrap.ts'
-import { directoryRows, type Row } from '../directory.ts'
+import { directoryRows, idOf, type Row } from '../directory.ts'
 import { rewarding } from '../reward.ts'
 import { plans } from '../payments.ts'
 import { carry } from '../support-reply.ts'
@@ -124,6 +124,32 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     // a reply nobody hears is the one thing a support thread is for.
     ...(at.env.BUILDER && at.env.WIRE
       ? {
+        badge_referral_update: async ({ entity }, tx) => {
+          let [row] = await tx.get([entity.eid], [
+            'badge_referral',
+            'rewarded',
+          ]) as Row[]
+          if (!row?.badge_referral || !row.rewarded) return
+          let space = idOf(row.rewarded.space)
+          let directory = dir()
+          let [where, origin, { recordUpdate }] = await Promise.all([
+            directory.at(space),
+            directory.appAt(idOf(row.badge_referral.app)),
+            import('../operator-updates.ts'),
+          ])
+          if (!where || where.trashed) return
+          let owners = await directory.owners(where)
+          await Promise.all(owners.map((to) =>
+            recordUpdate(at.env as Env, space, {
+              id: `badge-referral|${entity.eid}|${to}`,
+              to,
+              subject: 'Your app earned a free month',
+              words: `Someone signed up through ${
+                origin ? `the ${origin.app.slug} badge` : "your app's badge"
+              } and built their first app. Your space earned a free month of the Plus plan.`,
+            })
+          ))
+        },
         chat_dm_arrived: async (event) => {
           let { carryDirect } = await import('../chat.ts')
           await carryDirect(at.env as Env, at.graph, event.entity.eid)
@@ -137,7 +163,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
             await carry(
               at.env as Env,
               {
-                query: async (q) => await at.graph.read(q as Taken),
+                query: async (q) =>
+                  await at.graph.read(q as Taken),
                 apply: async (rows) =>
                   await at.graph.apply(rows, { trusted: true }),
               },

@@ -113,6 +113,7 @@ export { HANDOFF } from './handoff.ts'
 import {
   type Directory,
   directory,
+  idOf,
   META,
   newcomerIs,
   type Row,
@@ -250,7 +251,7 @@ import { CHECK } from '@yaks/platform/bots'
 import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
-import { codeIn, credit } from './referral.ts'
+import { codeIn, credit, creditBadge } from './referral.ts'
 import { unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
@@ -778,9 +779,33 @@ let invitedBy = async (
   }
 }
 
-// The month owed at once to whoever invited `person`, for one who signed up
-// having built already: a newcomer whose box built their first app before
-// they gave an address, which no app made later will owe (reward.ts).
+// A newcomer keeps the badge that brought them to the box, including when
+// they finish sign-up after the arrival cookie has changed.
+let referredByBadge = async (
+  env: Env,
+  person: string,
+  newcomer: string | undefined,
+  app: string | undefined,
+) => {
+  try {
+    let people = [person, ...newcomer && newcomer != person ? [newcomer] : []]
+    let rows = await meta(env).query(
+      line`.entity.eid=${people}&?arrived&?newcomer`,
+    ) as Row[]
+    let who = rows.find((r) => r.entity.eid == person)
+    if (who?.arrived && !who.newcomer) return false
+    let from = rows.find((r) => r.entity.eid == newcomer && r.newcomer)?.arrived
+      ?.app
+    let badge = from ? idOf(from) : app
+    return !!badge && await creditBadge(dirOf(env), person, badge)
+  } catch (e) {
+    caught(e, { request: 'badge referral' })
+    return false
+  }
+}
+
+// The month owed when the box already built the referred person's first app
+// before they gave an address (reward.ts).
 let owed = async (env: Env, person: string) => {
   let dir = dirOf(env)
   let [referral, built] = await Promise.all([
@@ -993,14 +1018,18 @@ let landed = async (
   c: Clock = clock(),
 ) => {
   let dir = dirOf(env)
-  // A first sign-in on a browser that kept an invite link's code (arrival.ts)
-  // is credited to whoever holds it, as a texted code is, before a newcomer's
-  // work is handed over, so what the box built is this sign-up's own; the
-  // month it owes for that is given once it is theirs.
-  let code = proved?.first ? arrival(req)?.invite : undefined
-  let credited = code
-    ? await c.time('invite', () => invitedBy(env, person, code))
-    : null
+  // Record the referral before handing over a newcomer's apps. If the box
+  // already built one, give the reward once it belongs to the new account.
+  let from = proved?.first ? arrival(req) : null
+  let code = from?.invite
+  let invited = code &&
+    await c.time('invite', () => invitedBy(env, person, code))
+  let credited = invited || (proved?.first && proved.address &&
+    (from?.app || newcomer) &&
+    await c.time(
+      'badge',
+      () => referredByBadge(env, person, newcomer, from?.app),
+    ))
   await c.time(
     'keep',
     async () =>
@@ -1011,7 +1040,7 @@ let landed = async (
     background(
       apart(() => owed(env, person)).then(
         () => {},
-        (e) => caught(e, { request: 'invite month' }),
+        (e) => caught(e, { request: 'referral month' }),
       ),
     )
   }

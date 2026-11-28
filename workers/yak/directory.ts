@@ -923,7 +923,8 @@ export type Row = MeteredRow & {
   }
   inviting?: { hour?: string | null; sent?: number | null }
   referral_code?: { code: string }
-  referral?: { inviter: Id; invitee: Id }
+  referral?: { inviter?: Id; invitee: Id }
+  badge_referral?: { app: Id; space: Id }
   preview_link?: {
     code: string
     app: Id
@@ -1670,11 +1671,12 @@ let linkOf = (r: Row | null | undefined): PreviewLink | null => {
     : null
 }
 
-/** One person who signed up through another's invite (referral.ts): who
- * invited whom and when, and the month it gave once they built an app. */
+/** The invite or app badge that brought someone in, and the month their
+ * first app gave. */
 export type Referral = {
   eid: string
-  inviter: string
+  inviter: string | null
+  badge: { app: string; space: string } | null
   invitee: string
   at: string
   rewarded: {
@@ -1689,7 +1691,13 @@ let referralOf = (r: Row): Referral[] =>
   r.referral
     ? [{
       eid: r.entity.eid,
-      inviter: idOf(r.referral.inviter),
+      inviter: r.referral.inviter ? idOf(r.referral.inviter) : null,
+      badge: r.badge_referral
+        ? {
+          app: idOf(r.badge_referral.app),
+          space: idOf(r.badge_referral.space),
+        }
+        : null,
       invitee: idOf(r.referral.invitee),
       at: r.created?.at ?? '',
       rewarded: r.rewarded
@@ -4569,18 +4577,19 @@ export let directoryRows = (rows: {
     referrer: async (code: string) =>
       (await one(line`.referral_code.code=${code}`))?.entity.eid ??
         null,
-    // Who signed up through somebody's invite, and the month each one gave
-    // once they built an app (referral.ts): those `inviter` invited, or
-    // everybody's, newest first.
+    // Who signed up through a referral, and the month each one gave once
+    // they built an app: those `inviter` invited, or everybody's.
     referrals: async (inviter?: string): Promise<Referral[]> =>
       (await query(
         line`${
           sub(inviter ? line`.referral.inviter=${inviter}` : line`.referral`)
-        }&?rewarded&?created&.order=-created.at`,
+        }&?badge_referral&?rewarded&?created&.order=-created.at`,
       )).flatMap(referralOf),
     // The referral that brought this person in, or null.
     referral: async (invitee: string): Promise<Referral | null> =>
-      (await query(line`.referral.invitee=${invitee}&?rewarded&?created`))
+      (await query(
+        line`.referral.invitee=${invitee}&?badge_referral&?rewarded&?created`,
+      ))
         .flatMap(referralOf)[0] ?? null,
     // Whether this person has built an app of their own: one in a space they
     // own that is not a copy of somebody else's.

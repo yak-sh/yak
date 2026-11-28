@@ -6,6 +6,7 @@
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
+import type { Funnel } from '@yaks/platform/funnel'
 import {
   authorizing,
   connector,
@@ -21,6 +22,8 @@ import { COOKIE } from './lib/token.ts'
 import { START } from './newcomer.ts'
 import { meta } from './meta.ts'
 import type { Row } from './directory.ts'
+import { monthOn } from './reward.ts'
+import { analytics } from './testing.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => {
@@ -61,7 +64,9 @@ let signUp = async (address: string, came = '', q = '') => {
   let browser = [came, cookieIn(asked, COOKIE)].filter(Boolean).join('; ')
   let code = await mailed(k, address)
   let inn = await post('/login/code', { address, code, ...with_ }, browser)
+  let session = cookieIn(inn, COOKIE)
   await inn.body?.cancel()
+  return session
 }
 
 let owner = await signIn(k, 'owner@example.com')
@@ -113,7 +118,9 @@ await connector(k, cookieIn(boxed, COOKIE)).answer('app_new', {
 })
 await signUp('hal@example.com', hal)
 await k.deliveries()
-let referrals = await meta(env).query('.referral ?rewarded') as Row[]
+let referrals = await meta(env).query(
+  '.referral !badge_referral ?rewarded',
+) as Row[]
 
 test('one read lists each new person since a time and where they came from', async () => {
   let read = (await arrivals(env, since)).map(
@@ -164,4 +171,93 @@ test('a sign-up before the time is not listed', async () => {
     ),
     true,
   )
+})
+
+test('a published app badge credits its own space when the referred account builds its first app', async () => {
+  let space = 'badge-kitchen', slug = 'family-recipes'
+  await agent.tool('space_new', { slug: space, title: 'Kitchen' })
+  let app = (await agent.answer('app_new', { space, slug, title: 'Recipes' }))
+    .value!.eid as string
+  await agent.tool('app_files', {
+    space,
+    app: slug,
+    op: 'write',
+    path: 'index.html',
+    content: '<h1>Recipes</h1>',
+  })
+  await agent.tool('app_deploy', { space, app: slug })
+  await agent.tool('app_publish', { space, app: slug })
+  let source = (await k.dir.space(space))!
+  let own = await k.dir.own(owner.person)
+  let ownUntil = own.comped
+  let html = await (await k.at(`${space}.${k.host}`, `/${slug}/`)).text()
+  let badge = parseHTML(html).document.querySelector('[data-yak-badge]')
+  let href = new URL(badge!.getAttribute('data-yak-badge')!)
+  equal(href.pathname, `/apps/${slug}`)
+  let came = await opened(href.pathname + href.search)
+
+  let address = 'badge-newcomer@example.com'
+  let cookie = await signUp(address, came)
+  ok(cookie)
+  await k.settled()
+  let person = (await k.dir.personAt(address))!
+  let pending = await k.dir.referral(person)
+  equal(pending?.badge, { app, space: source.eid })
+  equal(pending?.rewarded, null)
+  equal((await k.dir.at(source.eid))?.comped, null)
+
+  let builder = connector(k, cookie)
+  await builder.tool('app_install', { name: slug })
+  await k.settled()
+  equal((await k.dir.referral(person))?.rewarded, null)
+  await builder.tool('app_new', { slug: 'first', title: 'First' })
+  await k.settled()
+  let given = (await k.dir.referral(person))!.rewarded!
+  equal(given.space, source.eid)
+  equal(given.until, monthOn(given.at))
+  equal((await k.dir.at(source.eid))?.comped, given.until)
+  equal((await k.dir.at(own.eid))?.comped, ownUntil)
+  await builder.tool('app_new', { slug: 'next', title: 'Next' })
+  await k.settled()
+  equal((await k.dir.referral(person))?.rewarded, given)
+  equal((await k.dir.at(source.eid))?.comped, given.until)
+
+  let updates =
+    parseHTML(await (await page(`/${space}/updates`, owner.cookie)).text())
+      .document
+  let notices = [...updates.querySelectorAll('.Update')].filter((card) =>
+    card.querySelector('.Update_Subject')?.textContent ==
+      'Your app earned a free month'
+  )
+  equal(notices.length, 1)
+  ok(
+    notices[0].querySelector('.Update_Words')?.textContent.includes(
+      'the family-recipes badge',
+    ),
+  )
+
+  let sql = analytics(() => [])
+  try {
+    env.CF_ANALYTICS_TOKEN = 'test'
+    env.CF_ACCOUNT = 'test'
+    let response = await page('/api/funnel', k.owner.cookie)
+    if (!response.ok) {
+      throw new Error(
+        `Funnel ${response.status}: ${await response.text()}; ${
+          JSON.stringify(k.reported.at(-1))
+        }`,
+      )
+    }
+    let funnel = await response.json() as Funnel
+    equal(funnel.badgeReferrals?.find((r) => r.app == app), {
+      app,
+      label: `${space}/${slug}`,
+      signups: 1,
+      rewarded: 1,
+    })
+    let dashboard = await (await page('/admin/funnel', k.owner.cookie)).text()
+    ok(dashboard.includes('1 sign-up · 1 free month earned'))
+  } finally {
+    sql.done()
+  }
 })

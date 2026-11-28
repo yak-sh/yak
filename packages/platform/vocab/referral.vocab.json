@@ -24,7 +24,7 @@
     },
     "referral": {
       "$id": "urn:uuid:950d73e5-259c-478b-b25e-6a989a3ff684",
-      "description": "One person who signed up for yaks.app through another's invite: who invited them. A person is invited once, by whoever's code their first message carried; its `created` stamp is when.",
+      "description": "One person who signed up for yaks.app through a person's invite or an app's badge. The referral is written once, with either an inviter or a badge_referral; its created stamp is when.",
       "component": true,
       "type": "object",
       "kind": true,
@@ -49,9 +49,31 @@
       },
       "$comment": "referral.ts `credit`. Its eid is derived from the invitee, which is what makes a person invited once."
     },
+    "badge_referral": {
+      "$id": "urn:uuid:806799e0-8130-4019-86cb-b6c71dd1c94e",
+      "description": "On a referral from an app's badge or byline, the app that sent the new person and the space it belonged to when they signed up.",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:e0ac0a19-88f7-42d8-baf0-7440ae0702ff",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        },
+        "space": {
+          "$id": "urn:uuid:19e71eb8-e9b7-4a3d-8f3d-813b9ac7a11d",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        }
+      }
+    },
     "rewarded": {
       "$id": "urn:uuid:cf723ccc-4b17-4a80-9ded-ee972d7442f0",
-      "description": "The free month of the Plus plan a referral gave its inviter's space when the invitee built their first app. A mark, written once.",
+      "description": "The free month of the Plus plan a referral gave its referring space when the invitee built their first app. A mark, written once.",
       "component": true,
       "type": "object",
       "properties": {
@@ -157,8 +179,13 @@
         "app"
       ],
       "target": ".app !installed",
-      "description": "give an invitee's inviter a free month of the Plus plan when the invitee builds their first app",
-      "$comment": "An app made in a space whose owner was invited gives their inviter the month, the first time (facets/directory-effects.ts)."
+      "description": "give the referring space a free month of the Plus plan when the referred person builds their first app"
+    },
+    "badge_referral_update": {
+      "effect": true,
+      "created": ["rewarded"],
+      "target": ".badge_referral .rewarded",
+      "description": "tell the owners of a space in Updates when an app's badge earns that space a free month"
     },
     "chat_dm": {
       "$id": "urn:uuid:0bc62d3f-91d6-4146-a8f0-1fda995d3fef",

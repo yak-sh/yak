@@ -72,9 +72,11 @@ export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {
     ) as Row[]
     : []
   let referrer = new Map(
-    referrals.map((
-      r,
-    ) => [idOf(r.referral!.invitee), idOf(r.referral!.inviter)]),
+    referrals.flatMap((r) =>
+      r.referral?.inviter
+        ? [[idOf(r.referral.invitee), idOf(r.referral.inviter)] as const]
+        : []
+    ),
   )
   let named = new Map(
     (await rowsOf(env, [

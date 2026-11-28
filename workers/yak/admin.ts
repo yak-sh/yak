@@ -116,7 +116,12 @@ import { adminVisitsView } from '@yaks/platform/admin-visits-view'
 import { appVisits, botsAt, botTabs } from '@yaks/platform/visits-view'
 import { type Funnel, funnel, STEPS } from './funnel.ts'
 import { arrivals } from './arrivals.ts'
-import { splitSays, stopped } from '@yaks/platform/funnel'
+import {
+  badgeReferralCounts,
+  badgeReferralSays,
+  splitSays,
+  stopped,
+} from '@yaks/platform/funnel'
 import { type ByDay, series } from '@yaks/ui/chart'
 import { caught } from './defects.ts'
 import { operatorDoor } from './build-door.ts'
@@ -506,10 +511,10 @@ let UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // accounts' left out.
 let INVITED = (tests: boolean, ready = false) =>
   tests
-    ? line`.referral`
+    ? line`.referral&!badge_referral`
     : ready
-    ? line`.referral&!test`
-    : line`.referral&.referral.invitee.person.test=false&.referral.inviter.person.test=false`
+    ? line`.referral&!badge_referral&!test`
+    : line`.referral&!badge_referral&.referral.invitee.person.test=false&.referral.inviter.person.test=false`
 let BUILT = (tests: boolean, ready = false) =>
   anded(
     line`.space&.visitor_build`,
@@ -816,8 +821,9 @@ let newest = (rows: Row[], at: (r: Row) => string) =>
 let invited = (d: Reading) =>
   newest(
     d.census.referrals.filter((r) =>
-      d.tests || [r.referral!.invitee, r.referral!.inviter]
-        .every((p) => !d.uses.get(idOf(p))?.test)
+      r.referral?.inviter &&
+      (d.tests || [r.referral.invitee, r.referral.inviter]
+        .every((p) => !d.uses.get(idOf(p))?.test))
     ),
     (r) => r.created?.at ?? '',
   )
@@ -826,7 +832,7 @@ let referrals = (d: Reading, all: Row[]) =>
     drawn(r, 'Directory.List.Tile', {
       base: PATH,
       invitee: personRef(d, idOf(r.referral!.invitee)),
-      inviter: personRef(d, idOf(r.referral!.inviter)),
+      inviter: personRef(d, idOf(r.referral!.inviter!)),
       space: r.rewarded ? slugOf(d, idOf(r.rewarded.space)) : '',
     })
   ))
@@ -1318,7 +1324,7 @@ export let possessions = (d: Reading, r: Row) => {
       .flatMap((s) => byId(seatSpace(s)) ?? [])
   let owns = new Set(held('owner').map((s) => s.entity.eid))
   let brought = invited(d).filter((i) =>
-    idOf(i.referral!.inviter) == r.entity.eid
+    idOf(i.referral!.inviter!) == r.entity.eid
   )
   return h(
     Fragment,
@@ -1893,6 +1899,14 @@ let funnelPage = (
           facts(f.badges.map((r) => [r.space, String(r.n)])),
         )
         : null,
+      f.badgeReferrals?.length
+        ? h(
+          Fragment,
+          null,
+          h(Group, null, 'Badge referrals, by app'),
+          facts(f.badgeReferrals.map((r) => [r.label, badgeReferralSays(r)])),
+        )
+        : null,
       ...([
         ['Came from campaigns', f.campaigns],
         ['Home page variants', f.variants],
@@ -1939,6 +1953,40 @@ let funnelPage = (
 let spaceOfApp = (dir: Pick<Directory, 'appAt'>) => async (app: string) =>
   (await dir.appAt(app))?.space.slug ?? null
 
+let badgeReferrals = async (dir: Directory, since: string) => {
+  let rows = await dir.read(
+    line`.badge_referral&(.created.at>=${since}|.rewarded.at>=${since})&.referral.invitee.person.test=false&.fields=badge_referral.app,created.at,rewarded.at`,
+  ) as Row[]
+  let entries = rows.map((r) => ({
+    app: idOf(r.badge_referral!.app),
+    signed: r.created?.at ?? '',
+    rewarded: r.rewarded?.at ?? '',
+  }))
+  let apps = await keyed(
+    dir,
+    entries.map((r) => r.app),
+    (keys) => line`.entity.eid=${keys}&.app&.fields=app.slug,app.space`,
+  )
+  let spaces = byEid(
+    await keyed(
+      dir,
+      apps.map((r) => idOf(r.app!.space)),
+      (keys) => line`.entity.eid=${keys}&.space&.fields=space.slug`,
+    ),
+  )
+  let labels = new Map(apps.map((r) => {
+    let app = r.app!
+    let space = spaces.get(idOf(app.space))?.space?.slug
+    return [r.entity.eid, space ? `${space}/${app.slug}` : app.slug]
+  }))
+  return badgeReferralCounts(entries, since, (app) => labels.get(app) ?? app)
+}
+
+let funnelOf = async (env: Env, dir: Directory, window: number | Date) => {
+  let f = await funnel(env, window, spaceOfApp(dir))
+  return f && { ...f, badgeReferrals: await badgeReferrals(dir, f.since) }
+}
+
 let refused = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status })
 
@@ -1972,10 +2020,10 @@ export let funnelDoor = async (req: Request, env: Env): Promise<Response> => {
   if (at && isNaN(at.getTime())) {
     return refused(400, 'bad_since', `not a time: ${since}`)
   }
-  let f = await funnel(
+  let f = await funnelOf(
     env,
+    dir,
     at ?? (Number(asked.get('days')) || 7),
-    spaceOfApp(dir),
   )
   return f
     ? Response.json({
@@ -2123,7 +2171,7 @@ let shownAt = async (
 let namedBy = (referrals: Row[], starters: Row[]) => ({
   people: referrals.flatMap((r) => [
     idOf(r.referral!.invitee),
-    idOf(r.referral!.inviter),
+    idOf(r.referral!.inviter!),
   ]),
   spaces: [
     ...referrals.flatMap((r) => r.rewarded ? [idOf(r.rewarded.space)] : []),
@@ -2231,7 +2279,7 @@ export let answer = async (
   }
   if (rest == 'funnel') {
     let days = Number(asked.searchParams.get('days')) || 7
-    let f = await funnel(env, days, spaceOfApp(dir)).catch((e) => {
+    let f = await funnelOf(env, dir, days).catch((e) => {
       caught(e, { request: 'admin funnel' })
       return e instanceof Error ? e : new Error(String(e))
     })

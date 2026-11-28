@@ -313,10 +313,11 @@ let indexInvites = (tx: Tx, own: Bundle[], moved: string[], made: Bundle[]) =>
       : [],
     (found) => {
       let rows = [...byId([...own, ...found]).values()]
-      let parties = (r: Bundle) => [
-        ref(r, 'referral', 'invitee'),
-        ref(r, 'referral', 'inviter'),
-      ]
+      let parties = (r: Bundle) =>
+        [
+          ref(r, 'referral', 'invitee'),
+          ref(r, 'referral', 'inviter'),
+        ].filter(Boolean)
       return after(
         readBy(tx, unique(rows.flatMap(parties)), ['person', 'test'], made),
         (people) => {

@@ -31,6 +31,36 @@ export type FunnelSplit = {
  * `test`, a test account. */
 export type FunnelApart = { client: string; step: string; n: number }
 
+/** Sign-ups and months earned in the window from one app's badge or byline. */
+export type BadgeReferralCount = {
+  app: string
+  label: string
+  signups: number
+  rewarded: number
+}
+
+export let badgeReferralSays = ({ signups, rewarded }: BadgeReferralCount) =>
+  `${signups} ${signups == 1 ? 'sign-up' : 'sign-ups'} · ${rewarded} free ${
+    rewarded == 1 ? 'month' : 'months'
+  } earned`
+
+/** Count sign-ups and rewards by when each happened. A sign-up before
+ * the window can still earn a month in it. */
+export let badgeReferralCounts = (
+  rows: { app: string; signed: string; rewarded: string }[],
+  since: string,
+  labelOf: (app: string) => string,
+): BadgeReferralCount[] =>
+  Array.from(Map.groupBy(rows, (r) => r.app), ([app, all]) => ({
+    app,
+    label: labelOf(app),
+    signups: all.filter((r) => r.signed >= since).length,
+    rewarded: all.filter((r) => r.rewarded >= since).length,
+  })).sort((a, b) =>
+    b.rewarded - a.rewarded || b.signups - a.signups ||
+    a.label.localeCompare(b.label)
+  )
+
 /** One person who signed up in the window and where they came from
  * (workers/yak arrivals.ts): when; who, their address or number; the way in
  * (`door`: `box`, `login`, `connector`, `invitation`, `email` or `text`); the
@@ -99,6 +129,7 @@ export type Funnel = {
    * line "Website by yaks.app", by the space it was on, busiest first. A
    * Worker older than these has none. */
   badges?: { space: string; n: number }[]
+  badgeReferrals?: BadgeReferralCount[]
   /** Every trial of the Plus plan (./trial.ts `tally`), read from the
    * spaces' own rows. A Worker older than these has none. */
   trials?: Tally
@@ -216,6 +247,11 @@ export let funnelLines = (f: Funnel): string[] => {
       'Badges and lines followed, by space:',
       f.badges ?? [],
       (r) => `  ${r.space}: ${r.n}`,
+    ),
+    ...group(
+      'Badge referrals, by app:',
+      f.badgeReferrals ?? [],
+      (r) => `  ${r.label}: ${badgeReferralSays(r)}`,
     ),
     ...group('By campaign:', f.campaigns, split),
     ...group('By home page variant:', f.variants, split),

@@ -10,6 +10,7 @@
 // Not a seat: invite.ts offers a seat in a space to an address, and this
 // offers yaks.app itself to whoever is standing in front of you.
 import { identityEid } from '@yaks/graph/identity'
+import { Stale } from '@yaks/graph/errors'
 import { caught } from './defects.ts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
@@ -146,6 +147,54 @@ export let invitation = async (
  * a person is invited once. */
 export let referralEid = (invitee: string) => identityEid('referral', [invitee])
 
+let credited = async (
+  dir: Pick<Directory, 'stamp'>,
+  invitee: string,
+  source: { inviter: string } | {
+    badge_referral: { app: string; space: string }
+  },
+) => {
+  let parts = 'inviter' in source
+    ? { referral: { invitee, inviter: source.inviter } }
+    : { referral: { invitee }, ...source }
+  try {
+    await dir.stamp({
+      entities: [{
+        entity: { eid: referralEid(invitee) },
+        $was: { entity: { eid: null } },
+        ...parts,
+      }],
+    })
+    return true
+  } catch (error) {
+    if (!(error instanceof Stale)) throw error
+    return false
+  }
+}
+
+let builtBefore = async (
+  dir: Pick<Directory, 'built' | 'signingUp'>,
+  person: string,
+) => !await dir.signingUp(person) && await dir.built(person)
+
+/** Record the app that brought the person in and its space at sign-up.
+ * Somebody who already owns that space cannot refer themselves. */
+export let creditBadge = async (
+  dir: Pick<Directory, 'appAt' | 'built' | 'owners' | 'signingUp' | 'stamp'>,
+  invitee: string,
+  app: string,
+) => {
+  let [origin, built] = await Promise.all([
+    dir.appAt(app),
+    builtBefore(dir, invitee),
+  ])
+  if (!origin || origin.space.trashed || built) return false
+  if ((await dir.owners(origin.space)).includes(invitee)) return false
+  return await credited(dir, invitee, {
+    badge_referral: { app, space: origin.space.eid },
+  })
+}
+
 /**
  * Who invited `invitee`, by the `code` they signed up with: the one in their
  * first message's words (`codeIn`), or the one their browser kept from an
@@ -169,14 +218,8 @@ export let credit = async (
   let [inviter, had, built] = await Promise.all([
     dir.referrer(code),
     dir.referral(invitee),
-    dir.signingUp(invitee).then((now) => !now && dir.built(invitee)),
+    builtBefore(dir, invitee),
   ])
   if (!inviter || inviter == invitee || had || built) return null
-  await dir.stamp({
-    entities: [{
-      entity: { eid: referralEid(invitee) },
-      referral: { inviter, invitee },
-    }],
-  })
-  return inviter
+  return await credited(dir, invitee, { inviter }) ? inviter : null
 }

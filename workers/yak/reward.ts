@@ -19,6 +19,8 @@
 import type { Plans } from '@yaks/host/payments'
 import type { Directory, Referral, Space } from './directory.ts'
 import { paid } from '@yaks/platform/plans'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 
 /// monthOn('2026-11-05T15:00:00.000Z') -> '2026-12-05T15:00:00.000Z'
 /// monthOn('2026-01-31T10:00:00.000Z') -> '2026-02-28T10:00:00.000Z'
@@ -52,7 +54,7 @@ export let billed = (lent: Plans, space: Pick<Space, 'plan'>) =>
 
 type Rewarding = Pick<
   Directory,
-  'appAt' | 'owners' | 'referral' | 'own' | 'stamp'
+  'appAt' | 'at' | 'owners' | 'referral' | 'own' | 'stamp'
 >
 
 /**
@@ -62,8 +64,8 @@ type Rewarding = Pick<
  * that stopped between the two moves the charge when it runs again, and
  * moves it once.
  */
-export let reward = async (
-  dir: Pick<Rewarding, 'own' | 'stamp'>,
+let grant = async (
+  dir: Pick<Rewarding, 'at' | 'own' | 'stamp'>,
   lent: Plans,
   referral: Referral,
   now = new Date().toISOString(),
@@ -75,7 +77,10 @@ export let reward = async (
     }
     return
   }
-  let space = await dir.own(referral.inviter)
+  let space = referral.badge
+    ? await dir.at(referral.badge.space)
+    : referral.inviter && await dir.own(referral.inviter)
+  if (!space || space.trashed) return
   let subscription = billed(lent, space)
   let until = monthOn(
     later(now, subscription ? await lent.charges(subscription) : space.comped),
@@ -88,13 +93,36 @@ export let reward = async (
   }
   await dir.stamp({
     entities: [
-      { entity: { eid: referral.eid }, rewarded },
-      ...subscription
-        ? []
-        : [{ entity: { eid: space.eid }, comped: { until } }],
+      {
+        entity: { eid: referral.eid },
+        rewarded,
+        $was: { rewarded: { at: null } },
+      },
+      ...subscription ? [] : [{
+        entity: { eid: space.eid },
+        comped: { until },
+        $was: { comped: { until: space.comped ? token(space.comped) : null } },
+      }],
     ],
   })
   if (subscription) await lent.postpone(subscription, until)
+}
+
+export let reward = async (
+  dir: Pick<Rewarding, 'at' | 'own' | 'referral' | 'stamp'>,
+  lent: Plans,
+  referral: Referral,
+  now = new Date().toISOString(),
+) => {
+  let current: Referral | null = referral
+  while (current) {
+    try {
+      return await grant(dir, lent, current, now)
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+      current = await dir.referral(referral.invitee)
+    }
+  }
 }
 
 /**
