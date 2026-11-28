@@ -89,6 +89,7 @@ let pageRows = async (
       title: space.title,
       home: apps.find((a) => a.home && !a.trashed)?.slug ?? '',
       byline: !!space.byline,
+      badge: !space.badgeHidden,
       faceRecognition: !!space.faceRecognition,
       paying: paid(space.tier),
       included: included(space),
@@ -179,7 +180,7 @@ let tool = (env: Env, dir: Directory, person: string) =>
   TOOLS.find((t) => t.name == name)!.run({ env, dir, person }, args)
     .catch(refused)
 
-// The space's name and the line at the foot of its pages, what its address
+// The space's name and branding, what its address
 // opens, its logo taken off, and last its address, since moving renames the
 // space the homepage is written against.
 let settle = async (
@@ -190,14 +191,22 @@ let settle = async (
   set: SettingsWrite,
 ) => {
   let call = tool(env, dir, who.person!)
-  // Its name and its line, in one call.
+  // Its name and branding, in one call.
   let title = set.title?.trim()
   let named = title && title != space.title ? { title } : {}
   let lined = set.byline !== undefined && set.byline != !!space.byline
     ? { byline: set.byline }
     : {}
-  if (Object.keys({ ...named, ...lined }).length) {
-    await call('space_set', { space: space.slug, ...named, ...lined })
+  let badged = set.badge !== undefined && set.badge != !space.badgeHidden
+    ? { badge: set.badge }
+    : {}
+  if (Object.keys({ ...named, ...lined, ...badged }).length) {
+    await call('space_set', {
+      space: space.slug,
+      ...named,
+      ...lined,
+      ...badged,
+    })
   }
   if (
     set.faceRecognition != null &&

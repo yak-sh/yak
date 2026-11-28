@@ -1,8 +1,8 @@
 // The platform's own script in every page an app serves: the reporter
 // (public/report.js), the release listener (public/release.js), the framed
 // address reporter (public/location.js), the note that the page ran
-// (public/seen.js) where the app's doors are under its mount, the badge (public/badge.js) in a page
-// of a space on the free plan, the corner (public/edit.js), its note to the
+// (public/seen.js) where the app's doors are under its mount, the badge
+// (public/badge.js), the corner (public/edit.js), its note to the
 // Operator and its pencil, in a page served to a member who may write the
 // app, and the visitor's bar (public/visit.js) in a
 // page served to a stranger from a published app's sample or their own store of
@@ -52,9 +52,8 @@ export type Scripts = {
   /** The host of the site a preview was rebuilt from, which its badge says
    * this page is not (newcomer.ts `previewing`). */
   preview?: string | null
-  /** The badge drawn as a paid space's line at the page's foot, "Website by
-   * yaks.app" (@yaks/platform/woven `bylineOf`). */
-  byline?: boolean
+  /** What the paid space's optional "Website by yaks.app" byline opens. */
+  byline?: string
   draft?: string
   edit?: string | null
   /** The corner's note, yaks.app's own page (apps.ts `cornerOf`). */
@@ -122,8 +121,10 @@ export let pageScript = async (
       worn.push([badged, {
         'data-yak-badge': badge,
         ...preview ? { 'data-yak-preview': preview } : {},
-        ...byline ? { 'data-yak-byline': '' } : {},
       }])
+    }
+    if (byline) {
+      worn.push([badged, { 'data-yak-badge': byline, 'data-yak-byline': '' }])
     }
     if (edit) {
       worn.push([pencil, {

@@ -844,16 +844,17 @@ The complete list of reserved names:
     app_friends app_icon app_icon_draw app_permission app_splash
     app_splash_draw app_transfer app_transfer_answer approving archetype
     archived arrived artifact ask asks attachment attempt attribute_writes
-    authorship belief binding blob bounced browser browser_clock
-    browser_session budget build build_of builder builder_answer builder_dep
-    builder_edit builder_model_answer builder_open builder_ring built byline
-    call call_ready call_woken called calls cancel cancelled chat_account
-    chat_hears chat_message chat_post chat_private chat_room chat_serves
-    checkout chosen cites cli_grant code_review comment commit comp compat
-    completed connection connection_given contains content conversation cost
-    counted created credit credit_block decided decision decision_ask
-    delegates delete_retired_files delete_upload deliver delivered demo
-    deploy desk_aside desk_sidebar directory_indexed directory_order
+    authorship badge_hidden belief binding blob bounced browser
+    browser_clock browser_session budget build build_of builder
+    builder_answer builder_dep builder_edit builder_model_answer
+    builder_open builder_ring built byline call call_ready call_woken called
+    calls cancel cancelled chat_account chat_hears chat_message chat_post
+    chat_private chat_room chat_serves checkout chosen cites cli_grant
+    code_review comment commit comp compat completed connection
+    connection_given contains content conversation cost counted created
+    credit credit_block decided decision decision_ask delegates
+    delete_retired_files delete_upload deliver delivered demo deploy
+    desk_aside desk_sidebar directory_indexed directory_order
     dismissed_suggestions dispatch doc document_extract document_page
     document_text domain_choice domain_courtesy domain_credit_used
     domain_order domain_refunded domain_refused domain_registered
@@ -875,25 +876,25 @@ The complete list of reserved names:
     notify_trash oauth_grant occupancy occurrence offer openai opened
     openrouter operator operator_alerts operator_reach order output
     output_of outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written own_number parent pending
-    pending_upload pending_upload_failed person
-    person_name persona phone phone_line phone_login phone_release
-    phone_slow plan play_invite portrait preview price pro_grant product
-    project proposed provider provisional public_file published
-    push_subscription quarantined question questions rating reads recalled
-    recipient reconnecting ref referenced refund_failed refund_request
-    refund_retry refund_sale refund_sent refusal refusal_report
-    register_domain register_writes registration relationship release_remake
-    release_view renew_domain_order renew_domains renew_transferred_domain
-    report report_refusals repository representation requires restored
-    result retired revision role_free_spaces rtc rtc_lapse sale_access
-    sale_artifact satisfies screen screenshot secret seeded seller sender
-    sending serves service_checkout service_quote session session_input
-    session_result session_resume session_run sessions_ended sfu shared
-    signed_in signin signin_miss skill sms_consent space space_logo
-    speech_hear spend staged standing_link started starter step step_due
-    step_fire step_run stop stream_item submitted subscribed subscription
-    supersedes supervises support support_contract support_contract_billing
+    outreach_write outreach_written own_number parent pending pending_upload
+    pending_upload_failed person person_name persona phone phone_line
+    phone_login phone_release phone_slow plan play_invite portrait preview
+    price pro_grant product project proposed provider provisional
+    public_file published push_subscription quarantined question questions
+    rating reads recalled recipient reconnecting ref referenced
+    refund_failed refund_request refund_retry refund_sale refund_sent
+    refusal refusal_report register_domain register_writes registration
+    relationship release_remake release_view renew_domain_order
+    renew_domains renew_transferred_domain report report_refusals repository
+    representation requires restored result retired revision
+    role_free_spaces rtc rtc_lapse sale_access sale_artifact satisfies
+    screen screenshot secret seeded seller sender sending serves
+    service_checkout service_quote session session_input session_result
+    session_resume session_run sessions_ended sfu shared signed_in signin
+    signin_miss skill sms_consent space space_logo speech_hear spend staged
+    standing_link started starter step step_due step_fire step_run stop
+    stream_item submitted subscribed subscription supersedes supervises
+    support support_contract support_contract_billing
     support_contract_pending support_contract_time sweep switched task test
     text text_post theme told tool tool_refusal topic trashed tree_entry
     trend tunnel tunnel_trashed typed unchecked untrashed updated upstream

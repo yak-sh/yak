@@ -897,9 +897,16 @@
       "$id": "urn:uuid:0c794cc7-19ba-43f0-a241-94050114ce66",
       "component": true,
       "type": "object",
-      "description": "A paid space's choice to show \"Website by yaks.app\" at the foot of its apps' pages. Its owner turns it on in the space's settings or with space_set; off where it is not worn. A space on the free plan wears the badge instead.",
+      "description": "A paid space's choice to show \"Website by yaks.app\" at the foot of its apps' pages. Its owner turns it on in the space's settings or with space_set.",
       "properties": {},
       "$comment": "@yaks/platform/woven `badged`, public/badge.js. It links to yaks.app's page for organizations."
+    },
+    "badge_hidden": {
+      "$id": "urn:uuid:6176d80f-a988-45d8-85b0-1d27ed64dfd9",
+      "component": true,
+      "type": "object",
+      "description": "A paid space's choice to hide the \"Made with yaks.app\" badge on its apps at yaks.app addresses.",
+      "properties": {}
     },
     "invite": {
       "$id": "urn:uuid:b013c215-7805-4b35-8690-d90d0474599e",

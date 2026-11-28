@@ -197,9 +197,7 @@ test('the client by its bytes is kept for good, and an old name finds the client
   assertEquals([old.status, old.headers.get('location')], [302, 'client.js'])
 })
 
-// The badge is the platform's, decided as a page is served: the same file
-// wears it while its space is on the free plan and sheds it on the Plus plan.
-test('a free space wears the badge, and the Plus plan sheds it', async () => {
+test('the badge is on by default, and paid spaces can take it off', async () => {
   let space = (plan: object) =>
     spaceOf(
       {
@@ -209,18 +207,47 @@ test('a free space wears the badge, and the Plus plan sheds it', async () => {
       } as Row,
     )
   let cookbook = { slug: 'cookbook', published: null } as unknown as App
-  let badged = async (plan: object) =>
+  let wearsBadge = async (more: object) =>
     (await pageScript(
       ASSETS,
       '/cookbook/',
       1,
-      { badge: badgeOf(space(plan), cookbook, {}) },
-    )).tags.includes('Made with ')
-  assert(await badged({}), 'the free plan')
-  assert(!await badged({ plan: { tier: 'plus' } }), 'the Plus plan')
+      badged(space(more), cookbook, {}),
+    )).tags.includes('data-yak-badge=')
+  assert(await wearsBadge({}))
+  assert(await wearsBadge({ badge_hidden: {} }), 'a space that downgraded')
+  for (let tier of ['plus', 'pro']) {
+    assert(await wearsBadge({ plan: { tier } }))
+    assert(!await wearsBadge({ plan: { tier }, badge_hidden: {} }))
+  }
 })
 
-test('a paid space signs its pages "Website by yaks.app" only where its owner chose it', async () => {
+test('the hostname the browser asked determines the badge', async () => {
+  await using scenario = platform()
+  let { env, files, dir } = scenario
+  let { app } = await seeded(env, 'public', dir)
+  files.held.set(
+    'ada/cookbook/index.html',
+    new TextEncoder().encode(
+      '<!doctype html><head></head><body>Cookbook</body>',
+    ),
+  )
+  await dir.stamp({
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      hostname: { name: 'recipes.example', serves: app.eid, stage: 'active' },
+    }],
+  }, ADA_OWNS)
+  let wearsBadge = async (address: string) => {
+    let page = await gateway.fetch(new Request(address), env)
+    assertEquals(page.status, 200)
+    return (await page.text()).includes('data-yak-badge=')
+  }
+  assert(await wearsBadge('https://ada.yaks.app/cookbook/'))
+  assert(!await wearsBadge('https://recipes.example/'))
+})
+
+test('a paid space can show its optional byline alongside the badge', async () => {
   let space = (more: object) =>
     spaceOf(
       {
@@ -234,12 +261,16 @@ test('a paid space signs its pages "Website by yaks.app" only where its owner ch
   let tags = async (more: object) =>
     (await pageScript(ASSETS, '/site/', 1, badged(space(more), app, {}))).tags
   let signed = await tags({ byline: {} })
-  assertStringIncludes(signed, 'data-yak-byline')
+  assertStringIncludes(signed, 'data-yak-byline=')
+  assertStringIncludes(signed, 'data-yak-badge="https://yaks.app/?app=a"')
   assertStringIncludes(
     signed,
     'data-yak-badge="https://yaks.app/organizations?app=a"',
   )
-  assert(!(await tags({})).includes('data-yak-badge'), 'off unless chosen')
+  assert(!(await tags({})).includes('data-yak-byline='), 'off unless chosen')
+  let lineOnly = await tags({ byline: {}, badge_hidden: {} })
+  assertStringIncludes(lineOnly, 'data-yak-byline=')
+  assert(!lineOnly.includes('data-yak-badge="https://yaks.app/?app=a"'))
 })
 
 // A deployed page names its module under its release (@yaks/platform/asset-url), and the
@@ -2810,12 +2841,24 @@ test("an app worker's own request is woven no scripts, and no badge", () => {
     note: null,
     bar: null,
   })
-  assertEquals(apps.worn(visit, space('plus'), app, {}, who), {
-    badge: null,
-    edit: null,
-    note: null,
-    bar: null,
-  })
+  assertEquals(
+    apps.worn(
+      visit,
+      {
+        ...space('plus'),
+        badgeHidden: true,
+      },
+      app,
+      {},
+      who,
+    ),
+    {
+      badge: null,
+      edit: null,
+      note: null,
+      bar: null,
+    },
+  )
 })
 
 // A stranger served a published app's sample, or their own store of it, wears

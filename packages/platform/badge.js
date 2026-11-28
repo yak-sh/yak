@@ -1,22 +1,9 @@
-// The badge an app wears while its space is on the free plan: "Made with
-// yaks.app" in a corner, opening in a new tab so the page and what was typed
-// into it stay put. What it opens is on its own tag (`data-yak-badge`,
-// page-script.ts): a published app's own page on yaks.app, where a visitor can
-// open it and make their own copy (T-131901), or yaks.app itself. Woven inline beside the reporter, and only into
-// a free space's pages (page-script.ts), so a kept version or a published
-// release wears it without its files changing, and a space on the Plus plan
-// sheds it on its next load. A site's preview (newcomer.ts `previewing`)
-// wears it on every plan, saying it was made on yaks.app and is not that
-// site's own (`data-yak-preview`).
-//
-// A paid space whose owner chose it (@yaks/platform/woven `bylineOf`) wears
-// it as a line instead (`data-yak-byline`): "Website by yaks.app", centred at
-// the foot of the page after its body, in grey that reads on a light page and
-// a dark one, opening yaks.app's page for organizations. It sits in the
-// page's flow, so it covers nothing and is never moved.
-//
-// The byline is in the page's flow. The badge is part of the fixed corner
-// shared with the writer's controls (corner.js).
+// Apps at yaks.app addresses show "Made with yaks.app" by default. The
+// fixed corner (corner.js) holds the badge and any writer controls. Its
+// link opens the published app's page or yaks.app itself, in a new tab.
+// A site's preview identifies where it was made and the site it resembles.
+// An optional "Website by yaks.app" byline sits in the page's flow, linking
+// to yaks.app's organizations page.
 ;(() => {
   let CSS = `
 :host {

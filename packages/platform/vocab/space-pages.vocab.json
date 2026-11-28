@@ -26,6 +26,10 @@
           "$id": "urn:uuid:b4f19456-ba47-4f6c-8a37-6e4de04bc6f8",
           "type": "boolean"
         },
+        "badge": {
+          "$id": "urn:uuid:23e7cfe9-df6c-4b4e-aaa7-a98991648c36",
+          "type": "boolean"
+        },
         "paying": {
           "$id": "urn:uuid:66348f22-79bd-49e5-81dc-77819123121a",
           "type": "boolean"

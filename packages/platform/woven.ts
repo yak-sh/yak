@@ -1,16 +1,16 @@
 // What a host weaves into an app's page as it serves it, as pure text: the
 // `<base href>` its relative URLs resolve against, the tags a home screen
 // needs and the manifest they link, the platform's own scripts inline with
-// the hashes a page's policy admits them by, and what the badge on a free
-// space's page opens. yaks.app weaves them at its gateway (workers/yak
+// the hashes a page's policy admits them by, and what the badge opens.
+// yaks.app weaves them at its gateway (workers/yak
 // apps.ts `woven`), and the box's `yak/files` facet into the release pages it
 // serves (./files-routes.ts).
 import { holding } from '@yaks/blob'
 import { ICON_PNG } from './app-icon.ts'
 import { esc } from './escape.ts'
-import { type Host, url } from './host.ts'
+import { apex, type Host, url } from './host.ts'
 import { free, type Metered } from './meter.ts'
-import { MANIFEST, pageAt } from './routes.ts'
+import { foreign, MANIFEST, pageAt } from './routes.ts'
 import { type Drawn, ICON_512, splashAt, startupLinks } from './splash.ts'
 
 /** Where a page resolves its relative URLs from, as anywhere on the web: its
@@ -540,8 +540,15 @@ export type Badged = {
   preview?: { site: string } | null
 }
 
-/** What the badge on an app's page opens, or null for no badge, which is a
- * paid plan's. A published app's badge opens its own page on the platform
+type BadgeSpace = Pick<Metered, 'tier'> & { badgeHidden?: boolean }
+
+let badgeLink = (app: Badged, env: Host): string => {
+  let to = app.published?.name ? pageAt(app.published.name, env) : url(env, '/')
+  return app.eid ? `${to}?app=${encodeURIComponent(app.eid)}` : to
+}
+
+/** What the badge on an app's page opens. Apps at yaks.app addresses show
+ * it by default. A paid space can hide it. A published app's badge opens its own page on the platform
  * (`pageAt`), where whoever followed it can open the app and make their own
  * copy; an app that is not published opens the platform's front page. The
  * link names the app (`?app=`), so a sign-up it leads to says which app's
@@ -555,22 +562,25 @@ export type Badged = {
  * equal(badgeOf(space, {}, {}), 'https://yaks.app/')
  * let eid = '6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10'
  * equal(badgeOf(space, { eid }, {}), `https://yaks.app/?app=${eid}`)
- * equal(badgeOf({ ...space, tier: 'plus' }, {}, {}), null)
+ * equal(badgeOf({ tier: 'plus' }, {}, {}), 'https://yaks.app/')
+ * equal(badgeOf({ tier: 'plus', badgeHidden: true }, {}, {}), null)
  * ```
  */
 export let badgeOf = (
-  space: Pick<Metered, 'tier'>,
+  space: BadgeSpace,
   app: Badged,
   env: Host,
+  address?: string | null,
 ): string | null => {
-  if (!free(space)) return null
-  let to = app.published?.name ? pageAt(app.published.name, env) : url(env, '/')
-  return app.eid ? `${to}?app=${encodeURIComponent(app.eid)}` : to
+  let host = address && new URL(address).hostname
+  if (host && (host == apex(env) || foreign(host, env))) return null
+  if (!free(space) && space.badgeHidden) return null
+  return badgeLink(app, env)
 }
 
 /** What a paid space's line "Website by yaks.app" opens, or null where its
- * owner has not turned it on (`byline`) or the space is on the free plan,
- * whose badge it never wears beside. It opens yaks.app's page for
+ * owner has not turned it on (`byline`) or the space is on the free plan.
+ * It opens yaks.app's page for
  * organizations, naming the app (`?app=`), as a badge's link does, so a
  * follow and a sign-up it leads to say which app's line it was.
  *
@@ -593,26 +603,26 @@ export let bylineOf = (
   return app.eid ? `${to}?app=${encodeURIComponent(app.eid)}` : to
 }
 
-/** The badge and what it says of a site's preview (workers/yak newcomer.ts
- * `previewing`): every plan's preview wears it, saying whose site it is
- * not. A paid space's page whose owner chose the line (`bylineOf`) wears it,
- * drawn by the badge's script as a line at its foot (`byline`). */
+/** The badge, including the identifying label on every site's preview
+ * (workers/yak newcomer.ts `previewing`), and the optional paid byline. */
 /// badged({ tier: 'plus' }, { preview: { site: 'https://www.bakery.example/' } }, {}) -> { badge: 'https://yaks.app/', preview: 'bakery.example' }
-/// badged({ tier: 'plus' }, {}, {}) -> { badge: null }
-/// badged({ tier: 'plus', byline: true }, {}, {}) -> { badge: 'https://yaks.app/organizations', byline: true }
+/// badged({ tier: 'plus' }, {}, {}, 'https://bakery.example/') -> { badge: null }
+/// badged({ tier: 'plus', byline: true }, {}, {}) -> { badge: 'https://yaks.app/', byline: 'https://yaks.app/organizations' }
 export let badged = (
-  space: Pick<Metered, 'tier'> & { byline?: boolean },
+  space: BadgeSpace & { byline?: boolean },
   app: Badged,
   env: Host,
-): { badge: string | null; preview?: string | null; byline?: boolean } => {
+  address?: string | null,
+): { badge: string | null; preview?: string; byline?: string } => {
   let preview = app.preview
     ? URL.parse(app.preview.site)?.hostname.replace(/^www\./, '') ?? null
     : null
   if (preview) {
-    return { badge: badgeOf(space, app, env) ?? url(env, '/'), preview }
+    return { badge: badgeLink(app, env), preview }
   }
-  let line = bylineOf(space, app, env)
-  return line
-    ? { badge: line, byline: true }
-    : { badge: badgeOf(space, app, env) }
+  let byline = bylineOf(space, app, env)
+  return {
+    badge: badgeOf(space, app, env, address),
+    ...byline ? { byline } : {},
+  }
 }

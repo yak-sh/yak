@@ -235,6 +235,7 @@ export type Space = Metered & {
   // Whether its apps' pages say "Website by yaks.app" at their foot on a
   // paid plan (`byline`, @yaks/platform/woven `badged`).
   byline?: boolean
+  badgeHidden?: boolean
   faceRecognition?: { by: string; at: string; terms: string }
   sender?: import('@yaks/phone').Transport
   // The `plan` row its `tier` is read from, whole, for the one caller that
@@ -869,6 +870,7 @@ export type Row = MeteredRow & {
   fee?: { bps?: number | null }
   space_logo?: { sha?: string | null; type?: string | null }
   byline?: Record<string, never>
+  badge_hidden?: Record<string, never>
   face_recognition?: { by: Id; at: string; terms: string }
   operator?: {
     name?: string | null
@@ -1518,6 +1520,7 @@ export let SPACE_PARTS = [
   'preview',
   'featured',
   'byline',
+  'badge_hidden',
   'face_recognition',
   'mail_domain',
 ]
@@ -1756,6 +1759,7 @@ export let spaceOf = (r: Row): Space => ({
     : null,
   ...(r.featured ? { featured: true } : {}),
   ...(r.byline ? { byline: true } : {}),
+  ...(r.badge_hidden ? { badgeHidden: true } : {}),
   ...(r.face_recognition
     ? {
       faceRecognition: {
@@ -3617,6 +3621,19 @@ export let directoryRows = (rows: {
     ): Promise<Space> => {
       await self.apply({
         entities: [{ entity: { eid: space.eid }, byline: on ? {} : null }],
+      }, headers)
+      return (await self.at(space.eid))!
+    },
+    hideBadge: async (
+      space: Space,
+      hidden: boolean,
+      headers: Record<string, string>,
+    ): Promise<Space> => {
+      await self.apply({
+        entities: [{
+          entity: { eid: space.eid },
+          badge_hidden: hidden ? {} : null,
+        }],
       }, headers)
       return (await self.at(space.eid))!
     },

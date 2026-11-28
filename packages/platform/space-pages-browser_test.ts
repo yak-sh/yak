@@ -78,6 +78,7 @@ test('Settings save the space’s settings through the graph, and a new address 
     space: 'ada',
     home: '',
     byline: ['', 'on'],
+    badge: [''],
   })
   equal(out, undefined)
   equal(acts(g), [[{
@@ -88,6 +89,7 @@ test('Settings save the space’s settings through the graph, and a new address 
       slug: 'ada',
       home: '',
       byline: true,
+      badge: false,
     },
   }]])
   let moving = bound({

@@ -559,7 +559,7 @@ let namedClient = async (req: Request, env: Env, path: string) => {
 // `admitted`), so its own rules hold for everything else. A `<meta>` policy
 // governs only what follows it, and the tags come first.
 //
-// A page of a space on the free plan wears the badge too (public/badge.js,
+// A page can wear the badge too (public/badge.js,
 // @yaks/platform/woven `badgeOf`), and a visitor's page their bar
 // (public/visit.js, `barOf`): decided as it is served, so every version and
 // release an app serves wears them, and none of their files change.
@@ -957,7 +957,7 @@ export let wearing = (
 ): Scripts => {
   let api = req.headers.get(API_AT)
   return {
-    ...badged(space, app, env),
+    ...badged(space, app, env, req.headers.get(ADDRESS)),
     ...cornerOf(space, app, env, who),
     ...api ? { api } : {},
     bar: barOf(env, app, who),
@@ -3361,7 +3361,7 @@ let aheadOfApp = async (
         filled(page, await copyFor(env, space, early.app)),
         early.app.version ?? 0,
         {
-          ...badged(space, early.app, env),
+          ...badged(space, early.app, env, req.headers.get(ADDRESS)),
           ...cornerOf(space, early.app, env, who),
         },
         appPreview(early.app, '/'),
@@ -3594,7 +3594,7 @@ let served = async (
         bare,
         filled(open, await copyFor(env, space!, app)),
         app.version ?? 0,
-        badged(space, app, env),
+        badged(space, app, env, req.headers.get(ADDRESS)),
         APP,
         req.headers.get(ADDRESS) ?? req.url,
       )

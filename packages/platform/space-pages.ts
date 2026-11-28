@@ -3,10 +3,9 @@
  * are drawn from, as the tab's page graph holds it (D-475 step 5), and what
  * they write there:
  *
- * - `spaceSettings{space, slug, title, home, byline, paying, included,
- *   logo}`: the space's name, address, what its address opens, the line at
- *   the foot of its pages, whether its plan is paid and includes domains,
- *   and where its logo is drawn from.
+ * - `spaceSettings{space, slug, title, home, byline, badge, paying, included,
+ *   logo}`: the space's name and address, the app its address opens, its
+ *   branding settings, its plan's domain eligibility, and its logo.
  * - `ownedDomain{space, rank, name, …}`: each domain the space holds or
  *   ordered, as its Domains page lists it (./domain-pages.ts `Domain`).
  * - `binned{space, rank, item, kind, name, monthly}`: each app and phone
@@ -44,6 +43,7 @@ export type SpaceSettings = {
   /** The slug of the app its address opens; '' for its library. */
   home: string
   byline: boolean
+  badge?: boolean
   faceRecognition?: boolean
   paying: boolean
   /** Whether its plan includes buying and attaching domains. */
@@ -56,7 +56,7 @@ export type SettingsWrite =
   & Partial<
     Pick<
       SpaceSettings,
-      'slug' | 'title' | 'home' | 'byline' | 'faceRecognition'
+      'slug' | 'title' | 'home' | 'byline' | 'badge' | 'faceRecognition'
     >
   >
   & { logo?: null }

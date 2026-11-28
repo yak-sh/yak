@@ -201,6 +201,20 @@ let bylineCheck = (s: SpaceSettings) =>
     ),
   )
 
+let badgeCheck = (s: SpaceSettings) =>
+  h(
+    Check,
+    null,
+    h('input', { type: 'hidden', name: 'badge', value: '' }),
+    h(Check.Input, {
+      type: 'checkbox',
+      name: 'badge',
+      value: 'on',
+      checked: s.badge !== false,
+    }),
+    'Show the “Made with yaks.app” badge on apps at yaks.app addresses',
+  )
+
 let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
   saving(
     managePath('settings', slug),
@@ -238,7 +252,7 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
     ),
   )
 
-// A space's Settings: its name, its address, what it opens and its byline
+// A space's Settings: its name, address, home app and branding
 // join the page's Save bar. Deleting asks again on its own page.
 let settingsPage = (view: SpaceView, rows: SpaceRows) => {
   let s = rows.settings
@@ -292,6 +306,7 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
               ),
             )
             : h('p', null, `${host} opens its app library.`),
+          s.paying ? badgeCheck(s) : null,
           s.paying ? bylineCheck(s) : null,
         ),
       ),

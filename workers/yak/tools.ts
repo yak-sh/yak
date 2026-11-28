@@ -4082,9 +4082,13 @@ let OURS: Row[] = [
           description:
             'on a paid plan, true to show "Website by yaks.app" at the foot ' +
             "of every page of the space's apps, linking to yaks.app's page " +
-            'for organizations; false to take it off. Off unless turned on; ' +
-            'a space on the free plan wears the "Made with yaks.app" badge ' +
-            'instead',
+            'for organizations. False to take it off. Off unless turned on',
+        },
+        badge: {
+          type: 'boolean',
+          description:
+            'on a paid plan, whether apps at yaks.app addresses show the ' +
+            '"Made with yaks.app" badge. On by default',
         },
       },
     },
@@ -4098,14 +4102,15 @@ let OURS: Row[] = [
       let calls = args.visitor_calls == null ? null : Number(args.visitor_calls)
       let welcoming = share != null || calls != null
       let byline = args.byline == null ? null : !!args.byline
+      let badge = args.badge == null ? null : !!args.badge
       if (
         to == null && title == null && drop == null && !welcoming &&
-        logo === undefined && byline == null
+        logo === undefined && byline == null && badge == null
       ) {
         throw refuse(
           'arguments',
           'nothing to change: pass slug, title, forget, visitors, ' +
-            'visitor_calls, logo, or byline',
+            'visitor_calls, logo, byline, or badge',
         )
       }
       let moving = to != null && to != space.slug
@@ -4147,6 +4152,9 @@ let OURS: Row[] = [
       if (byline != null && byline != !!now.byline) {
         now = await ctx.dir.byline(now, byline, vouched(who))
       }
+      if (badge != null && paying(now.tier) && !badge != !!now.badgeHidden) {
+        now = await ctx.dir.hideBadge(now, !badge, vouched(who))
+      }
       if (welcoming) {
         now = await ctx.dir.welcome(
           now,
@@ -4187,8 +4195,14 @@ let OURS: Row[] = [
             : paying(now.tier)
             ? ` — its apps' pages say "Website by yaks.app" at their foot`
             : ` — its apps' pages will say "Website by yaks.app" at their ` +
-              'foot once it is on a paid plan; on the free plan they wear ' +
-              'the "Made with yaks.app" badge') +
+              'foot once it is on a paid plan') +
+          (badge == null
+            ? ''
+            : !paying(now.tier)
+            ? ' — the badge switch is available on paid plans'
+            : badge
+            ? ' — the badge is on for apps at yaks.app addresses'
+            : ' — the badge is off') +
           (welcoming
             ? ` — its apps' visitors may spend ` +
               `${now.visitors ?? VISITORS}% of its model and voice budget ` +
