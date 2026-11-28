@@ -4,6 +4,7 @@ import {
   createElement as h,
   type FormEvent,
   type KeyboardEvent,
+  type ReactElement,
   useState,
 } from 'react'
 
@@ -24,7 +25,7 @@ type Props = {
 export let TokenPicker = (
   { id, name, initial = '', placeholder, choices, tokens, onTokens, typed }:
     Props,
-) => {
+): ReactElement => {
   let [text, setText] = useState(initial)
   let [open, setOpen] = useState(false)
   let [active, setActive] = useState(0)

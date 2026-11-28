@@ -28,7 +28,7 @@ export let rebaseSave = (
   field: HTMLSelectElement,
   saved: string,
   previous: string,
-) => {
+): void => {
   let event = new field.ownerDocument.defaultView!.CustomEvent(DEFAULT, {
     bubbles: true,
     cancelable: true,
