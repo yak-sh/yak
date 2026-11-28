@@ -654,10 +654,11 @@ export let talk = (
   entries: Bundle[],
   names: Names,
   seen: Seen = {},
-  { view, drawn = lines(entries, names, seen, view), take }: {
+  { view, drawn = lines(entries, names, seen, view), take, more }: {
     view?: View
     drawn?: Line[]
     take?: number
+    more?: boolean
   } = {},
 ) => {
   let working = now(entries, names)
@@ -675,6 +676,7 @@ export let talk = (
         pending: !!working,
         doing: working ? doingOf(entries) : undefined,
         from: first == null ? undefined : Number(first) - 1,
+        more,
         e: {
           entity: { eid: readerAt(eid) },
           ...take ? { Conversation: { take } } : {},

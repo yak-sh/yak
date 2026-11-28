@@ -56,6 +56,10 @@ let shown = async (from?: number, take?: number) => {
   return parseHTML(page.html).document
 }
 let newest = await shown()
+let older = await shown(
+  Number(newest.querySelector('[data-from]')?.getAttribute('data-from')),
+  TAKE * 2,
+)
 let whole = await shown(0, 400)
 
 let newestRows = newest.querySelectorAll('.Transcript_Row').length
@@ -69,6 +73,16 @@ let footer = whole.querySelector('.Transcript > .Attachments')
 test('an upload outside the displayed history is not appended below newer messages', () => {
   equal(newestRows, TAKE)
   equal(newestLinks, 0)
+})
+
+test('opening earlier history adds the preceding entries and keeps the newest ones', () => {
+  let words = (page: Document) =>
+    [...page.querySelectorAll('.Transcript_Row')].map((r) => r.id)
+  equal(words(older).length, TAKE * 2)
+  equal(words(older).slice(-TAKE), words(newest))
+  equal(newest.querySelector('[data-more]') != null, true)
+  equal(older.querySelector('[data-more]') != null, true)
+  equal(whole.querySelector('[data-more]'), null)
 })
 
 test('loading the upload’s message draws its file there once, with its download address', () => {

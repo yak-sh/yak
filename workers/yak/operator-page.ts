@@ -904,6 +904,17 @@ export let operatorAnswer = async (
     }
     return socketTo(env, space, req, who, '/operator/browser')
   }
+  if (q.has('counts')) {
+    let { updates } = await operatorDoor(env, space, who, 'conversation', {
+      open: q.get('counts'),
+      updates: true,
+      updateCounts: true,
+      countsOnly: true,
+    }) as { updates: UpdateCounts }
+    return Response.json(updates, {
+      headers: { 'cache-control': 'private, no-store' },
+    })
+  }
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds as the server drew it (operator-talk-browser.ts `mountTalk`):
   // read from where the page's reads start (`from`), so a line older than the
@@ -1037,7 +1048,7 @@ export let storeAnswer = async (
  * by their id (the chat app's unless the admin's), `lines` answers its lines
  * as data, and `updates` the person's Updates beside it, in the same
  * request. `from` keeps entries past the initial page's oldest sequence, and
- * `take` is how many of its lines it draws, the last 100 without it. An id in
+ * `take` is how many of its lines it draws. An id in
  * its words opens where the reader's own server says (`mentions`, read from
  * their servers unless the caller has them). */
 export let conversationOf = async (
@@ -1557,7 +1568,7 @@ let UNREAD = html(
   h('p', null, 'Your lists could not be read. Open this page again to try.'),
 )
 
-let addWaiting = (count: string, remember = false) => `
+let addWaiting = (count: string, remember = false, appCount = count) => `
 for (let badge of document.querySelectorAll('[data-waiting]')) {
   let n = Number(badge.dataset.waiting) + ${count}
   ${remember ? 'badge.dataset.waiting = String(n)' : ''}
@@ -1565,7 +1576,7 @@ for (let badge of document.querySelectorAll('[data-waiting]')) {
   badge.hidden = !n
 }
 let offer = document.querySelector('[data-alerts-offer][data-badge]')
-if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${count})?.catch(() => {})
+if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${appCount})?.catch(() => {})
 `
 
 // The script of a page drawn before the person's lists were in (`talkPage`):
@@ -1725,9 +1736,10 @@ export let chatPage = async (
   chosen?: string | null,
   from?: number,
   c: Clock = clock(),
+  deferUpdates = false,
 ) => {
   let [chat, beside] = await Promise.all([
-    chatParts(env, space, who, open, side, chosen, from),
+    chatParts(env, space, who, open, side, chosen, from, deferUpdates),
     side,
   ])
   if (chat instanceof Response) return chat
@@ -1741,20 +1753,21 @@ export let openingChat = async (
   ...args: Parameters<typeof chatPage>
 ) => {
   let [env, space, who, open, side, chosen, from, c] = args
-  let later = chatPage(...args).then(async (res) => {
-    if (!res.ok) {
-      await res.body?.cancel()
+  let later = chatPage(env, space, who, open, side, chosen, from, c, true)
+    .then(async (res) => {
+      if (!res.ok) {
+        await res.body?.cancel()
+        return ''
+      }
+      let html = await res.text()
+      ready?.()
+      return `<script type="application/json" data-operator-answer>${
+        script(html)
+      }</script>`
+    }).catch((error) => {
+      caught(error, { request: 'Operator conversation open', space: space.eid })
       return ''
-    }
-    let html = await res.text()
-    ready?.()
-    return `<script type="application/json" data-operator-answer>${
-      script(html)
-    }</script>`
-  }).catch((error) => {
-    caught(error, { request: 'Operator conversation open', space: space.eid })
-    return ''
-  })
+    })
   let beside = await side ?? {}
   return (c ?? clock()).measure(
     'render',
@@ -1891,6 +1904,7 @@ let chatParts = async (
   side: Beside | Promise<Beside> = {},
   chosen?: string | null,
   from?: number,
+  deferUpdates = false,
 ): Promise<Response | TalkPage> => {
   let at = managePath('operator', space.slug)
   let primary = open == 'new'
@@ -1903,7 +1917,7 @@ let chatParts = async (
     await Promise.all([
       lists.listing.then((l) =>
         conversationOf(env, space, who, at, open == 'new' ? '' : open, {
-          updates: true,
+          updates: !deferUpdates,
           mentions: l.mentions ?? null,
           ...from != null && Number.isFinite(from) ? { from } : {},
         })
@@ -1916,7 +1930,7 @@ let chatParts = async (
       keyed(env),
     ])
   let listed = await lists.drawn()
-  let news = talked.updates!
+  let news = talked.updates ?? { waiting: 0, needs: 0 }
   // Their one conversation, as the store names it: what an empty `open` asks
   // for (operator-host.ts `/operator/conversation`).
   let root = talked.root
@@ -2063,6 +2077,7 @@ let chatParts = async (
       asking.request,
       mentions,
       primary,
+      deferUpdates ? talked.task : undefined,
     ),
     chat,
     app,
@@ -2584,6 +2599,7 @@ let chatScript = (
   visit: string,
   mentions?: string,
   primary = false,
+  counts?: string,
 ) =>
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
@@ -2601,6 +2617,25 @@ let started = document.querySelector('script[data-operator-chat="${visit}"]:not(
 if (started) {
 started.setAttribute('data-started', '')
 let signal = leaving(document)
+${
+    counts != null
+      ? `requestAnimationFrame(() => requestAnimationFrame(async () => {
+  if (signal.aborted) return
+  try {
+    let response = await fetch(${
+        JSON.stringify(`${at}?counts=${counts}`)
+      }, { signal })
+    if (!response.ok) throw new Error('The Operator’s Update counts could not be read: ' + response.status)
+    let got = await response.json()
+    if (signal.aborted) return
+    ${addWaiting('got.waiting', true, 'got.needs')}
+    if (offer) offer.dataset.badge = String(Number(offer.dataset.badge) + got.needs)
+  } catch (error) {
+    if (!signal.aborted) globalThis.reportError?.(error)
+  }
+}))`
+      : ''
+  }
 let timers = new Set()
 let cancel = (id) => { clearTimeout(id); timers.delete(id) }
 let after = (fn, ms) => {
@@ -3032,7 +3067,6 @@ let reading, again = false, heard = []
 let behind = (got) => again || heard.some((at) => !covers(got.standing, at))
 // Keep reading from where this page began, so a growing transcript never
 // slides its oldest displayed entries out of the next read.
-let from = talk.from()
 // Words of theirs the page showed are never taken off it: one a read left
 // out stays in its place, and the tracker hears of it, unless a step heard
 // during the read came after what it answered, which the next read covers,
@@ -3055,6 +3089,7 @@ let read = async () => {
     let got
     do {
       again = false, heard = []
+      let from = talk.from()
       let response = await ask('${at}?talk=' + encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)) + (taking ? '&take=' + taking : ''))
       if (!response.ok) throw new Error('This page could not be brought up to date. Your conversation is saved; reload to try again.')
       got = await response.json()
@@ -3066,7 +3101,6 @@ let read = async () => {
         if (missing.length && !behind(got)) await left(missing)
         if (signal.aborted) return
       }
-      from ??= talk.from()
       if (got.aside && aside()) {
         // The ways to reach the Operator are drawn once, and stay below the helpers.
         let reach = aside().querySelector('[data-reach]')

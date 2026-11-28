@@ -237,15 +237,11 @@ let reportsOf = async (
   let ats = unsure.map((b) => String(comp(b, 'created')?.at ?? '')).sort()
   let since = new Date(Date.parse(ats[0]) - RAN).toISOString()
   let until = ats.at(-1)!
-  let requests = await Promise.all(
-    REPORTED.map((channel) =>
-      store.g.read(
-        line`.operator_request.channel=${channel} .created.at>=${since} .created.at<=${until}&.fields=entity.eid`,
-      )
-    ),
+  let requests = await store.g.read(
+    line`.operator_request.channel=${REPORTED} .created.at>=${since} .created.at<=${until}&.fields=entity.eid`,
   )
   let told = new Set(
-    requests.flat().map((r) => derivedEid('operator-told|' + r.entity.eid)),
+    requests.map((r) => derivedEid('operator-told|' + r.entity.eid)),
   )
   return new Set(
     unsure.filter((b) =>

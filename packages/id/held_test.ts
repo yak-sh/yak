@@ -93,3 +93,15 @@ test('an eid outside the small series is read when a door names it', async () =>
   )
   assertEquals(await called(g, []), new Map())
 })
+
+test('a numbered entity from before stored prefixes is read by its series', async () => {
+  let legacy = { entity: { eid: 'legacy', num: 7 } }
+  let modern = { entity: { eid: 'modern', num: 8, prefix: 'P' } }
+  let read = ((q: string) => {
+    if (q.startsWith('.entity.eid=')) return [legacy, modern]
+    if (q.startsWith('.project&.entity.eid=legacy&')) return [legacy]
+    throw Error(q)
+  }) as import('@yaks/graph').Graph['read']
+  let known = await called({ read }, ['legacy', 'modern'], vocab)
+  assertEquals([...known], [['modern', 'P-8'], ['legacy', 'P-7']])
+})

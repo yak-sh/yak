@@ -57,6 +57,7 @@ export type Held = {
   doing?: string
   /** how many lines came before those it holds */
   earlier: number
+  more?: boolean
   lines: Kept[]
   beside: Beside
 }
@@ -70,6 +71,7 @@ export type TalkProps = {
   doing?: string
   from?: string | number
   earlier?: number
+  more?: boolean
   e: Bundle
   onChange: (b: Bundle) => void
   /** the page graph's state, where its folds are open or closed */
@@ -85,7 +87,8 @@ export let readerAt = (task: string): string => conversationAt('operator', task)
  * `TurnNow`); the yak beside the box shows it too. How many lines came
  * before those drawn is said on it (`data-earlier`), for the page. */
 export let Talk = (
-  { task, lines, now, pending, doing, from, earlier = 0, ...rest }: TalkProps,
+  { task, lines, now, pending, doing, from, earlier = 0, more, ...rest }:
+    TalkProps,
 ) => {
   let take = conversingOf(rest.e).take ?? TAKE
   let before = earlier + Math.max(0, lines.length - take)
@@ -93,6 +96,7 @@ export let Talk = (
     ...rest,
     lines,
     earlier,
+    more,
     now: now
       ? h(
         State,
@@ -105,6 +109,7 @@ export let Talk = (
     'data-pending': pending ? '' : undefined,
     'data-doing': pending ? doing : undefined,
     'data-earlier': before || undefined,
+    'data-more': more ? '' : undefined,
   })
 }
 
@@ -174,7 +179,9 @@ export let reread = (
   if (!was || was.task != read.task) return { held: read, missing: [] }
   let ids = new Set(read.lines.map((l) => l.id))
   let first = was.lines.findIndex((l) => ids.has(l.id))
-  let before = read.earlier > 0 && first > 0 ? was.lines.slice(0, first) : []
+  let before = (read.more || read.earlier > 0) && first > 0
+    ? was.lines.slice(0, first)
+    : []
   for (let line of before) ids.add(line.id)
   let lines = [...before, ...read.lines]
   let missing: string[] = []
@@ -191,7 +198,9 @@ export let reread = (
       ...read,
       lines,
       earlier: Math.max(0, read.earlier - before.length),
-      from: was.from ?? read.from,
+      from: was.from != null && read.from != null
+        ? String(Math.min(Number(was.from), Number(read.from)))
+        : was.from ?? read.from,
       beside: was.beside,
     },
     missing,

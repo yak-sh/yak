@@ -7,7 +7,7 @@ import { line } from '@yaks/query'
 import { bindStorage, statements } from '@yaks/sqlite'
 import type { Graph, ReadOpts, Storage } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
-import { type Held, held } from '@yaks/id/graph'
+import { called, type Held, held } from '@yaks/id/graph'
 import { drawing } from '@yaks/tools/readable'
 import type { Extension } from '@yaks/sql'
 import { driver, type DurableStorage } from '@yaks/durable-object/sql'
@@ -381,18 +381,20 @@ export let operatorGraph = (plan: Assembly, bound: Bound) => {
 }
 
 /**
- * What the store calls each entity of the small series it holds in memory
- * (@yaks/id/graph `held`) and each of the eids asked about, by eid: its id
- * (`T-2`). A read that failed is reported, and calls nothing, so prose draws
- * its handles.
+ * What the store calls an entity, by eid (`T-2`). A reader that names the
+ * eids reads only those. A reader without them can use the held series.
  */
 let naming = (vocab: Vocab, g: Graph): Held => {
   let small = held(vocab, g)
-  return (eids) =>
-    small(eids).catch((error) => {
+  return (eids) => {
+    let names = eids
+      ? called(g, eids, vocab).then((ids) => (eid: string) => ids.get(eid))
+      : small()
+    return names.catch((error) => {
       caught(error, { request: 'operator ids' })
       return () => undefined
     })
+  }
 }
 
 /**

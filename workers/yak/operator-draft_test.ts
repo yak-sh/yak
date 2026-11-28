@@ -1978,11 +1978,15 @@ test(
     // until there are none.
     let earlier = () =>
       page.document.querySelector('[data-task] > button') as Element | null
+    let first = () =>
+      page.document.querySelector(
+        '[data-task] .Transcript_Lines > .Transcript_Row',
+      )?.id
     let all = async () => {
       for (let button; (button = earlier());) {
-        let hidden = button.textContent
+        let start = first()
         page.press(button)
-        await until(() => earlier()?.textContent != hidden, {
+        await until(() => first() != start || !earlier(), {
           label: 'earlier lines becoming visible',
         })
         await page.received()

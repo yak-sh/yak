@@ -124,6 +124,8 @@ export type ConversationProps = {
   now?: ReactNode
   /** how many lines came before these, that its owner can bring */
   earlier?: number
+  /** older history is available, with its size unknown */
+  more?: boolean
   /** what scrolls it: the nearest scrolling place around it, or the page */
   pane?: () => HTMLElement | null
   [attribute: string]: unknown
@@ -430,7 +432,8 @@ let Box = (
 export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   Box: (p: BoxProps) => JSX.Element
 } = Object.assign((
-  { e, onChange, state, lines, now, earlier, pane, ...rest }: ConversationProps,
+  { e, onChange, state, lines, now, earlier, more, pane, ...rest }:
+    ConversationProps,
 ): JSX.Element => {
   let { take = TAKE, away = false } = conversingOf(e)
   let drawn = shown(lines, take, earlier)
@@ -496,14 +499,22 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     }
   })
   // Earlier lines are put above where the reader is, who stays there.
-  let fromFoot = useRef<number | null>(null)
+  let first = drawn.lines[0]?.id
+  let fromFoot = useRef<{ distance: number; first?: string } | null>(null)
   let older = () => {
     let p = at.current.pane
-    fromFoot.current = p ? p.scrollHeight - p.scrollTop : null
+    fromFoot.current = p
+      ? { distance: p.scrollHeight - p.scrollTop, first }
+      : null
     at.current.away = true
     onChange(conversed(e, { take: take + TAKE, away: true }))
   }
-  at.current = { ...at.current, hidden: drawn.hidden, take, older }
+  at.current = {
+    ...at.current,
+    hidden: drawn.hidden + Number(!!more),
+    take,
+    older,
+  }
   // Set up before the first paint, so it is first seen at the newest.
   useLayoutEffect(() => {
     let el = root.current
@@ -609,22 +620,22 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   }, [away, lines])
   useLayoutEffect(() => {
     let p = at.current.pane, foot = fromFoot.current
-    if (!p || foot == null) return
+    if (!p || !foot || foot.first == first) return
     fromFoot.current = null
-    p.scrollTop = p.scrollHeight - foot
+    p.scrollTop = p.scrollHeight - foot.distance
     at.current.y = p.scrollTop
-  }, [take])
+  }, [first])
   return h(
     Held.Provider,
     { value: { state, onChange } },
     h(
       Transcript,
       { ...rest, elRef: root },
-      drawn.hidden
+      drawn.hidden || more
         ? h(
           Button,
           { type: 'button', mod: 'quiet', onClick: older },
-          `Show ${drawn.hidden} earlier`,
+          more ? 'Show earlier' : `Show ${drawn.hidden} earlier`,
         )
         : null,
       h(

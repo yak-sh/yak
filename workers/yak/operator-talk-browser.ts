@@ -49,6 +49,7 @@ export let parsed = (at: ParentNode): Held | null => {
     pending: d.pending != null,
     ...d.doing ? { doing: d.doing } : {},
     earlier: Number(d.earlier ?? 0),
+    ...d.more != null ? { more: true } : {},
     lines: rows.map((r) => ({
       id: r.id.slice('row-'.length),
       html: r.innerHTML,
@@ -147,7 +148,9 @@ export let mountTalk = (
         front.ent(b.entity.eid),
       )
       if (now != away) onAway(away = now)
-      if (held.earlier && take > held.lines.length && take > asked) {
+      if (
+        (held.more || held.earlier) && take > held.lines.length && take > asked
+      ) {
         older(asked = take)
       }
     }

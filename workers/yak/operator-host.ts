@@ -85,6 +85,7 @@ import {
 import { type Spending, spent } from './operator-spending.ts'
 import { margins, metadata } from './operator-metadata.ts'
 import { define } from '@yaks/render'
+import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
   type Helper,
@@ -153,7 +154,7 @@ let namingOf = async (
     ),
   ]
   let [tools, person, ids, logos] = await Promise.all([
-    store.g.get([...new Set(calls.map((c) => String(c.to)))]),
+    store.g.get([...new Set(calls.map((c) => String(c.to)))], ['tool']),
     personOf(store, entries, named),
     idsOf(store, entries),
     integrations.length && store.logos ? store.logos(integrations) : undefined,
@@ -282,10 +283,18 @@ let childrenOf = async (
   store: Store,
   sessions: Bundle[],
   calls?: Set<string>,
-) =>
-  (await Promise.all(
-    sessions.map((b) => store.g.read(q`.spawned.parent=${b.entity.eid}`)),
-  )).flat().filter((b) => !calls || calls.has(String(comp(b, 'spawned')?.call)))
+) => {
+  if (calls && !calls.size) return []
+  return (await Promise.all(
+    sessions.map((b) =>
+      store.g.read(
+        q`.spawned.parent=${b.entity.eid}${
+          sub(calls ? q`&.spawned.call=${[...calls]}` : q``)
+        }&.fields=spawned.call,spawned.quiet`,
+      )
+    ),
+  )).flat()
+}
 
 // The calls among a session's newest lines, `most` of them.
 let callsOf = async (store: Store, session: string, most: number) =>
@@ -334,8 +343,8 @@ let drawnOf = async (store: Store, where: Built) =>
   await filled(store, await store.g.read(q`${sub(where)}&.fields=${SLIM}`))
 
 // A session's newest lines, `most` of them, as `filled` starts from.
-let newestOf = (session: string, most: number) =>
-  q`.entry.session=${session}&.order=-entry.seq&.limit=${most}&.fields=${SLIM}`
+let newestOf = (session: string, most: number, fields = SLIM) =>
+  q`.entry.session=${session}&.order=-entry.seq&.limit=${most}&.fields=${fields}`
 
 // Lines read slim (`SLIM`), each filled with what is drawn of it: every
 // session's in one read by identity, which reads each table once.
@@ -517,6 +526,37 @@ let SHOWN = 300
 // The newest lines that say what a session is doing, and what a step changed.
 let TAIL = 60
 
+// The browser opens one screenful of entries. One extra sequence says there
+// is older history without counting it or hydrating any of its content.
+let historyOf = async (
+  store: Store,
+  session: string,
+  most: number,
+  from?: number,
+) => {
+  let slim = await store.g.read(
+    newestOf(session, most + 1, [...SLIM, 'entry.seq']),
+  )
+  let earlier = slim[most]
+  let older = earlier && from != null &&
+    Number(comp(earlier, 'entry')?.seq) > from
+  let entries = older
+    ? await drawnOf(
+      store,
+      q`.entry.session=${session}&.entry.seq>${from!}&.order=entry.seq`,
+    )
+    : (await filled(store, slim.slice(0, most))).reverse()
+  let first = Number(comp(entries[0], 'entry')?.seq)
+  return {
+    entries,
+    more: older
+      ? !!(await store.g.read(
+        q`.entry.session=${session}&.entry.seq<${first}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
+      )).length
+      : !!earlier,
+  }
+}
+
 // The tool offers and instructions these transcripts' asks name, by their
 // sha, each read once.
 let askedOf = async (store: Store, entries: Bundle[]): Promise<Asked> => {
@@ -613,18 +653,17 @@ let threadsOf = async (
   let named_ = (who: string, whom?: string) =>
     who[0].toUpperCase() + who.slice(1) + (whom ? ` for ${whom}` : '')
   let shallow = chats.filter((n) => !full(n.entity.eid)).map(child)
-  let speakers = new Map<string, string>()
-  if (shallow.length) {
-    let said = await store.g.read(
-      q`.entry.session=${shallow}&.entry.from!=""&!ask&!prompt&.order=entry.seq&.fields=entry.session,entry.from`,
-    )
-    for (let b of said) {
-      let e = comp(b, 'entry')!
-      if (!speakers.has(String(e.session))) {
-        speakers.set(String(e.session), String(e.from))
-      }
-    }
-  }
+  let speakers = new Map(
+    await Promise.all([...new Set(shallow)].map(async (session) => {
+      let [first] = await store.g.read(
+        q`.entry.session=${session}&.entry.from!=""&!ask&!prompt&.order=entry.seq&.limit=1&.fields=entry.from`,
+      )
+      return [
+        session,
+        String(comp(first, 'entry')?.from ?? 'An outside agent'),
+      ] as const
+    })),
+  )
   let read = await Promise.all(chats.map(async (notice) => {
     let session = child(notice)
     if (!full(notice.entity.eid)) {
@@ -1114,10 +1153,20 @@ export let spendingOf = async (
 export let openedOf = async (
   store: Store,
   opened: string,
+  brief = false,
 ): Promise<{ session?: Bundle; task?: Bundle; waiting?: Bundle[] }> => {
-  let [named] = await store.g.get([opened])
+  let read = async (id: string) => {
+    if (brief) {
+      let [session] = await store.g.read(
+        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,doc.title,created.at,stalled.fault`,
+      )
+      if (session) return { ...session, session: session.session ?? {} }
+    }
+    return (await store.g.get([id]))[0]
+  }
+  let named = await read(opened)
   let line = comp(named, 'entry')?.session
-  let [row] = line ? await store.g.get([String(line)]) : [named]
+  let row = line ? await read(String(line)) : named
   let open = row?.entity.eid ?? opened
   if (row?.session) return { session: row }
   let waiting = row?.operator_request ? await answering(store, [row]) : []
@@ -1126,7 +1175,7 @@ export let openedOf = async (
     : waiting.length
     ? await taskOf(store, waiting[0])
     : ''
-  let [held] = task && task != open ? await store.g.get([task]) : [row]
+  let held = task && task != open ? await read(task) : row
   if (held?.session) return { session: held }
   if (held?.task) return { task: held }
   return waiting.length ? { waiting } : {}
@@ -1204,7 +1253,7 @@ export let standingAt = async (
   who: Pick<Held, 'person' | 'space'>,
 ) => {
   if (!await owns(store, open, who)) return undefined
-  let found = await openedOf(store, open)
+  let found = await openedOf(store, open, true)
   let sessions = found.session
     ? [found.session]
     : found.task
@@ -1212,13 +1261,13 @@ export let standingAt = async (
     : []
   // The helpers drawn with them: in one session, those its shown lines
   // started, as conversationOf draws them.
-  let helpers = await childrenOf(
+  let helpers = (await childrenOf(
     store,
     sessions,
     found.session
-      ? await callsOf(store, found.session.entity.eid, SHOWN)
+      ? await callsOf(store, found.session.entity.eid, TAKE)
       : undefined,
-  )
+  )).filter((b) => comp(b, 'spawned')?.quiet == null)
   let drawn = [...sessions, ...helpers].map((b) => b.entity.eid)
   let [newest, archived] = await Promise.all([
     Promise.all(drawn.map((eid) =>
@@ -1421,12 +1470,17 @@ export let conversationOf = async (
   aside?: Aside
   helper?: HelperPage
 }> => {
-  let found = await openedOf(store, open)
+  let found = await openedOf(store, open, true)
   if (found.session) {
     let row = found.session
     let eid = row.entity.eid
     let helper = !!row.spawned
-    let entries = await linesOf(store, eid, SHOWN, from)
+    let { entries, more } = await historyOf(
+      store,
+      eid,
+      Math.max(everyone || wanted === true ? SHOWN : TAKE, take ?? 0),
+      from,
+    )
     let helped = await seenOf(store, [row], entries, callsIn(entries))
     let naming = await namingOf(
       store,
@@ -1483,6 +1537,7 @@ export let conversationOf = async (
       html: talk({ entity: { eid } } as Bundle, working, names, seen, {
         drawn,
         take,
+        more,
       }),
       lines: (only?: string) => wire(picked(drawn, only), shown, seen),
       now: now(working, names),
@@ -2553,6 +2608,9 @@ export let operatorRequest = async (
       return args.open
         ? missing()
         : Response.json({ ...NONE, root, ...await news() })
+    }
+    if (args.countsOnly === true) {
+      return Response.json(await news(open))
     }
     let { lines, ...talked } = await conversationOf(
       store,

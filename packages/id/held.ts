@@ -86,12 +86,12 @@ export let held = (
 }
 
 /** What these entities are called, by eid: the id each prints with, read
- * from the number and letter it stored and never the rest of it. One
- * numbered before series had letters stores none, and is left out, to be
- * drawn as its short handle. */
+ * from the number and letter it stored. With a vocabulary, a numbered
+ * entity kept before series had letters uses its first series. */
 export let called = async (
   tx: Pick<Tx, 'read'>,
   eids: Iterable<Eid>,
+  vocab?: Vocab,
 ): Promise<Map<Eid, string>> => {
   let asked = [...new Set(eids)]
   if (!asked.length) return new Map()
@@ -99,8 +99,24 @@ export let called = async (
     `.entity.eid=${asked.join(',')}&.fields=entity.num,entity.prefix`,
   )
   let out = new Map<Eid, string>()
+  let unlettered = new Map<Eid, number>()
   for (let { entity: { eid, num, prefix } } of rows) {
     if (num && prefix) out.set(eid, format(prefix, num))
+    else if (num && vocab) unlettered.set(eid, num)
+  }
+  if (vocab && unlettered.size) {
+    for (let [kind, prefix] of Object.entries(prefixes(vocab))) {
+      let inSeries = await tx.read(
+        `.${kind}&.entity.eid=${
+          [...unlettered.keys()].join(',')
+        }&.fields=entity.eid`,
+      )
+      for (let { entity: { eid } } of inSeries) {
+        out.set(eid, format(prefix, unlettered.get(eid)!))
+        unlettered.delete(eid)
+      }
+      if (!unlettered.size) break
+    }
   }
   return out
 }
