@@ -85,15 +85,15 @@ module to draw in, and loads the module:
 because it is served by the store rather than compiled into the module:
 
 ```ts ignore
-let { apply, drafts, subscribe } = await import(
+let { default: app, apply, drafts } = await import(
   new URL('api/client.js', document.baseURI).href
 )
 ```
 
-The visitors' book below subscribes in `useEffect`, returns the stop function
-for cleanup, and saves with `apply`. Follow
+The visitors' book below reads live rows with `useRows(app, filter)` and saves
+with `apply`. Follow
 [Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
-for the store pattern and the hooks for a page with an `@yaks/client` graph.
+for the app client and its live query API.
 
 ## Stylesheets for server-rendered pages
 
@@ -171,7 +171,7 @@ holds the words the module names.
 
 ```ts ignore
 import { h, render } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import { kits, themes } from '@yaks/ui/ui'
@@ -182,6 +182,7 @@ import {
   type FieldSpec,
   putValue,
   Submit,
+  useRows,
   type Values,
 } from '@yaks/ux'
 
@@ -191,7 +192,7 @@ type Signature = {
   created?: { at: string }
 }
 
-let { apply, drafts, subscribe } = await import(
+let { default: app, apply, drafts } = await import(
   new URL('api/client.js', document.baseURI).href
 )
 let [copy] = await Promise.all([
@@ -290,16 +291,10 @@ let Sign = () => {
 
 /** Every signature, newest first. */
 let Book = () => {
-  let [signed, setSigned] = useState<Signature[]>()
-  useEffect(() => {
-    return subscribe('.signature&?created', (rows: Signature[]) =>
-      setSigned(
-        [...rows].sort((a, b) =>
-          (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
-        ),
-      ))
-  }, [])
-  if (!signed) return null
+  let rows = useRows(app, '.signature&?created') as Signature[]
+  let signed = [...rows].sort((a, b) =>
+    (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
+  )
   if (!signed.length) {
     return h(
       Empty,

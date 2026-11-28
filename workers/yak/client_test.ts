@@ -106,7 +106,7 @@ test('the served client: a page saves, lists and watches', async () => {
     // connecting state in process so only HTTP can supply those first rows.
     {
       using _socket = stub(globalThis, 'WebSocket', function () {
-        return { readyState: 0, close() {} }
+        return { readyState: 0, addEventListener() {}, close() {} }
       })
       let painted: Row[] | undefined
       let stop = store.subscribe('.doc', (rows: Row[]) => painted = rows)

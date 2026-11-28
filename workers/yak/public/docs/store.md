@@ -5,9 +5,9 @@ guide:
   slug: store
   brief: live data and collaboration with the app's store client
   description: >-
-    Live data and collaboration in every app with subscribe and apply. The
-    frontend data API, ./api/client.js, in full: every function it
-    exports; apply, query, search, subscribe, upload, digest, me, the outbox of
+    The @yaks/client frontend data API at ./api/client.js. Live reads with
+    useRows, watch and subscribe, shared writes with apply, snapshots with
+    readOnce, search, upload, digest, me, the outbox of
     unsaved writes, friends for the person's yaks.app friends and inviting
     one, morph for drawing rows in place, qr for SVG QR codes and store(base)
     for another app's store; the bundle of
@@ -20,36 +20,36 @@ guide:
 
 # Frontend Data
 
-Every app has its own graph of data, the app's **store**, and a JavaScript
-client for reading and writing the store from the browser. This page documents
-that client in full: what each function accepts and returns, what a write sends,
-what a read returns, who may do either, and the HTTP endpoints underneath. The
-filter syntax used inside `query('…')` has its own page, Query Syntax:
-<https://yaks.app/docs/querying.md>.
+Every app has its own graph of data, the app's **store**. The platform serves
+`@yaks/client` at `./api/client.js`, already connected to that store. See
+[Query Syntax](./querying.md) for filters.
 
 ## Live data and collaboration
 
-Use the app's store client at `./api/client.js` on every page that displays or
-changes store data. Subscribe to the rows each view renders from its first load,
-including views first rendered on the server. `subscribe(filter, draw)` gives
-the view its initial rows and calls `draw` again when the answer changes. Use
-`subscribe(...).ready` when other work needs the first rows. Reserve `query()`
-and one-time requests for snapshot operations such as a read before a
-conditional write.
+On a kit page, read the rows the component renders with `useRows()`. It opens
+and closes the live query as the component mounts and unmounts.
 
-Save shared changes with `apply()`. Draw from the subscription so the same save
-appears in this tab and in every open view of the same data, including another
-person's page. Keep unsaved input while the view updates and wait for the write
-receipt before showing the change as saved.
+```ts ignore
+import { useRows } from '@yaks/ux'
 
-On a kit page, use a component effect that returns the subscription's stop
-function, as in the
-[UI Kits example](https://yaks.app/docs/kits.md#the-visitors-book). For a page
-with a server-synced `@yaks/client` graph, use `watch()` or `@yaks/ux`'s
-`useRows(front, filter)` or `useWatch(watch)` for live reads. Its `mutate()`
-sends shared writes through the store's apply endpoint. `@yaks/client` exports
-the `client()` graph constructor. The hosted `./api/client.js` module supplies
-its own store-bound `subscribe()` and `apply()` functions.
+let { default: app } = await import(
+  new URL('api/client.js', document.baseURI).href
+)
+
+let Recipes = () => {
+  let recipes = useRows(app, '.recipe&?doc')
+  return drawRecipes(recipes)
+}
+```
+
+On a plain JavaScript page, `subscribe(filter, draw)` gives the view its initial
+rows and calls `draw` again when the answer changes. Use `watch(filter)` when
+you need a live query handle and `readOnce(filter)` when an operation needs a
+snapshot.
+
+Save shared changes with `apply()`. The live query updates every open view of
+the same data, including another person's page. Keep unsaved input while the
+view updates and wait for the write receipt before showing it as saved.
 
 Check collaboration in two views of the same store. Save in one and see the
 change appear in the other without refreshing. Check edits and deletes the app
@@ -60,7 +60,7 @@ supports as well as new rows.
 The platform serves one client beside every app, at `./api/client.js`:
 
     <script type="module">
-      import { apply, me, query, search, subscribe, upload }
+      import { apply, me, readOnce, search, subscribe, upload, watch }
         from './api/client.js'
     </script>
 
@@ -80,11 +80,11 @@ at `../api/client.js`.
 
 ## Exports of `client.js`
 
-`client.js` exports twenty-one names. These fifteen are bound to the app's own
-store:
+`client.js` exports the app’s bound client as its default export. Its named
+exports include the same store methods.
 
-- the functions `apply`, `query`, `search`, `subscribe`, `upload`, `me` and
-  `operatorSend`, and the `outbox` object, each documented below.
+- the functions `watch`, `subscribe`, `apply`, `readOnce`, `search`, `upload`,
+  `me` and `operatorSend`, and the `outbox` object, each documented below.
 - `drafts`, which keeps a person's typed input in the store
   ([Realtime Sync and Persistence](./storage.md)).
 - `publish`, `unpublish` and `publicFiles`, which put a file on the public web
@@ -102,7 +102,7 @@ store:
   (`pay('orders/' + eid)`). A refusal throws with its message
   ([Payments](./selling.md)).
 
-These six functions need no store:
+The module also exports these functions.
 
 - `was(value)`, the hash a compare-and-set write names, documented under
   Compare-and-set with `$was` below.
@@ -114,13 +114,11 @@ These six functions need no store:
   below.
 - `store(base)`, described next.
 
-`store(base)` returns an object holding the fifteen names bound to a store
-(`apply`, `query`, `search`, `subscribe`, `upload`, `me`, `operatorSend`,
-`outbox`, `drafts`, `friends`, `publish`, `unpublish`, `publicFiles`, `words`
-and `pay`), pointed at the store at the address you pass. Every app in a space
-shares one hostname, so a sibling app (another app in the same space) is
-addressed by its path, with or without the trailing slash. The sibling answers
-according to its own `access` setting, whoever is asking:
+`store(base)` returns the same store interface bound to the address you pass.
+Call `close()` when you are done with that client. Every app in a space shares
+one hostname, so a sibling app (another app in the same space) is addressed by
+its path, with or without the trailing slash. The sibling answers according to
+its own `access` setting, whoever is asking:
 
     import { store } from './api/client.js'
 
@@ -204,13 +202,32 @@ write stays in the `outbox` (below), which sends it again on its own until the
 store answers it. Don't call `apply` with the write again: that is a second
 write.
 
-### query(filter)
+### watch(filter)
 
-    let recipes = await query('.recipe&?doc')
+`watch(filter)` opens a live query. Its `value` holds the current rows, `ready`
+says whether the query has a current answer, and `refused` gives the store’s
+message if it refused the query. An aggregate query puts its answer in
+`reduced`. Call `close()` when the view no longer needs the watch.
+
+    let recipes = watch('.recipe&?doc')
+    let stopDrawing = recipes.subscribe(drawRecipes)
+    drawRecipes(recipes.value)
+    // …later
+    stopDrawing()
+    recipes.close()
+
+Identical queries on one client share a subscription. Kit components use
+`useRows(app, filter)` to manage the watch and render its rows.
+
+### readOnce(filter)
+
+`query(filter)` remains a supported name for `readOnce(filter)`.
+
+    let recipes = await readOnce('.recipe&?doc')
 
 Sends a GET request to `./api/query?<filter>` and returns an array of rows,
 oldest first, in the order they were written. An aggregate filter returns an
-object instead (`query('.doc&.count')` → `{count: 12}`). The filter goes into
+object instead (`readOnce('.doc&.count')` → `{count: 12}`). The filter goes into
 the URL exactly as you wrote it, so a value containing `&` or `#` needs
 `encodeURIComponent` around it; `#` would otherwise start a URL fragment and cut
 off the rest of the filter.
@@ -447,7 +464,7 @@ that hash, and is exported beside `apply`:
     import { apply, query, was } from './api/client.js'
 
     let claim = async (eid) => {
-      let [me] = await query(`id=${eid}&.player`)
+      let [me] = await readOnce(`id=${eid}&.player`)
       // Already claimed today: there is nothing to write, so nothing to race.
       if (me.player.claimed == today()) return 'already claimed'
       await apply({
@@ -513,9 +530,9 @@ asks for them back); the platform's own rows about the app (`exception`,
 `refusal` and `error`, what the platform recorded when something broke or a
 request was declined; name each diagnostic separately, such as `.exception` or
 `.refusal`, and asking for the stamps does _not_ ask for these); and `person`
-rows, which the store mints for whoever writes to it and `query('.person&?doc')`
-lists by name. Asking for `.entry` also returns transcript `refusal` rows, but
-not exceptions.
+rows, which the store mints for whoever writes to it and
+`readOnce('.person&?doc')` lists by name. Asking for `.entry` also returns
+transcript `refusal` rows, but not exceptions.
 
 ## Live queries with `subscribe`
 
@@ -541,10 +558,8 @@ which keeps what the person has open and playing.
 - `stop()` removes one subscription. The socket stays open while the page has
   another subscription or is publishing a relayed value. Call `stop()` when the
   view it feeds is torn down.
-- Subscribe to rows. An aggregate filter like `.count` returns no rows, so the
-  callback is always handed an empty array. For a live count, count matching
-  rows in the subscription or subscribe to a stored summary row. Use `query` for
-  an aggregate snapshot.
+- Use `watch(filter).reduced` for live aggregates such as `.count`.
+  `readOnce(filter)` returns an aggregate snapshot.
 - Keep the number of subscriptions small. A socket stores its subscription
   declarations in about 2 KB of state so that it survives hibernation, and a
   declaration past that limit is refused without any error reaching the page.
@@ -554,9 +569,9 @@ which keeps what the person has open and playing.
 - **The first rows do not wait for the socket.** They come from a query on the
   connection the page already has, and the socket's first frame replaces them,
   so a page that only subscribes is drawn as soon as a query would have drawn
-  it. A socket that does not open retries on its own, backing off to one attempt
-  every 15 seconds. Calling `query` with the same filter before subscribing only
-  sends the store the same request twice.
+  it. A socket that does not open retries on its own, with exponential backoff.
+  Calling `readOnce` with the same filter before subscribing only sends the
+  store the same request twice.
 - **`ready` resolves with the first rows**, for a page that needs them before it
   continues. It rejects with the store's refusal of the filter:
 
@@ -668,7 +683,7 @@ out no one's address. A reference the store cannot name is returned as the bare
 eid, and a write accepts that eid, so a row read and sent straight back refers
 to the same entities:
 
-    let [entry] = await query('.doc.title~=Fig&.created')
+    let [entry] = await readOnce('.doc.title~=Fig&.created')
     await apply({
       entity: { eid: entry.entity.eid },
       task: {}, filed: { assignee: entry.created.by },   // {eid, name} writes as the eid
@@ -970,11 +985,12 @@ you want to show.
 ## Common mistakes
 
 **Asking for the wrong components.** A row carries only the components its
-filter named. `query('.recipe')` returns recipes with no titles, and a page
+filter named. `readOnce('.recipe')` returns recipes with no titles, and a page
 drawing `row.doc.title` prints `undefined` for every one of them. Ask for the
-title beside it: `query('.recipe&?doc')`. `&?doc` is how to ask for a _second_
-component; `.recipe.doc` addresses a _property_ of `recipe` named `doc`, which
-`recipe` does not have. The same component selection applies to `subscribe()`.
+title beside it: `readOnce('.recipe&?doc')`. `&?doc` is how to ask for a
+_second_ component; `.recipe.doc` addresses a _property_ of `recipe` named
+`doc`, which `recipe` does not have. The same component selection applies to
+`subscribe()`.
 
 **Using localStorage.** State a page keeps in the browser is invisible to the
 person's other devices, to anyone else looking at the same page, and to the
@@ -1004,7 +1020,7 @@ the same bytes are one blob and one `attachment` row, but a row of your _own_
 pointing at them is still a second row, and a photo wall shows the photo twice.
 Query for an existing row first:
 
-    let [seen] = await query(`.photo.blob=${file.eid}`)
+    let [seen] = await readOnce(`.photo.blob=${file.eid}`)
     if (!seen) await apply({ photo: { caption, blob: file.eid } })
 
 **Checking access only after a refusal.** By then the guest has typed their

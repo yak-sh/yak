@@ -154,9 +154,9 @@ export type Client = {
    * subscription. Each handle returned closes independently; the last close
    * drops the subscription. */
   watch: (query: string, opts?: ClientWatchOpts) => Watch
-  /** read a query once, synchronously: the graph's own answer, so a human id
-   * in it resolves and each row carries what the query names (`*` for
-   * everything) — the rows a watch on the same query holds */
+  /** Take a synchronous snapshot of the rows already in this client's graph. */
+  readOnce: (query: Query, opts?: ReadOpts) => Bundle[]
+  /** Compatibility name for `readOnce`. Use `watch` for live reads. */
   read: (query: Query, opts?: ReadOpts) => Bundle[]
   /** one entity, whole, by id — `undefined` if this client has never held
    * it. A deleted entity comes back with a `tombstone` component. */
@@ -492,6 +492,14 @@ export let client = (
     }
   }
 
+  let readOnce: Client['readOnce'] = (query, readOpts) => {
+    let rows = g.read(query as Taken, readOpts)
+    if (isPromise(rows)) {
+      throw new Error('client.read is synchronous, and a plugin made it async')
+    }
+    cache.touch(rows.map((b) => b.entity.eid))
+    return rows
+  }
   return {
     get vocab() {
       return g.vocab
@@ -514,20 +522,8 @@ export let client = (
     },
     ready: Promise.all([kept?.ready, restored]).then(() => undefined),
     watch,
-    // The graph's own read, so every door answers a query alike. Over this
-    // RAM store it answers at once; only a plugin that looks a name up
-    // asynchronously could make it a promise, which is refused here rather
-    // than handed back as rows.
-    read: (query, readOpts) => {
-      let rows = g.read(query as Taken, readOpts)
-      if (isPromise(rows)) {
-        throw new Error(
-          'client.read is synchronous, and a plugin made it async',
-        )
-      }
-      cache.touch(rows.map((b) => b.entity.eid))
-      return rows
-    },
+    readOnce,
+    read: readOnce,
     ent: (eid) => {
       cache.touch([eid])
       return store.tx((tx) => tx.get([eid]))[0]

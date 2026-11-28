@@ -1097,7 +1097,7 @@ export let durableOf = (v: Vocab, comp: string): string =>
 /** How often a writer's value of a component is taken, in milliseconds —
  * `null` for a component that declares no pace, or that this vocabulary does
  * not declare, and every write is taken as it is made. */
-export let paceOf = (v: Vocab, comp: string): number | null =>
+export let paceOf = (v: Pick<Vocab, 'comp'>, comp: string): number | null =>
   v.comp(comp)?.pace ?? null
 
 /** The query a stored entity must match before saving a peer-relayed value

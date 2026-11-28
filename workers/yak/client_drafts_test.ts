@@ -51,11 +51,11 @@ let transport = (
   me = () => Promise.resolve(json({ person: 'jo' })),
 ) => {
   let sockets = new Set<Socket>()
-  class Socket {
+  class Socket extends EventTarget {
     readyState = 1
-    onmessage?: (event: { data: string }) => void
     subscriptions = new Set<string>()
     constructor(_url: unknown) {
+      super()
       sockets.add(this)
     }
     send(data: string) {
@@ -67,7 +67,11 @@ let transport = (
     }
     hear(bundles: Bundle[]) {
       for (let id of this.subscriptions) {
-        this.onmessage?.({ data: JSON.stringify({ id, bundles }) })
+        this.dispatchEvent(
+          new MessageEvent('message', {
+            data: JSON.stringify({ id, bundles }),
+          }),
+        )
       }
     }
     close() {
@@ -117,7 +121,7 @@ let settled = async (ready: () => boolean) => {
 }
 
 let base = 'https://draft-client.test/notes/api/'
-let stores: { outbox: { close: () => void } }[] = []
+let stores: { close: () => void }[] = []
 // Each store keeps a clock of the test's own, which only a test that waits out
 // a retry moves.
 let store = (url: string, time: Clock = clock()) => {
@@ -126,7 +130,7 @@ let store = (url: string, time: Clock = clock()) => {
   return value
 }
 let closeOutboxes = () => {
-  for (let s of stores.splice(0)) s.outbox.close()
+  for (let s of stores.splice(0)) s.close()
 }
 
 // A closed page has already stashed this text. Constructing its store and

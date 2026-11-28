@@ -53,7 +53,7 @@ let numbered = () => {
     globalThis,
     'WebSocket',
     function () {
-      return { readyState: 0, send() {}, close() {} }
+      return { readyState: 0, addEventListener() {}, send() {}, close() {} }
     },
   )
   return {
@@ -64,12 +64,17 @@ let numbered = () => {
 
 test("the guide's fast page loads its data in one round", async () => {
   using wire = numbered()
-  await run(store(base))
-  await until(() => document.querySelectorAll('li').length == 2, { poll: 0 })
-  assertEquals(wire.rounds, { 'who': 1, 'query?(.recipe|.chore)&?doc': 1 })
-  assertEquals(
-    [...document.querySelectorAll('li')].map((li) => li.textContent),
-    ['Cook: Soup', 'Do: Dishes'],
-  )
-  assertEquals(document.getElementById('hello')!.textContent, 'Hello, Jo.')
+  let page = store(base)
+  try {
+    await run(page)
+    await until(() => document.querySelectorAll('li').length == 2, { poll: 0 })
+    assertEquals(wire.rounds, { 'who': 1, 'query?(.recipe|.chore)&?doc': 1 })
+    assertEquals(
+      [...document.querySelectorAll('li')].map((li) => li.textContent),
+      ['Cook: Soup', 'Do: Dishes'],
+    )
+    assertEquals(document.getElementById('hello')!.textContent, 'Hello, Jo.')
+  } finally {
+    page.close()
+  }
 })

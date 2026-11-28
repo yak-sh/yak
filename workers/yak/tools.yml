@@ -276,7 +276,9 @@ app_files:
     page at its own name (about.html at /about), and a 404.html for a page
     that is not there. An app's data lives in its own store, never
     localStorage. Follow Live data and collaboration in guide with page store.
-    A page uses `import { apply, subscribe } from './api/client.js'`. Each page gets
+    The app's @yaks/client is at ./api/client.js. Kit pages read live with
+    @yaks/ux useRows(app, filter). Plain JavaScript pages use subscribe; apply
+    saves changes for all views. Each page gets
     a `<base>` at its own folder under the app's address, so relative URLs
     still work in a copy installed elsewhere; a page in a folder reaches the
     client at ../api/client.js. A page's words go in copy.json at the

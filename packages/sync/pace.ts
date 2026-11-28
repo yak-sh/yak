@@ -42,7 +42,7 @@ export let bundled = (said: Said[]): Bundle[] => {
  * A component with no pace is sent as it is written.
  */
 export let pacer = (
-  vocab: Vocab | (() => Vocab),
+  vocab: Pick<Vocab, 'comp'> | (() => Pick<Vocab, 'comp'>),
   send: (bundles: Bundle[]) => void,
   timer: Timer,
 ): (bundles: Bundle[]) => void => {

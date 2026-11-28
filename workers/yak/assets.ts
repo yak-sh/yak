@@ -2,7 +2,7 @@
 // said as data and written into public/ by @yaks/web/assets `write`.
 //
 // Made, and gitignored: the store client an app's pages import
-// (@yaks/platform/client), as one module (`_client.js`, served at
+// (the app binding of @yaks/client), as one module (`_client.js`, served at
 // `./api/client.js`): fetched as parts, the parts were a round trip after
 // the client's own on every load. The browser modules of packages and of
 // this Worker the platform's pages load, each with all it imports. The

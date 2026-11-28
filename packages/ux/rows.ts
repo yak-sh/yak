@@ -11,8 +11,9 @@ import { useCallback, useEffect, useMemo } from 'react'
 import type { Bundle } from '@yaks/graph'
 import type { Front } from './host.ts'
 
-/** What `query` answers in `front` now, and again each time it changes. */
-export let useRows = (front: Front, query: string): Bundle[] => {
+/** Read matching bundles live from a page graph or the app's store client.
+ * The hook owns the subscription for as long as the component needs it. */
+export let useRows = (front: Pick<Front, 'watch'>, query: string): Bundle[] => {
   let watch = useMemo(() => front.watch(query), [front, query])
   useEffect(() => () => watch.close?.(), [watch])
   return useWatch(watch)

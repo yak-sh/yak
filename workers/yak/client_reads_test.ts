@@ -19,7 +19,12 @@ let asked = (
   }
   // A socket that never opens, so a subscription's rows come over HTTP.
   let connect = () =>
-    ({ readyState: 0, send() {}, close() {} }) as unknown as WebSocket
+    ({
+      readyState: 0,
+      addEventListener() {},
+      send() {},
+      close() {},
+    }) as unknown as WebSocket
   return {
     paths,
     events,
@@ -162,7 +167,7 @@ test('a write made while the connection is away waits for who is writing', async
 
 test('a watch a stopped store refused is declared again after the wait it asked', async () => {
   let sent: { subscribe?: string; id?: string }[] = []
-  let sock: { onmessage?: (e: { data: string }) => void } = {}
+  let sock = new EventTarget()
   let connect = () =>
     Object.assign(sock, {
       readyState: 1,
@@ -176,31 +181,33 @@ test('a watch a stopped store refused is declared again after the wait it asked'
     fetch: () => new Promise(() => {}),
     events: new EventTarget(),
   }).subscribe('.house_item', () => {})
-  let [{ id, subscribe }] = sent
-  sock.onmessage!({
-    data: JSON.stringify({
-      id,
-      refused: { error: 'Stopped', retry: { after: 5_000 } },
+  let [{ id }] = sent
+  sock.dispatchEvent(
+    new MessageEvent('message', {
+      data: JSON.stringify({
+        id,
+        refused: { error: 'Stopped', retry: { after: 5_000 } },
+      }),
     }),
-  })
+  )
   await time.advance(4_999)
   assertEquals(sent.length, 1)
   await time.advance(1)
-  assertEquals(sent, [{ subscribe, id }, { subscribe, id }])
+  assertEquals(sent, [sent[0], sent[0]])
   live()
 })
 
 test('a store that moved is watched from a new socket at once, and only its own', () => {
-  type Sock = { sent: unknown[]; closed: boolean; onopen?: () => void }
+  type Sock = EventTarget & { sent: { subscribe?: string }[]; closed: boolean }
   let opened: Sock[] = []
   let connect = () => {
-    let s: Sock & Record<string, unknown> = {
+    let s = Object.assign(new EventTarget(), {
       readyState: 1,
-      sent: [],
+      sent: [] as Sock['sent'],
       closed: false,
       send: (frame: string) => void s.sent.push(JSON.parse(frame)),
       close: () => void (s.closed = true),
-    }
+    })
     opened.push(s)
     return s as unknown as WebSocket
   }
@@ -220,7 +227,7 @@ test('a store that moved is watched from a new socket at once, and only its own'
   moved('https://moved-client.test/house/request')
   assertEquals(opened.map((s) => s.closed), [true, false])
   let [first, second] = opened
-  second.onopen!()
-  assertEquals(second.sent, first.sent)
+  second.dispatchEvent(new Event('open'))
+  assertEquals(second.sent.filter((f) => f.subscribe), first.sent)
   live()
 })

@@ -39,17 +39,17 @@ Follow
 [Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
 when building or changing a page that uses the store.
 
-Every app is served a client at `./api/client.js` for reading and writing the
-app's own store: `apply` saves, `query` lists, `search` searches, `subscribe` is
-a query that keeps calling back as rows change, `upload` saves bytes, and `me`
-reports who is looking. It exports more for particular jobs: `was` and `outbox`
-for writes, `digest` for a file's SHA-256, `drafts` and `draftEid` for typed
-input, `publish`, `unpublish` and `publicFiles` for public files, and
-`store(base)` for another app's store. Write every address in the app as a
-relative path from the page's own folder: the platform gives each page a
-`<base href>` at its folder under the app's address, so the same files work
-wherever the app is served or installed. A page in a folder reaches the client
-at `../api/client.js`.
+Every app gets `@yaks/client` at `./api/client.js`, bound to its own store. Read
+live data with `useRows` on kit pages or `subscribe` on plain JavaScript pages.
+Save with `apply` so every open view of that data updates. Use `readOnce` for
+snapshots, `upload` for bytes, and `me` for who's looking. It exports more for
+particular jobs: `was` and `outbox` for writes, `digest` for a file's SHA-256,
+`drafts` and `draftEid` for typed input, `publish`, `unpublish` and
+`publicFiles` for public files, and `store(base)` for another app's store. Write
+every address in the app as a relative path from the page's own folder: the
+platform gives each page a `<base href>` at its folder under the app's address,
+so the same files work wherever the app is served or installed. A page in a
+folder reaches the client at `../api/client.js`.
 
     import { apply, subscribe } from './api/client.js'
 

@@ -28,9 +28,10 @@ Before you write a new app's files, or change what an existing one does, read
 the guide, which every agent building on yaks.app is taught from: `guide` with
 no page for the recipe (the five steps, the store and `./api/client.js`), the
 page for each feature the app uses, and the design page before its first page.
-For pages that use the store, open `guide` with page `store` and follow "Live
-data and collaboration". For a new app, call `guide` with page `sharing` and
-follow "Building an installable app".
+Use the app’s `@yaks/client` at `./api/client.js` for pages that use the store.
+Open `guide` with page `store` and follow "Live data and collaboration". For a
+new app, call `guide` with page `sharing` and follow "Building an installable
+app".
 
 Use `app_files` and `sandbox_ship` for code and interface assets. Put photos,
 PDFs, archives and other source data in uploads at `./api/blob` and keep

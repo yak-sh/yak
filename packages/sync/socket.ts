@@ -36,7 +36,7 @@
 // machine's reach, and what follows is timed afresh.
 
 import type { Bundle, Eid } from '@yaks/graph'
-import { heard } from '@yaks/fp'
+import { after, heard } from '@yaks/fp'
 import { mask } from '@yaks/query'
 import { decode, stringify, unpack } from '@yaks/vocab/wire'
 import type { Vocab } from '@yaks/vocab'
@@ -142,6 +142,14 @@ export type Frame = {
 export type WireOpts = {
   /** Interpret binary properties only when their vocabulary declares them. */
   vocab?: Vocab
+  /** Decode a packet when the vocabulary must be loaded on demand. */
+  decode?: (
+    value: unknown,
+    payload?: Uint8Array,
+    text?: string,
+  ) => unknown | Promise<unknown>
+  /** Resend connection-owned values after the server restores a connection. */
+  resay?: () => void
   /** the server's base URL — `https://…` or `http://…` */
   url: string
   /** the socket constructor (default: the global `WebSocket`) */
@@ -520,6 +528,14 @@ export let wire = (opts: WireOpts): Wire => {
     // the cache or recreate membership bookkeeping after its last owner left.
     if (frame.refused) {
       if (asks.has(frame.id)) {
+        let ms = (frame.refused.retry as { after?: number } | undefined)?.after
+        if (ms && ms > 0) {
+          let query = asks.get(frame.id)
+          timer(() => {
+            if (asks.get(frame.id) === query) ask(frame.id)
+          }, ms)
+          return
+        }
         refused.add(frame.id)
         resume()
         return opts.land(frame)
@@ -658,34 +674,51 @@ export let wire = (opts: WireOpts): Wire => {
         }
       }
     }
+    let packetOf = (value: unknown) => {
+      if (socket != s || closed) return
+      if (value && typeof value == 'object' && 'clock' in value) {
+        if (
+          trip !== undefined && value.clock === trip &&
+          'received' in value && typeof value.received == 'number' &&
+          'sent' in value && typeof value.sent == 'number'
+        ) {
+          agreed.sample(trip, value.received, value.sent)
+          trip = undefined
+        }
+        return
+      }
+      if (value && typeof value == 'object' && 'resay' in value) {
+        if (value.resay) opts.resay?.()
+        return
+      }
+      let packet = value as
+        | Frame
+        | { frames: Frame[]; ack?: string }
+      if ('frames' in packet) {
+        if (!Array.isArray(packet.frames) || !packet.frames.length) {
+          throw new SyntaxError('expected nonempty frames')
+        }
+        inbox.push(...packet.frames.map((frame, i) => ({
+          ...frame,
+          ack: i == packet.frames.length - 1 ? packet.ack : undefined,
+        })))
+      } else inbox.push(packet)
+      drain()
+    }
     let message = (data: unknown) => {
       if (socket != s || closed) return
       try {
         let packed = data instanceof ArrayBuffer || data instanceof Uint8Array
           ? unpack(data)
           : undefined
-        let value = packed ? packed.value : JSON.parse(String(data))
-        if (opts.vocab) value = decode(opts.vocab, value, packed?.payload)
-        if (value && typeof value == 'object' && 'clock' in value) {
-          if (trip !== undefined && value.clock === trip) {
-            agreed.sample(trip, value.received, value.sent)
-            trip = undefined
-          }
-          return
+        let text = packed ? undefined : String(data)
+        let value = packed ? packed.value : JSON.parse(text!)
+        if (opts.decode) {
+          return after(opts.decode(value, packed?.payload, text), packetOf)
         }
-        let packet = value as
-          | Frame
-          | { frames: Frame[]; ack?: string }
-        if ('frames' in packet) {
-          if (!Array.isArray(packet.frames) || !packet.frames.length) {
-            throw new SyntaxError('expected nonempty frames')
-          }
-          inbox.push(...packet.frames.map((frame, i) => ({
-            ...frame,
-            ack: i == packet.frames.length - 1 ? packet.ack : undefined,
-          })))
-        } else inbox.push(packet)
-        drain()
+        packetOf(
+          opts.vocab ? decode(opts.vocab, value, packed?.payload) : value,
+        )
       } catch (err) {
         opts.report(err)
       }
@@ -696,12 +729,19 @@ export let wire = (opts: WireOpts): Wire => {
       if (e.data instanceof Blob || pending) {
         let data = e.data
         pending = (pending ?? Promise.resolve()).then(async () => {
-          message(data instanceof Blob ? await data.arrayBuffer() : data)
+          return message(data instanceof Blob ? await data.arrayBuffer() : data)
         }).catch(opts.report).finally(() => {
           if (pending === next) pending = undefined
         })
         let next = pending
-      } else message(e.data)
+      } else {
+        let result = message(e.data)
+        if (result instanceof Promise) {
+          let next = pending = result.catch(opts.report).finally(() => {
+            if (pending === next) pending = undefined
+          })
+        }
+      }
     })
     // The socket is gone: it closed, or it stopped answering and was given up.
     let lost = (code?: number) => {

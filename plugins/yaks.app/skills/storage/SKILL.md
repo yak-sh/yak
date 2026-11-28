@@ -34,8 +34,8 @@ every visitor receives every value, and it is not an access setting.
 
 The page client at `./api/client.js` routes `server` and `peers` components from
 the same `apply()` call. `subscribe()` receives the relayed values, including
-the latest value when a page joins. `query()` reads stored rows by default. For
-a mixed write, the store acknowledges its part before the client relays the
+the latest value when a page joins. `readOnce()` reads stored rows by default.
+For a mixed write, the store acknowledges its part before the client relays the
 rest. A relay-only write returns once the client accepts it for delivery.
 `sync: none` components and local persistence use the `@yaks/client` graph
 client.

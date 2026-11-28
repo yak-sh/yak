@@ -406,8 +406,9 @@ equal(html.includes('Add it to Sunday</textarea>'), true)
 equal(stopped('session-1'), { entity: { eid: 'session-1' }, Stop: {} })
 ```
 
-`useRows(front, query)` is what a domain component asks of the page's graph with
-hooks alone: the rows a query answers now, drawn again as they change.
+`useRows(front, query)` draws the rows of a live query. Pass a page graph or the
+default client from the app’s `./api/client.js`. The hook manages the
+subscription for the component.
 
 ## Fields and submissions
 

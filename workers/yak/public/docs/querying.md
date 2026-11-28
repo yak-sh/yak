@@ -5,7 +5,7 @@ guide:
   slug: querying
   brief: the query filter grammar, with examples
   description: >-
-    The filter grammar used everywhere a store is read (query(), subscribe(),
+    The filter grammar used everywhere a store is read (watch(), readOnce(),
     ./api/query, graph_query, commands, workers), with examples: presence and
     absence, contains, comparisons, ranges, time phrases, following references
     and back-references, count, tally and distinct, limit, reading one entity
@@ -15,11 +15,13 @@ guide:
 
 # Query Syntax
 
-Everything that reads an app's store uses one filter grammar: `query()` and
-`subscribe()` on a page, `GET ./api/query` underneath them, `graph_query` in an
-agent's tools, a `query` in the app's own commands, and `env.STORE.fetch` from a
-worker. This page describes that grammar with examples: what selects rows, which
-components a returned row carries, and the few things this store refuses.
+Everything that reads an app's store uses one filter grammar. On a page,
+`watch()` and `subscribe()` keep the answer live, and `readOnce()` takes a
+snapshot. The same syntax works in `GET ./api/query` underneath them,
+`graph_query` in an agent's tools, a `query` in the app's own commands, and
+`env.STORE.fetch` from a worker. This page describes that grammar with examples:
+what selects rows, which components a returned row carries, and the few things
+this store refuses.
 
 For a one-time read of values held by connected peers, such as a live game
 position, use `GET ./api/query?live=1&q=<encoded filter>` or the same path
@@ -57,7 +59,7 @@ property, an operator, a value:
      |      property of that component
      component
 
-    await query('.recipe.minutes<=30&?doc')
+    await readOnce('.recipe.minutes<=30&?doc')
 
     GET ./api/query?.recipe.minutes<=30&?doc
 
@@ -82,8 +84,8 @@ space's Operator reads its session rows with
 `graph_query(self: true, q: '.session')`.
 
 An empty filter selects nothing. There is no filter for "everything":
-`query('')` and a bare `query('limit=50')` both return `[]`. To list what you
-saved, name a component those rows have: `.doc`, `.recipe`.
+`readOnce('')` and a bare `readOnce('limit=50')` both return `[]`. To list what
+you saved, name a component those rows have: `.doc`, `.recipe`.
 
 ## Selecting by component: `.`, `!`, `?` and `*`
 
@@ -97,8 +99,8 @@ Four ways to name a component rather than one of its properties:
 `!` and `=` _select_. `?` neither selects nor excludes anything; it only asks
 for the component to be returned on the rows the rest of the filter selected:
 
-    await query('.chore&!completed&?doc')   // chores not yet done
-    await query('.recipe&?doc')              // recipes, with their titles
+    await readOnce('.chore&!completed&?doc')   // chores not yet done
+    await readOnce('.recipe&?doc')              // recipes, with their titles
 
 `?` is safe for a component this store does not declare: asking for one does not
 assert that it exists, so `.recipe&?loan` returns the recipes without a loan.
@@ -108,7 +110,7 @@ an empty answer would misreport what is there.
 `*` returns every component of every row it selected. Use it to inspect data,
 not to render a page:
 
-    await query('.doc.title~=drizzle&*')
+    await readOnce('.doc.title~=drizzle&*')
 
 It is part of the filter, so it works wherever a filter does: `subscribe()`
 keeps running the same query, and the updates it sends carry the same whole
@@ -122,7 +124,7 @@ important rule on this page: a page that ignores it draws `undefined`.
 A row is `{kind, entity: {eid}, ...those components}`. So this page code is
 wrong:
 
-    for (let r of await query('.recipe')) {
+    for (let r of await readOnce('.recipe')) {
       draw(r.doc.title)                  // TypeError: no doc on the row
     }
 
@@ -131,7 +133,7 @@ wrong:
 
 and this is correct:
 
-    for (let r of await query('.recipe&?doc')) {
+    for (let r of await readOnce('.recipe&?doc')) {
       draw(r.doc.title, r.recipe.minutes)
     }
 
@@ -191,7 +193,7 @@ is "neither", and `.recipe.minutes!=20..35` is "outside that range".
 value is not `thai`. When you mean "has a cuisine, and it is not thai", write
 both:
 
-    await query('.recipe&.recipe.cuisine!=thai&?doc')
+    await readOnce('.recipe&.recipe.cuisine!=thai&?doc')
 
 `~=` is a plain substring test on the stored text, not full-text search: it
 finds `drizzle` inside `Lemon drizzle`, and it will not stem, rank, or match
@@ -260,8 +262,8 @@ The phrases:
 
 Whitespace separates predicates, so join a phrase with `-` or `_`, or quote it:
 
-    await query('.doc&.created.at>=1-hour-ago')
-    await query('.doc&.created.at>="1 hour ago"')
+    await readOnce('.doc&.created.at>=1-hour-ago')
+    await readOnce('.doc&.created.at>="1 hour ago"')
 
 A phrase is evaluated each time the query runs, so a saved filter with `today`
 always means the current day. Weeks start Monday. Day boundaries are local time.
@@ -278,7 +280,7 @@ that does not name them leaves them out:
     .updated.at      when it last changed
     .updated.by      who changed it
 
-    await query('.recipe&.created&?doc')
+    await readOnce('.recipe&.created&?doc')
 
     → [{ kind: 'recipe', entity: {…},
          doc: {title: 'Lemon drizzle', body: '…'},
@@ -301,8 +303,8 @@ query returns a list with its bylines. Any other reference stays a bare eid.
 
 Quotes keep a value together across both separators, whitespace and `&`:
 
-    await query('.doc.title~="Lemon drizzle"')
-    await query('.web.url="https://x.test/p?a=1&b=2"&?web')
+    await readOnce('.doc.title~="Lemon drizzle"')
+    await readOnce('.web.url="https://x.test/p?a=1&b=2"&?web')
 
 Unquoted, the `&` in that URL would end the predicate and start a second one.
 Quoting is how you avoid that; percent-encoding a value with an `&` in it does
@@ -344,15 +346,15 @@ the name picks which one: `.tasks_project` are the projects that have tasks,
 points at.
 
     // the recipes nobody has said anything about
-    await query('.recipe&!comments&?doc')
+    await readOnce('.recipe&!comments&?doc')
 
     // whoever has been given something to do
-    await query('.tasks_assignee&?doc')
+    await readOnce('.tasks_assignee&?doc')
 
 `.refs=<id>` returns the rows that reference that entity through any reference
 property. Supply the target's id after `=`.
 
-    await query(`.refs=${eid}&?doc`)   // rows that reference this entity
+    await readOnce(`.refs=${eid}&?doc`)   // rows that reference this entity
 
 To test whether a particular reference is set, use `.comment.target`. To find
 rows where it is unset, use `!comment.target`. The store requires a target for
@@ -364,13 +366,13 @@ Three directives return a value instead of rows. They are written beside the
 filters that select the rows they reduce, and they read from the index, so a
 page that needs a number should ask for the number, not fetch the rows to count.
 
-    await query('.recipe&.count')
+    await readOnce('.recipe&.count')
     → {count: 3}
 
-    await query('.recipe&.tally=recipe.cuisine')
+    await readOnce('.recipe&.tally=recipe.cuisine')
     → {tally: {american: 1, british: 1, thai: 1}}
 
-    await query('.recipe&.distinct=recipe.cuisine')
+    await readOnce('.recipe&.distinct=recipe.cuisine')
     → {distinct: ['american', 'british', 'thai']}
 
 `.count` counts what the rest of the filter selects. `.tally=` counts each value
@@ -384,7 +386,7 @@ The answer is an object, not an array, so a page has to branch on which it asked
 for. Ask for one aggregate at a time: with two in one filter, only the first is
 used.
 
-    let { count } = await query('.chore&!completed&.count')
+    let { count } = await readOnce('.chore&!completed&.count')
     badge.textContent = `${count} to do`
 
 ## Limiting results with `limit`
@@ -398,7 +400,7 @@ A plain listing is oldest first, in the order the rows were written. A windowed
 listing is the newest that many, still in oldest-first order among themselves.
 So `limit` returns the first page of a feed:
 
-    let page = await query('.doc&limit=20')
+    let page = await readOnce('.doc&limit=20')
 
 Both forms work (`limit=20` and `.limit=20` are the same window), and an invalid
 bound is refused rather than ignored:
@@ -411,7 +413,7 @@ because an empty filter selects nothing.
 
 ## Reading entities by id
 
-    await query(`id=${eid}`)
+    await readOnce(`id=${eid}`)
     graph_query(q: '.entity.eid=#3b5bc70420')
 
 Use the `entity.eid` from a result, a `#` handle, or a human id such as `T-12`
@@ -423,7 +425,7 @@ from the result.
 A filter by id alone returns the whole bundle, including the stamps. To read
 several entities, use a comma-separated list.
 
-    await query(`id=${a},${b}`)
+    await readOnce(`id=${a},${b}`)
 
 With a component named beside it, the ordinary rule applies: `id=<eid>&?doc`
 returns only that entity's doc. Anything the store minted an eid for can be read
@@ -431,7 +433,7 @@ this way, including a blob you uploaded.
 
 ## Querying one app or every app (`.in=`)
 
-A page's `query()` reads its own app's store, and so does a worker's
+A page's `readOnce()` reads its own app's store, and so does a worker's
 `env.STORE`. `graph_query` in an agent's tools reads more: signed in, it reads
 every app the person can reach at once, one bundle per entity. To read one app,
 add `.in=` to the filter with the app's name:
@@ -457,9 +459,9 @@ directory, `trashed{at, by}` is a component on the app's entity.
 A bare word is a full-text term over every doc — title and body — and the answer
 comes back ranked, best first:
 
-    await query('lemon')
+    await readOnce('lemon')
     await search('lemon')                  // the same search
-    await query('lemon&.recipe&?doc')    // ranked, and only recipes
+    await readOnce('lemon&.recipe&?doc')    // ranked, and only recipes
 
     → [{ kind: 'recipe', entity: {…},
          doc: {title: 'Lemon drizzle', body: '3 lemons, 200g butter'},
@@ -480,11 +482,11 @@ the store never returns HTML.
 Terms match whole tokens: `lemon` does not find `lemons`. A trailing `*`
 prefix-matches, and quotes make a phrase:
 
-    await query('lemo*')
-    await query('"coconut milk"')
+    await readOnce('lemo*')
+    await readOnce('"coconut milk"')
 
 Words and predicates can be mixed in one filter, so a search box can pass its
-whole string to `query()`, and a saved filter is a valid search.
+whole string to `readOnce()`, and a saved filter is a valid search.
 
 ## Similarity search (`.near`)
 
@@ -492,7 +494,7 @@ Every text the store searches is also compared by meaning. `.near=<eid>` selects
 the eight entities closest in meaning to that one, among what the rest of the
 filter selects, and `.order=similar` puts the closest first:
 
-    await query(`.near=${eid}&.recipe&.order=similar`)   // recipes like this one
+    await readOnce(`.near=${eid}&.recipe&.order=similar`)   // recipes like this one
 
 A text just written is found this way shortly after, once its embedding has been
 computed; an entity with no text has no neighbours.

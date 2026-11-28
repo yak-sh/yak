@@ -1,5 +1,5 @@
 import { stub } from '@std/testing/mock'
-import { type Frame, receive, subscriptions } from '@yaks/api'
+import { clockReply, type Frame, receive, subscriptions } from '@yaks/api'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test, throws } from '@yaks/testing'
@@ -103,21 +103,28 @@ test('pages relay live rows alongside stored writes, and forget them on disconne
   let page = () => {
     let pending = Promise.resolve()
     let opening = () => {
-      let frame = (f: Frame) => socket.onmessage?.({ data: JSON.stringify(f) })
+      let events = new EventTarget()
+      let frame = (f: Frame) =>
+        events.dispatchEvent(
+          new MessageEvent('message', { data: JSON.stringify(f) }),
+        )
       let socket = {
         readyState: 0,
-        onopen: null as (() => void) | null,
-        onclose: null as (() => void) | null,
-        onmessage: null as ((event: { data: string }) => void) | null,
+        addEventListener: events.addEventListener.bind(events),
+        open: () => events.dispatchEvent(new Event('open')),
         send: (wire: string) => {
           pending = pending.then(async () => {
-            await receive(live, frame, wire)
+            let send = (data: string) =>
+              events.dispatchEvent(new MessageEvent('message', { data }))
+            if (!clockReply({ send }, JSON.parse(wire), time.now(), time.now)) {
+              await receive(live, frame, wire)
+            }
           })
         },
         close: () => {
           socket.readyState = 3
           pending = pending.then(async () => await live.drop(frame))
-          socket.onclose?.()
+          events.dispatchEvent(new Event('close'))
         },
       }
       return socket
@@ -131,7 +138,7 @@ test('pages relay live rows alongside stored writes, and forget them on disconne
     let open = async () => {
       let s = socket()
       s.readyState = 1
-      s.onopen?.()
+      s.open()
       await pending
     }
     return { app, drained: () => pending, open, socket }
@@ -188,8 +195,7 @@ test('pages relay live rows alongside stored writes, and forget them on disconne
     joined.stop()
   } finally {
     for (let peer of [writer, reader, late]) {
-      peer.socket()?.close()
-      peer.app.outbox.close()
+      peer.app.close()
     }
     own.stop()
     remote.stop()

@@ -211,6 +211,18 @@ box.close()
 A rule-created entity's id is derived from the rule and what it matched, so the
 page's result and the server's name the same entity.
 
+## Hosted apps
+
+yaks.app serves this client at `./api/client.js`, bound to the app’s store.
+`watch(filter)` reads live data. Pass the default export of that module to
+`useRows(client, filter)` in kit components. Use `readOnce(filter)` for
+snapshots. The same module handles shared edits through `apply()`.
+
+`client(vocab, plugins, options)` builds a replicated page graph. Use
+`watch(filter)` to read it live and `readOnce(filter)` for a synchronous
+snapshot of the rows already held. `read(filter)` remains a supported name for
+that snapshot.
+
 ## Reactive queries
 
 A watch exposes `value` (the current bundle array), `ready`,
@@ -879,7 +891,7 @@ let box = client(vocab, [], {
 let eid = 'dal'
 await box.mutate([{ entity: { eid }, doc: { title: 'Dal' }, recipe: {} }])
 equal(box.ent(eid)?.doc, { title: 'Dal' })
-equal(box.read('.recipe').length, 1)
+equal(box.readOnce('.recipe').length, 1)
 box.close()
 ```
 
@@ -913,6 +925,6 @@ equal(
   true,
 )
 page.mutate([{ entity: { eid: 'page' }, Note: { text: 'Less salt' } }])
-equal(page.read('.Note')[0].Note, { text: 'Less salt' })
+equal(page.readOnce('.Note')[0].Note, { text: 'Less salt' })
 page.close()
 ```

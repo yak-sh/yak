@@ -199,6 +199,9 @@ For each page that uses the store, call guide with page store and follow
     url(env, '/docs/store.md#live-data-and-collaboration')
   }).
 
+Use @yaks/client at ./api/client.js. Read with useRows(app, filter) on kit
+pages. Plain JavaScript pages use:
+
   import { apply, me, subscribe } from './api/client.js'
 
   subscribe('.doc', draw)             // what the page draws, and again
