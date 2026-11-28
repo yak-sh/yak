@@ -8,26 +8,38 @@ let generated = new Uint8Array([1, 2, 3])
 let custom = new Uint8Array([4, 5, 6])
 
 test('releases and the backfill draw missing icons and serve them without replacing custom artwork', async () => {
-  let asked: string[] = []
+  let asked: number[] = []
   let k = await fresh({
     OPENAI_OPERATOR_API_KEY: 'probe',
     MODEL_FETCH: async (input, init) => {
-      let { instructions, input: words, model } = await new Request(input, init)
+      let { instructions, max_output_tokens, model } = await new Request(
+        input,
+        init,
+      )
         .json()
       if (!instructions?.includes('Draw one app icon')) {
         throw new Error('Unexpected model call in icon test')
       }
-      asked.push(JSON.stringify(words))
+      asked.push(max_output_tokens)
+      let cut = asked.length == 1
       let event = {
-        type: 'response.completed',
+        type: cut ? 'response.incomplete' : 'response.completed',
         response: {
           id: 'icon',
           model,
-          status: 'completed',
+          status: cut ? 'incomplete' : 'completed',
+          ...cut ? { incomplete_details: { reason: 'max_output_tokens' } } : {},
           output: [{
             type: 'message',
             role: 'assistant',
-            content: [{ type: 'output_text', text: svg }],
+            content: [{
+              type: 'output_text',
+              text: cut
+                ? svg.replace('</svg>', '')
+                : asked.length == 2
+                ? 'Here is your icon.\n```svg\n' + svg + '\n```'
+                : svg,
+            }],
           }],
         },
       }
@@ -83,7 +95,8 @@ test('releases and the backfill draw missing icons and serve them without replac
     equal(await icon('notes'), generated)
     equal(await icon('notes', false), generated)
     equal(await icon('recipes'), custom)
-    equal(asked.length, 1)
+    equal(asked.length, 2)
+    equal(asked[1] > asked[0], true)
 
     let inventory = async (method: string): Promise<IconPage> => {
       let r = await k.at(k.host, `${ICONS}?owner_of=${space}`, {
@@ -104,7 +117,7 @@ test('releases and the backfill draw missing icons and serve them without replac
     await k.settled()
     equal(await icon('legacy'), generated)
     equal((await inventory('POST')).queued, 0)
-    equal(asked.length, 2)
+    equal(asked.length, 3)
   } finally {
     await k.stop()
   }

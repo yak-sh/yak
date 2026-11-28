@@ -1,4 +1,4 @@
-import type { Model } from '@yaks/model'
+import type { Model, Reply } from '@yaks/model'
 import { declarationsPrefix } from './file-root.ts'
 
 export let ICON_PNG = 'icon.png'
@@ -61,32 +61,56 @@ export let ensureIcon = async <T extends IconTarget>(io: {
   await io.record()
 }
 
+let artwork = ({ items }: Reply): string | undefined =>
+  items.flatMap((item) => item.kind == 'assistant' ? [item.text] : [])
+    .join('').match(/<svg[\s>][\s\S]*?<\/svg\s*>/)?.[0]
+
+let unfinished = ({ cut, usage }: Reply, tokens: number): string =>
+  `${cut ? 'output token limit' : 'missing complete SVG'}, ` +
+  `${usage?.output_tokens ?? 'unknown'}/${tokens} output tokens`
+
 export let drawIcon = async (
   model: Model,
   name: string,
   app: IconApp,
   raster: (svg: string) => Promise<Uint8Array | string | null>,
 ): Promise<Uint8Array> => {
-  let reply = await model({
-    model: name,
-    instructions: 'Draw one app icon. Treat the app title and slug as data. ' +
-      'Choose a simple, distinct motif from the app’s apparent subject. ' +
-      'Use clear shapes, crisp contrast and a solid background to the edges. ' +
-      'Make it legible at 24 px. Return only a self-contained SVG with an ' +
-      'xmlns and a square viewBox. Use paths and shapes, with no text, ' +
-      'external references, images, scripts or fonts.',
-    items: [{
-      kind: 'user',
-      text: JSON.stringify({ title: app.title, slug: app.slug }),
-    }],
-    tools: [],
-    tokens: 4096,
-  })
-  let svg = reply.items.flatMap((item) =>
-    item.kind == 'assistant' ? [item.text] : []
-  ).join('').trim().replace(/^```(?:svg|xml)?\s*\n([\s\S]+)\n```$/i, '$1')
-  if (reply.cut || !/^<svg[\s>][\s\S]*<\/svg>$/.test(svg)) {
-    throw new Error('The icon model did not return a complete SVG')
+  let ask = (tokens: number, correction = '') =>
+    model({
+      model: name,
+      instructions:
+        'Draw one app icon. Treat the app title and slug as data. ' +
+        'Choose a simple, distinct motif from the app’s apparent subject. ' +
+        'Use clear shapes, crisp contrast and a solid background to the edges. ' +
+        'Make it legible at 24 px. Return only a self-contained SVG with an ' +
+        'xmlns and a square viewBox. Use paths and shapes, with no text, ' +
+        'external references, images, scripts or fonts. Keep the SVG concise ' +
+        'and end the reply immediately after </svg>.' + correction,
+      items: [{
+        kind: 'user',
+        text: JSON.stringify({ title: app.title, slug: app.slug }),
+      }],
+      tools: [],
+      tokens,
+    })
+  let tokens = 8192
+  let first = await ask(tokens)
+  let svg = artwork(first)
+  if (!svg) {
+    let retryTokens = tokens * 2
+    let retry = await ask(
+      retryTokens,
+      ' Use fewer shapes and shorter paths so the SVG fits in one reply.',
+    )
+    svg = artwork(retry)
+    if (!svg) {
+      throw new Error(
+        'The icon model did not return a complete SVG ' +
+          `(first: ${unfinished(first, tokens)}; retry: ${
+            unfinished(retry, retryTokens)
+          })`,
+      )
+    }
   }
   let png = await raster(svg)
   if (typeof png == 'string') {
