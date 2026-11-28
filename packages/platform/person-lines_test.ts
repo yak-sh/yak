@@ -7,6 +7,7 @@ import { allowancesLine, planLine } from './payment-rows.ts'
 import { personChanges, presenceWatches } from './person-lines.ts'
 import { SIDE_SPACES, sideApps } from './side-rows.ts'
 import { spaceApps } from './space-apps.ts'
+import { spaceSettings } from './space-pages.ts'
 import { UPDATE_WAITING } from './update-waiting.ts'
 
 let lines = [
@@ -35,7 +36,7 @@ test('a release that closes a draft refreshes its app and space listings', () =>
     },
     { entity: { eid: 'taken' }, tombstone: {} },
   ])
-  equal(change.releases, ['this'])
+  equal(change.scopedApps, ['this'])
   equal(lines.filter((line) => change.affects(line, new Set(['one']))), [
     sideApps('one'),
     spaceApps('one'),
@@ -61,10 +62,23 @@ test('moving an app refreshes the views that depended on its old address', () =>
   let change = personChanges([
     { entity: { eid: 'this' }, app: { space: 'two', source: 'second' } },
   ])
-  equal(change.releases, [])
+  equal(change.scopedApps, [])
   equal(
     lines.filter((line) => change.affects(line, new Set())),
     lines.slice(0, -1),
+  )
+})
+
+test('switching the front page refreshes the settings and app list for that space', () => {
+  let change = personChanges([
+    { entity: { eid: 'this' }, home: null },
+    { entity: { eid: 'that' }, home: {} },
+  ])
+  equal(change.scopedApps, ['this', 'that'])
+  equal(
+    [spaceSettings('one'), spaceSettings('two'), ...lines.slice(0, 6)]
+      .filter((line) => change.affects(line, new Set(['one']))),
+    [spaceSettings('one'), sideApps('one'), spaceApps('one')],
   )
 })
 

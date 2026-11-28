@@ -11,6 +11,7 @@ import { shown } from '@yaks/phone'
 import { paid } from '@yaks/platform/plans'
 import { logoPath } from '@yaks/platform/routes'
 import {
+  type AppFrontPage,
   type Binned,
   binnedRows,
   domainRows,
@@ -227,8 +228,7 @@ let settle = async (
       }],
     }, vouched(who))
   }
-  // The library is no app at all, so choosing it takes the word off the app
-  // that has it.
+  // Choosing the dashboard takes the word off the current front page.
   let now = set.home === undefined ? undefined : await dir.home(space)
   let app = set.home || now?.slug
   if (set.home !== undefined && set.home != (now?.slug ?? '') && app) {
@@ -269,6 +269,16 @@ export let spaceApply = async (
   for (let b of bundles) {
     if (b.spaceSettings) {
       await settle(env, dir, space, as, b.spaceSettings as SettingsWrite)
+      moved.add('settings')
+    } else if (b.appFrontPage) {
+      let { app, home } = b.appFrontPage as AppFrontPage
+      if (typeof app != 'string' || typeof home != 'boolean') {
+        throw new CallError(
+          'arguments',
+          'Choose an app and a front-page action.',
+        )
+      }
+      await tool(env, dir, person)('app_set', { space: space.slug, app, home })
       moved.add('settings')
     } else if (b.restoreBinned) {
       let { item } = b.restoreBinned as { item: string }

@@ -20,6 +20,23 @@ type Group = {
 }
 type Draft = { before: string[]; value: string[] }
 
+let DEFAULT = 'yak-save-default'
+
+/** Tell the Save bar what a live field now has saved. Keep a pending edit
+ * captured before the page was redrawn. */
+export let rebaseSave = (
+  field: HTMLSelectElement,
+  saved: string,
+  previous: string,
+) => {
+  let event = new field.ownerDocument.defaultView!.CustomEvent(DEFAULT, {
+    bubbles: true,
+    cancelable: true,
+    detail: { saved, previous },
+  })
+  if (field.dispatchEvent(event)) put([field], [saved])
+}
+
 export type SaveOptions = {
   drafts: {
     text: (place: string) => string
@@ -99,7 +116,9 @@ let draftOf = (text: string): Draft | undefined => {
 
 // Construct from the document, so this works in any DOM host, including one
 // whose FormData implementation cannot read an HTML form itself.
-let bodyOf = (form: HTMLFormElement) => {
+let SEND_IF_CHANGED = 'data-save-if-changed'
+
+let bodyOf = (form: HTMLFormElement, sending: ReadonlySet<string>) => {
   let body = new FormData()
   for (
     let c of form.querySelectorAll<Control>(
@@ -109,6 +128,7 @@ let bodyOf = (form: HTMLFormElement) => {
     if (c.disabled || ['submit', 'button', 'reset', 'file'].includes(c.type)) {
       continue
     }
+    if (c.hasAttribute(SEND_IF_CHANGED) && !sending.has(c.name)) continue
     for (let value of read([c])) body.append(c.name, value)
   }
   return body
@@ -319,14 +339,17 @@ let bindForms = (
       return writing
     }
     let measured = result(doc)
-    let sends: Sent[] = pending.map((form) => ({
-      form,
-      body: bodyOf(form),
-      fields: groups.filter((g) => g.form == form).map((g) => ({
-        g,
-        value: read(g.controls),
-      })),
-    }))
+    let sends: Sent[] = pending.map((form) => {
+      let fields = groups.filter((g) =>
+        g.form == form &&
+        (changed(g) || g.controls.some((c) => !c.hasAttribute(SEND_IF_CHANGED)))
+      ).map((g) => ({ g, value: read(g.controls) }))
+      return {
+        form,
+        fields,
+        body: bodyOf(form, new Set(fields.map(({ g }) => g.name))),
+      }
+    })
     for (let { fields } of sends) {
       for (let { g, value } of fields) g.sent = value
     }
@@ -358,10 +381,28 @@ let bindForms = (
     event.preventDefault()
     void save()
   }
+  let rebase = (event: Event) => {
+    let field = event.target as HTMLSelectElement
+    let group = groups.find((g) => g.controls.includes(field))
+    if (!group) return
+    event.preventDefault()
+    let { saved, previous } = (event as CustomEvent<{
+      saved: string
+      previous: string
+    }>).detail
+    let edited = !same([previous], shown(group))
+    group.before = [saved]
+    keeping(() => {
+      put([field], edited ? [previous] : shown(group))
+      keep(group)
+    })
+    draw()
+  }
   for (let form of forms) {
     form.addEventListener('input', input)
     form.addEventListener('change', input)
     form.addEventListener('submit', submit)
+    form.addEventListener(DEFAULT, rebase)
   }
   let stop = opts.drafts.follow(() => {
     let texts = groups.map((g) => opts.drafts.text(g.place))
@@ -397,6 +438,7 @@ let bindForms = (
         form.removeEventListener('input', input)
         form.removeEventListener('change', input)
         form.removeEventListener('submit', submit)
+        form.removeEventListener(DEFAULT, rebase)
       }
       for (let field of marks.keys()) {
         field.classList.remove('Save_Field', 'Save_Field-changed')

@@ -2347,8 +2347,8 @@ export class Store extends Durable {
         signals: (line) => movedSpace(line) != undefined,
         affects: (bundles) => {
           let changes = personChanges(bundles)
-          let apps = changes.releases.length
-            ? g.get(changes.releases, ['app'])
+          let apps = changes.scopedApps.length
+            ? g.get(changes.scopedApps, ['app'])
             : []
           return after(
             together([apps, presenceWatches(g.read, changes.presence)]),

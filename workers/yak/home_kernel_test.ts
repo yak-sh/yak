@@ -231,10 +231,13 @@ test("the New app screen's words open the person's conversation", async () => {
   assertEquals(to, chatPath(space, to.split('/').at(-1)))
 })
 
-test('Settings chooses the homepage the way app_set home does', async () => {
+test('Settings and the app page move the front page and restore the dashboard', async () => {
   let { k, at: { homing: slug }, them } = await world()
   let at = managePath('settings', slug)
-  let space = (await k.dir.space(slug))!.eid
+  let here = (await k.dir.space(slug))!
+  let space = here.eid
+  let site = (await k.dir.app(here, 'site'))!.eid
+  let garden = (await k.dir.app(here, 'garden'))!.eid
   let chosen = async () =>
     parseHTML(
       await (await k.at(k.host, at, { headers: { cookie: them.cookie } }))
@@ -244,13 +247,38 @@ test('Settings chooses the homepage the way app_set home does', async () => {
       ?.getAttribute('value')
   let choose = (home: string) =>
     spaceAct(k, them, space, { spaceSettings: { home } })
+  let appFrontPage = (
+    app: string,
+    home: boolean,
+    who: Pick<typeof them, 'person' | 'cookie'> = them,
+  ) => spaceAct(k, who, space, { appFrontPage: { app, home } })
   assertEquals(await chosen(), '')
   assertEquals((await choose('garden')).status, 200)
   assertEquals(await chosen(), 'garden')
-  await choose('site')
+  assertEquals((await appFrontPage(site, true)).status, 200)
   assertEquals(await chosen(), 'site')
-  await choose('')
+  assertEquals((await appFrontPage(garden, false)).status, 200)
+  assertEquals(await chosen(), 'site')
+  assertEquals((await appFrontPage(site, false, await signIn(k))).status, 403)
+  assertEquals((await appFrontPage(site, false)).status, 200)
   assertEquals(await chosen(), '')
+  await choose('site')
+  assertEquals((await choose('')).status, 200)
+  assertEquals(await chosen(), '')
+  let root = await k.at(`${slug}.yaks.app`, '/', {
+    redirect: 'manual',
+    headers: { cookie: them.cookie },
+  })
+  assertEquals(root.status, 302)
+  assertEquals(
+    root.headers.get('location'),
+    `https://${k.host}${dashboardPath(slug)}`,
+  )
+  let dashboard = await k.at(k.host, dashboardPath(slug), {
+    headers: { cookie: them.cookie },
+  })
+  assertEquals(dashboard.status, 200)
+  assertStringIncludes(await dashboard.text(), 'data-dashboard-view=')
 })
 
 test('the front page is served at the space root', async () => {

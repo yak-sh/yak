@@ -23,6 +23,7 @@ import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { result } from '@yaks/ui/interaction'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { rebaseSave } from '@yaks/ux/save'
 import { refusal } from './account-browser.ts'
 import type { Notes } from './domain-pages.ts'
 import { pageGraph } from './page-graph.ts'
@@ -60,11 +61,17 @@ export let drawSpace = (
 ): void => {
   let rows = heldRows(view, held)
   if (!rows) return
+  let home = root.querySelector<HTMLSelectElement>('[data-saved-home]')
+  let saved = home?.dataset.savedHome
+  let selected = home?.value ?? ''
   let next = root.cloneNode(false) as HTMLElement
   next.append(
     fragment(root.ownerDocument, spacePageView(view, rows)),
   )
   morph(root, next, KEPT)
+  if (home && saved != rows.settings.home) {
+    rebaseSave(home, rows.settings.home, selected)
+  }
 }
 
 // What a settings form holding `body` changes of the space.

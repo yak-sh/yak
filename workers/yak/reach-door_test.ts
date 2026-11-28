@@ -1261,6 +1261,19 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
       equal(pageOf(connections.value)?.list.map((c) => c.eid), [weather])
       connections.close()
 
+      let settings = page.watch(spaceSettings(home.eid))
+      await until(() => settings.ready)
+      equal(spaceOf(settings.value)?.home, '')
+      await dir.apply({
+        entities: [{ entity: { eid: book }, home: {} }],
+      }, ADA_OWNS)
+      await until(() => !!spaceOf(settings.value)?.home)
+      await dir.apply({
+        entities: [{ entity: { eid: book }, home: null }],
+      }, ADA_OWNS)
+      await until(() => spaceOf(settings.value)?.home == '')
+      settings.close()
+
       // What an app beside the chat is made of, read again as its draft is
       // written, on a directory socket that stays admitted.
       let making = page.watch(appMaking(book))

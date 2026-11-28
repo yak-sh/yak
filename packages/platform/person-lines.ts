@@ -187,6 +187,7 @@ export let personChanges = (bundles: Bundle[]) => {
         (key) => key in b,
       )
     )
+  let homed = bundles.filter((b) => 'home' in b).map((b) => b.entity.eid)
   // Model reservations and settlements move the paying space's month.
   // Its payment views read the meter and credit. Other directory views do
   // not need to reread their seats on every model call.
@@ -204,7 +205,9 @@ export let personChanges = (bundles: Bundle[]) => {
     ),
   ]
   return {
-    releases: other && connections ? [] : releases,
+    scopedApps: other && connections
+      ? []
+      : [...new Set([...releases, ...homed])],
     presence: other ? [] : presence,
     affects: (line: string, spaces: ReadonlySet<string | null>) => {
       let draft = draftedApp(line)

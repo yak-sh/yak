@@ -74,6 +74,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
   assertEquals(served.querySelector('.Rows_Open')?.textContent, 'Recipes')
   assertEquals(links(served), [
     ['Recipes', 'https://ada.yaks.app/recipes/'],
+    ['Manage app', '/ada/operator?app=recipes#app'],
     ['Edit data', 'https://ada.yaks.app/recipes/_web/data'],
     ['Visits', '/manage/ada/visits#visits-recipes'],
   ])
@@ -93,6 +94,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
     gallery: 'waiting for the gallery',
     at: 'https://ada.yaks.app',
     editor: true,
+    manage: '/ada/operator?app=recipes#app',
     visits: '/manage/ada/visits#visits-recipes',
   }))
   try {

@@ -32,6 +32,7 @@ import {
   status,
 } from './page-parts.ts'
 import { chatPath, managePath } from './routes.ts'
+import { aboutPath } from './side-parts.ts'
 import {
   type Broken,
   type Listed,
@@ -258,6 +259,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
             at: `https://${view.host}`,
             errors: a.errors?.length,
             editor: true,
+            manage: `${aboutPath(slug, a.slug)}#app`,
             visits: `${managePath('visits', slug)}#visits-${a.slug}`,
             made: a.made,
             deployed: a.deployed,

@@ -39,6 +39,7 @@ import { Time } from '@yaks/ui/Time'
 import { does, keeps, runs } from './app-made.ts'
 import { draftPreview, type Making, type ShownDraft } from './app-canvas.ts'
 import { appMark, type MarkedApp } from './routes.ts'
+import type { SpaceSettings } from './space-pages.ts'
 
 /** What the canvas is drawn for, beside its rows: where the space's apps
  * answer (`https://<space host>`), what its Operator is called, and the app,
@@ -234,6 +235,7 @@ export let appCanvas = (
   making?: Making,
   attrs: Record<string, string> = {},
   opening = false,
+  frontPage?: { settings: SpaceSettings; pending?: boolean; message?: string },
 ): Node => {
   let { app, operator } = view
   let title = app.title || app.slug
@@ -280,32 +282,54 @@ export let appCanvas = (
       ...attrs,
     },
     h(
-      Toolbar,
-      { mod: 'compact', 'data-part': 'head' },
+      'header',
+      null,
       h(
-        Button,
-        { href: '#', className: 'Talk_Back', 'data-pane': '' },
-        h(Icon, { of: ArrowLeft }),
-        'Chat',
-      ),
-      h(Identity.Image, {
-        src: appMark(`${view.at}/${app.slug}`, app),
-        width: 24,
-        height: 24,
-        alt: '',
-      }),
-      h(
-        Identity.Text,
-        {},
-        h(Identity.Name, {}, title),
-        h(Identity.Note, {}, host),
-      ),
-      away
-        ? h(
+        Toolbar,
+        { mod: 'compact', 'data-part': 'head' },
+        h(
           Button,
-          { href: away, target: '_blank', rel: 'noopener', 'data-open': '' },
-          h(Icon, { of: ExternalLink }),
-          'Open',
+          { href: '#', className: 'Talk_Back', 'data-pane': '' },
+          h(Icon, { of: ArrowLeft }),
+          'Chat',
+        ),
+        h(Identity.Image, {
+          src: appMark(`${view.at}/${app.slug}`, app),
+          width: 24,
+          height: 24,
+          alt: '',
+        }),
+        h(
+          Identity.Text,
+          {},
+          h(Identity.Name, {}, title),
+          h(Identity.Note, {}, host),
+        ),
+        away
+          ? h(
+            Button,
+            { href: away, target: '_blank', rel: 'noopener', 'data-open': '' },
+            h(Icon, { of: ExternalLink }),
+            'Open',
+          )
+          : null,
+      ),
+      frontPage
+        ? h(
+          Toolbar,
+          { mod: 'compact' },
+          h(
+            Button,
+            {
+              type: 'button',
+              'data-front-page': String(frontPage.settings.home != app.slug),
+              disabled: frontPage.pending,
+            },
+            frontPage.settings.home == app.slug
+              ? 'Stop being the front page'
+              : 'Make this the front page',
+          ),
+          h('span', { role: 'status' }, frontPage.message),
         )
         : null,
     ),

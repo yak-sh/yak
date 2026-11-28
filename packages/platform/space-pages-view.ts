@@ -267,6 +267,25 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
         heading('General'),
         fieldsOf(
           labeled(
+            'your-home',
+            'Front page',
+            h(
+              Field,
+              {
+                choose: true,
+                id: 'your-home',
+                name: 'home',
+                'data-saved-home': s.home,
+                'data-save-if-changed': '',
+              },
+              option('', 'Space dashboard (no app)', !s.home),
+              rows.apps.map((a) =>
+                option(a.slug, a.title || a.slug, a.slug == s.home)
+              ),
+            ),
+            `Choose what opens at ${host}, then save your changes.`,
+          ),
+          labeled(
             'space-title',
             'Name',
             h(Field, {
@@ -292,20 +311,6 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
               '.',
             ],
           ),
-          rows.apps.length
-            ? labeled(
-              'your-home',
-              `What ${host} opens`,
-              h(
-                Field,
-                { choose: true, id: 'your-home', name: 'home' },
-                option('', 'Your app library', !s.home),
-                rows.apps.map((a) =>
-                  option(a.slug, a.title || a.slug, a.slug == s.home)
-                ),
-              ),
-            )
-            : h('p', null, `${host} opens its app library.`),
           s.paying ? badgeCheck(s) : null,
           s.paying ? bylineCheck(s) : null,
         ),

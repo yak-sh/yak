@@ -180,6 +180,13 @@ export let app: ComponentRenderer = {
             h(
               Menu,
               { mod: ['below', 'end'] },
+              ctx.manage
+                ? h(
+                  Menu.Item,
+                  { as: 'a', href: String(ctx.manage) },
+                  'Manage app',
+                )
+                : null,
               h(Menu.Item, {
                 as: 'a',
                 href: `${at}/_web/data`,

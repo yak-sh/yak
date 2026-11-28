@@ -21,7 +21,8 @@
  *
  * The page writes through the graph: a `spaceSettings` row naming the space
  * and what it changes (`logo: null` takes the logo off), and the acts
- * `restoreBinned{space, item}`, `pointDomain{space, name, destination}`,
+ * `appFrontPage{space, app, home}`, `restoreBinned{space, item}`,
+ * `pointDomain{space, name, destination}`,
  * `chooseDomain{space, name}` and `offerDomain{space, name, to}`. The door
  * does each as the person and answers what it came to, with `said` where a
  * sentence says it.
@@ -40,7 +41,7 @@ import spacePagesJson from './vocab/space-pages.vocab.json' with {
 export type SpaceSettings = {
   slug: string
   title: string
-  /** The slug of the app its address opens; '' for its library. */
+  /** The slug of the app its address opens, or '' for the dashboard. */
   home: string
   byline: boolean
   badge?: boolean
@@ -60,6 +61,9 @@ export type SettingsWrite =
     >
   >
   & { logo?: null }
+
+/** Set or clear this app as its space's front page. */
+export type AppFrontPage = { space: string; app: string; home: boolean }
 
 /** An app or a phone number in a space's trash. */
 export type Binned = {
@@ -212,6 +216,7 @@ export let offersOf = (
 
 let WRITES = [
   'spaceSettings',
+  'appFrontPage',
   'restoreBinned',
   'pointDomain',
   'chooseDomain',

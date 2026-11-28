@@ -16,6 +16,8 @@ import {
 import { appMaking, type Making, makingRow } from './app-canvas.ts'
 import { appRows, sideApps } from './side-rows.ts'
 import type { MarkedApp } from './routes.ts'
+import { settingsRow, spaceSettings } from './space-pages.ts'
+import { settings } from './space-pages_fixture_test.ts'
 
 let bound = (app: MarkedApp = RECIPES, making?: Making) => {
   let root = page(view(app))
@@ -55,8 +57,37 @@ let bound = (app: MarkedApp = RECIPES, making?: Making) => {
     pick,
     names,
     wrote: g.wrote,
+    settings: (home: string) =>
+      g.set(spaceSettings('plum-space'), [
+        settingsRow('plum-space', settings({ home })),
+      ]),
   }
 }
+
+test('the app page offers to set or clear this app as the front page for the owner', async () => {
+  let c = bound()
+  let button = () =>
+    c.root.querySelector<HTMLButtonElement>('[data-front-page]')
+  equal(button(), null)
+  c.settings('')
+  equal(button()?.textContent, 'Make this the front page')
+  button()!.click()
+  equal(c.wrote[0][0].appFrontPage, {
+    space: 'plum-space',
+    app: RECIPES.eid,
+    home: true,
+  })
+  await Promise.resolve()
+  c.settings(RECIPES.slug)
+  equal(button()?.textContent, 'Stop being the front page')
+  button()!.click()
+  equal(c.wrote[1][0].appFrontPage, {
+    space: 'plum-space',
+    app: RECIPES.eid,
+    home: false,
+  })
+  await Promise.resolve()
+})
 
 test('releasing from Drafts sends the named draft and keeps the list open when it updates', async () => {
   let draft = crypto.randomUUID()

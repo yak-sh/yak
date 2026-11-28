@@ -32,7 +32,7 @@ test('Settings change only the space: its name, address, what it opens, and Dele
       o.textContent,
       o.hasAttribute('selected'),
     ]),
-    [['', 'Your app library', false], ['notes', 'Notes', false], [
+    [['', 'Space dashboard (no app)', false], ['notes', 'Notes', false], [
       'shop',
       'shop',
       true,
@@ -59,10 +59,10 @@ test('the byline is offered on a paid plan, and Remove logo only with a logo', (
   equal(!!paid.querySelector('[data-unlogo]'), true)
 })
 
-test('a space with no apps says its address opens its library', () => {
+test('a space with no apps offers the dashboard', () => {
   equal(
-    page().textContent!.includes('ada.yaks.app opens its app library.'),
-    true,
+    says(page(), '[name=home] option[selected]'),
+    'Space dashboard (no app)',
   )
 })
 

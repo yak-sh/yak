@@ -1,7 +1,7 @@
 import { heldDrafts } from './host.ts'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { bindSave, type SaveOptions } from './save-browser.ts'
+import { bindSave, rebaseSave, type SaveOptions } from './save-browser.ts'
 
 let markup = `<html><body><main>
   <form data-save="operator">
@@ -29,8 +29,9 @@ let page = (
   width = 1280,
   drafts = stash(),
   more: Partial<SaveOptions> = {},
+  html = markup,
 ) => {
-  let { document, window } = parseHTML(markup)
+  let { document, window } = parseHTML(html)
   let globals = { document, innerWidth: width, innerHeight: 800 }
   let prior = Object.keys(globals).map((k) =>
     [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const
@@ -42,6 +43,9 @@ let page = (
   // a browser gives the parsed inputs, and exercise the document at each width.
   for (let c of document.querySelectorAll<HTMLInputElement>('input')) {
     c.checked = c.hasAttribute('checked')
+  }
+  for (let c of document.querySelectorAll<HTMLSelectElement>('select')) {
+    Object.defineProperty(c, 'value', { value: c.value, writable: true })
   }
   let sent: { form: string; body: [string, FormDataEntryValue][] }[] = []
   let errors: unknown[] = [], saved = 0
@@ -86,6 +90,34 @@ let page = (
     },
   }
 }
+
+test('a live front-page change updates the save baseline and preserves a pending choice', async () => {
+  let withHome = markup.replace(
+    '</main>',
+    `
+    <form data-save="homepage">
+      <input name="title" value="Ada">
+      <select name="home" data-save-if-changed>
+        <option value="" selected>Dashboard</option>
+        <option value="notes">Notes</option>
+        <option value="list">List</option>
+      </select>
+    </form></main>`,
+  )
+  using p = page(390, stash(), {}, withHome)
+  let home = p.$<HTMLSelectElement>('[name=home]')
+  rebaseSave(home, 'notes', home.value)
+  equal([p.binding.count, home.value], [0, 'notes'])
+  p.type('title', 'New name')
+  await p.binding.save()
+  equal(p.sent[0].body, [['title', 'New name']])
+  home.value = ''
+  p.fire(home, 'change')
+  rebaseSave(home, 'list', home.value)
+  equal([p.binding.count, home.value], [1, ''])
+  await p.binding.save()
+  equal(p.sent[1].body, [['title', 'New name'], ['home', '']])
+})
 
 for (let width of [1280, 390]) {
   test(`marking a field leaves its label and control tree unchanged at ${width}px`, async () => {

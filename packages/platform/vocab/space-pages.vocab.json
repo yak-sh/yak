@@ -54,6 +54,26 @@
         "space"
       ]
     },
+    "appFrontPage": {
+      "$id": "urn:uuid:4024d330-9bfd-43b9-8692-b8ae2809c0ab",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:6ec4e1f4-4885-43a3-9760-33c27ee8c2b5",
+          "type": "string"
+        },
+        "app": {
+          "$id": "urn:uuid:2143b227-7144-4379-8173-12cd90fa534d",
+          "type": "string"
+        },
+        "home": {
+          "$id": "urn:uuid:64808bb1-41e8-417c-9abb-c3db78e4a2b0",
+          "type": "boolean"
+        }
+      },
+      "required": ["space", "app", "home"]
+    },
     "ownedDomain": {
       "$id": "urn:uuid:09e58191-0b24-41fc-b3ca-b11d4905c866",
       "component": true,
