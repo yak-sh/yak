@@ -101,6 +101,13 @@ import {
   report as jumped,
   variables,
 } from './usage.ts'
+import {
+  quietTails,
+  type ReadTail,
+  readTail,
+  trashTimes,
+  type TrashUsage,
+} from './usage-trash.ts'
 import { ask, said as answered } from '@yaks/cloudflare/analytics'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { serving, shaIn } from '@yaks/cloudflare/deployed'
@@ -675,9 +682,10 @@ export let service = async (
       else console.error('@yaks/admin —', error)
     } catch { /* a report that fails cannot stop the next look */ }
   }
+  let trash = usage?.tail && { trashed: trashTimes(host), read: usage.tail }
   await Promise.all([
     catchUp(host.graph, options, signal, doors, report),
-    watch(usage?.hour, hourly, signal, doors, report),
+    watch(usage?.hour, hourly(trash), signal, doors, report),
     watch(usage?.burst, rapid, signal, doors, report),
   ])
 }
@@ -773,7 +781,9 @@ export let releases = (
 }
 
 type ReadUsage = (since: number) => Promise<Answer | undefined>
-export type Usage = { hour: ReadUsage; burst?: ReadUsage } | undefined
+export type Usage =
+  | { hour: ReadUsage; burst?: ReadUsage; tail?: ReadTail }
+  | undefined
 
 /** Cloudflare's analytics, with the token read each time it is asked. */
 export let analytics = (options: Options): Usage => {
@@ -791,6 +801,7 @@ export let analytics = (options: Options): Usage => {
   return {
     hour: (since) => read(QUERY, variables(account, since)),
     burst: (since) => read(BURST_QUERY, burstVariables(account, since)),
+    tail: readTail(account, () => options.analytics),
   }
 }
 
@@ -810,16 +821,26 @@ export let look = async (
   usage: ReadUsage,
   report: Report,
   hour: number,
+  trash?: TrashUsage,
 ) => {
   let answer = await usage(hour)
   if (!answer) return []
   let { series, who } = readings(answer)
   let found = jumps(series, hour)
-  for (let jump of found) {
+  let quiet = trash &&
+    await quietTails(
+      found,
+      who,
+      hour,
+      trash,
+      (error) => report(error, { tags: { duty: 'usage trash check' } }),
+    )
+  let alerts = found.filter((jump) => !quiet?.has(jump))
+  for (let jump of alerts) {
     let { error, context } = jumped(jump, who.get(jump.subject))
     await report(error, context)
   }
-  return found
+  return alerts
 }
 
 let lookBurst = async (usage: ReadUsage, report: Report, since: number) => {
@@ -836,11 +857,11 @@ type Schedule = {
   look: (usage: ReadUsage, report: Report, since: number) => Promise<unknown>
 }
 
-let hourly: Schedule = {
+let hourly = (trash?: TrashUsage): Schedule => ({
   since: (now) => Math.floor((now - SETTLE) / HOUR) * HOUR - HOUR,
   every: 5 * EVERY,
-  look,
-}
+  look: (usage, report, since) => look(usage, report, since, trash),
+})
 let rapid: Schedule = {
   since: (now) => Math.floor((now - BURST_SETTLE) / MINUTE) * MINUTE - BURST,
   every: MINUTE,

@@ -1,5 +1,13 @@
 import { equal, match, test } from '@yaks/testing'
-import { type Answer, HOUR, jumps, METRICS, readings, report } from './usage.ts'
+import {
+  type Answer,
+  HOUR,
+  jumps,
+  METRICS,
+  MINUTE,
+  readings,
+  report,
+} from './usage.ts'
 import { analytics, look } from './service.ts'
 
 let at = Date.parse('2026-10-17T12:00:00Z')
@@ -119,6 +127,71 @@ test('a look reports every jump it finds', async () => {
   equal([jumped.length, sent.length], [1, 1])
   match(sent[0][0], /^UsageJump: Durable Object o1/)
   equal(sent[0][1], last)
+})
+
+let faceStore = 'checks/face-proof.583033'
+let faceHour = (previous: number, current: number) => {
+  let sample = answer(run(0), run(0, previous, current))
+  for (let row of sample.viewer!.accounts![0].entries!) {
+    row.dimensions.name = faceStore
+    row.dimensions.scriptName = 'yak'
+  }
+  return sample
+}
+
+let trashAt = at + 16 * MINUTE + 9000
+let afterTrash = (writes: number, alarms: number): Answer => ({
+  viewer: {
+    accounts: [{
+      stored: [{ dimensions: {}, sum: { rowsWritten: writes } }],
+      entries: alarms ? [{ dimensions: {}, sum: { requests: alarms } }] : [],
+    }],
+  },
+})
+
+test('an hour ending with a quiet trashed store does not report the same jump again', async () => {
+  let reported: unknown[] = []
+  let got = await look(
+    () => Promise.resolve(faceHour(580_911, 43_305)),
+    (error) => void reported.push(error),
+    at,
+    {
+      trashed: (names) => {
+        equal(names, [faceStore])
+        return Promise.resolve(new Map([[faceStore, trashAt]]))
+      },
+      read: (id, since, until) => {
+        equal(id, { namespace: 'ns', object: 'o1' })
+        equal([since, until], [at + 17 * MINUTE, at + HOUR])
+        return Promise.resolve(afterTrash(4, 0))
+      },
+    },
+  )
+  equal([got, reported], [[], []])
+})
+
+test('the usage watch reports new jumps and continuations with evidence of post-trash activity', async () => {
+  for (
+    let [previous, current, trashed, tail] of [
+      [460_000, 43_305, trashAt, afterTrash(4, 0)],
+      [580_911, 43_305, trashAt, afterTrash(4, 1)],
+      [580_911, 43_305, trashAt, afterTrash(25_000, 0)],
+      [580_911, 43_305, at - MINUTE, afterTrash(4, 0)],
+      [580_911, 43_305, trashAt, undefined],
+    ] as const
+  ) {
+    let reported: string[] = []
+    let got = await look(
+      () => Promise.resolve(faceHour(previous, current)),
+      (_error, context) => void reported.push(context?.fault ?? ''),
+      at,
+      {
+        trashed: () => Promise.resolve(new Map([[faceStore, trashed]])),
+        read: () => Promise.resolve(tail),
+      },
+    )
+    equal([got.length, reported], [1, ['usage jump|object ns o1|rowsWritten']])
+  }
 })
 
 test('a look with no token to read analytics with passes its hour quietly', async () => {

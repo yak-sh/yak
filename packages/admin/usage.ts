@@ -289,7 +289,12 @@ export type Jump = {
   normal: number
   /** how many hours running, this one the last, it has been past its normal */
   running: number
+  /** Earlier hours in this run already account for a report. */
+  continuing: boolean
 }
+
+let jumpWorth = (metric: Metric, hours: number, over: number) =>
+  hours >= STAYS || over >= ONCE * metric.floor
 
 /// let read = (normal: number, ...ran: number[]) => jumps([{ subject: 'worker w', metric: METRICS.rowsRead, hours: new Map([...Array(49 - ran.length).fill(normal), ...ran].map((v, i) => [i * HOUR, v])) }], 48 * HOUR).map((j) => j.running)
 /// read(3e6, 47e6) -> []
@@ -324,7 +329,7 @@ export let jumps = (series: Series[], hour: number): Jump[] =>
       run.push(value - normal)
     }
     let over = run.reduce((a, b) => a + b, 0)
-    return run.length >= STAYS || over >= ONCE * metric.floor
+    return jumpWorth(metric, run.length, over)
       ? [{
         subject,
         metric,
@@ -332,6 +337,7 @@ export let jumps = (series: Series[], hour: number): Jump[] =>
         value: at(0),
         normal: normalAt(0),
         running: run.length,
+        continuing: jumpWorth(metric, run.length - 1, over - run[0]),
       }]
       : []
   })
@@ -395,7 +401,7 @@ export let bursts = (answer: Answer, since: number) => {
   )
 }
 
-/// report({ subject: 'worker w', metric: METRICS.cpuTimeUs, hour: 0, value: 1.3e9, normal: 126.5e6, running: 3 }).error.message.split(' in the hour')[0] -> 'worker w spent 1,300 CPU seconds'
+/// report({ subject: 'worker w', metric: METRICS.cpuTimeUs, hour: 0, value: 1.3e9, normal: 126.5e6, running: 3, continuing: false }).error.message.split(' in the hour')[0] -> 'worker w spent 1,300 CPU seconds'
 /** A jump as the tracker files it: the error, and the context that groups
  * every hour of one subject's metric on one bug, an hour's report landing
  * once however often it is sent. */
