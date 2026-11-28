@@ -1254,10 +1254,8 @@ export let react = async (
         ),
       ]) ?? await current()
     }
-    // What the model said of its reasoning comes before what it wrote, for a
-    // person to read beside its steps; no later turn is sent it, being no
-    // reply (./state.ts `kindOf`).
-    if (reply.thought?.trim()) {
+    // Hosts that record reasoning summaries show them before the reply.
+    if (reply.thought?.trim() && g.vocab.comp('reasoning')) {
       added.push(line({
         [CONTENT]: { body: reply.thought.trim() },
         reasoning: {},

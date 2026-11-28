@@ -944,6 +944,13 @@ test('a model request and a Store alarm both use the platform vault', async () =
               {
                 type: 'response.output_item.done',
                 item: {
+                  type: 'reasoning',
+                  summary: [{ type: 'summary_text', text: 'A model summary.' }],
+                },
+              },
+              {
+                type: 'response.output_item.done',
+                item: {
                   type: 'message',
                   content: [{ type: 'output_text', text: message.content }],
                 },
