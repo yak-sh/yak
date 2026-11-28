@@ -7,20 +7,26 @@ import type { Frame, NameClue, TagStore } from './tags.ts'
 
 type Props = {
   store: TagStore
-  group: string
+  /** The unnamed group, or the untagged face, to name. */
+  target: { group: string } | { face: string }
   photo: Frame
-  clues?: (group: string, photo: Frame) => NameClue[] | Promise<NameClue[]>
+  clues?: (target: string, photo: Frame) => NameClue[] | Promise<NameClue[]>
   job: (run: () => Promise<void>) => Promise<void>
   keep: (name: string) => void
   busy: boolean
 }
 
 export let NameProposal = (
-  { store, group, photo, clues, job, keep, busy }: Props,
+  { store, target, photo, clues, job, keep, busy }: Props,
 ) => {
+  let eid = 'face' in target ? target.face : target.group
+  let asked = 'face' in target
+    ? line`.face_name_request.face=${eid}`
+    : line`.face_name_request.group=${eid}`
   let [row] = useRows(
     store,
-    line`.face_name_request.group=${group} !cancelled ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1`,
+    asked +
+      ' !cancelled ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1',
   )
   let candidate = row?.face_name_suggestion as {
     name: string
@@ -28,10 +34,10 @@ export let NameProposal = (
   } | undefined
   let ask = () =>
     void job(async () => {
-      let evidence = (await clues?.(group, photo) ?? []).slice(0, 12)
+      let evidence = (await clues?.(eid, photo) ?? []).slice(0, 12)
       await store.apply([{
         entity: { eid: mint() },
-        face_name_request: { group, photo: photo.eid, clues: evidence },
+        face_name_request: { ...target, photo: photo.eid, clues: evidence },
       }])
     })
   let dismiss = () =>

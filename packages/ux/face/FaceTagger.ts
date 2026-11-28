@@ -47,7 +47,8 @@ export type FaceTaggerProps = {
   portrait?: Portrait
   createPerson?: (name: string) => Record<string, unknown>
   suggestNames?: boolean
-  nameClues?: (group: string, photo: Frame) => NameClue[] | Promise<NameClue[]>
+  /** Evidence for naming an unnamed group or an untagged face, by its eid. */
+  nameClues?: (target: string, photo: Frame) => NameClue[] | Promise<NameClue[]>
   /** Only show faces awaiting identification. */
   untagged?: boolean
   firstFace?: string
@@ -448,12 +449,22 @@ export let FaceTagger = (
     }, 'Create ' + s.text.trim()),
     group && suggestNames && h(NameProposal, {
       store,
-      group,
+      target: { group },
       photo,
       clues: nameClues,
       job,
       busy: !!s.busy,
       keep: (name) => void patch({ naming: true, text: name, active: 0 }),
+    }),
+    selection && !assigned && suggestNames && h(NameProposal, {
+      key: selection,
+      store,
+      target: { face: selection },
+      photo,
+      clues: nameClues,
+      job,
+      busy: !!s.busy,
+      keep: (name) => void patch({ text: name, active: 0 }),
     }),
     active?.identified && h(Button, {
       type: 'button',

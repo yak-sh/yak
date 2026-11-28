@@ -769,6 +769,49 @@
         "where"
       ]
     },
+    "admin_faces": {
+      "tool": true,
+      "surfaces": ["cli"],
+      "noun": "admin",
+      "verb": "faces",
+      "title": "Read an app’s face matches",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "enabled, and the matches for a face (each face, its person when tagged, and its cosine score) or a page of clusters of untagged faces with next"
+          }
+        }
+      },
+      "description": "What an app’s face tagger reads: the faces most like one face, or with no face a page of clusters of the faces nobody has tagged. Recognition must be on for the app’s space.\n\n  yak admin faces jeff/family --face <face eid> --untagged",
+      "input": {
+        "where": {
+          "type": "string",
+          "description": "the app as space/app"
+        },
+        "face": {
+          "type": "string",
+          "description": "the face to match; leave it out for clusters of untagged faces"
+        },
+        "untagged": {
+          "type": "boolean",
+          "description": "match the face against untagged faces instead of tagged ones"
+        },
+        "after": {
+          "type": "string",
+          "description": "the next a previous page of clusters named"
+        },
+        "as": {
+          "type": "string",
+          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+        }
+      },
+      "required": ["where"],
+      "readOnly": true,
+      "openWorld": true,
+      "positional": ["where"]
+    },
     "admin_uses": {
       "tool": true,
       "surfaces": [

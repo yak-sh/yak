@@ -483,8 +483,16 @@
       "$id": "urn:uuid:7b191757-e9f2-4c2e-88e5-169f64cf5da7",
       "type": "object",
       "component": true,
-      "description": "Ask for a possible person’s name from an unnamed group’s photo and documentary evidence.",
+      "description": "Ask for a possible person’s name from documentary evidence and the photo of an unnamed group, or of one face nobody has tagged.",
       "properties": {
+        "face": {
+          "$id": "urn:uuid:c5d106e5-ba3f-41d5-bc19-4d5825202331",
+          "type": "string",
+          "ref": "face",
+          "death": "cascade",
+          "index": true,
+          "description": "An untagged face to name, in place of a group."
+        },
         "group": {
           "$id": "urn:uuid:b2980bc9-00bf-4552-91df-6f8e6fc4a43c",
           "type": "string",
@@ -528,10 +536,7 @@
           }
         }
       },
-      "required": [
-        "group",
-        "photo"
-      ]
+      "required": ["photo"]
     },
     "face_name_suggestion": {
       "$id": "urn:uuid:23dc362b-dbe4-4247-a1c1-02d291302a79",

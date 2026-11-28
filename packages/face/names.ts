@@ -5,7 +5,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { Access, FaceStore } from './tools.ts'
 
 type Clue = { label: string; text?: string; source?: string; image?: string }
-type Request = { group: string; photo: string; clues?: Clue[] }
+type Request = { group?: string; face?: string; photo: string; clues?: Clue[] }
 
 let sessionOf = (eid: string) => derivedEid('face-name-session|' + eid)
 let comp = (row: Bundle | undefined, name: string) =>
@@ -52,6 +52,32 @@ let prompt = (clues: Clue[], boxes: unknown[]) =>
     ),
   ].join('\n')
 
+// The faces a request names on its photo: an untagged face, or the group's.
+let named = async (
+  graph: Graph,
+  at: FaceStore,
+  { group, face, photo }: Request,
+): Promise<Bundle[]> => {
+  if (face) {
+    let [row] = await graph.get([face], ['face', 'identified'], at.read)
+    if (comp(row, 'face')?.photo != photo || row.identified) {
+      throw new CallError('face', 'Choose an untagged face in this photo')
+    }
+    return [row]
+  }
+  let [[person], faces] = await Promise.all([
+    graph.get([group ?? ''], ['face_group', 'face_merged'], at.read),
+    graph.read(
+      line`.identified.person=${group ?? ''} .face.photo=${photo} .limit=8`,
+      at.read,
+    ),
+  ])
+  if (!person?.face_group || person.face_merged || !faces.length) {
+    throw new CallError('group', 'Choose a photo of this unnamed person')
+  }
+  return faces
+}
+
 export let startName = async (call: Bundle, graph: Graph, access: Access) => {
   let eid = String(argsOf(call).request), at = await access(call, graph)
   let session = sessionOf(eid)
@@ -61,19 +87,9 @@ export let startName = async (call: Bundle, graph: Graph, access: Access) => {
   ])
   let request = row?.face_name_request as Request | undefined
   if (!request || row.cancelled || started?.session) return []
-  let { group, photo } = request
-  let [[person], faces] = await Promise.all([
-    graph.get([group], ['face_group', 'face_merged'], at.read),
-    graph.read(
-      line`.identified.person=${group} .face.photo=${photo} .limit=8`,
-      at.read,
-    ),
-  ])
-  if (!person?.face_group || person.face_merged || !faces.length) {
-    throw new CallError('group', 'Choose a photo of this unnamed person')
-  }
+  let faces = await named(graph, at, request)
   let clues = [
-    ...await standard(graph, at, photo),
+    ...await standard(graph, at, request.photo),
     ...request.clues ?? [],
   ].slice(0, 16)
   let remainingImages = 4

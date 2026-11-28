@@ -442,6 +442,36 @@ test("an app's vocabulary is read from its store's vocab door, never probed for"
   }
 })
 
+test("an app's face matches are read from the door its tagger reads", async () => {
+  let { host, kept, ask } = await box()
+  try {
+    await kept('own@example.com', 'own-bearer')
+    let urls: string[] = []
+    await answering(
+      (url) => (urls.push(String(url)), Response.json({ enabled: true })),
+      async () => {
+        await ask('admin_faces', { where: 'jeff/family' })
+        await ask('admin_faces', {
+          where: 'jeff/family',
+          face: 'f1',
+          untagged: true,
+        })
+        await assertRejects(
+          () => ask('admin_faces', { where: 'jeff' }),
+          CallError,
+          'name an app as space/app',
+        )
+      },
+    )
+    equal(urls, [
+      'https://jeff.yaks.app/family/api/face/matches',
+      'https://jeff.yaks.app/family/api/face/matches?face=f1&untagged=1',
+    ])
+  } finally {
+    await host.close()
+  }
+})
+
 test("what an app borrows is read from the platform's uses door", async () => {
   let { host, kept, ask } = await box()
   try {

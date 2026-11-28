@@ -64,6 +64,7 @@ import {
   standing,
   storeApply,
   storeBlob,
+  storeFaces,
   storePage,
   storeQuery,
   storeSchema,
@@ -933,6 +934,18 @@ export let runs = (
       let at = await acting(a)
       let doc = await storeSchema(at.bearer, String(a.where))
       return [valued(call, { result: doc })]
+    }),
+
+    admin_faces: verb(async (call) => {
+      let a = argsOf(call)
+      let at = await acting(a)
+      return [valued(call, {
+        result: await storeFaces(at.bearer, String(a.where), {
+          face: word(a, 'face'),
+          untagged: a.untagged === true,
+          after: word(a, 'after'),
+        }),
+      })]
     }),
 
     admin_uses: verb(async (call) => {

@@ -1178,6 +1178,30 @@ let directorySchema = async (session: string) => {
 }
 
 /** Every word the app or the platform directory speaks, with its properties. */
+/** An app's face matches as its tagger reads them (@yaks/face/matches): the
+ * faces most like `face`, its untagged ones with `untagged`, or without a
+ * face a page of the unnamed faces' clusters, from `after`. */
+export let storeFaces = (
+  session: string,
+  at: string,
+  o: { face?: string; untagged?: boolean; after?: string } = {},
+) => {
+  if (where(at).length != 2) {
+    throw new CallError('where', `name an app as space/app, not "${at}"`)
+  }
+  let query = new URLSearchParams({
+    ...o.face ? { face: o.face } : {},
+    ...o.untagged ? { untagged: '1' } : {},
+    ...o.after ? { after: o.after } : {},
+  }).toString()
+  return storeRead(
+    session,
+    at,
+    '/face/matches' + (query ? '?' + query : ''),
+    'its face matches',
+  )
+}
+
 export let storeSchema = async (
   session: string,
   at: string,

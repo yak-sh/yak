@@ -74,7 +74,9 @@ test('confirming and merging unnamed groups keeps every prior face confirmation'
   equal(rows.map((row) => (row.identified as Comp).by), [ADA, ADA, ADA])
 })
 
-test('a photo clue workflow returns evidence without assigning the proposed name', async () => {
+// A vision model that reads "Nora Park" from the second clue, over an app
+// holding the naming workflow and one face on an uploaded photo.
+let naming = async () => {
   let v = await vale(() => ({
     response: JSON.stringify({
       name: 'Nora Park',
@@ -94,45 +96,69 @@ test('a photo clue workflow returns evidence without assigning the proposed name
     },
   })
   let photo = await photoFile(v.env, 'vale')
-  let face = mint(), group = mint(), request = mint()
-  let details = await v.send('/apply', [
-    ...faceNameRecipe(),
-    ...faceRows(photo, [face]),
+  let face = mint()
+  let ask = async (target: Bundle[], about: Record<string, string>) => {
+    let details = await v.send('/apply', [
+      ...faceNameRecipe(),
+      ...faceRows(photo, [face]),
+      ...target,
+    ])
+    equal(details.status, 200, await details.clone().text())
+    let request = mint()
+    let pending = await v.send('/apply', [{
+      entity: { eid: request },
+      face_name_request: {
+        ...about,
+        photo,
+        clues: [{ label: 'Back of photo', text: 'The sitter is Nora Park.' }],
+      },
+    }])
+    equal(pending.status, 200, await pending.clone().text())
+    let [suggested] = await until(async () => {
+      await v.alarm()
+      await v.settled()
+      let rows = await v.read(
+        line`.entity.eid=${request} .face_name_suggestion`,
+      )
+      return rows.length ? rows : undefined
+    }, { label: 'a name with its source' }).catch(async (error) => {
+      throw new Error(
+        JSON.stringify({
+          asked: v.asked.map(({ model, input }) => [model, Object.keys(input)]),
+          work: await v.read('(.call|.refusal|.output|.exception) * .limit=25'),
+        }),
+        { cause: error },
+      )
+    })
+    equal(suggested.face_name_suggestion, {
+      name: 'Nora Park',
+      clues: [{ label: 'Back of photo', text: 'Nora Park' }],
+    })
+    ok(
+      v.asked.some((asked) =>
+        JSON.stringify(asked.input).includes('image_url')
+      ),
+    )
+    let [row] = await v.read(line`.entity.eid=${face} ?identified`)
+    return row.identified as Comp | undefined
+  }
+  return { face, ask }
+}
+
+test('a photo clue workflow returns evidence without assigning the proposed name', async () => {
+  let { face, ask } = await naming()
+  let group = mint()
+  let identified = await ask([
     {
       entity: { eid: face },
       identified: { person: group, by: ADA, at: new Date().toISOString() },
     },
     { entity: { eid: group }, face_group: { sample: face } },
-  ])
-  equal(details.status, 200, await details.clone().text())
-  let pending = await v.send('/apply', [{
-    entity: { eid: request },
-    face_name_request: {
-      group,
-      photo,
-      clues: [{ label: 'Back of photo', text: 'The sitter is Nora Park.' }],
-    },
-  }])
-  equal(pending.status, 200, await pending.clone().text())
-  let [suggested] = await until(async () => {
-    await v.alarm()
-    await v.settled()
-    let rows = await v.read(line`.entity.eid=${request} .face_name_suggestion`)
-    return rows.length ? rows : undefined
-  }, { label: 'a name with its source' }).catch(async (error) => {
-    throw new Error(
-      JSON.stringify({
-        asked: v.asked.map(({ model, input }) => [model, Object.keys(input)]),
-        work: await v.read('(.call|.refusal|.output|.exception) * .limit=25'),
-      }),
-      { cause: error },
-    )
-  })
-  equal(suggested.face_name_suggestion, {
-    name: 'Nora Park',
-    clues: [{ label: 'Back of photo', text: 'Nora Park' }],
-  })
-  ok(v.asked.some((asked) => JSON.stringify(asked.input).includes('image_url')))
-  let [row] = await v.read(line`.entity.eid=${face} .identified`)
-  equal((row.identified as Comp).person, group)
+  ], { group })
+  equal(identified?.person, group)
+})
+
+test('an untagged face can be named from photo clues and stays untagged', async () => {
+  let { face, ask } = await naming()
+  equal(await ask([], { face }), undefined)
 })
