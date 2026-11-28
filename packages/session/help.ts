@@ -51,7 +51,7 @@ import { HELPER, HELPING, ROUTINE } from './routine.ts'
 import { operatorOf } from './watch.ts'
 import { STOP_ENTRY } from './native.ts'
 import { cleanEnd } from './wake.ts'
-import { statusOf } from '@yaks/task'
+import { settled, statusOf } from '@yaks/task'
 
 type G = Pick<Graph, 'vocab' | 'read' | 'get' | 'apply'>
 
@@ -346,8 +346,7 @@ let hearer = async (g: G, item: Bundle): Promise<Eid | undefined> => {
 // The verdict on a task as a helper leaves it: settled; for a run somebody
 // asked to stop, stopped; for one that did not end cleanly otherwise, ended
 // early; and otherwise not ready.
-let verdict = (g: G, task: Bundle, run?: Bundle): string => {
-  let status = statusOf(g.vocab, task) ?? ''
+let verdict = (status: string | null, run?: Bundle): string => {
   if (status == 'done' || status == 'cancelled') return status
   if (run?.[STOP_ENTRY]) return 'stopped'
   return run && !cleanEnd(run) ? 'ended early' : 'not ready'
@@ -377,21 +376,24 @@ let verdicts = async (g: G, helper: Bundle): Promise<void> => {
   // A run's report first: where a run and a mark tell of one task, the line
   // names the report.
   for (let item of [...held.filter(ran), ...held.filter((b) => !ran(b))]) {
-    let task = tasks.get(ran(item) || marked(item))
+    let report = ran(item)
+    let task = tasks.get(report || marked(item))
     if (!task || seen.has(task.entity.eid)) continue
-    seen.add(task.entity.eid)
-    let via = ran(item) ? str(comp(item, 'created').via) : ''
+    let via = report ? str(comp(item, 'created').via) : ''
     let [run] = via
       ? await g.get([via], ['process', 'exit', STOP_ENTRY].filter(has))
       : []
+    let status = statusOf(g.vocab, task)
+    if (report ? !run?.process || !run.exit : !settled(status)) continue
+    seen.add(task.entity.eid)
     let title = fold(str(comp(task, 'doc').title), 80)
     await handUp(
       g,
       helper,
       `told ${task.entity.eid}`,
-      `${name(task)} ${verdict(g, task, run?.process ? run : undefined)}` +
+      `${name(task)} ${verdict(status, run)}` +
         (title ? `: ${title}` : '') +
-        (ran(item) ? ` (report ${name(item)})` : ''),
+        (report ? ` (report ${name(item)})` : ''),
       await hearer(g, item),
     )
   }

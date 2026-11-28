@@ -1097,8 +1097,10 @@ wearing `persona`, whose context holds only what was waiting.
 The rule runs in the write that leaves the knock or letter (`routing`, a
 `precondition` hook in [`routine.ts`](./routine.ts)) and marks a routine one
 `routine{project}`. No listener says a marked item to any session, so the
-operator's session is woken only by a person's mail, comment, text or answer,
-and by a hand-up.
+operator's session is woken only by a person's mail, comment, text or answer, a
+hand-up, or a progress knock from a worker it started. A worker's knock about a
+task goes to its parent directly. An exit report carries a comment on the task
+and goes through the helper.
 
 `session_help` runs after that commit ([`help.ts`](./help.ts)). When no helper
 of the project is at work, it writes one session, `helping{project}` and
@@ -1144,9 +1146,9 @@ everything behind it would wait. A helper's own ending knocks nobody
 it is routine again.
 
 A run's ending and a task's mark are routine to read, not to hear of. When a
-helper exits, each task it took a run's report or a mark for reaches the session
-that was knocked (else the operator) as one line: the task, its verdict as the
-helper leaves it, and the report's id, as in
+helper exits, each task it took an exited run's report or a mark for reaches the
+session that was knocked (else the operator) as one line: the task, its verdict
+as the helper leaves it, and the report's id, as in
 `T-12 done: Fix the gate (report #054d79a6d0)`. The verdict is `done` or
 `cancelled` from the task's status, `stopped` for a run somebody asked to stop
 (`session_stop`), `ended early` for one that otherwise did not exit 0, and

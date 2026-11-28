@@ -3,8 +3,7 @@
 //
 // A project wearing `helper{persona, provider, model, effort}` has its
 // operator's routine taken by a helper (./help.ts). An item is routine when
-// it is addressed to that operator and is neither of the two things the
-// operator's own session is for.
+// it is addressed to that operator and is not for the operator's own session.
 //
 // Addressed to the operator:
 //
@@ -28,6 +27,8 @@
 //   through one opened on a topic (@yaks/topic's `session.topic`, read by
 //   name). The session that stays on a topic is no helper, and a hand-up is
 //   all of its writing that reaches another session.
+// - a task update a worker knocks its parent with. A run's exit report
+//   carries a comment on the task.
 //
 // A routine item gets `routine{project}` in the same batch, so no listener
 // ever reads it as the operator's (./listen.ts leaves it out) and
@@ -62,15 +63,6 @@ let wearing = async (tx: Tx, ids: Eid[], name: string): Promise<Set<Eid>> =>
   new Set(
     (ids.length ? await tx.get(ids, [name]) : [])
       .filter((b) => b[name]).map((b) => b.entity.eid),
-  )
-
-// Which of `ids` a knock written through is a hand-up: a helper, or a session
-// opened on a topic.
-let handing = async (tx: Tx, ids: Eid[]): Promise<Set<Eid>> =>
-  new Set(
-    (ids.length ? await tx.get(ids, [HELPING, SESSION]) : [])
-      .filter((b) => b[HELPING] || comp(b, SESSION).topic)
-      .map((b) => b.entity.eid),
   )
 
 // How far up a line of projects is followed: a longer one is a cycle.
@@ -160,10 +152,26 @@ let routed = async (bundles: Bundle[], items: Bundle[], tx: Tx) => {
     str(comp(b, 'knock').from) || str(writer(b.entity.eid).by)
   let via = (b: Bundle) => str(writer(b.entity.eid).via)
   let people = await wearing(tx, unique(mine.map(from)), 'person')
-  let up = await handing(tx, unique(knocks.map(via)))
+  let sessions = unique(knocks.map(via))
+  let senders = new Map(
+    (sessions.length
+      ? await tx.get(sessions, [HELPING, SESSION, 'spawned'])
+      : [])
+      .map((b) => [b.entity.eid, b]),
+  )
+  let update = (b: Bundle) =>
+    !b.comment && comp(senders.get(via(b)), 'spawned').parent == target(b)
+      ? str(comp(b, 'knock').about)
+      : ''
+  let tasks = await wearing(tx, unique(knocks.map(update)), 'task')
+  let direct = (b: Bundle) => {
+    let sender = senders.get(via(b))
+    return sender?.[HELPING] || comp(sender, SESSION).topic ||
+      tasks.has(update(b))
+  }
   let theirs = await answering(tx, letters)
   let routine = new Set([
-    ...knocks.filter((b) => !people.has(from(b)) && !up.has(via(b))),
+    ...knocks.filter((b) => !people.has(from(b)) && !direct(b)),
     ...letters.filter((b) => !people.has(from(b)) && !theirs.has(b)),
   ])
   return bundles.map((b) =>

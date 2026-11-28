@@ -193,6 +193,57 @@ test('a knock at the session a person opened for it is its helper’s too', asyn
   equal(await o.heard(), [])
 })
 
+test('a worker’s progress goes to its parent, and its exit report starts a helper', async () => {
+  let o = await office()
+  await o.write([
+    {
+      entity: { eid: 'worker' },
+      session: { id: 'worker' },
+      spawned: { parent: 'operator' },
+      process: { pid: 2 },
+    },
+    { entity: { eid: 'gate' }, claim: { session: 'worker' } },
+  ])
+  for (let body of ['Still investigating.', 'Writing the fix.']) {
+    await o.knock(body, {
+      knock: { target: 'operator', about: 'gate' },
+      $actor: { via: 'worker' },
+    })
+  }
+  equal(await o.helpers(), [])
+  equal(await o.heard(), ['Still investigating.', 'Writing the fix.'])
+  await o.exit('worker', 0)
+  equal(await o.helpers(), [])
+  await o.knock('Here is the report.', {
+    comment: { target: 'gate' },
+    knock: { target: 'operator', about: 'gate' },
+    $actor: { via: 'worker' },
+  })
+  let [h, ...more] = await o.helpers()
+  equal(more, [])
+  await o.exit(h.eid, 0)
+  equal(await o.heard(), ['T-1 not ready: Fix the gate (report C-1)'])
+})
+
+test('a routine comment from a live worker produces no completion verdict', async () => {
+  let o = await office()
+  await o.write([
+    {
+      entity: { eid: 'worker' },
+      session: { id: 'worker' },
+      process: { pid: 2 },
+    },
+  ])
+  await o.knock('Still investigating.', {
+    comment: { target: 'gate' },
+    knock: { target: 'operator', about: 'gate' },
+    $actor: { via: 'worker' },
+  })
+  let [h] = await o.helpers()
+  await o.exit(h.eid, 0)
+  equal(await o.heard(), [])
+})
+
 test('a storm is one helper’s batch, and what comes while it works waits for its exit', async () => {
   let o = await office()
   await o.write(['a', 'b', 'c'].map((eid) => ({
