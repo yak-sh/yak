@@ -901,6 +901,23 @@ export let unknownWord = (
     : unknownName(word, v.all, v.props, at)
 }
 
+// The words a reader asks for an entity's title by, the property that holds
+// it, and how many unrelated components may declare a property before naming
+// them stops pointing anywhere.
+// A component's shape, and its description where that says more: a marker
+// has no shape to give, so what it means leads.
+let told = (v: Vocab, comp: string, about?: string) => {
+  let shape = shapeOf(v, comp)
+  if (!about) return shape
+  let said = `${comp}: ${about.replace(/\.$/, '')}`
+  let marker = comp != SPINE && !v.props(comp).length
+  return marker ? `${said}; ${shape}` : `${shape}; ${said}`
+}
+let article = (word: string) => /^[aeiou]/.test(word) ? 'an' : 'a'
+let NAMES = new Set(['name', 'label', 'title'])
+let TITLE = 'title'
+let RARE = 3
+
 /** The refusal for properties a component does not declare: one wording,
  * whether a query or a write named them. Where it can name nothing the caller
  * was closer to (a marker has no properties to be close to), the component is
@@ -948,10 +965,26 @@ export let unknownProps = (
     : []
   let named = props.flatMap((p) => {
     let paths = companions.filter((c) => v.prop(c, p)).map((c) => `${c}.${p}`)
-    return paths.length ? [`${p} is ${paths.join(' or ')}`] : []
+    if (paths.length) return [`${p} is ${paths.join(' or ')}`]
+    // What an entity is called is its title (`person.name` is .doc.title).
+    let titled = NAMES.has(p) && companions.find((c) => v.prop(c, TITLE))
+    if (!titled) return []
+    let held = kind!.examples[0]?.[titled] as
+      | Record<string, unknown>
+      | undefined
+    let shown = held?.[TITLE]
+    let value = typeof shown == 'string' ? JSON.stringify(shown) : '…'
+    return [
+      `${article(kind!.label)} ${
+        kind!.label
+      }'s ${p} is its ${titled}.${TITLE}: ` +
+      `.${comp}&.${titled}.${TITLE}=${value}`,
+    ]
   })
   // A property of an unrelated component may match the name even when the
-  // component's description gives a better query, as with alias.name.
+  // component's description gives a better query, as with alias.name. A name
+  // many components declare (`name`) says nothing about this one, so only a
+  // rare one is offered.
   let elsewhere = !tail || named.length ? [] : props.flatMap((p) => {
     let paths = v.all.flatMap((c) => {
       let prop = v.prop(c, p)
@@ -959,7 +992,7 @@ export let unknownProps = (
       let about = gist(prop.description)
       return [`.${c}.${p}${about ? ` (${about})` : ''}`]
     })
-    return paths.length
+    return paths.length && paths.length <= RARE
       ? [`Components declaring ${p} include ${paths.join(' or ')}`]
       : []
   })
@@ -987,9 +1020,7 @@ export let unknownProps = (
       ? `a component is no property of another, so an entity wearing both ` +
         `is ${worn.join(' or ')}; `
       : ''
-  }${shapeOf(v, comp)}${about ? `; ${comp}: ${about}` : ''}${
-    elsewhere.map((hint) => `; ${hint}`).join('')
-  }`
+  }${told(v, comp, about)}${elsewhere.map((hint) => `; ${hint}`).join('')}`
 }
 
 /**

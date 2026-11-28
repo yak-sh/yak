@@ -814,6 +814,10 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
 let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
   toks.flatMap((tok, i) => {
     if (tok == '~' || ALONE.test(tok)) throw stray(toks, i)
+    // `.doc.title~ =cake`: the `~` kept to its path and the `=` did not.
+    if (tok.endsWith('~') && toks[i + 1]?.startsWith('=')) {
+      throw stray(toks, i + 1)
+    }
     return parts(tok, toks[i - 1], toks[i + 1]).flatMap((p) =>
       read(p, opts, old)
     )
@@ -822,18 +826,31 @@ let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
 // An operator written with spaces around it (`.entity ~= mossvale`) is a token
 // of its own: read as a search word it matches nothing, and the clause beside
 // it reads as something else, so it is refused with the clause it was part of.
+// An operator may come in pieces (`~ =`, `~ =cake`), each one its own token,
+// and a `~` short of its `=` meant `~=`.
 let ALONE = new RegExp(`${OPS.source}$`)
+let PIECE = /^[~!<>=-]+$/
 let stray = (toks: string[], i: number): SyntaxError => {
-  let [before, token, after] = [toks[i - 1], toks[i], toks[i + 1]]
-  let op = token == '~' ? '~=' : token
-  let meant = before && after
-    ? before + op + after
-    : op.includes('-')
-    ? `.requires${op}T-42`
-    : `.doc.title${op}cake`
+  let before = toks[i - 1]
+  let j = i, said = ''
+  while (j < toks.length && (j == i || PIECE.test(said))) said += toks[j++]
+  let op = said.match(/^[~!<>=-]+/)![0]
+  let value = said.slice(op.length)
+  if (op.startsWith('~')) op = `~=${op.slice(1).replace(/^=/, '')}`
+  let written = toks.slice(before ? i - 1 : i, j).join(' ')
+  if (before && value) {
+    return spelled(
+      written,
+      `${before}${op}${value}: an operator joins a property and its value ` +
+        `with no spaces`,
+    )
+  }
+  let meant = op.includes('-')
+    ? `${before ?? '.requires'}${op}T-42`
+    : `${before ?? '.doc.title'}${op}cake`
   return new SyntaxError(
-    `${token} stands alone: an operator joins a property and its value with ` +
-      `no spaces (${meant})`,
+    `${toks[i]} stands alone: an operator joins a property and its value ` +
+      `with no spaces (${meant})`,
   )
 }
 

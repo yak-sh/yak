@@ -266,10 +266,15 @@ refused([
   // an operator with spaces around it is refused with the clause it was part of
   [
     '.entity ~= mossvale',
-    '~= stands alone: an operator joins a property and its value with no spaces (.entity~=mossvale)',
+    '.entity ~= mossvale is written .entity~=mossvale: an operator joins a property and its value with no spaces',
   ],
-  ['.doc.title = "two words"', '(.doc.title="two words")'],
-  ['.task (.a=1 | .b >= 2)', '(.b>=2)'],
+  // `~ =` is one operator in pieces, wherever the spaces fall
+  ['.doc.title ~ = cake', 'is written .doc.title~=cake'],
+  ['.doc.title ~ =cake', 'is written .doc.title~=cake'],
+  ['.doc.title~ = cake', 'is written .doc.title~=cake'],
+  ['.doc.title ~', '(.doc.title~=cake)'],
+  ['.doc.title = "two words"', 'is written .doc.title="two words"'],
+  ['.task (.a=1 | .b >= 2)', '.b >= 2 is written .b>=2'],
   ['= open', '(.doc.title=cake)'],
   ['.requires ->', '(.requires->T-42)'],
 ])

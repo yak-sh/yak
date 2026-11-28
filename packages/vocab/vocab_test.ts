@@ -1265,6 +1265,48 @@ test('a value compared with a component names the properties that hold one', () 
   }
 })
 
+// A name asked of a marker leads with the one likely meaning: a kind's title,
+// or the marker's description, never a list of every component that declares
+// a property of that name.
+test('a name asked of a marker leads with what it means', () => {
+  let named = Object.fromEntries(
+    ['a', 'b', 'c', 'd'].map((c) => [c, {
+      component: true,
+      properties: { name: { type: 'string' } },
+    }]),
+  )
+  let w = loadVocab({
+    $defs: {
+      ...named,
+      doc: { component: true, properties: { title: { type: 'string' } } },
+      person: { component: true, properties: {} },
+      tag: {
+        component: true,
+        description: 'named by its eid.',
+        properties: {},
+      },
+    },
+    kinds: {
+      person: {
+        with: { doc: true },
+        examples: [{ person: {}, doc: { title: 'Ada Lovelace' } }],
+      },
+    },
+  })
+  let person = assertThrows(() => w.aim('person.name'), Unknown).message
+  assertStringIncludes(
+    person,
+    "person.name — a person's name is its doc.title: " +
+      '.person&.doc.title="Ada Lovelace"',
+  )
+  assertEquals(
+    assertThrows(() => w.aim('tag.name'), Unknown).message,
+    'unknown property: tag.name — tag: named by its eid; tag is a marker ' +
+      'with no properties. Use .tag to test for presence or !tag to test ' +
+      'for absence',
+  )
+})
+
 // A property no component declares is refused with the component's shape, and
 // with its description where nothing closer can be named.
 test('an unknown property is refused with what its component holds', () => {
@@ -1302,11 +1344,12 @@ test('an unknown property is refused with what its component holds', () => {
     'unknown property: book.name — book has title (string); book: a book; ' +
       'who has it is read from the loan of it',
   )
+  // what an entity is called is its title, and the refusal leads with it
   assertEquals(
     unknownProps(w, 'alias', ['name']),
-    'unknown property: alias.name — alias is a marker with no properties. ' +
-      'Use .alias to test for presence or !alias to test for absence; ' +
-      'alias: a stable name for an entity',
+    "unknown property: alias.name — an alias's name is its book.title: " +
+      '.alias&.book.title=…. alias is a marker with no properties. Use ' +
+      '.alias to test for presence or !alias to test for absence',
   )
   assertThrows(() => w.aim('alias.title'), Unknown, 'title is book.title')
   let voice = assertThrows(() => w.aim('alias.voice'), Unknown, '.speech.voice')
