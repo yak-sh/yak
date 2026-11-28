@@ -16,6 +16,8 @@ import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
 import { apart, type Ctx, inSpace, SPACE, str } from './tool.ts'
 
+type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
+
 // The connector's generic graph tools take the arguments nearly every other
 // tool here takes, so a caller carrying `space` and `app` over from app_files
 // is answered rather than refused, at every door that lists them: the
@@ -143,14 +145,14 @@ let stood = (refused: Refused | undefined, rows: Bundle[]) => {
 // Attach the destination to bundles after graph_apply has built the patch.
 // The same target then applies to raw bundles, q, and field and link edits.
 let targeted = async (
-  ctx: Ctx,
+  spaceAt: SpaceAt,
   args: Record<string, unknown>,
   bundles: Bundle[],
 ): Promise<Bundle[]> => {
   let target = { app: args.app, space: args.space }
   apart(target)
   let space = target.space && !target.app
-    ? (await inSpace(ctx, target, false, true)).space
+    ? await spaceAt(target.space)
     : undefined
   return bundles.map((b) => {
     if (target.app && '$app' in b) return b
@@ -216,6 +218,7 @@ let spaceSchema = (
 export let attachmentCore = (
   ctx: Ctx,
   opts: CoreOpts,
+  spaceAt: SpaceAt,
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
 ): Tool[] =>
@@ -245,7 +248,7 @@ export let attachmentCore = (
             graph,
           )
           if (name == 'graph_show') return located(graph, args, bundles)
-          return writes ? targeted(ctx, said, await bundles) : bundles
+          return writes ? targeted(spaceAt, said, await bundles) : bundles
         }
         let { space: _, app: __, self: ___, ...args } = said
         let { space, who } = await inSpace(ctx, said)

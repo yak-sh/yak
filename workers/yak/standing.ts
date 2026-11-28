@@ -55,7 +55,7 @@ import {
   reachable,
   toolsOf,
 } from './declared.ts'
-import { at, vocabAt } from './reach.ts'
+import { at, type Reach, vocabAt } from './reach.ts'
 import { told } from './memory.ts'
 import { generated, index, kindsOf } from '@yaks/platform/app-commands'
 import { meant, shapeOf, unwritten } from './vocab.ts'
@@ -121,6 +121,8 @@ type Line = Pick<
   Listed,
   'kinds' | 'shapes' | 'commands' | 'does' | 'noted'
 >
+
+type Reached = Pick<Reach, 'space' | 'app'> & Partial<Pick<Reach, 'who'>>
 
 // Each app's notes this isolate has read, by the release holding them: a
 // release's files never change under its name (release.ts), so the notes read
@@ -223,17 +225,27 @@ let kept = async (env: Env, person: string): Promise<Record<string, Line>> => {
  */
 export let listed = async (
   ctx: Ctx,
-  reach?: { space: Space; app: App }[],
+  reach?: Reached[],
 ): Promise<Listed[]> => {
-  let all = reach ?? await reachable(ctx)
-  let names = all.map(({ space, app }) => named(space, app))
+  let all: Reached[] = reach ?? await reachable(ctx)
+  let names = all.map(({ space, app, who }) =>
+    who?.guest ? '' : named(space, app)
+  )
   let missed = names.some((n) => n && !heldLines.has(n))
   let roster = missed && ctx.person ? await kept(ctx.env, ctx.person) : {}
   // A line kept before lines said what an app does, or the shapes of its
   // kinds, is read again, once.
   let read = new Set<number>()
   let lines = await Promise.all(
-    all.map(({ space, app }, i) => {
+    all.map(async ({ space, app, who }, i) => {
+      if (who?.guest) {
+        return {
+          ...await kindsAt(ctx, space, app),
+          commands: [],
+          does: [],
+          noted: false,
+        }
+      }
       let held = heldLines.get(names[i]) ?? roster[names[i]]
       if (held?.does && held.shapes) return held
       read.add(i)
@@ -470,7 +482,7 @@ export type Standing = {
  */
 export let standing = (
   ctx: Ctx,
-  reach?: { space: Space; app: App }[],
+  reach?: Reached[],
 ): Standing => {
   let c = ctx.clock ?? clock()
   let lines = once(() => c.time('standing', () => listed(ctx, reach)))

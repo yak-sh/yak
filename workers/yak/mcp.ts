@@ -354,6 +354,7 @@ let needsReach = (
       'graph_query',
       'graph_show',
       'graph_schema',
+      'graph_trash',
       'search',
       'code_mode',
     ]
@@ -397,9 +398,9 @@ let ahead = async (
   if (scope) {
     await (app
       ? dir.page(space, app, who.person, true, true)
-      : dir.reachable(who.person))
+      : dir.reachable(who.person, true))
   } else if (needsReach(call)) {
-    await dir.reachable(who.person)
+    await dir.reachable(who.person, true)
   } else if (name == 'app_list') {
     await dir.listing(who.person)
   } else if (typeof input.app == 'string') {

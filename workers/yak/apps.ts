@@ -221,7 +221,7 @@ import {
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, refusal, serving } from './unseen.ts'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
-import { writer } from '@yaks/platform/app-authority'
+import { appStanding, writer } from '@yaks/platform/app-authority'
 import { ADDRESS } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import { background, caught, defect, failing, refusing } from './defects.ts'
@@ -3243,7 +3243,7 @@ let appAccess = async (
     let held = who.person == person && grants
       ? grants.has(app.eid) ? { access: grants.get(app.eid)! } : null
       : await c.time('guest', () => dir.grant(app!, who.person!))
-    if (held) who = { ...who, role: held.access, guest: true }
+    if (held) who = { ...who, ...appStanding(who.role, held.access) }
   }
   // A stranger at a private published app is served the app from its sample,
   // or from a store of their own once they have written (visit.ts, D-134327),
@@ -3540,8 +3540,11 @@ let served = async (
   let path = step.path
   if (path == APP_WARM && (req.method == 'HEAD' || req.method == 'GET')) {
     if (edge) return passed()
-    let role = routing.role ?? (person ? routing.grants?.get(app.eid) : null)
-    if (app.worker !== '' && reads(mode(app.access), role ?? null)) {
+    let { role } = appStanding(
+      routing.role,
+      person ? routing.grants?.get(app.eid) : null,
+    )
+    if (app.worker !== '' && reads(mode(app.access), role)) {
       warmApp(env, space, app)
     }
     return new Response(null, {

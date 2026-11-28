@@ -252,6 +252,107 @@ test('app_list reads the directory once', async () => {
   }
 })
 
+test('an app-only editor writes the same rows from MCP and the app page', async () => {
+  let k = await kernel()
+  try {
+    let space = unique('share')
+    let owner = await seed(k, [{
+      slug: space,
+      apps: ['edit', 'view', 'other'],
+    }])
+    let guest = await signIn(k)
+    let agent = connector(k, guest.cookie)
+    let host = connector(k, owner.cookie)
+    let at = { space, app: 'edit' }
+    let grants = [crypto.randomUUID(), crypto.randomUUID()]
+    await meta(k).apply(
+      (['editor', 'viewer'] as const).map((access, i) => ({
+        entity: { eid: grants[i] },
+        grant: {
+          app: owner.eids[`${space}/${i ? 'view' : 'edit'}`],
+          person: guest.person,
+          access,
+        },
+      })),
+    )
+    await host.tool('app_files', {
+      ...at,
+      files: [
+        { path: 'vocab.json', content: vocabFile({ note: { text: txt } }) },
+        { path: 'NOTES.md', content: 'For the space roster.' },
+      ],
+    })
+    await host.tool('app_deploy', at)
+    let init = await agent.call('initialize', {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'probe', version: '1' },
+    })
+    assertStringIncludes(init.instructions, `${space}/edit`)
+    for (let [person, expected] of [[host, true], [agent, false]] as const) {
+      let { prompts } = await person.call('prompts/list')
+      assertEquals(
+        prompts.some((p: { name: string }) => p.name == 'edit'),
+        expected,
+      )
+    }
+
+    let page = (path: string, init?: RequestInit) =>
+      k.at(`${space}.yaks.app`, `/edit/api/${path}`, {
+        ...init,
+        headers: { cookie: guest.cookie, 'content-type': 'application/json' },
+      })
+    assertEquals((await (await page('who')).json()).role, 'editor')
+    let eid = minted(
+      await agent.tool('graph_apply', {
+        bundles: [{ entity: { eid: '$note' }, note: { text: 'MCP' } }],
+      }),
+      '$note',
+    )
+    let bundles = [{ entity: { eid }, note: { text: 'page' } }]
+    assertEquals(
+      (await page('apply', { method: 'POST', body: JSON.stringify(bundles) }))
+        .status,
+      200,
+    )
+    let read = await agent.answer('graph_query', { ...at, q: '.note' })
+    assertEquals(read.rows.map((row) => row.note), [{ text: 'page' }])
+    await agent.tool('graph_apply', { app: 'edit', bundles })
+    await agent.tool('graph_apply', { space, bundles })
+
+    let refused = (name: string, args: Record<string, unknown>) =>
+      assertRejects(() => agent.tool(name, args), Error, space)
+    let shared = [{ entity: { eid: '$doc' }, doc: { title: 'Shared row' } }]
+    for (let app of ['view', 'other']) {
+      await refused('graph_apply', { space, app, bundles: shared })
+    }
+    await refused('graph_apply', {
+      bundles: [{ ...shared[0], $app: `${space}/other` }],
+    })
+    await refused('app_deploy', at)
+
+    await agent.tool('graph_apply', {
+      ...at,
+      bundles: [{ entity: { eid }, $delete: true }],
+    })
+    assertStringIncludes(await agent.tool('graph_trash', { ids: [eid] }), eid)
+
+    await meta(k).apply([{
+      entity: { eid: grants[0] },
+      grant: { access: 'viewer' },
+    }])
+    assertEquals((await (await page('who')).json()).role, 'viewer')
+    await refused('graph_apply', { ...at, bundles })
+    await refused('graph_apply', { bundles })
+    assertEquals<unknown>(
+      (await agent.answer('graph_trash', { ids: [eid] })).value,
+      [],
+    )
+  } finally {
+    await k.stop()
+  }
+})
+
 test('app_list on another space offers the spaces the caller can list', async () => {
   let k = await kernel()
   try {

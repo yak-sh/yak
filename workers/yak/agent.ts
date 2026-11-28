@@ -74,13 +74,7 @@ import { queried } from './page-graph.ts'
 import { META, META_STORE, ranked } from './directory.ts'
 import { elapsed, wrote } from './lib/hops.ts'
 import { titling } from './session.ts'
-import {
-  type Ctx,
-  inApp,
-  type Out,
-  type Tool as Sugar,
-  TOOLS,
-} from './tools.ts'
+import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, serve, unseenBlock } from './unseen.ts'
 import { appVocab, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -88,7 +82,13 @@ import { lined } from '@yaks/platform/page-wire'
 import { scope, unasked } from './query-line.ts'
 import { queryRefusal } from '@yaks/platform/query-refusal'
 import { apex, type Host, hosted } from '@yaks/platform/host'
-import { defaultSpace, refuse, unavailable } from './tool.ts'
+import {
+  defaultSpace,
+  inAppRows,
+  inSpace,
+  refuse,
+  unavailable,
+} from './tool.ts'
 import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from './guide.ts'
 import { caught } from './defects.ts'
@@ -374,10 +374,10 @@ export let named = async (
   ctx: Ctx,
   said: string,
   write = false,
+  reach?: Reach[],
 ): Promise<Reach> => {
-  // Naming an app is asking about a membership, so a caller with no identity
-  // cannot do it: signed out, the app a read answers for is the one the call
-  // names and the door resolved (anon.ts `opened`), never a rider on the line.
+  // A named app in the composed reach needs the caller's standing. The
+  // anonymous door resolves the app from the call itself (anon.ts `opened`).
   if (!ctx.person) {
     throw refuse(
       'access',
@@ -386,12 +386,26 @@ export let named = async (
     )
   }
   let [one, two] = said.split('/')
-  if (!two && !write) {
-    let found = (await inReach(ctx)).filter((r) => r.app.slug == one)
-    if (found.length == 1) return found[0]
+  if (!two) {
+    let found = (reach ?? await inReach(ctx)).filter((r) =>
+      r.app.slug == one || r.app.eid == one
+    )
+    if (found.length == 1 && !write) return found[0]
+    if (found.some((r) => r.who.guest)) {
+      if (found.length > 1) {
+        throw refuse(
+          'arguments',
+          `${one} is in ${
+            found.map((r) => r.space.slug).join(' and ')
+          } — say which space`,
+        )
+      }
+      let [{ space, app }] = found
+      return inAppRows(ctx, { space: space.slug, app: app.slug }, write)
+    }
   }
   let args = two ? { space: one, app: two } : { app: one }
-  return inApp(ctx, args, write, true)
+  return inAppRows(ctx, args, write)
 }
 
 // The identity operand list, wherever it appears on a line: `.entity.eid=a,b` — which
@@ -667,7 +681,7 @@ let aliased = (
 // wrote — but a write across the hop says it the way the stores already
 // listen for it, as the vouch on the request (session.ts `titling`), and a
 // store handed a component it never planted refuses the batch.
-let aimed = async (ctx: Ctx, batch: Bundle[]) => {
+let aimed = async (ctx: Ctx, reach: Reach[], batch: Bundle[]) => {
   let slugs = new Set<string>()
   let space: string | undefined
   let said = batch.map((e) => {
@@ -688,7 +702,7 @@ let aimed = async (ctx: Ctx, batch: Bundle[]) => {
   return {
     batch: said,
     space,
-    where: slug ? await named(ctx, slug, true) : undefined,
+    where: slug ? await named(ctx, slug, true, reach) : undefined,
   }
 }
 
@@ -738,9 +752,14 @@ export let connected = (ctx: Ctx, reach: Reach[], graph: Graph) => ({
       undo: UNDO,
       narrow: NARROW,
     },
+    async (slug) =>
+      reach.find((r) =>
+        r.who.guest && (r.space.slug == slug || r.space.eid == slug)
+      )?.space ??
+        (await inSpace(ctx, { space: slug }, false, true)).space,
     (space) => spoken(ctx, reach.filter((r) => r.space.eid == space)),
     async (app) => {
-      let target = await named(ctx, app)
+      let target = await named(ctx, app, false, reach)
       return app == META_STORE ? platformVocab() : spoken(ctx, [target])
     },
   ),
@@ -795,7 +814,7 @@ export let reachWrite = async (
   headers: Record<string, string> = {},
 ) => {
   let asked = (Array.isArray(bundles) ? bundles : [bundles]) as Bundle[]
-  let { batch, space, where } = await aimed(ctx, asked)
+  let { batch, space, where } = await aimed(ctx, reach, asked)
   let scope = space ? reach.filter((r) => r.space.eid == space) : reach
   // The same `Reach` the fan-out is holding, where it holds one: reach.ts
   // routes by identity — a word's declarers are picked out of this very

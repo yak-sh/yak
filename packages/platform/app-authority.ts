@@ -19,6 +19,17 @@ import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from './instrument.ts'
 import { noticeComponents } from './notices-vocab.ts'
 
+/** The standing a space seat or an app grant gives on this app. */
+export let appStanding = (
+  seat: Level | null | undefined,
+  grant: Level | null | undefined,
+): { role: Level | null; guest?: true } =>
+  seat != null
+    ? { role: seat }
+    : grant != null
+    ? { role: grant, guest: true }
+    : { role: null }
+
 /** What the kernel vouched for one request: who is asking, the level the
  * platform says they hold on this app, what to call them, and whether they
  * stand in the app as a visitor (./visits.ts). */

@@ -380,9 +380,11 @@ export let narrowed = (
   // An administrative holder reaches every app of the space: those of a space
   // they sit in are in their own reach, read with their seats; the rest are
   // asked.
-  let reachHere = async (person: string) => {
+  let reachHere = async (person: string, withGrants: boolean) => {
     if (!over) {
-      return (await dir.reachable(person)).filter((r) => matches(r.space))
+      return (await dir.reachable(person, withGrants)).filter((r) =>
+        matches(r.space)
+      )
     }
     let [space, theirs] = await Promise.all([
       eid ? dir.at(eid) : dir.space(slug!),
@@ -464,9 +466,9 @@ export let narrowed = (
       ...(await dir.seats(person, role)).filter((s) => matches(s.space)),
       ...(await also(role)).map(seat),
     ],
-    reachable: async (person: string) => {
+    reachable: async (person: string, withGrants = false) => {
       let [here, there] = await Promise.all([
-        reachHere(person),
+        reachHere(person, withGrants),
         reachBeyond(person),
       ])
       return [...here, ...there]

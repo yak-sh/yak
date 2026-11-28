@@ -598,18 +598,10 @@ for (let kind of ['grant', 'member'] as const) {
         equal(first.status, 200)
         ok(firstBody.includes('private worker: '))
         ok(!firstBody.includes('none'))
-        equal(
-          rpcBody.includes('signed-only-secret'),
-          kind == 'member',
-          rpcBody,
-        )
+        ok(rpcBody.includes('signed-only-secret'), rpcBody)
         ok(page.pending)
         equal([page.response.status, pageBody], [200, firstBody])
-        equal(
-          mcpBody.includes('signed-only-secret'),
-          kind == 'member',
-          mcpBody,
-        )
+        ok(mcpBody.includes('signed-only-secret'), mcpBody)
         ok(revokedPage.unavailable, 'fenced private page must await authority')
         ok(revokedMcp.unavailable, 'fenced MCP must await authority')
         ok(!revokedPageBody.includes('private worker:'))

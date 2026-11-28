@@ -2,6 +2,7 @@ import type {
   Answer as TransferAnswer,
   Offer as TransferOffer,
 } from '@yaks/platform/app-transfer'
+import { appStanding } from '@yaks/platform/app-authority'
 import type { ByDay } from '@yaks/ui/chart'
 import {
   type Asked,
@@ -4981,22 +4982,32 @@ export let directoryRows = (rows: {
           m,
         ) => m.member ? [[idOf(m.member.space), m.member.role]] : []),
       ),
-    // Membership, spaces and apps are one question at the connector door.
+    // Membership, app grants, spaces and apps are one question at the connector door.
     // Reverse associations let the directory answer it without waiting for
     // ids learned from an earlier read.
     reachable: async (
       person: string,
-    ): Promise<{ space: Space; app: App; role: Role }[]> => {
+      withGrants = false,
+    ): Promise<{ space: Space; app: App; role: Role; guest?: true }[]> => {
       if (!person) return []
       let mine = line`.members_space.member.person=${person}`
+      let granted = line`.grants_app.grant.person=${person}`
+      let spacesIn = withGrants
+        ? line`(${sub(mine)})|(.apps${sub(granted)})`
+        : mine
+      let appsOfSeats = line`.app.space${sub(mine)}`
+      let appsIn = withGrants
+        ? line`(${sub(appsOfSeats)})|(${sub(granted)})`
+        : appsOfSeats
       let since = wrote(META_STORE)
       // Each row with the parts `spaceOf` and `appOf` read, and no others:
       // an app's whole row is much more than the reach says of it.
-      let rows = await query(
-        line`(.member.person=${person})|(.space&${sub(mine)}&${
-          sub(SPACE_ABOUT)
-        })|(.app.space${sub(mine)}&${sub(ABOUT)})`,
-      )
+      let rows = await query(chain([
+        line`(.member.person=${person})`,
+        withGrants ? line`|(.grant.person=${person})` : NONE,
+        line`|(.space&(${sub(spacesIn)})&${sub(SPACE_ABOUT)})`,
+        line`|(.app&(${sub(appsIn)})&${sub(ABOUT)})`,
+      ]))
       let spaces = new Map(
         rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),
       )
@@ -5006,16 +5017,22 @@ export let directoryRows = (rows: {
         ) => [idOf(r.member!.space), r.member!.role as Role]),
       )
       let apps = rows.filter((r) => r.app).map(appOf)
+      let grants = new Map(
+        rows.flatMap((r) =>
+          r.grant ? [[idOf(r.grant.app), r.grant.access] as const] : []
+        ),
+      )
       // Every app of each space they sit in, the platform's and an empty one
       // too, is what this request's `apps` of those spaces asks.
-      keep(spaces.keys(), apps, since)
+      keep(roles.keys(), apps, since)
       return [...spaces.values()].flatMap((space) => {
-        let eid = space.eid, role = roles.get(eid)
-        return role && space.slug != META.space && !space.trashed
-          ? apps.filter((app) => app.space == eid && !app.trashed).map((
-            app,
-          ) => ({ space, app, role }))
-          : []
+        if (space.slug == META.space || space.trashed) return []
+        let seat = roles.get(space.eid)
+        return apps.filter((app) => app.space == space.eid && !app.trashed)
+          .flatMap((app) => {
+            let { role, guest } = appStanding(seat, grants.get(app.eid))
+            return role ? [{ space, app, role, ...guest ? { guest } : {} }] : []
+          })
       })
     },
     // Every app this person is a guest of, by a grant rather than a seat

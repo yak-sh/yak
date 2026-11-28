@@ -87,11 +87,8 @@ export let reachable = (ctx: Pick<Ctx, 'dir' | 'person'>) =>
 
 // Every store the caller reaches: every app in every space they belong to,
 // since an entity spans apps and only the whole set can compose it (T-32698).
-// What "reach" means is membership plus the app's own access: the door
-// remembers nothing about which apps a session has opened (see above), so a
-// public app in a space the caller is not in is on the web and not here. It is
-// read in a fixed number of directory round trips however many spaces and
-// apps there are (`reachable`, T-35479).
+// Graph reach comes from space seats and app grants, filtered by the app's
+// access. The directory reads it in one snapshot however many apps it holds.
 //
 // And the trash is out of reach, whichever row wears the word (erase.ts,
 // T-34430, T-34431). This is the same answer `reachable` gives the roster, and
@@ -101,10 +98,13 @@ export let reachable = (ctx: Pick<Ctx, 'dir' | 'person'>) =>
 // Naming one is the way back to it — `app_restore` and `space_restore`, and
 // any tool that names the app explicitly, resolve it by name (`inApp`).
 export let inReach = async (ctx: Ctx): Promise<Reach[]> =>
-  (await reachable(ctx)).flatMap(({ space, app, role }) => {
-    let who = asCaller(ctx, role)
-    return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
-  })
+  (await ctx.dir.reachable(ctx.person, true)).flatMap(
+    ({ space, app, role, guest }) => {
+      let who = asCaller(ctx, role)
+      if (guest) who.guest = true
+      return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
+    },
+  )
 
 let whoIn = async (ctx: Ctx, space: Space): Promise<Who> =>
   asCaller(ctx, await ctx.dir.role(space, ctx.person))

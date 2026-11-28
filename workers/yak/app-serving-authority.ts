@@ -3,11 +3,16 @@
 import { line, sub } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { type Mode, mode } from '@yaks/member'
+import { type Level, type Mode, mode } from '@yaks/member'
 import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
-import { VISIT, type Vouch, vouchOf } from '@yaks/platform/app-authority'
+import {
+  appStanding,
+  VISIT,
+  type Vouch,
+  vouchOf,
+} from '@yaks/platform/app-authority'
 import { appAbout, type Row } from './directory.ts'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
 
@@ -185,7 +190,11 @@ export let servingAuthority = (host: Host) => {
       : null
     // The kernel authenticated the app as itself. Its standing follows
     // the app's live row, since it has no seat in its own roster.
-    let role = itself ? 'editor' : member?.role ?? grant?.access ?? visitor
+    let standing = appStanding(
+      member?.role as Level | undefined,
+      grant?.access as Level | undefined,
+    )
+    let role = itself ? 'editor' : standing.role ?? visitor
     req.headers.set('x-yak-app', app!)
     if (expired && space) req.headers.set('x-yak-space', space)
     req.headers.set('x-yak-access', mode(definition.access))

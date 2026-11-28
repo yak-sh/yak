@@ -13,7 +13,8 @@
 // Nothing here decides anything a caller could not decide for themselves; it
 // is the vocabulary a row is written in.
 import type { Security } from '@yaks/mcp'
-import { type Level, writes } from '@yaks/member'
+import { edits, type Level, mode, writes } from '@yaks/member'
+import { appStanding } from '@yaks/platform/app-authority'
 import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
@@ -645,6 +646,7 @@ let callerIn = async (
   seat?: Role | null,
   administrative?: boolean,
   app?: App | null,
+  appGrant?: () => Promise<Role | null | undefined>,
 ) => {
   if (
     ctx.who?.spaceEid
@@ -665,6 +667,9 @@ let callerIn = async (
       : seat ?? null,
   )
   if (administrative ?? (over && await admin(ctx))) who.administrative = true
+  if (!who.role && appGrant) {
+    Object.assign(who, appStanding(who.role, await appGrant()))
+  }
   if (app && ctx.buildApp && !writes(who.role)) {
     let grant = await ctx.dir.grant(app, ctx.person)
     if (grant?.build && grant.access == 'editor') {
@@ -674,7 +679,10 @@ let callerIn = async (
   }
   if (write == 'owner') owner({ space, who })
   if (!who.role) throw await notMember(ctx, space)
-  if (write && !writes(who.role)) throw below(space, 'editor')
+  if (
+    write &&
+    !(app && appGrant ? edits(mode(app.access), who.role) : writes(who.role))
+  ) throw below(space, 'editor')
   if (ctx.need && ctx.need != 'self' && !allows(who.role, ctx.need)) {
     throw below(space, ctx.need)
   }
@@ -868,6 +876,10 @@ export let seatIn = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
 export let inApp = (ctx: Ctx, args: Args, write = false, over = false) =>
   reached(ctx, args, write, over, false)
 
+/** The app's data is open to its guests too. */
+export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
+  reached(ctx, args, write, true, false, true)
+
 /** Read a retained app's store without restoring it. The caller still needs
  * a seat; the diagnostic tools additionally require ownership. */
 export let retainedApp = (ctx: Ctx, args: Args) =>
@@ -885,6 +897,7 @@ let reached = async (
   write: boolean,
   over: boolean,
   trash: boolean,
+  rows = false,
 ) => {
   let selectedSpace: Space | undefined
   let selectedApp: App | undefined
@@ -912,6 +925,7 @@ let reached = async (
             return null
           })
       if (app) selectedApp = app
+      let target = app?.space == space.eid ? app : null
       // A stranger learns no target existence from a failed admission.
       let who = await callerIn(
         scope,
@@ -920,7 +934,13 @@ let reached = async (
         over,
         page?.role,
         page?.administrative,
-        app?.space == space.eid ? app : null,
+        target,
+        rows && target
+          ? async () =>
+            page?.grants
+              ? page.grants.get(target.eid)
+              : (await scope.dir.grant(target, scope.person))?.access
+          : undefined,
       )
       if (refused) throw refused
       if (!app || app.space != space.eid) {
