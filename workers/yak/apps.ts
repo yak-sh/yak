@@ -118,6 +118,7 @@ import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { Pending } from '@yaks/api/log'
 import { belowFloor, blobDoor } from './uploads.ts'
+import { uploadRefusal } from '@yaks/platform/uploads'
 import {
   batched,
   lined,
@@ -2550,6 +2551,8 @@ export let storeApi = async (
       if (denied) return denied
     } else if (writes) {
       if (!mayPost) return refused()
+      let owner = uploadRefusal(req, who.person)
+      if (owner) return owner
       let below = await unfloored()
       if (below) return below
     } else if (!mayRead) return refused('not_a_reader')

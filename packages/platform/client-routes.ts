@@ -14,6 +14,7 @@
 import type { Handler, Route } from '@yaks/api/routed'
 import { bundle, kept } from '@yaks/cli/page'
 import { BINARY } from '@yaks/vocab/wire'
+import { UPLOAD_CLIENT } from './upload-client-path.ts'
 import { batched, lineOf, receipt } from './page-wire.ts'
 
 /** Where a page finds its client: beside its store's doors, which a host
@@ -36,50 +37,61 @@ export let routes = (host: {
   // `req` asked again of the store's door at `path`, as `init` says.
   let onto = (req: Request, path: string, init: RequestInit = req) =>
     Promise.resolve(host.handler!(new Request(new URL(path, req.url), init)))
-  return [{
+  let script = (
+    path: string,
+    specifier: string,
+    early?: typeof host.early,
+  ): Route => ({
     method: 'GET',
-    path: CLIENT,
+    path,
     handle: kept(
-      CLIENT,
+      path,
       'text/javascript; charset=utf-8',
-      (signal) => bundle(new URL('./client.js', import.meta.url), signal),
-      { early: host.early, closing: host.stopping },
+      (signal) => bundle(new URL(import.meta.resolve(specifier)), signal),
+      { early, closing: host.stopping },
     ),
-  }, {
-    method: 'GET',
-    path: '/api/query',
-    handle: (req) => {
-      let url = new URL(req.url)
-      let to = new URLSearchParams()
-      let line = lineOf(url)
-      if (line != null) to.set('q', line)
-      if (url.searchParams.get('live') == '1') to.set('live', '1')
-      return onto(req, `/query?${to}`)
+  })
+  return [
+    script(CLIENT, './client.js', host.early),
+    script('/api/' + UPLOAD_CLIENT, '@yaks/client/uploads'),
+    {
+      method: 'GET',
+      path: '/api/query',
+      handle: (req) => {
+        let url = new URL(req.url)
+        let to = new URLSearchParams()
+        let line = lineOf(url)
+        if (line != null) to.set('q', line)
+        if (url.searchParams.get('live') == '1') to.set('live', '1')
+        return onto(req, `/query?${to}`)
+      },
     },
-  }, {
-    method: 'POST',
-    path: '/api/apply',
-    handle: async (req) => {
-      let to = `/apply${new URL(req.url).search}`
-      if (storeWire(req)) return onto(req, to)
-      let sent: unknown = JSON.parse(await req.text())
-      let headers = new Headers(req.headers)
-      headers.set('content-type', 'application/json')
-      let answer = await onto(req, to, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(batched(sent)),
-      })
-      if (answer.status != 200) return answer
-      return Response.json(receipt(sent, await answer.json()))
+    {
+      method: 'POST',
+      path: '/api/apply',
+      handle: async (req) => {
+        let to = `/apply${new URL(req.url).search}`
+        if (storeWire(req)) return onto(req, to)
+        let sent: unknown = JSON.parse(await req.text())
+        let headers = new Headers(req.headers)
+        headers.set('content-type', 'application/json')
+        let answer = await onto(req, to, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(batched(sent)),
+        })
+        if (answer.status != 200) return answer
+        return Response.json(receipt(sent, await answer.json()))
+      },
     },
-  }, {
-    method: 'GET',
-    path: '/api/vocab.json',
-    handle: async (req) => {
-      let answer = await onto(req, '/vocab')
-      if (answer.status != 200) return answer
-      return Response.json((await answer.json()).docs)
+    {
+      method: 'GET',
+      path: '/api/vocab.json',
+      handle: async (req) => {
+        let answer = await onto(req, '/vocab')
+        if (answer.status != 200) return answer
+        return Response.json((await answer.json()).docs)
+      },
     },
-  }]
+  ]
 }

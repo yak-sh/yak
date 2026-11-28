@@ -1296,6 +1296,9 @@ importers:
       '@yaks/alias':
         specifier: 0.2.24
         version: link:../alias
+      '@yaks/blob':
+        specifier: 0.2.30
+        version: link:../blob
       '@yaks/fp':
         specifier: 0.2.23
         version: link:../fp

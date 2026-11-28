@@ -1,0 +1,230 @@
+import { createElement as h, type JSX } from 'react'
+import { surface } from '@yaks/react/draw'
+import { Button, Drop } from '@yaks/ui/parts'
+import {
+  type UploadBundle,
+  uploadedBytes,
+  type UploadInput,
+  type UploadQueue,
+} from '@yaks/client/uploads'
+import { dropped } from './upload-files.ts'
+
+/** File chooser options for a kit drop zone. */
+export type UploadZone = {
+  /** MIME types or extensions accepted by the file picker. The app's blob
+   * settings control which uploads the server takes. */
+  accept?: string
+  label?: string
+}
+
+let display = (row: UploadBundle, online: boolean): string => {
+  if (row.upload_result) return 'Uploaded'
+  if (row.upload_failed) return 'Failed'
+  if (!online) return 'Offline'
+  if (row.upload_waiting) return 'Retrying'
+  if (row.upload_sending) return 'Uploading'
+  return 'Queued'
+}
+
+let item = (
+  row: UploadBundle,
+  online: boolean,
+  retry: (eid: string) => void,
+) => {
+  let { upload, upload_failed: failure } = row
+  return h(
+    Drop.Item,
+    { key: row.entity.eid, mod: failure && 'failed' },
+    h(Drop.Name, { title: upload.path }, upload.path),
+    h(Drop.Size, {}, display(row, online)),
+    !row.upload_result && !failure && h(Drop.Progress, {
+      'aria-label': `Upload progress for ${upload.path}`,
+      value: uploadedBytes(row),
+      max: upload.bytes || 1,
+    }),
+    failure && h(Button, {
+      type: 'button',
+      'aria-label': `Retry ${upload.path}`,
+      onClick: () => retry(row.entity.eid),
+    }, 'Retry'),
+    failure && h(Drop.Note, {}, failure.reason),
+  )
+}
+
+let progress = (rows: UploadBundle[]): JSX.Element | null => {
+  if (!rows.length) return null
+  let done = rows.filter((row) => row.upload_result).length
+  let max = rows.reduce((sum, row) => sum + row.upload.bytes, 0)
+  return h(
+    'div',
+    {},
+    h(Drop.Said, { role: 'status' }, `${done} of ${rows.length} uploaded`),
+    h(Drop.Progress, {
+      'aria-label': 'Total upload progress',
+      max: max || rows.length,
+      value: max
+        ? rows.reduce((sum, row) => sum + uploadedBytes(row), 0)
+        : done,
+    }),
+  )
+}
+
+let isFiles = (event: DragEvent) =>
+  Array.from(event.dataTransfer?.types ?? []).includes('Files')
+
+/** Mount a drop zone, file and folder pickers, and the queue's live progress.
+ * Unmounting the zone leaves the page's queue running. */
+export let bindUploads = (
+  root: HTMLElement,
+  queue: UploadQueue,
+  { accept, label = 'File uploads' }: UploadZone = {},
+): () => void => {
+  let watch = queue.watch()
+  let face = surface(root)
+  let closed = false
+  let ready = false
+  let saving = false
+  let over = false
+  let problem = ''
+  let pending: UploadInput[] = []
+
+  let failed = (error: unknown) => {
+    problem = error instanceof Error ? error.message : String(error)
+    draw()
+  }
+  let save = async (files: Promise<UploadInput[]> | UploadInput[]) => {
+    if (!ready || saving) return
+    saving = true
+    problem = ''
+    draw()
+    try {
+      pending = await files
+      await queue.add(pending)
+      pending = []
+    } catch (error) {
+      failed(error)
+    } finally {
+      saving = false
+      draw()
+    }
+  }
+  let picked = (event: Event) => {
+    let input = event.currentTarget as HTMLInputElement
+    let files = Array.from(input.files ?? [])
+    input.value = ''
+    if (files.length && !pending.length) void save(files)
+  }
+  let open = () => {
+    problem = ''
+    void queue.ready.then(() => {
+      ready = true
+      draw()
+    }, failed)
+  }
+
+  let draw = () => {
+    if (closed) return
+    let rows = watch.value
+    let disabled = !ready || saving || !!pending.length
+    face.draw(h(
+      Drop,
+      { 'aria-label': label },
+      h(
+        Drop.Zone,
+        {
+          mod: over && 'over',
+          onDragOver: (event: DragEvent) => {
+            if (!isFiles(event)) return
+            event.preventDefault()
+            if (disabled || over) return
+            over = true
+            draw()
+          },
+          onDragLeave: (event: DragEvent) => {
+            if (
+              !over ||
+              (event.currentTarget as HTMLElement).contains(
+                event.relatedTarget as Node | null,
+              )
+            ) return
+            over = false
+            draw()
+          },
+          onDrop: (event: DragEvent) => {
+            if (!event.dataTransfer || !isFiles(event)) return
+            event.preventDefault()
+            over = false
+            draw()
+            if (!disabled) void save(dropped(event.dataTransfer))
+          },
+        },
+        h(Drop.File, {
+          type: 'file',
+          multiple: true,
+          accept,
+          disabled,
+          onChange: picked,
+        }),
+        h(
+          Drop.Say,
+          {},
+          h(Drop.Choose, {}, 'Choose files'),
+          ' or drop files or folders here',
+        ),
+      ),
+      h(
+        'div',
+        {},
+        h(
+          Drop.Zone,
+          { mod: 'folder' },
+          h(Drop.File, {
+            type: 'file',
+            multiple: true,
+            webkitdirectory: '',
+            accept,
+            disabled,
+            onChange: picked,
+          }),
+          h(Drop.Choose, {}, 'Choose folder'),
+        ),
+      ),
+      (problem || saving || !ready || !queue.online) &&
+        h(
+          Drop.Said,
+          { role: 'status' },
+          problem ||
+            (saving
+              ? 'Saving files…'
+              : !queue.online
+              ? 'Offline. Uploads resume when you reconnect.'
+              : 'Opening uploads…'),
+        ),
+      problem && (pending.length || !ready)
+        ? h(Button, {
+          type: 'button',
+          disabled: saving,
+          onClick: () => ready ? void save(pending) : open(),
+        }, 'Retry')
+        : null,
+      progress(rows),
+      h(
+        Drop.Chosen,
+        { 'aria-label': 'Files' },
+        rows.map((row) =>
+          item(row, queue.online, (eid) => void queue.retry(eid).catch(failed))
+        ),
+      ),
+    ))
+  }
+
+  let off = watch.subscribe(draw)
+  draw()
+  open()
+  return () => {
+    closed = true
+    off()
+    watch.close()
+    face.close()
+  }
+}

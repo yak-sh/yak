@@ -61,6 +61,23 @@ dinners.close()
 box.close()
 ```
 
+## Resumable uploads
+
+`@yaks/client/uploads` adds a file queue to the page graph with
+`uploads({ scope, ask }, page)`. Scope it to the app and the signed-in person.
+The `ask` function makes requests relative to the app's API and returns decoded
+JSON. The blob door creates the attachment and confirms its address. On
+yaks.app, the bound client at `./api/client.js` supplies `uploads()` with the
+app's scope and transport already set.
+
+Call `queue.add(files)` to keep selected files in IndexedDB. It resolves after
+the file and its row are saved together. Call `queue.watch()` to observe
+`upload{path, name, bytes, mime, status}`, `upload_parts{size, sent}`, and
+`upload_result{blob, attachment, url, mime, bytes, w, h}`. Transient failures
+retry, and confirmed uploads release their local bytes. Call `queue.close()`
+when closing the page client. The next queue for the same scope opens with the
+saved progress.
+
 ## Exports
 
 All exports come from `@yaks/client`:

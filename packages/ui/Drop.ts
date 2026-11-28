@@ -6,7 +6,7 @@
  * `Chosen`, an `Item` a file: its `Picture` where it is one,
  * its `Name`, its `Size` and a button that takes it back; `Item-unread` is
  * one of a kind that is not read, with a `Note` that says so. `Said` is what
- * was left out, past the input's ceilings. `Zone-over` is a zone with files
+ * was left out, past the input's ceilings. `Progress` shows bytes sent. `Zone-over` is a zone with files
  * held over it.
  *
  * `Drop-gather` is a part that takes a drop or a paste anywhere on it (a chat
@@ -39,6 +39,7 @@ export let Drop:
     | 'Name'
     | 'Size'
     | 'Note'
+    | 'Progress'
     | 'Said',
     Part
   > = block('div', 'Drop', {
@@ -53,6 +54,7 @@ export let Drop:
     Name: 'span',
     Size: 'span',
     Note: 'span',
+    Progress: 'progress',
     Said: 'p',
   })
 

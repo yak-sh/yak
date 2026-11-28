@@ -56,6 +56,7 @@
  *
  * @module
  */
+import { UPLOAD_CLIENT } from './upload-client-path.ts'
 import { matches } from '@yaks/blob/serve'
 import { addressed } from '@yaks/blob'
 import { sha256 } from '@yaks/graph/sha256'
@@ -416,6 +417,7 @@ export let scope = (host: string, mount: string | null, at: string): string =>
  * for every app. */
 export let CLIENT: string[] = [
   '/client.js',
+  '/' + UPLOAD_CLIENT,
   '/storage.js',
   '/_draft.js',
   '/_outbox.js',

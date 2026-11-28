@@ -1,6 +1,6 @@
 ---
 name: files
-description: "Files and Uploads (yaks.app). Build and check a private draft with app_preview before app_deploy: screenshots at phone and desktop widths, page console and errors, isolated test data and a private preview URL, without a local computer. app_deploy's reload levels and the yak-release event, including a custom notice that keeps unsaved input; app_files — what a write returns, the patch and fetch ops, the version history every write keeps and the restore op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then upload() for a file from an <input> or a drop: the ./api/blob URL the bytes are served from, the attachment and image rows it writes, large files uploaded in parts and resumed, who may upload, deleting an upload and its bytes, the vocab.json size and type limits, downscaling images before upload, a photo gallery without duplicate rows, and publish() for a public file served to anyone at a path of the app's URL, before the app's worker and regardless of its access."
+description: "Files and Uploads (yaks.app). Build and check a private draft with app_preview before app_deploy: screenshots at phone and desktop widths, page console and errors, isolated test data and a private preview URL, without a local computer. app_deploy's reload levels and the yak-release event, including a custom notice that keeps unsaved input; app_files — what a write returns, the patch and fetch ops, the version history every write keeps and the restore op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then A resumable file queue for a folder, drop, or picker. upload() for one file: the ./api/blob URL the bytes are served from, the attachment and image rows it writes, large files uploaded in parts and resumed, who may upload, deleting an upload and its bytes, the vocab.json size and type limits, downscaling images before upload, a photo gallery without duplicate rows, and publish() for a public file served to anyone at a path of the app's URL, before the app's worker and regardless of its access."
 ---
 
 # Files and Uploads
@@ -604,9 +604,47 @@ written, as a browser would decode it, and one that does not decode is refused.
 A PNG's bytes cannot be written out by hand, so an icon an assistant makes is an
 SVG.
 
+## Uploading files from a page
+
+Use the client’s upload queue for files a person adds to an app. The kit drop
+zone accepts a folder, a drop, or a picker selection and shows each file’s
+progress. Add `@yaks/ui` and `@yaks/ux` as platform dependencies and load the
+[kit styles](./kits.md#colours-and-type).
+
+Put `<div id="uploads"></div>` on the page and run this from its TypeScript
+module:
+
+```ts ignore
+import { bindUploads } from '@yaks/ux/upload'
+import { kits, themes } from '@yaks/ui/ui'
+import { wear } from '@yaks/ui/wear'
+
+let { uploads } = await import(new URL('api/client.js', document.baseURI).href)
+await wear({ kits, theme: themes.linen })
+bindUploads(document.querySelector<HTMLElement>('#uploads')!, await uploads())
+```
+
+Call `uploads()` when the page opens so that it resumes work from an earlier
+visit. The queue keeps files in IndexedDB in this browser, scoped to the app and
+account. Once a file is queued, it can finish after a refresh, a closed tab, or
+an interruption in the connection. Reopen the app to resume a closed tab’s
+uploads. Large files continue with the parts the server still needs. Keep the
+page open until it has saved the selected files to the queue.
+
+An app with its own picker can call `let queue = await uploads()` and then
+`await queue.add(input.files)`. `queue.watch()` returns the current queue rows
+and a subscription for changes. Each `upload{path, name, bytes, mime, status}`
+records the file; `upload_parts{size, sent}` shows accepted parts, and
+`upload_result{blob, attachment, url, mime, bytes, w, h}` holds the completed
+upload. These rows live in the page's graph. The blob door writes
+`attachment{blob, mime, name}` in the app's store, so other pages and workflows
+can read it with an ordinary store query. A photo app can watch `.attachment&*`
+to display new photos or use an attachment as workflow input.
+
 ## Uploading a file with `upload`
 
-`upload` is exported by the client library served to every app:
+For a file the app generates and sends immediately, the client also exports
+`upload`:
 
     import { upload } from './api/client.js'
     let file = await upload(input.files[0])
@@ -860,19 +898,18 @@ never received, is `404 no_such_file`.
 
 ## Large files: uploading in parts and resuming
 
-`upload` sends a file of 32 MiB or more in parts, four at a time, and an
-interrupted upload resumes instead of starting over. A part that fails because
-the connection dropped or the phone went to sleep is sent again once the browser
-is back online. If the tab closed, uploading the same file again, from any tab
-or device, sends only the parts that had not arrived. The page code does not
-change: it calls the same `upload(file)` and gets the same result.
+The queue and `upload(file)` send files of 32 MiB or more in parts. The queue
+sends up to three files at once. It retries temporary failures and resumes
+pending files when the app reopens. A direct `upload(file)` sends up to four
+parts at once. Passing the same file to that helper again after an interruption
+sends only the parts still missing.
 
 An upload in parts is identified by the file's SHA-256 before it begins, so the
 page reads the whole file once first to compute it. `digest(file)` from the
 client library computes that hash, which is the eid the upload will return.
 
-An upload nobody finishes is discarded after seven days, and its parts never
-count toward the space's photos and files.
+The server discards unfinished parts after seven days. A queue that resumes
+after that starts sending the file again from its copy in this browser.
 
 The endpoints, for writing your own client:
 

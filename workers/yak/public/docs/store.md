@@ -84,7 +84,8 @@ at `../api/client.js`.
 exports include the same store methods.
 
 - the functions `watch`, `subscribe`, `apply`, `readOnce`, `search`, `upload`,
-  `me` and `operatorSend`, and the `outbox` object, each documented below.
+  `uploads`, `me` and `operatorSend`, and the `outbox` object, each documented
+  below.
 - `drafts`, which keeps a person's typed input in the store
   ([Realtime Sync and Persistence](./storage.md)).
 - `publish`, `unpublish` and `publicFiles`, which put a file on the public web
@@ -266,6 +267,14 @@ Calls back with the current stored and relayed rows as they change. The first
 stored rows can arrive over HTTP while the WebSocket opens. `subscribe` returns
 the function that ends the subscription. Its `ready` property is a promise of
 the first rows. It is described in full in its own section below.
+
+### uploads()
+
+Loads the app's upload queue. Call `let queue = await uploads()`, then
+`queue.add(files)` to save selected files locally and `watch()` to observe their
+progress. Queued files resume when the app reopens or reconnects. Use the
+[kit drop zone](./files.md#uploading-files-from-a-page) for a file or folder
+picker and progress list.
 
 ### upload(file, {name}?)
 

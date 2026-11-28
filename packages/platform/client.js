@@ -1,17 +1,18 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
+import { uploading } from '@yaks/blob/browser'
 import { remote } from '@yaks/client/remote'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { paced } from '@yaks/vocab'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
-import { system } from '@yaks/fp'
+import { sleep, system } from '@yaks/fp'
 import { carried } from './installs.ts'
 import { friendsOver } from './friends-at.ts'
 import { named } from './listing.ts'
 import { lineOf } from './page-query.ts'
-import { uploading } from './client-upload.js'
+import { UPLOAD_CLIENT, UPLOAD_OWNER } from './upload-client-path.ts'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
-export { digest } from './client-upload.js'
+export { digest } from '@yaks/blob/browser'
 export { qr } from './qr.ts'
 
 // A refusal, as one Error. The kernel and the store both answer a sentence —
@@ -245,6 +246,7 @@ let retrying =
  *   connect?: (url: URL) => import('@yaks/sync').Socket,
  *   fetch?: (input: URL, init?: RequestInit) => Promise<Response>,
  *   events?: EventTarget,
+ *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads'>>,
  * }} [options]
  */
 export let store = (base, {
@@ -252,6 +254,7 @@ export let store = (base, {
   connect = (url) => new WebSocket(url),
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
+  loadUploads = (url) => import(url.href),
 } = {}) => {
   base = based(base)
   let once = door(base, fetch)
@@ -423,8 +426,11 @@ export let store = (base, {
     if (String(e.detail).startsWith(app)) client.reopen()
   }
   events.addEventListener?.('yak-moved', moved)
+  let closed = false
   let close = () => {
+    closed = true
     events.removeEventListener?.('yak-moved', moved)
+    void queue?.then((opened) => opened.close(), () => {})
     client.close()
   }
   // Published pages use the app's JSON envelope and named-reference rows.
@@ -433,6 +439,39 @@ export let store = (base, {
   /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */
   let subscribe = client.subscribe
   let upload = uploading(ask, again)
+
+  /** @type {Promise<import('@yaks/client/uploads').UploadQueue> | undefined} */
+  let queue
+  let uploads = () =>
+    queue ??= loadUploads(new URL(UPLOAD_CLIENT, base)).then(({ uploads }) => {
+      if (closed) throw new Error('client is closed')
+      let owner = ''
+      return uploads({
+        scope: async (signal) => {
+          for (let n = 0;; n++) {
+            signal.throwIfAborted()
+            try {
+              let who = await ask('who', { signal })
+              owner = who.person ?? 'anonymous'
+              return JSON.stringify([base.href, owner])
+            } catch (error) {
+              if (!busy(error)) throw error
+              await sleep(Math.min(15_000, 1000 * 2 ** n), signal, clock)
+            }
+          }
+        },
+        ask: (path, init) => {
+          let headers = new Headers(init.headers)
+          headers.set(UPLOAD_OWNER, owner)
+          return ask(path, { ...init, headers })
+        },
+        clock,
+        events,
+      })
+    }).catch((error) => {
+      queue = undefined
+      throw error
+    })
 
   return {
     apply,
@@ -448,6 +487,7 @@ export let store = (base, {
     search,
     subscribe,
     upload,
+    uploads,
     publish,
     unpublish,
     publicFiles,
@@ -479,6 +519,7 @@ export let {
   subscribe,
   unpublish,
   upload,
+  uploads,
   watch,
   words,
 } = app

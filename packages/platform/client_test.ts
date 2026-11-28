@@ -320,3 +320,53 @@ test('morph draws rows in place: a playing video and an opened fold stay', () =>
     ['Finished', true, true],
   )
 })
+
+test('the store loads its uploads on demand and binds them to the app and owner', async () => {
+  let opened: string[] = []
+  let requests: Request[] = []
+  let calls = Promise.withResolvers<void>()
+  let app = store('https://photo.test/holiday/api/', {
+    fetch: (url, init) => {
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(Response.json({ person: 'photographer' }))
+      }
+      requests.push(new Request(url, init))
+      return Promise.resolve(Response.json({}))
+    },
+    loadUploads: (url) => {
+      opened.push(url.href)
+      return Promise.resolve({
+        uploads: (options) => {
+          void (async () => {
+            let scope = typeof options.scope == 'function'
+              ? await options.scope(new AbortController().signal)
+              : options.scope
+            equal(JSON.parse(scope), [
+              'https://photo.test/holiday/api/',
+              'photographer',
+            ])
+            await options.ask('blob', {
+              method: 'POST',
+              body: new Blob(['photo']),
+            })
+          })().then(calls.resolve, calls.reject)
+          return {
+            close: () => {},
+          } as import('@yaks/client/uploads').UploadQueue
+        },
+      })
+    },
+  })
+  try {
+    equal(opened, [])
+    let [first, second] = await Promise.all([app.uploads(), app.uploads()])
+    equal(first === second, true)
+    await calls.promise
+    equal(opened, ['https://photo.test/holiday/api/_uploads.js'])
+    equal(requests.length, 1)
+    equal(requests[0].url, 'https://photo.test/holiday/api/blob')
+    equal(requests[0].headers.get('x-yak-upload-owner'), 'photographer')
+  } finally {
+    app.close()
+  }
+})

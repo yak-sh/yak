@@ -3809,6 +3809,7 @@
             "npm:@preact/signals-core@1.14.5",
             "npm:@yaks/alias@0.2.24",
             "npm:@yaks/benchmark@0.2.30",
+            "npm:@yaks/blob@0.2.30",
             "npm:@yaks/fp@0.2.23",
             "npm:@yaks/graph@0.2.33",
             "npm:@yaks/id@0.2.23",

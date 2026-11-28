@@ -15,6 +15,7 @@ import { stringify } from '@yaks/vocab/wire'
 // fails at that first call rather than at import time.
 
 import { answerCache } from './answers.ts'
+import { ask, done } from './idb-requests.ts'
 import type { Eid } from '@yaks/graph'
 import type { Saved, Vault } from './vault.ts'
 import { recover, removed, type Trashed } from './vault-trash.ts'
@@ -29,19 +30,6 @@ export type IdbOpts = {
    * passes a stand-in, a worker passes its own */
   indexedDB?: IDBFactory
 }
-
-let ask = <T>(req: IDBRequest<T>): Promise<T> =>
-  new Promise((ok, no) => {
-    req.onsuccess = () => ok(req.result)
-    req.onerror = () => no(req.error)
-  })
-
-let done = (tx: IDBTransaction): Promise<void> =>
-  new Promise((ok, no) => {
-    tx.oncomplete = () => ok()
-    tx.onerror = () => no(tx.error)
-    tx.onabort = () => no(tx.error)
-  })
 
 /**
  * A {@link Vault} over IndexedDB: where {@link client} stores this browser's

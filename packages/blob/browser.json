@@ -6,5 +6,8 @@
       "es2023"
     ],
     "strict": true
-  }
+  },
+  "entries": [
+    "./browser"
+  ]
 }

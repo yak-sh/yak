@@ -9,9 +9,25 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import type { Naming } from '@yaks/blob/upload'
+import { json } from './refused.ts'
+import { UPLOAD_OWNER } from './upload-client-path.ts'
 
 /** Where an app's file door answers, beside its pages. */
 export let UPLOADS = '/api/blob/'
+
+// An open tab can outlast its sign-in. Check ownership on the request that
+// carries bytes, so switching accounts during a queue never sends their files.
+export let uploadRefusal = (
+  request: Request,
+  person: string | null,
+): Response | null => {
+  let owner = request.headers.get(UPLOAD_OWNER)
+  return owner == null || owner == (person ?? 'anonymous') ? null : json(
+    403,
+    'upload_owner_changed',
+    'Sign back in as the person who queued this file to finish uploading it.',
+  )
+}
 
 let comp = (rows: Bundle[], eid: string, name: string) =>
   rows.find((r) => r.entity.eid == eid)?.[name] as Comp | undefined

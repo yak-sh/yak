@@ -9,7 +9,7 @@ guide:
     (Card, Form, Button, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
     and charts) and @yaks/ux's behaviour (Fields for labelled controls, Submit
     for a form whose typing is kept as a draft until it is saved and which says
-    when a save failed). Naming them as platform dependencies in package.json,
+    when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json,
     a TypeScript page module, dressing the page with wear(), giving the parts
     the app's own colours and type in the theme's custom property names, words
     from copy.json, and the visitors' book, a whole working example.
@@ -29,7 +29,9 @@ version):
   areas, choices and checkboxes from a list of specs. `Submit` keeps what the
   person types in a form as a **draft** in the store until the store has saved
   it, so a half-written entry survives a reload, a second tab and another
-  device, and a failed save keeps the entry and says why.
+  device, and a failed save keeps the entry and says why. Use
+  [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with
+  file and folder pickers, a progress list and automatic resume.
 
 Build an app's forms and lists from the kits. An app that writes its own form
 has to write its own fields, labels, buttons, saved and failed states and draft

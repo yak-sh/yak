@@ -49,6 +49,7 @@ let operator = { external, split: 'operator' }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
   { name: '_client.js', bundle: of('@yaks/platform/client'), named: true },
+  { name: '_uploads.js', bundle: of('@yaks/client/uploads') },
   { name: '_draft.js', bundle: of('@yaks/draft/browser') },
   { name: '_outbox.js', bundle: of('@yaks/sync/outbox') },
   { name: '_wire.js', bundle: of('@yaks/vocab/wire') },

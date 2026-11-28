@@ -104,7 +104,8 @@
 .Drop_Note {
   flex-basis: 100%;
 }
-.Drop_Item-unread {
+.Drop_Item-unread,
+.Drop_Item-failed {
   flex-wrap: wrap;
 }
 .Drop-gather {
@@ -118,4 +119,15 @@
 .Drop_Chosen:empty,
 .Drop_Said:empty {
   display: none;
+}
+
+.Drop_Progress {
+  flex: 0 1 6rem;
+  max-width: 100%;
+  accent-color: var(--accent);
+}
+.Drop_Zone-folder {
+  display: inline-grid;
+  min-height: 0;
+  padding: var(--half-gap);
 }

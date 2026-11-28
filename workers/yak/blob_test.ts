@@ -317,6 +317,7 @@ test('the file door: a page uploads bytes and gets an address', async () => {
     let no = await strangers.upload(
       new File([png], 'theirs.png', { type: 'image/png' }),
     ).catch((e: Error & { signIn?: string }) => e)
+    assert(no instanceof Error)
     assertEquals(no.message, 'sign in to change this app')
     assertMatch(no.signIn ?? '', /^https:\/\/yaks\.app\/login\?return=/)
     assertEquals(

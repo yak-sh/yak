@@ -45,6 +45,10 @@ test('the served client: a page saves, lists and watches', async () => {
       headers: { 'if-none-match': served.headers.get('etag') ?? '' },
     })
     assertEquals([again.status, await again.text()], [304, ''])
+    let uploads = await k.at(`${jeff7}.yaks.app`, '/recipes/api/_uploads.js')
+    assertEquals(uploads.status, 200)
+    assertMatch(uploads.headers.get('content-type') ?? '', /javascript/)
+    assertStringIncludes(await uploads.text(), 'export const uploads')
 
     // The page a person would be given, and its script, run here. The import
     // is the guide's own: relative, naming no app, resolved through the base

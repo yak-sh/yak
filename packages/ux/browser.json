@@ -16,6 +16,7 @@
     "./sending",
     "./fit-list",
     "./swipe",
-    "./image-fallback"
+    "./image-fallback",
+    "./upload"
   ]
 }
