@@ -14,7 +14,7 @@ import { cornerAt, edged } from './apps.ts'
 import { isListing, isStatic, listing, LOGIN, STATICS } from './kept-page.ts'
 import {
   cardTag,
-  fingerprinted,
+  fixed,
   hostTag,
   KEEP,
   KEPT,
@@ -104,7 +104,7 @@ let checksum = async (body: string) =>
 // domain takes it out (facets/pages-graph.ts). A domain that isn't serving
 // its place, sends its visitors on or is nobody's is the gateway's: a pass.
 let atDomain = async (asked: Request, env: Env, host: string) => {
-  let asset = fingerprinted(new URL(asked.url).pathname)
+  let asset = fixed(new URL(asked.url).pathname)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     copy: copyOf(env),
     memory: env.STORE,

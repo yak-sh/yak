@@ -154,6 +154,7 @@ let fixture = (
   return {
     ...f,
     env,
+    time,
     rows,
     reads: () => reads,
     fileReads: () => fileReads,
@@ -700,6 +701,58 @@ test('Site fills a fingerprinted asset from a current route copy', async () => {
   await continuations()
   equal(await read.answer().text(), css)
   equal(f.reads(), reads)
+})
+
+test('Site fills the named platform client from a current route copy', async () => {
+  let f = fixture()
+  f.door.publish = (revision, key, body) =>
+    Promise.resolve(f.copy.publish(revision, key, body))
+  let path = '/cookbook/api/client.dba49de433.js'
+  let warm = await f.site(path)
+  equal(warm.status, 200)
+  await warm.body?.cancel()
+  await continuations()
+  let reads = f.reads()
+  f.stall()
+
+  let read = watching(f.site(path))
+  await continuations()
+  let answer = read.answer()
+  equal(answer.status, 200)
+  equal(await answer.text(), 'platform module')
+  equal(f.reads(), reads)
+
+  let fence = await f.door.begin()
+  let fenced = watching(f.site(path))
+  await continuations()
+  ok(fenced.pending())
+  equal(f.reads(), reads + 1)
+  await f.door.finish(fence)
+})
+
+test('Site retries the named platform client route when the cold directory is overloaded', async () => {
+  let f = fixture()
+  let directory = f.env.DIRECTORY!
+  let attempts = 0
+  f.env.DIRECTORY = {
+    fetch: (req) =>
+      ++attempts == 1
+        ? Promise.reject(
+          Object.assign(new Error('Durable Object is overloaded'), {
+            overloaded: true,
+          }),
+        )
+        : directory.fetch(req),
+  }
+  let read = watching(f.site('/cookbook/api/client.dba49de433.js'))
+  await continuations()
+  ok(read.pending())
+  await f.time.advance(10)
+  await continuations()
+  let answer = read.answer()
+  equal(answer.status, 200)
+  equal(await answer.text(), 'platform module')
+  equal(attempts, 2)
 })
 
 let mutationCopy = copyFixture()
