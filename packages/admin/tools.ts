@@ -972,12 +972,16 @@ export let runs = (
         : undefined
       let at = await writing(a)
       let path = String(a.path)
+      let bytes = await fs.readFile(path).catch((error) => {
+        if (fs.isNotFound(error)) throw new Refused(`No local file at ${path}`)
+        throw error
+      })
       let name = word(a, 'name') ?? basename(path)
       let mime = word(a, 'mime') ?? 'application/octet-stream'
       let file = await storeUpload(
         at.bearer,
         where,
-        await fs.readFile(path),
+        bytes,
         mime,
         name,
         customer,

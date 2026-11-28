@@ -776,6 +776,27 @@ test('an interrupted platform operation is cut off, not refused', () => {
   equal(ended('errors', 0), [])
 })
 
+test('an upload of a missing local file is refused before sending', async () => {
+  let { host, kept, ask } = await box()
+  let dir = Deno.makeTempDirSync({ prefix: 'missing-upload-' })
+  let path = `${dir}/missing.png`
+  try {
+    await kept(ADMIN, 'admin-bearer')
+    await answering(() => {
+      throw new Error('A missing file must not be uploaded')
+    }, async () => {
+      await assertRejects(
+        () => ask('admin_upload', { where: 'probe/prints', path }),
+        CallError,
+        `No local file at ${path}`,
+      )
+    })
+  } finally {
+    await host.close()
+    Deno.removeSync(dir, { recursive: true })
+  }
+})
+
 test('private upload binds its customer and never falls through to a public blob', async () => {
   let { host, kept, ask } = await box()
   let dir = Deno.makeTempDirSync({ prefix: 'private-upload-' })
