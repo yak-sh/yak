@@ -226,12 +226,11 @@ Identical queries on one client share a subscription. Kit components use
 
     let recipes = await readOnce('.recipe&?doc')
 
-Sends a GET request to `./api/query?<filter>` and returns an array of rows,
-oldest first, in the order they were written. An aggregate filter returns an
-object instead (`readOnce('.doc&.count')` → `{count: 12}`). The filter goes into
-the URL exactly as you wrote it, so a value containing `&` or `#` needs
-`encodeURIComponent` around it; `#` would otherwise start a URL fragment and cut
-off the rest of the filter.
+Sends the filter to `./api/query`. Separate clauses with spaces or `&` and quote
+literal values containing spaces or `&`. The client encodes the filter for the
+URL where needed. The response is an array of rows in creation order, oldest
+first. An aggregate filter returns an object (`readOnce('.doc&.count')` →
+`{count: 12}`).
 
 ### search(text, filter?)
 

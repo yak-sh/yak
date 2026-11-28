@@ -144,6 +144,13 @@ let pageVersion = () => {
 let encodedPath = (path) =>
   String(path).split('/').map(encodeURIComponent).join('/')
 
+// Spaces and quotes are query syntax, and # can be part of a value. Send
+// the line whole when the URL parser would otherwise change those characters.
+let queryPath = (filter) =>
+  `query?${
+    /[\s"'#]/.test(filter) ? new URLSearchParams({ q: filter }) : filter
+  }`
+
 // A sandboxed page's own address carries its token, and a sibling store its
 // app is attached to opens to that token (@yaks/platform/installs `carried`).
 let based = (base) => {
@@ -324,7 +331,7 @@ export let store = (base, {
   // component without filtering on it. A dotted word addresses that
   // component's own property ('.recipe.minutes<=30'), never a second
   // component; '&?doc' is the way to ask for one of those.
-  let query = (filter = '') => ask(`query?${filter}`)
+  let query = (filter = '') => ask(queryPath(filter))
   // Full-text over the docs, ranked. A word names no component to leave out,
   // the way `id=` does not, so a search with no filter answers whole entities
   // — the app's own components included, which is what a page drawing cards
@@ -395,7 +402,7 @@ export let store = (base, {
     },
     fetch: (request) => fetch(new URL(request.url), request),
     decode: readWire,
-    line: (filter) => lineOf(new URL(`query?${filter}`, base)) ?? '',
+    line: (filter) => lineOf(new URL(queryPath(filter), base)) ?? '',
     readOnce: query,
     present: (frame) => {
       let { refs = [], names = {} } = frame

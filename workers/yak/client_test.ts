@@ -133,6 +133,20 @@ test('the served client: a page saves, lists and watches', async () => {
       (await store.query('.task.status=open&?filed'))[0].filed.priority,
       1,
     )
+    let filter = '.task.status=open ?filed'
+    let rows = await store.query(filter)
+    assertEquals(rows.length, 1)
+    assertEquals(rows[0].entity.eid, cake)
+    assertEquals(rows[0].filed.priority, 1)
+    using _socket = stub(globalThis, 'WebSocket', function () {
+      return { readyState: 0, addEventListener() {}, close() {} }
+    })
+    let stop = store.subscribe(filter, () => {})
+    try {
+      assertEquals(await stop.ready, rows)
+    } finally {
+      stop()
+    }
 
     // A search that names no component answers the whole bundle, the way an
     // `id=` fetch does: a bare word names nothing to leave out, and a page
