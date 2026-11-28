@@ -2517,6 +2517,23 @@ export let storeApi = async (
       body: req.method == 'POST' ? await req.text() : undefined,
     }, headers)
   }
+  if (path == '/face/matches') {
+    if (req.method != 'GET') return json(405, 'method_not_allowed')
+    if (!mayRead || (who.role != 'editor' && who.role != 'owner')) {
+      return refused()
+    }
+    let query = new URL(req.url).search
+    let answer = await store('/face/matches' + query, {}, {
+      ...headers,
+      ...KERNEL,
+    })
+    let headersOut = new Headers(answer.headers)
+    headersOut.set('cache-control', 'private, no-store')
+    return new Response(answer.body, {
+      status: answer.status,
+      headers: headersOut,
+    })
+  }
   // The file door: bytes in, one content-addressed address out. Uploaded
   // bytes are app data, not the app's own files — a vote page's photo is the
   // visitor's, not the deploy's — so the app's `access` governs both halves:

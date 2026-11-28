@@ -5,6 +5,7 @@ import { run as native } from '@yaks/onnx/native'
 import { portrait, type Rect } from './geometry.ts'
 import { FACE_LIMIT, type Found, PHOTO_LIMIT } from './protocol.ts'
 import { detect } from './yunet.ts'
+import { InvalidAlignment, recognizer } from './auraface.ts'
 
 let holding = async (req: Request) => {
   let size = Number(req.headers.get('x-yak-photo-bytes'))
@@ -57,11 +58,33 @@ export let service =
   (run: Run = native): (req: Request) => Promise<Response> => async (req) => {
     if (req.method == 'HEAD') return new Response(null)
     let { pathname, searchParams } = new URL(req.url)
-    if (req.method != 'POST' || !['/scan', '/crop'].includes(pathname)) {
+    if (
+      req.method != 'POST' || !['/scan', '/crop', '/embed'].includes(pathname)
+    ) {
       return new Response(null, { status: 404 })
     }
     try {
-      let image = await pixels(await holding(req))
+      let bytes = await holding(req)
+      if (pathname == '/embed') {
+        let box = bounds(
+          JSON.parse(req.headers.get('x-yak-face-box') ?? 'null'),
+        )
+        let vector = await recognizer(box, run).embed({
+          bytes,
+          mediaType: 'image/*',
+        })
+        return new Response(
+          new Uint8Array(
+            vector.buffer,
+            vector.byteOffset,
+            vector.byteLength,
+          ) as Uint8Array<ArrayBuffer>,
+          {
+            headers: { 'content-type': 'application/octet-stream' },
+          },
+        )
+      }
+      let image = await pixels(bytes)
       if (pathname == '/crop') {
         let box = bounds(
           JSON.parse(req.headers.get('x-yak-face-box') ?? 'null'),
@@ -89,6 +112,9 @@ export let service =
         headers: { 'content-type': 'application/x-ndjson' },
       })
     } catch (error) {
+      if (error instanceof InvalidAlignment) {
+        return new Response(error.message, { status: 422 })
+      }
       if (error instanceof InvalidImage) {
         return new Response(
           'Unsupported, damaged or oversized photo or invalid crop',

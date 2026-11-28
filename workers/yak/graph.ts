@@ -59,6 +59,7 @@ import {
   appGuard,
   authenticating,
   editing,
+  signer,
   type Vouch,
   vouchOf,
   writer,
@@ -205,6 +206,9 @@ import {
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
 import { photos } from '@yaks/face/client'
+import { clusters, matches } from '@yaks/face/matches'
+import { FACE_MODEL } from '@yaks/face/protocol'
+import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
 import { addressOf } from '@yaks/blob'
@@ -223,6 +227,7 @@ import {
   select,
   type Settled,
   type Statements,
+  statements as storageStatements,
   type Stmt,
   table,
   val,
@@ -265,6 +270,8 @@ import { lexemes } from '@yaks/fts/lexicon'
 import { fieldsSaid, lexiconOf, LIMIT } from './lexicon.ts'
 import {
   type Field as Text,
+  type ImageIndex,
+  imageIndex,
   remodel,
   semantic,
   type Sleeper,
@@ -1962,6 +1969,7 @@ export class Store extends Durable {
         search(searchable, drive),
         semantic(statements(drive), { model: SPACE }, {
           fields: this.#texts.fields,
+          image: () => this.#faceReads.getStore(),
         }),
       ],
       effects: () => fx,
@@ -3106,12 +3114,27 @@ export class Store extends Durable {
     this.#graph.storage.tx((tx) => tx.patch(bundles))
   }
 
+  #faceReads = new AsyncLocalStorage<ImageIndex>()
+  #faceIndexes = new WeakMap<Graph['storage'], ImageIndex>()
+
+  #faceIndex(graph: Graph): ImageIndex {
+    let index = this.#faceIndexes.get(graph.storage)
+    if (!index) {
+      index = imageIndex(
+        storageStatements(graph.storage as { statements?: Statements }),
+        FACE_MODEL,
+      )
+      this.#faceIndexes.set(graph.storage, index)
+    }
+    return index
+  }
+
   // Face tools use the same app prefix and quota as uploads, and the same
   // budget as the app's models. This binding is private to the Store.
   #faces: FaceAccess = async (call, graph) => {
     let env = this.#bind as Env
     let eid = this.#get('app')
-    if (!eid || !env.STORE || !env.BLOBS || !env.ONNX) {
+    if (!eid || !env.STORE || !env.BLOBS) {
       throw new Error('Face inference is unbound in this store')
     }
     let dir = this.#directory()
@@ -3129,10 +3152,34 @@ export class Store extends Durable {
         (await dir.grant(app, person))?.access ?? null
       : null
     if (level != 'editor' && level != 'owner') {
-      throw new CallError('access', 'An app editor can find and crop faces')
+      throw new CallError('access', 'An app editor can work with faces')
     }
     let upload = keptAt(env, space, app)
+    let activation = async () => {
+      let setting = (await dir.at(space.eid))
+        ?.faceRecognition
+      return setting?.terms == RECOGNITION_TERMS ? setting.at : undefined
+    }
     return {
+      person: person && person != eid ? person : undefined,
+      recognition: async () => {
+        let accepted = await activation()
+        if (!accepted) return
+        let index = this.#faceIndex(graph)
+        return {
+          get: index.get,
+          drop: index.drop,
+          keep: async (face, vector) => {
+            if (await activation() != accepted) {
+              throw new CallError(
+                'disabled',
+                'Face recognition was turned off or changed',
+              )
+            }
+            return await index.put(face, vector)
+          },
+        }
+      },
       read: graph.scope({ person, level }),
       open: (eid) => upload.store.open!(eid),
       keep: async (jpeg) => {
@@ -3149,6 +3196,15 @@ export class Store extends Durable {
         return { address, media_type: 'image/jpeg', size: jpeg.byteLength }
       },
       photos: photos(async (request) => {
+        if (!env.ONNX) {
+          throw new Error('Face inference is unbound in this store')
+        }
+        if (new URL(request.url).pathname == '/embed' && !await activation()) {
+          throw new CallError(
+            'disabled',
+            'Face recognition is off for this space',
+          )
+        }
         let quote = 60 * 0.00002056
         let hold = await tabbed(
           env,
@@ -6492,6 +6548,62 @@ export class Store extends Durable {
         return json(await this.#speak(answer))
       } catch (e) {
         return refuse(e, request)
+      }
+    }
+    if (path == '/face/clear' && request.method == 'POST') {
+      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
+      let graph = this.#kernelGraph(this.#graph)
+      this.#faceIndex(graph).clear()
+      let rows = await graph.read('.face_embedded')
+      if (rows.length) {
+        await graph.apply(
+          rows.map((row) => ({ entity: row.entity, face_embedded: null })),
+        )
+      }
+      return Response.json({ ok: true })
+    }
+    if (path == '/face/matches' && request.method == 'GET') {
+      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
+      let actor = signer(vouchOf(request))
+      let graph = this.#graph
+      try {
+        let store = await this.#faces({
+          entity: { eid: crypto.randomUUID() },
+          ...actor ? { $actor: actor } : {},
+        }, graph)
+        let index = await store.recognition?.()
+        if (!index) {
+          return Response.json({ enabled: false, matches: [], clusters: [] })
+        }
+        let query = new URL(request.url).searchParams
+        let anchor = query.get('face')
+        if (!anchor) {
+          let page = await clusters(
+            graph,
+            index.get,
+            store.read,
+            query.get('after') ?? undefined,
+          )
+          return Response.json({ enabled: true, ...page })
+        }
+        let found = await this.#faceReads.run(
+          this.#faceIndex(graph),
+          () =>
+            matches(
+              graph,
+              anchor,
+              index.get,
+              store.read,
+              query.get('untagged') == '1',
+            ),
+        )
+        return Response.json({ enabled: true, matches: found })
+      } catch (error) {
+        if (!(error instanceof CallError)) throw error
+        return json(
+          { error: error.code, message: error.message },
+          error.code == 'access' ? 403 : 400,
+        )
       }
     }
     if (path == '/documents/search' && request.method == 'POST') {

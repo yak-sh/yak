@@ -110,3 +110,4 @@ export * from './search.ts'
 export * from './compile.ts'
 
 export { type Scored, scored, type Vector } from './score.ts'
+export * from './image.ts'

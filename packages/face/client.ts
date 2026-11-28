@@ -57,16 +57,31 @@ let lines = async function* (
   }
 }
 
+let into = async (stream: ReadableStream<Uint8Array>, limit: number) => {
+  let value = await holding({ stream }, limit)
+  if (value instanceof Uint8Array) return value
+  await value.stream.cancel()
+  throw new Error('ONNX returned an oversized response')
+}
+
 /** An app host's client for the private inference service. */
 export let photos = (fetch: Fetch): Photos => ({
   scan: async function* (photo, crop) {
     yield* lines(await call(fetch, '/scan?crop=' + crop, photo))
   },
-  crop: async (photo, box) => {
-    let stream = await call(fetch, '/crop', photo, JSON.stringify(box))
-    let bytes = await holding({ stream }, CROP_LIMIT)
-    if (bytes instanceof Uint8Array) return bytes
-    await bytes.stream.cancel()
-    throw new Error('ONNX returned an oversized crop')
+  crop: async (photo, box) =>
+    await into(
+      await call(fetch, '/crop', photo, JSON.stringify(box)),
+      CROP_LIMIT,
+    ),
+  embed: async (photo, box) => {
+    let bytes = await into(
+      await call(fetch, '/embed', photo, JSON.stringify(box)),
+      512 * 4,
+    )
+    if (bytes.byteLength != 512 * 4) {
+      throw new Error('Invalid AuraFace vector size')
+    }
+    return new Float32Array(bytes.buffer)
   },
 })

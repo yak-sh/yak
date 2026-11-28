@@ -67,7 +67,7 @@ let read = async (model: Model): Promise<Uint8Array<ArrayBuffer>> => {
 let session = async (model: Model) => {
   let held = models.get(model.sha256)
   if (held) return held
-  if (models.size >= 2) {
+  if (models.size >= 3) {
     let [key, coldest] = models.entries().next().value!
     models.delete(key)
     await coldest.release()

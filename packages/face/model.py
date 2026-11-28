@@ -12,6 +12,8 @@ with urlopen(source["url"], timeout=25) as response:
 if hashlib.sha256(weights).hexdigest() != source["sha256"]:
     raise ValueError("Unexpected YuNet weights")
 
+Path("yunet-geometry.onnx").write_bytes(weights)
+
 outputs = [
     f"{name}_{stride}"
     for name in ("cls", "obj", "bbox")

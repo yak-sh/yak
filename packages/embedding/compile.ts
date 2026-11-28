@@ -47,6 +47,7 @@ import {
 import type { Statements } from '@yaks/sql'
 import { type Near, nearest, type Rank, vectorOf } from './near.ts'
 import { type Field, fields, searched } from './fields.ts'
+import type { ImageIndex } from './image.ts'
 import { screened, visibleVectors } from './visibility.ts'
 
 /** The `.order=` value that means "nearest first". */
@@ -65,6 +66,8 @@ export type SemanticOpts = {
   floor?: number
   /** the ranking to use; the default is an exact scan over the stored vectors */
   rank?: Rank
+  /** The private image index in a read that has authorized its use. */
+  image?: () => ImageIndex | undefined
 }
 
 /**
@@ -114,13 +117,17 @@ export let semantic = (
       )
   }
   let near = (anchor: string, site: Site): Expr => {
+    let image = opts.image?.()
+    let fields = image ? [] : live(site)
     let visible = visibleVectors(
       site.vocab,
-      live(site),
+      fields,
       site.visibility,
       site.absent,
     )
-    let vec = vectorOf(db, anchor, space.model, visible)
+    let vec = image
+      ? image.get(anchor, visible)
+      : vectorOf(db, anchor, space.model, visible)
     if (!vec) {
       held = []
       return FALSE
@@ -133,7 +140,7 @@ export let semantic = (
     let sources = scope && site.visibility
       ? visibleVectors(
         site.vocab,
-        live(site),
+        fields,
         { ...site.visibility, entity: undefined },
         site.absent,
       )
@@ -143,7 +150,7 @@ export let semantic = (
     // constant false selects nothing rather than widening to everything.
     // The ranking is asked for one extra: the anchor scores 1 against itself
     // and would otherwise eat a place, and nothing is its own neighbour.
-    held = rank(vec, limit + 1, within)
+    held = (image?.nearest ?? rank)(vec, limit + 1, within)
       .filter((n) => n.entity != anchor && n.similarity >= (opts.floor ?? 0))
       .slice(0, limit)
     if (!held.length) return FALSE

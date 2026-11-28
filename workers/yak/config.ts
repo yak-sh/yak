@@ -50,7 +50,15 @@ export let directoryConfig: Config = {
       facets: ['vocab', 'graph'],
       words: ['_tx', '_change'],
       with: {
-        components: ['space', 'doc', 'former', 'member', 'grant', 'invite'],
+        components: [
+          'space',
+          'doc',
+          'former',
+          'member',
+          'grant',
+          'invite',
+          'face_recognition',
+        ],
         feed: false,
       },
     },

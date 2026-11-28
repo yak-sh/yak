@@ -30,8 +30,8 @@ let intersection = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
 
 /** Confidence-first non-maximum suppression, including across tile edges. */
-export let distinct = (faces: Detection[], max: number): Detection[] => {
-  let kept: Detection[] = []
+export let distinct = <T extends Detection>(faces: T[], max: number): T[] => {
+  let kept: T[] = []
   for (let face of faces.toSorted((a, b) => b.score - a.score)) {
     if (
       kept.some(({ box }) => {

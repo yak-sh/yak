@@ -119,6 +119,135 @@
       "required": [
         "face"
       ]
+    },
+    "identified": {
+      "$id": "urn:uuid:2bd643f8-5c65-4d47-b122-a6cf63de4356",
+      "component": true,
+      "type": "object",
+      "description": "A person’s confirmation of who a face shows.",
+      "required": [
+        "person",
+        "by",
+        "at"
+      ],
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:cbad762d-51d9-4fbf-97e4-bc8be7d94ac1",
+          "type": "string",
+          "description": "The app’s person entity.",
+          "ref": "entity",
+          "death": "release",
+          "index": true
+        },
+        "by": {
+          "$id": "urn:uuid:9073f544-4539-4bcb-a7f2-9c3215028a4d",
+          "type": "string",
+          "description": "The signed-in person who confirmed the tag.",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "at": {
+          "$id": "urn:uuid:3c761bb4-7e3d-4c83-9f25-c7576340b270",
+          "type": "string",
+          "description": "When the person confirmed the tag.",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_embedded": {
+      "$id": "urn:uuid:b50f9860-9969-4105-b728-2b7fff24d93f",
+      "component": true,
+      "type": "object",
+      "description": "The model that indexed this face for recognition.",
+      "required": [
+        "model"
+      ],
+      "properties": {
+        "model": {
+          "$id": "urn:uuid:fc448342-2f5a-432f-b970-887bd36262a9",
+          "type": "string",
+          "description": "The model name. The vector stays in the store’s private image index."
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_embed": {
+      "$id": "urn:uuid:6d79dc7a-537a-4175-934f-0ff90472b266",
+      "tool": true,
+      "description": "Compute the face’s recognition vector in a space that enabled recognition.",
+      "required": [
+        "face",
+        "authorized"
+      ],
+      "input": {
+        "face": {
+          "$id": "urn:uuid:6d212950-a831-41bb-9c13-3cd39d12b3b3",
+          "type": "string",
+          "description": "The detected face.",
+          "ref": "face"
+        },
+        "authorized": {
+          "$id": "urn:uuid:d1824a5d-efec-4f8f-b6cc-f8d1ada73f72",
+          "type": "boolean",
+          "description": "True only after establishing a lawful basis and documenting every required notice, consent or release for this face."
+        }
+      }
+    },
+    "face_identify": {
+      "$id": "urn:uuid:4ee4335e-133e-40e7-9b66-6b113b5e4177",
+      "tool": true,
+      "description": "Confirm a face’s person in this app.",
+      "required": [
+        "face",
+        "person"
+      ],
+      "input": {
+        "face": {
+          "$id": "urn:uuid:e247d139-53d9-44c4-bb66-18e54328a237",
+          "type": "string",
+          "description": "The detected face.",
+          "ref": "face"
+        },
+        "person": {
+          "$id": "urn:uuid:bf7d2570-e099-4719-986f-a3a24344ac09",
+          "type": "string",
+          "description": "The person the caller chose.",
+          "ref": "entity"
+        }
+      }
+    },
+    "face_unidentify": {
+      "$id": "urn:uuid:57265a6f-c095-4b87-8069-d45586c1ed17",
+      "tool": true,
+      "description": "Remove the confirmed person from a face.",
+      "required": [
+        "face"
+      ],
+      "input": {
+        "face": {
+          "$id": "urn:uuid:ff22d1a1-873a-4350-a9c1-3569d990294e",
+          "type": "string",
+          "description": "The detected face.",
+          "ref": "face"
+        }
+      }
+    },
+    "face_forget": {
+      "$id": "urn:uuid:b6031f3b-fe42-49c7-be33-ce1a640e267b",
+      "tool": true,
+      "description": "Delete the recognition vector for a face.",
+      "required": [
+        "face"
+      ],
+      "input": {
+        "face": {
+          "$id": "urn:uuid:a86c8220-367f-470d-9171-ea01403d0dee",
+          "type": "string",
+          "description": "The detected face.",
+          "ref": "face"
+        }
+      }
     }
   },
   "kinds": {

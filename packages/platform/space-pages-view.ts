@@ -201,6 +201,43 @@ let bylineCheck = (s: SpaceSettings) =>
     ),
   )
 
+let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
+  saving(
+    managePath('settings', slug),
+    h(
+      Card,
+      null,
+      heading('Face recognition'),
+      h(
+        'p',
+        null,
+        'Face recognition creates biometric face templates to find and group matching faces in this space. The person or organization operating this space controls how the feature is used. yaks.app processes face recognition data on your space’s documented instructions and keeps templates within the space.',
+      ),
+      h(
+        'p',
+        null,
+        'By turning this on, I confirm I’m authorized to act for this space. Before processing anyone’s face, I will make sure our use is lawful, give the required notices, and obtain and document any required consent or written release. I will follow our retention and deletion schedule and honor privacy requests. Turning this on does not give consent on behalf of anyone in a photo.',
+      ),
+      h(
+        'a',
+        { href: `https://${view.apex}/terms#face-recognition` },
+        'Terms of service',
+      ),
+      h(
+        Check,
+        null,
+        h('input', { type: 'hidden', name: 'faceRecognition', value: '' }),
+        h(Check.Input, {
+          type: 'checkbox',
+          name: 'faceRecognition',
+          value: 'on',
+          checked: enabled,
+        }),
+        'Turn on face recognition',
+      ),
+    ),
+  )
+
 // A space's Settings: its name, its address, what it opens and its byline
 // join the page's Save bar. Deleting asks again on its own page.
 let settingsPage = (view: SpaceView, rows: SpaceRows) => {
@@ -259,6 +296,7 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
         ),
       ),
     ),
+    recognition(view, s.slug, !!s.faceRecognition),
     h(
       Card,
       { mod: 'danger' },

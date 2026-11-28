@@ -4307,8 +4307,10 @@
         "packageJson": {
           "dependencies": [
             "npm:@yaks/blob@0.2.30",
+            "npm:@yaks/embedding@0.2.30",
             "npm:@yaks/graph@0.2.33",
             "npm:@yaks/onnx@0.2.0",
+            "npm:@yaks/query@0.2.32",
             "npm:@yaks/testing@0.2.30",
             "npm:@yaks/tools@0.2.30",
             "npm:@yaks/vocab@0.2.32"

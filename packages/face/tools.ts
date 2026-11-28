@@ -5,7 +5,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
 import type { Detection } from './geometry.ts'
-import { type Photo, PHOTO_LIMIT, type Photos } from './protocol.ts'
+import { FACE_MODEL, type Photo, PHOTO_LIMIT, type Photos } from './protocol.ts'
 import weights from './yunet.json' with { type: 'json' }
 
 /** The app host lends its scoped blob store, reader and paid inference. */
@@ -14,6 +14,15 @@ export type FaceStore = {
   read: ReadOpts
   open: (eid: string) => Promise<Opened | null>
   keep: (jpeg: Uint8Array) => Promise<Artifact>
+  /** An authenticated human, distinct from an app's own workflow actor. */
+  person?: string
+  recognition?: () => Promise<
+    {
+      get: (eid: string) => Float32Array | null
+      keep: (eid: string, vector: Float32Array) => Promise<boolean>
+      drop: (eid: string) => void
+    } | undefined
+  >
 }
 
 export type Access = (
@@ -97,6 +106,77 @@ let crop = async (call: Bundle, graph: Graph, access: Access) => {
   }]
 }
 
+let embedding = async (call: Bundle, graph: Graph, access: Access) => {
+  let { face: id, authorized } = argsOf(call)
+  if (authorized !== true) {
+    throw new CallError(
+      'consent',
+      'Confirm a lawful basis and any required documented releases before processing a face',
+    )
+  }
+  let at = await access(call, graph)
+  let index = await at.recognition?.()
+  if (!index) {
+    throw new CallError('disabled', 'Face recognition is off for this space')
+  }
+  let eid = String(id)
+  let [row] = await graph.get([eid], ['face'], at.read)
+  let face = row?.face as Face | undefined
+  if (!face) throw new CallError('face', 'No detected face at that address')
+  if (!index.get(eid)) {
+    let vector = await at.photos.embed(
+      await source(graph, at, face.photo),
+      face.box,
+    )
+    if (!await index.keep(eid, vector)) {
+      throw new CallError('face', 'The face no longer exists')
+    }
+  }
+  return [{ entity: { eid }, face_embedded: { model: FACE_MODEL } }]
+}
+
+let sign = async (
+  call: Bundle,
+  graph: Graph,
+  access: Access,
+  clear: boolean,
+): Promise<Bundle[]> => {
+  let args = argsOf(call)
+  let at = await access(call, graph)
+  if (!at.person) {
+    throw new CallError('person', 'Sign in to confirm or remove a face tag')
+  }
+  let id = String(args.face)
+  let [face] = await graph.get([id], ['face'], at.read)
+  if (!face?.face) {
+    throw new CallError('face', 'No detected face at that address')
+  }
+  if (clear) return [{ entity: { eid: id }, identified: null }]
+  let person = String(args.person)
+  let [held] = await graph.get([person], undefined, at.read)
+  if (!held) throw new CallError('person', 'No such person in this app')
+  return [{
+    entity: { eid: id },
+    identified: { person, by: at.person, at: new Date().toISOString() },
+  }]
+}
+
+let forget = async (
+  call: Bundle,
+  graph: Graph,
+  access: Access,
+): Promise<Bundle[]> => {
+  let at = await access(call, graph)
+  let index = await at.recognition?.()
+  let eid = String(argsOf(call).face)
+  let [row] = await graph.get([eid], ['face'], at.read)
+  if (!row?.face) {
+    throw new CallError('face', 'No detected face at that address')
+  }
+  index?.drop(eid)
+  return [{ entity: { eid }, face_embedded: null }]
+}
+
 /** The same calls run when an app invokes a tool or a workflow writes a call. */
 export let runs = (
   _host: unknown,
@@ -111,5 +191,9 @@ export let runs = (
   return {
     face_detect: (call, graph) => scan(call, graph, available),
     face_crop: (call, graph) => crop(call, graph, available),
+    face_embed: (call, graph) => embedding(call, graph, available),
+    face_identify: (call, graph) => sign(call, graph, available, false),
+    face_unidentify: (call, graph) => sign(call, graph, available, true),
+    face_forget: (call, graph) => forget(call, graph, available),
   }
 }

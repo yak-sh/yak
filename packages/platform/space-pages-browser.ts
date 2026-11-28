@@ -75,6 +75,9 @@ let settingsFrom = (body: FormData): SettingsWrite => ({
     : {},
   ...body.has('home') ? { home: String(body.get('home')) } : {},
   ...body.has('byline') ? { byline: body.getAll('byline').includes('on') } : {},
+  ...body.has('faceRecognition')
+    ? { faceRecognition: body.getAll('faceRecognition').includes('on') }
+    : {},
 })
 
 // Each of a domain's own writes: the form's field naming the domain, the

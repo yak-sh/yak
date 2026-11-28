@@ -1850,7 +1850,16 @@
       "wire": false,
       "journal": false,
       "description": "The indexed order of a directory listing, as its account, space or app was last active.",
-      "index": [["kind", "at"], ["visible_kind", "at"]],
+      "index": [
+        [
+          "kind",
+          "at"
+        ],
+        [
+          "visible_kind",
+          "at"
+        ]
+      ],
       "properties": {
         "kind": {
           "$id": "urn:uuid:688fce4a-235b-49d5-b4bb-5aae5f59c670",
@@ -1899,8 +1908,18 @@
       "wire": false,
       "journal": false,
       "description": "What a person's work spent in one space, by day, for monitoring.",
-      "unique": [["space", "person"]],
-      "index": [["person", "last"]],
+      "unique": [
+        [
+          "space",
+          "person"
+        ]
+      ],
+      "index": [
+        [
+          "person",
+          "last"
+        ]
+      ],
       "properties": {
         "space": {
           "$id": "urn:uuid:e0f61279-d7f3-48cb-9f90-3d4dbc6822d1",
@@ -2179,6 +2198,35 @@
         }
       },
       "$comment": "A build of yaks.app the kernel asked main's deploy hook for, and the commit it asked for: the build's own record names none (builds.ts)."
+    },
+    "face_recognition": {
+      "$id": "urn:uuid:3f8b2d8f-353c-4b4e-8adc-9c7023cdc048",
+      "component": true,
+      "type": "object",
+      "description": "A space owner’s acceptance of the current face recognition terms and activation of recognition.",
+      "properties": {
+        "by": {
+          "$id": "urn:uuid:47b7d1d1-223e-46f5-84b9-2135f45c8a58",
+          "type": "string",
+          "ref": "person",
+          "death": "keep"
+        },
+        "at": {
+          "$id": "urn:uuid:d7d5d5b1-ce15-442d-a72e-51ad46c4a9e2",
+          "type": "string",
+          "format": "date-time"
+        },
+        "terms": {
+          "$id": "urn:uuid:b852040a-3242-4f4d-bbe4-85b4a9f5a47f",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "at",
+        "terms"
+      ],
+      "additionalProperties": false
     }
   }
 }

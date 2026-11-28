@@ -44,6 +44,7 @@ export type SpaceSettings = {
   /** The slug of the app its address opens; '' for its library. */
   home: string
   byline: boolean
+  faceRecognition?: boolean
   paying: boolean
   /** Whether its plan includes buying and attaching domains. */
   included: boolean
@@ -53,7 +54,10 @@ export type SpaceSettings = {
 /** What a write of a space's settings changes; `logo: null` takes it off. */
 export type SettingsWrite =
   & Partial<
-    Pick<SpaceSettings, 'slug' | 'title' | 'home' | 'byline'>
+    Pick<
+      SpaceSettings,
+      'slug' | 'title' | 'home' | 'byline' | 'faceRecognition'
+    >
   >
   & { logo?: null }
 
@@ -226,3 +230,6 @@ export let spaceWrite = (bundles: Bundle[]): string | undefined => {
   let [space] = spaces
   return bundles.length && spaces.size == 1 && space ? space : undefined
 }
+
+/** The terms shown beside the space owner’s activation. */
+export let RECOGNITION_TERMS: string = '2026-11-28'

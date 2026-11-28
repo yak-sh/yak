@@ -7120,12 +7120,18 @@ importers:
       '@yaks/blob':
         specifier: 0.2.30
         version: link:../blob
+      '@yaks/embedding':
+        specifier: 0.2.30
+        version: link:../embedding
       '@yaks/graph':
         specifier: 0.2.33
         version: link:../graph
       '@yaks/onnx':
         specifier: 0.2.0
         version: link:../onnx
+      '@yaks/query':
+        specifier: 0.2.32
+        version: link:../query
       '@yaks/tools':
         specifier: 0.2.30
         version: link:../tools

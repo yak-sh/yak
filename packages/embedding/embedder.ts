@@ -19,12 +19,12 @@ import { unit } from './vector.ts'
  * change is a `model` change: the stored hash covers it, so the sweep re-embeds
  * the corpus and a search never mixes two spaces.
  */
-export type Embedder = {
+export type Embedder<Input = string> = {
   /** names the vector space; changing it invalidates every stored vector */
   model: string
   /** the vector for a piece of text; may be async (a hosted model). Calls
    * made together may be answered together (./remote.ts batches them). */
-  embed: (text: string) => Float32Array | Promise<Float32Array>
+  embed: (input: Input) => Float32Array | Promise<Float32Array>
 }
 
 /**

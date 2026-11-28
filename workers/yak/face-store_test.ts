@@ -4,6 +4,9 @@ import { equal, ok, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
 import { appStore, storeName } from './directory.ts'
+import { settingsRow } from '@yaks/platform/space-pages'
+import { KERNEL } from './meta.ts'
+import { spaceApply } from './space-pages.ts'
 import type { Env } from './env.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { visit } from './serving-data-probe.ts'
@@ -96,4 +99,100 @@ test('a photo workflow finds a face and its portrait is served by the app', asyn
   )
   equal(new Uint8Array(await bytes.arrayBuffer()), portrait)
   equal(paths, ['/scan', '/crop'])
+})
+
+test('recognition checks consent, uses the private index and clears it when disabled', async () => {
+  let requests: string[] = []
+  let vector = new Float32Array(512)
+  vector[0] = 1
+  await using p = platform({
+    ONNX: {
+      fetch: (req: Request) => {
+        requests.push(new URL(req.url).pathname)
+        return Promise.resolve(new Response(vector.buffer))
+      },
+    } as Env['ONNX'],
+  })
+  let { app, space, dir } = await seeded(p.env, 'private')
+  let cookie = await as(ADA)
+  let store = appStore(p.env.STORE, space, app)
+  let upload = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'image/jpeg' },
+      body: original,
+    }),
+    p.env,
+  )
+  equal(upload.status, 200)
+  let photo = (await upload.json()).eid
+  let a = mint(), b = mint(), person = mint()
+  let seededFaces = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([
+      { entity: { eid: person }, doc: { title: 'A person' } },
+      ...[a, b].map((eid) => ({
+        entity: { eid },
+        face: { photo, ...detection },
+      })),
+    ]),
+  }, ADA_OWNS)
+  equal(seededFaces.status, 200, await seededFaces.text())
+  let ask = async (name: string, args: Record<string, unknown>) =>
+    await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name, args }),
+    }, { ...ADA_OWNS, ...KERNEL })
+  let set = async (faceRecognition: boolean) => {
+    await spaceApply(
+      [settingsRow(space.eid, {
+        slug: space.slug,
+        title: space.title,
+        home: '',
+        byline: false,
+        paying: false,
+        included: false,
+        faceRecognition,
+      })],
+      p.env,
+      dir,
+      { person: ADA, role: 'owner' },
+      ADA,
+      space.eid,
+    )
+  }
+  let lookup = async (face = '') => {
+    let r = await apps.fetch(
+      visit('/cookbook/api/face/matches' + face, {
+        headers: { cookie },
+      }),
+      p.env,
+    )
+    equal(r.status, 200, await r.clone().text())
+    return await r.json()
+  }
+  let before = await ask('face_embed', { face: a, authorized: true })
+  equal(before.status, 400, await before.text())
+  equal(requests, [])
+  await set(true)
+  equal((await dir.at(space.eid))?.faceRecognition?.by, ADA)
+  equal((await ask('face_embed', { face: a, authorized: false })).status, 400)
+  equal(requests, [])
+  for (let face of [a, b]) {
+    let r = await ask('face_embed', { face, authorized: true })
+    equal(r.status, 200, await r.text())
+  }
+  equal((await lookup()).clusters[0].sort(), [a, b].sort())
+  let tagged = await ask('face_identify', { face: b, person })
+  equal(tagged.status, 200, await tagged.text())
+  equal(await lookup('?face=' + a), {
+    enabled: true,
+    matches: [{ face: b, person, score: 1 }],
+  })
+  await set(false)
+  equal(await lookup('?face=' + a), {
+    enabled: false,
+    matches: [],
+    clusters: [],
+  })
 })

@@ -40,6 +40,10 @@
             "string",
             "null"
           ]
+        },
+        "faceRecognition": {
+          "$id": "urn:uuid:7506dff2-be35-4a4e-976f-ec610905fbdf",
+          "type": "boolean"
         }
       },
       "required": [

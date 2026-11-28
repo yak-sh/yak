@@ -235,6 +235,7 @@ export type Space = Metered & {
   // Whether its apps' pages say "Website by yaks.app" at their foot on a
   // paid plan (`byline`, @yaks/platform/woven `badged`).
   byline?: boolean
+  faceRecognition?: { by: string; at: string; terms: string }
   sender?: import('@yaks/phone').Transport
   // The `plan` row its `tier` is read from, whole, for the one caller that
   // needs every property of it (billing.ts). Null where none was ever written.
@@ -868,6 +869,7 @@ export type Row = MeteredRow & {
   fee?: { bps?: number | null }
   space_logo?: { sha?: string | null; type?: string | null }
   byline?: Record<string, never>
+  face_recognition?: { by: Id; at: string; terms: string }
   operator?: {
     name?: string | null
     voice?: string | null
@@ -1516,6 +1518,7 @@ export let SPACE_PARTS = [
   'preview',
   'featured',
   'byline',
+  'face_recognition',
   'mail_domain',
 ]
 let SPACE_ABOUT = chain(SPACE_PARTS.map((part) => line`?${part}`), '&')
@@ -1753,6 +1756,14 @@ export let spaceOf = (r: Row): Space => ({
     : null,
   ...(r.featured ? { featured: true } : {}),
   ...(r.byline ? { byline: true } : {}),
+  ...(r.face_recognition
+    ? {
+      faceRecognition: {
+        ...r.face_recognition,
+        by: idOf(r.face_recognition.by),
+      },
+    }
+    : {}),
   ...(r.sender
     ? {
       sender: { ...r.sender, ...(r.phone ? { number: r.phone.number } : {}) },
