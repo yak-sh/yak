@@ -1,3 +1,4 @@
+import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
 import { equal, ok, test, until } from '@yaks/testing'
@@ -195,4 +196,140 @@ test('recognition checks consent, uses the private index and clears it when disa
     matches: [],
     clusters: [],
   })
+})
+
+test('folder recipe records every photo step and completes review after a person confirms', async () => {
+  let paths: string[] = []
+  let vec = new Float32Array(512)
+  vec[0] = 1
+  await using p = platform({
+    ONNX: {
+      fetch: (req: Request) => {
+        let path = new URL(req.url).pathname
+        paths.push(path)
+        return Promise.resolve(
+          path == '/scan'
+            ? new Response(JSON.stringify({ detection }) + '\n')
+            : path == '/crop'
+            ? new Response(portrait)
+            : new Response(vec.buffer),
+        )
+      },
+    } as Env['ONNX'],
+  })
+  let { app, space, dir } = await seeded(p.env, 'private')
+  await spaceApply(
+    [settingsRow(space.eid, {
+      slug: space.slug,
+      title: space.title,
+      home: '',
+      byline: false,
+      paying: false,
+      included: false,
+      faceRecognition: true,
+    })],
+    p.env,
+    dir,
+    { person: ADA, role: 'owner' },
+    ADA,
+    space.eid,
+  )
+  let store = appStore(p.env.STORE, space, app)
+  let recipe = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify(photoRecipe()),
+  }, ADA_OWNS)
+  equal(recipe.status, 200, await recipe.text())
+  let cookie = await as(ADA)
+  let pending = mint()
+  let queued = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: pending },
+      pending_upload: {
+        by: ADA,
+        at: new Date().toISOString(),
+        name: 'photo.jpg',
+        path: 'album/photo.jpg',
+        bytes: original.byteLength,
+        mime: 'image/jpeg',
+        group: photoGroup(true),
+      },
+    }]),
+  }, ADA_OWNS)
+  equal(queued.status, 200, await queued.text())
+  let upload = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'image/jpeg',
+        'x-yak-upload-row': pending,
+      },
+      body: original,
+    }),
+    p.env,
+  )
+  equal(upload.status, 200)
+  let { eid: photo } = await upload.json()
+  let person = mint()
+  let installed = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([
+      { entity: { eid: person }, doc: { title: 'A person' } },
+    ]),
+  }, ADA_OWNS)
+  equal(installed.status, 200, await installed.text())
+  let query = async (q: string): Promise<Bundle[]> => {
+    let res = await store('/query?' + new URLSearchParams({ q }), {}, ADA_OWNS)
+    equal(res.status, 200)
+    return await res.json()
+  }
+  let ready = async (q: string) =>
+    await until(async () => {
+      await p.object(storeName(space, app)).alarm()
+      await p.settled()
+      return (await query(q))[0]
+    }, { label: q })
+  let face = await ready('.face_embedded').catch(async (error) => {
+    throw new Error(
+      JSON.stringify({
+        paths,
+        results: await query('.result *'),
+        cases: await query('.workflow_case *'),
+      }),
+      { cause: error },
+    )
+  })
+  let review = await ready('.face_review !completed')
+  equal(paths, ['/scan', '/crop', '/embed'])
+  let [attachment] = await query('.attachment.group=' + photoGroup(true))
+  equal(attachment.entity.eid, pending)
+
+  equal((review.face_review as { face: string }).face, face.entity.eid)
+  equal((await query('.workflow_case'))[0].workflow_case, {
+    workflow: photoWorkflow,
+    for: photo,
+  })
+  equal((await query('.call .made')).length, 3)
+  let tag = async (name: string) => {
+    let r = await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        args: {
+          face: face.entity.eid,
+          ...(name == 'face_identify' ? { person } : {}),
+        },
+      }),
+    }, { ...ADA_OWNS, ...KERNEL })
+    equal(r.status, 200, await r.text())
+  }
+  await tag('face_identify')
+  equal((await ready('.face_review .completed')).entity.eid, review.entity.eid)
+  await tag('face_unidentify')
+  equal((await ready('.face_review !completed')).entity.eid, review.entity.eid)
+  await tag('face_forget')
+  equal((await ready('.face !face_embedded')).entity.eid, face.entity.eid)
+  equal(paths, ['/scan', '/crop', '/embed'])
 })

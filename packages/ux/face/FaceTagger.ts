@@ -41,6 +41,7 @@ export type FaceTaggerProps = {
   portrait?: Portrait
   /** Only show faces awaiting identification. */
   untagged?: boolean
+  firstFace?: string
 }
 type State = {
   face?: string
@@ -216,7 +217,17 @@ let similar = (
 
 /** Live face selection, autocomplete and confirmation for one photo. */
 export let FaceTagger = (
-  { front, store, api, photo, people, label = labelOf, portrait, untagged }:
+  {
+    front,
+    store,
+    api,
+    photo,
+    people,
+    label = labelOf,
+    portrait,
+    untagged,
+    firstFace,
+  }:
     & FaceTaggerProps
     & { front: Pick<Client, 'watch' | 'mutate'> },
 ): JSX.Element => {
@@ -230,6 +241,19 @@ export let FaceTagger = (
   let [found, show] = useState<Match[]>([])
   let [issue, report] = useState('')
   let selection = s.face
+  let active = rows.find((row) => row.entity.eid == selection)
+  let model = active?.face_embedded?.model
+  useEffect(() => {
+    if (firstFace) {
+      void patch({
+        face: firstFace,
+        person: null,
+        rejected: [],
+        text: '',
+        active: 0,
+      })
+    }
+  }, [firstFace])
   useEffect(() => {
     show([])
     report('')
@@ -243,7 +267,7 @@ export let FaceTagger = (
         if (!stop.signal.aborted) report(String(error.message ?? error))
       })
     return () => stop.abort()
-  }, [api, selection, s.person])
+  }, [api, selection, s.person, model])
 
   let search = useCallback(
     (q: string, _limit: number, signal?: AbortSignal) =>
@@ -267,6 +291,10 @@ export let FaceTagger = (
     0,
   )
   let options = rankPeople([...choices, ...preferred], found)
+  let likely = !s.text && !s.person && found[0]?.score >= 0.55
+    ? options.find((row) => row.entity.eid == found[0]?.person)
+    : undefined
+
   let review = s.person
     ? found.filter((match) =>
       !match.person && match.score >= 0.55 && !s.rejected?.includes(match.face)
@@ -310,7 +338,6 @@ export let FaceTagger = (
         rejected: s.person ? review.map((row) => row.face) : [],
       })
     })
-  let active = rows.find((row) => row.entity.eid == selection)
   let [person] = useRows(
     store,
     line`.entity.eid=${active?.identified?.person ?? key} *`,
@@ -330,6 +357,16 @@ export let FaceTagger = (
         onClick: () => pick(null),
         disabled: !!s.busy,
       }, 'Close face'),
+    selection && likely && h(
+      Button,
+      {
+        type: 'button',
+        mod: 'go',
+        disabled: !!s.busy,
+        onClick: () => void save([selection])(likely.entity.eid),
+      },
+      'Confirm ' + label(likely),
+    ),
     selection && !s.person && choose(
       id,
       s.text ?? '',

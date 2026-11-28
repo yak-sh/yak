@@ -17,7 +17,8 @@
     "./swipe": "./swipe.ts",
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",
-    "./face-tagger": "./face/FaceTagger.ts"
+    "./face-tagger": "./face/FaceTagger.ts",
+    "./face-import": "./face/import.ts"
   },
   "license": "Apache-2.0",
   "description": "Controlled components for editing, navigation, fields and submissions. Page state lives in graph bundles; durable drafts belong to the host.",
@@ -31,7 +32,8 @@
     "@yaks/ui": "0.2.30",
     "@yaks/vocab": "0.2.32",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.33"
+    "@yaks/react": "0.2.33",
+    "@yaks/face": "0.2.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -89,6 +89,7 @@
     "face_detect": {
       "tool": true,
       "title": "Find faces in a photo",
+      "destructive": false,
       "description": "Find faces in an uploaded photo and save a portrait per face. Pass crop=false for detection alone.",
       "input": {
         "photo": {
@@ -109,6 +110,7 @@
     "face_crop": {
       "tool": true,
       "title": "Save a face's portrait",
+      "destructive": false,
       "idempotent": true,
       "description": "Save or retrieve a portrait crop for a detected face.",
       "input": {
@@ -179,6 +181,7 @@
       "$id": "urn:uuid:6d79dc7a-537a-4175-934f-0ff90472b266",
       "tool": true,
       "title": "Compute a face's recognition vector",
+      "destructive": false,
       "idempotent": true,
       "description": "Compute the face’s recognition vector in a space that enabled recognition.",
       "required": [
@@ -203,6 +206,7 @@
       "$id": "urn:uuid:4ee4335e-133e-40e7-9b66-6b113b5e4177",
       "tool": true,
       "title": "Confirm who a face shows",
+      "destructive": false,
       "idempotent": true,
       "description": "Confirm a face’s person in this app.",
       "required": [
@@ -259,6 +263,37 @@
           "type": "string",
           "description": "The detected face.",
           "ref": "face"
+        }
+      }
+    },
+    "face_import": {
+      "$id": "urn:uuid:57735206-8a5a-4dde-92cd-7a0a15e42ea2",
+      "component": true,
+      "type": "object",
+      "description": "A photo queued for the face import workflow.",
+      "properties": {
+        "authorized": {
+          "$id": "urn:uuid:cd74d705-24df-4b8d-b51b-9f408a3193e6",
+          "type": "boolean",
+          "description": "The person supplied permission to recognize faces in this photo after required notices and releases."
+        }
+      }
+    },
+    "face_review": {
+      "$id": "urn:uuid:2ef5132b-7dd9-40ec-8c64-e854178ddd48",
+      "component": true,
+      "type": "object",
+      "description": "A request for a person to confirm a detected face.",
+      "required": [
+        "face"
+      ],
+      "properties": {
+        "face": {
+          "$id": "urn:uuid:1d1171b8-c4b6-4a1c-a4c5-5d7cf7605f9e",
+          "type": "string",
+          "ref": "face",
+          "death": "cascade",
+          "index": true
         }
       }
     }

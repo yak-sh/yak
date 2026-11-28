@@ -435,7 +435,10 @@ export let store = (base, {
   let close = () => {
     closed = true
     events.removeEventListener?.('yak-moved', moved)
-    void queue?.then((opened) => opened.close(), () => {})
+    for (let queue of queues.values()) {
+      void queue.then((opened) => opened.close(), () => {})
+    }
+    queues.clear()
     client.close()
   }
   // Published pages use the app's JSON envelope and named-reference rows.
@@ -445,43 +448,52 @@ export let store = (base, {
   let subscribe = client.subscribe
   let upload = uploading(ask, again)
 
-  /** @type {Promise<import('@yaks/client/uploads').UploadQueue> | undefined} */
-  let queue
-  let uploads = () =>
-    queue ??= loadUploads(new URL(UPLOAD_CLIENT, base)).then(({ uploads }) => {
-      if (closed) throw new Error('client is closed')
-      let owner = ''
-      return uploads({
-        scope: async (signal) => {
-          for (let n = 0;; n++) {
-            signal.throwIfAborted()
-            try {
-              let who = await ask('who', { signal })
-              owner = who?.person ?? who?.by ?? 'anonymous'
-              return JSON.stringify([base.href, owner])
-            } catch (error) {
-              if (!busy(error)) throw error
-              await sleep(Math.min(15_000, 1000 * 2 ** n), signal, clock)
+  /** @type {Map<string, Promise<import('@yaks/client/uploads').UploadQueue>>} */
+  let queues = new Map()
+  let uploads = (group = '') => {
+    let held = queues.get(group)
+    if (held) return held
+    let queue = loadUploads(new URL(UPLOAD_CLIENT, base)).then(
+      ({ uploads }) => {
+        if (closed) throw new Error('client is closed')
+        let owner = ''
+        return uploads({
+          scope: async (signal) => {
+            for (let n = 0;; n++) {
+              signal.throwIfAborted()
+              try {
+                let who = await ask('who', { signal })
+                owner = who?.person ?? who?.by ?? 'anonymous'
+                return JSON.stringify(
+                  group ? [base.href, owner, group] : [base.href, owner],
+                )
+              } catch (error) {
+                if (!busy(error)) throw error
+                await sleep(Math.min(15_000, 1000 * 2 ** n), signal, clock)
+              }
             }
-          }
-        },
-        store: () =>
-          owner == 'anonymous'
-            ? undefined
-            : { by: owner, readOnce: query, apply: client.apply },
-        ask: (path, init, eid) => {
-          let headers = new Headers(init.headers)
-          headers.set(UPLOAD_OWNER, owner)
-          if (eid) headers.set(UPLOAD_ROW, eid)
-          return ask(path, { ...init, headers })
-        },
-        clock,
-        events,
-      })
-    }).catch((error) => {
-      queue = undefined
+          },
+          store: () =>
+            owner == 'anonymous'
+              ? undefined
+              : { by: owner, readOnce: query, apply: client.apply, group },
+          ask: (path, init, eid) => {
+            let headers = new Headers(init.headers)
+            headers.set(UPLOAD_OWNER, owner)
+            if (eid) headers.set(UPLOAD_ROW, eid)
+            return ask(path, { ...init, headers })
+          },
+          clock,
+          events,
+        })
+      },
+    ).catch((error) => {
+      if (queues.get(group) == queue) queues.delete(group)
       throw error
     })
+    queues.set(group, queue)
+    return queue
+  }
 
   return {
     apply,

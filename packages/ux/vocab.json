@@ -256,6 +256,24 @@
           "type": "integer"
         }
       }
+    },
+    "FaceImport": {
+      "$id": "urn:uuid:89679880-3a9a-4620-a29a-0947ba07d37c",
+      "type": "object",
+      "component": true,
+      "sync": "none",
+      "durable": "connection",
+      "description": "The photo and face currently selected from the import review queue.",
+      "properties": {
+        "photo": {
+          "$id": "urn:uuid:4e39c6b4-4e98-465d-b62a-63c9561c7284",
+          "type": "string"
+        },
+        "face": {
+          "$id": "urn:uuid:baf26711-c550-4200-87d6-5ef6f86f4edb",
+          "type": "string"
+        }
+      }
     }
   }
 }

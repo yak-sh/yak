@@ -1,10 +1,12 @@
 import type { Bundle, Eid } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
+import { line } from '@yaks/query'
 import type { FileInfo, UploadRow } from './upload-rows.ts'
 
 /** The app client that owns the pending list. */
 export type UploadStore = {
   by: string
+  group?: string
   readOnce: (query: string) => Promise<Bundle[]>
   apply: (bundles: Bundle[], opts?: { key?: string }) => Promise<unknown>
 }
@@ -16,11 +18,14 @@ type Pending = Bundle & {
 
 let alive = { tombstone: { '': null } }
 
-export let uploadStore = ({ by, readOnce, apply }: UploadStore) => {
+export let uploadStore = ({ by, group, readOnce, apply }: UploadStore) => {
   let current = { ...alive, pending_upload: { by: token(by) } }
+  let listed = group
+    ? line`.pending_upload.group=${group} ?pending_upload_failed`
+    : '.pending_upload !pending_upload.group ?pending_upload_failed'
   return {
     list: async (queue: string): Promise<UploadRow[]> =>
-      (await readOnce('.pending_upload&?pending_upload_failed') as Pending[])
+      (await readOnce(listed) as Pending[])
         .map(({ entity, pending_upload, pending_upload_failed }) => ({
           eid: entity.eid,
           registered: true,
@@ -38,7 +43,7 @@ export let uploadStore = ({ by, readOnce, apply }: UploadStore) => {
       apply(
         rows.map(({ eid, upload: { queue: _queue, ...file } }) => ({
           entity: { eid },
-          pending_upload: { ...file, by },
+          pending_upload: { ...file, by, ...group ? { group } : {} },
           $was: { ...alive, attachment: { '': null } },
         })),
         { key: `upload:${token(rows.map(({ eid }) => eid))}` },

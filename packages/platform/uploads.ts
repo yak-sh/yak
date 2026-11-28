@@ -78,11 +78,18 @@ export let finishUpload =
           blob: file.sha,
           mime: file.mime,
           name: file.name,
+          ...typeof pending.group == 'string' && pending.group
+            ? { group: pending.group }
+            : {},
         },
         pending_upload: null,
         pending_upload_failed: null,
         $was: {
-          pending_upload: { by: token(owner), at: token(pending.at) },
+          pending_upload: {
+            by: token(owner),
+            at: token(pending.at),
+            group: token(pending.group),
+          },
           tombstone: { '': null },
         },
       }],

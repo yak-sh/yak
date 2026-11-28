@@ -39,6 +39,11 @@
           "$id": "urn:uuid:b1680286-f391-4e18-9c88-518405006f6f",
           "type": "string",
           "format": "date-time"
+        },
+        "group": {
+          "$id": "urn:uuid:4a193434-46bd-449b-bc59-24c390cec2ff",
+          "type": "string",
+          "description": "The app’s named upload group, where the file picker chose one."
         }
       },
       "personal": "by",

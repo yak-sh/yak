@@ -27,11 +27,12 @@ export type Face = Bundle & {
   }
   portrait?: { artifact: string }
   identified?: { person: string }
+  face_embedded?: { model: string }
 }
 
 /** A face row projected with its portrait and confirmed person. */
 export let faces = (photo: string): string =>
-  line`.face.photo=${photo} ?portrait ?identified`
+  line`.face.photo=${photo} ?portrait ?identified ?face_embedded`
 
 /** Read private, ephemeral similarity suggestions. */
 export let lookup = async (

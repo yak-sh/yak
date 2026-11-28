@@ -97,6 +97,11 @@
           "type": "string",
           "description": "The web address the file was fetched from.",
           "$comment": "library-tools.ts"
+        },
+        "group": {
+          "$id": "urn:uuid:ac31cc0b-06bc-4209-86b8-1e244f9304e8",
+          "type": "string",
+          "description": "The app’s named upload group, where the file picker chose one."
         }
       }
     },

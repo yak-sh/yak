@@ -11,7 +11,8 @@
     "./service": "./service.ts",
     "./client": "./client.ts",
     "./matches": "./matches.ts",
-    "./protocol": "./protocol.ts"
+    "./protocol": "./protocol.ts",
+    "./recipe": "./recipe.ts"
   },
   "dependencies": {
     "@yaks/blob": "0.2.30",
@@ -20,7 +21,8 @@
     "@yaks/tools": "0.2.30",
     "@yaks/vocab": "0.2.32",
     "@yaks/embedding": "0.2.30",
-    "@yaks/query": "0.2.32"
+    "@yaks/query": "0.2.32",
+    "@yaks/edge": "0.2.24"
   },
   "devDependencies": {
     "@yaks/testing": "0.2.30"

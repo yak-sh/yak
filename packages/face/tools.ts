@@ -1,3 +1,4 @@
+import { line } from '@yaks/query'
 import { type Artifact, type Opened } from '@yaks/blob'
 import { type Bundle, type Graph, type ReadOpts } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -151,7 +152,15 @@ let sign = async (
   if (!face?.face) {
     throw new CallError('face', 'No detected face at that address')
   }
-  if (clear) return [{ entity: { eid: id }, identified: null }]
+  if (clear) {
+    let reviews = graph.vocab.comp('completed')
+      ? await graph.read(line`.face_review.face=${id} .completed`, at.read)
+      : []
+    return [
+      { entity: { eid: id }, identified: null },
+      ...reviews.map((review) => ({ entity: review.entity, completed: null })),
+    ]
+  }
   let person = String(args.person)
   let [held] = await graph.get([person], undefined, at.read)
   if (!held) throw new CallError('person', 'No such person in this app')
