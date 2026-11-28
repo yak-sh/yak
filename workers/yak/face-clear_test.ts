@@ -1,12 +1,19 @@
-import { mint } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { settingsEid, settingsOf } from '@yaks/platform/space-pages'
 import { clock, equal, test } from '@yaks/testing'
+import { within } from './defects.ts'
 import { manage } from './manage.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 
 let time = clock(Date.now())
-let p = platform({ CLOCK: time })
+let reports: Bundle[] = []
+let tracker = {
+  ERRORS: {
+    send: (rows: Bundle[]) => (reports.push(...rows), Promise.resolve()),
+  },
+}
+let p = within(tracker, {}, () => platform({ CLOCK: time, ...tracker }), time)
 let calls: string[] = []
 let active = 0, peak = 0, limited = false, unavailable = false
 let store = p.env.STORE
@@ -33,6 +40,7 @@ p.env.STORE = {
         unavailable = true
         return new Response(null, { status: 503 })
       }
+      if (id == 'other-app-1') return new Response(null, { status: 503 })
       return new Response(null, { status: 204 })
     },
   }),
@@ -79,32 +87,51 @@ let save = async (space: string, faceRecognition: boolean) => {
   equal(settingsOf(await res.json())?.faceRecognition, faceRecognition)
 }
 
+let advance = async (ms: number) => {
+  await time.advance(ms)
+  await time.advance(0)
+  await p.settled()
+}
+
+let failures = () =>
+  reports.filter((row) =>
+    (row.error as { tags?: Record<string, string> } | undefined)?.tags
+      ?.request == 'effect clear_face_templates'
+  )
+
 test('a person with many spaces saves recognition settings while cleanup runs serially and retries', async () => {
   await using _platform = p
   await save(others[0], false)
   await save(space.eid, true)
-  await time.advance(0)
-  await p.settled()
+  await advance(0)
   equal(calls, [])
 
   await save(space.eid, false)
   equal(calls, [])
-  await time.advance(0)
-  await p.settled()
+  await advance(0)
   equal(limited, true)
   equal(unavailable, true)
   let expected = ['ada/cookbook.aaa111', ...stores].sort()
   equal([...new Set(calls)].sort(), expected)
   let tried = calls.length
-  await time.advance(4999)
-  await time.advance(0)
-  await p.settled()
+  await advance(4999)
   equal(calls.length, tried)
-  await time.advance(1)
-  await time.advance(0)
-  await p.settled()
+  await advance(1)
 
   equal(peak, 1)
   equal(calls.filter((id) => id == 'face-app-1').length, 2)
   equal(calls.filter((id) => id == 'face-app-2').length, 2)
+  equal(failures(), [])
+
+  await save(others[1], true)
+  await save(others[1], false)
+  await advance(0)
+  equal(failures(), [])
+  await advance(1000)
+  equal(failures(), [])
+  await advance(2000)
+  equal(calls.filter((id) => id == 'other-app-1').length, 3)
+  equal(failures().map((row) => (row.exception as { value: string }).value), [
+    'Clearing face templates in other-1/other-app-1 failed. Store returned 503',
+  ])
 })

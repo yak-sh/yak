@@ -11,7 +11,7 @@
 // nothing with, so a pass that makes what is missing (`erect`) leaves out what
 // already stands, and reads the list again only after it changed something.
 import type { Vocab } from '@yaks/vocab'
-import { col, select, type Stmt, table } from './ast.ts'
+import { col, lit, select, type Stmt, table } from './ast.ts'
 import type { Driver, Row } from './driver.ts'
 import { related, relatedNames, stored } from './layout.ts'
 import { revision } from './revision.ts'
@@ -24,6 +24,13 @@ export type SchemaObject = {
   tbl_name: string
   sql: string | null
 }
+
+/** Whether a table already holds a row, including on a file that has yet to
+ * create that table. */
+export let populated = (db: Pick<Driver, 'query'>, name: string): boolean =>
+  db.query({ t: 'pragma', name: 'table_info', arg: name }).length > 0 &&
+  db.query(select({ cols: [lit(1)], from: table(name), limit: lit(1) }))
+      .length > 0
 
 type Held = {
   at: number

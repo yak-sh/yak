@@ -1,4 +1,5 @@
 import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
+import { FACE_MODEL } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
 import { clock, equal, ok, test, until } from '@yaks/testing'
@@ -211,6 +212,24 @@ test('recognition checks consent, uses the private index and clears it when disa
   await time.advance(0)
   await p.settled()
   equal(await lookup('?face=' + a), { enabled: true, matches: [] })
+  // The cleared index still exists on disk. An empty index needs no cleanup.
+  let cleared = await store('/face/clear', { method: 'POST' }, KERNEL)
+  equal(cleared.status, 204, await cleared.text())
+
+  // A previous clearing may have removed the vectors before failing to
+  // remove their markers. Retrying must still remove those markers.
+  let marker = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: a },
+      face_embedded: { model: FACE_MODEL },
+    }]),
+  }, { ...ADA_OWNS, ...KERNEL })
+  equal(marker.status, 200, await marker.text())
+  let retried = await store('/face/clear', { method: 'POST' }, KERNEL)
+  equal(retried.status, 200, await retried.text())
+  let rows = await store('/query?q=.face_embedded', {}, ADA_OWNS)
+  equal(await rows.json(), [])
 })
 
 test('folder recipe records every photo step and completes review after a person confirms', async () => {

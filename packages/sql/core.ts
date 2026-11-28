@@ -132,6 +132,7 @@ export {
   columnAsWritten,
   erect,
   faultAsWritten,
+  populated,
   type SchemaObject,
   tableAsWritten,
 } from './catalogue.ts'

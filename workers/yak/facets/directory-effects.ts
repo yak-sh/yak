@@ -101,8 +101,8 @@ export let effects = (_host: unknown, options: Options): Handlers => {
           let directory = dir()
           let space = await directory.at(entity.eid)
           if (!space) return
-          let failures: unknown[] = []
-          let retryAfter: number | undefined
+          let failures: Error[] = []
+          let retryAfter = 0
           for (let app of await directory.apps(space)) {
             try {
               await appStore(stores, space, app, at.env).consume(
@@ -113,29 +113,31 @@ export let effects = (_host: unknown, options: Options): Handlers => {
                   if (answer.status == 429) {
                     let after = Number(answer.headers.get('retry-after')) * 1000
                     retryAfter = Math.max(
-                      retryAfter ?? 0,
+                      retryAfter,
                       Number.isFinite(after) ? after : 0,
                     )
                   }
-                  throw new Error(
-                    `Clearing face templates in ${app.slug} returned ${answer.status}`,
-                  )
+                  throw new Error(`Store returned ${answer.status}`)
                 },
                 { method: 'POST' },
                 KERNEL,
               )
             } catch (error) {
-              failures.push(error)
+              let why = error instanceof Error ? error.message : String(error)
+              failures.push(
+                new Error(
+                  `Clearing face templates in ${space.slug}/${app.slug} failed. ${why}`,
+                  { cause: error },
+                ),
+              )
             }
           }
           if (!failures.length) return
           let error = new AggregateError(
             failures,
-            failures.map(String).join('\n'),
+            failures.map((failure) => failure.message).join('\n'),
           )
-          throw retryAfter == null
-            ? error
-            : Object.assign(error, { retry: { after: retryAfter } })
+          throw Object.assign(error, { retry: { after: retryAfter } })
         },
       } satisfies Handlers
       : {},

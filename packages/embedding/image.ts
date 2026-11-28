@@ -8,6 +8,7 @@ import {
   join,
   lit,
   not,
+  populated,
   select,
   type Statements,
   table,
@@ -29,11 +30,17 @@ export type ImageIndex = {
   clear: () => void
 }
 
+let IMAGES = 'image_embedding'
+
+/** Whether a store has vectors already, without creating an index. */
+export let hasImages = (db: Pick<Statements, 'query'>): boolean =>
+  populated(db, IMAGES)
+
 /** The image vector space of one store. Vectors live in derived storage and
  * never in a bundle, journal entry or call result. Text sweeps own their
  * separate index, including when both sources describe the same entity. */
 export let imageIndex = (db: Statements, model: string): ImageIndex => {
-  let images = 'image_embedding', i = at('i'), e = at('e')
+  let images = IMAGES, i = at('i'), e = at('e')
   let from = table(images, 'i')
   let joins = [join(table('entity', 'e'), eq(e('id'), i('owner')))]
   let gone = table('tombstone', 't')

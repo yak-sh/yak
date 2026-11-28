@@ -222,6 +222,7 @@ import {
   eq,
   lit,
   notNull,
+  populated,
   type Raw,
   revision,
   select,
@@ -270,6 +271,7 @@ import { lexemes } from '@yaks/fts/lexicon'
 import { fieldsSaid, lexiconOf, LIMIT } from './lexicon.ts'
 import {
   type Field as Text,
+  hasImages,
   type ImageIndex,
   imageIndex,
   remodel,
@@ -5431,6 +5433,15 @@ export class Store extends Durable {
       })
     }
 
+    let clearing = kernel && path == '/face/clear' && request.method == 'POST'
+    if (clearing) {
+      // Consent is space-wide. Most of its apps may have no templates, even
+      // when a previous clearing left an empty image index behind.
+      let sql = freely(this.#ctx.storage, undefined, this.#measure)
+      if (!hasImages(sql) && !populated(sql, 'face_embedded')) {
+        return new Response(null, { status: 204 })
+      }
+    }
     let listing = waking && listingDoor(request, url, kernel)
     let name = request.headers.get('x-store')
     if (waking && !listing && name) this.#prepare(name).catch(() => {})
@@ -5461,8 +5472,7 @@ export class Store extends Durable {
         }
       }
       if (
-        kernel && ['/move', '/face/clear'].includes(path) &&
-        request.method == 'POST'
+        clearing || kernel && path == '/move' && request.method == 'POST'
       ) {
         await this.#ensureStarted(request)
         if (this.#refused) return this.#stalled()
