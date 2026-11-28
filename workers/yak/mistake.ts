@@ -26,7 +26,13 @@ export let mistaken = async (
   let code = error instanceof Error && 'status' in error
     ? error.status
     : status(error)
-  if (entrypoint == 'apply' ? !misfit(error) : code != 400) return
+  // A malformed query is a refusal of the caller's input, even when the
+  // request carries a release header copied from a page.
+  if (
+    entrypoint == 'apply'
+      ? !misfit(error)
+      : code != 400 || (error instanceof Error && error.name == 'SyntaxError')
+  ) return
   let version = release(req)
   if (version == null) return
   let url = new URL(req.url)

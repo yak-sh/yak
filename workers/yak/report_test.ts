@@ -249,12 +249,23 @@ test('a refusal the door meant is not a break', async () => {
     })
     assertEquals(query.status, 400)
     assertStringIncludes(await query.text(), 'unknown prop: .book')
-    // The same door asked by a client of its own, with the line re-encoded
-    // as a form the page never wrote: that caller hears the no, and the app
-    // has no break.
-    let outside = await k.at(`${club60}.yaks.app`, '/runs/api/query?.book=')
-    assertEquals(outside.status, 400)
-    assertStringIncludes(await outside.text(), '.book= is written !book')
+    // Replays can carry a release header. A malformed request still answers
+    // its caller without opening an app repair.
+    for (
+      let [search, message] of [
+        ['.book=&.created=', '.book= is written !book'],
+        ['q=.book%26.created%3D', '.created= is written !created'],
+        ['.book&.created&live=1', '/query needs a query'],
+      ]
+    ) {
+      let outside = await k.at(
+        `${club60}.yaks.app`,
+        '/runs/api/query?' + search,
+        { headers: { 'x-yak-version': '1' } },
+      )
+      assertEquals(outside.status, 400)
+      assertStringIncludes(await outside.text(), message)
+    }
     // Through app_set, as its owner closes it.
     await agent.tool('app_set', { ...app, access: 'private' })
     let denied = await k.at(`${club60}.yaks.app`, '/runs/api/query?.book')
@@ -265,7 +276,8 @@ test('a refusal the door meant is not a break', async () => {
     assert(!told.includes('not_a_writer'), 'the refusal filed nothing')
     assert(!told.includes('unhandled rejection'), 'nor its uncaught throw')
     assert(!told.includes('refused our key'), "the app's own no filed nothing")
-    assert(!told.includes('is written'), "an outside caller's no filed nothing")
+    assert(!told.includes('is written'), 'malformed filters filed nothing')
+    assert(!told.includes('needs a query'), 'a missing query filed nothing')
     assertMatch(told, /boom is not a function/)
     assertMatch(told, /undefined is not an object/)
     assertStringIncludes(

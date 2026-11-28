@@ -2200,10 +2200,9 @@ let queryStore = async (
       await queried(env, space, app, who, line, live, headers),
     )
   } catch (e) {
-    // A page's query is app code, even when the store answers its invalid
-    // grammar or unknown word with 400. Other refusals stay quiet; platform
-    // failures keep their own reporting.
-    await mistake(req, env, space, app, e, 'query')
+    // A missing query is a request error at this door. Once a line is
+    // present, the Store can identify a query that fails against the app.
+    if (line != null) await mistake(req, env, space, app, e, 'query')
     let { queryRefusal } = await import('@yaks/platform/query-refusal')
     return rejection(
       e,
