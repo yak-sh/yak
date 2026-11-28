@@ -207,6 +207,7 @@ import {
   assetKept,
   browserImmutable,
   CLIENT,
+  fingerprinted,
   fixed,
   immutable,
   keepable,
@@ -2886,6 +2887,7 @@ let routeApp = (
     time: env.CLOCK,
     memory: env.STORE,
     public: edge,
+    copyFirst: edge && fingerprinted(url.pathname),
     used: copied,
     regional: region && nearby
       ? { region, door: nearby, spaces: env.REGIONAL_ROUTE_SPACES }

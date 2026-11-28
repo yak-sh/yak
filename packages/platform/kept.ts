@@ -427,6 +427,13 @@ export let CLIENT: string[] = [
  * modules imports it by. */
 export let NAMED_CLIENT: RegExp = /^\/client\.[0-9a-f]{10}\.js$/
 
+let appApiPath = (path: string) =>
+  /^(?:\/[^/]+)?\/api(\/.+)$/.exec(path)?.[1] ?? ''
+
+/** Whether a path names an app asset by the SHA of the bytes served. */
+export let fingerprinted = (path: string): boolean =>
+  !!fingerprintPath(appApiPath(path))
+
 /** Whether a path names bytes at an app's `/api/` that are the same for
  * everyone who may read the app: a release's asset or one of the platform's
  * modules. A page's first paint loads them, so Site keeps them as it keeps
@@ -434,10 +441,9 @@ export let NAMED_CLIENT: RegExp = /^\/client\.[0-9a-f]{10}\.js$/
 /// fixed('/menu/api/client.js') -> true
 /// fixed('/menu/api/who') -> false
 export let fixed = (path: string): boolean => {
-  let api = /^(?:\/[^/]+)?\/api(\/.+)$/.exec(path)?.[1]
-  return !!api &&
-    (CLIENT.includes(api) || NAMED_CLIENT.test(api) || !!assetPath(api) ||
-      !!fingerprintPath(api))
+  let api = appApiPath(path)
+  return CLIENT.includes(api) || NAMED_CLIENT.test(api) || !!assetPath(api) ||
+    !!fingerprintPath(api)
 }
 
 /** A complete upload representation, whose bytes and headers are fixed but

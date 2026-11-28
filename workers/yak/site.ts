@@ -14,6 +14,7 @@ import { cornerAt, edged } from './apps.ts'
 import { isListing, isStatic, listing, LOGIN, STATICS } from './kept-page.ts'
 import {
   cardTag,
+  fingerprinted,
   hostTag,
   KEEP,
   KEPT,
@@ -103,17 +104,25 @@ let checksum = async (body: string) =>
 // domain takes it out (facets/pages-graph.ts). A domain that isn't serving
 // its place, sends its visitors on or is nobody's is the gateway's: a pass.
 let atDomain = async (asked: Request, env: Env, host: string) => {
-  let at = await directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+  let asset = fingerprinted(new URL(asked.url).pathname)
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    copy: asset ? copyOf(env) : undefined,
+    copyFirst: asset,
     time: env.CLOCK,
     public: true,
-  }).domain(host)
+  })
+  let at = await dir.domain(host)
   if (
     !at?.target || !ready({ ...at.target, host: at.host }) || at.host.to ||
     handedOff(host, new URL(asked.url).pathname, env)
   ) {
     return passed()
   }
-  let page = await edged(aim(asked, host, at.target, env), env)
+  let page = await edged(
+    aim(asked, host, at.target, env),
+    env,
+    asset ? dir : undefined,
+  )
   let tags = page.headers.get(KEEP)
   if (tags) page.headers.set(KEEP, `${tags},${hostTag(at.host.eid)}`)
   return page

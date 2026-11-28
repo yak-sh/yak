@@ -16,6 +16,9 @@ import { EDGE_REGION } from '@yaks/platform/regional-route'
 import { REGIONAL_CLOCK_SKEW_MS } from '@yaks/platform/regional-serving-copy'
 import { ServingCopy, type ServingCopyState } from '@yaks/platform/serving-copy'
 import { ADA_OWNS, platform, seeded, visit } from './serving-probe.ts'
+import { digest } from '@yaks/graph/sha256'
+import { encode, META } from '@yaks/platform/release-index'
+import { addressed } from '@yaks/platform/versions'
 
 let copyFixture = () => {
   let saved: ServingCopyState | undefined
@@ -584,6 +587,36 @@ test("directory serving: Site keeps a published private app's release files, nev
 })
 test("directory serving: an unpublished private app's release files pass to the gateway", () => {
   equal(unpublished, [[204, null], [204, null], [204, null], [204, null]])
+})
+
+test('Site fills a fingerprinted asset from a current route copy', async () => {
+  let source = `ada/.releases/a/${RELEASE}`
+  let f = fixture('public', { source })
+  f.door.publish = (revision, key, body) =>
+    Promise.resolve(f.copy.publish(revision, key, body))
+  let css = '.panel{}'
+  let sha = await digest(css)
+  let key = addressed(sha)
+  await f.env.BLOBS.put(key, css)
+  await f.env.BLOBS.put(
+    source + META,
+    encode({
+      'style.css': {
+        key,
+        sha,
+        asset: { path: 'style.css', sha, original: sha, type: 'text/css' },
+      },
+    }),
+  )
+  let path = `/cookbook/api/assets/${sha}/style.css`
+  equal(await (await f.site(path)).text(), css)
+  await continuations()
+  let reads = f.reads()
+  f.stall()
+  let read = watching(f.site(path))
+  await continuations()
+  equal(await read.answer().text(), css)
+  equal(f.reads(), reads)
 })
 
 let mutationCopy = copyFixture()
