@@ -22,6 +22,24 @@ test('graph_apply names the entity and field when a text replacement has no text
   }
 })
 
+test('graph_apply distinguishes an empty batch from a bundle with no change', async () => {
+  for (let arg of ['bundles', 'entities']) {
+    await throws(
+      () => owner.tool('graph_apply', { space: other, [arg]: [] }),
+      'The batch is empty',
+    )
+  }
+  await throws(
+    () =>
+      owner.tool('graph_apply', {
+        space: other,
+        app: 'shelf',
+        bundles: [{ entity: { eid: '$address' } }],
+      }),
+    'No bundle has a change to route',
+  )
+})
+
 test('graph_apply shows a working $app example and counts a longer list of candidates', async () => {
   let bundle = { entity: { eid: '$doc' }, doc: { title: 'Shared component' } }
   let args = { space: other, check: true, bundles: [bundle] }

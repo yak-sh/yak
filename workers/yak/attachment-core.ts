@@ -149,6 +149,11 @@ let targeted = async (
   args: Record<string, unknown>,
   bundles: Bundle[],
 ): Promise<Bundle[]> => {
+  if (!bundles.length) {
+    throw new Refused(
+      'The batch is empty. Send at least one bundle, edit, or link.',
+    )
+  }
   let target = { app: args.app, space: args.space }
   apart(target)
   let space = target.space && !target.app

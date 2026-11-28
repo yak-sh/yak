@@ -1107,6 +1107,9 @@ export let reach = (words: Words): Reach => {
     where: string
   }> => {
     let { key, check = false, defaultSpace } = opts
+    if (!bundles.length) {
+      throw refuse('bundles is empty. Send at least one entity change.')
+    }
     let { parts, aliases } = await routed(
       members,
       named,
@@ -1114,7 +1117,12 @@ export let reach = (words: Words): Reach => {
       key,
       defaultSpace,
     )
-    if (!parts.length) throw refuse('entities: nothing to write')
+    if (!parts.length) {
+      throw refuse(
+        'No bundle has a change to route. Send a component patch, ' +
+          'a $delete, or a $was guard alongside the entity address.',
+      )
+    }
     if (parts.length > 1 && !check) {
       await Promise.all(parts.map((p) => p.member.apply(p.entities, true)))
     }
