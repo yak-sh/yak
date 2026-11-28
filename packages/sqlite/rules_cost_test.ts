@@ -1,8 +1,7 @@
 // A rule asked of a batch costs what the batch touches, whatever the file
 // holds. Each rule here runs over the same batch on a file of ten products and
-// on one of three hundred, and must take the same number of SQLite steps on
-// both: a statement that copies an overlaid table, or walks one, takes more on
-// the larger file. Steps are counted by SQLite (`sqlite3_stmt_status`), since
+// on one of three hundred, and must take no more SQLite steps on the larger:
+// a statement that copies an overlaid table, or walks one, takes more there. Steps are counted by SQLite (`sqlite3_stmt_status`), since
 // a wall clock only says how loaded the machine is.
 import './sqlitepath.ts'
 import { Database } from './legacy.ts'
@@ -34,6 +33,8 @@ let file = (size: number) => {
       product: { price: i, maker: 'p0' },
     })))
   )
+  // A live store keeps statistics, and they steer SQLite's plans.
+  d.query({ t: 'analyze' })
   return { db, d }
 }
 
@@ -90,7 +91,45 @@ test('a rule asked of a batch costs the batch, whatever the file holds', () => {
     let small = cost(10, rule, batch), large = cost(300, rule, batch)
     equal([rule, small.found], [rule, expected])
     equal([rule, large.found], [rule, expected])
-    equal([rule, large.steps], [rule, small.steps])
+    // With statistics SQLite may scan a table of ten rather than seek it, so
+    // a smaller file can cost more; a larger one never may.
+    ok(
+      large.steps <= small.steps,
+      `${rule}: ${large.steps} steps on the larger file, ${small.steps} on the smaller`,
+    )
+  }
+})
+
+// A batch that mints entities overlays the spine. SQLite reads a small table
+// whole rather than seek it, and once walked every batch row for each of that
+// table's rows, for each entity the batch touched: a batch of a few dozen
+// read a hundred thousand rows of a store whose table held 22.
+test('a batch that mints entities costs no more as a small table it left alone grows', () => {
+  let fresh = (eids: string[], comps: Bundle) =>
+    eids.map((eid) => ({ ...comps, entity: { eid } }))
+  let batches: [string, Bundle[]][] = [
+    [
+      '.product.price>5 .doc !shelf',
+      fresh(
+        Array.from({ length: 30 }, (_, i) => `r${i}`),
+        { entity: { eid: '' }, review: { stars: 1, product: 'p1' } },
+      ),
+    ],
+    [
+      '$d .doc.title=wf, !doc.body',
+      fresh(
+        Array.from({ length: 30 }, (_, i) => `d${i}`),
+        { entity: { eid: '' }, doc: { title: 'wf' } },
+      ),
+    ],
+  ]
+  for (let [rule, batch] of batches) {
+    let small = cost(10, rule, batch), large = cost(40, rule, batch)
+    equal([rule, large.found], [rule, small.found])
+    ok(
+      large.steps <= small.steps,
+      `${rule}: ${large.steps} steps on the larger file, ${small.steps} on the smaller`,
+    )
   }
 })
 

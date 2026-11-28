@@ -381,6 +381,26 @@ export let rule = (
     return order
   }
 
+  // The anchored pattern's spine, cut to the batch's id before anything joins
+  // it. Tested in the pattern's own `where`, the id reaches an overlaid spine
+  // only through the arm SQLite folds its batch rows into, where no index
+  // finds it: with statistics saying a component table is small, SQLite
+  // drives that arm from the table and walks every batch row for each of its
+  // rows, for each id the batch touched. Cut here, each arm of the spine is
+  // read by the id alone, and `limit 1` (an id is one entity) tells SQLite the
+  // cut is one row, so it drives the pattern from there.
+  let anchored = (p: Part): Source | undefined => {
+    let [spine] = p.from
+    let alias = ' ' + q(`p${p.i}_entity`)
+    if (spine?.t != 'raw' || !spine.sql.endsWith(alias)) return
+    return {
+      ...spine,
+      sql: `(select * from ${spine.sql.slice(0, -alias.length)} where "id" = ${
+        q(TOUCHED)
+      }."value" limit 1)${alias}`,
+    }
+  }
+
   // One arm: its patterns in order, each found in a select of its own.
   //
   // A batch's overlay is a `union all` of committed and batch rows, and SQLite
@@ -427,7 +447,8 @@ export let rule = (
     }
     for (let p of order) {
       let conds = [...p.where]
-      if (touched && p == order[0]) {
+      let spine = touched && p == order[0] ? anchored(p) : undefined
+      if (touched && p == order[0] && !spine) {
         conds.push(
           eq(raw(`${q(`p${p.i}_entity`)}."id"`), col('value', TOUCHED)),
         )
@@ -449,7 +470,7 @@ export let rule = (
       }
       let found = select({
         cols: [as(fn('json_array', ...values), 'row')],
-        from: p.from,
+        from: spine ? [spine, ...p.from.slice(1)] : p.from,
         joins: p.joins,
         where: and(...conds),
         limit: val(-1),
