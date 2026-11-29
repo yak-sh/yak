@@ -25,8 +25,8 @@
 //
 // Operators are parenthesized where one sits inside another, so a tree renders
 // with the precedence it was built with. AND and OR nest in halves: SQLite
-// parses `a or b or c …` into a tree as deep as the list is long and refuses one
-// deeper than 1000, and a delete's reverse read asks thousands.
+// parses `a or b or c …` into a tree as deep as the list is long. A Durable
+// Object has room for only 100 levels, shared with any enclosing subqueries.
 
 import { related, stoodColumn, stored } from './layout.ts'
 import type { Vocab } from '@yaks/vocab'
@@ -246,14 +246,16 @@ export let literal = (v: Param): string => {
   return `'${v.replaceAll("'", "''")}'`
 }
 
-/** AND/OR over rendered parts, parenthesized, nested in halves past 64 so the
- * parse tree stays shallow. */
+/** AND/OR over rendered parts, balanced at each level so nested reads can
+ * share SQLite's expression-depth budget. */
 export let nest = (sqls: string[], joiner: string): string => {
-  if (sqls.length <= 64) return `(${sqls.join(joiner)})`
-  let half = sqls.length >> 1
-  return `(${nest(sqls.slice(0, half), joiner)}${joiner}${
-    nest(sqls.slice(half), joiner)
-  })`
+  if (sqls.length <= 1) return `(${sqls[0] ?? ''})`
+  let half = (lo: number, hi: number): string => {
+    if (hi - lo == 1) return sqls[lo]
+    let mid = (lo + hi) >> 1
+    return `(${half(lo, mid)}${joiner}${half(mid, hi)})`
+  }
+  return half(0, sqls.length)
 }
 
 // Whether a node, as an operand of an operator, needs parentheses to keep the

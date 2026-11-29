@@ -267,7 +267,7 @@ Identifiers are quoted. Function, type, pragma and module names are checked;
 operators come from a fixed list. `val` binds a parameter except where SQLite
 stores SQL to execute later (triggers, views, defaults, checks and partial index
 conditions); there it renders a quoted literal. `lit` always renders a literal.
-AND and OR nest in halves when large to avoid SQLite's expression depth limit.
+AND and OR nest in halves to stay within SQLite's expression depth limit.
 `shape` masks literals as well as leaving parameter placeholders visible, while
 keeping identifiers for diagnosis. `excerpt` is the shape a trace keeps of a
 statement it ran: at most 512 characters, and past that its start and how many

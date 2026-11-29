@@ -1,9 +1,11 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
+import { and, eq as is, ne, or as either, parse } from '@yaks/query/core'
 import { loadVocab } from '@yaks/vocab'
 import { preparedDriver, snapshot, textual } from '../sqlite/testing.ts'
 import {
   as,
+  bind,
   col,
   derivedOf,
   desc,
@@ -254,4 +256,40 @@ let projected = (text: string) => {
 test('multiple derived values fit the statement limit with a large permission value', () => {
   assertEquals(projected(prose), { first: prose, second: prose })
   assertEquals(projected(prose + 'hidden'), { first: null, second: null })
+})
+
+let grants = textual({ exprDepth: 100, sqlLength: 100_000 }, snapshot(vocab))
+let grantRows = ['admitted', 'denied', 'unlisted']
+for (let [id, eid] of grantRows.entries()) {
+  let text = eid == 'unlisted' ? eid : 'allowed'
+  for (
+    let stmt of [
+      insert('entity', { id: id + 1, eid }),
+      insert('private', { entity: id + 1, text }),
+    ]
+  ) {
+    let { sql, params } = render(stmt)
+    grants.run(sql, params)
+  }
+}
+let grant = (text: string) =>
+  and(
+    is('private.text', text),
+    ...Array.from({ length: 60 }, (_, i) => ne('entity.eid', `other-${i}`)),
+  )
+let policy = and(
+  either(
+    grant('allowed'),
+    ...Array.from({ length: 15 }, (_, i) => grant(`grant-${i}`)),
+  ),
+  ...Array.from({ length: 50 }, (_, i) => ne('private.text', `blocked-${i}`)),
+  ne('entity.eid', 'denied'),
+)
+
+test('a keyed visibility read admits only the permitted rows across wide grants', () => {
+  let { sql, params } = render(bind(parse('.fields=entity.eid'), vocab, {
+    eids: grantRows,
+    visibility: { entity: policy },
+  }))
+  assertEquals(grants.run(sql, params).map((row) => row.eid), ['admitted'])
 })

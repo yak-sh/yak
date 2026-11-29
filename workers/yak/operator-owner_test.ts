@@ -18,6 +18,7 @@ import {
 } from '@yaks/platform/operator-memory'
 import { ownerBackfill } from './owner-move.ts'
 import { inputOf } from '@yaks/session/intake'
+import { standingBrief } from '@yaks/platform/operator-brief'
 
 let [space, ada, bea] = Array.from({ length: 3 }, () => crypto.randomUUID())
 let id = () => crypto.randomUUID()
@@ -306,6 +307,40 @@ test('a person reads every session of the Operator’s store under workerd’s S
     (await seenBy(at, { person: ada, member: true }).read('.session')).length,
     1,
   )
+})
+
+let briefStore = await operatorStore(durable())
+let conversation = id(), pending = id(), another = id()
+await briefStore.g.apply([
+  {
+    ...session(ada, conversation),
+    operator_session: { space, person: ada, conversation: true },
+  },
+  {
+    entity: { eid: pending },
+    session: {},
+    spawned: { parent: conversation },
+    doc: { title: 'Pending helper' },
+  },
+  {
+    entity: { eid: id() },
+    entry: { session: pending, seq: 1 },
+    content: { body: 'Help with the request' },
+  },
+  {
+    entity: { eid: another },
+    session: {},
+    spawned: { parent: conversation },
+    doc: { title: 'Idle helper' },
+  },
+  { entity: { eid: id() }, goal: {}, doc: { title: 'Standing goal' } },
+], { trusted: true })
+
+test('the standing brief reads pending helpers through Operator visibility under workerd’s SQLite', async () => {
+  let g = seenBy(briefStore, { person: ada, member: true })
+  let text = await standingBrief(g, { person: ada, session: conversation })
+  equal(text.includes('Pending helper'), true)
+  equal(text.includes('Idle helper'), false)
 })
 
 test('legacy memories with a saving conversation become private and untraceable ones stay shared', async () => {
