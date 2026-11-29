@@ -1,6 +1,6 @@
 // Query writes use the graph's schema and the same address/write door as bundles.
 import { test } from '@yaks/testing'
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { graph } from './graph.ts'
 import type { Bundle } from './bundle.ts'
 import { runs } from './tools.ts'
@@ -78,11 +78,28 @@ test('query apply refuses ambiguous, unsupported and empty writes', () => {
     ]
   ) assertThrows(() => write(q), Refused, undefined, q)
   assertThrows(() => ask({}), Refused, 'needs q or bundles')
-  assertThrows(
-    () => ask({ q: 'book:dune .tag', bundles: [] }),
-    Refused,
-    'not both',
-  )
+})
+
+test('graph_apply names the conflicting arguments and asks for one kind per call', () => {
+  let q = 'book:dune .tag'
+  let bundles: Bundle[] = []
+  let link = { from: 'T-1', relation: 'requires', to: 'T-2' }
+  for (
+    let [args, names] of [
+      [{ edits: [], q, check: true }, 'edits, q'],
+      [{ links: [link], bundles }, 'links, bundles'],
+      [{ id: 'T-1', q }, 'id, q'],
+      [{ q, bundles }, 'q, bundles'],
+      [
+        { edits: [], links: [link], id: 'T-1', text: '', q, bundles },
+        'edits, links, id, text, q, bundles',
+      ],
+    ] as const
+  ) {
+    let error = assertThrows(() => ask(args), Refused)
+    assertStringIncludes(error.message, `(${names})`)
+    assertStringIncludes(error.message, 'Send one kind of write per call')
+  }
 })
 
 let fresh = '00000000-0000-4000-8000-000000000001'

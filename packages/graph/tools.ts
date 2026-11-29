@@ -382,6 +382,20 @@ export let runs = (seams: Seams = {}): Runs => {
     graph_apply: (call, graph) => {
       let args = argsOf(call)
       let { q, bundles, edits, links, id, text, path, was } = args
+      let editing = edits !== undefined || links !== undefined ||
+        id !== undefined
+      if (
+        (editing && (q !== undefined || bundles !== undefined)) ||
+        (q !== undefined && bundles !== undefined)
+      ) {
+        let names = ['edits', 'links', 'id', 'text', 'q', 'bundles']
+          .filter((name) => args[name] !== undefined)
+        throw new Refused(
+          `graph_apply received conflicting arguments (${names.join(', ')}). ` +
+            'Send one kind of write per call. Choose edits, links, or id with text ' +
+            '(these can be combined), q alone, or bundles alone.',
+        )
+      }
       let field = String(path ?? 'doc.body')
       if (id !== undefined && text === undefined) {
         throw new Refused(`send text to replace ${field} on entity ${id}`)
@@ -389,10 +403,7 @@ export let runs = (seams: Seams = {}): Runs => {
       if (text !== undefined && id === undefined) {
         throw new Refused('text needs id')
       }
-      if (edits !== undefined || links !== undefined || id !== undefined) {
-        if (q !== undefined || bundles !== undefined) {
-          throw new Refused('use edits/links, q, or bundles')
-        }
+      if (editing) {
         let changes = (edits ?? []) as Edit[]
         if (id !== undefined) {
           changes = [...changes, {
@@ -425,9 +436,6 @@ export let runs = (seams: Seams = {}): Runs => {
         }
         let derives = deriving(graph.vocab, graph.plugins)
         return formed(bundles, (name) => name in derives)
-      }
-      if (bundles !== undefined) {
-        throw new Refused('graph_apply takes q or bundles, not both')
       }
       try {
         let ast = parse(str(q))
