@@ -90,6 +90,7 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
         if (!visible()) return
         stage('fetching')
         let res = await fetch(url, {
+          headers: { 'x-yak-page-request': crypto.randomUUID() },
           signal: AbortSignal.any([until, AbortSignal.timeout(10_000)]),
         })
         if (!res.ok) {

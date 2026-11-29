@@ -123,11 +123,7 @@ export let askOf = (b: Bundle): Ask => {
 // tunnel goes there (tunnel.ts `machine`).
 let listings = async (env: Env, person: string, space: string) => {
   let { servers, lists } = await directoryOf(env.STORE).listings(person)
-  let reached = servers.filter((server) => {
-    let { enabled, machine } = comp(server, 'mcp_server')
-    return enabled !== false && (!machine || machine == space) &&
-      reachedIn(server, space)
-  })
+  let reached = servers.filter((server) => reaches(server, space))
   let at = new Map(reached.map((s) => [s.entity.eid, s]))
   return {
     servers: reached,
@@ -140,6 +136,22 @@ let listings = async (env: Env, person: string, space: string) => {
     ),
   }
 }
+
+let reaches = (server: Bundle, space: string) => {
+  let { enabled, machine } = comp(server, 'mcp_server')
+  return enabled !== false && (!machine || machine == space) &&
+    reachedIn(server, space)
+}
+
+let mentionsIn = (servers: Bundle[]) =>
+  servers.map((s) => String(comp(s, 'mentions').url ?? '')).find(Boolean)
+
+/** The link template for a conversation refresh, which draws no lists. */
+export let mentionsOf = async (env: Env, person: string, space: string) =>
+  mentionsIn(
+    (await directoryOf(env.STORE).mentionServers(person))
+      .filter((server) => reaches(server, space)),
+  )
 
 // The tools' context for the person themselves, as a page of theirs calls.
 let theirs = (env: Env, person: string): Ctx =>
@@ -254,8 +266,7 @@ export let listingOf = async (
 ): Promise<Listing> => {
   if (!person) return { size: 0, read: () => Promise.resolve([]) }
   let { servers, lists } = await listings(env, person, space)
-  let mentions = servers.map((s) => String(comp(s, 'mentions').url ?? ''))
-    .find(Boolean)
+  let mentions = mentionsIn(servers)
   // Each server's lists together, then all of them back in their order.
   let read = async (wait = WAIT) => {
     let groups = Map.groupBy(lists, (l) => l.server.entity.eid).values()

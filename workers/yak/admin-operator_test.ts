@@ -10,6 +10,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { answer } from './admin.ts'
+import { manage } from './manage.ts'
 import { directoryOf, META } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
@@ -458,5 +459,36 @@ test('admin page and tool reads record the administrator and their requested con
       line`.admin_action.space=${eid} .admin_action.target=${target} &*`,
     )).length,
     before,
+  )
+})
+
+test('a space member can refresh their own conversation without an administrative write', async () => {
+  await dir.apply({
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      member: { person: root, space: eid, role: 'editor' },
+    }],
+  }, { ...as(root), 'x-yak-kernel': '1' })
+  await receive(
+    service.store,
+    { space: eid, person: root, channel: 'chat' },
+    'Open my conversation.',
+  )
+  await service.drain()
+  let own = rootOf(eid, root)
+  let refresh = (talk: string) =>
+    manage(
+      new Request(`https://yaks.app/manage/clerk/operator?talk=${talk}`, {
+        headers: { cookie: cookies[root] },
+      }),
+      p.env,
+    )
+  let res = await refresh(own)
+  assertEquals(res.status, 200)
+  assertStringIncludes((await res.json()).html, 'https://tasks.example/T-12')
+  assertEquals((await refresh(rootOf(eid, jeff))).status, 404)
+  assertEquals(
+    (await meta(p.env).query(line`.admin_action.target=${own}&*`)).length,
+    0,
   )
 })

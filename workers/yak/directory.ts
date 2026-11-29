@@ -4892,6 +4892,10 @@ export let directoryRows = (rows: {
             }]
             : []
         ),
+    // A conversation refresh needs only the servers that can open a mention.
+    mentionServers: async (person: string): Promise<Bundle[]> =>
+      (await query(line`.mcp_server.owner=${person}&.mentions`))
+        .map(({ policy: _, ...row }) => row as Bundle),
     // This person's MCP servers and the lists they offer the Operator's page
     // (operator-lists.ts), each as its row: asked beside the page that draws
     // them (manage.ts `foresee`), so they travel in that page's trip.

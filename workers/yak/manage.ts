@@ -172,6 +172,10 @@ export let manage = async (
   if (!at) return nothingHere(env)
   if ('moved' in at) return moved(req, hostUrl(env, at.moved) + url.search)
   let dir = dirOf()
+  let q = url.searchParams
+  let conversationRead = 'space' in at && at.view == 'operator' && !at.open &&
+    !at.door && req.method == 'GET' && !q.has('attachment') &&
+    (q.has('talk') || q.has('counts'))
   let page: ReturnType<typeof dir.page> | undefined
   // The colo's note of which space's Operator this member reaches.
   let note: Promise<string | null> | undefined
@@ -197,9 +201,14 @@ export let manage = async (
         at.view == 'operator' || at.view == 'updates' ||
           at.view == 'matches' || at.view == 'dashboard' ||
           at.view == 'versions',
+        !conversationRead,
       )
       page.catch(() => {})
-      if (reads && !at.door) {
+      if (conversationRead) {
+        if (q.has('talk') && !q.has('line') && !q.has('counts')) {
+          void dir.mentionServers(person).catch(() => {})
+        }
+      } else if (reads && !at.door) {
         let drawn = !at.open && !at.logo && !at.manifest && !at.version
         foresee(
           dir,
@@ -310,8 +319,12 @@ export let manage = async (
     person,
     view == 'operator' || view == 'updates' || view == 'matches' ||
       view == 'dashboard' || view == 'versions',
+    !conversationRead,
   )
-  if (!page && (req.method == 'GET' || req.method == 'HEAD') && !at.door) {
+  if (
+    !page && !conversationRead &&
+    (req.method == 'GET' || req.method == 'HEAD') && !at.door
+  ) {
     // The page drawn on the dashboard, not a conversation in the chat app
     // or one of the space's files.
     let drawn = !at.open && !at.logo && !at.manifest && !at.version
@@ -371,7 +384,8 @@ export let manage = async (
     ? at.open
     : undefined
   let chosen = view == 'operator' ? url.searchParams.get('app') : null
-  let canWarm = reading && !at.door && writes(who.role) && !administrative &&
+  let canWarm = reading && !conversationRead && !at.door && writes(who.role) &&
+    !administrative &&
     !space.trashed
   let roster: ReturnType<typeof appsFor> | undefined
   let apps = () => roster ??= appsFor(dir, space, who)
@@ -477,6 +491,11 @@ export let manage = async (
       () => import('./operator-page.ts'),
     )
     if (at.door) return storeAnswer(req, env, space, who, at.door)
+    // Personal conversations already use the member's own access. Audit
+    // reads that need the platform administrator's authority at the Builder door.
+    let chatter = administrative && role && writes(role)
+      ? { ...who, role, administrative: false }
+      : who
     if (chat) {
       if (!reading) return nothingHere(env)
       let conversation = url.searchParams.get('conversation')
@@ -486,7 +505,7 @@ export let manage = async (
       let args = [
         env,
         space,
-        who,
+        chatter,
         chat,
         sidebar(),
         chosen,
@@ -499,7 +518,12 @@ export let manage = async (
         ? openingChat(canWarm ? warmRoster : undefined, ...args)
         : ready(chatPage(...args))
     }
-    return await operatorAnswer(req, env, space, who) ??
+    return await operatorAnswer(
+      req,
+      env,
+      space,
+      conversationRead ? chatter : who,
+    ) ??
       desk(req, env, dir, space, who, view)
   }
   if (

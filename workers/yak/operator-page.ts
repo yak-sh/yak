@@ -157,6 +157,7 @@ import {
   type Listed,
   listingOf,
   listOf,
+  mentionsOf,
   waitsOf,
 } from './operator-lists.ts'
 import type { UpdateCounts } from './operator-updates.ts'
@@ -1100,8 +1101,8 @@ export let conversationOf = async (
     }
   }
   if (open == 'new') return { ...none, updates: await news() }
-  let opening = mentions === undefined
-    ? (await listingOf(env, who.person, space.eid)).mentions
+  let opening = mentions === undefined && who.person
+    ? await mentionsOf(env, who.person, space.eid)
     : mentions
   let {
     root,
@@ -2874,15 +2875,16 @@ document.addEventListener('submit', async (event) => {
   } catch (error) { if (!signal.aborted) said.textContent = error.message }
 }, { signal })
 // A read that had no answer in time, or one the platform failed, is asked
-// again after a second, then two, four and eight: a deploy is a moment in
-// which the edge answers 502 and the Builder restarts, and the page reads past
-// it quietly (the reporter holds what it meets meanwhile). Only a read that
-// failed through all of them is said.
+// again after a second, then two, four and eight. The tracker records the
+// failed attempts while the chat gives the read time to recover.
 let ask = async (url, reading = signal) => {
   for (let pause of [1000, 2000, 4000, 8000, null]) {
     reading.throwIfAborted()
     try {
-      let response = await fetch(url, { signal: AbortSignal.any([reading, AbortSignal.timeout(WAIT)]) })
+      let response = await fetch(url, {
+        headers: { 'x-yak-page-request': crypto.randomUUID() },
+        signal: AbortSignal.any([reading, AbortSignal.timeout(WAIT)]),
+      })
       if (response.status < 500 || pause == null) return response
       response.body?.cancel()
     } catch (e) { if (reading.aborted || pause == null) throw e }

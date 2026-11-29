@@ -80,8 +80,13 @@ export let answer = (req: Request, env: Host): Promise<Response> => {
       let { request, message, stack, cause, mechanism, breadcrumbs, agent } =
         broke
       let { commit, ...tags } = said ?? {}
+      let attempt = broke.tags?.page_request
       defect(Object.assign(Error(message), { stack, cause }), {
         ...tags,
+        ...broke.mechanism == 'wrapper' && attempt &&
+            /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(attempt)
+          ? { page_request: attempt }
+          : {},
         request,
         page: request.slice(request.indexOf(' ') + 1),
         agent,

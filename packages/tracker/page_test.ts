@@ -336,26 +336,32 @@ let asks = async (answers: (number | null | 'late')[]) => {
 }
 
 let failed = '502 /cookbook/api/release: body'
-
 test('a failure the page asks past is not reported', async () =>
   equal(await asks([502, null, 'late', 502, 200]), { quiet: [], left: [] }))
 
 test('a wait given up on that the page asks past is not reported', async () =>
   equal(await asks(['late', 200]), { quiet: [], left: [] }))
 
-test('a conversation retry that is still awaiting headers holds the report', async () => {
+test('a conversation timeout is filed with its attempt id before a retry', async () => {
   let url = new URL('/manage/ada/operator?talk=chat&from=578', at).href
   let answer = Promise.withResolvers<Response>()
   let p = page({ [url]: answer.promise })
   let late = new DOMException('signal timed out', 'TimeoutError')
-  await p.win.fetch(url, { signal: AbortSignal.abort(late) }).catch(() => {})
+  let id = crypto.randomUUID()
+  await p.win.fetch(url, {
+    headers: { 'x-yak-page-request': id },
+    signal: AbortSignal.abort(late),
+  }).catch(() => {})
+  let [{ message, tags }] = await p.bodies()
+  equal(message, '/manage/ada/operator: signal timed out')
+  equal(tags, { page_request: id })
   await p.time.advance(8_000)
   let retry = p.win.fetch(url)
   await p.time.advance(3_000)
   answer.resolve(new Response('conversation'))
   equal(await (await retry).text(), 'conversation')
   await p.time.advance(60_000)
-  equal(await p.said(), [])
+  equal(await p.said(), [message])
 })
 
 test('the report still goes out within a minute when a retry never answers', async () => {

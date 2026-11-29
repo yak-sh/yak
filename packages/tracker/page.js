@@ -357,11 +357,8 @@
     }
   }
 
-  // A failure the platform answered (a 5xx), or a wait the page gave up on,
-  // is held while the page asks the same request again, and let go once it is
-  // answered: a deploy is a moment in which the edge answers 502 while the
-  // Worker is replaced and an object restarts, and a page that reads again
-  // past it recovered, which is no break. It is said once the page has not
+  // A 5xx or timeout without an attempt id is held while the page asks it
+  // again, and let go once it is answered. It is said once the page has not
   // asked again for `HOLD` (an ask with no answer is asking), a minute after
   // it was first held (`LONGEST`) whatever the page does, or as the page is
   // left; the soft state waits with it.
@@ -426,6 +423,11 @@
     }
   }
 
+  let attemptOf = (headers) => {
+    let attempt = new Headers(headers).get('x-yak-page-request')
+    return attempt ? { page_request: attempt } : undefined
+  }
+
   globalThis.fetch = async (input, init) => {
     // Against the page's base, not its address: the kernel gives every page a
     // `<base>` at the app's own root (apps.ts `based`), so that is what the
@@ -458,6 +460,7 @@
       }
       if (!r.ok && local) {
         let why = await r.clone().text().catch(() => '')
+        let tags = attemptOf(init?.headers ?? input?.headers)
         let body = {
           message: `${r.status} ${asked(where)}: ${why}`.slice(0, 2000),
           url: location.href,
@@ -471,21 +474,21 @@
           // (report.ts `FILED`); the door files it no second time.
           filed: r.headers.has('x-yak-filed'),
           mechanism: 'wrapper',
+          tags,
         }
         // The two things this script does read the status for: whether to
         // draw over the page, and whether the page may yet recover. A no
-        // somebody meant is the platform working, said at once and never a
-        // sorry line; a 5xx is nobody's choice, held while the page asks
-        // again (`hold`).
-        if (r.status >= 500) hold(key, body)
+        // somebody meant is the platform working. A 5xx with an attempt id
+        // is reported even if the page later recovers.
+        if (r.status >= 500 && !tags) hold(key, body)
         else send(body)
       }
       if (name) reading(r, name)
       return r
     } catch (e) {
       // A fetch that rejects never had an answer. One the page gave up waiting
-      // for is a door too slow, and news, held as a 5xx is while the page asks
-      // again (`hold`). Any other is the connection dropping, the person
+      // for carries its attempt id if the caller tracks each try. Any other
+      // rejection is the connection dropping, the person
       // leaving, or the page's own abort, none of them the app's fault or
       // ours (release.js checks again later), and a held failure asked again
       // this way is still being asked. The caller hears it either way, and
@@ -493,13 +496,16 @@
       // it is decided here.
       if (local && e && typeof e == 'object') judged.add(e)
       if (local && e?.name == 'TimeoutError') {
+        let tags = attemptOf(init?.headers ?? input?.headers)
         let body = {
           message: `${asked(where)}: ${said(e)}`,
           url: location.href,
           mechanism: 'wrapper',
+          tags,
         }
         remember(body)
-        hold(key, body)
+        if (tags) send(body)
+        else hold(key, body)
       } else if (local) {
         crumb('fetch', `${where.pathname}: ${said(e)}`)
       }

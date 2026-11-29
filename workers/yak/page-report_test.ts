@@ -150,6 +150,19 @@ let filed = async (
   return rows.flat()
 }
 
+test('a browser request id carries from a timeout report into the tracker', async () => {
+  let id = crypto.randomUUID()
+  let [row] = await filed(
+    new Blob([JSON.stringify({
+      message: '/manage/ada/operator: signal timed out',
+      url: at,
+      mechanism: 'wrapper',
+      tags: { page_request: id },
+    })]),
+  )
+  equal(((row.error as Comp).tags as Comp).page_request, id)
+})
+
 test('a stuck kit page reports reads and the client error through the platform door and retries in place', async () => {
   let id = crypto.randomUUID()
   let html = await shell(
