@@ -29,7 +29,6 @@ import { HEARD, WAKE, WARM } from './door.ts'
 import { type Tab, tabSaid, tabsState } from '@yaks/notify/whereabouts'
 import { COPY, copying } from './store-copy.ts'
 import { GRAPH, type Graphed } from './operator-graph.ts'
-import { ownCommits } from './operator-commits.ts'
 import { operatorVectors } from './operator-vectors.ts'
 import { type Bookmarked, bookmarks, RESTORING } from './bookmarks.ts'
 import {
@@ -90,6 +89,7 @@ let storeParts = () =>
     import('@yaks/durable-object/alarm'),
     import('./operator-host.ts'),
     import('./operator-api.ts'),
+    import('@yaks/platform/operator-watches'),
   ])
 
 export class Builder extends Durable {
@@ -782,6 +782,7 @@ export class Builder extends Durable {
           { SLICE },
           { operatorFrames },
           { operatorApi },
+          { ownCommits },
         ] = await elapsed('operator_modules_wait', storeParts)
         let drive = () => {
           if (!this.#draining && Date.now() >= this.#until) {

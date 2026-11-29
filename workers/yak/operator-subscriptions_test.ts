@@ -13,8 +13,10 @@ import { inReach } from './declared.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { heard, uncadenced } from './operator-schedules.ts'
-import { ownCommits } from './operator-commits.ts'
-import { SOON } from '@yaks/wake'
+import { ownCommits, watchRecords } from '@yaks/platform/operator-watches'
+import { SOON, tick, wakeOf } from '@yaks/wake'
+import { durable } from '../../packages/durable-object/testing.ts'
+import { operatorStore } from './operator-store.ts'
 import { inputOf } from '@yaks/session'
 import { operatorContext } from './operator.ts'
 import { seatsAs } from './people.ts'
@@ -307,6 +309,53 @@ test("a commit in the Operator's own store stirs its subscriptions over it, a lo
     (stirred.wake as { at: string }).at,
     new Date(stirredAt!).toISOString(),
   )
+})
+
+test('a local watch returns to rest after an unchanged or changed look', async () => {
+  using disk = durable()
+  let store = await operatorStore(disk)
+  let { g } = store
+  let person = crypto.randomUUID()
+  let entity = { eid: crypto.randomUUID() }
+  let doc = { entity: { eid: crypto.randomUUID() }, doc: { title: 'New' } }
+  let opts = { trusted: true } as const
+  await g.apply([
+    { entity: { eid: person }, person: {} },
+    {
+      entity,
+      wake: { for: person },
+      watch: {
+        query: line`.eid=${doc.entity.eid}&*`,
+        local: true,
+        record_only: true,
+      },
+    },
+  ], opts)
+  let stirs = 0
+  g.use(ownCommits(() => stirs++))
+  let now = Date.UTC(2026, 10, 29, 15)
+  let lookAt = async (now: number) => {
+    let at = await heard(store, true, now)
+    assertEquals(at, now + SOON)
+    let result = await tick(
+      {
+        read: g.read,
+        apply: (rows, o) => g.apply(rows, { ...o, ...opts }),
+      },
+      at!,
+      { records: watchRecords },
+    )
+    assertEquals(result.refused, [])
+    let [rested] = await g.get([entity.eid])
+    assertEquals(wakeOf(rested)?.at ?? null, null)
+    return result.fired.length
+  }
+  assertEquals(await lookAt(now), 0)
+  assertEquals(stirs, 0)
+  await g.apply([doc], opts)
+  assertEquals(stirs, 1)
+  assertEquals(await lookAt(now + 2 * SOON), 1)
+  assertEquals(stirs, 1)
 })
 
 test('a subscription kept on a cadence is taken off it and looks now', async () => {

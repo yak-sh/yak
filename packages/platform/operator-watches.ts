@@ -1,4 +1,10 @@
-import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
+import {
+  type Bundle,
+  composed,
+  derivedEid,
+  type Graph,
+  type Plugin,
+} from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { inputOf } from '@yaks/session'
@@ -12,6 +18,18 @@ type Firing = Bundle & {
   occurrence: Occurrence
   doc: { title: string; body: string }
 }
+
+/** Tell local watches about commits beyond the scheduler's own. The graph
+ * emits stamps separately from the changes they describe. */
+export let ownCommits = (stirred: () => void): Plugin => ({
+  name: 'yak/subscriptions',
+  hooks: {
+    effect: (bundles) => {
+      if (composed(bundles).some((b) => !b.wake && !b.operator_watch)) stirred()
+      return bundles
+    },
+  },
+})
 
 /** Keep the firing and its changes before the watch can look again. A refused
  * query can leave work unfinished even if the watch normally only records. */
