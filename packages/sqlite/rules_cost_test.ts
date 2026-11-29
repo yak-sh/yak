@@ -161,6 +161,36 @@ test('a rule follows its bound keys before testing the joined entity', () => {
   }
 })
 
+test('a rule seeks each owner in a batch that creates entities', () => {
+  let rule = '$request .product !shelf; $reply .review.product=$request; ' +
+    '$answer .product.maker=$reply (.doc|.shelf)'
+  for (let joined of [false, true]) {
+    let run = (size: number) =>
+      cost(
+        40,
+        rule,
+        Array.from({ length: size }, (_, i): Bundle[] => [
+          { entity: { eid: `fresh${i}` }, doc: { title: 'unrelated' } },
+          ...joined
+            ? [
+              { entity: { eid: `fresh${i}` }, product: { price: 2 } },
+              {
+                entity: { eid: `newReview${i}` },
+                review: { product: `fresh${i}` },
+              },
+            ]
+            : [],
+        ]).flat(),
+      )
+    let small = run(16), large = run(128)
+    equal([small.found, large.found], [[], []])
+    ok(
+      large.steps <= 8 * small.steps,
+      `128 batch items took ${large.steps} steps, 16 took ${small.steps}, joined=${joined}`,
+    )
+  }
+})
+
 // Workerd refuses a statement past 25,000 operations. A rule whose patterns
 // all read what the batch overlays once compiled to a copy of itself for each
 // way of choosing committed or batch rows across them, past that at four.

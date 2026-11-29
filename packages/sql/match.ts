@@ -55,6 +55,7 @@ import {
   type Join,
   lit,
   op,
+  type Query,
   raw,
   type Select,
   select,
@@ -113,7 +114,13 @@ export type Gone = (comp: string) => string | null
  * from (`-comp`), and the entity ids the batch moved, which every match is
  * narrowed to.
  */
-export type On = { at?: At; gone?: Gone; touched?: number[] }
+export type On = {
+  at?: At
+  owned?: (comp: string, owner: Expr) => Query | undefined
+  referring?: (comp: string, column: string, target: Expr) => Query | undefined
+  gone?: Gone
+  touched?: number[]
+}
 
 // The SQLite dialect, renamed. Every alias it hands out carries `pre`, so two
 // of these bind two patterns into one statement without a single name in
@@ -121,8 +128,8 @@ export type On = { at?: At; gone?: Gone; touched?: number[] }
 // matter of what a table is called.
 let prefixed = (
   pre: string,
-  at: At,
   from: (comp: string) => string,
+  owned: (comp: string, alias: string, id: Expr) => Source,
 ): Dialect => {
   let own = (base: string) =>
     base == 'entity' ? `${q(pre + 'entity')}."id"` : `${q(pre + base)}."entity"`
@@ -161,8 +168,7 @@ let prefixed = (
       return c.category == 'ref'
         ? inline(sub(select({
           cols: [col('eid', '__re')],
-          from: table(at('entity'), '__re'),
-          where: eq(col('id', '__re'), own),
+          from: owned('entity', '__re', own),
         })))
         : inline(own)
     },
@@ -219,17 +225,6 @@ type Part = {
 // Test the key inside its own select, so SQLite can push it into both arms
 // before joining anything. In particular a left join to an unrestricted
 // union would materialize the whole relation. Each owner has at most one row.
-let byOwner = (source: string, alias: string, key: string, id: Expr): Source =>
-  from(
-    select({
-      cols: [star()],
-      from: raw(source),
-      where: eq(col(key), id),
-      limit: lit(1),
-    }),
-    alias,
-  )
-
 // Carry a pattern's bindings or a lookup's owner keys to the next step.
 let rowsOf = (found: Select, column: string, alias: string): Source =>
   call('json_each', [
@@ -273,6 +268,20 @@ export let rule = (
     let name = at(comp)
     return name == comp ? relationOf(vocab, comp) : q(name)
   }
+  let byOwner = (comp: string, alias: string, id: Expr): Source => {
+    let pending = on.owned?.(comp, id)
+    return from(
+      select({
+        cols: [star()],
+        from: pending ? from(pending) : raw(source(comp)),
+        where: pending
+          ? undefined
+          : eq(col(comp == 'entity' ? 'id' : 'entity'), id),
+        limit: lit(1),
+      }),
+      alias,
+    )
+  }
   let touched = on.touched
   let extend = [...(opts.extend ?? []), removals(on.gone ?? (() => null))]
   let ctes: Cte[] = []
@@ -284,7 +293,7 @@ export let rule = (
     // per binding of the patterns that do match, so it contributes no table.
     if (p.makes) return
     let pre = `p${i}_`
-    let d = prefixed(pre, at, source)
+    let d = prefixed(pre, source, byOwner)
     let relations = new Map<string, string>()
     let component = d.table
     d.table = (comp) => {
@@ -504,14 +513,15 @@ export let rule = (
       if (!owner && seek) {
         let alias = `__owners${p.i}`
         let key = seek.comp == 'entity' ? 'id' : 'entity'
+        let owners = on.referring?.(seek.comp, seek.column, seek.value)
         sources.push(rowsOf(
           select({
-            cols: [col(key)],
-            from: raw(source(seek.comp)),
-            where: eq(col(seek.column), seek.value),
+            cols: [owners ? col('owner') : as(col(key), 'owner')],
+            from: owners ? from(owners) : raw(source(seek.comp)),
+            where: owners ? undefined : eq(col(seek.column), seek.value),
             limit: lit(-1),
           }),
-          key,
+          'owner',
           alias,
         ))
         owner = col('value', alias)
@@ -526,7 +536,7 @@ export let rule = (
           return comp && at(comp) != comp
             ? {
               ...j,
-              src: byOwner(source(comp), `p${p.i}_${comp}`, 'entity', owner!),
+              src: byOwner(comp, `p${p.i}_${comp}`, owner!),
             }
             : j
         })
@@ -534,9 +544,7 @@ export let rule = (
       if (owner && !point) conds.push(eq(raw(`${q(entity)}."id"`), owner))
       let found = select({
         cols: [as(fn('json_array', ...values), 'row')],
-        from: point
-          ? [byOwner(source('entity'), entity, 'id', owner!), ...rest]
-          : p.from,
+        from: point ? [byOwner('entity', entity, owner!), ...rest] : p.from,
         joins,
         where: and(...conds),
         limit: val(-1),

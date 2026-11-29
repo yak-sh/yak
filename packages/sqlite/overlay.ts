@@ -62,6 +62,7 @@ import type { Vocab } from '@yaks/vocab'
 import type { Bundle, Eid } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
 import {
+  and,
   as,
   call,
   cast,
@@ -69,14 +70,20 @@ import {
   type Cte,
   type Driver,
   each,
+  eq,
   type Expr,
   fn,
+  from,
+  isNull,
   lit,
   not,
+  notNull,
   oneOf,
+  op,
   type Param,
   type Query,
   select,
+  sub,
   table,
   unionAll,
   val,
@@ -102,6 +109,10 @@ export type Overlay = {
   with: Cte[]
   /** the name of the source a component reads from */
   at: (comp: string) => string
+  /** Read one overlay row by its owner without enumerating the batch. */
+  owned: (comp: string, owner: Expr) => Query | undefined
+  /** Read the owner ids matching an indexed reference. */
+  referring: (comp: string, column: string, target: Expr) => Query | undefined
   /** the name of the list of entities this batch removed a component from —
    * `null` where the batch removed none */
   gone: (comp: string) => string | null
@@ -142,6 +153,9 @@ type Affinity = 'text' | 'real' | 'integer' | 'blob'
 // the same.
 let typed = (e: Expr, affinity: Affinity, json: boolean): Expr =>
   cast(json ? fn('jsonb', e) : e, affinity)
+
+let fromRow = (value: Expr) => from(select({ cols: [as(value, 'value')] }))
+let idPath = (id: Expr) => op('||', lit('$."'), id, lit('"'))
 
 // What a property stores, the way ./write.ts lowers it: a boolean is 0/1, a
 // reference is its target's integer id, a JSON value is its JSON text (which
@@ -243,6 +257,20 @@ export let overlay = (
 
   let parts: Cte[] = []
   let covers: string[] = []
+  let owners = new Map<string, (id: Expr) => Query>()
+  let references = new Map<
+    string,
+    (column: string, target: Expr) => Query | undefined
+  >()
+  let document = (name: string, value: unknown) => {
+    parts.push({
+      name,
+      q: select({
+        cols: [as(fn('jsonb', val(JSON.stringify(value))), 'rows')],
+      }),
+    })
+    return sub(select({ cols: [col('rows')], from: table(name) }))
+  }
   // A component nothing has written has no table yet (./raise.ts): nothing
   // of it is committed.
   let unwritten = new Set(unraised(driver, vocab))
@@ -259,36 +287,102 @@ export let overlay = (
     rows: Param[][],
   ) => {
     let names = [key, ...cols.map(field)]
-    let mine = rows.length
+    let columns = names.map((c, i) =>
+      as(
+        typed(fn('json_extract', col('value'), lit(`$[${i}]`)), ...kinds[i]),
+        c,
+      )
+    )
+    // A keyed value is a replacement row. A JSON null hides a removed row
+    // and a missing key leaves the stored row visible.
+    let pending = out.length || rows.length
+      ? document(
+        '_pending_' + comp,
+        Object.fromEntries([
+          ...out.map((id) => [id, null]),
+          ...rows.map((row) => [row[0], row]),
+        ]),
+      )
+      : undefined
+    let mine = rows.length && pending
       ? select({
-        cols: names.map((c, i) =>
-          as(
-            typed(
-              fn('json_extract', col('value'), lit(`$[${i}]`)),
-              ...kinds[i],
-            ),
-            c,
-          )
-        ),
-        from: call('json_each', [val(JSON.stringify(rows))]),
+        cols: columns,
+        from: call('json_each', [pending]),
+        where: notNull(col('value')),
       })
       : undefined
-    let committed = (): Query =>
+    let committed = (where?: Expr): Query =>
       select({
         cols: names.map((c) => col(c)),
         from: table(from),
-        where: out.length ? not(oneOf(col(key), out)) : undefined,
+        where,
       })
+    let excluded = out.length ? not(oneOf(col(key), out)) : undefined
     // A table nothing has raised holds no committed rows: the batch's are
     // the whole of it.
     let q: Query = unwritten.has(from)
       ? mine ??
         select({ cols: names.map((c) => as(lit(null), c)), where: lit(0) })
       : mine
-      ? unionAll(committed(), mine)
-      : committed()
+      ? unionAll(committed(excluded), mine)
+      : committed(excluded)
     parts.push({ name: OVER + comp, q, materialized: false })
     covers.push(comp)
+
+    if (!pending) return
+    let stored = !unwritten.has(from)
+    let untouched = (id: Expr) => isNull(fn('json_type', pending, idPath(id)))
+    owners.set(comp, (id) => {
+      let replacement = select({
+        cols: columns,
+        from: fromRow(fn('jsonb_extract', pending, idPath(id))),
+        where: notNull(col('value')),
+      })
+      return stored
+        ? unionAll(
+          replacement,
+          committed(and(eq(col(key), id), untouched(id))),
+        )
+        : replacement
+    })
+    // A reference index returns only the owners that point at its target.
+    // Give the pending rows the same access path, including newly minted
+    // targets. Build buckets only for reference columns a match seeks.
+    let indexed = new Map<string, Expr>()
+    references.set(comp, (column, target) => {
+      let i = names.indexOf(column)
+      if (i < 1 || vocab.prop(comp, cols[i - 1])?.category != 'ref') return
+      let buckets = indexed.get(column)
+      if (!buckets) {
+        let grouped = new Map<number, Param[]>()
+        for (let row of rows) {
+          let ref = row[i]
+          if (typeof ref != 'number') continue
+          let ids = grouped.get(ref)
+          if (ids) ids.push(row[0])
+          else grouped.set(ref, [row[0]])
+        }
+        buckets = document(
+          '_pending_ref:' + comp + ':' + column,
+          Object.fromEntries(grouped),
+        )
+        indexed.set(column, buckets)
+      }
+      let replacement = select({
+        cols: [as(cast(col('value'), 'integer'), 'owner')],
+        from: call('json_each', [fn('jsonb_extract', buckets, idPath(target))]),
+      })
+      return stored
+        ? unionAll(
+          select({
+            cols: [as(col(key), 'owner')],
+            from: table(from),
+            where: and(eq(col(column), target), untouched(col(key))),
+          }),
+          replacement,
+        )
+        : replacement
+    })
   }
   // What a component's columns store as, its owner first.
   let kinds = (comp: string, cols: string[]): [Affinity, boolean][] => [
@@ -382,6 +476,8 @@ export let overlay = (
   return {
     with: parts,
     at: (comp) => over.has(comp) ? OVER + comp : comp,
+    owned: (comp, id) => owners.get(comp)?.(id),
+    referring: (comp, column, target) => references.get(comp)?.(column, target),
     gone: (comp) => took.has(comp) ? GONE + comp : null,
     covers,
     ids,

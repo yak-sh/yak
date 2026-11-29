@@ -102,6 +102,12 @@ export let bindings = (
     ? [...new Set(bundles.map((b) => over.ids.get(b.entity.eid)!))]
       .filter((id) => id !== undefined)
     : undefined
-  let on = { at: over.at, gone: over.gone, touched }
+  let on = {
+    at: over.at,
+    owned: over.owned,
+    referring: over.referring,
+    gone: over.gone,
+    touched,
+  }
   return matches.map((m) => matched(driver, m, vocab, opts, on, over.with))
 }
