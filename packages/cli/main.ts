@@ -404,7 +404,7 @@ export let own: Command[] = [
           type: 'array',
           items: { type: 'string' },
           description:
-            'Role units to hand over even when they run this code, such as yak-work; the ready-first way to restart one role',
+            'Units to hand over even when they run this code. Accepts full names like yak-web or shorthand like web.',
         },
       },
     },

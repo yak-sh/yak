@@ -39,8 +39,8 @@ export type RestartOptions = {
    * and config a replacement would ({@link stale}). */
   stale?: (unit: string) => Promise<string | undefined>
   sleep?: (milliseconds: number) => Promise<void>
-  /** Role units (`yak-work`) to hand over even when they run this code, the
-   * way to restart one role on purpose. */
+  /** Unit names or shorthand (`yak-web` or `web`) to hand over even when
+   * they run this code. */
   replace?: string[]
 }
 
@@ -402,8 +402,13 @@ let handover = async (options: RestartOptions): Promise<string> => {
     old: [`${p.unit}@*.service`],
     optional: p.optional,
   })) ?? ROLES
-  let asked = new Set(options.replace)
-  let unknown = [...asked].filter((unit) => !roles.some((r) => r.unit == unit))
+  let units = new Set(roles.map((role) => role.unit))
+  let asked = new Set(
+    options.replace?.map((name) =>
+      !units.has(name) && units.has(`yak-${name}`) ? `yak-${name}` : name
+    ),
+  )
+  let unknown = [...asked].filter((name) => !units.has(name))
   if (unknown.length) {
     throw new Error(
       `No role ${unknown.join(', ')} to replace; the roles are ${

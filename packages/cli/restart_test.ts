@@ -226,6 +226,32 @@ test('restart replaces a role it is asked to even when it runs this code', async
   assertEquals(f.calls, [])
 })
 
+test('restart accepts web shorthand and exact unit names for each web', async () => {
+  for (
+    let [name, unit] of [
+      ['web', 'yak-web'],
+      ['yak-web', 'yak-web'],
+      ['tracker-web', 'yak-tracker-web'],
+      ['yak-tracker-web', 'yak-tracker-web'],
+    ]
+  ) {
+    let f = fixture(['yak-tracker-web@old'])
+    f.options.processes = [
+      { unit: 'yak-work' },
+      { unit: 'yak-web' },
+      { unit: 'yak-tracker-web', optional: true },
+    ]
+    f.options.stale = () => Promise.resolve(undefined)
+    f.options.replace = [name]
+    await restart(f.options)
+    let [replacement, ...rest] = started(f)
+    assert(replacement?.startsWith(`${unit}@`))
+    assertEquals(rest, [])
+    assertEquals(stopped(f), [[`${unit}@old.service`]])
+    assertEquals(f.events, ['list', 'start', 'ready', 'stop'])
+  }
+})
+
 test('restart replaces a unit whose code it cannot judge', async () => {
   let f = fixture()
   f.options.stale = (unit) =>

@@ -39,18 +39,23 @@ test('host operations answer through MCP without a CLI plugin', async () => {
       arguments: { words: ['restart'] },
     })
     ok(text(detail).includes('ready replacements'))
-    let restarted = await client.callTool({ name: 'restart', arguments: {} })
+    let restarted = await client.callTool({
+      name: 'restart',
+      arguments: { replace: ['web'] },
+    })
     equal(restarted.isError, undefined)
     ok(text(restarted).includes('Restart queued'))
     // The handover runs from the checkout's yak, the tree a replacement runs.
     let [[command, args]] = calls
     equal(command, 'systemd-run')
-    equal(args.slice(args.indexOf('--') + 1).slice(-5), [
+    equal(args.slice(-7), [
       new URL('./yak.ts', import.meta.url).href,
       '--config',
       '/box/yak.json',
       'restart',
       '--handover',
+      '--replace',
+      'web',
     ])
   } finally {
     await client.close()
