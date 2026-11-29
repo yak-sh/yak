@@ -7,7 +7,14 @@
  * edges, read with `showing` and grouped by `shown`) draws each over its
  * button through the host's `show`, which draws them by their components.
  */
-import { createElement as h, Fragment, type JSX, type ReactNode } from 'react'
+import {
+  createElement as h,
+  Fragment,
+  type JSX,
+  type ReactNode,
+  useCallback,
+  useSyncExternalStore,
+} from 'react'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Drafts } from '@yaks/draft'
 import { Markdown, MarkdownInline } from '@yaks/markdown'
@@ -31,14 +38,25 @@ export let DecisionForm = (
   },
 ): JSX.Element | null => {
   let d = e.decision as Decision | undefined
-  if (!d) return null
   let eid = e.entity.eid
+  let place = answerPlace(eid)
+  let read = useCallback(() => d ? drafts.text(place) : '', [
+    !!d,
+    drafts,
+    place,
+  ])
+  let follow = useCallback((wake: () => void) =>
+    drafts.follow(() => {
+      read()
+      wake()
+    }), [drafts, read])
+  let text = useSyncExternalStore(follow, read, read)
+  if (!d) return null
   let decided = e.decided as Comp | undefined
   let open = !decided && !e.cancelled
-  let place = answerPlace(eid)
-  let text = drafts.text(place)
   let send = () => {
-    if (text.trim()) drafts.spend(place, answer(eid, text))
+    let current = drafts.text(place)
+    if (current.trim()) drafts.spend(place, answer(eid, current))
   }
   // A choice that shows something lays the choices out side by side, each
   // over its button; a terminal or a phone stacks them.
@@ -115,6 +133,18 @@ export let DecisionForm = (
         decided.by ? [' · by ', name(String(decided.by))] : '',
         decided.at ? ` · ${decided.at}` : '',
       ),
+    !open && text && h(
+      Section,
+      {},
+      h(Section.Title, {}, 'Your saved draft'),
+      h(Field, {
+        lines: true,
+        value: text,
+        readOnly: true,
+        placeholder: 'Your saved draft',
+        'aria-label': 'Your saved draft',
+      }),
+    ),
     // The last choice, always there: "Other", the person's own words.
     open && h('p', {}, `${d.choices.length + 1}. Other`),
     open && h(

@@ -101,6 +101,8 @@ test('the decision form shows recommendations, answers as its reader, and keeps 
       f.root.textContent?.includes('Answered: Bus · by Reader'),
       true,
     )
+    assertEquals(f.field().getAttribute('aria-label'), 'Your saved draft')
+    assertEquals(f.field().value, 'Walk together')
   } finally {
     f.free()
   }
@@ -109,7 +111,7 @@ test('the decision form shows recommendations, answers as its reader, and keeps 
 test('a custom answer spends its draft with the answer, while a refused answer keeps it', async () => {
   let f = await form()
   try {
-    f.type('Walk\ntogether')
+    f.type(' Walk\ntogether ')
     await tick()
     f.mount()
     f.root.querySelector('form')!.dispatchEvent(

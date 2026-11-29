@@ -317,6 +317,19 @@
     return out.join('\nCaused by: ').slice(0, 4000)
   }
 
+  // A page that catches and shows a failure can file it with context the
+  // fetch wrapper cannot see. Its UI already tells the person what happened.
+  globalThis[Symbol.for('yaks.report-caught')] = (error, place, tags) => {
+    send({
+      message: `${place}: ${said(error)}`,
+      stack: error?.stack,
+      cause: error && causes(error),
+      url: location.href,
+      mechanism: 'catch',
+      tags: { place, ...tags },
+    })
+  }
+
   let consoleError = globalThis.console?.error
   if (consoleError) {
     globalThis.console.error = (...args) => {

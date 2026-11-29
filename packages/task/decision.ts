@@ -95,9 +95,12 @@ export let asked = (
 /** The answer a door writes, optionally recording another person's words. */
 export let answer = (eid: string, choice: string, by?: string): Bundle[] => [{
   entity: { eid },
-  decided: { choice: choice.trim() },
+  decided: { choice },
   ...(by ? { $decider: by } : {}),
 }]
+
+/** A stale answer attempt can read the decision's settled state. */
+export let DECISION_SETTLED = 'This decision is already answered or cancelled'
 
 /** Refuses a decision that is not whole: a store composing only this
  * package's vocabulary runs no {@link deciding}, so decision_new checks the
@@ -138,6 +141,7 @@ export let deciding: Hook = (bundles, tx) => {
   if (!touched.length) return bundles
   return after(tx.get(touched.map((b) => b.entity.eid)), (rows) => {
     let held = new Map(rows.map((b) => [b.entity.eid, b]))
+    let normalized = new Map<Bundle, Bundle>()
     for (let b of touched) {
       let old = held.get(b.entity.eid)
       let next = { ...old, ...b }
@@ -151,11 +155,20 @@ export let deciding: Hook = (bundles, tx) => {
         continue
       }
       if (b.decided != null && (old?.decided || next.cancelled)) {
-        throw new Refused('This decision is already answered or cancelled')
+        throw new Refused(DECISION_SETTLED, {
+          eid: b.entity.eid,
+          comp: 'decided',
+          prop: 'choice',
+        })
       }
       check(next)
+      let choice = (b.decided as Comp | undefined)?.choice
+      if (typeof choice == 'string' && choice != choice.trim()) {
+        next.decided = { ...b.decided as Comp, choice: choice.trim() }
+        normalized.set(b, { ...b, decided: next.decided })
+      }
       held.set(b.entity.eid, next)
     }
-    return bundles
+    return bundles.map((b) => normalized.get(b) ?? b)
   })
 }

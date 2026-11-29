@@ -3,6 +3,7 @@
 // capture listener or a fetch is made through its wrapper, and what it asked
 // the server and what it sent to the report door are read.
 import { clock, equal, test } from '@yaks/testing'
+import { broken } from './report.ts'
 
 let at = 'https://ada.yaks.app/cookbook/'
 let file = `${at}api/assets/80230632-aacf-41d8-8e97-f2477f05e38c/styles.css?v=5`
@@ -176,6 +177,19 @@ test('an error logged to the console is filed with what it was wrapped around', 
     'live client — Dropped: wss://box.test/ws closed (1006)',
     'it has not reopened: 7 attempts',
   ]])
+})
+
+test('a page can file a caught refusal it surfaces with write tags', async () => {
+  let p = page({})
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  let tags = { write: 'outbox:one', refusal: 'Refused' }
+  report(Error('The answer was refused'), 'web sync', tags)
+  let [hit] = broken(JSON.stringify(await p.bodies()))
+  equal([hit.message, hit.mechanism, hit.tags], [
+    'web sync: The answer was refused',
+    'catch',
+    { place: 'web sync', ...tags },
+  ])
 })
 
 // A script from another origin throws, and the browser hides all but this.

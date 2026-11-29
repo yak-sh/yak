@@ -127,9 +127,9 @@ let browsers: CliCommand[] = ['browse', 'inspect'].map((name) => ({
         : { url: (own = await listen(host)).url, wire: {} }
       let { open } = await import('./terminal.ts')
       let { onFailure } = await import('./failure.ts')
-      let restore = onFailure((error, place) => {
+      let restore = onFailure((error, place, tags) => {
         void host.report?.(error, {
-          tags: { step: 'render', place, command: `yak ${name}` },
+          tags: { step: 'render', place, command: `yak ${name}`, ...tags },
         })
       })
       try {

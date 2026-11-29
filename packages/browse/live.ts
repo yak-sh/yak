@@ -89,6 +89,9 @@ import { bundlesOf, changesOf, yakLine } from './wire.ts'
 import { diff, gaps } from './subs.ts'
 import { dead } from '@yaks/graph/bundle'
 import { Refused } from '@yaks/graph/errors'
+import { DECISION_SETTLED } from '@yaks/task'
+import { decisionWrite, deliverAnswer } from './decision_sync.ts'
+import { failure } from './failure.ts'
 
 // A cache row: the spine plus whichever components the entity carries.
 // Derived from EntCore so a new component (types.ts) threads through here —
@@ -167,24 +170,39 @@ let makeClient = () => {
     fetch: async (request) => {
       await outbox?.assertOwner()
       let bundles = await request.clone().json() as Bundle[]
-      let changes = changesOf(bundles)
-      // A write the page cannot even form is a bug, not an outage: console.error
-      // reaches the page tracker, and the outbox keeps the write to retry.
-      let response = await Promise.resolve(
-        route({ apply: changes, request }, uuid()),
-      ).catch((error) => {
-        if (
-          !(error instanceof TypeError &&
-            /fetch|network|load/i.test(error.message))
-        ) {
-          console.error(`live client — write not sent: ${error}`, error)
+      let send = async (next: Request) => {
+        // Recheck before reading or restoring on a second request. The
+        // account may have changed while the answer was in flight.
+        if (next !== request) await outbox?.assertOwner()
+        let frame = next.method == 'POST'
+          ? {
+            apply: changesOf(
+              next === request ? bundles : await next.clone().json(),
+            ),
+            request: next,
+          }
+          : { request: next }
+        try {
+          let response = await route(frame, uuid())
+          if (!(response instanceof Response)) {
+            throw new Error('write returned no response')
+          }
+          return response
+        } catch (error) {
+          if (
+            !(error instanceof TypeError &&
+              /fetch|network|load/i.test(error.message))
+          ) {
+            console.error(`live client — write not sent: ${error}`, error)
+          }
+          throw error
         }
-        throw error
-      })
-      if (!(response instanceof Response)) {
-        throw new Error('write returned no response')
       }
-      return response
+      let answer = decisionWrite(bundles)
+      let key = request.headers.get('idempotency-key')
+      return answer
+        ? deliverAnswer(request, answer, send, !!key && !!outbox?.settled(key))
+        : send(request)
     },
     connect: (url) => socketFor(url),
     timer: (fn, ms) => void time.after(ms, fn),
@@ -202,6 +220,9 @@ let makeClient = () => {
     // it hears a row it would refuse. A page reloads once: one that still
     // meets it moments after reloading reports it.
     report: (r) => {
+      // Delivery refusals are reported with their durable id where the
+      // ledger surfaces them, including those replayed without a caller.
+      if (r.sent.length && r.refused) return
       if (r.refused?.error == OUTDATED.name) return reload(r)
       if (r.error instanceof Refused) {
         void outlived().then((old) => old ? reload(r) : said(r))
@@ -1385,7 +1406,12 @@ let syncOutbox = (client = ensureClient()) => {
   })
   for (let w of writes) {
     if (w.state !== 'refused') continue
-    refuse(w.key, w.refusal?.message ?? 'Write refused', changesOf(w.sent))
+    refuse(
+      w.key,
+      w.refusal?.message ?? 'Write refused',
+      changesOf(w.sent),
+      w.refusal?.name,
+    )
   }
 }
 
@@ -1403,6 +1429,7 @@ export type Refusal = {
   reason: string
   at: number
   summary: string
+  name?: string
 }
 type RefusalStore = {
   record: (r: Refusal) => void
@@ -1439,7 +1466,10 @@ export let useRefusalStore = (s: RefusalStore): RefusalStore => {
   return prev
 }
 export let refused = signal<Refusal[]>([])
-let syncRefused = () => (refused.value = refusalStore.all())
+let syncRefused =
+  () => (refused.value = refusalStore.all().filter((r) =>
+    r.reason != DECISION_SETTLED
+  ))
 
 // One line naming a refused batch: how many changes, which components, which
 // entities — enough for the user to know which edit the server threw away.
@@ -1453,15 +1483,32 @@ let summarize = (changes: Change[]): string => {
 
 // Record a refusal durably and surface it now, under the delivery id the
 // outbox already keys, so a refused write reads the same after a reload.
-export let refuse = (id: string, reason: string, changes: Change[] = []) => {
+export let refuse = (
+  id: string,
+  reason: string,
+  changes: Change[] = [],
+  name = 'Refused',
+) => {
+  if (
+    refused.peek().some((r) =>
+      r.id == id && r.name == name && r.reason == reason
+    )
+  ) return
   refusalStore.record({
     id,
     reason,
+    name,
     at: time.now(),
     summary: summarize(changes),
   })
   syncRefused()
   problem.value = reason
+  failure(Object.assign(new Error(reason), { name }), 'web sync', {
+    write: id,
+    refusal: name,
+    components: [...new Set(changes.map((c) => c.name))].join(','),
+    entities: [...new Set(changes.map((c) => c.eid))].join(','),
+  })
 }
 // Dismissed, a refusal takes the message it raised with it.
 export let clearRefusal = (id: string) => {
@@ -1494,13 +1541,26 @@ export let apply = (bundles: Bundle[]): Promise<Bundle[]> => {
   if (!bundles.length) return Promise.resolve([])
   let result: Promise<Bundle[]>
   try {
-    result = Promise.resolve(ensureClient().box.mutate(bundles))
+    result = Promise.resolve(
+      ensureClient().box.mutate(bundles, {
+        optimistic: !decisionWrite(bundles),
+      }),
+    )
   } catch (error) {
     result = Promise.reject(error)
   }
   return result.catch((error) => {
-    if ((error as { outcome?: string })?.outcome != 'unknown') {
+    let outcome = (error as { outcome?: string })?.outcome
+    if (outcome != 'unknown') {
       problem.value = error instanceof Error ? error.message : String(error)
+      if (outcome != 'refused') {
+        failure(error, 'web sync', {
+          components: [...new Set(changesOf(bundles).map((c) => c.name))].join(
+            ',',
+          ),
+          entities: [...new Set(bundles.map((b) => b.entity.eid))].join(','),
+        })
+      }
     }
     throw error
   })
@@ -1583,6 +1643,7 @@ export let useSocket = (fn: typeof socketFor): typeof socketFor => {
 let defaultRoute = (frame: unknown, _id?: string): void | Promise<Response> => {
   let request = (frame as { request?: Request }).request
   if (request) {
+    if (request.method == 'GET') return fetch(request)
     return request.clone().text().then((body) =>
       fetch(
         new Request(new URL(hosting().apply, base()), {

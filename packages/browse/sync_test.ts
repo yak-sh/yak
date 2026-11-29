@@ -11,6 +11,12 @@ import { test } from '@yaks/testing'
 import './testing.ts'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import * as live from './live.ts'
+import { onFailure } from './failure.ts'
+import { DECISION_SETTLED } from '@yaks/task'
+import { answerPlace } from '@yaks/task/form'
+import { draftEid } from '@yaks/draft'
+import { docs as draftDocs } from '@yaks/draft/vocab'
+import { learn, vocab } from './types.ts'
 
 let uid = () => crypto.randomUUID()
 
@@ -122,5 +128,116 @@ test('loading refusals drops entries older than seven days and keeps fresh ones'
     live.refused.value = before
     if (storage) Object.defineProperty(globalThis, 'localStorage', storage)
     else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+test('a refusal shown in sync is reported once with the delivery and reason', async () => {
+  let store = fakeRefusals()
+  let prev = live.useRefusalStore(store)
+  let reports: unknown[] = []
+  let stop = onFailure((error, place, tags) => {
+    let { name, message } = error as Error
+    reports.push({ name, message, place, tags })
+  })
+  let reason = 'The task moved since it was read'
+  let key: string | null = null
+  let restore = live.useRoute((frame) => {
+    let { request } = frame as { request?: Request }
+    if (!request) return
+    key = request.headers.get('idempotency-key')
+    return Response.json({ error: 'Stale', message: reason }, { status: 409 })
+  })
+  let eid = uid()
+  try {
+    await live.apply([{ entity: { eid }, doc: { title: 'Keep' } }]).catch(
+      () => {},
+    )
+    await live.replayOutbox()
+    live.loadRefusals()
+    assertEquals(live.refused.peek().map((r) => [r.id, r.reason]), [[
+      key,
+      reason,
+    ]])
+    assertEquals(reports, [{
+      name: 'Stale',
+      message: reason,
+      place: 'web sync',
+      tags: {
+        write: key,
+        refusal: 'Stale',
+        components: 'entity,doc',
+        entities: eid,
+      },
+    }])
+  } finally {
+    if (key) live.clearRefusal(key)
+    live.useRoute(restore)
+    live.useRefusalStore(prev)
+    stop()
+  }
+})
+
+test('a stale custom answer shows the stored answer and saves the attempted text', async () => {
+  let docs = vocab.docs
+  if (!vocab.comp('draft')) learn([...docs, ...draftDocs])
+  live.cache.value = {}
+  let store = fakeRefusals()
+  let prev = live.useRefusalStore(store)
+  let reports: unknown[] = []
+  let stop = onFailure((error) => reports.push(error))
+  let eid = uid(), by = uid(), place = answerPlace(eid)
+  let draft = {
+    entity: { eid: draftEid(by, place) },
+    draft: { by, place, text: '' },
+  }
+  let text = '  My answer\nwith spacing  '
+  let won = { entity: { eid }, decided: { choice: 'Earlier answer' } }
+  let sent: { key: string | null; bundles: unknown }[] = []
+  let restore = live.useRoute(async (frame) => {
+    let { request } = frame as { request?: Request }
+    if (!request) return
+    if (request.method == 'GET') {
+      assertEquals(new URL(request.url).pathname, '/query')
+      return Response.json([won])
+    }
+    let key = request.headers.get('idempotency-key')
+    let bundles = await request.json()
+    sent.push({ key, bundles })
+    if (sent.length == 1) {
+      return Response.json({
+        error: 'Refused',
+        message: DECISION_SETTLED,
+        eid,
+      }, { status: 400 })
+    }
+    return Response.json([{
+      ...draft,
+      draft: { ...draft.draft, text: bundles[0].draft.text, rev: 1 },
+    }])
+  })
+  try {
+    await live.apply([{
+      entity: { eid },
+      decided: { choice: text },
+    }, { ...draft, typed: { over: 'An earlier draft' } }])
+    assertEquals(sent[1], {
+      key: `${sent[0].key}:draft`,
+      bundles: [{
+        ...draft,
+        draft: { ...draft.draft, text },
+        typed: { over: '' },
+      }],
+    })
+    assertEquals(live.ent(eid).decided?.choice, 'Earlier answer')
+    assertEquals(live.row(draft.entity.eid).peek()?.draft?.text, text)
+    assertEquals(live.refused.peek(), [])
+    assertEquals(live.problem.peek(), '')
+    assertEquals(reports, [])
+  } finally {
+    live.useRoute(restore)
+    live.useRefusalStore(prev)
+    stop()
+    learn(docs)
+    live.cache.value = {}
   }
 })

@@ -3,6 +3,8 @@ import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import type { LegacyOutbox } from './legacy_outbox.ts'
 import { bundlesOf } from './wire.ts'
+import { DECISION_SETTLED } from '@yaks/task'
+import { decisionWrite } from './decision_sync.ts'
 
 // What a write on a page whose host names no person is told.
 export let NOBODY =
@@ -25,12 +27,16 @@ export let scopedOutbox = (opts: {
   legacy?: LegacyOutbox
   former?: string
   open?: (scope: string) => OutboxStore<Bundle[]>
-}): OutboxStore<Bundle[]> & { assertOwner: () => Promise<void> } => {
+}): OutboxStore<Bundle[]> & {
+  assertOwner: () => Promise<void>
+  settled: (key: string) => boolean
+} => {
   let open = opts.open ?? outboxIdb<Bundle[]>
   let opening: Promise<OutboxStore<Bundle[]> | undefined> | undefined
   let formerly: OutboxStore<Bundle[]> | undefined
   let closed = false
   let scopedOwner: string | undefined
+  let settled = new Set<string>()
   let store = () =>
     opening ??= opts.owner().then((owner) => {
       if (closed) throw new Error('Outbox closed')
@@ -76,7 +82,17 @@ export let scopedOutbox = (opts: {
       for (let entry of await formerly?.load() ?? []) {
         if (!rows.some((r) => r.key === entry.key)) rows.push(entry)
       }
-      return rows
+      return rows.map((entry) => {
+        if (
+          entry.state != 'refused' || entry.refusal?.name != 'Refused' ||
+          entry.refusal.message != DECISION_SETTLED ||
+          !decisionWrite(entry.sent)
+        ) return entry
+        // Recover the draft and read the decision on a reload, even when
+        // an older page already parked the batch as refused.
+        settled.add(entry.key)
+        return { ...entry, state: 'pending' }
+      })
     })()
   return {
     assertOwner: async () => {
@@ -88,11 +104,13 @@ export let scopedOutbox = (opts: {
         )
       }
     },
+    settled: (key) => settled.has(key),
     load,
     put: async (entry) => (await writable()).put(entry),
     remove: async (key) => {
       await (await store())?.remove(key)
       await formerly?.remove(key)
+      settled.delete(key)
     },
     close: () => {
       closed = true

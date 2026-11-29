@@ -75,6 +75,7 @@ export {
   asked,
   type Choice,
   type Decision,
+  DECISION_SETTLED,
   showing,
   type Shown,
   shown,

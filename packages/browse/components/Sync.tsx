@@ -161,7 +161,7 @@ export let Sync = () => {
               </Head>
               {e.summary && (
                 <Summary>
-                  {e.summary} was rolled back — never reached the server.
+                  {e.summary} was refused by the server.
                 </Summary>
               )}
             </Item>
