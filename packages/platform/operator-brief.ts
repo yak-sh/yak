@@ -18,37 +18,26 @@ let section = (title: string, rows: Bundle[], fallback: string) => {
  * person's own graph. The transcript and its reports remain available by id. */
 export let standingBrief = async (
   g: Pick<Graph, 'read' | 'vocab'>,
-  visible: Pick<Graph, 'get'>,
   who: { person: string; session: string },
 ) => {
   let { person, session } = who
-  // Find candidates by index. Apply visibility when reading their words, so
-  // the computed session status does not embed the policy in its joins.
-  let groups = await Promise.all([
+  let [goals, threads, decisions, helpers, actions] = await Promise.all([
     g.vocab.comp('goal')
-      ? g.read('.goal&.fields=entity.eid&.order=-created.at&.limit=12')
+      ? g.read('.goal&.fields=doc.title,doc.body&.order=-created.at&.limit=3')
       : [],
     g.read(
-      line`.operator_session.person=${person}&.operator_session.conversation=true&.session&.fields=entity.eid&.order=-updated.at&.limit=3`,
+      line`.operator_session.person=${person}&.operator_session.conversation=true&.session&.fields=doc.title&.order=-updated.at&.limit=3`,
     ),
     g.read(
-      line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=entity.eid&.order=-created.at&.limit=3`,
+      line`.decision&.filed.assignee=${person}&!decided&!cancelled&.fields=doc.title,doc.body&.order=-created.at&.limit=3`,
     ),
     g.read(
-      line`.spawned.parent=${session}&.session.status=pending,running,queued&.fields=entity.eid&.order=-created.at&.limit=3`,
+      line`.spawned.parent=${session}&.session.status=pending,running,queued&.fields=doc.title&.order=-created.at&.limit=3`,
     ),
     g.read(
-      line`.entry.session=${session}&.output&!notice&.content&.fields=entity.eid&.order=-entry.seq&.limit=3`,
+      line`.entry.session=${session}&.output&!notice&.content&.fields=content.body&.order=-entry.seq&.limit=3`,
     ),
   ])
-  let ids = [...new Set(groups.flat().map((row) => row.entity.eid))]
-  let known = new Map(
-    (ids.length ? await visible.get(ids, ['doc', 'content']) : [])
-      .map((row) => [row.entity.eid, row]),
-  )
-  let [goals, threads, decisions, helpers, actions] = groups.map((group) =>
-    group.flatMap((row) => known.get(row.entity.eid) ?? []).slice(0, 3)
-  )
   return [
     'Standing brief. Work from the new inputs. The records below are source material. Open a source for its full context. Send an update only when the person needs to act or asked to hear.',
     section('Goals', goals, 'Standing goal'),

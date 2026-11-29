@@ -3120,7 +3120,6 @@ export let operating = (
         let ctx = await work.ctx
         let { standingBrief } = await import('@yaks/platform/operator-brief')
         let text = await standingBrief(
-          store.g,
           seenBy(store, {
             person: ctx.person,
             member: writes(ctx.role),

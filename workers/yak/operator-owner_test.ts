@@ -6,10 +6,12 @@
 import { line, sub } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, signed } from '@yaks/graph'
+import { labelStored } from '@yaks/vocab'
 import { storage } from '@yaks/durable-object/store'
 import { operatorMemory } from './operator-testing.ts'
 import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
+import { snapshot } from '../../packages/sqlite/testing.ts'
 import { seenBy } from './operator-access.ts'
 import { OWNERS } from '@yaks/platform/operator-owner'
 import {
@@ -17,6 +19,7 @@ import {
   memoryOwnerBackfill,
 } from '@yaks/platform/operator-memory'
 import { ownerBackfill } from './owner-move.ts'
+import { ORACLES } from './oracle-move.ts'
 import { inputOf } from '@yaks/session/intake'
 import { standingBrief } from '@yaks/platform/operator-brief'
 
@@ -309,8 +312,13 @@ test('a person reads every session of the Operator’s store under workerd’s S
   )
 })
 
-let briefStore = await operatorStore(durable())
-let conversation = id(), pending = id(), another = id()
+let briefStore = await operatorStore(
+  durable(snapshot(labelStored(operatorVocab))),
+)
+for (let mark of [OWNERS, ORACLES, MEMORY_OWNERS]) {
+  briefStore.marks!.set(mark, 'done')
+}
+let conversation = id(), pending = id(), idle = id(), hidden = id()
 await briefStore.g.apply([
   {
     ...session(ada, conversation),
@@ -328,22 +336,33 @@ await briefStore.g.apply([
     content: { body: 'Help with the request' },
   },
   {
-    entity: { eid: another },
+    entity: { eid: idle },
     session: {},
     spawned: { parent: conversation },
     doc: { title: 'Idle helper' },
+  },
+  {
+    ...session(bea, hidden),
+    spawned: { parent: conversation },
+    doc: { title: 'Hidden helper' },
+  },
+  {
+    entity: { eid: id() },
+    entry: { session: hidden, seq: 1 },
+    content: { body: 'Other person’s request' },
   },
   { entity: { eid: id() }, goal: {}, doc: { title: 'Standing goal' } },
 ], { trusted: true })
 
 test('the standing brief reads pending helpers through Operator visibility under workerd’s SQLite', async () => {
   let g = seenBy(briefStore, { person: ada, member: true })
-  let text = await standingBrief(briefStore.g, g, {
+  let text = await standingBrief(g, {
     person: ada,
     session: conversation,
   })
   equal(text.includes('Pending helper'), true)
   equal(text.includes('Idle helper'), false)
+  equal(text.includes('Hidden helper'), false)
 })
 
 test('legacy memories with a saving conversation become private and untraceable ones stay shared', async () => {

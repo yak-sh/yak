@@ -125,11 +125,11 @@ test('a shared source still screens each probe whose owner can differ', () => {
       order: [desc(col('entity', 'p'))],
       limit: lit(1),
     }))
-  let scoped = visibleDerived(vocab, {
+  let options = {
     derived: {
       'public.value': {
-        tag: 'text',
-        expr: (owner) =>
+        tag: 'text' as const,
+        expr: (owner: ReturnType<typeof col>) =>
           sub(select({
             cols: [fn(
               'json_array',
@@ -143,12 +143,21 @@ test('a shared source still screens each probe whose owner can differ', () => {
       },
     },
     visibility: { entity: '.private.text=secret' },
-  })['public.value']
+  }
+  let scoped = visibleDerived(vocab, options)['public.value']
   let got = driver.query(select({
     cols: [as(scoped.expr(col('entity', 'public')), 'value')],
     from: table('public'),
   }))[0].value
   assertEquals(JSON.parse(String(got)), ['secret', null, 'secret'])
+  let [row] = driver.query(
+    bind(parse('.public .fields=public.value'), vocab, options),
+  )
+  assertEquals(JSON.parse(String(row['public.value'])), [
+    'secret',
+    null,
+    'secret',
+  ])
 })
 
 test('a peer read through a subquery is screened by the rows the subquery reads', () => {

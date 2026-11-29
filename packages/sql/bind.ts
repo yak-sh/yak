@@ -5855,7 +5855,6 @@ export let visibleDerived = (vocab: Vocab, opts: BindOpts): Derived => {
     let owned = entity
       ? ownerReads(vocab, node, {
         shapes: !!keyed,
-        peers: true,
         plain: (name) => !screens.has(name),
       })
       : new Set()
@@ -6375,11 +6374,10 @@ let gated = (src: Source): boolean => src.t == 'table' && !!src.gate
 let ownerReads = (
   vocab: Vocab,
   node: unknown,
-  { shapes, peers, plain = () => true }: {
+  { shapes, plain }: {
     shapes: boolean
-    peers: boolean
-    plain?: (comp: string) => boolean
-  } = { shapes: true, peers: false },
+    plain: (comp: string) => boolean
+  },
 ): Set<Source> => {
   let found = new Set<Source>()
   let required = new Set<Source>()
@@ -6422,36 +6420,28 @@ let ownerReads = (
     outer: Vouched,
     ctes: Vouched,
   ): ReadonlySet<string> => {
-    if (q.t == 'compound') {
-      let [first, ...rest] = q.parts.map((p) => selected(p, outer, ctes))
-      return new Set(
-        [...first ?? []].filter((c) => rest.every((r) => r.has(c))),
-      )
-    }
     if (q.t != 'select') return NONE
+    // A star or raw projection can supply the same label as another column.
+    // Only an explicit, unambiguous output name can carry an admitted id.
+    if (!q.cols?.length || q.cols.some((c) => c.t == 'star' || isRaw(c))) {
+      return NONE
+    }
     let { scope } = scoped(q, outer, ctes)
     let ids = (e: Cond): boolean =>
       e.t == 'col'
         ? !!e.of && !!scope.get(keyOf(e.of))?.has(e.name)
         : e.t == 'fn' && e.name == 'coalesce' && e.args.length > 0 &&
           e.args.every(ids)
-    let out = new Set<string>()
-    if (!q.cols?.length) {
-      for (let v of scope.values()) v.forEach((c) => out.add(c))
-      return out
-    }
+    let names = new Map<string, string | undefined>()
     for (let c of q.cols) {
-      if (c.t == 'star') {
-        for (let [a, v] of scope) {
-          if (!c.of || keyOf(c.of) == a) {
-            v.forEach((n) => out.add(n))
-          }
-        }
-      } else if (c.t == 'as') {
-        if (ids(c.e)) out.add(c.name)
-      } else if (c.t == 'col' && ids(c)) out.add(c.name)
+      if (c.t != 'as' && c.t != 'col') continue
+      let name = keyOf(c.name)
+      names.set(
+        name,
+        !names.has(name) && ids(c.t == 'as' ? c.e : c) ? c.name : undefined,
+      )
     }
-    return out
+    return new Set([...names.values()].filter((name) => name != null))
   }
   // A select's scope: the aliases it inherits, less those its own sources
   // hide, and what each of its own sources vouches for; and the relations
@@ -6496,7 +6486,7 @@ let ownerReads = (
         let a = alias(src)
         let t = named(src)
         if (
-          peers && t && t.name != 'archetype' && vocab.comp(t.name) &&
+          t && t.name != 'archetype' && vocab.comp(t.name) &&
           !gated(t) && plain(t.name)
         ) {
           let key = t.name == 'entity' ? 'id' : 'entity'
@@ -6817,7 +6807,12 @@ let visible = (
   // A derived property's relations, each read through the scope, but for an
   // owner read through a row it admits (`ownerReads`).
   let scoping = <T extends Cond | Select>(node: T): T => {
-    let owned = ownerAdmitted && !masked ? ownerReads(vocab, node) : new Set()
+    let owned = ownerAdmitted && !masked
+      ? ownerReads(vocab, node, {
+        shapes: true,
+        plain: (name) => !visibility.components?.[name],
+      })
+      : new Set()
     return sources(
       node,
       (name, alias, src) =>
