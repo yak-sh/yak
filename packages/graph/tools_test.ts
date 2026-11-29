@@ -2,7 +2,12 @@
 // The join: declarations out of the vocabulary, runs out of the module.
 
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects, assertThrows } from '@std/assert'
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+  assertThrows,
+} from '@std/assert'
 import {
   asked as idsOf,
   BEST,
@@ -191,10 +196,41 @@ let counting = () => {
     read: (q: string) => (reads.push(q), []),
     vocab: loadVocab({ $defs: {} }),
   } as unknown as Graph
-  return { reads, ask: async (q: string) => await query.run(call(q), g) }
+  return {
+    reads,
+    ask: async (q: string, filters?: string[]) =>
+      await query.run(call(q, filters), g),
+  }
 }
-let call = (q: string) => ({ entity: { eid: 'c' }, call: { args: { q } } })
+let call = (q: string, filters?: string[]) => ({
+  entity: { eid: 'c' },
+  call: { args: { q, filters } },
+})
 let asked = counting().ask
+test('graph_query refuses a missing substring before reading', async () => {
+  let { reads, ask } = counting()
+  for (
+    let [q, path, filters] of [
+      ['.ancestor_person.last ~=', '.ancestor_person.last'],
+      ['.ancestor_person.last ~=', '.ancestor_person.last', ['.in=ancestry']],
+      ['.doc.title ~=', '.doc.title'],
+      ['.doc.title~=', '.doc.title'],
+      ['(.doc.title~= | .doc.title~=cake)', '.doc.title'],
+    ] satisfies [string, string, string[]?][]
+  ) {
+    let error = await assertRejects(
+      () => ask(q, filters),
+      SyntaxError,
+      'needs text after it',
+    )
+    assertStringIncludes(error.message, `${path}~=cake`)
+  }
+  assertEquals(reads, [])
+  await ask('.ancestor_person.last~="García"')
+  await ask('.doc.title~=""')
+  assertEquals(reads.length, 2)
+})
+
 test('graph_query refuses a line that only asks, with the line it meant', async () => {
   await assertRejects(
     () => asked('?topic ?content .limit=3'),

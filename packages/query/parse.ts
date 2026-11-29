@@ -179,6 +179,11 @@ let EID = 'eid'
 let spelled = (token: string, one: string) =>
   new SyntaxError(`${token} is written ${one}`)
 
+let needsText = (path: string): SyntaxError =>
+  new SyntaxError(
+    `${path} uses ~=, which needs text after it. For example, ${path}~=cake`,
+  )
+
 // A path followed by something no operator begins (`.p^2`): the
 // refusal names the operators there are, and the two ways to match text.
 let unknown = (token: string) =>
@@ -376,12 +381,15 @@ let RIDER = /^(?:\.edges!?|\.?edges(?:\[.*\]!?|\.(?:peers|limit)=.*))$/s
 // One token to the clauses it contributes, or null when it is not a clause at
 // all (a bare word) — which the caller reads as a text term. A directive is one
 // clause; an ordinary predicate is one clause too.
-export let parseDot = (token: string): Clause[] | null => {
+export let parseDot = (
+  token: string,
+  opts: ParseOpts = {},
+): Clause[] | null => {
   // A `!` before a child path negates the reverse existential, not its leaf.
   // Whether the leading name is an association is still for the binder to say.
   let reverse = token.match(REVERSE)
   if (reverse) {
-    let inner = parseDot(`.${reverse[2]}`)
+    let inner = parseDot(`.${reverse[2]}`, opts)
     if (inner?.length == 1 && inner[0].kind == 'pred') {
       let names = reverse[1].split('.')
       let child = inner[0]
@@ -419,7 +427,7 @@ export let parseDot = (token: string): Clause[] | null => {
   let written = token.match(WRITTEN)
   if (written) {
     let [, mark, rest] = written
-    let inner = parseDot(`.${rest}`)
+    let inner = parseDot(`.${rest}`, opts)
     let c = inner?.length == 1 ? inner[0] : undefined
     if (!c || c.kind != 'pred' || c.op != '=' || !c.value) {
       throw new SyntaxError(
@@ -486,7 +494,7 @@ export let parseDot = (token: string): Clause[] | null => {
     if (rest.startsWith('{')) {
       let said = braced(token, pathStr, rest)
       if (bracket != null) throw spelled(token, said)
-      return parseDot(said)
+      return parseDot(said, opts)
     }
     // `.meeting?doc`: a second clause, `?doc`, with no `&` before it.
     if (WANTED.test(rest)) {
@@ -610,7 +618,10 @@ export let parseDot = (token: string): Clause[] | null => {
   // Every entity has one eid, on its spine, so `.eid=T-7` can mean only
   // `.entity.eid=T-7`.
   if (pathStr == EID) segs = [SPINE, EID]
-  if (op == '~=') return [{ kind: 'pred', path: segs, op, value: scalar(val) }]
+  if (op == '~=') {
+    if (opts.requireContainsValue && !rawValue) throw needsText(`.${pathStr}`)
+    return [{ kind: 'pred', path: segs, op, value: scalar(val) }]
+  }
   return [{ kind: 'pred', path: segs, op: op as Op, value: value(rawValue) }]
 }
 
@@ -737,6 +748,9 @@ export type ParseOpts = {
    * filter that must not quietly change meaning, passes `false`: a stray word
    * is then refused rather than becoming a search term nobody asked for. */
   text?: boolean
+  /** Require an operand after `~=`. An explicit empty string tests presence,
+   * and app reads and stored queries can omit the operand for the same test. */
+  requireContainsValue?: boolean
 }
 
 // A token that has already taken an operator, so every comma after it is part
@@ -811,7 +825,7 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
     return group.clauses
   }
   if (!/^["']/.test(tok)) {
-    let cs = parseDot(tok)
+    let cs = parseDot(tok, opts)
     if (cs && kept(tok)) old.push(tok)
     if (cs) return cs
     if (opts.text === false) {
@@ -825,10 +839,10 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
 
 let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
   toks.flatMap((tok, i) => {
-    if (tok == '~' || ALONE.test(tok)) throw stray(toks, i)
+    if (tok == '~' || ALONE.test(tok)) throw stray(toks, i, opts)
     // `.doc.title~ =cake`: the `~` kept to its path and the `=` did not.
     if (tok.endsWith('~') && toks[i + 1]?.startsWith('=')) {
-      throw stray(toks, i + 1)
+      throw stray(toks, i + 1, opts)
     }
     return parts(tok, toks[i - 1], toks[i + 1]).flatMap((p) =>
       read(p, opts, old)
@@ -842,12 +856,20 @@ let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
 // and a `~` short of its `=` meant `~=`.
 let ALONE = new RegExp(`${OPS.source}$`)
 let PIECE = /^[~!<>=-]+$/
-let stray = (toks: string[], i: number): SyntaxError => {
+let stray = (toks: string[], i: number, opts: ParseOpts): SyntaxError => {
   let before = toks[i - 1]
   let j = i, said = ''
   while (j < toks.length && (j == i || PIECE.test(said))) said += toks[j++]
   let op = said.match(/^[~!<>=-]+/)![0]
   let value = said.slice(op.length)
+  if (op == '~=' && before && PATH.test(before)) {
+    // A query tool can append clauses for scope, fields or a result limit.
+    let nextClause = opts.requireContainsValue && value.startsWith('.') &&
+      VALUED.test(value)
+    if (!value || nextClause) {
+      return needsText(before.startsWith('.') ? before : `.${before}`)
+    }
+  }
   if (op.startsWith('~')) op = `~=${op.slice(1).replace(/^=/, '')}`
   let written = toks.slice(before ? i - 1 : i, j).join(' ')
   if (before && value) {
@@ -915,7 +937,9 @@ export let retired = (q: And): string[] => RETIRED.get(q) ?? []
  * graph.
  */
 export let parse = (q: string, opts: ParseOpts = {}): And => {
-  let key = opts.text === false ? `\0${q}` : q
+  let key = `${Number(opts.text === false)}${
+    Number(!!opts.requireContainsValue)
+  }${q}`
   let hit = parsed.get(key)
   if (hit) {
     // Most recently asked last, so the oldest text is the one evicted.

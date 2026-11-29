@@ -510,7 +510,7 @@ export let runs = (seams: Seams = {}): Runs => {
         fields ? `.fields=${fields}` : '',
       )
       if (!q) throw new Refused('graph_query needs a query line')
-      let ast = parse(q)
+      let ast = parse(q, { requireContainsValue: true })
       let ask = unfiltered(ast)
       if (ask) throw new Refused(asksOnly(ast, ask))
       let op = aggregate(ast)
