@@ -347,11 +347,9 @@ import {
 import {
   and,
   eq as equals,
-  fields as project,
   type Line,
   line,
   list,
-  ne,
   parse,
   present,
   retired,
@@ -367,6 +365,7 @@ import { runner } from '@yaks/tools'
 import { commands, type Tools } from '@yaks/tools/declared'
 import { readTools } from '@yaks/platform/app-commands'
 import { soonest, tick, type Ticked } from '@yaks/wake'
+import { armed } from '@yaks/wake/cloudflare'
 import {
   asking,
   listed,
@@ -867,23 +866,6 @@ let SEEDS = 8
 // The longest a first branch waits on its store's first versions (`#seeded`):
 // a store of tens of thousands of rows, taking pages every PAUSE.
 let SEEDED = 20_000
-
-/// due([], 0) -> null
-/// due([{ entity: { eid: 'a' }, effect: { next: '1970-01-01T00:00:05.000Z' } }], 0) -> 5000
-/// due([{ entity: { eid: 'a' }, effect: { next: '1970-01-01T00:00:00.000Z' } }], 9000) -> 9000
-/// due([{ entity: { eid: 'a' }, effect: {} }], 0) -> 0
-/** When the earliest pending run is ready. A run with no retry time is ready
- * now; each batch still starts in its own alarm event. */
-export let due = (pending: Bundle[], now: number): number | null =>
-  pending.length
-    ? Math.max(
-      now,
-      Math.min(...pending.map((b) => {
-        let next = (b.effect as Comp).next
-        return next ? Date.parse(String(next)) : now
-      })),
-    )
-    : null
 
 /// earliest(5, null, 3) -> 3
 /// earliest(null, undefined) -> null
@@ -3490,13 +3472,13 @@ export class Store extends Durable {
 
   // The next instant this object's rows owe: what a tick arms after it has
   // fired, and what a new incarnation re-arms when the runtime lost the
-  // alarm. `soonest` reads the earliest wake still ahead, and `due` the
-  // earliest pending run; a planting is recovered from recorded rows, never
+  // alarm. `soonest` reads the earliest wake still ahead, and the pool
+  // supplies the next effect time; a planting is recovered from recorded rows, never
   // re-derived on an incarnation.
   #owed = async (now: number): Promise<number | null> =>
     earliest(
       await soonest(this.#graph, now),
-      due(await this.#pendingEffects(), now),
+      await this.#nextEffect(now),
       this.#get('name') == PLATFORM_STORE
         ? await nextDirect(this.#graph)
         : null,
@@ -3528,23 +3510,10 @@ export class Store extends Durable {
     return moved.done ? null : this.#soon()
   }
 
-  // The pending runs this object has the code for.
-  #pendingEffects = async (): Promise<Bundle[]> => {
-    if (!this.#effectsReady || !this.#vocab.comp('effect')) return []
-    let handlers = [
-      ...new Set(
-        this.#effects.slots().filter((s) => s.effect && s.run).map((s) => s.id),
-      ),
-    ]
-    return handlers.length
-      ? await this.#graph.read(and(
-        equals('effect.state', 'pending'),
-        equals('effect.handler', list(...handlers)),
-        ...this.#effects.running().map((run) => ne('entity.eid', run.eid)),
-        project('effect.handler', 'effect.next'),
-      ))
-      : []
-  }
+  #nextEffect = (now = this.#now()): Promise<number | null> =>
+    this.#effectsReady
+      ? this.#effects.next(this.#stored(this.#graph).graph, now)
+      : Promise.resolve(null)
 
   // A run outlives the alarm or request that began it, and the runtime spends
   // an alarm once it is answered. So while a run is in flight the object holds
@@ -3959,13 +3928,13 @@ export class Store extends Durable {
       let fired = await this.#fire(now)
       return earliest(await soonest(this.#graph, now), this.#again(fired, now))
     }),
-    // The runs pending as the pool takes its batch, and the minute a run in
-    // flight holds (`#holding`).
     effects: this.#own(async () => {
-      let now = this.#now(), pending = due(await this.#pendingEffects(), now)
+      let now = this.#now()
+      if (this.#effectWork) return now + Store.RETRY
+      let next = await this.#nextEffect(now)
+      if (next == null || next > now) return next
       this.#workingEffects()
-      let running = this.#effectsReady && this.#effects.running().length
-      return earliest(pending, running ? now + Store.RETRY : null)
+      return now + Store.RETRY
     }),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
@@ -4838,23 +4807,8 @@ export class Store extends Durable {
     )
   }
 
-  // The alarm for the runs still pending, at the soonest one's due time.
-  #armPending = async () => {
-    let now = this.#now(), pending = await this.#pendingEffects()
-    if (!pending.length) return
-    if (this.#profile) {
-      let handlers: Record<string, number> = {}
-      for (let b of pending) {
-        let handler = String((b.effect as Comp).handler)
-        handlers[handler] = (handlers[handler] ?? 0) + 1
-      }
-      console.log(
-        'yak store pending',
-        JSON.stringify({ store: this.#name(), handlers }),
-      )
-    }
-    await this.#arm(due(pending, now), 'effects')
-  }
+  // The alarm for the runs still pending, at the soonest runnable time.
+  #armPending = async () => await this.#arm(await this.#nextEffect(), 'effects')
 
   // The pool at work, started only from the alarm (`#owedEffects`).
   #workingEffects = () => {
@@ -4864,22 +4818,30 @@ export class Store extends Durable {
       this.#effectAgain = true
       return
     }
-    if (this.#effectWork) {
-      this.#effectAgain = true
-      return
-    }
+    if (this.#effectWork) return
     // One admitted batch per platform event. Refilling slots here would run
     // a whole continuation chain inside one alarm's I/O lineage. Persisted
     // work left by this batch is admitted only after the next alarm starts.
     this.#effectWork = apart(async () =>
       await this.#alarmJob('effects', async () => {
         this.#effectAgain = false
-        await this.#effects.work(this.#stored(this.#graph).graph, undefined, {
-          passes: 1,
-        })
-        if (!this.#dormant) await this.#armPending()
+        let worked = await this.#effects.work(
+          this.#stored(this.#graph).graph,
+          undefined,
+          { passes: 1 },
+        )
+        // Writes made up to this point are visible to the next lookup. Only
+        // a write racing that lookup needs to arm the alarm independently.
+        this.#effectAgain = false
+        if (this.#dormant) return
+        let now = this.#now(), next = await this.#nextEffect(now)
+        await this.#arm(
+          next != null && next <= now && !worked ? now + Store.RETRY : next,
+          'effects',
+        )
       })
     ).catch(async (error) => {
+      this.#effectAgain = false
       defect(error, { request: 'effect pool', store: this.#name() })
       await this.#arm(
         this.#now() + resting(error, Store.RETRY),
@@ -5374,13 +5336,14 @@ export class Store extends Durable {
           if (this.#started.ran || this.#dormant) return
           let now = this.#now()
           let next = await soonest(g, now)
-          let effect = g.vocab.comp('effect')
-            ? due(
-              await g.read(
-                '.effect.state=pending&.order=effect.next&.limit=1&.fields=effect.next',
-              ),
-              now,
-            )
+          // Listing opens only the storage graph. If its alarm was lost,
+          // let a full boot ask the pool which of these runs it can take.
+          let effect = g.vocab.comp('effect') &&
+              await armed(this.#ctx.storage, now) == null &&
+              (await g.read('.effect.state=pending&.limit=1', {
+                unordered: true,
+              })).length
+            ? now
             : null
           let unread = this.#bind.LEXICON &&
             this.#get('lexicon') != fieldsSaid(worded(shape.searchable))

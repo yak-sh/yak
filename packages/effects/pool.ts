@@ -132,12 +132,14 @@ import {
   and,
   eq,
   fields,
+  gt,
   limit as window,
   line,
   list,
   ne,
   order,
   present,
+  time as relative,
 } from '@yaks/query'
 import type { Report, Slot } from './registry.ts'
 import type { Event, Kind } from './trace.ts'
@@ -357,12 +359,13 @@ export type Pool = {
    * one, pass after pass until nothing is left to start, giving way to the
    * host between them — and none at all where a process that stays up is
    * already working it. Repeated live calls share the current worker; its
-   * first signal owns its lifetime. */
+   * first signal owns its lifetime. A finite drain answers whether it
+   * admitted or settled any work. */
   work: (
     g: Access,
     signal?: AbortSignal,
     options?: number | WorkOpts,
-  ) => Promise<void>
+  ) => Promise<boolean>
   /** Look again now, rather than at the next pass: what a thread beside this
    * one says after it wrote runs down (./registry.ts `nudge`). */
   wake: () => void
@@ -770,21 +773,25 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let pending: And, signature = ''
   // The worker's wait between passes, which a wake cuts short.
   let nap: AbortController | undefined
-  type Pass = { started: Promise<void>[]; more: boolean }
+  type Pass = { started: Promise<void>[]; more: boolean; progressed: boolean }
   let due = async (g: Access, budget = page): Promise<Pass> => {
     let now = clock()
     let started: Promise<void>[] = []
     let claims: { eid: Eid; row: Comp; mine: Comp }[] = []
-    let reserved = 0
+    let reserved = 0, progressed = false
     full = false
     let slots = ctx.slots().filter((s) => s.effect && s.run)
     let names = [...new Set([...slots.map((s) => s.id), ...disabled])]
     if (!room() || !names.length) {
       full = member && running.size + admitting >= max
       // A thread behind takes its next turn before it looks again.
-      return { started, more: member && !!names.length && behind > LATE }
+      return {
+        started,
+        more: member && !!names.length && behind > LATE,
+        progressed,
+      }
     }
-    if (!budget) return { started, more: true }
+    if (!budget) return { started, more: true, progressed }
     // Every handler's ready runs but our own live ones, a page of them: what
     // a pass can examine. A page that comes back short holds all there are.
     let live = [...running.keys()]
@@ -817,7 +824,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       ),
     )
     if (!found.length && ![...first.values()].some(Boolean)) {
-      return { started, more: false }
+      return { started, more: false, progressed }
     }
     let eligible = (row: Comp) =>
       !(Date.parse(String(row.next)) > now) &&
@@ -834,6 +841,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           let current = whole?.[EFFECT] as Comp | undefined
           if (current?.state == 'pending' && !current.lease_owner) {
             await g.apply(finishedRun(whole), { trusted: true })
+            progressed = true
           }
         } catch (e) {
           if (!(e instanceof Stale)) throw e
@@ -860,6 +868,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let abandon = async (error: string) => {
         let patch = { state: 'failed', error, next: null, ...free }
         if (!await swap(g, eid, row, patch)) return
+        progressed = true
         ctx.report(new Error(`${row.handler}: ${error}`), {
           handler: String(row.handler),
           event: { kind: 'created', entity: { eid }, name: EFFECT },
@@ -876,7 +885,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         if (interrupted) {
           return abandon(`its process ended under it in attempt ${attempts}`)
         }
-        await swap(g, eid, row, { state: 'failed', next: null, ...free })
+        if (await swap(g, eid, row, { state: 'failed', next: null, ...free })) {
+          progressed = true
+        }
         return
       }
       // Reads and owner checks can yield to a writer that fills a slot.
@@ -947,7 +958,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         await examine(b)
       }
       if (!member) {
-        return { started, more: false }
+        return { started, more: false, progressed }
       }
       let begin = ({ eid, row, mine }: typeof claims[number]) => {
         admitting--
@@ -984,7 +995,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     full = member && running.size >= max
     let more = started.length > 0 || budget <= 0
 
-    return { started, more }
+    return { started, more, progressed: progressed || !!started.length }
   }
 
   // Drains may overlap on the same registry. Serialize selection
@@ -1268,36 +1279,50 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     ]
     let at = Infinity
     let other: string[] = []
+    let live = [...running.keys()]
     for (let name of names) {
       if (!handled(name)?.effect?.fifo) {
         other.push(name)
         continue
       }
-      let run = (await firstPending(g, name))?.[EFFECT] as Comp | undefined
-      if (!run) continue
+      let head = await firstPending(g, name)
+      if (!head || running.has(head.entity.eid)) continue
+      let run = head[EFFECT] as Comp
       let due = Date.parse(String(run.next)) || now
       let expiry = !opts.singleOwner && run.lease_owner
         ? Date.parse(String(run.lease_expiry)) || now
         : now
       at = Math.min(at, Math.max(due, expiry))
     }
+    if (at <= now) return now
     if (other.length) {
-      let owed = ready(other, { singleOwner: opts.singleOwner, owner: me })
-      let [due] = await g.read(and(...owed.clauses, window(1)), {
-        unordered: true,
-        now,
-      })
+      let [due] = await g.read(
+        except(
+          and(
+            ...ready(other, { singleOwner: opts.singleOwner, owner: me })
+              .clauses,
+            window(1),
+          ),
+          live,
+        ),
+        { unordered: true, now },
+      )
       if (due) return now
     }
     for (let name of other) {
-      let [run] = await g.read(and(
-        eq(`${EFFECT}.state`, 'pending'),
-        eq(`${EFFECT}.handler`, name),
-        present(`${EFFECT}.next`),
-        order(`${EFFECT}.next`),
-        window(1),
-        fields(`${EFFECT}.next`),
-      ))
+      let [run] = await g.read(
+        and(
+          eq(`${EFFECT}.state`, 'pending'),
+          eq(`${EFFECT}.handler`, name),
+          opts.singleOwner
+            ? gt(`${EFFECT}.next`, relative('now'))
+            : present(`${EFFECT}.next`),
+          order(`${EFFECT}.next`),
+          window(1),
+          fields(`${EFFECT}.next`),
+        ),
+        { unordered: true, now },
+      )
       let next = Date.parse(String((run?.[EFFECT] as Comp | undefined)?.next))
       if (next < at) at = next
     }
@@ -1363,19 +1388,21 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             await working(g, { except: me, now: clock(), gone: opts.gone })
           ) {
             if (requested.startup) await startup(g)
-            return
+            return false
           }
-          if (requested.while?.() === false) return
+          if (requested.while?.() === false) return false
           let opening = await join(g, requested.startup, passes > 0)
+          let progressed = !!opening.length
           for (
             let n = 0;
             n < passes && clock() < until && requested.while?.() !== false;
             n++
           ) {
-            let { started, more } = await pass(
+            let { started, more, progressed: advanced } = await pass(
               g,
               n ? page : page - opening.length,
             )
+            progressed ||= advanced
             if (!n && opening.length) started = [...opening, ...started]
             if (!started.length && !more && !running.size) break
             // A drain refills a slot as soon as its run ends, even while a
@@ -1394,11 +1421,14 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
             // A turn for timers and I/O between passes, never after the last.
             if (n + 1 < passes && clock() < until) await turn()
           }
-          return
+          return progressed
         }
         // Leaving is the moment the signal aborts, not the end of the pass in
         // flight: what this process commits from then on is the others'.
-        if (loop) return await loop.done
+        if (loop) {
+          await loop.done
+          return false
+        }
         let done = (async () => {
           let joining = join(g, requested.startup)
           signal.addEventListener('abort', () => member = false, { once: true })
@@ -1412,6 +1442,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         } finally {
           if (loop === worker) loop = undefined
         }
+        return false
       }),
     wake: () => nap?.abort(),
     idle,

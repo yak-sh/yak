@@ -1,7 +1,7 @@
 // Recovered pending work runs in bounded, separate alarm events without a
 // polling delay. A future retry remains scheduled rather than running early.
 import { clock, equal, ok, test } from '@yaks/testing'
-import { due, Store } from './graph.ts'
+import { Store } from './graph.ts'
 import { ADA_OWNS } from './serving-probe.ts'
 import { platform, state } from './testing.ts'
 
@@ -61,13 +61,42 @@ test('a recovered backlog completes across fresh alarm batches without advancing
   equal(drained, [])
 })
 
-test('alarm selection preserves future retries and makes overdue work immediately ready', () => {
-  let run = (next?: number) => ({
+test('a deferred FIFO head holds the alarm even with later work ready', async () => {
+  let time = clock(Date.now())
+  await using p = platform('fifo-effect-alarm', { CLOCK: time })
+  let ctx = state()
+  let store = p.register(
+    name,
+    ctx,
+    () => new Store(ctx, {}, undefined, { now: time.now }),
+  )
+  let now = time.now(), retry = now + 120_000
+  let queued = [now - 2000, now - 1000].map((at, i) => ({
     entity: { eid: crypto.randomUUID() },
-    effect: next == null ? {} : { next: new Date(next).toISOString() },
-  })
-  equal(due([], 100), null)
-  equal(due([run(400), run(200)], 100), 200)
-  equal(due([run(50)], 100), 100)
-  equal(due([run(400), run()], 100), 100)
+    effect: {
+      handler: 'metadata_extract',
+      state: 'pending',
+      at: new Date(at).toISOString(),
+      ...i == 0 ? { next: new Date(retry).toISOString() } : {},
+    },
+  }))
+  let response = await store.fetch(
+    new Request('http://store/apply', {
+      method: 'POST',
+      headers: { ...headers, 'x-yak-kernel': '1' },
+      body: JSON.stringify(queued),
+    }),
+  )
+  equal(response.status, 200)
+  await p.settled()
+  equal(await ctx.storage.getAlarm(), retry)
+  await time.advance(retry - now)
+  await p.settled()
+  let left = await store.fetch(
+    new Request(
+      'http://store/query?q=.effect.handler=metadata_extract',
+      { headers },
+    ),
+  )
+  equal(await left.json(), [])
 })

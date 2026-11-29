@@ -20,12 +20,15 @@ export let firstPending = async (
   g: Pick<Access, 'read'>,
   handler: string,
 ): Promise<Bundle | undefined> =>
-  (await g.read(and(
-    eq('effect.handler', handler),
-    eq('effect.state', 'pending'),
-    order('effect.at'),
-    limit(1),
-  )))[0]
+  (await g.read(
+    and(
+      eq('effect.handler', handler),
+      eq('effect.state', 'pending'),
+      order('effect.at'),
+      limit(1),
+    ),
+    { unordered: true },
+  ))[0]
 
 let due = or(absent('effect.next'), le('effect.next', time('now')))
 let free = or(

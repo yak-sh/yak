@@ -4491,17 +4491,11 @@ let limited = (ast: And, ctx: Ctx): Frag | undefined => {
       !ctx.points?.has(c.path.join('.')) &&
       ctx.v.prop(c.path[0], c.path[1])?.affinity == 'text'
     )
-  // The ordinary plan streams one disjunction's arms as its candidates, and
-  // the outer limit stops them. A second disjunction it reads whole, to test
-  // the first's rows against; an empty text test it cannot seek at all.
-  let ors = (cs: Clause[]): number =>
-    cs.reduce(
-      (n, c) =>
-        n + (c.kind == 'or' ? 1 : 0) +
-        (c.kind == 'or' || c.kind == 'and' ? ors(c.clauses) : 0),
-      0,
-    )
-  if (ors(filters) < 2 && !emptyOf(flattened(filters)).length) return
+  // Cap every disjunct before deduplicating candidates and joining the
+  // entity spine. A seek into each arm can still read its whole range if the
+  // outer plan chooses to materialize the candidates.
+  let clauses = flattened(filters)
+  if (!clauses.some((c) => c.kind == 'or') && !emptyOf(clauses).length) return
   let arms = alternatives(filters, (p) => indexable(ctx, p))
   if (!arms) return
   let choices = arms.flatMap((cs) => {
@@ -5303,7 +5297,7 @@ let lower = (
   // Whether this store numbers its entities: @yaks/id's document declares the
   // property, so a vocabulary that loaded it has numbers and one that did not
   // has none (the spine table holds the column either way).
-  let unordered = ctx.unordered && !sort && !after
+  let unordered = ctx.unordered && !after
   let physical = ctx.storageOrder && !sort && !!(limit || after)
   let numbered = !unordered && !physical && !ctx.spine &&
     !!ctx.v.prop('entity', 'num')

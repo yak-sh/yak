@@ -235,12 +235,13 @@ export type Effects = Plugin & {
    * keeps working until it aborts; an aborted one is one pass, taken only
    * where no process that stays up is working the pool. `startup: true` also
    * owes fresh start-up runs, delivering them inline where the vocabulary
-   * keeps no `effect` rows. Otherwise such a vocabulary has no pool to work. */
+   * keeps no `effect` rows. A finite pool drain answers whether it admitted
+   * or settled any work. */
   work: (
     g: Access,
     signal?: AbortSignal,
     options?: number | WorkOpts,
-  ) => Promise<void>
+  ) => Promise<boolean>
   /** Look at the pool again now, rather than at the next pass. */
   wake: () => void
   /** Settles once every run this process started has, and a worker whose
@@ -1044,8 +1045,8 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     work: (g, signal, options) =>
       pooled?.work(g, signal, options) ??
         (typeof options == 'object' && options.startup
-          ? startup(g)
-          : Promise.resolve()),
+          ? startup(g).then(() => false)
+          : Promise.resolve(false)),
     wake: () => pooled?.wake(),
     idle: () => pooled?.idle() ?? Promise.resolve(),
     stop: () => pooled?.stop() ?? Promise.resolve(),

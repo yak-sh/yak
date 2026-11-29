@@ -75,7 +75,7 @@ export type ReadOpts = {
   /** Page in physical insertion order, ignoring imported entity numbers. Only
    * unordered windows use it; a missing eid cursor answers an empty page. */
   storageOrder?: boolean
-  /** Accept any matching rows when no order or cursor is requested. */
+  /** Omit the default entity order and tie breaks unless a cursor is requested. */
   unordered?: boolean
   /** Match the deleted too: a tombstoned entity holds no component, is
    * matched as an entity holding nothing would be, and comes back carrying

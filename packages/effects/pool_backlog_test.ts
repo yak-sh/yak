@@ -144,7 +144,7 @@ let backlogProbe = async (n: number, max = 2) => {
   let f = fixture(true, { max })
   let gate = Promise.withResolvers<void>()
   let started: string[] = []
-  let work: Promise<void> | undefined
+  let work: ReturnType<typeof f.fx.work> | undefined
   try {
     await seed(f, n)
     f.fx.handle({
@@ -338,5 +338,34 @@ for (let sqlite of [false, true]) {
   test(`${backend}: physical pages ignore imported entity numbers and equal timestamps`, () => {
     assertEquals(numbers, [99, 2, 57])
     assertEquals(found, ['z', 'a', 'm'])
+  })
+}
+
+let dueCost = async (count: number, next?: string) => {
+  let f = fixture(true, { singleOwner: true })
+  try {
+    await f.g.apply([{ entity: { eid: 'target' }, post: {} }])
+    await f.g.apply(
+      Array.from({ length: count }, (_, i) =>
+        run(`queued-${i}`, 'post_note', {
+          next,
+        })),
+      { trusted: true },
+    )
+    f.fx.handle({ post_note: () => {}, post_gone: () => {} })
+    f.reset()
+    let at = await f.fx.next(f.g, 0)
+    return { at, steps: f.counts().steps }
+  } finally {
+    await f.close()
+  }
+}
+
+for (let at of [0, 60_000]) {
+  let next = at ? new Date(at).toISOString() : undefined
+  let small = await dueCost(8, next), large = await dueCost(512, next)
+  test(`the next alarm seeks a bounded head of ${at ? 'deferred' : 'due'} work`, () => {
+    assertEquals([small.at, large.at], [at, at])
+    assert(large.steps <= small.steps + 500, JSON.stringify({ small, large }))
   })
 }
