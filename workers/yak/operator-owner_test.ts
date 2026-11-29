@@ -338,7 +338,10 @@ await briefStore.g.apply([
 
 test('the standing brief reads pending helpers through Operator visibility under workerd’s SQLite', async () => {
   let g = seenBy(briefStore, { person: ada, member: true })
-  let text = await standingBrief(g, { person: ada, session: conversation })
+  let text = await standingBrief(briefStore.g, g, {
+    person: ada,
+    session: conversation,
+  })
   equal(text.includes('Pending helper'), true)
   equal(text.includes('Idle helper'), false)
 })
