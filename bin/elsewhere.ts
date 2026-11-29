@@ -3,8 +3,8 @@
 // one with `git config yak.machine <address>`, a @yaks/machine address such
 // as ssh://yak@34.186.247.59, and whatever starts the work may name another
 // with YAK_MACHINE in its environment. The machine is set up by
-// bin/run-machine-setup: a bare clone of origin at ~/repo.git, and its runs
-// under ~/runs.
+// bin/run-machine-setup: a bare clone of origin at ~/repo.git, disposable
+// runs under ~/runs, and a reusable scoped checkout under ~/scoped-run.
 //
 // A run there is this checkout as it stands: a worktree reset to the commit
 // the work builds on, which the machine fetches from origin when it has not
@@ -171,13 +171,16 @@ printf '%s' "$run"`
 
 /** Scoped checks can keep one checkout's compiler caches warm. Hold its
  * flock for the command's lifetime. A second run starts in its own tree
- * immediately. The Git base, applied work and untracked files are per run. */
+ * immediately. The reusable tree and lock live outside the directory whose
+ * files tmpfiles ages out (bin/run-machine-setup). */
 export let scoped = (id: string, from: string, cmd: string) =>
   `set -eu
 ${place(id)}
 tree=$run/tree
-exec 8>"$HOME/runs/.scoped.lock"
-if flock -n 8; then tree=$HOME/runs/.scoped; else exec 8>&-; fi
+shared=$HOME/scoped-run
+mkdir -p -- "$shared"
+exec 8>"$shared/lock"
+if flock -n 8; then tree=$shared/tree; else exec 8>&-; fi
 ${checkout(from)}
 touch "$run/prepared"
 ( ${cmd} )`

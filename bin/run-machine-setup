@@ -14,9 +14,11 @@
 # no keys but the box's, which logs in as `yak`, a user without sudo.
 #
 # A run is a `git worktree` of /home/yak/repo.git, a bare clone of the public
-# repository, under /home/yak/runs. The Deno cache, the pnpm store and the
-# test caches are yak's own (~/.cache, ~/.local/share/pnpm), shared and warm
-# across runs. Each run's command is a user scope with its own MemoryMax and
+# repository, under /home/yak/runs. Scoped runs can reuse a worktree and its
+# dependencies under /home/yak/scoped-run, outside tmpfiles' cleanup.
+# The Deno cache, the pnpm store and the test caches are yak's own (~/.cache,
+# ~/.local/share/pnpm), shared and warm across runs. Each run's command is a
+# user scope with its own MemoryMax and
 # no swap (@yaks/process/isolate `scope`), so a run that grows past it is the
 # one killed; the user's slice is capped below the VM's memory, so sshd and
 # the system keep theirs however many runs there are.

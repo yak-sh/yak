@@ -108,6 +108,7 @@ test('a commit the machine cannot fetch refuses the run', async () => {
 test('a scoped run reuses its checkout with a fresh patch and no leftover files', async () => {
   let first = await machineHere.execute(stage('scoped-1', diff))
   let warm = (await machineHere.execute(scoped('scoped-1', from, 'pwd'))).trim()
+  equal(warm, `${home}/scoped-run/tree`)
   equal(await Deno.readTextFile(warm + '/kept.txt'), 'one\ntwo\n')
   equal(await Deno.readTextFile(first + '/dependencies.log'), 'installed\n')
   await put(warm + '/leftover.txt', 'scratch')
@@ -124,7 +125,7 @@ test('a scoped run reuses its checkout with a fresh patch and no leftover files'
 test('a scoped run with the shared checkout in use starts in its own tree', async () => {
   let dir = await machineHere.execute(stage('scoped-elsewhere', diff))
   let tree = await machineHere.execute(
-    'exec 7>"$HOME/runs/.scoped.lock"\nflock 7\n' +
+    'mkdir -p "$HOME/scoped-run"\nexec 7>"$HOME/scoped-run/lock"\nflock 7\n' +
       scoped('scoped-elsewhere', from, 'pwd'),
   )
   equal(tree.trim(), dir + '/tree')
