@@ -117,10 +117,20 @@ export class Stopped extends Error {
   override name = 'Stopped'
   status = 429
   retry: { after: number; defer: true }
-  constructor(after: number, kind: Kind) {
+  constructor(
+    after: number,
+    kind: Kind,
+    window?: { ms: number; limit: number; spent: number },
+  ) {
     super(
-      `this store is over its ${kind == 'read' ? 'read' : 'write'} limit; ` +
-        `try again in ${Math.ceil(after / 1000)} s`,
+      `this store is over its ${kind == 'read' ? 'read' : 'write'} limit` +
+        (window
+          ? ` of ${window.limit.toLocaleString('en-US')} rows in a ${
+            span(window.ms)
+          } window ` +
+            `(${window.spent.toLocaleString('en-US')} rows ${kind})`
+          : '') +
+        ` — try again in ${Math.ceil(after / 1000)} s`,
     )
     this.retry = { after, defer: true }
   }
@@ -374,18 +384,25 @@ export let ceiling = (
       broken = true
     }
   }
-  // How long a statement waits, and for which rows.
+  // The window that holds a statement the longest. A read stop wins a tie.
   let held = (writing: boolean) => {
     let at = now(), until = at, kind: Kind = 'read'
+    let window: Span | undefined
     for (let s of live()) {
       if (at - s.since >= s.ms) continue
       let end = s.since + s.ms
-      if (s.past.read && end >= until) [until, kind] = [end, 'read']
-      else if (writing && s.past.written && end > until) {
-        ;[until, kind] = [end, 'written']
+      let past: Kind | null = s.past.read
+        ? 'read'
+        : writing && s.past.written
+        ? 'written'
+        : null
+      if (past && (end > until || end == until && past == 'read')) {
+        until = end
+        kind = past
+        window = s
       }
     }
-    return { wait: Math.max(0, until - at), kind }
+    return { wait: until - at, kind, window }
   }
   let under = (share: number, written = 0, lane?: string) => {
     let at = now(), until = at
@@ -527,8 +544,14 @@ export let ceiling = (
   }
   let refusal = (writing = true) => {
     if (!refuse) return null
-    let { wait, kind } = held(writing)
-    return wait && !freed() ? new Stopped(wait, kind) : null
+    let { wait, kind, window } = held(writing)
+    return wait && window && !freed()
+      ? new Stopped(wait, kind, {
+        ms: window.ms,
+        limit: window[kind],
+        spent: spent(window, kind),
+      })
+      : null
   }
   let snapshot = (): Spent[] =>
     live().map((s) => ({

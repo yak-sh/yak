@@ -30,11 +30,23 @@ let stranger = await signIn(k, `${unique('stranger')}@bot.yak.sh`)
 let [row] = await meta(k).query(`.entity.eid=${eids['stoppedprobe/notes']}`)
 // Past the rows it may read in a minute (ceiling.ts `WINDOWS`), it takes
 // nothing for 60 s.
-k.ceiling((row as unknown as { app: { store: string } }).app.store).count({
+let ceiling = k.ceiling((row.app as { store: string }).store)
+ceiling.count({
   shape: () => 'spent',
   rowsRead: 60e6,
   rowsWritten: 0,
   returned: 0,
+})
+
+test('graph_query says which read window stopped the query and when to retry', async () => {
+  let spent = ceiling.spent().find((window) => window.ms == 60_000)!
+  let e = await assertRejects(
+    () => agent.tool('graph_query', { ...at, query: '.entity' }),
+    Error,
+  )
+  assertMatch(e.message, /read limit of 50,000,000 rows in a 1 min window/)
+  assert(e.message.includes(`${spent.read.toLocaleString('en-US')} rows read`))
+  assertMatch(e.message, /try again in ([1-9]|[1-5]\d|60) s\b/)
 })
 
 let wrote = {
@@ -93,7 +105,7 @@ test('app_delete says why and how long a declaration move must wait', async () =
   let e = await assertRejects(() => owner.tool('app_delete', args), Error)
   assertMatch(
     e.message,
-    /store is over its write limit; try again in [1-9]\d* s/,
+    /write limit of 100,000 rows in a 1 min window.*try again in [1-9]\d* s/,
   )
   let space = (await k.dir.at(two.eids[crowded]))!
   assertEquals((await k.dir.app(space, 'home'))?.trashed, null)

@@ -130,6 +130,8 @@ test('an object past a window is told once and takes nothing until it ends', () 
   ran(600_000)
   equal(told, ['Runaway read 1 min'])
   let refused = assertThrows(() => c.admit(false), Stopped)
+  ok(refused.message.includes('1,000,000 rows in a 1 min window'))
+  ok(refused.message.includes('1,800,000 rows read'))
   equal(refused.retry, { after: 60_000, defer: true })
   equal(refused.status, 429)
   assertThrows(() => c.admit(true), Stopped)
@@ -139,9 +141,14 @@ test('an object past a window is told once and takes nothing until it ends', () 
   c.admit(false)
   // The hour holds what its minutes spent: 1.8 million, then 1.5 more.
   ran(900_000)
-  clock.at = 120_000
+  clock.at = 61_000
   ran(600_000)
-  equal(told, ['Runaway read 1 min', 'Runaway read 1 h'])
+  equal(told, ['Runaway read 1 min', 'Runaway read 1 min', 'Runaway read 1 h'])
+  let hour = assertThrows(() => c.admit(false), Stopped)
+  ok(hour.message.includes('3,000,000 rows in a 1 h window'))
+  ok(hour.message.includes('3,300,000 rows read'))
+  ok(hour.message.includes('try again in 3539 s'))
+  clock.at = 120_000
   equal(c.stopped(), 3_480_000)
 })
 
