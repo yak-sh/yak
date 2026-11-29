@@ -313,7 +313,7 @@
     "@yaks/workerd": "0.2.24",
     "@yaks/yaml": "0.2.24",
     "es-module-lexer": "2.3.2",
-    "exifreader": "4.57.0",
+    "exifreader": "4.56.0",
     "isbot": "5.2.4",
     "lucide": "1.31.0",
     "pdf-lib": "1.17.1",

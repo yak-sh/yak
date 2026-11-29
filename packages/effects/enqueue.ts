@@ -20,7 +20,6 @@ export let enqueue = (
 export let effectInvocation = (
   handler: string,
   target: Eid,
-  at = new Date().toISOString(),
 ): Bundle => ({
   entity: { eid: mint() },
   effect: {
@@ -30,6 +29,6 @@ export let effectInvocation = (
     state: 'pending',
     attempts: 0,
     generation: 0,
-    at,
+    at: new Date().toISOString(),
   },
 })
