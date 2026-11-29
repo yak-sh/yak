@@ -168,10 +168,10 @@ export let isPage = (req: Request, res: Response) =>
 export let badgeFollowed = (req: Request, res: Response): string | null =>
   isPage(req, res) ? cameFrom(new URL(req.url))?.app ?? null : null
 
-/** Whether this answer at the apex is a person visiting a home page: a GET
- * of `/` or of a home page's own address (variant.ts) that was answered, from
- * a browser rather than a crawler. A 304 is a browser coming back to a page it
- * holds, and is a visit too. */
+/** Whether this answer at the apex is a visit to a home page: a GET of `/`
+ * or of a home page's own address (variant.ts) that was answered. A 304 is a
+ * browser coming back to a page it holds, and is a visit too. Whose visit it
+ * counts as, a person's, a test's or nobody's, is the funnel's to say
+ * (funnel.ts `step`). */
 export let isHome = (req: Request, path: string, res: Response) =>
-  PATHS.includes(path) && req.method == 'GET' && res.status < 400 &&
-  isPerson(req)
+  PATHS.includes(path) && req.method == 'GET' && res.status < 400

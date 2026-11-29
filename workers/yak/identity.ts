@@ -244,10 +244,16 @@ import { CHAT, PENCIL, WHO } from '@yaks/platform/site-nav'
 import { versionOf } from './running.ts'
 import { background, caught, defect, failing, refusing } from './defects.ts'
 import { step } from './funnel.ts'
-import { arrival, arrivedOf, campaign, type Door, inviteAt } from './arrival.ts'
+import {
+  arrival,
+  arrivedOf,
+  campaign,
+  checked,
+  type Door,
+  inviteAt,
+} from './arrival.ts'
 import { welcomed } from './arrivals.ts'
 import { classed } from '@yaks/platform/visitor'
-import { CHECK } from '@yaks/platform/bots'
 import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
@@ -1185,7 +1191,7 @@ let begun = async (
       newcomer: {
         at: new Date().toISOString(),
         campaign: came,
-        client: came.startsWith(`${CHECK}/`) ? 'test' : classed(req),
+        client: checked(from) ? 'test' : classed(req),
       },
     }], KERNEL)
     set = await minted(req, env, secret(env), person)

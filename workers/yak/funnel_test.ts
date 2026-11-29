@@ -134,15 +134,51 @@ test("a step for a test account, or for a space only test accounts own, is a tes
   assertEquals(cases.map(([who]) => client(who)), cases.map(([, c]) => c))
 })
 
-test('a home page is visited by a browser asking for it, not a crawler', () => {
+test('a home page is visited by a GET of it answered', () => {
   let ok = new Response('<html>', { status: 200 })
   assertEquals(isHome(visit(), '/', ok), true)
   assertEquals(isHome(visit(), '/', new Response(null, { status: 304 })), true)
-  assertEquals(isHome(visit('Googlebot/2.1'), '/', ok), false)
-  assertEquals(isHome(visit(BROWSER, '/', { asn: 32934 }), '/', ok), false)
+  assertEquals(isHome(visit(), '/', new Response(null, { status: 404 })), false)
   assertEquals(isHome(visit(BROWSER, '/gallery'), '/gallery', ok), false)
   // A home page's own address is a visit to it too (variant.ts).
   assertEquals(isHome(visit(BROWSER, '/churches'), '/churches', ok), true)
+})
+
+// Cloudflare's browser, as `yak admin browse` drives it.
+let HEADLESS =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/152.0.0.0 Safari/537.36'
+
+test("a visit marked as an agent's check counts as a test's, whatever browser took it; a crawler's or a headless browser's unmarked counts as nothing", async () => {
+  let views = dataset()
+  let env = { VIEWS: views } as never
+  let home = (ua: string, path = '/', cf?: Visited['cf']) => {
+    step(env, 'home', visit(ua, path, cf))
+    return views.points.splice(0).map((p) => p.blobs![5])
+  }
+  let script = async (ua: string, cookie = '') => {
+    await loaded(
+      new Request(
+        `https://yaks.app${LOADED}`,
+        beacon('/', {
+          'user-agent': ua,
+          cookie,
+        }),
+      ),
+      env,
+    )
+    return views.points.splice(0).map((p) => [p.blobs![5], p.blobs![6]])
+  }
+  let check = '/?utm_source=agent-check'
+  assertEquals(home(HEADLESS, check), ['test'])
+  assertEquals(home('curl/8.5.0', check), ['test'])
+  assertEquals(home(BROWSER, check), ['test'])
+  assertEquals(home(HEADLESS), [])
+  assertEquals(home('Googlebot/2.1'), [])
+  assertEquals(home(BROWSER, '/', { asn: 32934 }), [])
+  assertEquals(home(BROWSER), ['browser'])
+  let came = 'yak_came=utm_source=agent-check&at=5'
+  assertEquals(await script(HEADLESS, came), [['test', 'agent-check//']])
+  assertEquals(await script(HEADLESS), [])
 })
 
 test('the funnel reads each step, a share of the one it follows, and where visitors came from', async () => {

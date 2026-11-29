@@ -14,9 +14,11 @@
 // directory's `arrived`), so where somebody came from outlives the cookie.
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
 // and an ad network is told of a visit its click brought (conversions.ts).
-// Nothing here imports past @yaks/platform/cookie, @yaks/platform/names,
-// @yaks/platform/visitor and variant.ts, so yak-front (front/) holds it.
+// Nothing here imports past @yaks/platform/bots, @yaks/platform/cookie,
+// @yaks/platform/names, @yaks/platform/visitor and variant.ts, so yak-front
+// (front/) holds it.
 import { isPerson } from '@yaks/platform/visitor'
+import { CHECK } from '@yaks/platform/bots'
 import { shown, VARIANTS } from './variant.ts'
 import { cookieValue } from '@yaks/platform/cookie'
 import { INVITED } from '@yaks/platform/names'
@@ -242,6 +244,22 @@ export let campaign = (came: Came | null) => {
   let parts = [s.utm_source, s.utm_medium, s.utm_campaign]
   return parts.some(Boolean) ? parts.map((p) => p ?? '').join('/') : ''
 }
+
+/** Whether an arrival is an agent's check of a live page: its link names the
+ * fleet's checks as its source (@yaks/platform/bots `CHECK`), whatever
+ * browser, or script saying it is one, took it.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let at = (path: string, cookie = '') =>
+ *   arrival(new Request(`https://yaks.app${path}`, { headers: { cookie } }))
+ * assertEquals(checked(at('/?utm_source=agent-check')), true)
+ * assertEquals(checked(at('/api/loaded', 'yak_came=utm_source=agent-check&at=5')), true)
+ * assertEquals(checked(at('/?utm_source=meta')), false)
+ * assertEquals(checked(at('/')), false)
+ * ```
+ */
+export let checked = (came: Came | null) => came?.said.utm_source == CHECK
 
 /** Whether an arrival carries any ad network's click id. */
 export let clicked = (came: Came | null) =>

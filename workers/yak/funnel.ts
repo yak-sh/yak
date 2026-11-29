@@ -14,6 +14,7 @@ import { fromOurs } from './page-report.ts'
 import { isPerson } from '@yaks/platform/visitor'
 import { CHECK, isFleetAddress } from '@yaks/platform/bots'
 import { FUNNEL, stepOf, type Visited } from './view-point.ts'
+import { arrival, checked } from './arrival.ts'
 import { VARIANTS } from './variant.ts'
 import {
   BUTTON,
@@ -188,7 +189,10 @@ export type Who = string | null | readonly (string | null)[]
  * waits on it, and a throw is one report rather than a broken door. A step
  * taken through a request is a person's only when a browser asked
  * (@yaks/platform/visitor `isPerson`): a crawler's, an assistant's or a script's, such
- * as an agent going through the sign-up live, counts as nothing. One for a
+ * as an agent going through the sign-up live, counts as nothing, unless its
+ * arrival names an agent's check (arrival.ts `checked`), which counts as a
+ * test's whatever asked: Cloudflare's browser, which `yak admin browse`
+ * drives, says it is `HeadlessChrome`, a bot's word. One for a
  * test account (`who`, @yaks/platform/bots), such as an agent signing up
  * through a browser, or for the admin or the demo's holder, is counted apart
  * from a person's. One taken away from a
@@ -211,12 +215,13 @@ export let step = (
     kept?: boolean
   } = {},
 ) => {
-  if (!env.VIEWS || (req && !kept && !isPerson(req))) return
+  let check = !!req && checked(arrival(req))
+  if (!env.VIEWS || (req && !kept && !check && !isPerson(req))) return
   try {
     env.VIEWS.writeDataPoint(
       stepOf(name, req as Visited | undefined, {
         button,
-        test: test || tested(who),
+        test: test || check || tested(who),
         came: campaign,
         page,
       }),
