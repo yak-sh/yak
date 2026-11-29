@@ -1,12 +1,14 @@
-import { equal, test } from '@yaks/testing'
+import { equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { open } from '../sqlite/db.ts'
+import { textual } from '../sqlite/testing.ts'
 import {
   and,
   as,
   col,
   eq,
   exists,
+  insert,
   lit,
   render,
   select,
@@ -15,7 +17,7 @@ import {
   when,
 } from './mod.ts'
 import { type Cte, raw, type Stmt } from './ast.ts'
-import { cursors, deep, DEPTH, inline, LENGTH, VARIABLES } from './render.ts'
+import { deep, DEPTH, inline, LENGTH, VARIABLES } from './render.ts'
 
 test('compiled fragments inline values outside quoted text and names', () => {
   let fragment = render(select({
@@ -343,7 +345,7 @@ let paged = (tables: number): Cte => ({
       eq(col('k'), val('a')),
       ...Array.from(
         { length: tables },
-        (_, i) => exists(select({ cols: [lit(1)], from: table(`hidden${i}`) })),
+        () => exists(select({ cols: [lit(1)], from: table('item') })),
       ),
     ),
   }),
@@ -354,7 +356,11 @@ let twice = (cte: Cte, most?: number) =>
       with: [cte],
       cols: [col('id')],
       from: table('page'),
-      where: exists(select({ cols: [lit(1)], from: table('page') })),
+      where: exists(select({
+        cols: [lit(1)],
+        from: table('page'),
+        where: eq(col('id'), lit(1)),
+      })),
     }),
     VARIABLES,
     most,
@@ -370,18 +376,26 @@ test('a materialized relation stays in the with while the statement holds fewer 
   equal(twice(paged(60)).sql.startsWith('with "page" as materialized ('), true)
 })
 
-test('a statement past the cursors the engine counts to has its relations written where they are named', () => {
-  let r = twice(paged(60), DEPTH)
-  equal([r.sql.includes('with'), cursors(r.sql), r.params], [false, 0, [
-    'a',
-    'a',
-  ]])
-  equal(
-    r.sql.startsWith(
-      'select "id" from (select "id" from "item" where ("k" = ?',
-    ),
-    true,
-  )
+test('a statement past SQLite’s cursor limit returns its rows after expanding the relation', async () => {
+  let db = textual({ exprDepth: DEPTH, sqlLength: LENGTH })
+  let run = ({ sql, params }: ReturnType<typeof render>) => db.run(sql, params)
+  try {
+    run(render({
+      t: 'create table',
+      name: 'item',
+      cols: [{ name: 'id' }, { name: 'k' }],
+    }))
+    run(render(insert('item', { id: 1, k: 'a' })))
+    run(render(insert('item', { id: 2, k: 'b' })))
+    let page = paged(DEPTH)
+    await throws(
+      () => run(twice(page)),
+      'VIEWs and/or subqueries nested too deep',
+    )
+    equal(run(twice(page, DEPTH)), [{ id: 1 }])
+  } finally {
+    db.close()
+  }
 })
 
 test('a recursive relation past the depth stays as it was written', () => {
