@@ -127,8 +127,8 @@ test('a refused preview step names the input and explains how to write a wait', 
   for (
     let [steps, sent, example] of [
       [[{ pause: 800 }], '{"pause":800}', '{"wait": 500}'],
-      [[{ wait: 3001 }], 'received 3001', 'For example, use 500'],
-      [[{ wait: -1 }], 'received -1', 'For example, use 500'],
+      [[{ wait: 3001 }], '3001 is greater than 3000', 'For example, use 500'],
+      [[{ wait: -1 }], '-1 is less than 0', 'For example, use 500'],
       [[{ wait: 1.5 }], '1.5', 'For example, use 500'],
     ] as const
   ) {

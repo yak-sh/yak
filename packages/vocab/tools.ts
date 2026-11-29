@@ -215,10 +215,6 @@ const fault = (keyword: string, node: unknown, v: unknown) => {
   switch (keyword) {
     case 'type':
       return instead([node].flat().map(String), v)
-    case 'minimum':
-      return `needs at least ${node}, but received ${JSON.stringify(v)}`
-    case 'maximum':
-      return `allows at most ${node}, but received ${JSON.stringify(v)}`
     case 'enum':
       return `wants one of ${listed}, not ${JSON.stringify(v)}`
     case 'const':
