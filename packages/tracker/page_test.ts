@@ -33,7 +33,7 @@ type El = { tagName: string; href?: string; src?: string; type?: string }
 // other.
 type Script = { src: string; type?: string; crossOrigin?: string }
 
-type Files = Record<string, number | string>
+type Files = Record<string, number | string | Promise<Response>>
 
 let page = (
   files: Files,
@@ -55,6 +55,7 @@ let page = (
     if (init?.signal?.aborted) return Promise.reject(init.signal.reason)
     let got = files[url]
     if (got == null) return Promise.reject(new TypeError('Load failed'))
+    if (typeof got == 'object') return got
     return Promise.resolve(
       typeof got == 'string'
         ? new Response(got)
@@ -341,6 +342,37 @@ test('a failure the page asks past is not reported', async () =>
 
 test('a wait given up on that the page asks past is not reported', async () =>
   equal(await asks(['late', 200]), { quiet: [], left: [] }))
+
+test('a conversation retry that is still awaiting headers holds the report', async () => {
+  let url = new URL('/manage/ada/operator?talk=chat&from=578', at).href
+  let answer = Promise.withResolvers<Response>()
+  let p = page({ [url]: answer.promise })
+  let late = new DOMException('signal timed out', 'TimeoutError')
+  await p.win.fetch(url, { signal: AbortSignal.abort(late) }).catch(() => {})
+  await p.time.advance(8_000)
+  let retry = p.win.fetch(url)
+  await p.time.advance(3_000)
+  answer.resolve(new Response('conversation'))
+  equal(await (await retry).text(), 'conversation')
+  await p.time.advance(60_000)
+  equal(await p.said(), [])
+})
+
+test('the report still goes out within a minute when a retry never answers', async () => {
+  let answer = Promise.withResolvers<Response>()
+  let files: Files = { [release]: 502 }
+  let p = page(files)
+  await p.win.fetch(release)
+  await p.time.advance(5_000)
+  files[release] = answer.promise
+  let retry = p.win.fetch(release)
+  await p.time.advance(54_000)
+  equal(await p.said(), [])
+  await p.time.advance(1_000)
+  equal(await p.said(), [failed])
+  answer.resolve(new Response('release'))
+  await retry
+})
 
 test('a failure the page asks no more about is reported once', async () =>
   equal(await asks([502, 502]), { quiet: [failed], left: [failed] }))

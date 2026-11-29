@@ -368,6 +368,7 @@
   let HOLD = 10_000
   let LONGEST = 60_000
   let held = new Map()
+  let pending = new Map()
   let drop = (key) => {
     let h = held.get(key)
     if (!h) return null
@@ -382,12 +383,21 @@
     send(h.body)
     sorry()
   }
-  let hold = (key, body = held.get(key)?.body) => {
+  let hold = (key, body) => {
     let h = held.get(key)
     if (!h) held.set(key, h = { cap: setTimeout(() => say(key), LONGEST) })
-    clearTimeout(h.quiet)
     h.body = body
-    h.quiet = setTimeout(() => say(key), HOLD)
+  }
+  let asking = (key) => {
+    pending.set(key, (pending.get(key) ?? 0) + 1)
+    clearTimeout(held.get(key)?.quiet)
+    return () => {
+      let left = pending.get(key) - 1
+      if (left) return pending.set(key, left)
+      pending.delete(key)
+      let h = held.get(key)
+      if (h) h.quiet = setTimeout(() => say(key), HOLD)
+    }
   }
   addEventListener('pagehide', () => {
     for (let key of [...held.keys()]) say(key)
@@ -424,7 +434,9 @@
     let where = new URL((input && input.url) || input, document.baseURI)
     let method = (init && init.method) || (input && input.method) || 'GET'
     let key = `${method} ${where.href}`
-    let name = mine(where) && /^(GET|HEAD)$/i.test(method) &&
+    let local = mine(where)
+    let settle = local && asking(key)
+    let name = local && /^(GET|HEAD)$/i.test(method) &&
       `${method.toUpperCase()} ${asked(where)}`
     let done = name && read(name, 'waiting for headers')
     try {
@@ -435,16 +447,16 @@
       // them a store of their own (@yaks/platform/visits). Every answer the
       // page sees passes here, so this is where ./api/client.js hears it
       // (`yak-moved`), and opens its socket again on the new store.
-      if (mine(where) && r.headers.has('x-yak-moved')) {
+      if (local && r.headers.has('x-yak-moved')) {
         dispatchEvent(new CustomEvent('yak-moved', { detail: where.href }))
       }
-      if (mine(where) && where.pathname.includes('/api/')) {
+      if (local && where.pathname.includes('/api/')) {
         crumb('fetch', `${r.status} ${where.pathname}`)
       }
       if (r.ok && drop(key)) {
         crumb('fetch', `${asked(where)}: answered once asked again`)
       }
-      if (!r.ok && mine(where)) {
+      if (!r.ok && local) {
         let why = await r.clone().text().catch(() => '')
         let body = {
           message: `${r.status} ${asked(where)}: ${why}`.slice(0, 2000),
@@ -479,8 +491,8 @@
       // this way is still being asked. The caller hears it either way, and
       // one it leaves uncaught is let go at `unhandledrejection` above, since
       // it is decided here.
-      if (mine(where) && e && typeof e == 'object') judged.add(e)
-      if (mine(where) && e?.name == 'TimeoutError') {
+      if (local && e && typeof e == 'object') judged.add(e)
+      if (local && e?.name == 'TimeoutError') {
         let body = {
           message: `${asked(where)}: ${said(e)}`,
           url: location.href,
@@ -488,13 +500,13 @@
         }
         remember(body)
         hold(key, body)
-      } else if (mine(where)) {
+      } else if (local) {
         crumb('fetch', `${where.pathname}: ${said(e)}`)
-        if (held.has(key)) hold(key)
       }
       throw e
     } finally {
       done && done()
+      settle && settle()
     }
   }
 
