@@ -172,6 +172,8 @@ export type Shape = {
   type: 'object'
   properties: Record<string, unknown>
   required?: string[]
+  if?: Record<string, unknown>
+  then?: Record<string, unknown>
 }
 
 export type Tool = {
@@ -360,6 +362,20 @@ export let rejected = (status: number, text: string) =>
     : Object.assign(new Error(text), { status })
 
 export let str = (description: string) => ({ type: 'string', description })
+
+export let SAFE_NONNEGATIVE = {
+  type: 'integer',
+  minimum: 0,
+  maximum: Number.MAX_SAFE_INTEGER,
+}
+export let SAFE_POSITIVE = { ...SAFE_NONNEGATIVE, minimum: 1 }
+
+export let integerIn = (
+  value: unknown,
+  { minimum, maximum }: { minimum: number; maximum: number },
+): value is number =>
+  typeof value == 'number' && Number.isInteger(value) &&
+  value >= minimum && value <= maximum
 
 // The two arguments nearly every tool takes, so each word here is sent once
 // per tool on every listing.

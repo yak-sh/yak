@@ -10,12 +10,16 @@ import { refusedSell, selling } from './sell.ts'
 import { type Args, flag, refuse } from './tool.ts'
 
 let SAY = 'a price in dollars to the cent, such as 40 or 4.99'
+export let PRICE = { exclusiveMinimum: 0 }
 
 // Dollars to whole cents. A model sends a number as text as often as not,
 // and a dollar sign with it.
 let cents = (v: unknown) => {
   let n = typeof v == 'string' && v.trim() ? Number(v.replace(/^\s*\$/, '')) : v
-  if (typeof n != 'number' || !Number.isFinite(n) || n <= 0) {
+  if (
+    typeof n != 'number' || !Number.isFinite(n) ||
+    n <= PRICE.exclusiveMinimum
+  ) {
     throw refuse('arguments', `price: ${SAY}, above zero`)
   }
   let whole = Math.round(n * 100)

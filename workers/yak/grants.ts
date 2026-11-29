@@ -45,7 +45,7 @@ export let CLI_GRANT = 'cli-grant'
 
 // The longest life anybody may ask for, and the one they get by asking for
 // nothing.
-export let HOURS = 24
+export let GRANT_HOURS = { exclusiveMinimum: 0, maximum: 24 }
 export let DEFAULT = 1
 
 export type Grant = {
@@ -274,8 +274,12 @@ export let mint = async (
   let hours = want.hours ?? DEFAULT
   // Refused, never clamped: a caller told "24" and handed one hour would
   // believe the answer it did not get.
-  if (!(hours > 0) || hours > HOURS) {
-    throw refuse('arguments', `hours: more than 0 and at most ${HOURS}`)
+  let { exclusiveMinimum, maximum } = GRANT_HOURS
+  if (!(hours > exclusiveMinimum) || hours > maximum) {
+    throw refuse(
+      'arguments',
+      `hours: more than ${exclusiveMinimum} and at most ${maximum}`,
+    )
   }
   let grant: Grant = {
     id: crypto.randomUUID().replaceAll('-', '').slice(0, 12),

@@ -63,6 +63,14 @@ export type View = {
   trace?: boolean
   record?: boolean
 }
+
+let size = { minimum: 240, maximum: 2560 }
+export let PREVIEW_VIEW = {
+  width: { ...size, default: 1280 },
+  height: { ...size, default: 900 },
+  wait: { minimum: 0, maximum: 3000, default: 1000 },
+}
+
 /** Chrome DevTools' own mobile presets: round trip in ms, and bytes a
  * second each way. */
 export let NETWORKS = {

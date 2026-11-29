@@ -24,6 +24,55 @@ import {
 } from './probe.ts'
 import { hearing, HELLO } from './mcp-probe.ts'
 
+test('tool discovery exposes the numeric bounds callers must satisfy', async () => {
+  let k = await kernel()
+  try {
+    let agent = connector(k, (await signIn(k)).cookie)
+    let { tools } = await agent.call('tools/list')
+    let ajv = new Ajv({ strict: false })
+    let fits = (name: string) =>
+      ajv.compile(
+        tools.find((t: { name: string }) => t.name == name).inputSchema,
+      )
+    let space = fits('space_set')
+    let preview = fits('app_preview')
+    let grant = fits('grant')
+    for (let visitors of [0, 100]) assert(space({ visitors }))
+    for (let visitors of [-1, 101]) assert(!space({ visitors }))
+    for (let wait of [0, 3000]) {
+      assert(preview({ app: 'preview', wait, steps: [{ wait }] }))
+    }
+    for (let wait of [-1, 3001]) {
+      assert(!preview({ app: 'preview', wait }))
+      assert(!preview({ app: 'preview', steps: [{ wait }] }))
+    }
+    assert(grant({ hours: 0.5 }))
+    assert(grant({ hours: 24 }))
+    assert(!grant({ hours: 0 }))
+    assert(!grant({ hours: 25 }))
+    assert(grant({ revoke: 'expired', hours: 25 }))
+    await assertRejects(() => agent.tool('grant', { hours: 25 }), Error, '24')
+
+    let publish = fits('app_publish')
+    assert(publish({ price: 4.99 }))
+    assert(!publish({ price: 0 }))
+    assert(publish({ skill: 'recipes', price: 0 }))
+
+    for (let name of ['store_inspect', 'store_writes', 'store_retry']) {
+      let store = fits(name)
+      assert(store({ app: 'preview', seq: Number.MAX_SAFE_INTEGER }))
+      assert(!store({ app: 'preview', seq: Number.MAX_SAFE_INTEGER + 1 }))
+    }
+    let deploy = fits('app_deploy')
+    assert(deploy({ app: 'preview', base: 0 }))
+    assert(!deploy({ app: 'preview', base: Number.MAX_SAFE_INTEGER + 1 }))
+    assert(!deploy({ app: 'preview', base: 0, repair_vocab: '{}' }))
+    assert(deploy({ app: 'preview', base: 1, repair_vocab: '{}' }))
+  } finally {
+    await k.stop()
+  }
+})
+
 // An app's own tools (T-32685, T-38021): `$defs` entries of its vocab.json
 // marked `"tool": true`, planted by the same deploy, called at the same door as `<app>__<tool>` — and doing
 // through it exactly what the caller could do on the app's own page.

@@ -5,6 +5,7 @@ import { type Row, worded } from './tool-words.ts'
 import {
   FIND,
   MOST,
+  PREVIEW_VIEW,
   PREVIEW_WAIT,
   PREVIEW_WAIT_EXAMPLE,
   PREVIEW_WAIT_HELP,
@@ -15,6 +16,9 @@ import {
 
 let seconds = (ms: number) => String(ms / 1000)
 let word = (description: string) => ({ ...str(description), minLength: 1 })
+let { width, height, wait } = PREVIEW_VIEW
+let bounds = ({ minimum, maximum }: typeof width) => ({ minimum, maximum })
+let range = ({ minimum, maximum }: typeof width) => `${minimum} to ${maximum}`
 
 export let tools = [worded(
   {
@@ -32,24 +36,27 @@ export let tools = [worded(
         ),
         width: {
           type: 'integer',
-          minimum: 240,
-          maximum: 2560,
-          description:
-            'viewport CSS pixels, 240 to 2560; 390 for a phone, 1280 for a desktop (default)',
+          ...bounds(width),
+          description: `viewport CSS pixels, ${
+            range(width)
+          }. Use 390 for a phone or ${width.default} for a desktop (default).`,
         },
         height: {
           type: 'integer',
-          minimum: 240,
-          maximum: 2560,
+          ...bounds(height),
           description:
-            "viewport CSS pixels, 240 to 2560; default 900. The screenshot shows this window only: to see further down a taller page, add a step such as {press: 'PageDown'} or {press: 'End'}",
+            `viewport CSS pixels, ${
+              range(height)
+            }, default ${height.default}. ` +
+            "The screenshot shows this window only. To see further down a taller page, add a step such as {press: 'PageDown'} or {press: 'End'}.",
         },
         wait: {
           type: 'integer',
-          minimum: 0,
-          maximum: 3000,
+          ...bounds(wait),
           description:
-            'milliseconds to capture logs and render after DOMContentLoaded, 0 to 3000; default 1000',
+            `milliseconds to capture logs and render after DOMContentLoaded, ${
+              range(wait)
+            }, default ${wait.default}`,
         },
         screenshot: {
           type: 'boolean',
@@ -102,6 +109,12 @@ export let tools = [worded(
     },
     run: async (ctx, args) => (await import('./preview.ts')).preview(ctx, args),
     slots: {
+      widthDefault: String(width.default),
+      heightDefault: String(height.default),
+      sizeRange: range(width),
+      heightMax: String(height.maximum),
+      captureRange: range(wait),
+      captureDefault: String(wait.default),
       wait: PREVIEW_WAIT_HELP,
       render: seconds(RENDER),
       step: seconds(STEP),

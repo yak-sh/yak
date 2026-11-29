@@ -283,8 +283,8 @@ import type { Caller } from './asking.ts'
 import {
   DEFAULT,
   GRANT,
+  GRANT_HOURS,
   held as granted,
-  HOURS,
   ledger,
   mint,
   revoke,
@@ -318,7 +318,7 @@ import {
 import { rate } from '@yaks/platform/fee'
 import { payments, plans } from './payments.ts'
 import { billedTo } from './billing.ts'
-import { pricing, refusedPrice } from './pricing.ts'
+import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
 import { mailFrom } from '@yaks/platform/host'
@@ -459,6 +459,7 @@ import {
   inApp,
   inBin,
   inSpace,
+  integerIn,
   noApp,
   type Out,
   owner,
@@ -470,6 +471,8 @@ import {
   renew,
   retainedApp,
   runOf,
+  SAFE_NONNEGATIVE,
+  SAFE_POSITIVE,
   seatIn,
   type Shape,
   SPACE,
@@ -2601,7 +2604,7 @@ export let released = async (
 let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!await admin(ctx)) throw refuse('access', 'platform admin required')
   let base = args.base
-  if (typeof base != 'number' || !Number.isSafeInteger(base) || base < 1) {
+  if (!integerIn(base, SAFE_POSITIVE)) {
     throw refuse('arguments', 'base is the live version to repair')
   }
   let message = text(args.message, 'message').trim()
@@ -3970,6 +3973,10 @@ export type Listed = {
   invited?: Someone[]
   standing: ReturnType<typeof standingOf>
 }
+
+let TRACE_NEXT = { type: 'integer', minimum: 0, maximum: 100 }
+let TRACE_RATE = { type: 'number', minimum: 0, maximum: 1 }
+let STARS = { type: 'integer', minimum: 1, maximum: 5 }
 
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
@@ -5499,8 +5506,7 @@ let OURS: Row[] = [
           'platform admin only: the missing vocab.json, applied to live files with base and message',
         ),
         base: {
-          type: 'integer',
-          minimum: 0,
+          ...SAFE_NONNEGATIVE,
           description:
             'the live version these files were made on, from app_files; 0 before the first deploy',
         },
@@ -5531,6 +5537,8 @@ let OURS: Row[] = [
         },
       },
       required: ['app'],
+      if: { required: ['repair_vocab'] },
+      then: { properties: { base: SAFE_POSITIVE }, required: ['base'] },
     },
     run: async (ctx, args) => {
       if (args.repair_vocab != null) return await repairVocab(ctx, args)
@@ -5544,10 +5552,7 @@ let OURS: Row[] = [
         throw refuse('invalid', 'reload must be optional or required')
       }
       let base = args.base
-      if (
-        base != null &&
-        (typeof base != 'number' || !Number.isSafeInteger(base) || base < 0)
-      ) {
+      if (base != null && !integerIn(base, SAFE_NONNEGATIVE)) {
         throw refuse('invalid', 'base must be a nonnegative integer version')
       }
       if (args.confirm != null && typeof args.confirm != 'boolean') {
@@ -5686,8 +5691,7 @@ let OURS: Row[] = [
             'many": "serves"}. A header that already matches needs no entry',
         },
         part: {
-          type: 'integer',
-          minimum: 1,
+          ...SAFE_POSITIVE,
           description:
             'where a load written in parts goes on, counting from 1: the ' +
             'part an earlier answer named. Leave it out to start at the ' +
@@ -5704,7 +5708,7 @@ let OURS: Row[] = [
       let { space, app, who, store } = await inApp(ctx, args, true)
       let path = text(args.path, 'path')
       let from = args.part == null ? 1 : Number(args.part)
-      if (!(Number.isSafeInteger(from) && from >= 1)) {
+      if (!integerIn(from, SAFE_POSITIVE)) {
         throw refuse('arguments', `part: ${args.part} — a whole number from 1`)
       }
       let draft = await drafting(
@@ -6011,8 +6015,8 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: APP,
-        next: { type: 'integer', minimum: 0, maximum: 100 },
-        rate: { type: 'number', minimum: 0, maximum: 1 },
+        next: TRACE_NEXT,
+        rate: TRACE_RATE,
       },
       required: ['app', 'next'],
     },
@@ -6022,10 +6026,14 @@ let OURS: Row[] = [
       let next = Number(args.next),
         rate = args.rate == null ? undefined : Number(args.rate)
       if (
-        !Number.isSafeInteger(next) || next < 0 || next > 100 ||
-        (rate != null && (!Number.isFinite(rate) || rate < 0 || rate > 1))
+        !integerIn(next, TRACE_NEXT) ||
+        (rate != null && (!Number.isFinite(rate) ||
+          rate < TRACE_RATE.minimum || rate > TRACE_RATE.maximum))
       ) {
-        throw refuse('arguments', 'next must be 0..100 and rate must be 0..1')
+        throw refuse(
+          'arguments',
+          `next must be ${TRACE_NEXT.minimum}..${TRACE_NEXT.maximum} and rate must be ${TRACE_RATE.minimum}..${TRACE_RATE.maximum}`,
+        )
       }
       let value = await store.consume('/trace', async (response) => {
         let value = await response.json() as Record<string, unknown>
@@ -6051,7 +6059,7 @@ let OURS: Row[] = [
           "the app in this space, using its slug from app_list(space: '<space slug>') " +
             "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
         ),
-        seq: { type: 'integer', minimum: 1 },
+        seq: SAFE_POSITIVE,
         eid: { type: 'string', minLength: 1, maxLength: 256 },
         since: { type: 'string', format: 'date-time' },
         until: { type: 'string', format: 'date-time' },
@@ -6062,7 +6070,7 @@ let OURS: Row[] = [
     run: async (ctx, args) => {
       let { space, store } = await inspectsApp(ctx, args)
       let seq = args.seq == null ? undefined : Number(args.seq)
-      if (seq != null && (!Number.isSafeInteger(seq) || seq < 1)) {
+      if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
         throw refuse('arguments', 'seq must be a positive integer')
       }
       let result = await inspectStore(store, {
@@ -6089,7 +6097,7 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: STORED_APP,
-        seq: { type: 'integer', minimum: 1 },
+        seq: SAFE_POSITIVE,
         recent: { type: 'boolean' },
       },
       required: ['app'],
@@ -6097,7 +6105,7 @@ let OURS: Row[] = [
     run: async (ctx, args) => {
       let { space, app, store } = await inspectsApp(ctx, args)
       let seq = args.seq == null ? undefined : Number(args.seq)
-      if (seq != null && (!Number.isSafeInteger(seq) || seq < 1)) {
+      if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
         throw refuse('arguments', 'seq must be a positive integer')
       }
       let rows = await inspectWrites(store, seq, args.recent === true)
@@ -6118,14 +6126,14 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         app: APP,
-        seq: { type: 'integer', minimum: 1 },
+        seq: SAFE_POSITIVE,
       },
       required: ['app', 'seq'],
     },
     run: async (ctx, args) => {
       let { space, app, store } = await ownsApp(ctx, args)
       let seq = Number(args.seq)
-      if (!Number.isSafeInteger(seq) || seq < 1) {
+      if (!integerIn(seq, SAFE_POSITIVE)) {
         throw refuse('arguments', 'seq must be a positive integer')
       }
       let rows = await retryWrite(store, seq)
@@ -7523,6 +7531,8 @@ let OURS: Row[] = [
         skill: shared.SKILL_ARG,
         ...SKIP,
       },
+      if: { not: { required: ['skill'] } },
+      then: { properties: { price: PRICE } },
     },
     run: async (ctx, args) => {
       if (args.skill != null) return await shared.published(ctx, args)
@@ -8473,7 +8483,7 @@ let OURS: Row[] = [
         hours: {
           type: 'number',
           description: `how long it lasts, in hours: ${DEFAULT} by ` +
-            `default, ${HOURS} at most`,
+            `default, more than ${GRANT_HOURS.exclusiveMinimum} and at most ${GRANT_HOURS.maximum}`,
         },
         space: str(
           'limit it to this space slug: a token naming one reaches that ' +
@@ -8485,6 +8495,8 @@ let OURS: Row[] = [
             'this is given',
         ),
       },
+      if: { not: { required: ['revoke'] } },
+      then: { properties: { hours: GRANT_HOURS } },
     },
     run: async (ctx, args) => {
       let secret = ctx.env.SESSION_SECRET
@@ -8823,9 +8835,7 @@ let OURS: Row[] = [
         name: str('a published app or skill, by its published name'),
         integration: str('an integration in the directory, by its name'),
         stars: {
-          type: 'integer',
-          minimum: 1,
-          maximum: 5,
+          ...STARS,
           description: 'one to five',
         },
         why: str("a line or two of the person's own on why, if they gave one"),
@@ -8835,8 +8845,11 @@ let OURS: Row[] = [
     run: async (ctx, args) => {
       let { space, who } = await inSpace(ctx, args, true)
       let stars = Number(args.stars)
-      if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
-        throw refuse('arguments', 'stars is a whole number from 1 to 5')
+      if (!integerIn(stars, STARS)) {
+        throw refuse(
+          'arguments',
+          `stars is a whole number from ${STARS.minimum} to ${STARS.maximum}`,
+        )
       }
       let why = args.why == null ? undefined : text(args.why, 'why')
       if ((args.name == null) == (args.integration == null)) {

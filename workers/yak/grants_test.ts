@@ -13,8 +13,8 @@ import type { Directory, Space } from './directory.ts'
 import {
   GRANT,
   type Grant,
+  GRANT_HOURS,
   held,
-  HOURS,
   type Ledger,
   ledger,
   mint,
@@ -73,7 +73,7 @@ test('hours: asked for, and refused past the ceiling', async () => {
   let now = Date.now()
   let { grant } = await mint(SECRET, b, { person: P1, hours: 6 }, now)
   assertEquals(grant.exp, Math.floor(now / 1000) + 6 * 3600)
-  for (let hours of [0, -1, HOURS + 1, NaN]) {
+  for (let hours of [0, -1, GRANT_HOURS.maximum + 1, NaN]) {
     await assertRejects(
       () => mint(SECRET, b, { person: P1, hours }),
       Error,

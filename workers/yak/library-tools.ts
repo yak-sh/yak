@@ -23,8 +23,10 @@ import {
   bytesOf,
   type Ctx,
   inApp,
+  integerIn,
   refuse,
   rejected,
+  SAFE_POSITIVE,
   SPACE,
   str,
   text,
@@ -605,8 +607,7 @@ export let libraryTools: Row[] = [
         app: APP,
         document: str('the eid of the document, from library_list'),
         page: {
-          type: 'integer',
-          minimum: 1,
+          ...SAFE_POSITIVE,
           description: 'the page to start at, counting from 1 (1 if left out)',
         },
       },
@@ -618,7 +619,7 @@ export let libraryTools: Row[] = [
       let graph = shelf(store, who)
       let [row] = await attachmentsAt(graph, [eid])
       let from = args.page == null ? 1 : Number(args.page)
-      if (!(Number.isSafeInteger(from) && from >= 1)) {
+      if (!integerIn(from, SAFE_POSITIVE)) {
         throw refuse('arguments', `page: ${args.page} — a whole number from 1`)
       }
       let state = stateOf(row)

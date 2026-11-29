@@ -487,9 +487,9 @@ app_preview:
     plus elements needing manual review). Fix the reported problems before
     deploying; findings are a report and never refuse a release. Automated
     checks do not prove conformance. Choose path, width (390 for a phone,
-    1280 for desktop, default) and height (default 900), each 240 to 2560
-    CSS pixels, and wait, 0 to 3000 milliseconds (default 1000). The
-    screenshot shows the window only, never more than 2560 pixels of the
+    {{widthDefault}} for desktop, default) and height (default {{heightDefault}}), each {{sizeRange}}
+    CSS pixels, and wait, {{captureRange}} milliseconds (default {{captureDefault}}). The
+    screenshot shows the window only, never more than {{heightMax}} pixels of the
     page, while the visible text is read from the whole page (its first
     2000 and last 4000 characters when longer). To see further down a
     taller page, scroll before the capture with a step such as {press:

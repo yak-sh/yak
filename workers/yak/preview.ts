@@ -99,7 +99,14 @@ import {
 import { vouched, type Who } from './session.ts'
 import { clock } from './timing.ts'
 import { headed } from '@yaks/workerd/upgrade'
-import { type Args, type Ctx, inApp, refuse, rejected } from './tool.ts'
+import {
+  type Args,
+  type Ctx,
+  inApp,
+  integerIn,
+  refuse,
+  rejected,
+} from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { misfit } from '@yaks/graph/errors'
 import { addressed, type Version } from '@yaks/platform/versions'
@@ -123,6 +130,7 @@ import {
 import type { Objects } from '@yaks/blob'
 import {
   type Cookie,
+  PREVIEW_VIEW,
   previewSteps,
   previewTime,
   type Step,
@@ -149,24 +157,21 @@ let no = (status = 404) =>
   privateResponse(new Response('Preview unavailable', { status }))
 
 export let viewport = (args: Args) => {
-  let dimension = (
-    name: string,
-    fallback: number,
-    min: number,
-    max: number,
-  ) => {
+  let dimension = (name: keyof typeof PREVIEW_VIEW) => {
+    let { minimum, maximum, default: fallback } = PREVIEW_VIEW[name]
     let value = args[name] ?? fallback
-    if (
-      !Number.isInteger(value) || Number(value) < min || Number(value) > max
-    ) {
-      throw refuse('arguments', `${name}: an integer from ${min} to ${max}`)
+    if (!integerIn(value, PREVIEW_VIEW[name])) {
+      throw refuse(
+        'arguments',
+        `${name}: an integer from ${minimum} to ${maximum}`,
+      )
     }
-    return Number(value)
+    return value
   }
   return {
-    width: dimension('width', 1280, 240, 2560),
-    height: dimension('height', 900, 240, 2560),
-    wait: dimension('wait', 1000, 0, 3000),
+    width: dimension('width'),
+    height: dimension('height'),
+    wait: dimension('wait'),
   }
 }
 
