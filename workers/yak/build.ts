@@ -37,6 +37,7 @@ import {
   NOT_A_WRITER,
   OWED,
   paged,
+  READY,
   SEATED,
   seatOf,
   SPACE,
@@ -218,6 +219,18 @@ export class Builder extends Durable {
   }
 
   async #answer(request: Request, url: URL): Promise<Response> {
+    if (url.pathname == READY && request.method == 'POST') {
+      if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
+      let { on, person } = await request.json() as {
+        on: 'machine' | 'funds'
+        person?: string
+      }
+      let { store } = await this.#stored()
+      let { resumeWaiting } = await import('@yaks/platform/operator-wait')
+      await resumeWaiting(store.g, on, { person })
+      await this.#arming
+      return new Response(null, { status: 204 })
+    }
     if (url.pathname == WAKE) {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       await this.#stored()

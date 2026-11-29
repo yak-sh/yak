@@ -519,7 +519,7 @@ let fix = async (env: Env, space: Space, app: App, hit: Hit) => {
           `the app stays broken for something they were doing, tell them ` +
           `once with notification_send, about the app: one line in plain ` +
           `words, and never again for the same trouble.`,
-        request: { channel: 'error', app: app.eid },
+        request: { channel: 'error', app: app.eid, about: hit.entity.eid },
         options: { id },
       }),
     })

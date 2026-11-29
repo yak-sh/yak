@@ -279,6 +279,8 @@ export type Keeping = {
    * it answers, or null where none of their spaces with a tunnel holds the
    * conversation */
   tell: (person: string, told: Told) => Promise<object | null>
+  /** An authenticated machine reports that its tunnel registered. */
+  ready?: (person: string, tunnel: string) => Promise<void>
 }
 
 // A Cloudflare id, as the API spells one: a uuid. An eid is spelled the same.
@@ -304,6 +306,17 @@ export let door = async (req: Request, host: Keeping): Promise<Response> => {
     String(form?.get(k) ?? new URL(req.url).searchParams.get(k) ?? '')
   let person = await host.who()
   if (form && said('do') == 'tell') return await heard(host, person, said)
+  if (form && said('do') == 'ready') {
+    let tunnel = said('tunnel')
+    if (!person) {
+      return refused(403, 'not_owner', 'Sign in to report readiness.')
+    }
+    if (!UUID.test(tunnel)) {
+      return refused(400, 'bad_ids', 'Give the tunnel id.')
+    }
+    await host.ready?.(person, tunnel)
+    return new Response(null, { status: 204 })
+  }
   let space = said('space') ? await host.find(said('space'), person) : null
   if (!space) {
     return refused(

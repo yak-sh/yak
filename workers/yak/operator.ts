@@ -58,9 +58,14 @@ import {
   type Price,
   type Request as Step,
 } from '@yaks/model'
-import { forwarding, PATH } from '@yaks/model/step'
+import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
-import { AWAY, falling, MACHINE, namesFor } from './operator-machine.ts'
+import { falling, MACHINE, namesFor } from './operator-machine.ts'
+import {
+  BudgetError,
+  resumeWaiting,
+  waitForFunds,
+} from '@yaks/platform/operator-wait'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
@@ -1710,10 +1715,6 @@ let routeOf = (request?: Comp) => {
 // a step and a hosted model answers instead (`operating`'s `fell`).
 let HOSTED =
   "The person's own machine did not answer this request, so a hosted model is answering instead of their subscription, and the space pays for it. Tell them so in one short sentence in your reply, once. Carry on with what they asked."
-// The failures of a machine's step that say its tunnel did not reach it, and
-// how long a turn waits after its machine's providers refused it (ms).
-let REACHES = new Set(['unreachable', 'stalled'])
-
 // The channels a person's own words come by from a yaks.app page (the chat,
 // an app's page, their Updates), where they watch the answer arrive while
 // the Operator's page stays open.
@@ -1799,7 +1800,6 @@ let UNWATCHED: Record<string, (app: string) => string> = {
   escalated: () => 'handling a reply someone sent you',
   decision: () => 'following up on your answer',
 }
-let SPENT = 60 * 60_000
 
 /**
  * The space's Operator: @yaks/harness's runner registered on the store's
@@ -1959,11 +1959,15 @@ export let operating = (
   // provider `machine`) and a machine serves them: the model `using` names,
   // else the first `agents.machine` lends. No persona chooses it unless its
   // owner sets it, so every Operator answers on the hosted model.
-  let firstTo = (held: Asker, space: Space) => async () => {
+  let firstTo = (held: Asker, space: Space, background = false) => async () => {
     let [row] = await g.get([personaFor(space.eid)], ['using'])
     let using = comp(row, 'using')
     if (using?.provider != machined) return undefined
-    if (!await reachMachine(space, held.person)) return undefined
+    if (
+      !await reachMachine(space, held.person) &&
+      !(background && await admin({ dir: dir(), person: held.person }) &&
+        (await dir().seat(space.eid, held.person)).role == 'owner')
+    ) return undefined
     let [named] = using.model ? await g.get([String(using.model)]) : []
     return String(comp(named, 'model')?.name ?? mine.name)
   }
@@ -2206,8 +2210,31 @@ export let operating = (
             reached('first_token', null)
             req.onFirst?.()
           },
+        }).catch(async (error) => {
+          if (
+            error instanceof BudgetError && session &&
+            (await unasked(String(session)) ||
+              (await workingOf(store, String(session)))?.channel == 'error')
+          ) {
+            throw waitForFunds(error)
+          }
+          throw error
         }).finally(() => asked(session ? String(session) : undefined))
-        if (free && session) await returned(String(session))
+        if (free && session) {
+          await returned(String(session))
+          let work = await workingOf(store, String(session))
+          if (work) {
+            await resumeWaiting(g, 'machine', {
+              person: work.person,
+              except: String(session),
+            }).catch((error) =>
+              caught(error, {
+                request: 'operator model readiness',
+                session: String(session),
+              })
+            )
+          }
+        }
         if (session && req.onText) options.stepped?.(String(session))
         // What the step cost the space, where the machine did not say: none,
         // rather than the model's price weighed at its list (@yaks/session
@@ -2265,36 +2292,6 @@ export let operating = (
         text: 'From the system:\n' + HOSTED,
       }],
     }
-  }
-  // A turn that waits for its machine (`unasked`) has its newest ask owed
-  // again after the machine failed it (@yaks/session `provisional`), and is
-  // not asked again until the machine looks able: one the tunnel did not
-  // reach (`unreachable`, `stalled`) once the tunnel reaches it, looked at
-  // once per AWAY at most; one whose providers refused it (an allowance
-  // spent), SPENT after it failed. Neither a look nor an ask spends a try:
-  // the machine's failure is a wait (operator-machine.ts `away`).
-  let looked = new Map<string, { at: number; up: Promise<boolean> }>()
-  let up = (session: string, reach: typeof globalThis.fetch) => {
-    let held = looked.get(session)
-    if (held && Date.now() - held.at < AWAY) return held.up
-    let seen = reach('http://machine' + PATH, { method: 'HEAD' }).then(
-      async (r) => (await r.body?.cancel(), r.status < 500),
-      () => false,
-    )
-    looked.set(session, { at: Date.now(), up: seen })
-    return seen
-  }
-  let away = async (session: string) => {
-    let [owed] = await g.read(
-      q`.provisional&.ask&.entry.session=${session}&.limit=1&.fields=interrupted.code,created.at`,
-    )
-    if (!owed || !await unasked(session)) return false
-    let reach = await machineAt(session)
-    if (!reach) return false
-    if (!REACHES.has(String(comp(owed, 'interrupted')?.code))) {
-      return Date.now() - Date.parse(String(comp(owed, 'created')?.at)) < SPENT
-    }
-    return !await up(session, reach)
   }
   let charged = Object.fromEntries(
     Object.entries(implementations).filter(([p]) => p != MACHINE)
@@ -3034,7 +3031,7 @@ export let operating = (
         if (!space || space.trashed) {
           throw refuse('missing', 'That space is gone.')
         }
-        let selected = await readying(ask, space)
+        let selected = await readying(ask, space, undefined, undefined, true)
         await started(session, ask.space, space)
         await g.apply([{
           entity: { eid: input },
@@ -3300,9 +3297,6 @@ export let operating = (
       }
     }),
   })
-  // A turn that waits for its machine is looked at again every half of AWAY,
-  // and asked again once it looks able (`away`). Words given meanwhile owe a
-  // run of their own, which does not wait.
   fx.handle(stepwise(running(g, {
     ...runner,
     retry: (error, session, phase) => {
@@ -3321,10 +3315,6 @@ export let operating = (
     // A reply said while newer words wait goes back now, the way the words
     // it answers came: the turn carrying on answers the newer ones.
     replied: (session) => answered(session, true),
-    waiting: AWAY / 2,
-    answers: async (using, session) =>
-      (await runner.answers?.(using, session) ?? true) &&
-      !(session && await away(session)),
   })))
   // A helper on its person's machine stopped here is stopped there
   // (operator-helpers.ts `stopOnMachine`).
@@ -3519,13 +3509,14 @@ export let operating = (
     space: Space,
     asked?: string,
     from?: string,
+    background = false,
   ) => {
     let selected = await chosen(
       await current(space.eid),
       asked,
       from,
       servedTo(held, space),
-      firstTo(held, space),
+      firstTo(held, space, background),
     )
     await base()
     await g.apply([
@@ -3540,7 +3531,13 @@ export let operating = (
   // been, or the one a sign-up by text has; the model chosen for them; and
   // what is written beside them.
   let listening: Operator['listening'] = async (held, space, o = {}) => {
-    let selected = await readying(held, space, o.model, o.provider)
+    let selected = await readying(
+      held,
+      space,
+      o.model,
+      o.provider,
+      UNASKED.has(o.channel ?? ''),
+    )
     let session = o.resume ??
       (o.signup
         ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
@@ -4070,7 +4067,13 @@ export type Operator = {
     space: Space,
     o?: Pick<
       Asking,
-      'model' | 'provider' | 'effort' | 'signup' | 'resume' | 'confirm'
+      | 'model'
+      | 'provider'
+      | 'effort'
+      | 'signup'
+      | 'resume'
+      | 'confirm'
+      | 'channel'
     >,
   ) => Promise<Listening>
   /** `held`'s one conversation in `space` (operator-root.ts `rootAt`)

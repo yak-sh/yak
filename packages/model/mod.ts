@@ -475,7 +475,7 @@ export class ModelError extends Error {
    * milliseconds where the provider said how long to wait. With `defer`, it
    * is no failure but a wait for something outside: asked again as the same
    * attempt, however long that takes (@yaks/effects spends no try on it). */
-  retry?: { after?: number; defer?: boolean }
+  retry?: { after?: number; defer?: boolean; resume_on?: string }
   /** what the provider sent, where it sent anything */
   response?: Answered
   /** the plan limits the provider answered with, where it meters a plan */
@@ -486,7 +486,7 @@ export class ModelError extends Error {
   constructor(
     code: string,
     message = code,
-    retry?: { after?: number; defer?: boolean },
+    retry?: { after?: number; defer?: boolean; resume_on?: string },
     response?: Answered,
   ) {
     super(message)

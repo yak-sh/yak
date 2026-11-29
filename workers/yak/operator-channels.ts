@@ -1808,17 +1808,21 @@ export let handleChannels = (
         // The session these words go back to, where it is not the person's
         // conversation: the one that asked a decision, the one a note wakes,
         // and the one that set a wake-up or subscription (`wake.target`).
-        let origin = request.channel == 'subscription' && request.resume
-          ? request.resume
-          : request.channel == 'decision'
-          ? part<Comp>(subject, 'operator_approval')?.session ??
-            part<Comp>(subject, 'created')?.via
-          : request.channel == THREAD
-          ? request.about
-          : UNASKED.has(request.channel)
-          ? part<Comp>(subject, 'wake')?.target
-          : undefined
-        let resume = typeof origin == 'string' ? await topOf(g, origin) : ''
+        let origin =
+          (request.channel == 'subscription' || request.channel == 'machine') &&
+            request.resume
+            ? request.resume
+            : request.channel == 'decision'
+            ? part<Comp>(subject, 'operator_approval')?.session ??
+              part<Comp>(subject, 'created')?.via
+            : request.channel == THREAD
+            ? request.about
+            : UNASKED.has(request.channel)
+            ? part<Comp>(subject, 'wake')?.target
+            : undefined
+        let resume = typeof origin == 'string'
+          ? request.channel == 'machine' ? origin : await topOf(g, origin)
+          : ''
         let given = await operator.ask(
           { person: request.person, administrative: access.administrative },
           space,

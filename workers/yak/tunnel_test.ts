@@ -481,11 +481,15 @@ test("the machine's word is a request on its owner's Operator's machine channel,
   assertEquals(t.asked[0].headers.get('x-yak-person'), ADA)
   assertEquals(first, {
     say: 'T-7 completed by TaskMaster: Give the Worker a token',
-    request: { channel: 'machine' },
+    request: { channel: 'machine', resume: rootOf(t.ada.eid, ADA) },
     options: { id: derivedEid(`operator-machine|${t.ada.eid}|k1`) },
   })
   assertEquals(again.options, first.options)
-  assertEquals(again.request, { channel: 'machine', about: task })
+  assertEquals(again.request, {
+    channel: 'machine',
+    resume: HELPER,
+    about: task,
+  })
 })
 
 test('only the owner of a space with a tunnel tells its Operator, and only something', async () => {

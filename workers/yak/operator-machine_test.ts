@@ -18,6 +18,7 @@ import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating, operatorChoice } from './operator.ts'
 import { personaFor } from './operator-persona.ts'
+import { resumeWaiting } from '@yaks/platform/operator-wait'
 
 // The machine: what it was asked for, the models it has no allowance left for
 // (`spent`), and whether its tunnel's gateway reaches it (`up`).
@@ -241,9 +242,20 @@ test('a turn nobody asked for at that moment waits for the machine that is off, 
   assertEquals([t.box, t.hosted, t.cost], [[], 0, 0])
   // Its ask is owed again, for when the machine is back.
   let owed = await store.g.read(
-    q`.provisional&.ask&.entry.session=${t.session}&.fields=interrupted.code`,
+    q`.provisional.resume_on=machine&.ask&.entry.session=${t.session}&.fields=interrupted.code`,
   )
   assertEquals(owed.map((b) => b.interrupted), [{ code: 'unreachable' }])
+  up = true
+  await drain(store)
+  assertEquals(box, [])
+  await Promise.all([
+    resumeWaiting(store.g, 'machine', { person: jeff }),
+    resumeWaiting(store.g, 'machine', { person: jeff }),
+  ])
+  await drain(store)
+  assertEquals(box, [lent.model])
+  assertEquals(hosted, [])
+  up = false
   // His own words meanwhile fall to the hosted model, as ever.
   assertEquals((await turn(jeff)).hosted, 1)
   up = true

@@ -45,6 +45,31 @@ export let SPACE = 'x-space-eid'
 export let WALKTHROUGH = '/operator/walkthrough'
 export let WALKED = '/operator/walked'
 
+export let READY = '/operator/ready'
+
+export let operatorReady = async (
+  env: Env,
+  space: string,
+  on: 'machine' | 'funds',
+  person?: string,
+) => {
+  let response = await builderOf(env, space)(() =>
+    new Request(`https://builder${READY}`, {
+      method: 'POST',
+      headers: {
+        'x-yak-kernel': '1',
+        [SPACE]: space,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ on, person }),
+    })
+  )
+  await response.body?.cancel()
+  if (!response.ok) {
+    throw new Error(`Operator readiness returned ${response.status}`)
+  }
+}
+
 /** The header the kernel says the space it read in, beside its vouch for the
  * asker's seat there (session.ts `vouched`): the object takes the kernel's
  * word for both, as a store does, rather than reading them again. */

@@ -233,6 +233,7 @@
     "./operator-vocab": "./operator-vocab.ts",
     "./operator-watches": "./operator-watches.ts",
     "./operator-brief": "./operator-brief.ts",
+    "./operator-wait": "./operator-wait.ts",
     "./operator-owner": "./operator-owner.ts",
     "./operator-handoff": "./operator-handoff.ts",
     "./operator-memory": "./operator-memory.ts",

@@ -289,6 +289,12 @@
           "$id": "urn:uuid:046d3d6f-a1da-44d5-b565-4ff2161554e2",
           "type": "string",
           "description": "a line for the person reading it: why the entity is provisional, such as \"saving the key\""
+        },
+        "resume_on": {
+          "$id": "urn:uuid:74b8945e-dfcc-443f-bdb6-53e9dac1d335",
+          "type": "string",
+          "index": true,
+          "description": "The external event that can resume this wait."
         }
       }
     },

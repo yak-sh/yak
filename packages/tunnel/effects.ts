@@ -103,7 +103,17 @@ export let platformTell = (
   options: Options = {},
   fetching: typeof fetch = fetch,
 ): Tell =>
-async (told) => {
+(told) => post(host, options, { do: 'tell', ...told }, fetching)
+
+export let platformReady = (host: Hosting, options: Options, tunnel: string) =>
+  post(host, options, { do: 'ready', tunnel }, fetch)
+
+let post = async (
+  host: Hosting,
+  options: Options,
+  form: Record<string, string>,
+  fetching: typeof fetch,
+) => {
   let origin = new URL(options.platform ?? PLATFORM)
   let said = host.config?.person
   if (!said) throw new Error('the tunnel tells its platform as nobody')
@@ -114,13 +124,13 @@ async (told) => {
   let r = await fetching(new URL(TELL, origin), {
     method: 'POST',
     headers: { authorization: `Bearer ${at.bearer}` },
-    body: new URLSearchParams(
-      { do: 'tell', ...told } as Record<string, string>,
-    ),
+    body: new URLSearchParams(form),
   })
   if (r.ok) return void await r.body?.cancel()
   let body = await r.text()
-  throw new Error(`${origin.host} said ${r.status} to a knock: ${body}`)
+  throw new Error(
+    `${origin.host} said ${r.status} to tunnel ${form.do}: ${body}`,
+  )
 }
 
 /** The effect behind `tunnel_tell`. */

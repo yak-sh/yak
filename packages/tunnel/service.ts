@@ -17,9 +17,14 @@ import { command as processCommand } from '@yaks/process/command'
 // else already runs leaves it out.
 
 import { sleep } from '@yaks/fp'
+import {
+  type Hosting,
+  type Options as Platform,
+  platformReady,
+} from './effects.ts'
 
 /** What a config file can set for this plugin. */
-export type Options = {
+export type Options = Platform & {
   /** the tunnel's token; with none, there is nothing to run */
   token?: string
   /** the `cloudflared` to run (default: the one on PATH) */
@@ -34,6 +39,7 @@ export type Options = {
 export type Running = {
   status: Promise<{ code: number }>
   kill: () => void
+  logs?: ReadableStream<Uint8Array>
 }
 
 /** Start `cmd` with `args` and `env` added to the environment. */
@@ -57,10 +63,11 @@ export let spawned: Spawn = (cmd, args, env) => {
     env,
     stdin: 'null',
     stdout: 'null',
-    stderr: 'inherit',
+    stderr: args.includes('json') ? 'piped' : 'inherit',
   }).spawn()
   return {
     status: child.status,
+    ...args.includes('json') ? { logs: child.stderr } : {},
     kill: () => {
       try {
         child.kill('SIGTERM')
@@ -71,18 +78,61 @@ export let spawned: Spawn = (cmd, args, env) => {
   }
 }
 
+let monitor = async (
+  stream: ReadableStream<Uint8Array>,
+  ready: (tunnel: string) => Promise<void>,
+) => {
+  let tunnel = '', tail = ''
+  let decoder = new TextDecoder()
+  for await (let bytes of stream) {
+    let lines = (tail + decoder.decode(bytes, { stream: true })).split('\n')
+    tail = lines.pop() ?? ''
+    for (let line of lines) {
+      let event: { message?: string; tunnelID?: string; level?: string }
+      try {
+        event = JSON.parse(line)
+      } catch {
+        continue
+      }
+      if (event.tunnelID) tunnel = event.tunnelID
+      if (event.level == 'warn' || event.level == 'error') {
+        console.error(event.message)
+      }
+      if (tunnel && event.message == 'Registered tunnel connection') {
+        await ready(tunnel)
+      }
+    }
+  }
+}
+
 // The connector, kept up until the signal aborts.
-let connector = async (options: Options, signal: AbortSignal) => {
+let connector = async (
+  options: Options,
+  signal: AbortSignal,
+  ready?: (tunnel: string) => Promise<void>,
+) => {
   let { token, cloudflared = 'cloudflared', spawn = spawned, pause = 1_000 } =
     options
   if (!token) return
   let wait = pause
   while (!signal.aborted) {
     let started = Date.now()
-    let run = spawn(cloudflared, ARGS, { TUNNEL_TOKEN: token })
+    let args = ready
+      ? [
+        'tunnel',
+        '--no-autoupdate',
+        '--loglevel',
+        'info',
+        '--logformat',
+        'json',
+        'run',
+      ]
+      : ARGS
+    let run = spawn(cloudflared, args, { TUNNEL_TOKEN: token })
     let stop = () => run.kill()
     signal.addEventListener('abort', stop, { once: true })
-    let { code } = await run.status
+    let logs = ready && run.logs && monitor(run.logs, ready)
+    let [{ code }] = await Promise.all([run.status, logs])
     signal.removeEventListener('abort', stop)
     if (signal.aborted) return
     console.error(`cloudflared exited ${code}; starting it again`)
@@ -97,7 +147,18 @@ let connector = async (options: Options, signal: AbortSignal) => {
 /** Keep the tunnel up until the signal aborts; an already-aborted signal
  * starts nothing. */
 export let service = (
-  _host: unknown,
+  host: (Hosting & { report?: (error: unknown) => unknown }) | null,
   options: Options = {},
   signal: AbortSignal = AbortSignal.abort(),
-): Promise<void> => connector(options, signal)
+): Promise<void> =>
+  connector(
+    options,
+    signal,
+    host?.config?.person
+      ? (tunnel) =>
+        platformReady(host, options, tunnel).catch(async (error) => {
+          if (host.report) await host.report(error)
+          else console.error('Could not announce tunnel readiness', error)
+        })
+      : undefined,
+  )

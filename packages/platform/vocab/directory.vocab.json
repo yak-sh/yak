@@ -2132,6 +2132,12 @@
       },
       "$comment": "meter.ts `spend`, model-spend.ts `reserved`, budget.ts, billing.ts `credited`. A refund is journaled with who wrote it, since the meter is not. Stamped for the reason the budget is."
     },
+    "operator_credit": {
+      "effect": true,
+      "created": ["credit_block"],
+      "tries": 5,
+      "description": "Resume Operator work waiting for a space's budget after a credit arrives."
+    },
     "credit_block": {
       "$id": "urn:uuid:df04d861-ae03-4a6e-b71e-1022c32bdf5d",
       "component": true,

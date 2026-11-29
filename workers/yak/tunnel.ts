@@ -135,11 +135,29 @@ let keeping = (env: Env, req: Request): Keeping => {
       )
     },
     tell: (person, told) => tell(env, person, told),
+    ready: (person, tunnel) => ready(env, person, tunnel),
   }
 }
 
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   door(req, keeping(env, req))
+
+let ready = async (env: Env, person: string, tunnel: string) => {
+  let dir = dirOf(env)
+  let { operatorReady } = await import('./build-door.ts')
+  await Promise.all(
+    [...await dir.sitting(person)].filter(([, role]) => role == 'owner').map(
+      async ([eid]) => {
+        let space = await dir.at(eid)
+        if (
+          space?.tunnel?.id == tunnel && !space.tunnelTrashed && !space.trashed
+        ) {
+          await operatorReady(env, eid, 'machine', person)
+        }
+      },
+    ),
+  )
+}
 
 /**
  * What the machine behind a space's tunnel tells its owner's Operator: the
@@ -195,6 +213,7 @@ let tell = async (
     machineOutcome: told.outcome,
     request: {
       channel: 'machine',
+      resume: told.conversation,
       ...told.about ? { about: told.about } : {},
     },
     options: { id: derivedEid(`operator-machine|${space.eid}|${told.key}`) },

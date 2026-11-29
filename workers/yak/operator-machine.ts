@@ -25,10 +25,6 @@ export type Lends = { model: string }[]
  * the space pays for it (a hosted model) rather than the machine's owner. */
 export type Leg = { model: Model; name: string; hosted?: boolean }
 
-/** How long a step that waits for its machine waits before it is asked again
- * (ms), at the least ({@link falling}). */
-export const AWAY = 60_000
-
 /**
  * The models a step asking the machine for `asked` goes to, in order: `asked`
  * itself, then the model of each other provider the machine lends.
@@ -55,8 +51,7 @@ export let namesFor = (asked: string, lends: Lends): string[] => [
  * another failed, with the request it will be sent and the failure, and
  * answers the request to send. A step with no hosted leg waits for the
  * machine: its last failure before any output is thrown as a wait
- * (`retry.defer`, after {@link AWAY} at the least), so whoever runs it asks
- * again, however long the machine is away, and counts no failure.
+ * until readiness or the provider's own retry time, and counts no failure.
  *
  * ```ts
  * import { type Model, ModelError } from '@yaks/model'
@@ -74,8 +69,8 @@ export let namesFor = (asked: string, lends: Lends): string[] => [
  * let error = await waits({ model: 'mine', items: [], tools: [] })
  *   .catch((e) => e)
  * equal([error.code, error.retry], ['unreachable', {
- *   after: 60_000,
  *   defer: true,
+ *   resume_on: 'machine',
  * }])
  * ```
  */
@@ -86,6 +81,7 @@ export let falling = (
 async (req) => {
   let all = await legs(req)
   let failed: ModelError | undefined
+  let after: number | undefined
   for (let [i, leg] of all.entries()) {
     let begun = false
     let sent: Request = { ...req, model: leg.name }
@@ -105,8 +101,10 @@ async (req) => {
     } catch (error) {
       req.signal?.throwIfAborted()
       if (!(error instanceof ModelError) || begun) throw error
+      let retry = error.retry?.after
+      if (retry && retry > 0) after = Math.min(after ?? retry, retry)
       if (i == all.length - 1) {
-        throw all.some((l) => l.hosted) ? error : away(error)
+        throw all.some((l) => l.hosted) ? error : away(error, after)
       }
       failed = error
     }
@@ -114,12 +112,16 @@ async (req) => {
   throw failed ?? new ModelError('provider', 'No model answers this step')
 }
 
-// A machine's failure as a wait: asked again after the machine's own wait, or
-// after AWAY, spending none of its run's tries.
-let away = (error: ModelError) =>
+// A machine's failure waits for readiness, with an alarm where its provider
+// named a retry time.
+let away = (error: ModelError, after?: number) =>
   new ModelError(
     error.code,
     error.message,
-    { after: Math.max(error.retry?.after ?? 0, AWAY), defer: true },
+    {
+      defer: true,
+      resume_on: 'machine',
+      ...after ? { after } : {},
+    },
     error.response,
   )

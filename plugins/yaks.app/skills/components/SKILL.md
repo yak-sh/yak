@@ -877,9 +877,9 @@ The complete list of reserved names:
     newcomer_builds notice notice_confirmed notice_letter notice_posted
     notice_subscription notified notify_deaths notify_trash oauth_grant
     occupancy occurrence offer openai opened openrouter operator
-    operator_alerts operator_reach order output output_of outreach_batch
-    outreach_letter outreach_read outreach_trial outreach_write
-    outreach_written own_number parent pending pending_upload
+    operator_alerts operator_credit operator_reach order output output_of
+    outreach_batch outreach_letter outreach_read outreach_trial
+    outreach_write outreach_written own_number parent pending pending_upload
     pending_upload_failed person person_name persona phone phone_line
     phone_login phone_release phone_slow photo_indexed photo_scanned plan
     play_invite portrait preview price pro_grant product project proposed

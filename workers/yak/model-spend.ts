@@ -9,6 +9,7 @@ import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { ModelError } from '@yaks/model'
 import { left, monthOf } from '@yaks/platform/meter'
+import { BudgetError } from '@yaks/platform/operator-wait'
 import { tooManyCalls, unaffordable } from '@yaks/platform/standing'
 import {
   directoryOf,
@@ -281,7 +282,7 @@ export let reserved = async <T extends { dollars: number }>(
         reading = await spaceNow(env, space.eid)
         continue
       }
-      throw new ModelError('limit', no)
+      throw new BudgetError(no)
     }
     try {
       await stamp(env, {
@@ -341,7 +342,7 @@ export let reserved = async <T extends { dollars: number }>(
       if (!overBudget(error)) throw error
       // Others spent meanwhile: quote again on what is left, a few times.
       if (attempt >= HOLDS) {
-        throw new ModelError('limit', (error as Error).message)
+        throw new BudgetError((error as Error).message)
       }
       reading = await spaceNow(env, space.eid)
     }

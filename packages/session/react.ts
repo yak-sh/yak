@@ -2660,13 +2660,19 @@ export let react = async (
       (deferring(e) || !!moved || !deps.attempt.last())
     let defect = !(e instanceof ModelError) &&
       !(e instanceof Error && e.name == 'AbortError')
+    let retry = e instanceof ModelError ? e.retry : undefined
     let failed = await finish(
       ask,
       {
         entity: ask.entity,
         attempt: { by: null },
         ...retried
-          ? { provisional: { note: 'Provider retry still owed' } }
+          ? {
+            provisional: {
+              note: 'Provider retry still owed',
+              ...retry?.resume_on ? { resume_on: retry.resume_on } : {},
+            },
+          }
           : {},
         ...!refused && !retried ? { failed: { reason: String(e) } } : {},
         ...refused ? {} : {
@@ -2721,7 +2727,9 @@ export let react = async (
         : undefined,
     )
     await kept(failed)
-    if (failed && retried) throw again(e as ModelError)
+    if (failed && retried && !(retry?.resume_on && retry.after == null)) {
+      throw again(e as ModelError)
+    }
     return failed ?? await current()
   }
   return complete(
