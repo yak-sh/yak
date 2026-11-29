@@ -8,6 +8,8 @@ import { connector, fresh, meta, seed, unique } from './probe.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import { managePath } from '@yaks/platform/routes'
+import { BLOCK, budgetOf } from '@yaks/platform/meter'
+import { block } from './billing.ts'
 
 let vocab = (defs: Record<string, unknown>) => JSON.stringify({ $defs: defs })
 let recipe = { recipe: { properties: { serves: { type: 'number' } } } }
@@ -29,6 +31,8 @@ test('a break starts one Operator run that fixes the app', async () => {
     },
     { calls: [{ name: 'app_deploy', arguments: { app: 'msp' } }] },
     { text: 'Declared asm_share in vocab.json and deployed.' },
+    { text: 'Investigated the unknown property.' },
+    { text: 'I investigated after the credit arrived.' },
   ]
   let model = ai(script)
   // A builder that, while `away`, cannot take a request: a break that
@@ -97,19 +101,19 @@ test('a break starts one Operator run that fixes the app', async () => {
         ? ''
         : page.slice(page.lastIndexOf('<li', at), page.indexOf('</li>', at))
     }
-    // Until the Operator answered beside it, or said why it could not.
-    let answered = (said: string) =>
+    let seen = (said: string, state: RegExp) =>
       until(async () => {
         await k.settled()
         let shown = await row(said)
-        return /The Operator(:| could not)/.test(shown) ? shown : null
+        return state.test(shown) ? shown : null
       }, { timeout: 10_000 })
+    let answered = (said: string) => seen(said, /The Operator(:| could not)/)
     let said = await answered('unknown component: asm_share')
     assertStringIncludes(
       said,
       'The Operator: Declared asm_share in vocab.json and deployed.',
     )
-    assertEquals(model.asked.length, script.length, 'one run, three turns')
+    assertEquals(model.asked.length, 3, 'one run, three turns')
     let tasks = JSON.parse(
       String((await agent.answer('operator_read', { space: slug })).text),
     ).tasks
@@ -136,7 +140,10 @@ test('a break starts one Operator run that fixes the app', async () => {
       'The Operator is fixing it.',
       JSON.stringify(k.reported.filter((r) => r.exception).slice(-3)),
     )
-    await answered('unknown prop: .nothing')
+    assertStringIncludes(
+      await answered('unknown prop: .nothing'),
+      'The Operator: Investigated the unknown property.',
+    )
     // It is taken up in the app's one task, where the first fix is in view,
     // never a second run of its own beside it (T-3724).
     assertEquals(
@@ -153,20 +160,43 @@ test('a break starts one Operator run that fixes the app', async () => {
     assertStringIncludes(files, 'asm_share')
 
     // A space that spent its month's model budget: the Operator still takes
-    // the break, and says beside it why it stopped.
-    await meta(k).apply([{
-      entity: { eid: eids[slug] },
-      meter: { month: new Date().toISOString().slice(0, 7), models: 1000 },
-    }])
+    // the break, and says beside it why the run is waiting.
+    let now = new Date()
+    let space = await k.dir.withBudget((await k.dir.at(eids[slug]))!)
+    await k.dir.stamp({
+      entities: [{
+        entity: { eid: eids[slug] },
+        meter: {
+          month: now.toISOString().slice(0, 7),
+          models: budgetOf(space, now),
+        },
+        credit: { cap: BLOCK },
+      }],
+    })
+    let asked = model.asked.length
     let broke = await k.at(`${slug}.yaks.app`, '/msp/api/query?.spent', {
       headers: { cookie, 'x-yak-version': '1' },
     })
     await broke.body?.cancel()
-    let spent = await answered('unknown prop: .spent')
+    let spent = await seen(
+      'unknown prop: .spent',
+      /The Operator is waiting for more budget\./,
+    )
     assertStringIncludes(
       spent,
       'model and voice budget for this month is spent',
     )
+    assertEquals(model.asked.length, asked)
+
+    await k.dir.stamp({
+      entities: block(eids[slug], unique('credit'), BLOCK, now),
+    })
+    assertStringIncludes(
+      await answered('unknown prop: .spent'),
+      'The Operator: I investigated after the credit arrived.',
+      JSON.stringify(k.reported.filter((r) => r.exception).slice(-5)),
+    )
+    assertEquals(model.asked.length, asked + 1)
   } finally {
     await k.stop()
   }

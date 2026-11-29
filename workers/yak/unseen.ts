@@ -544,12 +544,13 @@ let fixings = async (
   let { operatorDoor } = await import('./build-door.ts')
   let rows = await operatorDoor(env, space, who, 'requests', {
     ids,
-  }) as Bundle[]
+  }) as (Bundle & { waiting?: string })[]
   return new Map(rows.map((row) => {
     let answer = row.operator_answer as { text?: string } | undefined
     return [row.entity.eid, {
       ...answer?.text != null && !row.failed ? { answer: answer.text } : {},
       ...row.failed ? { failed: answer?.text ?? '' } : {},
+      ...row.waiting ? { waiting: row.waiting } : {},
     }]
   }))
 }

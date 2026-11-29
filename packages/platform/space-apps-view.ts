@@ -140,6 +140,8 @@ export let operated = (e: Plain, space: string) => {
     ? `The Operator could not fix it. ${o.failed}`.trim()
     : o.answer != null
     ? `The Operator: ${o.answer}`
+    : o.waiting != null
+    ? `The Operator is waiting for more budget. ${o.waiting}`
     : 'The Operator is fixing it.'
   return h(
     Rows.Meta,

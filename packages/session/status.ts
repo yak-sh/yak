@@ -918,12 +918,17 @@ export let sessionStatus = {
     // wears in one pass: through the archetype, else a join per component.
     // The shape is joined on the entry itself, where a reader's scope admits
     // it with the entry (@yaks/sql bind.ts `ownerReads`); the newest alone
-    // brings its own.
+    // brings its own. Naming the anchor columns keeps the admitted `entity`
+    // unambiguous through this projection.
     let span = select({
       cols: [
         as(fn('coalesce', col('entity', 'i'), anchor('newest')), 'entity'),
         col('seq', 'i'),
-        star('anchor'),
+        anchor('asked'),
+        anchor('asked_seq'),
+        anchor('boundary_seq'),
+        anchor('newest'),
+        anchor('refused_source'),
         ...typed
           ? [as(
             fn(

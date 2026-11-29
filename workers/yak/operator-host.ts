@@ -105,6 +105,7 @@ import {
 } from '@yaks/session/conversation'
 
 import { type Fix, summary } from '@yaks/platform/dashboard'
+import { fundsWaits } from '@yaks/platform/operator-wait'
 
 type Store = OperatorStore
 let roomsBy = async (store: Store, entries: Bundle[]) => {
@@ -2463,16 +2464,25 @@ export let operatorRequest = async (
   }
   if (path == '/operator/requests') {
     let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
-    return Response.json(
-      await answering(
-        store,
-        (await Promise.all(
-          ids.map(async (id) =>
-            await own(id) ? (await store.g.get([id]))[0] : undefined
-          ),
-        )).filter((row): row is Bundle => !!row?.operator_request),
-      ),
+    let rows = await answering(
+      store,
+      (await Promise.all(
+        ids.map(async (id) =>
+          await own(id) ? (await store.g.get([id]))[0] : undefined
+        ),
+      )).filter((row): row is Bundle => !!row?.operator_request),
     )
+    let session = (row: Bundle) => {
+      let request = comp(row, 'operator_request')
+      return request?.channel == 'error' && !row.operator_answer && !row.failed
+        ? String(request.session ?? '')
+        : ''
+    }
+    let waits = await fundsWaits(store.g, rows.map(session).filter(Boolean))
+    return Response.json(rows.map((row) => {
+      let waiting = waits.get(session(row))
+      return waiting ? { ...row, waiting } : row
+    }))
   }
   // What the space's Dashboard says it did (`fixesIn`).
   if (path == '/operator/fixes') {

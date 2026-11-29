@@ -21,6 +21,35 @@ export let waitForFunds = (error: BudgetError, now = new Date()) => {
   })
 }
 
+/** The budget refusal that left each session waiting for funds. */
+export let fundsWaits = async (
+  g: Pick<Graph, 'read'>,
+  sessions: string[],
+): Promise<Map<string, string>> => {
+  if (!sessions.length) return new Map()
+  let asks = await g.read(
+    line`.entry.session=${[
+      ...new Set(sessions),
+    ]}&.ask&.provisional.resume_on=funds&.fields=entry.session`,
+  )
+  if (!asks.length) return new Map()
+  let notices = await g.read(
+    line`.output.source=${
+      asks.map((b) => b.entity.eid)
+    }&.notice&.order=entry.seq&.fields=output.source,content.body`,
+  )
+  let inSession = new Map(
+    asks.map((b) => [b.entity.eid, (b.entry as Comp).session]),
+  )
+  return new Map(notices.flatMap((b) => {
+    let session = inSession.get(String((b.output as Comp).source))
+    let reason = (b.content as Comp | undefined)?.body
+    return typeof session == 'string' && typeof reason == 'string'
+      ? [[session, reason] as const]
+      : []
+  }))
+}
+
 /** Admit work owed to a readiness event once. Both the wait and the new
  * effect remain in the graph through an object reset. */
 export let resumeWaiting = async (

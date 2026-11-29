@@ -24,9 +24,8 @@ import type { Stamp, Writers } from './app-tile.ts'
 import type { MarkedApp } from './routes.ts'
 import spaceAppsJson from './vocab/space-apps.vocab.json' with { type: 'json' }
 
-/** What the space's Operator made of a break: its answer, or why it could
- * not finish; neither while it works. */
-export type Fixing = { answer?: string; failed?: string }
+/** The Operator's answer to a break, why it failed, or what it waits for. */
+export type Fixing = { answer?: string; failed?: string; waiting?: string }
 
 /** A break as its owner's dashboard shows it: what it said and where, in the
  * words its line says to their assistant, how often, when it last did, and

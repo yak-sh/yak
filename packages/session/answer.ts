@@ -21,7 +21,8 @@ let comp = (b: Bundle | undefined, name: string) =>
 export let given = (b: Bundle): boolean => kindOf(b) == 'input' && !b.notice
 
 /** A reply: what a model said, which answers the words given before it. */
-export let said = (b: Bundle): boolean => kindOf(b) == 'output' && !!b.content
+export let said = (b: Bundle): boolean =>
+  kindOf(b) == 'output' && !!b.content && !b.notice
 
 // Where the reply at `i` stopped hearing, as an end to slice before: past the
 // last line its ask was sent (`ask{through}`, as ./state.ts reads a turn's
@@ -68,6 +69,13 @@ let heardTo = (entries: Bundle[], i: number, whole: boolean) => {
  * ]
  * equal(origins(late, 3, new Map())?.map((b) => b.entity.eid), ['a'])
  * equal(origins(late, 5, new Map())?.map((b) => b.entity.eid), ['b'])
+ * let resumed = [
+ *   line('a', { content: { body: 'Fix the app' } }),
+ *   line('k', { ask: { through: 'a' } }),
+ *   line('w', { notice: {}, output: { source: 'k' }, content: { body: 'Waiting for funds' } }),
+ *   line('r', { output: { source: 'k' }, content: { body: 'Fixed' } }),
+ * ]
+ * equal(origins(resumed, 3, new Map())?.map((b) => b.entity.eid), ['a'])
  * ```
  */
 export let origins = (
