@@ -78,6 +78,7 @@ export let tools = [worded(
           },
           description:
             'Use up to six steps with tap, type (optionally with into), press, or wait. ' +
+            PREVIEW_WAIT_HELP + ' ' +
             "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },
         draft: str(

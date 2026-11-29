@@ -1253,7 +1253,10 @@ for (let audit of [false, undefined]) {
 }
 
 test('the visit deadline while waiting for step 7 names the missing element', async () => {
-  let p = page()
+  let p = page({
+    world: (expression) =>
+      expression.includes('innerText') ? 'Still loading' : axe(expression),
+  })
   let time = clock()
   let waiting: AbortSignal | undefined
   p.p.setViewport = () => time.advance(MOST - 1_000)
@@ -1280,9 +1283,12 @@ test('the visit deadline while waiting for step 7 names the missing element', as
   let body = await response.json()
   assertEquals(body.refusal, 'browser_wait_expired')
   assertEquals(
-    body.failed.match(/^Step 7 waited .* matching \[data-not-now\];/)?.length,
+    body.failed.match(/^Step 7 waited 1 s .* matching "\[data-not-now\]"\./)
+      ?.length,
     1,
   )
+  assertStringIncludes(body.failed, 'Still loading')
+  assertEquals(body.refusalSummary.includes('Still loading'), false)
   assertEquals(body.faults, undefined)
   assertEquals(p.log.includes('press Enter'), false)
   assertEquals(p.released, ['session'])

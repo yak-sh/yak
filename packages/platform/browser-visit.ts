@@ -133,22 +133,24 @@ export let PREVIEW_WAIT_RANGE =
   `A wait step takes a whole number from ${PREVIEW_WAIT.minimum} through ` +
   `${PREVIEW_WAIT.maximum} milliseconds.`
 export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
-  ` For example, {wait: ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+  ` For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
 
 /** The interaction steps accepted by an app preview. */
 export let previewSteps = (value: unknown): Step[] => {
   if (value == null) return []
-  let refused = () =>
+  let refused = (sent: unknown, at = 'steps') =>
     new CallError(
       'arguments',
       'Use up to six steps. Each takes {tap: selector}, ' +
         '{type: text, into?: selector}, {press: key}, or {wait: milliseconds}. ' +
         PREVIEW_WAIT_HELP,
+      `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}.`,
     )
-  if (!Array.isArray(value) || value.length > 6) throw refused()
+  if (!Array.isArray(value) || value.length > 6) throw refused(value)
   let word = (v: unknown) => typeof v == 'string' && v.length > 0
-  return value.map((step) => {
-    if (!step || typeof step != 'object' || Array.isArray(step)) throw refused()
+  return value.map((step, i) => {
+    let invalid = () => refused(step, `steps[${i}]`)
+    if (!step || typeof step != 'object' || Array.isArray(step)) throw invalid()
     let keys = Object.keys(step)
     if (
       keys.includes('type') &&
@@ -156,14 +158,14 @@ export let previewSteps = (value: unknown): Step[] => {
       typeof step.type == 'string' &&
       (!keys.includes('into') || word(step.into))
     ) return step
-    if (keys.length != 1) throw refused()
+    if (keys.length != 1) throw invalid()
     let [key] = keys
     if ((key == 'tap' || key == 'press') && word(step[key])) return step
     if (
       key == 'wait' && Number.isInteger(step.wait) &&
       step.wait >= PREVIEW_WAIT.minimum && step.wait <= PREVIEW_WAIT.maximum
     ) return step
-    throw refused()
+    throw invalid()
   })
 }
 /** What yak-browser is asked to open. */
@@ -507,7 +509,12 @@ let TIMELINE = `(async () => {
 
 /** A render that failed, and the browser time it held all the same. */
 export type Fault = { failed: string; stack?: string; timeout?: boolean }
-export type Failed = Fault & { duration: number; refusal?: string }
+export type Failed = Fault & {
+  duration: number
+  refusal?: string
+  /** When `failed` includes caller-only detail, the first part for reporting. */
+  refusalSummary?: string
+}
 export type Reply = (Rendered | Failed) & { faults?: Fault[] }
 export type Result = (Omit<Rendered, 'image' | 'shots'> | Failed) & {
   faults?: Fault[]
@@ -632,8 +639,8 @@ let REGISTERED = 2_000
 export let FIND = 5_000
 let LOAD = 10_000
 
-let waitExpired = (message: string) =>
-  new CallError('browser_wait_expired', message)
+let waitExpired = (summary: string, detail?: string) =>
+  new CallError('browser_wait_expired', summary, detail)
 
 let pause = (
   ms: number,
@@ -728,40 +735,25 @@ let taken = async (
   throw new Error(`no such step: ${said(step)}`)
 }
 
-// The first element a selector names that shows: what a person sees to tap,
-// where a hidden one earlier in the page would take the press. The refusal
-// says how to see the page as the step found it.
-let missing = (step: string, selector: string) =>
-  waitExpired(
-    `${step} waited ${
-      FIND / 1000
-    } s for a visible element matching ${selector}; none showed, so the ` +
-      'steps after it did not run. To see the page as that step found it, ' +
-      'run the steps before it alone; then fix the selector, or put a wait ' +
-      'step before it if the element shows later.',
-  )
-
+// The first visible match is the one a person can interact with.
 let shown = async (
   page: Page,
   selector: string,
-  step: string,
   signal: AbortSignal,
 ) => {
   try {
-    let el = await page.waitForSelector(selector, {
+    return await page.waitForSelector(selector, {
       timeout: FIND,
       visible: true,
       signal,
     })
-    if (!el) throw missing(step, selector)
-    return el
   } catch (e) {
     // Puppeteer's WaitTask deadline, which waitForSelector wraps with context.
     if (
       e instanceof Error &&
       e.message.includes(`Waiting failed: ${FIND}ms exceeded`)
     ) {
-      throw missing(step, selector)
+      return null
     }
     throw e
   }
@@ -856,14 +848,53 @@ export let TEXT = 6000
 
 // Like TIMELINE, this is sent to the page as source. Keep the first third
 // and last two thirds so a long chat or feed includes its newest lines.
-let PAGE_TEXT = `(() => {
+let pageText = (most: number) =>
+  `(() => {
   let text = document.body?.innerText ?? ''
-  let most = ${TEXT}
+  let most = ${most}
   if (text.length <= most) return text
   let head = Math.floor(most / 3)
   return text.slice(0, head) + '\\n… ' + (text.length - most) +
     ' characters left out …\\n' + text.slice(head - most)
 })()`
+
+type Finding = { page: Page; step: string; selector: string; since: number }
+class ElementWaitExpired extends Error {}
+
+let missing = async (
+  { page, step, selector, since }: Finding,
+  ended: number,
+  time: Clock,
+  report: (error: unknown) => void,
+) => {
+  let seconds = Math.min(FIND, ended - since) / 1000
+  let seen = 'Visible page text was unavailable.'
+  try {
+    let text = await bounded(
+      time,
+      READ,
+      () => 'Reading the page after a wait',
+      async (signal) => {
+        let world = await isolated(page)
+        signal.throwIfAborted()
+        return String(await world.evaluate(pageText(600)) ?? '').trim()
+      },
+    )
+    seen = text
+      ? `Visible page text (excerpt)\n${text}`
+      : 'The page had no visible text.'
+  } catch (e) {
+    if (!(e instanceof BrowserTimeout)) report(e)
+  }
+  return waitExpired(
+    `${step} waited ${seconds} s for a visible element matching ${
+      JSON.stringify(selector)
+    }. No match appeared. Later steps did not run.`,
+    `${seen}\nRun the preceding steps on their own to inspect the page. ` +
+      `Update the selector to match the visible control, or insert {"wait": ${PREVIEW_WAIT_EXAMPLE}} before the failed step if the control appears later. ` +
+      PREVIEW_WAIT_RANGE,
+  )
+}
 
 // The preview keeps its screenshot, console and errors if the check cannot
 // finish. Read visible text in the same isolated world as the audit; a visit
@@ -890,7 +921,7 @@ let checked = async (
           ? await world.evaluate(`${FIT}(document, window)`) as Fit
           : undefined
         signal.throwIfAborted()
-        let text = String(await world.evaluate(PAGE_TEXT))
+        let text = String(await world.evaluate(pageText(TEXT)))
         let timings = await world.evaluate(TIMELINE) as Timing[]
         return {
           ...accessibility ? { accessibility } : {},
@@ -981,6 +1012,7 @@ let loaded = async (
   { url, view, cookies = [], steps = [], allow = [], audit, html }: Visit,
   ms: number,
   time: Clock,
+  report: (error: unknown) => void,
   screens?: Screens,
   files?: MockupAssets,
 ): Promise<Loaded> => {
@@ -990,7 +1022,7 @@ let loaded = async (
     screens?.progress(next)
   }
   waitingFor(stage)
-  let finding: { step: string; selector: string } | undefined
+  let finding: Finding | undefined
   let deadline = time.now() + ms
   let loading = bounded(
     time,
@@ -1139,15 +1171,19 @@ let loaded = async (
         try {
           await taken(page, view, step, async (selector, action) => {
             waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
-            finding = { step: at, selector }
-            let el = await shown(page, selector, at, signal)
+            finding = { page, step: at, selector, since: time.now() }
+            let el = await shown(page, selector, signal)
+            if (!el) throw new ElementWaitExpired()
             finding = undefined
             waitingFor(`taking step ${i + 1} (${action} the element)`)
             return el
           }, signal)
         } catch (e) {
+          if (
+            e instanceof CallError || e instanceof ElementWaitExpired ||
+            closed(e)
+          ) throw e
           if (!signal.aborted) finding = undefined
-          if (e instanceof CallError || closed(e)) throw e
           error(new Error(`step ${i + 1} ${said(step)}: ${message(e)}`))
           break
         }
@@ -1215,8 +1251,11 @@ let loaded = async (
   try {
     return await loading
   } catch (e) {
-    if (finding && e instanceof BrowserTimeout) {
-      throw missing(finding.step, finding.selector)
+    if (
+      finding &&
+      (e instanceof BrowserTimeout || e instanceof ElementWaitExpired)
+    ) {
+      throw await missing(finding, Math.min(deadline, time.now()), time, report)
     }
     throw closed(e) ? new BrowserClosed(stage, e) : e
   }
@@ -1251,6 +1290,7 @@ export let capture = async (
         visit,
         Math.min(render, left()),
         time,
+        report,
         screens,
         files,
       )
@@ -1359,7 +1399,12 @@ let run = async (
     )
   } catch (e) {
     result = e instanceof CallError
-      ? { failed: e.message, refusal: e.code, duration }
+      ? {
+        failed: e.message,
+        refusal: e.code,
+        ...e.detail ? { refusalSummary: e.summary } : {},
+        duration,
+      }
       : { ...failure(e), duration }
   }
   return { ...result, ...faults.length ? { faults } : {} }

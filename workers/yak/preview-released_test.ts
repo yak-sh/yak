@@ -5,7 +5,12 @@
 // handed, so what it reads is what the address answers them.
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
-import { answer, type Browsing, type Visit } from '@yaks/platform/browser-visit'
+import {
+  answer,
+  type Browsing,
+  FIND,
+  type Visit,
+} from '@yaks/platform/browser-visit'
 import { FIT } from '@yaks/platform/preview-fit'
 import { actions } from './browser/testing.ts'
 import { connector, fresh, type Kernel, seed } from './probe.ts'
@@ -19,10 +24,17 @@ let browsing: Browsing = {
   connect: () => {
     let visit = visits.at(-1)!
     let text = ''
+    let input = actions((line) => did.push(line))
     return Promise.resolve({
       newPage: () =>
         Promise.resolve({
-          ...actions((line) => did.push(line)),
+          ...input,
+          waitForSelector: async (selector, options) => {
+            if (selector == '#missing') {
+              throw new Error(`Waiting failed: ${FIND}ms exceeded`)
+            }
+            return await input.waitForSelector(selector, options)
+          },
           on: () => {},
           setViewport: () => Promise.resolve(),
           emulateMediaFeatures: () => Promise.resolve(),
@@ -111,11 +123,13 @@ test('a public release opens as a visitor sees it', async () => {
   assertStringIncludes(String(said.text), 'The open release')
 })
 
-test('a refused preview step explains how to write a wait', async () => {
+test('a refused preview step names the input and explains how to write a wait', async () => {
   for (
-    let [steps, example] of [
-      [[{ pause: 500 }], '{wait: 500}'],
-      [[{ wait: 3001 }], 'For example, use 500'],
+    let [steps, sent, example] of [
+      [[{ pause: 800 }], '{"pause":800}', '{"wait": 500}'],
+      [[{ wait: 3001 }], 'received 3001', 'For example, use 500'],
+      [[{ wait: -1 }], 'received -1', 'For example, use 500'],
+      [[{ wait: 1.5 }], '1.5', 'For example, use 500'],
     ] as const
   ) {
     let refusal = await assertRejects(
@@ -123,8 +137,29 @@ test('a refused preview step explains how to write a wait', async () => {
       Error,
     )
     assertStringIncludes(refusal.message, '0 through 3000 milliseconds')
+    assertStringIncludes(refusal.message, sent)
     assertStringIncludes(refusal.message, example)
   }
+})
+
+test('an expired preview step shows what was on the page and stops later steps', async () => {
+  let start = did.length
+  let refusal = await assertRejects(
+    () =>
+      agent.answer('app_preview', {
+        space,
+        app: 'shut',
+        released: true,
+        wait: 0,
+        steps: [{ wait: 0 }, { tap: '#missing' }, { press: 'Enter' }],
+      }),
+    Error,
+  )
+  assertStringIncludes(refusal.message, 'Step 2 waited')
+  assertStringIncludes(refusal.message, 'visible element matching "#missing"')
+  assertStringIncludes(refusal.message, 'The shut release')
+  assertStringIncludes(refusal.message, 'insert {"wait": 500}')
+  equal(did.slice(start), [])
 })
 
 test('a released private preview executes steps in its signed-in browser', async () => {

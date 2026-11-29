@@ -215,6 +215,10 @@ const fault = (keyword: string, node: unknown, v: unknown) => {
   switch (keyword) {
     case 'type':
       return instead([node].flat().map(String), v)
+    case 'minimum':
+      return `needs at least ${node}, but received ${JSON.stringify(v)}`
+    case 'maximum':
+      return `allows at most ${node}, but received ${JSON.stringify(v)}`
     case 'enum':
       return `wants one of ${listed}, not ${JSON.stringify(v)}`
     case 'const':
@@ -313,6 +317,11 @@ export const errorsText = (
     if (
       isNode(field) && Array.isArray(field.examples) && field.examples.length
     ) {
+      if (e.keyword == 'type') {
+        reason += `. Received ${
+          String(JSON.stringify(at(value, e.instanceLocation))).slice(0, 200)
+        }`
+      }
       let description = typeof field.description == 'string'
         ? ` ${field.description.replace(/\.$/, '')}.`
         : ''

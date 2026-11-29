@@ -87,7 +87,13 @@ export let seen = async (
   report(said, where)
   let { faults: _faults, ...reply } = said
   if ('failed' in reply) {
-    if (reply.refusal) throw new CallError(reply.refusal, reply.failed)
+    if (reply.refusal) {
+      let summary = reply.refusalSummary ?? reply.failed
+      let detail = reply.refusalSummary
+        ? reply.failed.slice(summary.length + 1)
+        : undefined
+      throw new CallError(reply.refusal, summary, detail)
+    }
     throw relayed(reply)
   }
   if (reply.accessibility && 'failed' in reply.accessibility) {
