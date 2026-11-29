@@ -15,6 +15,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import { human } from '@yaks/id'
+import { settled, statusOf } from '@yaks/task'
 import {
   children,
   cleanEnd,
@@ -104,6 +105,14 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
       `spawn completion ${session} ${end.entity.eid} ${target}`,
     )
     if ((await g.get([eid], ['doc']))[0]?.doc) continue
+    let [task] = target ? await g.get([target]) : []
+    let outcome = interrupted
+      ? 'stopped'
+      : !cleanEnd(row) || ending?.failed
+      ? 'failed'
+      : cut.length || task?.task && !settled(statusOf(g.vocab, task))
+      ? 'open'
+      : 'settled'
     try {
       await g.apply(
         signed([{
@@ -113,7 +122,13 @@ export let complete = async (g: Graph, session: string): Promise<void> => {
           // What it tells of is the task the run worked, so whoever hears
           // the knock elsewhere (@yaks/tunnel/effects) knows which run ended.
           ...notify
-            ? { knock: { target: notify, ...target ? { about: target } : {} } }
+            ? {
+              knock: {
+                target: notify,
+                outcome,
+                ...target ? { about: target } : {},
+              },
+            }
             : {},
           $was: { doc: { body: null } },
         }], actor),

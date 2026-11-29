@@ -12,7 +12,7 @@ import { operating } from './operator.ts'
 import { conversationOf, frameOf } from './operator-host.ts'
 import { reply } from '@yaks/session/conversation'
 import { sentRows } from './operator-testing.ts'
-import { transcript } from '@yaks/session'
+import { spawnChild, transcript } from '@yaks/session'
 import { PART } from '@yaks/persona'
 import { agents } from './config.ts'
 
@@ -92,6 +92,47 @@ test("the Operator's helper works for its space at its own model's price", async
   assertEquals(said(on(SOL).at(-1)!), true)
   assertEquals(await entries(child.entity.eid), [0.004])
   assertEquals((await entries(out.session)).every((d) => d == 0.002), true)
+})
+
+test('a successful report can stay in Activity while a failed helper resumes its parent once', async () => {
+  let store = operatorMemory()
+  let parentAsks = 0
+  let fail = false
+  let answering: Model = Object.assign((req: Request) => {
+    if (req.model != OTHER) parentAsks++
+    if (req.model == OTHER && fail) {
+      return Promise.reject(new ModelError('limit', REFUSED))
+    }
+    return Promise.resolve({
+      id: crypto.randomUUID(),
+      model: req.model,
+      items: [{ kind: 'assistant' as const, text: 'Finished.' }],
+      usage: { input_tokens: 1000, output_tokens: 0 },
+    })
+  }, { info: model.info })
+  let operator = operating(store, env, { model: answering, name: SOL })
+  let { session } = await operator.ask({ person: owner }, space, {
+    say: 'I have work for a helper.',
+  })
+  let helper = () =>
+    spawnChild(store.g, session, {
+      prompt: 'Check the app',
+      model: OTHER,
+      report: 'record',
+    }, operator.children)
+  await drain(store)
+  let done = await helper()
+  await drain(store)
+  let [record] = await store.g.read(line`.delivery.child=${done}&*`)
+  assertEquals(!!record?.notice, true)
+  assertEquals(parentAsks, 1)
+  fail = true
+  let failed = await helper()
+  await drain(store)
+  let reports = await store.g.read(line`.delivery.child=${failed}&*`)
+  assertEquals(reports.length, 1)
+  assertEquals(!!reports[0]?.notice, false)
+  assertEquals(parentAsks, 2)
 })
 
 // Everything the Operator and its helper were sent besides the conversation

@@ -767,6 +767,12 @@
           "type": "number",
           "description": "For passive reports, milliseconds without new input before a settled chat closes; failure and stop report at once."
         },
+        "report": {
+          "$id": "urn:uuid:22495627-fbc9-42a2-ab41-ad014c1a3c81",
+          "type": "string",
+          "enum": ["resume", "record"],
+          "description": "Whether a successful report resumes its parent or stays as a notice."
+        },
         "call": {
           "$id": "urn:uuid:4a31b518-d99f-4ade-9d5a-52b71f2f53b2",
           "type": "string",

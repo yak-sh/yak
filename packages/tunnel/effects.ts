@@ -28,7 +28,13 @@ export type Options = {
 /** What a knock tells the platform: the conversation it is news for, the
  * knock that names it, its words, and what it tells of, where it names one
  * entity here (`knock{about}`), so an alert about it opens at its row. */
-export type Told = { conversation: string; key: Eid; text: string; about?: Eid }
+export type Told = {
+  conversation: string
+  key: Eid
+  text: string
+  about?: Eid
+  outcome?: string
+}
 
 /** Telling the platform one thing. */
 export type Tell = (told: Told) => Promise<void>
@@ -68,11 +74,13 @@ export let telling = async (
   // through their own connection, and the platform holds nobody else's there.
   if (session.door != DOOR || !conversation || !session.person) return
   let about = str(comp(knock, 'knock').about)
+  let outcome = str(comp(knock, 'knock').outcome)
   return {
     conversation,
     key: eid,
     text: str(comp(knock, 'doc').body),
     ...about ? { about } : {},
+    ...outcome ? { outcome } : {},
   }
 }
 

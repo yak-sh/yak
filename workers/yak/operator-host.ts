@@ -2345,9 +2345,13 @@ export let operatorRequest = async (
     if (intake.channel == 'machine' && intake.about && options?.id) {
       let { machineReport } = await import('./operator-helpers.ts')
       let helper = await machineReport(store, {
+        person,
         about: String(intake.about),
         text: String(args.say ?? ''),
         key: options.id,
+        outcome: typeof args.machineOutcome == 'string'
+          ? args.machineOutcome
+          : undefined,
       })
       if (helper) {
         await armed()

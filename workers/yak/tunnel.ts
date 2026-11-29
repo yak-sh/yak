@@ -192,6 +192,7 @@ let tell = async (
   if (!space) return null
   let r = await asked(space, '/operator/receive', {
     say: told.text,
+    machineOutcome: told.outcome,
     request: {
       channel: 'machine',
       ...told.about ? { about: told.about } : {},

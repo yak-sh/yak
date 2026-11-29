@@ -358,6 +358,9 @@ let heard = async (
     key: key as Eid,
     text,
     ...UUID.test(about) ? { about: about as Eid } : {},
+    ...['settled', 'failed', 'stopped', 'open'].includes(said('outcome'))
+      ? { outcome: said('outcome') }
+      : {},
   }
   let answer = await host.tell(person, told)
   return answer ? Response.json(answer) : refused(

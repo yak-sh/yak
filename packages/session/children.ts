@@ -11,6 +11,8 @@ import { workedOn } from './lease.ts'
 import { aside, dispatchStatus, tail } from './admission.ts'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { link } from '@yaks/edge'
 import { human, parse } from '@yaks/id'
 import { done, statusComps, statusOf as taskStatus } from '@yaks/task'
@@ -165,6 +167,12 @@ let delegation = (
       },
       task: { type: 'string', description: 'task entity id or T-id' },
       instructions: { type: 'string' },
+      report: {
+        type: 'string',
+        enum: ['resume', 'record'],
+        description:
+          'Record a successful report without starting a turn, or resume this conversation when it finishes. Failures and reports a turn is waiting for still reach it.',
+      },
       model: {
         type: 'string',
         description: 'model name or existing model entity id',
@@ -360,6 +368,9 @@ let delegation = (
           native: {},
           spawned: {
             parent: ctx.session,
+            ...args.report == 'resume' || args.report == 'record'
+              ? { report: args.report }
+              : {},
             ...(await spawnedOf(g, ctx.session))?.notice
               ? { notice: true }
               : {},
@@ -696,7 +707,7 @@ export let deliverChild = async (
 ): Promise<number | undefined> => {
   let link = comp(await row(g, child), 'spawned')
   if (!link?.parent || !await row(g, String(link.parent))) return
-  if (link.notice) {
+  if (link.notice && link.report == null) {
     return childNotice(g, child, link, now, () => workingChildren(g, child))
   }
   // A settled child's receipt usually already exists. Inspect its local tail
@@ -753,18 +764,36 @@ export let deliverChild = async (
   // A stop is an explicit end, not a request to wake on the next delivery.
   if (await entryStatus(g, parent) == 'stopped') return
   let open = (await openOf(g, parent)).some((b) => b.entity.eid == link.call)
+  let record = link.report == 'record' && status == 'settled' &&
+    (!task || ready) && !open && !!textOf(last)
   // The parent's `using` in force rides on the receipt: it is the request for
   // the turn the receipt calls for (./run.ts).
   let using = await usingOf(g, parent)
-  await g.apply([{
-    entity: { eid },
-    entry: {
-      session: parent,
-    },
-    content: { body: message + '\n' + context + textOf(last) },
-    delivery: { child, outcome: status },
-    ...open ? { result: { call: link.call } } : {},
-    ...using ? { using } : {},
-    ...await overheard(g, child) ? { heard: {} } : {},
-  }], { trusted: true })
+  try {
+    await g.apply([
+      {
+        entity: { eid },
+        $was: { entry: { session: token(null) } },
+        entry: {
+          session: parent,
+        },
+        content: { body: message + '\n' + context + textOf(last) },
+        delivery: {
+          child,
+          outcome: status,
+          ...link.report ? { through: last.entity.eid } : {},
+        },
+        ...record ? { notice: { child } } : {},
+        ...open ? { result: { call: link.call } } : {},
+        ...using && !record ? { using } : {},
+        ...await overheard(g, child) ? { heard: {} } : {},
+      },
+      ...link.notice ? [{ entity: { eid: child }, completed: {} }] : [],
+      ...link.notice && !record
+        ? [{ entity: { eid: parent }, completed: null }]
+        : [],
+    ], { trusted: true })
+  } catch (error) {
+    if (!(error instanceof Stale) || error.eid != eid) throw error
+  }
 }

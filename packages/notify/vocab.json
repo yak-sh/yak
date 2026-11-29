@@ -57,6 +57,12 @@
           "ref": "entity",
           "death": "keep",
           "description": "what it tells of, where that is one entity: the task a mark or an assignment moved, or the comment on it"
+        },
+        "outcome": {
+          "$id": "urn:uuid:f0ec9e19-4f25-4021-b14a-c5615a6d5746",
+          "type": "string",
+          "enum": ["settled", "failed", "stopped", "open"],
+          "description": "How the work this report concerns ended, when the sender knows."
         }
       },
       "description": "a nudge aimed at an entity, with the message that came with it"

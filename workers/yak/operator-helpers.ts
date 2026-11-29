@@ -95,6 +95,11 @@ export let spawnHelper = async (
   let title = typeof args.title == 'string' ? args.title.trim() : ''
   let model = typeof args.model == 'string' ? args.model : undefined
   let at = typeof args.machine == 'string' ? args.machine.trim() : ''
+  let report = args.report == 'resume'
+    ? 'resume' as const
+    : args.report == 'record'
+    ? 'record' as const
+    : undefined
   if (at) {
     let mine = at == space.slug
     let reached = mine && await machine(held, space, parent)
@@ -112,6 +117,7 @@ export let spawnHelper = async (
       brief,
       title,
       ...model ? { model } : {},
+      report,
     }, scope)
   }
   let selected = await choose(held, space, model)
@@ -119,18 +125,25 @@ export let spawnHelper = async (
     prompt: brief,
     model: selected.model,
     ...title ? { title } : {},
+    ...report ? { report } : {},
   }, children)
   // The chat takes up the report when it comes, however long ago it closed.
-  await store.g.apply([{ entity: { eid: parent }, completed: null }], {
-    trusted: true,
-  })
+  if (report != 'record') {
+    await store.g.apply([{ entity: { eid: parent }, completed: null }], {
+      trusted: true,
+    })
+  }
   return {
     session,
     parent,
     text: `Helper ${await called(
       store,
       session,
-    )} started. Its report goes to chat ${parent}.`,
+    )} started. ${
+      report == 'record'
+        ? 'Its report will appear in Activity.'
+        : `Its report goes to chat ${parent}.`
+    }`,
   }
 }
 
@@ -157,7 +170,12 @@ let onMachine = async (
   reached: typeof fetch,
   space: Space,
   parent: string,
-  asked: { brief: string; title: string; model?: string },
+  asked: {
+    brief: string
+    title: string
+    model?: string
+    report?: 'resume' | 'record'
+  },
   scope: Bundle | undefined,
 ) => {
   let r = await reached('http://machine/session/spawn', {
@@ -184,7 +202,11 @@ let onMachine = async (
     {
       entity: { eid: session },
       session: { id: session },
-      spawned: { parent, notice: true },
+      spawned: {
+        parent,
+        notice: true,
+        ...asked.report ? { report: asked.report } : {},
+      },
       ...scope?.operator_session
         ? { operator_session: scope.operator_session }
         : {},
@@ -203,8 +225,9 @@ let onMachine = async (
       entry: { session, from: 'your parent session' },
       content: { body: asked.brief },
     },
-    // The chat takes up the report when it comes, however long ago it closed.
-    { entity: { eid: parent }, completed: null },
+    ...asked.report != 'record'
+      ? [{ entity: { eid: parent }, completed: null }]
+      : [],
   ], { trusted: true })
   return {
     session,
@@ -212,7 +235,11 @@ let onMachine = async (
     text: `Helper ${await called(
       store,
       session,
-    )} started on your machine as ${names}. Its report goes to chat ${parent}.`,
+    )} started on your machine as ${names}. ${
+      asked.report == 'record'
+        ? 'Its report will appear in Activity.'
+        : `Its report goes to chat ${parent}.`
+    }`,
   }
 }
 
@@ -225,20 +252,33 @@ let onMachine = async (
  */
 export let machineReport = async (
   store: OperatorStore,
-  told: { about?: string; text: string; key: string },
+  told: {
+    person: string
+    about?: string
+    text: string
+    key: string
+    outcome?: string
+  },
 ): Promise<string | undefined> => {
   if (!told.about) return
   let [helper] = await store.g.read(
-    line`.operator_machine.task=${told.about}&.spawned&.fields=entity.eid`,
+    line`.operator_machine.task=${told.about}&.operator_session.person=${told.person}&.spawned&.fields=spawned.report`,
   )
-  let session = helper?.entity.eid
-  if (!session) return
-  await store.g.apply([{
-    entity: { eid: derivedEid(`operator-machine-report|${told.key}`) },
-    entry: { session },
-    content: { body: told.text },
-    output: { source: derivedEid(`${session}:input`) },
-  }], { trusted: true })
+  if (!helper) return
+  let session = helper.entity.eid
+  await store.g.apply([
+    ...told.outcome != 'settled' &&
+        (helper.spawned as Comp | undefined)?.report == 'record'
+      ? [{ entity: helper.entity, spawned: { report: 'resume' } }]
+      : [],
+    {
+      entity: { eid: derivedEid(`operator-machine-report|${told.key}`) },
+      entry: { session },
+      content: { body: told.text },
+      output: { source: derivedEid(`${session}:input`) },
+      ...told.outcome == 'failed' ? { failed: { reason: told.text } } : {},
+    },
+  ], { trusted: true })
   await deliverChild(store.g, session)
   return session
 }
