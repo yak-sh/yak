@@ -1,0 +1,109 @@
+import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
+import { inputOf } from '@yaks/session'
+import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
+import { occurrenceOf } from '@yaks/wake/run'
+
+type Watch = { person: string; target?: string; input?: string }
+type Firing = Bundle & {
+  operator_watch: Watch
+  occurrence: Occurrence
+  doc: { title: string; body: string }
+}
+
+/** Keep the firing and its changes before the watch can look again. A refused
+ * query can leave work unfinished even if the watch normally only records. */
+export let watchRecords = (
+  row: Bundle,
+  at: string,
+  changes?: string,
+  refused = false,
+): Bundle[] => {
+  let watch = watchOf(row)
+  let wake = row.wake as Wake
+  if (!watch || !wake.for || !changes || row.call || wake.brief) return []
+  let source = row.entity.eid
+  let heading = watch.tool
+    ? `${watch.tool} ${
+      JSON.stringify(watch.args ?? {})
+    } answers differently now.\n`
+    : ''
+  return [{
+    entity: { eid: occurrenceOf(source, at) },
+    occurrence: { wake: source, at },
+    operator_watch: {
+      person: wake.for,
+      ...wake.target ? { target: wake.target } : {},
+    },
+    doc: {
+      title: wake.note ?? 'Watched query changed',
+      body: heading + changes,
+    },
+    ...(watch.record_only || !wake.note) && !refused ? { completed: {} } : {},
+    ...row.heard ? { heard: {} } : {},
+  }]
+}
+
+/** Each conversation and authority gets its own digest. */
+export let watchBatches = (events: Firing[]) =>
+  Map.groupBy(
+    events,
+    ({ operator_watch: w, heard }) =>
+      JSON.stringify([w.person, w.target ?? '', !!heard]),
+  )
+
+let digestLine = (event: Firing) => {
+  let text = `${event.doc.title} ${event.doc.body}`.replace(/\s+/g, ' ').trim()
+  let summary = text.length > 1_200 ? text.slice(0, 1_199) + '…' : text
+  return `- ${summary} [Watch firing](#${event.entity.eid})`
+}
+
+let batch = (space: string, events: Firing[]): Bundle[] => {
+  let first = events[0]
+  let id = derivedEid(
+    'operator-watch-batch|' + events.map((e) => e.entity.eid).join('|'),
+  )
+  return [
+    {
+      entity: { eid: id },
+      operator_request: {
+        space,
+        person: first.operator_watch.person,
+        channel: 'subscription',
+        about: first.occurrence.wake,
+        ...first.operator_watch.target
+          ? { resume: first.operator_watch.target }
+          : {},
+      },
+      doc: { title: 'Watch changes', body: events.map(digestLine).join('\n') },
+      ...first.heard ? { heard: {} } : {},
+    },
+    ...events.map((event) => ({
+      entity: event.entity,
+      operator_watch: { input: inputOf(id) },
+      $was: { operator_watch: { input: token(undefined) } },
+    })),
+  ]
+}
+
+/** Commit each request with the links from all its firings. A competing
+ * drain that won the same events settles them for both callers. */
+export let deliverWatches = async (
+  g: Pick<Graph, 'read' | 'apply'>,
+  space: () => string | undefined | Promise<string | undefined>,
+) => {
+  let pending = (await g.read(
+    '.operator_watch&!operator_watch.input&!completed&.order=entity.eid&*',
+  )) as Firing[]
+  if (!pending.length) return
+  let id = await space()
+  if (!id) throw new Error('This Operator store holds no space')
+  for (let events of watchBatches(pending).values()) {
+    try {
+      await g.apply(batch(id, events), { trusted: true })
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
+  }
+}

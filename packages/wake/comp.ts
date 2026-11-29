@@ -100,6 +100,8 @@ export type Watch = {
   seen?: Record<string, string> | null
   /** what changed at the look the wake last fired for, in words */
   changes?: string | null
+  /** keep successful changes as activity without waking a conversation */
+  record_only?: boolean | null
 }
 
 /** The component recording one firing that did work. */

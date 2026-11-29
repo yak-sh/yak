@@ -55,6 +55,13 @@ export type Ticked = {
 export type TickOpts = {
   /** the rows a watched query answers for a wake; the graph's by default */
   watching?: Watching
+  /** Records made in the same transaction as a firing. */
+  records?: (
+    wake: Bundle,
+    at: string,
+    changes?: string,
+    refused?: boolean,
+  ) => Bundle[]
 }
 
 /**
@@ -127,6 +134,12 @@ export let tick = async (
     let firing = looked && !looked.changes
       ? { entity: wake.entity, [WAKE]: { at: next({ ...w, every }, now) } }
       : { ...ring(wake, now, {}, every), ...looked ? { watch: looked } : {} }
+    let records = looked && !looked.changes ? [] : opts.records?.(
+      wake,
+      at,
+      looked ? looked.changes : undefined,
+      !!read && 'refused' in read,
+    ) ?? []
     let applied = await graph.apply([{
       ...firing,
       $was: {
@@ -136,7 +149,7 @@ export let tick = async (
           while: token(w.while),
         },
       },
-    }], { now: at })
+    }, ...records], { now: at })
     if (looked && !looked.changes) return []
     return applied.filter((b) => b.entity.eid == wake.entity.eid)
   }

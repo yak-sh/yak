@@ -92,6 +92,7 @@ export type Request = {
   space: string
   person: string
   channel: string
+  resume?: string
   address?: string
   reply_to?: string
   via?: string
@@ -1807,7 +1808,9 @@ export let handleChannels = (
         // The session these words go back to, where it is not the person's
         // conversation: the one that asked a decision, the one a note wakes,
         // and the one that set a wake-up or subscription (`wake.target`).
-        let origin = request.channel == 'decision'
+        let origin = request.channel == 'subscription' && request.resume
+          ? request.resume
+          : request.channel == 'decision'
           ? part<Comp>(subject, 'operator_approval')?.session ??
             part<Comp>(subject, 'created')?.via
           : request.channel == THREAD

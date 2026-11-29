@@ -15,6 +15,7 @@ import { receive } from './operator-channels.ts'
 import { heard, uncadenced } from './operator-schedules.ts'
 import { ownCommits } from './operator-commits.ts'
 import { SOON } from '@yaks/wake'
+import { inputOf } from '@yaks/session'
 import { operatorContext } from './operator.ts'
 import { seatsAs } from './people.ts'
 import { present } from './whereabouts.ts'
@@ -95,6 +96,10 @@ let script: Record<string, [string, unknown]> = {
     say: 'Note what they said.',
     query: '.operator_request.channel=chat',
     mine: true,
+  }],
+  'Keep a record of meetings': ['subscription_set', {
+    record_only: true,
+    query: '.meeting&*',
   }],
   'Watch the meetings graph_query answers': ['subscription_set', {
     say: 'The meetings answer moved.',
@@ -223,10 +228,15 @@ let gone = await store.g.get([mine.entity.eid])
 // A reading tool's answer, subscribed to by name and args: its declared
 // query is watched live, over the space or the Operator's own store as the
 // tool reads.
-let firedFor = async (sub: { entity: { eid: string } }) =>
-  (await fired()).filter((r) =>
-    (r.operator_request as { about?: string }).about == sub.entity.eid
+let firedFor = async (sub: { entity: { eid: string } }) => {
+  let events = await store.g.read(
+    line`.occurrence.wake=${sub.entity.eid}&.operator_watch.input&.fields=operator_watch.input`,
   )
+  let inputs = new Set(
+    events.map((e) => (e.operator_watch as { input: string }).input),
+  )
+  return (await fired()).filter((r) => inputs.has(inputOf(r.entity.eid)))
+}
 await ask('Watch the meetings graph_query answers')
 let [byQuery] = await store.g.read('.watch.tool=graph_query&*')
 await meeting('Parks board: Friday at 5')
@@ -396,4 +406,32 @@ test('a subscription to member_list hears a role change in the directory within 
   let said = JSON.stringify(promoted)
   assertStringIncludes(said, 'member_list')
   assertStringIncludes(said, 'owner')
+})
+
+test('a burst shares one input across action watches and leaves record-only activity without an input', async () => {
+  await ask('Keep a record of meetings')
+  let [record] = await store.g.read('.watch.record_only=true&*')
+  let before = (await fired()).length
+  await meeting('Transit board: Monday at 9')
+  await meeting('Water board: Tuesday at 9')
+  await look()
+  assertEquals((await fired()).length, before + 1)
+  let digest = (await firedFor(byQuery)).find((r) =>
+    JSON.stringify(r.doc).includes('Transit board')
+  )!
+  let input = inputOf(digest.entity.eid)
+  let sources = await store.g.read(line`.operator_watch.input=${input}&*`)
+  assertEquals(sources.length, 2)
+  assertEquals(
+    sources.every((row) => JSON.stringify(digest.doc).includes(row.entity.eid)),
+    true,
+  )
+  let [saved] = await store.g.read(
+    line`.occurrence.wake=${record.entity.eid}&*`,
+  )
+  assertEquals(!!saved.completed, true)
+  assertEquals((saved.operator_watch as { input?: string }).input, undefined)
+  assertStringIncludes(JSON.stringify(saved.doc), 'Water board')
+  await look()
+  assertEquals((await fired()).length, before + 1)
 })

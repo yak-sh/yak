@@ -33,7 +33,7 @@ import {
   watchOf,
   when,
 } from '@yaks/wake'
-import { run } from '@yaks/wake/run'
+import { occurrenceOf, run } from '@yaks/wake/run'
 import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from './defects.ts'
 import { type Ask, fire, receive } from './operator-channels.ts'
@@ -93,6 +93,7 @@ let shownWatch = (b: Bundle) => {
     subscription: short(b.entity.eid),
     ...watch.tool ? { tool: watch.tool, args: watch.args ?? {} } : {},
     query: watch.query,
+    ...watch.record_only ? { record_only: true } : {},
     ...watch.local ? { mine: true } : {},
     say: wakeOf(b).note ?? '',
     rows: Object.keys(watch.seen ?? {}).length,
@@ -300,7 +301,7 @@ export let subscriptionTools = (
       done: 'Set up a watch for changes',
     },
     description:
-      `Be woken when something changes for the person you work for: a reading tool's answer or a query you watch live, and within seconds of each commit that changes its rows (a row arrives, changes, or leaves the answer) the words you give in say arrive in your conversation with them, with what changed, and what you answer stays in that chat: tell them with notification_send when they should hear of it. Over the space, as they read it with graph_query: new rows of a kind, one row changing, a build finishing (its built row), what a webhook wrote. An app's errors need none: each break already comes to you to fix. With mine, over your own store instead: a helper's session ending, a reply to a text or letter you sent (a helper's answer and a reply already come back to you on their own; subscribe only to act on them differently). Writes close together make one turn, and nothing is spent while nothing changes; each change is a turn run as them and paid from the space's budget. It watches at most ${ROWS} rows, so ask for what you need. Give tool and args to watch a reading tool's answer to those args, as you would call it now: only a tool whose description says Subscribable, whose answer is a store query's rows; any other (an outside API, a listing) is never re-asked on a clock and is refused. Or give query, as graph_query's q.`,
+      `Watch a query or the answer of a tool marked Subscribable for the person you work for. Give say for what to do when its rows change. Give record_only to keep changes in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
     parameters: {
       type: 'object',
       properties: {
@@ -308,6 +309,11 @@ export let subscriptionTools = (
           type: 'string',
           description:
             'What to do when it changes, as words to yourself: what to tell them, check or do.',
+        },
+        record_only: {
+          type: 'boolean',
+          description:
+            'Record changes in Activity without waking the conversation. Say can name what is being watched.',
         },
         tool: {
           type: 'string',
@@ -329,12 +335,17 @@ export let subscriptionTools = (
             'With query: read it over your own store (your sessions, helpers and requests) rather than the space.',
         },
       },
-      required: ['say'],
     },
     run: async (args, context) => {
       let say = String(args.say ?? '').trim()
-      if (!say) throw refuse('arguments', 'Say what to do when it changes.')
-      let watch = watchFor(args, holding)
+      let record = args.record_only === true
+      if (!say && !record) {
+        throw refuse('arguments', 'Say what to do when it changes.')
+      }
+      let watch = {
+        ...watchFor(args, holding),
+        ...record ? { record_only: true } : {},
+      }
       let { person } = await whoseOf(store, context)
       let wake = { for: person, note: say, ...await settingOf(store, context) }
       // What it answers now is what a change is measured from, and a query
@@ -548,6 +559,10 @@ export let fired = async (
   let ask: Ask = { space, person: wake.for }
   if (!row.call && !wake.brief) {
     let watch = watchOf(row)
+    if (
+      watch &&
+      (await store.g.get([occurrenceOf(row.entity.eid, at)]))[0]?.operator_watch
+    ) return
     let changes = watch?.tool
       ? `${watch.tool} ${
         JSON.stringify(watch.args ?? {})

@@ -27,6 +27,8 @@ import { phoneTexts } from './phone-move.ts'
 import { channeled, CHANNELS } from './channel-move.ts'
 import { FILES, INTAKE } from './operator-file-marks.ts'
 import { operatorDoc } from '@yaks/platform/operator-vocab'
+import { deliverWatches, watchRecords } from '@yaks/platform/operator-watches'
+import { spaceOf } from './operator-root.ts'
 import { ORACLES, PROJECTS } from './oracle-move.ts'
 import { OWNERS } from '@yaks/platform/operator-owner'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
@@ -470,12 +472,13 @@ export let drain = async (
         apply: (b, o) => g.apply(b, { ...o, trusted: true }),
       },
       Date.now(),
-      { watching },
+      { watching, records: watchRecords },
     )
     : { refused: [] }
   for (let { wake, error } of refused) {
     caught(error, { request: 'operator wake', wake: wake.entity.eid })
   }
+  await deliverWatches(g, () => spaceOf({ g, marks }))
   let run = await working({ g, fx }, until)
   let chats = await g.read(
     '.spawned.notice=true&!completed&.fields=entity.eid',

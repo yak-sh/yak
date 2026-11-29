@@ -254,6 +254,32 @@
         }
       }
     },
+    "operator_watch": {
+      "$id": "urn:uuid:4b5560d1-21f1-432d-b09d-7865e88c141d",
+      "component": true,
+      "description": "The person and conversation a watch firing is for, and the input that carries it when it needs attention.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:d80e8ff6-e915-4ab0-814d-33f6ec8acb8f",
+          "type": "string",
+          "ref": "person",
+          "death": "keep",
+          "index": true
+        },
+        "target": {
+          "$id": "urn:uuid:1effebdd-172d-4c7c-8374-9f66fbf9f41c",
+          "type": "string",
+          "ref": "session",
+          "death": "keep"
+        },
+        "input": {
+          "$id": "urn:uuid:a4a5dbdd-8786-401e-8b15-6bdfd24e50d8",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep"
+        }
+      }
+    },
     "operator_request": {
       "$id": "urn:uuid:fa6fe087-2833-479b-ba26-226cd6c70776",
       "component": true,
@@ -283,6 +309,13 @@
           "ref": "session",
           "death": "keep",
           "description": "The session its words went to, whose end answers it."
+        },
+        "resume": {
+          "$id": "urn:uuid:d0b856c2-52a5-4629-bc1a-c6f05806e2a3",
+          "type": "string",
+          "ref": "session",
+          "death": "keep",
+          "description": "The conversation a batch of watch firings was set to wake."
         },
         "channel": {
           "$id": "urn:uuid:d41daeba-a434-4cea-8a51-ee8dbcaecae8",

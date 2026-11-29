@@ -191,6 +191,11 @@
           "$id": "urn:uuid:c1ca711b-422f-4765-8acf-8fcf4ad67a2e",
           "type": "string",
           "description": "what changed at the look the wake last fired for, in words: rows new, changed and gone"
+        },
+        "record_only": {
+          "$id": "urn:uuid:a18c8d90-2f0c-4aa0-bf80-ce5be0a69a6a",
+          "type": "boolean",
+          "description": "keep successful changes as activity without waking a conversation"
         }
       }
     },

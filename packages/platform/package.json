@@ -231,6 +231,7 @@
     "./app-decision": "./app-decision.ts",
     "./publishing-graph": "./publishing-graph.ts",
     "./operator-vocab": "./operator-vocab.ts",
+    "./operator-watches": "./operator-watches.ts",
     "./operator-owner": "./operator-owner.ts",
     "./operator-handoff": "./operator-handoff.ts",
     "./operator-memory": "./operator-memory.ts",

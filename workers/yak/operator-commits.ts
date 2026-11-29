@@ -8,7 +8,7 @@ export let ownCommits = (stirred: () => void): Plugin => ({
   name: 'yak/subscriptions',
   hooks: {
     effect: (bundles) => {
-      if (bundles.some((b) => !b.wake)) stirred()
+      if (bundles.some((b) => !b.wake && !b.operator_watch)) stirred()
       return bundles
     },
   },
