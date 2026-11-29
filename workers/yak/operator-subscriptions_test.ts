@@ -19,6 +19,8 @@ import { inputOf } from '@yaks/session'
 import { operatorContext } from './operator.ts'
 import { seatsAs } from './people.ts'
 import { present } from './whereabouts.ts'
+import { operatorActivity } from '@yaks/platform/operator-activity'
+import { seenBy } from './operator-access.ts'
 
 // A person asks their Operator to tell them when something in the space
 // changes: it subscribes to a query, a wake that watches it (@yaks/wake
@@ -432,6 +434,19 @@ test('a burst shares one input across action watches and leaves record-only acti
   assertEquals(!!saved.completed, true)
   assertEquals((saved.operator_watch as { input?: string }).input, undefined)
   assertStringIncludes(JSON.stringify(saved.doc), 'Water board')
+  let mine = await operatorActivity(
+    seenBy(store, { person, member: true }),
+    person,
+  )
+  assertEquals(
+    mine.activity.find((row) => row.id == saved.entity.eid)?.state,
+    'Recorded',
+  )
+  let other = await operatorActivity(
+    seenBy(store, { person: matt, member: true }),
+    matt,
+  )
+  assertEquals(other.activity.some((row) => row.id == saved.entity.eid), false)
   await look()
   assertEquals((await fired()).length, before + 1)
 })

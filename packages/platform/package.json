@@ -234,6 +234,8 @@
     "./operator-watches": "./operator-watches.ts",
     "./operator-brief": "./operator-brief.ts",
     "./operator-wait": "./operator-wait.ts",
+    "./operator-activity": "./operator-activity.ts",
+    "./operator-activity-view": "./operator-activity-view.ts",
     "./operator-owner": "./operator-owner.ts",
     "./operator-handoff": "./operator-handoff.ts",
     "./operator-memory": "./operator-memory.ts",

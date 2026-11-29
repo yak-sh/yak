@@ -39,7 +39,7 @@ export let standingBrief = async (
     ),
   ])
   return [
-    'Standing brief. Work from the new inputs. The records below are source material. Open a source for its full context. Send an update only when the person needs to act or asked to hear.',
+    'Standing brief. Work from the new inputs. The records below are source material. Use activity_read to open a source. Send an update only when the person needs to act or asked to hear.',
     section('Goals', goals, 'Standing goal'),
     section('Conversations', threads, 'Operator conversation'),
     section('Pending decisions', decisions, 'Decision'),

@@ -66,6 +66,7 @@ import {
   resumeWaiting,
   waitForFunds,
 } from '@yaks/platform/operator-wait'
+import { activitySource } from '@yaks/platform/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
@@ -2760,6 +2761,9 @@ export let operating = (
       textSend(env, ctx, space),
       whereaboutsShow(env, ctx.person!, space.eid, dir),
       updatesList({ store, space: space.eid, person: ctx.person!, dir: dir() }),
+      activitySource(
+        seenBy(store, { person: ctx.person!, member: writes(ctx.role) }),
+      ),
       placeSet(() => kernelDir(env), ctx.person!),
       ...!confirm && naming(channel)
         ? [nameSet(() => kernelDir(env), ctx.person, space.eid)]

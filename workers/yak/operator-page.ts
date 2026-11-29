@@ -161,6 +161,8 @@ import {
 } from './operator-lists.ts'
 import type { UpdateCounts } from './operator-updates.ts'
 import { talkBeside } from './talk-beside.ts'
+import { ActivityLists } from '@yaks/platform/operator-activity-view'
+import type { Activity } from '@yaks/platform/operator-activity'
 import {
   appCanvas,
   appQuestion,
@@ -1062,6 +1064,7 @@ export let conversationOf = async (
     opens,
     lines: drawing = false,
     updates = false,
+    activity = false,
     from,
     mentions,
     take,
@@ -1070,6 +1073,7 @@ export let conversationOf = async (
     opens?: string
     lines?: boolean
     updates?: boolean
+    activity?: boolean
     from?: number
     mentions?: string | null
     take?: number
@@ -1111,6 +1115,7 @@ export let conversationOf = async (
     standing,
     aside,
     helper,
+    activity: work,
     updates: read,
   } = await operatorDoor(
     env,
@@ -1124,6 +1129,7 @@ export let conversationOf = async (
       ...opens ? { opens } : {},
       ...drawing ? { lines: true } : {},
       ...updates ? { updates: true, updateCounts: true } : {},
+      ...activity ? { activity: true } : {},
       ...from != null ? { from } : {},
       ...opening ? { mentions: opening } : {},
       ...take ? { take } : {},
@@ -1144,6 +1150,7 @@ export let conversationOf = async (
     aside?: Asided
     helper?: HelperPage
     updates?: UpdateCounts | Updates
+    activity?: Activity
   }
   return {
     updates: await news(read),
@@ -1157,6 +1164,7 @@ export let conversationOf = async (
     standing,
     aside,
     helper,
+    activity: work,
   }
 }
 
@@ -1394,6 +1402,7 @@ type TalkPage = {
   // what it is doing now at the top of the aside (operator-aside.ts), and
   // the summary the bar's button wears and describes
   aside?: Node
+  activity?: Node
   mark?: Node
   asideDescription?: string
   // whether the lists that do not wait on the person stand beside it
@@ -1453,7 +1462,9 @@ let talkPage = (
     : listed
     ? besides(listed, at, asided.here, false)
     : [later('other')]
-  let aside = asided && (asided.aside || lists.length) ? asided : undefined
+  let aside = asided && (asided.aside || asided.activity || lists.length)
+    ? asided
+    : undefined
   let shown = viewOf(space, page, page == aside)
   let content = views.map((v) =>
     h(
@@ -1501,6 +1512,7 @@ let talkPage = (
           description: aside.asideDescription,
           content: [
             aside.aside,
+            aside.activity,
             lists.length ? talkBeside(lists, !!listed) : null,
           ],
           shut: beside.panes?.shut,
@@ -1918,6 +1930,7 @@ let chatParts = async (
       lists.listing.then((l) =>
         conversationOf(env, space, who, at, open == 'new' ? '' : open, {
           updates: !deferUpdates,
+          activity: true,
           mentions: l.mentions ?? null,
           ...from != null && Number.isFinite(from) ? { from } : {},
         })
@@ -2062,6 +2075,10 @@ let chatParts = async (
       h(Glance, { aside: happening }),
     ],
     asideDescription: glanceOf(happening).label,
+    activity: talked.activity &&
+        (talked.activity.watching.length || talked.activity.activity.length)
+      ? h(ActivityLists, { data: talked.activity, space: space.slug })
+      : undefined,
     script: chatScript(
       (name) => asset(env, name),
       talked.aside ?? { turn: null, helpers: [] },

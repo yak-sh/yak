@@ -44,6 +44,7 @@ import {
   ownerOf,
   owns,
   placed,
+  seenBy,
   theirFiles,
 } from './operator-access.ts'
 import { type Held, WALKED, WALKTHROUGH } from './build-door.ts'
@@ -2608,6 +2609,19 @@ export let operatorRequest = async (
   if (path == '/operator/conversation') {
     let root = await rootAt(store, spaceId, person)
     let open = String(args.open || root)
+    let activity = args.activity === true && person
+      ? import('@yaks/platform/operator-activity').then((
+        { operatorActivity },
+      ) =>
+        operatorActivity(
+          seenBy(store, { person, member: writes(held.role) }),
+          person,
+        )
+      ).catch((error) => {
+        caught(error, { request: 'operator activity', space: spaceId })
+        return undefined
+      })
+      : undefined
     // What came from the conversation opened is read once it is open.
     let news = async (chat?: string) => {
       if (args.updates !== true) return {}
@@ -2622,9 +2636,12 @@ export let operatorRequest = async (
       }
     }
     if (!everyone && !await own(open)) {
-      return args.open
-        ? missing()
-        : Response.json({ ...NONE, root, ...await news() })
+      return args.open ? missing() : Response.json({
+        ...NONE,
+        root,
+        ...await news(),
+        activity: await activity,
+      })
     }
     if (args.countsOnly === true) {
       return Response.json(await news(open))
@@ -2655,6 +2672,7 @@ export let operatorRequest = async (
       ...talked,
       ...args.lines ? { lines: lines() } : {},
       ...await news(talked.task || undefined),
+      activity: await activity,
     })
   }
   if (path == '/operator/remove') {

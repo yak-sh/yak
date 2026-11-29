@@ -2,6 +2,7 @@ import { type Bundle, derivedEid, type Graph } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { inputOf } from '@yaks/session'
+import { line } from '@yaks/query'
 import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
 import { occurrenceOf } from '@yaks/wake/run'
 
@@ -100,10 +101,19 @@ export let deliverWatches = async (
   let id = await space()
   if (!id) throw new Error('This Operator store holds no space')
   for (let events of watchBatches(pending).values()) {
-    try {
-      await g.apply(batch(id, events), { trusted: true })
-    } catch (error) {
-      if (!(error instanceof Stale)) throw error
+    while (events.length) {
+      try {
+        await g.apply(batch(id, events), { trusted: true })
+        break
+      } catch (error) {
+        if (!(error instanceof Stale) || error.comp != 'operator_watch') {
+          throw error
+        }
+        let ids = events.map((event) => event.entity.eid)
+        events = (await g.read(
+          line`.entity.eid=${ids}&.operator_watch&!operator_watch.input&!completed&.order=entity.eid&*`,
+        )) as Firing[]
+      }
     }
   }
 }
