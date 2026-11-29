@@ -61,7 +61,7 @@ let observed = await (async () => {
     },
   }))
   let model = identityEid('model', ['drain-model'])
-  let work: Promise<void> | undefined
+  let work: ReturnType<typeof host.fx.work> | undefined
   let ended = false
   try {
     await host.graph.apply([

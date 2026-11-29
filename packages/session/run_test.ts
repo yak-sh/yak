@@ -1177,7 +1177,7 @@ test('a ready replacement continues a drained multi-step turn without a nudge', 
   let { a, b, stop, nextStop, open, asked, ready, settled, counts } =
     replacement
   let first = a.fx.work(a.g, stop.signal)
-  let second: Promise<void> | undefined
+  let second: ReturnType<typeof b.fx.work> | undefined
   try {
     await asked.promise
     second = b.fx.work(b.g, nextStop.signal)

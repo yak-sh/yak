@@ -2072,7 +2072,7 @@ let inertWriter = await (async () => {
   }
   host.fx.work = () => {
     calls.push('work')
-    return Promise.resolve()
+    return Promise.resolve(false)
   }
   host.fx.stop = () => {
     calls.push('stop')

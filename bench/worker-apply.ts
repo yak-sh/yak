@@ -143,7 +143,7 @@ export async function measure(path: string, samples: number, backlog: number) {
       throw error
     },
   })
-  let working: Promise<void> = Promise.resolve()
+  let working: ReturnType<typeof fx.work> | undefined
 
   // A comment on the bench's own target, then its body edited: the edit owes
   // a run, as box-graph.ts measures it.
