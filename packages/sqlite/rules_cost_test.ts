@@ -33,6 +33,12 @@ let file = (size: number) => {
       product: { price: i, maker: 'p0' },
     })))
   )
+  s.tx((tx) =>
+    tx.patch(Array.from({ length: size }, (_, i) => ({
+      entity: { eid: `prior${i}` },
+      review: { stars: 3, product: `p${i}` },
+    })))
+  )
   // A live store keeps statistics, and they steer SQLite's plans.
   d.query({ t: 'analyze' })
   return { db, d }
@@ -130,6 +136,28 @@ test('a batch that mints entities costs no more as a small table it left alone g
       large.steps <= small.steps,
       `${rule}: ${large.steps} steps on the larger file, ${small.steps} on the smaller`,
     )
+  }
+})
+
+test('a rule follows its bound keys before testing the joined entity', () => {
+  let rule = '$request .product !shelf; $reply .review.product=$request; ' +
+    '$answer .product.maker=$reply (.doc|.shelf)'
+  let batch: Bundle[] = [
+    { entity: { eid: 'reply' }, review: { stars: 5, product: 'p5' } },
+  ]
+  for (let answer of [false, true]) {
+    let small = cost(10, rule, batch), large = cost(300, rule, batch)
+    equal(small.found, answer ? [['p5', 'reply', 'answer']] : [])
+    equal(large.found, small.found)
+    ok(
+      large.steps <= small.steps,
+      `joined match took ${large.steps} steps on the larger file, ${small.steps} on the smaller`,
+    )
+    batch.push({
+      entity: { eid: 'answer' },
+      product: { price: 1, maker: 'reply' },
+      doc: { title: 'answer' },
+    })
   }
 })
 

@@ -7,10 +7,9 @@
 // What makes several entities fit in one statement is the dialect. A dialect
 // names every table, alias, join key and column expression, so each pattern is
 // bound through one whose names carry that pattern's prefix (`p0_doc`,
-// `p1_entity`), and no two patterns' selects share a name. Each is found in a
-// select of its own, keyed on the patterns before it, and the statement crosses
-// their rows (see `arm`). One statement, nothing gathered per rule by the
-// caller.
+// `p1_entity`), and no two patterns' selects share a name. Each seeks its
+// candidates by a batch id or a key from the patterns before it, then checks
+// those candidates' components (see `arm`).
 //
 // A gate lowers to a `not exists` under an alias of its own
 // (`p0_gate_result`): a gate is an absence, the query never reads its columns,
@@ -60,6 +59,7 @@ import {
   type Select,
   select,
   type Source,
+  star,
   sub,
   table,
   val,
@@ -200,6 +200,7 @@ type Slot = {
   read: string
   tag: Tag
   of: number
+  lookup?: { comp: string; column: string }
 }
 
 // One matching pattern, bound: what finds it (its sources, their joins and
@@ -211,7 +212,32 @@ type Part = {
   where: Expr[]
   eid: string
   slots: Slot[]
+  relations: Map<string, string>
 }
+
+// A batch overlays a relation as a union of committed and pending rows.
+// Test the key inside its own select, so SQLite can push it into both arms
+// before joining anything. In particular a left join to an unrestricted
+// union would materialize the whole relation. Each owner has at most one row.
+let byOwner = (source: string, alias: string, key: string, id: Expr): Source =>
+  from(
+    select({
+      cols: [star()],
+      from: raw(source),
+      where: eq(col(key), id),
+      limit: lit(1),
+    }),
+    alias,
+  )
+
+// Carry a pattern's bindings or a lookup's owner keys to the next step.
+let rowsOf = (found: Select, column: string, alias: string): Source =>
+  call('json_each', [
+    sub(select({
+      cols: [fn('json_group_array', col(column))],
+      from: from(found),
+    })),
+  ], alias)
 
 // A carried row holds a value as JSON does, except the two JSON cannot hold:
 // a JSONB value rides as its text and a binary one as hex, and each is read
@@ -259,6 +285,13 @@ export let rule = (
     if (p.makes) return
     let pre = `p${i}_`
     let d = prefixed(pre, at, source)
+    let relations = new Map<string, string>()
+    let component = d.table
+    d.table = (comp) => {
+      let relation = component(comp)
+      relations.set(relation, comp)
+      return relation
+    }
     // A bind implies the component its path starts from is there, as the
     // in-memory matcher has it, so a presence clause is added and the binder
     // makes the join it always would. A component the filter already named is
@@ -305,6 +338,7 @@ export let rule = (
       where: r.where ? [r.where] : [],
       eid: `${entity}."eid"`,
       slots: [],
+      relations,
     }
     parts.push(part)
 
@@ -336,6 +370,7 @@ export let rule = (
         sql: `${entity}."id"`,
         read: `${entity}."eid"`,
         tag: 'eid',
+        lookup: { comp: 'entity', column: 'id' },
       })
     }
     // A reference joins by the integer id it stores, a plain value by itself.
@@ -347,12 +382,25 @@ export let rule = (
       if (b.ref && !id) {
         throw new Error(`$${b.name} reads .${b.path}, which stores no id`)
       }
+      let column = field(leaf.prop)
+      let sql = b.ref ? id! : expr
+      let indexed = spine(leaf) ||
+        vocab.indexes(leaf.comp).some((index) =>
+          index.props[0] == leaf.prop &&
+          (index.present ?? []).every((prop) => prop == leaf.prop)
+        )
+      let lookup = b.hops.length == 1 && indexed &&
+          !opts.absent?.includes(leaf.comp) &&
+          sql == inline(col(column, pre + leaf.comp))
+        ? { comp: leaf.comp, column }
+        : undefined
       slot({
         name: b.name,
         kind: b.ref ? 'id' : 'value',
-        sql: b.ref ? id! : expr,
+        sql,
         read: expr,
         tag,
+        lookup,
       })
     }
   })
@@ -364,41 +412,21 @@ export let rule = (
     if (new Set(held.map((s) => s.kind)).size > 1) throw mixed(name)
   }
 
-  // The order an arm binds its patterns in: `k` first, then each pattern
-  // sharing a variable with those already bound, so it is found by a key they
-  // hold rather than read whole. A pattern sharing none comes when nothing
-  // else is left.
+  // Start at k, then bind the patterns we can seek by a key we already hold.
+  // A join on an unindexed expression follows, then an independent pattern.
   let ordered = (k: number): Part[] => {
     let order = [parts[k]]
     let names = new Set(parts[k].slots.map((s) => s.name))
     while (order.length < parts.length) {
       let rest = parts.filter((p) => !order.includes(p))
-      let next = rest.find((p) => p.slots.some((s) => names.has(s.name))) ??
+      let next = rest.find((p) =>
+        p.slots.some((s) => s.lookup && names.has(s.name))
+      ) ?? rest.find((p) => p.slots.some((s) => names.has(s.name))) ??
         rest[0]
       order.push(next)
       for (let s of next.slots) names.add(s.name)
     }
     return order
-  }
-
-  // The anchored pattern's spine, cut to the batch's id before anything joins
-  // it. Tested in the pattern's own `where`, the id reaches an overlaid spine
-  // only through the arm SQLite folds its batch rows into, where no index
-  // finds it: with statistics saying a component table is small, SQLite
-  // drives that arm from the table and walks every batch row for each of its
-  // rows, for each id the batch touched. Cut here, each arm of the spine is
-  // read by the id alone, and `limit 1` (an id is one entity) tells SQLite the
-  // cut is one row, so it drives the pattern from there.
-  let anchored = (p: Part): Source | undefined => {
-    let [spine] = p.from
-    let alias = ' ' + q(`p${p.i}_entity`)
-    if (spine?.t != 'raw' || !spine.sql.endsWith(alias)) return
-    return {
-      ...spine,
-      sql: `(select * from ${spine.sql.slice(0, -alias.length)} where "id" = ${
-        q(TOUCHED)
-      }."value" limit 1)${alias}`,
-    }
   }
 
   // One arm: its patterns in order, each found in a select of its own.
@@ -447,19 +475,21 @@ export let rule = (
     }
     for (let p of order) {
       let conds = [...p.where]
-      let spine = touched && p == order[0] ? anchored(p) : undefined
-      if (touched && p == order[0] && !spine) {
-        conds.push(
-          eq(raw(`${q(`p${p.i}_entity`)}."id"`), col('value', TOUCHED)),
-        )
-      }
       let row = `__p${p.i}`
       let values: Expr[] = [raw(p.eid)]
       let own = new Map<Slot, { row: string; read: number; sql: number }>()
+      let owner = touched && p == order[0] ? col('value', TOUCHED) : undefined
+      let seek: { comp: string; column: string; value: Expr } | undefined
       for (let s of p.slots) {
         let one = first.get(s.name)!
         if (one != s) {
-          conds.push(eq(held(one, 'sql'), raw(s.sql)))
+          let value = held(one, 'sql')
+          conds.push(eq(value, raw(s.sql)))
+          if (s.lookup && carried.has(one)) {
+            if (s.lookup.comp == 'entity' && s.lookup.column == 'id') {
+              owner ??= value
+            } else seek ??= { ...s.lookup, value }
+          }
           continue
         }
         let read = values.push(carry(raw(s.read), s.tag)) - 1
@@ -468,19 +498,50 @@ export let rule = (
           : values.push(carry(raw(s.sql), s.tag)) - 1
         own.set(s, { row, read, sql })
       }
+      // A reverse reference (or indexed value) first finds owners in the
+      // component's index. Testing it beside the pattern's other joins lets
+      // SQLite drive from the entire entity spine, especially across an OR.
+      if (!owner && seek) {
+        let alias = `__owners${p.i}`
+        let key = seek.comp == 'entity' ? 'id' : 'entity'
+        sources.push(rowsOf(
+          select({
+            cols: [col(key)],
+            from: raw(source(seek.comp)),
+            where: eq(col(seek.column), seek.value),
+            limit: lit(-1),
+          }),
+          key,
+          alias,
+        ))
+        owner = col('value', alias)
+      }
+      let entity = `p${p.i}_entity`
+      let [root, ...rest] = p.from
+      let point = owner && root?.t == 'raw' &&
+        root.sql == `${source('entity')} ${q(entity)}`
+      let joins = point
+        ? p.joins.map((j) => {
+          let comp = j.src.t == 'raw' ? p.relations.get(j.src.sql) : undefined
+          return comp && at(comp) != comp
+            ? {
+              ...j,
+              src: byOwner(source(comp), `p${p.i}_${comp}`, 'entity', owner!),
+            }
+            : j
+        })
+        : p.joins
+      if (owner && !point) conds.push(eq(raw(`${q(entity)}."id"`), owner))
       let found = select({
         cols: [as(fn('json_array', ...values), 'row')],
-        from: spine ? [spine, ...p.from.slice(1)] : p.from,
-        joins: p.joins,
+        from: point
+          ? [byOwner(source('entity'), entity, 'id', owner!), ...rest]
+          : p.from,
+        joins,
         where: and(...conds),
         limit: val(-1),
       })
-      sources.push(call('json_each', [
-        sub(select({
-          cols: [fn('json_group_array', col('row'))],
-          from: from(found),
-        })),
-      ], row))
+      sources.push(rowsOf(found, 'row', row))
       rows.set(p.i, row)
       for (let [s, at] of own) carried.set(s, at)
     }
