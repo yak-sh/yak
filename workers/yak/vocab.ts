@@ -590,9 +590,8 @@ export let unwritten = (doc: VocabDoc, file = 'vocab.json'): string[] => {
  * ({@link reserved}) — all of them at once, before anything is planted: a
  * manifest refused one name at a time is probed one deploy at a time, and every
  * probe that got through left a component behind for good (C-32624 item 1).
- * The sentence is the one the guide prints under "Reserved component names",
- * and it says why and names every reserved word, because the agent reading it
- * picks its next name from this answer alone.
+ * The refusal offers the shapes available in app stores and lists every
+ * reserved word, so the caller can choose a name from the answer alone.
  *
  * `held` is what the app holds already ({@link held}), and a word it holds stays
  * the app's: the list moves whenever the platform's vocabularies do, and an app
@@ -629,19 +628,19 @@ export let unsaid = (
       let props = shapeOf(n)
       return props ? [`${n}{${props.join(', ')}}`] : []
     })
+    let reuse = had.length
+      ? `To use the platform's ${had.join(', ')} as declared, remove ${
+        had.length == 1 ? 'its declaration' : 'their declarations'
+      } from ${file}. `
+      : ''
     throw refuse(
       'arguments',
       `${file}: ${taken.join(', ')} ${
         taken.length == 1 ? 'is a component' : 'are components'
-      } the platform already declares — pick another name` +
-        (had.length
-          ? `, or use ${had.join(', ')} as every app's store already has ${
-            had.length == 1 ? 'it' : 'them'
-          }, leaving ${had.length == 1 ? 'it' : 'them'} out of ${file}`
-          : '') +
-        ". Every app's store already holds the platform's components, so " +
-        'a name means the same thing in every store and no app can give it ' +
-        `another shape. The reserved names: ${reserved().join(' ')} (the ` +
+      } the platform already declares. ${reuse}` +
+        'Rename any conflicting declaration you keep to an app-specific name. ' +
+        'The platform reserves these names so a name means the same thing in every store. ' +
+        `The reserved names: ${reserved().join(' ')} (the ` +
         `guide's "Reserved component names", ${GUIDE})`,
     )
   }

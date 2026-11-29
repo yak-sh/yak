@@ -1199,6 +1199,7 @@ test(
         recipe: { title: txt, serves: num },
         dayline: { on: when },
         comment: {},
+        document_text: { text: txt },
         email: { at: when },
       }))
       let taken = (await assertRejects(() =>
@@ -1206,8 +1207,11 @@ test(
         .message
       assertStringIncludes(
         taken,
-        'comment, email are components the platform already declares',
+        'comment, document_text, email are components the platform already declares',
       )
+      assertStringIncludes(taken, 'document_text{blob, pages}')
+      assertStringIncludes(taken, 'remove their declarations from vocab.json')
+      assertStringIncludes(taken, 'an app-specific name')
       assertStringIncludes(taken, GUIDE)
       await assertRejects(
         () =>
