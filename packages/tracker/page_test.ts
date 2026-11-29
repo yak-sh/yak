@@ -3,7 +3,7 @@
 // capture listener or a fetch is made through its wrapper, and what it asked
 // the server and what it sent to the report door are read.
 import { clock, equal, test } from '@yaks/testing'
-import { broken } from './report.ts'
+import { broken, thrown } from './report.ts'
 
 let at = 'https://ada.yaks.app/cookbook/'
 let file = `${at}api/assets/80230632-aacf-41d8-8e97-f2477f05e38c/styles.css?v=5`
@@ -185,10 +185,18 @@ test('a page can file a caught refusal it surfaces with write tags', async () =>
   let tags = { write: 'outbox:one', refusal: 'Refused' }
   report(Error('The answer was refused'), 'web sync', tags)
   let [hit] = broken(JSON.stringify(await p.bodies()))
-  equal([hit.message, hit.mechanism, hit.tags], [
+  let [error, context] = thrown(hit, { user_id: 'ada' })
+  equal([error.message, context.mechanism, context.tags], [
     'web sync: The answer was refused',
     'catch',
-    { place: 'web sync', ...tags },
+    {
+      'page.place': 'web sync',
+      'page.write': tags.write,
+      'page.refusal': tags.refusal,
+      entrypoint: 'browser report',
+      request: 'page /cookbook/',
+      user_id: 'ada',
+    },
   ])
 })
 

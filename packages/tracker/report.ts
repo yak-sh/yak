@@ -780,6 +780,11 @@ export let thrown = (
     breadcrumbs: b.breadcrumbs,
     ...b.version != null ? { version: b.version } : {},
     tags: {
+      ...Object.fromEntries(
+        Object.entries(b.tags ?? {}).map((
+          [key, value],
+        ) => [`page.${key}`, value]),
+      ),
       entrypoint: 'browser report',
       request: b.request,
       ...tags,
