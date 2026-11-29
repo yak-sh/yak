@@ -93,8 +93,8 @@ import {
   BURST_QUERY,
   bursts,
   burstVariables,
+  candidates,
   HOUR,
-  jumps,
   MINUTE,
   QUERY,
   readings,
@@ -108,6 +108,12 @@ import {
   trashTimes,
   type TrashUsage,
 } from './usage-trash.ts'
+import {
+  ACTIVITY,
+  activityFor,
+  type ReadActivity,
+  runaway,
+} from './usage-activity.ts'
 import { ask, said as answered } from '@yaks/cloudflare/analytics'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { serving, shaIn } from '@yaks/cloudflare/deployed'
@@ -682,11 +688,14 @@ export let service = async (
       else console.error('@yaks/admin —', error)
     } catch { /* a report that fails cannot stop the next look */ }
   }
-  let trash = usage?.tail && { trashed: trashTimes(host), read: usage.tail }
+  let checks = {
+    activity: usage?.activity,
+    trash: usage?.tail && { trashed: trashTimes(host), read: usage.tail },
+  }
   await Promise.all([
     catchUp(host.graph, options, signal, doors, report),
-    watch(usage?.hour, hourly(trash), signal, doors, report),
-    watch(usage?.burst, rapid, signal, doors, report),
+    watch(usage?.hour, hourly(checks), signal, doors, report),
+    watch(usage?.burst, rapid(checks.activity), signal, doors, report),
   ])
 }
 
@@ -782,7 +791,12 @@ export let releases = (
 
 type ReadUsage = (since: number) => Promise<Answer | undefined>
 export type Usage =
-  | { hour: ReadUsage; burst?: ReadUsage; tail?: ReadTail }
+  | {
+    hour: ReadUsage
+    burst?: ReadUsage
+    tail?: ReadTail
+    activity?: ReadActivity
+  }
   | undefined
 
 /** Cloudflare's analytics, with the token read each time it is asked. */
@@ -802,6 +816,13 @@ export let analytics = (options: Options): Usage => {
     hour: (since) => read(QUERY, variables(account, since)),
     burst: (since) => read(BURST_QUERY, burstVariables(account, since)),
     tail: readTail(account, () => options.analytics),
+    activity: (id, since, until) =>
+      read(ACTIVITY, {
+        account,
+        ...id,
+        since: new Date(since).toISOString(),
+        until: new Date(until).toISOString(),
+      }),
   }
 }
 
@@ -815,18 +836,20 @@ let BURST_SETTLE = 2 * MINUTE
  * look can account for shorter interruptions. */
 export let OUTAGE = 10 * EVERY
 
+type UsageChecks = { activity?: ReadActivity; trash?: TrashUsage }
+
 /** One look at an hour's usage: every jump it finds, reported, or none
  * without a token to look with. */
 export let look = async (
   usage: ReadUsage,
   report: Report,
   hour: number,
-  trash?: TrashUsage,
+  { activity, trash }: UsageChecks = {},
 ) => {
   let answer = await usage(hour)
   if (!answer) return []
   let { series, who } = readings(answer)
-  let found = jumps(series, hour)
+  let found = candidates(series, hour)
   let quiet = trash &&
     await quietTails(
       found,
@@ -835,18 +858,53 @@ export let look = async (
       trash,
       (error) => report(error, { tags: { duty: 'usage trash check' } }),
     )
-  let alerts = found.filter((jump) => !quiet?.has(jump))
-  for (let jump of alerts) {
-    let { error, context } = jumped(jump, who.get(jump.subject))
+  let alerts = []
+  let until = hour + HOUR
+  let sample = activity && activityFor(activity, hour, until)
+  for (let jump of found) {
+    if (quiet?.has(jump)) continue
+    let owner = who.get(jump.subject)
+    let { namespace, object } = owner?.tags ?? {}
+    let { error, context } = jumped(jump, owner)
+    if (namespace && object) {
+      if (!sample) continue
+      let evidence = runaway(
+        await sample({ namespace, object }),
+        jump.metric,
+        hour,
+        until,
+        jump.costly,
+      )
+      if (!evidence) continue
+      Object.assign(context.tags, { evidence })
+    }
     await report(error, context)
+    alerts.push(jump)
   }
   return alerts
 }
 
-let lookBurst = async (usage: ReadUsage, report: Report, since: number) => {
+let lookBurst = async (
+  usage: ReadUsage,
+  report: Report,
+  since: number,
+  activity?: ReadActivity,
+) => {
   let answer = await usage(since)
-  if (!answer) return
-  for (let { error, context } of bursts(answer, since)) {
+  if (!answer || !activity) return
+  let until = since + BURST
+  let sample = activityFor(activity, since, until)
+  for (let { error, context, who, metric, costly } of bursts(answer, since)) {
+    let { namespace, object } = who.tags
+    let evidence = runaway(
+      await sample({ namespace, object }),
+      metric,
+      since,
+      until,
+      costly,
+    )
+    if (!evidence) continue
+    Object.assign(context.tags, { evidence })
     await report(error, context)
   }
 }
@@ -857,16 +915,16 @@ type Schedule = {
   look: (usage: ReadUsage, report: Report, since: number) => Promise<unknown>
 }
 
-let hourly = (trash?: TrashUsage): Schedule => ({
+let hourly = (checks: UsageChecks): Schedule => ({
   since: (now) => Math.floor((now - SETTLE) / HOUR) * HOUR - HOUR,
   every: 5 * EVERY,
-  look: (usage, report, since) => look(usage, report, since, trash),
+  look: (usage, report, since) => look(usage, report, since, checks),
 })
-let rapid: Schedule = {
+let rapid = (activity?: ReadActivity): Schedule => ({
   since: (now) => Math.floor((now - BURST_SETTLE) / MINUTE) * MINUTE - BURST,
   every: MINUTE,
-  look: lookBurst,
-}
+  look: (usage, report, since) => lookBurst(usage, report, since, activity),
+})
 
 let watch = async (
   usage: ReadUsage | undefined,

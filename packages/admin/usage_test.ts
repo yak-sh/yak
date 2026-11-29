@@ -1,8 +1,8 @@
 import { equal, match, test } from '@yaks/testing'
 import {
   type Answer,
+  candidates,
   HOUR,
-  jumps,
   METRICS,
   MINUTE,
   readings,
@@ -68,7 +68,8 @@ let answer = (read: number[], wrote = run(1)): Answer => {
 }
 let jumped = (a: Answer) => {
   let { series, who } = readings(a)
-  return jumps(series, at).map((j) => report(j, who.get(j.subject)))
+  return candidates(series, at).filter((j) => j.costly)
+    .map((j) => report(j, who.get(j.subject)))
 }
 let found = (read: number[], wrote?: number[]) => jumped(answer(read, wrote))
 
@@ -88,11 +89,6 @@ test('an hour far past its normal is a jump that names the object and its entry 
 test('an hour near its normal, or past it by less than a look is worth, is no jump', () => {
   equal(found(run(300e6, 420e6)), [])
   equal(found(run(1e3, 5e6)), [])
-})
-
-test('an hour of work that finished is no jump, though far past its normal', () => {
-  // yak-trash's daily sweep in the directory, 2026-10-28 04:00Z
-  equal(found(run(2e3), run(300, 74_519)), [])
 })
 
 test('a burst worth a look even once is a jump, saying how long it ran', () => {
@@ -117,16 +113,99 @@ test("an hour's report lands once however often it is sent", () => {
   )
 })
 
-test('a look reports every jump it finds', async () => {
+let minutes = (
+  since: number,
+  rows: number[],
+  alarms: number[] = [],
+  requests: number[] = [],
+): Answer => ({
+  viewer: {
+    accounts: [{
+      stored: rows.map((value, i) => ({
+        dimensions: {
+          datetimeMinute: new Date(since + i * MINUTE).toISOString(),
+        },
+        sum: { rowsRead: value, rowsWritten: value },
+      })),
+      entries: rows.flatMap((_, i) =>
+        [['alarm', alarms[i]], ['http', requests[i]]].map(([type, value]) => ({
+          dimensions: {
+            datetimeMinute: new Date(since + i * MINUTE).toISOString(),
+            type: String(type),
+          },
+          sum: { requests: Number(value ?? 0) },
+        }))
+      ),
+    }],
+  },
+})
+
+let autonomous = minutes(at, Array(5).fill(60e6))
+test('an hour of a finished sweep stays quiet even without requests', async () => {
+  // yak-trash's daily sweep in the directory, 2026-10-28 04:00Z
+  let sample = answer(run(2e3), run(300, 74_519))
+  let activity = minutes(at, [...Array(6).fill(10_000), 14_519])
+  equal(
+    await look(
+      () => Promise.resolve(sample),
+      () => {
+        throw Error('reported a finished sweep')
+      },
+      at,
+      { activity: () => Promise.resolve(activity) },
+    ),
+    [],
+  )
+})
+
+test('a look reports sustained costly usage without incoming requests', async () => {
   let sent: [string, string | undefined][] = []
   let jumped = await look(
     () => Promise.resolve(answer(run(3.3e6, 423.8e6))),
     (error, context) => void sent.push([String(error), context?.windowStart]),
     at,
+    { activity: () => Promise.resolve(autonomous) },
   )
   equal([jumped.length, sent.length], [1, 1])
   match(sent[0][0], /^UsageJump: Durable Object o1/)
   equal(sent[0][1], last)
+})
+
+test('ancestry can return from idle and serve three busy hours without a report', async () => {
+  let sample = answer(run(0), run(0, 25_249, 21_551, 32_983))
+  let activity = minutes(
+    at + 55 * MINUTE,
+    [564, 710, 725, 704, 534],
+    [9, 12, 12, 12, 12],
+    [110, 62, 87, 147, 56],
+  )
+  let reports: unknown[] = []
+  let found = await look(
+    () => Promise.resolve(sample),
+    (error) => void reports.push(error),
+    at,
+    { activity: () => Promise.resolve(activity) },
+  )
+  equal([found, reports], [[], []])
+})
+
+test('openai-math reports repeated costly alarms even with some incoming requests', async () => {
+  let sample = answer(run(0, 117_093_944, 83_761_364))
+  let activity = minutes(
+    at,
+    [12_140_005, 12_044_498, 12_096_811, 12_490_848, 12_101_609],
+    [441, 406, 415, 440, 420],
+    [16, 30, 23, 29, 24],
+  )
+  let reports: unknown[] = []
+  let found = await look(
+    () => Promise.resolve(sample),
+    (_error, context) => void reports.push(context?.tags?.evidence),
+    at,
+    { activity: () => Promise.resolve(activity) },
+  )
+  equal(found.map((j) => j.metric.name), ['rowsRead'])
+  equal(reports, ['costly alarm loop'])
 })
 
 let faceStore = 'checks/face-proof.583033'
@@ -156,14 +235,17 @@ test('an hour ending with a quiet trashed store does not report the same jump ag
     (error) => void reported.push(error),
     at,
     {
-      trashed: (names) => {
-        equal(names, [faceStore])
-        return Promise.resolve(new Map([[faceStore, trashAt]]))
-      },
-      read: (id, since, until) => {
-        equal(id, { namespace: 'ns', object: 'o1' })
-        equal([since, until], [at + 17 * MINUTE, at + HOUR])
-        return Promise.resolve(afterTrash(4, 0))
+      activity: () => Promise.resolve(autonomous),
+      trash: {
+        trashed: (names) => {
+          equal(names, [faceStore])
+          return Promise.resolve(new Map([[faceStore, trashAt]]))
+        },
+        read: (id, since, until) => {
+          equal(id, { namespace: 'ns', object: 'o1' })
+          equal([since, until], [at + 17 * MINUTE, at + HOUR])
+          return Promise.resolve(afterTrash(4, 0))
+        },
       },
     },
   )
@@ -186,8 +268,11 @@ test('the usage watch reports new jumps and continuations with evidence of post-
       (_error, context) => void reported.push(context?.fault ?? ''),
       at,
       {
-        trashed: () => Promise.resolve(new Map([[faceStore, trashed]])),
-        read: () => Promise.resolve(tail),
+        activity: () => Promise.resolve(autonomous),
+        trash: {
+          trashed: () => Promise.resolve(new Map([[faceStore, trashed]])),
+          read: () => Promise.resolve(tail),
+        },
       },
     )
     equal([got.length, reported], [1, ['usage jump|object ns o1|rowsWritten']])
@@ -235,7 +320,7 @@ test('CPU rising faster than traffic still reports, in CPU seconds', () => {
 
 test('request volume without CPU usage is not a bug', () => {
   equal(
-    jumps([{
+    candidates([{
       subject: 'worker front',
       metric: METRICS.requests,
       hours: new Map(

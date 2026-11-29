@@ -480,7 +480,7 @@ test("the usage watch says Cloudflare's analytics is down once it has stayed dow
   equal(await watched(['refused', 'refused']), ['analytics: HTTP 403'])
 })
 
-test('the usage watch reports a storage burst before the hour closes', async () => {
+test('the usage watch reports a requestless storage burst before the hour closes', async () => {
   let f = fixture({ sha: HEAD })
   let stop = new AbortController()
   let until = Date.parse('2026-11-28T17:14:00Z')
@@ -515,13 +515,35 @@ test('the usage watch reports a storage burst before the hour closes', async () 
                 dimensions: { namespaceId: 'ns', objectId: 'proof' },
                 sum: {
                   rowsRead: 42.4e6,
-                  rowsWritten: crossing ? 270_673 : 220_318,
+                  rowsWritten: 270_673,
                 },
               }],
             }],
           },
         })
       },
+      activity: (_id, since) =>
+        Promise.resolve({
+          viewer: {
+            accounts: [{
+              stored: Array.from({ length: 5 }, (_, i) => ({
+                dimensions: {
+                  datetimeMinute: new Date(since + i * MIN).toISOString(),
+                },
+                sum: { rowsWritten: 54_000 },
+              })),
+              entries: f.at.now == until
+                ? []
+                : Array.from({ length: 5 }, (_, i) => ({
+                  dimensions: {
+                    datetimeMinute: new Date(since + i * MIN).toISOString(),
+                    type: 'http',
+                  },
+                  sum: { requests: 20 },
+                })),
+            }],
+          },
+        }),
     },
   )
   equal(reports, [[

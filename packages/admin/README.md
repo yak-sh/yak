@@ -416,13 +416,16 @@ up with increased request volume: more visitors doing the same work are not a
 failure. CPU reports convert Cloudflare's microseconds to seconds. An hour is
 **past its normal** when it is at least twice its subject's normal, the median
 of the 48 hours before, and past it by the metric's floor, about a cent an hour
-(`METRICS` in usage.ts). A **jump** is an hour past its normal whose run of
-hours past it has lasted three hours, so the rise stays, or is past its normal
-by 24 floors in all, so it is worth a look even once. An hour of work that
-finished is neither, and is not reported. A jump is reported to the box's
-tracker as a bug, one per subject and metric, saying the amount, the normal, how
-long it has run, the Worker, the object and, for an object, its entry points
-that hour (fetch, alarm, RPC):
+(`METRICS` in usage.ts). The hourly cost threshold is three consecutive hours
+past normal or 24 floors of excess usage across the run. A Durable Object also
+needs evidence from five consecutive minutes of above-baseline usage. At the
+hourly cost threshold, five minutes of usage without incoming requests can
+qualify. A costly alarm loop can qualify in its first hour. One requires at
+least 60 alarms per minute and at least ten alarms per other invocation, with at
+least an hour's floor spent in the five minutes. The tracker groups reports by
+subject and metric. Each hourly report includes the amount, the normal, the run
+length, and the object's entry points. Object reports carry the reason the
+minute-level activity qualified.
 
 > yak-tracker's Durable Object 1711faaf1a26 read 423.8M rows in the hour from
 > 2026-10-17T12:00:00.000Z, 129.1 times its normal of 3.3M an hour, the median
@@ -435,12 +438,11 @@ reports through the box's spool, never through the platform tracker's Worker, so
 a jump in that tracker is still heard.
 
 The watch also checks Durable Object storage each minute over the previous
-five-minute window, allowing two minutes for Cloudflare's metrics to arrive.
-250,000 writes or 250 million reads in one object triggers a report at once.
-These thresholds represent $0.25 at overage rates. Overlapping windows that end
-in the same five-minute bucket share one occurrence per object and metric. The
-hourly watch continues to report sustained increases and includes the invocation
-breakdown.
+five-minute window, allowing two minutes for Cloudflare's metrics to arrive. The
+same alarm criterion applies. The threshold for a window without incoming
+requests is 250,000 writes or 250 million reads in one object, about $0.25 at
+overage rates. Overlapping windows that end in the same five-minute bucket share
+one occurrence per object and metric.
 
 Each report carries the start of its measured window. When resolving a jump,
 record the fix's deploy timestamp with `yak bug resolve --live`. A window
