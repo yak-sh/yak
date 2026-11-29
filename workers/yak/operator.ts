@@ -3075,6 +3075,7 @@ export let operating = (
     // under a reply takes back none of what a person saw.
     streaming: true,
     elideCold: true,
+    background: (entry) => UNASKED.has(cameBy(entry).name ?? ''),
     typed: options.typing,
     context: shown,
     inputSource,
@@ -3113,7 +3114,20 @@ export let operating = (
     // refuses a word it no longer speaks, so even its refusal is ours.
     // The turn also reads the latest plan, the writer's app map and the
     // other threads in its rooms (operator-threads.ts).
-    turnItems: async (_, __, { session }) => {
+    turnItems: async (_, __, { session, background }) => {
+      if (background) {
+        let work = await workFor(session)
+        let ctx = await work.ctx
+        let { standingBrief } = await import('@yaks/platform/operator-brief')
+        let text = await standingBrief(
+          seenBy(store, {
+            person: ctx.person,
+            member: writes(ctx.role),
+          }),
+          { person: ctx.person, session },
+        )
+        return [{ kind: 'instruction', text }]
+      }
       let [{ space, ctx, held: o }, [row]] = await Promise.all([
         workFor(session),
         g.read(q`.entity.eid=${session}&.fields=session.topic`),
@@ -3539,7 +3553,8 @@ export let operating = (
       using: usingOf(selected.model, selected.provider, o.effort),
       beside: async (words, { files = [], said = '' } = {}) => {
         let channel = words.channel?.name
-        let theirs = words.by == held.person && !o.signup && !words.system
+        let theirs = words.by == held.person && !o.signup && !words.system &&
+          !UNASKED.has(channel ?? '')
         return [
           await carrying(
             session,

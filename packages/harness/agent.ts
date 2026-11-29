@@ -245,6 +245,7 @@ export type Opts<H extends Host = Host> = ChildLimits & {
    * compacted, for every model (@yaks/session `Deps.compactAt`) */
   compactAt?: number
   elideCold?: Deps['elideCold']
+  background?: Deps['background']
   /** each step of every transcript, as it lands */
   each?: (step: Step, session?: string) => void | Promise<void>
   opening?: (persona?: Eid, session?: Eid) => Promise<Opening>
@@ -521,6 +522,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
       movedOn(h.g, using, { available, passed }),
     compactModel: compact,
     elideCold: opts.elideCold,
+    background: opts.background,
     answers: answers(h.g, implementations, opts.model),
     tools,
     named: opts.named,

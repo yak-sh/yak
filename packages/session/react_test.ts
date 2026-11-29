@@ -203,6 +203,50 @@ test('an input is asked, a tool call is run, the transcript settles', async () =
   }])
 })
 
+test('a background turn uses the brief and its own inputs, then direct chat can read the transcript', async () => {
+  let g = world()
+  let { model, asked } = scripted([
+    says('r1', 'Earlier answer'),
+    { ...calls(['c1', 'from the watch']), id: 'r2' },
+    says('r3', 'Watch done'),
+    says('r4', 'Direct answer'),
+  ])
+  let deps: Deps = {
+    model,
+    tools: [echo],
+    mint,
+    background: (entry) => (entry.channel as Comp | undefined)?.name == 'watch',
+    turnItems: (_, __, { background }) =>
+      Promise.resolve(
+        background ? [{ kind: 'instruction', text: 'Standing brief' }] : [],
+      ),
+  }
+  let give = (body: string, channel: string) =>
+    g.apply([{
+      entity: { eid: mint() },
+      entry: { session: ids.s },
+      content: { body },
+      channel: { name: channel },
+    }])
+  await rest(g, ids.s, deps)
+  await give('First new watch', 'watch')
+  await give('Second new watch', 'watch')
+  await rest(g, ids.s, deps)
+  assertEquals(asked[1].anchor, undefined)
+  let watch = JSON.stringify(asked[1].items)
+  for (let text of ['First new watch', 'Second new watch', 'Standing brief']) {
+    assertEquals(watch.includes(text), true, text)
+  }
+  assertEquals(watch.includes('Earlier answer'), false)
+  assertEquals(asked[2].anchor, 'r2')
+  await give('Can you recall the earlier answer?', 'chat')
+  await rest(g, ids.s, deps)
+  assertEquals(asked[3].anchor, undefined)
+  let chat = JSON.stringify(asked[3].items)
+  assertEquals(chat.includes('Earlier answer'), true)
+  assertEquals(chat.includes('Standing brief'), false)
+})
+
 test("a reply's thought is kept before what it wrote, and never sent again", async () => {
   let g = world()
   let { model, asked } = scripted([

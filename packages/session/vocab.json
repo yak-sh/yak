@@ -1457,6 +1457,13 @@
           "type": "integer",
           "description": "how many of the transcript's newest entries a turn sends the model, reaching back to the input that began the turn they cut into; the whole transcript where absent"
         },
+        "from": {
+          "$id": "urn:uuid:3fbb3d19-6d3e-421e-af7b-358c4686151d",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "The first input a projected background ask reads."
+        },
         "tokens": {
           "$id": "urn:uuid:11ab5a73-1e3b-4772-95b2-4e98d993a513",
           "type": "integer",

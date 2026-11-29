@@ -137,6 +137,7 @@ import {
   type Tasks,
 } from './task-context.ts'
 import { attemptState } from './attempt.ts'
+import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { StepHandoff } from './draining.ts'
 
@@ -323,6 +324,9 @@ export type Deps = {
   compactModel?: Served
   /** Project old turn context out of a cold request without archiving it. */
   elideCold?: boolean
+  /** Project a background turn from its first unanswered input. A mixed
+   * turn that also answers a foreground input keeps its ordinary context. */
+  background?: (entry: Bundle) => boolean
   model: Model
   /** Hosted execution persists an ask and yields while its receipt is pending. */
   executor?: Executor
@@ -412,7 +416,7 @@ export type Deps = {
   turnItems?: (
     window: Bundle[],
     entries: Bundle[],
-    current: { session: Eid },
+    current: { session: Eid; background?: boolean },
   ) => Promise<Item[]>
   /** Unexpected model/tool defects, separate from expected refusals. */
   report?: (error: unknown, session: Eid, phase: string) => void
@@ -1023,6 +1027,15 @@ let beforeNewest = (items: Item[], moment: Item[]): Item[] => {
   if (at < 0) return [...items, ...moment]
   while (at > 0 && !REPLIED.has(items[at - 1].kind)) at--
   return [...items.slice(0, at), ...moment, ...items.slice(at)]
+}
+
+let backgroundFrom = (entries: Bundle[], background: Deps['background']) => {
+  if (!background) return
+  let inputs = origins(entries, entries.length, new Map()) ?? []
+  let last = entries.findLast(given)
+  // A reply accompanying tool calls can precede those calls in the turn.
+  if (!inputs.length && last) inputs = [last]
+  if (inputs.length && inputs.every(background)) return inputs[0].entity.eid
 }
 
 export let react = async (
@@ -1929,7 +1942,11 @@ export let react = async (
     await drop(g, session, entries)
   ) return react(g, session, deps, undefined, true)
   let checkpoint = checkpointOf(entries)
+  let from = unfinished && executor
+    ? comp(unfinished, 'sending')?.from
+    : backgroundFrom(entries, deps.background)
   const sameModel = asked && !coldTurn &&
+    (comp(asked, 'sending')?.from ?? undefined) === (from ?? undefined) &&
     comp(asked, ASK)?.pruning === pruning(entries) &&
     Number(comp(asked, ASK)?.elided_before ?? 0) === elision &&
     (!checkpoint || seqOf(asked) > seqOf(checkpoint)) &&
@@ -1969,7 +1986,10 @@ export let react = async (
   let boundary = asked &&
     entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
   let asking = askingOf(entries)
-  let said = lines(elide(context(entries), elision), asking)
+  let start = from ? entries.find((b) => b.entity.eid == from) : undefined
+  let said = start
+    ? lines(entries.filter((b) => seqOf(b) >= seqOf(start)), asking)
+    : lines(elide(context(entries), elision), asking)
   let readable = await deps.readable?.(session)
   let reads = readable ? said.filter((b) => b == asking || readable(b)) : said
   let window = anchorId
@@ -2026,10 +2046,11 @@ export let react = async (
       ? await deps.requestItems(window, entries, { session, tools }) ?? []
       : []
     moment = (deps.turnItems
-      ? await deps.turnItems(window, entries, { session }) ?? []
-      : []).map((item) =>
-        message(item, item.from ?? 'the system')
-      )
+      ? await deps.turnItems(window, entries, {
+        session,
+        background: !!from,
+      }) ?? []
+      : []).map((item) => message(item, item.from ?? 'the system'))
   } catch (error) {
     if (error instanceof Stale) throw error
     let retry = retryingStep(deps, error, session, 'context')
@@ -2175,7 +2196,7 @@ export let react = async (
       inputText: inputs,
     }
     : undefined
-  let summarizing = cut && sending?.window == null
+  let summarizing = cut && !from && sending?.window == null
     ? await compaction(cut)
     : undefined
   // A summary is of what came before the anchor too.
@@ -2298,11 +2319,12 @@ export let react = async (
         },
       }
       : {},
-    ...sending || told || executor || offer
+    ...sending || told || executor || offer || from
       ? {
         sending: {
           ...sending,
           instructions: null,
+          from: from ?? null,
           told: told?.entity.eid ?? null,
           ...authority == null ? {} : { scope: authority },
           // What it was offered, deferred tools too: a resumed ask sends
