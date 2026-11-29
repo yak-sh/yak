@@ -103,10 +103,11 @@ export let filed = async (
   mime: string,
   name: UploadName,
   accepts?: Accepts,
+  limits?: Pick<Upload, 'limit' | 'expected'>,
 ): Promise<File> => {
   let file = await kept(
     reading(graph),
-    await uploadOf(env, space, app, accepts),
+    { ...await uploadOf(env, space, app, accepts), ...limits },
     bytes,
     mime,
     name,
@@ -150,6 +151,7 @@ export let uploaded = async (
     name: UploadName
     source?: string
     accepts?: Accepts
+    limits?: Pick<Upload, 'limit' | 'expected'>
     protect?: (rows: Bundle[], sha: string, size: number) => Bundle[]
   },
 ): Promise<File> => {
@@ -162,6 +164,7 @@ export let uploaded = async (
     o.mime,
     o.name,
     o.accepts,
+    o.limits,
   )
   if (o.source) {
     file.bundles = file.bundles.map((b) =>

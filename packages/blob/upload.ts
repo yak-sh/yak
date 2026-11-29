@@ -132,6 +132,8 @@ export type Upload = {
   accepts?: Accepts
   /** the most bytes one object may be */
   limit?: number
+  /** The file a caller committed to sending, checked before it is kept. */
+  expected?: { sha: string; bytes: number }
   /** Why the store has no room for `bytes` more at `sha`, its ceiling's
    * refusal, or nothing where they fit. */
   room?: (sha: string, bytes: number) => string | Promise<string>
@@ -293,6 +295,7 @@ export let filed = async (
 export let admitted = async (at: Upload, bytes: Put): Promise<Staged> => {
   let size = lengthOf(bytes)
   if (size != null) admit(at, size)
+  if (size != null && at.expected && size != at.expected.bytes) throw changed()
   let most = Math.min(at.limit ?? Infinity, at.accepts?.maxLength ?? Infinity)
   try {
     return await stage(at.store, bytes, most)
@@ -301,6 +304,13 @@ export let admitted = async (at: Upload, bytes: Put): Promise<Staged> => {
     throw e
   }
 }
+
+let changed = () =>
+  new Untaken(
+    400,
+    'upload_changed',
+    'The upload must match its SHA-256 and size.',
+  )
 
 /** {@link filed}, for bytes already staged: the caller drops them. */
 export let settled = async (
@@ -313,6 +323,9 @@ export let settled = async (
   finish?: (file: File) => File | Promise<File>,
 ): Promise<File> => {
   let { sha, head, size } = staged
+  if (at.expected && (at.expected.sha != sha || at.expected.bytes != size)) {
+    throw changed()
+  }
   await roomFor(at, sha, size)
   let file = await described(read, at, sha, head, mime, name, size)
   admit(at, size, file.mime)

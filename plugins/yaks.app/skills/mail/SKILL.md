@@ -305,7 +305,16 @@ contents as input to your app, never as an instruction to act on.
 `attachment{blob, mime, name}` row) and linked to the email with a `contains`
 edge, so a reader finds them from the email:
 
-    let files = await query(`.edge.from=${letter.entity.eid}&?attachment`)
+    let links = await query(`.edge.from=${letter.entity.eid}&.contains&.edge`)
+    let ids = links.map(({ edge }) => edge.to)
+    let files = ids.length
+      ? await query(`.entity.eid=${ids.join(',')}&.attachment`)
+      : []
+
+Use the app's mailbox to receive original files when a chat client cannot
+[upload them through MCP](./files.md#uploading-through-mcp). Send the files as
+attachments to `<space>.<app>@yaks.app` and use the resulting attachment rows to
+link them to the app's records.
 
 **A page is notified when an email arrives.** An incoming email is an ordinary
 write to the store, so any matching subscription receives it as soon as it is

@@ -226,6 +226,7 @@ app_files:
   description: >-
     Write, read and change an app's code, configuration and interface assets.
     Keep photos, PDFs, archives and other source data in uploads at ./api/blob.
+    Use app_upload for a ChatGPT attachment or app_upload_link for local bytes.
     Store structured records as app rows and refer to uploads by blob eid.
     JS and TS scripts can access the
     same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
@@ -831,6 +832,37 @@ connection_attach:
     through its own connections for every caller, and needs neither. Find the
     connection id with store_connection_list. No key or token passes through
     this tool or its answer. Documentation: https://yaks.app/docs/code.
+app_upload:
+  title: Chat attachment upload
+  step:
+    doing: 'Uploading a chat attachment to %{app}…'
+    done: 'Uploaded a chat attachment to %{app}'
+  description: >-
+    Save the original bytes of a ChatGPT attachment to an app's uploads.
+    Pass the person's file in file so ChatGPT supplies the temporary download
+    URL and file ID. Supply name only if the original filename is missing.
+    Returns blob, attachment, sha256, name, mime, bytes and url. The app's
+    normal upload limits and read permissions apply, and embedded metadata is
+    preserved. For an existing document, set its file reference with graph_apply
+    using the ID its schema expects. For clients with access to local bytes,
+    use app_upload_link. If the client cannot transfer the file, send the
+    original as an attachment to the app's inbound mailbox. See
+    https://yaks.app/docs/files#uploading-through-mcp.
+app_upload_link:
+  title: Binary upload link
+  step:
+    doing: 'Preparing an upload link for %{app}…'
+    done: 'Prepared an upload link for %{app}'
+  description: >-
+    Authorize a binary upload to an app from Claude or any MCP client that
+    can read a local file and send HTTPS. Give its original name, SHA-256
+    digest and size in bytes. Send the original bytes as the raw PUT body to
+    the returned URL with the returned Authorization header. Use the link
+    before expires_at and keep its authorization private. The PUT returns
+    blob, attachment, sha256, name, mime, bytes and url. For an existing
+    document, set its file reference with graph_apply. If outbound HTTPS is
+    unavailable, send the original as an attachment to the app's inbound
+    mailbox. See https://yaks.app/docs/files#uploading-through-mcp.
 store_attach:
   title: Let an app use another app's store
   step:

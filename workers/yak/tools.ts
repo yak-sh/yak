@@ -13,6 +13,7 @@ import { operatorTools } from './operator-tools.ts'
 import { leftWith } from './operator-reach.ts'
 import { mcpConnect, mcpRemove } from './connected-mcp.ts'
 import { libraryTools } from './library-tools.ts'
+import { uploadTools } from './upload-tools.ts'
 import { numberTools } from './numbers.ts'
 import { searchConsoleTools } from './search-console.ts'
 import { placeTools } from './places.ts'
@@ -8983,6 +8984,7 @@ export let TOOLS: Tool[] = [
   ...OURS.map(worded),
   ...operatorTools.map(worded),
   ...libraryTools.map(worded),
+  ...uploadTools.map(worded),
   ...viewsTools,
   ...connectionTools,
   ...attachTools,

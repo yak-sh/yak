@@ -214,6 +214,7 @@
     "./files-routes": "./files-routes.ts",
     "./blob-routes": "./blob-routes.ts",
     "./uploads": "./uploads.ts",
+    "./connector-upload": "./connector-upload.ts",
     "./kept": "./kept.ts",
     "./drawing": "./drawing.ts",
     "./client": "./client.js",

@@ -80,6 +80,8 @@ export type Env = {
   // Explicitly disable recording, primarily for isolated cost comparisons.
   STORE_TRACING?: string
   MODEL_FETCH?: typeof fetch
+  // ChatGPT's temporary file download, supplied by a probe in tests.
+  CHAT_FILE_FETCH?: typeof fetch
   // How a sign-in another provider vouches for reaches its token endpoint
   // (oidc.ts); a probe stands in for the provider here.
   SIGNIN_FETCH?: typeof fetch

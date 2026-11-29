@@ -264,7 +264,9 @@ export let running =
 // The platform draws no page of its own; an app's view is named by the command
 // that has one (declared.ts), never by a tool on this list.
 let metaOf = (t: Sugar): Pick<Tool, 'meta'> =>
-  t.security ? { meta: { securitySchemes: t.security } } : {}
+  t.security || t.meta
+    ? { meta: { ...t.meta, ...t.security && { securitySchemes: t.security } } }
+    : {}
 
 // What one of the platform's tools says about itself: the same for every
 // caller of one deployment, so it is built once per tool per apex and not on

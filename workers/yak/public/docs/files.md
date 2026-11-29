@@ -14,7 +14,8 @@ guide:
     op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then
     A resumable file queue for a folder, drop, or picker. upload() for one file:
     the ./api/blob URL the bytes
-    are served from, attachment and image rows, embedded file metadata,
+    are served from, MCP uploads from ChatGPT or local files, inbound email
+    fallback, attachment and image rows, embedded file metadata,
     resumable multipart uploads, who may upload, deleting an upload and its
     bytes, the vocab.json size and type limits, downscaling images before
     upload, a photo gallery without duplicate rows, and publish() for a public
@@ -44,7 +45,8 @@ Use app files for code, configuration and interface assets such as icons. Keep
 photos, PDFs, archives and other source data in uploads at
 [`./api/blob`](#http-endpoints-for-uploads-apiblob), including files the builder
 brings in. Store structured records as app rows. When a record needs an original
-file, save its blob eid in the row.
+file, use [MCP uploads](#uploading-through-mcp) and save its file reference in
+the row.
 
 ### Drafts
 
@@ -694,6 +696,64 @@ When the type is empty or `application/octet-stream`, a recognized filename
 supplies it instead (`video/mp4` for `.mp4`, `audio/mpeg` for `.mp3`). An
 unknown name gets `application/octet-stream`. `w` and `h` are there only when
 the bytes are an image that declares its size; otherwise both keys are absent.
+
+## Uploading through MCP
+
+In ChatGPT, select the file already attached to the conversation and ask
+yaks.app to upload it to the destination app. `app_upload` takes `space`, `app`
+and `file`. ChatGPT supplies the native `file` input and yaks.app reads its
+temporary download URL. If the host omitted the filename, pass the original as
+`name`. The chat's code environment does not need network access.
+
+In Claude or another MCP client with access to the local file and outbound
+HTTPS, compute the file's SHA-256 and byte count locally. Call `app_upload_link`
+with `space`, `app`, `name`, `sha256`, `bytes` and optional `mime`. Send the
+original bytes as a raw `PUT` body with the returned `Authorization` header. For
+a shell, keep those returned values in variables.
+
+```sh
+curl --fail-with-body --request PUT --header "Authorization: $UPLOAD_AUTHORIZATION" \
+  --upload-file "$FILE" "$UPLOAD_URL"
+```
+
+The upload authorization is private and expires after at most ten minutes. It
+authorizes only the specified file into the selected app. You can retry the same
+transfer until expiry. Both paths take up to 100 MiB per file and honor the
+app's upload limits and the space's storage allowance. The file uses the app's
+normal read permissions. Use a private app for private originals.
+
+`app_upload` and the binary `PUT` both return
+`{blob, attachment, sha256, name, mime, bytes, url}`. `blob` is the SHA-256 of
+the original bytes. `attachment` identifies the row that records the filename
+and MIME type. These are the same uploads a page's `upload()` makes, so they
+keep embedded metadata and are available without a deploy.
+
+### Linking an upload to an existing document
+
+Use `graph_schema` in the destination app to inspect the document's file
+property. Use `graph_apply` in that same app to patch the existing document's
+eid with the returned `blob` or `attachment`, according to what the property
+references. Leave the other document fields out of the patch to preserve them.
+For a property that references the blob eid, send this bundle in `entities`,
+using the component and property names from the app's schema.
+
+```js ignore
+{ entity: { eid: documentId }, [component]: { [property]: upload.blob } }
+```
+
+If the app uses a `contains` edge for files, write an `edge{from, to}` with
+`from` set to the document eid and `to` set to `attachment`, and include the
+`contains{}` component. One document can have several such attachments.
+
+### Inbound email fallback
+
+If the connector cannot pass the attachment or the client's code environment
+cannot send HTTPS, email the original file as an attachment to
+`<space>.<app>@yaks.app`. Find the message with `mail_list` or `graph_query`
+over `.mail` in the app's store. From the message eid, follow its `contains`
+edges to the uploaded attachments. You can then use their attachment ids or
+their `attachment.blob` values to update the document as above. See
+[Receiving email](./mail.md#receiving-email).
 
 ## Searching documents
 

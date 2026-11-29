@@ -1,4 +1,5 @@
 import { CONTRACTS } from '@yaks/platform/support-contract'
+import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
 // the listings Site caches, sign-in, the dashboard, the admin's directory,
 // money, phones and the owner's doors. Loaded on the first request to the
@@ -133,6 +134,9 @@ let atApex = async (req: Request, env: Env, path: string) => {
   // from a tool answer (C-33033).
   if (path.startsWith('/api/billing/')) {
     return bound(env.BILLING, billing.fetch, env).fetch(req)
+  }
+  if (path == UPLOAD_PATH) {
+    return (await import('./upload-tools.ts')).receiveUpload(req, env)
   }
   // The payment provider's webhook doors (payment-doors.ts), each its own
   // endpoint with its own signing secret. Not under `/api/` — that prefix is

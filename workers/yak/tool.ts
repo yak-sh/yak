@@ -202,6 +202,7 @@ export type Tool = {
   // not what the door declares for everything it lists: a tool anybody may
   // call says `noauth` (preauth.ts NOAUTH, mcp.ts signin).
   security?: Security[]
+  meta?: Record<string, unknown>
   // It acts on the person's whole account rather than in one space: what it
   // reads or writes is found by the person alone, so the narrowing every
   // space-scoped tool meets in the directory never reaches it. A credential
