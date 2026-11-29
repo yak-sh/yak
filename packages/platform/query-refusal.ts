@@ -1,5 +1,5 @@
 // Platform-specific advice for refused queries from app pages and agents.
-import { tokens } from '@yaks/query/core'
+import { map, parse, tokens } from '@yaks/query/core'
 import { appList, PLATFORM_STORE } from './names.ts'
 
 type Advice = { message: string; code?: string }
@@ -16,6 +16,18 @@ export let TRASH_QUERY: string =
   `${trashList('<space slug>')} Platform admins can query the directory ` +
   `with '${trashQuery} .in=${PLATFORM_STORE}'. Apps in the trash carry ` +
   'trashed{at, by} alongside app.'
+
+let testsPresence = (line: string, name: string): boolean => {
+  let found = false
+  map(parse(line), (c) => {
+    if (
+      c.kind == 'pred' && c.path.length == 1 && c.path[0] == name &&
+      c.op == '!' && !c.value && !c.not && !c.where
+    ) found = true
+    return c
+  })
+  return found
+}
 
 /** Add platform-specific guidance to an unknown-name refusal. The Operator
  * store and platform directory are outside the app's query scope. */
@@ -76,6 +88,13 @@ export let queryRefusal = async (
     return explain(
       'This space has no component named app. Call graph_schema to see the ' +
         'components and properties you can query.',
+    )
+  }
+  if (word == 'is' && testsPresence(line, word)) {
+    return explain(
+      '.is names no component or kind in this graph. Call graph_schema to ' +
+        'list its components and kinds. Filter by the kind name, for example ' +
+        '.recipe if the schema lists recipe.',
     )
   }
   if (word || /^\.\w+ is a property, not a component/.test(message)) {

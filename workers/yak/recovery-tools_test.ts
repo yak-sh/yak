@@ -181,6 +181,19 @@ test('an editor cannot inspect a trashed store or its retained writes', async ()
 })
 
 let admin = connector(k, k.owner.cookie)
+test('graph_query explains a bare .is as an unknown component or kind', async () => {
+  let app = `${other}/shelf`
+  for (let q of ['.is', '(.is|.doc)&.limit=1']) {
+    let { message } = await throws(
+      () => owner.tool('graph_query', { app, q }),
+      '.is names no component or kind',
+    ) as Error
+    ok(message.includes('graph_schema'), message)
+    ok(message.includes('.recipe'), message)
+    ok(!/\bunknown\b.*\bunknown\b|\.order\b/i.test(message), message)
+  }
+})
+
 test('graph_query gives syntax and vocabulary guidance for ordering guesses', async () => {
   let ask = (q: string) => admin.tool('graph_query', { app: 'yak/platform', q })
   let order = '.order=-tool_refusal.at'
@@ -189,15 +202,19 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
   }
   ok(Array.isArray(JSON.parse(await ask(`.tool_refusal&${order}&.limit=1`))))
 
-  for (let guess of ['.slug', '.order=slug', '.grave']) {
+  for (
+    let [guess, mentioned] of [
+      ['.slug', '.app.slug'],
+      ['.order=slug', '.app.slug'],
+      ['.grave', '.grave'],
+      ['.order=is', '.is'],
+    ]
+  ) {
     let { message } = await throws(
       () => ask(`.app&${guess}&.limit=1`),
       '.order=-created.at',
     ) as Error
-    ok(
-      message.includes(guess.includes('slug') ? '.app.slug' : '.grave'),
-      message,
-    )
+    ok(message.includes(mentioned), message)
   }
 })
 
