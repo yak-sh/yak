@@ -105,15 +105,18 @@ export let platformTell = (
 ): Tell =>
 (told) => post(host, options, { do: 'tell', ...told }, fetching)
 
-export let platformReady = (host: Hosting, options: Options, tunnel: string) =>
-  post(host, options, { do: 'ready', tunnel }, fetch)
+export let platformReady = (
+  host: Hosting,
+  options: Options,
+  tunnel: string,
+): Promise<void> => post(host, options, { do: 'ready', tunnel }, fetch)
 
 let post = async (
   host: Hosting,
   options: Options,
   form: Record<string, string>,
   fetching: typeof fetch,
-) => {
+): Promise<void> => {
   let origin = new URL(options.platform ?? PLATFORM)
   let said = host.config?.person
   if (!said) throw new Error('the tunnel tells its platform as nobody')
