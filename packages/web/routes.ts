@@ -28,6 +28,7 @@ import {
   type Authenticate,
   type Route,
 } from '@yaks/api'
+import { IDEMPOTENCY, PERSON_OUTBOX } from '@yaks/api/headers'
 import type { Graph, ReadOpts } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { addressId } from '@yaks/id'
@@ -230,6 +231,11 @@ export let routes = (host: Hosting, options: Options = {}): Route[] => {
           graph: host.graph,
           db: host.storage?.statements,
           authenticate: () => writer,
+          receiptActor: request.headers.get(IDEMPOTENCY)?.startsWith(
+              PERSON_OUTBOX,
+            )
+            ? { by }
+            : undefined,
         }).apply(request)
       },
     },

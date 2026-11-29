@@ -12,6 +12,7 @@ import './testing.ts'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import * as live from './live.ts'
 import { onFailure } from './failure.ts'
+import { PERSON_OUTBOX } from '@yaks/api/headers'
 import { DECISION_SETTLED } from '@yaks/task'
 import { answerPlace } from '@yaks/task/form'
 import { draftEid } from '@yaks/draft'
@@ -220,6 +221,7 @@ test('a stale custom answer shows the stored answer and saves the attempted text
       entity: { eid },
       decided: { choice: text },
     }, { ...draft, typed: { over: 'An earlier draft' } }])
+    assert(sent[0].key?.startsWith(PERSON_OUTBOX))
     assertEquals(sent[1], {
       key: `${sent[0].key}:draft`,
       bundles: [{

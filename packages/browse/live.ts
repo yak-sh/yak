@@ -89,7 +89,7 @@ import { bundlesOf, changesOf, yakLine } from './wire.ts'
 import { diff, gaps } from './subs.ts'
 import { dead } from '@yaks/graph/bundle'
 import { Refused } from '@yaks/graph/errors'
-import { DECISION_SETTLED } from '@yaks/task'
+import { IDEMPOTENCY, PERSON_OUTBOX } from '@yaks/api/headers'
 import { decisionWrite, deliverAnswer } from './decision_sync.ts'
 import { failure } from './failure.ts'
 
@@ -163,6 +163,7 @@ let makeClient = () => {
         ? legacyOutbox(legacyOutboxName()!)
         : undefined,
       former: formerOutboxScope(base()),
+      reconcile: clearStoredRefusal,
     })
     : undefined
   return liveClient({
@@ -199,7 +200,7 @@ let makeClient = () => {
         }
       }
       let answer = decisionWrite(bundles)
-      let key = request.headers.get('idempotency-key')
+      let key = request.headers.get(IDEMPOTENCY)
       return answer
         ? deliverAnswer(request, answer, send, !!key && !!outbox?.settled(key))
         : send(request)
@@ -1391,12 +1392,24 @@ export let unsent = () => outboxWrites.peek().map((w) => w.id)
 export let outboxWrites = signal<
   { id: string; since: number; count: number }[]
 >([])
+export let pendingDecisions = signal<ReadonlySet<string>>(new Set())
 let firstSeen = new Map<string, number>()
 let syncOutbox = (client = ensureClient()) => {
   let writes = client.box.wire?.pending() ?? []
   let keys = new Set(writes.map((w) => w.key))
   for (let id of firstSeen.keys()) if (!keys.has(id)) firstSeen.delete(id)
-  outboxWrites.value = writes.filter((w) => w.state === 'pending').map((w) => {
+  let pending = writes.filter((w) => w.state === 'pending')
+  let decisions = new Set(pending.flatMap((w) => {
+    let answer = decisionWrite(w.sent)
+    return answer ? [answer.eid] : []
+  }))
+  let prior = pendingDecisions.peek()
+  if (
+    decisions.size != prior.size || [...decisions].some((id) => !prior.has(id))
+  ) {
+    pendingDecisions.value = decisions
+  }
+  outboxWrites.value = pending.map((w) => {
     if (!firstSeen.has(w.key)) firstSeen.set(w.key, time.now())
     return {
       id: w.key,
@@ -1466,10 +1479,7 @@ export let useRefusalStore = (s: RefusalStore): RefusalStore => {
   return prev
 }
 export let refused = signal<Refusal[]>([])
-let syncRefused =
-  () => (refused.value = refusalStore.all().filter((r) =>
-    r.reason != DECISION_SETTLED
-  ))
+let syncRefused = () => (refused.value = refusalStore.all())
 
 // One line naming a refused batch: how many changes, which components, which
 // entities — enough for the user to know which edit the server threw away.
@@ -1510,13 +1520,17 @@ export let refuse = (
     entities: [...new Set(changes.map((c) => c.eid))].join(','),
   })
 }
-// Dismissed, a refusal takes the message it raised with it.
-export let clearRefusal = (id: string) => {
-  let said = refused.peek().find((r) => r.id == id)?.reason
-  void replica?.box.wire?.forget(id)
+let clearStoredRefusal = (id: string) => {
+  let said = refusalStore.all().find((r) => r.id == id)?.reason
+  if (!said) return
   refusalStore.clear(id)
   syncRefused()
-  if (said && problem.peek() == said) problem.value = ''
+  if (problem.peek() == said) problem.value = ''
+}
+// Dismissed, a refusal takes the message it raised with it.
+export let clearRefusal = (id: string) => {
+  void replica?.box.wire?.forget(id)
+  clearStoredRefusal(id)
 }
 // Surface at boot what a prior life left refused — the post-reload half of the
 // durability guarantee.
@@ -1542,9 +1556,10 @@ export let apply = (bundles: Bundle[]): Promise<Bundle[]> => {
   let result: Promise<Bundle[]>
   try {
     result = Promise.resolve(
-      ensureClient().box.mutate(bundles, {
-        optimistic: !decisionWrite(bundles),
-      }),
+      ensureClient().box.mutate(
+        bundles,
+        decisionWrite(bundles) ? { key: PERSON_OUTBOX + uuid() } : undefined,
+      ),
     )
   } catch (error) {
     result = Promise.reject(error)

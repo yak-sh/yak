@@ -4,8 +4,39 @@ import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { equal, test } from '@yaks/testing'
+import { mint } from '@yaks/graph'
+import { compose } from '@yaks/cli/host'
+import { PERSON_OUTBOX } from '@yaks/api/headers'
 import { routes } from './routes.ts'
 import { OUTDATED } from './outlived.ts'
+
+test('the page receives the same answer for a write after a web process handover', async () => {
+  let person = mint(), firstProcess = mint(), nextProcess = mint()
+  let key = PERSON_OUTBOX + mint()
+  let config = { db: ':memory:', person, plugins: ['@yaks/kernel'] }
+  let host = await compose(config, ['graph'])
+  try {
+    let write = (via: string) =>
+      routes({ ...host, config, who: () => ({ via }) })
+        .find((r) => r.path == '/web/apply')!.handle(
+          new Request('http://x/web/apply', {
+            method: 'POST',
+            headers: { 'idempotency-key': key },
+            body: JSON.stringify([{
+              entity: { eid: '$new' },
+              completed: {},
+            }]),
+          }),
+        )
+    let [first] = await (await write(firstProcess)).json()
+    let [retried] = await (await write(nextProcess)).json()
+    equal(first.completed.via, firstProcess)
+    equal(retried, first)
+    equal((await host.graph.read('.completed')).length, 1)
+  } finally {
+    await host.close()
+  }
+})
 
 // Every workspace package with a views facet, and the app that mounts them:
 // what any configured page can bundle.

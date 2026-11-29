@@ -63,10 +63,10 @@ export let deliverAnswer = async (
   let current = await send(new Request(url))
   if (!current.ok) return current
   let [row] = await current.json() as Bundle[]
-  if (!row) {
+  if (!row?.decided && !row?.cancelled) {
     return Response.json({
       error: 'NotFound',
-      message: 'The decision could not be read to reconcile your answer.',
+      message: 'The settled decision could not be read.',
     }, { status: 404 })
   }
   let saved: Bundle[] = []

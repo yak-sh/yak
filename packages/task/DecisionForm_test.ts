@@ -54,12 +54,12 @@ let form = async () => {
   let mount = (e = question, more = {}) =>
     render(
       h(DecisionForm, {
-        ...more,
         e,
         drafts: words,
         apply: (b) => g.apply(signed(b, { by: 'reader' })),
         name: () => 'Reader',
         blocking: true,
+        ...more,
       }),
       root,
     )
@@ -79,8 +79,37 @@ let form = async () => {
     else delete (globalThis as { document?: unknown }).document
   }
   mount()
-  return { root, words, mount, row, field, type, free }
+  let submit = () =>
+    root.querySelector('form')!.dispatchEvent(
+      new document.defaultView!.Event('submit', {
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+  return { root, words, mount, row, field, type, submit, free }
 }
+
+test('rapid activations submit only one answer while the receipt is pending', async () => {
+  let f = await form()
+  let receipt = Promise.withResolvers<void>()
+  let sent: Bundle[][] = []
+  try {
+    f.mount(question, {
+      apply: (bundles: Bundle[]) => {
+        sent.push(bundles)
+        return receipt.promise
+      },
+    })
+    let train = f.root.querySelector('button')!
+    train.click()
+    train.click()
+    assertEquals(sent.map(([b]) => (b.decided as Comp).choice), ['Train'])
+  } finally {
+    receipt.resolve()
+    await receipt.promise
+    f.free()
+  }
+})
 
 test('the decision form shows recommendations, answers as its reader, and keeps unused drafts', async () => {
   let f = await form()
@@ -114,12 +143,7 @@ test('a custom answer spends its draft with the answer, while a refused answer k
     f.type(' Walk\ntogether ')
     await tick()
     f.mount()
-    f.root.querySelector('form')!.dispatchEvent(
-      new document.defaultView!.Event('submit', {
-        bubbles: true,
-        cancelable: true,
-      }),
-    )
+    f.submit()
     await until(() => !!f.row().decided)
     assertEquals((f.row().decided as Comp).choice, 'Walk\ntogether')
     assertEquals((f.row().completed as Comp).by, 'reader')
@@ -127,7 +151,7 @@ test('a custom answer spends its draft with the answer, while a refused answer k
     f.type('Another answer')
     await tick()
     f.mount()
-    f.root.querySelectorAll('button')[2].click()
+    f.submit()
     await until(() => f.words.text(answerPlace('ask')) == 'Another answer')
     assertEquals((f.row().decided as Comp).choice, 'Walk\ntogether')
   } finally {

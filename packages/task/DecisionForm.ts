@@ -13,6 +13,8 @@ import {
   type JSX,
   type ReactNode,
   useCallback,
+  useRef,
+  useState,
   useSyncExternalStore,
 } from 'react'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -26,7 +28,7 @@ export let answerPlace = (eid: string): string => `${eid}.decision.answer`
 
 /** Domain controls; the host owns writes, drafts and reference names. */
 export let DecisionForm = (
-  { e, drafts, apply, name, shown, show, blocking, caret }: {
+  { e, drafts, apply, name, shown, show, blocking, caret, pending }: {
     e: Bundle
     drafts: Drafts
     apply: (bundles: Bundle[]) => unknown
@@ -35,6 +37,7 @@ export let DecisionForm = (
     show?: (eid: string) => ReactNode
     blocking?: boolean
     caret?: number
+    pending?: boolean
   },
 ): JSX.Element | null => {
   let d = e.decision as Decision | undefined
@@ -51,27 +54,52 @@ export let DecisionForm = (
       wake()
     }), [drafts, read])
   let text = useSyncExternalStore(follow, read, read)
+  let flight = useRef<string | undefined>(undefined)
+  let [sending, setSending] = useState<string>()
   if (!d) return null
   let decided = e.decided as Comp | undefined
   let open = !decided && !e.cancelled
+  let busy = pending || sending == eid
+  let take = async (write: () => unknown) => {
+    if (!open || pending || flight.current == eid) return
+    flight.current = eid
+    setSending(eid)
+    try {
+      await write()
+    } finally {
+      if (flight.current == eid) {
+        flight.current = undefined
+        setSending(undefined)
+      }
+    }
+  }
   let send = () => {
     let current = drafts.text(place)
-    if (current.trim()) drafts.spend(place, answer(eid, current))
+    if (current.trim()) {
+      void take(() => drafts.spend(place, answer(eid, current)))
+    }
   }
   // A choice that shows something lays the choices out side by side, each
   // over its button; a terminal or a phone stacks them.
   let showing = !!show && d.choices.some((c) => shown?.get(c.label)?.length)
-  let pick = (c: Decision['choices'][number], i: number) => [
-    open
-      ? h(
-        Button,
-        { type: 'button', onClick: () => apply(answer(eid, c.label)) },
-        `${i + 1}. `,
-        h(MarkdownInline, { source: c.label }),
-      )
-      : h('span', {}, `${i + 1}. `, h(MarkdownInline, { source: c.label })),
-    c.label == d.recommended && h(Section.Note, {}, 'recommended'),
-  ]
+  let pick = (c: Decision['choices'][number], i: number) =>
+    h(
+      Fragment,
+      {},
+      open
+        ? h(
+          Button,
+          {
+            type: 'button',
+            disabled: busy,
+            onClick: () => void take(() => apply(answer(eid, c.label))),
+          },
+          `${i + 1}. `,
+          h(MarkdownInline, { source: c.label }),
+        )
+        : h('span', {}, `${i + 1}. `, h(MarkdownInline, { source: c.label })),
+      c.label == d.recommended && h(Section.Note, {}, 'recommended'),
+    )
   return h(
     Section,
     { 'data-decision': eid },
@@ -177,11 +205,7 @@ export let DecisionForm = (
       }),
       h(Button, {
         type: 'submit',
-        disabled: !text.trim(),
-        onClick: (event: Event) => {
-          event.preventDefault()
-          send()
-        },
+        disabled: busy || !text.trim(),
       }, 'Answer'),
     ),
   )

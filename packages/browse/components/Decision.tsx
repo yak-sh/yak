@@ -2,8 +2,9 @@
 import { DecisionForm } from '@yaks/task/form'
 import { showing, shown } from '@yaks/task'
 import type { Bundle } from '@yaks/graph'
+import { useObserved } from '@yaks/ux'
 import { type Ent, vocab } from '../types.ts'
-import { apply, ent } from '../live.ts'
+import { apply, ent, pendingDecisions } from '../live.ts'
 import { useQueryResult } from './useQuery.ts'
 import { drafts } from '@yaks/draft/input'
 import { bundle } from './registry.ts'
@@ -29,13 +30,15 @@ export let Decision = ({ e, caret }: { e: Ent; caret?: number }) => {
     true,
   )
   useReference(e.decided?.by)
-  // apply reports refusals in the page; the button has no promise consumer.
-  let send = (bundles: Bundle[]) => void apply(bundles).catch(() => {})
+  let pending = useObserved(pendingDecisions).has(e.eid)
+  // Sync reports refusals while the form waits for the write to settle.
+  let send = (bundles: Bundle[]) => apply(bundles).catch(() => {})
   return (
     <DecisionForm
       e={bundle(e)}
       drafts={drafts}
       apply={send}
+      pending={pending}
       name={(eid) => <Entity eid={eid} view='Decision.Author.Inline' />}
       shown={shown(shows.eids.map((eid) => bundle(ent(eid))))}
       show={(eid) => <Entity eid={eid} view='Decision.Shown' />}

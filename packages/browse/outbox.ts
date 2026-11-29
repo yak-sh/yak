@@ -26,6 +26,7 @@ export let scopedOutbox = (opts: {
   owner: () => Promise<string | undefined>
   legacy?: LegacyOutbox
   former?: string
+  reconcile?: (key: string) => void
   open?: (scope: string) => OutboxStore<Bundle[]>
 }): OutboxStore<Bundle[]> & {
   assertOwner: () => Promise<void>
@@ -91,7 +92,9 @@ export let scopedOutbox = (opts: {
         // Recover the draft and read the decision on a reload, even when
         // an older page already parked the batch as refused.
         settled.add(entry.key)
-        return { ...entry, state: 'pending' }
+        opts.reconcile?.(entry.key)
+        let { refusal: _, ...pending } = entry
+        return { ...pending, state: 'pending' }
       })
     })()
   return {

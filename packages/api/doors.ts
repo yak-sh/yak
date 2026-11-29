@@ -298,6 +298,10 @@ export type Applying = {
    * transaction that commits it (./receipts.ts `received`). A door with
    * neither refuses a keyed write. */
   db?: Driver
+  /** The identity that owns a keyed write in this door's log. Defaults to
+   * the authenticated writer. A door can keep receipts across changes in
+   * the instrument that signs those writes. */
+  receiptActor?: Actor
   /** What the host adds to each failure this door reports (./refuse.ts
    * `Tags`, `faults`), such as which of its stores it is: read as one is. */
   tags?: () => Tags
@@ -425,7 +429,15 @@ export let applier = (o: Applying): Applier => {
         // A receipt is of the batch as decoded: a binary one's envelope is
         // not what it says.
         let said = binaryHeaders(request.headers) ? stringify(body) : text
-        applied = await received(writer, o.db, key, said, who, batch, options)
+        applied = await received(
+          writer,
+          o.db,
+          key,
+          said,
+          o.receiptActor ?? who,
+          batch,
+          options,
+        )
       } else applied = await writer.apply(batch, options)
       // The log keeps canonical patches; each caller, a resend included, is
       // told its own view.
