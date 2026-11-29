@@ -116,6 +116,50 @@ let pointsAt = (
     )
   )
 
+// A stalled alias can lead into a cycle or to an alias the batch never creates.
+// Walk the unresolved references and report only the loop when there is one.
+let blocked = (pending: Map<Eid, Eid[]>): Refused => {
+  let seen = new Set<Eid>()
+  let missing: { alias: Eid; target: Eid } | undefined
+  for (let [root, refs] of pending) {
+    if (seen.has(root)) continue
+    seen.add(root)
+    let path = new Map([[root, 0]])
+    let stack = [{ alias: root, refs: refs.values() }]
+    while (stack.length) {
+      let frame = stack[stack.length - 1]
+      let next = frame.refs.next()
+      if (next.done) {
+        path.delete(frame.alias)
+        stack.pop()
+        continue
+      }
+      let target = next.value
+      let start = path.get(target)
+      if (start !== undefined) {
+        let cycle = [...path.keys()].slice(start).concat(target).join(' → ')
+        return new Refused(
+          `Alias cycle ${cycle}. To break it, mint one entity first and use its eid in the remaining writes. ` +
+            'If an entity already exists, reference it by eid.',
+        )
+      }
+      if (seen.has(target)) continue
+      let refs = pending.get(target)
+      if (!refs) {
+        missing ??= { alias: frame.alias, target }
+        continue
+      }
+      seen.add(target)
+      path.set(target, stack.length)
+      stack.push({ alias: target, refs: refs.values() })
+    }
+  }
+  if (!missing) throw new Error('stalled aliases have no unresolved dependency')
+  return new Refused(
+    `${missing.alias} references ${missing.target}, which this batch does not create`,
+  )
+}
+
 // One bundle with every id in `at` rewritten to the id it maps to. `strict` is
 // what the mint phase passes: an alias nothing in the batch creates means the
 // batch cannot be applied, whereas an ordinary eid that is not in the map is
@@ -259,10 +303,12 @@ export function resolve(
         ),
       )
       if (!ready.size) {
-        throw new Refused(
-          `aliases depend on each other and cannot be resolved: ${
-            left.join(', ')
-          }`,
+        throw blocked(
+          new Map(left.map((alias) => [
+            alias,
+            groups.get(alias)!.flatMap((b) => pointsAt(b, vocab))
+              .filter((target) => !at.has(target)),
+          ])),
         )
       }
       let choices: Choice[] = []

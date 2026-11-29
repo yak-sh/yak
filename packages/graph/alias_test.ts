@@ -102,21 +102,51 @@ test('an alias nothing in the batch mints is refused', () => {
   )
 })
 
-test('aliases that only name each other are refused', () => {
+test('an alias cycle reports its dependency order and how to break it', () => {
   let one = graph({
     storage: memory(),
     vocab: books,
     mint: ids(),
     plugins: [{ name: 'marks', derive: { bookmark: (c) => `mark:${c.of}` } }],
   })
+  let error = assertThrows(
+    () =>
+      one.apply([
+        { entity: { eid: '$waiting' }, bookmark: { of: '$a' } },
+        { entity: { eid: '$c' }, bookmark: { of: '$a' } },
+        { entity: { eid: '$a' }, bookmark: { of: '$b' } },
+        { entity: { eid: '$b' }, bookmark: { of: '$c' } },
+      ]),
+    Refused,
+    '$a → $b → $c → $a',
+  )
+  assert(!error.message.includes('$waiting'))
+  assert(error.message.includes('mint one entity first'))
+  assert(error.message.includes('reference it by eid'))
+})
+
+test('an alias that names itself reports a one-entity cycle', () => {
+  let one = g()
+  assertThrows(
+    () =>
+      one.apply([
+        { entity: { eid: '$wa3' }, bookmark: { of: '$wa3' } },
+      ]),
+    Refused,
+    '$wa3 → $wa3',
+  )
+})
+
+test('an alias blocked by a missing alias reports the missing target', () => {
+  let one = g()
   assertThrows(
     () =>
       one.apply([
         { entity: { eid: '$a' }, bookmark: { of: '$b' } },
-        { entity: { eid: '$b' }, bookmark: { of: '$a' } },
+        { entity: { eid: '$b' }, bookmark: { of: '$nowhere' } },
       ]),
     Refused,
-    'depend on each other',
+    '$b references $nowhere, which this batch does not create',
   )
 })
 
