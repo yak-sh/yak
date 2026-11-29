@@ -151,11 +151,14 @@ let searched = (comp: string, prop: string, s: PropSchema): string[] => {
     prose: 'prose',
   }
   return prose ? [] : (['search', 'contains', 'prose'] as const)
-    .filter((k) => s[k] === true || Array.isArray(s[k]))
+    .filter((k) =>
+      s[k] === true || k == 'contains' && s.contains == 'property' ||
+      Array.isArray(s[k])
+    )
     .map((k) =>
-      `${comp}.${prop} is ${
-        said[k]
-      } but holds no prose — "${k}": true is for a stored text property`
+      `${comp}.${prop} is ${said[k]} but holds no prose — "${k}": ${
+        k == 'contains' && s.contains == 'property' ? '"property"' : 'true'
+      } is for a stored text property`
     )
 }
 

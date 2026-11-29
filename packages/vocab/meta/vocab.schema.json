@@ -694,7 +694,10 @@
           "type": "boolean"
         },
         "contains": {
-          "type": "boolean"
+          "anyOf": [
+            { "type": "boolean" },
+            { "const": "property" }
+          ]
         },
         "prose": {
           "anyOf": [
@@ -811,7 +814,10 @@
           "type": "boolean"
         },
         "contains": {
-          "type": "boolean"
+          "anyOf": [
+            { "type": "boolean" },
+            { "const": "property" }
+          ]
         },
         "prose": {
           "anyOf": [

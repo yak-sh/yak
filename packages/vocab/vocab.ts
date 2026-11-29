@@ -437,7 +437,7 @@ let propOf = (
     death,
     stamped: !!s.stamped,
     search: s.search === true,
-    contains: s.contains === true,
+    contains: s.contains === 'property' ? s.contains : s.contains === true,
     prose: Array.isArray(s.prose) ? [...s.prose] : s.prose === true,
     computed: s.computed === true,
     ...s.reads ? { reads: [...s.reads] } : {},

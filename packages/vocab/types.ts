@@ -76,7 +76,7 @@ export type Prop = {
   search: boolean
   /** this text property keeps a substring index, so a `~=` contains-test on
    * it is answered from the index (@yaks/fts builds it) */
-  contains: boolean
+  contains: boolean | 'property'
   /** this text property is prose a person reads, as Markdown: an eid it holds
    * is drawn for its reader as the entity's id or short handle
    * (@yaks/markdown `drawn`), never as a whole uuid, and an id typed in it is
@@ -328,8 +328,9 @@ export type PropSchema = {
   // reads it). On a component, the `comp.prop` names of the text its entities
   // are found by.
   search?: boolean | string[]
-  // On a property, true = a substring index answers `~=` on it (@yaks/fts).
-  contains?: boolean
+  // On a property, true = a component substring index answers `~=` on it.
+  // 'property' gives the property its own substring index (@yaks/fts).
+  contains?: boolean | string
   // On a property, true = its text is prose a person reads, as Markdown; a
   // list = only on an entity carrying one of these components.
   prose?: boolean | string[]

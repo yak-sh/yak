@@ -312,6 +312,14 @@ test('a page of listings reads owners when recent moments lack matches', () => {
   assert(steps < 10_000, `${steps} VM instructions for the listing page`)
 })
 
+test('an ordered disjunction starts at the owners required by both arms', () => {
+  let q = '(.comment .content.body~=common)|(.comment .content.body~=missing)' +
+    ' .order=-created.at .limit=4 .fields=content.body'
+  let { eids, steps } = read(q, few({ comment: 2, content: 4096 }))
+  assertEquals(eids, ['row-50', 'row-3000'])
+  assert(steps < 10_000, `${steps} VM instructions for two matching comments`)
+})
+
 test('a page of listings breaks an index boundary tie by entity number', () => {
   // The 64th index row ties with an owner just outside the prefix. The
   // number breaks the tie in favor of that owner.

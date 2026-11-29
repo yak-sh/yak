@@ -1821,11 +1821,8 @@ let presence = (ctx: Ctx, cs: Clause[]): string | undefined => {
   // Both presence and required stored values bound the owners. With counts,
   // walk the smallest such table when no narrower index drives the read.
   let local = [
-    ...new Set(flat.flatMap((c) => {
-      let comp = needOf(ctx, c)
-      return comp && spined(ctx, comp) ? [comp] : []
-    })),
-  ]
+    ...new Set(flat.flatMap((c) => requiredOwners(ctx, c))),
+  ].filter((comp) => spined(ctx, comp))
   let smallest = local.length > 1 ? ctx.rarest?.(local) : undefined
   if (smallest) return smallest
   // A scalar test already implies its component. An additional required
@@ -2439,6 +2436,19 @@ let needOf = (ctx: Ctx, c: Clause): string | undefined => {
     return
   }
   return needs(opOf(c), c.value) ? comp : undefined
+}
+
+// A component required by every OR arm can drive the page. Walking all
+// creation stamps for `.task A|.task B` makes rare matches cost the graph's
+// history, even while `.task (A|B)` can start at the tasks.
+let requiredOwners = (ctx: Ctx, c: Clause): string[] => {
+  if (c.kind == 'and') return c.clauses.flatMap((x) => requiredOwners(ctx, x))
+  if (c.kind == 'or') {
+    let [first = [], ...rest] = c.clauses.map((x) => requiredOwners(ctx, x))
+    return first.filter((comp) => rest.every((arm) => arm.includes(comp)))
+  }
+  let comp = needOf(ctx, c)
+  return comp ? [comp] : []
 }
 
 // Whether no entity a clause admits has a number, as the store tells it

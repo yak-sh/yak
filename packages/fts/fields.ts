@@ -33,6 +33,7 @@ export type Field = {
   // components whose wearers no word search finds (vocabulary `found: false`)
   not?: string[]
   trigram?: true
+  separate?: true
 }
 
 // Decides whether a property is indexed. An application passes its own to index
@@ -93,12 +94,19 @@ export let trim = (f: Field, stands: (comp: string) => boolean): Field =>
 
 // The properties that keep a substring index, the vocabulary's `contains`,
 // by component then declaration order. `pick` narrows them.
-export let grams = (vocab: Vocab, pick: Pick = (c) => c.contains): Field[] =>
+export let grams = (vocab: Vocab, pick: Pick = (c) => !!c.contains): Field[] =>
   vocab.all.flatMap((comp) =>
     vocab.props(comp)
       .map((prop) => vocab.prop(comp, prop)!)
       .filter((c) => prose(c) && pick(c))
-      .map((c) => declaredIn(vocab, { comp, prop: c.prop, trigram: true }))
+      .map((c) =>
+        declaredIn(vocab, {
+          comp,
+          prop: c.prop,
+          trigram: true,
+          ...c.contains == 'property' ? { separate: true } : {},
+        })
+      )
   )
 
 // Every field a vocabulary has indexed: its words and its substrings. What a
@@ -130,10 +138,13 @@ export type Index = {
 export let indexes = (fields: Field[], v?: Vocab): Index[] => {
   let by = new Map<string, Index>()
   for (let f of fields) {
-    let { comp, prop, on, not, trigram } = f
+    let { comp, prop, on, not, trigram, separate } = f
     let layout = v ?? declared.get(f)
     let name = on ?? comp
-    let key = trigram ? gramName(name) : name
+    let stored = layout?.stored(comp, prop) ?? prop
+    let owner = layout?.stored(name) ?? name
+    let suffix = separate ? `:${stored}` : ''
+    let key = trigram ? gramName(name + suffix) : name
     let ix = by.get(key) ??
       {
         name,
@@ -149,12 +160,11 @@ export let indexes = (fields: Field[], v?: Vocab): Index[] => {
       names.set(
         ix,
         physical = {
-          owner: layout?.stored(name) ?? name,
+          owner: owner + suffix,
           columns: [],
         },
       )
     }
-    let stored = layout?.stored(comp, prop) ?? prop
     physical.columns.push(stored == prop ? field(prop) : stored)
     by.set(key, ix)
   }

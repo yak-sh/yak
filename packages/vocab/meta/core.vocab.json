@@ -160,8 +160,11 @@
       ]
     },
     "contains": {
-      "description": "On a property, true = this text property keeps a substring index (@yaks/fts), so a `~=` contains-test on it is answered from the index however rare its needle, rather than by reading every value.",
-      "type": "boolean"
+      "description": "On a text property, true includes it in the component's substring index for ~=. Property keeps a separate index for that property.",
+      "anyOf": [
+        { "type": "boolean" },
+        { "const": "property" }
+      ]
     },
     "prose": {
       "description": "On a property, true = this text property is prose a person reads, as Markdown: an eid it holds is drawn for its reader as the entity's id or short handle (@yaks/markdown `drawn`), never as a whole uuid, and an id typed in it that names an entity is stored as that entity's eid (@yaks/graph `Graph.prose`). A list of components = the text is stored so only on an entity carrying one of them: `content` says [\"topic\"], so a topic's contents hold eids, and a transcript's entries and a tool's results are kept as written, and only drawn.",

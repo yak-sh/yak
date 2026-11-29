@@ -52,12 +52,20 @@ let world = (n: number, addressed: boolean) => {
   g.apply([
     ...Array.from({ length: n }, (_, i) => ({
       entity: { eid: `doc-${i}` },
+      ...i < 4 ? { task: {} } : {},
       doc: {
+        title: [
+          'Before the wyrmling',
+          'Before the basilisk',
+          'The wyrmling and basilisk',
+          'wyr yrm rml mli lin ing',
+          'Wyrmling without a task',
+        ][i] ?? 'Unrelated title',
         body: i == 0
           ? 'a wyrmling hatched'
           : i == 1
           ? 'wyr yrm rml mli lin ing'
-          : `a dragon ${i}`,
+          : `a dragon ${i} with a basilisk`,
       },
       created: { at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() },
     })),
@@ -70,20 +78,12 @@ let world = (n: number, addressed: boolean) => {
   ])
   let fields = indexed(vocab)
   adopt(d, fields, derived)
-  return (needle: string, dated = false) => {
-    let q = compile(
-      parse(
-        `.doc.body~=${needle} ${
-          dated ? '.created.at>2025-01-01' : ''
-        } ?task ?created ?updated .order=-created.at .limit=30`,
-      ),
-      vocab,
-      {
-        derived,
-        visibility: { entity: '!task' },
-        extend: [search(fields, d)],
-      },
-    )
+  return (line: string, visibility?: string) => {
+    let q = compile(parse(line), vocab, {
+      derived,
+      visibility: visibility ? { entity: visibility } : undefined,
+      extend: [search(fields, d)],
+    })
     let stmt = db.prepare(q.sql)
     try {
       let rows = stmt.all(...q.params)
@@ -101,9 +101,18 @@ let bounded = (small: number, large: number) =>
   ok(large < small + 100, `${small} then ${large} VM instructions`)
 
 for (let addressed of [false, true]) {
-  let [small, large] = [64, 512].map((n) => world(n, addressed))
+  let [small, large] = [64, 512].map((n) => {
+    let read = world(n, addressed)
+    return (needle: string, dated = false) =>
+      read(
+        `.doc.body~=${needle} ${
+          dated ? '.created.at>2025-01-01' : ''
+        } ?task ?created ?updated .order=-created.at .limit=30`,
+        '.entity.eid!=private',
+      )
+  })
   test(`document substring reads seek their matches (${addressed ? 'stored' : 'plain'} bodies)`, () => {
-    for (let needle of ['wyrmling', 'basilisk']) {
+    for (let needle of ['wyrmling', 'wyvern']) {
       let a = small(needle), b = large(needle)
       equal(b.eids, needle == 'wyrmling' ? ['doc-0'] : [])
       bounded(a.steps, b.steps)
@@ -120,3 +129,14 @@ for (let addressed of [false, true]) {
     bounded(a.steps, b.steps)
   })
 }
+
+let [small, large] = [64, 512].map((n) => world(n, false))
+
+test('ordered task title alternatives seek only matching titles', () => {
+  let q = '(.task .doc.title~=Wyrmling)|(.task .doc.title~=Basilisk)' +
+    ' .order=-created.at .limit=4 .fields=doc.title'
+  let a = small(q), b = large(q)
+  equal(a.eids, ['doc-2', 'doc-1', 'doc-0'])
+  equal(b.eids, a.eids)
+  bounded(a.steps, b.steps)
+})

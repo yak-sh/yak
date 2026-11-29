@@ -611,8 +611,9 @@ integer affinity, while `number` uses real affinity.
 `storable` rejects it on numbers, references, enums, computed properties and
 strings formatted as `date-time`, `uri`, `query` or `json`.
 [@yaks/match](../match/README.md) searches text directly and does not consult
-this declaration. `contains: true` gives a stored text property a substring
-index instead, which answers a `~=` test on it; the same types are refused.
+this declaration. `contains: true` includes a stored text property in its
+component's substring index for `~=`. `contains: "property"` keeps a separate
+index for that property. Both accept the same types as `search: true`.
 
 On a component, `search: ['content.body']` selects another component's text. All
 names must belong to that one component and hold stored text. It cannot coexist

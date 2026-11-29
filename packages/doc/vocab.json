@@ -16,6 +16,7 @@
           "$id": "urn:uuid:08bc6a17-08d6-4894-8628-ebebfe5ac2f3",
           "type": "string",
           "search": true,
+          "contains": "property",
           "description": "the one line an entity is known by"
         },
         "body": {
