@@ -4204,6 +4204,9 @@ importers:
       '@types/ua-parser-js':
         specifier: 0.7.39
         version: 0.7.39
+      '@xmldom/xmldom':
+        specifier: 0.9.12
+        version: 0.9.12
       '@yaks/alias':
         specifier: 0.2.24
         version: link:../alias
@@ -4372,12 +4375,18 @@ importers:
       es-module-lexer:
         specifier: 2.3.2
         version: 2.3.2
+      exifreader:
+        specifier: 4.57.0
+        version: 4.57.0
       isbot:
         specifier: 5.2.4
         version: 5.2.4
       lucide:
         specifier: 1.31.0
         version: 1.31.0
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -9060,6 +9069,12 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@xmldom/xmldom@0.9.12':
+    resolution: {
+      integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==,
+    }
+    engines: { node: '>=14.6' }
+
   accepts@2.0.0:
     resolution: {
       integrity: sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==,
@@ -9641,6 +9656,12 @@ packages:
     engines: { node: '>= 16' }
     peerDependencies:
       express: '>= 4.11'
+
+  exifreader@4.57.0:
+    resolution: {
+      integrity: sha512-h7YW0yBEMe2JA4xTpGKrHoYZK4uylwTcmqAGlcJBdRT/XvJdbHZ9rVa0JiG8mOwVQ3hLRjLQuUDD5tnpJck7Ww==,
+    }
+    hasBin: true
 
   express@5.3.0:
     resolution: {
@@ -11986,6 +12007,8 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@xmldom/xmldom@0.9.12': {}
+
   accepts@2.0.0:
     dependencies:
       mime-types: 3.0.2
@@ -12375,6 +12398,10 @@ snapshots:
       ip-address: 10.7.6
     transitivePeerDependencies:
       - supports-color
+
+  exifreader@4.57.0:
+    optionalDependencies:
+      '@xmldom/xmldom': 0.9.12
 
   express@5.3.0(supports-color@10.2.2):
     dependencies:

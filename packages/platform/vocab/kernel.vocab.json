@@ -47,6 +47,107 @@
       },
       "$comment": "The two rows a page's upload makes (./uploads.ts) stay apart because they are two things, and because a component may not point at its own entity."
     },
+    "metadata": {
+      "$id": "urn:uuid:9eac639a-825d-4e81-b582-873983400883",
+      "component": true,
+      "type": "object",
+      "description": "Embedded file metadata on the original upload’s SHA-256 entity. An empty component means the scan found no supported fields.",
+      "properties": {
+        "taken_at": {
+          "$id": "urn:uuid:85a46248-936c-4e95-8bc8-3d8b714012df",
+          "type": "string",
+          "description": "Capture date or timestamp in ISO 8601. A camera timestamp without an offset is local to the camera.",
+          "stamped": true
+        },
+        "camera_make": {
+          "$id": "urn:uuid:ebcf80dc-71ba-4910-aa65-a91f1413698b",
+          "type": "string",
+          "description": "Camera manufacturer.",
+          "stamped": true
+        },
+        "camera_model": {
+          "$id": "urn:uuid:6f1bfeb0-ded5-49ee-b49f-1aa98838304a",
+          "type": "string",
+          "description": "Camera model.",
+          "stamped": true
+        },
+        "orientation": {
+          "$id": "urn:uuid:d4cf3eb0-c781-4115-8947-c6aabd1ed7ec",
+          "type": "integer",
+          "description": "EXIF orientation, from 1 to 8.",
+          "stamped": true
+        },
+        "latitude": {
+          "$id": "urn:uuid:feb17b7a-d7af-4b74-bbe1-fa7eb625a913",
+          "type": "number",
+          "description": "GPS latitude in signed decimal degrees.",
+          "stamped": true
+        },
+        "longitude": {
+          "$id": "urn:uuid:6736034c-2bf5-423c-8c70-cac7ca0c4ca2",
+          "type": "number",
+          "description": "GPS longitude in signed decimal degrees.",
+          "stamped": true
+        },
+        "altitude": {
+          "$id": "urn:uuid:f25370c5-41e2-48b9-918a-0f170b6632d5",
+          "type": "number",
+          "description": "GPS altitude in metres.",
+          "stamped": true
+        },
+        "caption": {
+          "$id": "urn:uuid:ebb682ed-530b-43b6-aa5a-2be4767de351",
+          "type": "string",
+          "description": "Caption embedded in XMP, IPTC or EXIF.",
+          "stamped": true
+        },
+        "keywords": {
+          "$id": "urn:uuid:f47bc2c2-ec8b-40e9-a0ca-43303e777993",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Keywords embedded in IPTC or XMP.",
+          "stamped": true
+        },
+        "people": {
+          "$id": "urn:uuid:b535ad6a-727d-432b-af20-f70bdcba14af",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "People listed in XMP person or region tags.",
+          "stamped": true
+        },
+        "author": {
+          "$id": "urn:uuid:7b7561f6-6351-4eb9-b7d6-cdd7b08b12b6",
+          "type": "string",
+          "description": "PDF document info author.",
+          "stamped": true
+        },
+        "created_at": {
+          "$id": "urn:uuid:c5d13150-841f-491c-b80c-acb658df6c18",
+          "type": "string",
+          "description": "PDF document info creation timestamp.",
+          "stamped": true
+        },
+        "modified_at": {
+          "$id": "urn:uuid:8788d61c-b256-49d1-b30c-d572bee2c912",
+          "type": "string",
+          "description": "PDF document info modification timestamp.",
+          "stamped": true
+        }
+      }
+    },
+    "metadata_extract": {
+      "effect": true,
+      "created": [
+        "blob"
+      ],
+      "target": ".blob !metadata",
+      "description": "Read embedded metadata from the original upload once per content address.",
+      "fifo": true
+    },
     "attachment": {
       "$id": "urn:uuid:bfb45c00-9e84-4fa5-9e47-ae95ef5f9408",
       "component": true,

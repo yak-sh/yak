@@ -6,7 +6,7 @@
 // one row, a picture arrives measured, a file over the ceiling is refused in
 // words a guest can act on, and a stranger on a `public` app is sent to sign
 // in.
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { assert, assertEquals, assertMatch } from '@std/assert'
 import { browser, connector, kernel, seed, unique } from './probe.ts'
 import { START } from '@yaks/blob'
@@ -158,6 +158,73 @@ type Row = {
   attachment?: { mime: string; name: string; blob: string }
   image?: { w: number; h: number }
 }
+
+// A 3×2 JPEG with synthetic EXIF camera, date, orientation and GPS tags.
+let taggedJpeg = Uint8Array.fromBase64(
+  '/9j/4QEKRXhpZgAASUkqAAgAAAAFAA8BAgANAAAAngAAABABAgAMAAAAqwAAABIBAwABAAAABgAA' +
+    'AGmHBAABAAAASgAAACWIBAABAAAAaAAAAAAAAAACAAOQAgAUAAAAtwAAABGQAgAHAAAAywAAAAAA' +
+    'AAAEAAEAAgACAAAATgAAAAIABQADAAAA0gAAAAMAAgACAAAAVwAAAAQABQADAAAA6gAAAAAAAABQ' +
+    'cm9iZSBDYW1lcmEAUHJvYmUgTW9kZWwAMjAyNTowMzowMSAwOToxNTowMAAtMDU6MDAAKgAAAAEA' +
+    'AAAeAAAAAQAAAAAAAAABAAAAUwAAAAEAAAAPAAAAAQAAAAAAAAABAAAA/+AAEEpGSUYAAQEAAAEA' +
+    'AQAA/9sAQwADAgICAgIDAgICAwMDAwQGBAQEBAQIBgYFBgkICgoJCAkJCgwPDAoLDgsJCQ0RDQ4P' +
+    'EBAREAoMEhMSEBMPEBAQ/9sAQwEDAwMEAwQIBAQIEAsJCxAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ' +
+    'EBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ/8AAEQgAAgADAwERAAIRAQMRAf/EABQAAQAAAAAA' +
+    'AAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgn/' +
+    'xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA91Uwd/9k=',
+)
+
+test('a private upload retains EXIF and shares one metadata row across copies', async () => {
+  let k = await kernel()
+  let slug = unique('metadata')
+  let them = await seed(k, [{ slug, apps: ['photos'] }])
+  let host = `${slug}.yaks.app`
+  let agent = connector(k, them.cookie)
+  await agent.tool('app_set', { space: slug, app: 'photos', access: 'private' })
+  let page = mod.store(`https://${host}/photos/api/`, {
+    fetch: (url, init) => {
+      let headers = new Headers(init?.headers)
+      headers.set('cookie', them.cookie)
+      return k.at(host, url.pathname + url.search, {
+        ...init,
+        headers: Object.fromEntries(headers),
+      })
+    },
+  })
+  let upload = (name: string) =>
+    page.upload(new File([taggedJpeg], name, { type: 'image/jpeg' }))
+  let [file, copy] = [await upload('first.jpg'), await upload('second.jpg')]
+  assertEquals(file.eid, copy.eid)
+
+  let info = await until(async () => {
+    await k.settled()
+    return await page.metadata(file.eid) ?? undefined
+  }, { label: 'the upload metadata scan' })
+  assertEquals(info, {
+    taken_at: '2025-03-01T09:15:00-05:00',
+    camera_make: 'Probe Camera',
+    camera_model: 'Probe Model',
+    orientation: 6,
+    latitude: 42.5,
+    longitude: -83.25,
+  })
+  assertEquals((await page.query('.blob .metadata')).length, 1)
+  let [fromAgent] = JSON.parse(
+    await agent.tool('graph_query', {
+      app: `${slug}/photos`,
+      q: `.entity.eid=${file.eid} .blob .metadata`,
+    }),
+  )
+  assertEquals(fromAgent.metadata, info)
+  let download = await k.at(host, file.url, {
+    headers: { cookie: them.cookie },
+  })
+  assertEquals(new Uint8Array(await download.arrayBuffer()), taggedJpeg)
+  assertEquals((await k.at(host, file.url)).status, 401)
+  let query = new URLSearchParams({ q: `.entity.eid=${file.eid} .metadata` })
+  let guest = await k.at(host, '/photos/api/query?' + query)
+  assertEquals(guest.status, 401)
+  page.close()
+})
 
 // Stand up empty apps and load the served client before timing the door.
 // No bytes or attachment rows exist until the page uploads them in the case.

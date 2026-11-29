@@ -257,6 +257,7 @@
   "license": "Apache-2.0",
   "description": "What a hosting platform keeps about the apps it serves — spaces, apps, deploys, hostnames, plans and meters.",
   "dependencies": {
+    "@xmldom/xmldom": "0.9.12",
     "@types/ua-parser-js": "0.7.39",
     "@yaks/alias": "0.2.24",
     "@yaks/api": "0.2.29",
@@ -312,8 +313,10 @@
     "@yaks/workerd": "0.2.24",
     "@yaks/yaml": "0.2.24",
     "es-module-lexer": "2.3.2",
+    "exifreader": "4.57.0",
     "isbot": "5.2.4",
     "lucide": "1.31.0",
+    "pdf-lib": "1.17.1",
     "preact": "10.29.7",
     "preact-render-to-string": "6.7.0",
     "ua-parser-js": "1.0.41",

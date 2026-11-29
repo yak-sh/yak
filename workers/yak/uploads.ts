@@ -49,6 +49,9 @@ export let blobKey = (space: Space, app: App, sha: string) =>
 export let acceptsOf = async (env: Env, space: Space, app: App) =>
   (await declarationOf(env, space, app)).vocab.blob as Accepts | undefined
 
+export let uploadBlobs = (bucket: Env['BLOBS'], space: Space, app: App) =>
+  prefixed(r2Objects(bucket), blobPrefix(space, app))
+
 /** Where the app's uploads are kept: its prefix in the bucket, counted as
  * every trip to it is (lib/objects.ts), in its own scope and words, held to
  * the room its space has. The bucket takes whatever Cloudflare lets through,
@@ -56,7 +59,7 @@ export let acceptsOf = async (env: Env, space: Space, app: App) =>
 export let keptAt = (env: Env, space: Space, app: App): Upload => {
   let prefix = blobPrefix(space, app)
   return {
-    store: prefixed(r2Objects(env.BLOBS), prefix),
+    store: uploadBlobs(env.BLOBS, space, app),
     scope: app.eid,
     limit: Infinity,
     // Bytes the app already holds count nothing (usage.ts `fullFiles`).

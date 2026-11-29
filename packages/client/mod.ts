@@ -97,3 +97,5 @@ export { WriteRefused, WriteUnknown } from '@yaks/sync'
 
 export { recover, removed, type Trashed } from './vault-trash.ts'
 export { shared } from './shared.ts'
+
+export { type FileMetadata, metadata } from './file-metadata.ts'

@@ -287,3 +287,5 @@ export let remote = (opts: RemoteOpts): Remote => {
     },
   }
 }
+
+export { type FileMetadata, metadata } from './file-metadata.ts'

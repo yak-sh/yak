@@ -13,6 +13,7 @@ publicHoistPattern:
   - '@yaks/*'
 allowBuilds:
   esbuild: true
+  exifreader: false
   sharp: true
   onnxruntime-node: false
   workerd: true
@@ -24,3 +25,5 @@ allowBuilds:
 # `focusout` too, bubbling, as a browser does for React's onFocus and onBlur.
 patchedDependencies:
   linkedom@0.18.15: patches/linkedom@0.18.15.patch
+minimumReleaseAgeExclude:
+  - exifreader@4.57.0

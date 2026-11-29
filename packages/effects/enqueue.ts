@@ -1,5 +1,5 @@
 // Explicitly owed work uses the same durable rows as declared graph triggers.
-import type { Access, Bundle, Eid } from '@yaks/graph'
+import { type Access, type Bundle, type Eid, mint } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { effectsIn } from '@yaks/vocab'
 
@@ -13,16 +13,23 @@ export let enqueue = (
   if (!effectsIn(g.vocab.docs).some((effect) => effect.name == handler)) {
     throw new Refused('No declared effect: ' + handler)
   }
-  return g.apply([{
-    entity: { eid: crypto.randomUUID() },
-    effect: {
-      handler,
-      target,
-      kind: 'matched',
-      state: 'pending',
-      attempts: 0,
-      generation: 0,
-      at: new Date().toISOString(),
-    },
-  }], { trusted: true })
+  return g.apply([effectInvocation(handler, target)], { trusted: true })
 }
+
+/** The durable invocation patch, for a trusted writer already in a batch. */
+export let effectInvocation = (
+  handler: string,
+  target: Eid,
+  at = new Date().toISOString(),
+): Bundle => ({
+  entity: { eid: mint() },
+  effect: {
+    handler,
+    target,
+    kind: 'matched',
+    state: 'pending',
+    attempts: 0,
+    generation: 0,
+    at,
+  },
+})

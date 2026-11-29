@@ -64,6 +64,7 @@ import { commitRule } from './git-move.ts'
 import { platformRule } from './platform-move.ts'
 import { workerRule } from './worker-move.ts'
 import { blobsRule } from './blobs-move.ts'
+import { metadataBackfill } from '@yaks/platform/app-effects'
 import { importedRule } from './imported-move.ts'
 import { integrationOwnerRule } from './integration-move.ts'
 import { holdEmptyRule } from './hold-move.ts'
@@ -213,6 +214,7 @@ export let RULES: Rule[] = [
   platformRule,
   workerRule,
   blobsRule,
+  metadataBackfill,
   importedRule,
   integrationOwnerRule,
   holdEmptyRule,

@@ -1,7 +1,7 @@
 // What a host lends an app store's own graph facets: the work a committed
 // write owes where the store runs. yaks.app's Store lends its own (workers/yak
 // graph.ts `Stored`); another host lends what it has.
-import type { Loaded } from '@yaks/blob'
+import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
@@ -35,6 +35,8 @@ export type Lent = {
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */
   graph?: Graph
+  /** The bytes behind this app’s upload door, if separate from host artifacts. */
+  uploadBlobs?: () => Blobs | Promise<Blobs>
 }
 
 /** The options each of these facets is bound with. */

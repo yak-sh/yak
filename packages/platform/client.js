@@ -1,6 +1,6 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { uploading } from '@yaks/blob/browser'
-import { remote } from '@yaks/client/remote'
+import { metadata as readMetadata, remote } from '@yaks/client/remote'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { paced } from '@yaks/vocab'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
@@ -513,6 +513,7 @@ export let store = (base, {
     readOnce: query,
     close,
     me,
+    metadata: (blob) => readMetadata(query, blob),
     operatorSend,
     pay,
     words,
@@ -541,6 +542,7 @@ export let {
   drafts,
   friends,
   me,
+  metadata,
   operatorSend,
   outbox,
   pay,

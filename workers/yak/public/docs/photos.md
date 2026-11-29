@@ -100,6 +100,11 @@ steps from your own workflow, upload a blob and write
 `importPhoto(eid, authorized)` from the recipe package. The recipe assigns one
 case per blob address.
 
+The name suggestion workflow can use a source photo's embedded caption, capture
+date and tagged people as clues. A tag listing people in a group photo gives no
+positions. Portrait JPEGs omit source metadata, including GPS. Read the original
+with [upload metadata](files.md#embedded-file-metadata).
+
 `face_group{sample, touched}` is an unnamed person. Each confirmed face points
 at it through `identified{person, by, at}`. A merge records
 `face_merged{person}` and moves the confirmed faces together. Assistants and

@@ -9,10 +9,14 @@ import { current, supply } from '@yaks/builders'
 import { keys } from '@yaks/key'
 import { edges } from '@yaks/edge'
 import { toolEid, toolRow } from '@yaks/tools'
-import { test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { workshop } from '../builders/testing.ts'
 import { modelTool } from '@yaks/builders/model'
-import { effects } from './app-effects.ts'
+import { effects, metadataBackfill } from './app-effects.ts'
+import { kernelDoc } from './app-vocab.ts'
+import { effects as pool } from '@yaks/effects'
+import { effectDoc } from '@yaks/effects/vocab'
+import { addressOf, memoryBlobs } from '@yaks/blob'
 import { bare } from './lent.ts'
 
 // The host's own graph, as a host that lends the store none writes through.
@@ -91,4 +95,34 @@ test('builders install preserves legacy provenance in a store declaring builders
   let after = await g.get([build, 'builder', output])
   await install(g)
   assertEquals(await g.get([build, 'builder', output]), after)
+})
+
+// A row written before the scan existed. Replaying backfill after the scan
+// should see the completed empty component and skip it.
+test('backfill scans existing upload bytes through the durable effect pool', async () => {
+  let vocab = loadVocab([metaDoc, kernelDoc, effectDoc])
+  let storage = ram(vocab)
+  let before = graph({ storage, vocab })
+  let data = new TextEncoder().encode('A file with no embedded tags')
+  let eid = await addressOf(data)
+  await before.apply([{ entity: { eid }, blob: { bytes: data.length } }])
+  let blobs = memoryBlobs()
+  await blobs.put(eid, data)
+  let fx = pool(vocab, {
+    singleOwner: true,
+    defer: true,
+    write: (rows) => g.apply(rows, { trusted: true }),
+  })
+  let g = graph({ storage, vocab, plugins: [fx] })
+  let { metadata_extract } = effects({ graph: g, artifacts: blobs } as Host, {
+    store: bare('archive', {}),
+  })
+  fx.handle({ metadata_extract })
+  let missing = await g.read(metadataBackfill.find)
+  equal(missing.map((row) => row.entity.eid), [eid])
+  await g.apply(missing.flatMap(metadataBackfill.move), { trusted: true })
+  await fx.work(g)
+  equal((await g.get([eid], ['metadata']))[0].metadata, {})
+  equal(await g.read(metadataBackfill.find), [])
+  await fx.stop()
 })

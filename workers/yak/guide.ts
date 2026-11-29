@@ -623,7 +623,7 @@ let COVERS: Record<string, string[]> = {
   forms: ['form', 'question', 'registration'],
   entities: ['edge'],
   errors: ['exception', 'failed', 'archived'],
-  files: ['artifact', 'image', 'attachment'],
+  files: ['artifact', 'image', 'attachment', 'metadata'],
   photos: [
     'face',
     'portrait',

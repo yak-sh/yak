@@ -2,6 +2,8 @@
 // @yaks/platform/app-effects runs on any host (a store's builders kept with
 // their provenance): a document's text, a hearing, an upload no longer
 // served, a death told to the space, a refund and a notice.
+import { directoryOf } from '../directory.ts'
+import { uploadBlobs } from '../uploads.ts'
 import { extraction } from '../documents.ts'
 import { effects as everywhere } from '@yaks/platform/app-effects'
 import type { Host } from '@yaks/host'
@@ -17,7 +19,20 @@ import { noticeEnabled } from '@yaks/platform/notices-vocab'
 export let effects = (host: Host, options: Options): Handlers => {
   let at = options.store
   return {
-    ...everywhere(host, options),
+    ...everywhere(host, {
+      store: {
+        ...at,
+        uploadBlobs: async () => {
+          let { env, app } = at
+          let { STORE, BLOBS } = env
+          let found = STORE && app && await directoryOf(STORE).appAt(app)
+          if (!found || !BLOBS) {
+            throw new Error('Upload metadata has no bound app storage')
+          }
+          return uploadBlobs(BLOBS, found.space, found.app)
+        },
+      },
+    }),
     refund_sale: refundSale(at),
     ...(noticeEnabled(at.graph.vocab) ? { notice_post: noticePost(at) } : {}),
     // An app decision in its person's Updates (app-decisions.ts).
