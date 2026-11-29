@@ -393,3 +393,37 @@ test('sandbox cleanup and initial sleep also retry evictions', async () => {
   assertEquals(sleep, 2)
   assertEquals(destroy, 2)
 })
+
+// A Builder POST that wrote a letter and then rethrew what an overloaded
+// directory said ran: words alone, or the flag on the object's own error
+// (`remote`), say nothing of whether it ran, so it is sent once. Only the
+// runtime's own refusal, on an error the object did not throw, is sent again.
+test('a POST the object ran and failed with an inner overload is sent once', async () => {
+  let words = 'Durable Object is overloaded. Requests queued for too long.'
+  let post = () =>
+    new Request('http://builder/operator/inbound', {
+      method: 'POST',
+      body: 'letter',
+    })
+  for (
+    let inner of [
+      new Error(words),
+      Object.assign(new Error(words), { overloaded: true, remote: true }),
+      Object.assign(new Error('Network connection lost.'), { remote: true }),
+    ]
+  ) {
+    let ns = namespace([inner, Response.json({ again: true })])
+    await assertRejects(() => fetchOf(ns, space.eid, pause)(post), Error)
+    assertEquals(ns.sent.length, 1)
+  }
+  for (
+    let dropped of [
+      Object.assign(new Error(words), { overloaded: true }),
+      Object.assign(new Error('reset'), { retryable: true }),
+    ]
+  ) {
+    let ns = namespace([dropped, Response.json({ kept: true })])
+    let answer = await fetchOf(ns, space.eid, pause)(post)
+    assertEquals([await answer.json(), ns.sent.length], [{ kept: true }, 2])
+  }
+})

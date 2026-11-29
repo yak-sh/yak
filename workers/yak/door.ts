@@ -23,7 +23,7 @@ import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
 import { objectOf, placed } from '@yaks/platform/store-wake'
-import { retried, unserved } from '@yaks/durable-object/resets'
+import { retried, unserved, untouched } from '@yaks/durable-object/resets'
 import {
   type Call,
   type Door,
@@ -283,8 +283,10 @@ export let doorOf = (
  * reports (`metered`). Finite read answers are received inside the retry; a
  * POST that reads or is idempotent opts in with `replayable: true`. Other
  * POST bodies stay with their caller, since receiving their headers already
- * says their work may have applied. One that says `replayable: false` is
- * never sent twice. */
+ * says their work may have applied. Such a POST carries no idempotency key, so
+ * it is sent again only when the runtime says the object never ran it
+ * (`untouched`), not on words an object can rethrow from a call of its own.
+ * One that says `replayable: false` is never sent twice. */
 export let fetchOf = (
   ns: Namespace,
   name: string,
@@ -292,18 +294,19 @@ export let fetchOf = (
   as?: string,
 ) =>
 (make: () => Request, options: Call = {}): Promise<Response> => {
+  // A read, or a POST its caller says reads or is idempotent.
+  let safe = false
   let send = () =>
     retried(
       async () => {
         let req = stamped(make())
-        let answer = await stubOf(ns, objectOf(name)).fetch(req)
         let read = req.method == 'GET' || req.method == 'HEAD'
-        return (options.replayable ?? read)
-          ? received(await thrown(answer))
-          : answer
+        safe = options.replayable ?? read
+        let answer = await stubOf(ns, objectOf(name)).fetch(req)
+        return safe ? received(await thrown(answer)) : answer
       },
       options.replayable !== false,
-      unserved,
+      (e) => safe ? unserved(e) : untouched(e),
       wait,
     )
   return as ? metered(as, send) : send()

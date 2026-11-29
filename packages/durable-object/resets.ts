@@ -194,10 +194,11 @@ export let overloaded = (e: unknown): e is Error =>
     ))
 
 /**
- * The object never ran the call: the runtime reset it under the call
- * (`evicted`), or dropped the call from its queue (`overloaded`). Either is
- * safe to send again, a write included, and `retried` paces an overloaded
- * object's resends apart (`backoff.crowded`).
+ * The runtime reset the object under the call (`evicted`), or dropped the call
+ * from its queue (`overloaded`), in its flags or its words. A read, or a call
+ * carrying one idempotency key the object spends (door.ts `resending`), is
+ * sent again on it; a write with no key only on `untouched`. `retried` paces
+ * an overloaded object's resends apart (`backoff.crowded`).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -207,6 +208,33 @@ export let overloaded = (e: unknown): e is Error =>
  * ```
  */
 export let unserved = (e: unknown): boolean => evicted(e) || overloaded(e)
+
+let flag = (e: Error, name: string) =>
+  name in e && (e as unknown as Record<string, unknown>)[name] === true
+
+/**
+ * The runtime itself says the object never ran the call: its own `overloaded`
+ * or `retryable` flag, on an error the object's code did not throw. The words
+ * show nothing, and neither does a flag on an error marked `remote`: an
+ * object that met an overloaded or reset object it called, and rethrew what
+ * it met, ran the call up to there, and may have written. The runtime gives
+ * an object's own uncaught error to its caller with the message intact and
+ * `remote` set. So this, never `unserved`, is what sends a write with no
+ * idempotency key again.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let words = 'Durable Object is overloaded. Requests queued for too long.'
+ * assertEquals(untouched(Object.assign(new Error(words), { overloaded: true })), true)
+ * assertEquals(untouched(Object.assign(new Error('reset'), { retryable: true })), true)
+ * assertEquals(untouched(new Error(words)), false)
+ * assertEquals(untouched(Object.assign(new Error(words), { overloaded: true, remote: true })), false)
+ * assertEquals(untouched(new Error('Network connection lost.')), false)
+ * ```
+ */
+export let untouched = (e: unknown): boolean =>
+  e instanceof Error && !flag(e, 'remote') &&
+  (flag(e, 'overloaded') || flag(e, 'retryable'))
 
 /**
  * The runtime killed the object for its limits. Its own code never sees the
