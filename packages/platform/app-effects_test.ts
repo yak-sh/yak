@@ -105,7 +105,11 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
   let before = graph({ storage, vocab })
   let data = new TextEncoder().encode('A file with no embedded tags')
   let eid = await addressOf(data)
-  await before.apply([{ entity: { eid }, blob: { bytes: data.length } }])
+  let gone = await addressOf(new TextEncoder().encode('A missing file'))
+  await before.apply([
+    { entity: { eid }, blob: { bytes: data.length } },
+    { entity: { eid: gone }, blob: { bytes: 14 } },
+  ])
   let blobs = memoryBlobs()
   await blobs.put(eid, data)
   let fx = pool(vocab, {
@@ -119,10 +123,13 @@ test('backfill scans existing upload bytes through the durable effect pool', asy
   })
   fx.handle({ metadata_extract })
   let missing = await g.read(metadataBackfill.find)
-  equal(missing.map((row) => row.entity.eid), [eid])
+  equal(missing.map((row) => row.entity.eid).sort(), [eid, gone].sort())
   await g.apply(missing.flatMap(metadataBackfill.move), { trusted: true })
   await fx.work(g)
-  equal((await g.get([eid], ['metadata']))[0].metadata, {})
+  equal((await g.get([eid, gone], ['metadata'])).map((row) => row.metadata), [
+    {},
+    {},
+  ])
   equal(await g.read(metadataBackfill.find), [])
   await fx.stop()
 })

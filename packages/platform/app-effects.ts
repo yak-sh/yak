@@ -40,7 +40,7 @@ export let effects = (host: Host, { store }: Options): Handlers => ({
 
 // Existing content goes through the same durable scan as newly added blobs.
 export let metadataBackfill = {
-  mark: 'yak/store/upload-metadata/1',
+  mark: 'yak/store/upload-metadata/2',
   stores: 'apps',
   live: 'apps',
   core: ['metadata'] as string[],

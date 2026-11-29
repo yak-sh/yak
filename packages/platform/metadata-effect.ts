@@ -1,9 +1,27 @@
 // The post-commit scan belongs to the content address, shared by every attachment.
-import type { Blobs } from '@yaks/blob'
+import type { Blobs, Opened } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+
+let scan = async (source: Opened | Uint8Array) => {
+  let bytes = source instanceof Uint8Array ? source.byteLength : source.size
+  if (!bytes) return {}
+  let { fileMetadata } = await import('./file-metadata.ts')
+  let fields = await fileMetadata(
+    bytes,
+    async (to) =>
+      source instanceof Uint8Array ? source.subarray(0, to) : new Uint8Array(
+        await new Response(
+          await source.read({ from: 0, to }),
+        ).arrayBuffer(),
+      ),
+  )
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  )
+}
 
 export let extractMetadata = (
   store: () => Blobs | Promise<Blobs>,
@@ -15,25 +33,10 @@ async (event, tx, write) => {
   let size = (row?.blob as Comp | undefined)?.bytes
   if (typeof size != 'number' || row.metadata) return
   let blobs = await store()
-  let object = await blobs.open?.(eid)
-  let read = async (to: number) => {
-    if (!to) return new Uint8Array()
-    if (object) {
-      return new Uint8Array(
-        await new Response(
-          await object.read({ from: 0, to }),
-        ).arrayBuffer(),
-      )
-    }
-    let data = blobs.open ? undefined : await blobs.get(eid)
-    if (!data) throw new Error('Upload bytes are missing: ' + eid)
-    return data.subarray(0, to)
-  }
-  let { fileMetadata } = await import('./file-metadata.ts')
-  let fields = await fileMetadata(size, read)
-  let metadata = Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== undefined),
-  )
+  let source = blobs.open ? await blobs.open(eid) : await blobs.get(eid)
+  // Historical graph rows can outlive their objects. A missing object has
+  // no metadata. A storage failure still propagates to the effect pool.
+  let metadata = source ? await scan(source) : {}
   try {
     await write([{
       entity: { eid },
