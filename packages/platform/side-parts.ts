@@ -31,17 +31,18 @@ import { Menu } from '@yaks/ui/Menu'
 import { SideNav } from '@yaks/ui/SideNav'
 import { HOLD, NAMES, READY, WARM } from '@yaks/ui/navigate'
 import {
-  accountView,
   appMarkImage,
   appWarmAt,
   chatPath,
-  dashboardPath,
   managePath,
   type MarkedApp,
   type Setting,
   talkPath,
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
+import { aboutPath, switchPage } from './space-switch.ts'
+
+export { aboutPath }
 
 export type Item = {
   href: string
@@ -299,6 +300,7 @@ export let choice = (
           Menu.Item,
           {
             href: to(s),
+            'data-space-choice': s.slug,
             'aria-current': s.slug == here.slug ? 'true' : undefined,
           },
           box(
@@ -336,15 +338,17 @@ export type SideView = {
   /** The Operator's side: the space's eid, whose apps it lists, the
    * conversation open, the app beside it, whether every space's Updates is
    * the page, and where the space's apps answer. */
-  talk?: { space: string; open: string; app?: string; all: boolean; at: string }
+  talk?: {
+    space: string
+    open: string
+    app?: string
+    all: boolean
+    at: string
+    here?: string
+  }
   /** The dashboard's side: the setting open. */
   desk?: { view: Setting }
 }
-
-/** An app beside the conversation already open: every app shares the one
- * conversation, so the side keeps it lit and marks the app only Open. */
-export let aboutPath = (space: string, app: string, open = 'new') =>
-  `${chatPath(space, open)}?app=${encodeURIComponent(app)}`
 
 /** What the side draws from the person's rows: their spaces in the
  * selector, Updates across them where they have several, and the apps of the
@@ -371,13 +375,7 @@ export let sideParts = (
       picker: choice(
         here,
         spaces,
-        (s) =>
-          accountView(open)
-            ? `${managePath(open)}?space=${encodeURIComponent(s.slug)}`
-            : managePath(
-              !s.owner ? 'operator' : open == 'new' ? 'apps' : open,
-              s.slug,
-            ),
+        (s) => switchPage({ href: managePath(open, here.slug) }, s),
         { href: managePath('space'), label: 'New space' },
       ),
     }
@@ -387,7 +385,7 @@ export let sideParts = (
     picker: choice(
       here,
       all,
-      (s) => dashboardPath(s.slug),
+      (s) => switchPage({ href: talk?.here ?? chatPath(here.slug) }, s),
       null,
       (s) => s.operator ?? '',
       undefined,

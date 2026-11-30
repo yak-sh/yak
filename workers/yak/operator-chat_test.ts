@@ -733,9 +733,9 @@ test("the chat app says whose Operator it is, and opens another space's", () => 
         a.getAttribute('href')
       ),
       [
-        ...(at == mill ? [dashboardPath('mill')] : []),
-        dashboardPath('clerk'),
-        dashboardPath('jeff'),
+        ...(at == mill ? [chatPath('mill')] : []),
+        chatPath('clerk'),
+        chatPath('jeff'),
       ],
     )
   }

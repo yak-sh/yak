@@ -604,6 +604,34 @@ test('a connection detail fetch returns the service modal at the existing page d
   assertStringIncludes(dialog.textContent!, 'OpenRouter')
 })
 
+test('an app chat switch follows the chosen space’s installed copy', async () => {
+  let target = 'copied-site'
+  await owned(k, them.person, target)
+  let source =
+    (await dir.query(`.app.space.space.slug=${slug}&.app.slug=site`))[0]
+  let copy = await agent.answer('app_new', {
+    space: target,
+    slug: 'kitchen',
+    title: 'Kitchen',
+  })
+  await dir.apply([{
+    entity: { eid: String(copy.value?.eid) },
+    installed: { of: source.entity.eid, version: 1 },
+  }])
+  for (
+    let [app, destination] of [
+      ['site', `${chatPath(target)}?app=kitchen`],
+      ['private-notes', chatPath(target)],
+    ]
+  ) {
+    let { document } = parseHTML(await (await get(`${home}?app=${app}`)).text())
+    let choice = document.querySelector(`[data-space-choice="${target}"]`)
+    let response = await get(choice!.getAttribute('href')!)
+    assertEquals(response.status, 302)
+    assertEquals(response.headers.get('location'), to(destination))
+  }
+})
+
 // The platform's own space is a seat like any other to its owner: the side's
 // selector offers it, as the admin's directory lists it, and its pages open.
 test('the yak space’s owner finds it in the selector, and its pages open', async () => {

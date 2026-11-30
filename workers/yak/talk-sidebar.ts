@@ -51,6 +51,7 @@ export let talkSide = (
       app: at.app,
       all: at.current.includes('all'),
       at: `https://${spaceHost(env, space.slug)}`,
+      here: at.here,
     },
   }
   let parts = sideParts(view, beside.spaces ?? [], beside.apps ?? [])

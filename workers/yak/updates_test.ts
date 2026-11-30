@@ -272,7 +272,7 @@ test('All updates sits above the space picker and opens with that space still se
   assertEquals(
     acrossPage.querySelector('.Sidebar_Whose .Menu_Item[aria-current="true"]')
       ?.getAttribute('href'),
-    dashboardPath(club.slug),
+    `${talkPath('updates')}?in=${club.slug}`,
   )
 })
 

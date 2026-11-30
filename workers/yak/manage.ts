@@ -100,6 +100,7 @@ import { SIDE_SPACES, sideApps as sideAppsLine } from '@yaks/platform/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
 import { spaceHeld } from './space-pages.ts'
+import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
 
 // The identity part, asked for at request time rather than imported at the
 // top: it carries the OAuth provider, whose `cloudflare:` modules exist only
@@ -384,6 +385,25 @@ export let manage = async (
     ? at.open
     : undefined
   let chosen = view == 'operator' ? url.searchParams.get('app') : null
+  let from = url.searchParams.get(SWITCH_FROM)
+  if (
+    reading && chat == 'new' && writes(who.role) && !space.trashed &&
+    from && from != space.slug && SLUG.test(from) && chosen && SLUG.test(chosen)
+  ) {
+    let [old, apps] = await Promise.all([
+      dir.page(from, chosen, person),
+      appsFor(dir, space, who),
+    ])
+    let app = old.space && !old.space.trashed && old.role && writes(old.role) &&
+        old.app
+      ? shelf([old.app], old.space, { role: old.role, person }).mine[0]
+      : undefined
+    let to = switchPage(
+      { href: aboutPath(from, chosen), app },
+      { slug: space.slug, apps },
+    )
+    return redirect(hostUrl(env, to))
+  }
   let canWarm = reading && !conversationRead && !at.door && writes(who.role) &&
     !administrative &&
     !space.trashed

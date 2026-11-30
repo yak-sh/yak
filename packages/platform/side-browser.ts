@@ -18,10 +18,11 @@ import { createElement as h, type ReactNode } from 'react'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
-import { morph, PAGE } from '@yaks/ui/navigate'
+import { morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
 import { section, sideParts, type SideView } from './side-parts.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
+import { switchPage } from './space-switch.ts'
 
 // A selector the person holds open stays open.
 let OPEN = { keeps: (_: Element, name: string) => name == 'open' }
@@ -131,10 +132,34 @@ export let bindSide = (
     }
     draw()
   }
+  // The navigator can show a different chat, app or list in the same frame.
+  // Its switch links follow even before the spaces watch answers.
+  let shown = (event: Event) => {
+    let root = doc.querySelector<HTMLElement>(SIDE)
+    let view = viewOf(root)
+    if (!root || !view?.talk) return
+    let { pathname, search } = new URL(
+      (event as CustomEvent<Swapped>).detail.url,
+    )
+    let href = view.talk.here = pathname + search
+    root.dataset.sideView = JSON.stringify(view)
+    for (
+      let link of root.querySelectorAll<HTMLAnchorElement>(
+        '[data-space-choice]',
+      )
+    ) {
+      link.setAttribute(
+        'href',
+        switchPage({ href }, { slug: link.dataset.spaceChoice! }),
+      )
+    }
+  }
   page()
   doc.addEventListener(PAGE, page)
+  doc.addEventListener(SHOWN, shown)
   return () => {
     doc.removeEventListener(PAGE, page)
+    doc.removeEventListener(SHOWN, shown)
     close()
   }
 }

@@ -3,6 +3,7 @@ import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
 import { client } from '@yaks/client'
+import { SHOWN } from '@yaks/ui/navigate'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { pair } from '../sync/testing.ts'
@@ -137,6 +138,40 @@ test('a selector held open stays open as its badges change', () => {
   equal(root.querySelector('details'), menu)
   equal(menu.hasAttribute('open'), true)
   equal(said(root).badges, { all: '1', ada: '1' })
+})
+
+test('space links follow an app or Updates shown in place before the watches answer', () => {
+  let root = drawn(talk, [ada, club])
+  let doc = root.ownerDocument
+  let stop = bindSide(doc, () => ({
+    watch: (query) => ({
+      query,
+      value: [],
+      ready: false,
+      subscribe: () => () => {},
+      close: () => {},
+    }),
+  }))
+  let link = root.querySelector('[data-space-choice="club"]')!
+  try {
+    for (
+      let [from, to] of [
+        ['/ada/operator', '/club/operator'],
+        ['/ada/operator?app=notes', '/club/operator?app=notes&switch-from=ada'],
+        ['/ada/updates', '/club/updates'],
+        ['/ada', '/club'],
+      ]
+    ) {
+      doc.dispatchEvent(
+        new doc.defaultView!.CustomEvent(SHOWN, {
+          detail: { url: `https://yaks.app${from}` },
+        }),
+      )
+      equal(link.getAttribute('href'), to)
+    }
+  } finally {
+    stop()
+  }
 })
 
 test('the sidebar keeps its badge DOM until the count watch answers again', async () => {
