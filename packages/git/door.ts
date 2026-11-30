@@ -62,6 +62,7 @@ export type Host = {
   ) => Promise<Found | null>
   /** what git prints above its password prompt */
   realm: string
+  failed?: (reason: unknown) => void
 }
 
 // What a clone hears when it is not getting one. Plain text, because the
@@ -121,5 +122,5 @@ export let door =
     }
     return at == 'info/refs'
       ? advertise(req)
-      : uploadPack(req, found.refs, found.objects)
+      : uploadPack(req, found.refs, found.objects, host.failed)
   }

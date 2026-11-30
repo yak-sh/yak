@@ -53,6 +53,7 @@ import { pinned } from './release.ts'
 import { unitFailureCommand } from './unit_failure.ts'
 import { startCommand } from './start.ts'
 import { feedbackCommand } from './feedback.ts'
+import { gitCredentialCommand } from './git-credential.ts'
 
 /** The platform this command talks to when it opens no graph of its own. */
 export let HOST = 'yaks.app'
@@ -320,6 +321,7 @@ export let own: Command[] = [
   },
   startCommand,
   feedbackCommand,
+  gitCredentialCommand,
   {
     name: 'mcp',
     description:

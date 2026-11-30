@@ -450,9 +450,17 @@ they can now do or see. Before changing an existing app, read its recent release
 notes in `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the
 version history, and the app's Git history uses each note as its commit message.
 The release requires a nonblank message and records it in the space’s Git
-commit. A space editor can clone all app source with
-`git clone https://<space>.yaks.app/.git`. Each app is under `apps/<slug>/`.
-Clone one app with `git clone https://<space>.yaks.app/<slug>.git`.
+commit. Sign in with `yak auth yaks.app` if you have not already. An owner can
+clone a private space with the same yak sign-in.
+
+```sh
+git -c credential.useHttpPath=true -c credential.helper= \
+  -c 'credential.helper=!yak git credential' clone https://jeff.yaks.app/.git
+```
+
+Replace `jeff` with your space slug. Each app is under `apps/<slug>/`. For one
+app's history, use the same command with `https://<space>.yaks.app/<slug>.git`.
+The helper hands Git a short-lived grant for the space.
 
     app_deploy(app: 'church', base: 19, message: `Adds a Christmas services
     page and links it from the home page's menu.
@@ -460,6 +468,9 @@ Clone one app with `git clone https://<space>.yaks.app/<slug>.git`.
     The church asked for one page listing the Christmas Eve and Christmas Day
     services; it reads the service rows, so new ones show up without a deploy.
     The menu now has five entries, so it wraps to two lines on a phone.`)
+
+Use `app_deploy` or `yak admin push` for a single app release. A commit that
+touches several apps will go through native Git push to the space repository.
 
 An already-open page keeps its release's file URLs, but its data is live: a
 newer release may change the contract that page uses. The platform checks for a

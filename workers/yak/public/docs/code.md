@@ -1620,8 +1620,8 @@ a folder of files is built in the sandbox
        sandbox_ship(app, paths: ['site/src'], into: 'src')
        sandbox_ship(app, paths: ['site/package.json', 'site/package-lock.json'])
 
-   You can also get the app back from its last release:
-   `git clone https://x:$YAKS_TOKEN@<space>.yaks.app/<app>.git`.
+   You can also clone the app from its last release using your yak sign-in. See
+   [Files and Uploads](https://yaks.app/docs/files.md#releases-and-reload-notices-for-open-pages).
 3. Name the folder the app serves in `wrangler.jsonc`:
    `{"assets": {"directory": "dist"}}`, so `dist/index.html` is the app's front
    page and the source is not served

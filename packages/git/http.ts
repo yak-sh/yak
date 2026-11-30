@@ -189,20 +189,49 @@ let lsRefs = async (args: string[], refs: Refs): Promise<Response> => {
 // response. The packfile arrives in whatever chunks ./pack.ts wrote it in, so
 // it is re-cut here to the largest a packet can hold — one side-band packet
 // per zlib chunk would spend five bytes on each one.
-async function* packfile(pack: ReadableStream<Uint8Array>) {
+async function* packfile(
+  prepare: () => Promise<ReadableStream<Uint8Array>>,
+  progress: boolean,
+  failed?: (reason: unknown) => void,
+) {
   yield pkt('packfile\n')
-  let reader = pack.getReader()
-  let rest = new Uint8Array(0)
-  while (true) {
-    let got = await reader.read()
-    if (got.done) break
-    rest = concat([rest, got.value])
-    while (rest.length >= BAND) {
-      yield band(1, rest.subarray(0, BAND))
-      rest = rest.slice(BAND)
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  try {
+    let packing = prepare()
+    // Keep the HTTP connection active while a large history is enumerated.
+    // Wait on the same pack computation after each progress packet.
+    if (progress) {
+      for (;;) {
+        let cancel = () => {}
+        let ready = await Promise.race([
+          packing,
+          new Promise<undefined>((resolve) => {
+            let timer = setTimeout(resolve, 5_000)
+            cancel = () => clearTimeout(timer)
+          }),
+        ]).finally(cancel)
+        if (ready) break
+        yield band(2, new TextEncoder().encode('Enumerating objects…\r'))
+      }
     }
+    reader = (await packing).getReader()
+    let rest = new Uint8Array(0)
+    while (true) {
+      let got = await reader.read()
+      if (got.done) break
+      rest = concat([rest, got.value])
+      while (rest.length >= BAND) {
+        yield band(1, rest.subarray(0, BAND))
+        rest = rest.slice(BAND)
+      }
+    }
+    if (rest.length) yield band(1, rest)
+  } catch (error) {
+    failed?.(error)
+    yield band(3, new TextEncoder().encode('Could not prepare the Git pack.\n'))
+  } finally {
+    reader?.releaseLock()
   }
-  if (rest.length) yield band(1, rest)
   yield mark(FLUSH)
 }
 
@@ -221,6 +250,7 @@ let fetch = async (
   args: string[],
   refs: Refs,
   from: Objects,
+  failed?: (reason: unknown) => void,
 ): Promise<Response> => {
   let wants = value(args, 'want')
   let haves = value(args, 'have')
@@ -236,7 +266,14 @@ let fetch = async (
     let bad = stray.find((w) => !ours.has(w))
     if (bad) return err(`upload-pack: not our ref ${bad}`)
   }
-  return git('result', streamed(packfile(await from.pack(wants, haves))))
+  return git(
+    'result',
+    streamed(packfile(
+      () => from.pack(wants, haves),
+      !args.includes('no-progress'),
+      failed,
+    )),
+  )
 }
 
 /**
@@ -250,6 +287,7 @@ export let uploadPack = async (
   req: Request,
   refs: Refs,
   from: Objects,
+  failed?: (reason: unknown) => void,
 ): Promise<Response> => {
   if (req.method != 'POST') return plain(405, 'git: POST\n')
   if (!v2(req)) return plain(400, OLD)
@@ -259,6 +297,6 @@ export let uploadPack = async (
     return err(`upload-pack: ${format} is not served here, only sha1`)
   }
   if (command == 'ls-refs') return lsRefs(args, refs)
-  if (command == 'fetch') return fetch(args, refs, from)
+  if (command == 'fetch') return fetch(args, refs, from, failed)
   return err(`upload-pack: unknown command ${command || '(none)'}`)
 }

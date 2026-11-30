@@ -178,3 +178,51 @@ test('the packfile section is side-band framed, band 1', async () => {
   assertStringIncludes(said, '\x01PACK')
   assertEquals(said.endsWith('0000'), true)
 })
+
+test('a clone response starts before the pack has been prepared', async () => {
+  let { refs, from } = await repo()
+  let began = false
+  let res = await uploadPack(
+    post([
+      pkt('command=fetch\n'),
+      mark(DELIM),
+      pkt(`want ${TWO_OID}\n`),
+      pkt('done\n'),
+      mark(FLUSH),
+    ]),
+    refs,
+    {
+      ...from,
+      pack: (wants, haves) => {
+        began = true
+        return from.pack(wants, haves)
+      },
+    },
+  )
+  assertEquals(began, false)
+  assertStringIncludes(await res.text(), '\x01PACK')
+  assertEquals(began, true)
+})
+
+test('a pack error reaches the host and terminates the Git response', async () => {
+  let { refs, from } = await repo()
+  let failure = new Error('missing object body')
+  let heard: unknown
+  let res = await uploadPack(
+    post([
+      pkt('command=fetch\n'),
+      mark(DELIM),
+      pkt(`want ${TWO_OID}\n`),
+      pkt('done\n'),
+      mark(FLUSH),
+    ]),
+    refs,
+    {
+      ...from,
+      pack: () => Promise.reject(failure),
+    },
+    (error) => heard = error,
+  )
+  assertStringIncludes(await res.text(), '\x03Could not prepare the Git pack.')
+  assertEquals(heard, failure)
+})

@@ -2,7 +2,7 @@
 // asked for, each one once, and the bytes of each — the other half of a
 // packfile, which ./pack.ts writes without looking anything up.
 //
-// Two walks and A read. Commits are followed along `parent` edges; trees and
+// Two walks and a read. Commits are followed along `parent` edges; trees and
 // a commit's own tree are read from their immutable bodies (`treeEntries`,
 // ./tree.ts; `treeOf`, ./commit.ts). Each entry's mode says whether its child
 // is a tree or a blob, without another query of the object index. Each
@@ -17,12 +17,14 @@
 // client may hold objects we do not.
 //
 // The frontier is read in batches because a query's any-of list becomes bound
-// parameters and a database limits how many there may be; the walk is
-// otherwise one query per level, not one per object.
+// parameters and a database limits how many there may be. The commit walk
+// follows the parent relation in the graph on the other side of that door.
 
 import type { Blobs } from '@yaks/blob'
+import { lanes } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
+import { WALK_LIMIT } from '@yaks/query/core'
 import { treeOf } from './commit.ts'
 import { BLOB, GITOBJ, PARENT } from './comp.ts'
 import type { Kind } from './oid.ts'
@@ -78,12 +80,23 @@ export let objects = (g: Reads, store: Blobs): Objects => {
         .map((r) => [r.entity.eid, comp(r, GITOBJ).type as Kind]),
     )
 
-  // The far end of every edge of one relation leaving these objects.
-  let out = async (relation: string, from: string[]): Promise<string[]> =>
-    (await some(
-      (l) => line`.${relation}&.edge.from=${l}&.order=edge.ord`,
-      from,
-    )).map((r) => String(comp(r, 'edge').to))
+  let ancestors = async (tip: string): Promise<string[]> => {
+    let rows = await g.read(line`.gitobj&.parent<-${tip}&.limit=${WALK_LIMIT}`)
+    let ids = rows.map((r) => r.entity.eid)
+    if (ids.length < WALK_LIMIT) return ids
+    // A capped query may have stopped at any boundary. Follow only the
+    // edges that leave the set it returned, then repeat at those parents.
+    let covered = new Set([tip, ...ids])
+    let edges = await some(
+      (l) => line`.${PARENT}&.edge.from=${l}`,
+      [...covered],
+    )
+    let next = new Set(edges.map((r) => String(comp(r, 'edge').to)))
+    for (let id of next) {
+      if (!covered.has(id)) ids.push(id, ...await ancestors(id))
+    }
+    return ids
+  }
 
   let read = async function* (oids: string[]): AsyncIterable<Obj> {
     for (let i = 0; i < oids.length; i += BITE) {
@@ -97,13 +110,21 @@ export let objects = (g: Reads, store: Blobs): Objects => {
         (await some((l) => line`.${GITOBJ}&?${BLOB}&.entity.eid=${l}`, bite))
           .map((r) => [r.entity.eid, r]),
       )
-      for (let oid of bite) {
-        let row = rows.get(oid)
-        if (!row) throw new Error(`git: no object ${oid}`)
-        let sha = String(comp(row, BLOB).sha)
-        let bytes = await store.get(sha)
-        if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
-        yield { type: comp(row, GITOBJ).type as Kind, bytes }
+      // Read a few bodies ahead while keeping the memory used by packed
+      // file bodies bounded independently of the size of the repository.
+      let width = 6
+      for (let j = 0; j < bite.length; j += width) {
+        let group = bite.slice(j, j + width)
+        let ready = new Map<string, Obj>()
+        await lanes(width)(group, async (oid) => {
+          let row = rows.get(oid)
+          if (!row) throw new Error(`git: no object ${oid}`)
+          let sha = String(comp(row, BLOB).sha)
+          let bytes = await store.get(sha)
+          if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
+          ready.set(oid, { type: comp(row, GITOBJ).type as Kind, bytes })
+        })
+        for (let oid of group) yield ready.get(oid)!
       }
     }
   }
@@ -118,11 +139,7 @@ export let objects = (g: Reads, store: Blobs): Objects => {
     if (missing) throw new Error(`git: no object ${missing}`)
 
     let found = fresh(roots.filter((o) => kind.get(o) == 'commit'))
-    let front = found
-    while (front.length) {
-      front = fresh(await out(PARENT, front))
-      found.push(...front)
-    }
+    for (let tip of [...found]) found.push(...fresh(await ancestors(tip)))
 
     // A commit's tree is in its body; a `want` that is a tree is its own root.
     let tops = roots.filter((o) => kind.get(o) == 'tree')
@@ -132,7 +149,7 @@ export let objects = (g: Reads, store: Blobs): Objects => {
     }
 
     let blobs = fresh(roots.filter((o) => kind.get(o) == 'blob'))
-    front = fresh(tops)
+    let front = fresh(tops)
     while (front.length) {
       found.push(...front)
       let next: string[] = []

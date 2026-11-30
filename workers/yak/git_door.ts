@@ -29,6 +29,7 @@
 import { objects } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
+import { bound as bindReport, caught } from './defects.ts'
 import { r2Objects } from './lib/objects.ts'
 import { type Directory, directory, type Space } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -117,6 +118,10 @@ async (
  * prints above its prompt, so it names the platform a person would think they
  * are signing in to rather than the space's hostname. */
 export let answer = (at: Arrived<Env>): Promise<Response | null> =>
-  at.space == null
-    ? Promise.resolve(null)
-    : door({ realm: 'yaks.app', find: find(at.env, at.space) })(at.req)
+  at.space == null ? Promise.resolve(null) : door({
+    realm: 'yaks.app',
+    find: find(at.env, at.space),
+    failed: bindReport((error) =>
+      caught(error, { request: 'git upload-pack', space: at.space })
+    ),
+  })(at.req)
