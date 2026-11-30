@@ -248,7 +248,10 @@ let loadPack = async (env: Env, token: string, want: string, have?: string) => {
       pkt('command=fetch\n'),
       mark(DELIM),
       pkt(`want ${want}\n`),
-      have ? pkt(`have ${have}\n`) : pkt('done\n'),
+      ...(have ? [pkt(`have ${have}\n`)] : [
+        pkt(`want ${want}\n`),
+        pkt('done\n'),
+      ]),
       mark(FLUSH),
     ]),
   })
@@ -300,7 +303,14 @@ test('space ref moves refresh the clone pack and a fetch sends only missing obje
   await deploy(p, app, 2, { 'index.html': '<h1>second</h1>' }, true)
   let after = await tip()
   assertEquals(await packHead(), after)
+  let read = env.BLOBS.get.bind(env.BLOBS)
+  let objectReads: string[] = []
+  env.BLOBS.get = (key, options) => {
+    if (key.startsWith('git/') || key.startsWith('sha/')) objectReads.push(key)
+    return read(key, options)
+  }
   let full = await loadPack(env, token, after)
+  assertEquals(objectReads, [])
   let extra = await loadPack(env, token, after, before)
   assertEquals(extra.has(after), true)
   assertEquals(

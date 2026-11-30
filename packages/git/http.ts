@@ -269,7 +269,7 @@ let fetch = async (
   from: Objects,
   failed?: (reason: unknown) => void,
 ): Promise<Response> => {
-  let wants = value(args, 'want')
+  let wants = [...new Set(value(args, 'want'))]
   let haves = value(args, 'have')
   let negotiating = !args.includes('done')
   let nak = () => body([pkt('acknowledgments\n'), pkt('NAK\n')])
