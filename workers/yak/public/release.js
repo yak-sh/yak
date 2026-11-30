@@ -180,6 +180,9 @@
   let latest = version
   let busy = false
   let again = false
+  let retry
+  let delay = 1000
+  let failed = false
   let visibleAt = -Infinity
   let box
   let dismissed = (n) => {
@@ -245,17 +248,34 @@
       document.body.prepend(box)
     })
   }
+  // A page can reach HTTP while its socket is still down. Retry an
+  // unanswered check in a visible tab without polling on a healthy page.
+  let later = () => {
+    if (retry != null || document.visibilityState != 'visible') return
+    retry = setTimeout(() => {
+      retry = undefined
+      if (document.visibilityState == 'visible') check()
+    }, delay)
+    delay = Math.min(delay * 2, 30000)
+  }
   let check = async () => {
     if (busy) {
       again = true
       return
     }
+    clearTimeout(retry)
+    retry = undefined
     busy = true
+    let stop = new AbortController()
+    let deadline = setTimeout(() => stop.abort(), 10000)
     try {
       let res = await fetch(door, {
         cache: 'no-store',
         credentials: 'same-origin',
+        signal: stop.signal,
       })
+      failed = res.status >= 500 || res.status == 408 || res.status == 429
+      if (!failed) delay = 1000
       if (!res.ok) return
       let release = await res.json()
       if (!Number.isSafeInteger(release.version) || release.version <= latest) {
@@ -269,13 +289,14 @@
       })
       if (dispatchEvent(event)) notice(release)
     } catch {
-      /* offline pages check again on their next return or socket open */
+      failed = true
     } finally {
+      clearTimeout(deadline)
       busy = false
       if (again) {
         again = false
         check()
-      }
+      } else if (failed) later()
     }
   }
   let Native = globalThis.WebSocket
@@ -289,6 +310,9 @@
           url.protocol == (socketDoor.protocol == 'https:' ? 'wss:' : 'ws:')
         ) {
           socket.addEventListener('open', check)
+          socket.addEventListener('close', ({ code, wasClean }) => {
+            if (!wasClean || (code != 1000 && code != 1005)) later()
+          })
           socket.addEventListener('message', ({ data }) => {
             // Position relays only pay this prefix check, not JSON parsing.
             if (typeof data != 'string' || !data.startsWith('{"release":')) {
@@ -307,11 +331,14 @@
   let returned = () => {
     if (document.visibilityState != 'visible') return
     let now = Date.now()
-    if (now - visibleAt < 60000) return
+    if (!failed && now - visibleAt < 60000) return
     visibleAt = now
     check()
   }
   document.addEventListener('visibilitychange', returned)
+  addEventListener('online', () => {
+    if (failed && document.visibilityState == 'visible') check()
+  })
   addEventListener('pageshow', (event) => {
     if (event.persisted) returned()
   })

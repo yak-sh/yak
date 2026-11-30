@@ -75,6 +75,39 @@ test('canceling yak-release replaces the default; returning to view is throttled
   assertEquals(b.reloads(), 0)
 })
 
+test('a release check recovers over HTTP while its socket is still closed', async () => {
+  let b = browser()
+  let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
+  b.result(new TypeError('Failed to fetch'))
+  socket.fire('message', { data: '{"release":{"version":2}}' })
+  await tick()
+  socket.fire('close', { code: 1006, wasClean: false })
+  assertEquals(b.asks.length, 1)
+
+  b.result(503)
+  await b.advance(1000)
+  assertEquals(b.asks.length, 2)
+  b.result({ version: 2, reload: 'required' })
+  await b.advance(2000)
+  assertEquals(b.asks.length, 3)
+  assertEquals(b.nodes[0].children[1].textContent, 'Reload')
+  assertEquals(b.reloads(), 0)
+  await b.advance(60000)
+  assertEquals(b.asks.length, 3)
+})
+
+test('an abnormal close checks the release even if no socket opens again', async () => {
+  let b = browser()
+  let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
+  socket.fire('close', { code: 1000, wasClean: true })
+  await b.advance(1000)
+  assertEquals(b.asks.length, 0)
+  socket.fire('close', { code: 1006, wasClean: false })
+  await b.advance(1000)
+  assertEquals(b.asks.length, 1)
+  assertEquals(b.events.length, 1)
+})
+
 // The home app's pages are mounted at yaks.app's `/`, whose `/api/` is the
 // platform's; their tag names the app's own (site.ts `HOME_API`).
 test("a page whose tag names its api elsewhere asks that api of its releases and watches that api's sockets", async () => {

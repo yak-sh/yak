@@ -1,14 +1,18 @@
 // A page's socket through the app door (apps.ts `/ws`): one round trip to its
 // store, which answers the socket whatever words its app borrows (graph.ts
 // `#lending`).
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { assert } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
+import { within } from '@yaks/fp'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import * as apps from './apps.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { KERNEL } from './meta.ts'
 import { ADA, as, platform, seeded, visit } from './serving-probe.ts'
+import { Store } from './graph.ts'
+import { socketDirectory } from './socket-fixture.ts'
+import { state } from './testing.ts'
 
 // Ada opens her cookbook's socket, with `uses` held by its store; what comes
 // back, and what the door asked the store on the way.
@@ -61,6 +65,67 @@ test('a page socket opens in one round trip to its store, whatever it borrows', 
     { status: 101, asked: ['/ws'] },
     { status: 101, asked: ['/ws'] },
   ]))
+
+test('a Store accepts a reconnect while another socket waits to restore', async () => {
+  let name = 'ada/cookbook'
+  let ctx = state(name)
+  using _storage = ctx.storage
+  let [app, old, back] = Array.from({ length: 3 }, () => crypto.randomUUID())
+  let directory = socketDirectory(app, { [old]: 'owner', [back]: 'owner' })
+  let checked = Promise.withResolvers<void>()
+  let restore = Promise.withResolvers<void>()
+  let hold = false
+  let store = new Store(ctx, {
+    STORE: {
+      ...directory,
+      get: (id) => ({
+        fetch: async (req) => {
+          if (hold && new URL(req.url).searchParams.get('q')?.includes(old)) {
+            checked.resolve()
+            await restore.promise
+          }
+          return directory.get(id).fetch(req)
+        },
+      }),
+    },
+  })
+  let ask = (path: string, person: string, init: RequestInit = {}) =>
+    store.fetch(
+      new Request('http://store' + path, {
+        ...init,
+        headers: {
+          ...init.headers,
+          'x-store': name,
+          'x-yak-app': app,
+          'x-yak-access': 'private',
+          'x-yak-person': person,
+          'x-yak-role': 'owner',
+          'x-yak-policy': '1',
+        },
+      }),
+    )
+  let upgrade = { headers: { upgrade: 'websocket' } }
+  let undo = installPair()
+  try {
+    equal((await ask('/ws', old, upgrade)).status, 101)
+    await ctx.settled()
+    hold = true
+    let answer = ask('/ws', back, upgrade)
+    try {
+      await checked.promise
+      let time = clock()
+      let timely = within(answer, 1, time)
+      await time.advance(1)
+      equal((await timely)?.status, 101)
+    } finally {
+      restore.resolve()
+      await answer
+      await ctx.settled()
+    }
+  } finally {
+    undo()
+  }
+})
 
 // A watch the app's store cannot read is the page's code wrong: the store
 // files it as the app's break, once however often the page asks it again, and

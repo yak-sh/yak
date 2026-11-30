@@ -2285,9 +2285,10 @@ export class Store extends Durable {
     let restored = this.#dormant ? undefined : this.#live.wake(!rebinding)
     this.#pageWatchesReady = restored
     if (isPromise(restored)) {
-      restored.catch((error) =>
+      let kept = restored.catch((error) =>
         defect(error, { request: 'socket restore', store: name })
       )
+      this.#ctx.waitUntil?.(kept)
     }
   }
 
@@ -5613,7 +5614,19 @@ export class Store extends Durable {
     if (this.#refused) return this.#stalled()
     let selected = this.#select(request)
     if (this.#refused) return this.#stalled()
-    await this.#live.wake()
+    // A new socket gets its own standing at the handshake and on each
+    // frame. Restoring other tabs can wait on remote reads and must not
+    // delay this upgrade. Reads and writes still wait for the restore.
+    let live = this.#live
+    if (
+      new URL(request.url).pathname == '/ws' &&
+      request.headers.get('upgrade')?.toLowerCase() == 'websocket'
+    ) {
+      let restored = Promise.resolve().then(() => live.wake()).catch((error) =>
+        defect(error, { request: 'socket restore', store: this.#name() })
+      )
+      this.#ctx.waitUntil?.(restored)
+    } else await live.wake()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
     if (selected.deploymentMoved) await this.#deployed('queue')

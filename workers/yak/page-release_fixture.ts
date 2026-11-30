@@ -1,4 +1,5 @@
 import * as io from '@yaks/file/io'
+import { clock } from '@yaks/testing'
 // A local page environment for the served release script. No network or live store.
 
 let code = await io.readTextFile(
@@ -8,7 +9,12 @@ export let tick = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
 type Release = { version: number; reload?: string }
-type Frame = { data?: string; persisted?: boolean }
+type Frame = {
+  data?: string
+  persisted?: boolean
+  code?: number
+  wasClean?: boolean
+}
 type Element = {
   children: Element[]
   style: Record<string, string>
@@ -39,7 +45,8 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
   let asks: string[] = []
   let reloads = 0
   let time = 100000
-  let result: Release = { version: 2, reload: 'optional' }
+  let timers = clock()
+  let result: Release | Error | number = { version: 2, reload: 'optional' }
   let storage = new Map<string, string>()
   let node = (): Element => {
     let clicks: Record<string, () => void> = {}
@@ -91,6 +98,9 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     JSON,
     Infinity,
     Date: { now: () => time },
+    setTimeout: (run: () => void, ms: number) => timers.after(ms, run),
+    clearTimeout: (cancel?: () => void) => cancel?.(),
+    AbortController,
     location: {
       href: page.href,
       reload: () => reloads++,
@@ -102,6 +112,10 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     WebSocket: Socket,
     fetch: (url: URL) => {
       asks.push(String(url))
+      if (result instanceof Error) return Promise.reject(result)
+      if (typeof result == 'number') {
+        return Promise.resolve({ ok: false, status: result })
+      }
       return Promise.resolve({ ok: true, json: () => Promise.resolve(result) })
     },
     CustomEvent: ReleaseEvent,
@@ -119,7 +133,8 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     asks,
     nodes,
     events,
-    result: (r: Release) => result = r,
+    result: (r: Release | Error | number) => result = r,
+    advance: timers.advance,
     time: (n: number) => time = n,
     fire: (n: string, e = {}) => listeners[n]?.forEach((fn) => fn(e)),
     reloads: () => reloads,
