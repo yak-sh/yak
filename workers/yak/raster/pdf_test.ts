@@ -18,8 +18,8 @@ let library = await PDFiumLibrary.init({
   },
 })
 
-let stream = (body: string) =>
-  `<< /Length ${body.length} >>\nstream\n${body}\nendstream`
+let stream = (body: string, words = '') =>
+  `<< /Length ${body.length} ${words}>>\nstream\n${body}\nendstream`
 
 let document = (objects: string[]) => {
   let body = '%PDF-1.4\n'
@@ -39,6 +39,9 @@ let document = (objects: string[]) => {
   )
 }
 
+let red =
+  '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 7 >>\nstream\nff0000>\nendstream'
+
 let bytes = document([
   '<< /Type /Catalog /Pages 2 0 R >>',
   '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
@@ -47,14 +50,14 @@ let bytes = document([
   '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   stream('BT /F 10 Tf 5 15 Td (First page) Tj ET'),
   stream('q 72 0 0 36 0 0 cm /I Do Q BT /F 5 Tf 2 2 Td (Label) Tj ET'),
-  '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length 7 >>\nstream\nff0000>\nendstream',
+  red,
 ])
 
-let posted = (query = '') =>
+let posted = (query = '', body = bytes) =>
   pdf(
     new Request(`https://raster/pdf${query}`, {
       method: 'POST',
-      body: bytes,
+      body,
     }),
     library,
   )
@@ -78,6 +81,41 @@ test('a page containing an image renders the whole rotated page for OCR', () => 
     image.channels
   assertEquals([...image.data.slice(center, center + 3)], [255, 0, 0])
   assertEquals(second.color, true)
+})
+
+test('PDF forms render for OCR when they contain an image', async () => {
+  let form = '/Type /XObject /Subtype /Form /BBox [0 0 72 36] '
+  let nested = document([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 36] /Resources << /XObject << /F 6 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 36] /Resources << /XObject << /F 8 0 R >> >> /Contents 5 0 R >>',
+    stream('/F Do'),
+    stream(
+      'BT /T 10 Tf 5 15 Td (Native label) Tj ET',
+      form +
+        '/Resources << /Font << /T 7 0 R >> >> ',
+    ),
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    stream(
+      '/F Do /Vector Do',
+      form +
+        '/Resources << /XObject << /F 9 0 R /Vector 6 0 R >> >> ',
+    ),
+    stream(
+      'q 72 0 0 36 0 0 cm /Bitmap Do Q',
+      form +
+        '/Resources << /XObject << /Bitmap 10 0 R >> >> ',
+    ),
+    red,
+  ])
+
+  let vector = await (await posted('?page=1', nested)).json()
+  let bitmap = await (await posted('?page=2', nested)).json()
+  assertStringIncludes(vector.text, 'Native label')
+  assertStringIncludes(bitmap.text, 'Native label')
+  assertEquals(vector.image, undefined)
+  assertEquals(bitmap.color, true)
 })
 
 test('a requested PDF page must exist', async () => {

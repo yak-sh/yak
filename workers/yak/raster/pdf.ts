@@ -4,9 +4,23 @@ import type { PDFiumLibrary, PDFiumPage } from '@hyzyla/pdfium'
 import { encode } from 'fast-png'
 import { base64 } from '../bytes.ts'
 
+type PageObject = ReturnType<PDFiumPage['getObject']>
+
+// Forms can hold native text, vectors, or bitmaps. Inspect their objects
+// without drawing the page. At excessive nesting keep the rendered path.
+let images = (objects: Iterable<PageObject>, depth = 0): boolean => {
+  for (let object of objects) {
+    if (object.type == 'image') return true
+    if (
+      object.type == 'form' &&
+      (depth >= 32 || !object.objects || images(object.objects(), depth + 1))
+    ) return true
+  }
+  return false
+}
+
 let picture = (page: PDFiumPage, text: string) =>
-  !text.trim() ||
-  [...page.objects()].some((o) => o.type == 'image' || o.type == 'form')
+  !text.trim() || images(page.objects())
 
 /** Whether any drawn pixel's channels differ by more than 2: colored ink. */
 export let tinted = (rgba: Uint8Array) => {

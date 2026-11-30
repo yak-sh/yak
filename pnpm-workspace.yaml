@@ -24,4 +24,6 @@ allowBuilds:
 # the node's markup instead. Its `focus()` and `blur()` send `focusin` and
 # `focusout` too, bubbling, as a browser does for React's onFocus and onBlur.
 patchedDependencies:
+  # Inspect the children of PDF forms before asking OCR to read them.
+  '@hyzyla/pdfium@3.0.0': patches/@hyzyla__pdfium@3.0.0.patch
   linkedom@0.18.15: patches/linkedom@0.18.15.patch
