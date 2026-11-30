@@ -52,8 +52,10 @@ export let queryRefusal = async (
   }
   if (word == 'results' && message.includes('closest declared: .result')) {
     return explain(
-      'Use .result to match tool results and .fields=result to return their properties. ' +
-        'To read a specific call’s result, use .result.call=<call eid>.',
+      'Tool calls and their results are separate rows. In the store that recorded the call, ' +
+        'send q: ".result.call=<call-eid>&.fields=result" with the call’s full eid. ' +
+        'To list result rows, send q: ".result&.fields=result&.limit=20". ' +
+        'The reverse filter .results selects calls that have a result.',
     )
   }
   if (word == 'in' && !page) {

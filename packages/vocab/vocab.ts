@@ -989,20 +989,22 @@ export let unknownProps = (
   // component's description gives a better query, as with alias.name. A name
   // many components declare (`name`) says nothing about this one, so only a
   // rare one is offered.
-  let elsewhere = !tail || named.length ? [] : props.flatMap((p) => {
-    if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
-      return ['To read document titles, try `.doc.title`']
-    }
-    let paths = v.all.flatMap((c) => {
-      let prop = v.prop(c, p)
-      if (c == comp || !prop) return []
-      let about = gist(prop.description)
-      return [`\`.${c}.${p}\`${about ? ` (${about})` : ''}`]
+  let elsewhere = !tail || named.length || through.length
+    ? []
+    : props.flatMap((p) => {
+      if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
+        return ['To read document titles, try `.doc.title`']
+      }
+      let paths = v.all.flatMap((c) => {
+        let prop = v.prop(c, p)
+        if (c == comp || !prop) return []
+        let about = gist(prop.description)
+        return [`\`.${c}.${p}\`${about ? ` (${about})` : ''}`]
+      })
+      return paths.length && paths.length <= RARE
+        ? [`Try ${paths.join(' or ')}`]
+        : []
     })
-    return paths.length && paths.length <= RARE
-      ? [`Try ${paths.join(' or ')}`]
-      : []
-  })
   // An operator word put after a component (`.task.in=a,b`).
   let ops = props.flatMap((p) => {
     let op = OPERATORS[p.toLowerCase()]

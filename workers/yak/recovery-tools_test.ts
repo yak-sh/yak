@@ -1,7 +1,16 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
 import { mint, token } from '@yaks/graph'
 import { short } from '@yaks/id'
-import { accepted, connector, fresh, seed, signIn, unique } from './probe.ts'
+import { toolEid } from '@yaks/tools'
+import {
+  accepted,
+  connector,
+  fresh,
+  meta,
+  seed,
+  signIn,
+  unique,
+} from './probe.ts'
 
 let k = await fresh()
 cleanup(() => k.stop())
@@ -209,6 +218,73 @@ test('an editor cannot inspect a trashed store or its retained writes', async ()
 })
 
 let admin = connector(k, k.owner.cookie)
+test('graph_query teaches how to read a recorded tool call and its result', async () => {
+  let app = 'yak/platform'
+  let name = 'graph_query'
+  let [tool, call, result] = [toolEid(name), mint(), mint()]
+  let value = { found: 1 }
+  await meta(k).apply([
+    { entity: { eid: tool }, tool: { name } },
+    { entity: { eid: call }, call: { to: tool, name: 'caller_spelling' } },
+    { entity: { eid: result }, result: { call, ms: 1, value } },
+  ])
+  let ask = (q: string) => admin.answer('graph_query', { app, q })
+  let refused = (q: string) =>
+    admin.tool('graph_query', { app, q }).then(
+      () => '',
+      (e: Error) => e.message,
+    )
+  let { tools } = await admin.call('tools/list')
+  let { description } = tools.find((t: { name: string }) =>
+    t.name == 'graph_query'
+  )
+  let schema = await admin.tool('graph_schema', {
+    app,
+    component: ['call', 'result'],
+  })
+  for (let said of [description, schema]) {
+    let nameQuery = /\.call\.to\.tool\.name=graph_query/.exec(said)?.[0]
+    let resultQuery = /\.result\.call=<call-eid>&\.fields=result/.exec(said)
+      ?.[0]
+    ok(nameQuery && resultQuery, said)
+    equal(
+      (await ask(`${nameQuery}&.eid=${call}`)).rows.map((r) => r.entity.eid),
+      [call],
+    )
+    equal(
+      (await ask(resultQuery!.replace('<call-eid>', call))).rows.map((r) =>
+        r.result
+      ),
+      [
+        { call, ms: 1, value },
+      ],
+    )
+  }
+  for (let q of ['.result&.fields=results', '.call&.fields=results']) {
+    let message = await refused(q)
+    let retry = /send q: "([^"]+)"/.exec(message)?.[1]
+    ok(retry, message)
+    let { rows } = await ask(retry!.replace('<call-eid>', call))
+    equal(rows.map((r) => r.result), [{ call, ms: 1, value }])
+  }
+  let message = await refused(`.call.tool=${name}&.eid=${call}&.limit=1`)
+  let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
+  ok(retry, message)
+  equal((await ask(JSON.parse(retry!))).rows.map((r) => r.entity.eid), [call])
+  equal(
+    (await ask(`.call.name=caller_spelling`)).rows.map((r) => r.entity.eid),
+    [call],
+  )
+  equal(
+    (await ask(`.call&.results&.eid=${call}`)).rows.map((r) => r.entity.eid),
+    [
+      call,
+    ],
+  )
+  let named = await ask(`.eid=${call}&.fields=call.to.tool.name`)
+  equal(named.rows.find((r) => r.entity.eid == tool)?.tool, { name })
+})
+
 test('graph_query explains a bare .is as an unknown component or kind', async () => {
   let app = `${other}/shelf`
   for (let q of ['.is', '(.is|.doc)&.limit=1']) {

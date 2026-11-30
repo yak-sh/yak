@@ -6,7 +6,7 @@
       "$id": "urn:uuid:bb13d2df-778c-4964-be30-0faffa877527",
       "component": true,
       "type": "object",
-      "description": "A recorded tool invocation. `to` references the tool, so a query names a tool by .call.to.tool.name=…; `name`, when present, is the name the caller wrote. Its outcome is not on the call: .execution.state beside it reads running, done, failed or interrupted, and what the tool answered is the result that names it (.result.call=<call>, result{call, ms, value}), refused or thrown when that result also wears refusal{code} or exception{type, value}.",
+      "description": "A recorded tool invocation. To find calls by the referenced tool’s name, query .call.to.tool.name=graph_query. To include the name on the referenced tool row, use .fields=call.to.tool.name. Use .call.name=graph_query to match the name the caller supplied, when recorded. The call’s execution{state} says whether it is running, done, failed or interrupted. The reply is a separate result{call, ms, value} row in the same store, with refusal{code} or exception{type, value} when applicable.",
       "properties": {
         "to": {
           "$id": "urn:uuid:4cbacaf7-97d5-4c22-87df-d43d4be68da4",
@@ -58,7 +58,7 @@
       "component": true,
       "embed": false,
       "type": "object",
-      "description": "What a tool returned, and how long the call took.",
+      "description": "What a tool returned, and how long the call took. To read a call’s result in the store that recorded it, query .result.call=<call-eid>&.fields=result with the call’s full eid. The reverse filter .results selects calls that have a result.",
       "properties": {
         "ms": {
           "$id": "urn:uuid:96293bb8-f3a3-4d1a-9283-94713faecc64",

@@ -15,11 +15,15 @@ let alternatives = (vocab: Vocab, path: string): string[][] => {
     return []
   }
   // A reference to a different component can put it on a different entity.
-  if (
-    first != second &&
-    vocab.props(first).some((p) => vocab.prop(first, p)?.ref == second)
-  ) {
-    return []
+  if (first != second) {
+    let refs = vocab.props(first).filter((p) =>
+      vocab.prop(first, p)?.ref == second
+    )
+    if (refs.length) {
+      return vocab.prop(second, 'name')?.scalar == 'text'
+        ? refs.map((ref) => [first, ref, second, 'name'])
+        : []
+    }
   }
   return [[second]]
 }
