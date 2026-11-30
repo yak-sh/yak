@@ -109,6 +109,16 @@ test('Old view fragments become deep paths under the preview mount', () => {
     base: '/cookbook/~draft/',
     legacy: (fragment) => fragment.startsWith('photos?') ? fragment : undefined,
   })
+  let first = app.current()
+  equal([first?.path, first?.search.toString(), first?.hash], [
+    'photos',
+    'album=holiday&preview=1',
+    '',
+  ])
+  equal(
+    b.location.href,
+    'https://ice.yaks.test/cookbook/~draft/?preview=1#photos?album=holiday',
+  )
   app.start(b.draw)
   equal(
     b.location.href,
@@ -121,6 +131,7 @@ test('Old view fragments become deep paths under the preview mount', () => {
   ])
   app.go('notes#section')
   equal([b.route()?.path, b.route()?.hash], ['notes', '#section'])
+  equal([app.current()?.path, app.current()?.hash], ['notes', '#section'])
 })
 
 test('Scroll restoration waits for an asynchronous view', async () => {

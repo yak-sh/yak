@@ -24,6 +24,8 @@ export type RouterOptions = {
 type Move = { replace?: boolean; keepScroll?: boolean }
 type Draw = (route: Route) => void | Promise<void>
 type Router = {
+  /** Read the view under this mount without changing history or scroll. */
+  current: () => Route | undefined
   href: (path?: string) => string
   go: (path?: string, move?: Move) => boolean
   start: (draw: Draw) => () => void
@@ -47,8 +49,8 @@ let relative = (url: URL) => url.pathname + url.search + url.hash
 let entryOf = (state: unknown): Entry | undefined =>
   (state as Record<string, Entry> | null)?.[KEY]
 
-/** An app-relative URL for links, a navigation method for controls, and a
- * subscription that renders the initial address and subsequent entries.
+/** Read the current route, make app-relative links, and subscribe to the
+ * initial address and subsequent entries.
  * Mark view links with `data-route` to keep navigation in the same document.
  */
 export let router = (options: RouterOptions = {}): Router => {
@@ -58,6 +60,25 @@ export let router = (options: RouterOptions = {}): Router => {
   if (!base.pathname.endsWith('/')) base.pathname += '/'
   base.search = base.hash = ''
   let here = () => new URL(win.location.href)
+  let view = (to: URL): Route => ({
+    path: to.pathname.slice(base.pathname.length),
+    search: to.searchParams,
+    hash: to.hash,
+  })
+  let canonical = (to: URL) => {
+    let legacy = to.hash ? options.legacy?.(to.hash.slice(1)) : undefined
+    if (legacy == null) return to
+    let route = address(base, legacy)
+    let supplied = new Set(route.searchParams.keys())
+    for (let [key, value] of to.searchParams) {
+      if (!supplied.has(key)) route.searchParams.append(key, value)
+    }
+    return route
+  }
+  let current = () => {
+    let to = here()
+    if (inside(to, base)) return view(canonical(to))
+  }
   let href = (path = '') => relative(address(base, path))
   let active: ((to: URL, move: Move) => boolean) | undefined
 
@@ -95,11 +116,7 @@ export let router = (options: RouterOptions = {}): Router => {
     }
     let render = (to: URL, position?: Point) => {
       seen = to
-      let result = draw({
-        path: to.pathname.slice(base.pathname.length),
-        search: to.searchParams,
-        hash: to.hash,
-      })
+      let result = draw(view(to))
       let restored = () => {
         if (seen != to || gone.signal.aborted) return
         if (position) {
@@ -126,21 +143,15 @@ export let router = (options: RouterOptions = {}): Router => {
       let entry = entryOf(history.state)
       if (seen?.href == to.href && current?.key == entry?.key) return
       remember()
-      let legacy = to.hash ? options.legacy?.(to.hash.slice(1)) : undefined
-      if (legacy != null) {
-        let route = address(base, legacy)
-        let supplied = new Set(route.searchParams.keys())
-        for (let [key, value] of to.searchParams) {
-          if (!supplied.has(key)) route.searchParams.append(key, value)
-        }
-        to = route
-      }
+      let route = canonical(to)
+      let legacy = route !== to
+      to = route
       let saved = entry && (positions.get(entry.key) ?? entry.scroll)
       current = entry ?? { key: crypto.randomUUID(), scroll: top }
-      if (!entry || legacy != null) write(to, current, true)
+      if (!entry || legacy) write(to, current, true)
       history.scrollRestoration = 'manual'
       let sameView = seen?.pathname == to.pathname &&
-        seen.search == to.search && legacy == null
+        seen.search == to.search && !legacy
       if (sameView && to.hash && !saved) {
         // The browser follows ordinary document fragments itself.
         seen = to
@@ -198,5 +209,5 @@ export let router = (options: RouterOptions = {}): Router => {
     }
   }
 
-  return { href, go, start }
+  return { current, href, go, start }
 }
