@@ -323,6 +323,7 @@ export let operatorApi = (
       getWebSockets: () =>
         ctx.getWebSockets().filter((ws) => paged(ws.deserializeAttachment())),
       storage: ctx.storage,
+      waitUntil: (work) => ctx.waitUntil?.(work),
     },
     report,
     {

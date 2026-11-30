@@ -74,6 +74,8 @@ export type Hibernation = {
   getWebSockets(): Wire[]
   /** the object's storage, used only when subscription queries exceed 2 KB */
   storage: DurableStorage
+  /** Keep an asynchronous transport delivery alive after its entry answers. */
+  waitUntil?(work: Promise<unknown>): void
 }
 
 /** The plumbing an object wires its handlers to. */
@@ -670,6 +672,7 @@ export let sockets = (
         }).finally(() => {
           queued--
         })
+        ctx.waitUntil?.(pending)
       },
     }
     let fresh = queue(transport, timer, () => open(ws), {

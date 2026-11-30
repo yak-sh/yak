@@ -2459,6 +2459,7 @@ export class Store extends Durable {
     let ctx = this.#ctx
     return {
       storage: ctx.storage,
+      waitUntil: (work) => ctx.waitUntil?.(work),
       acceptWebSocket: (ws, tags) => {
         if (id == null) return ctx.acceptWebSocket(ws, tags)
         let held = ws.deserializeAttachment() as object | null

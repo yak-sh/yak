@@ -68,7 +68,6 @@ import type { DurableStorage } from './sql.ts'
 export type State = Hibernation & {
   id?: { name?: string }
   storage: DurableStorage & Alarms & { kv?: Kv }
-  waitUntil?(work: Promise<unknown>): void
 }
 
 /** What an object opened: its door, its subscriptions and its works. */
