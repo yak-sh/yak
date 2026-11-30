@@ -17,6 +17,7 @@ import { applyBatches } from '@yaks/api'
 import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, status } from '@yaks/graph/errors'
+import { claimConflict } from '@yaks/tools/errors'
 import {
   type App,
   appStore,
@@ -198,7 +199,10 @@ export let trashed = async (
 // owner or editor writes, and so does anyone at all when the app is open.
 let rejectedBy = async (response: Response, address: string) => {
   let no = await answered(response)
-  let error = rejected(response.status, `${address}: ${no.message}`)
+  let claim = response.status == 409 ? claimConflict(no) : undefined
+  let error = claim
+    ? refuse('conflict', `${address}: ${claim}\n${no.message}`)
+    : rejected(response.status, `${address}: ${no.message}`)
   if (misfit(no)) Object.assign(error, { misfit: true })
   if (response.headers.has(FILED)) reported(error)
   return error

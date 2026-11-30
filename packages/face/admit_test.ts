@@ -1,5 +1,7 @@
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
+import { Busy } from '@yaks/tools/errors'
 import { admitted, resized } from './admit.ts'
+import { photos } from './client.ts'
 import { PHOTO_BYTES, PHOTO_SOURCE } from './protocol.ts'
 
 let scan = (headers?: HeadersInit) =>
@@ -21,6 +23,22 @@ test('inference holds its slot until a streaming reply is released', async () =>
   await first.body!.cancel()
   equal((await handle(scan())).status, 200)
   equal(sent, 2)
+})
+
+test('the scan client gives a caller the inference service’s retry delay', async () => {
+  let client = photos(() =>
+    Promise.resolve(
+      new Response(null, {
+        status: 503,
+        headers: { 'retry-after': '7' },
+      }),
+    )
+  )
+  let scan = client.scan({ size: 1, key: 'photo' }, false)
+    [Symbol.asyncIterator]()
+  let error = await throws(() => scan.next(), 'Retry in 7 seconds.')
+  if (!(error instanceof Busy)) throw error
+  equal(error.after, 7000)
 })
 
 test('a signed original is transformed and only the derivative reaches inference', async () => {

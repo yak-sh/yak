@@ -665,16 +665,25 @@ let LOAD = 10_000
 let waitExpired = (summary: string, detail?: string) =>
   new CallError('browser_wait_expired', summary, detail)
 
+let skipped = (steps: Step[], at: number) =>
+  steps.slice(at).map((step, i) =>
+    `Step ${at + i + 1} (${
+      'type' in step ? 'type' : Object.keys(step)[0]
+    }) was not run.`
+  ).join('\n')
+
 let pause = (
   ms: number,
   stage: string,
   left: number,
   signal: AbortSignal,
   time: Clock,
+  later?: () => string,
 ) => {
   if (ms >= left) {
     throw waitExpired(
       `${stage} asks to wait ${ms} ms, which exceeds the remaining browser visit time. Shorten the wait or split the visit.`,
+      later?.(),
     )
   }
   return sleep(ms, signal, time)
@@ -890,7 +899,8 @@ let pageText = (most: number) =>
 
 type Finding = {
   page: Page
-  step: string
+  steps: Step[]
+  at: number
   selector: string
   since: number
   problems: string[]
@@ -905,36 +915,59 @@ let sameOriginPath = (origin: string, address: string) => {
 }
 class ElementWaitExpired extends Error {}
 
+// Runs in the isolated world, like pageText. Return selector hints without
+// copying markup, form values or link destinations.
+let pageAtWait = `(() => {
+  let name = (el) => [
+    el.localName,
+    el.id ? '#' + CSS.escape(el.id) : '',
+    ...Array.from(el.classList).slice(0, 4).map(c => '.' + CSS.escape(c)),
+    el.hasAttribute('data-route') ? '[data-route]' : ''
+  ].join('').slice(0, 120)
+  let hints = new Set()
+  if (document.body) hints.add(name(document.body))
+  let elements = document.querySelectorAll('nav, main, h1, a[href], button, input, select, textarea, [role="button"]')
+  for (let i = 0; i < Math.min(elements.length, 100); i++) {
+    let el = elements[i]
+    if (!el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') continue
+    hints.add(name(el))
+    if (hints.size >= 12) break
+  }
+  let text = (${pageText(600)}).trim()
+  return [
+    hints.size ? 'Page elements (sample)\\n' + [...hints].join('\\n') : '',
+    text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
+  ].filter(Boolean).join('\\n')
+})()`
+
 let missing = async (
-  { page, step, selector, since, problems }: Finding,
+  { page, steps, at, selector, since, problems }: Finding,
   ended: number,
   time: Clock,
   report: (error: unknown) => void,
 ) => {
   let seconds = Math.min(FIND, ended - since) / 1000
-  let seen = 'Visible page text was unavailable.'
+  let seen = 'The page snapshot was unavailable.'
   try {
-    let text = await bounded(
+    seen = await bounded(
       time,
       READ,
       () => 'Reading the page after a wait',
       async (signal) => {
         let world = await isolated(page)
         signal.throwIfAborted()
-        return String(await world.evaluate(pageText(600)) ?? '').trim()
+        return String(await world.evaluate(pageAtWait) ?? '').trim()
       },
     )
-    seen = text
-      ? `Visible page text (excerpt)\n${text}`
-      : 'The page had no visible text.'
   } catch (e) {
     if (!(e instanceof BrowserTimeout)) report(e)
   }
+  let later = skipped(steps, at)
   return waitExpired(
-    `${step} waited ${seconds} s for a visible element matching ${
+    `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }. No match appeared. Later steps did not run.`,
-    `${seen}\n` +
+    }. No match appeared.${later ? ' Later steps did not run.' : ''}`,
+    `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
@@ -1230,7 +1263,14 @@ let loaded = async (
         waitingFor(`taking step ${i + 1}`)
         if ('wait' in step) {
           waitingFor(`${stage} (waiting ${step.wait} ms)`)
-          await pause(step.wait, at, deadline - time.now(), signal, time)
+          await pause(
+            step.wait,
+            at,
+            deadline - time.now(),
+            signal,
+            time,
+            () => skipped(steps, i + 1),
+          )
           continue
         }
         if ('open' in step) {
@@ -1271,7 +1311,14 @@ let loaded = async (
         try {
           await taken(page, view, step, async (selector, action) => {
             waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
-            finding = { page, step: at, selector, since: time.now(), problems }
+            finding = {
+              page,
+              steps,
+              at: i + 1,
+              selector,
+              since: time.now(),
+              problems,
+            }
             let el = await shown(page, selector, signal)
             if (!el) throw new ElementWaitExpired()
             finding = undefined

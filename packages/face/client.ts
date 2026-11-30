@@ -35,7 +35,10 @@ let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
   let delay = busyAfter(res)
   if (delay) {
     await res.body?.cancel()
-    throw new Busy('Face inference is busy', delay)
+    throw new Busy(
+      `Face inference is busy. Retry in ${Math.ceil(delay / 1000)} seconds.`,
+      delay,
+    )
   }
   if (res.status == 422) {
     let why = (await res.text()).slice(0, 200)

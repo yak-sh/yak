@@ -1,7 +1,7 @@
 // Expected invocation failures, shared by argument parsers and callers without
 // loading the graph or the tool runner.
 import type { Eid } from '@yaks/graph/bundle'
-import { status, unheard } from '@yaks/graph/errors'
+import { type Stale, status, unheard } from '@yaks/graph/errors'
 
 /** The refusal code on a tool result's transport metadata. */
 export let REFUSAL_CODE: string = 'yak.sh/refusalCode'
@@ -23,6 +23,22 @@ export class Busy extends Error {
   constructor(message: string, public after: number) {
     super(message)
   }
+}
+
+/** Recovery for a failed precondition on a recorded invocation's claim. */
+export let claimConflict = (error: Error): string | undefined => {
+  let { eid, comp, prop, current } = error as Partial<Stale>
+  if (
+    error.name != 'Stale' || comp != 'execution' || prop != 'by' ||
+    typeof eid != 'string'
+  ) return
+  let holder = typeof current == 'string'
+    ? `The execution claim for call ${eid} belongs to runner ${current}.`
+    : `Call ${eid} no longer has an execution claim.`
+  return `${holder} Read the call with graph_show. If it is running, wait for its result. ` +
+    `Read any recorded result with graph_query using .result.call=${eid}. ` +
+    'If you are updating pending calls, re-query with .call !execution !interrupted ' +
+    'and your original filters, then retry with only the calls that still match.'
 }
 
 /** A stored claim exists but no result does. The caller must reconcile it:

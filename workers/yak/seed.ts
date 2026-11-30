@@ -67,9 +67,8 @@ export type Sown = { file: string; index: number; bundle: Bundle }
 /** A bundle's place, as a refusal names it. */
 export let at = (one: Sown) => `${one.file}[${one.index}]`
 
-let SHAPE = 'a seed file is a list of bundles — ' +
-  '[{"entity": {"eid": "$a"}, "doc": {"title": "…"}}] as JSON, or the same ' +
-  'list written as YAML'
+let SHAPE = 'Use a top-level array of graph bundles in JSON or YAML. ' +
+  'For example, [{"entity":{"eid":"$note"},"doc":{"title":"Welcome"}}].'
 
 // One file's bundles, refused in the file's own name: an agent that wrote ten
 // of them needs to know which one it mistyped, and the parser is the only place
@@ -82,7 +81,18 @@ let bundles = (file: string, text: string): Bundle[] => {
     throw refuse('arguments', `${(e as Error).message} — ${SHAPE}`)
   }
   if (!Array.isArray(held)) {
-    throw refuse('arguments', `${file} is not a list — ${SHAPE}`)
+    let shape = held == null
+      ? 'null'
+      : typeof held == 'object'
+      ? 'an object'
+      : `a ${typeof held}`
+    let fix = held && typeof held == 'object'
+      ? ' Put a single bundle inside square brackets. If an object wraps a list of bundles, use the list as the whole file.'
+      : ''
+    throw refuse(
+      'arguments',
+      `${file} is not a list. It contains ${shape}. ${SHAPE}${fix}`,
+    )
   }
   held.forEach((one, i) => {
     if (!one || typeof one != 'object' || Array.isArray(one)) {

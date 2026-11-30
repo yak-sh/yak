@@ -291,11 +291,15 @@ test('a file that is not JSON, or not a list of bundles, names itself', () => {
       'seed/02.json is not JSON',
     ),
   )
+  let wrapped = why([{ path: 'seed.json', text: '{"bundles":[]}' }])
+  assertStringIncludes(
+    wrapped,
+    'seed.json is not a list. It contains an object.',
+  )
+  let example = wrapped.match(/For example, (\[.*\])\./)![1]
   assertEquals(
-    why([{ path: 'seed.json', text: '{"doc":{}}' }]).startsWith(
-      'seed.json is not a list',
-    ),
-    true,
+    sown([{ path: 'seed.json', text: example }])[0].bundle,
+    one('$note', 'Welcome'),
   )
   assert(
     why([file('seed/03.json', [one('$a', 'A'), 7])]).startsWith(

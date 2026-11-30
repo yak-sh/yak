@@ -23,6 +23,7 @@ import { actions } from './browser/testing.ts'
 import { type Audit, report } from '@yaks/platform/preview-audit'
 import { within } from './defects.ts'
 import type { Bundle } from '@yaks/graph'
+import { parseHTML } from 'linkedom'
 
 let view = { width: 390, height: 844, wait: 0 }
 
@@ -1356,9 +1357,25 @@ for (let audit of [false, undefined]) {
 }
 
 test('the visit deadline while waiting for step 7 names the missing element', async () => {
+  let { document } = parseHTML(
+    '<html><body class="loading"><h1 id="status">Still loading</h1>' +
+      '<button class="retry">Refresh</button></body></html>',
+  )
+  for (let el of document.querySelectorAll('h1, button')) {
+    el.getClientRects = () => [{}] as unknown as DOMRectList
+  }
   let p = page({
     world: (expression) =>
-      expression.includes('innerText') ? 'Still loading' : axe(expression),
+      new Function(
+        'document',
+        'CSS',
+        'getComputedStyle',
+        'return ' + expression,
+      )(
+        document,
+        { escape: (value: string) => value },
+        () => ({ visibility: 'visible' }),
+      ),
   })
   let time = clock()
   let waiting: AbortSignal | undefined
@@ -1378,6 +1395,7 @@ test('the visit deadline while waiting for step 7 names the missing element', as
           ...Array.from({ length: 6 }, () => ({ shot: 'before' })),
           { tap: '[data-not-now]' },
           { press: 'Enter' },
+          { into: '#private', type: 'private input' },
         ],
       }),
     }),
@@ -1391,6 +1409,11 @@ test('the visit deadline while waiting for step 7 names the missing element', as
     1,
   )
   assertStringIncludes(body.failed, 'Still loading')
+  assertStringIncludes(body.failed, 'body.loading')
+  assertStringIncludes(body.failed, 'button.retry')
+  assertStringIncludes(body.failed, 'Step 8 (press) was not run.')
+  assertStringIncludes(body.failed, 'Step 9 (type) was not run.')
+  assertEquals(body.failed.includes('private input'), false)
   assertEquals(body.refusalSummary.includes('Still loading'), false)
   assertEquals(body.faults, undefined)
   assertEquals(p.log.includes('press Enter'), false)

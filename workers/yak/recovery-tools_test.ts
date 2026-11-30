@@ -1,4 +1,5 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
+import { mint, token } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { accepted, connector, fresh, seed, signIn, unique } from './probe.ts'
 
@@ -11,6 +12,33 @@ let them = await seed(k, [
   { slug: space, apps: ['notes'] },
 ])
 let owner = connector(k, them.cookie)
+
+test('a stale execution claim names its runner and how to read the outcome', async () => {
+  let call = mint()
+  let runner = mint()
+  let at = { space: other, app: 'recipes' }
+  await owner.tool('graph_apply', {
+    ...at,
+    bundles: [
+      { entity: { eid: runner }, doc: { title: 'Runner' } },
+      { entity: { eid: call }, execution: { by: runner } },
+    ],
+  })
+  let error = await throws(
+    () =>
+      owner.tool('graph_apply', {
+        ...at,
+        bundles: [{
+          entity: { eid: call },
+          execution: { by: null },
+          $was: { execution: { by: null } },
+        }],
+      }),
+    `The execution claim for call ${call} belongs to runner ${runner}`,
+  )
+  ok(String(error).includes(`.result.call=${call}`))
+  ok(String(error).includes(token(runner)!))
+})
 
 test('graph_apply names the entity and field when a text replacement has no text', async () => {
   let id = them.eids[`${other}/shelf`]
