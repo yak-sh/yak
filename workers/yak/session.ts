@@ -82,6 +82,8 @@ export type Caller = {
   agent?: string
   /** A verified instrument, independent of the authentication method below. */
   instrument?: string
+  /** Stable identity of the OAuth connection, independent of token rotation. */
+  connection?: string
   // How they got in. `grant` is the CLI's short-lived bearer (grants.ts),
   // which the identity door mints for a caller and verifies itself.
   via: 'session' | 'oauth' | 'grant'

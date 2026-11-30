@@ -1224,6 +1224,7 @@ let buried = async (env: Env, dir: Directory, person: string, who: Who) => {
   )
   let { unheld } = await import('./identity.ts')
   await unheld(env, person)
+  if (env.WIRE) await (await import('./stream.ts')).eraseActivity(env, person)
   let gone = await dir.stamp({
     entities: [{ entity: { eid: person }, tombstone: {} }],
   }, vouched(who))

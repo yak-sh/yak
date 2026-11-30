@@ -38,6 +38,8 @@
     "./consent": "./consent.ts",
     "./operator-drafts": "./operator-drafts.ts",
     "./operator-talk": "./operator-talk.ts",
+    "./connected-activity": "./connected-activity.ts",
+    "./connected-activity-wire": "./connected-activity-wire.ts",
     "./operator-settings": "./operator-settings.ts",
     "./connect-parts": "./connect-parts.ts",
     "./connections-page": "./connections-page.ts",

@@ -45,6 +45,8 @@
 // The roster alone, not the package: its root carries the MCP SDK and zod,
 // which a Wire waking to pass a line along never runs (T-37977).
 import { rosterLine } from '@yaks/mcp/roster'
+import type { Activity } from '@yaks/platform/connected-activity'
+import { activityWire } from '@yaks/platform/connected-activity-wire'
 import { VERSION } from './running.ts'
 import type { Env } from './env.ts'
 import { fetchOf } from './door.ts'
@@ -84,7 +86,12 @@ type Told = { method: string; params?: unknown; reply?: string }
 export type Roster = { version: string; names: string[] }
 /** What one call asks of its session: the roster it holds, and the agent
  * holding it (mcp.ts `Who.agent`, '' for a client that named none). */
-export type Asked = Roster & { session: string; init?: boolean; agent?: string }
+export type Asked = Roster & {
+  session: string
+  init?: boolean
+  agent?: string
+  activity?: Activity
+}
 // The line one reply would carry, and the owner notices and replies in it,
 // which the reply that carried them hands back (`said`).
 export type Heard = { line?: string; notices?: string[]; replies?: string[] }
@@ -183,6 +190,11 @@ export class Wire extends Durable {
   beat: ReturnType<typeof setInterval> | undefined
   // The log, read from storage once and held while the object lives.
   news: News | undefined
+  #activity?: ReturnType<typeof activityWire>
+
+  get activity() {
+    return this.#activity ??= activityWire(this.keys, this.clock)
+  }
 
   constructor(state: State, env: { CF_VERSION_METADATA?: Meta }) {
     super(state)
@@ -193,7 +205,11 @@ export class Wire extends Durable {
   // caller on a later deploy is answered on the code this incarnation has
   // (running.ts).
   protected override specify = (): Spec => ({
-    open: () => Promise.resolve({ serve: (req) => this.#serve(req) }),
+    open: () =>
+      Promise.resolve({
+        serve: (req) => this.#serve(req),
+        works: { activity: () => this.activity.expire() },
+      }),
     report: (e, entry) => caught(e, { request: `wire ${entry}` }),
   })
 
@@ -268,6 +284,13 @@ export class Wire extends Durable {
   // cannot be told apart from each other. So is a release that moved the
   // version and no name, which leaves nothing to tell.
   async roster(asked: Asked): Promise<Heard> {
+    if (asked.activity) {
+      let keeping = this.activity.start(asked.activity).catch((error) =>
+        caught(error, { request: 'wire activity start' })
+      )
+      if (this.ctx.waitUntil) this.ctx.waitUntil(keeping)
+      else await keeping
+    }
     let all = await this.listed()
     let was = all[asked.session]
     let line = was && !asked.init ? stale(was, asked) : undefined
@@ -421,6 +444,14 @@ export class Wire extends Durable {
       await this.owe(await req.json() as Reply)
       return new Response(null, { status: 204 })
     }
+    if (path == '/activity/finish') {
+      await this.activity.finish(await req.json() as Activity)
+      return new Response(null, { status: 204 })
+    }
+    if (path == '/activity/erase') {
+      await this.activity.erase()
+      return new Response(null, { status: 204 })
+    }
     return new Response('not found', { status: 404 })
   }
 }
@@ -429,7 +460,7 @@ export class Wire extends Durable {
 // eid, never anything a client says: who is asking was settled by identity.ts
 // before anything here is reached, and a session id only picks a stream
 // within the person it already belongs to.
-let wireOf = (env: Env, person: string) =>
+export let wireOf = (env: Env, person: string) =>
   fetchOf(env.WIRE, person, jittered(env.CLOCK))
 
 /**
@@ -528,6 +559,23 @@ export let owe = async (env: Env, person: string, reply: Reply) => {
   await r.body?.cancel()
   if (!r.ok) throw new Error(`the Wire did not take the reply (${r.status})`)
 }
+
+let activityChange = async (
+  env: Env,
+  person: string,
+  path: string,
+  body: unknown,
+) => {
+  let r = await posted(env, person, `activity/${path}`, body)
+  await r.body?.cancel()
+  if (!r.ok) throw new Error(`Wire activity ${path} returned ${r.status}`)
+}
+
+export let activityFinished = (env: Env, person: string, step: Activity) =>
+  activityChange(env, person, 'finish', step)
+
+export let eraseActivity = (env: Env, person: string) =>
+  activityChange(env, person, 'erase', null)
 
 // News for one person, whether or not they are listening this second.
 export let told = (

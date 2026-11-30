@@ -25,6 +25,7 @@ import {
   answerOf,
   aside,
   faulted,
+  faultOf,
   pending,
   structured,
   texts,
@@ -76,6 +77,15 @@ export type Security =
 
 /** The default `report`: a defect, said on the console. */
 export let logged = (err: unknown) => console.error('tool failed —', err)
+
+/** The call observed at the MCP boundary, before any nested tool runs. */
+export type Invocation = { call: Bundle; tool?: NamedTool; started: number }
+
+/** The protocol's outcome, distinct from any faults the tool returned as data. */
+export type Outcome =
+  | { state: 'returned'; answer: Bundle[] }
+  | { state: 'refused'; code: string }
+  | { state: 'accepted' | 'failed' }
 
 /** How an MCP server over a graph is built. */
 export type Options = {
@@ -220,7 +230,10 @@ export type Options = {
    * still holds it for a later result. */
   roster?: (
     names: string[],
+    invocation: Invocation,
   ) => Notice | undefined | Promise<Notice | undefined>
+  /** Observe one outcome at the protocol boundary, including early refusals. */
+  settled?: (invocation: Invocation, outcome: Outcome) => void
   /** where this request's time has gone so far, as `Server-Timing` entries:
    * the host's own stopwatch (yaks.app's `door;dur=12, hops;dur=3, …`). A
    * call whose arguments ask `timing: true` is answered with it as a line
@@ -521,6 +534,13 @@ export let server = (
   // because a question was asked). The tools still read and write `graph`.
   let calls = opts.calls ?? graph
   let report = opts.report ?? logged
+  let settled = (invocation: Invocation, outcome: Outcome) => {
+    try {
+      opts.settled?.(invocation, outcome)
+    } catch (error) {
+      void report(error, invocation.call, invocation.tool?.name)
+    }
+  }
   // A refusal made here before any runner, heard once: one a call below
   // hears itself is marked, so the protocol's hearing of it passes it by,
   // and what is left there is a request the protocol refused unread.
@@ -561,10 +581,15 @@ export let server = (
       if (request.method != 'tools/call' || told.has(err as object)) return
       let { name } = (request.params ?? {}) as { name?: unknown }
       let tool = typeof name == 'string' ? name : undefined
+      let call = minted(tool)
+      settled({ call, started: Date.now() }, {
+        state: 'refused',
+        code: 'arguments',
+      })
       await hear(
         err,
         { code: 'arguments', said: (err as Error).message ?? String(err) },
-        minted(tool),
+        call,
         tool,
       )
     },
@@ -621,6 +646,7 @@ export let server = (
     let admitted = run.admit(asked)
     let t = admitted?.tool
     if (!admitted || !t || t.name != name || !listed(t)) {
+      settled({ call: asked, started }, { state: 'refused', code: 'tool' })
       let err = new ProtocolError(-32602, `Tool ${name} not found`)
       await hear(err, { code: 'tool', said: err.message }, asked, name)
       throw err
@@ -631,9 +657,11 @@ export let server = (
     // that is exactly the reply worth attaching it to. A notice that failed
     // cannot undo the tool's outcome, so its failure is reported on its own.
     let notice: Notice | undefined
+    let invocation = { call: asked, started, tool: t }
     ;(async () => {
-      notice = await opts.roster?.(names)
+      notice = await opts.roster?.(names, invocation)
     })().catch((err) => report(err, asked, t.name))
+    let outcome: Outcome
     try {
       if (t.readOnly) opts.reading?.()
       else await admitted.ensure()
@@ -656,6 +684,14 @@ export let server = (
           }],
         }
       }
+      let code = (faultOf(landed, id)?.refusal as { code?: string })?.code
+      outcome = code
+        ? { state: 'refused', code }
+        : pending(landed, id)
+        ? { state: 'accepted' }
+        : isError
+        ? { state: 'failed' }
+        : { state: 'returned', answer }
     } catch (err) {
       // The runner answers a tool's own throw as a fault above; a throw that
       // reaches here is the runner's (a call it could not record), reported
@@ -664,9 +700,13 @@ export let server = (
       if (refusal) await hear(err, refusal, asked, t.name)
       else await report(err, asked, t.name)
       out = failed(err)
+      outcome = refusal
+        ? { state: 'refused', code: refusal.code }
+        : { state: 'failed' }
     }
     let unfit = misfit(t, out)
     if (unfit) await report(unfit, asked, t.name)
+    settled(invocation, unfit ? { state: 'failed' } : outcome)
     if (input.timing === true) {
       out = noting(
         out,

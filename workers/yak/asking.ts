@@ -142,6 +142,7 @@ export let asking = async (
           person: id,
           via: 'oauth',
           until,
+          connection: instrumentEid(`oauth-grant:${grant}`),
           instrument: instrumentEid(`oauth:${sha256(token)}`),
         }, () => held(dir, grant, id))
         : null,

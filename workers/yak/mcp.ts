@@ -64,8 +64,10 @@ import { copyOf } from './directory-copy.ts'
 // existing connectors. All three addresses share one resource and OAuth flow.
 import {
   type Exchange,
+  type Invocation,
   mcp,
   type Notice,
+  type Outcome,
   roster,
   rosterVersion,
   type Server,
@@ -85,6 +87,14 @@ import { asking, type Caller, challenge, unauthorized } from './asking.ts'
 import { narrowed } from './grants.ts'
 import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { agentCalled } from '@yaks/platform/agents'
+import {
+  activity,
+  answerActivity,
+  binding,
+  CONVERSATION_META,
+  refusedActivity,
+} from '@yaks/platform/connected-activity'
+import { mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, asset, docs, SIGNIN } from './preauth.ts'
 import type { Reach } from './reach.ts'
@@ -95,7 +105,13 @@ import { VERSION } from './running.ts'
 import { prompted, type Standing, standing } from './standing.ts'
 import { type Ctx, writesFiles } from './tools.ts'
 import { VIEW_MIME } from '@yaks/tools/app-view'
-import { type Asked, listen, rostered, said } from './stream.ts'
+import {
+  activityFinished,
+  type Asked,
+  listen,
+  rostered,
+  said,
+} from './stream.ts'
 import { type Clock, clock, timed } from './timing.ts'
 import { background, caught, failing, reporter } from './defects.ts'
 import { admitted, hearing } from './refusals.ts'
@@ -378,6 +394,71 @@ let scopeFor = (rpc: Rpc) => {
     : undefined
 }
 
+let agentOf = (auth: Caller, session: string) =>
+  auth.via == 'grant'
+    ? 'yak'
+    : auth.agent ?? agentCalled(undefined, clientOf(session)).name ?? UNNAMED
+
+let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
+  if (!env.WIRE || auth.via == 'session' || rpc.method != 'tools/call') return
+  let meta = rpc.params?._meta as Record<string, unknown> | undefined
+  let bound = binding(
+    auth.person,
+    auth.connection ?? auth.grant ?? auth.agent ?? auth.via,
+    meta?.[CONVERSATION_META],
+    session,
+  )
+  let step = (invocation: Invocation) =>
+    activity(
+      invocation.call.entity.eid,
+      invocation.started,
+      auth.agent ?? UNNAMED,
+      bound,
+      invocation.tool,
+      (invocation.call.call as { args?: Record<string, unknown> })?.args,
+    )
+  let settled = (invocation: Invocation, result: Outcome) => {
+    let start = step(invocation)
+    let value =
+      (result.state == 'returned'
+        ? result.answer.find((row) =>
+          (row.output as { source?: string })?.source == start.id
+        )?.output
+        : undefined) as
+          | { value?: { running?: boolean; status?: string } }
+          | undefined
+    let status = value?.value?.status
+    let chat = start.tool == 'operator_chat' || start.tool == 'operator_run'
+    let accepted = value?.value?.running === true ||
+      chat && ['empty', 'pending', 'running'].includes(status ?? '') ||
+      ['conversation_start', 'conversation_send'].includes(start.tool)
+    let outcome = result.state == 'refused'
+      ? refusedActivity(result.code)
+      : result.state == 'failed' || chat && status == 'failed'
+      ? 'Failed'
+      : result.state == 'accepted' || result.state == 'returned' && accepted
+      ? 'Accepted'
+      : result.state == 'returned'
+      ? answerActivity(start.tool, result.answer)
+      : 'Outcome unavailable'
+    background(
+      activityFinished(env, auth.person, {
+        ...start,
+        ended: Date.now(),
+        outcome,
+      }).catch((error) => caught(error, { request: 'mcp activity finish' })),
+    )
+  }
+  return { step, settled }
+}
+
+let early = (observation: ReturnType<typeof observing>, outcome: Outcome) => {
+  observation?.settled({
+    call: { entity: { eid: mint() } },
+    started: Date.now(),
+  }, outcome)
+}
+
 // These are reads only. Authentication still finishes before any tool runs.
 let ahead = async (
   base: ReturnType<typeof directory>,
@@ -411,7 +492,12 @@ let ahead = async (
   }
 }
 
-let door = async (ctx: Ctx, session: string, rpc: Rpc) => {
+let door = async (
+  ctx: Ctx,
+  session: string,
+  rpc: Rpc,
+  observation?: ReturnType<typeof observing>,
+) => {
   // Each read made before any tool runs is a named stage on the call's
   // `Server-Timing` (timing.ts): this runs on every call, so what it costs is
   // the floor under every write (T-34986). The reach is a fixed number of
@@ -512,11 +598,13 @@ let door = async (ctx: Ctx, session: string, rpc: Rpc) => {
     // and the platform's answers this agent is owed (stream.ts `Reply`).
     handle: mcp({
       ...shared,
-      roster: () =>
+      settled: observation?.settled,
+      roster: (_names, invocation) =>
         noticed(ctx, {
           session,
           ...listed,
           agent: ctx.who?.agent ?? '',
+          ...observation ? { activity: observation.step(invocation) } : {},
         }, c),
       // A call asking `timing: true` is told this request's Server-Timing
       // as it stands when the tool answers (@yaks/mcp `Options.timing`).
@@ -543,7 +631,12 @@ let noticed = (
         line,
         said: () =>
           background(
-            said(ctx.env, ctx.person, { ...asked, notices, replies }).catch((
+            said(ctx.env, ctx.person, {
+              ...asked,
+              activity: undefined,
+              notices,
+              replies,
+            }).catch((
               e,
             ) => caught(e, { request: 'POST /mcp roster said' })),
           ),
@@ -792,11 +885,25 @@ let answered = async (
     rpc.params = { ...rpc.params, arguments: {} }
     said = JSON.stringify(rpc)
   }
+  let session = auth && rpc.method == 'initialize'
+    ? await minted(rpc.params?.clientInfo, auth.person, env.SESSION_SECRET)
+    : req.headers.get('mcp-session-id') ?? ''
+  let instrument = auth &&
+    await instrumentOf(session, auth.person, env.SESSION_SECRET)
+  let who = auth
+    ? {
+      ...auth,
+      ...instrument ? { instrument } : {},
+      ...auth.via != 'session' ? { agent: agentOf(auth, session) } : {},
+    }
+    : undefined
+  let observation = who && observing(env, who, rpc, instrument || undefined)
   if (rpc.method == 'tools/call' && rpc.params) {
     // Arguments are an object by the protocol; a string or a list is the
     // caller's own mistake, refused as one rather than crashing `heard`.
     let args = rpc.params.arguments
     if (args != null && (typeof args != 'object' || Array.isArray(args))) {
+      early(observation, { state: 'refused', code: 'arguments' })
       return auth
         ? erred(
           rpc.id,
@@ -870,7 +977,7 @@ let answered = async (
     dir,
     reopen,
     person: auth.person,
-    who: auth,
+    who,
     clock: c,
     // A write's answer ends with what is unseen in its space (agent.ts
     // `answered`), and this request counts its reads (hops.ts), so that
@@ -885,38 +992,25 @@ let answered = async (
   // `roster`). It is not required — a POST carries its own
   // answer to who is asking, and a client that has never seen this header
   // still works, sharing the nameless session with every other such client.
-  let session = rpc.method == 'initialize'
-    ? await minted(rpc.params?.clientInfo, auth.person, env.SESSION_SECRET)
-    : req.headers.get('mcp-session-id') ?? ''
-  let instrument = await instrumentOf(session, auth.person, env.SESSION_SECRET)
-  if (instrument) ctx.who = { ...auth, instrument }
-  // A connector's token or the CLI's grant is held by an agent writing for the
-  // person (M-31958), named as the person's connections name it: the CLI is
-  // yak, and a connector is named by its grant (asking.ts), else by the name
-  // its client gave at `initialize`. A browser's cookie is the person's own
-  // hand.
-  if (auth.via != 'session') {
-    ctx.who = {
-      ...ctx.who!,
-      agent: auth.via == 'grant'
-        ? 'yak'
-        : auth.agent ?? agentCalled(undefined, clientOf(session)).name ??
-          UNNAMED,
-    }
-  }
   // Building the reach and tool schemas is read-only. If a directory commit
   // overtakes it, discard the entire provisional reach, not just its epoch.
   let built: Awaited<ReturnType<typeof door>> | undefined
   for (let attempt = 0; !built; attempt++) {
     ctx.dir = reopen()
     try {
-      built = await c.time('door', () => door(ctx, session, rpc))
+      built = await c.time('door', () => door(ctx, session, rpc, observation))
     } catch (error) {
-      if (error instanceof CallError) return timed(erred(rpc.id, error), c)
+      if (error instanceof CallError) {
+        early(observation, { state: 'refused', code: error.code })
+        return timed(erred(rpc.id, error), c)
+      }
       if (
         attempt >= 2 || error == null || typeof error != 'object' ||
         !('status' in error) || error.status != 503
-      ) throw error
+      ) {
+        early(observation, { state: 'failed' })
+        throw error
+      }
     }
   }
   let out = timed(

@@ -19,6 +19,8 @@ let echo: Tool = {
 }
 let heard: [string, string | undefined, string][] = []
 let told: unknown[] = []
+let settled: [string, string][] = []
+let started: string[] = []
 let mcp = server({
   graph: shopGraph(),
   tools: [echo],
@@ -27,11 +29,20 @@ let mcp = server({
     heard.push([r.code, tool, call.entity.eid])
   },
   report: (e) => told.push(e),
+  roster: (_, { call }) => {
+    started.push(call.entity.eid)
+    return undefined
+  },
+  settled: ({ call }, outcome) => {
+    settled.push([call.entity.eid, outcome.state])
+  },
 })
 let id = 0
 let asked = async (params: unknown) => {
   heard.length = 0
   told.length = 0
+  settled.length = 0
+  started.length = 0
   await mcp.answer(
     { jsonrpc: '2.0', id: ++id, method: 'tools/call', params } as never,
     'legacy',
@@ -48,6 +59,7 @@ test('each refusal of a tool call is heard once, with its code and tool', async 
     ] as const
   ) {
     equal(await asked(params), [[...said]], JSON.stringify(params))
+    equal(settled, [[heard[0][2], 'refused']])
     equal(told, [])
   }
 })
@@ -77,4 +89,6 @@ test('a call to a read-only tool tells the door it only reads', async () => {
 
 test('an answered call is heard by nobody', async () => {
   equal(await asked({ name: 'echo', arguments: { body: 'hi' } }), [])
+  equal(started.length, 1)
+  equal(settled, [[started[0], 'returned']])
 })
