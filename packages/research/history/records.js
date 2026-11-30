@@ -80,7 +80,7 @@ export let Listing = ({ app, kind, who }) => {
       setRefused(
         app.outbox.pending().flatMap((entry) =>
           entry.state === 'refused'
-            ? (entry.sent.image ?? []).filter((row) => row[kind.name]).map((
+            ? (entry.sent.image ?? []).map((
               row,
             ) => ({
               row,
@@ -92,7 +92,7 @@ export let Listing = ({ app, kind, who }) => {
       )
     update()
     return app.outbox.onPending(update)
-  }, [app, kind.name])
+  }, [app])
   let shown = rows.filter((row) =>
     (nameOf(row) + ' ' + (row.doc?.body ?? '')).toLowerCase()
       .includes(filter.trim().toLowerCase())
@@ -144,6 +144,7 @@ export let Listing = ({ app, kind, who }) => {
     refused.map(({ row, key, message }) => {
       let eid = row.entity.eid
       let existing = rows.find((item) => item.entity.eid === eid)
+      if (!existing && !row[kind.name]) return null
       return h(
         Notice,
         { key, mod: 'negative', role: 'alert' },
@@ -201,6 +202,7 @@ export let Edit = ({
   drafts,
   files,
   archive,
+  go,
 }) => {
   let root = useRef(null)
   let [profile, setProfile] = useState()
@@ -228,7 +230,7 @@ export let Edit = ({
         who,
         desk: drafts,
         files,
-        done: () => location.hash = href(kind.name),
+        done: () => go(href(kind.name)),
         refused: (message) => {
           if (live) setProblem(message)
         },
@@ -257,7 +259,7 @@ export let Edit = ({
     return () => {
       live = false
     }
-  }, [app, kind, eid, who, all, drafts, files, archive, revision])
+  }, [app, kind, eid, who, all, drafts, files, archive, go, revision])
   return h(
     'section',
     null,

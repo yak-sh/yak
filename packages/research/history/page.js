@@ -3,7 +3,7 @@ import { useRows } from '@yaks/ux'
 import { WorkQueue } from '@yaks/workflow/queue'
 import { tasksQuery } from '@yaks/workflow/work'
 import { h } from 'preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { readHistoryMap } from './map/history.js'
 import { ArchiveMap } from './map/view.js'
 import {
@@ -26,7 +26,11 @@ let useRoute = () => {
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
-  return route.split('/')
+  let go = useCallback((hash) => {
+    if (location.hash !== hash) history.pushState(history.state, '', hash)
+    setRoute(hash.slice(1))
+  }, [])
+  return { route: route.split('/'), go }
 }
 
 let SyncStatus = ({ app }) => {
@@ -192,7 +196,7 @@ let Queue = ({ app, who, drafts, eid }) => {
 export let Page = (props) => {
   let { app, who, defs, drafts } = props
   let all = useMemo(() => records(defs), [defs])
-  let [section, name, eid] = useRoute()
+  let { route: [section, name, eid], go } = useRoute()
   let kind = all.find((k) => k.name === name)
   let nav = (to, label) =>
     h(Button, {
@@ -206,13 +210,13 @@ export let Page = (props) => {
     page = h(Queue, { app, who, drafts, eid: name, key: name })
   } else if (section === 'archive') {
     page = name === 'record' && eid && eidPattern.test(eid)
-      ? h(FindRecord, { ...props, all, eid, key: eid })
+      ? h(FindRecord, { ...props, all, eid, go, key: eid })
       : !kind
       ? h(Archive, { all })
       : !eid
       ? card(kind.label, null, h(Listing, { key: kind.name, app, kind, who }))
       : eid === 'new' || eidPattern.test(eid)
-      ? h(Edit, { ...props, all, kind, eid, key: name + '/' + eid })
+      ? h(Edit, { ...props, all, kind, eid, go, key: name + '/' + eid })
       : h(Notice, { mod: 'negative' }, 'This record is unavailable.')
   } else if (section === 'timeline') {
     page = h(Timeline, { app, who })
