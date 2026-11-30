@@ -14,9 +14,13 @@ import {
   holder,
   leaseMs,
   note,
+  planLookup,
+  recordLookup,
+  sourcesQuery,
   type Task,
   task,
   tasksQuery,
+  workSource,
 } from '@yaks/workflow/work'
 import { appVocab } from './vocab.ts'
 
@@ -134,4 +138,64 @@ test('task history keeps negative results, evidence, questions and whole commits
     },
   )
   equal(after.length, 5)
+})
+
+let lookups = await queue()
+test('results advance a lookup or complete its task with evidence and history', async () => {
+  let { g, read, id } = lookups
+  await g.apply([
+    workSource('Private index', false, 'https://private.example/'),
+  ])
+  await g.apply([
+    workSource('Public archive', true, 'https://archive.example/'),
+  ])
+  let [first, second] = await g.read(whole(sourcesQuery))
+  let initial = await read()
+  let planned = { source: first.entity.eid, query: 'Search the 1910 register' }
+  await g.apply([planLookup(initial, ada, now, planned)])
+  match(await read(), { work_lookup: planned })
+  let current = await read()
+  let patches = recordLookup(current, ada, now, {
+    outcome: 'negative',
+    scope: 'Register, 1909–1911',
+    next: { source: second.entity.eid, query: 'Read the archived copy' },
+  })
+  await g.apply(patches)
+  await assertRejects(async () => await g.apply(patches), Stale)
+  match(await read(), {
+    task: { status: 'open' },
+    work_lookup: { source: second.entity.eid, query: 'Read the archived copy' },
+  })
+  await g.apply(recordLookup(await read(), ada, now, {
+    outcome: 'found',
+    scope: '1910 register',
+    body: 'Transcribed entry',
+    locator: 'Page 12, image 18',
+    url: 'https://archive.example/image/18',
+  }))
+  match(await read(), { task: { status: 'done' }, completed: { by: ada } })
+  let rows = await g.read(historyQuery(id))
+  equal(rows.length, 3)
+  match(
+    rows.find((b) =>
+      (b.work_attempt as { outcome?: string } | undefined)?.outcome ==
+        'negative'
+    ),
+    {
+      work_attempt: {
+        source: first.entity.eid,
+        scope: 'Register, 1909–1911',
+        query: 'Search the 1910 register',
+        next: 'Read the archived copy',
+      },
+    },
+  )
+  match(rows.find((b) => b.work_evidence), {
+    work_evidence: {
+      source: second.entity.eid,
+      locator: 'Page 12, image 18',
+      url: 'https://archive.example/image/18',
+    },
+    doc: { body: 'Transcribed entry' },
+  })
 })

@@ -5,6 +5,34 @@
   },
   "title": "Research",
   "$defs": {
+    "research_lookup": {
+      "$id": "urn:uuid:5bc568c2-be8e-4a68-b92a-fe11fcc98c32",
+      "component": true,
+      "type": "object",
+      "description": "Genealogy search details for the current work_lookup{source, query}. Include only what is known.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:233fb868-95c5-4931-ac73-0c8a02dffb5d",
+          "type": "string",
+          "description": "Names or search spellings of the people sought in the record."
+        },
+        "parish": {
+          "$id": "urn:uuid:eb290c23-ca28-4cf3-a731-4e019f281f39",
+          "type": "string",
+          "description": "The parish or other record jurisdiction."
+        },
+        "years": {
+          "$id": "urn:uuid:97c8081d-8b6b-4dea-a7a0-a1131c9e6bd7",
+          "type": "string",
+          "description": "The date or span to search, as recorded."
+        },
+        "volume": {
+          "$id": "urn:uuid:3e138d7b-f3a5-4636-a574-a30cd6551567",
+          "type": "string",
+          "description": "The volume, series or catalogue reference to look in."
+        }
+      }
+    },
     "research_person_link": {
       "$id": "urn:uuid:88c0f844-3206-4076-a3ee-3913b50f0a31",
       "component": true,

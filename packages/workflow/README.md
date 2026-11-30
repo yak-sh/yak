@@ -23,6 +23,21 @@ deno add jsr:@yaks/workflow
 | `@yaks/workflow/effects` | `effects(host)`: `step_run` and `step_fire`, the runs the step runner owes                                                                                                                      |
 | `@yaks/workflow/views`   | `inspectViews`, `tabs`, `destinations`: a workflow's page in browse, in a browser and a terminal                                                                                                |
 
+## Lookups by source
+
+Add `work_lookup{source, query}` to a queue task to name its next lookup. The
+source carries `doc{title}` and `work_source{url, agents}`. The queue lists open
+lookups by source and collects sources with `agents: false` under **Needs a
+person**. Agents can take work from a source with `agents: true` through that
+source's permitted access. Apps can supply additional lookup fields, such as
+dates or a collection number, through `WorkQueue`’s `lookupDetails`.
+
+Saving a result records
+`work_attempt{task, source, scope, query, outcome, next}` and, for a finding,
+`work_evidence{task, source, locator, url}` with the transcription in
+`doc{body}`. It completes the task or leaves the same task available with its
+next lookup and history.
+
 ## A step
 
 ```json

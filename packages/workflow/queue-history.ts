@@ -3,11 +3,20 @@ import { line } from '@yaks/query'
 import { Body, Empty, Rows, Stamp, Time } from '@yaks/ui/parts'
 import { type Front, useRows } from '@yaks/ux'
 import { createElement as h, type JSX, type ReactNode } from 'react'
-import { answer, type Doc, eidOf, type Outcome, type Ref } from './work.ts'
+import {
+  answer,
+  type Doc,
+  eidOf,
+  type Outcome,
+  type Ref,
+  webLink,
+} from './work.ts'
 import { input, QueueForm, type QueueFormProps, text } from './queue-form.ts'
 
 /** A link from a source record to its page in the app or to the original. */
-export type SourceLink = (eid: string) => { label: string; href?: string }
+export type SourceLink = (
+  eid: string,
+) => { label: string; href?: string } | null | undefined
 
 let labels: Record<string, string> = {
   found: 'Found',
@@ -26,7 +35,7 @@ export type Entry = Bundle & {
     source?: Ref
     next?: string
   } | null
-  work_evidence?: { source?: Ref; locator?: string } | null
+  work_evidence?: { source?: Ref; locator?: string; url?: string } | null
   comment?: { reply_to?: Ref } | null
   commit?: { message?: string } | null
 }
@@ -94,7 +103,7 @@ export let History = (props: HistoryProps): JSX.Element => {
       ),
     ),
   ].sort()
-  return !props.sourceLink && ids.length
+  return ids.some((id) => !props.sourceLink?.(id))
     ? h(WithSources, { ...props, ids })
     : h(Entries, props)
 }
@@ -125,6 +134,7 @@ let Entries = ({
     let time = b.created?.at
     let author = nameOf(b.created?.by)
     let attempt = b.work_attempt
+    let url = webLink(b.work_evidence?.url)
     let source = sourceOf(b)
     let message = b.commit?.message
     let title = b.doc?.title
@@ -146,11 +156,22 @@ let Entries = ({
         ),
         attempt?.scope ? h('p', {}, 'Scope ', String(attempt.scope)) : null,
         attempt?.query ? h('p', {}, 'Tried ', String(attempt.query)) : null,
-        body ? h('p', {}, body) : null,
+        body ? (url ? h(Body.Source, {}, body) : h('p', {}, body)) : null,
         attempt?.next ? h('p', {}, 'Next step ', String(attempt.next)) : null,
         linkTo(source, sourceLink, docs),
         b.work_evidence?.locator
           ? h('p', {}, 'Location ', String(b.work_evidence.locator))
+          : null,
+        url
+          ? h(
+            'p',
+            {},
+            h(
+              'a',
+              { href: url, target: '_blank', rel: 'noopener noreferrer' },
+              'Open record',
+            ),
+          )
           : null,
         b.commit ? h('p', {}, h('code', {}, id)) : null,
         message ? h(Body.Source, {}, message) : null,

@@ -6,6 +6,47 @@
   },
   "title": "workflow",
   "$defs": {
+    "work_source": {
+      "$id": "urn:uuid:7f40dc7b-45f7-46df-8756-18bccac8ba19",
+      "component": true,
+      "type": "object",
+      "description": "A repository, tool or collection consulted for work. Its name is doc.title. Agents take lookups only when agents is true and the requested records are accessible through the permitted route.",
+      "properties": {
+        "url": {
+          "$id": "urn:uuid:9d28b6e1-7feb-470d-bc07-5b095acd82ed",
+          "type": "string",
+          "format": "uri",
+          "description": "The source's website, catalogue or other access point."
+        },
+        "agents": {
+          "$id": "urn:uuid:f51fef94-eac7-4d77-8b48-aa85ede8b70a",
+          "type": "boolean",
+          "description": "Whether agents may perform this source's lookups. False routes the lookup to a person."
+        }
+      },
+      "required": ["agents"]
+    },
+    "work_lookup": {
+      "$id": "urn:uuid:e4f4fb73-bfd6-4296-8544-16480f83959e",
+      "component": true,
+      "type": "object",
+      "description": "The next lookup on a shared queue task.",
+      "properties": {
+        "source": {
+          "$id": "urn:uuid:30dfb3fe-a1ca-4d19-936e-9fbc8ad2af2e",
+          "type": "string",
+          "ref": "work_source",
+          "death": "keep",
+          "description": "The source to consult next."
+        },
+        "query": {
+          "$id": "urn:uuid:01844f36-91f8-4658-b7c1-4937511cad5b",
+          "type": "string",
+          "description": "The record or answer to find at this source."
+        }
+      },
+      "required": ["source", "query"]
+    },
     "work_attempt": {
       "$id": "urn:uuid:3127cd42-fba6-447b-b7e3-e70e37071cc1",
       "component": true,
@@ -84,6 +125,12 @@
           "$id": "urn:uuid:06bbc6a8-a882-49e6-b87b-7b132b2cf1c9",
           "type": "string",
           "description": "the place within the source, such as a page, row or section"
+        },
+        "url": {
+          "$id": "urn:uuid:2be1ee58-8bdb-45a0-b553-f24ad83ad43e",
+          "type": "string",
+          "format": "uri",
+          "description": "A direct link to the finding or its citation."
         }
       },
       "required": [

@@ -15,9 +15,15 @@ export type Task = Bundle & {
   claim?: Claim | null
   doc?: Doc | null
   filed?: { priority?: number } | null
+  work_lookup?: { source: Ref; query: string } | null
 }
 
 export type Doc = { title?: string; body?: string }
+export type Lookup = { source: string; query: string }
+export type WorkSource = Bundle & {
+  doc?: Doc | null
+  work_source: { agents: boolean; url?: string }
+}
 
 export type Outcome = 'found' | 'partial' | 'negative' | 'blocked'
 export type Attempt = {
@@ -29,7 +35,10 @@ export type Attempt = {
 }
 
 /** Tasks and the marks required for guarded writes. */
-export let tasksQuery: string = '.task&?doc&?filed&?claim&?completed&?cancelled'
+export let tasksQuery: string =
+  '.task&?doc&?filed&?claim&?completed&?cancelled&?work_lookup'
+
+export let sourcesQuery: string = '.work_source&?doc .order=doc.title'
 
 /** The task's history, including questions with their replies and commits. */
 export let historyQuery = (task: string): Built =>
@@ -123,11 +132,137 @@ export let evidence = (
   title: string,
   body: string,
   locator?: string,
+  url?: string,
 ): Bundle => ({
   entity: { eid: '$evidence' },
-  work_evidence: { task, source, locator },
+  work_evidence: { task, source, locator, url },
   doc: { title, body },
 })
+
+export let webLink = (value?: string): string | undefined => {
+  let url = value && URL.parse(value)
+  if (url && (url.protocol == 'https:' || url.protocol == 'http:')) {
+    return url.href
+  }
+}
+
+export let workSource = (
+  title: string,
+  agents: boolean,
+  url?: string,
+): Bundle => {
+  if (url && !webLink(url)) throw new Error('Enter a website URL.')
+  return {
+    entity: { eid: '$source' },
+    doc: { title },
+    work_source: { agents, url },
+  }
+}
+
+export let mayRecord = (row: Task, by: string, now: number): boolean => {
+  let held = holder(row.claim, now)
+  return !!by && !finished(row) &&
+    (!held || (!row.claim?.session && eidOf(held) == by))
+}
+
+let lookupGuard = (row: Task): NonNullable<Bundle['$was']> => ({
+  ...guard(row),
+  work_lookup: {
+    source: token(eidOf(row.work_lookup?.source)),
+    query: token(row.work_lookup?.query),
+  },
+})
+
+export let planLookup = (
+  row: Task,
+  by: string,
+  now: number,
+  lookup: Lookup,
+): Bundle => {
+  if (!mayRecord(row, by, now)) {
+    throw new Error('This task is closed or claimed by someone else.')
+  }
+  if (!lookup.source || !lookup.query.trim()) {
+    throw new Error('Choose a source and describe what to find.')
+  }
+  return {
+    entity: { eid: row.entity.eid },
+    $was: lookupGuard(row),
+    work_lookup: lookup,
+  }
+}
+
+export type LookupResult =
+  & {
+    scope: string
+    next?: Lookup
+  }
+  & (
+    | { outcome: 'found'; body: string; locator: string; url?: string }
+    | { outcome: 'negative'; body?: string }
+  )
+
+/** Record the scoped attempt, any evidence, and the next lookup or completion
+ * in one write. An unclaimed task can be worked directly from its source list. */
+export let recordLookup = (
+  row: Task,
+  by: string,
+  now: number,
+  result: LookupResult,
+): Bundle[] => {
+  let current = row.work_lookup
+  let source = eidOf(current?.source)
+  if (!current || !source) throw new Error('This task needs a source.')
+  if (!result.scope.trim()) throw new Error('Enter the scope you checked.')
+  if (
+    result.next?.source == source &&
+    result.next.query.trim() == current.query.trim()
+  ) {
+    throw new Error('Describe a different lookup if there is more to do.')
+  }
+  let patch: Bundle = result.next ? planLookup(row, by, now, result.next) : {
+    ...planLookup(row, by, now, { source, query: current.query }),
+    completed: {},
+  }
+  patch.claim = null
+  let id = row.entity.eid
+  let tried = (title: string, body: string) =>
+    attempt(id, title, body, {
+      source,
+      scope: result.scope,
+      query: current.query,
+      outcome: result.outcome,
+      next: result.next?.query,
+    })
+  if (result.outcome == 'negative') {
+    return [
+      patch,
+      tried(
+        'Not found',
+        result.body || 'No matching record in the scope checked.',
+      ),
+    ]
+  }
+  if (!result.body.trim() || !result.locator.trim()) {
+    throw new Error('Enter a transcription and the page or image.')
+  }
+  if (result.url && !webLink(result.url)) throw new Error('Enter a record URL.')
+  return [
+    patch,
+    tried(
+      'Record found',
+      `See the transcription and citation at ${result.locator}.`,
+    ),
+    evidence(
+      id,
+      source,
+      'Record transcription',
+      result.body,
+      result.locator,
+      result.url,
+    ),
+  ]
+}
 
 export let note = (
   task: string,

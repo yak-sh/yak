@@ -22,7 +22,8 @@ export let error = (err: unknown): string =>
 export type QueueFormProps = {
   at: string
   label: string
-  fields: FieldSpec[]
+  fields: FieldSpec[] | ((values: Values) => FieldSpec[])
+  initial?: Values
   drafts: Drafts
   apply: Apply
   write: (values: Values) => Bundle[]
@@ -34,6 +35,7 @@ export let QueueForm = ({
   at,
   label,
   fields,
+  initial = {},
   drafts,
   apply,
   write,
@@ -54,9 +56,10 @@ export let QueueForm = ({
       }
     },
     render: ({ state, change, send }) => {
-      let values = state.values ?? {}
+      let values = state.values ?? initial
+      let visible = typeof fields == 'function' ? fields(values) : fields
       let owed = new Set(
-        fields.filter((f) => f.required && !text(values, String(f.path[0])))
+        visible.filter((f) => f.required && !text(values, String(f.path[0])))
           .map((f) => String(f.path[0])),
       )
       return h(
@@ -74,7 +77,7 @@ export let QueueForm = ({
         },
         h(Fields, {
           at,
-          fields,
+          fields: visible,
           values,
           disabled: state.sending,
           owed: state.tried ? owed : undefined,

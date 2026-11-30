@@ -66,6 +66,45 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
   ])
 }
 
+let lookupNotes = `### Research by source
+
+Choose a source in Research → Work queue, or choose Needs a person. An open
+task's work_lookup{source, query} points to the next repository and names the
+record to find. Its research_lookup{person, parish, years, volume} adds search
+details. Read the task's attempts before searching. Check the linked
+work_source{url, agents} and work only where agents is true and the requested
+record is accessible through a permitted route. For ArkivDigital, signed-in
+FamilySearch, and other sources that require a person, leave the task
+available on that source's worklist. Update the lookup and release any claim
+you hold if the next step needs a person. If a public search is blocked, log
+the attempt and plan the next lookup through an accessible source.
+
+Record the scope and result on the worklist. A found record also keeps the
+transcription, page or image, and any direct record link. Record another
+lookup on the same lead when more work is needed. Otherwise saving closes
+the task. Add a source or choose an existing one when planning new work.`
+
+/** Extend the current Ancestry release's research files. */
+export let researchFiles = async (shell: string): Promise<File[]> => {
+  let read = fromRelease(shell)
+  return await Promise.all([
+    read('NOTES.md').then((notes) => ({
+      path: 'NOTES.md',
+      content: (notes.includes(lookupNotes)
+        ? notes.trimEnd()
+        : notes.trimEnd() + '\n\n' + lookupNotes) + '\n',
+    })),
+    patchFile(read, 'vocab.json', (vocab) => {
+      let live = JSON.parse(vocab)
+      live.$defs.research_lookup = manifest().$defs!.research_lookup
+      return JSON.stringify(live, null, 2) + '\n'
+    }),
+    Deno.readTextFile(new URL('ancestry/research-queue.js', here)).then(
+      (content) => ({ path: 'research-queue.js', content }),
+    ),
+  ])
+}
+
 let filesFrom = async (dir: URL): Promise<File[]> => {
   let files: File[] = []
   for await (let entry of Deno.readDir(dir)) {
@@ -175,8 +214,12 @@ if (import.meta.main) {
     console.log(JSON.stringify(await workspaceFiles(shell)))
     Deno.exit()
   }
+  if (app === 'research' && shell) {
+    console.log(JSON.stringify(await researchFiles(shell)))
+    Deno.exit()
+  }
   if (app !== 'ancestry' && app !== 'history') {
-    throw Error('Choose ancestry, history, person or workspace.')
+    throw Error('Choose ancestry, history, person, research or workspace.')
   }
   console.log(JSON.stringify(await releaseFiles(app, shell)))
 }

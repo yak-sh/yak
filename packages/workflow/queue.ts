@@ -1,11 +1,14 @@
 /** A live shared work queue for an app's graph. @module */
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph/mint'
+import { token } from '@yaks/graph/sha256'
 import {
   Body,
   Button,
   Card,
   Empty,
+  Field,
+  Form,
   Notice,
   Rows,
   State,
@@ -28,6 +31,18 @@ import {
   type SourceLink,
 } from './queue-history.ts'
 import {
+  detailsPatch,
+  LookupBrief,
+  type LookupDetails,
+  lookupFields,
+  lookupFrom,
+  LookupPlan,
+  LookupReport,
+  sourceLink as linkToSource,
+  sourceName,
+} from './queue-lookup.ts'
+import { line } from '@yaks/query'
+import {
   attempt,
   type ClaimAction,
   claimWork,
@@ -36,11 +51,15 @@ import {
   finished,
   historyQuery,
   holder,
+  mayRecord,
   note,
   type Outcome,
+  sourcesQuery,
   type Task,
   task,
   tasksQuery,
+  type WorkSource,
+  workSource,
 } from './work.ts'
 
 export type { SourceLink }
@@ -55,6 +74,9 @@ export type WorkQueueProps = {
   /** A signed-in actor who can write. Omit for a read-only view. */
   actor?: string | null
   sourceLink?: SourceLink
+  /** Open only this task when the app links directly to one. */
+  taskId?: string
+  lookupDetails?: LookupDetails
   clock?: Clock
 }
 
@@ -113,11 +135,26 @@ let useNow = (rows: Task[], clock: Clock): number => {
   return now
 }
 
-type DetailProps = WorkQueueProps & { row: Task; now: number }
+type DetailProps = WorkQueueProps & {
+  row: Task
+  now: number
+  sources: WorkSource[]
+}
 
 let Detail = (
-  { app, apply, drafts, place, actor, sourceLink, clock = system, row, now }:
-    DetailProps,
+  {
+    app,
+    apply,
+    drafts,
+    place,
+    actor,
+    sourceLink,
+    clock = system,
+    row,
+    now,
+    sources,
+    lookupDetails,
+  }: DetailProps,
 ): JSX.Element => {
   let id = row.entity.eid
   let rows = useRows(app, historyQuery(id)) as Entry[]
@@ -153,6 +190,18 @@ let Detail = (
     spec: Omit<QueueFormProps, 'at' | 'drafts' | 'apply'>,
   ) => fold({ at: `${place}:${id}:${key}`, drafts, apply, ...spec })
   let title = String(row.doc?.title ?? 'Untitled task')
+  let lookup = actor && sources.length && mayRecord(row, actor, now)
+    ? {
+      row,
+      actor,
+      now: clock.now,
+      sources,
+      details: lookupDetails,
+      at: `${place}:${id}:${token(row.work_lookup) ?? 'unplanned'}`,
+      apply,
+      drafts,
+    }
+    : null
   return h(
     Card,
     { 'aria-label': title },
@@ -160,7 +209,7 @@ let Detail = (
     h(
       Body,
       {},
-      row.doc?.body ? h('p', {}, String(row.doc.body)) : null,
+      row.doc?.body && !row.work_lookup ? h('p', {}, row.doc.body) : null,
       h(
         'p',
         {},
@@ -184,6 +233,27 @@ let Detail = (
         )
         : null,
       message ? h(Notice, { mod: 'negative', role: 'alert' }, message) : null,
+      lookup && row.work_lookup
+        ? h(LookupReport, { ...lookup, key: lookup.at + ':result' })
+        : null,
+      lookup ? h(LookupPlan, { ...lookup, key: lookup.at + ':plan' }) : null,
+      row.doc?.body && row.work_lookup
+        ? h(
+          'details',
+          {},
+          h('summary', {}, 'Lead details'),
+          h('p', {}, row.doc.body),
+        )
+        : null,
+      h('h3', {}, 'Task history'),
+      h(History, {
+        app,
+        rows,
+        task: id,
+        place,
+        sourceLink,
+        form: actor ? { drafts, apply } : undefined,
+      }),
       claimable && mine
         ? form('handoff', {
           label: 'Hand off task',
@@ -236,49 +306,166 @@ let Detail = (
           }),
         )
         : null,
-      h('h3', {}, 'Task history'),
-      h(History, {
-        app,
-        rows,
-        task: id,
-        place,
-        sourceLink,
-        form: actor ? { drafts, apply } : undefined,
-      }),
     ),
   )
 }
 
 let priority = (b: Task) => Number(b.filed?.priority ?? Infinity)
 
+let queueLine = ({ taskId, lookupDetails }: WorkQueueProps) =>
+  tasksQuery + (lookupDetails ? '&?' + lookupDetails.component : '') +
+  (taskId ? line`&.eid=${taskId}` : '')
+
 /** Claim work and record the history that another collaborator can resume. */
 export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
-  let rows = useRows(props.app, tasksQuery) as Task[]
-  let [selected, select] = useState<string>()
+  let rows = useRows(props.app, queueLine(props)) as Task[]
+  let sources = useRows(props.app, sourcesQuery) as WorkSource[]
+  let [selected, select] = useState<string | null>()
+  let [filter, filterBy] = useState('')
   let now = useNow(rows, props.clock ?? system)
-  let item = rows.find((r) => r.entity.eid == selected)
-  let ordered = [...rows].sort((a, b) =>
-    Number(finished(a)) - Number(finished(b)) ||
-    priority(a) - priority(b) ||
-    String(a.doc?.title ?? '').localeCompare(String(b.doc?.title ?? ''))
-  )
+  let byId = new Map(sources.map((s) => [s.entity.eid, s]))
+  let active = props.taskId ? '' : filter
+  let current = byId.get(active)
+  let open = rows.filter((row) => !finished(row))
+  let counts = new Map<string, number>()
+  let needsPerson = 0
+  for (let row of open) {
+    let id = eidOf(row.work_lookup?.source)
+    if (!id) continue
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+    if (byId.get(id)?.work_source.agents === false) needsPerson++
+  }
+  let ordered = (active
+    ? open.filter((row) => {
+      let id = eidOf(row.work_lookup?.source)
+      return active == 'person'
+        ? byId.get(id ?? '')?.work_source.agents === false
+        : id == active
+    })
+    : [...rows]).sort((a, b) =>
+      Number(finished(a)) - Number(finished(b)) ||
+      priority(a) - priority(b) ||
+      String(a.doc?.title ?? '').localeCompare(String(b.doc?.title ?? ''))
+    )
+  let item = ordered.find((r) => r.entity.eid == selected) ??
+    ((active && selected !== null) || props.taskId ? ordered[0] : undefined)
+  let sourceLink: SourceLink = (id) => {
+    let source = byId.get(id)
+    return source ? linkToSource(source) : props.sourceLink?.(id)
+  }
+  let title = current
+    ? `Look up in ${sourceName(current)}`
+    : active == 'person'
+    ? 'Lookups that need a person'
+    : 'Work queue'
   return h(
     'section',
     { 'aria-label': 'Work queue' },
     h(
       Card,
       {},
-      h(Card.Head, {}, h(Card.Title, {}, 'Work queue')),
-      props.actor
+      h(Card.Head, {}, h(Card.Title, {}, title)),
+      sources.length && !props.taskId
+        ? h(
+          Form.Label,
+          {},
+          'Worklist',
+          h(
+            Field,
+            {
+              choose: true,
+              value: active,
+              onChange: (
+                { currentTarget }: { currentTarget: { value: string } },
+              ) => {
+                filterBy(currentTarget.value)
+                select(undefined)
+              },
+            },
+            h('option', { value: '' }, 'All tasks'),
+            h('option', { value: 'person' }, `Needs a person (${needsPerson})`),
+            sources.map((source) => {
+              let id = source.entity.eid
+              return h(
+                'option',
+                { key: id, value: id },
+                `${sourceName(source)} (${counts.get(id) ?? 0})`,
+              )
+            }),
+          ),
+        )
+        : null,
+      current
+        ? h(
+          Body,
+          {},
+          h(
+            State,
+            {},
+            current.work_source.agents
+              ? 'Agents can look here'
+              : 'Needs a person',
+          ),
+          current.work_source.url && linkToSource(current).href
+            ? h(
+              'p',
+              {},
+              h('a', {
+                href: linkToSource(current).href,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+              }, `Open ${sourceName(current)}`),
+            )
+            : null,
+        )
+        : null,
+      props.actor && !active && !props.taskId
         ? fold({
           ...props,
           at: `${props.place}:new`,
           label: 'Add task',
-          fields: newFields,
-          write: (v) => [task(text(v, 'title'), text(v, 'body') || undefined)],
+          fields: (v) => {
+            let fields = sources.length
+              ? lookupFields(sources, props.lookupDetails, false)
+              : []
+            return [
+              ...newFields,
+              ...(text(v, 'source') ? fields : fields.slice(0, 1)),
+            ]
+          },
+          write: (v) => [{
+            ...task(text(v, 'title'), text(v, 'body') || undefined),
+            ...text(v, 'source')
+              ? {
+                work_lookup: lookupFrom(v, sources),
+                ...detailsPatch(v, props.lookupDetails),
+              }
+              : {},
+          }],
         })
         : null,
-      rows.length
+      props.actor && !active && !props.taskId
+        ? fold({
+          ...props,
+          at: `${props.place}:source`,
+          label: 'Add source',
+          fields: [
+            input('title', 'Name'),
+            { ...input('url', 'Website', 'text', false), type: 'url' },
+            input('agents', 'Agents can use this source', 'check', false),
+          ],
+          write: (
+            v,
+          ) => [
+            workSource(
+              text(v, 'title'),
+              v.agents === true,
+              text(v, 'url') || undefined,
+            ),
+          ],
+        })
+        : null,
+      ordered.length
         ? h(
           Rows,
           { mod: 'ruled' },
@@ -296,17 +483,32 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                     type: 'button',
                     mod: 'quiet',
                     'aria-expanded': row == item,
-                    onClick: () =>
-                      select(row == item ? undefined : row.entity.eid),
+                    onClick: () => select(row == item ? null : row.entity.eid),
                   }, String(row.doc?.title ?? 'Untitled task')),
                 ),
                 h(Rows.Meta, {}, h(State, {}, status(row, now))),
               ),
-              row == item ? h(Detail, { ...props, row, now }) : null,
+              h(LookupBrief, {
+                row,
+                details: props.lookupDetails,
+                source: current
+                  ? undefined
+                  : byId.get(eidOf(row.work_lookup?.source) ?? ''),
+              }),
+              row == item
+                ? h(Detail, {
+                  ...props,
+                  key: row.entity.eid,
+                  row,
+                  now,
+                  sources,
+                  sourceLink,
+                })
+                : null,
             )
           ),
         )
-        : h(Empty, {}, 'No tasks yet.'),
+        : h(Empty, {}, active ? 'No open lookups.' : 'No tasks yet.'),
     ),
   )
 }
