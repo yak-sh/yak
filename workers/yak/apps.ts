@@ -1636,14 +1636,16 @@ export let apiAllowed = (
 // directory. An app writing as itself (dispatch.ts `owning`, `env.APP`) is not
 // a person, so the directory is not asked to name one — the store knows the
 // app it holds and writes no person row for it (graph.ts `#vouching`).
-export let named = async (
+export let named = (
   env: Env,
   who: Who,
   app?: App,
 ): Promise<Record<string, string>> => {
-  if (app && itsApp(who, app)) return {}
+  if (app && itsApp(who, app)) return Promise.resolve({})
   if (who.title !== undefined) {
-    return who.title ? { 'x-yak-title': who.title } : {}
+    return Promise.resolve<Record<string, string>>(
+      who.title ? { 'x-yak-title': who.title } : {},
+    )
   }
   return titling(
     directory(bound(env.DIRECTORY, dirPart.fetch, env), {
