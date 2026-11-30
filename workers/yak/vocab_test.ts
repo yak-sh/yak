@@ -219,7 +219,7 @@ test('a manifest that is not a document is refused', () => {
 
 test('an app with the task vocabulary points task.title at doc.title', () => {
   let words = appVocab({ packages: ['@yaks/task'] })
-  assertThrows(() => words.aim('task.title'), Error, 'title is doc.title')
+  assertThrows(() => words.aim('task.title'), Error, '`.task&.doc.title`')
 })
 
 // Which files an app takes is said about the app, beside `$defs`, and kept on

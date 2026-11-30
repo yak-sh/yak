@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
 import { evicted } from '@yaks/durable-object'
 import { appStore, directory, fetch as directoryFetch } from './directory.ts'
@@ -176,10 +176,11 @@ test('a restart at the new object is sent again, body and all', async () => {
 })
 
 test('a copy of an app store stands under its own name, owing nothing, while the source serves', async () => {
-  await using p = probe()
+  let time = clock(Date.now())
+  await using p = probe({ CLOCK: time })
   let { space, app } = await ada(p.env)
   let source = metaOf(appStore(p.env.STORE, space, app))
-  let soon = new Date(Date.now() + 60_000).toISOString()
+  let soon = new Date(time.now() + 60_000).toISOString()
   await source.apply([
     { entity: { eid: 'water' }, wake: { at: soon, every: '1h' } },
     ...Array.from({ length: 300 }, (_, i) => ({
@@ -191,6 +192,9 @@ test('a copy of an app store stands under its own name, owing nothing, while the
     entity: { eid: 'owed' },
     effect: { handler: 'nobody/mails', state: 'pending' },
   }], KERNEL)
+  let owed = () => source.query('.effect .order=entity.eid')
+  let before = await owed()
+  equal(before.some((row) => row.entity.eid == 'owed'), true)
   let copied = (to: string) =>
     storeOf(p.env.STORE, app.store!)(
       `${COPY}?to=${encodeURIComponent(to)}`,
@@ -214,7 +218,7 @@ test('a copy of an app store stands under its own name, owing nothing, while the
   equal((await there.query('.wake'))[0].wake, { at: soon, every: '1h' })
   equal(await there.query('.effect'), [])
   equal(slot(copy, 'copied'), null)
-  equal((await source.query('.effect')).length, 1)
+  equal(await owed(), before)
   equal(slot(p.states.get(app.store!)!, 'name'), app.store)
 
   // A name already serving is never written over, the source's own included.

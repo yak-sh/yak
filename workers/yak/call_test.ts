@@ -92,6 +92,8 @@ let commandFixture = async () => {
       draft: { by: ADA, place: `command:${eid}`, text: 'unshared input' },
     }))),
   }, ADA_OWNS)
+  // Finish the release's startup work before exercising the commands.
+  await p.settled()
   return {
     p,
     env,
@@ -135,7 +137,6 @@ test('a command that takes an argument runs in its store', async () => {
       env,
     )
     assertEquals(res.status, 200, await res.text())
-    await p.object(storeName(space, app)).alarm()
     await p.settled()
   }
   let record = async (
@@ -308,7 +309,6 @@ test('a command that takes an argument runs in its store', async () => {
       call: { to: toolEid('caller'), args: {} },
     }]),
   }, { 'x-yak-kernel': '1' })
-  await p.object(storeName(space, app)).alarm()
   await p.settled()
   assertStringIncludes(String((await answer(automated)).body), 'editor')
   assertEquals(dispatched.at(-1)?.headers.get('x-yak-person'), app.eid)
