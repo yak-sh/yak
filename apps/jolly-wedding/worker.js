@@ -163,6 +163,12 @@ export default {
         headers: { location: mount + 'photos/' + url.search },
       })
     }
+    if (
+      ['GET', 'HEAD'].includes(req.method) &&
+      /^\/photos\/(?:mine|view\/[0-9a-f-]{36})\/?$/.test(path)
+    ) {
+      return env.FILES.fetch(new Request(new URL(mount + 'photos/', url), req))
+    }
     let album = await gallery(req, env, path)
     if (album) return album
     if (path === '/' && ['POST', 'PUT'].includes(req.method)) {

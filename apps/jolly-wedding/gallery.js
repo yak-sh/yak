@@ -1,3 +1,5 @@
+import { router } from './api/client.js'
+
 let byId = (id) => document.getElementById(id)
 let access = byId('access')
 let signIn = byId('sign-in')
@@ -16,8 +18,18 @@ let next = byId('next')
 let filters = [...document.querySelectorAll('[data-filter]')]
 let sizes =
   '(max-width: 570px) 46vw, (max-width: 930px) 30vw, (max-width: 1440px) 22vw, 320px'
-let state = { photos: [], next: null, filter: 'all', at: -1, generation: 0 }
+let state = {
+  photos: [],
+  next: null,
+  filter: null,
+  at: -1,
+  photo: null,
+  generation: 0,
+}
 let clearTagger = () => {}
+let routes = router({ base: document.baseURI })
+let filterPath = () => state.filter === 'mine' ? 'mine' : ''
+let photoPath = (id) => 'view/' + id + (state.filter === 'mine' ? '?mine' : '')
 
 let photoURL = (photo, width = '') =>
   'file/' + photo.id + '/' + photo.blob + '/' + photo.representation +
@@ -49,7 +61,10 @@ let card = (photo, offset) => {
   if (photo.mine) label.textContent = 'Your photo'
   else label.setAttribute('aria-hidden', 'true')
   button.append(image, label)
-  button.addEventListener('click', () => openPhoto(offset))
+  button.addEventListener(
+    'click',
+    () => routes.go(photoPath(photo.id), { keepScroll: true }),
+  )
   return button
 }
 
@@ -127,11 +142,10 @@ let hideTags = () => {
   tag.setAttribute('aria-expanded', 'false')
 }
 
-let openPhoto = (at) => {
-  let photo = state.photos[at]
-  if (!photo) return
+let openPhoto = (photo, at) => {
   hideTags()
   state.at = at
+  state.photo = photo
   image.srcset = [640, 960, 1600, 2048].map((width) =>
     photoURL(photo, width) + ' ' + width + 'w'
   ).join(', ')
@@ -142,25 +156,55 @@ let openPhoto = (at) => {
   byId('download').href = photoURL(photo) + '?download'
   byId('download').download = photo.name
   tag.hidden = !state.editor
-  previous.disabled = at === 0
-  next.disabled = at >= state.photos.length - 1 && !state.next
+  previous.disabled = at <= 0
+  next.disabled = at < 0 || at >= state.photos.length - 1 && !state.next
   if (!dialog.open) dialog.showModal()
 }
 
 let step = async (by) => {
+  if (state.at < 0) return
   let at = state.at + by
   if (by > 0 && at === state.photos.length && state.next) await load()
-  if (dialog.open) openPhoto(at)
+  let photo = state.photos[at]
+  if (dialog.open && photo) {
+    routes.go(photoPath(photo.id), { keepScroll: true })
+  }
+}
+
+let turn = 0
+let show = async ({ path, search }) => {
+  let showing = ++turn
+  let [view, id] = path.split('/')
+  let filter = view === 'mine' || search.has('mine') ? 'mine' : 'all'
+  if (state.filter !== filter) {
+    state.filter = filter
+    for (let option of filters) {
+      option.setAttribute(
+        'aria-pressed',
+        String(option.dataset.filter === filter),
+      )
+    }
+    await load(true)
+  }
+  if (showing !== turn) return
+  if (view !== 'view' || !id) {
+    state.photo = null
+    if (dialog.open) dialog.close()
+    return
+  }
+  let at = state.photos.findIndex((photo) => photo.id === id)
+  if (at >= 0) return openPhoto(state.photos[at], at)
+  let response = await fetch('catalog?' + new URLSearchParams({ id }))
+  if (showing !== turn || !response.ok) return
+  let { photo, editor } = await response.json()
+  if (showing !== turn) return
+  state.editor = editor
+  openPhoto(photo, at)
 }
 
 for (let filter of filters) {
   filter.addEventListener('click', () => {
-    if (state.filter === filter.dataset.filter) return
-    state.filter = filter.dataset.filter
-    for (let option of filters) {
-      option.setAttribute('aria-pressed', String(option === filter))
-    }
-    void load(true)
+    routes.go(filter.dataset.filter === 'mine' ? 'mine' : '')
   })
 }
 more.addEventListener('click', () => void load(!state.photos.length))
@@ -182,9 +226,11 @@ dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close()
 })
 dialog.addEventListener('close', () => {
+  if (dialog.open) return
   hideTags()
   image.removeAttribute('src')
   image.removeAttribute('srcset')
+  if (state.photo) routes.go(filterPath(), { replace: true })
 })
 previous.addEventListener('click', () => void step(-1))
 next.addEventListener('click', () => void step(1))
@@ -195,15 +241,14 @@ dialog.addEventListener('keydown', (event) => {
 })
 tag.addEventListener('click', async () => {
   if (!tagger.hidden) return hideTags()
-  let at = state.at
-  let photo = state.photos[at]
+  let photo = state.photo
   tag.disabled = true
   try {
     let entry = byId('tag-entry').content.querySelector('script').getAttribute(
       'src',
     )
     let { showTags } = await import(new URL(entry, document.baseURI).href)
-    if (!dialog.open || at !== state.at) return
+    if (!dialog.open || photo !== state.photo) return
     tagger.hidden = false
     tag.setAttribute('aria-expanded', 'true')
     image.hidden = true
@@ -212,8 +257,9 @@ tag.addEventListener('click', async () => {
       url: photoURL(photo, 1280),
       alt: image.alt,
     })
-    if (dialog.open && at === state.at && !tagger.hidden) clearTagger = unmount
-    else unmount()
+    if (dialog.open && photo === state.photo && !tagger.hidden) {
+      clearTagger = unmount
+    } else unmount()
   } catch {
     tagger.hidden = false
     tagger.textContent =
@@ -222,4 +268,9 @@ tag.addEventListener('click', async () => {
     tag.disabled = false
   }
 })
-void load(true)
+routes.start((route) =>
+  show(route).catch((error) => {
+    globalThis.reportError(error)
+    status.textContent = 'The album could not load. Try again.'
+  })
+)

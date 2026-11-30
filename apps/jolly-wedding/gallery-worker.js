@@ -83,6 +83,14 @@ let matchedPage = async (env, query, matches) => {
 }
 
 let catalog = async (url, env, who) => {
+  let id = url.searchParams.get('id')
+  if (id) {
+    if (!eid.test(id)) return reply({}, 400)
+    let [row] = await read(env, `.entity.eid=${id} .wedding_photo`)
+    if (!row) return reply({}, 404)
+    let matches = await mine(env, await profile(env, who.person))
+    return reply({ photo: projected(row, matches), editor: who.owner })
+  }
   let after = url.searchParams.get('after')
   if (after && !eid.test(after)) {
     return reply({ error: 'Invalid photo cursor.' }, 400)

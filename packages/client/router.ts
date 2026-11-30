@@ -174,7 +174,7 @@ export let router = (options: RouterOptions = {}) => {
         !link || link.hasAttribute('download') ||
         (link.target && link.target != '_self')
       ) return
-      let to = URL.parse(link.href)
+      let to = URL.parse(link.getAttribute('href')!, base)
       if (!to || !inside(to, base)) return
       event.preventDefault()
       move(to, {})
