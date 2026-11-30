@@ -295,8 +295,8 @@ export type Applying = {
   log?: Pick<Door, 'bound' | 'applying'>
   /** The host's write log, for a door with no door over it: SQL on the
    * graph's own connection, where a keyed write's receipt is inserted in the
-   * transaction that commits it (./receipts.ts `received`). A door with
-   * neither refuses a keyed write. */
+   * transaction that commits it (./receipts.ts `received`). Composed graphs
+   * register their log through the API graph facet, so their doors omit this. */
   db?: Driver
   /** The identity that owns a keyed write in this door's log. Defaults to
    * the authenticated writer. A door can keep receipts across changes in

@@ -2,7 +2,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { Refused } from '@yaks/graph/errors'
 import { NOBODY, scopedOutbox } from './outbox.ts'
 import type { Bundle } from '@yaks/graph'
-import type { OutboxStore, Pending } from '@yaks/sync'
+import { durableOutbox, type OutboxStore, type Pending } from '@yaks/sync'
 
 let saved = new Map<string, Pending<Bundle[]>[]>()
 let open = (scope: string): OutboxStore<Bundle[]> => ({
@@ -62,6 +62,66 @@ test('browse reopens only the same endpoint, mount and authenticated owner queue
     await queue('https://box.test/web/apply', 'another-app', 'alice').load(),
     [],
   )
+})
+
+test('browse replays writes refused by a host missing its log with their original intent', async () => {
+  let entry: Pending<Bundle[]> = {
+    key: 'outbox:draft',
+    state: 'refused',
+    refusal: {
+      name: 'Refused',
+      message: 'Idempotency-Key needs a host with a write log',
+    },
+    sent: [{ entity: { eid: 'draft' }, draft: { text: 'Keep this' } }],
+    at: 123,
+  }
+  let refused = {
+    ...entry,
+    key: 'outbox:stale',
+    refusal: {
+      name: 'Stale',
+      message: 'Draft moved',
+    },
+  }
+  let kept = new Map([[entry.key, entry], [refused.key, refused]])
+  let reconciled: string[] = []
+  let accepted = Promise.withResolvers<void>()
+  let removing = Promise.withResolvers<void>()
+  let store = scopedOutbox({
+    endpoint: 'https://box.test/web/apply',
+    owner: () => Promise.resolve('alice'),
+    reconcile: (key) => reconciled.push(key),
+    open: () => ({
+      load: () => Promise.resolve([...kept.values()]),
+      put: (write) => Promise.resolve(void kept.set(write.key, write)),
+      remove: (key) => {
+        kept.delete(key)
+        removing.resolve()
+        return Promise.resolve()
+      },
+    }),
+  })
+  let sent: unknown[] = []
+  let queue = durableOutbox({
+    scope: '',
+    store,
+    send: (key, bundles) => {
+      sent.push([key, bundles])
+      return accepted.promise
+    },
+  })
+  try {
+    await queue.ready
+    equal(queue.pending().map((write) => write.state), ['pending', 'refused'])
+    equal(reconciled, [entry.key])
+    equal([...kept.values()], [entry, refused])
+    accepted.resolve()
+    await removing.promise
+    equal(sent, [[entry.key, entry.sent]])
+    equal([...kept.values()], [refused])
+  } finally {
+    queue.close()
+  }
 })
 
 test('a page whose host names no person loads no queue and refuses writes', async () => {

@@ -13,7 +13,11 @@ import { OUTDATED } from './outlived.ts'
 test('the page receives the same answer for a write after a web process handover', async () => {
   let person = mint(), firstProcess = mint(), nextProcess = mint()
   let key = PERSON_OUTBOX + mint()
-  let config = { db: ':memory:', person, plugins: ['@yaks/kernel'] }
+  let config = {
+    db: ':memory:',
+    person,
+    plugins: ['@yaks/kernel', '@yaks/api'],
+  }
   let host = await compose(config, ['graph'])
   try {
     let write = (via: string) =>

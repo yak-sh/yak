@@ -80,6 +80,8 @@ class Replay extends Error {
 // names it stands already, and one that does not gains it at its first
 // keyed write.
 let raised = new WeakSet<object>()
+const writeLog = Symbol('API write log')
+type ReceiptPlugin = Plugin & { [writeLog]?: Driver }
 let standing = (db: Driver) => {
   let at = db.connection ?? db
   if (raised.has(at)) return
@@ -92,7 +94,8 @@ let standing = (db: Driver) => {
  * transaction that commits it, and a resend is told what it was told. */
 export let receipts = (db: Driver): Plugin => {
   let writes = new WeakMap<object, Asked>()
-  return {
+  let plugin: ReceiptPlugin = {
+    [writeLog]: db,
     name: '@yaks/api/receipts',
     requests: [requestKey],
     authorize: (bundles, _tx, _error, context) => {
@@ -127,11 +130,13 @@ export let receipts = (db: Driver): Plugin => {
       },
     },
   }
+  return plugin
 }
 
 /** Apply with a receipt named by its writer and key (log.ts `receiptKey`),
- * kept in the host's write log (`db`) in the write's own transaction, so the
- * log must be the graph's own connection. It is kept as every receipt under
+ * kept in the graph's registered write log in the write's own transaction.
+ * A standalone door may supply the graph's own connection as `db`.
+ * It is kept as every receipt under
  * that key is: an outbox key's for good and bound to its exact body, since a
  * durable browser outbox may replay after an arbitrary delay, and any other's
  * for the resend window. A host with no log refuses a keyed write
@@ -145,11 +150,12 @@ export let received = async (
   bundles: Bundle[],
   options: Parameters<Graph['apply']>[1],
 ): Promise<Bundle[]> => {
-  if (!db) throw new Refused('Idempotency-Key needs a host with a write log')
-  standing(db)
-  if (!graph.plugins.some((p) => p.name == '@yaks/api/receipts')) {
-    graph.use(receipts(db))
-  }
+  let registered = (graph.plugins as ReceiptPlugin[]).find((p) => p[writeLog])
+    ?.[writeLog]
+  let log = registered ?? db
+  if (!log) throw new Refused('Idempotency-Key needs a host with a write log')
+  standing(log)
+  if (!registered) graph.use(receipts(log))
   if (bundles.some((b) => requestKey in b)) {
     throw new Refused('invalid API receipt capability')
   }

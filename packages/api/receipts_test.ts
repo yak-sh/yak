@@ -4,6 +4,7 @@
 import { equal, test } from '@yaks/testing'
 import { type Bundle, graph, token } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
+import { ram } from '@yaks/ram'
 import { open } from '@yaks/sqlite/db'
 import type { Driver } from '@yaks/sql'
 import { api } from './route.ts'
@@ -38,7 +39,7 @@ let opened = async (
   })
   await g.install()
   let as = (by?: string) =>
-    api({ graph: g, db, authenticate: () => by ? { by } : null })
+    api({ graph: g, authenticate: () => by ? { by } : null })
   return { db, g, door: as(), as }
 }
 let kept = (db: Driver) => writes(db, undefined, true).length
@@ -63,7 +64,9 @@ let retried = await again.door(request('outbox:lost', text))
 let replay = await retried.text()
 let rows = await again.g.read('.doc')
 let changed = await again.door(request('outbox:lost', text + ' '))
-let unlogged = await api({ graph: again.g })(request('outbox:nolog', simple))
+let unlogged = await api({ graph: graph({ vocab, storage: ram(vocab) }) })(
+  request('outbox:nolog', simple),
+)
 let logged = kept(again.db)
 again.db.close()
 Deno.removeSync(dir, { recursive: true })

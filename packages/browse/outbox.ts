@@ -6,6 +6,9 @@ import { bundlesOf } from './wire.ts'
 import { DECISION_SETTLED } from '@yaks/task'
 import { decisionWrite } from './decision_sync.ts'
 
+// Older hosts returned this before applying any part of a keyed write.
+let missingWriteLog = 'Idempotency-Key needs a host with a write log'
+
 // What a write on a page whose host names no person is told.
 export let NOBODY =
   'This page is read-only: its graph names no person to write as'
@@ -84,14 +87,15 @@ export let scopedOutbox = (opts: {
         if (!rows.some((r) => r.key === entry.key)) rows.push(entry)
       }
       return rows.map((entry) => {
-        if (
-          entry.state != 'refused' || entry.refusal?.name != 'Refused' ||
-          entry.refusal.message != DECISION_SETTLED ||
-          !decisionWrite(entry.sent)
-        ) return entry
-        // Recover the draft and read the decision on a reload, even when
-        // an older page already parked the batch as refused.
-        settled.add(entry.key)
+        if (entry.state != 'refused' || entry.refusal?.name != 'Refused') {
+          return entry
+        }
+        let message = entry.refusal.message
+        if (message == DECISION_SETTLED && decisionWrite(entry.sent)) {
+          // Read the settled decision and recover the attempted answer text.
+          settled.add(entry.key)
+        } else if (message != missingWriteLog) return entry
+        // The original batch stays on disk until its replay is accepted.
         opts.reconcile?.(entry.key)
         let { refusal: _, ...pending } = entry
         return { ...pending, state: 'pending' }
