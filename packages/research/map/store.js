@@ -30,13 +30,20 @@ export let byIds = async (app, ids, fields = recordFields) => {
   return rows
 }
 
-export let historicalRows = async (app) => {
-  let [places, mentions, history, organizations, links] = await Promise.all([
+export let placeRows = async (app) => {
+  let [places, mentions] = await Promise.all([
     readAll(app, '.research_place&.fields=research_place,doc.title'),
     readAll(
       app,
       '.research_place_record&.fields=research_place_record,doc.title',
     ),
+  ])
+  return { places, mentions }
+}
+
+export let historicalRows = async (app) => {
+  let [places, history, organizations, links] = await Promise.all([
+    placeRows(app),
     readAll(app, '.history_event&.fields=history_event,doc.title'),
     readAll(
       app,
@@ -44,7 +51,7 @@ export let historicalRows = async (app) => {
     ),
     readAll(app, '.history_topic_subject&.fields=history_topic_subject'),
   ])
-  return { places, mentions, history, organizations, links }
+  return { ...places, history, organizations, links }
 }
 
 export let readScans = async (app) => {

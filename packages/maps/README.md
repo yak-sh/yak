@@ -118,3 +118,11 @@ pane such as `AppShell.Main` with `mod="canvas"`. The map fills the pane and its
 controls float over it. Embedded maps have their own height and allow the page
 to scroll over them. Give it dated place groups, the available layers and
 images, the initial settings, and a renderer for the selected place.
+
+## People’s routes
+
+Pass an `events(groups)` function to `MapExplorer` to offer dated routes
+alongside the place list. Each event names a person and a place, with a year,
+label and coordinates. In a route view the year shows the events up through that
+year. `tracksThrough` groups and sorts the events, and `trackLayers` draws them
+on a map with a label, hover details and a selection callback.

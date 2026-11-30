@@ -20,9 +20,10 @@ address. The app at that address checks access when the link is opened.
 
 ## Family and History maps
 
-The Family map shows births, marriages, homes, burials and other family events.
-The History map shows historical events, organizations and topic sites. Each map
-reads its own store and uses `@yaks/maps/MapExplorer`. A place uses
+Ancestry’s Map shows births, marriages, homes and burials. Its Tree and Map
+views share their search, person details, year and canvas controls. History uses
+`@yaks/maps/MapExplorer` for historical events, organizations and topic sites.
+Each map reads its own store. A place uses
 `research_place{longitude, latitude, precision, recorded_as, parent}` with
 `doc{title, body}`. Preserve recorded place text. Use `recorded_as` for exact
 spellings that the evidence identifies with this place. The map lists records

@@ -16,6 +16,7 @@
     "./Map": "./Map.ts",
     "./MapExplorer": "./MapExplorer.ts",
     "./YearSlider": "./YearSlider.ts",
+    "./tracks": "./tracks.ts",
     "./testing": "./testing.ts"
   },
   "license": "Apache-2.0",

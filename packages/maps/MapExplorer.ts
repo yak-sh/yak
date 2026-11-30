@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
@@ -23,9 +24,10 @@ import plus from 'lucide/dist/esm/icons/plus.mjs'
 import scan from 'lucide/dist/esm/icons/scan.mjs'
 import type { LngLat } from './draw.ts'
 import type { Overlay } from './layers.ts'
-import { fitPoints, Map } from './Map.ts'
+import { fitPoints, Map as MapView } from './Map.ts'
 import { type Grouped, limits, shownIn, yearOf } from './timeline.ts'
 import { YearSlider } from './YearSlider.ts'
+import { type TrackEvent, trackLayers, tracksThrough } from './tracks.ts'
 
 type Choice = { id: string; label: string }
 export type MapGroup = Choice & Grouped & { at?: LngLat; precision?: string }
@@ -47,6 +49,7 @@ type Props<Group extends MapGroup, Image extends MapImage> = {
   settings: MapSettings
   details: (group: Group) => ReactNode
   source?: (image: Image) => ReactNode
+  events?: (groups: Group[]) => TrackEvent[]
 }
 
 let Select = (
@@ -119,20 +122,41 @@ let Images = (
   )
 
 let Surface = (
-  { title, settings, groups, overlay, opacity, choose, focus, children, fill }:
-    {
-      title: string
-      settings: MapSettings
-      groups: MapGroup[]
-      overlay?: MapImage
-      opacity: number
-      choose: (id: string) => void
-      focus?: { at: LngLat }
-      children: ReactNode
-      fill: boolean
-    },
+  {
+    title,
+    settings,
+    groups,
+    overlay,
+    opacity,
+    choose,
+    focus,
+    children,
+    fill,
+    tracks,
+    tracksEnabled,
+    person,
+  }: {
+    title: string
+    settings: MapSettings
+    groups: MapGroup[]
+    overlay?: MapImage
+    opacity: number
+    choose: (id: string) => void
+    focus?: { at: LngLat }
+    children: ReactNode
+    fill: boolean
+    tracksEnabled: boolean
+    tracks?: ReturnType<typeof tracksThrough>
+    person?: string
+  },
 ) => {
   let [map, ready] = useState<MapLibre>()
+  let [showTracks, setTrackLayer] = useState<ReturnType<typeof trackLayers>>()
+  let pick = useRef(choose)
+  pick.current = choose
+  useEffect(() => {
+    showTracks?.(tracks ?? [], person)
+  }, [showTracks, tracks, person])
   let points = useMemo(
     () => groups.flatMap(({ id, at }) => at ? [{ id, at }] : []),
     [groups],
@@ -147,17 +171,26 @@ let Surface = (
   return h(
     AppShell.Canvas,
     { 'aria-label': title },
-    h(Map, {
+    h(MapView, {
       title,
       fill: true,
       cooperative: !fill,
       center: settings.center,
       zoom: settings.zoom,
-      points,
+      points: tracks ? [] : points,
       overlay: overlay && { ...overlay, opacity: opacity / 100 },
       onPoint: choose,
       onMap: (drawing) => {
         if (!overlay) fitPoints(drawing, visible())
+        if (tracksEnabled) {
+          drawing.once('load', () => {
+            let show = trackLayers(
+              drawing,
+              (event) => pick.current(event.placeId),
+            )
+            setTrackLayer(() => show)
+          })
+        }
         ready(drawing)
       },
     }),
@@ -231,11 +264,14 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
     settings,
     details,
     source,
+    events,
     fill = false,
   }: Props<Group, Image>,
 ): ReactElement => {
   let [year, setYear] = useState<number | null>(null)
   let [layer, selectLayer] = useState('')
+  let [person, choosePerson] = useState('')
+  let [playing, play] = useState(false)
   let [image, chooseImage] = useState(
     settings.historical ? overlays[0]?.id : '',
   )
@@ -252,12 +288,48 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
     overlays,
     today,
   ])
-  let shown = useMemo(() => shownIn(groups, year, layer, today), [
-    groups,
-    year,
-    layer,
-    today,
-  ])
+  let dated = useMemo(
+    () => events?.(shownIn(groups, null, layer, today)) ?? [],
+    [events, groups, layer, today],
+  )
+  let people = useMemo(
+    () =>
+      [...new Map(dated.map(({ person, name }) => [person, name]))]
+        .map(([id, label]) => ({ id, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [dated],
+  )
+  let chosen = people.some(({ id }) => id === person) ? person : ''
+  let trackMode = !!dated.length && (chosen || person === '*')
+  let tracks = useMemo(
+    () =>
+      trackMode
+        ? tracksThrough(dated, year, chosen ? new Set([chosen]) : undefined)
+        : undefined,
+    [dated, year, chosen, trackMode],
+  )
+  useEffect(() => {
+    if (!playing || !tracks) return
+    let years = [
+      ...new Set(
+        dated.filter((event) => !chosen || event.person === chosen)
+          .map((event) => event.year),
+      ),
+    ].sort((a, b) => a - b)
+    let next = year === null
+      ? years[0]
+      : years.find((candidate) => candidate > year)
+    if (next === undefined) return play(false)
+    let timer = setTimeout(() => setYear(next), 650)
+    return () => clearTimeout(timer)
+  }, [chosen, dated, playing, tracks, year])
+  let shown = useMemo(() => {
+    if (!tracks) return shownIn(groups, year, layer, today)
+    let ids = new Set(
+      tracks.flatMap(({ events }) => events.map(({ placeId }) => placeId)),
+    )
+    return shownIn(groups, null, layer, today).filter(({ id }) => ids.has(id))
+  }, [groups, year, layer, today, tracks])
   let selected = shown.find(({ id }) => id === active)
   let listed = shown.filter(({ label }) =>
     label.toLowerCase().includes(search.trim().toLowerCase())
@@ -283,6 +355,9 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
         fill,
         settings,
         groups: shown,
+        tracks,
+        tracksEnabled: !!events,
+        person: chosen,
         overlay,
         opacity,
         choose: (id) => {
@@ -321,9 +396,32 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
         range && h(YearSlider, {
           range,
           year,
-          onYear: setYear,
+          onYear: (year) => {
+            play(false)
+            setYear(year)
+          },
           initial: yearOf(overlay?.date, today),
         }),
+        people.length > 0 && h(Select, {
+          label: 'People’s routes',
+          value: trackMode ? person : '',
+          choices: [
+            { id: '', label: 'Show places' },
+            { id: '*', label: 'Everyone’s routes' },
+            ...people,
+          ],
+          choose: (person) => {
+            play(false)
+            choosePerson(person)
+          },
+        }),
+        tracks && h('button', {
+          type: 'button',
+          onClick: () => {
+            if (!playing) setYear(null)
+            play(!playing)
+          },
+        }, playing ? 'Pause' : 'Play routes'),
         layers.length > 0 && h(Select, {
           label: 'Place layer',
           value: layer,

@@ -1,8 +1,10 @@
-import { shownIn, span } from '../maps/timeline.ts'
+import { shownIn, span, yearOf } from '../maps/timeline.ts'
+import { tracksThrough } from '../maps/tracks.ts'
 import { equal, test } from '@yaks/testing'
 import { familyMap } from './map/ancestry.js'
 import { historyMap } from './map/history.js'
 import { overlayOf } from './map/model.js'
+import { datedEvents } from './map/tracks.js'
 
 let place = (
   eid: string,
@@ -105,6 +107,7 @@ let records = {
   events: [
     event('marriage', 'Marriage', 'Centerville'),
     event('burial', 'Burial', 'Centerville'),
+    event('other-event', 'Law practice', 'Centerville'),
   ],
   scans: [scan('family-scan'), scan('history-scan'), scan('unlinked-scan')],
   familyScans: new Set(['family-scan']),
@@ -115,9 +118,17 @@ let ids = (rows: { id: string }[]) => rows.map(({ id }) => id)
 let entries = (groups: { entries: { id: string }[] }[]) =>
   groups.flatMap((group) => group.entries.map(({ id }) => id))
 
-test('family layers preserve events, sources and old places without a history claim', () => {
-  let map = familyMap(records, files)
-  equal(ids(map.groups), ['town', 'orphan'])
+test('family layers keep births, marriages, homes, burials and their sources', () => {
+  let map = familyMap({
+    ...records,
+    mentions: [
+      ...records.mentions,
+      claim('history-residence', 'Residence', 'office', 'person'),
+    ],
+    links: [...records.links, topic('fur', 'history-residence')],
+  }, files)
+  equal(ids(map.groups), ['town'])
+  equal(entries(map.groups), ['residence', 'birth', 'marriage', 'burial'])
   equal(entries(shownIn(map.groups, 1805, 'birth', 2026)), ['birth'])
   equal(entries(shownIn(map.groups, 1852, 'marriage', 2026)), ['marriage'])
   equal(entries(shownIn(map.groups, 1859, 'home', 2026)), ['residence'])
@@ -148,7 +159,9 @@ test('history topics keep unlocated sites and show a shared person through a his
     ]],
   )
   equal(entries(church), ['practice', 'founding'])
-  equal(shownIn(map.groups, null, 'fur', 2026).map(({ id }) => id), ['county'])
+  equal(shownIn(map.groups, null, 'fur', 2026).map(({ id }) => id), [
+    'county',
+  ])
   equal(entries(shownIn(map.groups, 1852, '', 2026)), [
     'practice',
     'unknown',
@@ -181,4 +194,25 @@ test('the maps preserve uncertain dates and use the archive upload door', () => 
   let overlay = overlayOf(scan('inset'), files)
   equal(overlay?.url, files + 'a'.repeat(64))
   equal(overlay?.corners, corners)
+})
+
+test('tracks accumulate a person’s dated family events in order', () => {
+  let map = familyMap(records, files)
+  let events = datedEvents(
+    map.groups,
+    map.people,
+    (date: string) => yearOf(date, 2026),
+  )
+  let early = tracksThrough(events, 1805)
+  let later = tracksThrough(events.toReversed(), 1852, new Set(['person']))
+  equal(early.length, 1)
+  equal(early[0].events.map(({ label }) => label), ['Birth'])
+  equal(later[0].color, early[0].color)
+  equal(later[0].events.map(({ label }) => label), [
+    'Birth',
+    'Residence',
+    'Burial',
+    'Marriage',
+  ])
+  equal(tracksThrough(events, null, new Set()), [])
 })

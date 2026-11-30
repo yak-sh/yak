@@ -1,3 +1,8 @@
+import {
+  workspaceApp,
+  workspacePage,
+  workspaceTree,
+} from './ancestry-workspace.ts'
 import { manifest } from './manifest.ts'
 
 type File = { path: string; content: string }
@@ -58,6 +63,40 @@ let filesFrom = async (dir: URL): Promise<File[]> => {
   return files
 }
 
+/** Stage the workspace against the current Ancestry release. */
+export let workspaceFiles = async (shell: string): Promise<File[]> => {
+  let root = new URL(shell + '/', 'file://' + Deno.cwd() + '/')
+  let read = (path: string) => Deno.readTextFile(new URL(path, root))
+  let patch = async (path: string, update: (file: string) => string) => ({
+    path,
+    content: update(await read(path)),
+  })
+  let map = [
+    'ancestry.js',
+    'evidence.js',
+    'model.js',
+    'store.js',
+    'topics.js',
+    'tracks.js',
+  ]
+  return [
+    ...await filesFrom(new URL('ancestry/', here)),
+    ...await Promise.all(map.map(async (name) => ({
+      path: 'map/' + name,
+      content: await Deno.readTextFile(new URL('map/' + name, here)),
+    }))),
+    ...await Promise.all(['timeline.ts', 'tracks.ts'].map(async (name) => ({
+      path: 'kit/' + name,
+      content: await Deno.readTextFile(new URL('../maps/' + name, here)),
+    }))),
+    ...await Promise.all([
+      patch('index.html', workspacePage),
+      patch('app.js', workspaceApp),
+      patch('tree.js', workspaceTree),
+    ]),
+  ]
+}
+
 /** Build the existing apps' file patches. The Ancestry shell comes from its
  * current release, along with its private content and original routes. */
 export let releaseFiles = async (
@@ -81,6 +120,10 @@ export let releaseFiles = async (
     return [
       ...await filesFrom(new URL('history/', here)),
       ...map,
+      {
+        path: 'kit/timeline.ts',
+        content: await Deno.readTextFile(new URL('../maps/timeline.ts', here)),
+      },
       vocab,
       personLink,
     ]
@@ -90,34 +133,21 @@ export let releaseFiles = async (
     (await filesFrom(new URL(shell + '/', 'file://' + Deno.cwd() + '/')))
       .map(({ path, content }) => [path, content]),
   )
-  let index = live.get('index.html') ?? ''
-  let docs = '<button data-tab="documents">Documents</button>'
-  if (!index.includes(docs)) throw Error('The Ancestry navigation has changed.')
-  let mapLink = '<a class="Ancestry_MapLink" href="./map.html">Map</a>'
-  let style = live.get('style.css') ?? ''
-  let navStyle =
-    '\n.Ancestry_MapLink{align-self:center;padding:7px 9px;font-size:12px;color:var(--green)}\n'
   let pkg = JSON.parse(live.get('package.json') ?? '')
   pkg.dependencies['@yaks/maps'] = 'platform'
   let guidance =
-    'The Family map shows family events and place records. Link a georeferenced scan to a person with document_subject{document, subject, role, note} to offer it as a historical overlay on this map.'
+    'Map shows family births, marriages, homes and burials. Link a georeferenced scan to a person with document_subject{document, subject, role, note} to offer it as a historical overlay on this map.'
   let notes = live.get('NOTES.md')?.trimEnd() ?? ''
+  let workspace = await workspaceFiles(shell)
   return [
-    ...await filesFrom(new URL('ancestry/', here)),
-    ...map,
+    ...workspace.filter(({ path }) => path !== 'app.js'),
     vocab,
     personLink,
-    ...profiles(live),
-    {
-      path: 'index.html',
-      content: index.includes(mapLink)
-        ? index
-        : index.replace(docs, docs + mapLink),
-    },
-    {
-      path: 'style.css',
-      content: style.includes(navStyle) ? style : style + navStyle,
-    },
+    ...profiles(live).map((file) =>
+      file.path === 'app.js'
+        ? { ...file, content: workspaceApp(file.content) }
+        : file
+    ),
     { path: 'package.json', content: JSON.stringify(pkg, null, 2) + '\n' },
     {
       path: 'NOTES.md',
@@ -130,8 +160,12 @@ export let releaseFiles = async (
 
 if (import.meta.main) {
   let [app, shell] = Deno.args
+  if (app === 'workspace' && shell) {
+    console.log(JSON.stringify(await workspaceFiles(shell)))
+    Deno.exit()
+  }
   if (app !== 'ancestry' && app !== 'history') {
-    throw Error('Choose ancestry or history.')
+    throw Error('Choose ancestry, history or workspace.')
   }
   console.log(JSON.stringify(await releaseFiles(app, shell)))
 }
