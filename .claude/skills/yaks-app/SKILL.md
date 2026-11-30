@@ -2,12 +2,15 @@
 name: yaks-app
 description: >
   Use for workers/yak, kernel Workers, stores, app vocab/rows, platform words,
-  connector tools/prompts/guides, space spending, or broken/slow/refusing yaks
+  connector tools/prompts/guides, space spending, or building and fixing yaks
   apps. This is the hosted platform; local yak serve is separate. Shapes are
   vocabulary; migrations are data-migration; pricing is yaks-app-business.
 ---
 
 # The yaks.app platform
+
+Before building a yaks app, read
+[the yaks app standard](../../../workers/yak/public/docs/culture.md).
 
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
@@ -107,14 +110,14 @@ packages together (M-17).
   (apps.ts `desk`, `foresee`), and only a read that needs another's answer comes
   after it: a second read waited on in turn is a wait, a second read started
   beside the first costs nothing. A page reads only what it draws: a list its
-  page of rows (`.order`, `.limit`, `.after`), a figure a `.count`, and the
-  rows those point at by key (admin.ts `gather`). A fact no row stores, such
-  as who is a test or when a space was last active, is a computed property
-  the store answers in SQL (@yaks/platform/directory-derived), never a reason
-  to read every row and work it out. Fourteen reads of the whole directory at
-  once filled its 128 MB and reset it (T-4179, T-4182). A page that asks many
-  stores (the admin's Sessions and Spending) answers a look ahead
-  (@yaks/ui/navigate `lookingAhead`) 204 and reads nothing.
+  page of rows (`.order`, `.limit`, `.after`), a figure a `.count`, and the rows
+  those point at by key (admin.ts `gather`). A fact no row stores, such as who
+  is a test or when a space was last active, is a computed property the store
+  answers in SQL (@yaks/platform/directory-derived), never a reason to read
+  every row and work it out. Fourteen reads of the whole directory at once
+  filled its 128 MB and reset it (T-4179, T-4182). A page that asks many stores
+  (the admin's Sessions and Spending) answers a look ahead (@yaks/ui/navigate
+  `lookingAhead`) 204 and reads nothing.
 - **Serving an app**: `apps.ts` serves its files and `./api/*`; `door.ts` hands
   the store the caller's standing, including its access mode (`x-yak-access`).
   Every HTML page leaving for a browser is woven the platform's inline scripts
@@ -226,33 +229,33 @@ Operator is not reset under its reply (T-2212). An object failing every request
 counts as busy, so a deploy while production fails its probe goes live with
 immediate updates (wrangler.ts `updateMode`). A commit trailer
 `Fixes-Platform-Bug: <bug eid>` also makes the promotion carrying it update
-objects immediately, including a promotion that carries several commits.
-Verify directory adoption through `store_inspect(space=yak, app=platform)`
-and its `running.version.id`. A version already live is hurried
-by deploying it again with `--durable-objects-code-update-mode immediate`
-(workers/yak/README.md). A store a newer Worker reaches answers it on the code
-it has, and restarts itself only when that code refused the caller (running.ts
-`owed`, graph.ts `#fetch`): the refusal may be a door or a word only the new
-deploy has, and the caller's door sends it again to the new code. Never restart
-an object to hurry a deploy along: the instance after a `ctx.abort()` waited 21
-and 32 s to run its first line twice on 2026-11-07, where Cloudflare's own moves
-started in under a second (T-150897). Work an object starts behind an answer
-waits until its caller has read the answer through, and a beat more (running.ts
-`onceRead`, `BEAT`): on a timer set as the handler returns it runs before the
-runtime has sent the answer on. A store still behind its caller answers a
-refusal as a failure the caller's door retries, and reports it (running.ts
-`skewed`). So a call from the new Worker can reach a store still on the previous
-code: a new store route or RPC answers as missing for a while, and a probe right
-after a deploy can see the old behavior. A bug's occurrence carries the version
-it ran (`commit`); one from the previous version in that window is the lag, not
-the change. Keep a Worker-to-store call working against the previous store code.
-A restart can cut off an answer already being read, so the store door (door.ts
-`storeOf`) reads every answer it may send again whole inside its retry, and a
-caller never handles a reset. It can send a call again only when its body is
-bytes, so a caller hands it a visitor's body read whole, never the request's
-stream, and a store's write answers a resend's idempotency key without applying
-it twice (forms.ts `formIn`). A lost connection ("Network connection lost.") is
-a reset too (@yaks/durable-object `moved`): a call cut off is sent again, and an
+objects immediately, including a promotion that carries several commits. Verify
+directory adoption through `store_inspect(space=yak, app=platform)` and its
+`running.version.id`. A version already live is hurried by deploying it again
+with `--durable-objects-code-update-mode immediate` (workers/yak/README.md). A
+store a newer Worker reaches answers it on the code it has, and restarts itself
+only when that code refused the caller (running.ts `owed`, graph.ts `#fetch`):
+the refusal may be a door or a word only the new deploy has, and the caller's
+door sends it again to the new code. Never restart an object to hurry a deploy
+along: the instance after a `ctx.abort()` waited 21 and 32 s to run its first
+line twice on 2026-11-07, where Cloudflare's own moves started in under a second
+(T-150897). Work an object starts behind an answer waits until its caller has
+read the answer through, and a beat more (running.ts `onceRead`, `BEAT`): on a
+timer set as the handler returns it runs before the runtime has sent the answer
+on. A store still behind its caller answers a refusal as a failure the caller's
+door retries, and reports it (running.ts `skewed`). So a call from the new
+Worker can reach a store still on the previous code: a new store route or RPC
+answers as missing for a while, and a probe right after a deploy can see the old
+behavior. A bug's occurrence carries the version it ran (`commit`); one from the
+previous version in that window is the lag, not the change. Keep a
+Worker-to-store call working against the previous store code. A restart can cut
+off an answer already being read, so the store door (door.ts `storeOf`) reads
+every answer it may send again whole inside its retry, and a caller never
+handles a reset. It can send a call again only when its body is bytes, so a
+caller hands it a visitor's body read whole, never the request's stream, and a
+store's write answers a resend's idempotency key without applying it twice
+(forms.ts `formIn`). A lost connection ("Network connection lost.") is a reset
+too (@yaks/durable-object `moved`): a call cut off is sent again, and an
 instance whose own storage lost its connection reports nothing it meets, since
 its replacement redoes the work (defects.ts `redone`). A reset that still
 outlasts the retries files under one bug per wording (defects.ts `defect`),
@@ -285,22 +288,23 @@ A query that works on the box can be refused in a store.
   stores made 20 s apart each found no earlier new store in its isolate
   (T-143307), so a cache kept in module scope did not serve one new store's
   first request. Prove a cache hits live before counting on it.
-- **A sleeping object starts in a new isolate**, nearly always, and that
-  isolate compiles the whole upload (8 MB, about 280 ms) before it answers:
-  Cloudflare's own part is about 50 ms (T-151187, docs/kernel-startup.md). The
-  legacy module registry stays because that compile is not billed CPU, and
+- **A sleeping object starts in a new isolate**, nearly always, and that isolate
+  compiles the whole upload (8 MB, about 280 ms) before it answers: Cloudflare's
+  own part is about 50 ms (T-151187, docs/kernel-startup.md). The legacy module
+  registry stays because that compile is not billed CPU, and
   `new_module_registry`'s compile on import is: turning it on tripled the
-  Worker's CPU (T-1180). So shrinking the upload is what cuts a wake. Start it beside what the request already waits on, with `WARM`
-  (door.ts, used.ts `start`), which touches no storage, so a start nobody
-  follows up leaves nothing behind: a birth's. A store that stands is sent
-  `WAKE` (used.ts `wake`), which brings it up as any request does (boot,
-  release, owed writes) and answers nothing else, so the call behind it finds it
-  booted. A page view wakes its app's store for the scripts that ask it next,
-  from the edge too (page-cache.ts `shown`, front.ts through `Uses`), and the
-  pages that send a person to a space's chat wake its Builder (build-door.ts
-  `woken`). Both go through door.ts `ahead`. A Dashboard wakes its Builder
-  before the directory says which space it is, from the colo's note of the
-  space the person's last one reached (build-door.ts `foreseen`, `noting`).
+  Worker's CPU (T-1180). So shrinking the upload is what cuts a wake. Start it
+  beside what the request already waits on, with `WARM` (door.ts, used.ts
+  `start`), which touches no storage, so a start nobody follows up leaves
+  nothing behind: a birth's. A store that stands is sent `WAKE` (used.ts
+  `wake`), which brings it up as any request does (boot, release, owed writes)
+  and answers nothing else, so the call behind it finds it booted. A page view
+  wakes its app's store for the scripts that ask it next, from the edge too
+  (page-cache.ts `shown`, front.ts through `Uses`), and the pages that send a
+  person to a space's chat wake its Builder (build-door.ts `woken`). Both go
+  through door.ts `ahead`. A Dashboard wakes its Builder before the directory
+  says which space it is, from the colo's note of the space the person's last
+  one reached (build-door.ts `foreseen`, `noting`).
 - **Only the caller knows an answer has arrived.** The runtime sends an object's
   answer on in turns of its event loop, so work begun as the answer was read, or
   on a timer as the handler returned, held it (T-149700). Work nobody waits for

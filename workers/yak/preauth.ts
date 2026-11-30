@@ -37,6 +37,7 @@
 // that declaration; here, before anyone has even signed in, is the last place
 // it would belong.
 import type { Security } from '@yaks/mcp'
+import { APP_CULTURE } from './content.ts'
 import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
 import { apex, type Host, hosted, spaceHost, url } from '@yaks/platform/host'
@@ -87,6 +88,8 @@ ${
     spaceHost(env, 'yourname')
   }/<app>/. It opens on a phone, it keeps its data in a store
 of its own, and it is a link the person can send to somebody.
+
+${hosted(APP_CULTURE, env)}
 
 What people make here is what they would otherwise keep in a note or a
 spreadsheet: a recipe box, a reading list, a signup sheet, a vote, a tracker,

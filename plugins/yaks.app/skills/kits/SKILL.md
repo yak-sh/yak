@@ -5,6 +5,9 @@ description: "UI Kits (yaks.app). Building an app's screens from the platform's 
 
 # UI Kits
 
+Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
+connector, use `guide` with `page: 'culture'`.
+
 A **kit** is a set of ready-made interface parts. yaks.app supplies two, as
 platform dependencies (named `"platform"` in `package.json` instead of a
 version):

@@ -3,6 +3,9 @@
 The platform is yaks.app, written the way its address is: lowercase, with the
 `.app`. An app built on yaks.app is a yaks app.
 
+Before building, read the yaks app standard in `guide` with `page: 'culture'`.
+<https://yaks.app/docs/culture.md>
+
 A yaks app is an `index.html` and whatever files sit beside it, served live at
 `<space>.yaks.app/<app>/`. No build step is needed: what you write is what the
 browser gets, except TypeScript and npm imports, which `app_deploy` compiles.

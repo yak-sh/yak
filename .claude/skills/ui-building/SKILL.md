@@ -9,6 +9,9 @@ description: >
 
 # Building UI
 
+Before designing or building a yaks app, read
+[the yaks app standard](../../../workers/yak/public/docs/culture.md).
+
 Everything a person sees here is drawn twice: once in a browser, once in a
 terminal, from the same Preact tree. That only works because interface is three
 kinds of component, each owning one thing (M-39550, D-336):
@@ -261,22 +264,20 @@ yaks.app's own pages (home, pricing, help and the legal pages) are the `home`
 app in the `yak` space (apps/home, its README), drawn from the kit's parts in
 one frame (site/frame.tsx: head, nav, footer) by `deno task content`; the
 deploy's build writes them and the style guide into public/ too, which answers
-where the app has no page. A new page is a component in the @yaks/* package
-that owns what it shows (@yaks/platform for yaks.app's own words), never
-another .tsx in workers/yak/site/ (M-17) nor in plugins/yaks.app, the agent
-plugin; site/mod.ts `PAGES` only names it, and until T-163672 lands its path
-also goes in kept-page.ts `STATICS`, so Site keeps it and the home app answers
-it.
-A part takes `as` where the page's outline wants another element
-(`<Card as='li'>`, `<Card.Title as='h3'>`); never write its class by hand.
-The style guide's prose is yaks.app's, and the parts it wears are shown by
-the kit's own specimens (@yaks/ui `Worn`), so a part's example lives with the
-part: a variant pencil draws and no specimen shows is added to the
-part's `specimens()`.
+where the app has no page. A new page is a component in the @yaks/* package that
+owns what it shows (@yaks/platform for yaks.app's own words), never another .tsx
+in workers/yak/site/ (M-17) nor in plugins/yaks.app, the agent plugin;
+site/mod.ts `PAGES` only names it, and until T-163672 lands its path also goes
+in kept-page.ts `STATICS`, so Site keeps it and the home app answers it. A part
+takes `as` where the page's outline wants another element (`<Card as='li'>`,
+`<Card.Title as='h3'>`); never write its class by hand. The style guide's prose
+is yaks.app's, and the parts it wears are shown by the kit's own specimens
+(@yaks/ui `Worn`), so a part's example lives with the part: a variant pencil
+draws and no specimen shows is added to the part's `specimens()`.
 
-A click between the signed-in pages (those in the frame, frame.ts) never loads
-a new document: @yaks/ui/navigate fetches the next page and lays it over the
-one shown, so the sidebar, the header and every image keep their nodes. Jeff,
+A click between the signed-in pages (those in the frame, frame.ts) never loads a
+new document: @yaks/ui/navigate fetches the next page and lays it over the one
+shown, so the sidebar, the header and every image keep their nodes. Jeff,
 2026-11-23: "clicking things in yaks.app web ui often seems to re-render the
 whole page. images reload in, etc. It feels quite glitchy. i expect it to be
 snappy". So a page's script is written for swaps: a file a page names runs once
@@ -321,53 +322,87 @@ through one shows empty there.
 Jeff reviewed the Operator's pages on 2026-11-20 and asked, "please ensure these
 UX things are considered from now on" (M-28). Each rule carries what he said.
 
-1. **Links:** a link has short link text, never a bare URL, and an external one opens in a new tab. "why is he just pasting in the full url without any markdown link text? a mess." Which links are external is decided once, in @yaks/markdown/away: a link to an http or https host other than the page's own site (its host, and the platform's apex for yaks.app's pages) gets `target="_blank" rel="noopener"`, a space's site under yaks.app included. Markdown applies it to every link it draws, the kit's `el` to every part given an `href`, and @yaks/web/away (every page shell's `away.js`) to anchors written by hand, when pressed. So draw a link with a kit part or Markdown and never write `target` for this; write one only to say something else, such as a same-site file opening in a tab of its own. A server drawing a page with no `location` gives its site once at the page's edge (`Site` from @yaks/markdown/site, or `site` in Markdown's options), as workers/yak pages.ts `page` and docs.ts do; without one, every absolute address opens in a new tab. Jeff, 2026-11-26: "i'm still finding external links that don't open in a new tab. it clearly needs some kind of automation".
-2. **Staying put:** an action never navigates away from where the person works; it acts in place, or in a modal or new tab, and shows its outcome there. "why would the approve link link me away from the conversation? it should be a modal or a new tab"
-3. **Plain words:** a confirmation, approval or result says in plain words what happens, to whom and where, never an HTTP method, path or raw id; every approval has Approve and Decline, and every failure says why and links back. "approvals should render as a button", "oh and it gets better i clicked approve and this"
-4. **Names over ids:** show the account's or person's name, never a raw id; Jeff flagged raw ids in his screenshots of the approval and connection pages.
-5. **Logos:** an integration is shown with its logo (M-23). "integrations should almost always show their logo"
-6. **Buttons:** a button looks like a button and says what it does in a word or two. "is this a button? what does it do?", "button is too wordy"
-7. **Folds:** a fold opens and closes, shows loading while it loads, and is never empty. "i can't collapse this and it looks oddly empty"
-8. **Work over workers:** show the work being done, live, in plain words; helpers and other internals are details you can open, never headline cards. "i want to see what's happening, i care less about *who* is doing it", "they are implementation details, not some huge event to highlight"
-9. **Labelled prose:** text about the thing in front of you (this connection, this request) is labelled apart from general text about a service. "it should be clear which prose is about the connect request and which is about discord"
-10. **Modal actions:** a modal's actions go in a small card at the top-right of the main pane, not in the title bar. "add a little floated top-right action-card: Disconnect, Reconnect, the two links from the bottom, etc"
-11. **Placeholders:** every text input and textarea shows a short hint saying what to enter.
+1. **Links:** a link has short link text, never a bare URL, and an external one
+   opens in a new tab. "why is he just pasting in the full url without any
+   markdown link text? a mess." Which links are external is decided once, in
+   @yaks/markdown/away: a link to an http or https host other than the page's
+   own site (its host, and the platform's apex for yaks.app's pages) gets
+   `target="_blank" rel="noopener"`, a space's site under yaks.app included.
+   Markdown applies it to every link it draws, the kit's `el` to every part
+   given an `href`, and @yaks/web/away (every page shell's `away.js`) to anchors
+   written by hand, when pressed. So draw a link with a kit part or Markdown and
+   never write `target` for this; write one only to say something else, such as
+   a same-site file opening in a tab of its own. A server drawing a page with no
+   `location` gives its site once at the page's edge (`Site` from
+   @yaks/markdown/site, or `site` in Markdown's options), as workers/yak
+   pages.ts `page` and docs.ts do; without one, every absolute address opens in
+   a new tab. Jeff, 2026-11-26: "i'm still finding external links that don't
+   open in a new tab. it clearly needs some kind of automation".
+2. **Staying put:** an action never navigates away from where the person works;
+   it acts in place, or in a modal or new tab, and shows its outcome there. "why
+   would the approve link link me away from the conversation? it should be a
+   modal or a new tab"
+3. **Plain words:** a confirmation, approval or result says in plain words what
+   happens, to whom and where, never an HTTP method, path or raw id; every
+   approval has Approve and Decline, and every failure says why and links back.
+   "approvals should render as a button", "oh and it gets better i clicked
+   approve and this"
+4. **Names over ids:** show the account's or person's name, never a raw id; Jeff
+   flagged raw ids in his screenshots of the approval and connection pages.
+5. **Logos:** an integration is shown with its logo (M-23). "integrations should
+   almost always show their logo"
+6. **Buttons:** a button looks like a button and says what it does in a word or
+   two. "is this a button? what does it do?", "button is too wordy"
+7. **Folds:** a fold opens and closes, shows loading while it loads, and is
+   never empty. "i can't collapse this and it looks oddly empty"
+8. **Work over workers:** show the work being done, live, in plain words;
+   helpers and other internals are details you can open, never headline cards.
+   "i want to see what's happening, i care less about _who_ is doing it", "they
+   are implementation details, not some huge event to highlight"
+9. **Labelled prose:** text about the thing in front of you (this connection,
+   this request) is labelled apart from general text about a service. "it should
+   be clear which prose is about the connect request and which is about discord"
+10. **Modal actions:** a modal's actions go in a small card at the top-right of
+    the main pane, not in the title bar. "add a little floated top-right
+    action-card: Disconnect, Reconnect, the two links from the bottom, etc"
+11. **Placeholders:** every text input and textarea shows a short hint saying
+    what to enter.
 
 ## Porting a mockup
 
-A mockup's motion and interaction are as much the design as its layout, and
-they are what a port drops. Jeff, 2026-11-23: "those kinds of details often get
-lost from mockup to prod, btw. idk why, probably they aren't recorded or the
-agent doing the port just doesn't care enough". The home page's phone lost its
+A mockup's motion and interaction are as much the design as its layout, and they
+are what a port drops. Jeff, 2026-11-23: "those kinds of details often get lost
+from mockup to prod, btw. idk why, probably they aren't recorded or the agent
+doing the port just doesn't care enough". The home page's phone lost its
 messages' scroll-driven ease-in and gained a scrollbar, a shrink and vanishing
 controls on the way (T-2244).
 
-The approved mockup's source is the reference. When Jeff approves one, link
-its page (`https://shared.yak.sh/<name>/<file>.html`) from the design or task
-that builds it, and leave that directory in ~/shared (`sharing`) for as long as
-the port runs.
+The approved mockup's source is the reference. When Jeff approves one, link its
+page (`https://shared.yak.sh/<name>/<file>.html`) from the design or task that
+builds it, and leave that directory in ~/shared (`sharing`) for as long as the
+port runs.
 
 1. **Before building:** read the mockup's source (its stylesheets and scripts,
    not only its screenshots) and list on the task every motion and interaction
-   it has, each with its numbers: transitions and their timing and easing,
-   what moves with the scroll and how, what is sticky or fixed and where,
-   what scrolls inside its own box and whether its scrollbar shows, what stays
-   on screen at the end of the page, hover, press and focus states, what a
-   click on each thing does, and what `prefers-reduced-motion` holds still.
+   it has, each with its numbers: transitions and their timing and easing, what
+   moves with the scroll and how, what is sticky or fixed and where, what
+   scrolls inside its own box and whether its scrollbar shows, what stays on
+   screen at the end of the page, hover, press and focus states, what a click on
+   each thing does, and what `prefers-reduced-motion` holds still.
    `grep -nE 'transition|animation|sticky|fixed|overflow|scroll|:hover|:active|:focus|reduced-motion|addEventListener'`
    over the source finds most of them.
-2. **While building:** carry each item over, or say on the task why it
-   changed. Jeff's notes on the mockup change what they name, and nothing else.
+2. **While building:** carry each item over, or say on the task why it changed.
+   Jeff's notes on the mockup change what they name, and nothing else.
 3. **After building:** open the mockup and the built page in the browser loop
    (`yak admin browse`, the steps under Looking at it) at the same widths and
    the same moments: the first screen, mid-scroll and mid-animation frames
    (`{"swipe": …}` then `{"shot": …}` with a short `{"wait": …}`), and the end
-   of the page. Compare each listed item side by side and fix what differs.
-   Open the approved mockup with
+   of the page. Compare each listed item side by side and fix what differs. Open
+   the approved mockup with
    `yak admin browse <file>.html --mockup ~/shared/<name> --to .scratch/browse/mockup`.
-   The visit serves its stylesheets, scripts and images with the page. Open
-   the built page at its yaks.app address and use a separate `--to` directory
-   so both sets of screenshots are available for comparison.
+   The visit serves its stylesheets, scripts and images with the page. Open the
+   built page at its yaks.app address and use a separate `--to` directory so
+   both sets of screenshots are available for comparison.
 
 This is part of building the screen, like reading your diff, not a gate.
 
@@ -381,22 +416,24 @@ Page behavior runs in process with linkedom in Deno, terminal behavior with
 workerd or child process. You still see every page you change, in Cloudflare's
 browser, before you land it and again once it is live. Jeff, 2026-11-23: "how
 come UI stuff ships without looking at it?" Seeing it is part of building the
-screen, the way reading your diff is, not a gate or a check script (#15ce9bf9a5).
+screen, the way reading your diff is, not a gate or a check script
+(#15ce9bf9a5).
 
 1. **Before landing:** draw each changed page from your checkout and look at it
-   at 390 px and 1280 px. In a scratch test (not landed), `stillPage(k, path,
-   cookie, '.scratch/page.html')` from workers/yak/probe.ts draws the page
-   through the in-process kernel, with the kit's sheet built and every
-   stylesheet written in; then
+   at 390 px and 1280 px. In a scratch test (not landed),
+   `stillPage(k, path,
+   cookie, '.scratch/page.html')` from
+   workers/yak/probe.ts draws the page through the in-process kernel, with the
+   kit's sheet built and every stylesheet written in; then
    `yak admin browse <path> --html .scratch/page.html` shows it at the live
    page's address, phone width, and again with
    `--width 1280 --height 800 --touch=false`. Read the screenshots in
-   `.scratch/browse/`, fix what looks wrong, look again. Seconds, no deploy.
-   The file has no scripts, so it shows what the server draws.
-2. **Once it is live:** after the deploy that carries it, open each changed
-   page with `yak admin browse <path>` at both widths, with the steps that
-   reach a changed menu, panel or dialog. Scripts run there, on the owner's
-   kind of data. Fix what looks off, forward.
+   `.scratch/browse/`, fix what looks wrong, look again. Seconds, no deploy. The
+   file has no scripts, so it shows what the server draws.
+2. **Once it is live:** after the deploy that carries it, open each changed page
+   with `yak admin browse <path>` at both widths, with the steps that reach a
+   changed menu, panel or dialog. Scripts run there, on the owner's kind of
+   data. Fix what looks off, forward.
 3. **Keep the screenshots to yourself.** Jeff looks at the site; he wants no
    screenshots sent to him (#302292486b).
 
@@ -408,9 +445,9 @@ screen, the way reading your diff is, not a gate or a check script (#15ce9bf9a5)
 - **How it looks:** the style guide,
   `/ui?theme=gouache|linen|everforest|rosepine&scheme=light|dark&skin=paper|pencil|ledger|base`,
   and `yak ui` in a terminal (`t` cycles the theme, `s` the skin, `j`/`k` walk),
-  and the page itself in Cloudflare's browser (the steps above). Both themes, light and dark, phone
-  width and the terminal: each one catches what the others hide, and faint text
-  shows in light before anywhere else.
+  and the page itself in Cloudflare's browser (the steps above). Both themes,
+  light and dark, phone width and the terminal: each one catches what the others
+  hide, and faint text shows in light before anywhere else.
 - **Tests:** `deno task test packages/ui` (and `packages/ux`,
   `packages/inspect`) runs the part tests and the guide's checks.
 - **The task:** review of a screen arrives as comments on its task, often while

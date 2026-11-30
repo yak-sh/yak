@@ -26,13 +26,13 @@ import { short } from '@yaks/id'
 import { given, kept, type Reads, shipped } from '@yaks/persona'
 import { line, stringify, whole } from '@yaks/query'
 import { fill } from '@yaks/yaml'
-import { PERSONA } from './content.ts'
+import { APP_CULTURE, PERSONA } from './content.ts'
 import type { Space } from './directory.ts'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
 import { FREE, LETTERS, PRICE } from '@yaks/platform/plans'
 import { KERNEL, meta } from './meta.ts'
-import { url } from '@yaks/platform/host'
+import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import {
   backendOf,
@@ -69,7 +69,8 @@ export let bases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => ({
 // What the base's files leave to the platform to say: what a free space
 // holds, what the Plus plan costs and adds, and how the Operator says times
 // in writing and on a call.
-let slots = () => ({
+let slots = (env: Host) => ({
+  app_culture: hosted(APP_CULTURE, env),
   free_apps: String(FREE.apps),
   free_emails: String(LETTERS.free),
   plus_price: String(PRICE.plus),
@@ -79,8 +80,10 @@ let slots = () => ({
 
 /** Keep the base in the directory as plugins/yaks.app/persona says it,
  * writing only what the directory holds otherwise. */
-export let based = async (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>) => {
-  let said = slots()
+export let based = async (
+  env: Pick<Env, 'STORE' | 'META' | 'CLOCK' | 'APEX'>,
+) => {
+  let said = slots(env)
   let rows = shipped(
     Object.fromEntries(
       Object.entries(PERSONA).map(([name, text]) => [name, fill(text, said)]),

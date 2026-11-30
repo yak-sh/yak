@@ -29,6 +29,9 @@ what a copy shares, and what an update does to the data people already saved.
 
 ## Building an installable app
 
+Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
+connector, use `guide` with `page: 'culture'`.
+
 Build each new app so a copy can run in another space with that space's own
 data. Use the person's request, existing app and supplied data to decide what to
 build and show. Keep their records and settings in rows in the app's store. Read

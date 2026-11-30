@@ -215,7 +215,7 @@ let persona = () => {
 }
 
 let HEAD = `// Generated — do not edit. The words live in the files:
-// public/docs/*.md (a page's frontmatter), prompts/*.md (a prompt's),
+// public/docs/*.md (guide pages), prompts/*.md (a prompt's frontmatter and body),
 // tools.yml (what each tool says about itself), and the Operator's base
 // persona in plugins/yaks.app/persona/*.md. gen.ts writes this file wherever
 // the Worker is built or tested; it is never committed.
@@ -234,6 +234,9 @@ let body = () =>
     "/** Every guide page's row, by slug. */",
     `export let PAGES: Record<string, Page> = ${
       JSON.stringify(pages(), null, 2)
+    }\n`,
+    `export let APP_CULTURE = ${
+      JSON.stringify(GUIDES.find(({ slug }) => slug == 'culture')!.body.trim())
     }\n`,
     '/** Every prompt this door offers, by name. */',
     `export let SAYS: Record<string, Said> = ${

@@ -160,6 +160,8 @@ app_new:
     doing: 'Creating the app %{slug}…'
     done: 'Created the app %{slug}'
   description: >-
+    Before creating an app, read the yaks app standard (guide, page: culture).
+
     Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
     its title (its name). Creating it does not choose a front page for
     the space; the owner can do that with app_set(home: true). It stages a
@@ -531,6 +533,7 @@ app_deploy:
   description: >-
     Release one draft of the app as a version: files, vocabulary and
     worker begin serving together, and error reports name this version.
+    Keep the yaks app standard in view (guide, page: culture).
     Its edits are laid over the live files, so paths it did not change stay
     as live has them, and the app's other drafts stay open. A release closes
     the draft it releases: nothing more is written to it, and the next
@@ -1678,8 +1681,8 @@ about:
     doing: 'Reading about yaks.app…'
     done: 'Read about yaks.app'
   description: >-
-    What yaks.app is and what gets made here, in a paragraph. Signed out, it
-    adds what works signed out, what signing in adds, and where to sign in,
+    What yaks.app is, what gets made here, and the standard for every yaks app.
+    Signed out, it adds what works without an account and where to sign in,
     and reads nothing about anybody: the same answer for everyone. Signed in,
     it adds who you are signed in as, how (a browser, a connector, a CLI
     token) and until when, the tools this connector is listing right now,

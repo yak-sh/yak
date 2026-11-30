@@ -9,6 +9,8 @@ doc:
   title: 'Making a new app: open before writing a new app or changing what one does'
 ---
 
+Start from the yaks app standard in your briefing (`guide` with page `culture`).
+
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version
 and answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never
@@ -18,8 +20,6 @@ and its link are for a change to an app that is already live, and for Options.
 
 Make the app they would keep using. Everything they asked for works, filled with
 their own content where they gave any, and nothing is left as "coming soon".
-Default to apps, not sites. Fill the screen with the work, with well-designed
-controls, icons and tooltips. Save large headings for documents and articles.
 Write its pages, styles and words yourself, so it has one design; a helper can
 look something up or check a page, but never writes part of the app. Before
 releasing, look at app_preview's screenshots at both widths as the person who

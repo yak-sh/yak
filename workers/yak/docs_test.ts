@@ -148,15 +148,17 @@ test('a page lists its own sections, and every one of them is there', async () =
   for (let p of CONTENTS) {
     let html = await read(pathOf(p.slug))
     let { document } = parseHTML(html)
-    let toc = document.querySelector('nav[aria-label="On this page"] ul')!
+    let toc = document.querySelector('nav[aria-label="On this page"] ul')
     let inside = headings(parse(sourceOf(`/docs/${p.slug}.md`)))
       .filter((v) => v.depth == 2 || v.depth == 3)
-    assert(inside.length > 1, p.slug)
-    assertEquals(
-      [...toc.querySelectorAll('a')].map((a) => a.getAttribute('href')),
-      inside.map((v) => `#${v.id}`),
-      p.slug,
-    )
+    assertEquals(!!toc, inside.length > 1, p.slug)
+    if (toc) {
+      assertEquals(
+        [...toc.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+        inside.map((v) => `#${v.id}`),
+        p.slug,
+      )
+    }
     // And the headings themselves wear those ids.
     for (let v of inside) {
       assert(document.querySelector(`h${v.depth}[id="${v.id}"]`))

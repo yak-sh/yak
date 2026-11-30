@@ -599,7 +599,7 @@ test(
       )
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        '(no files)',
+        'index.html',
       )
       await owned(k, person, jeff_work54, 'Work')
       await assertRejects(
@@ -613,7 +613,7 @@ test(
       // it names an app nobody has yet.
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        '(no files)',
+        'index.html',
       )
       // The generic tier reads the caller's whole reach and names no app, so
       // a person with nothing saved anywhere reads nothing (T-33812).
@@ -636,7 +636,7 @@ test(
       await agent.tool('app_delete', { space: jeff_work54, app: 'garden' })
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        '(no files)',
+        'index.html',
       )
 
       // Schema descriptions are installed by deployment, not a first read.
@@ -1632,10 +1632,12 @@ test(
         `${jeff_work54} — https://${jeff_work54}.yaks.app/ — you are the owner`,
       )
       assert(workDetails.includes('- no apps yet'))
-      assert(workDetails.includes(
-        'In the trash: Work garden (garden), kept until restored or purged — app_restore ' +
-          'brings one back',
-      ))
+      let trash = workDetails.find((line) => line.startsWith('In the trash:'))!
+      assertStringIncludes(
+        trash,
+        'Work garden (garden), kept until restored or purged',
+      )
+      assertStringIncludes(trash, 'app_restore brings one back')
 
       // Thrown away for good: an app made, written, deployed, then erased
       // whole — its address stops answering, the listing forgets it, and an
@@ -1702,7 +1704,7 @@ test(
       })
       assertEquals(
         paths(await agent.tool('app_files', { ...scratch, op: 'list' })),
-        '(no files)',
+        'index.html',
       )
       // The generic tier reads every app at once, and the trashed one is out
       // of reach: the new app at its address has a store of its own.

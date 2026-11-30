@@ -5,6 +5,8 @@ doc:
   title: 'yaks.app'
 ---
 
+{{app_culture}}
+
 yaks.app builds, hosts and shares web apps. Each space and app is a topic with
 an oracle. The map below names the topics you can reach. In the person's
 conversation, a fork for longer work consults the oracles it needs; never

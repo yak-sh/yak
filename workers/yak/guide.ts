@@ -27,9 +27,8 @@
 // they don't have to fetch?" The files stay the one source: the tool and the
 // MCP resources both read them from the ASSETS binding, at the very URLs the
 // web serves them from.
-import { PAGES as CONTENT_PAGES } from './content.ts'
-import { apex, type Host, url } from '@yaks/platform/host'
-import { mailFrom } from '@yaks/platform/host'
+import { APP_CULTURE, PAGES as CONTENT_PAGES } from './content.ts'
+import { apex, type Host, hosted, mailFrom, url } from '@yaks/platform/host'
 import { TRASH_QUERY } from '@yaks/platform/query-refusal'
 
 export type Page = {
@@ -70,6 +69,8 @@ them the link. It lives at their own address, opens on their phone, and keeps
 its data; a file on their computer or a page inside this conversation does
 none of that.
 
+${hosted(APP_CULTURE, env)}
+
 Before making a new app, call guide with page sharing and follow
 "Building an installable app" (${
     url(env, '/docs/sharing.md#building-an-installable-app')
@@ -104,8 +105,9 @@ Five steps:
 
 1. app_new — the app. Leave the space argument out: signing in gave them
    one, and every tool uses it unless they have several. It stages a
-   full-screen app with a toolbar. Its address serves
-   nothing until step 4, so say nothing to the person about the app yet.
+   full-screen app with a toolbar (${url(env, '/docs/kits.md#app-shell')}).
+   Its address serves nothing until step 4, so say nothing to the person
+   about the app yet.
 2. app_files — adapt index.html, and write any css, js or images beside it; the
    whole set in one call, as files: [{path, content}, ...]. Write an icon.svg
    beside index.html as well, as content: a square viewBox, a background that
@@ -115,9 +117,7 @@ Five steps:
    ({"hero": {"title": "..."}}), and mark each element with the key it
    shows, <h1 data-copy="hero.title"></h1>: the platform fills it as it
    serves the page, and the person can then edit the words on the page
-   itself (${url(env, '/docs/copy.md')}). Build apps, not sites, by default:
-   fill the screen with the work and use designed controls, icons and tooltips
-   (${url(env, '/docs/kits.md#app-shell')}). Before the first page, settle
+   itself (${url(env, '/docs/copy.md')}). Before the first page, settle
    what the app is about, who uses it and its main job, and plan its colors,
    type and first screen from that, never a look that would fit any app:
    call guide with page design for how.
@@ -582,6 +582,7 @@ let page = (slug: string): Page => {
 
 /** Every guide page, in the order an agent is offered them. */
 export let PAGES: Page[] = [
+  'culture',
   'store',
   'kits',
   'maps',

@@ -16,6 +16,9 @@ guide:
 
 # Visual Design
 
+Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
+connector, use `guide` with `page: 'culture'`.
+
 A yaks app is something a person opens on their phone every day, so how it looks
 and reads is part of whether it works. This page covers the visual and written
 side of an app's pages. The data, files and deploy steps are in the map at
@@ -66,9 +69,7 @@ plan too: `--bg`, `--surface`, `--card`, `--border`, `--text`, `--muted`,
 
 ## The first screen
 
-Build apps, not sites, by default. Fill the screen with the work, with
-well-designed controls, icons and tooltips. Save large headings for documents
-and articles. Start from the [app shell](kits.md#app-shell).
+Start from the [app shell](kits.md#app-shell).
 
 Open with the thing the app is for: the list of recipes, today's workout, the
 form to sign up. A visitor should be able to do the main job without scrolling

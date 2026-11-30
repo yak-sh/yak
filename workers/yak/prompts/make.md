@@ -15,12 +15,13 @@ prompt:
 
 Make me something on yaks.app: {{what}}
 
+Start from the yaks app standard in guide with page culture.
+
 Before building, call guide with page sharing and follow "Building an
 installable app".
 
 Build it as an app there — its own address, its own store — and give me the link
 once app_deploy has released it and it opens; don't tell me it exists before
-then. Default to a full-screen app with designed controls, icons and tooltips.
-Keep whatever it saves in the app's own store, so it is the same on my phone. If
-other people are meant to use it, or it needs to be more than one page, ask me
-before you deploy.
+then. Keep whatever it saves in the app's own store, so it is the same on my
+phone. If other people are meant to use it, or it needs to be more than one
+page, ask me before you deploy.
