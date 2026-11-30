@@ -44,7 +44,8 @@ let PAGE_HEADERS = {
   'cache-control': 'no-store',
   'content-security-policy':
     "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  'referrer-policy': 'no-referrer',
+  // Keep Origin on the native form POST so the pilot can check its source.
+  'referrer-policy': 'same-origin',
 }
 
 let html = (title: string, body: string, status = 200) =>
