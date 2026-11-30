@@ -11,7 +11,11 @@ export let ACTIVITY_BYTES = 512
  * reference for the open conversation, unrelated to its title or location. */
 export let CONVERSATION_META = 'app.yaks/conversation'
 
-export type Conversation = 'conversation' | 'session' | 'unavailable'
+export type Conversation =
+  | 'conversation'
+  | 'operator'
+  | 'session'
+  | 'unavailable'
 export type Binding = { group: string; kind: Conversation }
 export type OperatorLink = { space: string; task: string }
 export type Activity = Binding & {
@@ -54,6 +58,28 @@ export let operatorLink = (
   UUID.test(space) && typeof task == 'string' && UUID.test(task)
     ? { space, task }
     : undefined
+
+export let withOperator = (
+  step: Activity,
+  person: string,
+  connection: string,
+  operator: OperatorLink,
+): Activity => ({
+  ...step,
+  ...step.kind == 'conversation' ? {} : {
+    group: derivedEid(
+      JSON.stringify([
+        'connected Operator conversation',
+        person,
+        connection,
+        operator.space,
+        operator.task,
+      ]),
+    ),
+    kind: 'operator',
+  },
+  operator,
+})
 
 /** A provider reference and a verified transport session are different
  * bindings. Neither one's input is kept in the projection. */
@@ -99,18 +125,17 @@ export let activity = (
   bound: Binding,
   tool?: Pick<Tool, 'name' | 'title' | 'step'>,
   args?: Record<string, unknown>,
+  finished = false,
 ): Activity => {
   let name = tool?.name ?? ''
+  let words = tool && stepOf(tool, approved(name, args))
   return {
     id,
     at,
     ...bound,
     agent: /[/:@]|\p{Cc}/u.test(agent) ? 'Agent' : short(agent, 64),
     tool: short(name, 56) || 'Unknown tool',
-    summary: short(
-      tool ? stepOf(tool, approved(name, args)).done : 'Use a tool',
-      96,
-    ),
+    summary: short((finished ? words?.done : words?.doing) ?? 'Use a tool', 96),
   }
 }
 

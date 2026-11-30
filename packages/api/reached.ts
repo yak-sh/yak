@@ -13,7 +13,14 @@
 import type { Bundle, Graph, ReadOpts, Reduced } from '@yaks/graph'
 import { after, type Clock, system } from '@yaks/fp'
 import { fault, refusal, type Tags } from './refuse.ts'
-import type { Ask, Frame, Listening, Opening, Sink, Subs } from './subs.ts'
+import type {
+  Ask,
+  Frame,
+  Opening,
+  RecoverableListening,
+  Sink,
+  Subs,
+} from './subs.ts'
 import type { PeerWriter } from './save.ts'
 
 /** A registry over a reach, as {@link reached} makes one. */
@@ -363,13 +370,13 @@ export let watched = (opts: {
   ) => () => void
   /** what a failure reported here is tagged with (./refuse.ts `fault`) */
   tags?: Tags
-}): Listening => {
+}): RecoverableListening => {
   let held = new Map<Sink, Map<string, () => void>>()
   let close = (sink: Sink, id: string) => {
     held.get(sink)?.get(id)?.()
     held.get(sink)?.delete(id)
   }
-  return {
+  let listener: RecoverableListening = {
     open: (sink, id, query, read) => {
       if (query === true) throw new Error('a watch answers lines, not a feed')
       close(sink, id)
@@ -393,5 +400,13 @@ export let watched = (opts: {
       held.delete(sink)
     },
     relay: () => {},
+    relaying: () => [],
+    relayed: () => {},
+    restore: (openings) => {
+      for (let { sink, id, query, opts, writer } of openings) {
+        listener.open(sink, id, query, opts, writer)
+      }
+    },
   }
+  return listener
 }

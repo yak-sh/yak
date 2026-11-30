@@ -163,6 +163,7 @@ import {
 import type { UpdateCounts } from './operator-updates.ts'
 import { talkBeside } from './talk-beside.ts'
 import { ActivityLists } from '@yaks/platform/operator-activity-view'
+import { ConnectedAgents } from '@yaks/platform/connected-activity-view'
 import type { Activity } from '@yaks/platform/operator-activity'
 import {
   appCanvas,
@@ -2013,6 +2014,13 @@ let chatParts = async (
   let place = 'operator:' + (talked.begun || open)
   let reach = !talked.helper && !!beside.ways
   let happening = talked.aside ?? { turn: null, helpers: [] }
+  let work = talked.activity &&
+      (talked.activity.watching.length || talked.activity.activity.length)
+    ? h(ActivityLists, { data: talked.activity, space: space.slug })
+    : null
+  let agents = boxed && who.person && !who.visit && !talked.helper
+    ? h(ConnectedAgents)
+    : null
   let title = fresh ? `Message ${operator}` : talked.title || 'Not here'
   let skip: [string, string] = fresh || talked.title
     ? ['#ask', 'Skip to the message box']
@@ -2076,10 +2084,7 @@ let chatParts = async (
       h(Glance, { aside: happening }),
     ],
     asideDescription: glanceOf(happening).label,
-    activity: talked.activity &&
-        (talked.activity.watching.length || talked.activity.activity.length)
-      ? h(ActivityLists, { data: talked.activity, space: space.slug })
-      : undefined,
+    activity: work || agents ? [work, agents] : undefined,
     script: chatScript(
       (name) => asset(env, name),
       talked.aside ?? { turn: null, helpers: [] },
@@ -2622,7 +2627,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showing, sleep, takeEarlyDraft, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showing, sleep, takeEarlyDraft, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -2635,6 +2640,12 @@ let started = document.querySelector('script[data-operator-chat="${visit}"]:not(
 if (started) {
 started.setAttribute('data-started', '')
 let signal = leaving(document)
+let agents = document.querySelector('[data-connected-agents]')
+if (agents && ${JSON.stringify(who.person)}) {
+  signal.addEventListener('abort', mountConnected(agents, ${
+    JSON.stringify(who.person)
+  }), { once: true })
+}
 ${
     counts != null
       ? `requestAnimationFrame(() => requestAnimationFrame(async () => {

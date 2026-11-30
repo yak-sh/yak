@@ -29,9 +29,9 @@ import {
   type PeerWriter,
   queue,
   receive,
+  type RecoverableListening,
   refusal,
   type Sink,
-  type Subs,
 } from '@yaks/api'
 import type { ReadOpts } from '@yaks/graph'
 import { after, isPromise, over } from '@yaks/fp'
@@ -355,7 +355,7 @@ let answered = (
  * lifetime is this socket's — see @yaks/api's `receive`.
  */
 export let sockets = (
-  subs: Subs,
+  subs: RecoverableListening,
   ctx: Hibernation,
   report?: (error: Error) => void,
   opts: {

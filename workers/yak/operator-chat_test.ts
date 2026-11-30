@@ -249,7 +249,9 @@ test('a conversation opens in the chat app: its words, each step in plain words,
   // tried to: the step names the app and the person it acted on. The turn's
   // steps are one line, opening on them.
   assertEquals(
-    text('.More:not(.Transcript_Error > *, .More_Body .More_Body *) > summary'),
+    text(
+      '.Transcript_Lines .More:not(.Transcript_Error > *, .More_Body .More_Body *) > summary',
+    ),
     [
       '7 steps',
       'The context the Operator was given',

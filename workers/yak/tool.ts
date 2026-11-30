@@ -15,6 +15,7 @@
 import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
 import { appStanding } from '@yaks/platform/app-authority'
+import type { Binding } from '@yaks/platform/connected-activity'
 import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
@@ -60,6 +61,10 @@ export type Ctx = {
   app?: { space: Space; app: App; level?: Level | null }
   /** The invocation whose work a forwarded store call records as its source. */
   call?: string
+  /** The external connector conversation, when the call came through MCP. */
+  activity?: Binding
+  /** Route an Operator conversation returned by this call into its activity. */
+  activityLink?: (call: string, space: string, open: unknown) => void
   /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
    * a caller who hears it is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void

@@ -58,6 +58,13 @@ import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace, updateRows } from '@yaks/platform/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/platform/operator-drafts'
 import { talkAsked } from '@yaks/platform/operator-talk'
+import {
+  ACTIVITY_LINE,
+  ACTIVITY_LINK,
+  ACTIVITY_WS,
+} from '@yaks/platform/connected-activity'
+import { chatPath } from '@yaks/platform/routes'
+import { activityCall, wireOf } from './stream.ts'
 import { type Tab, tabSaid } from '@yaks/notify/whereabouts'
 import {
   reachedWrites,
@@ -258,6 +265,34 @@ export let reachDoor = async (
     if (door == DRAFT_PREVIEW && req.method == 'GET') {
       let { previewDraft } = await import('./app-draft-door.ts')
       return await previewDraft({ ...caller, reopen }, url.searchParams)
+    }
+    if (door == ACTIVITY_LINK && req.method == 'GET') {
+      let absent = () =>
+        new Response(null, {
+          status: 404,
+          headers: { 'cache-control': 'private, no-store' },
+        })
+      let id = url.searchParams.get('call')
+      let link = id && env.WIRE ? await activityCall(env, person, id) : null
+      if (!link) return absent()
+      let seat = await seatIn(link.space)
+      if (!seat) return absent()
+      let space = seat.space
+      let { allowed } = await operatorDoor(
+        env,
+        space,
+        { ...who, role: seat.role },
+        'owns',
+        { open: link.task },
+      ) as { allowed: boolean }
+      if (!allowed) return absent()
+      return new Response(null, {
+        status: 303,
+        headers: {
+          location: chatPath(space.slug, link.task),
+          'cache-control': 'private, no-store',
+        },
+      })
     }
     if (door == '/query' && req.method == 'GET') {
       let q = new URL(req.url).searchParams
@@ -609,6 +644,21 @@ export let reachDoor = async (
       attach(
         watched({
           watch: (line, sink) => {
+            if (line == ACTIVITY_LINE) {
+              if (!env.WIRE || req.headers.get('origin') != url.origin) {
+                sink({ bundles: [], reset: true })
+                return () => {}
+              }
+              let ask = wireOf(env, person)
+              return watching(
+                doorOf((req) => ask(() => req)),
+                'connected activity',
+                line,
+                sink,
+                {},
+                ACTIVITY_WS,
+              )
+            }
             // A read of the person the directory answers live.
             let personal = (emit: (frame: Kept) => void, of = line) =>
               watching(

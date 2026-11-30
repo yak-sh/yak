@@ -246,6 +246,14 @@ export type Listening =
   & Pick<Subs, 'open' | 'close' | 'drop' | 'relay'>
   & Partial<Pick<Subs, 'activity' | 'vocab' | 'enqueue' | 'pace' | 'now'>>
 
+/** A listener that can resume the interests of a hibernating socket. */
+export type RecoverableListening =
+  & Listening
+  & Pick<
+    Subs,
+    'restore' | 'resume' | 'relaying' | 'relayed' | 'timer' | 'save'
+  >
+
 type Joint<T> = {
   value: T | Promise<T>
   /** Aborted once every owner let go: an owner arriving after must start the

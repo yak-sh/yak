@@ -29,6 +29,16 @@ strings supplied by the application. The vocabulary does not upload files,
 configure DNS, send sign-in emails, charge customers, or enforce access policy.
 Those operations are implemented by the application in `workers/yak`.
 
+## Connected agent conversations
+
+An authenticated MCP client with a durable conversation reference can put its
+opaque identifier in `tools/call` metadata at
+`params._meta["app.yaks/conversation"]`. Use 1–160 ASCII letters, digits,
+underscores or hyphens. Send the same reference for each call in that
+conversation. yaks.app scopes it to the person and the connection and keeps only
+the derived grouping key. A client without a reference can keep its connector
+session by returning the `Mcp-Session-Id` header from initialization.
+
 ## Exports and example
 
 The root import exports `platformDoc` and `reloadLevel`. `@yaks/platform/vocab`

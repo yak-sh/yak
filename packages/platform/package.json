@@ -40,6 +40,8 @@
     "./operator-talk": "./operator-talk.ts",
     "./connected-activity": "./connected-activity.ts",
     "./connected-activity-wire": "./connected-activity-wire.ts",
+    "./connected-activity-view": "./connected-activity-view.ts",
+    "./connected-activity-browser": "./connected-activity-browser.ts",
     "./operator-settings": "./operator-settings.ts",
     "./connect-parts": "./connect-parts.ts",
     "./connections-page": "./connections-page.ts",

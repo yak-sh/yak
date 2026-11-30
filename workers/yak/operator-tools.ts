@@ -35,6 +35,9 @@ let ask = async (
     }
     throw status < 500 ? rejected(status, message) : error
   }) as Record<string, unknown>
+  if (ctx.call && (path == '/operator/run' || path == '/operator/talk')) {
+    ctx.activityLink?.(ctx.call, space.eid, value.task ?? value.session)
+  }
   // A request's answer is words, said once beside the rest of its value; a
   // conversation's read is its value alone.
   let { text, ...rest } = value

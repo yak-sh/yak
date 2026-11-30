@@ -17,6 +17,7 @@ import {
 } from './operator-aside.ts'
 
 export { mountTalk } from './operator-talk-browser.ts'
+export { mountConnected } from '@yaks/platform/connected-activity-browser'
 export { rememberChat } from '@yaks/platform/operator-copy-browser'
 
 // Its message box (operator-box-browser.ts), whose words are drafts bound here, in

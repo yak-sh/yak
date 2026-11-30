@@ -92,7 +92,9 @@ import {
   answerActivity,
   binding,
   CONVERSATION_META,
+  operatorLink,
   refusedActivity,
+  withOperator,
 } from '@yaks/platform/connected-activity'
 import { mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
@@ -103,7 +105,8 @@ import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from './running.ts'
 import { prompted, type Standing, standing } from './standing.ts'
-import { type Ctx, writesFiles } from './tools.ts'
+import { type Ctx, TOOLS, writesFiles } from './tools.ts'
+import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
   activityFinished,
@@ -402,23 +405,43 @@ let agentOf = (auth: Caller, session: string) =>
 let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
   if (!env.WIRE || auth.via == 'session' || rpc.method != 'tools/call') return
   let meta = rpc.params?._meta as Record<string, unknown> | undefined
+  let connection = auth.connection ?? auth.grant ?? auth.agent ?? auth.via
   let bound = binding(
     auth.person,
-    auth.connection ?? auth.grant ?? auth.agent ?? auth.via,
+    connection,
     meta?.[CONVERSATION_META],
     session,
   )
-  let step = (invocation: Invocation) =>
+  let named = () => {
+    let name = rpc.params?.name
+    return TOOLS.find((tool) => tool.name == name) ??
+      tier().find((tool) => tool.name == name)
+  }
+  let current: string | undefined
+  let linked: ReturnType<typeof operatorLink>
+  let link = (call: string, space: string, open: unknown) => {
+    if (current == call) linked = operatorLink(space, open)
+  }
+  let step = (invocation: Invocation, finished = false) =>
     activity(
       invocation.call.entity.eid,
       invocation.started,
       auth.agent ?? UNNAMED,
       bound,
-      invocation.tool,
+      invocation.tool ?? named(),
       (invocation.call.call as { args?: Record<string, unknown> })?.args,
+      finished,
     )
+  let start = (invocation: Invocation) => {
+    let row = step(invocation)
+    current = row.id
+    return row
+  }
   let settled = (invocation: Invocation, result: Outcome) => {
-    let start = step(invocation)
+    let row = step(invocation, true)
+    let start = linked && result.state == 'returned'
+      ? withOperator(row, auth.person, connection, linked)
+      : row
     let value =
       (result.state == 'returned'
         ? result.answer.find((row) =>
@@ -449,7 +472,7 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
       }).catch((error) => caught(error, { request: 'mcp activity finish' })),
     )
   }
-  return { step, settled }
+  return { bound, link, start, settled }
 }
 
 let early = (observation: ReturnType<typeof observing>, outcome: Outcome) => {
@@ -604,7 +627,7 @@ let door = async (
           session,
           ...listed,
           agent: ctx.who?.agent ?? '',
-          ...observation ? { activity: observation.step(invocation) } : {},
+          ...observation ? { activity: observation.start(invocation) } : {},
         }, c),
       // A call asking `timing: true` is told this request's Server-Timing
       // as it stands when the tool answers (@yaks/mcp `Options.timing`).
@@ -978,6 +1001,8 @@ let answered = async (
     reopen,
     person: auth.person,
     who,
+    activity: observation?.bound,
+    activityLink: observation?.link,
     clock: c,
     // A write's answer ends with what is unseen in its space (agent.ts
     // `answered`), and this request counts its reads (hops.ts), so that

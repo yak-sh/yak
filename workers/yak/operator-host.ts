@@ -2613,6 +2613,9 @@ export let operatorRequest = async (
     await handOver(store, spaceId, String(args.from ?? ''), person)
     return Response.json({})
   }
+  if (path == '/operator/owns') {
+    return Response.json({ allowed: await own(String(args.open ?? '')) })
+  }
   // The conversation open, or with none named the person's own, which
   // `root` names either way, begun or not. With `updates`, the person's
   // Updates beside it: a chat page's two reads in one request.

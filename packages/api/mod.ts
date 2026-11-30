@@ -106,6 +106,7 @@ export {
   type Frame,
   type Listening,
   type Opening,
+  type RecoverableListening,
   type Revision,
   type Sink,
   type Subs,

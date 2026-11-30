@@ -45,7 +45,7 @@
  */
 
 import { refuse } from '@yaks/api/refuse'
-import type { Subs } from '@yaks/api'
+import type { RecoverableListening } from '@yaks/api'
 import {
   type Alarms,
   type Clock,
@@ -79,7 +79,7 @@ export type Opened = {
    * request 404. */
   serve?(request: Request): Response | Promise<Response>
   /** The subscriptions its sockets serve; without them it takes none. */
-  subs?: Subs
+  subs?: RecoverableListening
   /** What its alarm works, in order (`./alarm.ts`). */
   works?: Record<string, Work>
   /** Whether the object takes a socket's frame or close now. One it does

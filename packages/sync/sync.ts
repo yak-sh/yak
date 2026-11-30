@@ -81,6 +81,9 @@ export type SubscribeOpts = {
   prime?: boolean
   /** Exact app semantic identity, including query options, for bounded reopen. */
   answerKey?: string
+  /** Deliver frames directly on the same socket, bypassing the graph replica
+   * and its persistence. A receiver owns its snapshot and updates. */
+  receive?: (frame: Frame) => void
 }
 
 /** How a graph is connected to a server. Only `url` is required; both
@@ -237,6 +240,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
   let writes = 0
   let receipts = new Map<number, { answer?: Promise<Bundle[] | undefined> }>()
   let asks = new Map<string, Ask>()
+  let receivers = new Map<string, (frame: Frame) => void>()
   let members = new Map<string, Set<Eid>>()
   // A fresh object on every invalidation guards asynchronous apply completion
   // against a disconnect, re-point or unsubscribe while it was in flight.
@@ -415,6 +419,8 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     pending,
     again: said.again,
     land: (frame: Frame) => {
+      let receive = receivers.get(frame.id)
+      if (receive) return receive(frame)
       if (frame.refused) {
         // Kept for the watch to say why, and heard even by one never ready.
         refusals.set(frame.id, frame.refused)
@@ -487,12 +493,13 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
         } while (asks.has(key))
       }
       asks.set(key, query)
-      opts.replica?.subscribe(key, query, subOpts)
+      if (subOpts?.receive) receivers.set(key, subOpts.receive)
+      else opts.replica?.subscribe(key, query, subOpts)
       try {
         return w.subscribe(query, key)
       } catch (error) {
         asks.delete(key)
-        opts.replica?.unsubscribe(key)
+        if (!receivers.delete(key)) opts.replica?.unsubscribe(key)
         throw error
       }
     },
@@ -508,7 +515,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       asks.delete(id)
       members.delete(id)
       w.unsubscribe(id)
-      opts.replica?.unsubscribe(id)
+      if (!receivers.delete(id)) opts.replica?.unsubscribe(id)
       if (ready) notify(id, false)
     },
     now: w.now,
@@ -531,7 +538,10 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     close: () => {
       outbox.close()
       w.close()
-      for (let id of asks.keys()) opts.replica?.unsubscribe(id)
+      for (let id of asks.keys()) {
+        if (!receivers.has(id)) opts.replica?.unsubscribe(id)
+      }
+      receivers.clear()
       asks.clear()
       members.clear()
       states.clear()

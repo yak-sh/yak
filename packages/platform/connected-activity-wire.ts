@@ -4,6 +4,7 @@ import type { Keys } from '@yaks/durable-object/keys'
 import {
   type Activity,
   ACTIVITY_AGE,
+  ACTIVITY_LIMIT,
   activityRow,
   type ActivityStep,
   boundedActivity,
@@ -24,7 +25,7 @@ export let activityWire = (
 ) => {
   let saved: Saved | undefined
   let running = new Map<string, Activity>()
-  let viewers = new Map<string, Viewer>()
+  let viewers = new Map<string, { viewer: Viewer; at: number }>()
   let shown = new Map<string, ActivityStep>()
   let listeners = new Set<Sink>()
   let tail = Promise.resolve<unknown>(undefined)
@@ -43,14 +44,16 @@ export let activityWire = (
     let steps = recentActivity([...rows, ...running.values()], at)
     let kept = new Set(steps.map((step) => step.id))
     for (let id of running.keys()) if (!kept.has(id)) running.delete(id)
-    for (let id of viewers.keys()) if (!kept.has(id)) viewers.delete(id)
+    for (let [id, held] of viewers) {
+      if (held.at + ACTIVITY_AGE <= at) viewers.delete(id)
+    }
     return steps
   }
   let publish = (rows: Activity[], at: number) => {
     let steps = active(rows, at)
     if (!listeners.size) return
     let next = new Map(steps.map((step) => {
-      let viewer = viewers.get(step.id)
+      let viewer = viewers.get(step.id)?.viewer
       let was = shown.get(step.id)
       let current = was && was.viewer === viewer &&
           was.ended === step.ended && was.at === step.at
@@ -92,7 +95,9 @@ export let activityWire = (
           boundedActivity(step),
           ...rows.filter(({ id }) => id != step.id),
         ], at)
-        await arm(next)
+        let before = expiry(rows)
+        let after = expiry(next)
+        if (before == null || after != null && after < before) await arm(next)
         await keep(next)
         running.delete(step.id)
         publish(next, at)
@@ -101,10 +106,14 @@ export let activityWire = (
     viewer: (id: string, viewer?: Viewer) =>
       serial(async () => {
         let rows = await read()
-        if (!rows || !active(rows, now()).some((step) => step.id == id)) return
-        if (viewer) viewers.set(id, viewer)
-        else viewers.delete(id)
-        publish(rows, now())
+        if (!rows) return
+        let at = now()
+        viewers.delete(id)
+        if (viewer) viewers.set(id, { viewer, at })
+        if (viewers.size > ACTIVITY_LIMIT) {
+          viewers.delete(viewers.keys().next().value!)
+        }
+        publish(rows, at)
       }),
     expire: () =>
       serial(async () => {
@@ -121,7 +130,7 @@ export let activityWire = (
         let rows = await read()
         return active(rows || [], now()).map((step) => ({
           ...step,
-          viewer: viewers.get(step.id),
+          viewer: viewers.get(step.id)?.viewer,
         }))
       }),
     watch: (sink: Sink) => {
@@ -134,7 +143,7 @@ export let activityWire = (
           shown = new Map(
             active(rows || [], now()).map((step) => [
               step.id,
-              { ...step, viewer: viewers.get(step.id) },
+              { ...step, viewer: viewers.get(step.id)?.viewer },
             ]),
           )
         }

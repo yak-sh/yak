@@ -45,8 +45,14 @@
 // The roster alone, not the package: its root carries the MCP SDK and zod,
 // which a Wire waking to pass a line along never runs (T-37977).
 import { rosterLine } from '@yaks/mcp/roster'
-import type { Activity } from '@yaks/platform/connected-activity'
+import {
+  type Activity,
+  ACTIVITY_LINE,
+  ACTIVITY_WS,
+  type OperatorLink,
+} from '@yaks/platform/connected-activity'
 import { activityWire } from '@yaks/platform/connected-activity-wire'
+import { watched } from '@yaks/api/reached'
 import { VERSION } from './running.ts'
 import type { Env } from './env.ts'
 import { fetchOf } from './door.ts'
@@ -209,6 +215,14 @@ export class Wire extends Durable {
       Promise.resolve({
         serve: (req) => this.#serve(req),
         works: { activity: () => this.activity.expire() },
+        subs: watched({
+          watch: (line, sink) => {
+            if (line == ACTIVITY_LINE) return this.activity.watch(sink)
+            sink({ bundles: [], reset: true })
+            return () => {}
+          },
+          tags: { request: 'wire activity' },
+        }),
       }),
     report: (e, entry) => caught(e, { request: `wire ${entry}` }),
   })
@@ -430,7 +444,8 @@ export class Wire extends Durable {
   }
 
   async #serve(req: Request): Promise<Response> {
-    let path = new URL(req.url).pathname
+    let url = new URL(req.url)
+    let path = url.pathname
     if (path == '/open') return this.attach(req)
     if (path == '/tell') return this.tell(await req.json() as Told)
     if (path == '/roster') {
@@ -450,6 +465,19 @@ export class Wire extends Durable {
     }
     if (path == '/activity/erase') {
       await this.activity.erase()
+      return new Response(null, { status: 204 })
+    }
+    if (path == ACTIVITY_WS && req.headers.get('upgrade') == 'websocket') {
+      return this.accept(req)
+    }
+    if (path == '/activity/call') {
+      let id = url.searchParams.get('id')
+      let step = (await this.activity.snapshot()).find((step) => step.id == id)
+      return Response.json(step?.operator ?? null)
+    }
+    if (path == '/activity/viewer') {
+      let { call, ref } = await req.json() as { call: string; ref?: string }
+      await this.activity.viewer(call, ref ? { ref } : undefined)
       return new Response(null, { status: 204 })
     }
     return new Response('not found', { status: 404 })
@@ -519,13 +547,20 @@ export let listen = async (env: Env, person: string, req: Request) => {
 }
 
 // One JSON body to the person's object, at one of its doors.
-let posted = (env: Env, person: string, door: string, body: unknown) =>
+let posted = (
+  env: Env,
+  person: string,
+  door: string,
+  body: unknown,
+  replayable?: boolean,
+) =>
   wireOf(env, person)(
     () =>
       new Request(`http://wire/${door}`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    { replayable },
   )
 
 // And one whose answer is nothing but that it arrived.
@@ -566,7 +601,13 @@ let activityChange = async (
   path: string,
   body: unknown,
 ) => {
-  let r = await posted(env, person, `activity/${path}`, body)
+  let r = await posted(
+    env,
+    person,
+    `activity/${path}`,
+    body,
+    path != 'viewer' || undefined,
+  )
   await r.body?.cancel()
   if (!r.ok) throw new Error(`Wire activity ${path} returned ${r.status}`)
 }
@@ -576,6 +617,25 @@ export let activityFinished = (env: Env, person: string, step: Activity) =>
 
 export let eraseActivity = (env: Env, person: string) =>
   activityChange(env, person, 'erase', null)
+
+/** The private Operator link, looked up afresh in the caller's Wire. */
+export let activityCall = async (env: Env, person: string, id: string) => {
+  let response = await wireOf(env, person)(() =>
+    new Request(`http://wire/activity/call?id=${encodeURIComponent(id)}`)
+  )
+  if (!response.ok) {
+    throw new Error(`Wire activity lookup returned ${response.status}`)
+  }
+  return response.json() as Promise<OperatorLink | null>
+}
+
+/** Attach a browser-service reference to the initiating call, or remove it. */
+export let activityViewer = (
+  env: Env,
+  person: string,
+  call: string,
+  ref?: string,
+) => activityChange(env, person, 'viewer', { call, ref })
 
 // News for one person, whether or not they are listening this second.
 export let told = (
