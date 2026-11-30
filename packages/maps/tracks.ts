@@ -15,6 +15,7 @@ export type TrackEvent = {
   year: number
   at: LngLat
 }
+type Track = { person: string; color: string; events: TrackEvent[] }
 
 let palette = [
   '#176856',
@@ -43,7 +44,7 @@ export let tracksThrough = (
   events: TrackEvent[],
   year: number | null,
   people?: ReadonlySet<string>,
-) => {
+): Track[] => {
   let grouped = new Map<string, TrackEvent[]>()
   for (let event of events) {
     if (
@@ -67,7 +68,7 @@ let dots = source + '-dots'
 let labels = source + '-labels'
 
 let features = (
-  tracks: ReturnType<typeof tracksThrough>,
+  tracks: Track[],
   focused?: string,
 ): Parameters<GeoJSONSource['setData']>[0] => ({
   type: 'FeatureCollection',
@@ -97,7 +98,10 @@ let features = (
 })
 
 /** Draw accessible-by-list event dots, short map labels and a pointer tooltip. */
-export let trackLayers = (map: MapLibre, pick: (event: TrackEvent) => void) => {
+export let trackLayers = (
+  map: MapLibre,
+  pick: (event: TrackEvent) => void,
+): (tracks: Track[], focused?: string) => void => {
   let events = new Map<string, TrackEvent>()
   let tooltip = document.createElement('div')
   Object.assign(tooltip.style, {
@@ -188,7 +192,7 @@ export let trackLayers = (map: MapLibre, pick: (event: TrackEvent) => void) => {
   })
   map.on('mouseleave', dots, hide)
   map.once('remove', () => tooltip.remove())
-  return (tracks: ReturnType<typeof tracksThrough>, focused?: string) => {
+  return (tracks, focused) => {
     events = new Map(
       tracks.flatMap(({ events }) => events.map((event) => [event.id, event])),
     )
