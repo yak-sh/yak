@@ -158,6 +158,11 @@ export function FaceWorkspace(
   { options, photo, firstFace, anchorPerson, afterReview, back, archive },
 ) {
   const [selected, select] = useState(firstFace)
+  const currentFace = useRef(selected)
+  currentFace.current = selected
+  useEffect(() => () => {
+    currentFace.current = undefined
+  }, [])
   const [busy, setBusy] = useState(false)
   const [status, say] = useState('')
   const [imageUrl, setImageUrl] = useState(photo.url)
@@ -264,7 +269,9 @@ export function FaceWorkspace(
         )
         : confirmTags(options.store, [{ face: selected, person: target }])
     const saving = changed(write, 'Tag saved', () => {
-      if (anchorPerson) afterReview(selected)
+      if (anchorPerson && currentFace.current === selected) {
+        afterReview(selected)
+      }
       if (newName || options.person(target)) {
         return fillPortrait(options.store, target, options.portrait)
       }
