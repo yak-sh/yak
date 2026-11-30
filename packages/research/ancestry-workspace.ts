@@ -278,7 +278,12 @@ export let personMenuApp = (app: string) => {
   app = at(
     app,
     /out\+='<div class="actions profile-actions">'[^\n]+?\+'<\/div>'\+(?=(?:historyProfile\(p\.research_person_link\)\+)?factEvidence\.section\(p\))/,
-    'out+=\'<div class="actions profile-actions" id="profile-actions"></div>\'+',
+    'out+=',
+  )
+  app = at(
+    app,
+    "+'</p></div></div>'+'<p>'+E(p.doc.body||'')",
+    '+\'</p></div></div><div class="actions profile-actions" id="profile-actions"></div><p>\'+E(p.doc.body||\'\')',
   )
   app = at(
     app,
@@ -296,6 +301,11 @@ export let personMenuApp = (app: string) => {
     app,
     'inspectorOpen=open;',
     'inspectorOpen=open;\n  if(!open)profileActions.clear();',
+  )
+  app = at(
+    app,
+    'function drawWorkspace(keepTree){',
+    'function drawWorkspace(keepTree){\n  if(!isWorkspace(tab))profileActions.clear();',
   )
   app = at(
     app,
