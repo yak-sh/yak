@@ -508,11 +508,11 @@ let contents = (
 let shipped = (path: string) =>
   !path.endsWith('.map') && !path.startsWith('metafile.json')
 
-// The query compiler and the vocabulary loaded by stores are their read
-// interface. Use the sources of the shipped compiler so chunk reshuffling
-// and changes elsewhere in the Worker don't interrupt active objects.
-let compiler =
-  /^(?:\.\.\/\.\.\/packages\/(?:query|sql|match|vocab)\/|\.\.\/\.\.\/packages\/graph\/projection\.ts$)/
+// Use the Store's shipped graph, storage and HTTP sources to detect a
+// runtime change even when its wire and vocabulary still accept every call.
+// A page or Worker chunk reshuffle can keep the usual deferred rollout.
+let storeSource =
+  /^(?:\.\/)?(?:\.\.\/\.\.\/packages\/(?:api|durable-object|effects|graph|match|query|sql|sqlite|vocab)\/|(?:graph|documents|write-log)\.ts$|facets\/(?:store|app-effects)\.ts$)/
 let graphDigest = async (root: string, meta: string) => {
   let [{ appVocab, storeWords }, { vocabFacets }, { operatorVocab }] =
     await Promise.all([
@@ -522,7 +522,7 @@ let graphDigest = async (root: string, meta: string) => {
     ])
   let { inputs } = JSON.parse(io.readTextFileSync(meta)) as Metafile
   let files = Object.fromEntries(
-    Object.keys(inputs).filter((p) => compiler.test(p)).map((
+    Object.keys(inputs).filter((p) => storeSource.test(p)).map((
       p,
     ) => [p, io.readFileSync(join(root, p))]),
   )
@@ -635,7 +635,7 @@ export let kernelStep = async (
       graphOf(messageOf(await annotation()))
     if (previous != graph) {
       console.log(
-        'The graph read interface changed. Durable Objects update immediately.',
+        'The Store runtime changed. Durable Objects update immediately.',
       )
       annotated.push(UPDATE_MODE, 'immediate')
     }

@@ -11,9 +11,9 @@
 // 2026-11-05 on the directory, 22b6bcece; T-2011), so a restart moved
 // nothing and cut every call in flight on the object, each of which met
 // `Durable Object reset because a newer deploy reached it` until its
-// caller's resends ran out (bug f27df94d2b). A deploy that changes what an
-// older store can read (its vocabulary or query compiler) goes out with
-// immediate updates instead (wrangler.ts, T-3741), and the runtime moves every
+// caller's resends ran out (bug f27df94d2b). A deploy that changes the Store
+// runtime or vocabulary goes out with immediate updates (wrangler.ts),
+// and the runtime moves every
 // object within a minute. Until then a store behind its caller answers a
 // refusal as a failure the caller sends again (`skewed`, T-140262): a store
 // cannot tell a word its code lacks from a word nobody declares, and the

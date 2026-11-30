@@ -115,12 +115,13 @@ data, even when older code is deployed.
 
 A busy Durable Object has up to 30 minutes to finish its work on an ordinary
 deploy. Cloudflare applies the update when the object hibernates or reaches
-`max_delay` in `wrangler.toml`. A deploy that changes the stores' vocabulary or
-the query compiler uses `--durable-objects-code-update-mode immediate`. While
-the update propagates, the shared store door retries queries refused by an older
-version. Signed reads allow 30 seconds for those retries. A confirmed query
-mistake returns its usual refusal. An immediate update can interrupt an active
-Builder, whose next incarnation recovers checkpointed Operator work.
+`max_delay` in `wrangler.toml`. A deploy that changes the Store runtime,
+including its graph, SQLite, or HTTP write code, or changes its vocabulary, uses
+`--durable-objects-code-update-mode immediate`. While the update propagates, the
+shared store door retries queries refused by an older version. Signed reads
+allow 30 seconds for those retries. A confirmed query mistake returns its usual
+refusal. An immediate update can interrupt an active Builder, whose next
+incarnation recovers checkpointed Operator work.
 
 The deploy also uses immediate updates when the demo space's recipe box API
 returns a 5xx or takes more than 10 seconds to answer. A fix that needs new
@@ -130,9 +131,8 @@ Workers Builds checks the commits since the serving release and applies
 immediate updates on their first promotion, even if the probe answers or the
 upload is reused. To hurry an already-serving version during an incident, use
 `npx wrangler versions deploy <version>@100% --yes --durable-objects-code-update-mode immediate`.
-To verify the directory adopted a fix, compare `running.version.id` from
-`store_inspect(space=yak, app=platform)` with the kernel version from
-`admin_deploys`.
+Verify that the affected Store adopted a fix by comparing `running.version.id`
+from `store_inspect` with the kernel version from `admin_deploys`.
 
 ## Workers Builds
 
