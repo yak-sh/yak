@@ -1,0 +1,23 @@
+[Unit]
+Description=yaks.app browser machine (%i)
+After=network-online.target nftables.service
+Wants=network-online.target
+Requires=nftables.service
+
+[Service]
+User=yak-browser-%i
+Group=yak-browser-%i
+EnvironmentFile=/etc/yak-browser/%i/machine
+LoadCredential=key:/etc/yak-browser/%i/key
+RuntimeDirectory=yak-browser-%i
+RuntimeDirectoryMode=0700
+ExecStart=/usr/local/bin/deno run --no-config --allow-read=%d/key,%t/yak-browser-%i --allow-write=%t/yak-browser-%i --allow-net --allow-run --allow-env /opt/yak-browser/machine-connector.ts ${YAK_BROWSER_ADDRESS} %d/key %t/yak-browser-%i
+Restart=always
+RestartSec=2
+KillMode=control-group
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

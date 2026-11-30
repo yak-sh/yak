@@ -21,19 +21,24 @@ machine. Use the full `machine` ID from the tool's structured result. An empty
 credential.
 
 The connector needs Deno and a sandboxed Chromium executable. Copy
-`machine-connector.ts` and `machine-wire.ts` into `/opt/yak-browser`. The
-systemd unit in `machine-service` runs them as the unprivileged `yak-browser`
-user. Keep the credential at `/etc/yak-browser/key` with root-only access. Set
-`YAK_BROWSER_ADDRESS` in `/etc/yak-browser/machine` to
+`machine-connector.ts` and `machine-wire.ts` into `/opt/yak-browser` and
+`machine-service/yak-browser@.service` into `/etc/systemd/system`.
+
+Register each space separately with a fresh credential. Pick a short instance
+name for each registration and create its unprivileged system user and group
+(`yak-browser-<instance>`). Keep its credential at
+`/etc/yak-browser/<instance>/key` with root-only access. Set
+`YAK_BROWSER_ADDRESS` in `/etc/yak-browser/<instance>/machine` to
 `wss://yaks.app/api/managed-browser/machine?space=<slug>&machine=<id>`.
 
 Use a dedicated guest with bounded CPU and memory. The sample nftables
 configuration is for a Proxmox guest with IPv4 internet access and a resolver at
 `10.10.1.1`. It blocks inbound connections and restricts outbound traffic to
-public web addresses and that resolver. Enable nftables before starting
-`yak-browser.service`. Chromium's DevTools protocol travels over a pipe inside
-the guest. The connector makes the only incoming connection to yaks.app and
-launches a fresh Chromium profile for each run.
+public web addresses and that resolver. Enable nftables, then enable and start
+`yak-browser@<instance>.service` for each registration. Each connector dials out
+to its space over a separate connection and launches a fresh Chromium profile
+for each run in that instance's private runtime directory. Chromium's DevTools
+protocol travels over a pipe inside the guest.
 
 Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same
