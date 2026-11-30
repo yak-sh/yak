@@ -23,6 +23,11 @@ export type RouterOptions = {
 
 type Move = { replace?: boolean; keepScroll?: boolean }
 type Draw = (route: Route) => void | Promise<void>
+type Router = {
+  href: (path?: string) => string
+  go: (path?: string, move?: Move) => boolean
+  start: (draw: Draw) => () => void
+}
 let KEY = 'yaks.route'
 let top: Point = [0, 0]
 
@@ -46,7 +51,7 @@ let entryOf = (state: unknown): Entry | undefined =>
  * subscription that renders the initial address and subsequent entries.
  * Mark view links with `data-route` to keep navigation in the same document.
  */
-export let router = (options: RouterOptions = {}) => {
+export let router = (options: RouterOptions = {}): Router => {
   let win = options.window ?? window
   let doc = win.document, history = win.history
   let base = new URL(options.base ?? doc.baseURI, win.location.href)
