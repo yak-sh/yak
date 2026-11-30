@@ -660,6 +660,13 @@ test('preview viewport uses CSS pixels at phone and desktop widths', async () =>
 })
 
 test('a stylesheet from a new draft state answers while its branch cannot take new words', async () => {
+  await using runtime = platform(SECRET, { BUILDER: operators })
+  let { env } = runtime
+  lifecycleStores(env)
+  let { dir } = await seeded(env, 'public', runtime.dir)
+  let ctx: Ctx = { env, dir, person: ADA }
+  let run = (name: string, args: Record<string, unknown>) =>
+    TOOLS.find((t) => t.name == name)!.run(ctx, args)
   await run('app_new', {
     slug: 'preview-css',
     title: 'Styles',
