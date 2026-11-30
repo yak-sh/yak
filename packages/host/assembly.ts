@@ -6,9 +6,10 @@ import type {
   Graph,
   GraphBranches,
   NamedTool,
+  Plugin,
 } from '@yaks/graph'
 import type { graph } from '@yaks/graph'
-import { type Clock, groupBy } from '@yaks/fp'
+import { type Clock, groupBy, id } from '@yaks/fp'
 import { toolName } from '@yaks/graph/call'
 import { loadTools, type Search, tier } from '@yaks/graph/tools'
 import type { Reply, Runner, runner } from '@yaks/tools'
@@ -85,8 +86,8 @@ export type Binding = {
    * composes over it (@yaks/graph `GraphBranches`), asked once the store is
    * bound. */
   branches?: (host: Host) => GraphBranches | undefined
-  /** A branch's host: its graph's writes reach no effect, since nothing
-   * outside the branch acts on what it holds until it is merged. */
+  /** Suppress the assembled plugins' post-commit effects on a branch.
+   * Observers attached to the bound graph can still see its commits. */
   unobserved?: boolean
   /** Bring the store to its composed schema, given the statements the graph
    * plugins need beside the store's own, after extensions have bound and
@@ -189,6 +190,15 @@ let undeclared = (plugin: string, name: string) =>
 // Two plugins' `./effects` handling one name: a run is done once, by one.
 let twice = (name: string, plugins: string[]) =>
   new CallError('config', `${name} is handled by both ${plugins.join(' and ')}`)
+
+let withoutEffects = (plugin: Plugin): Plugin => {
+  let { effect: _, ...hooks } = plugin.hooks ?? {}
+  return {
+    ...plugin,
+    hooks,
+    rules: plugin.rules?.filter((rule) => rule.phase != 'effect'),
+  }
+}
 
 // Each release a host deferred, last first, every one run though an earlier
 // throws; one failure is thrown as itself, several together. Safari lacks
@@ -582,18 +592,22 @@ export let assemble = (
         ),
       )
       part?.('plugins')
+      let onGraph = binding.unobserved ? withoutEffects : id
       let contributed = graphs.flatMap(([r, options, plugin]) => {
         // Vocabulary facets and graph-owned documents are the declarations.
         // A graph plugin's legacy document must not reintroduce words or rules
         // that selection omitted, or that the graph's own declarations shadow.
-        let made = (r.plugins?.(host, options) ?? []).map((p) => ({
-          ...p,
-          vocab: [],
-        }))
+        let made = (r.plugins?.(host, options) ?? []).map((p) =>
+          onGraph({
+            ...p,
+            vocab: [],
+          })
+        )
         observed.graph(plugin, made)
         return made
       })
-      observed.graph('@yaks/effects', [fx])
+      let effectPlugin = onGraph(fx)
+      observed.graph('@yaks/effects', [effectPlugin])
       // A numbered entity is printed as an id a person types back (`T-7`), and a
       // graph that reads none back takes `T-7` for an eid and mints an entity of
       // that name. So a config that numbers entities names a plugin that
@@ -616,10 +630,9 @@ export let assemble = (
         // stored attributed to this process.
         ...(self ? { actor: self } : {}),
         ...clock ? { clock } : {},
-        plugins: [...contributed, fx],
+        plugins: [...contributed, effectPlugin],
         ...lent.reader ? { reader: lent.reader } : {},
         ...branching ? { branches: branching } : {},
-        ...binding.unobserved ? { deferEffects: () => {} } : {},
       })
       binding.ready?.(host)
       part?.('bindings')

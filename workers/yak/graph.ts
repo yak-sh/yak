@@ -1853,6 +1853,7 @@ export class Store extends Durable {
     // run, since nothing outside the branch acts on what it holds until it
     // is merged. Its writes still grow the file, so they are weighed; they
     // rouse no wake, embed no text and keep no keyed answer of main's.
+    // Its pages observe commits through the branch's subscription registry.
     let forks = this.#forks = new Map<number, Graph>()
     this.#branchDoors = new Map()
     let onBranch: Stored = Object.assign(Object.create(at) as Stored, {

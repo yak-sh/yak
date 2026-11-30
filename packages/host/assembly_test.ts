@@ -1,7 +1,7 @@
 /** Portable assembly binds the same facets over storage with no box resources. */
 import { memoryBlobs } from '@yaks/blob'
 import { effects } from '@yaks/effects'
-import { type Bundle, type Comp, graph } from '@yaks/graph'
+import { type Bundle, type Comp, graph, type Plugin } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { ramVault } from '@yaks/secrets'
 import { equal, test, throws } from '@yaks/testing'
@@ -115,6 +115,37 @@ test('portable assembly imports only the facets of its served roles', async () =
   let imported: string[] = []
   await assembly(config, ['graph'], loading(imported))
   equal(imported, ['vocab', 'graph'])
+})
+
+let ran: string[] = []
+let workflow: Plugin = {
+  name: 'publishing',
+  rules: [{
+    phase: 'effect',
+    match: '*book',
+    run: () => void ran.push('rule'),
+  }],
+  hooks: {
+    effect: (bundles) => (ran.push('hook'), bundles),
+  },
+}
+let workflowPlan = await assembly(
+  config,
+  ['graph'],
+  (plugin, facet) =>
+    facet == 'graph'
+      ? Promise.resolve({ plugins: () => [workflow] })
+      : loading([])(plugin, facet),
+)
+
+test('branch writes keep workflows isolated and live writes still run them', async () => {
+  let { host: branch } = workflowPlan.bind({ ...binding(), unobserved: true })
+  let { host: live } = workflowPlan.bind(binding())
+  let book = [{ entity: { eid: 'b' }, book: { title: 'Dune' } }]
+  await branch.graph.apply(book)
+  equal(ran, [])
+  await live.graph.apply(book)
+  equal(ran, ['rule', 'hook'])
 })
 
 let toolImports: string[] = []
