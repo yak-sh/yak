@@ -42,7 +42,7 @@ import {
   type Query as Ast,
   type Tally,
 } from '@yaks/query/core'
-import { type Tag, tallied, Unsupported, whole } from '@yaks/sql/core'
+import { type Tag, tallied, Unsupported, whole } from '@yaks/sql/operands'
 import { jsonValued, type Vocab } from '@yaks/vocab'
 import {
   BY,

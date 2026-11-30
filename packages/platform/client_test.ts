@@ -431,7 +431,7 @@ test('the store loads its uploads on demand and binds them to the app and owner'
     let [first, second] = await Promise.all([app.uploads(), app.uploads()])
     equal(first === second, true)
     await calls.promise
-    equal(opened, ['https://photo.test/holiday/api/_uploads.js'])
+    equal(opened, ['https://photo.test/holiday/api/_client-blobs.js'])
     equal(requests.length, 1)
     equal(requests[0].url, 'https://photo.test/holiday/api/blob')
     equal(requests[0].headers.get('x-yak-upload-owner'), 'photographer')
@@ -626,6 +626,47 @@ test('transient answers stay pending with one key until acceptance', async () =>
     equal(attempts.length, 8)
     equal(new Set(attempts).size, 1)
     equal(page.outbox.pending(), [])
+  } finally {
+    page.close()
+  }
+})
+
+test('the hosted client admits opted-in schemas before changing rows or sending', async () => {
+  let note = { entity: { eid: 'note' }, doc: { title: 'Soup' } }
+  let page = store('https://salad.test/api/', {
+    events: new EventTarget(),
+    connect: () =>
+      Object.assign(new EventTarget(), {
+        close() {},
+        readyState: 0,
+      }) as WebSocket,
+    fetch: (url) => {
+      let path = url.pathname.split('/').at(-1)
+      if (path == 'vocab.json') {
+        return Promise.resolve(Response.json([{
+          $defs: {
+            doc: {
+              component: true,
+              properties: {
+                title: { type: 'string', minLength: 3, validate: true },
+              },
+            },
+          },
+        }]))
+      }
+      if (path == 'query') return Promise.resolve(Response.json([note]))
+      equal(path, 'who')
+      return Promise.resolve(Response.json({ person: 'writer' }))
+    },
+  })
+  try {
+    let watching = page.watch('.doc')
+    await watching.first
+    await throws(
+      () => page.apply({ ...note, doc: { title: 'X' } }),
+      'doc.title:',
+    )
+    equal(watching.value[0].doc, note.doc)
   } finally {
     page.close()
   }

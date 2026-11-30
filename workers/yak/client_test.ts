@@ -53,6 +53,15 @@ test('the served client: a page saves, lists and watches', async () => {
     assertEquals(uploads.status, 200)
     assertMatch(uploads.headers.get('content-type') ?? '', /javascript/)
     assertStringIncludes(await uploads.text(), 'export const uploads')
+    for (let name of ['blobs', 'review', 'schema', 'vault']) {
+      let feature = await k.at(
+        `${jeff7}.yaks.app`,
+        `/recipes/api/_client-${name}.js`,
+      )
+      assertEquals(feature.status, 200)
+      assertMatch(feature.headers.get('content-type') ?? '', /javascript/)
+      await feature.body?.cancel()
+    }
 
     // The page a person would be given, and its script, run here. The import
     // is the guide's own: relative, naming no app, resolved through the base

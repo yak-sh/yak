@@ -14,6 +14,7 @@
 import type { Handler, Route } from '@yaks/api/routed'
 import { bundle, kept } from '@yaks/cli/page'
 import { BINARY } from '@yaks/vocab/wire'
+import { CLIENT_MODULES } from './client-modules.ts'
 import { EDIT_CLIENT } from './edit-client-path.ts'
 import { UPLOAD_CLIENT } from './upload-client-path.ts'
 import { batched, lineOf, receipt } from './page-wire.ts'
@@ -54,6 +55,9 @@ export let routes = (host: {
   })
   return [
     script(CLIENT, './client.js', host.early),
+    ...Object.values(CLIENT_MODULES).map((name) =>
+      script('/api/' + name, './' + name)
+    ),
     script('/api/' + EDIT_CLIENT, '@yaks/client/edit-query'),
     script('/api/' + UPLOAD_CLIENT, '@yaks/client/uploads'),
     {

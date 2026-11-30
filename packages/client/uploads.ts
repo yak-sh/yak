@@ -102,6 +102,15 @@ export let uploads = (
     throw new Error('These upload components disagree with the page vocabulary')
   }
 
+  return uploadQueue(opts, box, !page)
+}
+
+/** Put an upload queue on a graph that already speaks the upload vocabulary. */
+export let uploadQueue = (
+  opts: UploadOptions,
+  box: Client,
+  ownsGraph = false,
+): UploadQueue => {
   let time = opts.clock ?? system
   let events = opts.events ?? globalThis
   let online = opts.online ?? (() => globalThis.navigator?.onLine !== false)
@@ -549,7 +558,7 @@ export let uploads = (
       off()
       listeners.clear()
       source.close()
-      if (!page) box.close()
+      if (ownsGraph) box.close()
       channel?.close()
       disk?.close()
       events.removeEventListener?.('offline', pause)

@@ -1,5 +1,5 @@
 import type { appClient } from './app-client.ts'
-import { review } from './refused-writes.ts'
+import { CLIENT_MODULES } from './client-modules.ts'
 
 type Hosted = ReturnType<typeof appClient>
 
@@ -17,7 +17,25 @@ export let bindSync = (
   failures.textContent = 'Review unsaved changes'
   failures.hidden = true
   element.replaceChildren(status, failures)
-  let stopReview = review(failures, outbox, apply)
+  let review:
+    | ReturnType<typeof import('./_client-review.js').review>
+    | undefined
+  let listening = true
+  let open = async () => {
+    try {
+      if (!review) {
+        let panel = await import(
+          new URL(CLIENT_MODULES.review, import.meta.url).href
+        ) as typeof import('./_client-review.js')
+        if (!listening) return
+        review ??= panel.review(doc, outbox, apply)
+      }
+      review.open()
+    } catch (error) {
+      globalThis.reportError?.(error)
+    }
+  }
+  failures.addEventListener('click', open)
   let timer: ReturnType<typeof setTimeout> | undefined
   let value = ''
   let show = () => {
@@ -54,7 +72,9 @@ export let bindSync = (
   events.addEventListener('offline', draw)
   draw()
   return () => {
-    stopReview()
+    listening = false
+    failures.removeEventListener('click', open)
+    review?.close()
     stop()
     clearTimeout(timer)
     events.removeEventListener('online', draw)

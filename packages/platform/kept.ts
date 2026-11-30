@@ -57,6 +57,7 @@
  *
  * @module
  */
+import { CLIENT_MODULES } from './client-modules.ts'
 import { EDIT_CLIENT } from './edit-client-path.ts'
 import { UPLOAD_CLIENT } from './upload-client-path.ts'
 import { matches } from '@yaks/blob/serve'
@@ -468,6 +469,7 @@ export let scope = (host: string, mount: string | null, at: string): string =>
  * for every app. */
 export let CLIENT: string[] = [
   '/client.js',
+  ...Object.values(CLIENT_MODULES).map((name) => '/' + name),
   '/' + EDIT_CLIENT,
   '/' + UPLOAD_CLIENT,
   '/storage.js',

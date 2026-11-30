@@ -21,7 +21,7 @@ import {
   type Walk,
   WALK_LIMIT,
 } from '@yaks/query/core'
-import { holds, identity, literals, Unsupported } from '@yaks/sql/core'
+import { holds, identity, literals, Unsupported } from '@yaks/sql/operands'
 import { type Assoc, type Hop, jsonValued, type Vocab } from '@yaks/vocab'
 import { Unknown, valueless } from '@yaks/vocab/runtime'
 import {

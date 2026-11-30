@@ -2,6 +2,7 @@
 // tests import their modules directly. Requests that only exercise serving
 // can supply bytes for an asset through the same reader.
 import { once } from '@yaks/fp'
+import { CLIENT_MODULES } from '../../packages/platform/client-modules.ts'
 import { ASSETS } from './assets.ts'
 import { kit } from './sheet-assets.ts'
 
@@ -10,6 +11,9 @@ export let CLIENT_SCRIPT = 'export const store = () => ({})\n'
 
 let scripts: Record<string, string> = {
   '/_client.js': CLIENT_SCRIPT,
+  ...Object.fromEntries(
+    Object.values(CLIENT_MODULES).map((name) => ['/' + name, 'export {}\n']),
+  ),
   '/_edit-query.js': 'export const editPlanner = () => {}\n',
   '/_uploads.js': 'export const uploads = () => ({})\n',
   '/data.js': 'export const open = () => {}\n',

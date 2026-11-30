@@ -77,11 +77,10 @@ let correction = (form: HTMLFormElement, entry: Write) => {
 
 /** Open the fields retained on a refused write so they can be corrected. */
 export let review = (
-  button: HTMLButtonElement,
+  doc: Document,
   outbox: Outbox,
   apply: (bundles: Bundle[]) => Promise<unknown>,
-) => {
-  let doc = button.ownerDocument
+): { open: () => void; close: () => void } => {
   let dialog = doc.createElement('dialog')
   dialog.setAttribute('aria-label', 'Unsaved changes')
   let action = (text: string, run: () => void) => {
@@ -127,9 +126,5 @@ export let review = (
     if (!dialog.open) dialog.showModal()
   }
   doc.body.append(dialog)
-  button.addEventListener('click', open)
-  return () => {
-    button.removeEventListener('click', open)
-    dialog.remove()
-  }
+  return { open, close: () => dialog.remove() }
 }

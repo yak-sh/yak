@@ -1,14 +1,14 @@
-import { type Client, client as replica } from '@yaks/client'
+import { type Client, replica } from '@yaks/client/replica'
 import { editQuery } from '@yaks/client/edit-query'
 import { type Bundle, type Eid, isFieldOp, type Reduced } from '@yaks/graph'
 import { composed, comps, dead } from '@yaks/graph/bundle'
-import { admitSchema } from '@yaks/graph/schema'
 import { isAlias, mint } from '@yaks/graph/identity'
 import type { Clock } from '@yaks/fp'
 import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
 import { durableOf, loadVocab, syncOf, type VocabDoc } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
-import { appOutbox, appVault } from './app-outbox.ts'
+import { appOutbox } from './app-outbox.ts'
+import { CLIENT_MODULES } from './client-modules.ts'
 import { listed, named, unnamed } from './listing.ts'
 
 type BundleMeta = { $was?: Bundle['$was']; kind?: Bundle['kind'] }
@@ -120,25 +120,50 @@ export let appClient = (opts: Options) => {
     return { reset: true, coverage, bundles }
   }
   let start = () =>
-    opening ??= opts.vocabulary().then((docs) => {
+    opening ??= opts.vocabulary().then(async (docs) => {
       if (closed) throw new Error('client is closed')
       let vocab = loadVocab(docs)
-      return current = replica(vocab, [admitSchema(vocab, { replica: true })], {
+      let needsSchema = docs.some((doc) =>
+        Object.values(doc.$defs ?? {}).some((def) =>
+          (def.component === true || def.extends === true) &&
+          Object.values(def.properties ?? {}).some((prop) =>
+            prop.validate === true
+          )
+        )
+      ) || vocab.all.some((comp) => vocab.def(comp)?.constraints?.length)
+      let ownsRows = globalThis.indexedDB && vocab.all.some((comp) =>
+        syncOf(vocab, comp) === 'none' && durableOf(vocab, comp) === 'forever'
+      )
+      let schema = needsSchema
+        ? import(
+          new URL(CLIENT_MODULES.schema, import.meta.url).href
+        ) as Promise<typeof import('./_client-schema.js')>
+        : undefined
+      let local = ownsRows
+        ? import(
+          new URL(CLIENT_MODULES.vault, import.meta.url).href
+        ) as Promise<typeof import('./_client-vault.js')>
+        : undefined
+      let [validator, storage] = schema || local
+        ? await Promise.all([schema, local])
+        : []
+      if (closed) {
+        throw new Error('client is closed')
+      }
+      let plugins = validator
+        ? [validator.admitSchema(vocab, { replica: true })]
+        : []
+      let vault = storage ? storage.appVault(opts.url, owner) : false
+      return current = replica(vocab, plugins, {
         url: opts.url,
         connect: opts.connect,
         fetch: opts.fetch,
         provenance: false,
-        wireVault: false,
-        vault: globalThis.indexedDB && vocab.all.some((comp) =>
-            syncOf(vocab, comp) === 'none' &&
-            durableOf(vocab, comp) === 'forever'
-          )
-          ? appVault(opts.url, owner)
-          : false,
+        vault,
         retainUnownedProps: true,
-        timer: (fn, ms) => opts.clock.after(ms, fn),
-        time: () =>
-          opts.clock.now(),
+        timer: (fn, ms) =>
+          opts.clock.after(ms, fn),
+        time: () => opts.clock.now(),
         outbox: appOutbox(opts.url, owner),
         transport: {
           retryWrites: true,
@@ -167,13 +192,10 @@ export let appClient = (opts: Options) => {
     })
   let handles = new Set<() => void>()
   let active = new Map<string, Set<ReturnType<typeof watch>>>()
-  let local = (line: string, page: Client) => {
+  let planFor = (line: string, page: Client) => {
     try {
-      let plan = editQuery(line, page.vocab)
-      return !!plan.test && !plan.projected
-    } catch {
-      return false
-    }
+      return editQuery(line, page.vocab)
+    } catch { /* server vocabulary */ }
   }
   let watch = (query = '') => {
     let line = opts.line(query)
@@ -255,11 +277,11 @@ export let appClient = (opts: Options) => {
     }
     let open = (page: Client) => {
       if (shut) return
-      let evaluate: 'local' | 'server' = local(line, page) ? 'local' : 'server'
-      try {
-        cut = editQuery(line, page.vocab).cut
-      } catch { /* server vocabulary */ }
-      inner = page.watch(line, { evaluate })
+      let plan = planFor(line, page)
+      cut = plan?.cut
+      inner = page.watch(line, {
+        evaluate: plan?.test && !plan.projected ? 'local' : 'server',
+      })
       inner.subscribe(draw)
       draw()
     }
@@ -398,7 +420,8 @@ export let appClient = (opts: Options) => {
         let line = opts.line(query)
         let known = [...active.get(line) ?? []].find((w) => w.ready)
         if (known) return known.reduced ?? known.value
-        if (current && local(line, current)) {
+        let plan = current && planFor(line, current)
+        if (plan?.test && !plan.projected) {
           let watching = watch(query)
           try {
             return await watching.first

@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./analytics": "./analytics.ts",
     "./core": "./core.ts",
+    "./operands": "./operands.ts",
     "./query": "./query.ts"
   },
   "license": "Apache-2.0",

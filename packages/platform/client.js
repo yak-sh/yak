@@ -1,6 +1,7 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
-import { uploading } from '@yaks/blob/browser'
 import { metadata as readMetadata } from '@yaks/client'
+import { replica } from '@yaks/client/replica'
+import { loadVocab } from '@yaks/vocab'
 import { WriteRefused } from '@yaks/sync'
 import { STATUS } from '@yaks/graph/errors'
 import { appClient } from './app-client.ts'
@@ -11,6 +12,7 @@ import { browserDrafts, draftEid } from '@yaks/draft/browser'
 import { sleep, system } from '@yaks/fp'
 import { carried } from './installs.ts'
 import { bindSync } from './edit-sync.ts'
+import { CLIENT_MODULES } from './client-modules.ts'
 import {
   OWNED,
   OWNED_APPLY,
@@ -20,15 +22,17 @@ import {
 } from './write-owner.ts'
 import { friendsOver } from './friends-at.ts'
 import { lineOf } from './page-query.ts'
-import {
-  UPLOAD_CLIENT,
-  UPLOAD_OWNER,
-  UPLOAD_ROW,
-} from './upload-client-path.ts'
+import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
 export { mint }
-export { digest } from '@yaks/blob/browser'
+let blobs = (
+  base = import.meta.url,
+) => /** @type {Promise<typeof import('./_client-blobs.js')>} */ (
+  import(new URL(CLIENT_MODULES.blobs, base).href)
+)
+export let digest = /** @param {Blob} file */ async (file) =>
+  (await blobs()).digest(file)
 export { qr } from './qr.ts'
 
 // A refusal, as one Error. The kernel and the store both answer a sentence —
@@ -295,7 +299,17 @@ export let store = (base, {
   connect = (url) => new WebSocket(url),
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
-  loadUploads = (url) => import(url.href),
+  loadUploads = async (url) => {
+    let { uploadQueue, uploadWords } = await blobs(url.href)
+    return {
+      uploads: (options) =>
+        uploadQueue(
+          options,
+          replica(loadVocab(uploadWords), [], { provenance: false }),
+          true,
+        ),
+    }
+  },
 } = {}) => {
   base = based(base)
   let once = door(base, fetch)
@@ -507,14 +521,18 @@ export let store = (base, {
   let edit = client.edit
   /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */
   let subscribe = client.subscribe
-  let upload = uploading(ask, again)
+  let upload =
+    /** @type {ReturnType<typeof import('@yaks/blob/browser').uploading>} */ (
+      async (file, options) =>
+        (await blobs()).uploading(ask, again)(file, options)
+    )
 
   /** @type {Map<string, Promise<import('@yaks/client/uploads').UploadQueue>>} */
   let queues = new Map()
   let uploads = (group = '') => {
     let held = queues.get(group)
     if (held) return held
-    let queue = loadUploads(new URL(UPLOAD_CLIENT, base)).then(
+    let queue = loadUploads(new URL(CLIENT_MODULES.blobs, base)).then(
       ({ uploads }) => {
         if (closed) throw new Error('client is closed')
         let owner = ''

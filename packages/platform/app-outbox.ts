@@ -1,4 +1,3 @@
-import { idb, stash, type Vault } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { outboxIdb, type OutboxStore, type Pending } from '@yaks/sync'
 
@@ -36,31 +35,5 @@ export let appOutbox = (
     },
     remove: async (key) => await disk?.remove(key),
     close: () => disk?.close?.(),
-  }
-}
-
-/** The browser's own durable components use the same person boundary. */
-export let appVault = (
-  scope: string,
-  identity: () => Promise<string | null>,
-): Vault => {
-  let open = identity().then((person) => ({
-    disk: idb({ name: `yaks-local:${scope}:${person ?? 'anonymous'}` }),
-  }))
-  let vault = open.then(async ({ disk }) => {
-    try {
-      return { disk, rows: await disk.load() }
-    } catch (error) {
-      if (!(error instanceof DOMException) || error.name !== 'SecurityError') {
-        throw error
-      }
-      return { disk: stash(), rows: [] }
-    }
-  })
-  return {
-    load: async () => (await vault).rows,
-    save: async (rows) => (await vault).disk.save(rows),
-    drop: async (eids) => (await vault).disk.drop(eids),
-    clear: async () => (await vault).disk.clear(),
   }
 }

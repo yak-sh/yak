@@ -32,6 +32,7 @@ import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
 import { SHARED } from './page-imports.ts'
+import { CLIENT_MODULES } from '../../packages/platform/client-modules.ts'
 import { cornerTools } from '../../packages/platform/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
@@ -59,6 +60,10 @@ let operator = { external, split: 'operator' }
 /** The files of the site but those it draws (`drawn`). */
 export let ASSETS: Asset[] = [
   { name: '_client.js', bundle: of('@yaks/platform/client'), named: true },
+  ...Object.values(CLIENT_MODULES).map((name) => ({
+    name,
+    bundle: here('../../packages/platform/' + name),
+  })),
   { name: '_edit-query.js', bundle: of('@yaks/client/edit-query') },
   { name: '_uploads.js', bundle: of('@yaks/client/uploads') },
   { name: '_draft.js', bundle: of('@yaks/draft/browser') },

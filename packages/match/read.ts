@@ -15,7 +15,7 @@
 // does not.
 
 import { toBase64 } from '@yaks/fp'
-import { type Tag, tagOf } from '@yaks/sql/core'
+import { type Tag, tagOf } from '@yaks/sql/operands'
 import type { Hop, Vocab } from '@yaks/vocab'
 
 /** An entity's id: a client-minted string (a uuid, or a content hash). */

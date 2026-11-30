@@ -93,10 +93,6 @@ export let labelled = (derive: (sentence: string) => string): Labelled => {
 let columns = (comp: string, own: string[]) =>
   Object.keys(metaDoc.$defs![comp].properties!).filter((k) => !own.includes(k))
 let OWN = ['name', 'namespace', 'keywords', 'former']
-let COMP = columns('_comp', OWN)
-let PROP = columns('_prop', [...OWN, 'comp', 'ord', 'required'])
-let EFFECT = columns('_effect', OWN)
-
 // What a component entry says by its shape rather than by a keyword: that it
 // is one, its identity, its properties, and the lists that become rows and
 // edges. A component that is the kind of its own name says so in `kind`,
@@ -206,6 +202,9 @@ export let toBundles = (
   derive: (sentence: string) => string,
   vocab?: Vocab,
 ): Bundle[] => {
+  let compFields = columns('_comp', OWN)
+  let propFields = columns('_prop', [...OWN, 'comp', 'ord', 'required'])
+  let effectFields = columns('_effect', OWN)
   let at = labelled(derive)
   let held = vocab ? rowsOf(vocab, derive) : at
   let nsId = idOf(doc.$id)
@@ -231,7 +230,7 @@ export let toBundles = (
     if (s?.effect === true) {
       effects.push({
         entity: { eid: idOf(s.$id) ?? at.effect(name) },
-        _effect: { name, namespace: ns, ...row(s, EFFECT, EFFECT_SHAPE) },
+        _effect: { name, namespace: ns, ...row(s, effectFields, EFFECT_SHAPE) },
         doc: { title: name, body: s.description ?? null },
       })
       continue
@@ -241,7 +240,7 @@ export let toBundles = (
     if (!s.extends) {
       comps.push({
         entity: { eid: c },
-        _comp: { name, namespace: ns, ...row(s, COMP, SHAPE) },
+        _comp: { name, namespace: ns, ...row(s, compFields, SHAPE) },
         doc: { title: name, body: s.description ?? null },
       })
     } else {
@@ -263,7 +262,7 @@ export let toBundles = (
           ord,
           namespace: ns,
           required: s.required?.includes(prop) || null,
-          ...row(p, PROP, ['$id', 'description']),
+          ...row(p, propFields, ['$id', 'description']),
         },
         doc: { title: `${name}.${prop}`, body: p.description ?? null },
       })

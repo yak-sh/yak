@@ -22,7 +22,7 @@
 // turns that into an `Unsupported` refusal rather than a wrong answer.
 
 import { binaryOperand, timeEdges, type Value } from '@yaks/query/core'
-import { held, type Tag } from '@yaks/sql/core'
+import { held, type Tag } from '@yaks/sql/operands'
 
 /**
  * A test over one property's value. The value is whatever the bundle holds, or
