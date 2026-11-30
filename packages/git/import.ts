@@ -48,7 +48,7 @@ export let importPush = async (
   tip: string,
   pushed: Map<string, Obj>,
   read: ReadObject,
-) => {
+): Promise<void> => {
   let done = new Map<string, Kind>()
   let seen = new Set<string>()
   let ordered: string[] = []

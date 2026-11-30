@@ -91,7 +91,9 @@ export let commitBody = (c: Commit): Uint8Array<ArrayBuffer> => {
 }
 
 /** Read the tree, ordered parents and complete message of a pushed commit. */
-export let commitParts = (bytes: Uint8Array) => {
+export let commitParts = (
+  bytes: Uint8Array,
+): { tree: string; parents: string[]; message: string } => {
   let body = new TextDecoder().decode(bytes)
   let end = body.indexOf('\n\n')
   let [tree, ...lines] = body.slice(0, end).split('\n')
@@ -112,7 +114,7 @@ export let commitParts = (bytes: Uint8Array) => {
 export let compatibleCommit = (
   bytes: Uint8Array,
   named: (id: string) => string,
-) => {
+): Uint8Array<ArrayBuffer> => {
   let end = bytes.findIndex((byte, i) => byte == 10 && bytes[i + 1] == 10)
   let header = new TextDecoder().decode(bytes.subarray(0, end))
   return concat([

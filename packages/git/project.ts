@@ -1,5 +1,6 @@
 import { commitParts, projectedCommit } from './commit.ts'
 import { names } from './index.ts'
+import type { Oids } from './oid.ts'
 import { preparing, type Repo } from './refs.ts'
 import { BadPush, type ReadObject } from './unpack.ts'
 import { DIR, treeEntries } from './tree.ts'
@@ -7,13 +8,14 @@ import { DIR, treeEntries } from './tree.ts'
 type Revision =
   & { oid: string; bytes: Uint8Array }
   & ReturnType<typeof commitParts>
+type Change = { tree: string | null; commit: Revision }
 
 /** Follow the branch through the first parent that reaches its former tip. */
 export let pushedCommits = async (
   before: string | null,
   tip: string,
   read: ReadObject,
-) => {
+): Promise<Revision[]> => {
   let next: { oid: string; child?: Revision }[] = [{ oid: tip }]
   let commits = new Map<string, { commit: Revision; child?: Revision }>()
   while (next.length) {
@@ -95,7 +97,7 @@ export let projectCommit = async (
   tree: string,
   parent: string | null,
   repository: string,
-) => {
+): Promise<Oids> => {
   let ids = [tree, ...parent ? [parent] : []]
   let keys = await names(repo.objects, ids)
   return await preparing(repo, (git) =>
@@ -118,14 +120,11 @@ export let pushChanges = async (
   tip: string,
   read: ReadObject,
   folder: string,
-) => {
+): Promise<{ commits: Revision[]; changes: Map<string, Change[]> }> => {
   let commits = await pushedCommits(before, tip, read)
   let first = before ? await read(before) : null
   let tree = first ? commitParts(first.bytes).tree : null
-  let changes = new Map<string, {
-    tree: string | null
-    commit: typeof commits[number]
-  }[]>()
+  let changes = new Map<string, Change[]>()
   for (let commit of commits) {
     for (let change of await changedDirs(tree, commit.tree, read, folder)) {
       let versions = changes.get(change.slug) ?? []

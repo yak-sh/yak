@@ -7,7 +7,7 @@ import { RECEIVE, type Ref, type Refs } from './http.ts'
 import { FLUSH, mark, pkt, read as packets } from './pkt.ts'
 import { BadPush, PACK_LIMIT, type ReadObject, unpack } from './unpack.ts'
 
-export let ZERO = '0'.repeat(40)
+export let ZERO: string = '0'.repeat(40)
 
 export type Update = { name: string; before: string | null; after: string }
 export type Push = {
