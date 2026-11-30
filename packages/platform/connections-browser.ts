@@ -42,6 +42,7 @@ import {
   connectionsWords,
   pageOf,
   sentOf,
+  wantsCatalog,
 } from './connections-page.ts'
 import {
   type ConnectionsView,
@@ -184,10 +185,16 @@ export let bindConnections = (
       search.get('detail') ?? undefined
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
-    if (key && !holds(held, key)) {
+    if (key == NEW_CONNECTION && !held.catalog) {
+      let asked = new URLSearchParams(base)
+      if (!wantsCatalog(asked)) asked.set('catalog', '1')
+      asking(askOf(asked))
+    } else if (key && !holds(held, key)) {
       let asked = new URLSearchParams(base)
       asked.set('detail', key)
       asking(askOf(asked))
+    } else if (!key && new URLSearchParams(ask).has('catalog')) {
+      asking(base)
     }
     drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
     icon()

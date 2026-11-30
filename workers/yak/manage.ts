@@ -28,7 +28,7 @@ import {
 import { paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { type DeskPage, nothingHere, sentence } from './pages.ts'
-import { askOf } from '@yaks/platform/connections-page'
+import { askOf, wantsCatalog } from '@yaks/platform/connections-page'
 import { desk as deskPage } from './desk-pages.ts'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
@@ -221,7 +221,7 @@ export let manage = async (
               env,
               slug: at.space,
               space: page.then((p) => p.space, () => null),
-              add: url.searchParams.get('detail'),
+              search: url.searchParams,
               drawn,
             }
             : undefined,
@@ -341,7 +341,7 @@ export let manage = async (
           slug: at.space,
           // A page read that fails is the page's to meet, below.
           space: paged.then((p) => p.space, () => null),
-          add: url.searchParams.get('detail'),
+          search: url.searchParams,
           drawn,
         }
         : undefined,
@@ -405,8 +405,10 @@ export let manage = async (
     )
     return redirect(hostUrl(env, to))
   }
-  let canWarm = reading && !conversationRead && !at.door && writes(who.role) &&
-    !administrative &&
+  // Connections links manage credentials. Opening the page does not open
+  // the Operator or any of the apps listed beside a connection.
+  let canWarm = reading && view != 'connections' &&
+    !conversationRead && !at.door && writes(who.role) && !administrative &&
     !space.trashed
   let roster: ReturnType<typeof appsFor> | undefined
   let apps = () => roster ??= appsFor(dir, space, who)
@@ -672,7 +674,7 @@ type Ahead = {
   env: Env
   slug: string
   space: Promise<Space | null>
-  add: string | null
+  search: URLSearchParams
   drawn: boolean
 }
 
@@ -750,7 +752,9 @@ let rowsAhead = (
         own: seats.then((all) =>
           all.some((s) => s.own && s.space.slug == at.slug)
         ),
-        add: at.add ?? undefined,
+        add: at.search.get('detail') ?? undefined,
+        catalog: wantsCatalog(at.search),
+        servers: true,
       },
     ),
   ]

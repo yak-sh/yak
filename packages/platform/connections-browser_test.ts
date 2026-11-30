@@ -150,6 +150,32 @@ test('the hash opens what the row holds at once, and asks the server for the res
   equal(b.shownBody(), 'Connect HubSpot')
 })
 
+test('the catalog is read when the New connection dialog opens', () => {
+  let { root, asked, click, held, shownBody } = bound({ seeded: true })
+  equal(asked, [connectionsPage(SPACE, '')])
+  click(root.querySelector('.Toolbar a')!)
+  equal(shownBody(), 'New connection')
+  equal(asked.at(-1), connectionsPage(SPACE, 'catalog=1'))
+  equal(
+    root.querySelector('[data-yak-loading="connection-search"]')?.textContent,
+    'Loading connections…',
+  )
+  held(
+    'catalog=1',
+    connections({
+      catalog: {
+        q: '',
+        featured: [],
+        found: [],
+        matched: 0,
+        total: 1,
+        kinds: [{ name: 'crm', label: 'CRM' }],
+      },
+    }),
+  )
+  equal(root.querySelector('.Chip[href*="q=crm"]')?.textContent, 'CRM')
+})
+
 test('a hash naming a place on the page, as the frame’s menu does, opens nothing', () => {
   for (let at of ['#menu', '#main']) {
     let { asked, shownBody } = bound({ at, places: ['menu', 'main'] })

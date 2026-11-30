@@ -1676,7 +1676,10 @@ export let connect = async (
     if (!i || (!keyed(i) && name != 'yaks.app')) {
       throw new Error(`${name} is connected by signing in, not with a key`)
     }
-    await admitting(c, b)
+    let [reply] = await Promise.all([
+      answered(c.graph.read, b, connection),
+      admitting(c, b),
+    ])
     let held = stillHeld(b)
     let expect = 'key' in given ? given.expect : undefined
     if (expect) held.$was![CONNECTION] = { status: token(expect) }
@@ -1693,7 +1696,7 @@ export let connect = async (
           $was: { [INTEGRATION]: { hosts: token(i.hosts) } },
         }]
         : [],
-      ...await answered(c.graph.read, b, connection),
+      ...reply,
     ])
   }
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))

@@ -1606,7 +1606,11 @@ export let connectionsView = (
         ? h(Chips, null, cat.kinds.slice(0, 16).map(browse))
         : null,
     ]
-    : grid(c.built.map(tile), finds)
+    : h(
+      Loading,
+      { as: 'p', state: 'connection-search' },
+      'Loading connections…',
+    )
   // The selected service says which space it goes to, in the space switcher
   // that offers the others.
   let current = at.spaces?.find((s) => s.slug == at.space)

@@ -295,7 +295,20 @@ export type Connections = {
  * connection opened (`detail`), the MCP server opened and an app asking for
  * sources (`mcp`, `grant`, `at`), the trash (`trash`) and the testing
  * integrations (`enable`). */
-export let ASKS = ['q', 'detail', 'mcp', 'grant', 'at', 'trash', 'enable']
+export let ASKS = [
+  'q',
+  'detail',
+  'mcp',
+  'grant',
+  'at',
+  'trash',
+  'enable',
+  'catalog',
+]
+
+/** The catalog is read when browsing, searching, or opening an offer. */
+export let wantsCatalog = (params: URLSearchParams): boolean =>
+  !!(params.get('catalog') || params.get('q') || params.get('detail'))
 
 /** What `params` ask of the page, as one text the same asks always give. */
 export let askOf = (params: URLSearchParams): string => {

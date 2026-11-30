@@ -20,6 +20,7 @@ import {
   SHOWN,
   type Shown,
   type Using,
+  wantsCatalog,
 } from '@yaks/platform/connections-page'
 // Connections on yaks.app (D-38019): what the dashboard's connections page
 // shows and does, the door an outside service sends a person back to after
@@ -553,6 +554,8 @@ type Asked = {
   trash?: boolean
   /** Whether to read the integrations and outside servers offered on the page. */
   catalog?: boolean
+  /** Read connected MCP servers and the publication status of held services. */
+  servers?: boolean
   /** A general page can draw while the broker checks pending sign-ins. */
   deferSettlement?: boolean
   /** whether it is the person's own space; still being read, what they
@@ -592,8 +595,8 @@ let ownedBy = (dir: ReturnType<typeof dirOf>, owner: string | Path) =>
     list(readOn(dir), owner),
     dir.read(
       typeof owner == 'string'
-        ? line`.edge.from.app.space=${owner}&.${USES}&*`
-        : line`.edge.from.app.space${sub(owner.path)}&.${USES}&*`,
+        ? line`.edge.from.app.space=${owner}&.${USES}.lender&?calls`
+        : line`.edge.from.app.space${sub(owner.path)}&.${USES}.lender&?calls`,
     ),
   ])
 
@@ -662,7 +665,8 @@ export let connectionsAsked = async (
   env: Env,
   space: Space | Promise<Space>,
   person: string,
-  { own, add, dir = dirOf(env), by, catalog = true }: Asked = {},
+  { own, add, dir = dirOf(env), by, catalog = true, servers = catalog }: Asked =
+    {},
 ) => {
   let read = readOn(dir)
   let eid = Promise.resolve(space).then((s) => s.eid)
@@ -671,14 +675,16 @@ export let connectionsAsked = async (
       space,
       by ? read(line`${sub(by)}&.space`) : undefined,
       ownedBy(dir, by ? { path: by, eid } : await eid),
-      catalog ? read(line`.${PUBLISHED}&.${INTEGRATION}`) : [],
+      catalog || servers
+        ? read(line`.${PUBLISHED}&.${INTEGRATION}&.fields=entity.eid`)
+        : [],
       own ? list(read, person) : [],
       catalog ? catalogOf(env)(read) : [],
       add ? known(read, add) : undefined,
       own ?? false,
       // The MCP servers the person keeps, of which the page shows those in
       // this space (@yaks/connections/mcp `reachedIn`).
-      catalog ? mcpRows(read, person) : { servers: [], permissions: [] },
+      servers ? mcpRows(read, person) : { servers: [], permissions: [] },
     ],
   )
 }
@@ -971,10 +977,14 @@ export let connectionsOf = async (
       }),
     ),
     built: (await offers).filter((b) => b.name != asked?.name),
-    catalog: {
-      ...shelf,
-      featured: shelf.featured.filter((b) => b.name != asked?.name),
-    },
+    ...at.catalog !== false
+      ? {
+        catalog: {
+          ...shelf,
+          featured: shelf.featured.filter((b) => b.name != asked?.name),
+        },
+      }
+      : {},
     ...at.open ? { open: at.open } : {},
     enable,
     ...asked ? { asked } : {},
@@ -1002,6 +1012,8 @@ export let connectionsRow = async (
   let asked = (k: string) => q.get(k) ?? undefined
   let c = await connectionsOf(env, space, person, {
     dir,
+    catalog: wantsCatalog(q),
+    servers: true,
     by: walkTo(space.slug, space.eid).path,
     own: dir.seats(person, 'owner').then((seats) =>
       seats.some((s) => s.own && s.space.eid == space.eid)
@@ -1601,7 +1613,6 @@ export let connecting = async (
       await attached(env, who, space, app, own, binding)
       return { say: 'The app uses your own connection now.', no: false }
     }
-    let apps = await usersOf(env, eid)
     // What is said about a custom integration is its owner's to change: for
     // a space's, the space's owner (@yaks/connections `set`). Where its key
     // goes never changes.
@@ -1719,12 +1730,18 @@ export let connecting = async (
       }
     }
     if (act == 'disconnect') {
-      return { say: await ended(env, eid, apps), no: false }
+      return { say: await ended(env, eid), no: false }
     }
-    if (owner == space.eid && await asking(c.graph.read, eid)) {
+    let integration = integrationOf(b)
+    let signing = act == 'signin' || act == 'reconnect'
+    let [each, i] = await Promise.all([
+      owner == space.eid && asking(c.graph.read, eid),
+      signing ? undefined : known(c.graph.read, integration),
+    ])
+    if (each) {
       return no('Each person connects their own, from the app.')
     }
-    if (act == 'signin' || act == 'reconnect') {
+    if (signing) {
       let back = enabling(pageOf(env, space.slug), enabled(req))
       let again = act == 'reconnect'
       return await signingIn(
@@ -1739,8 +1756,6 @@ export let connecting = async (
         again,
       )
     }
-    let integration = integrationOf(b)
-    let i = await known(c.graph.read, integration)
     let fields = fieldsOf(i)
     let given = givenOf(form, fields)
     let login = !!i?.owner && loginFields(fields)
@@ -1760,27 +1775,21 @@ export let connecting = async (
         given,
       ))
     await timing.time('connection_ready', () => ready(env, eid))
-    if (login) {
-      background(
-        rebound(env, apps).catch((error) =>
-          caught(error, { request: 'bind site sign-in', connection: eid })
-        ),
-      )
-      return { say: 'Sign-in details saved.', no: false }
-    }
+    bindBehind(env, eid)
     // A person's own number is set up once its key is kept, where a phone
     // connects one through this integration (operator-line.ts).
-    let [number] = await Promise.all([
+    let [number] = login ? [] : await Promise.all([
       timing.time('connection_check', async () => {
         let { lined } = await import('./operator-line.ts')
         return await lined(env, integration, eid)
       }),
-      timing.time('connection_bindings', () => rebound(env, apps)),
       ...i?.chat ? [timing.time('connection_chat', () => heard(env, eid))] : [],
     ])
     if (number) return number
     return {
-      say: fields.length > 1
+      say: login
+        ? 'Sign-in details saved.'
+        : fields.length > 1
         ? 'Credentials saved.'
         : 'Saved. The key is kept safe and never shown again.',
       no: false,
@@ -1794,6 +1803,18 @@ export let connecting = async (
 
 // The directory the doors below ask, as apps.ts asks it.
 let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
+
+// Rebind the apps linked by the finished write, including any whose pending
+// asks it answered. The key is already sealed when this begins.
+let bindBehind = (env: Env, eid: string) => {
+  if (!env.CF_WORKERS_TOKEN) return
+  background(
+    apart(() => usersOf(env, eid).then((apps) => rebound(env, apps)))
+      .catch((e) =>
+        caught(e, { request: 'rebind connection', connection: eid })
+      ),
+  )
+}
 
 /** Finish the hosted work for a saved OAuth connection. */
 export let finishConnection = async (env: Env, saved: Bundle[], app?: {
@@ -1810,15 +1831,8 @@ export let finishConnection = async (env: Env, saved: Bundle[], app?: {
   // The person is sent back as soon as the connection stands: its bot starts
   // listening and its apps are bound to it after the answer, each failure
   // reported where it happens.
-  background(
-    Promise.all([
-      heard(env, eid),
-      usersOf(env, eid).then((apps) => rebound(env, apps)),
-    ]).then(
-      () => {},
-      (e) => caught(e, { request: 'finish connection', connection: eid }),
-    ),
-  )
+  bindBehind(env, eid)
+  background(apart(() => heard(env, eid)))
 }
 
 // The return from a service's sign-in page, in whichever browser or app it
