@@ -1,5 +1,5 @@
 import {
-  BROWSER_LIMIT,
+  BROWSER_INCREMENT,
   BROWSER_RECEIPT_WAIT,
   managedBrowser,
   managedBrowserDollars,
@@ -18,6 +18,7 @@ import {
 } from '@yaks/platform/managed-browser-pilot'
 import type { Upgrade } from '@yaks/api'
 import { BrowserActionError } from '@yaks/browser'
+import type { Checkpoint } from '@yaks/browser/cloudflare'
 import type { Cookie, Credential } from '@yaks/browser/site'
 import { system } from '@yaks/fp'
 import { type Bundle, type Comp, identityEid, mint, token } from '@yaks/graph'
@@ -34,7 +35,7 @@ import { held as oauthHeld } from './grant-rows.ts'
 import { ledger } from './grants.ts'
 import { opened, seal } from './lib/token.ts'
 import { meta } from './meta.ts'
-import { reserved, settled } from './model-spend.ts'
+import { reservation, reserved, settled } from './model-spend.ts'
 import { sessionAt, sessionReading } from './session.ts'
 import { activityViewer } from './stream.ts'
 import { vaulted, vaultOf } from './vault.ts'
@@ -58,6 +59,9 @@ let dirOf = (env: Env) =>
 export let connectionId = (person: string, space: string) =>
   identityEid('browser_login', [person, space, PILOT_ID])
 let savedId = (revision: string) => identityEid('browser_sign_in', [revision])
+let checkpointId = (run: string) => identityEid('browser_checkpoint', [run])
+let incrementId = (run: string, number: number | undefined) =>
+  number == null ? run : identityEid('browser_spend', [run, String(number)])
 let pilotId = (username: string) => identityEid('browser_pilot', [username])
 export let browserId = (s: unknown): s is string =>
   typeof s == 'string' &&
@@ -176,37 +180,55 @@ export let browserObject = (
         savedId(revision),
         () => vaultOf(env).erase([savedId(revision)]),
       ),
-    reserve: async (lease) => {
+    checkpoint: (lease) => fromVault<Checkpoint>(env, checkpointId(lease.id)),
+    saveCheckpoint: async (lease, checkpoint) => {
+      await keep(
+        env,
+        checkpointId(lease.id),
+        'Active browser checkpoint',
+        checkpoint,
+      )
+    },
+    reserve: async (lease, increment, until) => {
       let space = await spaceFor(env, lease.person, lease.space)
       if (!space) {
         throw new BrowserActionError(
           'Space access ended. Ask the space owner for access before starting another browser.',
         )
       }
-      let dollars = managedBrowserDollars(BROWSER_LIMIT, BROWSER_LIMIT, 1_000)
+      let dollars = managedBrowserDollars(
+        BROWSER_INCREMENT,
+        BROWSER_INCREMENT,
+        350,
+      )
+      let id = incrementId(lease.id, increment)
       try {
-        await reserved(env, space, () => ({ dollars }), lease.id, {
+        await reserved(env, space, () => ({ dollars }), id, {
           source: 'browser',
           person: lease.person,
           now: new Date(browserNow(env)),
-          until: new Date(lease.until + BROWSER_RECEIPT_WAIT),
+          until: new Date(until + BROWSER_RECEIPT_WAIT),
           likely: dollars,
         })
       } catch (error) {
-        if (
-          error instanceof ModelError &&
-          ['limit', 'submitted'].includes(error.code)
-        ) {
-          throw new BrowserActionError(
-            error.code == 'limit'
-              ? `Browser budget reached. ${error.message}`
-              : `Browser start already submitted. ${error.message}`,
-          )
+        if (error instanceof ModelError) {
+          if (
+            ['limit', 'submitted'].includes(error.code) &&
+            await reservation(env, id)
+          ) return
+          if (error.code == 'limit') {
+            throw new BrowserActionError(
+              `Browser budget reached. ${error.message}`,
+            )
+          }
         }
         throw error
       }
     },
-    settle: async (lease, usage) => {
+    settle: (lease, increment, dollars) =>
+      settled(env, incrementId(lease.id, increment), dollars),
+    finish: async (lease, usage) => {
+      await vaultOf(env).erase([checkpointId(lease.id)])
       state.waitUntil(
         activityViewer(env, lease.person, lease.call).catch((error) =>
           caught(error, {
@@ -215,11 +237,6 @@ export let browserObject = (
           })
         ),
       )
-      let settledRun = await settled(env, lease.id, usage.dollars)
-      if (!settledRun && !usage.browserMs) return
-      if (!settledRun) {
-        throw new Error('Managed browser has no spend reservation')
-      }
       await stamp(env, {
         entities: [{
           entity: { eid: lease.id },
@@ -240,13 +257,13 @@ export let browserObject = (
         }],
       })
     },
-    open: async (_lease, site, opened) =>
+    open: async (site, options) =>
       await (await import('@yaks/browser/cloudflare')).cloudflareBrowser(
         env.MANAGED_BROWSER_RENDER!,
         site,
         {
+          ...options,
           time: clock,
-          opened,
           hold: (work) => state.waitUntil(work),
           report: (stage) =>
             report(new Error(`Managed browser: ${stage}`), {
@@ -299,10 +316,12 @@ export let browserObject = (
 export let browserAt = (env: Env, id: string) =>
   env.MANAGED_BROWSER!.getByName(id)
 
-type ViewerReference = Pick<
-  Lease,
-  'id' | 'connection' | 'person' | 'space' | 'until' | 'conversation' | 'call'
->
+type ViewerReference =
+  & Pick<
+    Lease,
+    'id' | 'connection' | 'person' | 'space' | 'conversation' | 'call'
+  >
+  & { until?: number }
 
 export let viewerRef = (env: Env, lease: ViewerReference): Promise<string> => {
   let { id, connection, person, space, until, conversation, call } = lease
@@ -335,7 +354,7 @@ let view = async (req: Request, env: Env) => {
     ref,
     env.SESSION_SECRET!,
   )
-  if (!claim || claim.until <= browserNow(env)) {
+  if (!claim || (claim.until != null && claim.until <= browserNow(env))) {
     return no(404, 'Browser run unavailable.')
   }
   let person = await sessionAt(req, env, claim.space)

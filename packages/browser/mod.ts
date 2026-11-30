@@ -43,6 +43,8 @@ export type Driver = {
   clean(): Promise<Cookie[] | undefined>
   input(input: Input): Promise<void>
   watch(frame: (frame: Frame) => void): Promise<() => Promise<void>>
+  /** Check the session and return true if it was replaced. */
+  maintain?(heartbeat?: boolean): Promise<boolean>
   close(): Promise<void>
 }
 
@@ -61,6 +63,7 @@ export type Run = {
   take(id: string): Promise<boolean>
   handBack(id: string): Promise<boolean>
   input(id: string, input: Input): Promise<boolean>
+  maintain(): Promise<void>
   close(): Promise<void>
 }
 
@@ -147,12 +150,25 @@ export let browserRun = (
       await driver.close()
     }
   }
+  let recover = async (heartbeat = false) => {
+    if (!await driver.maintain?.(heartbeat)) return false
+    if (privateControl || mode == 'challenge' || mode == 'signing-in') {
+      privateControl = false
+      await change('agent')
+    }
+    return true
+  }
   let guarded = async <T>(stage: string, work: () => Promise<T>) => {
     try {
       return await work()
     } catch (error) {
       if (error instanceof BrowserActionError) throw error
       report(stage)
+      if (await recover().catch(() => false)) {
+        throw new BrowserActionError(
+          'The browser reconnected. Observe the page before repeating an action.',
+        )
+      }
       await close().catch(() => report('closing the browser'))
       throw new Error('The managed browser closed after an operation failed.')
     }
@@ -182,8 +198,15 @@ export let browserRun = (
     },
     act: (action) =>
       run(async () => {
-        ready()
-        return await guarded('acting on the browser', () => driver.act(action))
+        return await guarded('acting on the browser', async () => {
+          if (await recover() && action.kind != 'observe') {
+            throw new BrowserActionError(
+              'The browser reconnected. Observe the page before repeating an action.',
+            )
+          }
+          ready()
+          return await driver.act(action)
+        })
       }),
     signIn: () =>
       run(async () => {
@@ -266,6 +289,14 @@ export let browserRun = (
         pending.delete(id)
       }
     },
+    maintain: () =>
+      run(async () => {
+        if (mode != 'closed') {
+          await guarded('maintaining the browser', async () => {
+            await recover(true)
+          })
+        }
+      }),
     close: () => run(close),
   }
 }

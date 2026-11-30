@@ -1,4 +1,3 @@
-import { BROWSER_LIMIT } from '@yaks/platform/managed-browser'
 import {
   command,
   type Lease,
@@ -17,7 +16,6 @@ import {
   browserAt,
   browserId,
   browserLogin,
-  browserNow,
   connectionId,
   type Login,
   viewerRef,
@@ -130,7 +128,6 @@ export let managedBrowserTools: Row[] = [
         revision: grant.revision,
         call: ctx.call!,
         id: mint(),
-        until: browserNow(ctx.env) + BROWSER_LIMIT,
       }
       let run = await valid(
         browserAt(ctx.env, connection).start(

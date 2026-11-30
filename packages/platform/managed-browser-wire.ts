@@ -15,7 +15,6 @@ export type Lease = Principal & {
   connection: string
   revision: string
   call: string
-  until: number
 }
 
 export type Usage = {
@@ -29,7 +28,9 @@ export type Usage = {
   outcome: string
 }
 
-export type Command = Action | { kind: 'status' | 'signIn' | 'close' }
+export type Command = Action | { kind: 'status' } | { kind: 'signIn' } | {
+  kind: 'close'
+}
 type ViewerMessage = { kind: 'ack' } | { kind: 'take' } | { kind: 'back' } | {
   kind: 'input'
   input: Input

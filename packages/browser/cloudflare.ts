@@ -18,6 +18,7 @@ import {
   type Observation,
 } from './mod.ts'
 import { OPEN, openSession, type Sessions } from './session.ts'
+import { bounded } from './time.ts'
 import {
   allowedHosts,
   type Cookie,
@@ -35,8 +36,20 @@ export type ManagedOptions = {
   time?: Clock
   hold: Hold
   opened?: (id: string, at: number) => Promise<void>
+  released?: (at: number) => Promise<void>
+  checkpoint?: Checkpoint
+  save?: (checkpoint: Checkpoint) => Promise<void>
   report: (stage: string) => void
 }
+
+export type Checkpoint = {
+  tabs: { id: number; path: string }[]
+  selected: number
+  cookies: Cookie[]
+}
+
+// The managed run sends a heartbeat each minute while it has budget.
+let KEEP_ALIVE = 120_000
 
 export let browserSessions = (
   binding: Binding,
@@ -53,7 +66,7 @@ export let browserSessions = (
   return {
     acquire: async (signal) => {
       let { sessionId } = await puppeteer.acquire(endpoint(signal), {
-        keep_alive: 30_000,
+        keep_alive: KEEP_ALIVE,
         ...hosts ? { guardrails: { allowedDomains: hosts } } : {},
       })
       try {
@@ -255,8 +268,10 @@ let from = async (
   site: Site,
   time: Clock,
   report: ManagedOptions['report'],
-  close: Driver['close'],
-): Promise<Driver> => {
+  checkpoint?: Checkpoint,
+): Promise<
+  Omit<Driver, 'close'> & { checkpoint(): Promise<Checkpoint | undefined> }
+> => {
   let context = await browser.createBrowserContext()
   let credentialsPresent = false
   let selectedId = 0
@@ -279,7 +294,7 @@ let from = async (
     selectedId = id
     await switchCast()
   }
-  let add = async (url?: string) => {
+  let add = async (url?: string, id = serial + 1) => {
     if (tabs.size >= TABS) {
       throw new BrowserActionError(
         'Tab limit reached. Use closeTab before opening another.',
@@ -317,8 +332,9 @@ let from = async (
         })
       }
     })
-    tabs.set(++serial, item)
-    await select(serial)
+    serial = Math.max(serial, id)
+    tabs.set(id, item)
+    await select(id)
     if (url) await pageAt(page, site, url)
     return page
   }
@@ -436,7 +452,21 @@ let from = async (
     if (!readable(site, page.url())) throw new BrowserPaused()
     return { ...seen, image, tabs: tabsSeen, dialog: false }
   }
-  await add(site.pages[0])
+  if (checkpoint?.tabs.length) {
+    // A redirect from an expired sign-in is private even during recovery.
+    credentialsPresent = true
+    let page = await add(undefined, checkpoint.tabs[0].id)
+    await cookieIn(page, site, checkpoint.cookies)
+    for (let { id, path } of checkpoint.tabs) {
+      let page = tabs.get(id)?.page ?? await add(undefined, id)
+      if (readable(site, new URL(path, site.origin).href)) {
+        await pageAt(page, site, path)
+      }
+      if (!readable(site, page.url())) await pageAt(page, site, site.pages[0])
+    }
+    await select(checkpoint.selected)
+    credentialsPresent = false
+  } else await add(site.pages[0])
   return {
     act: async (action) => {
       await nextDocument(tab())
@@ -512,32 +542,113 @@ let from = async (
         await switchCast()
       }
     },
-    close,
+    checkpoint: async () => {
+      if (credentialsPresent || !readable(site, tab().page.url())) return
+      let pages = [...tabs.entries()].flatMap(([id, { page }]) =>
+        readable(site, page.url())
+          ? [{ id, path: destination(site, page.url())! }]
+          : []
+      )
+      return {
+        tabs: pages,
+        selected: selectedId,
+        cookies: await kept(tab().page, site),
+      }
+    },
   }
 }
 
 export let cloudflareBrowser = async (
   binding: Binding,
   site: Site,
-  { time = system, hold, report, opened }: ManagedOptions,
+  { time = system, hold, report, opened, released, checkpoint, save }:
+    ManagedOptions,
 ): Promise<Driver> => {
-  let { browser, close } = await openSession(
-    browserSessions(
-      binding,
-      allowedHosts(site),
-      (id) => opened?.(id, time.now()) ?? Promise.resolve(),
-    ),
-    time.now() + OPEN,
-    time,
-    {
-      hold,
-      report: () => report('allocating or releasing the browser session'),
+  let allocate = () =>
+    openSession(
+      browserSessions(
+        binding,
+        allowedHosts(site),
+        (id) => opened?.(id, time.now()) ?? Promise.resolve(),
+      ),
+      time.now() + OPEN,
+      time,
+      {
+        hold,
+        report: () => report('allocating or releasing the browser session'),
+      },
+    )
+  let open = async () => {
+    let { browser, close } = await allocate()
+    let end = async () => {
+      await close()
+      await released?.(time.now())
+    }
+    try {
+      return {
+        browser,
+        page: await from(browser, site, time, report, checkpoint),
+        end,
+      }
+    } catch (error) {
+      await end()
+      throw error
+    }
+  }
+  let session = await open()
+  let viewer: ((frame: Frame) => void) | undefined
+  let stop: (() => Promise<void>) | undefined
+  let saved = JSON.stringify(checkpoint)
+  let capture = async () => {
+    let next = await session.page.checkpoint()
+    if (!next) return
+    checkpoint = next
+    let text = JSON.stringify(next)
+    if (text == saved) return
+    await save?.(next)
+    saved = text
+  }
+  let recorded = async <T>(work: Promise<T>) => {
+    let result = await work
+    await capture()
+    return result
+  }
+  return {
+    act: (action) => recorded(session.page.act(action)),
+    signIn: (find) => session.page.signIn(find),
+    restore: (cookies) => recorded(session.page.restore(cookies)),
+    clean: () => recorded(session.page.clean()),
+    input: (input) => session.page.input(input),
+    watch: async (frame) => {
+      viewer = frame
+      stop = await session.page.watch(frame)
+      return async () => {
+        viewer = undefined
+        if (session.browser.connected) await stop?.()
+        stop = undefined
+      }
     },
-  )
-  try {
-    return await from(browser, site, time, report, close)
-  } catch (error) {
-    await close()
-    throw error
+    maintain: async (heartbeat) => {
+      if (session.browser.connected && !heartbeat) return false
+      if (session.browser.connected) {
+        try {
+          await bounded(
+            time,
+            WAIT,
+            () => 'Checking the browser connection',
+            () => session.browser.version(),
+          )
+          await capture()
+          return false
+        } catch {
+          report('checking the browser connection')
+        }
+      }
+      await session.end()
+      session = await open()
+      stop = viewer && await session.page.watch(viewer)
+      return true
+    },
+    close: () => session.end(),
   }
 }

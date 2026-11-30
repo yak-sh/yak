@@ -7,6 +7,7 @@ import {
   type Frame,
   type Run,
 } from '@yaks/browser'
+import type { Checkpoint, ManagedOptions } from '@yaks/browser/cloudflare'
 import type { Cookie, Credential, Site } from '@yaks/browser/site'
 import { type Clock, type Hold, locks, system } from '@yaks/fp'
 import { browserDollars } from './meter.ts'
@@ -18,8 +19,8 @@ import {
   viewerMessage,
 } from './managed-browser-wire.ts'
 
-/** Reserve at most this much browser time, including time waiting for a person. */
-export let BROWSER_LIMIT: number = 3 * 60_000
+export let BROWSER_INCREMENT: number = 60_000
+export let BROWSER_IDLE: number = 5 * 60_000
 export let BROWSER_RECEIPT_WAIT: number = 2 * 60_000
 
 /** Browser allocation and the always-active 128 MiB relay, at overage rates.
@@ -51,18 +52,41 @@ type BrowserDeps = {
   remembered(lease: Lease): Promise<Cookie[] | undefined>
   remember(lease: Lease, cookies: Cookie[]): Promise<number | undefined>
   forget(revision: string): Promise<void>
-  reserve(lease: Lease): Promise<void>
-  settle(lease: Lease, usage: Usage): Promise<void>
-  open(
+  reserve(lease: Lease, increment: number, until: number): Promise<void>
+  settle(
     lease: Lease,
+    increment: number | undefined,
+    dollars: number,
+  ): Promise<boolean>
+  finish(lease: Lease, usage: Usage): Promise<void>
+  checkpoint(lease: Lease): Promise<Checkpoint | undefined>
+  saveCheckpoint(lease: Lease, checkpoint: Checkpoint): Promise<void>
+  open(
     site: Site,
-    opened: (id: string, at: number) => Promise<void>,
+    options: Pick<
+      ManagedOptions,
+      'opened' | 'released' | 'checkpoint' | 'save'
+    >,
   ): Promise<Parameters<typeof browserRun>[0]>
   release(remote: string): Promise<void>
   viewer(): { socket: Socket; answer: Response }
 }
 
+type Increment = {
+  number: number
+  until: number
+  held?: true
+  total?: number
+}
+
 type Receipt = Lease & {
+  /** The expiry of a three-minute run already in flight at deploy. */
+  until?: number
+  site?: Site
+  touched?: number
+  increment?: Increment
+  billed?: number
+  browserMs?: number
   started: number
   browserAt?: number
   remote?: string
@@ -71,8 +95,8 @@ type Receipt = Lease & {
   frames: number
   bytes: number
   ended?: number
-  released?: boolean
   outcome?: string
+  refusal?: string
 }
 
 export type ManagedBrowser = {
@@ -101,20 +125,22 @@ let equal = (a: Principal, b: Principal) =>
   a.person == b.person && a.space == b.space &&
   a.agent == b.agent && a.conversation == b.conversation
 
-type EndedRun = Principal & { id: string; outcome: string }
+type EndedRun = Principal & { id: string; outcome: string; refusal?: string }
 
 let endedReasons: Record<string, string> = {
   expired:
     'Browser expired. The run reached its time limit. Start a new browser if you still need one.',
+  idle:
+    'Browser closed after five minutes without agent activity or a viewer. Start a new browser if you still need one.',
   revoked:
     'Access ended. This connection no longer allows the run. Ask the person to check its grant in Connections before starting another browser.',
   failed:
     'Browser closed. The run failed to open or sign in. Check the connection in Connections before starting another browser.',
 }
 
-let endedRun = (outcome: string) =>
+let endedRun = (outcome: string, refusal?: string) =>
   new BrowserActionError(
-    endedReasons[outcome] ??
+    refusal ?? endedReasons[outcome] ??
       'Browser closed. The run has ended. Start a new browser if you still need one.',
   )
 
@@ -123,20 +149,26 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
   let { storage } = deps
   let lock = locks(time)
   let serial = <T>(work: () => Promise<T>) => lock(KEY, work)
-  let active: { record: Receipt; run?: Run } | undefined
+  type Entry = { record: Receipt; run?: Run; viewers: Set<string> }
+  let active: Entry | undefined
   let seen = async (): Promise<typeof active> =>
     active ??
       await storage.get<Receipt>(KEY).then((record) =>
-        record && (active = { record })
+        record && (active = { record, viewers: new Set() })
       )
   let save = (record: Receipt) => storage.put(KEY, record)
   let fault = (record: Receipt, stage: string) => deps.report(record, stage)
 
   let remembered = () => storage.get<SavedSignIn>(SAVED)
+  let idleAt = ({ record, viewers, run }: Entry) =>
+    viewers.size || run?.mode == 'person'
+      ? Infinity
+      : (record.touched ?? record.started) + BROWSER_IDLE
   let rearm = async () => {
     let saved = await remembered()
     let next = Math.min(
-      active?.record.until ?? Infinity,
+      active?.record.until ?? active?.record.increment?.until ?? Infinity,
+      active ? idleAt(active) : Infinity,
       saved?.until ?? Infinity,
     )
     if (Number.isFinite(next)) {
@@ -154,25 +186,12 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     await rearm()
   }
 
-  let close = async (entry: NonNullable<typeof active>, outcome: string) => {
-    let { record, run } = entry
-    if (record.ended == null) {
-      record.ended = time.now()
-      record.outcome = outcome
-      await save(record)
-    }
-    if (!record.released) {
-      await run?.close().catch(() => fault(record, 'closing the controller'))
-      if (record.remote) await deps.release(record.remote)
-      record.released = true
-      await save(record)
-    }
-    let ended = Math.min(record.ended, record.until)
-    let browserMs = record.browserAt == null
-      ? 0
-      : Math.max(0, ended - record.browserAt)
+  let usageOf = (record: Receipt, now: number): Usage => {
+    let ended = Math.min(record.ended ?? now, record.until ?? Infinity)
+    let browserMs = (record.browserMs ?? 0) +
+      (record.browserAt == null ? 0 : Math.max(0, ended - record.browserAt))
     let relayMs = Math.max(0, ended - record.started)
-    let usage = {
+    return {
       browserMs,
       relayMs,
       requests: record.requests,
@@ -185,9 +204,68 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         record.requests,
         record.received,
       ),
-      outcome: record.outcome ?? outcome,
+      outcome: record.outcome ?? 'closed',
     }
-    await deps.settle(record, usage)
+  }
+
+  let invoice = async (record: Receipt) => {
+    let increment = record.increment
+    if (!increment) {
+      return record.until != null &&
+        await deps.settle(
+          record,
+          undefined,
+          usageOf(record, time.now()).dollars,
+        )
+    }
+    if (!increment.held) {
+      // An interrupted reservation may have committed. Settle it even though
+      // this controller never used the increment.
+      return await deps.settle(record, increment.number, 0)
+    }
+    if (increment.total == null) {
+      increment.total = usageOf(record, time.now()).dollars
+      await save(record)
+    }
+    let dollars = increment.total - (record.billed ?? 0)
+    if (!await deps.settle(record, increment.number, dollars)) {
+      throw new Error('Managed browser has no spend reservation')
+    }
+    return true
+  }
+
+  let released = async (record: Receipt, at: number) => {
+    if (record.browserAt != null) {
+      let ended = Math.min(record.ended ?? at, record.until ?? Infinity)
+      record.browserMs = (record.browserMs ?? 0) +
+        Math.max(0, ended - record.browserAt)
+    }
+    record.browserAt = undefined
+    record.remote = undefined
+    await save(record)
+  }
+  let release = async (record: Receipt) => {
+    if (!record.remote) return
+    await deps.release(record.remote)
+    await released(record, time.now())
+  }
+
+  let close = async (entry: Entry, outcome: string, refusal?: string) => {
+    let { record, run } = entry
+    if (record.ended == null) {
+      record.ended = time.now()
+      record.outcome = outcome
+      record.refusal = refusal
+      await save(record)
+    }
+    await run?.close().catch(() => fault(record, 'closing the controller'))
+    await release(record)
+    let charged = await invoice(record)
+    let usage = usageOf(record, time.now())
+    // The last charged increment may have ended before renewal was refused.
+    usage.dollars = record.increment?.total ?? record.billed ??
+      (charged ? usage.dollars : 0)
+    if (charged || record.billed != null) await deps.finish(record, usage)
     let { id, person, space, agent, conversation } = record
     await storage.put(
       LAST,
@@ -198,6 +276,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         agent,
         conversation,
         outcome: usage.outcome,
+        refusal: record.refusal,
       } satisfies EndedRun,
     )
     await storage.delete(KEY)
@@ -206,34 +285,115 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     return usage
   }
 
-  let closing = (entry: NonNullable<typeof active>, outcome: string) => {
+  let closing = (entry: Entry) => {
     if (entry.record.ended != null) return
     deps.hold(
       serial(async () => {
-        if (active === entry) await close(entry, outcome)
-      })
-        .catch(() =>
-          fault(entry.record, 'reconciling a closed managed browser')
-        ),
+        if (active === entry) await close(entry, 'closed')
+      }).catch(() =>
+        fault(entry.record, 'reconciling a closed managed browser')
+      ),
     )
   }
 
-  let usable = async (entry: NonNullable<typeof active>) => {
-    let { record, run } = entry
-    if (record.ended != null || !run || time.now() >= record.until) {
-      let usage = await close(
-        entry,
-        time.now() >= record.until ? 'expired' : 'closed',
-      )
-      throw endedRun(usage.outcome)
+  let connect = async (entry: Entry, resuming: boolean) => {
+    let { record } = entry
+    let driver = await deps.open(record.site!, {
+      opened: async (remote, at) => {
+        if (record.ended != null) {
+          throw new Error('Browser allocation arrived after close')
+        }
+        if (record.remote) await released(record, at)
+        record.remote = remote
+        record.browserAt = at
+        await save(record)
+      },
+      released: (at) => released(record, at),
+      checkpoint: resuming ? await deps.checkpoint(record) : undefined,
+      save: (checkpoint) => deps.saveCheckpoint(record, checkpoint),
+    })
+    return entry.run = browserRun({
+      ...driver,
+      close: async () => {
+        try {
+          await driver.close()
+        } finally {
+          closing(entry)
+        }
+      },
+    }, {
+      credential: () => deps.credential(record),
+      remember: (cookies) => remember(record, cookies),
+      time,
+      report: (stage) => fault(record, stage),
+    })
+  }
+
+  let fund = async (entry: Entry) => {
+    let { record } = entry
+    let prior = record.increment
+    if (prior?.held && prior.until > time.now()) return false
+    if (prior?.held) {
+      await invoice(record)
+      record.billed = prior.total
     }
-    if (!await deps.allows(entry.record)) {
+    if (prior && !prior.held && prior.until <= time.now()) {
+      await invoice(record)
+    }
+    let increment = prior && !prior.held && prior.until > time.now() ? prior : {
+      number: prior ? prior.number + 1 : 0,
+      until: time.now() + BROWSER_INCREMENT,
+    }
+    record.increment = increment
+    await save(record)
+    await rearm()
+    try {
+      await deps.reserve(record, increment.number, increment.until)
+    } catch (error) {
+      if (error instanceof BrowserActionError) {
+        await close(entry, 'budget', error.message)
+      }
+      throw error
+    }
+    increment.held = true
+    await save(record)
+    return true
+  }
+
+  let usable = async (entry: Entry, renew = true) => {
+    let { record } = entry
+    let now = time.now()
+    let outcome = record.outcome ??
+      (record.until != null && (record.until <= now || !entry.run)
+        ? 'expired'
+        : idleAt(entry) <= now
+        ? 'idle'
+        : undefined)
+    if (outcome) {
+      await close(entry, outcome)
+      throw endedRun(outcome, record.refusal)
+    }
+    if (!await deps.allows(record)) {
       await close(entry, 'revoked')
       throw endedRun('revoked')
     }
-    return run
+    if (!renew) return entry.run
+    if (entry.viewers.size || entry.run?.mode == 'person') {
+      record.touched = now
+    }
+    let funded = record.until == null && await fund(entry)
+    if (!entry.run) {
+      await release(record)
+      try {
+        return await connect(entry, true)
+      } catch (error) {
+        await close(entry, 'failed')
+        throw error
+      }
+    }
+    if (funded) await entry.run.maintain()
+    return entry.run
   }
-
   let send = (socket: Socket, value: Parameters<Socket['send']>[0]) => {
     try {
       socket.send(value)
@@ -248,14 +408,14 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       serial(async () => {
         let last = await seen()
         if (
-          last && last.run && last.record.ended == null &&
-          time.now() < last.record.until
+          last && last.record.ended == null && idleAt(last) > time.now() &&
+          (last.record.until ?? Infinity) > time.now()
         ) {
           throw new BrowserActionError(
             'Connection busy. It already has an active browser. Use status or close with your existing run reference, or wait for that run to end before starting another.',
           )
         }
-        if (last) await close(last, 'expired')
+        if (last) await close(last, 'idle')
         if (!await deps.allows(lease)) {
           throw new BrowserActionError(
             'Access ended. This connection no longer grants browser access. Ask the person to check its grant in Connections.',
@@ -263,47 +423,27 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         }
         let record: Receipt = {
           ...lease,
+          site,
           started: time.now(),
           requests: 1,
           frames: 0,
           bytes: 0,
         }
-        let entry: NonNullable<typeof active> = { record }
+        let entry: Entry = { record, viewers: new Set() }
         await save(record)
         active = entry
-        await rearm()
         try {
-          await deps.reserve(lease)
-          let driver = await deps.open(lease, site, async (remote, at) => {
-            if (record.ended != null) {
-              throw new Error('The browser allocation arrived after close')
-            }
-            record.remote = remote
-            record.browserAt = at
-            await save(record)
-          })
-          entry.run = browserRun({
-            ...driver,
-            // Closing a disconnected controller also reconciles the receipt.
-            close: () => {
-              closing(entry, 'closed')
-              return Promise.resolve()
-            },
-          }, {
-            credential: () => deps.credential(lease),
-            remember: (cookies) => remember(lease, cookies),
-            time,
-            report: (stage) => fault(record, stage),
-          })
+          await fund(entry)
+          let run = await connect(entry, false)
           let cookies = restore ? await deps.remembered(lease) : undefined
-          let restored = cookies ? await entry.run.restore(cookies) : false
+          let restored = cookies ? await run.restore(cookies) : false
           if (cookies && !restored) {
             await forget(lease.revision)
             await rearm()
           }
-          return { mode: entry.run.mode, restored }
+          return { mode: run.mode, restored }
         } catch (error) {
-          await close(entry, 'failed')
+          if (active === entry) await close(entry, 'failed')
           throw error
         }
       }),
@@ -312,18 +452,23 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         let entry = await seen()
         if (!entry || entry.record.id != id || !equal(entry.record, who)) {
           let last = await storage.get<EndedRun>(LAST)
-          if (last?.id == id && equal(last, who)) throw endedRun(last.outcome)
+          if (last?.id == id && equal(last, who)) {
+            throw endedRun(last.outcome, last.refusal)
+          }
           throw new BrowserActionError(
             'Run unavailable. No active browser matches this reference in this space and agent conversation. Use the space and run returned by browser_start in this conversation, or start a new browser.',
           )
         }
-        let run = await usable(entry)
+        let run = await usable(entry, action.kind != 'close')
         entry.record.requests++
+        if (action.kind == 'close') {
+          return { mode: 'closed', usage: await close(entry, 'closed') }
+        }
+        entry.record.touched = time.now()
+        await save(entry.record)
         switch (action.kind) {
-          case 'close':
-            return { mode: 'closed', usage: await close(entry, 'closed') }
           case 'signIn': {
-            let mode = await run.signIn()
+            let mode = await run!.signIn()
             if (mode == 'closed') {
               await close(entry, 'failed')
               throw endedRun('failed')
@@ -331,9 +476,9 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
             return { mode }
           }
           case 'status':
-            return { mode: run.mode }
+            return { mode: run!.mode }
           default:
-            return { mode: run.mode, ...await run.act(action) }
+            return { ...await run!.act(action), mode: run!.mode }
         }
       }),
     watch: (who, id) =>
@@ -344,7 +489,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           entry.record.person != who.person ||
           entry.record.space != who.space
         ) return new Response(null, { status: 404 })
-        let run = await usable(entry)
+        let run = (await usable(entry))!
         let { socket, answer } = deps.viewer()
         let viewer = crypto.randomUUID()
         let used = entry.record
@@ -359,9 +504,15 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         }
         let leave = () => {
           deps.hold(
-            run.leave(viewer).catch(() =>
-              fault(used, 'unsubscribing a browser viewer')
-            ),
+            serial(async () => {
+              if (active !== entry || !entry.viewers.delete(viewer)) return
+              await run.leave(viewer)
+              if (!entry.viewers.size) {
+                used.touched = time.now()
+                await save(used)
+                await rearm()
+              }
+            }).catch(() => fault(used, 'unsubscribing a browser viewer')),
           )
         }
         socket.addEventListener('close', leave)
@@ -375,7 +526,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
             queued = false
             return
           }
-          if (time.now() >= used.until) return
+          if (used.until != null && time.now() >= used.until) return
           if (pending && message.kind != 'back') {
             send(socket, JSON.stringify({ ready: true }))
             return
@@ -403,6 +554,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           )
         })
         used.requests++
+        entry.viewers.add(viewer)
         await run.join(viewer, {
           status: (status) => {
             send(socket, JSON.stringify({ status }))
@@ -430,13 +582,14 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         let entry = await seen()
         let saved = await remembered()
         if (saved && saved.until <= time.now()) await forget(saved.revision)
-        if (
-          entry &&
-          (!entry.run || entry.record.ended != null ||
-            entry.record.until <= time.now())
-        ) {
-          await close(entry, 'expired')
-        } else await rearm()
+        if (entry) {
+          try {
+            await usable(entry)
+          } catch (error) {
+            if (!(error instanceof BrowserActionError)) throw error
+          }
+        }
+        await rearm()
       }),
   }
 }

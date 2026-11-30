@@ -1,16 +1,35 @@
 import { clock, equal, test, throws } from '@yaks/testing'
-import type { Driver } from '@yaks/browser'
-import { managedBrowser, managedBrowserDollars } from './managed-browser.ts'
+import { BrowserActionError, type Driver } from '@yaks/browser'
+import {
+  BROWSER_IDLE,
+  BROWSER_INCREMENT,
+  managedBrowser,
+  managedBrowserDollars,
+} from './managed-browser.ts'
 import { pilotSite } from './managed-browser-pilot.ts'
 import type { Lease, Usage } from './managed-browser-wire.ts'
 
-let fixture = (savedFor?: number) => {
+let fixture = (savedFor?: number, funds = Infinity) => {
   let time = clock()
   let runs = new Map<string, unknown>()
   let spent: Usage[] = []
   let releases: string[] = []
   let forgotten: string[] = []
   let alarms: number[] = []
+  let reserved = new Set<number>()
+  let billed = new Map<number, number>()
+  let opens = 0
+  let event = new EventTarget()
+  let held: Promise<unknown> = Promise.resolve()
+  let emit = async (kind: string) => {
+    event.dispatchEvent(
+      kind == 'leave'
+        ? new Event('close')
+        : new MessageEvent('message', { data: JSON.stringify({ kind }) }),
+    )
+    await held
+  }
+  let statuses: string[] = []
   let lease: Lease = {
     id: 'run',
     connection: 'connection',
@@ -20,7 +39,6 @@ let fixture = (savedFor?: number) => {
     space: 'space',
     agent: 'agent',
     conversation: 'conversation',
-    until: time.now() + 70_000,
   }
   let driver: Driver = {
     act: () =>
@@ -29,15 +47,15 @@ let fixture = (savedFor?: number) => {
     restore: () => Promise.resolve(false),
     clean: () => Promise.resolve(savedFor == null ? undefined : []),
     input: () => Promise.resolve(),
-    watch: () => {
-      throw new Error('unexpected watch')
-    },
+    watch: () => Promise.resolve(() => Promise.resolve()),
     close: () => Promise.resolve(),
   }
   let fresh = () =>
     managedBrowser({
       time,
-      hold: () => {},
+      hold: (work) => {
+        held = work
+      },
       storage: {
         get: <T>(k: string) => Promise.resolve(runs.get(k) as T | undefined),
         put: (k, v) => {
@@ -60,29 +78,71 @@ let fixture = (savedFor?: number) => {
         forgotten.push(revision)
         return Promise.resolve()
       },
-      reserve: () => Promise.resolve(),
-      settle: (_, usage) => {
+      reserve: (_, number) => {
+        if (number >= funds) {
+          throw new BrowserActionError(
+            'Browser budget reached. Add more in Billing.',
+          )
+        }
+        reserved.add(number)
+        return Promise.resolve()
+      },
+      settle: (_, number, dollars) => {
+        if (number == null || !reserved.has(number)) {
+          return Promise.resolve(false)
+        }
+        if (billed.has(number)) equal(billed.get(number), dollars)
+        billed.set(number, dollars)
+        return Promise.resolve(true)
+      },
+      finish: (_, usage) => {
         spent.push(usage)
         return Promise.resolve()
       },
-      open: async (_, __, opened) => {
-        await opened('provider', time.now())
+      checkpoint: () => Promise.resolve(undefined),
+      saveCheckpoint: () => Promise.resolve(),
+      open: async (_, { opened }) => {
+        await opened?.('provider-' + ++opens, time.now())
         return driver
       },
       release: (id) => {
         releases.push(id)
         return Promise.resolve()
       },
-      viewer: () => {
-        throw new Error('unexpected viewer')
-      },
+      viewer: () => ({
+        socket: {
+          readyState: 1,
+          addEventListener: (type, listener) =>
+            event.addEventListener(type, listener),
+          send: (frame) => {
+            if (typeof frame == 'string') {
+              let { status } = JSON.parse(frame)
+              if (status) statuses.push(status.mode)
+            }
+          },
+        },
+        answer: new Response(null, { status: 200 }),
+      }),
       report: (_, stage) => {
         throw new Error(stage)
       },
     })
   let run = fresh()
   let start = () => run.start(lease, pilotSite('test.example'), false)
-  return { time, spent, releases, forgotten, alarms, lease, run, fresh, start }
+  return {
+    time,
+    spent,
+    releases,
+    forgotten,
+    alarms,
+    lease,
+    run,
+    fresh,
+    start,
+    billed,
+    emit,
+    statuses,
+  }
 }
 
 test('browser access binds account, space, agent and conversation and charges once', async () => {
@@ -114,7 +174,7 @@ test('browser access binds account, space, agent and conversation and charges on
       }),
     'Run unavailable.',
   )
-  equal(releases, ['provider'])
+  equal(releases, ['provider-1'])
   equal(spent, [{
     browserMs: 15_000,
     relayMs: 15_000,
@@ -127,21 +187,85 @@ test('browser access binds account, space, agent and conversation and charges on
   }])
 })
 
-test('the alarm closes and reconciles a browser after its object restarted', async () => {
+test('after its object restarts an active run retains the same reference', async () => {
   let { fresh, start, lease, time, releases, spent, alarms } = fixture()
   await start()
-  equal(alarms, [lease.until])
-  await time.advance(70_000)
-  await fresh().alarm()
-  await throws(
-    () => fresh().act(lease, lease.id, { kind: 'status' }),
-    'Browser expired.',
+  equal(alarms, [BROWSER_INCREMENT])
+  await time.advance(BROWSER_INCREMENT)
+  let restored = fresh()
+  await restored.alarm()
+  equal(
+    (await restored.act(lease, lease.id, { kind: 'observe' })).text,
+    'Ready',
   )
-  equal(releases, ['provider'])
+  await restored.act(lease, lease.id, { kind: 'close' })
+  equal(releases, ['provider-1', 'provider-2'])
   equal(spent.map((line) => [line.outcome, line.browserMs]), [[
-    'expired',
-    70_000,
+    'closed',
+    BROWSER_INCREMENT,
   ]])
+})
+
+test('agent activity keeps a run open across hours and an unwatched run closes when idle', async () => {
+  let { start, run, lease, time, billed, spent } = fixture()
+  await start()
+  for (let i = 0; i < 121; i++) {
+    await time.advance(BROWSER_INCREMENT)
+    equal((await run.act(lease, lease.id, { kind: 'observe' })).text, 'Ready')
+  }
+  equal(billed.size, 121)
+  await time.advance(BROWSER_IDLE)
+  await run.alarm()
+  await throws(
+    () => run.act(lease, lease.id, { kind: 'status' }),
+    'without agent activity or a viewer',
+  )
+  equal(spent[0].outcome, 'idle')
+  equal(
+    [...billed.values()].reduce((total, cost) => total + cost, 0),
+    spent[0].dollars,
+  )
+})
+
+test('watching and takeover both keep the browser open, and leaving starts a new idle period', async () => {
+  let { start, run, lease, time, emit, statuses } = fixture()
+  await start()
+  equal((await run.watch(lease, lease.id)).status, 200)
+  await time.advance(BROWSER_IDLE)
+  await run.alarm()
+  await emit('take')
+  await time.advance(BROWSER_IDLE)
+  await run.alarm()
+  equal(statuses, ['agent', 'person'])
+  await emit('back')
+  await emit('leave')
+  await time.advance(BROWSER_IDLE - 1)
+  await run.alarm()
+  equal(statuses, ['agent', 'person', 'agent'])
+  await time.advance(1)
+  await run.alarm()
+  await throws(
+    () => run.act(lease, lease.id, { kind: 'status' }),
+    'without agent activity or a viewer',
+  )
+})
+
+test('running out of budget closes the run and preserves the budget refusal', async () => {
+  let { start, run, lease, time, releases, billed, spent } = fixture(
+    undefined,
+    1,
+  )
+  await start()
+  equal(billed.size, 0)
+  await time.advance(BROWSER_INCREMENT)
+  await run.alarm()
+  await throws(
+    () => run.act(lease, lease.id, { kind: 'status' }),
+    'Add more in Billing',
+  )
+  equal(releases, ['provider-1'])
+  equal(spent[0].outcome, 'budget')
+  equal(spent[0].dollars, billed.get(0))
 })
 
 test('browser actions explain when verification requires a handoff', async () => {

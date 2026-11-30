@@ -74,7 +74,6 @@ test('a different member cannot open the owner’s browser viewer', async () => 
     conversation: mint(),
     person: owner,
     space,
-    until: Date.now() + 60_000,
   })
   let reply = await managedDoor(
     new Request(
