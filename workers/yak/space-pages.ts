@@ -216,7 +216,7 @@ let settle = async (
   }
   if (
     set.faceRecognition != null &&
-    set.faceRecognition != await accepted(dir, space)
+    (set.faceRecognition ? !await accepted(dir, space) : space.faceRecognition)
   ) {
     if (!who.person) {
       throw new CallError('access', 'Sign in to change face recognition')

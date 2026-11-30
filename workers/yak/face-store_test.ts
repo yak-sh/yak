@@ -501,7 +501,9 @@ test('only a current owner of the space turns recognition on, and only their acc
   let embedded = 0
   let vector = new Float32Array(512)
   vector[0] = 1
+  let time = clock(Date.now())
   await using p = platform({
+    CLOCK: time,
     ONNX: {
       fetch: () => (embedded++, Promise.resolve(new Response(vector.buffer))),
     } as Env['ONNX'],
@@ -608,6 +610,11 @@ test('only a current owner of the space turns recognition on, and only their acc
   }, ADA_OWNS)
   await seat(bea, 'owner')
   equal(await embeds(faces[1]), false)
+  await set(root, false)
+  equal((await dir.at(space.eid))?.faceRecognition, undefined)
+  await time.advance(0)
+  await p.settled()
+  equal(await (await store('/query?q=.face_embedded', {}, ADA_OWNS)).json(), [])
   await set(bea, true)
   equal(await embeds(faces[1]), true)
   // The admin still turns it off.
