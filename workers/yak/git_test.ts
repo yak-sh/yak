@@ -11,7 +11,7 @@
 // for this file to pass.
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -28,7 +28,6 @@ import { GIT_STORE, storeOf } from './door.ts'
 import type { Env } from './env.ts'
 import {
   atCommit,
-  backfilled,
   BODY,
   held,
   MAIN,
@@ -345,8 +344,8 @@ test('the next deploy follows the last one and moves the branch', async () => {
   assertEquals(await lib0(second), await lib0(first))
 })
 
-test('the sweep commits what nothing committed, once', async () => {
-  let p = platform('a probe secret')
+test('the Git wake answers before importing retained releases, once', async () => {
+  await using p = platform('a probe secret')
   let { env } = p
   let { app, space, git, platform: dir } = await standing(env)
   let note = 'Update the home page.\n\nThe new service hours are in effect.'
@@ -372,7 +371,23 @@ test('the sweep commits what nothing committed, once', async () => {
   ])
   assertEquals((await chain(env, git, app)).length, 0)
 
-  assertEquals(await backfilled(env, dir), 3)
+  let queued = () => dir.read(line`.effect.handler=git_backfill`)
+  let fire = async (at: number) => {
+    // Hold the alarm while the firing request answers.
+    env.CLOCK = clock(at)
+    try {
+      await dir.write([{
+        entity: { eid: 'yak-git' },
+        fired: { at: new Date(at).toISOString() },
+      }])
+      assertEquals((await queued()).length, 1)
+    } finally {
+      env.CLOCK = undefined
+    }
+    await p.settled()
+  }
+  let fired = Date.now()
+  await fire(fired)
   let again = await chain(env, git, app)
   assertEquals(again.length, full.length)
   assertStringIncludes(
@@ -391,6 +406,8 @@ test('the sweep commits what nothing committed, once', async () => {
     `apps/~${app.eid}/index.html`,
   ])
 
-  // And a second pass writes nothing: a deploy that has a commit is skipped.
-  assertEquals(await backfilled(env, dir), 0)
+  // A later firing also queues the effect. Already imported releases keep
+  // their commit chain.
+  await fire(fired + 1)
+  assertEquals(await chain(env, git, app), again)
 })

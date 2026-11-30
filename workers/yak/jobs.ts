@@ -20,6 +20,19 @@ let AGAIN = 60_000
 let props = (c: unknown): Record<string, unknown> =>
   c && typeof c == 'object' ? Object.fromEntries(Object.entries(c)) : {}
 
+/** Import Git history from the directory's durable effect pool. */
+export let gitSweep = async (
+  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'APEX' | 'CLOCK'>,
+): Promise<void> => {
+  let { backfilled, held } = await import('./gitobj.ts')
+  let { importDrafts } = await import('./written.ts')
+  let { r2RawObjects } = await import('./lib/objects.ts')
+  let dir = held(meta(env))
+  let made = await backfilled(env, dir)
+  await importDrafts(r2RawObjects(env.BLOBS), env, dir)
+  if (made) console.log(`yak-git: ${made} deploys committed`)
+}
+
 export let jobs: Record<string, Job> = {
   // The trash sweep: what has sat in the trash past its time, erased.
   trash: (env, row) =>
@@ -111,16 +124,5 @@ export let jobs: Record<string, Job> = {
     reporting(env, row, async () => {
       let { remade } = await import('./remake.ts')
       await remade(env, row.release_remake as Remake)
-    }),
-  // Each deploy not yet committed to git, committed (gitobj.ts).
-  git: (env, row) =>
-    reporting(env, row, async () => {
-      let { backfilled, held } = await import('./gitobj.ts')
-      let { importDrafts } = await import('./written.ts')
-      let { r2RawObjects } = await import('./lib/objects.ts')
-      let dir = held(meta(env))
-      let made = await backfilled(env, dir)
-      await importDrafts(r2RawObjects(env.BLOBS), env, dir)
-      if (made) console.log(`yak-git: ${made} deploys committed`)
     }),
 }

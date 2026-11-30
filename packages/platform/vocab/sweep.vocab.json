@@ -38,6 +38,13 @@
       ],
       "description": "Finish previously queued file retirements while retaining every recorded key in trash."
     },
+    "git_backfill": {
+      "effect": true,
+      "created": ["fired"],
+      "changed": ["fired.at"],
+      "target": ".wake&.sweep.kind=git",
+      "description": "Import retained app releases and drafts into Git when the directory's Git wake fires."
+    },
     "release_remake": {
       "$id": "urn:uuid:3a91e9ab-9bb1-4be0-9aa1-964577388450",
       "component": true,
