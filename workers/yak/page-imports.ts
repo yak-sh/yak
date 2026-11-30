@@ -8,6 +8,7 @@
 /** Each shared specifier, and the asset that answers it. */
 export let SHARED: Record<string, string> = {
   '@yaks/client': '_page-client.js',
+  '@yaks/client/uploads': '_uploads.js',
   'react': '_react.js',
   'react/jsx-runtime': '_react.js',
   'react-dom': '_react.js',

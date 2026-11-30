@@ -286,6 +286,13 @@ test('connections: first a grid of cards, theirs on their own space and then the
       })],
     }, env).text()
   let { document } = parseHTML(await drawn())
+  let imports = JSON.parse(
+    document.querySelector('script[type=importmap]')!.textContent!,
+  ).imports
+  assertEquals(
+    new URL(imports['@yaks/client/uploads']).pathname,
+    '/_uploads.js',
+  )
   let groups = [...document.querySelectorAll('.Group')]
   assertEquals(groups.map((g) => g.textContent), [
     'Requested by agents',
