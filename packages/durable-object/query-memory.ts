@@ -71,7 +71,7 @@ export let queryMemory = (
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
-) => {
+): (read: () => Response | Promise<Response>) => Promise<Response> => {
   let used = 0
   return async (
     read: () => Response | Promise<Response>,
