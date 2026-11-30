@@ -25,6 +25,17 @@ let digest = async (bytes: Uint8Array) =>
 export let runtimeRoot = (): boolean =>
   system.env.get('YAK_RUNTIME_ROOT') == ROOT.href.replace(/\/$/, '')
 
+// A launcher called by Git can inherit the caller's repository. Its snapshot
+// commands still read the yak checkout and use only their own index override.
+let gitEnv = (over?: Record<string, string>) => ({
+  ...Object.fromEntries(
+    Object.entries(system.env.toObject()).filter(([key]) =>
+      !key.startsWith('GIT_')
+    ),
+  ),
+  ...over,
+})
+
 let run = async (
   command: string,
   args: string[],
@@ -34,7 +45,8 @@ let run = async (
   let result = await launchCommand(command, {
     args,
     cwd,
-    env,
+    env: gitEnv(env),
+    clearEnv: true,
     stdout: 'piped',
     stderr: 'piped',
   }).output()
@@ -51,6 +63,8 @@ let feed = async (
   let child = launchCommand(command, {
     args,
     cwd,
+    env: gitEnv(),
+    clearEnv: true,
     stdin: 'piped',
     stdout: 'null',
     stderr: 'piped',
