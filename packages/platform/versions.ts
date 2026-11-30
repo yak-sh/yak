@@ -277,7 +277,7 @@ export let noted = (all: Version[], n = RECENT) =>
 export let recent = (said: Version[]) =>
   said.length
     ? [
-      'What the latest releases changed, as their deployers wrote it:',
+      'Recent release notes:',
       ...said.map((v) =>
         `v${v.version}${v.at ? ` ${v.at}` : ''}:\n${v.message}`
       ),

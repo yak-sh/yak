@@ -30,8 +30,13 @@ returns a screenshot, the page's console messages and JavaScript errors, WCAG
 2.1 AA accessibility problems with their rule, element and fix, and a private
 preview URL. The browser runs on Cloudflare; use these connector tools directly
 without a local checkout, shell or browser. Fix the reported accessibility
-problems and other issues, then `app_deploy`, and give the person the released
-URL.
+problems and other issues, then release with `app_deploy`. Send a `message` with
+every release. In the person's terms, explain what changed, why, and what they
+can now do or see. Give them the released URL.
+
+Before editing an existing app, read the recent release notes returned by
+`app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the version
+history.
 
 The person can also make or update one without you: the drop zone on their
 space's own page accepts a `.zip` of an app's files, or a single `index.html`.
