@@ -127,21 +127,25 @@ export let openSession = async <B>(
       return { id, browser }
     } catch (e) {
       await release(id)
-      if (e instanceof BrowserTimeout) throw e
-      if (!replace) {
-        throw new Error('Could not connect to a fresh browser session', {
-          cause: e,
-        })
+      if (replace && left() > 0) {
+        // A timed-out transport was aborted, so the next connection needs a
+        // fresh session. Both attempts share the original opening deadline.
+        if (!(e instanceof BrowserTimeout)) {
+          report(
+            new Error(
+              `Replacing a browser session that could not connect (${
+                e instanceof Error ? e.message : e
+              })`,
+              { cause: e },
+            ),
+          )
+        }
+        return open(false)
       }
-      report(
-        new Error(
-          `Replacing a browser session that could not connect (${
-            e instanceof Error ? e.message : e
-          })`,
-          { cause: e },
-        ),
-      )
-      return open(false)
+      if (e instanceof BrowserTimeout) throw e
+      throw new Error('Could not connect to a fresh browser session', {
+        cause: e,
+      })
     }
   }
   let { id, browser } = await open(true)
