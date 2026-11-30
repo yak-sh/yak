@@ -22,18 +22,19 @@ let choices = (type, items) =>
 
 export let editor =
   ({ dialog, desk, items, save, fail }) => (kind, row, defaults = {}) => {
+    let { photo, ...initial } = defaults
     let data = {
       ...row?.[kind],
       title: row?.doc?.title,
       body: row?.doc?.body,
-      ...defaults,
+      ...initial,
     }
     if (kind === 'house_record') data.date ||= today()
     if (kind === 'house_item' && !row) data.handover ??= true
     let places = [],
       cleanup = [],
       inputs = new Map(),
-      key = `${kind}:${id(row) || 'new'}`
+      key = `${kind}:${id(row) || (photo ? 'photo' : 'new')}`
     let identity = `${key}:identity`,
       newId = id(row) || desk.text(identity) || crypto.randomUUID()
     if (!row) desk.type(identity, newId)
@@ -46,7 +47,7 @@ export let editor =
         el(
           'h2',
           { class: 'modal-head_Title' },
-          `${row ? 'Edit' : 'Add'} ${kinds[kind]}`,
+          `${row ? 'Edit' : 'Add'} ${photo ? 'photo' : kinds[kind]}`,
         ),
         button('×', () => dialog.close(), 'close'),
       ),
@@ -56,7 +57,10 @@ export let editor =
       { class: 'form-status', role: 'status' },
       'Your draft is kept as you type.',
     )
-    for (let [name, label, type = 'text', required] of fields[kind]) {
+    let shown = photo
+      ? fields[kind].filter(([name]) => !['url', 'reference'].includes(name))
+      : fields[kind]
+    for (let [name, label, type = 'text', required] of shown) {
       let options = choices(type, items()), place = `${key}:${name}`
       let input = options
         ? el(
@@ -105,7 +109,7 @@ export let editor =
               ? 'field wide'
               : 'field',
           },
-          el('span', {}, label),
+          el('span', {}, photo && name === 'title' ? 'Photo title' : label),
           input,
         ),
       )
@@ -115,11 +119,13 @@ export let editor =
         el(
           'label',
           { class: 'field wide' },
-          el('span', {}, 'Or upload a file'),
+          el('span', {}, photo ? 'Photo file' : 'Or upload a file'),
           el('input', {
             class: 'field_Control',
             type: 'file',
             name: 'upload',
+            accept: photo ? 'image/*' : null,
+            required: photo && !row,
           }),
         ),
       )
@@ -153,10 +159,16 @@ export let editor =
       saving = true
       let controls = [...form.querySelectorAll('input,textarea,select,button')]
       controls.forEach((control) => control.disabled = true)
-      status.textContent = kind === 'house_file'
+      status.textContent = photo
+        ? 'Saving your photo…'
+        : kind === 'house_file'
         ? 'Saving your document copy…'
         : 'Saving…'
       try {
+        let file = form.querySelector('[name=upload]')?.files?.[0]
+        if (photo && file && !file.type.startsWith('image/')) {
+          throw new Error('Choose an image file.')
+        }
         let values = Object.fromEntries(
           [...inputs].map(([key, { input, type }]) => [
             key,
@@ -171,7 +183,7 @@ export let editor =
           kind,
           row,
           values,
-          form.querySelector('[name=upload]')?.files?.[0],
+          file,
           newId,
         )
         if (saved === false) {

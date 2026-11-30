@@ -4,6 +4,7 @@ export let documents = ({ upload, fetch }) => async (props, previous, file) => {
     let saved = await upload(file)
     return { ...props, blob: saved.eid, mime: saved.mime, reference: false }
   }
+  if (previous && props.url === undefined) return props
   if (props.reference) return { ...props, blob: null, mime: null }
   if (previous?.blob && props.url === (previous.url || '')) return props
   if (!props.url) {

@@ -17,8 +17,12 @@ let files = [
     doc: { title: 'Building codes', body: 'Saved reference notes.' },
     house_file: { url: 'https://example.org/codes' },
   },
+  {
+    doc: { title: 'Rating plate' },
+    house_file: { item: 'furnace', blob: 'photo', mime: 'image/jpeg' },
+  },
 ]
-let list
+let list, gallery
 try {
   Object.defineProperty(globalThis, 'document', {
     value: document,
@@ -27,7 +31,11 @@ try {
   let screens = view({
     data: {
       house_file: files,
-      house_item: [{ entity: { eid: 'furnace' }, doc: { title: 'Furnace' } }],
+      house_item: [{
+        entity: { eid: 'furnace' },
+        doc: { title: 'Furnace' },
+        house_item: { location: 'Basement' },
+      }],
     },
     who: { writes: false },
     open: (eid: string) => {
@@ -42,6 +50,7 @@ try {
     selected: new Set(),
   })
   list = screens.docs(files)
+  gallery = screens.photos('basement')
 } finally {
   if (original) Object.defineProperty(globalThis, 'document', original)
   else Reflect.deleteProperty(globalThis, 'document')
@@ -69,5 +78,26 @@ test('document rows distinguish hosted PDFs and ordinary website references', ()
   assertEquals(
     rows[1].querySelector('.document-notes')?.textContent,
     'Saved reference notes.',
+  )
+})
+
+test('photos can be found by an item’s room and open the untouched original', () => {
+  let photo = gallery.querySelector('.photo-card')!
+  assertEquals(gallery.querySelectorAll('.photo-card').length, 1)
+  assertEquals(
+    photo.querySelector('.photo-card_Title')?.textContent,
+    'Rating plate',
+  )
+  assertEquals(
+    photo.querySelector('.related-item_Link')?.textContent,
+    'Furnace',
+  )
+  assertEquals(
+    photo.querySelector('.photo-card_Open')?.getAttribute('href'),
+    './api/blob/photo',
+  )
+  assertEquals(
+    photo.querySelector('img')?.getAttribute('srcset'),
+    './api/blob/photo?width=360 360w, ./api/blob/photo?width=480 480w, ./api/blob/photo?width=640 640w, ./api/blob/photo?width=960 960w',
   )
 })

@@ -114,6 +114,25 @@ test('changing a document URL replaces its old bytes and MIME while retaining it
     reference: false,
   })
 })
+
+test('editing photo details leaves its source and hosted bytes alone', async () => {
+  let keep = documents({
+    upload: () => {
+      throw new Error('Unexpected upload.')
+    },
+    fetch: () => {
+      throw new Error('Unexpected fetch.')
+    },
+  })
+  let photo = {
+    url: 'https://example.org/photo.jpg',
+    blob: 'photo',
+    mime: 'image/jpeg',
+  }
+  assertEquals(await keep({ location: 'Basement' }, photo), {
+    location: 'Basement',
+  })
+})
 test('failed downloads leave the saved document untouched and reject the form save', () => {
   assertEquals(error?.message, 'Source unavailable; draft kept.')
   assertEquals(previous, {

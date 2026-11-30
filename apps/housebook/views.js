@@ -74,15 +74,26 @@ export let view = (
       ),
       el('span', { class: 'arrow' }, '↗'),
     )
-  let rowActions = (kind, row) =>
+  let rowActions = (kind, row, photo) =>
     who.writes
       ? el(
         'div',
         { class: 'row-actions' },
-        button('Edit', () => edit(kind, row), 'row-actions_Button'),
+        button('Edit', () => edit(kind, row, { photo }), 'row-actions_Button'),
         button('Remove', () => remove(row), 'row-actions_Button quiet'),
       )
       : null
+  let relatedItem = (eid) => {
+    let item = items().find((row) => id(row) === eid)
+    return item && el('a', {
+      class: 'list-row_Link related-item_Link',
+      href: '#item/' + eid,
+      onClick: (event) => {
+        event.preventDefault()
+        open(eid)
+      },
+    }, title(item))
+  }
   let doc = (row) => {
     let f = row.house_file,
       url = fileUrl(row)
@@ -121,16 +132,7 @@ export let view = (
         el(
           'p',
           { class: 'list-row_Text related-item' },
-          f.item
-            ? el('a', {
-              class: 'list-row_Link related-item_Link',
-              href: '#item/' + f.item,
-              onClick: (event) => {
-                event.preventDefault()
-                open(f.item)
-              },
-            }, itemName(items(), f.item))
-            : 'House reference',
+          relatedItem(f.item) || f.location || 'House reference',
         ),
         row.doc?.body
           ? el('p', { class: 'list-row_Text document-notes' }, row.doc.body)
@@ -245,6 +247,76 @@ export let view = (
       'Keep the paperwork with the house',
       'Add manuals, receipts, warranties, plans and photos. Upload a file or save a link.',
     )
+  let photoCard = (row, location) =>
+    el(
+      'article',
+      { class: 'photo-card' },
+      el(
+        'a',
+        {
+          class: 'photo-card_Open',
+          href: fileUrl(row),
+          target: '_blank',
+          rel: 'noopener',
+          'aria-label': `Open ${title(row)} full size`,
+        },
+        preview(
+          row,
+          'photo-card_Image',
+          () => el('span', {}, 'Open photo'),
+          '(max-width: 575px) calc(100vw - 40px), 320px',
+        ),
+      ),
+      el(
+        'div',
+        { class: 'photo-card_Body' },
+        el('h2', { class: 'photo-card_Title' }, title(row)),
+        el(
+          'div',
+          { class: 'photo-card_Location' },
+          location ? tag(location) : null,
+          relatedItem(row.house_file.item),
+        ),
+        row.doc?.body
+          ? el('p', { class: 'photo-card_Notes' }, row.doc.body)
+          : null,
+        rowActions('house_file', row, true),
+      ),
+    )
+  let photos = (term = '') => {
+    let needle = term.trim().toLowerCase()
+    let cards = data.house_file.filter(imageUrl).flatMap((row) => {
+      let item = items().find((item) => id(item) === row.house_file.item)
+      let location = row.house_file.location || item?.house_item?.location
+      return [title(row), row.doc?.body, location, item?.doc?.title].join(' ')
+          .toLowerCase().includes(needle)
+        ? [photoCard(row, location)]
+        : []
+    })
+    return el(
+      'section',
+      {},
+      heading(
+        'House photos',
+        'Rooms, outdoor spaces and equipment.',
+        who.writes
+          ? button(
+            '+ Add a photo',
+            () => edit('house_file', null, { photo: true }),
+            'primary',
+          )
+          : null,
+      ),
+      cards.length
+        ? el('div', { class: 'photo-grid' }, cards)
+        : needle
+        ? empty('No matching photos', 'Try a room, item or photo title.')
+        : empty(
+          'No photos yet',
+          'Add a photo and give it a location or a related item.',
+        ),
+    )
+  }
   let logs = (rows) =>
     rows.length
       ? el(
@@ -652,6 +724,7 @@ export let view = (
     transfer: () =>
       transfer({ heading, items, select, selected, navigate, handover }),
     docs,
+    photos,
     logs,
     reminders,
     heading,

@@ -15,11 +15,21 @@ export let imageUrl = (row) => {
     : ''
 }
 
-export let preview = (row, className, fallback) => {
+let sizesFor = (row, src, widths) =>
+  row.house_file.blob &&
+    /^image\/(jpeg|png|webp|gif|avif)$/.test(row.house_file.mime)
+    ? widths.map((width) => `${src}?width=${width} ${width}w`).join(', ')
+    : null
+
+export let preview = (row, className, fallback, sizes) => {
   let src = row && imageUrl(row)
+  let widths = sizes ? [360, 480, 640, 960] : [240]
+  let srcset = src && sizesFor(row, src, widths)
   return src
     ? el('img', {
-      src,
+      src: srcset ? `${src}?width=${widths[0]}` : src,
+      srcset: sizes && srcset || null,
+      sizes: sizes && srcset ? sizes : null,
       alt: title(row),
       class: className,
       loading: 'lazy',

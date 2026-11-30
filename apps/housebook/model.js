@@ -123,6 +123,7 @@ export let fields = {
   house_file: [
     ['title', 'Document title', 'text', true],
     ['item', 'Related item', 'item'],
+    ['location', 'Room or location'],
     ['url', 'Document URL — a copy is saved in Housebook', 'url'],
     ['reference', 'Website reference (a webpage, not a document)', 'checkbox'],
     ['body', 'Notes', 'textarea'],
