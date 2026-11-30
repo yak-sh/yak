@@ -20,7 +20,7 @@ import type { Sheet } from '@yaks/tui/theme'
 import {
   createElement as h,
   type FunctionComponent,
-  type FunctionComponentElement,
+  type ReactElement,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -160,7 +160,7 @@ export let Field: FunctionComponent<FieldProps> = (
 }
 
 /** A native select with the same well as a text field. */
-export let Select = (props: Props): FunctionComponentElement<Props> =>
+export let Select = (props: Props): ReactElement<Props> =>
   h(Input, { ...props, as: 'select' })
 
 /** An input that a person cannot type into, for hosts that build DOM nodes directly. */
