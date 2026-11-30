@@ -22,7 +22,7 @@ import {
 } from 'react'
 import { sendable } from '@yaks/mail'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
-import { Stack } from '@yaks/ui/parts'
+import { Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -202,7 +202,7 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
     acting(
       at,
       'memberAdd',
-      { class: 'Page_Form', onSubmit: sendInvites ? submit : undefined },
+      { onSubmit: sendInvites ? submit : undefined },
       labeled(
         'invite-email',
         'Recipients',
@@ -222,8 +222,8 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         'invite-app',
         'Invite them to',
         h(
-          Field,
-          { choose: true, id: 'invite-app', name: 'app' },
+          Select,
+          { id: 'invite-app', name: 'app' },
           option('', 'Every app here', !draft.app),
           apps.map((a) =>
             option(a.slug, a.title || a.slug, a.slug == draft.app)
@@ -235,8 +235,8 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         'invite-role',
         'They can',
         h(
-          Field,
-          { choose: true, id: 'invite-role', name: 'role' },
+          Select,
+          { id: 'invite-role', name: 'role' },
           option('editor', 'Change things', draft.role != 'viewer'),
           option('viewer', 'Only look', draft.role == 'viewer'),
         ),
@@ -305,7 +305,7 @@ let pressing = (
   acting(
     at,
     act,
-    { class: 'Page_Form Rows_Form' },
+    { class: 'Rows_Form' },
     fields,
     h(Button, { type: 'submit', 'aria-label': aria }, label),
     said(),
@@ -407,13 +407,13 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
     ? acting(
       at,
       'operatorAdmit',
-      { class: 'Page_Form' },
+      {},
       labeled(
         'operator-space',
         "Let this space's Operator work here",
         h(
-          Field,
-          { choose: true, id: 'operator-space', name: 'operator' },
+          Select,
+          { id: 'operator-space', name: 'operator' },
           offered.map((s, i) => option(s.eid, named(s), i == 0)),
         ),
         'Whoever may ask that Operator can have it work here.',
@@ -422,8 +422,8 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
         'operator-role',
         'It can',
         h(
-          Field,
-          { choose: true, id: 'operator-role', name: 'role' },
+          Select,
+          { id: 'operator-role', name: 'role' },
           option('editor', 'Change things', true),
           option('viewer', 'Only look', false),
         ),

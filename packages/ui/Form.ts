@@ -20,36 +20,56 @@ import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { drawNativeInput, Field } from './Field.ts'
 
+let tags = {
+  Field: 'div',
+  Label: 'label',
+  Optional: 'span',
+  Hint: 'p',
+  Value: 'p',
+  Line: 'div',
+  Actions: 'div',
+  Trap: 'div',
+}
+
 /** A form. */
 export let Form:
   & Part
-  & Record<
-    | 'Field'
-    | 'Label'
-    | 'Optional'
-    | 'Hint'
-    | 'Value'
-    | 'Line'
-    | 'Actions'
-    | 'Trap',
-    Part
-  >
+  & Record<keyof typeof tags, Part>
   & { Hidden: FunctionComponent<Props & { name: string }> } = Object.assign(
-    block('form', 'Form', {
-      Field: 'div',
-      Label: 'label',
-      Optional: 'span',
-      Hint: 'p',
-      Value: 'p',
-      Line: 'div',
-      Actions: 'div',
-      Trap: 'div',
-    }),
+    block('form', 'Form', tags),
     {
       Hidden: ({ type: _, ...p }: Props & { name: string }) =>
         drawNativeInput(h, { type: 'hidden', ...p }),
     },
   )
+
+type FormDraw<Node, Child> = (
+  props: Record<string, unknown> | null,
+  ...children: Child[]
+) => Node
+
+/** The same form parts for a host that builds DOM nodes directly. */
+export let drawFormParts = <Node, Child>(
+  draw: (
+    tag: string,
+    props: Record<string, unknown>,
+    ...children: Child[]
+  ) => Node,
+): FormDraw<Node, Child> & Record<keyof typeof tags, FormDraw<Node, Child>> => {
+  let part =
+    (tag: string, name: string): FormDraw<Node, Child> =>
+    (attrs, ...children) => {
+      let { as = tag, class: extra, ...props } = attrs ?? {}
+      return draw(String(as), {
+        ...props,
+        class: extra ? `${name} ${extra}` : name,
+      }, ...children)
+    }
+  let members = Object.fromEntries(
+    Object.entries(tags).map(([key, tag]) => [key, part(tag, `Form_${key}`)]),
+  ) as Record<keyof typeof tags, FormDraw<Node, Child>>
+  return Object.assign(part('form', 'Form'), members)
+}
 
 /** What it is, in a line. */
 export let description =

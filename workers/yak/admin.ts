@@ -1289,9 +1289,9 @@ export let listing = (
       'div',
       { className: 'Directory_Bar' },
       h(
-        'form',
+        Form,
         {
-          className: 'Directory_Find Page_Form',
+          className: 'Directory_Find',
           method: 'get',
           action: `${PATH}/${key}`,
           role: 'search',

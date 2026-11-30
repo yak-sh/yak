@@ -122,9 +122,6 @@
     color: var(--muted);
     text-align: left;
   }
-  .Card .Page_Form {
-    margin: 0;
-  }
   .Note {
     font-size: var(--fine);
     margin: .75rem 0 0;
@@ -1114,9 +1111,6 @@
   }
   .Dash_UpdateActs .Button {
     font-size: var(--small);
-  }
-  .Dash_UpdateActs .Page_Form {
-    margin: 0;
   }
   /* The conversation, at a reading width in the middle of the page. */
   .Talk_Column,

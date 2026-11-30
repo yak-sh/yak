@@ -1,7 +1,16 @@
 /** Controlled fields and repeat groups, composed from the UI kit's controls.
  * The caller supplies visible fields, values and validation feedback. @module */
 import { createElement as h, type JSX, type ReactNode } from 'react'
-import { Button, Card, Check, Field, Form, Notice, Stack } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Check,
+  Field,
+  Form,
+  Notice,
+  Select,
+  Stack,
+} from '@yaks/ui/parts'
 import { named, type Path, valueAt, type Values } from './field-values.ts'
 
 /** One visible input, or a repeat group containing visible inputs per entry. */
@@ -135,11 +144,10 @@ export let Fields = (
             { key: name },
             label(a),
             h(
-              Field,
+              Select,
               {
                 id,
                 name,
-                choose: true,
                 required: q.required,
                 disabled,
                 value: text,

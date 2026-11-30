@@ -64,7 +64,7 @@ import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import { steered, type Tool, type ToolContext, topOf } from '@yaks/session'
 import { integrationNamed } from '@yaks/session/conversation'
-import { Button, Logo } from '@yaks/ui/parts'
+import { Button, Form, Logo } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 import { apex } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
@@ -1104,8 +1104,8 @@ export let approvalDoor = async (req: Request, env: Env) => {
     },
     standing.state == 'waiting'
       ? h(
-        'form',
-        { className: 'Page_Form', method: 'post', action: APPROVE },
+        Form,
+        { method: 'post', action: APPROVE },
         held('t', t),
         h(
           Button,

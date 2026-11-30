@@ -1,5 +1,14 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Card, Field, Form, Group, Icon, Modal } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Field,
+  Form,
+  Group,
+  Icon,
+  Modal,
+  Select,
+} from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
 import X from 'lucide/dist/esm/icons/x.mjs'
 import {
@@ -14,8 +23,7 @@ import { heading } from './page-parts.ts'
 
 export type Usage = { used: number; left: number; entries: TimeEntry[] }
 
-let hidden = (name: string, value: string) =>
-  h('input', { type: 'hidden', name, value })
+let hidden = (name: string, value: string) => h(Form.Hidden, { name, value })
 
 let form = (
   fields: Record<string, string>,
@@ -235,10 +243,9 @@ export let contractAdmin = (
         !usage?.billing
           ? h(Form.Field, null, [
             h(Form.Label, { for: 'contract-billing' }, 'Billing'),
-            h(Field, {
+            h(Select, {
               id: 'contract-billing',
               name: 'billing',
-              choose: true,
               value: retry?.bill ? 'platform' : 'terms',
             }, [
               h('option', { value: 'terms' }, 'Save terms only'),

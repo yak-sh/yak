@@ -2,7 +2,7 @@ import { type Client, client } from '@yaks/client'
 import { type Bundle, derivedEid, mint } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { surface } from '@yaks/react/draw'
-import { Button, Choices, Field, Rows } from '@yaks/ui/parts'
+import { Button, Choices, Field, Form, Rows } from '@yaks/ui/parts'
 import { loadVocab } from '@yaks/vocab'
 import {
   createElement as h,
@@ -140,39 +140,44 @@ let choose = (
   h(
     Choices,
     { className: 'FaceTagger_People' },
-    h('label', { htmlFor: id }, 'Who is this?'),
-    h(Field, {
-      id,
-      value: text,
-      placeholder: 'Find a person',
-      'aria-controls': id + '-people',
-      autoComplete: 'off',
-      autoFocus: true,
-      role: 'combobox',
-      'aria-expanded': people.length > 0,
-      'aria-activedescendant': people[active]
-        ? id + '-option-' + active
-        : undefined,
-      disabled: busy,
-      onInput: (event: FormEvent<HTMLInputElement>) =>
-        change(event.currentTarget.value),
-      onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key == 'Escape') close()
-        if (event.key == 'Enter' && people[active]) {
-          event.preventDefault()
-          void pick(people[active].entity.eid)
-        }
-        if (
-          (event.key == 'ArrowDown' || event.key == 'ArrowUp') && people.length
-        ) {
-          event.preventDefault()
-          cursor(
-            (active + people.length + (event.key == 'ArrowDown' ? 1 : -1)) %
-              people.length,
-          )
-        }
-      },
-    }),
+    h(
+      Form.Field,
+      null,
+      h(Form.Label, { htmlFor: id }, 'Who is this?'),
+      h(Field, {
+        id,
+        value: text,
+        placeholder: 'Find a person',
+        'aria-controls': id + '-people',
+        autoComplete: 'off',
+        autoFocus: true,
+        role: 'combobox',
+        'aria-expanded': people.length > 0,
+        'aria-activedescendant': people[active]
+          ? id + '-option-' + active
+          : undefined,
+        disabled: busy,
+        onInput: (event: FormEvent<HTMLInputElement>) =>
+          change(event.currentTarget.value),
+        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+          if (event.key == 'Escape') close()
+          if (event.key == 'Enter' && people[active]) {
+            event.preventDefault()
+            void pick(people[active].entity.eid)
+          }
+          if (
+            (event.key == 'ArrowDown' || event.key == 'ArrowUp') &&
+            people.length
+          ) {
+            event.preventDefault()
+            cursor(
+              (active + people.length + (event.key == 'ArrowDown' ? 1 : -1)) %
+                people.length,
+            )
+          }
+        },
+      }),
+    ),
     h(
       'div',
       { id: id + '-people', role: 'listbox', 'aria-label': 'Matching people' },

@@ -74,7 +74,7 @@ let toggle = (at: Aside) => {
   let hide = `Hide the ${at.label}`
   let said = at.shut ? show : hide
   return h(
-    'form',
+    Form,
     {
       className: 'Frame_AsideFold',
       method: 'post',

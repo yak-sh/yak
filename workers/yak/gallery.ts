@@ -741,7 +741,7 @@ let confirm = (at: {
           : 'The app stays published. Its owner can submit it again.',
       ),
       h(
-        'form',
+        Form,
         { method: 'post', action: REVIEW },
         h(Form.Hidden, { name: 't', value: at.token }),
         h(

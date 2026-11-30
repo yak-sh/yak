@@ -253,10 +253,11 @@ test("each step of a marked conversation is served beside its release's picture"
     // On a phone a step reads down: its words, its exchange, then the app,
     // and the box to ask for a change of the visitor's own, which names the
     // demo and the step.
+    let order = ['Walk_Copy', 'Walk_Talk', 'Walk_Shot', 'Walk_Ask']
     assertEquals(
-      [...li.querySelectorAll('.Walk_Copy, .Walk_Talk, .Walk_Shot, .Walk_Ask')]
-        .map((e) => e.className),
-      ['Walk_Copy', 'Walk_Talk', 'Walk_Shot', 'Walk_Ask'],
+      [...li.querySelectorAll(order.map((name) => '.' + name).join(', '))]
+        .map((part) => order.find((name) => part.classList.contains(name))),
+      order,
     )
     let ask = li.querySelector('form.Walk_Ask')!
     assertEquals(ask.getAttribute('action'), '/start')

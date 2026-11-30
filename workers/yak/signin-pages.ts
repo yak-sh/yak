@@ -140,8 +140,8 @@ export let askEmail = (at: {
     },
     copy?.picture,
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/login' },
+      Form,
+      { method: 'post', action: '/login' },
       carried(at.q ?? null, at.back),
       h(
         'p',
@@ -165,41 +165,52 @@ export let askEmail = (at: {
           ? ''
           : ` Signing up is free, with $${STARTER} of building credit.`,
       ),
-      at.texts
-        ? [
-          h(Field, {
+      h(
+        Form.Field,
+        null,
+        h(
+          Form.Label,
+          { htmlFor: 'sign-in-address' },
+          at.texts ? 'Email or mobile number' : 'Email',
+        ),
+        at.texts
+          ? [
+            h(Field, {
+              id: 'sign-in-address',
+              name: 'address',
+              type: 'text',
+              required: true,
+              autofocus: true,
+              autocomplete: 'email',
+              autocapitalize: 'off',
+              spellcheck: 'false',
+              placeholder: 'you@example.com or 269-555-0142',
+              'aria-label': 'Your email or mobile number',
+              'aria-describedby': 'by-text',
+            }),
+            h(
+              Form.Hint,
+              { id: 'by-text' },
+              `${CODE_NOTE} Terms: `,
+              h('a', { href: url(env, '/terms') }, 'yaks.app/terms'),
+              ' Privacy: ',
+              h('a', { href: url(env, '/privacy') }, 'yaks.app/privacy'),
+            ),
+            run(
+              "{let n=document.currentScript.previousElementSibling,f=n.previousElementSibling,s=()=>n.hidden=f.value.includes('@');f.addEventListener('input',s);s()}",
+            ),
+          ]
+          : h(Field, {
+            id: 'sign-in-address',
             name: 'address',
-            type: 'text',
+            type: 'email',
             required: true,
             autofocus: true,
             autocomplete: 'email',
-            autocapitalize: 'off',
-            spellcheck: 'false',
-            placeholder: 'you@example.com or 269-555-0142',
-            'aria-label': 'Your email or mobile number',
-            'aria-describedby': 'by-text',
+            placeholder: 'you@example.com',
+            'aria-label': 'Your email',
           }),
-          h(
-            'p',
-            { className: 'Note', id: 'by-text' },
-            `${CODE_NOTE} Terms: `,
-            h('a', { href: url(env, '/terms') }, 'yaks.app/terms'),
-            ' Privacy: ',
-            h('a', { href: url(env, '/privacy') }, 'yaks.app/privacy'),
-          ),
-          run(
-            "{let n=document.currentScript.previousElementSibling,f=n.previousElementSibling,s=()=>n.hidden=f.value.includes('@');f.addEventListener('input',s);s()}",
-          ),
-        ]
-        : h(Field, {
-          name: 'address',
-          type: 'email',
-          required: true,
-          autofocus: true,
-          autocomplete: 'email',
-          placeholder: 'you@example.com',
-          'aria-label': 'Your email',
-        }),
+      ),
       send('Send me a code'),
     ),
     at.providers?.length
@@ -207,9 +218,8 @@ export let askEmail = (at: {
         h('p', { className: 'Note' }, 'Or'),
         at.providers.map((p) =>
           h(
-            'form',
+            Form,
             {
-              className: 'Page_Form',
               method: 'post',
               action: beginPath(p.name),
             },
@@ -295,8 +305,8 @@ export let askCode = (at: {
       later: at.letter?.then(failed),
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/login/code' },
+      Form,
+      { method: 'post', action: '/login/code' },
       carried(q, back),
       h(
         'p',
@@ -308,23 +318,28 @@ export let askCode = (at: {
           : 'Enter it to land on your own space.',
       ),
       held('address', address),
-      h(Field, {
-        className: 'Code',
-        placeholder: '6 digits from your code',
-        name: 'code',
-        inputmode: 'numeric',
-        pattern: '[0-9]{6}',
-        maxlength: 6,
-        required: true,
-        autofocus: true,
-        autocomplete: 'one-time-code',
-        'aria-label': 'Your six-digit code',
-      }),
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { htmlFor: 'sign-in-code' }, 'Your six-digit code'),
+        h(Field, {
+          id: 'sign-in-code',
+          className: 'Code',
+          placeholder: '6 digits from your code',
+          name: 'code',
+          inputmode: 'numeric',
+          pattern: '[0-9]{6}',
+          maxlength: 6,
+          required: true,
+          autofocus: true,
+          autocomplete: 'one-time-code',
+        }),
+      ),
       send('Sign in'),
     ),
     h(
-      'form',
-      { className: 'Again Page_Form', method: 'post', action: '/login' },
+      Form,
+      { className: 'Again', method: 'post', action: '/login' },
       carried(q, back),
       held('address', address),
       h(Button, { type: 'submit' }, 'Send a new code'),
@@ -399,14 +414,15 @@ export let askDelete = (at: {
       : null,
     at.stop ? null : [
       h(
-        'form',
+        Form,
         {
-          className: 'Page_Form',
           method: 'post',
           action: `/space/${at.slug}/delete`,
         },
         held('t', at.token),
-        at.token ? null : [
+        at.token ? null : h(
+          Form.Field,
+          null,
           h(
             Form.Label,
             { for: 'confirm' },
@@ -422,7 +438,7 @@ export let askDelete = (at: {
             spellcheck: 'false',
             autofocus: true,
           }),
-        ],
+        ),
         send(
           at.forever ? `Delete ${host} forever` : `Put ${host} in the trash`,
         ),
@@ -485,10 +501,12 @@ export let askConfirm = (at: {
       : null,
     at.stop ? null : [
       h(
-        'form',
-        { className: 'Page_Form', method: 'post', action: at.action },
+        Form,
+        { method: 'post', action: at.action },
         held('t', at.token),
-        at.token ? null : [
+        at.token ? null : h(
+          Form.Field,
+          null,
           h(
             Form.Label,
             { for: 'confirm' },
@@ -504,7 +522,7 @@ export let askConfirm = (at: {
             spellcheck: 'false',
             autofocus: true,
           }),
-        ],
+        ),
         send(at.press),
       ),
       h(
@@ -543,8 +561,8 @@ export let deleted = (said: string, forever = true, env: Host = {}) =>
 // press switches it, or they stay who they are and accept nothing.
 let pressed = (o: Offer, env: Host) =>
   h(
-    'form',
-    { className: 'Page_Form', method: 'post', action: INVITE },
+    Form,
+    { method: 'post', action: INVITE },
     held('t', o.t ?? ''),
     h(
       'p',
@@ -597,8 +615,8 @@ export let invited = (o: Offer, env: Host = {}) => {
       )
       : null,
     o.signs ? pressed(o, env) : h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/login' },
+      Form,
+      { method: 'post', action: '/login' },
       held('address', o.email),
       held('return', o.back),
       h(
@@ -648,8 +666,8 @@ export let askConnect = (at: {
           : status('Yours is connected', 'positive'),
         actions: at.on && !at.keyed
           ? h(
-            'form',
-            { className: 'Page_Form', method: 'post' },
+            Form,
+            { method: 'post' },
             signingIn(
               at.face,
               at.status == 'needed' ? 'Connect' : 'Connect again',
@@ -662,8 +680,8 @@ export let askConnect = (at: {
       said(at.say, at.no),
       !at.on ? h(Card.Sub, null, "Keys can't be saved here yet.") : at.keyed
         ? h(
-          'form',
-          { className: 'Page_Form', method: 'post' },
+          Form,
+          { method: 'post' },
           keyBox('key', 'Paste your key', send('Save key'), '', at.face.fields),
         )
         : null,
@@ -703,8 +721,8 @@ export let askLink = (
       },
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/login/link' },
+      Form,
+      { method: 'post', action: '/login/link' },
       held('t', t),
       send('Sign in'),
     ),
@@ -729,8 +747,8 @@ export let askHandoff = (
       },
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/login/handoff' },
+      Form,
+      { method: 'post', action: '/login/handoff' },
       held('return', back),
       held('consent', consent),
       send(`Continue to ${host}`),
@@ -754,8 +772,8 @@ export let askAllow = (
       lead: `${who} would like to use your apps on yaks.app as ${email}.`,
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/oauth/allow' },
+      Form,
+      { method: 'post', action: '/oauth/allow' },
       carried(q),
       held('consent', consent),
       send('Allow'),

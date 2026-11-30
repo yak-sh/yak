@@ -1,4 +1,7 @@
 import type { Site } from '@yaks/browser/site'
+import { markup } from '@yaks/html'
+import { Button, Field, Form } from '@yaks/ui/parts'
+import { createElement as h } from 'react'
 
 export let PILOT_ROOT: string = '/_yaks/browser-pilot'
 export let PILOT_ID: string = 'checks-browser-pilot'
@@ -66,18 +69,56 @@ let html = (title: string, body: string, status = 200) =>
 let login = () =>
   html(
     'Pilot sign-in',
-    '<form id="sign-in" method="post" autocomplete="off">' +
-      '<p><label>Username <input id="username" name="username" required></label></p>' +
-      '<p><label>Password <input id="password" name="password" type="password" required></label></p>' +
-      '<button id="continue" type="submit">Continue</button></form>',
+    markup(h(
+      Form,
+      { id: 'sign-in', method: 'post', autoComplete: 'off' },
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { htmlFor: 'username' }, 'Username'),
+        h(Field, {
+          id: 'username',
+          name: 'username',
+          required: true,
+          placeholder: '',
+        }),
+      ),
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { htmlFor: 'password' }, 'Password'),
+        h(Field, {
+          id: 'password',
+          name: 'password',
+          type: 'password',
+          required: true,
+          placeholder: '',
+        }),
+      ),
+      h(Button, { id: 'continue', type: 'submit' }, 'Continue'),
+    )),
   )
 
 let challenge = () =>
   html(
     'Two-step verification',
-    '<form method="post" autocomplete="off">' +
-      '<p><label>One-time code <input name="code" autocomplete="one-time-code" required></label></p>' +
-      '<button type="submit">Verify code</button></form>',
+    markup(h(
+      Form,
+      { method: 'post', autoComplete: 'off' },
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { htmlFor: 'code' }, 'One-time code'),
+        h(Field, {
+          id: 'code',
+          name: 'code',
+          autoComplete: 'one-time-code',
+          required: true,
+          placeholder: '',
+        }),
+      ),
+      h(Button, { type: 'submit' }, 'Verify code'),
+    )),
   )
 
 let cookie = (name: string, value: string, age: number) =>

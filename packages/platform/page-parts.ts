@@ -62,7 +62,7 @@ export let labeled = (
   h(
     Form.Field,
     null,
-    h(Form.Label, { for: id }, label),
+    h(Form.Label, { htmlFor: id }, label),
     control,
     hint ? h(Form.Hint, null, hint) : null,
   )
@@ -132,15 +132,13 @@ export let option = (value: string, label: string, chosen: boolean) =>
   h('option', { value, selected: chosen }, label)
 
 /** The fields a card holds, one under the other. */
-export let fieldsOf = (...kids: Kids[]) =>
-  h(Form, { className: 'Page_Form', as: 'div' }, kids)
+export let fieldsOf = (...kids: Kids[]) => h(Form, { as: 'div' }, kids)
 
 /** Settings that join the page's Save bar; creation keeps its own action. */
 export let saving = (action: string, card: Kids, label = 'Save') =>
   h(
     Form,
     {
-      className: 'Page_Form',
       method: 'post',
       action,
       ...label == 'Save' ? { 'data-save': action } : {},
@@ -247,9 +245,9 @@ export let fileDrop = (o: {
  * on a page that is not at the space's own address (the dashboard's). */
 export let dropZone = (slug?: string, to = '/deploy') =>
   h(
-    'form',
+    Form,
     {
-      className: 'Deploy Page_Form',
+      className: 'Deploy',
       method: 'post',
       action: to,
       enctype: 'multipart/form-data',

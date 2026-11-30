@@ -66,30 +66,32 @@ export let Churches = () => (
       <div className='Hello_Copy'>
         <p className='Hello_Kicker' {...text('churches.hello.kicker')} />
         <h1 className='Title Title-hero' id='hello'>
-          <label htmlFor='say' {...text('churches.hello.title')} />
+          <Form.Label htmlFor='say' {...text('churches.hello.title')} />
         </h1>
         <p className='Note' {...text('churches.hello.note')} />
-        <form className='Hello_Ask' method='post' action={START}>
+        <Form className='Hello_Ask' method='post' action={START}>
           <Form.Hidden name='org' value='church' />
-          <Field
-            className='Hello_Field Hello_Field-line'
-            id='say'
-            name='say'
-            required
-            maxLength={4000}
-            autocapitalize='none'
-            autocorrect='off'
-            spellcheck={false}
-            enterkeyhint='go'
-            {...attr('placeholder', 'churches.hello.hint')}
-          />
+          <Form.Field>
+            <Field
+              className='Hello_Field Hello_Field-line'
+              id='say'
+              name='say'
+              required
+              maxLength={4000}
+              autocapitalize='none'
+              autocorrect='off'
+              spellcheck={false}
+              enterkeyhint='go'
+              {...attr('placeholder', 'churches.hello.hint')}
+            />
+          </Form.Field>
           <Button
             mod='go'
             type='submit'
             data-cta='start'
             {...text('churches.hello.go')}
           />
-        </form>
+        </Form>
         <p className='Note Note-small' {...text('churches.hello.try')} />
       </div>
     </section>

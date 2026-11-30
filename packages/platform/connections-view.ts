@@ -35,7 +35,7 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
-import { Section, Stack, Toolbar } from '@yaks/ui/parts'
+import { Section, Select, Stack, Toolbar } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
 import { type Host, spaceHost } from './host.ts'
@@ -137,15 +137,15 @@ export let installChoice = (
   label: string,
 ): Kids =>
   h(
-    'form',
-    { className: 'Page_Form', method: 'post', action },
+    Form,
+    { method: 'post', action },
     held('install', state),
     labeled(
       'install-space',
       'Space',
       h(
-        Field,
-        { id: 'install-space', name: 'space', choose: true, required: true },
+        Select,
+        { id: 'install-space', name: 'space', required: true },
         spaces.length > 1 ? h('option', { value: '' }, 'Choose a space') : null,
         spaces.map((s) => h('option', { value: s.eid }, s.title || s.slug)),
       ),
@@ -157,8 +157,8 @@ export let installChoice = (
  * that began it, posted back to `action`, the return's own address. */
 export let approveConnect = (action: string): Kids =>
   h(
-    'form',
-    { className: 'Page_Form', method: 'post', action },
+    Form,
+    { method: 'post', action },
     h(
       Button,
       { mod: 'go', type: 'submit', name: 'answer', value: 'connect' },
@@ -280,13 +280,12 @@ let connection = (
   let id = (what: string) => `${what}-${c.eid}`
   let form = (kids: Kids, at: Record<string, unknown> = {}) =>
     h(
-      'form',
+      Form,
       {
         method: 'post',
         action,
         ...at,
         'data-key': at['data-save'],
-        className: ['Page_Form', at.class].filter(Boolean).join(' '),
       },
       held('connection', c.eid),
       kids,
@@ -416,8 +415,8 @@ let connection = (
           Form.Line,
           null,
           h(
-            Field,
-            { choose: true, id: id('attach'), name: 'app', required: true },
+            Select,
+            { id: id('attach'), name: 'app', required: true },
             h('option', { value: '' }, 'Choose an app'),
             c.available.map((a) => h('option', { value: a.app }, a.title)),
           ),
@@ -643,9 +642,9 @@ let borrowing = (
 ) => {
   let form = (kids: Kids, connection = b.eid, edit = false, part = '') =>
     h(
-      'form',
+      Form,
       {
-        className: ['Page_Form', part].filter(Boolean).join(' '),
+        className: part,
         method: 'post',
         action,
         ...edit
@@ -781,8 +780,8 @@ let credentialTrash = (
         : credentials.length
         ? credentials.map((one) =>
           h(
-            Card,
-            { as: 'form', method: 'post', action },
+            Form,
+            { as: Card, method: 'post', action },
             h(Card.Title, null, one.integration),
             h(
               Card.Sub,
@@ -826,7 +825,7 @@ let granting = (
   label: string,
 ) =>
   h(
-    'form',
+    Form,
     { method: 'post', action, className: 'Card_Form' },
     held('app', a.eid),
     held('at', at),
@@ -914,8 +913,8 @@ let mcpCredential = (
   if (s.keyed) {
     return on
       ? h(
-        'form',
-        { method: 'post', action, className: 'Page_Form' },
+        Form,
+        { method: 'post', action },
         held('server', s.id),
         labeled(
           `mcp-header-${s.id}`,
@@ -935,8 +934,8 @@ let mcpCredential = (
   return s.connection
     ? [
       h(
-        'form',
-        { method: 'post', action, className: 'Page_Form' },
+        Form,
+        { method: 'post', action },
         held('connection', s.connection),
         h(Form.Actions, null, press('signin', `Sign in to ${s.name}`, false)),
       ),
@@ -960,8 +959,8 @@ let mcpClient = (
       More.Body,
       null,
       h(
-        'form',
-        { method: 'post', action, className: 'Page_Form' },
+        Form,
+        { method: 'post', action },
         held('server', s.id),
         labeled(
           `mcp-client-${s.id}`,
@@ -997,8 +996,8 @@ let mcpClient = (
 let mcpServers = (m: McpPage, on: boolean, action: string) => {
   let form = (id: string, kids: Kids, at: Record<string, unknown> = {}) =>
     h(
-      'form',
-      { method: 'post', action, className: 'Page_Form', ...at },
+      Form,
+      { method: 'post', action, ...at },
       held('server', id),
       kids,
     )
@@ -1122,7 +1121,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
         null,
         h(
           Form,
-          { className: 'Page_Form', method: 'post', action },
+          { method: 'post', action },
           held('do', 'mcp-add'),
           labeled(
             'mcp-url',
@@ -1346,7 +1345,6 @@ export let connectionsView = (
         : h(
           Form,
           {
-            className: 'Page_Form',
             method: 'post',
             action,
             ...i.keyed && {
@@ -1366,7 +1364,7 @@ export let connectionsView = (
       i.face.mcp && i.available !== false
         ? h(
           Form,
-          { className: 'Page_Form', method: 'post', action },
+          { method: 'post', action },
           held('url', i.face.mcp),
           h(
             Form.Actions,
@@ -1384,7 +1382,6 @@ export let connectionsView = (
   let add = h(
     Form,
     {
-      className: 'Page_Form',
       method: 'post',
       action,
       'data-key': 'new-api-key',
@@ -1488,7 +1485,7 @@ export let connectionsView = (
       ),
       c.on && reconnects(one)
         ? h(
-          'form',
+          Form,
           { method: 'post', action, className: 'Card_Form' },
           held('connection', one.eid),
           reconnect(one),
@@ -1541,7 +1538,6 @@ export let connectionsView = (
   let finding = h(
     Form,
     {
-      className: 'Page_Form',
       method: 'get',
       action: managePath('connections', at.space),
       role: 'search',

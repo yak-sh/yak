@@ -38,9 +38,9 @@ let glyph = (name: IconName) => h(Icon, { of: icons[name] })
 let fold = (at: NonNullable<Sidebar['fold']>) => {
   let said = at.collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'
   return h(
-    'form',
+    Form,
     {
-      className: 'Sidebar_Fold Page_Form',
+      className: 'Sidebar_Fold',
       method: 'post',
       action: managePath('profile'),
       'data-side': '',

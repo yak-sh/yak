@@ -1,3 +1,4 @@
+import { Select } from '@yaks/ui/parts'
 /**
  * A space's Settings, Domains and Trash pages (`/manage/<space>/settings`,
  * `…/domains`, `…/trash`), drawn from rows (./space-pages.ts): the space's
@@ -140,7 +141,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
     h(
       Form,
       {
-        className: 'Desk_Logo Page_Form',
+        className: 'Desk_Logo',
         method: 'post',
         action: logoUpload(s.slug),
         enctype: 'multipart/form-data',
@@ -162,7 +163,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
     s.logo
       ? h(
         Form,
-        { className: 'Page_Form', as: 'div' },
+        { as: 'div' },
         h(Button, { type: 'button', 'data-unlogo': '' }, 'Remove logo'),
         noteOf(note),
       )
@@ -188,7 +189,7 @@ let bylineCheck = (s: SpaceSettings) =>
   h(
     Check,
     null,
-    h('input', { type: 'hidden', name: 'byline', value: '' }),
+    h(Form.Hidden, { name: 'byline', value: '' }),
     h(Check.Input, {
       type: 'checkbox',
       name: 'byline',
@@ -207,7 +208,7 @@ let badgeCheck = (s: SpaceSettings) =>
   h(
     Check,
     null,
-    h('input', { type: 'hidden', name: 'badge', value: '' }),
+    h(Form.Hidden, { name: 'badge', value: '' }),
     h(Check.Input, {
       type: 'checkbox',
       name: 'badge',
@@ -242,7 +243,7 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
       h(
         Check,
         null,
-        h('input', { type: 'hidden', name: 'faceRecognition', value: '' }),
+        h(Form.Hidden, { name: 'faceRecognition', value: '' }),
         h(Check.Input, {
           type: 'checkbox',
           name: 'faceRecognition',
@@ -295,9 +296,8 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
             'your-home',
             'Front page',
             h(
-              Field,
+              Select,
               {
-                choose: true,
                 id: 'your-home',
                 name: 'home',
                 'data-saved-home': s.home,

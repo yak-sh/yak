@@ -10,7 +10,7 @@ import { SAYS } from '@yaks/feedback/hosted'
 // answers exactly what a thread that does not exist answers, so an id says
 // nothing about anybody's thread, a thread said signed out included.
 import { createElement as h } from 'react'
-import { Button, Card, Field, Time } from '@yaks/ui/parts'
+import { Button, Card, Field, Form, Time } from '@yaks/ui/parts'
 import { bound, type Env } from './env.ts'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
@@ -110,8 +110,8 @@ export let view = (t: Thread, me: string, say?: string, no?: boolean) =>
       : null,
     notice(say, no),
     h(
-      'form',
-      { className: 'Support_Form Page_Form', method: 'post' },
+      Form,
+      { className: 'Support_Form', method: 'post' },
       h(Field, {
         className: 'Support_Input',
         lines: true,

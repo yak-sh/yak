@@ -9,6 +9,7 @@
  * @module
  */
 import { facts, kinds, label } from '@yaks/data-editor'
+import { drawField, drawFormParts } from '@yaks/ui/parts'
 import {
   controls,
   drawForm,
@@ -44,6 +45,7 @@ let priced = (f) =>
 export let open = ({ root, shop, view, files, home, uuid }) => {
   let doc = root.ownerDocument
   let h = el(doc)
+  let Form = drawFormParts(h)
   let who = shop.me()
   let defs = shop.words()
   let desk = who.then((m) => m.person ? shop.drafts({ by: m.person }) : null)
@@ -329,35 +331,30 @@ export let open = ({ root, shop, view, files, home, uuid }) => {
         ))
         : null,
       open
-        ? h(
-          'form',
-          { class: 'Form Page_Form', onsubmit: ask },
-          h(
-            'div',
-            { class: 'Form_Field' },
-            h('label', { class: 'Form_Label', for: 'amount' }, 'Amount'),
-            h('input', {
-              class: 'Field_Input',
+        ? Form(
+          { onsubmit: ask },
+          Form.Field(
+            null,
+            Form.Label({ for: 'amount' }, 'Amount'),
+            drawField(h, {
               id: 'amount',
               name: 'amount',
               inputmode: 'decimal',
               placeholder: money(rest, cur),
+              'aria-describedby': 'refund-amount-hint',
             }),
-            h(
-              'p',
-              { class: 'Form_Hint' },
+            Form.Hint(
+              { id: 'refund-amount-hint' },
               `Leave it empty to refund all ${money(rest, cur)} left.`,
             ),
           ),
-          h(
-            'div',
-            { class: 'Form_Field' },
-            h('label', { class: 'Form_Label', for: 'reason' }, 'Reason'),
-            h('input', { class: 'Field_Input', id: 'reason', name: 'reason' }),
+          Form.Field(
+            null,
+            Form.Label({ for: 'reason' }, 'Reason'),
+            drawField(h, { id: 'reason', name: 'reason', placeholder: '' }),
           ),
-          h(
-            'div',
-            { class: 'Form_Actions' },
+          Form.Actions(
+            null,
             h('button', { class: 'Button', type: 'submit' }, 'Refund'),
           ),
           note,

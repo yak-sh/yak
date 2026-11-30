@@ -1,3 +1,4 @@
+import { Select } from '@yaks/ui/parts'
 /**
  * A space's Operator settings page (`/manage/<space>/operator`), drawn from
  * rows (./operator-settings.ts): what the Operator is called and how it
@@ -106,7 +107,6 @@ let setting = (at: string, id: string, card: Kids, status: Kids = null) =>
   h(
     Form,
     {
-      className: 'Page_Form',
       id,
       method: 'post',
       action: `${at}?${id}=1`,
@@ -497,8 +497,8 @@ export let chatCard = (
               ? `The channel ${operator} hears in full through your own ${platform.title} bot`
               : `The ${platform.title} channel ${operator} hears in full`,
             h(
-              Field,
-              { choose: true, id, name: 'room' },
+              Select,
+              { id, name: 'room' },
               h('option', { value: '' }, 'None, only what is said to it'),
               s.rooms.map((r) =>
                 h(

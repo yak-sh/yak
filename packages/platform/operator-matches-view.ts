@@ -108,8 +108,8 @@ let pairCard = (space: MatchesView['space'], t: Tapping) => {
       c.question ?? 'Which would you choose?',
     ),
     h(
-      'form',
-      { className: 'Update_Form Page_Form', 'data-pick': '' },
+      Form,
+      { className: 'Update_Form', 'data-pick': '' },
       h(Form.Hidden, { name: 'round', value: t.round }),
       h(Form.Hidden, { name: 'pair', value: String(c.n) }),
       h(Field, {

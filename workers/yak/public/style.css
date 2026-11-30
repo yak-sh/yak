@@ -656,11 +656,19 @@
     --title-size: clamp(2rem, 4vw + 1rem, 2.75rem);
   }
 
+  .Hello .Title-hero > .Form_Label {
+    font: inherit;
+    color: inherit;
+  }
+
   /* The box an idea is typed in, with its button under it at the right. */
   .Hello_Ask {
-    display: grid;
     gap: 0.75rem;
     max-width: 36rem;
+  }
+
+  .Hello_Ask > .Form_Field {
+    max-width: none;
   }
 
   .Hello_Field {
@@ -1304,16 +1312,12 @@
   .Walk_Ask {
     position: sticky;
     bottom: 0;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: calc(var(--gap) / 2);
     padding: calc(var(--gap) / 2) 0;
     background: var(--bg);
   }
 
-  .Walk_Label {
-    grid-column: 1 / -1;
-    font-weight: 700;
+  .Walk_Ask > .Form_Field {
+    max-width: none;
   }
 
   @media (min-width: 60rem) {

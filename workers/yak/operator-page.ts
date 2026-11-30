@@ -228,7 +228,7 @@ let WORDS = 1024 * 1024
 export let keepCard = (back: string) =>
   h(
     Form,
-    { className: 'Talk_Keep Page_Form', method: 'post', action: '/login' },
+    { className: 'Talk_Keep', method: 'post', action: '/login' },
     h(
       Card,
       null,
@@ -439,9 +439,8 @@ export let notePage = (
       ),
       passage ? h('blockquote', null, passage.slice(0, 600)) : null,
       h(
-        'form',
+        Form,
         {
-          className: 'Page_Form',
           method: 'post',
           action: managePath('operator', space.slug),
           enctype: 'multipart/form-data',

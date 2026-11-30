@@ -1,5 +1,14 @@
 import { createElement as h } from 'react'
-import { Button, Card, Field, Form, More, Notice, Rows } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Field,
+  Form,
+  More,
+  Notice,
+  Rows,
+  Select,
+} from '@yaks/ui/parts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
 import { managePath } from './routes.ts'
@@ -236,9 +245,8 @@ export let ownedDomain = (
         },
         hidden('point_domain', domain.name),
         h(
-          Field,
+          Select,
           {
-            choose: true,
             name: 'destination',
             'aria-label': `App for ${domain.name}`,
           },

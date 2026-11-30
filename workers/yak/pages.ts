@@ -27,7 +27,7 @@ export {
   state,
   status,
 }
-import { Head } from '@yaks/ui/parts'
+import { Form, Head } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
 // a person sees when there is nothing at an address, when an app broke, and
@@ -492,8 +492,8 @@ export let spaceBinned = (at: {
       status: 404,
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/' },
+      Form,
+      { method: 'post', action: '/' },
       held('restore-space', at.slug),
       h(Button, { mod: 'go', type: 'submit' }, `Restore ${host}`),
     ),
@@ -1078,8 +1078,8 @@ export let pairing = (
       )
       : null,
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: '/tv/pair' },
+      Form,
+      { method: 'post', action: '/tv/pair' },
       labeled(
         'tv-code',
         'Code',
@@ -1126,9 +1126,9 @@ export let pairing = (
                 Rows.Actions,
                 null,
                 h(
-                  'form',
+                  Form,
                   {
-                    className: 'Page_Form Rows_Form',
+                    className: 'Rows_Form',
                     method: 'post',
                     action: '/tv/unpair',
                   },
@@ -1194,8 +1194,8 @@ export let joinable = (
       status: 403,
     },
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: at.action },
+      Form,
+      { method: 'post', action: at.action },
       send('Join'),
     ),
     home(env),

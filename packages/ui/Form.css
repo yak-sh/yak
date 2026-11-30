@@ -11,12 +11,22 @@
   gap: calc(var(--half-gap) / 2);
   min-width: 0;
   max-width: var(--measure);
+  text-align: start;
+}
+.Form_Field:where(fieldset) {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .Form_Label {
   margin: 0;
   color: var(--text);
   font-size: var(--small);
   font-weight: 700;
+}
+.Form_Label:where(legend) {
+  padding: 0;
+  margin-block-end: calc(var(--half-gap) / 2);
 }
 .Form_Optional {
   color: var(--muted);

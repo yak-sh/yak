@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement, ReactNode } from 'react'
-import { Button, Card, Copy as Copyable, Field, Icon } from '@yaks/ui'
+import { Button, Card, Copy as Copyable, Field, Form, Icon } from '@yaks/ui'
 import type { Tier } from '../plans.ts'
 import { GET_PLAN } from '../routes.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
@@ -58,32 +58,36 @@ let Ask = (
 ) => {
   let main = id == 'say'
   return (
-    <form
+    <Form
       className={main ? 'Home_Ask Home_Ask-hero' : 'Home_Ask'}
       method='post'
       action={action}
     >
-      <Field
-        className='Home_Field'
-        lines={main}
-        id={id}
-        name='say'
-        required
-        maxLength={4000}
-        {...copy.attr(
-          'placeholder',
-          main ? 'home.hello.hint' : 'home.story.prompt',
-        )}
-        {...!main && copy.attr('aria-label', 'home.story.ask')}
-      />
-      <Button
-        className='Home_Build'
-        mod='go'
-        type='submit'
-        data-cta={cta}
-        {...copy.text('home.hello.go')}
-      />
-    </form>
+      <Form.Field>
+        <Form.Line>
+          <Field
+            className='Home_Field'
+            lines={main}
+            id={id}
+            name='say'
+            required
+            maxLength={4000}
+            {...copy.attr(
+              'placeholder',
+              main ? 'home.hello.hint' : 'home.story.prompt',
+            )}
+            {...!main && copy.attr('aria-label', 'home.story.ask')}
+          />
+          <Button
+            className='Home_Build'
+            mod='go'
+            type='submit'
+            data-cta={cta}
+            {...copy.text('home.hello.go')}
+          />
+        </Form.Line>
+      </Form.Field>
+    </Form>
   )
 }
 
@@ -127,7 +131,7 @@ let Hero = (
     <div className='Hello_Copy Home_Words'>
       <p className='Hello_Kicker' {...copy.text('home.hello.kicker')} />
       <h1 className='Title Title-hero' id='hello'>
-        <label htmlFor='say' {...copy.text('home.hello.title')} />
+        <Form.Label htmlFor='say' {...copy.text('home.hello.title')} />
       </h1>
       <p
         className='Note Note-lead Home_Lead'

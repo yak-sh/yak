@@ -2,7 +2,7 @@
 name: ui-building
 description: >
   Use for anything a person sees or presses in browser or terminal: UI/UX
-  components, entity renderers, pages, lists, panels, styling and confusing/slow
+  components, entity renderers, pages, lists, forms, styling and confusing/slow
   screens. Covers ui, ux, tui, inspect, browse and visualize packages. Manual
   proof is end-to-end-checks; app platform pages also use yaks-app.
 ---
@@ -49,8 +49,9 @@ there when a value moves fast.
 
 Start by looking at what's built. `yak ui` in a terminal, or `/ui` in a browser,
 shows every part in every variant; packages/ui/kit.ts lists them by group
-(Prose, Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a box
-and its send button on one line is `Say`, a set of choices is `Choices`. When a
+(Prose, Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a
+dropdown is `Select`, a box and its send button on one line is `Say`, and a
+list of pickable rows is `Choices`. When a
 screen needs a part the kit lacks, the part goes into a kit, where every screen
 and both hosts get it, rather than into markup styled where it's used.
 
@@ -71,6 +72,40 @@ behind the host's interface, its meaning into the domain package, and browse
 moves onto it in the same change. packages/kernel/Comments.tsx is one that made
 the trip: its composer is a kit `Say` holding a `Field`, its words are
 @yaks/draft drafts, and it lives with the comments it draws.
+
+## Forms
+
+Build every form with `Form` from `@yaks/ui`. Put each field in
+`Form.Field`, give it a `Form.Label` associated with the control by
+`htmlFor` and `id`, and put any help in `Form.Hint` below the control.
+Connect the hint with `aria-describedby` so it is read when the field gets
+focus. The field group gives the label, control and help the same left edge
+and enough space to read at phone width.
+
+Use the kit controls wherever they exist: `Field` for text, `Select` for a
+dropdown, `Check` with `Check.Input` for checkboxes and radios,
+`Form.Hidden` for hidden values, and `Button` for submit. Use
+`Form.Field as="fieldset"` and `Form.Label as="legend"` for a named group
+of radios or checkboxes. Use `Form.Line` when controls belong on one line
+and `Form.Actions` for the submit buttons. The kit owns spacing and styling
+within the form. Use page classes to place the form in its surrounding layout.
+Add a missing treatment to the kit so every form gets it.
+
+```tsx
+<Form method="post">
+  <Form.Field>
+    <Form.Label htmlFor="mode">Payment mode</Form.Label>
+    <Select id="mode" name="mode" defaultValue="test" aria-describedby="mode-hint">
+      <option value="test">Test</option>
+      <option value="live">Live</option>
+    </Select>
+    <Form.Hint id="mode-hint">Test payments move no money.</Form.Hint>
+  </Form.Field>
+  <Form.Actions>
+    <Button type="submit" mod="go">Save</Button>
+  </Form.Actions>
+</Form>
+```
 
 ## A UI part
 

@@ -20,11 +20,17 @@ export { day, pretty, relative } from './relative.ts'
 export { half, halved } from './halved.ts'
 export { Tabs, TabSet } from './Tabs.ts'
 export { Tip } from './Tip.ts'
-export { drawField, drawNativeInput, Field, type FieldProps } from './Field.ts'
+export {
+  drawField,
+  drawNativeInput,
+  Field,
+  type FieldProps,
+  Select,
+} from './Field.ts'
 export { At } from './At.ts'
 export { Check } from './Check.ts'
 export { Drop } from './Drop.ts'
-export { Form } from './Form.ts'
+export { drawFormParts, Form } from './Form.ts'
 export { More } from './More.ts'
 export { Notice } from './Notice.ts'
 export { Choices } from './Choices.ts'

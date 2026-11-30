@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="592f4656e1">
+    <meta name="yak-drawing" content="ed795c6651">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -891,11 +891,16 @@
               <p class="Hello_Kicker"
                 data-copy="home.hello.kicker">Build, host and share web apps</p>
               <h1 class="Title Title-hero"
-                id="hello"><label for="say" data-copy="home.hello.title">Build your ideas by asking.</label></h1>
+                id="hello"><label for="say" data-copy="home.hello.title" class="Form_Label">Build your ideas by asking.</label></h1>
               <p class="Note Note-lead Home_Lead"
                 data-copy="home.story.lead">Describe what you need, and an AI assistant builds your app and puts it online. You can also build and change your apps from Claude or ChatGPT.</p>
-              <form class="Home_Ask Home_Ask-hero" action="/start"
-                method="post"><textarea id="say" name="say" required="" maxLength="4000" placeholder="Type what you need, like “Make me a menu for my farmer’s market bakery”" data-copy-placeholder="home.hello.hint" class="Surface_Well Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></form>
+              <form class="Form Home_Ask Home_Ask-hero" action="/start"
+                method="post">
+                <div class="Form_Field">
+                  <div
+                    class="Form_Line"><textarea id="say" name="say" required="" maxLength="4000" placeholder="Type what you need, like “Make me a menu for my farmer’s market bakery”" data-copy-placeholder="home.hello.hint" class="Surface_Well Field Home_Field"></textarea><button type="submit" data-cta="start" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></div>
+                </div>
+              </form>
               <p class="Note Note-small Home_Lead"
                 data-copy="home.hello.note">Free, no card: 5 apps and $20 of building credit for the AI. The Plus plan is <a href="#cost" data-copy="home.hello.price" data-copy-slot="price">$12 per month</a>.</p>
               <div
@@ -1579,8 +1584,12 @@
             </section>
             <div role="group" aria-label="Example apps" data-picks="" hidden=""
               class="Chips Home_Picks"><button type="button" data-pick="menu" aria-pressed="true" class="Chip Home_Pick">Bakery</button><button type="button" data-pick="directory" aria-pressed="false" class="Chip Home_Pick">Directory</button><button type="button" data-pick="bookclub" aria-pressed="false" class="Chip Home_Pick">Book club</button><button type="button" data-pick="guestbook" aria-pressed="false" class="Chip Home_Pick">Guestbook</button><button type="button" data-pick="trip" aria-pressed="false" class="Chip Home_Pick">Trip</button><button type="button" data-pick="recipes" aria-pressed="false" class="Chip Home_Pick">Recipes</button><button type="button" aria-label="Pause example rotation" data-pause="" hidden="" class="Surface_Press Button Button-quiet Home_Pause"><span aria-hidden="true">Ⅱ</span></button></div>
-            <form class="Home_Ask" action="/start"
-              method="post"><input id="example-say" required="" maxLength="4000" placeholder="Make me an app that…" data-copy-placeholder="home.story.prompt" aria-label="Your app you would like" data-copy-aria-label="home.story.ask" class="Surface_Well Field Home_Field" name="say"/><button type="submit" data-cta="walk" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></form>
+            <form class="Form Home_Ask" action="/start" method="post">
+              <div class="Form_Field">
+                <div
+                  class="Form_Line"><input id="example-say" required="" maxLength="4000" placeholder="Make me an app that…" data-copy-placeholder="home.story.prompt" aria-label="Your app you would like" data-copy-aria-label="home.story.ask" class="Surface_Well Field Home_Field" name="say"/><button type="submit" data-cta="walk" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></div>
+              </div>
+            </form>
           </aside>
           <div class="Home_Features" id="examples">
             <section class="Home_Feature" id="how"
@@ -2096,7 +2105,7 @@
     </main>
     <footer class="Foot Home_Foot">
       <div class="Home_FootLead"
-        id="join"><img class="Yak Yak-small" src="./mascot/idle-rest-128.webp" srcSet="./mascot/idle-rest-128-1x.webp 1x, ./mascot/idle-rest-128.webp 2x, ./mascot/idle-rest-128-3x.webp 3x" width="128" height="128" alt="" data-idle="glance:3370 ears:2070 tail:2380 stretch:2250 lick:2070 doze:3550"/><div class="Home_Join"><h2 class="Title" data-copy="home.join.title">What app would you like to build?</h2><form class="Home_Ask" action="/start" method="post"><input id="join-say" required="" maxLength="4000" placeholder="Make me an app that…" data-copy-placeholder="home.story.prompt" aria-label="Your app you would like" data-copy-aria-label="home.story.ask" class="Surface_Well Field Home_Field" name="say"/><button type="submit" data-cta="join" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></form><p class="Note Note-small" data-copy="home.join.note">Free to start.</p></div></div>
+        id="join"><img class="Yak Yak-small" src="./mascot/idle-rest-128.webp" srcSet="./mascot/idle-rest-128-1x.webp 1x, ./mascot/idle-rest-128.webp 2x, ./mascot/idle-rest-128-3x.webp 3x" width="128" height="128" alt="" data-idle="glance:3370 ears:2070 tail:2380 stretch:2250 lick:2070 doze:3550"/><div class="Home_Join"><h2 class="Title" data-copy="home.join.title">What app would you like to build?</h2><form class="Form Home_Ask" action="/start" method="post"><div class="Form_Field"><div class="Form_Line"><input id="join-say" required="" maxLength="4000" placeholder="Make me an app that…" data-copy-placeholder="home.story.prompt" aria-label="Your app you would like" data-copy-aria-label="home.story.ask" class="Surface_Well Field Home_Field" name="say"/><button type="submit" data-cta="join" data-copy="home.hello.go" class="Surface_Press Button Button-go Home_Build">Build it</button></div></div></form><p class="Note Note-small" data-copy="home.join.note">Free to start.</p></div></div>
       <nav class="Home_FootLinks" aria-label="More from yaks.app"
         data-copy-aria-label="home.story.footer.label">
         <div class="Home_FootColumn">

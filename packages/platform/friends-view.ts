@@ -11,7 +11,7 @@
 import { createElement as h } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
-import { Field } from '@yaks/ui/Field'
+import { Select } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from './account-rows.ts'
 import { PANEL } from './friends-dock-view.ts'
@@ -28,8 +28,8 @@ export let showing = (hidden: boolean, page: 'friends' | 'profile') =>
     `presence-${page}`,
     'Show when I’m online',
     h(
-      Field,
-      { choose: true, id: `presence-${page}`, name: 'presence' },
+      Select,
+      { id: `presence-${page}`, name: 'presence' },
       option('shown', 'Yes', !hidden),
       option('hidden', 'No', hidden),
     ),

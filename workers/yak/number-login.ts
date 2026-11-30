@@ -1,4 +1,5 @@
 import { createElement as h } from 'react'
+import { Button, Form } from '@yaks/ui/parts'
 import { shown } from '@yaks/phone'
 import { Unsent } from '@yaks/host/senders'
 import type { Directory, Space } from './directory.ts'
@@ -31,9 +32,9 @@ export let numberLogin = async (
       env,
       { title, lead: 'Use your sign-in in a SIP softphone.', headers },
       h(
-        'form',
+        Form,
         { method: 'post' },
-        h('button', { type: 'submit' }, 'Show my sign-in'),
+        h(Button, { type: 'submit' }, 'Show my sign-in'),
       ),
     )
   }
@@ -54,9 +55,9 @@ export let numberLogin = async (
         headers,
       },
       h(
-        'form',
+        Form,
         { method: 'post' },
-        h('button', { type: 'submit' }, 'Try again'),
+        h(Button, { type: 'submit' }, 'Try again'),
       ),
     )
   }

@@ -7,7 +7,7 @@ import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
 import { actNow as act, useValue } from '@yaks/react/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { Field, moved } from './Field.ts'
+import { Field, moved, Select } from './Field.ts'
 
 test('an offset stays before the change, moves after it, and goes to the end of a span it was inside', () => {
   let cases: [string, string, number, number][] = [
@@ -18,6 +18,20 @@ test('an offset stays before the change, moves after it, and goes to the end of 
     ['', 'From the phone', 0, 0],
   ]
   for (let [was, now, at, to] of cases) equal(moved(was, now, at), to)
+})
+
+test('Select renders a named choice with the given default ready to submit', () => {
+  let { document } = parseHTML(renderToString(h(
+    Select,
+    { id: 'mode', name: 'mode', defaultValue: 'live', required: true },
+    h('option', { value: 'test' }, 'Test'),
+    h('option', { value: 'live' }, 'Live'),
+  )))
+  let select = document.querySelector('select')!
+  equal(select.id, 'mode')
+  equal(select.getAttribute('name'), 'mode')
+  equal(select.hasAttribute('required'), true)
+  equal(select.querySelector('option[selected]')?.getAttribute('value'), 'live')
 })
 
 // A field drawn from a value as an owner keeps it, on a page whose textarea

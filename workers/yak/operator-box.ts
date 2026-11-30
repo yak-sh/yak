@@ -160,7 +160,7 @@ export let Ask = (
       name: 'say',
       placeholder: asked,
       mod: inline && 'inline',
-      className: 'Talk_Box Page_Form',
+      className: 'Talk_Box',
       id: 'ask',
       method: 'post',
       action: at,

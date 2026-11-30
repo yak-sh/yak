@@ -1,3 +1,4 @@
+import { Select } from '@yaks/ui/parts'
 /**
  * The Profile page (Your account), drawn from the person's rows
  * (./account-rows.ts, ./side-rows.ts): their name, their email, "Show when
@@ -87,8 +88,8 @@ export let profileView = (
               'your-first',
               'Open first',
               h(
-                Field,
-                { choose: true, id: 'your-first', name: 'first' },
+                Select,
+                { id: 'your-first', name: 'first' },
                 mine.map((s) => option(s.slug, named(s), s.slug == first)),
               ),
               `The space ${view.apex}${MANAGE} opens.`,

@@ -260,7 +260,7 @@ let byInvoice = (due: number) =>
       null,
       h(
         Form,
-        { className: 'Page_Form', 'data-invoice': '' },
+        { 'data-invoice': '' },
         labeled(
           'invoice-email',
           'Send the invoice to',
@@ -303,7 +303,7 @@ let byInvoice = (due: number) =>
 let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
   h(
     Form,
-    { className: 'Page_Form', method: 'post', 'data-save': 'credit-cap' },
+    { method: 'post', 'data-save': 'credit-cap' },
     labeled(
       'credit-cap',
       'Monthly cap on AI credit',

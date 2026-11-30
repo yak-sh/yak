@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { drawField, drawNativeInput, time } from '@yaks/ui/parts'
+import { drawField, drawFormParts, drawNativeInput, time } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
 
 /** The most rows a list or a picker reads. */
@@ -180,6 +180,7 @@ export let notice = (h, text, no = false) =>
  * uploads are read at, and `accepts` the files its uploads take. */
 export let controls = ({ doc, client, kinds = [], files, accepts }) => {
   let h = el(doc)
+  let Form = drawFormParts(h)
   let fieldsOf = (name) => kinds.find((k) => k.name == name)?.fields
 
   // The rows a reference can point at, the one it points at first in case it
@@ -318,8 +319,13 @@ export let controls = ({ doc, client, kinds = [], files, accepts }) => {
   }
 
   /** The control a field is edited with, holding `value` (`valued`). */
-  let drawControl = async (f, id, value, writes, changed) => {
-    let attrs = { id, name: place(f), disabled: !writes }
+  let drawControl = async (f, id, value, writes, changed, hint) => {
+    let attrs = {
+      id,
+      name: place(f),
+      disabled: !writes,
+      'aria-describedby': hint,
+    }
     if (f.control == 'file') {
       return fileControl(f, id, value, writes, changed)
     }
@@ -390,22 +396,19 @@ export let controls = ({ doc, client, kinds = [], files, accepts }) => {
   let drawFieldOf = async (f, i, row, value, writes, changed) => {
     let id = `field-${f.comp}-${f.prop}-${i}`
     if (f.readOnly) {
-      return h(
-        'div',
-        { class: 'Form_Field' },
-        h('span', { class: 'Form_Label' }, f.label),
+      return Form.Field(
+        null,
+        Form.Label({ as: 'span' }, f.label),
         await drawValue(f, id, row?.[f.comp]?.[f.prop]),
-        f.hint ? h('p', { class: 'Form_Hint' }, f.hint) : null,
+        f.hint ? Form.Hint(null, f.hint) : null,
       )
     }
-    return h(
-      'div',
-      { class: 'Form_Field' },
-      f.control == 'bool'
-        ? null
-        : h('label', { class: 'Form_Label', for: id }, f.label),
-      await drawControl(f, id, value, writes, changed),
-      f.hint ? h('p', { class: 'Form_Hint' }, f.hint) : null,
+    let hint = f.hint && `${id}-hint`
+    return Form.Field(
+      null,
+      f.control == 'bool' ? null : Form.Label({ for: id }, f.label),
+      await drawControl(f, id, value, writes, changed, hint),
+      hint ? Form.Hint({ id: hint }, f.hint) : null,
     )
   }
 
@@ -434,6 +437,7 @@ export let drawForm = async (
   },
 ) => {
   let { h, drawField } = controls({ doc, client, kinds, files, accepts })
+  let Form = drawFormParts(h)
   let eid = row?.entity.eid
   let writes = who.writes
   if (writes) void client.prepareEdits?.()?.catch?.(() => {})
@@ -554,19 +558,16 @@ export let drawForm = async (
   if (Object.keys(typed).length) {
     telling('Your unsaved changes are back.')
   }
-  page = h(
-    'form',
+  page = Form(
     {
-      class: 'Form Page_Form',
       onsubmit: save,
       oninput: changed,
       onchange: changed,
     },
     parts,
     writes
-      ? h(
-        'div',
-        { class: 'Form_Actions' },
+      ? Form.Actions(
+        null,
         h('button', { class: 'Button Button-go', type: 'submit' }, 'Save'),
         Object.keys(typed).length
           ? h('button', {

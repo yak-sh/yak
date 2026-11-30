@@ -157,9 +157,9 @@ let asking = (space: string) =>
       'Say what the app is for. Your Operator builds it in your conversation.',
     ),
     h(
-      'form',
+      Form,
       {
-        className: 'Desk_Ask Page_Form',
+        className: 'Desk_Ask',
         method: 'post',
         action: managePath('operator', space),
         enctype: 'multipart/form-data',

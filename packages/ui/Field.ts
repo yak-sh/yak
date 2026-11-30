@@ -158,6 +158,9 @@ export let Field: FunctionComponent<FieldProps> = (
   })
 }
 
+/** A native select with the same well as a text field. */
+export let Select = (props: Props) => h(Input, { ...props, as: 'select' })
+
 /** An input that a person cannot type into, for hosts that build DOM nodes directly. */
 export let drawNativeInput = <Node>(
   draw: (tag: string, props: Record<string, unknown>) => Node,
@@ -219,10 +222,10 @@ export let specimens = (): Specimen[] => [
     }),
   ],
   [
-    'Field, choose',
+    'Select',
     h(
-      Field,
-      { choose: true, value: 'open' },
+      Select,
+      { defaultValue: 'open' },
       h('option', { value: 'open' }, 'open'),
       h('option', { value: 'done' }, 'done'),
     ),

@@ -1,3 +1,4 @@
+import { Form } from '@yaks/ui/parts'
 // A page requests service access; only the platform's consent form grants it.
 import { createElement as h } from 'react'
 import { CallError, refused } from '@yaks/tools/errors'
@@ -167,8 +168,8 @@ export let serviceConsent = async (req: Request, env: Env) => {
         ),
       ),
       h(
-        'form',
-        { className: 'Page_Form', method: 'post', action: DOOR },
+        Form,
+        { method: 'post', action: DOOR },
         held('request', request),
         held('consent', consent),
         send('Allow'),

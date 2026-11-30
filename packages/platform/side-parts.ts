@@ -151,7 +151,7 @@ export let link = (at: Item) => {
   )
   return at.submit
     ? h(
-      'form',
+      Form,
       { className: 'Sidebar_Form', method: 'post', action: at.href },
       Object.entries(at.fields ?? {}).map(([name, value]) =>
         h(Form.Hidden, { name, value })

@@ -92,9 +92,9 @@ let form = (
   ...inner: ReactNode[]
 ) =>
   h(
-    'form',
+    Form,
     {
-      className: 'Update_Form Page_Form',
+      className: 'Update_Form',
       method: 'post',
       action: talkPath('updates', space.slug),
       ...!history && actionKinds.some((kind) => kind == fields[0]?.[0])
@@ -560,8 +560,8 @@ export let updatesControls = (
       tab(updatesAt(base, { archived: true }), 'Archived', !!archived),
     ),
     h(
-      Form.Line,
-      { as: 'form', action, method: 'get', role: 'search' },
+      Form,
+      { as: Form.Line, action, method: 'get', role: 'search' },
       [...new URLSearchParams(params)].map(([name, value]) =>
         h(Form.Hidden, { key: name, name, value })
       ),

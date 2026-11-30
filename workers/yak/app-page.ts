@@ -21,7 +21,7 @@ import { openable, pictureOf, reputing, type Shown, shown } from './gallery.ts'
 import { PAGE, pageAt, publisherAt } from '@yaks/platform/routes'
 import { reputationOf } from './gallery-row.ts'
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Card } from '@yaks/ui/parts'
+import { Button, Card, Form } from '@yaks/ui/parts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { at as installAt } from './install.ts'
 import { lost } from './pages.ts'
@@ -94,7 +94,7 @@ export let page = (a: Shown, env: Host = {}) => {
           { className: 'Listing_Doors' },
           opened ? h(Button, { mod: 'go', href: a.at }, 'Open the app') : null,
           h(
-            'form',
+            Form,
             {
               className: 'Listing_Form',
               method: 'post',

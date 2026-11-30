@@ -4,7 +4,7 @@ import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { refusing } from './defects.ts'
 import { createElement as h } from 'react'
-import { Button, Card, Field, Form, Notice } from '@yaks/ui/parts'
+import { Button, Card, Form, Notice, Select } from '@yaks/ui/parts'
 import { url } from '@yaks/platform/host'
 import { installAt, isBack, signInAt } from '@yaks/platform/routes'
 import { whoIs } from './session.ts'
@@ -45,8 +45,8 @@ let page = (
       why ? h(Notice, { mod: 'negative', role: 'alert' }, why) : null,
       name
         ? h(
-          Card,
-          { as: 'form', method: 'post', action: installAt(name) },
+          Form,
+          { as: Card, method: 'post', action: installAt(name) },
           h(Card.Head, null, h(Card.Title, null, 'Get your own copy')),
           h(
             Card.Sub,
@@ -64,9 +64,8 @@ let page = (
                 Form.Line,
                 null,
                 h(
-                  Field,
+                  Select,
                   {
-                    choose: true,
                     id: 'install-space',
                     name: 'space',
                     required: true,

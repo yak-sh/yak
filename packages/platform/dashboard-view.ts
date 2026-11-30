@@ -186,7 +186,7 @@ let askPart = (view: DashboardView, all: Suggestion[]) => {
       h('a', { href: view.chat }, 'Open the chat'),
     ),
     h(
-      'form',
+      Form,
       {
         className: 'Dash_AskForm',
         method: 'post',
@@ -304,9 +304,8 @@ let act = (view: DashboardView, u: Update) => {
     )
   }
   return h(
-    'form',
+    Form,
     {
-      className: 'Page_Form',
       method: 'post',
       action: view.updates,
       'data-inbox-action': 'choose',

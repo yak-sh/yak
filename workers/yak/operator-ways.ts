@@ -76,7 +76,7 @@ let press = (p: Press) => {
     : h(Logo, { src: p.logo }, p.label)
   return p.fields
     ? h(
-      'form',
+      Form,
       { method: 'post', action: p.href, key: p.label },
       Object.entries(p.fields).map(([name, value]) =>
         h(Form.Hidden, { name, value })

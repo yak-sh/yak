@@ -1,16 +1,29 @@
 import { createElement as h } from 'react'
-import { Button, Card, Field, Form, Notice } from '@yaks/ui/parts'
-import { perUnit } from './price.ts'
+import {
+  Button,
+  Card,
+  Check,
+  Field,
+  Form,
+  Notice,
+  Select,
+} from '@yaks/ui/parts'
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
+import { labeled } from './page-parts.ts'
+import { perUnit } from './price.ts'
 
 export type Tally = { gifts: number; cents: number }
 
 let radio = (value: string, label: string, checked: boolean) =>
   h(
-    'label',
+    Check,
     null,
-    h('input', { type: 'radio', name: 'frequency', value, checked }),
-    ' ',
+    h(Check.Input, {
+      type: 'radio',
+      name: 'frequency',
+      value,
+      defaultChecked: checked,
+    }),
     label,
   )
 
@@ -29,34 +42,36 @@ export let donorForm = (
     null,
     error ? h(Notice, { role: 'alert' }, error) : null,
     h(
-      'form',
+      Form,
       {
-        className: 'Page_Form',
         method: 'post',
         action: route,
         'data-giving': JSON.stringify(rates),
       },
-      h('input', { type: 'hidden', name: 'key', value: choice.key }),
-      h('input', { type: 'hidden', name: 'fund', value: eid }),
+      h(Form.Hidden, { name: 'key', value: choice.key }),
+      h(Form.Hidden, { name: 'fund', value: eid }),
       h(
-        'fieldset',
-        null,
-        h('legend', null, 'Gift frequency'),
-        radio('once', 'One time', !choice.monthly),
-        '　',
-        radio('month', 'Monthly', choice.monthly),
+        Form.Field,
+        { as: 'fieldset' },
+        h(Form.Label, { as: 'legend' }, 'Gift frequency'),
+        h(
+          Form.Line,
+          null,
+          radio('once', 'One time', !choice.monthly),
+          radio('month', 'Monthly', choice.monthly),
+        ),
       ),
-      h(
-        'label',
-        null,
+      labeled(
+        'gift-amount',
         'Amount (USD)',
         h(Field, {
+          id: 'gift-amount',
           name: 'amount',
           placeholder: '0.00',
-          value: choice.amount,
+          defaultValue: choice.amount,
           inputMode: 'decimal',
           required: true,
-          autocomplete: 'off',
+          autoComplete: 'off',
         }),
       ),
       h(
@@ -70,25 +85,38 @@ export let donorForm = (
         ),
       ),
       h(
-        'label',
+        Form.Field,
         null,
-        h('input', { type: 'checkbox', name: 'cover', checked: choice.cover }),
-        ' Cover estimated payment fees',
+        h(
+          Check,
+          null,
+          h(Check.Input, {
+            type: 'checkbox',
+            name: 'cover',
+            defaultChecked: choice.cover,
+          }),
+          'Cover estimated payment fees',
+        ),
       ),
       h(
         'output',
         { 'aria-live': 'polite', 'data-gift-total': '' },
         totalOf(choice, rates),
       ),
-      h(Button, {
-        type: 'submit',
-        name: 'act',
-        value: 'review',
-        disabled: !available,
-      }, 'Review gift'),
+      h(
+        Form.Actions,
+        null,
+        h(Button, {
+          type: 'submit',
+          name: 'act',
+          value: 'review',
+          disabled: !available,
+          'aria-describedby': 'gift-payment-hint',
+        }, 'Review gift'),
+      ),
       h(
         Form.Hint,
-        null,
+        { id: 'gift-payment-hint' },
         `Pay through ${provider} with a card, Apple Pay, or Google Pay where available.`,
       ),
     ),
@@ -116,26 +144,27 @@ export let reviewForm = (
       covered ? ` including ${money(covered)} to cover estimated fees.` : null,
     ),
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: route },
-      h('input', { type: 'hidden', name: 'fund', value: eid }),
-      h('input', { type: 'hidden', name: 'key', value: choice.key }),
-      h('input', { type: 'hidden', name: 'amount', value: choice.amount }),
-      h('input', {
-        type: 'hidden',
+      Form,
+      { method: 'post', action: route },
+      h(Form.Hidden, { name: 'fund', value: eid }),
+      h(Form.Hidden, { name: 'key', value: choice.key }),
+      h(Form.Hidden, { name: 'amount', value: choice.amount }),
+      h(Form.Hidden, {
         name: 'frequency',
         value: choice.monthly ? 'month' : 'once',
       }),
-      h('input', { type: 'hidden', name: 'priced', value: total }),
-      choice.cover
-        ? h('input', { type: 'hidden', name: 'cover', value: 'on' })
-        : null,
+      h(Form.Hidden, { name: 'priced', value: total }),
+      choice.cover ? h(Form.Hidden, { name: 'cover', value: 'on' }) : null,
       h(
-        Button,
-        { type: 'submit', value: 'checkout', name: 'act' },
-        `Continue to ${provider}`,
+        Form.Actions,
+        null,
+        h(
+          Button,
+          { type: 'submit', value: 'checkout', name: 'act' },
+          `Continue to ${provider}`,
+        ),
+        h('a', { href: `${route}?fund=${eid}` }, 'Edit gift'),
       ),
-      h('a', { href: `${route}?fund=${eid}` }, 'Edit gift'),
     ),
   )
 
@@ -145,87 +174,90 @@ export let fundForm = (
   manage: string,
   give: string,
   canLive: boolean,
-) =>
-  h(
+) => {
+  let id = (name: string) => `fund-${eid || 'new'}-${name}`
+  return h(
     Card,
     null,
     h('h2', null, fund ? fund.title : 'New donation fund'),
     fund ? h('p', null, h('a', { href: give }, 'Open giving page')) : null,
     h(
-      'form',
-      { className: 'Page_Form', method: 'post', action: manage },
-      h('input', { type: 'hidden', name: 'fund', value: eid }),
-      h(
-        'label',
-        null,
+      Form,
+      { method: 'post', action: manage },
+      h(Form.Hidden, { name: 'fund', value: eid }),
+      labeled(
+        id('title'),
         'Fund name',
         h(Field, {
+          id: id('title'),
           name: 'title',
           placeholder: '',
-          value: fund?.title ?? '',
+          defaultValue: fund?.title ?? '',
           required: true,
           maxLength: 120,
         }),
       ),
-      h(
-        'label',
-        null,
+      labeled(
+        id('holder'),
         'Recipient’s legal name',
         h(Field, {
+          id: id('holder'),
           name: 'holder',
           placeholder: '',
-          value: fund?.holder ?? '',
+          defaultValue: fund?.holder ?? '',
           required: true,
           maxLength: 120,
         }),
       ),
       h(
-        'label',
+        Form.Field,
         null,
-        'Suggested amounts (USD, separated by commas)',
+        h(Form.Label, { htmlFor: id('amounts') }, 'Suggested amounts'),
         h(Field, {
+          id: id('amounts'),
+          'aria-describedby': id('amounts-hint'),
           name: 'amounts',
           placeholder: '25, 50, 100',
-          value: fund?.amounts.map((n) => n / 100).join(', ') || '25, 50, 100',
+          defaultValue: fund?.amounts.map((n) => n / 100).join(', ') ||
+            '25, 50, 100',
           required: true,
         }),
+        h(
+          Form.Hint,
+          { id: id('amounts-hint') },
+          'Enter USD amounts separated by commas.',
+        ),
       ),
-      h(
-        'label',
-        null,
+      labeled(
+        id('statement'),
         'Receipt statement',
         h(Field, {
+          id: id('statement'),
           name: 'statement',
           placeholder: '',
-          value: fund?.statement ?? '',
+          defaultValue: fund?.statement ?? '',
           lines: true,
           maxLength: 400,
         }),
       ),
-      h(
-        'label',
-        null,
+      labeled(
+        id('mode'),
         'Payment mode',
         h(
-          'select',
-          { name: 'mode' },
-          h(
-            'option',
-            { value: 'test', selected: !fund || fund.test === true },
-            'Test',
-          ),
-          canLive
-            ? h(
-              'option',
-              { value: 'live', selected: !!fund && !fund.test },
-              'Live',
-            )
-            : null,
+          Select,
+          {
+            id: id('mode'),
+            name: 'mode',
+            defaultValue: canLive && fund && !fund.test ? 'live' : 'test',
+          },
+          h('option', { value: 'test' }, 'Test'),
+          canLive ? h('option', { value: 'live' }, 'Live') : null,
         ),
       ),
       h(Button, { type: 'submit', name: 'act', value: 'save' }, 'Save fund'),
     ),
   )
+}
 
 export let totalsView = (
   manage: string,
@@ -239,19 +271,19 @@ export let totalsView = (
     null,
     h('h2', null, 'Giving totals'),
     h(
-      'form',
-      { className: 'Page_Form', method: 'get', action: manage },
-      h(
-        'label',
-        null,
+      Form,
+      { method: 'get', action: manage },
+      labeled(
+        'giving-year',
         'Calendar year (UTC)',
         h(Field, {
+          id: 'giving-year',
           name: 'year',
           placeholder: '',
           type: 'number',
           min: 2020,
           max: today,
-          value: String(year),
+          defaultValue: String(year),
           required: true,
         }),
       ),
@@ -261,9 +293,9 @@ export let totalsView = (
     h('p', null, `${test.gifts} test gifts · ${money(test.cents)} simulated`),
     year < today
       ? h(
-        'form',
-        { className: 'Page_Form', method: 'post', action: manage },
-        h('input', { type: 'hidden', name: 'year', value: year }),
+        Form,
+        { method: 'post', action: manage },
+        h(Form.Hidden, { name: 'year', value: year }),
         h(
           Button,
           { type: 'submit', name: 'act', value: 'statements' },

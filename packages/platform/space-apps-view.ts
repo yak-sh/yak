@@ -1,3 +1,4 @@
+import { Select } from '@yaks/ui/parts'
 /**
  * A space's Apps page (`/manage/<space>/apps`), drawn from rows
  * (./space-apps.ts): the space's apps, one row each, every row opening its
@@ -100,8 +101,8 @@ let finding = (sift: AppsView['sift']) =>
       size: 14,
     }),
     h(
-      Field,
-      { choose: true, name: 'sort', 'aria-label': 'Order' },
+      Select,
+      { name: 'sort', 'aria-label': 'Order' },
       ORDERS.map(([value, label]) =>
         option(value, label, (sift.sort || 'changed') == value)
       ),

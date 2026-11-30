@@ -189,28 +189,30 @@ let Step = ({ app, step }: { app: string; step: string }) => {
         >
           <span className='Walk_Picture' data-walk-shot={`${app}/${step}`} />
         </a>
-        <form className='Walk_Ask' method='post' action={START}>
+        <Form className='Walk_Ask' method='post' action={START}>
           <Form.Hidden name='demo' value={app} />
           <Form.Hidden name='step' value={step} />
-          <label
-            className='Walk_Label'
-            htmlFor={`ask-${app}-${step}`}
-            {...text('home.walk.ask.label')}
-          />
-          <Field
-            className='Walk_Field'
-            id={`ask-${app}-${step}`}
-            name='say'
-            required
-            maxLength={4000}
-            {...attr('placeholder', 'home.walk.ask.hint')}
-          />
-          <Button
-            type='submit'
-            data-cta='walk-ask'
-            {...text('home.walk.ask.go')}
-          />
-        </form>
+          <Form.Field>
+            <Form.Label
+              htmlFor={`ask-${app}-${step}`}
+              {...text('home.walk.ask.label')}
+            />
+            <Form.Line>
+              <Field
+                id={`ask-${app}-${step}`}
+                name='say'
+                required
+                maxLength={4000}
+                {...attr('placeholder', 'home.walk.ask.hint')}
+              />
+              <Button
+                type='submit'
+                data-cta='walk-ask'
+                {...text('home.walk.ask.go')}
+              />
+            </Form.Line>
+          </Form.Field>
+        </Form>
       </div>
     </li>
   )
@@ -471,28 +473,30 @@ export let Home = ({ pitch }: { pitch: Pitch }) => {
           {yak()}
           <p className='Hello_Kicker' {...own.text('home.hello.kicker')} />
           <h1 className='Title Title-hero' id='hello'>
-            <label htmlFor='say' {...own.text('home.hello.title')} />
+            <Form.Label htmlFor='say' {...own.text('home.hello.title')} />
           </h1>
           {read(COPY, own.key('home.hello.lead')) != null && (
             <p className='Note' {...own.text('home.hello.lead')} />
           )}
-          <form className='Hello_Ask' method='post' action={START}>
-            <Field
-              className='Hello_Field'
-              lines
-              id='say'
-              name='say'
-              required
-              maxLength={4000}
-              {...own.attr('placeholder', 'home.hello.hint')}
-            />
+          <Form className='Hello_Ask' method='post' action={START}>
+            <Form.Field>
+              <Field
+                className='Hello_Field'
+                lines
+                id='say'
+                name='say'
+                required
+                maxLength={4000}
+                {...own.attr('placeholder', 'home.hello.hint')}
+              />
+            </Form.Field>
             <Button
               mod='go'
               type='submit'
               data-cta='start'
               {...own.text('home.hello.go')}
             />
-          </form>
+          </Form>
           <p
             className='Note Note-small'
             {...own.text('home.hello.note', {

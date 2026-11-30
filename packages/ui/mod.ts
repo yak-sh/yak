@@ -6,7 +6,7 @@
  * @yaks/tui alike.
  *
  * - `el`, `block`: the builders every part is made from (el.ts).
- * - `Dot`, `Id`, `Stamp`, `Time`, `Tabs`, `Menu`, `Tip`, `Field`, `At`, `Check`,
+ * - `Dot`, `Id`, `Stamp`, `Time`, `Tabs`, `Menu`, `Tip`, `Field`, `Select`, `At`, `Check`,
  *   `Form`, `Drop`, `Notice`, `More`, `Choices`, `Button`, `IconButton`,
  *   `Chip`, `Match`, `Value`, `Pairs`, `Tile`, `Rows`, `Section`, `Timeline`,
  *   `Turns`, `Passage`, `Body`, `Doc`, `Quote`, `Edit`, `Prop`, `Overlay`, `Layer`, `Dock`, `Peek`, `Table`, `Pager`, `Shell`,

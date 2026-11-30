@@ -5,10 +5,11 @@ import {
   Chip,
   Chips,
   type Composition,
-  Field,
+  Form,
   kits,
   linen,
   pencil,
+  Select,
   Worn,
 } from '@yaks/ui'
 import type { CSSProperties, ReactNode } from 'react'
@@ -201,13 +202,9 @@ export let StyleGuide = () => (
     <div className='Prose_Head'>
       <h1 className='Title Title-page' {...say('head.title')} />
       <p className='Note Note-lead' {...say('head.lead')} />
-      <p>
-        <label
-          className='Note Note-small'
-          htmlFor='theme'
-          {...say('head.theme')}
-        />{' '}
-        <Field choose id='theme' name='theme'>
+      <Form.Field>
+        <Form.Label htmlFor='theme' {...say('head.theme')} />
+        <Select id='theme' name='theme'>
           {['system', 'light', 'dark'].map((theme) => (
             <option
               key={theme}
@@ -215,8 +212,8 @@ export let StyleGuide = () => (
               {...say(`head.themes.${theme}`)}
             />
           ))}
-        </Field>
-      </p>
+        </Select>
+      </Form.Field>
       <nav {...attr('aria-label', 'style-guide.head.nav')}>
         <Chips as='ul'>
           {SECTIONS.map((id) => (
