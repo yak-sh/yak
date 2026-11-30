@@ -22,13 +22,21 @@ export type Framed = Drawing & {
   title: string
   /** links beside the credit, such as directions */
   links?: ReactNode
+  fill?: boolean
   /** handed the MapLibre map once it is drawn, for layers of its own */
   onMap?: (map: MapLibre) => void
 }
 
 export let Frame = (p: Framed): ReactElement => {
   let box = useRef<HTMLDivElement>(null)
-  let key = JSON.stringify([p.center, p.zoom, p.pins, p.interactive, p.lang])
+  let key = JSON.stringify([
+    p.center,
+    p.zoom,
+    p.pins,
+    p.interactive,
+    p.cooperative,
+    p.lang,
+  ])
   useEffect(() => {
     let el = box.current
     if (!el) return
@@ -46,7 +54,7 @@ export let Frame = (p: Framed): ReactElement => {
   let provider = p.provider ?? TILES_DEFAULT
   return h(
     'figure',
-    { className: 'MapFrame' },
+    { className: p.fill ? 'MapFrame MapFrame-fill' : 'MapFrame' },
     h(
       'div',
       { className: 'MapBox' },

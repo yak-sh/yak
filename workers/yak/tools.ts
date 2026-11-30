@@ -324,6 +324,7 @@ import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
+import { appStarter } from '@yaks/platform/app-starter'
 import { mailFrom } from '@yaks/platform/host'
 import {
   apex as platformHost,
@@ -4461,6 +4462,11 @@ let OURS: Row[] = [
         slug: str('the app slug: the short URL path segment, e.g. recipes'),
         title: str('its name'),
         access: ACCESS,
+        starter: {
+          type: 'boolean',
+          description:
+            'Include a full-screen starter index.html (default true).',
+        },
       },
       required: ['slug', 'title'],
     },
@@ -4538,6 +4544,18 @@ let OURS: Row[] = [
       if (!apps.length) {
         step(ctx.env, 'first_app', undefined, await stepper(ctx))
       }
+      let starter = args.starter === false ? null : await wroteAt(
+        ctx.env,
+        space,
+        app,
+        who,
+        [{
+          path: 'index.html',
+          bytes: new TextEncoder().encode(appStarter(app.title, ctx.env)),
+        }],
+        ctx.clock,
+        toolDraft(null, ctx.env.CLOCK),
+      )
       // No link to hand on yet (T-135905): its address serves nothing until
       // a version is released, so the text says not to give it, and
       // app_deploy's answer carries it once the page answers. The data keeps
@@ -4557,9 +4575,19 @@ let OURS: Row[] = [
                 `the trash; app_restore(app: '${gone.eid}') brings it back ` +
                 'at another address'
               : ''
+          }${
+            starter
+              ? '\nA full-screen index.html with a toolbar is staged.' +
+                landedIn(app, who, starter.draft, starter.drafts)
+              : ''
           }`,
         space,
-        value: { eid: app.eid, url: url(space, app, ctx.env), deployed: false },
+        value: {
+          eid: app.eid,
+          url: url(space, app, ctx.env),
+          deployed: false,
+          ...(starter && { draft: starter.draft }),
+        },
       }
     },
   },

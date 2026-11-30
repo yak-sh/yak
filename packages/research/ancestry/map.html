@@ -10,12 +10,14 @@
     <script type="module" src="archive-map.js"></script>
   </head>
   <body>
-    <main class="ArchiveMapPage">
-      <a href="./">Back to Ancestry</a>
-      <h1 class="ArchiveMapPage_Title">Family map</h1>
-      <div id="archive-map">
+    <div class="AppShell">
+      <header class="AppShell_Bar">
+        <a class="Button Surface_Press" href="./">Back to Ancestry</a>
+        <h1 class="AppShell_Label">Family map</h1>
+      </header>
+      <main id="archive-map" class="AppShell_Main AppShell_Main-canvas">
         <p role="status">Opening the family map…</p>
-      </div>
-    </main>
+      </main>
+    </div>
   </body>
 </html>

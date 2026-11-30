@@ -9,6 +9,7 @@ import { type Ctx, type Listed, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { draftsOf, theirs } from './written.ts'
+import { parseHTML } from 'linkedom'
 
 let runtime = platform(SECRET)
 let { env } = { ...runtime, ...lifecycleStores(runtime.env) }
@@ -30,9 +31,25 @@ let run = (
   return tool.run(ctx, validateToolInput({ inputSchema: tool.input }, args))
 }
 let made = async (slug: string) => {
-  await run('app_new', { slug, title: slug, access: 'public' })
+  await run('app_new', { slug, title: slug, access: 'public', starter: false })
   return slug
 }
+
+test('a new app has an editable workspace waiting in its first draft', async () => {
+  let app = 'starter-workspace'
+  let title = 'Plans <&> work'
+  let made = await run('app_new', { slug: app, title })
+  ok(made.value?.draft)
+  equal(made.value?.deployed, false)
+  let read = () => run('app_files', { app, op: 'read', path: 'index.html' })
+  let { document } = parseHTML(String((await read()).value?.content))
+  equal(document.querySelector('header h1')?.textContent, title)
+  ok(document.querySelector('main'))
+  let content = '<main>Your plans</main>'
+  let wrote = await run('app_files', { app, path: 'index.html', content })
+  equal(wrote.value?.draft, made.value?.draft)
+  equal((await read()).value?.content, content)
+})
 
 // Files as the tool takes them, and as a read answers them: path to sha.
 let sent = (files: Record<string, string>) =>

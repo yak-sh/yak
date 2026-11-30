@@ -55,6 +55,10 @@ plan too: `--bg`, `--surface`, `--card`, `--border`, `--text`, `--muted`,
 
 ## The first screen
 
+Build apps, not sites, by default. Fill the screen with the work, with
+well-designed controls, icons and tooltips. Save large headings for documents
+and articles. Start from the [app shell](kits.md#app-shell).
+
 Open with the thing the app is for: the list of recipes, today's workout, the
 form to sign up. A visitor should be able to do the main job without scrolling
 on a phone. A large hero, a headline about the app or a row of statistics

@@ -10,9 +10,9 @@ platform dependencies (named `"platform"` in `package.json` instead of a
 version):
 
 - **@yaks/ui**: the parts a screen is drawn from, each a Preact component with
-  its own stylesheet: `Card`, `Form`, `Button`, `Notice`, `Rows`, `Tile`,
-  `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more, and `@yaks/ui/chart` for
-  sparklines and columns.
+  its own stylesheet: `AppShell`, `IconButton`, `Card`, `Form`, `Button`,
+  `Notice`, `Rows`, `Tile`, `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more,
+  and `@yaks/ui/chart` for sparklines and columns.
 - **@yaks/ux**: behaviour over those parts. `Fields` draws labelled inputs, text
   areas, choices and checkboxes from a list of specs. `Submit` keeps what the
   person types in a form as a **draft** in the store until the store has saved
@@ -37,6 +37,36 @@ still keeps typed input with `drafts` from `./api/client.js`
 Back to the map: <https://yaks.app/docs.md>. Compiling TypeScript and npm
 imports: <https://yaks.app/docs/code.md>. The look of a page:
 <https://yaks.app/docs/design.md>.
+
+## App shell
+
+Put the work in `AppShell.Main` so it scrolls independently under the toolbar.
+For a map, editor or drawing, use `AppShell.Body` with `AppShell.Canvas` and
+`AppShell.Float` for controls that stay over it. Optional `AppShell.Panel` parts
+sit beside the canvas on desktop and overlay it on a phone. Give users a labeled
+control to open and close each panel. Use `AppShell.Status` when there is
+something to keep in view, such as a selection or connection state.
+
+```tsx ignore
+<AppShell>
+  <AppShell.Bar>
+    <AppShell.Label as='h1'>Drawing</AppShell.Label>
+  </AppShell.Bar>
+  <AppShell.Body as='main'>
+    <AppShell.Canvas aria-label='Drawing canvas'>
+      <AppShell.Float mod='bottom-start'>
+        <IconButton of={plus} label='Zoom in' onClick={zoomIn} />
+      </AppShell.Float>
+    </AppShell.Canvas>
+  </AppShell.Body>
+</AppShell>
+```
+
+Import `AppShell` and `IconButton` from `@yaks/ui` and dress the page with
+`wear()` as below. `IconButton` uses a Lucide icon, and its label supplies the
+accessible name and the tooltip for hover and keyboard focus. The starter
+`index.html` uses the shell's CSS classes, so plain HTML apps can build on it
+too.
 
 ## The files
 

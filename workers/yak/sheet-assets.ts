@@ -5,6 +5,7 @@
 // files (assets.ts), gitignored as `_client.js` is.
 import { type Composition, kit as parts, linen, pencil, sheets } from '@yaks/ui'
 import { dressed } from '@yaks/ui/routes'
+import { APP_SHELL_CSS } from '@yaks/platform/app-starter'
 import {
   SKINS,
   skinSheet,
@@ -79,6 +80,8 @@ export let WORN = [
   'Skip',
   'Head',
   'Shell',
+  'AppShell',
+  'IconButton',
   'Pairs',
 ]
 
@@ -142,6 +145,10 @@ export let kit = async (): Promise<Asset[]> => {
     {
       name: UI,
       body: () => `@layer tokens, base, components, sections;\n${css}\n`,
+    },
+    {
+      name: APP_SHELL_CSS.slice(1),
+      file: new URL(import.meta.resolve('@yaks/ui/AppShell.css')),
     },
     ...guides,
     ...[...pointed].map(([name, file]) => ({ name, file })),

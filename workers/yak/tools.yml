@@ -162,14 +162,16 @@ app_new:
   description: >-
     Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
     its title (its name). Creating it does not choose a front page for
-    the space; the owner can do that with app_set(home: true). app_files
-    writes its files and app_deploy releases a version. Pass access when the
+    the space; the owner can do that with app_set(home: true). It stages a
+    full-screen index.html with a toolbar. Build on it with app_files or pass
+    starter: false when supplying a complete build. app_deploy releases a
+    version. Pass access when the
     app is for other people too: 'open' if anyone with the link should be
     able to write to it (vote, add a line, sign up), and 'private' if only
     the person and whoever they invite (member_add) should see it at all.
     The default access is 'public': anyone can read, but only members
     allowed to write can change data. Returns the app's entity id, URL and
-    access setting. The URL serves nothing until app_deploy releases a
+    draft id when the starter is staged. The URL serves nothing until app_deploy releases a
     version, so hand the person the link app_deploy answers, not this one.
     A new app is made, not drafted: once app_preview shows its first draft
     works, release it with app_deploy as its first version and hand the

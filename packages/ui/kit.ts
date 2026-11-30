@@ -1,5 +1,7 @@
 import * as identity from './Identity.ts'
 import * as toolbar from './Toolbar.ts'
+import * as appShell from './AppShell.ts'
+import * as iconButton from './IconButton.ts'
 import * as transcript from './Transcript.ts'
 import * as attachments from './Attachments.ts'
 import * as annotated from './Annotated.ts'
@@ -137,6 +139,7 @@ let modules = {
   },
   Controls: {
     Button: button,
+    IconButton: iconButton,
     Copy: copy,
     Field: field,
     At: at,
@@ -169,6 +172,7 @@ let modules = {
     Notes: notes,
   },
   Page: {
+    AppShell: appShell,
     Identity: identity,
     Toolbar: toolbar,
     Transcript: transcript,

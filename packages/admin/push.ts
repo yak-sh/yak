@@ -455,6 +455,7 @@ let pushing = async (
       await call(ask, 'app_new', {
         slug: to.app,
         title: to.title ?? to.app,
+        starter: false,
         ...to.space ? { space: to.space } : {},
         ...to.access ? { access: to.access } : {},
       }),

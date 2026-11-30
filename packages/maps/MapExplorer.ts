@@ -5,11 +5,22 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
+  useId,
   useMemo,
   useState,
 } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
-import { Button } from '@yaks/ui/parts'
+import { AppShell, IconButton, Surface as Paint } from '@yaks/ui/parts'
+// @ts-types="@yaks/ui/lucide"
+import layersIcon from 'lucide/dist/esm/icons/layers.mjs'
+// @ts-types="@yaks/ui/lucide"
+import listIcon from 'lucide/dist/esm/icons/list.mjs'
+// @ts-types="@yaks/ui/lucide"
+import minus from 'lucide/dist/esm/icons/minus.mjs'
+// @ts-types="@yaks/ui/lucide"
+import plus from 'lucide/dist/esm/icons/plus.mjs'
+// @ts-types="@yaks/ui/lucide"
+import scan from 'lucide/dist/esm/icons/scan.mjs'
 import type { LngLat } from './draw.ts'
 import type { Overlay } from './layers.ts'
 import { fitPoints, Map } from './Map.ts'
@@ -107,7 +118,7 @@ let Images = (
   )
 
 let Surface = (
-  { title, settings, groups, overlay, opacity, choose, focus }: {
+  { title, settings, groups, overlay, opacity, choose, focus, children }: {
     title: string
     settings: MapSettings
     groups: MapGroup[]
@@ -115,6 +126,7 @@ let Surface = (
     opacity: number
     choose: (id: string) => void
     focus?: { at: LngLat }
+    children: ReactNode
   },
 ) => {
   let [map, ready] = useState<MapLibre>()
@@ -129,13 +141,12 @@ let Surface = (
   useEffect(() => {
     if (map && focus) fitPoints(map, [focus.at])
   }, [map, focus])
-  let zoom = (label: string, onClick: () => void) =>
-    h(Button, { className: 'MapExplorer_ZoomButton', onClick }, label)
   return h(
-    'div',
-    { className: 'MapExplorer_Surface' },
+    AppShell.Canvas,
+    { 'aria-label': title },
     h(Map, {
       title,
+      fill: true,
       center: settings.center,
       zoom: settings.zoom,
       points,
@@ -146,12 +157,25 @@ let Surface = (
         ready(drawing)
       },
     }),
+    children,
     map && h(
-      'div',
-      { className: 'MapExplorer_Zoom' },
-      zoom('Zoom in', () => map.zoomIn()),
-      zoom('Zoom out', () => map.zoomOut()),
-      zoom('Show all pins', () => fitPoints(map, visible())),
+      AppShell.Float,
+      { as: Paint.Raised, mod: 'bottom-start', className: 'MapExplorer_Tools' },
+      h(IconButton, {
+        of: plus,
+        label: 'Zoom in',
+        onClick: () => map.zoomIn(),
+      }),
+      h(IconButton, {
+        of: minus,
+        label: 'Zoom out',
+        onClick: () => map.zoomOut(),
+      }),
+      h(IconButton, {
+        of: scan,
+        label: 'Show all pins',
+        onClick: () => fitPoints(map, visible()),
+      }),
     ),
   )
 }
@@ -206,6 +230,8 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
   let [active, selectPlace] = useState('')
   let [focus, zoom] = useState<{ at: LngLat }>()
   let [search, setSearch] = useState('')
+  let [panel, showPanel] = useState<'filters' | 'places' | null>(null)
+  let panelId = useId()
   let today = new Date().getFullYear()
   let overlay = overlays.find(({ id }) => id === image)
   let range = useMemo(() => limits(groups, overlays, today), [
@@ -227,26 +253,67 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
     selectPlace(group.id)
     if (group.at) zoom({ at: group.at })
   }
+  let toggle = (next: typeof panel) => showPanel(panel === next ? null : next)
+  let filters = range || layers.length > 0 || overlays.length > 0
+  let count = shown.filter(({ at }) => at).length
   return h(
-    'div',
-    { className: 'MapExplorer' },
+    AppShell,
+    { mod: 'fill', className: 'MapExplorer' },
     h(
-      'div',
-      { className: 'MapExplorer_Controls' },
-      range && h(YearSlider, {
-        range,
-        year,
-        onYear: setYear,
-        initial: yearOf(overlay?.date, today),
+      AppShell.Body,
+      {},
+      h(Surface, {
+        title,
+        settings,
+        groups: shown,
+        overlay,
+        opacity,
+        choose: (id) => {
+          selectPlace(id)
+          showPanel('places')
+        },
+        focus,
+        children: h(
+          AppShell.Float,
+          { as: Paint.Raised, className: 'MapExplorer_Tools' },
+          filters && h(IconButton, {
+            of: layersIcon,
+            label: 'Map filters',
+            'aria-controls': panelId + '-filters',
+            'aria-expanded': panel === 'filters',
+            onClick: () => toggle('filters'),
+          }),
+          h(IconButton, {
+            of: listIcon,
+            label: 'Map places',
+            'aria-controls': panelId + '-places',
+            'aria-expanded': panel === 'places',
+            onClick: () => toggle('places'),
+          }),
+        ),
       }),
-      layers.length > 0 && h(Select, {
-        label: 'Place layer',
-        value: layer,
-        choices: [{ id: '', label: allLayers }, ...layers],
-        choose: selectLayer,
-      }),
-      overlays.length > 0 &&
-        h(Images, {
+      filters && h(
+        AppShell.Panel,
+        {
+          mod: 'end',
+          id: panelId + '-filters',
+          hidden: panel !== 'filters',
+          className: 'MapExplorer_Panel',
+          'aria-label': 'Map filters',
+        },
+        range && h(YearSlider, {
+          range,
+          year,
+          onYear: setYear,
+          initial: yearOf(overlay?.date, today),
+        }),
+        layers.length > 0 && h(Select, {
+          label: 'Place layer',
+          value: layer,
+          choices: [{ id: '', label: allLayers }, ...layers],
+          choose: selectLayer,
+        }),
+        overlays.length > 0 && h(Images, {
           overlays,
           image: overlay,
           choose: chooseImage,
@@ -254,22 +321,16 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
           setOpacity,
           source: overlay && source?.(overlay),
         }),
-    ),
-    h(
-      'div',
-      { className: 'MapExplorer_Content' },
-      h(Surface, {
-        title,
-        settings,
-        groups: shown,
-        overlay,
-        opacity,
-        choose: selectPlace,
-        focus,
-      }),
+      ),
       h(
-        'aside',
-        { className: 'MapExplorer_Panel', 'aria-label': 'Map places' },
+        AppShell.Panel,
+        {
+          mod: 'end',
+          id: panelId + '-places',
+          hidden: panel !== 'places',
+          className: 'MapExplorer_Panel',
+          'aria-label': 'Map places',
+        },
         selected && h(
           'section',
           {
@@ -307,6 +368,12 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
           choose,
         }),
       ),
+    ),
+    h(
+      AppShell.Status,
+      {},
+      h('span', {}, `${count} ${count === 1 ? 'pin' : 'pins'}`),
+      h('span', {}, year ?? 'All years'),
     ),
   )
 }

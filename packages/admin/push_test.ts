@@ -352,6 +352,7 @@ test('a new app is made with the title and access the push names', async () => {
     title: 'Stream Desk',
     space: 'jeff',
     access: 'private',
+    starter: false,
   }])
   assertEquals(p.held('desk'), ['index.html'])
 })

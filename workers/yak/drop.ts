@@ -205,6 +205,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         space: space.slug,
         slug,
         title: titled(slug),
+        starter: false,
       })
     }
     // The member guard again, and this time it is the tool's own: `inApp` is

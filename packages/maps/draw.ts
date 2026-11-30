@@ -24,6 +24,7 @@ export type Drawing = {
   zoom: number
   pins?: Pin[]
   interactive?: boolean
+  cooperative?: boolean
   lang?: string
   base?: string
   provider?: Tiles
@@ -66,7 +67,7 @@ export let draw = async (
     maxZoom: 19,
     interactive: d.interactive ?? true,
     attributionControl: false,
-    cooperativeGestures: d.interactive ?? true,
+    cooperativeGestures: d.cooperative ?? d.interactive ?? true,
   }
   let map = new maplibre.Map(options)
   // A door whose archive is not in its bucket yet answers 503 (tiles.ts):

@@ -1,4 +1,4 @@
-import { Body, Button, Card, Notice, Rows } from '@yaks/ui/parts'
+import { AppShell, Body, Button, Card, Notice, Rows } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import { WorkQueue } from '@yaks/workflow/queue'
 import { tasksQuery } from '@yaks/workflow/work'
@@ -211,16 +211,12 @@ export let Page = (props) => {
   } else if (section === 'timeline') {
     page = h(Timeline, { app, who })
   } else if (section === 'map') {
-    page = card(
-      'History map',
-      null,
-      h(ArchiveMap, {
-        app,
-        read: readHistoryMap,
-        files: props.files,
-        href: (row) => href('record', row.entity.eid),
-      }),
-    )
+    page = h(ArchiveMap, {
+      app,
+      read: readHistoryMap,
+      files: props.files,
+      href: (row) => href('record', row.entity.eid),
+    })
   } else if (name && eidPattern.test(name)) {
     page = h(Topic, { app, who, all, eid: name })
   } else {
@@ -233,12 +229,12 @@ export let Page = (props) => {
   }
 
   return h(
-    'div',
+    AppShell,
     null,
     h(
-      'header',
-      { class: 'History_Head' },
-      h('h1', { class: 'History_Title' }, 'History Research'),
+      AppShell.Bar,
+      {},
+      h(AppShell.Label, { as: 'h1' }, 'History Research'),
       h(
         'nav',
         { class: 'History_Nav', 'aria-label': 'History Research' },
@@ -251,6 +247,9 @@ export let Page = (props) => {
           h(Button, { as: 'a', href: archive.href }, 'Open linked archive'),
       ),
     ),
-    page,
+    h(AppShell.Main, {
+      mod: section === 'map' && 'canvas',
+      class: section !== 'map' ? 'History' : undefined,
+    }, page),
   )
 }

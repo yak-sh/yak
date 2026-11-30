@@ -7,10 +7,10 @@
  *
  * - `el`, `block`: the builders every part is made from (el.ts).
  * - `Dot`, `Id`, `Stamp`, `Time`, `Tabs`, `Menu`, `Tip`, `Field`, `At`, `Check`,
- *   `Form`, `Drop`, `Notice`, `More`, `Choices`, `Button`,
+ *   `Form`, `Drop`, `Notice`, `More`, `Choices`, `Button`, `IconButton`,
  *   `Chip`, `Match`, `Value`, `Pairs`, `Tile`, `Rows`, `Section`, `Timeline`,
  *   `Turns`, `Passage`, `Body`, `Doc`, `Quote`, `Edit`, `Prop`, `Overlay`, `Layer`, `Dock`, `Peek`, `Table`, `Pager`, `Shell`,
- *   `Panes`, `Head`, `Metrics`, `Spark`, `Notes`,
+ *   `AppShell`, `Panes`, `Head`, `Metrics`, `Spark`, `Notes`,
  *   `Chips`, `Address`, `Icon`, `Logo`, `Copy`, `Card`, `Report`, `Group`, `Empty`,
  *   `State`, `Loading`, `Sparkline`, `Columns`,
  *   `Say`, `Index`, `SideNav`, `Contents`, `Catalog`, `Gallery`, `Cards`: the parts (`TabSet`

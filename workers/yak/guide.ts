@@ -103,9 +103,10 @@ signed-in private release.
 Five steps:
 
 1. app_new — the app. Leave the space argument out: signing in gave them
-   one, and every tool uses it unless they have several. Its address serves
+   one, and every tool uses it unless they have several. It stages a
+   full-screen app with a toolbar. Its address serves
    nothing until step 4, so say nothing to the person about the app yet.
-2. app_files — write index.html, and any css, js or images beside it; the
+2. app_files — adapt index.html, and write any css, js or images beside it; the
    whole set in one call, as files: [{path, content}, ...]. Write an icon.svg
    beside index.html as well, as content: a square viewBox, a background that
    fills it, and shapes rather than <text>, which has no font. The platform
@@ -114,7 +115,9 @@ Five steps:
    ({"hero": {"title": "..."}}), and mark each element with the key it
    shows, <h1 data-copy="hero.title"></h1>: the platform fills it as it
    serves the page, and the person can then edit the words on the page
-   itself (${url(env, '/docs/copy.md')}). Before the first page, settle
+   itself (${url(env, '/docs/copy.md')}). Build apps, not sites, by default:
+   fill the screen with the work and use designed controls, icons and tooltips
+   (${url(env, '/docs/kits.md#app-shell')}). Before the first page, settle
    what the app is about, who uses it and its main job, and plan its colors,
    type and first screen from that, never a look that would fit any app:
    call guide with page design for how.

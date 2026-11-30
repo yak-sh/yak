@@ -1,21 +1,6 @@
 .History {
-  box-sizing: border-box;
-  max-width: 60rem;
-  padding: clamp(1rem, 4vw, 3rem);
-  margin: 0 auto;
+  padding: var(--gap);
   overflow-wrap: anywhere;
-}
-
-.History_Head {
-  display: grid;
-  gap: 0.75rem;
-  margin-bottom: 2rem;
-}
-
-.History_Title {
-  margin: 0;
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  line-height: 1.12;
 }
 
 .History_Nav,
@@ -23,6 +8,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.History_Nav [aria-current='page'] {
+  background: var(--soft);
+  color: var(--text);
 }
 
 .History_Columns {
