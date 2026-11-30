@@ -51,14 +51,18 @@ export let lookupFields = (
     options: [...sourceChoices(sources).keys()],
   },
   input('query', 'What to find', 'lines'),
-  { ...input('url', 'Direct lookup link', 'text', false), type: 'url' },
+  { ...input('lookup_url', 'Direct lookup link', 'text', false), type: 'url' },
   ...details?.fields ?? [],
 ]
 
 export let lookupFrom = (v: Values, sources: WorkSource[]): Lookup => {
   let source = sourceChoices(sources).get(text(v, 'source'))
   if (!source) throw new Error('Choose a source.')
-  return { source, query: text(v, 'query'), url: text(v, 'url') || undefined }
+  return {
+    source,
+    query: text(v, 'query'),
+    url: text(v, 'lookup_url') || undefined,
+  }
 }
 
 export let lookupDetails = (row: Task, details?: LookupDetails): Values => {
@@ -167,7 +171,7 @@ export let LookupPlan = ({
         ...lookupDetails(row, details),
         source: sourceValue(sources, eidOf(row.work_lookup?.source)),
         query: row.work_lookup?.query,
-        url: row.work_lookup?.url,
+        lookup_url: row.work_lookup?.url,
       },
       write: (v) => [
         withDetails(
