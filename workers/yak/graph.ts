@@ -3695,6 +3695,26 @@ export class Store extends Durable {
       : undefined
     if (selected) this.#traceQuota = selected.state
     if (selected?.reason && this.#bind.ERRORS) {
+      // The directory has no app scope for a tracker trace. The operator who
+      // asked for this capture can still see the statement costs in its log.
+      if (requested && this.#name() == PLATFORM_STORE && rowsRead >= 10_000) {
+        let costs = profile(({ total, statements }) =>
+          console.log(
+            'yak directory request rows',
+            name,
+            JSON.stringify({ total, statements }),
+          )
+        )
+        for (let span of captured.spans) {
+          if (span.kind != 'sql' || span.stage != 'end') continue
+          costs.observe({
+            shape: span.name,
+            rowsRead: span.counts?.rowsRead ?? 0,
+            rowsWritten: span.counts?.rowsWritten ?? 0,
+          })
+        }
+        costs.flush()
+      }
       // HTTP already carries vouched scope. Alarms/sockets can use metadata
       // planted by deploy/control, but only selected work pays for that lookup.
       // A trace is a report, so storage gone under the run costs the sample,
