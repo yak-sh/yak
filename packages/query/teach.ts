@@ -135,4 +135,4 @@ matches: '.limit=200' then the same line carrying your last id pages it; an
 names an ENTITY, never a place. A reply that carries a window says so, and
 says the total it is a prefix of. The empty query selects nothing.`
 
-export let FORMAT = /* @__PURE__ */ format()
+export let FORMAT: string = /* @__PURE__ */ format()

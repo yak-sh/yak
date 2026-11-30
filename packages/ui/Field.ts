@@ -20,16 +20,17 @@ import type { Sheet } from '@yaks/tui/theme'
 import {
   createElement as h,
   type FunctionComponent,
+  type FunctionComponentElement,
   useLayoutEffect,
   useMemo,
   useRef,
 } from 'react'
 import { Surface } from './Surface.ts'
-import { el, type Props } from './el.ts'
+import { el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
 let name = 'Field'
-let Input = el(Surface.Well, name)
+let Input: Part = el(Surface.Well, name)
 let tagOf = (choose?: boolean, lines?: boolean) =>
   choose ? 'select' : lines ? 'textarea' : 'input'
 
@@ -159,7 +160,8 @@ export let Field: FunctionComponent<FieldProps> = (
 }
 
 /** A native select with the same well as a text field. */
-export let Select = (props: Props) => h(Input, { ...props, as: 'select' })
+export let Select = (props: Props): FunctionComponentElement<Props> =>
+  h(Input, { ...props, as: 'select' })
 
 /** An input that a person cannot type into, for hosts that build DOM nodes directly. */
 export let drawNativeInput = <Node>(

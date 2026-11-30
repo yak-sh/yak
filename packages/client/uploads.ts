@@ -108,7 +108,10 @@ export let withUploads = (
 (opts, page) => uploadQueue(opts, open(page), !page)
 
 /** Add resumable uploads to a page client. The upload door writes each attachment. */
-export let uploads = /* @__PURE__ */ withUploads(uploadReplica)
+export let uploads: ReturnType<typeof withUploads> =
+  /* @__PURE__ */ withUploads(
+    uploadReplica,
+  )
 
 /** Put an upload queue on a graph that already speaks the upload vocabulary. */
 export let uploadQueue = (
