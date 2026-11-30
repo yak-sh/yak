@@ -2,6 +2,7 @@ import puppeteer, {
   type Browser,
   type BrowserWorker,
 } from '@cloudflare/puppeteer'
+import type { Driver } from './mod.ts'
 import { managedDriver, type ManagedOptions } from './driver.ts'
 import type { Sessions } from './session.ts'
 import { allowedHosts, type Site } from './site.ts'
@@ -50,4 +51,5 @@ export let cloudflareBrowser = (
   binding: Binding,
   site: Site,
   options: ManagedOptions,
-) => managedDriver(browserSessions(binding, allowedHosts(site)), site, options)
+): Promise<Driver> =>
+  managedDriver(browserSessions(binding, allowedHosts(site)), site, options)

@@ -16,6 +16,13 @@ type State = {
 
 type Upgrade = (accept: (socket: Socket) => void, protocol?: string) => Response
 
+type MachineRelay = {
+  fetch(req: Request): Response
+  webSocketMessage(socket: Socket, raw: string | ArrayBuffer): void
+  webSocketClose(socket: Socket): void
+  webSocketError(socket: Socket): void
+}
+
 // This object's routes are private. The door verifies the machine credential
 // before passing the attach request. A browser socket carries a single CDP
 // session, with both ends dropped together when either goes away.
@@ -23,7 +30,7 @@ export let machineRelay = (
   state: State,
   upgrade: Upgrade,
   report: (error: Error) => void,
-) => {
+): MachineRelay => {
   let machine = () =>
     state.getWebSockets('machine')
       .find((socket) => socket.readyState == WebSocket.OPEN)
