@@ -1,6 +1,6 @@
 // The page: reads the store, draws the screen the address names, and turns
 // what the person does into writes.
-import { apply, drafts, me, subscribe } from './api/client.js'
+import { apply, drafts, me, morph, router, subscribe } from './api/client.js'
 import { count, frame, screen } from './views.js'
 import {
   broadcastBundles,
@@ -40,13 +40,10 @@ let act = (fn) => async (...args) => {
   }
 }
 
-let path = () =>
-  decodeURI(location.pathname.slice(base.pathname.length)).replace(/\/$/, '')
-let go = (to) => {
-  history.pushState(null, '', new URL(to, base))
-  ui = { ...ui, words: null, confirm: null }
-  draw(true)
-}
+let routes = router()
+let current = ''
+let path = () => current
+let go = (to) => routes.go(to)
 
 // The draft a field keeps, so nothing typed is lost to a reload or a phone
 // put down halfway through.
@@ -66,8 +63,8 @@ let draw = (moved = false) => {
   let waiting = conversations(m).reduce((n, c) => n + (c.waiting ? 1 : 0), 0)
   let { tab, body } = screen(m, path(), who, { ...ui, now: new Date() })
   let { top, bottom } = frame(m, tab, waiting)
-  document.getElementById('top').innerHTML = top
-  document.getElementById('bottom').innerHTML = bottom
+  morph(document.getElementById('top'), top)
+  morph(document.getElementById('bottom'), bottom)
   main.innerHTML = body
   document.title = `${tab[0].toUpperCase()}${tab.slice(1)} · ${
     m.church?.name || 'Messages'
@@ -81,7 +78,6 @@ let draw = (moved = false) => {
     field.focus()
     if (sel[0] != null) field.setSelectionRange?.(...sel)
   }
-  if (moved) scrollTo(0, 0)
   document.body.classList.remove('loading')
 }
 
@@ -187,7 +183,9 @@ let forms = {
 document.addEventListener('click', (e) => {
   let a = e.target.closest('a[href]')
   if (
-    a && !e.metaKey && !e.ctrlKey && a.origin == location.origin &&
+    a && !a.target && !a.hasAttribute('download') && !e.defaultPrevented &&
+    !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey &&
+    a.origin == location.origin &&
     a.pathname.startsWith(base.pathname)
   ) {
     e.preventDefault()
@@ -218,7 +216,11 @@ document.addEventListener('submit', (e) => {
   e.preventDefault()
   forms[form.dataset.form]?.(form)
 })
-addEventListener('popstate', () => draw(true))
+routes.start(({ path }) => {
+  current = decodeURI(path).replace(/\/$/, '')
+  ui = { ...ui, words: null, confirm: null }
+  draw(true)
+})
 
 // The church's number, and whether it is registered for group texts yet.
 fetch(new URL('api/line', base))
