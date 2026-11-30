@@ -87,6 +87,7 @@ export {
 } from './doors.ts'
 export { published } from './publish.ts'
 export { readBody, writeBytes, writeSize } from './body.ts'
+export { applyBatches } from './batches.ts'
 export { cutOf, reads } from './requests.ts'
 export {
   fault,

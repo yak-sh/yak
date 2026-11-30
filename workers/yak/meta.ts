@@ -1,4 +1,4 @@
-import { stringify } from '@yaks/vocab/wire'
+import { applyBatches } from '@yaks/api'
 
 // A store as a graph (T-33814, T-33815): bundles in, bundles out, and one
 // filter line for a read. Every caller that reaches the meta space — the
@@ -227,14 +227,14 @@ export let metaOf = (
       ...opts.stamp === false ? { stamp: '0' } : {},
       ...opts.check ? { check: '1' } : {},
     })
-    return store.consume(
-      `/apply${asked.size ? `?${asked}` : ''}`,
-      written,
-      {
-        method: 'POST',
-        body: stringify(bundles),
-      },
+    return applyBatches(
+      bundles,
       { ...base, ...headers },
+      (body, sent) =>
+        store.consume(`/apply${asked.size ? `?${asked}` : ''}`, written, {
+          method: 'POST',
+          body,
+        }, sent),
     )
   },
 })

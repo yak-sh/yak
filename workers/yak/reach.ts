@@ -13,7 +13,8 @@ import { requested } from '@yaks/graph/bundle'
 import { sha256 } from '@yaks/graph'
 import { type Door, IDEMPOTENCY } from '@yaks/durable-object/door'
 import { queryJson } from '@yaks/durable-object'
-import { durable, INTENT } from '@yaks/api/log'
+import { applyBatches } from '@yaks/api'
+import { durable, INTENT, Pending } from '@yaks/api/log'
 import { misfit, Refused, status } from '@yaks/graph/errors'
 import {
   type App,
@@ -231,30 +232,34 @@ let memberOf = (
     if (!edits(mode(r.app.access), r.who.role)) {
       throw refuse('access', `not a writer of ${at(r)}`)
     }
-    return doorAt(env, r).consume(
-      `/apply${check ? '?check=1' : ''}`,
-      async (res) => {
-        // A write the store's log kept (@yaks/api/log) lands later, in order: the
-        // agent is told so rather than that it failed, so it does not send it
-        // twice.
-        if (res.status == 202) {
-          throw refuse('unavailable', `${at(r)}: ${await told(res)}`)
-        }
-        if (!res.ok) {
-          // A write that did not fit the store's words still says so, so the
-          // page's door can file it as the app's break (apps.ts `mistaken`).
-          let no = await answered(res)
-          let e = rejected(res.status, `${at(r)}: ${no.message}`)
-          throw misfit(no) ? Object.assign(e, { misfit: true }) : e
-        }
-        return await res.json() as Bundle[]
-      },
-      {
-        method: 'POST',
-        body: JSON.stringify(entities),
-      },
+    let door = doorAt(env, r)
+    return applyBatches(
+      entities,
       { ...vouched(r.who), ...r.headers, ...headers },
-    )
+      (body, sent) =>
+        door.consume(`/apply${check ? '?check=1' : ''}`, async (res) => {
+          // A write the store's log kept (@yaks/api/log) lands later, in order: the
+          // agent is told so rather than that it failed, so it does not send it
+          // twice.
+          if (res.status == 202) {
+            throw new Pending(`${at(r)}: ${await told(res)}`)
+          }
+          if (!res.ok) {
+            // A write that did not fit the store's words still says so, so the
+            // page's door can file it as the app's break (apps.ts `mistaken`).
+            let no = await answered(res)
+            let e = rejected(res.status, `${at(r)}: ${no.message}`)
+            throw misfit(no) ? Object.assign(e, { misfit: true }) : e
+          }
+          return await res.json() as Bundle[]
+        }, {
+          method: 'POST',
+          body,
+        }, sent),
+    ).catch((error) => {
+      if (error instanceof Pending) throw refuse('unavailable', error.message)
+      throw error
+    })
   },
 })
 
@@ -651,7 +656,7 @@ export let written = (
   // named beside the graph's.
   requested(bundles, ['$app'])
   let key = new Headers(headers).get(IDEMPOTENCY)
-  if (durable(key)) {
+  if (durable(key) && !new Headers(headers).has(INTENT)) {
     headers = { ...headers, [INTENT]: sha256(JSON.stringify(bundles)) }
   }
   let { members, named: one } = membersOf(env, reach, named, headers)

@@ -2,6 +2,7 @@ import { releasesPrefix } from '@yaks/platform/file-root'
 import { browsersOf } from './attribution.ts'
 import {
   poured,
+  readBody,
   refuse as refusedOptions,
   waits,
   whoDoor,
@@ -458,6 +459,9 @@ let rejection = (
       code: 'refused',
       message: hint ?? (error instanceof Error ? error.message : String(error)),
       ...(error instanceof Error ? { name: error.name } : {}),
+      ...(error instanceof Error && 'partial' in error && error.partial === true
+        ? { partial: true }
+        : {}),
     },
   }, { status: refusing(error, tags), headers: waited(error) })
 
@@ -2454,15 +2458,15 @@ export let storeApi = async (
         headers: { 'content-type': 'application/x-ndjson' },
       }, { ...headers, ...(await named(env, who, app)) })
     }
-    if (!mayPost && type == BINARY) return refused()
-    let bytes = await writeBytes(req).catch((error) => {
-      if (error instanceof Refused) return refusedOptions(error)
-      throw error
-    })
-    if (bytes instanceof Response) return bytes
-    let stopped = await full(env, space, bytes.byteLength)
-    if (stopped) return json(413, 'space_full', stopped)
     if (type == BINARY) {
+      if (!mayPost) return refused()
+      let bytes = await writeBytes(req).catch((error) => {
+        if (error instanceof Refused) return refusedOptions(error)
+        throw error
+      })
+      if (bytes instanceof Response) return bytes
+      let stopped = await full(env, space, bytes.byteLength)
+      if (stopped) return json(413, 'space_full', stopped)
       return store(`/apply${check ? '?check=1' : ''}`, {
         method: 'POST',
         body: bytes,
@@ -2478,9 +2482,12 @@ export let storeApi = async (
     // batch as applied.
     let sent: unknown
     try {
+      let raw = await readBody(req)
+      let stopped = await full(env, space, raw.length)
+      if (stopped) return json(413, 'space_full', stopped)
       let bundles
       try {
-        sent = JSON.parse(new TextDecoder().decode(bytes))
+        sent = JSON.parse(raw)
         bundles = batched(sent)
       } catch (e) {
         if (!mayPost) return refused()

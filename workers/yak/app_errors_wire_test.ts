@@ -40,3 +40,30 @@ test('an app write preserves the stale error name for recoverable compare-and-se
   )
   equal((await kept.json())[0].doc.title, 'Kept')
 })
+
+test('an app imports a large JSON write and returns the same aliases on retry', async () => {
+  let body = 'x'.repeat(900_000)
+  let bundles = Array.from({ length: 5 }, (_, i) => ({
+    entity: { eid: `$record${i}` },
+    doc: { title: `Chunked ${i}`, body },
+  }))
+  let write = async () => {
+    let res = await apps.fetch(
+      visit('/cookbook/api/apply', {
+        method: 'POST',
+        headers: {
+          cookie,
+          'content-type': 'application/json',
+          'idempotency-key': 'outbox:large-import',
+        },
+        body: JSON.stringify({ bundles }),
+      }),
+      p.env,
+    )
+    equal(res.status, 200)
+    return (await res.json()).aliases
+  }
+  let aliases = await write()
+  equal(Object.keys(aliases), bundles.map((b) => b.entity.eid))
+  equal(await write(), aliases)
+})

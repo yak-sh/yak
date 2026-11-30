@@ -520,6 +520,7 @@ import { vaulted, vaultOf } from './vault.ts'
 import { connectionAccess } from './connection-access.ts'
 import {
   decoded,
+  INTENT,
   interrupted,
   kept,
   logged,
@@ -5786,7 +5787,7 @@ export class Store extends Durable {
             reach,
             reach[0],
             JSON.parse(await readBody(request)),
-            { ...said('x-yak-title'), ...said(IDEMPOTENCY) },
+            { ...said('x-yak-title'), ...said(IDEMPOTENCY), ...said(INTENT) },
             url.searchParams.has('check'),
           )
           return Response.json(out.bundles)
