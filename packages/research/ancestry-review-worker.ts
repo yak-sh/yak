@@ -180,7 +180,7 @@ let review = async (env: Env, attempt: string, call: string) => {
   )
   let saved = await env.APP.fetch('apply', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-yak-command-call': call },
+    headers: { 'content-type': 'application/json', 'idempotency-key': call },
     body: JSON.stringify({ entities }),
   })
   if (!saved.ok) return saved
