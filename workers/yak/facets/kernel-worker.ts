@@ -213,9 +213,48 @@ let entered = (
     ),
 })
 
+type BrowserRelayState = Parameters<
+  typeof import('@yaks/browser/machine-relay').machineRelay
+>[0]
+type BrowserRelaySocket = ReturnType<BrowserRelayState['getWebSockets']>[number]
+
+declare let WebSocketPair: { new (): { 0: WebSocket; 1: BrowserRelaySocket } }
+declare let WebSocketRequestResponsePair: {
+  new (request: string, response: string): object
+}
+
 let hosting = async (env: Env) => (await import('../inference.ts')).hosting(env)
 
 export let classes: Record<string, Deferred> = {
+  BrowserMachine: entered(
+    DurableObject,
+    ['fetch', 'webSocketMessage', 'webSocketClose', 'webSocketError'],
+    async (ctx) => {
+      let state = ctx as BrowserRelayState & {
+        setWebSocketAutoResponse(pair: object): void
+      }
+      state.setWebSocketAutoResponse(
+        new WebSocketRequestResponsePair('ping', 'pong'),
+      )
+      let { machineRelay } = await import('@yaks/browser/machine-relay')
+      let { caught } = await import('../defects.ts')
+      return machineRelay(
+        ctx,
+        (accept, protocol) => {
+          let pair = new WebSocketPair()
+          accept(pair[1])
+          return new Response(null, {
+            status: 101,
+            webSocket: pair[0],
+            headers: protocol
+              ? { 'sec-websocket-protocol': protocol }
+              : undefined,
+          } as ResponseInit)
+        },
+        (error) => caught(error, { request: 'machine browser relay' }),
+      )
+    },
+  ),
   ManagedBrowser: entered(
     DurableObject,
     ['start', 'act', 'fetch', 'revoke', 'consumeCode', 'forget', 'alarm'],

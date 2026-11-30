@@ -9,3 +9,32 @@ observations while signing in or when a person has control.
 `@yaks/browser/cloudflare` implements the driver with Browser Run and uses
 Puppeteer privately. `@yaks/browser/session` handles the lifetime of one-off
 browser visits.
+
+## Attach a browser machine
+
+The space owner registers the machine with `machine_register`. Generate a
+machine-only credential with `openssl rand -hex 32` and keep it in a private
+file on the machine. Pass the SHA-256 of the credential text, without the
+trailing newline, as `browser_key_hash`. Pass `clis=[]` for a browser-only
+machine. The returned `machine` is its ID. An empty `browser_key_hash` detaches
+the browser. Register a fresh hash to rotate the credential.
+
+The connector needs Deno and a sandboxed Chromium executable. Copy
+`machine-connector.ts` and `machine-wire.ts` into `/opt/yak-browser`. The
+systemd unit in `machine-service` runs them as the unprivileged `yak-browser`
+user. Keep the credential at `/etc/yak-browser/key` with root-only access. Set
+`YAK_BROWSER_ADDRESS` in `/etc/yak-browser/machine` to
+`wss://yaks.app/api/managed-browser/machine?space=<slug>&machine=<id>`.
+
+Use a dedicated guest with bounded CPU and memory. The sample nftables
+configuration is for a Proxmox guest with IPv4 internet access and a resolver at
+`10.10.1.1`. It blocks inbound connections and restricts outbound traffic to
+public web addresses and that resolver. Enable nftables before starting
+`yak-browser.service`. Chromium's DevTools protocol travels over a pipe inside
+the guest. The connector makes the only incoming connection to yaks.app and
+launches a fresh Chromium profile for each run.
+
+Space Settings lists registered machines and their browser capability. The same
+`browser_start` and `browser_act` tools use the registered backend and the same
+vault sign-in, site policy and private takeover. Machine runs use the guest's
+resources without drawing on the space's browser budget.

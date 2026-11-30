@@ -384,6 +384,7 @@ export class Builder extends Durable {
         // A reply to the Operator's letter is the kernel's to bring (inbox.ts),
         // and is asked by no person.
         if (
+          url.pathname == '/operator/machines' ||
           url.pathname == '/operator/signup' ||
           url.pathname == '/operator/inbound' ||
           url.pathname == '/operator/control' ||
@@ -407,6 +408,12 @@ export class Builder extends Durable {
           let space = request.headers.get(SPACE)
           if (request.headers.get('x-yak-kernel') != '1' || !space) {
             return no(403, NOBODY)
+          }
+          if (url.pathname == '/operator/machines') {
+            let { registeredMachines } = await import('@yaks/spawn/machines')
+            return Response.json(
+              await registeredMachines((await this.#stored()).store.g),
+            )
           }
           if (url.pathname == '/operator/handoff') {
             let { acceptHandoff, acceptHandoffReport } = await import(

@@ -16,6 +16,26 @@
         }
       }
     },
+    "machine_browser": {
+      "$id": "urn:uuid:fe43a0c4-8665-456f-8548-8d05cf88934a",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "a managed browser lent by a registered machine",
+      "properties": {
+        "owner": {
+          "$id": "urn:uuid:e2dc8c95-502d-4bb4-83eb-77e8646ebec2",
+          "type": "string",
+          "description": "the person who attached the browser to the space"
+        },
+        "key_hash": {
+          "$id": "urn:uuid:21b91f5f-1970-4520-a9e7-41171e1d3b93",
+          "type": "string",
+          "description": "SHA-256 verifier for this machine's outbound browser credential"
+        }
+      },
+      "required": ["owner", "key_hash"]
+    },
     "workspace": {
       "$id": "urn:uuid:26fd7959-8b68-4ea1-b4fa-de087c037440",
       "component": true,

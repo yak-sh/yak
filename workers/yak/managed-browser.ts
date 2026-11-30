@@ -22,10 +22,17 @@ import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
 import type { Upgrade } from '@yaks/api'
 import { BrowserActionError } from '@yaks/browser'
-import type { Checkpoint } from '@yaks/browser/cloudflare'
+import { type Checkpoint, managedDriver } from '@yaks/browser/driver'
+import { MACHINE_BROWSER_PATH } from '@yaks/browser/machine-wire'
+import { allowedHosts, type Site } from '@yaks/browser/site'
+import {
+  attachBrowserMachine,
+  browserMachine,
+  browserRelayed,
+} from './browser-machines.ts'
 import type { Credential, SignInState } from '@yaks/browser/site'
 import { system } from '@yaks/fp'
-import { type Bundle, identityEid, token } from '@yaks/graph'
+import { type Bundle, identityEid, mint, token } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { apex } from '@yaks/platform/host'
@@ -176,6 +183,22 @@ let answered = async <T>(work: Promise<T>) => {
   }
 }
 
+let backendOf = async (env: Env, lease: Lease, site?: Site) => {
+  if (lease.machine) {
+    let { machineSessions } = await import('@yaks/browser/machine')
+    return machineSessions(
+      browserRelayed(env, lease.machine),
+      mint,
+      site && allowedHosts(site),
+    )
+  }
+  let { browserSessions } = await import('@yaks/browser/cloudflare')
+  return browserSessions(
+    env.MANAGED_BROWSER_RENDER!,
+    site && allowedHosts(site),
+  )
+}
+
 export let browserObject = (
   state: State,
   env: Env,
@@ -194,7 +217,13 @@ export let browserObject = (
         run: lease.id,
       })
     },
-    allows: async (lease) => !!await authorized(env, lease),
+    allows: async (lease) => {
+      if (!await authorized(env, lease)) return false
+      if (!lease.machine) return true
+      let dir = dirOf(env)
+      let space = await dir.at(lease.space)
+      return !!space && !!await browserMachine(env, dir, space, lease.machine)
+    },
     credential: async (lease) => {
       let login = await authorized(env, lease)
       if (!login) return
@@ -248,6 +277,7 @@ export let browserObject = (
       )
     },
     reserve: async (lease, increment, until) => {
+      if (lease.machine) return
       let space = await spaceFor(env, lease.person, lease.space)
       if (!space) {
         throw new BrowserActionError(
@@ -284,7 +314,9 @@ export let browserObject = (
       }
     },
     settle: (lease, increment, dollars) =>
-      settled(env, incrementId(lease.id, increment), dollars),
+      lease.machine
+        ? Promise.resolve(true)
+        : settled(env, incrementId(lease.id, increment), dollars),
     finish: async (lease, usage) => {
       await vaultOf(env).erase([checkpointId(lease.id)])
       state.waitUntil(
@@ -303,6 +335,7 @@ export let browserObject = (
             space: lease.space,
             agent: lease.agent,
             site: lease.integration ?? PILOT_ID,
+            machine: lease.machine?.id,
             outcome: usage.outcome,
             browser_ms: usage.browserMs,
             relay_ms: usage.relayMs,
@@ -315,23 +348,20 @@ export let browserObject = (
         }],
       })
     },
-    open: async (site, options) =>
-      await (await import('@yaks/browser/cloudflare')).cloudflareBrowser(
-        env.MANAGED_BROWSER_RENDER!,
-        site,
-        {
-          ...options,
-          time: clock,
-          hold: (work) => state.waitUntil(work),
-          report: (stage) =>
-            report(new Error(`Managed browser: ${stage}`), {
-              request: 'managed browser',
-            }),
-        },
-      ),
-    release: async (remote) => {
-      await env.MANAGED_BROWSER_RENDER!.closeSession(remote)
-    },
+    open: async (site, options, lease) =>
+      managedDriver(await backendOf(env, lease, site), site, {
+        ...options,
+        time: clock,
+        hold: (work) => state.waitUntil(work),
+        report: (stage) =>
+          report(new Error(`Managed browser: ${stage}`), {
+            request: 'managed browser',
+            space: lease.space,
+            run: lease.id,
+          }),
+      }),
+    release: async (remote, lease) =>
+      (await backendOf(env, lease)).release(remote),
     viewer: () => {
       let out = upgrade(
         new Request('https://browser.invalid/', {
@@ -561,10 +591,13 @@ export let migrateBrowserSignIns = async (env: Env, space: string) => {
 }
 
 export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
+  let url = new URL(req.url)
+  if (url.pathname == MACHINE_BROWSER_PATH) {
+    return attachBrowserMachine(req, env, dirOf(env))
+  }
   if (!env.MANAGED_BROWSER || !env.SESSION_SECRET || !vaulted(env)) {
     return no(404, 'Managed browser unavailable.')
   }
-  let url = new URL(req.url)
   if (url.pathname == BROWSER_VIEW) return await view(req, env)
   if (
     req.method == 'POST' && req.headers.get('origin') != `https://${apex(env)}`

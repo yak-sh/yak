@@ -340,6 +340,9 @@ export type Env = {
   // yak-browser's `Session`: Cloudflare's browser as it is, lent to a script
   // as its `env.BROWSER` (code-runtime.ts), which drives it with puppeteer.
   BROWSER_SESSION?: Fetcher
+  BROWSER_MACHINES?: {
+    getByName(name: string): import('@yaks/browser/machine').Relay
+  }
   MANAGED_BROWSER?: {
     getByName(
       id: string,

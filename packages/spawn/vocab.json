@@ -139,8 +139,8 @@
       "tool": true,
       "noun": "machine",
       "verb": "register",
-      "title": "Register a machine that runs sessions",
-      "description": "Register one of your own machines in this space, lending the agent CLIs it has (claude, codex): the machine, and a provider for each CLI, named `<cli> on <machine>`. A session spawned on one of those providers runs on that machine, with your own sign-in to the CLI, once its runner takes it (`yak start` registers the machine and keeps the runner going). Registering again changes nothing. Returns the machine and provider ids as JSON in content.body.",
+      "title": "Register a machine",
+      "description": "Register one of your own machines in this space, lending the agent CLIs it has (claude, codex): the machine, and a provider for each CLI, named `<cli> on <machine>`. A session spawned on one of those providers runs on that machine, with your own sign-in to the CLI, once its runner takes it (`yak start` registers the machine and keeps the runner going). A space owner can also attach a managed browser with browser_key_hash, including on a machine that lends no CLIs. Returns the machine and provider ids as JSON in content.body.",
       "input": {
         "machine": {
           "type": "string",
@@ -152,6 +152,10 @@
             "type": "string"
           },
           "description": "the CLIs the machine lends: claude, codex"
+        },
+        "browser_key_hash": {
+          "type": "string",
+          "description": "SHA-256 of the connector credential to attach a browser, or an empty string to detach it"
         }
       },
       "required": ["machine", "clis"],

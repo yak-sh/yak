@@ -259,7 +259,11 @@ export let operatorConfig: Config = {
     // The sessions a developer's own machine takes and runs for the space
     // (@yaks/spawn/machines): the machine, and each run's process and how it
     // ended.
-    { use: '@yaks/machine', facets: ['vocab'], words: ['machine'] },
+    {
+      use: '@yaks/machine',
+      facets: ['vocab'],
+      words: ['machine', 'machine_browser'],
+    },
     { use: '@yaks/process', facets: ['vocab'], words: ['process', 'exit'] },
     // Its model calls, and the replies of the providers that answer them
     // (`operatorProviders`); a model an input names is a row from then on

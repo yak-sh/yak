@@ -382,6 +382,23 @@ async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
   }
 }
 
+export type RegisteredMachine = {
+  id: string
+  name: string
+  browser?: { owner: string; key_hash: string }
+}
+
+/** The machines registered in one space's Operator store. */
+export let registeredMachines = async (
+  graph: Graph,
+): Promise<RegisteredMachine[]> =>
+  (await graph.read(line`.machine&?doc&?machine_browser&.order=doc.title`))
+    .map((row) => ({
+      id: row.entity.eid,
+      name: str(comp(row, 'doc')?.title),
+      browser: row.machine_browser as RegisteredMachine['browser'],
+    }))
+
 /** Machine tools, each called as the person whose machine it is. */
 export let runs = (): Runs => ({
   machine_register: changing(async (call, graph, name, actor) => {
@@ -396,6 +413,16 @@ export let runs = (): Runs => ({
       )
     }
     let rows = register(actor.by, name, clis)
+    let key = args.browser_key_hash
+    if (key != null) {
+      if (typeof key != 'string' || key && !/^[0-9a-f]{64}$/.test(key)) {
+        throw new CallError(
+          'arguments',
+          'Provide the SHA-256 hash of the machine connector credential.',
+        )
+      }
+      rows[0].machine_browser = key ? { owner: actor.by, key_hash: key } : null
+    }
     // A provider's name is the space's: one another person's machine holds
     // under this name is theirs.
     let held = await graph.get(rows.slice(1).map((b) => b.entity.eid))

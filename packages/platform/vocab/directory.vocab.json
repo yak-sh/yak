@@ -40,6 +40,12 @@
           "type": "string",
           "stamped": true
         },
+        "machine": {
+          "$id": "urn:uuid:3fa579bb-235f-42b0-96d7-ec4d8a5de73c",
+          "type": "string",
+          "description": "the registered machine that ran the browser, if one was used",
+          "stamped": true
+        },
         "browser_ms": {
           "$id": "urn:uuid:ff0d3288-641f-49a9-a5f9-60675648845b",
           "type": "integer",

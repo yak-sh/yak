@@ -10,7 +10,10 @@ export type Principal = {
   conversation: string
 }
 
+export type BrowserMachine = { id: string; relay: string }
+
 export type Lease = Principal & {
+  machine?: BrowserMachine
   id: string
   connection: string
   revision: string

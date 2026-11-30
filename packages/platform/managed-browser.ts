@@ -8,7 +8,7 @@ import {
   type Frame,
   type Run,
 } from '@yaks/browser'
-import type { Checkpoint, ManagedOptions } from '@yaks/browser/cloudflare'
+import type { Checkpoint, ManagedOptions } from '@yaks/browser/driver'
 import type { Credential, SignInState, Site } from '@yaks/browser/site'
 import { type Clock, type Hold, locks, system } from '@yaks/fp'
 import { browserDollars } from './meter.ts'
@@ -68,8 +68,9 @@ type BrowserDeps = {
       ManagedOptions,
       'opened' | 'released' | 'checkpoint' | 'save'
     >,
+    lease: Lease,
   ): Promise<Parameters<typeof browserRun>[0]>
-  release(remote: string): Promise<void>
+  release(remote: string, lease: Lease): Promise<void>
   viewer(): { socket: Socket; answer: Response }
 }
 
@@ -209,7 +210,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       received: record.received ?? 0,
       frames: record.frames,
       bytes: record.bytes,
-      dollars: managedBrowserDollars(
+      dollars: record.machine ? 0 : managedBrowserDollars(
         browserMs,
         relayMs,
         record.requests,
@@ -257,7 +258,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
   }
   let release = async (record: Receipt) => {
     if (!record.remote) return
-    await deps.release(record.remote)
+    await deps.release(record.remote, record)
     await released(record, time.now())
   }
 
@@ -346,7 +347,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       released: (at) => released(record, at),
       checkpoint: resuming ? await deps.checkpoint(record) : undefined,
       save: (checkpoint) => deps.saveCheckpoint(record, checkpoint),
-    })
+    }, record)
     return entry.run = browserRun({
       ...driver,
       close: async () => {

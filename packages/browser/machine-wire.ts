@@ -1,0 +1,35 @@
+export let MACHINE_BROWSER_PATH = '/api/managed-browser/machine'
+export let MACHINE_BROWSER_PROTOCOL = 'yak-browser'
+export let MACHINE_CAPACITY = 2
+export let MAX_FRAME = 2 * 1024 * 1024
+
+export type Packet =
+  | { kind: 'open'; id: string; hosts: string[] }
+  | { kind: 'close'; id: string }
+  | { kind: 'data'; id: string; data: string }
+
+export let browserHosts = (hosts: unknown): hosts is string[] =>
+  Array.isArray(hosts) && hosts.length > 0 && hosts.length <= 32 &&
+  hosts.every((host: unknown) =>
+    typeof host == 'string' && host.length <= 253 &&
+    /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(host)
+  )
+
+export let packet = (raw: unknown): Packet | undefined => {
+  if (typeof raw != 'string' || raw.length > MAX_FRAME) return
+  try {
+    let message = JSON.parse(raw)
+    if (!message || typeof message.id != 'string' || message.id.length != 36) {
+      return
+    }
+    if (message.kind == 'open' && browserHosts(message.hosts)) {
+      return { kind: 'open', id: message.id, hosts: message.hosts }
+    }
+    if (message.kind == 'close') return { kind: 'close', id: message.id }
+    if (message.kind == 'data' && typeof message.data == 'string') {
+      return { kind: 'data', id: message.id, data: message.data }
+    }
+  } catch {
+    return
+  }
+}

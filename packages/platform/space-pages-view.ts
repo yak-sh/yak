@@ -61,6 +61,7 @@ export type SpaceView = {
   space: string
   page: SpacePage
   apex: string
+  machines?: { id: string; name: string; browser: boolean }[]
   checkout?: boolean
   renewed?: string
   ordered?: string
@@ -252,6 +253,29 @@ let recognition = (view: SpaceView, slug: string, enabled: boolean) =>
     ),
   )
 
+let machineCard = (machines: NonNullable<SpaceView['machines']>) =>
+  h(
+    Card,
+    null,
+    heading('Machines'),
+    h(
+      Rows,
+      { as: 'ul' },
+      machines.map(({ id, name, browser }) =>
+        h(
+          Rows.Item,
+          { as: 'li', key: id },
+          h(
+            Rows.Main,
+            null,
+            h(Rows.Name, null, name),
+            browser ? h(Rows.Meta, null, 'Browser') : null,
+          ),
+        )
+      ),
+    ),
+  )
+
 // A space's Settings: its name, address, home app and branding
 // join the page's Save bar. Deleting asks again on its own page.
 let settingsPage = (view: SpaceView, rows: SpaceRows) => {
@@ -316,6 +340,7 @@ let settingsPage = (view: SpaceView, rows: SpaceRows) => {
         ),
       ),
     ),
+    ...(view.machines?.length ? [machineCard(view.machines)] : []),
     recognition(view, s.slug, !!s.faceRecognition),
     h(
       Card,

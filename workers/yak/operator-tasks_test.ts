@@ -12,7 +12,7 @@ import { durable } from '../../packages/durable-object/testing.ts'
 import { askOf, waiting } from './operator-approvals.ts'
 import { seenBy } from './operator-access.ts'
 import { working } from './operator-tasks.ts'
-import { handedOf } from '@yaks/spawn/machines'
+import { handedOf, registeredMachines } from '@yaks/spawn/machines'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
 import { OWNERS } from '@yaks/platform/operator-owner'
 import { invokePackage, packageTools } from './package-tools.ts'
@@ -107,6 +107,31 @@ test('a developer can retire and register their machine again', async () => {
   await remove()
   equal(JSON.parse(body(await register())), registration)
   equal((await live()).length, 3)
+})
+
+test('a browser-only registration keeps its machine ID when it detaches', async () => {
+  let store = operatorMemory()
+  let reader = { person, member: true }
+  let name = 'browser'
+  let key_hash = 'c'.repeat(64)
+  let register = async (key?: string) =>
+    JSON.parse(body(
+      await working(store, reader, 'machine_register', {
+        machine: name,
+        clis: [],
+        browser_key_hash: key,
+      }),
+    )).machine
+  equal(await registeredMachines(store.g), [])
+  let id = await register(key_hash)
+  equal(await register(), id)
+  equal(await registeredMachines(store.g), [{
+    id,
+    name,
+    browser: { owner: person, key_hash },
+  }])
+  equal(await register(''), id)
+  equal(await registeredMachines(store.g), [{ id, name, browser: undefined }])
 })
 
 test("a session asked of a developer's machine runs there and reports on its task", async () => {

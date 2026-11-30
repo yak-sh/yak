@@ -1,3 +1,4 @@
+import { spaceMachines } from './browser-machines.ts'
 import { mint } from '@yaks/graph'
 import { contactCard } from '@yaks/platform/support-contract-view'
 import { supportFor } from './support-contracts.ts'
@@ -956,6 +957,7 @@ let desk = async (
     held,
     renewals,
     support,
+    machines,
   ] = await Promise.all([
     shelved,
     // The rows a page drawn from the page graph's reads is drawn from,
@@ -1018,6 +1020,9 @@ let desk = async (
     view == 'billing' || view == 'operator' && who.role != 'owner'
       ? supportFor(env, walkTo(space.slug, space.eid), dir)
       : null,
+    view == 'settings' && env.BROWSER_MACHINES && who.role == 'owner'
+      ? spaceMachines(env, space.eid)
+      : [],
   ])
   let connected = await inHand(agentsRow)
   reached('desk_read', null)
@@ -1053,6 +1058,11 @@ let desk = async (
         person: owner,
         space: space.eid,
         page: view as SpacePage,
+        machines: machines.map(({ id, name, browser }) => ({
+          id,
+          name,
+          browser: !!browser,
+        })),
         apex: apex(env),
         checkout: provider.plans.on(),
         renewed: q.get('renewed') ?? undefined,

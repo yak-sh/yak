@@ -2265,6 +2265,17 @@ export let operatorRequest = async (
   // The space's tasks and goals, as the connector reaches them
   // (operator-tasks.ts), their prose drawn as its reader reads it.
   if (path == '/operator/tool') {
+    if (
+      args.tool == 'machine_register' &&
+      (args.args as Record<string, unknown> | undefined)?.browser_key_hash !=
+        null &&
+      held.role != 'owner'
+    ) {
+      throw refuse(
+        'access',
+        'Only a space owner can attach a browser to the space.',
+      )
+    }
     let { working } = await import('./operator-tasks.ts')
     return Response.json(
       await store.readable(

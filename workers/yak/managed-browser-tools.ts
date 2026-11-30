@@ -18,6 +18,7 @@ import { comp, ctxOf } from './connections.ts'
 import type { Space } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { caught } from './defects.ts'
+import { browserMachine } from './browser-machines.ts'
 import { activityViewer } from './stream.ts'
 import {
   browserAt,
@@ -231,6 +232,7 @@ export let managedBrowserTools: Row[] = [
         remember: args.restore === true,
         call: ctx.call!,
         id: mint(),
+        machine: await browserMachine(ctx.env, ctx.dir, space),
       }
       let advice = recovery(ctx, space, connection, lease.id, lease.remember)
       let run = await valid(
@@ -260,7 +262,12 @@ export let managedBrowserTools: Row[] = [
         text: run.mode == 'challenge'
           ? `Waiting for verification. ${advice.verify}`
           : 'Browser opened and signed in.',
-        value: { run: lease.id, connection, ...run },
+        value: {
+          run: lease.id,
+          connection,
+          ...lease.machine ? { machine: lease.machine.id } : {},
+          ...run,
+        },
       }
     },
   },

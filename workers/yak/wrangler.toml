@@ -304,6 +304,10 @@ class_name = "Repl"
 name = "MANAGED_BROWSER"
 class_name = "ManagedBrowser"
 
+[[durable_objects.bindings]]
+name = "BROWSER_MACHINES"
+class_name = "BrowserMachine"
+
 [browser]
 binding = "MANAGED_BROWSER_RENDER"
 
@@ -372,6 +376,10 @@ new_sqlite_classes = ["Repl"]
 [[migrations]]
 tag = "v14"
 new_sqlite_classes = ["ManagedBrowser"]
+
+[[migrations]]
+tag = "v15"
+new_sqlite_classes = ["BrowserMachine"]
 
 # Outbound mail as a binding rather than the REST API (T-33684): Cloudflare
 # Email Sending, authorized by this deploy instead of by a token, so nothing
@@ -794,6 +802,10 @@ class_name = "Repl"
 name = "MANAGED_BROWSER"
 class_name = "ManagedBrowser"
 
+[[env.staging.durable_objects.bindings]]
+name = "BROWSER_MACHINES"
+class_name = "BrowserMachine"
+
 [env.staging.browser]
 binding = "MANAGED_BROWSER_RENDER"
 
@@ -856,6 +868,10 @@ new_sqlite_classes = ["Repl"]
 [[env.staging.migrations]]
 tag = "v14"
 new_sqlite_classes = ["ManagedBrowser"]
+
+[[env.staging.migrations]]
+tag = "v15"
+new_sqlite_classes = ["BrowserMachine"]
 
 [[env.staging.send_email]]
 name = "MAIL"

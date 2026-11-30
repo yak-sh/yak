@@ -30,4 +30,5 @@ export let {
   Reruns,
   ModelHost,
   ManagedBrowser,
+  BrowserMachine,
 } = yak.classes

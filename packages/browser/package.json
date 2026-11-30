@@ -8,6 +8,10 @@
     ".": "./mod.ts",
     "./site": "./site.ts",
     "./cloudflare": "./cloudflare.ts",
+    "./driver": "./driver.ts",
+    "./machine": "./machine.ts",
+    "./machine-relay": "./machine-relay.ts",
+    "./machine-wire": "./machine-wire.ts",
     "./script": "./script.ts",
     "./session": "./session.ts",
     "./time": "./time.ts"
