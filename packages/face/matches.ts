@@ -91,7 +91,7 @@ export let rejectedPeople = async (
   graph: Graph,
   face: string,
   read: ReadOpts,
-) =>
+): Promise<Set<string>> =>
   new Set(
     (await graph.read(line`.face_rejection.face=${face}`, read))
       .map((row) => (row.face_rejection as { person: string }).person),
