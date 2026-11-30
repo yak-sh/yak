@@ -13,6 +13,7 @@
 
 import { type ComponentChild, Fragment, h, render } from 'preact'
 import { Book, type Does, type Row, Said, Shelf } from './sheets.ts'
+import type { router } from '@yaks/client/router'
 
 type Typed = Record<string, unknown>
 type Asked = <T = unknown>(name: string, value?: object) => Promise<T>
@@ -30,10 +31,8 @@ export type Page = {
     url: URL,
     init?: RequestInit,
   ) => Promise<Pick<Response, 'ok' | 'json'>>
-  location: Pick<Location, 'hash' | 'href' | 'assign'>
-  history: Pick<History, 'replaceState'>
-  /** where a change of the address is heard */
-  window: Pick<EventTarget, 'addEventListener'>
+  location: Pick<Location, 'href' | 'assign'>
+  routes: Pick<ReturnType<typeof router>, 'go' | 'start'>
   /** the draft desk, opened over the studio's door (./recovery.js) */
   recovery: (
     request: Asked,
@@ -96,12 +95,21 @@ let returning = (document: Document, location: Page['location']) => {
 
 /** Start the desk in `root`, and resolve once its first page is drawn. */
 export let start = async (root: Element, page: Page) => {
-  let { location, history } = page
+  let { location, routes } = page
   let after = page.after ?? timer, read = page.read ?? fields
   let request = asking(page.fetch, root.ownerDocument.baseURI)
   returning(root.ownerDocument, location)
 
   let book: Row | null = null, pageId: string | null = null, opening = 0
+  let view = '', replacing = false
+  let address = (path: string) => {
+    replacing = true
+    try {
+      routes.go('studio/' + path, { replace: true })
+    } finally {
+      replacing = false
+    }
+  }
   let recovering: Recovering
 
   // The sheet is the one node from its draw to the next, so a line said in
@@ -139,10 +147,10 @@ export let start = async (root: Element, page: Page) => {
   }
 
   let freshId = () => {
-    let id = location.hash.split('/')[1]
+    let id = view.split('/')[1]
     if (!/^[a-f0-9-]{36}$/i.test(id ?? '')) {
       id = crypto.randomUUID()
-      history.replaceState(null, '', '#new/' + id)
+      address('new/' + id)
     }
     return id
   }
@@ -159,8 +167,8 @@ export let start = async (root: Element, page: Page) => {
       })
       if (pageId === id) {
         book = saved
-        if (location.hash.startsWith('#new/')) {
-          history.replaceState(null, '', '#book/' + id)
+        if (view.startsWith('new/')) {
+          address('book/' + id)
         }
         tell('Saved.')
       }
@@ -188,13 +196,15 @@ export let start = async (root: Element, page: Page) => {
   // The latest opening wins: an answer that arrives after a newer one was
   // asked for is dropped.
   let open = async () => {
-    let turn = ++opening, hash = location.hash
+    let turn = ++opening
     if (paced && form('source')) {
       drop()
       save().catch(fail)
     }
-    if (hash.startsWith('#new')) return place(freshId(), null)
-    let id = hash.startsWith('#book/') ? hash.slice(6) : null
+    if (view === 'new' || view.startsWith('new/')) {
+      return place(freshId(), null)
+    }
+    let id = view.startsWith('book/') ? view.slice(5) : null
     let answered = await (id
       ? request<Row>('book?id=' + encodeURIComponent(id))
         .then((row) => () => place(id, row))
@@ -274,6 +284,10 @@ export let start = async (root: Element, page: Page) => {
     request,
     (error) => tell(error.message || String(error), true),
   )
-  page.window.addEventListener('hashchange', () => open().catch(fail))
-  await open().catch(fail)
+  let initial: Promise<void> | undefined
+  routes.start(({ path }) => {
+    view = path.replace(/^studio\/?/, '')
+    if (!replacing) return initial = open().catch(fail)
+  })
+  await initial
 }

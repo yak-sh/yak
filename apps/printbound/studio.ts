@@ -3,14 +3,19 @@
 // desk from there, so its address is resolved as the page runs.
 import { start } from './desk.ts'
 
-let { recovery } = await import(
-  new URL('./recovery.js', document.baseURI).href
-)
+let [{ recovery }, { router }] = await Promise.all([
+  import(new URL('./recovery.js', document.baseURI).href),
+  import(new URL('./api/client.js', document.baseURI).href),
+])
 
 await start(document.querySelector('#desk')!, {
   fetch: (url, init) => fetch(url, init),
   location,
-  history,
-  window,
+  routes: router({
+    legacy: (fragment: string) =>
+      /^(?:new(?:\/|$)|book\/)/.test(fragment)
+        ? 'studio/' + fragment
+        : undefined,
+  }),
   recovery,
 })

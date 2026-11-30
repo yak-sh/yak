@@ -90,7 +90,11 @@ export let fetchApp = async (request: Request, env: Env): Promise<Response> => {
   let place = placed(address, url.pathname)
   if (['GET', 'HEAD'].includes(request.method)) {
     if (place.path == '/') return home(place)
-    if (place.path == '/studio') return studio(env, place)
+    if (
+      place.path == '/studio' ||
+      /^\/studio\/(new(?:\/[a-f0-9-]{36})?|book\/[a-f0-9-]{36})\/?$/i
+        .test(place.path)
+    ) return studio(env, place)
     if (place.path == '/gallery') {
       return galleryPage(place, await gallery(db, env.APP).list())
     }

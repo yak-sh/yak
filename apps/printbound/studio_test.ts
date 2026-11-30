@@ -54,21 +54,26 @@ let door: Answers = {
   save: ({ id, draft }) => row(String(id ?? draft)),
 }
 
-let desk = async (hash = '#new/' + NEW, answers: Answers = {}) => {
+let desk = async (view = '/new/' + NEW, answers: Answers = {}) => {
   // The page's events are LinkeDOM's own; the window's are the runtime's.
   let { document, Event: Dom } = parseHTML(html)
   Object.defineProperty(document, 'baseURI', { value: AT })
   let root = document.querySelector('#desk')!
-  let window = new EventTarget(), time = clock()
+  let time = clock()
   let posts: { name: string; value: Json }[] = [], went: string[] = []
   let bound: string[] = []
   let location = {
-    hash,
+    get pathname() {
+      return '/studio' + view
+    },
     get href() {
-      return AT + this.hash
+      return AT + view
     },
     assign: (url: string) => void went.push(url),
   }
+  let hear: Parameters<Page['routes']['start']>[0]
+  let show = () =>
+    hear({ path: 'studio' + view, search: new URLSearchParams(), hash: '' })
   let fetch: Page['fetch'] = async (url, init) => {
     let name = url.pathname.split('/').pop()!
     let value = init?.body ? JSON.parse(String(init.body)) : undefined
@@ -82,10 +87,18 @@ let desk = async (hash = '#new/' + NEW, answers: Answers = {}) => {
   await start(root, {
     fetch,
     location: location as unknown as Location,
-    history: {
-      replaceState: (_data, _unused, to) => void (location.hash = String(to)),
+    routes: {
+      start: (draw) => {
+        hear = draw
+        void show()
+        return () => {}
+      },
+      go: (to) => {
+        view = to?.slice('studio'.length) ?? ''
+        void show()
+        return true
+      },
     },
-    window,
     recovery: () =>
       Promise.resolve({
         bind: (_form, place) => void bound.push(place),
@@ -138,8 +151,8 @@ let desk = async (hash = '#new/' + NEW, answers: Answers = {}) => {
       return tick()
     },
     go: (to: string) => {
-      location.hash = to
-      window.dispatchEvent(new Event('hashchange'))
+      view = to
+      void show()
       return tick()
     },
     account: () => {
@@ -164,10 +177,10 @@ studio(
   async (d) => {
     let fresh = d.account()
     equal(fresh.origin + fresh.pathname, 'https://yaks.app/login')
-    equal(fresh.searchParams.get('return'), `${AT}#new/${NEW}`)
+    equal(fresh.searchParams.get('return'), `${AT}/new/${NEW}`)
     equal(d.bound, ['book:' + NEW])
-    await d.go('#book/b')
-    equal(d.account().searchParams.get('return'), AT + '#book/b')
+    await d.go('/book/b')
+    equal(d.account().searchParams.get('return'), AT + '/book/b')
     equal(d.bound, ['book:b'])
   },
 )
@@ -177,8 +190,8 @@ studio(
   'keeps the latest book when older reads finish later',
   await desk(undefined, { book: ({ id }) => (id == 'a' ? a : b).promise }),
   async (d) => {
-    d.go('#book/a')
-    d.go('#book/b')
+    d.go('/book/a')
+    d.go('/book/b')
     b.resolve(row('b'))
     await tick()
     a.resolve(row('a'))
@@ -190,11 +203,11 @@ studio(
 let next = held<Json>()
 studio(
   'saves the visible book while the next book loads',
-  await desk('#book/a', {
+  await desk('/book/a', {
     book: ({ id }) => id == 'a' ? row('a') : next.promise,
   }),
   async (d) => {
-    d.go('#book/b')
+    d.go('/book/b')
     await d.press('Save draft')
     next.resolve(row('b'))
     await tick()
@@ -206,10 +219,10 @@ studio(
 let saved = held<Json>()
 studio(
   'prepares the saved book if another opens during its save',
-  await desk('#book/a', { save: () => saved.promise }),
+  await desk('/book/a', { save: () => saved.promise }),
   async (d) => {
     d.press('Prepare book')
-    await d.go('#book/b')
+    await d.go('/book/b')
     saved.resolve(row('a'))
     await tick()
     equal(d.sent('prepare'), [{ id: 'a' }])
@@ -235,7 +248,7 @@ studio(
       dedication: '',
     }
     equal(d.sent('save'), [{ ...words, draft: NEW }])
-    equal([d.said(), d.location.hash], ['Saved.', '#book/' + NEW])
+    equal([d.said(), d.location.pathname], ['Saved.', '/studio/book/' + NEW])
     await d.press('Save draft')
     equal(d.sent('save')[1], { ...words, id: NEW })
   },
@@ -259,10 +272,10 @@ studio(
 
 studio(
   'sends a save owed to the book being left',
-  await desk('#book/a'),
+  await desk('/book/a'),
   async (d) => {
     d.type('title', 'Kept')
-    await d.go('#book/b')
+    await d.go('/book/b')
     equal(d.sent('save'), [{
       title: 'Kept',
       author: '',
@@ -281,24 +294,24 @@ studio(
   async (d) => {
     equal(
       Array.from(
-        d.root.querySelectorAll('a[href^="#book/"]'),
+        d.root.querySelectorAll('a[href^="studio/book/"]'),
         (a) => [a.getAttribute('href'), a.textContent],
       ),
       [
-        ['#book/a', 'aSaved draft'],
-        ['#book/b', 'bReady to review'],
-        ['#book/c', 'cPrint order saved'],
+        ['studio/book/a', 'aSaved draft'],
+        ['studio/book/b', 'bReady to review'],
+        ['studio/book/c', 'cPrint order saved'],
       ],
     )
     equal(d.bound, [])
-    await d.go('#new')
-    match(d.location.hash, /^#new\/[a-f0-9-]{36}$/)
-    equal(d.bound, ['book:' + d.location.hash.slice(5)])
+    await d.go('/new')
+    match(d.location.pathname, /^\/studio\/new\/[a-f0-9-]{36}$/)
+    equal(d.bound, ['book:' + d.location.pathname.slice('/studio/new/'.length)])
   },
 )
 
 studio('offers a first book on an empty shelf', await desk(''), (d) => {
-  equal(d.pressable('Start a book').getAttribute('href'), '#new')
+  equal(d.pressable('Start a book').getAttribute('href'), 'studio/new')
   return Promise.resolve()
 })
 
@@ -306,7 +319,7 @@ let quote = { currency: 'USD', total: 4210, shipping: 'MAIL', expires: 0 }
 let quoted = row('a', prepared)
 studio(
   'quotes a prepared book for its destination and follows its checkout',
-  await desk('#book/a', {
+  await desk('/book/a', {
     book: () => quoted,
     quote: () => (quoted = { ...quoted, book_quote: { quote } }, {}),
     purchase: () => ({ checkout: 'https://pay.test/a' }),
@@ -350,7 +363,7 @@ studio(
 let progress = held<Json>()
 studio(
   'holds a pressed button until its answer',
-  await desk('#book/a', {
+  await desk('/book/a', {
     book: () =>
       row('a', {
         ...prepared,
@@ -371,7 +384,7 @@ studio(
 let composing = row('a'), asked = 0
 studio(
   'asks after a book being prepared until its pages are composed',
-  await desk('#book/a', {
+  await desk('/book/a', {
     book: () => composing,
     prepare: () => ({ pending: true }),
     preparation: () =>

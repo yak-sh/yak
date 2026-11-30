@@ -122,8 +122,12 @@ export let site = async (
   // A doubled slash (`//terms`) names the same page.
   let path = new URL(request.url).pathname.replace(/\/{2,}/g, '/')
     .replace(/^\/|\/$/g, '').replace(/\.html$/, '')
-  let answer = Object.hasOwn(answers, path)
-    ? await answers[path](env.FILES, appBase(request).href)
+  let view =
+    /^studio\/(new(?:\/[a-f0-9-]{36})?|book\/[a-f0-9-]{36})$/i.test(path)
+      ? 'studio'
+      : path
+  let answer = Object.hasOwn(answers, view)
+    ? await answers[view](env.FILES, appBase(request).href)
     : stylesheets.includes(path) || SHELVES.test(path) && !path.includes('..')
     ? await env.FILES.fetch('/' + path)
     : null

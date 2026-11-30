@@ -1,7 +1,7 @@
 /** The studio, running in a page: what the address names is read from the
  * worker and drawn (views.ts), and what a person types and presses is saved
- * through the worker's doors under `./studio/`. `#new/<id>` is a book not
- * saved yet, `#book/<id>` a saved one, and no hash the shelf.
+ * through the worker's doors under `./studio/`. `studio/new/<id>` is a book
+ * not saved yet, `studio/book/<id>` a saved one, and `studio` the shelf.
  *
  * A draw puts every field back to what is saved, so it happens only when a
  * read answers; between draws the fields are the person's, kept by the
@@ -13,15 +13,16 @@ import { placed } from '../pages/chrome.ts'
 import type { Ask, Recovering, Typed } from '../recovery.ts'
 import type { Book, Leaf, Settings } from './rows.ts'
 import { Page, type Studio } from './views.ts'
+import type { router } from '@yaks/client/router'
 
 /** What a page stands in: a browser's own, and its draft desk. */
 export type World =
   & Pick<
     typeof globalThis,
-    'document' | 'location' | 'history' | 'fetch' | 'FormData'
+    'document' | 'location' | 'fetch' | 'FormData'
   >
   & {
-    addEventListener: (name: 'hashchange', heard: () => void) => void
+    routes: Pick<ReturnType<typeof router>, 'href' | 'go' | 'start'>
     recovery: (
       request: Ask,
       report: (error: unknown) => void,
@@ -33,7 +34,7 @@ let said = (error: unknown) => (error as Error).message || String(error)
 /** Run the studio in `#app`, opening what the address names. An address
  * with `?prompt=` opens a new book on that idea and saves it at once. */
 export let run = async (world: World): Promise<void> => {
-  let { document, location, history, fetch, FormData, addEventListener } = world
+  let { document, location, routes, fetch, FormData } = world
   let app = document.querySelector('#app')!
   let $ = <T extends Element = HTMLElement>(selector: string) =>
     app.querySelector<T>(selector)
@@ -47,7 +48,10 @@ export let run = async (world: World): Promise<void> => {
     watching: ReturnType<typeof setTimeout> | undefined,
     recovering: Recovering
   let state: Studio = {
-    place: placed(location.href, '/studio'),
+    place: placed(
+      new URL(routes.href('studio'), location.href).href,
+      '/studio',
+    ),
     screen: 'opening',
     drawn: 0,
     settings,
@@ -70,11 +74,20 @@ export let run = async (world: World): Promise<void> => {
     saving = null
   }
 
+  let view = '', replacing = false
+  let address = (path: string) => {
+    replacing = true
+    try {
+      routes.go('studio/' + path, { replace: true })
+    } finally {
+      replacing = false
+    }
+  }
   let freshId = () => {
-    let id = location.hash.split('/')[1]
+    let id = view.split('/')[1]
     if (!/^[a-f0-9-]{36}$/i.test(id ?? '')) {
       id = crypto.randomUUID()
-      history.replaceState(null, '', '#new/' + id)
+      address('new/' + id)
     }
     return id
   }
@@ -112,8 +125,8 @@ export let run = async (world: World): Promise<void> => {
       })
       if (pageId === id) {
         book = saved
-        if (location.hash.startsWith('#new/')) {
-          history.replaceState(null, '', '#book/' + id)
+        if (view.startsWith('new/')) {
+          address('book/' + id)
         }
         tell('Saved.')
       }
@@ -158,7 +171,7 @@ export let run = async (world: World): Promise<void> => {
     }
     settings ??= await request('settings')
     if (turn !== opening) return
-    if (location.hash.startsWith('#new')) {
+    if (view === 'new' || view.startsWith('new/')) {
       pageId = freshId()
       book = null
       pages = []
@@ -169,8 +182,8 @@ export let run = async (world: World): Promise<void> => {
       }
       return
     }
-    if (location.hash.startsWith('#book/')) {
-      let id = location.hash.slice(6)
+    if (view.startsWith('book/')) {
+      let id = view.slice(5)
       let value = await request('book?id=' + encodeURIComponent(id))
       if (turn !== opening) return
       pageId = id
@@ -251,7 +264,7 @@ export let run = async (world: World): Promise<void> => {
         p.entity.eid
       ),
     })
-    location.hash = '#book/' + next.entity.eid
+    routes.go('studio/book/' + next.entity.eid)
   }
   let connect = async () => {
     let response = await fetch('./api/service/connect', {
@@ -398,19 +411,18 @@ export let run = async (world: World): Promise<void> => {
       button.disabled = false
     }
   })
-  addEventListener('hashchange', () => open().catch(fail))
-
   show({})
   try {
     recovering = await world.recovery(request, fail)
-    let address = new URL(location.href),
-      idea = address.searchParams.get('prompt')?.trim() ?? ''
-    if (idea) {
-      address.search = ''
-      address.hash = '#new/' + crypto.randomUUID()
-      history.replaceState(null, '', address.href)
-    }
-    await open(idea)
+    let initial: Promise<void> | undefined
+    routes.start(({ path, search }) => {
+      view = path.replace(/^studio\/?/, '')
+      if (replacing) return
+      let idea = search.get('prompt')?.trim() ?? ''
+      if (idea) address('new/' + crypto.randomUUID())
+      return initial = open(idea).catch(fail)
+    })
+    await initial
   } catch (e) {
     fail(e)
   }

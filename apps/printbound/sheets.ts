@@ -89,7 +89,12 @@ let line = (name: string, value: ComponentChildren, mod?: string) =>
 
 let LEDE =
   'Save the words you want to keep. Review a finished book before paying for print.'
-let begin = () => h(Button, { href: '#new', mod: 'go' }, 'Start a book')
+let begin = () =>
+  h(
+    Button,
+    { href: 'studio/new', 'data-route': '', mod: 'go' },
+    'Start a book',
+  )
 let stands = (row: Row) =>
   row.book_receipt
     ? 'Print order saved'
@@ -112,7 +117,11 @@ export let Shelf: FunctionComponent<{ rows: Row[] }> = ({ rows }) => [
       rows.map((row) =>
         h(
           Card,
-          { key: row.entity.eid, href: '#book/' + row.entity.eid },
+          {
+            key: row.entity.eid,
+            href: 'studio/book/' + row.entity.eid,
+            'data-route': '',
+          },
           h(Card.Title, {}, row.doc.title),
           h(Card.Sub, {}, stands(row)),
         )
@@ -354,7 +363,7 @@ export let Book: FunctionComponent<{ book: Row | null; on: Does }> = (
     h(
       Desk.Head,
       {},
-      h(Desk.Back, { href: '#' }, '← Your shelf'),
+      h(Desk.Back, { href: 'studio', 'data-route': '' }, '← Your shelf'),
       h(Desk.Title, {}, book ? book.doc.title : 'Make a book from your words'),
     ),
     h(Desk.Spread, {}, h(Source, { book, on }), h(Review, { book })),

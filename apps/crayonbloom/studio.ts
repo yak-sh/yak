@@ -3,12 +3,20 @@
 import { recovery } from './recovery.ts'
 import { run } from './studio/run.ts'
 
+let { router } = await import(
+  new URL('./api/client.js', document.baseURI).href
+)
+
 await run({
   document,
   location,
-  history,
+  routes: router({
+    legacy: (fragment: string) =>
+      /^(?:new(?:\/|$)|book\/)/.test(fragment)
+        ? 'studio/' + fragment
+        : undefined,
+  }),
   fetch,
   FormData,
-  addEventListener,
   recovery,
 })

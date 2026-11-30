@@ -90,7 +90,11 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
     h(
       Desk.Row,
       {},
-      h(Button, { mod: 'go', href: '#new' }, 'Start an idea'),
+      h(Button, {
+        mod: 'go',
+        href: place.at('/studio/new'),
+        'data-route': '',
+      }, 'Start an idea'),
       h(
         Button,
         { href: place.at('/free_pages/resume') },
@@ -105,7 +109,11 @@ export let Shelf = ({ place, settings, shelf, notice }: Studio) =>
           let [tone, said] = stands(book)
           return h(
             Card,
-            { mod: 'button', href: '#book/' + book.entity.eid },
+            {
+              mod: 'button',
+              href: place.at('/studio/book/' + book.entity.eid),
+              'data-route': '',
+            },
             h(Card.Title, {}, book.doc.title),
             h(State, { mod: tone }, said),
           )
@@ -345,7 +353,11 @@ export let Editor = (s: Studio) =>
     h(
       Desk.Head,
       {},
-      h(Button, { mod: 'quiet', href: '#' }, '← Your shelf'),
+      h(Button, {
+        mod: 'quiet',
+        href: s.place.at('/studio'),
+        'data-route': '',
+      }, '← Your shelf'),
       h(Desk.Title, {}, s.book?.doc.title ?? 'Make something they can color'),
       s.settings?.preview && h(
         Notice,

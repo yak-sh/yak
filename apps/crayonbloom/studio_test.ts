@@ -75,20 +75,23 @@ let shelf = drawn({
 
 test('the shelf lists each book with how it stands, and an empty one says how to start', () => {
   equal(
-    [...shelf.querySelectorAll('a[href^="#book/"]')].map((card) => [
+    [...shelf.querySelectorAll('a[href*="/studio/book/"]')].map((card) => [
       card.getAttribute('href'),
       card.querySelector('h2')!.textContent,
       card.querySelector('.State')!.textContent,
     ]),
     [
-      ['#book/a', 'Title of a', 'Saved idea and pages'],
-      ['#book/b', 'Title of b', 'Ready for document review'],
-      ['#book/c', 'Title of c', 'Print receipt saved'],
+      ['/preview/studio/book/a', 'Title of a', 'Saved idea and pages'],
+      ['/preview/studio/book/b', 'Title of b', 'Ready for document review'],
+      ['/preview/studio/book/c', 'Title of c', 'Print receipt saved'],
     ],
   )
-  equal(empty.querySelectorAll('a[href^="#book/"]').length, 0)
+  equal(empty.querySelectorAll('a[href*="/studio/book/"]').length, 0)
   ok(empty.querySelector('.Empty')!.textContent!.includes('Start an idea'))
-  equal(empty.querySelector('a[href="#new"]')!.textContent, 'Start an idea')
+  equal(
+    empty.querySelector('a[href$="/studio/new"]')!.textContent,
+    'Start an idea',
+  )
 })
 
 test('the editor draws a saved idea into the fields a save reads by name', () => {
@@ -180,7 +183,7 @@ let defaults = (window: unknown) => {
 // Preact draws on the document the runtime names, so a fixture names its own
 // for as long as it is acted on (`amid`) and puts back what was there.
 let studio = async (
-  address = `https://fixture.test/studio#new/${ONE}`,
+  address = `https://fixture.test/studio/new/${ONE}`,
   refused: Record<string, string> = {},
 ) => {
   let { document, window } = parseHTML('<div id="app"><p>Opening…</p></div>')
@@ -239,13 +242,30 @@ let studio = async (
     }
     return { ok: true, json: () => value }
   }
-  let navigate!: () => Promise<void>, place = ''
+  let navigate!: Parameters<World['routes']['start']>[0], place = ''
+  let hear = () =>
+    navigate({
+      path: at.pathname.slice(1),
+      search: at.searchParams,
+      hash: at.hash,
+    })
+  let go = (path: string) => {
+    at = new URL('/' + path, at)
+    return hear()
+  }
   let world = {
     document,
     location,
-    history: {
-      replaceState: (_data: unknown, _unused: string, to: string) => {
-        at = new URL(to, at)
+    routes: {
+      href: (path: string) => '/' + path,
+      go: (path: string) => {
+        void go(path)
+        return true
+      },
+      start: (draw: typeof navigate) => {
+        navigate = draw
+        void hear()
+        return () => {}
       },
     },
     fetch,
@@ -255,8 +275,6 @@ let studio = async (
         (field as HTMLInputElement).value,
       ])
     },
-    addEventListener: (_name: string, heard: typeof navigate) =>
-      navigate = heard,
     recovery: () =>
       Promise.resolve({
         bind(form: Element, name: string) {
@@ -279,15 +297,13 @@ let studio = async (
     load: (id: string) => {
       let response = held<Book>()
       loads.set(id, response)
-      location.hash = '#book/' + id
-      let done = navigate()
+      let done = go('studio/book/' + id)
       return { done, resolve: () => response.resolve(book(id)) }
     },
     // Go to a book and wait until it is drawn.
     opened: (id: string) => {
       loads.set(id, { promise: Promise.resolve(book(id)), resolve() {} })
-      location.hash = '#book/' + id
-      return navigate()
+      return go('studio/book/' + id)
     },
     holdSave: () => save = held<Book>(),
     submit: () =>
@@ -316,7 +332,7 @@ test('an idea brought in the address opens a new book and is saved at once', () 
   equal([name, value.prompt], ['save', 'A fox who bakes'])
   equal(
     prompted.location.href,
-    'https://fixture.test/studio#book/' + value.draft,
+    'https://fixture.test/studio/book/' + value.draft,
   )
   equal(prompted.$('[name=prompt]').value, 'A fox who bakes')
   let said = prompted.$('[role=status]')
@@ -340,13 +356,13 @@ test('signing in returns to the book that is open, its drafts kept under its own
     equal(fresh.origin + fresh.pathname, 'https://yaks.app/login')
     equal(
       fresh.searchParams.get('return'),
-      `https://fixture.test/studio#new/${ONE}`,
+      `https://fixture.test/studio/new/${ONE}`,
     )
     equal(f.place(), 'book:' + ONE)
     await f.opened('b')
     equal(
       (await login()).searchParams.get('return'),
-      'https://fixture.test/studio#book/b',
+      'https://fixture.test/studio/book/b',
     )
     equal(f.place(), 'book:b')
   }))
