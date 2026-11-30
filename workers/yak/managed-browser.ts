@@ -527,7 +527,7 @@ let ownLogin = async (
     ]
     return Response.json({
       agents,
-      needed,
+      ...needed ? { needed: true } : {},
       ...had ? { id: grantId, agent: had.agent, remember: had.remember } : {},
     }, { headers: { 'cache-control': 'no-store' } })
   }

@@ -1,13 +1,15 @@
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { mint } from '@yaks/graph'
+import { connect, loginCredential, need } from '@yaks/connections'
 import { equal, test } from '@yaks/testing'
 import {
   BROWSER_VIEW,
   MANAGED_BROWSER,
 } from '@yaks/platform/managed-browser-wire'
 import { directoryOf, stamp } from './directory.ts'
-import { managedDoor, viewerRef } from './managed-browser.ts'
+import { browserLogin, managedDoor, viewerRef } from './managed-browser.ts'
+import { ctxOf } from './connections.ts'
 import { kv, platform, signedInAs } from './testing.ts'
 
 let oauth = kv()
@@ -89,6 +91,79 @@ test('a pre-directory OAuth grant can be selected for a browser connection', asy
   equal(await reply.json(), {
     agents: [{ id: 'oauth:' + id, label: 'Connected agent' }],
   })
+  let fields = { username: 'pilot-user', password: 'pilot fixture' }
+  let body = JSON.stringify({ op: 'save', agent: 'oauth:' + id, ...fields })
+  let saved = await managedDoor(
+    new Request('https://yaks.app' + MANAGED_BROWSER + '?space=checks', {
+      method: 'POST',
+      headers: {
+        cookie: memberCookie,
+        origin: 'https://yaks.app',
+        'content-length': String(body.length),
+      },
+      body,
+    }),
+    env,
+  )
+  equal(saved.status, 200)
+  let row = (await browserLogin(env, (await saved.json()).id))!
+  equal(await loginCredential(ctxOf(env), row), fields)
+})
+
+test('a space owner grants browser access to an existing vaulted site login', async () => {
+  let ctx = ctxOf(env)
+  let [row] = await ctx.graph.apply(
+    await need(ctx.graph.read, {
+      owner: peterson,
+      integration: 'arkivdigital',
+      hosts: ['app.arkivdigital.se'],
+      fields: [
+        { name: 'username', label: 'Username or email', shown: true },
+        { name: 'password', label: 'Password' },
+      ],
+    }),
+  )
+  let eid = row.entity.eid
+  let id = 'arkivdigital-agent-grant'
+  await oauth.put(
+    `grant:${owner}:${id}`,
+    JSON.stringify({
+      id,
+      clientId: 'fixture-connector',
+      createdAt: Math.floor(Date.now() / 1000),
+    }),
+  )
+  let controls = (body?: string, cookie = ownerCookie) =>
+    managedDoor(
+      new Request(
+        `https://yaks.app${MANAGED_BROWSER}?space=peterson&connection=${eid}`,
+        {
+          method: body ? 'POST' : 'GET',
+          headers: {
+            cookie,
+            origin: 'https://yaks.app',
+            ...body ? { 'content-length': String(body.length) } : {},
+          },
+          body,
+        },
+      ),
+      env,
+    )
+  let grant = JSON.stringify({ op: 'save', agent: 'oauth:' + id })
+  equal((await controls(grant)).status, 400)
+  let fields = { username: 'test@example.test', password: 'fixture password' }
+  await connect(ctx, eid, { fields })
+  equal(await (await controls(grant)).json(), { id: eid })
+  let result = (await browserLogin(env, eid))!
+  equal(await loginCredential(ctx, result), fields)
+  equal(JSON.stringify(result).includes(fields.password), false)
+  await stamp(env, {
+    entities: [{
+      entity: { eid: mint() },
+      member: { person: member, space: peterson, role: 'editor' },
+    }],
+  })
+  equal((await controls(undefined, memberCookie)).status, 404)
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {
