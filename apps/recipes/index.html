@@ -399,13 +399,13 @@
     </div>
 
     <script type="module">
-    import { apply, me, subscribe, router } from './api/client.js'
-let routes = router({
-  legacy: (fragment) => {
-    let path = fragment.replace(/^\//, '')
-    if (!path || /^(?:card|tab)\//.test(path)) return path
-  },
-})
+    import { apply, me, router, subscribe } from './api/client.js'
+    let routes = router({
+      legacy: (fragment) => {
+        let path = fragment.replace(/^\//, '')
+        if (!path || /^(?:card|tab)\//.test(path)) return path
+      },
+    })
     import { renderPhotos, wirePhotos } from './photos.js'
     import { cookingHTML, watchCooking, wireCooking } from './cooking.js'
     let cookingRows = []
@@ -494,7 +494,6 @@ let routes = router({
       armedDelete = null
       render()
     }
-
 
     function findCard(token) {
       if (token == null) return null
@@ -762,11 +761,11 @@ let routes = router({
       let banner = ''
       if (localCards.length && canWrite() && synced) {
         banner = `<div class="banner">
-          <span>${localCards.length} card${
+              <span>${localCards.length} card${
           localCards.length === 1 ? '' : 's'
         } saved only on this device.</span>
-          <button class="banner_Button" id="importlocal">Move into the shared box</button>
-        </div>`
+              <button class="banner_Button" id="importlocal">Move into the shared box</button>
+            </div>`
       }
 
       let inner
@@ -775,33 +774,33 @@ let routes = router({
           `<div class="card empty"><p class="empty_Message">Opening the box\u2026</p></div>`
       } else if (vis.length === 0) {
         inner = `<div class="card empty">
-          <p class="empty_Message">${
+              <p class="empty_Message">${
           recipes.length === 0 ? 'The box is empty.' : 'No cards match.'
         }</p>
-          <p class="empty_Hint">${
+              <p class="empty_Hint">${
           recipes.length === 0
             ? (canWrite()
               ? 'Add your first recipe card below.'
               : 'Nothing filed yet.')
             : 'Try a different tab or search.'
         }</p>
-        </div>`
+            </div>`
       } else {
         inner = `<div class="cardlist">` + vis.map((r) => `
-          <button class="card cardbtn" data-open="${esc(cardPath(r))}">
-            <span class="t">${esc(r.title)}</span>
-            <span class="r"></span>
-            <span class="m">${
+              <button class="card cardbtn" data-open="${esc(cardPath(r))}">
+                <span class="t">${esc(r.title)}</span>
+                <span class="r"></span>
+                <span class="m">${
           esc(metaLine(r))
         } \u00b7 ${r.ingredients.length} ingredients</span>
-          </button>`).join('') + `</div>`
+              </button>`).join('') + `</div>`
       }
       return banner +
         `<input id="search" class="searchbox" placeholder="Search by name or ingredient" value="${
           esc(search)
         }">
-        ${inner}
-        ${
+            ${inner}
+            ${
           canWrite()
             ? `<button class="addbtn" id="addnew">+ New recipe card</button>`
             : ''
@@ -811,40 +810,40 @@ let routes = router({
     function detailHTML(r) {
       if (!r) {
         return `<div class="card empty">
-          <p class="empty_Message">${
+              <p class="empty_Message">${
           synced ? "That card isn't in the box." : 'Opening the box\u2026'
         }</p>
-          <p class="empty_Hint">${
+              <p class="empty_Hint">${
           synced
             ? `<a data-route href="./" style="color:var(--rule-red)">Back to the box</a>`
             : ''
         }</p>
-        </div>`
+            </div>`
       }
       return `<div class="card">
-        <div class="head">
-          <h2 class="head_Title">${esc(r.title)}</h2>
-          <button class="backbtn" id="back">\u2190 back to box</button>
-        </div>
-        <div class="redrule"><div class="a"></div><div class="b"></div></div>
-        <div class="pad">
-          <p class="meta">${esc(metaLine(r))}</p>
-          <h3 class="sec">Ingredients</h3>
-          <ul class="ing">${
+            <div class="head">
+              <h2 class="head_Title">${esc(r.title)}</h2>
+              <button class="backbtn" id="back">\u2190 back to box</button>
+            </div>
+            <div class="redrule"><div class="a"></div><div class="b"></div></div>
+            <div class="pad">
+              <p class="meta">${esc(metaLine(r))}</p>
+              <h3 class="sec">Ingredients</h3>
+              <ul class="ing">${
         r.ingredients.map((i) => `<li class="ing_Item">${esc(i)}</li>`).join('')
       }</ul>
-          <h3 class="sec">Steps</h3>
-          <ol class="steps">${
+              <h3 class="sec">Steps</h3>
+              <ol class="steps">${
         r.steps.map((s) => `<li class="steps_Item">${esc(s)}</li>`).join('')
       }</ol>
-          ${r.notes ? `<p class="notes">${esc(r.notes)}</p>` : ''}
-          ${
+              ${r.notes ? `<p class="notes">${esc(r.notes)}</p>` : ''}
+              ${
         canWrite()
           ? `<div class="btnrow">
-            <button class="btn edit" id="edit" data-eid="${
+                <button class="btn edit" id="edit" data-eid="${
             esc(r.eid)
           }">Edit card</button>
-            ${
+                ${
             armedDelete === r.eid
               ? `<button class="btn danger armed" id="del" data-eid="${
                 esc(r.eid)
@@ -853,11 +852,11 @@ let routes = router({
                 esc(r.eid)
               }">Toss card</button>`
           }
-          </div>`
+              </div>`
           : `<div style="height:22px"></div>`
       }
-        </div>
-      </div>`
+            </div>
+          </div>`
     }
 
     function formHTML() {
@@ -877,49 +876,51 @@ let routes = router({
         return listHTML()
       }
       return `<div class="card">
-        <div style="padding:18px 22px 10px">
-          <input id="f-title" class="title-in" placeholder="Recipe name" value="${
+            <div style="padding:18px 22px 10px">
+              <input id="f-title" class="title-in" placeholder="Recipe name" value="${
         esc(r.title === '(untitled)' ? '' : r.title)
       }">
-        </div>
-        <div class="redrule"><div class="a"></div><div class="b"></div></div>
-        <div class="pad" style="padding-bottom:20px">
-          <div class="row3">
-            <div class="row3_Field"><label class="fld" for="f-cat">Card tab</label>
-              <select id="f-cat" class="fs">${
+            </div>
+            <div class="redrule"><div class="a"></div><div class="b"></div></div>
+            <div class="pad" style="padding-bottom:20px">
+              <div class="row3">
+                <div class="row3_Field"><label class="fld" for="f-cat">Card tab</label>
+                  <select id="f-cat" class="fs">${
         CATS.map((c) =>
           `<option ${c === r.category ? 'selected' : ''}>${c}</option>`
         ).join('')
       }</select></div>
-            <div class="row3_Field"><label class="fld" for="f-serves">Serves</label>
-              <input id="f-serves" class="fi" placeholder="4" value="${
+                <div class="row3_Field"><label class="fld" for="f-serves">Serves</label>
+                  <input id="f-serves" class="fi" placeholder="4" value="${
         esc(r.servings)
       }"></div>
-            <div class="row3_Field"><label class="fld" for="f-time">Time</label>
-              <input id="f-time" class="fi" placeholder="45 min" value="${
+                <div class="row3_Field"><label class="fld" for="f-time">Time</label>
+                  <input id="f-time" class="fi" placeholder="45 min" value="${
         esc(r.time)
       }"></div>
-          </div>
-          <label class="fld" for="f-ing">Ingredients \u2014 one per line</label>
-          <textarea id="f-ing" class="fa" rows="7" placeholder="2 cups flour&#10;1 tsp salt">${
+              </div>
+              <label class="fld" for="f-ing">Ingredients \u2014 one per line</label>
+              <textarea id="f-ing" class="fa" rows="7" placeholder="2 cups flour&#10;1 tsp salt">${
         esc(r.ingredients.join('\n'))
       }</textarea>
-          <label class="fld" for="f-steps">Steps \u2014 one per line</label>
-          <textarea id="f-steps" class="fa" rows="7" placeholder="Preheat oven to 375\u00b0F&#10;Mix dry ingredients">${
+              <label class="fld" for="f-steps">Steps \u2014 one per line</label>
+              <textarea id="f-steps" class="fa" rows="7" placeholder="Preheat oven to 375\u00b0F&#10;Mix dry ingredients">${
         esc(r.steps.join('\n'))
       }</textarea>
-          <label class="fld" for="f-notes">Notes</label>
-          <input id="f-notes" class="fi" placeholder="Grandma doubles the vanilla." value="${
+              <label class="fld" for="f-notes">Notes</label>
+              <input id="f-notes" class="fi" placeholder="Grandma doubles the vanilla." value="${
         esc(r.notes)
       }">
-          <div class="btnrow">
-            <button class="btn primary" id="saveform" ${busy ? 'disabled' : ''}>${
+              <div class="btnrow">
+                <button class="btn primary" id="saveform" ${
+        busy ? 'disabled' : ''
+      }>${
         busy ? 'Saving\u2026' : (editing === 'new' ? 'Add to box' : 'Save card')
       }</button>
-            <button class="btn quiet" id="cancelform">Cancel</button>
-          </div>
-        </div>
-      </div>`
+                <button class="btn quiet" id="cancelform">Cancel</button>
+              </div>
+            </div>
+          </div>`
     }
 
     function wire() {
