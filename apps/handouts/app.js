@@ -1,7 +1,15 @@
 // The handout library's page: every handout on one shelf, narrowed by who it
 // is for or by a search, and each one as a page to read, print or download.
 // Only the owner and editors see the controls; anyone with the link reads.
-import { apply, drafts, me, search, subscribe, upload, router } from './api/client.js'
+import {
+  apply,
+  drafts,
+  me,
+  router,
+  search,
+  subscribe,
+  upload,
+} from './api/client.js'
 import * as h from './handout.js'
 import { esc, footer, forms, need, toaster } from './ui.js'
 
