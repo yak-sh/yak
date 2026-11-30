@@ -577,6 +577,7 @@ let from = async (
         }
         let status: number | undefined
         let failure: string | undefined
+        let cors = false
         let tracked = new Map<string, string>()
         let net = await page.createCDPSession()
         net.on('Network.requestWillBeSent', ({ requestId, request }) => {
@@ -596,6 +597,7 @@ let from = async (
           ({ requestId, errorText, corsErrorStatus, blockedReason }) => {
             let method = tracked.get(requestId)
             if (!method) return
+            cors ||= !!corsErrorStatus
             let reason: string | undefined = corsErrorStatus?.corsError ??
               blockedReason
             if (!reason && /^net::ERR_[A-Z0-9_]+$/.test(errorText)) {
@@ -626,8 +628,9 @@ let from = async (
               : `waiting for the website to finish signing in after HTTP ${status}`,
           )
           return {
-            failed:
-              'The website did not finish signing in. Try again from Connections.',
+            failed: cors
+              ? 'The website did not allow sign-in from the managed browser. Sign in directly on the website.'
+              : 'The website did not finish signing in. Try again from Connections.',
           }
         } finally {
           submitting = false
