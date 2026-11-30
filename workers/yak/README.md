@@ -262,6 +262,15 @@ gateway and names both responding Worker versions, beside the kernel promotion
 history. The stateless version response loads no router or Durable Object and is
 never cached; a promotion by itself is not evidence of what the gateway serves.
 
+Before a kernel upload, the deploy stores its content-named browser modules in
+R2. Current modules still come from static assets. A module absent from the
+current release can be served from R2 at the same URL with its original bytes.
+The `platform-module-retention` lifecycle rule expires objects under
+`.platform-assets/` in each blob bucket 30 days after upload. If a module has
+expired, the page saves its visible view with the service worker and reloads
+once at its current address. Operator drafts use the synced draft store and its
+local recovery copies.
+
 The sandbox tools use the Cloudflare provider in
 [@yaks/machine](../../packages/machine/README.md#cloudflare-containers).
 `sandbox.ts` checks allowances, supplies the caller's scoped grant, and counts

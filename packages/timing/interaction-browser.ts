@@ -174,10 +174,10 @@ let crossed = (
 
 /** Listen once on a document. Inputs without a visible result fall out of
  * the local frame, and an explicit completion cannot also report a pending
- * frame or a background refresh. */
-export let interactions = (win: Browser, labels: Labels): void => {
+ * frame or a background refresh. Return whether this call began listening. */
+export let interactions = (win: Browser, labels: Labels): boolean => {
   let { document: doc, performance: perf } = win
-  if (Object.hasOwn(doc, LISTENING)) return
+  if (Object.hasOwn(doc, LISTENING)) return false
   Object.defineProperty(doc, LISTENING, { value: true })
   let points: Point[] = []
   let timer = 0
@@ -356,4 +356,5 @@ export let interactions = (win: Browser, labels: Labels): void => {
     if (e.persisted) crossed(win, store, record, true)
   })
   crossed(win, store, record)
+  return true
 }

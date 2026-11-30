@@ -174,9 +174,7 @@ ${importMap(file)}${
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="${PLATFORM_BACKGROUND}" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="${PLATFORM_DARK_BACKGROUND}" media="(prefers-color-scheme: dark)">
-<script type="module" src="${module('_navigate.js')}" data-navigate></script>
-<script type="module" data-frame-script src="${module('_keep.js')}"></script>`
+<meta name="theme-color" content="${PLATFORM_DARK_BACKGROUND}" media="(prefers-color-scheme: dark)">`
       : ''
   }
 <title>${preview ? esc(preview.title) : `${title} · yaks.app`}</title>
@@ -190,6 +188,12 @@ ${
       false,
       !head.includes('rel="icon"'),
     )
+  }${
+    framed
+      ? `
+<script type="module" src="${module('_navigate.js')}" data-navigate></script>
+<script type="module" data-frame-script src="${module('_keep.js')}"></script>`
+      : ''
   }${
     head.includes('rel="apple-touch-icon"')
       ? ''

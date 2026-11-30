@@ -58,6 +58,9 @@ export type Failure = {
  * known. */
 export let OPENING = 'data-yak-opening'
 
+/** The tab's automatic opening retry, shared with release recovery. */
+export let BLANK_RETRY = 'yak-blank-retry'
+
 // After how long, in milliseconds, a page that has painted nothing shows it
 // is opening, and says it is slow.
 let CUE = 300
@@ -213,7 +216,7 @@ let SCRIPT = `(o, pages, forgot) => {
   // automatically. Only the visible window can provide paint evidence.
   let retry = () => {
     if (!o.retryBlank || !timing || document.readyState != 'complete') return
-    let key = 'yak-blank-retry'
+    let key = '${BLANK_RETRY}'
     let at = location.pathname + location.search
     let watch
     let check = () => {

@@ -109,6 +109,13 @@ let browser = (
   }
 }
 
+test('a second module on the same document cannot start another interaction observer', () => {
+  let home = browser('/operator', 1_000)
+  equal(home.install(), true)
+  equal(home.install(), false)
+  equal(browser('/apps', 2_000).install(), true)
+})
+
 test('a background tap counts only a change owned by that input', () => {
   let home = browser('/', 1_000)
   home.install((target) => target == 'click')

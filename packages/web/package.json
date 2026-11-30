@@ -10,6 +10,8 @@
     "./canvas": "./canvas.ts",
     "./page": "./page.ts",
     "./assets": "./assets.ts",
+    "./release-assets": "./release-assets.ts",
+    "./release-recovery": "./release-recovery.ts",
     "./navigate": "./navigate.ts",
     "./ready": "./ready.ts",
     "./picture": "./picture.ts",

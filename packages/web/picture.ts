@@ -37,6 +37,9 @@ export let LIVE = 'data-kept-live'
 /** A pane's starting scroll position in a picture, in pixels or at its end. */
 export let SCROLL = 'data-kept-scroll'
 
+/** The page is reloading onto new code. Keep its current picture first. */
+export let RECOVER = 'yak-recover'
+
 /** The attribute on a part of a page that moves by itself, an animation: its
  * motion is no change worth keeping the page again for (@yaks/web/keep), and
  * a picture shows it as it stood when taken. */

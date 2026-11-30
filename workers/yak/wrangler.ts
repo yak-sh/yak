@@ -17,11 +17,13 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { Buffer } from 'node:buffer'
+import { openAsBlob } from 'node:fs'
 import type { Metafile } from 'esbuild'
 import { parse, stringify } from 'smol-toml'
 import { imaged } from './sandbox/base.ts'
 import { installed } from '@yaks/cli/dependencies'
 import { planned } from './assets.ts'
+import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
 import { CHUNK } from '@yaks/cli/page'
 import { once, sleep } from '@yaks/fp'
 import {
@@ -36,13 +38,16 @@ import {
 } from '@yaks/cloudflare/wrangler'
 import { WATCHED } from '@yaks/admin/watched'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
+import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
 import {
   commits,
   credentials,
+  environment as namedEnvironment,
   envs,
   messageOf,
   type Reads,
   reads,
+  script,
   shaIn,
   sole,
 } from '@yaks/cloudflare/deployed'
@@ -57,7 +62,53 @@ let repo = fileURLToPath(new URL('../../', import.meta.url))
 
 // What serves, read through one `wrangler auth token` the first read asks
 // for: every read waits for pnpm to install the pinned Wrangler first.
-let cloudflare = reads(dir, once(() => credentials(WRANGLER, dir)))
+let deployHeaders = once(() => credentials(WRANGLER, dir))
+let cloudflare = reads(dir, deployHeaders)
+
+type R2Config = { r2_buckets?: { binding: string; bucket_name: string }[] }
+
+/** Publish the files a release's pages may still need after it leaves.
+ * The same public bytes can also seed the archive from a past build. */
+export let archiveScripts = async (
+  args: string[],
+  folder = join(dir, 'public', '_yak'),
+) => {
+  let toml = io.readTextFileSync(join(dir, 'wrangler.toml'))
+  let env = namedEnvironment(envs(args))
+  let config = parse(toml) as R2Config & { env?: Record<string, R2Config> }
+  let bindings = env ? config.env?.[env]?.r2_buckets : config.r2_buckets
+  let bucket = bindings?.find(({ binding }) => binding == 'BLOBS')?.bucket_name
+  let { account } = script(toml, env)
+  if (!bucket || !account) throw new Error('Release archive has no bucket')
+  let headers = await deployHeaders()
+  let files = [...io.readDirSync(folder)].filter(({ isFile, name }) =>
+    isFile && releaseScript.test('/_yak/' + name)
+  ).map(({ name }) => name)
+  let retain = async (name: string) => {
+    let key = releaseAssetKey('/_yak/' + name)
+    let url = accountUrl(
+      { CF_ACCOUNT: account },
+      `/r2/buckets/${bucket}/objects/${key}`,
+    )
+    await answered(
+      await resent(url, {
+        method: 'PUT',
+        headers,
+        body: await openAsBlob(join(folder, name)),
+      }),
+    )
+  }
+  let count = files.length
+  let stored = await Promise.allSettled(
+    Array.from({ length: 8 }, async () => {
+      for (let name; (name = files.pop());) await retain(name)
+    }),
+  )
+  for (let result of stored) {
+    if (result.status == 'rejected') throw result.reason
+  }
+  return count
+}
 
 // A prerequisite made, and what making it took.
 let timed = async <T>(name: string, make: () => Promise<T>) => {
@@ -1711,14 +1762,23 @@ if (import.meta.main) {
           upload.start(true)
           return upload.work
         },
-        async () =>
-          await kernelStep(
+        async () => {
+          let built = await bundle
+          let args = await kernelStep(
             argv,
-            await bundle,
+            built,
             cloudflare,
             dir,
             (serving) => pendingFixes((...args) => git(dir, ...args), serving),
-          ),
+          )
+          if (
+            built.output && command(args) == 'deploy' &&
+            !args.includes('--dry-run')
+          ) {
+            await timed('Browser module archive', () => archiveScripts(args))
+          }
+          return args
+        },
       ),
     () => made.all,
   )

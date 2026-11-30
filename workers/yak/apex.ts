@@ -42,6 +42,7 @@ import { INVITED } from '@yaks/platform/names'
 import { START } from './newcomer.ts'
 import * as pageReport from './page-report.ts'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
+import { releaseAsset, releaseScript } from '@yaks/web/release-assets'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
 import * as support from './support-door.ts'
@@ -65,6 +66,11 @@ let mcp: Handler = async (req, env) =>
 
 // The apex: the platform's own pages and doors.
 let atApex = async (req: Request, env: Env, path: string) => {
+  if (
+    (req.method == 'GET' || req.method == 'HEAD') && releaseScript.test(path)
+  ) {
+    return releaseAsset(req, env.ASSETS, env.BLOBS)
+  }
   if (path == MANAGED_BROWSER || path.startsWith(MANAGED_BROWSER + '/')) {
     return (await import('./managed-browser.ts')).managedDoor(req, env)
   }

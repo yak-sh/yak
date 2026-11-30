@@ -602,9 +602,9 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       (said.shell == null || typeof said.shell == 'string')
     ) {
       e.waitUntil(
-        keep(said as Snapshot).catch((e) =>
-          tell(e, 'The worker could not keep a page')
-        ),
+        keep(said as Snapshot)
+          .catch((e) => tell(e, 'The worker could not keep a page'))
+          .finally(() => e.ports?.[0]?.postMessage(true)),
       )
     }
   })

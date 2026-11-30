@@ -8,10 +8,12 @@ import {
 } from '@std/assert'
 import { test } from '@yaks/testing'
 import { halved } from '@yaks/ui'
-import { kernel } from './probe.ts'
+import { fresh, kernel } from './probe.ts'
+import type { Env } from './env.ts'
 import { lost } from './pages.ts'
 import { parseHTML } from 'linkedom'
 import { plan, reading } from '@yaks/web/assets'
+import { releaseAssetKey } from '@yaks/web/release-assets'
 import { ASSETS } from './assets.ts'
 import { PUBLIC, readAsset } from './site-assets-probe.ts'
 import { kit } from './sheet-assets.ts'
@@ -304,4 +306,24 @@ test('sheets: what is content-named is marked immutable and readable from a spac
   assertStringIncludes(rules, '/_yak/*')
   assertStringIncludes(rules, 'immutable')
   assertStringIncludes(rules, 'Access-Control-Allow-Origin: *')
+})
+
+test('previous release modules answer at their original URLs', async () => {
+  let env!: Env
+  let k = await fresh({}, (bound) => env = bound)
+  let path = '/_yak/chunk.XTGHCOQK.js'
+  await env.BLOBS.put(releaseAssetKey(path), 'export let old = true')
+  let before = await k.at('yaks.app', path)
+  assertEquals(before.status, 200)
+  assertEquals(await before.text(), 'export let old = true')
+  assertStringIncludes(before.headers.get('cache-control')!, 'immutable')
+  assertStringIncludes(before.headers.get('content-type')!, 'javascript')
+  let head = await k.at('yaks.app', path, { method: 'HEAD' })
+  assertEquals(head.status, 200)
+  assertEquals(await head.text(), '')
+  let expired = await k.at('yaks.app', '/_yak/_talk.0123456789.js', {
+    redirect: 'manual',
+  })
+  assertEquals(expired.status, 404)
+  assertEquals(expired.headers.get('cache-control'), 'no-store')
 })

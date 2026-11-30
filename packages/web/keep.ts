@@ -11,7 +11,7 @@
  *
  * @module
  */
-import { KEPT, LIVE, MOVES, OWN, SCROLL, TURNS } from './picture.ts'
+import { KEPT, LIVE, MOVES, OWN, RECOVER, SCROLL, TURNS } from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import type { Snapshot } from './worker.ts'
 import { absolute } from './picture-sheets.ts'
@@ -29,7 +29,7 @@ export type Window = {
     >
     & {
       scrollingElement?: Element | null
-      addEventListener(type: string, hear: () => void): void
+      addEventListener(type: string, hear: (event: Event) => void): void
     }
   location: { href: string }
   navigator: {
@@ -425,6 +425,31 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   if (win.document.readyState == 'complete') start()
   else win.addEventListener('load', start)
   win.document.addEventListener(PAGE, seed)
+  win.document.addEventListener(RECOVER, (event) => {
+    let worker = workers.controller
+    let root = win.document.documentElement
+    if (
+      !worker || root.hasAttribute(KEPT) ||
+      pending && root.querySelector(pending)
+    ) return
+    let { waitUntil } = (event as CustomEvent<{
+      waitUntil: (work: Promise<void>) => void
+    }>).detail
+    let drawn = snapshot(win)
+    waitUntil(
+      new Promise<void>((done) => {
+        let line = new MessageChannel()
+        let finish = () => {
+          win.clearTimeout(timer)
+          line.port1.close()
+          done()
+        }
+        let timer = win.setTimeout(finish, 1000)
+        line.port1.onmessage = finish
+        worker.postMessage(drawn, [line.port2])
+      }),
+    )
+  })
   // Taken and sent at once: a page being hidden may not run again. A page
   // going away is hidden and unloaded in turn, while the next page waits to
   // parse: it is taken once for both, until it shows again.

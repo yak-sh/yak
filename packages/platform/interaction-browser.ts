@@ -76,17 +76,7 @@ if (view && view.top == view) {
       keepalive: true,
     }).catch(() => {/* telemetry can be lost when the document closes */})
   }
-  let here = new URL(location.href)
-  void reloaded(view, pageKind(here.pathname, here.searchParams.has('app')))
-    .then((point) =>
-      point &&
-      send({
-        id: crypto.randomUUID(),
-        at: Math.floor(performance.timeOrigin + performance.now()),
-        points: [point],
-      })
-    )
-  interactions(view, {
+  let listening = interactions(view, {
     page: (url) => pageKind(url.pathname, url.searchParams.has('app')),
     target: targetKind,
     send,
@@ -100,4 +90,18 @@ if (view && view.top == view) {
         })
       : undefined,
   })
+  // In-place navigation can load another release's copy of this module.
+  // Both copies see the original document's navigation and first paint.
+  if (listening) {
+    let here = new URL(location.href)
+    void reloaded(view, pageKind(here.pathname, here.searchParams.has('app')))
+      .then((point) =>
+        point &&
+        send({
+          id: crypto.randomUUID(),
+          at: Math.floor(performance.timeOrigin + performance.now()),
+          points: [point],
+        })
+      )
+  }
 }

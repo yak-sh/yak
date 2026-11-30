@@ -11,6 +11,7 @@ import { EARLY_REPORT } from '@yaks/platform/early-report'
 import { openScript } from '@yaks/platform/open-script'
 import { opening } from '@yaks/platform/opening'
 import { openingHead } from '@yaks/web/opening'
+import { releaseRecovery } from '@yaks/web/release-recovery'
 import { importMap } from './page-imports.ts'
 
 declare const YAK_NAMED: Record<string, string> | undefined
@@ -109,7 +110,7 @@ export let links = (
     ...opening(at('apple-touch-icon.png'), url(env, '/api/report')),
     retryBlank: base == null,
   })
-  return `${reported ? '' : reporter}${opens}${
+  return `${reported ? '' : reporter}${base ? '' : releaseRecovery()}${opens}${
     reported ? '' : `<script data-yak-open="${timed}">${openScript()}</script>`
   }${interaction(env, names, base)}
 ${icon}

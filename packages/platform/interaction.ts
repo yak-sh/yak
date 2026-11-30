@@ -151,9 +151,9 @@ let HOME_TARGETS = [
 /** Why a page reloaded itself, as the script that reloaded it stamps it in
  * `sessionStorage` under `yak-reload` (workers/yak/public, pages.ts): following
  * a preview's draft, the person pressing a release notice's Reload, coming
- * back from signing in elsewhere, or a TV moving to what it shows. Each is a
- * reload someone chose. */
-export let RELOAD_CAUSES = ['draft', 'release', 'away', 'tv']
+ * back from signing in elsewhere, a TV moving to what it shows, or recovery
+ * after a release module has expired. */
+export let RELOAD_CAUSES = ['draft', 'release', 'away', 'tv', 'assets']
 /** The reloads nobody chose: the page before it never left (`discarded`: the
  * browser or the phone let go of it, or it crashed, and brought it back), or a
  * script stamped a cause not in {@link RELOAD_CAUSES} (`unknown`). Each is
