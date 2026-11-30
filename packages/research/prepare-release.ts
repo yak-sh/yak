@@ -3,6 +3,48 @@ import { manifest } from './manifest.ts'
 type File = { path: string; content: string }
 let here = new URL('./', import.meta.url)
 
+let replace = (content: string, from: string, to: string) => {
+  if (content.includes(to)) return content
+  if (!content.includes(from)) throw Error('The Ancestry profile has changed.')
+  return content.replace(from, to)
+}
+
+let profiles = (live: Map<string, string>): File[] => {
+  let app = live.get('app.js') ?? ''
+  let data = live.get('data.js') ?? ''
+  let profile = 'function drawDetail()'
+  let link = 'historyProfile(p.research_person_link)+'
+  return [{
+    path: 'app.js',
+    content: replace(
+      replace(
+        app,
+        profile,
+        'function historyProfile(link) {\n' +
+          '  let url = personLink(link)\n' +
+          "  return url ? '<p><a rel=\"noreferrer\" href=\"'+E(url)+'\">Open History profile</a></p>' : ''\n" +
+          '}\n' + profile,
+      ),
+      'factEvidence.section(p)+',
+      link + 'factEvidence.section(p)+',
+    ).replace(
+      /^(?!import \{ personLink \})/,
+      "import { personLink } from './person-link.js'\n",
+    ),
+  }, {
+    path: 'data.js',
+    content: replace(
+      replace(
+        data,
+        '.ancestor_person&?doc"',
+        '.ancestor_person&?doc&?research_person_link"',
+      ),
+      '...x.ancestor_person,doc:',
+      '...x.ancestor_person,research_person_link:x.research_person_link,doc:',
+    ),
+  }]
+}
+
 let filesFrom = async (dir: URL): Promise<File[]> => {
   let files: File[] = []
   for await (let entry of Deno.readDir(dir)) {
@@ -31,8 +73,17 @@ export let releaseFiles = async (
     path: 'vocab.json',
     content: JSON.stringify(manifest(app === 'ancestry'), null, 2) + '\n',
   }
+  let personLink = {
+    path: 'person-link.js',
+    content: await Deno.readTextFile(new URL('person-link.js', here)),
+  }
   if (app === 'history') {
-    return [...await filesFrom(new URL('history/', here)), ...map, vocab]
+    return [
+      ...await filesFrom(new URL('history/', here)),
+      ...map,
+      vocab,
+      personLink,
+    ]
   }
   if (!shell) throw Error('Supply the live Ancestry shell directory.')
   let live = new Map(
@@ -55,6 +106,8 @@ export let releaseFiles = async (
     ...await filesFrom(new URL('ancestry/', here)),
     ...map,
     vocab,
+    personLink,
+    ...profiles(live),
     {
       path: 'index.html',
       content: index.includes(mapLink)

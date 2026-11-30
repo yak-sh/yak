@@ -1444,7 +1444,7 @@ let homesIn = async (ctx: Ctx, space: Space, slug: string, app?: App) => {
     (await ctx.dir.apps(space)).filter(sandboxed).map((a) => a.slug),
   )
   for (let [at, doc] of said) {
-    if (at == slug || walled.has(at)) continue
+    if (at == slug || walled.has(at) || doc.local) continue
     for (let [name, schema] of Object.entries(doc.$defs ?? {})) {
       if (name in homes || name in ours) continue
       homes[name] = { at, props: schema.properties ?? {}, schema }
@@ -1819,7 +1819,7 @@ let published = async (
     vocabFile,
     accepted,
   )
-  let split = homed(manifest, homes)
+  let split = homed(manifest, manifest.local ? {} : homes)
   uses = split.uses
   // A word @yaks/people keeps that this app means something else by: its
   // sign-ups leave those rows alone, which the answer says (T-161957).
@@ -1844,10 +1844,11 @@ let published = async (
         JSON.stringify(split.mine.$defs?.[name]?.properties?.[prop])
     )
   )
-  if (changed) {
+  if (changed && !manifest.local) {
     let defs: Record<string, PropSchema> = { ...split.mine.$defs }
     let names = new Set([...Object.keys(current), ...Object.keys(defs)])
     for (let peer of await peerDocs()) {
+      if (peer.local) continue
       let homeWords: Homes = Object.fromEntries(
         [...names].map((name) => [name, {
           at: app.slug,

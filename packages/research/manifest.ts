@@ -1,11 +1,9 @@
 import type { VocabDoc } from '@yaks/vocab'
 import { researchDoc } from './vocab.ts'
 
-/** Release the shared words as app declarations, with the app's own commands
- * and vocabulary identity. In a linked installation the record app owns the
- * commands. The History page sends writes to that same store. */
+/** Release the shared words as app declarations for each app's own store. */
 export let manifest = (tools = true): VocabDoc => ({
-  ...tools ? {} : { tools: false },
+  ...tools ? {} : { tools: false, local: true },
   $defs: JSON.parse(
     JSON.stringify(
       researchDoc.$defs,

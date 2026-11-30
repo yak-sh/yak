@@ -4,6 +4,7 @@ import { Button, Notice, Rows } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { personLink } from './person-link.js'
 
 let names = {
   history_topic: 'Topics',
@@ -160,6 +161,7 @@ export let Edit = ({
   archive,
 }) => {
   let root = useRef(null)
+  let [profile, setProfile] = useState()
   let [problem, setProblem] = useState('')
   let [revision, redraw] = useState(0)
   useEffect(() => {
@@ -188,6 +190,11 @@ export let Edit = ({
         redraw: () => redraw((n) => n + 1),
       })
       if (!live) return
+      setProfile(
+        kind.name === 'ancestor_person'
+          ? personLink(row?.research_person_link)
+          : undefined,
+      )
       if (original && !uploadId.test(value)) {
         let link = element.ownerDocument.createElement('a')
         link.className = 'History_Original'
@@ -210,6 +217,12 @@ export let Edit = ({
     'section',
     null,
     h('p', null, h('a', { href: href(kind.name) }, kind.label)),
+    profile &&
+      h(
+        'p',
+        null,
+        h('a', { href: profile, rel: 'noreferrer' }, 'Open family profile'),
+      ),
     problem && h(Notice, { mod: 'negative', role: 'alert' }, problem),
     h('div', { ref: root }),
   )

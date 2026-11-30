@@ -338,6 +338,9 @@ export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
     throw refuse('arguments', `${file} is an object — ${EXAMPLE}`)
   }
   let off = typeof held.tools == 'boolean' ? held.tools : undefined
+  if (held.local !== undefined && typeof held.local != 'boolean') {
+    throw refuse('arguments', `${file}: "local" is a boolean`)
+  }
   let opens = Object.entries(OPENS).filter(([word]) => held[word] !== undefined)
   for (let [word, act] of opens) {
     let said = held[word]
@@ -380,7 +383,7 @@ export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
   let body = Object.fromEntries(
     Object.entries(held).filter(([k]) =>
       !(k == 'tools' && off !== undefined) && !(k in OPENS) && k != 'blob' &&
-      k != 'join' && k != 'packages'
+      k != 'join' && k != 'packages' && k != 'local'
     ),
   )
   let keys = Object.keys(body)
@@ -422,6 +425,7 @@ export let manifest = (source: unknown, file = 'vocab.json'): VocabDoc => {
     }
   }
   if (off !== undefined) doc = { ...doc, tools: off }
+  if (held.local === true) doc = { ...doc, local: true }
   for (let [word] of opens) doc = { ...doc, [word]: held[word] }
   if (held.blob !== undefined) doc = { ...doc, blob: held.blob }
   if (held.join !== undefined) doc = { ...doc, join: held.join }

@@ -1705,6 +1705,52 @@ test('a word the space already has is used where it lives', async () => {
   }
 })
 
+test('a release with local words reads and writes its own records', async () => {
+  let k = await kernel()
+  let space = unique('local-words')
+  try {
+    let them = await seed(k, [{ slug: space, apps: ['family', 'history'] }])
+    let agent = connector(k, them.cookie)
+    let deploy = async (app: string, local: boolean) => {
+      await agent.tool('app_files', {
+        space,
+        app,
+        path: 'vocab.json',
+        content: JSON.stringify({
+          ...JSON.parse(vocabFile({ subject: { name: txt } })),
+          local,
+        }),
+      })
+      return agent.tool('app_deploy', { space, app })
+    }
+    await deploy('family', false)
+    assertStringIncludes(
+      await deploy('history', false),
+      'uses: subject from family',
+    )
+    assertStringIncludes(await deploy('history', true), 'components: subject')
+    let save = (app: string, name: string) =>
+      agent.tool('graph_apply', {
+        space,
+        app,
+        entities: [{ entity: { eid: '$subject' }, subject: { name } }],
+      })
+    await save('family', 'Family')
+    await save('history', 'History')
+    for (let [app, name] of [['family', 'Family'], ['history', 'History']]) {
+      let response = await k.at(
+        `${space}.yaks.app`,
+        `/${app}/api/query?q=.subject`,
+        { headers: { cookie: them.cookie } },
+      )
+      let rows = await response.json() as { subject: { name: string } }[]
+      assertEquals(rows.map((row) => row.subject.name), [name])
+    }
+  } finally {
+    await k.stop()
+  }
+})
+
 test('a page queries a borrowed word at its home', async () => {
   let k = await kernel()
   let flame74 = unique('flame74')

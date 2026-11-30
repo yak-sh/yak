@@ -241,6 +241,8 @@ export type VocabDoc = {
    * False lets graph-owned components share names with internal controls;
    * it does not remove those controls from composition. Omitted reserves. */
   reserved?: boolean
+  /** The app's declaration and writes are scoped to its own store. */
+  local?: boolean
   $defs?: Record<string, PropSchema>
   /** the kinds this document declares, by name (./kinds.ts) */
   kinds?: Record<string, KindDecl>

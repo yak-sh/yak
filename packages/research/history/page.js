@@ -184,7 +184,7 @@ let Queue = ({ app, who, drafts, eid }) => {
 }
 
 export let Page = (props) => {
-  let { app, who, defs, drafts, linked, archive } = props
+  let { app, who, defs, drafts } = props
   let all = useMemo(() => records(defs), [defs])
   let [section, name, eid] = useRoute()
   let kind = all.find((k) => k.name === name)
@@ -243,8 +243,6 @@ export let Page = (props) => {
         nav('map', 'Map'),
         nav('archive', 'Archive'),
         nav('research', 'Work queue'),
-        linked &&
-          h(Button, { as: 'a', href: archive.href }, 'Open linked archive'),
       ),
     ),
     h(AppShell.Main, {

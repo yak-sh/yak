@@ -5,6 +5,20 @@
   },
   "title": "Research",
   "$defs": {
+    "research_person_link": {
+      "$id": "urn:uuid:88c0f844-3206-4076-a3ee-3913b50f0a31",
+      "component": true,
+      "type": "object",
+      "description": "A link from a person here to the confirmed profile for that same person in the other app. The profile at that address keeps its own records and access rules.",
+      "properties": {
+        "url": {
+          "$id": "urn:uuid:90369986-9913-47bf-b1ef-f90214994104",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": ["url"]
+    },
     "ancestor_person": {
       "$id": "urn:uuid:37933e5d-6a49-467f-bfde-8da70be403c2",
       "component": true,

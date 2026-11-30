@@ -715,6 +715,9 @@ export let reach = (words: Words): Reach => {
     return union(defs, docs)
   }
 
+  let declarations = (members: Member[]) =>
+    Promise.all(members.map(async (m) => ({ m, doc: await m.vocab() })))
+
   /** Which members declare which word, in member order, so the first
    * declarer is the word's home; the words two spaces mean two things by
    * (`apart`); and the union of every member's words (`vocab`).
@@ -722,10 +725,11 @@ export let reach = (words: Words): Reach => {
    * A core word is nobody's: a member that held it before the core said it
    * keeps it in its own graph, but every other member speaks the core's, so
    * it is not that member's to home. */
-  let spoken = async (members: Member[]): Promise<Spoken> => {
-    let own = await Promise.all(
-      members.map(async (m) => ({ m, doc: await m.vocab() })),
-    )
+  let spoken = async (
+    members: Member[],
+    own?: Awaited<ReturnType<typeof declarations>>,
+  ): Promise<Spoken> => {
+    own ??= await declarations(members)
     let words = new Map<string, Member[]>()
     for (let { m, doc } of own) {
       for (let w of Object.keys(doc.$defs ?? {})) {
@@ -925,7 +929,13 @@ export let reach = (words: Words): Reach => {
       (!m.sandboxed || m == named) &&
       (!named || spaceOf(m) == spaceOf(named))
     )
-    let { words, apart, vocab } = await spoken(members)
+    let scope = await declarations(members)
+    let target = scope.find(({ m }) => m === named)
+    let own = target?.doc.local
+      ? [target]
+      : scope.filter(({ doc }) => !doc.local)
+    members = own.map(({ m }) => m)
+    let { words, apart, vocab } = await spoken(members, own)
     let { entities, eids, aliases } = await minted(
       bundles,
       vocab,

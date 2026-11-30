@@ -77,6 +77,25 @@ test('one member answers alone, and a write lands each word in its member', asyn
   assertEquals(eids(await books.read('.loan')), [])
 })
 
+test('an app with local words writes only its own store and survives a sibling delete', async () => {
+  let person = { component: true as const, properties: { name: text } }
+  let family = member('me/ancestry', { $defs: { person } })
+  let history = member('me/history', { local: true, $defs: { person } })
+  let fan = reach({ core: loadVocab([core]) })
+  let both = [family, history]
+  let record = { entity: { eid: 'someone' }, person: { name: 'Family' } }
+  await fan.written(both, family, [record])
+  await fan.written(both, history, [{ ...record, person: { name: 'History' } }])
+  assertEquals((await family.read('.person') as Bundle[])[0].person, {
+    name: 'Family',
+  })
+  await fan.written(both, family, [{ entity: record.entity, $delete: true }])
+  assertEquals(eids(await family.read('.person')), [])
+  assertEquals((await history.read('.person') as Bundle[])[0].person, {
+    name: 'History',
+  })
+})
+
 test('a refusal in one member leaves every member unwritten', async () => {
   let { fan, books, loans } = await setup()
   let refusing: Member = {

@@ -1,12 +1,12 @@
-Keep research private to the space. The Work queue is the shared native queue.
+Keep research private to the space. The Work queue uses the native workflow.
 Check for a matching task before starting. Record attempts, including negative
 findings, and cite specific source pages or entries. Keep originals as uploads
 in the store that holds the research. Link the existing person, place or source
 when there is one.
 
-The app uses its own store unless the space owner attaches another store with
-the RESEARCH binding. For connector reads and writes, target that backing app by
-its slug when attached and History otherwise. A new install starts empty.
+Target this app by its slug for connector reads and writes. A new install starts
+with its own empty store. If a person also has a confirmed family profile in
+Ancestry, use research_person_link{url} on each profile to link to the other.
 
 When a source places a person, building or event somewhere, add or reuse a Place
 in the research store. Keep the original wording on the record. Use
@@ -19,7 +19,6 @@ research_citation{subject, record, locator, stance, note} to the assertion or
 event. Use only a date or range supported by the source.
 
 Link a site or a place assertion to its History topic with
-history_topic_subject{topic, subject}. A person linked to a topic can have a
-historical assertion there and family events on the Family map. Place a
-historical scan by entering historical_map{corners} in its Document form. Link
-it to a topic to include it even if it is also a family source.
+history_topic_subject{topic, subject}. Place a historical scan by entering
+historical_map{corners} in its Document form. Link it to a topic to include it
+on the History map.

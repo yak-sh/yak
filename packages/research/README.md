@@ -1,32 +1,28 @@
 # Research
 
-Ancestry and History use the same vocabulary for people, places, genealogy and
-sources. `@yaks/research/manifest` produces the app declaration so both releases
-take their definitions from one place. Release that declaration in the archive
-that will hold the records. The attached History view uses the archive's store
-for research records and workflow.
+Ancestry and History each have their own store. Ancestry keeps family genealogy
+and its evidence. History keeps its own topics, people, places, sources,
+uploads, notes and work queue. Both releases use the declarations from
+`@yaks/research/manifest`.
 
 Install the private `history-research` publication with `app_install`. Each copy
 includes the interface, vocabulary and research tools and starts with an empty
 archive of its own. Use `app_update` to pick up a later publication while
 keeping local records.
 
-In a space that already has an Ancestry archive, attach History to it with
-`store_attach` and binding `RESEARCH` before entering records. Give
-collaborators access to the archive they will use. Work with its app slug when
-querying or writing through the connector. Store attachments are set per
-installation, and memberships, research records, uploads and face data stay in
-the source space. Keep seeds and archive files out of the release because
-installations take the published files.
+Use the app's slug when querying or writing through the connector. Give
+collaborators access to the app they will use. Keep research data and source
+files in the store and uploads because installations take the published files.
 
-Keep originals in the archive's uploads and cite their source records. Legacy
-Ancestry originals stay at their private archive paths.
+When profiles in both apps are confirmed to represent the same person, add
+`research_person_link{url}` to each profile with the other profile's direct
+address. The app at that address checks access when the link is opened.
 
 ## Family and History maps
 
 The Family map shows births, marriages, homes, burials and other family events.
-The History map shows historical events, organizations and topic sites. Both
-read the research archive and use `@yaks/maps/MapExplorer`. A place uses
+The History map shows historical events, organizations and topic sites. Each map
+reads its own store and uses `@yaks/maps/MapExplorer`. A place uses
 `research_place{longitude, latitude, precision, recorded_as, parent}` with
 `doc{title, body}`. Preserve recorded place text. Use `recorded_as` for exact
 spellings that the evidence identifies with this place. The map lists records
@@ -52,7 +48,6 @@ Link a place or a research place record to a History topic with
 person's historical role, such as a law practice. Family assertions for the same
 person can appear separately on the Family map.
 
-A historical scan linked to a person through
+A historical scan in Ancestry linked to a person through
 `document_subject{document, subject, role, note}` appears on the Family map.
-History offers scans linked to a topic and scans without person links. A scan
-with both links is available in both apps.
+History offers its own scans linked to a topic and scans without person links.
