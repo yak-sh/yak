@@ -2,8 +2,10 @@
 // behind an asynchronous RPC-shaped door. No Store state is shared with it.
 import { line } from '@yaks/query'
 import { backoff } from '@yaks/durable-object'
+import { d1 } from '../../packages/d1/testing.ts'
 import { enqueue } from '@yaks/effects'
 import { type Bundle, graph } from '@yaks/graph'
+import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { select, table } from '@yaks/sql'
 import { cleanup, type Clock, clock, equal, ok, test } from '@yaks/testing'
@@ -26,6 +28,7 @@ import {
 import { db, slot, state } from './testing.ts'
 import { mint, spend } from './signin.ts'
 import { metaKeywords } from './vocab.ts'
+import { vaultOf } from './vault.ts'
 
 let baseline: {
   open: Checkpoint
@@ -33,7 +36,7 @@ let baseline: {
   revision: number
 } | undefined
 
-let fixture = async (rules: Rule[] = [], time?: Clock) => {
+let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
   let from = time ? undefined : baseline
   let saved = structuredClone(from?.copy)
   let persistence = {
@@ -92,6 +95,10 @@ let fixture = async (rules: Rule[] = [], time?: Clock) => {
   let env = {
     CLOCK: time,
     STORE_TRACING: 'off',
+    ...vault && {
+      VAULT: d1(),
+      VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
+    },
     SERVING_COPY: { idFromName: (name: string) => name, get: () => rpc },
     STORE: {
       idFromName: (name: string) => name,
@@ -155,6 +162,7 @@ let fixture = async (rules: Rule[] = [], time?: Clock) => {
   begins.length = finishes.length = 0
   return {
     at,
+    env,
     committed: () => ({
       access: db(ctx).query(select({ from: table('app') }))[0].access,
       epoch: slot(ctx, 'directory-revision'),
@@ -249,6 +257,38 @@ let refusal = async (run: () => Promise<unknown>) => {
   }
 }
 let patch = [{ entity: { eid: 'app' }, app: { access: 'private' } }]
+
+await proof(
+  'confirming a sealed credential needs only the original write fence',
+  async () => {
+    let f = await fixture([], undefined, true)
+    let name = `test-credential-${crypto.randomUUID()}`
+    let eid = secretEid(name)
+    let answer = await f.live([{
+      entity: { eid },
+      secret: { name, value: 'test-value' },
+    }])
+    if (!answer.ok) throw new Error(await answer.text())
+    await answer.body?.cancel()
+    let [row] = await f.at.query(line`.entity.eid=${eid}&.secret&?provisional`)
+    let saved = await vaultOf(f.env).read(eid)
+    let fences = f.begins.length
+    return () =>
+      equal({
+        status: answer.status,
+        handle: row?.secret,
+        provisional: row?.provisional,
+        value: saved?.value,
+        fences,
+      }, {
+        status: 200,
+        handle: { name, value: '[set]' },
+        provisional: undefined,
+        value: 'test-value',
+        fences: 1,
+      })
+  },
+)
 
 // Each hour's first use of every app writes a receipt (used.ts); a fence for
 // each would hold back every serving check on the platform (T-131212).

@@ -281,6 +281,7 @@
     "provisional": {
       "$id": "urn:uuid:9812181d-27c8-40ad-a9fd-cd4a5f68b8a4",
       "component": true,
+      "fence": "own",
       "journal": false,
       "type": "object",
       "description": "an entity whose asynchronous step has not finished yet: it sits where it always does, and the effect that finishes the step removes this mark. A reader who sees it knows the entity is not settled; the writer who started the step waits for it and never sees the mark",

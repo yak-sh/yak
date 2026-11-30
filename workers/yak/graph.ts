@@ -5618,6 +5618,17 @@ export class Store extends Durable {
         try {
           if (writing) {
             answer = await elapsed('apply_wait', () => this.#log.write(request))
+            // The runtime already holds the directory's response for SQLite.
+            // Measure that wait here so it shows beside the apply and vault.
+            if (
+              path == '/apply' && answer.ok && name == PLATFORM_STORE &&
+              this.#ctx.storage.sync
+            ) {
+              await elapsed(
+                'apply_confirm_wait',
+                () => this.#ctx.storage.sync!(),
+              )
+            }
           } else {
             let no = await elapsed('ready_wait', () => this.#ready(request))
             if (no) answer = no
@@ -5633,8 +5644,10 @@ export class Store extends Durable {
                   async () => await this.#log.settle(),
                 )
               }
-              answer = await elapsed('serve_wait', () =>
-                this.#serve(request, notice))
+              answer = await elapsed(
+                'serve_wait',
+                () => this.#serve(request, notice),
+              )
             }
           }
         } finally {

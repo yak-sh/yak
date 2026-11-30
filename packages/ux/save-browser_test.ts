@@ -316,7 +316,7 @@ test('a credential dialog keeps its paste in the form until confirmation', async
   // Autofill may leave a value without firing input.
   p.field('key').value = 'pasted key'
   p.fire(form, 'submit')
-  equal(form.querySelector('.Save_Count')?.textContent, 'Saving…')
+  equal(form.querySelector('.Save_Count')?.textContent, 'Saved · syncing…')
   equal(Object.fromEntries(await sent.promise), { key: 'pasted key' })
   equal(p.field('key').value, 'pasted key')
   equal(p.drafts.text('connection:key'), '')

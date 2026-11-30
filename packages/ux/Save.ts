@@ -5,6 +5,8 @@ import { Button, type Props, Save as Paint } from '@yaks/ui/parts'
 export type SaveProps = {
   count: number
   busy?: boolean
+  /** The pending write's label when the edit is already shown as saved. */
+  busyLabel?: string
   /** why the last save did not work; it stays until the next */
   message?: string
   /** what the last save said, such as "Saved", shown while it fades */
@@ -52,6 +54,7 @@ export let Save: ((props: SaveProps) => JSX.Element | null) & {
     {
       count,
       busy,
+      busyLabel = 'Saving…',
       message,
       done,
       inline,
@@ -76,7 +79,7 @@ export let Save: ((props: SaveProps) => JSX.Element | null) & {
           Paint.Count,
           { role: 'status', 'aria-live': 'polite' },
           busy
-            ? 'Saving…'
+            ? busyLabel
             : count && !inline
             ? `${count} ${count == 1 ? 'change' : 'changes'}`
             : message

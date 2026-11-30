@@ -103,6 +103,8 @@ let shown = (g: Group) => g.sent ?? g.before
 let changed = (g: Group) => !same(read(g.controls), shown(g))
 // What a draft keeps: anything the host has not answered as saved.
 let unconfirmed = (g: Group) => !same(read(g.controls), g.before)
+let privateForm = (form: HTMLFormElement) =>
+  form.hasAttribute('data-save-reset')
 let strings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((v) => typeof v == 'string')
 let draftOf = (text: string): Draft | undefined => {
@@ -141,6 +143,9 @@ let bindForms = (
   inline = false,
 ): SaveBinding => {
   let doc = surface.ownerDocument
+  let busyLabel = inline && privateForm(forms[0])
+    ? 'Saved · syncing…'
+    : undefined
   let groups: Group[] = forms.flatMap((form) => {
     let fields = controls(form)
     return [...new Set(fields.map((c) => c.name))].map((name) => {
@@ -224,6 +229,7 @@ let bindForms = (
       h(Save, {
         count: count(),
         busy: waiting > 0,
+        busyLabel,
         inline,
         label: surface.dataset.saveLabel,
         message,
@@ -233,8 +239,6 @@ let bindForms = (
       }),
     )
   }
-  let privateForm = (form: HTMLFormElement) =>
-    form.hasAttribute('data-save-reset')
   let keep = (g: Group) => {
     if (privateForm(g.form)) return
     let text = unconfirmed(g)
