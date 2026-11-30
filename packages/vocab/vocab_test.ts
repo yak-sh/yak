@@ -208,7 +208,8 @@ test('dotted paths aim to hops', () => {
   assertThrows(
     () => v.aim('doc.nope'),
     Unknown,
-    'unknown property: doc.nope — doc has title (string), body (string)',
+    'unknown property: doc.nope (closest declared: doc.body) — ' +
+      'doc has title (string), body (string)',
   )
 })
 

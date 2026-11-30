@@ -112,7 +112,7 @@ import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from './running.ts'
 import { prompted, type Standing, standing } from './standing.ts'
-import { type Ctx, TOOLS, writesFiles } from './tools.ts'
+import { type Ctx, opOf, TOOLS, writesFiles } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
@@ -557,7 +557,7 @@ let ahead = async (
   } else if (name == 'app_list') {
     await dir.listing(who.person)
   } else if (typeof input.app == 'string') {
-    let over = name == 'app_files' && !writesFiles(input.op)
+    let over = name == 'app_files' && !writesFiles(opOf(input))
     await (typeof input.space == 'string'
       ? dir.page(input.space, input.app, who.person, over, true)
       : dir.holding(input.app, who.person, over, true))

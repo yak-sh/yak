@@ -985,6 +985,20 @@ export let unknownProps = (
       `.${comp}&.${titled}.${TITLE}=${value}`,
     ]
   })
+  // A referenced component that has the exact property is closer than an
+  // unrelated component or a spelling neighbour. For an entity ref, its
+  // property name can identify the component, as in photo.blob.blob.bytes.
+  let reached = tail && !named.length && !through.length
+    ? props.flatMap((p) =>
+      own.flatMap((q) => {
+        let ref = v.prop(comp, q)?.ref
+        let target = ref == SPINE ? q : ref
+        return target && v.prop(target, p)
+          ? [`\`.${comp}.${q}.${target}.${[p, ...tail].join('.')}\``]
+          : []
+      })
+    )
+    : []
   // A property of an unrelated component may match the name even when the
   // component's description gives a better query, as with alias.name. A name
   // many components declare (`name`) says nothing about this one, so only a
@@ -1010,6 +1024,17 @@ export let unknownProps = (
     let op = OPERATORS[p.toLowerCase()]
     return op ? [op(`${comp}.<prop>`)] : []
   })
+  let exact = reached.length ? [`Try ${reached.join(' or ')}`] : elsewhere
+  let fallback =
+    tail && !near.length && !exact.length && !named.length && !through.length &&
+      !worn.length && !ops.length && !props.includes(comp)
+      ? [
+        ...new Set(
+          props.flatMap((p) => nearest(p, own, 1, { fallback: true })),
+        ),
+      ]
+      : []
+  let closest = exact.length ? [] : near.length ? near : fallback
   let about =
     near.length || through.length || worn.length || named.length || ops.length
       ? ''
@@ -1017,8 +1042,8 @@ export let unknownProps = (
   return `unknown ${props.length > 1 ? 'properties' : 'property'}: ${
     props.map((p) => `${comp}.${p}`).join(', ')
   }${
-    near.length
-      ? ` (closest declared: ${near.map((p) => `${comp}.${p}`).join(', ')})`
+    closest.length
+      ? ` (closest declared: ${closest.map((p) => `${comp}.${p}`).join(', ')})`
       : ''
   } — ${props.includes(comp) ? `Use .${comp} to test for presence. ` : ''}${
     ops.map((t) => `${t}; `).join('')
@@ -1029,7 +1054,9 @@ export let unknownProps = (
       ? `a component is no property of another, so an entity wearing both ` +
         `is ${worn.join(' or ')}; `
       : ''
-  }${told(v, comp, about)}${elsewhere.map((hint) => `; ${hint}`).join('')}`
+  }${exact.map((hint) => `${hint}; `).join('')}${told(v, comp, about)}${
+    reached.length ? elsewhere.map((hint) => `; ${hint}`).join('') : ''
+  }`
 }
 
 /**

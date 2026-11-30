@@ -29,16 +29,20 @@ import { PROMPTS } from './prompts.ts'
 import { digest } from '@yaks/graph/sha256'
 import { facing, GUIDE, minted } from './mcp-probe.ts'
 
-// The paths an app_files listing names: each file's line, before its sha,
-// and not the last line, which says what is live.
 // A write's answer without its last line, which names the draft it landed
 // in (tools.ts `landedIn`), and that draft.
 let landed = (said: string) => {
   let [, words, draft] = /^([\s\S]*)\nIn draft ([0-9a-f-]+):[^\n]*$/.exec(said)!
   return { words, draft }
 }
-let paths = (said: string) =>
-  said.split('\n').slice(0, -1).map((line) => line.split(' — ')[0]).join('\n')
+// An app_files listing begins with file paths and hashes, followed by
+// draft status and recent release notes.
+let paths = (said: string) => {
+  let lines = said.split('\n')
+  let end = lines.findIndex((line) => !/ — sha256 [a-f0-9]{64}$/.test(line))
+  return lines.slice(0, end < 0 ? undefined : end)
+    .map((line) => line.slice(0, line.lastIndexOf(' — sha256 '))).join('\n')
+}
 
 let jeff54 = unique('jeff54')
 let jeff_work54 = unique('jeff-work54')
@@ -715,7 +719,7 @@ test(
           )}\nStaged for app_deploy.`,
       )
       assertEquals(
-        paths(await agent.tool('app_files', { ...app, op: 'list' })),
+        paths(await agent.tool('app_files', app)),
         'app.js\ncss/site.css\nimg/logo.svg\nindex.html',
       )
       assertEquals(
@@ -731,10 +735,6 @@ test(
       // nothing to guess from hears every op with what it takes.
       for (
         let [args, said] of [
-          [
-            {},
-            "op is required unless you send file data for a write. Set op: 'list'",
-          ],
           [{ path: 'a.js' }, "Set op: 'read' to read a.js"],
           [
             { path: 'a.js', contents: 'x' },

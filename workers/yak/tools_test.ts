@@ -290,18 +290,18 @@ let bytes = (s: string) => new TextEncoder().encode(s)
 // the builder gets it through the same roster (builder.ts).
 let app_files = TOOLS.find((t) => t.name == 'app_files')!
 
-test('bytes say a call is a write, and a bare path says nothing', () => {
-  assertEquals(opOf({ path: 'index.html', content: '<h1>hi' }, 0), 'write')
-  assertEquals(opOf({ path: 'a.wasm', base64: 'AGFzbQ==' }, 0), 'write')
-  assertEquals(opOf({}, 2), 'write')
+test('file data selects write and listing arguments select list', () => {
+  assertEquals(opOf({ path: 'index.html', content: '<h1>hi' }), 'write')
+  assertEquals(opOf({ path: 'a.wasm', base64: 'AGFzbQ==' }), 'write')
+  assertEquals(opOf({ files: [{ path: 'index.html', content: '' }] }), 'write')
   // An empty string is content: a file may be emptied without being deleted.
-  assertEquals(opOf({ path: 'x.css', content: '' }, 0), 'write')
+  assertEquals(opOf({ path: 'x.css', content: '' }), 'write')
   // What the caller said always wins over what it looks like.
-  assertEquals(opOf({ op: 'read', path: 'index.html' }, 0), 'read')
-  assertEquals(opOf({ op: 'patch', path: 'a', content: 'b' }, 0), 'patch')
-  // And nothing is still nothing, so the refusal names the ops.
-  assertEquals(opOf({}, 0), '')
-  assertEquals(opOf({ path: 'index.html' }, 0), '')
+  assertEquals(opOf({ op: 'read', path: 'index.html' }), 'read')
+  assertEquals(opOf({ op: 'patch', path: 'a', content: 'b' }), 'patch')
+  assertEquals(opOf({ app: 'recipes' }), 'list')
+  assertEquals(opOf({ app: 'recipes', draft: 'new' }), 'list')
+  assertEquals(opOf({ path: 'index.html' }), '')
 })
 
 // Hashing supplies the stored answer; its formatting and parsing are the subject.

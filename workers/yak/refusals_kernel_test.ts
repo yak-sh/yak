@@ -43,6 +43,11 @@ let ambiguous = await (async () => {
     },
   })
 })()
+let q = '.doc.title ~ "private query value"'
+let syntax = await agent.call('tools/call', {
+  name: 'graph_query',
+  arguments: { space, app: 'notes', q },
+})
 await k.settled()
 type Row = {
   tool_refusal: { tool: string; space?: string; session?: string }
@@ -118,6 +123,27 @@ test('the connector warns inside a repeated refusal and resets after a successfu
   await agent.tool('app_files', { space, app: 'notes', op: 'list' })
   await k.settled()
   equal(warn(await missed()), false)
+})
+
+test('query syntax reaches its caller and reports only the grammar and position', async () => {
+  equal(syntax.isError, true)
+  let answer = syntax.content[0].text
+  ok(
+    answer.includes(
+      'an operator joins a property and its value with no spaces',
+    ),
+  )
+  ok(
+    answer.includes(`(character 12)\n${q}&.in=${space}/notes\n           ^`),
+    answer,
+  )
+  ok(answer.includes('Try q:'))
+  ok(answer.includes('https://yaks.app/docs/querying'))
+  let rows = await heard('graph_query')
+  equal(rows.map((r) => [r.refusal.code, r.content.body]), [[
+    'SyntaxError',
+    'An operator joins a property and its value with no spaces (character <n>)',
+  ]])
 })
 
 test('patch context reaches its caller and is absent from refusal reports', async () => {

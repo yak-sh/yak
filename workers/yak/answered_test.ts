@@ -80,7 +80,8 @@ test('a line answered before and refused after a deploy is ours', async () => {
   equal(await after.ask(ATTEMPTS), 400, 'the caller hears the refusal')
   equal(after.heard, [
     'Regressed: a query this store answered before is refused: ' +
-    'unknown property: effect.attempts — effect has handler (string)',
+    'unknown property: effect.attempts (closest declared: effect.handler) — ' +
+    'effect has handler (string)',
   ])
   equal(await after.read(ATTEMPTS), 'Unknown', 'thrown, it is the same')
   equal(after.heard.length, 2)

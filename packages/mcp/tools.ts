@@ -25,6 +25,7 @@ import type { Guide } from '@yaks/graph'
 import { type Search, tier } from '@yaks/graph/tools'
 import { refusalOf } from '@yaks/tools'
 import { CallError } from '@yaks/tools/errors'
+import { QuerySyntax } from '@yaks/query/core'
 import type { Vocab } from '@yaks/vocab'
 
 export type { Search }
@@ -84,13 +85,19 @@ export let queryGuided =
     try {
       return await run(call, graph)
     } catch (error) {
+      if (error instanceof QuerySyntax) {
+        throw new QuerySyntax(
+          `${error.message}\nQuery guide: ${guide}`,
+          error.summary,
+        )
+      }
       let refusal = refusalOf(error)
       if (refusal && ['SyntaxError', 'Unknown'].includes(refusal.code)) {
         let summary = refusal.summary ??
           (refusal.code == 'SyntaxError'
             ? 'Invalid query syntax.'
             : refusal.said)
-        let detail = error instanceof CallError
+        let detail = error instanceof CallError && error.detail
           ? error.detail
           : summary != refusal.said
           ? refusal.said

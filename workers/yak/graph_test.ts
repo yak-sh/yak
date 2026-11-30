@@ -856,7 +856,7 @@ test('a malformed query is a 400 to the caller, not a failure', async () => {
       [
         '.recipe.nope=1',
         'Unknown',
-        'unknown property: recipe.nope — recipe has',
+        'unknown property: recipe.nope (closest declared:',
       ],
     ]
   ) {

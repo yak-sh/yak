@@ -620,7 +620,9 @@ let TAKES: Record<string, string> = {
   discard: 'draft when several drafts are open',
 }
 let OPS = Object.keys(TAKES)
-let NEEDS_OP = 'op is required unless you send file data for a write.'
+let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
+  'Omit op with file data to write.'
+let LIST_ARGS = new Set(['space', 'app', 'draft', 'op'])
 
 // app_files' arguments.
 let FILES_INPUT: Shape = {
@@ -631,7 +633,7 @@ let FILES_INPUT: Shape = {
     op: {
       type: 'string',
       enum: OPS,
-      description: NEEDS_OP + ' ' +
+      description: DEFAULT_OP + ' ' +
         OPS.map((op) => `${op}: ${TAKES[op]}`).join('; '),
     },
     draft: str(
@@ -766,7 +768,7 @@ let opless = (args: Args) => {
     ? 'restore'
     : null
   if (meant) {
-    return `${NEEDS_OP} Set op: '${meant}'. ${meant} takes ${TAKES[meant]}.`
+    return `Set op: '${meant}'. ${meant} takes ${TAKES[meant]}.`
   }
   let named = stray.find((k) => CONTENTISH.includes(k))
   if (named) {
@@ -774,14 +776,10 @@ let opless = (args: Args) => {
       `${TAKES.write}, and may leave op out.${unused}`
   }
   if (!stray.length && args.path != null) {
-    return `${NEEDS_OP} Set op: 'read' to read ${args.path}, or send ` +
+    return `Set op: 'read' to read ${args.path}, or send ` +
       'its content to write it.'
   }
-  if (!stray.length) {
-    return NEEDS_OP + " Set op: 'list' to list the app's files or " +
-      "op: 'read' to read every text file."
-  }
-  return NEEDS_OP + ' The available operations are ' +
+  return DEFAULT_OP + ' The available operations are ' +
     OPS.map((op) => `${op} (${TAKES[op]})`).join('; ') +
     `.${unused}`
 }
@@ -792,7 +790,8 @@ let fileReadAdvice = (run: Tool['run']): Tool['run'] => async (ctx, args) => {
   try {
     return await run(ctx, args)
   } catch (error) {
-    if (!overBudget(error) || !['list', 'read'].includes(String(args.op))) {
+    let op = opOf(args)
+    if (!overBudget(error) || !['list', 'read'].includes(op)) {
       throw error
     }
     let { space, app, draft, path, paths, encoding, offset } = args
@@ -805,13 +804,13 @@ let fileReadAdvice = (run: Tool['run']): Tool['run'] => async (ctx, args) => {
       ? paths[0]
       : undefined
     let same = call({ op: args.op, path, paths, encoding, offset })
-    let detail = args.op == 'read' && paths == null && path != null
+    let detail = op == 'read' && paths == null && path != null
       ? `Retry when the Store's other reads finish with ${same}.`
-      : args.op == 'read' && asked
+      : op == 'read' && asked
       ? `Read one path at a time, starting with ${
         call({ op: 'read', path: asked })
       }.`
-      : args.op == 'list'
+      : op == 'list'
       ? `Retry the listing when the Store's other reads finish with ${same}.`
       : `List the paths with ${
         call({ op: 'list' })
@@ -830,8 +829,7 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
     try {
       return await tool.run(ctx, args)
     } catch (e) {
-      let batch = [args.files, args.drafts].some(Array.isArray) ? 1 : 0
-      let op = opOf(args, batch)
+      let op = opOf(args)
       if (!(e instanceof CallError) || e.code != 'arguments') throw e
       if (!OPS.includes(op) || e.summary.includes(TAKES[op])) throw e
       throw new CallError(
@@ -921,14 +919,17 @@ let fannedOut = async (
  * a call is: a `files` batch is a write, and so is a lone path with `content`
  * (or `base64`) beside it, whether or not `op` came along — which is what the
  * tool's description has always promised and what used to refuse (T-34337).
- * Nothing but a path is still nothing: it names no act, and guessing `read`
- * from it would answer a file to someone who meant to write one.
+ * Arguments shared with listing select the default list operation. Arguments
+ * specific to another operation need that operation named.
  */
-export let opOf = (args: Record<string, unknown>, batch: number) =>
-  String(
-    args.op ??
-      (batch || args.content != null || args.base64 != null ? 'write' : ''),
+export let opOf = (args: Record<string, unknown>): string => {
+  if (args.op != null) return String(args.op)
+  let batch = [args.files, args.drafts].some((v) =>
+    Array.isArray(v) && v.length
   )
+  if (batch || args.content != null || args.base64 != null) return 'write'
+  return Object.keys(args).every((key) => LIST_ARGS.has(key)) ? 'list' : ''
+}
 
 // A list argument, forgiving of a model that sends one id bare: a string
 // and a list of one mean the same thing, and refusing the string would only
@@ -4668,7 +4669,7 @@ let OURS: Row[] = [
     run: fileReadAdvice(async (ctx, args) => {
       let batch = files(args.files)
       let fan = entries(args.drafts)
-      let op = opOf(args, batch.length + fan.length)
+      let op = opOf(args)
       if (!OPS.includes(op)) throw refuse('arguments', opless(args))
       if (fan.length && op != 'write') {
         throw refuse('arguments', `drafts: for a write, not op: ${op}`)

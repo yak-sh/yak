@@ -138,7 +138,7 @@ let member = (raw: string): Value =>
 let value = (raw: string): Value => {
   let items = splitOutside(raw, ',')
   if (items.length == 1) return member(raw)
-  if (items.some((s) => !s)) throw new SyntaxError(LIST)
+  if (items.some((s) => !s)) throw new SyntaxIssue(LIST)
   return { kind: 'list', items: items.map(member) }
 }
 
@@ -176,15 +176,27 @@ let EID = 'eid'
 // one it has. Suffix presence `.p!` and optional `.p?` still arrive from kept
 // app releases and are translated below; `.p!=` with no value, absence `.p=`
 // with no value, and a dotted prefix `!.p` are refused.
-class SyntaxEdit extends SyntaxError {
+// The summary is fixed grammar guidance. Details may quote caller input.
+class SyntaxIssue extends SyntaxError {
+  constructor(message: string, readonly summary = message) {
+    super(message)
+  }
+
+  placed(from: number, to: number): SyntaxEdit {
+    return new SyntaxEdit(this.message, from, to, undefined, from, this.summary)
+  }
+}
+
+class SyntaxEdit extends SyntaxIssue {
   constructor(
     message: string,
     readonly from: number,
     readonly to: number,
     readonly replacement?: string,
     readonly at = from,
+    summary?: string,
   ) {
-    super(message)
+    super(message, summary)
   }
 
   shifted(offset: number): SyntaxEdit {
@@ -194,6 +206,7 @@ class SyntaxEdit extends SyntaxError {
       this.to + offset,
       this.replacement,
       this.at + offset,
+      this.summary,
     )
   }
 }
@@ -206,22 +219,25 @@ let spelled = (token: string, one: string) => {
     token.length,
     one,
     at < 0 ? token.length : at,
+    'Expected a clause in query notation',
   )
 }
 
-let needsText = (path: string): SyntaxError =>
-  new SyntaxError(
+let needsText = (path: string): SyntaxIssue =>
+  new SyntaxIssue(
     `${path} uses ~=, which needs text after it. For example, ${path}~=cake`,
+    '~= needs text after it',
   )
 
 // A path followed by something no operator begins (`.p^2`): the
 // refusal names the operators there are, and the two ways to match text.
 let unknown = (token: string) =>
-  new SyntaxError(
+  new SyntaxIssue(
     `not a clause: ${token}; an operator is one of ` +
       `${OPERATORS.map((o) => o.spell).join(' ')} ` +
       `(.doc.title~=cake matches part of a value), ` +
       `a bare word searches all indexed text, and .near=T-42 ranks by meaning`,
+    `Expected an operator: ${OPERATORS.map((o) => o.spell).join(' ')}`,
   )
 
 // A component written as prose and bundles write it. One property given one
@@ -240,8 +256,9 @@ let braced = (token: string, comp: string, rest: string): string => {
       rest.match(/^\{\s*([\w$]+)\s*$/) ??
       []
   if (!prop) {
-    throw new SyntaxError(
+    throw new SyntaxIssue(
       `not a clause: ${token}; a property is queried as .${comp}.<prop>=<value>`,
+      'Expected a property as .component.property=value',
     )
   }
   let said = `.${comp}.${prop}${value == null ? '' : `=${value}`}`
@@ -257,7 +274,12 @@ let QUAL = new RegExp(`^(${WORD})?(!=|<=|>=|<|>|=)(.*)$`, 's')
 let qualifiers = (inside: string): Qual[] =>
   splitOutside(inside, ',').map((raw) => {
     let s = raw.trim()
-    if (!s) throw new SyntaxError(`an empty qualifier: [${inside}]`)
+    if (!s) {
+      throw new SyntaxIssue(
+        `an empty qualifier: [${inside}]`,
+        'Expected a qualifier',
+      )
+    }
     let m = s.match(QUAL)
     if (!m) return { value: stripQuotes(s) }
     let [, key, op, v] = m
@@ -268,7 +290,10 @@ let qualifiers = (inside: string): Qual[] =>
 // read is never dropped, because the caller meant something by it.
 let refuse = (word: string, quals: Qual[], raw: string | undefined) => {
   if (quals.length) {
-    throw new SyntaxError(`.${word} takes no qualifier: [${raw}]`)
+    throw new SyntaxIssue(
+      `.${word} takes no qualifier: [${raw}]`,
+      'This clause takes no qualifier',
+    )
   }
 }
 
@@ -278,11 +303,17 @@ let cap = (word: string, quals: Qual[]): number => {
   if (!quals.length) return WALK_DEPTH
   let [q, ...more] = quals
   if (more.length || q.key || q.op != '<=' || !/^\d+$/.test(q.value)) {
-    throw new SyntaxError(`a walk takes one depth cap: .${word}[<=3]->T-42`)
+    throw new SyntaxIssue(
+      `a walk takes one depth cap: .${word}[<=3]->T-42`,
+      'A walk takes one depth cap',
+    )
   }
   let n = Number(q.value)
   if (n < 1) {
-    throw new SyntaxError(`a walk needs at least one hop: <=${q.value}`)
+    throw new SyntaxIssue(
+      `a walk needs at least one hop: <=${q.value}`,
+      'A walk needs at least one hop',
+    )
   }
   return n
 }
@@ -317,12 +348,16 @@ let last = (token: string, val: string, quals: Qual[]): { last?: true } => {
   if (!quals.length) return {}
   let [q, ...more] = quals
   if (more.length || q.key || q.op || q.value != 'last') {
-    throw new SyntaxError(
+    throw new SyntaxIssue(
       `${token}: the one qualifier .order takes is last: ${LAST}`,
+      LAST,
     )
   }
   if (!val.includes('.')) {
-    throw new SyntaxError(`${token}: a ranking has no empty values; ${LAST}`)
+    throw new SyntaxIssue(
+      `${token}: a ranking has no empty values; ${LAST}`,
+      'A ranking takes no qualifier',
+    )
   }
   return { last: true }
 }
@@ -439,7 +474,10 @@ export let parseDot = (
       }
       return [c]
     }
-    throw new SyntaxError(`a reverse filter needs a child predicate: ${token}`)
+    throw new SyntaxIssue(
+      `a reverse filter needs a child predicate: ${token}`,
+      'A reverse filter needs a child predicate',
+    )
   }
   if (RIDER.test(token)) return []
   let marked = sigil(token)
@@ -461,21 +499,24 @@ export let parseDot = (
     let inner = parseDot(`.${rest}`, opts)
     let c = inner?.length == 1 ? inner[0] : undefined
     if (!c || c.kind != 'pred' || c.op != '=' || !c.value) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `a written word takes a value: ${mark}doc.title=Dune`,
+        'A written word takes a value',
       )
     }
     if (c.path.length != 2) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `a written word names a component and a property: ${token}`,
+        'A written word names a component and a property',
       )
     }
     // A property holds one value, so a list or a range here would write
     // nothing; the author meant a literal and is told how to say one.
     if (c.value.kind == 'list' || c.value.kind == 'range') {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `a written word takes one value, and ${token} is a ${c.value.kind}; ` +
           `quote a value with a comma or .. in it: ${mark}doc.body="Hi, there."`,
+        'A written word takes one value',
       )
     }
     let [comp, prop] = c.path
@@ -488,7 +529,7 @@ export let parseDot = (
   // A bracket belongs to a path, and a prefix character marks a whole component
   // name: `?doc[x]` is a broken clause, never a search term.
   if (BRACKETED.test(token)) {
-    throw new SyntaxError(`not a clause: ${token}`)
+    throw new SyntaxIssue(`not a clause: ${token}`, 'Expected a clause')
   }
   // The `.` prefix is accepted everywhere and required nowhere: it keeps a URL
   // query string's filters apart from its `page` and `per` parameters, and a
@@ -524,7 +565,7 @@ export let parseDot = (
       throw spelled(token, `.limit=${rest.slice(1, -1)}`)
     }
     if (dotted && rest == ';') {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         'A semicolon separates entity patterns in a rule or builder match. ' +
           'Read one pattern per query, and follow references as .component.ref.target.property. ' +
           'For separate reads, reuse the first query’s eids in the second.',
@@ -562,7 +603,10 @@ export let parseDot = (
   // three `requires`; `<-` walks the other way. One entity, by any id.
   if (op == '->' || op == '<-') {
     if (!val || val.includes(',')) {
-      throw new SyntaxError(`a walk names one entity: .${pathStr}[<=3]->T-42`)
+      throw new SyntaxIssue(
+        `a walk names one entity: .${pathStr}[<=3]->T-42`,
+        'A walk names one entity',
+      )
     }
     return [{
       kind: 'walk',
@@ -576,7 +620,7 @@ export let parseDot = (
   if (pathStr == 'order' && op == '=') {
     orderSpelling(token, val)
     if (!whole(val.replace(/^-/, ''))) {
-      throw new SyntaxError(`${token}: ${ORDER}`)
+      throw new SyntaxIssue(`${token}: ${ORDER}`, ORDER)
     }
     return [{ kind: 'order', value: val, ...last(token, val, quals) }]
   }
@@ -586,22 +630,24 @@ export let parseDot = (
   if (pathStr == 'near' && op == '=') return [{ kind: 'near', value: val }]
   if (pathStr == 'refs') {
     if (op == '=' && !val.trim()) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `${token} is written !refs for absence. ` +
           `Stores require a target for .refs. ${BACKLINKS}`,
+        '.refs= needs a target. Use !refs for absence',
       )
     }
     if (op == '=') return [{ kind: 'refs', op: '=', value: val }]
-    throw new SyntaxError(BACKLINKS)
+    throw new SyntaxIssue(BACKLINKS)
   }
   // `.distinct=prop` / `.tally=prop` — an aggregate over one property. The
   // property stays raw segments; whether it is a single property or an invalid
   // path is schema.
   if (pathStr == 'distinct' || pathStr == 'tally') {
     if (op != '=' || !whole(val)) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `.${pathStr} names a property as comp.prop, with no leading dot: ` +
           `.${pathStr}=filed.project`,
+        'Expected a property as comp.prop with no leading dot',
       )
     }
     return [{ kind: pathStr, path: path(val) }]
@@ -616,7 +662,7 @@ export let parseDot = (
       return { path: path(wake ? seg : seg.slice(0, -1)), wake }
     })
     if (op != '=' || fields.some((f) => !f.path.every(Boolean))) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         '.fields names properties as comp.prop, with no leading dot: ' +
           '.fields=pin.x,pin.y',
       )
@@ -627,7 +673,7 @@ export let parseDot = (
   // than none, so a non-integer is refused rather than dropped.
   if (pathStr == 'limit') {
     if (op != '=' || !/^\d+$/.test(val)) {
-      throw new SyntaxError('.limit takes a whole number: .limit=200')
+      throw new SyntaxIssue('.limit takes a whole number: .limit=200')
     }
     return [{ kind: 'limit', n: Number(val) }]
   }
@@ -636,23 +682,25 @@ export let parseDot = (
   // in the requested order.
   if (pathStr == 'after') {
     if (op != '=' || !val) {
-      throw new SyntaxError('.after takes an entity number or eid')
+      throw new SyntaxIssue('.after takes an entity number or eid')
     }
     let n = cursor(val)
     return [n == null ? { kind: 'after', eid: val } : { kind: 'after', n }]
   }
   if (op == '=' || op == '!=') {
     if ((pathStr == EID || pathStr == `${SPINE}.${EID}`) && !val.trim()) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `${token} needs an entity id, for example .entity.eid${op}#3b5bc70420. ` +
           'Copy entity.eid from a result, or use bare search words or ' +
           '.doc.title~="part of the title" to find the entity first.',
+        'Expected an entity id',
       )
     }
     if (!rawValue) {
       if (op == '=') throw spelled(token, `!${pathStr}`)
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `${token} is written .${pathStr} for presence. != needs a value.`,
+        '!= needs a value',
       )
     }
   }
@@ -853,9 +901,9 @@ let parts = (tok: string, prev?: string, next?: string): string[] => {
   if (tok.startsWith('(') || !tok.includes(',')) return [tok]
   if (
     tok.startsWith(',') && prev && VALUED.test(prev) && !clauseish(tok)
-  ) throw new SyntaxError(LIST)
+  ) throw new SyntaxIssue(LIST)
   if (tok.endsWith(',') && VALUED.test(tok) && !(next && clauseish(next))) {
-    throw new SyntaxError(LIST)
+    throw new SyntaxIssue(LIST)
   }
   let out: string[] = []
   for (let p of splitOutside(tok.replace(/^,+|,+$/g, ''), ',', true)) {
@@ -894,8 +942,9 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
     if (cs && kept(tok)) old.push(tok)
     if (cs) return cs
     if (opts.text === false) {
-      throw new SyntaxError(
+      throw new SyntaxIssue(
         `a query takes clauses, not words: ${tok} — quote it to search for it`,
+        'Expected a query clause or quoted text',
       )
     }
   }
@@ -926,14 +975,13 @@ let clauses = (
           return read(p, opts, old)
         } catch (error) {
           if (error instanceof SyntaxEdit) throw error.shifted(start)
+          if (error instanceof SyntaxIssue) throw error.placed(start, offset)
           throw error
         }
       })
     } catch (error) {
       if (error instanceof SyntaxEdit) throw error.shifted(at)
-      if (error instanceof SyntaxError) {
-        throw new SyntaxEdit(error.message, at, at + tok.length)
-      }
+      if (error instanceof SyntaxIssue) throw error.placed(at, at + tok.length)
       throw error
     }
   })
@@ -946,6 +994,7 @@ let clauses = (
 // and a `~` short of its `=` meant `~=`.
 let ALONE = new RegExp(`${OPS.source}$`)
 let PIECE = /^[~!<>=-]+$/
+let JOIN = 'An operator joins a property and its value with no spaces'
 let stray = (
   positions: Token[],
   toks: string[],
@@ -963,11 +1012,8 @@ let stray = (
       VALUED.test(value)
     if (!value || nextClause) {
       let at = positions[i].at
-      return new SyntaxEdit(
-        needsText(before.startsWith('.') ? before : `.${before}`).message,
-        at,
-        at + toks[i].length,
-      )
+      return needsText(before.startsWith('.') ? before : `.${before}`)
+        .placed(at, at + toks[i].length)
     }
   }
   if (op.startsWith('~')) op = `~=${op.slice(1).replace(/^=/, '')}`
@@ -980,6 +1026,7 @@ let stray = (
       positions[j - 1].at + toks[j - 1].length,
       corrected,
       positions[i].at,
+      JOIN,
     )
   }
   let meant = op.includes('-')
@@ -991,6 +1038,9 @@ let stray = (
       `with no spaces (${meant})`,
     at,
     at + toks[i].length,
+    undefined,
+    at,
+    JOIN,
   )
 }
 
@@ -1133,17 +1183,14 @@ let described = (
       error = next
     }
   }
-  let start = q.lastIndexOf('\n', first.at - 1) + 1
+  let start = q.slice(0, first.at).lastIndexOf('\n') + 1
   let end = q.indexOf('\n', first.at)
   let source = q.slice(start, end < 0 ? undefined : end)
   let indent = source.slice(0, first.at - start).replace(/[^\t]/g, ' ')
+  let position = `(character ${first.at + 1})`
   return new QuerySyntax(
-    `${first.message} (character ${
-      first.at + 1
-    })\n${source}\n${indent}^${suggestion}`,
-    first.message == 'an empty alternative beside |'
-      ? first.message
-      : 'Invalid query syntax.',
+    `${first.message} ${position}\n${source}\n${indent}^${suggestion}`,
+    `${first.summary} ${position}`,
   )
 }
 

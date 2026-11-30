@@ -200,9 +200,6 @@ app_files:
     done: 'Worked on the files of %{app}'
     by:
       op:
-        '':
-          doing: 'Writing the files of %{app}…'
-          done: 'Wrote the files of %{app}'
         list:
           doing: 'Listing the files of %{app}…'
           done: 'Listed the files of %{app}'
@@ -234,8 +231,8 @@ app_files:
     Store structured records as app rows and refer to uploads by blob eid.
     JS and TS scripts can access the
     same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
-    the app slug shown by app_list. op is required unless you send file data
-    for a write. Use op: list to list files or op: read to read their contents.
+    the app slug shown by app_list. Omit op to list files, or supply file
+    data to write with op omitted. Use op: read to read file contents.
     Before editing an existing app, read the recent release notes returned
     by either operation. Use app_versions when you need older notes.
     op is one of:

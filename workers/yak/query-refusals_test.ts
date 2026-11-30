@@ -16,7 +16,13 @@ test('graph_query refusals in a checks app speak its words', async () => {
       app: 'checks',
       path: 'vocab.json',
       op: 'write',
-      content: vocabFile({ check: { note: txt } }),
+      content: vocabFile({
+        check: { note: txt },
+        wedding_photo: {
+          path: txt,
+          blob: { ...txt, ref: 'entity', death: 'detach' },
+        },
+      }),
     })
     await agent.tool('app_deploy', { app: 'checks' })
     let refused = (query: string, said: string) =>
@@ -45,6 +51,41 @@ test('graph_query refusals in a checks app speak its words', async () => {
       let error = await refused(q, hint)
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
+    let photo = await refused(
+      '.wedding_photo.bytes>0',
+      '.wedding_photo.blob.blob.bytes',
+    )
+    assertStringIncludes(photo.message, 'wedding_photo has')
+    assertEquals(
+      photo.message.indexOf('.wedding_photo.blob.blob.bytes') <
+        photo.message.indexOf('wedding_photo has'),
+      true,
+    )
+    let admin = connector(k, k.owner.cookie)
+    let { message } = await assertRejects(
+      () =>
+        admin.tool('graph_query', {
+          app: 'yak/platform',
+          q: '.space.reactivated=1',
+        }),
+      Error,
+      'closest declared: space.active',
+    )
+    assertStringIncludes(message, 'space has')
+    assertEquals(
+      message.indexOf('closest declared: space.active') <
+        message.indexOf('space has'),
+      true,
+    )
+    assertEquals(
+      JSON.parse(
+        await agent.tool('graph_query', {
+          app: 'checks',
+          q: '.wedding_photo.blob.blob.bytes>0&.count',
+        }),
+      ),
+      { count: 0 },
+    )
     assertEquals(
       JSON.parse(
         await agent.tool('graph_query', {
