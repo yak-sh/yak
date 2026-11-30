@@ -19,13 +19,23 @@ body.Ancestry {
 
 .Ancestry .tree-bar {
   position: absolute;
-  inset: 8px 8px auto;
-  width: auto;
-  max-width: none;
+  inset: 8px auto auto 8px;
+  width: max-content;
+  max-width: calc(100% - 16px);
   max-height: none;
+  flex-wrap: wrap;
   border: 1px solid var(--line);
   border-radius: 9px;
   box-shadow: var(--shadow);
+}
+
+.Ancestry .tree-bar .bar-actions {
+  margin-left: 0;
+}
+
+.Ancestry .tree-bar .person-picker {
+  flex: 0 1 auto;
+  width: 250px;
 }
 
 .Ancestry #maphost {
@@ -138,6 +148,10 @@ body.Ancestry {
 }
 
 @media (max-width: 740px) {
+  .Ancestry .tree-bar .person-picker {
+    width: 180px;
+  }
+
   .Ancestry #tree-inspector {
     top: auto;
     bottom: 92px;
@@ -157,6 +171,16 @@ body.Ancestry {
 
   .family-year input[type="range"] {
     flex: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .Ancestry .tree-bar:has(#compact-view:not([hidden])) .person-picker {
+    flex-basis: 100%;
+  }
+
+  .Ancestry #treepage:has(#compact-view:not([hidden])) #tree-inspector.dock-top {
+    top: 96px;
   }
 }
 
