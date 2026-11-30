@@ -96,6 +96,7 @@ import {
   activityMachine,
   answerActivity,
   binding,
+  CLIENT_META,
   CONVERSATION_META,
   MACHINE_META,
   operatorLink,
@@ -436,6 +437,7 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
   let current: string | undefined
   let linked: ReturnType<typeof operatorLink>
   let machine = activityMachine(meta?.[MACHINE_META])
+  let agent = meta?.[CLIENT_META] == 'yak' ? 'yak' : auth.agent ?? UNNAMED
   let apps = new Map<string, ActivityApp>()
   let app = ({ eid, slug }: Pick<dirPart.App, 'eid' | 'slug'>) => {
     if (apps.size < 2) apps.set(eid, { id: eid, name: slug })
@@ -455,7 +457,7 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
     ...activity(
       invocation.call.entity.eid,
       invocation.started,
-      auth.agent ?? UNNAMED,
+      agent,
       bound,
       invocation.tool ?? named(),
       (invocation.call.call as { args?: Record<string, unknown> })?.args,
@@ -477,7 +479,7 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
     if (result.state == 'returned' && !apps.size && reach.length) {
       on(reach, result.answer)
     }
-    let row = step(invocation, true)
+    let row = step(invocation, result.state == 'returned')
     let start = linked && result.state == 'returned'
       ? withOperator(row, auth.person, connection, linked)
       : row

@@ -2,10 +2,11 @@ import { mint } from '@yaks/graph'
 import {
   type Activity,
   ACTIVITY_LINK,
+  CLIENT_META,
   MACHINE_META,
 } from '@yaks/platform/connected-activity'
 import { equal, test } from '@yaks/testing'
-import { connector, fresh, reach, signIn } from './probe.ts'
+import { bearerFor, connector, fresh, reach, signIn } from './probe.ts'
 
 test('connected activity opens only the caller’s currently accessible app', async () => {
   let calls: Activity[] = []
@@ -41,7 +42,13 @@ test('connected activity opens only the caller’s currently accessible app', as
     _meta: { [MACHINE_META]: 'laptop' },
   })
   equal(Boolean(written.isError), false)
-  await agent.tool('graph_show', { ids: [eid] })
+  let oauth = connector(k, undefined, await bearerFor(k, owner.cookie))
+  let shown = await oauth.call('tools/call', {
+    name: 'graph_show',
+    arguments: { ids: [eid] },
+    _meta: { [CLIENT_META]: 'yak' },
+  })
+  equal(Boolean(shown.isError), false)
   await k.settled()
   let write = calls.find((call) => call.tool == 'graph_apply')!
   let read = calls.find((call) => call.tool == 'graph_show')!
@@ -49,6 +56,7 @@ test('connected activity opens only the caller’s currently accessible app', as
   equal(write.machine, 'laptop')
   equal(write.outcome, undefined)
   equal(write.app?.name, app)
+  equal(read.agent, 'yak')
   equal(read.app, write.app)
   equal(read.outcome, '1 row returned')
   equal(JSON.stringify(calls).includes('Private recipe'), false)

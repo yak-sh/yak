@@ -97,7 +97,11 @@ export let rpc = (door: Door): Rpc => {
       let call = params as { _meta?: Record<string, unknown> }
       params = {
         ...call,
-        _meta: { 'app.yaks/machine': Deno.hostname(), ...call._meta },
+        _meta: {
+          'app.yaks/client': 'yak',
+          'app.yaks/machine': Deno.hostname(),
+          ...call._meta,
+        },
       }
     }
     let { url, init } = forwarded(door.url, token, false, {

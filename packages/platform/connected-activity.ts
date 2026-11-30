@@ -11,6 +11,7 @@ export let ACTIVITY_BYTES = 512
  * reference for the open conversation, unrelated to its title or location. */
 export let CONVERSATION_META = 'app.yaks/conversation'
 export let MACHINE_META = 'app.yaks/machine'
+export let CLIENT_META = 'app.yaks/client'
 
 export type Conversation =
   | 'conversation'
