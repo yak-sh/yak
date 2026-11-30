@@ -3140,6 +3140,57 @@ export class Store extends Durable {
     return index
   }
 
+  async #faceMatches(request: Request, graph: Graph): Promise<Response> {
+    if (request.headers.get('x-yak-kernel') != '1') {
+      return json({ error: 'NotFound', message: 'no route' }, 404)
+    }
+    let actor = signer(vouchOf(request))
+    try {
+      let store = await this.#faces({
+        entity: { eid: crypto.randomUUID() },
+        ...actor ? { $actor: actor } : {},
+      }, graph)
+      let index = await store.recognition?.()
+      if (!index) {
+        return Response.json({ enabled: false, matches: [], clusters: [] })
+      }
+      let query = new URL(request.url).searchParams
+      let anchor = query.get('face')
+      let person = query.get('person')
+      if (!anchor && !person) {
+        let page = await clusters(
+          graph,
+          index.get,
+          store.read,
+          query.get('after') ?? undefined,
+        )
+        return Response.json({ enabled: true, ...page })
+      }
+      let found = await this.#faceReads.run(
+        this.#faceIndex(graph),
+        () =>
+          person
+            ? personSuggestions(graph, person, index.get, store.read)
+            : query.get('suggest') == '1'
+            ? suggestions(graph, anchor!, index.get, store.read)
+            : matches(
+              graph,
+              anchor!,
+              index.get,
+              store.read,
+              query.get('untagged') == '1',
+            ),
+      )
+      return Response.json({ enabled: true, matches: found })
+    } catch (error) {
+      if (!(error instanceof CallError)) throw error
+      return json(
+        { error: error.code, message: error.message },
+        error.code == 'access' ? 403 : 400,
+      )
+    }
+  }
+
   // Face tools use the same app prefix and quota as uploads, and the same
   // budget as the app's models. This binding is private to the Store.
   #faces: FaceAccess = async (call, graph) => {
@@ -4346,6 +4397,9 @@ export class Store extends Durable {
       })
     }
     let on = await this.#doorsOn(id)
+    if (path == '/face/matches' && request.method == 'GET') {
+      return await this.#faceMatches(request, on.graph)
+    }
     if (path == '/api/vocab') {
       return on.route(new Request(new URL('/vocab', request.url), request))
     }
@@ -6605,53 +6659,7 @@ export class Store extends Durable {
       return Response.json({ ok: true })
     }
     if (path == '/face/matches' && request.method == 'GET') {
-      if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      let actor = signer(vouchOf(request))
-      let graph = this.#graph
-      try {
-        let store = await this.#faces({
-          entity: { eid: crypto.randomUUID() },
-          ...actor ? { $actor: actor } : {},
-        }, graph)
-        let index = await store.recognition?.()
-        if (!index) {
-          return Response.json({ enabled: false, matches: [], clusters: [] })
-        }
-        let query = new URL(request.url).searchParams
-        let anchor = query.get('face')
-        let person = query.get('person')
-        if (!anchor && !person) {
-          let page = await clusters(
-            graph,
-            index.get,
-            store.read,
-            query.get('after') ?? undefined,
-          )
-          return Response.json({ enabled: true, ...page })
-        }
-        let found = await this.#faceReads.run(
-          this.#faceIndex(graph),
-          () =>
-            person
-              ? personSuggestions(graph, person, index.get, store.read)
-              : query.get('suggest') == '1'
-              ? suggestions(graph, anchor!, index.get, store.read)
-              : matches(
-                graph,
-                anchor!,
-                index.get,
-                store.read,
-                query.get('untagged') == '1',
-              ),
-        )
-        return Response.json({ enabled: true, matches: found })
-      } catch (error) {
-        if (!(error instanceof CallError)) throw error
-        return json(
-          { error: error.code, message: error.message },
-          error.code == 'access' ? 403 : 400,
-        )
-      }
+      return await this.#faceMatches(request, this.#graph)
     }
     if (path == '/documents/search' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound' }, 404)

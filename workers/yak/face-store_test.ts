@@ -6,6 +6,7 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
 import { appStore, storeName } from './directory.ts'
+import { BRANCH } from './door.ts'
 import { settingsRow } from '@yaks/platform/space-pages'
 import { KERNEL } from './meta.ts'
 import { spaceApply } from './space-pages.ts'
@@ -427,6 +428,20 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   }])
   equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [{
     face: face.entity.eid,
+    person,
+    score: 1,
+  }])
+  let draft = await store('/branches', { method: 'POST' }, KERNEL)
+  equal(draft.status, 201)
+  let branch = String((await draft.json()).branch.id)
+  let preview = await store('/face/matches?person=' + person, {}, {
+    ...ADA_OWNS,
+    ...KERNEL,
+    [BRANCH]: branch,
+  })
+  equal(preview.status, 200)
+  equal((await preview.json()).matches, [{
+    face: otherFace.entity.eid,
     person,
     score: 1,
   }])
