@@ -90,7 +90,11 @@ let boundsOf = (points: LngLat[]): [LngLat, LngLat] | undefined =>
       : [[lng, lat], [lng, lat]], undefined)
 
 /** Fit a set of points without zooming in beyond the given limit. */
-export let fitPoints = (map: MapLibre, points: LngLat[], maxZoom = 16) => {
+export let fitPoints = (
+  map: MapLibre,
+  points: LngLat[],
+  maxZoom = 16,
+): void => {
   let bounds = boundsOf(points)
   if (bounds) map.fitBounds(bounds, { padding: 30, maxZoom, duration: 0 })
 }
