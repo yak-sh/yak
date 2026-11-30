@@ -229,6 +229,7 @@
     "./fingerprint": "./fingerprint.ts",
     "./files-routes": "./files-routes.ts",
     "./blob-images": "./blob-images.ts",
+    "./face-input": "./face-input.ts",
     "./blob-routes": "./blob-routes.ts",
     "./write-owner": "./write-owner.ts",
     "./uploads": "./uploads.ts",

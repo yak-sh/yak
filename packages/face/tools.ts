@@ -29,6 +29,12 @@ export type FaceStore = {
   photos: Photos
   read: ReadOpts
   open: (eid: string) => Promise<Opened | null>
+  /** A bounded display copy for an original too large to send to inference. */
+  prepare?: (
+    eid: string,
+    size: number,
+    mime?: string,
+  ) => Promise<Photo | undefined>
   keep: (address: string, bytes: Uint8Array) => Promise<void>
   /** An authenticated human, distinct from an app's own workflow actor. */
   person?: string
@@ -53,10 +59,10 @@ type Portrait =
 
 let source = async (
   graph: Graph,
-  { read, open }: FaceStore,
+  { read, open, prepare }: FaceStore,
   eid: string,
 ): Promise<Photo> => {
-  let [row] = await graph.get([eid], ['artifact', 'blob'], read)
+  let [row] = await graph.get([eid], ['artifact', 'blob', 'image'], read)
   if (!row?.blob && !row?.artifact) {
     throw new CallError(
       'photo',
@@ -65,6 +71,16 @@ let source = async (
   }
   let object = await open(eid)
   if (!object) throw new CallError('photo', 'This photo has no uploaded bytes')
+  let image = row.image as { w: number; h: number } | undefined
+  if (object.size > PHOTO_LIMIT || image && image.w * image.h > 12_000_000) {
+    let mime = (row.artifact as Comp | undefined)?.media_type
+    let copy = await prepare?.(
+      eid,
+      object.size,
+      typeof mime == 'string' ? mime : undefined,
+    )
+    if (copy) return copy
+  }
   if (object.size < 1 || object.size > PHOTO_LIMIT) {
     throw new CallError('photo', 'Photos must be between 1 byte and 32 MiB')
   }

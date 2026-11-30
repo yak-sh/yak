@@ -535,7 +535,8 @@ import {
 } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
-import { apex, url } from '@yaks/platform/host'
+import { apex, spaceHost, url } from '@yaks/platform/host'
+import { faceInput } from '@yaks/platform/face-input'
 import { ELSEWHERE, inAppWords } from '@yaks/platform/app-words'
 
 import {
@@ -3250,6 +3251,22 @@ export class Store extends Durable {
       },
       read: graph.scope({ person, level }),
       open: (eid) => upload.store.open!(eid),
+      prepare: async (sha, size, mime) => {
+        let [use] = mime
+          ? []
+          : await graph.read(line`.attachment.blob=${sha} .limit=1`)
+        let type = mime ?? (use?.attachment as Comp | undefined)?.mime
+        return await faceInput(
+          new URL(
+            `https://${spaceHost(env, space.slug)}/${app.slug}/api/blob/${sha}`,
+          ),
+          app.eid,
+          sha,
+          size,
+          typeof type == 'string' ? type : undefined,
+          env.SESSION_SECRET,
+        )
+      },
       keep: async (address, bytes) => {
         try {
           await roomFor(upload, address, bytes.byteLength)
