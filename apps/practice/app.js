@@ -2,7 +2,7 @@
 // minute, and the drill library. Everything it draws comes from one
 // subscription, and every change is one `apply`. Only the owner and editors
 // see the controls; anyone else with the link sees the plan.
-import { apply, drafts, me, subscribe } from './api/client.js'
+import { apply, drafts, me, subscribe, router } from './api/client.js'
 import * as plan from './plan.js'
 import { esc, footer, forms, need, toaster } from './ui.js'
 
@@ -45,7 +45,7 @@ let card = (p) => {
   let when = start == null
     ? ''
     : `${plan.hmDay(start)}${all ? ` – ${plan.hmDay(start + all)}` : ''}`
-  return `<li><a class="card" href="#/p/${esc(p.entity.eid)}">
+  return `<li><a class="card" data-route href="p/${esc(p.entity.eid)}">
     <span class="card__date">${esc(plan.longDate(p.practice.date))}</span>
     <span class="card__team">${esc(p.practice.team || 'Practice')}${
     when ? ` · ${esc(when)}` : ''
@@ -137,7 +137,7 @@ let practiceHtml = (p) => {
   let when = start == null
     ? ''
     : `${plan.hmDay(start)} – ${plan.hmDay(start + all)}`
-  return `<a class="back" href="#/">← All practices</a>
+  return `<a class="back" data-route href="./">← All practices</a>
   <header class="head">
     <h2 class="head__title">${esc(plan.longDate(p.practice.date))}</h2>
     <p class="head__sub">${esc(p.practice.team || 'Practice')}${
@@ -247,10 +247,15 @@ let drillsHtml = () => {
 
 // ── drawing ─────────────────────────────────────────────────────────────
 
-let route = () => location.hash.replace(/^#\/?/, '')
+let at = ''
+let routes = router({
+  legacy: (fragment) => {
+    let path = fragment.replace(/^\//, '')
+    if (!path || path.startsWith('p/') || path === 'drills') return path
+  },
+})
 
 let draw = () => {
-  let at = route()
   document.querySelectorAll('[data-tab]').forEach((a) =>
     a.setAttribute(
       'aria-current',
@@ -263,7 +268,7 @@ let draw = () => {
     let p = rows.practices.find((r) => r.entity.eid == at.slice(2))
     stage.innerHTML = p
       ? practiceHtml(p)
-      : '<p class="empty">That practice is not here any more. <a href="#/">See all practices</a></p>'
+      : '<p class="empty">That practice is not here any more. <a data-route href="./">See all practices</a></p>'
   } else stage.innerHTML = listHtml()
 }
 
@@ -398,13 +403,13 @@ let acts = {
     }).then((ok) => {
       if (!ok) return
       toast('Planned. It is under Coming up.')
-      location.hash = '#/'
+      routes.go()
     }),
 
   'del-practice': async (p) => {
     if (!confirm('Delete this practice and its drills?')) return
     await apply({ entity: { eid: p.entity.eid }, tombstone: {} })
-    location.hash = '#/'
+    routes.go()
   },
 
   notes: (p) =>
@@ -561,9 +566,9 @@ stage.addEventListener('click', async (ev) => {
 
 // ── start ───────────────────────────────────────────────────────────────
 
-addEventListener('hashchange', () => {
+routes.start(({ path }) => {
+  at = path
   draw()
-  scrollTo(0, 0)
 })
 subscribe(plan.EVERYTHING, (all) => {
   rows = plan.split(all)
