@@ -41,6 +41,9 @@ let at = (
 }
 
 export let workspacePage = (page: string) => {
+  if (!/<link[^>]*\brel=["']icon["']/.test(page)) {
+    page = at(page, '</head>', '<link rel="icon" href="./icon.svg"></head>')
+  }
   if (page.includes('id="maphost"')) return page
   page = at(
     page,
