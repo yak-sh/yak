@@ -313,11 +313,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
   assertEquals(under(groups[2]), [
     ['Weather', '/manage/ada/connections#Weather'],
   ])
-  assertEquals(
-    [...document.querySelectorAll('[data-found] .Card h2')]
-      .map((h) => h.textContent),
-    ['OpenRouter'],
-  )
+  assertEquals(document.querySelector('[data-found] .Card'), null)
   // A card whose service has no logo leads with the neutral mark.
   for (let card of document.querySelectorAll('.Card-button')) {
     assert(card.firstElementChild?.matches('.Card_Mark.Logo_Mark-none'))
@@ -927,21 +923,29 @@ test('askConnect: the app, the service, the one form, and the way back', async (
 })
 
 test('connections: a built integration is offered by its face, and a site is linked only at https', async () => {
-  let offered = async (site: string, asked = false) =>
-    await desk({
+  let offered = (site: string, asked = false) => {
+    let cal = { name: 'cal', keyed: false, face: { ...CAL, site } }
+    return desk({
       ...page,
       view: 'connections',
-      drawn: [pageRow('space', '', {
+      drawn: [pageRow('space', asked ? 'detail=cal' : 'catalog=1', {
         on: true,
         borrowed: [],
         list: [],
         services: [],
-        built: [{ name: 'cal', keyed: false, face: { ...CAL, site } }],
-        ...asked
-          ? { asked: { name: 'cal', keyed: false, face: { ...CAL, site } } }
-          : {},
+        built: asked ? [] : [cal],
+        catalog: {
+          q: '',
+          featured: asked ? [] : [cal],
+          found: [],
+          total: 1,
+          matched: 0,
+          kinds: [],
+        },
+        asked: asked ? cal : undefined,
       })],
     }, env).text()
+  }
   // A card in the grid: its logo, name and line, and Connect.
   let tile = parseHTML(await offered(CAL.site)).document
     .querySelector('[data-found] .Card')!
