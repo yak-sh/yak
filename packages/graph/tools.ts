@@ -360,6 +360,70 @@ let branched = (graph: Graph, id: number): Promise<Graph> => {
   return graph.branches.on(id)
 }
 
+let supplied = (graph: Graph, bundles: unknown): Bundle[] => {
+  let derives = deriving(graph.vocab, graph.plugins)
+  return formed(bundles, (name) => name in derives)
+}
+
+let queryPatch = (graph: Graph, q: unknown): Bundle[] => {
+  try {
+    let ast = parse(str(q))
+    let first = ast.clauses[0]
+    // A leading address is the sole shorthand around the shared grammar.
+    // Leave every other clause to strict adoption, never a second parser.
+    if (first?.kind == 'text') {
+      ast = {
+        ...ast,
+        clauses: [eq('entity.eid', first.value), ...ast.clauses.slice(1)],
+      }
+    } else if (first?.kind == 'var' && first.value === undefined) {
+      ast = {
+        ...ast,
+        clauses: [
+          eq('entity.eid', '$' + first.name),
+          ...ast.clauses.slice(1),
+        ],
+      }
+    }
+    let targets = 0
+    map(ast, (clause) => {
+      if (
+        clause.kind == 'pred' && clause.path.join('.') == 'entity.eid'
+      ) targets++
+      return clause
+    })
+    if (targets != 1) {
+      throw new Refused(
+        'graph_apply q patches one entity by id, not a selection: ' +
+          "send q: '<eid> .component.property=value' to update it, or " +
+          "q: '$new .component.property=value' to create one. " +
+          'For several entities, send bundles: ' +
+          '[{"entity":{"eid":"<eid>"},"component":{"property":"value"}}]. ' +
+          'The array argument is bundles, not entities. ' +
+          'To change query matches, graph_query first, then send a bundle per returned eid.',
+      )
+    }
+    let patch = adopt(ast, graph.vocab, { strict: true })
+    let eid = patch.entity?.eid
+    if (typeof eid != 'string' || !eid) {
+      throw new Refused('graph_apply needs a nonempty entity.eid')
+    }
+    if (!Object.keys(patch).some((name) => name != 'entity')) {
+      throw new Refused(
+        'graph_apply needs a component or property to write',
+      )
+    }
+    // Addressing is the write door's job, just as for --bundles: names and
+    // human ids must already exist; a fresh UUID or $name creates an entity.
+    return formed([{ ...patch, entity: { eid } }])
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof SyntaxError) {
+      throw new Refused(error.message)
+    }
+    throw error
+  }
+}
+
 /**
  * The implementations behind ./vocab.json — the generic tier, every one of
  * them taking bundles in and returning bundles out. `search` appears only
@@ -382,20 +446,6 @@ export let runs = (seams: Seams = {}): Runs => {
     graph_apply: (call, graph) => {
       let args = argsOf(call)
       let { q, bundles, edits, links, id, text, path, was } = args
-      let editing = edits !== undefined || links !== undefined ||
-        id !== undefined
-      if (
-        (editing && (q !== undefined || bundles !== undefined)) ||
-        (q !== undefined && bundles !== undefined)
-      ) {
-        let names = ['edits', 'links', 'id', 'text', 'q', 'bundles']
-          .filter((name) => args[name] !== undefined)
-        throw new Refused(
-          `graph_apply received conflicting arguments (${names.join(', ')}). ` +
-            'Send one kind of write per call. Choose edits, links, or id with text ' +
-            '(these can be combined), q alone, or bundles alone.',
-        )
-      }
       let field = String(path ?? 'doc.body')
       if (id !== undefined && text === undefined) {
         throw new Refused(`send text to replace ${field} on entity ${id}`)
@@ -403,96 +453,41 @@ export let runs = (seams: Seams = {}): Runs => {
       if (text !== undefined && id === undefined) {
         throw new Refused('text needs id')
       }
-      if (editing) {
-        let changes = (edits ?? []) as Edit[]
-        if (id !== undefined) {
-          changes = [...changes, {
-            id: String(id),
-            text: [{
-              path: field,
-              replace: String(text),
-              ...(was === undefined ? {} : { was: was as string | null }),
-            }],
-          }]
-        }
-        // An edit replaces text as it stands where the write lands.
-        let base = on(args)
-        return (base ? branched(graph, base.branch) : Promise.resolve(graph))
-          .then((g) =>
-            Promise.all([
-              edited(g, changes),
-              linked(g, (links ?? []) as Link[]),
-            ])
-          ).then(([patches, edges]) => [...patches, ...edges])
+
+      let editing = edits !== undefined || links !== undefined ||
+        id !== undefined
+      if (!editing && q === undefined && bundles === undefined) {
+        throw new Refused(
+          'graph_apply needs q or bundles, edits, links, or id with text. ' +
+            'For example, send bundles: ' +
+            '[{"entity":{"eid":"$new"},"doc":{"title":"…"}}] or ' +
+            "q: '$new .doc.title=Example'.",
+        )
       }
-      if (q === undefined) {
-        if (bundles === undefined) {
-          throw new Refused(
-            'graph_apply needs q or bundles: send bundles: ' +
-              '[{"entity":{"eid":"$new"},"doc":{"title":"…"}}] ' +
-              '(the argument is bundles, not entities), or ' +
-              'q: \'<eid> .doc.title="…"\' to patch one entity',
-          )
-        }
-        let derives = deriving(graph.vocab, graph.plugins)
-        return formed(bundles, (name) => name in derives)
+      let batch = bundles === undefined ? [] : supplied(graph, bundles)
+      if (q !== undefined) batch = [...batch, ...queryPatch(graph, q)]
+      if (!editing) return batch
+
+      let changes = (edits ?? []) as Edit[]
+      if (id !== undefined) {
+        changes = [...changes, {
+          id: String(id),
+          text: [{
+            path: field,
+            replace: String(text),
+            ...(was === undefined ? {} : { was: was as string | null }),
+          }],
+        }]
       }
-      try {
-        let ast = parse(str(q))
-        let first = ast.clauses[0]
-        // A leading address is the sole shorthand around the shared grammar.
-        // Leave every other clause to strict adoption, never a second parser.
-        if (first?.kind == 'text') {
-          ast = {
-            ...ast,
-            clauses: [eq('entity.eid', first.value), ...ast.clauses.slice(1)],
-          }
-        } else if (first?.kind == 'var' && first.value === undefined) {
-          ast = {
-            ...ast,
-            clauses: [
-              eq('entity.eid', '$' + first.name),
-              ...ast.clauses.slice(1),
-            ],
-          }
-        }
-        let targets = 0
-        map(ast, (clause) => {
-          if (
-            clause.kind == 'pred' && clause.path.join('.') == 'entity.eid'
-          ) targets++
-          return clause
-        })
-        if (targets != 1) {
-          throw new Refused(
-            'graph_apply q patches one entity by id, not a selection: ' +
-              "send q: '<eid> .component.property=value' to update it, or " +
-              "q: '$new .component.property=value' to create one. " +
-              'For several entities, send bundles: ' +
-              '[{"entity":{"eid":"<eid>"},"component":{"property":"value"}}]. ' +
-              'The array argument is bundles, not entities. ' +
-              'To change query matches, graph_query first, then send a bundle per returned eid.',
-          )
-        }
-        let patch = adopt(ast, graph.vocab, { strict: true })
-        let eid = patch.entity?.eid
-        if (typeof eid != 'string' || !eid) {
-          throw new Refused('graph_apply needs a nonempty entity.eid')
-        }
-        if (!Object.keys(patch).some((name) => name != 'entity')) {
-          throw new Refused(
-            'graph_apply needs a component or property to write',
-          )
-        }
-        // Addressing is the write door's job, just as for --bundles: names and
-        // human ids must already exist; a fresh UUID or $name creates an entity.
-        return formed([{ ...patch, entity: { eid } }])
-      } catch (error) {
-        if (error instanceof TypeError || error instanceof SyntaxError) {
-          throw new Refused(error.message)
-        }
-        throw error
-      }
+      // Text edits read from the branch where the write will land.
+      let base = on(args)
+      return (base ? branched(graph, base.branch) : Promise.resolve(graph))
+        .then((g) =>
+          Promise.all([
+            edited(g, changes, batch),
+            linked(g, (links ?? []) as Link[]),
+          ])
+        ).then(([patches, edges]) => [...batch, ...patches, ...edges])
     },
     // The one concession to typing by hand is the query line:
     // `.book.status=shelved` is the grammar @yaks/query owns, so this takes it as a string, and each

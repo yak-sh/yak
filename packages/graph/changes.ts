@@ -66,30 +66,39 @@ let put = (b: Bundle, path: string, value: unknown): Bundle => {
   return { ...b, [comp]: { ...b[comp] as Comp, [prop]: value } }
 }
 
-/** Compile every edit together, reading each source text once. Guards compare
- * the initial stored text, including when several edits touch the same field. */
-export let edited = async (graph: Graph, edits: Edit[]): Promise<Bundle[]> => {
-  let ids = edits.some((edit) => edit.text?.length)
-    ? [...new Set(edits.map((edit) => edit.id))]
+/** Compile edits after the batch's preceding patches. Read each source text
+ * once. Guards compare the initial stored text throughout the batch. */
+export let edited = async (
+  graph: Graph,
+  edits: Edit[],
+  before: Bundle[] = [],
+): Promise<Bundle[]> => {
+  let texts = edits.filter((edit) => edit.text?.length)
+  let named = texts.length
+    ? [
+      ...new Set([
+        ...edits.map((edit) => edit.id),
+        ...before.map((b) => b.entity.eid),
+      ].filter((id) => !id.startsWith('$'))),
+    ]
     : []
-  let named = ids.filter((id) => !id.startsWith('$'))
   let addresses = named.length
     ? await graph.address(named)
     : new Map<string, string>()
   let idOf = (id: string) => addresses.get(id) ?? id
-  let reading = [
-    ...new Set(
-      edits.filter((edit) => edit.text?.length)
-        .map((edit) => idOf(edit.id)).filter((id) => !id.startsWith('$')),
-    ),
-  ]
+  let reading = new Set(texts.map((edit) => idOf(edit.id)))
+  let eids = [...reading].filter((id) => !id.startsWith('$'))
   let stored = new Map(
-    (reading.length ? await graph.get(reading) : []).map((
-      b,
-    ) => [b.entity.eid, b]),
+    (eids.length ? await graph.get(eids) : []).map((b) => [b.entity.eid, b]),
   )
   let patches: Bundle[] = []
   let pending = new Map<string, Bundle>()
+  for (let b of before) {
+    let id = idOf(b.entity.eid)
+    if (reading.has(id)) {
+      pending.set(id, merged(pending.get(id) ?? stored.get(id) ?? null, b))
+    }
+  }
   let explicit = new Map<string, string | null>()
   let guard = (id: string, path: string, was: string | null) => {
     let key = `${id}\0${path}`

@@ -23,7 +23,7 @@
           }
         }
       },
-      "description": "Apply one kind of atomic write per call. Use edits to set fields, edit text or trash by id, links to add or remove relations, and id with text to replace a whole text property. These can share a call. Use q for a one-entity patch in query syntax. Use bundles for structured patches to one or more entities. In bundles, $was guards values and $delete moves entities to recoverable trash. Use check to preview any form. Returns applied bundles with resolved ids, $alias and stamps. https://yaks.app/docs/store",
+      "description": "Combine bundles, q, edits, id with text, and links in one atomic write, in that order. Use bundles for structured patches, q for a one-entity patch in query syntax, edits to set fields, edit text or trash by id, id with text to replace a whole text property, and links to add or remove relations. A $name alias is shared across the call. In bundles, $was guards stored values and $delete moves entities to recoverable trash. Use check to preview the whole batch. Returns applied bundles with resolved ids, $alias and stamps. https://yaks.app/docs/store",
       "input": {
         "q": {
           "type": "string",

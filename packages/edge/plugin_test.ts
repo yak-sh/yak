@@ -3,9 +3,9 @@
 
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertThrows } from '@std/assert'
+import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { type Bundle, graph, mint } from '@yaks/graph'
-import { linked } from '@yaks/graph/tools'
+import { linked, runs } from '@yaks/graph/tools'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { edges } from './plugin.ts'
@@ -38,6 +38,52 @@ test('a link states itself and is stored', () => {
   sync(g.apply([link('p1', 'cites', 'p2')]))
   assertEquals(read(g, '.cites'), [edgeEid('p1', 'cites', 'p2')])
   assertEquals(read(g, '.edge.from=p1'), [edgeEid('p1', 'cites', 'p2')])
+})
+
+let mixed = () => {
+  let g = blogGraph()
+  let run = runs().graph_apply
+  let args = {
+    bundles: [{ entity: { eid: '$from' }, post: { body: 'Start' } }],
+    q: '$to .post.title=Target',
+    edits: [{ id: '$from', text: [{ path: 'post.body', append: ' here' }] }],
+    id: '$to',
+    path: 'post.body',
+    text: 'End',
+    links: [{ from: '$from', to: '$to', relation: 'cites' }],
+  }
+  let apply = async (relation = 'cites', check = false) =>
+    g.apply(
+      await run({
+        entity: { eid: mint() },
+        call: { args: { ...args, links: [{ ...args.links[0], relation }] } },
+      }, g),
+      { check },
+    )
+  return { g, apply }
+}
+
+let committed = mixed()
+test('graph_apply shares aliases across bundles, q, edits, text and links', async () => {
+  let { g, apply } = committed
+  let out = await apply()
+  let from = out.find((b) => b.$alias == '$from')!.entity.eid
+  let to = out.find((b) => b.$alias == '$to')!.entity.eid
+  assertEquals((await g.get([from]))[0].post, { body: 'Start here' })
+  assertEquals((await g.get([to]))[0].post, { title: 'Target', body: 'End' })
+  assertEquals((await g.get([edgeEid(from, 'cites', to)]))[0].edge, {
+    from,
+    to,
+  })
+})
+
+let previewed = mixed()
+test('a preview or refusal of a mixed graph_apply batch leaves it unwritten', async () => {
+  let { g, apply } = previewed
+  assertEquals((await apply('cites', true)).length, 3)
+  assertEquals(read(g, '.post|.edge'), [])
+  await assertRejects(() => apply('post'), Error, 'declares no relation')
+  assertEquals(read(g, '.post|.edge'), [])
 })
 
 let CITES = mint()
