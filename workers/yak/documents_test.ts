@@ -6,13 +6,9 @@ import { statements, storage } from '@yaks/sqlite'
 import { fields, find, schema as ftsSchema, search } from '@yaks/fts'
 import { hashEmbedder, meaning, schema, sweep } from '@yaks/embedding'
 import { storeWords } from './vocab.ts'
-import {
-  type Extractor,
-  indexDocument,
-  pageBundle,
-  transcribe,
-} from './documents.ts'
+import { type Extractor, indexDocument, pageBundle } from './documents.ts'
 import { documentPages } from '@yaks/platform/document-graph'
+import { transcribe } from '@yaks/platform/document-ocr'
 import { cited, type Hit, hits, type PageHit } from './document-search.ts'
 
 let vocab = storeWords('app').vocab
@@ -219,5 +215,40 @@ test('a page cut off by a repeating answer is read again with a penalty', async 
     () => reads(reply('a', 'length'), reply('b', 'length')),
     Error,
     'truncated',
+  )
+})
+
+test('cut-off regions are split until the completed text can be cited as one page', async () => {
+  let f = await fixture()
+  let answers = new Map([
+    ['scan', reply('discarded prefix', 'length')],
+    ['upper', reply('discarded upper prefix', 'length')],
+    ['header', reply('Minutes of the board')],
+    ['agenda', reply('Agenda: elections')],
+    ['lower', reply('Helen Lee won the election.')],
+  ])
+  let parts = new Map<string, [string, string]>([
+    ['scan', ['upper', 'lower']],
+    ['upper', ['header', 'agenda']],
+  ])
+  await index(f, true, {
+    ...f.source,
+    ocr: (image) =>
+      transcribe(
+        ({ messages }) => {
+          let part = messages[0].content.find((c) => c.type == 'image_url')!
+            .image_url.url.split(',')[1]
+          return Promise.resolve(answers.get(part))
+        },
+        image,
+        'image/png',
+        (part) => Promise.resolve(parts.get(part)),
+      ),
+  })
+  let [found] = await lookup(f, 'Helen')
+  assertEquals(found.page, 2)
+  assertEquals(
+    found.text,
+    'Minutes of the board\n\nAgenda: elections\n\nHelen Lee won the election.',
   )
 })

@@ -6,7 +6,7 @@ import wasm from '@resvg/resvg-wasm/index_bg.wasm'
 import { draw } from './draw.ts'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import pdfWasm from '@hyzyla/pdfium/pdfium.wasm'
-import { pdf } from './pdf.ts'
+import { pdf, split } from './pdf.ts'
 import { pdfMetadata } from '@yaks/platform/documents'
 
 let ready: Promise<void> | undefined
@@ -24,6 +24,7 @@ export default {
   fetch: async (req: Request): Promise<Response> => {
     let path = new URL(req.url).pathname
     if (path == '/pdf') return pdf(req, await library())
+    if (path == '/pdf/split') return split(req)
     if (path == '/pdf-metadata' && req.method == 'POST') {
       return Response.json(
         await pdfMetadata(new Uint8Array(await req.arrayBuffer())),

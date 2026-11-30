@@ -3,7 +3,7 @@ import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { decode } from 'fast-png'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
-import { pdf } from './pdf.ts'
+import { pdf, split } from './pdf.ts'
 
 let wasm = await WebAssembly.compile(
   await Deno.readFile(
@@ -81,6 +81,23 @@ test('a page containing an image renders the whole rotated page for OCR', () => 
     image.channels
   assertEquals([...image.data.slice(center, center + 3)], [255, 0, 0])
   assertEquals(second.color, true)
+})
+
+test('a rendered PDF scan splits in reading order and keeps every row', async () => {
+  let res = await split(
+    new Request('https://raster/pdf/split', {
+      method: 'POST',
+      body: Uint8Array.fromBase64(second.image),
+    }),
+  )
+  assertEquals(res.status, 200)
+  let [top, bottom] = (await res.json() as string[]).map((part) =>
+    decode(Uint8Array.fromBase64(part))
+  )
+  assertEquals([top.width, bottom.width], [image.width, image.width])
+  assertEquals(top.height + bottom.height, image.height)
+  assertEquals(top.data, image.data.slice(0, top.data.length))
+  assertEquals(bottom.data, image.data.slice(top.data.length))
 })
 
 test('PDF forms render for OCR when they contain an image', async () => {

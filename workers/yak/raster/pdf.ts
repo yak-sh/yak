@@ -1,7 +1,9 @@
 // PDF page geometry and native text come from the same renderer that draws the
 // scan for OCR. Rendering the page preserves clipping, rotation and masks.
 import type { PDFiumLibrary, PDFiumPage } from '@hyzyla/pdfium'
-import { encode } from 'fast-png'
+import { decode, encode } from 'fast-png'
+import { holding } from '@yaks/blob/stream'
+import { SCAN_BYTES, splitRows } from '@yaks/platform/document-ocr'
 import { base64 } from '../bytes.ts'
 
 type PageObject = ReturnType<PDFiumPage['getObject']>
@@ -47,10 +49,33 @@ let png = async (page: PDFiumPage, preview: boolean) => {
   let image = await draw(2400)
   // A dense scan can yield a large PNG even at the usual dimensions. Keep
   // the OCR request bounded while leaving page previews at full resolution.
-  if (!preview && image.data.byteLength > 4 * 1024 * 1024) {
+  if (!preview && image.data.byteLength > SCAN_BYTES) {
     image = await draw(960)
   }
   return { image: base64(image.data), color }
+}
+
+export let split = async (req: Request): Promise<Response> => {
+  if (req.method != 'POST' || !req.body) {
+    return new Response('POST a rendered PDF scan', { status: 400 })
+  }
+  let bytes = await holding({ stream: req.body }, SCAN_BYTES)
+  if (!(bytes instanceof Uint8Array)) {
+    await bytes.stream.cancel()
+    return new Response('Rendered PDF scan exceeds the byte limit', {
+      status: 413,
+    })
+  }
+  let image = decode(bytes)
+  if (image.channels != 4 || !(image.data instanceof Uint8Array)) {
+    return new Response('Expected an RGBA scan', { status: 400 })
+  }
+  let halves = splitRows({ ...image, data: image.data })
+  return halves
+    ? Response.json(
+      halves.map((part) => base64(encode({ ...part, channels: 4 }))),
+    )
+    : new Response(null, { status: 204 })
 }
 
 export let pdf = async (

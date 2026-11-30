@@ -12,7 +12,7 @@ import { base64 } from './bytes.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { directoryOf, type Role, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { extractor, legible } from './documents.ts'
+import { extractor, legible, pageText } from './documents.ts'
 import { isPdf, supported } from '@yaks/platform/documents'
 import { envelope, signed, signedFor } from '@yaks/platform/letters'
 import { sha256 } from '@yaks/graph/sha256'
@@ -279,11 +279,8 @@ export let fileText = async (env: Env, space: Space, file: File) => {
     let { pages } = await source.pdf()
     let text = []
     for (let page = 1; page <= pages; page++) {
-      let data = await source.pdf(page)
       text.push(
-        `Page ${page}\n${
-          data.image ? await source.ocr(data.image) : data.text
-        }`,
+        `Page ${page}\n${await pageText(source, await source.pdf(page))}`,
       )
     }
     return text.join('\n\n')
