@@ -34,7 +34,7 @@ import {
   star,
   type Stmt,
 } from '@yaks/sql'
-import type { Vocab } from '@yaks/vocab'
+import { labelStored, type Vocab } from '@yaks/vocab'
 import { pastShapes } from './history-shapes.ts'
 import { docDdl, indexed } from './ddl.ts'
 import { covered, type History, keep, type Mode, seen } from './history.ts'
@@ -192,7 +192,13 @@ export let moded = (
     // over a driver with no file, which would install on its first use.
     schemaReady: () => true,
     archetypes: () => undefined,
-    missingIndexes: indexed(vocab).map((i) => i.name),
+    // Branch queries compile against label-named relations (./shape.ts).
+    // The physical names also cover statements over the file's own layout.
+    missingIndexes: [
+      ...new Set(
+        [...indexed(vocab), ...indexed(labelStored(vocab))].map((i) => i.name),
+      ),
+    ],
     held: (ids: number[], names: readonly string[]) =>
       pastShapes(mine, vocab, ids, names, on.opts.mode),
   }

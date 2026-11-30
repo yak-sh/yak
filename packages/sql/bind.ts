@@ -411,6 +411,7 @@ type Ctx = {
   derived: Derived
   /** the components the file holds no table for (./absent.ts) */
   absent?: readonly string[]
+  missingIndexes?: readonly string[]
   backed: Backings
   tags: Tags
   /** the backed components whose tags the statement reads, which it binds
@@ -1293,10 +1294,18 @@ let chain = (ctx: Ctx, hops: Hop[], start: string): string => {
   return target
 }
 
-// The index that leads with a property and covers every row, by name.
+let availableIndex = (ctx: Ctx, comp: string, props: readonly string[]) => {
+  let name = indexName(ctx.v, comp, props)
+  return ctx.missingIndexes?.includes(name) ? undefined : name
+}
+
+// The available index that leads with a property and covers every row.
 let leading = (ctx: Ctx, comp: string, prop: string): string | undefined => {
-  let index = ctx.v.indexes(comp).find((i) => i.props[0] == prop && !i.present)
-  return index && indexName(ctx.v, comp, index.props)
+  for (let { props, present } of ctx.v.indexes(comp)) {
+    if (props[0] != prop || present) continue
+    let name = availableIndex(ctx, comp, props)
+    if (name) return name
+  }
 }
 
 // From the child filter's matching referents, seek the owners of each
@@ -1350,13 +1359,15 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
       Number(order == `${comp}.${next}`)
   }
   // The first of the best, each index scored once.
-  let best: { props: string[]; n: number } | undefined
+  let best: { name: string; n: number } | undefined
   for (let { props, present } of ctx.v.indexes(comp)) {
     if (props[0] != prop || present) continue
+    let name = availableIndex(ctx, comp, props)
+    if (!name) continue
     let n = score(props)
-    if (!best || n > best.n) best = { props, n }
+    if (!best || n > best.n) best = { name, n }
   }
-  return best && { name: indexName(ctx.v, comp, best.props), n: best.n }
+  return best
 }
 
 // Whether a path's equality can be read from its far end, one index seek per
@@ -3241,7 +3252,9 @@ let seeksPage = (ctx: Ctx, cs: Clause[]): boolean => {
       return comp != 'entity' && !!p && !p.computed &&
         !computed(ctx.v, comp) && !ctx.derived[c.path.join('.')] &&
         ctx.v.indexes(comp).some((i) =>
-          !i.present && i.props[0] == prop && `${comp}.${i.props[1]}` == order
+          !i.present && i.props[0] == prop &&
+          `${comp}.${i.props[1]}` == order &&
+          !!availableIndex(ctx, comp, i.props)
         )
     })
 }
@@ -4348,6 +4361,7 @@ export let prepared = (
       opts.bookkeeping,
     ),
     absent: opts.absent,
+    missingIndexes: opts.missingIndexes,
     backed,
     tags,
     tagged,

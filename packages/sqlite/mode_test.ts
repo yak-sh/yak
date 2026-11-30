@@ -63,7 +63,11 @@ test('branches read and write versions in a UUID store', () => {
         $id: `urn:uuid:${crypto.randomUUID()}`,
         component: true,
         properties: {
-          title: { $id: `urn:uuid:${crypto.randomUUID()}`, type: 'string' },
+          title: {
+            $id: `urn:uuid:${crypto.randomUUID()}`,
+            type: 'string',
+            index: true,
+          },
         },
       },
     },
