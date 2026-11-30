@@ -76,7 +76,7 @@ export class BrowserPaused extends BrowserActionError {
         'signing-in':
           'Signing in. The vault sign-in is in progress. Wait and check browser_act with action status.',
         challenge:
-          'Waiting for verification. Ask the person to take over in the Operator, finish two-step verification and hand the browser back. Check status before continuing.',
+          'Waiting for verification. Ask the person to take over in the Operator, complete the verification step and hand the browser back. Check status before continuing.',
         person:
           'Under human control. Wait for the person to hand the browser back in the Operator. Check status before continuing.',
         closed: 'Browser closed. Start a new browser if you still need one.',

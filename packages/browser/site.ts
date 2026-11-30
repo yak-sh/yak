@@ -18,7 +18,12 @@ export type Site = {
     /** An enrolled follow-up request made only during a scripted sign-in. */
     follow?: { method: 'POST' | 'PATCH'; url: string }
   }
-  challenge?: { path: string; submit: string }
+  challenge?: {
+    path: string
+    submit: string
+    /** A visible prompt when verification shares another step’s address. */
+    marker?: string
+  }
   signedIn: {
     path: string
     marker: string

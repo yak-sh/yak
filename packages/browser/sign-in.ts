@@ -1,0 +1,233 @@
+import type { ElementHandle, Page } from '@cloudflare/puppeteer'
+import type { Driver, SignIn } from './mod.ts'
+import type { Site } from './site.ts'
+
+let address = (site: Site, path: string) => new URL(path, site.origin).href
+
+let approved = (form: ElementHandle<Element>, site: Site) =>
+  form.evaluate(
+    (root, login, locationOf, submit) => {
+      let user = root.querySelector(login.username)
+      let pass = root.querySelector(login.password)
+      let button = root.querySelector(login.button)
+      return location.href == locationOf && root.isConnected &&
+        root instanceof HTMLFormElement &&
+        user instanceof HTMLInputElement &&
+        ['text', 'email'].includes(user.type) &&
+        pass instanceof HTMLInputElement && pass.type == 'password' &&
+        (button instanceof HTMLButtonElement ||
+          button instanceof HTMLInputElement) &&
+        button.type == 'submit' && user.form === root && pass.form === root &&
+        button.form === root &&
+        !user.matches(':disabled, [readonly]') &&
+        !pass.matches(':disabled, [readonly]') &&
+        !button.matches(
+          ':disabled, [formaction], [formmethod], [formtarget]',
+        ) &&
+        (login.endpoint
+          ? !root.getAttribute('action') && root.method == 'get'
+          : root.action == submit && root.method == 'post') &&
+        (!root.target || root.target == '_self')
+    },
+    site.login,
+    address(site, site.login.path),
+    address(site, site.login.submit),
+  )
+
+let outcomeAt = (site: Site) => ({
+  login: address(site, site.login.path),
+  account: address(site, site.signedIn.path),
+  signedIn: site.signedIn.marker,
+  challenge: site.challenge && address(site, site.challenge.path),
+  marker: site.challenge?.marker,
+})
+
+let outcome = ({
+  login,
+  account,
+  signedIn,
+  challenge,
+  marker,
+}: ReturnType<typeof outcomeAt>): 'signed-in' | 'challenge' | false => {
+  if (location.href == account && document.querySelector(signedIn)) {
+    return 'signed-in'
+  }
+  if (location.href == challenge && !marker) return 'challenge'
+  if (location.href != login && location.href != challenge) return false
+  let verification = document.querySelectorAll(
+    marker ?? 'input[autocomplete~="one-time-code"]',
+  )
+  return [...verification].some((el) =>
+      el.getClientRects().length && getComputedStyle(el).visibility == 'visible'
+    )
+    ? 'challenge'
+    : false
+}
+
+let before = async <T>(work: Promise<T>): Promise<T | undefined> => {
+  try {
+    return await work
+  } catch (error) {
+    if (!(error instanceof Error && error.name == 'TimeoutError')) throw error
+  }
+}
+
+type Reply = { status?: number; failure?: string; cors?: boolean }
+
+let track = async (page: Page, site: Site, reply: Reply) => {
+  let net = await page.createCDPSession()
+  let requests = new Map<string, string>()
+  let endpoint = site.login.endpoint ?? address(site, site.login.submit)
+  let follow = site.login.follow
+  net.on('Network.requestWillBeSent', ({ requestId, request }) => {
+    let { url, method } = request
+    if (
+      (url == endpoint && (method == 'POST' || method == 'OPTIONS')) ||
+      (follow && url == follow.url &&
+        (method == follow.method || method == 'OPTIONS'))
+    ) requests.set(requestId, method)
+    else requests.delete(requestId)
+  })
+  net.on('Network.responseReceived', ({ requestId, response }) => {
+    let method = requests.get(requestId)
+    if (method && method != 'OPTIONS') reply.status = response.status
+  })
+  net.on('Network.loadingFailed', (failure) => {
+    let method = requests.get(failure.requestId)
+    if (!method) return
+    let { corsErrorStatus, blockedReason, errorText } = failure
+    reply.cors ||= !!corsErrorStatus
+    let reason = corsErrorStatus?.corsError ?? blockedReason ??
+      (/^net::ERR_[A-Z0-9_]+$/.test(errorText) ? errorText : undefined)
+    if (reason) reply.failure = `${method} ${reason}`
+  })
+  // The tracker receives only protocol error names and status codes.
+  await net.send('Network.enable', { maxPostDataSize: 0 })
+  return net
+}
+
+let failed = (reply: Reply, report: (stage: string) => void): SignIn => {
+  if (
+    !reply.failure &&
+    (reply.status == 400 || reply.status == 401 || reply.status == 403)
+  ) {
+    return {
+      failed:
+        'The website refused the sign-in. Check the saved username and password in Connections.',
+    }
+  }
+  report(
+    reply.failure
+      ? `posting the website sign-in form: ${reply.failure}`
+      : reply.status == null
+      ? 'submitting the website sign-in form'
+      : `waiting for the website to finish signing in after HTTP ${reply.status}`,
+  )
+  return {
+    failed: reply.cors
+      ? 'The website blocked sign-in from the hosted browser. Sign in directly on the website.'
+      : 'The website did not finish signing in. Try again from Connections.',
+  }
+}
+
+let submit = async (
+  page: Page,
+  site: Site,
+  button: ElementHandle<Element>,
+  submitting: (allowed: boolean) => void,
+  report: (stage: string) => void,
+  timeout: number,
+): Promise<SignIn> => {
+  let reply: Reply = {}
+  let net = await track(page, site, reply)
+  let stop = new AbortController()
+  try {
+    // A site's click can replace the document or just update the current one.
+    let waiting = before(page.waitForFunction(
+      outcome,
+      { timeout, signal: stop.signal },
+      outcomeAt(site),
+    )).then(async (result) => {
+      if (!result) return
+      try {
+        return await result.jsonValue()
+      } finally {
+        await result.dispose()
+      }
+    })
+    submitting(true)
+    let [result] = await Promise.all([waiting, button.click()])
+    return result || failed(reply, report)
+  } finally {
+    stop.abort()
+    submitting(false)
+    await net.detach()
+  }
+}
+
+export let signIn = async (
+  page: Page,
+  site: Site,
+  find: Parameters<Driver['signIn']>[0],
+  submitting: (allowed: boolean) => void,
+  report: (stage: string) => void,
+  wait: number,
+): Promise<SignIn> => {
+  if (
+    page.url() != address(site, site.login.path) &&
+    await page.evaluate(outcome, outcomeAt(site)) == 'challenge'
+  ) {
+    return 'challenge'
+  }
+  let form = await before(page.waitForSelector(site.login.form, {
+    visible: true,
+    timeout: wait,
+  }))
+  if (!form || !await approved(form, site)) {
+    if (await page.evaluate(outcome, outcomeAt(site)) == 'challenge') {
+      return 'challenge'
+    }
+    report('finding the website sign-in form')
+    return { failed: 'The website did not show the expected sign-in form.' }
+  }
+  let credential = await find()
+  if (!credential) {
+    return {
+      failed:
+        'Save a username and password in Connections before opening this browser.',
+    }
+  }
+  if (!await approved(form, site)) {
+    return {
+      failed:
+        'The website changed its sign-in form. Try again from Connections.',
+    }
+  }
+  await (await form.$(site.login.username))!.type(credential.username)
+  await (await form.$(site.login.password))!.type(credential.password)
+  if (await page.evaluate(outcome, outcomeAt(site)) == 'challenge') {
+    return 'challenge'
+  }
+  if (!await approved(form, site)) return 'failed'
+  let button = (await form.$(site.login.button))!
+  if (
+    await button.evaluate((el) => {
+      let submit = el as HTMLButtonElement | HTMLInputElement
+      return !submit.formNoValidate && !submit.form?.noValidate &&
+        submit.form?.matches(':invalid')
+    })
+  ) {
+    return {
+      failed:
+        'The website did not accept the sign-in format. Check the saved username and password in Connections.',
+    }
+  }
+  return await submit(
+    page,
+    site,
+    button,
+    submitting,
+    report,
+    2 * wait,
+  )
+}

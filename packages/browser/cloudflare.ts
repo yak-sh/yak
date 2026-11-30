@@ -18,6 +18,7 @@ import {
   type Observation,
 } from './mod.ts'
 import { OPEN, openSession, type Sessions } from './session.ts'
+import { signIn } from './sign-in.ts'
 import { bounded } from './time.ts'
 import {
   allowedHosts,
@@ -128,36 +129,6 @@ let pageAt = (page: Page, site: Site, path: string) =>
 
 let at = (page: Page, site: Site, path: string) =>
   destination(site, page.url()) == path
-
-let formOn = (page: Page, site: Site) =>
-  page.evaluate(
-    (form, username, password, button, submit, scripted) => {
-      let root = document.querySelector(form)
-      let user = root?.querySelector(username)
-      let pass = root?.querySelector(password)
-      let enter = root?.querySelector(button)
-      return root instanceof HTMLFormElement &&
-        user instanceof HTMLInputElement &&
-        ['text', 'email'].includes(user.type) &&
-        pass instanceof HTMLInputElement && pass.type == 'password' &&
-        enter instanceof HTMLButtonElement && enter.type == 'submit' &&
-        user.form === root && pass.form === root && enter.form === root &&
-        !user.disabled && !pass.disabled && !enter.disabled &&
-        !user.readOnly && !pass.readOnly && !enter.hasAttribute('formaction') &&
-        !enter.hasAttribute('formmethod') &&
-        !enter.hasAttribute('formtarget') &&
-        (scripted
-          ? !root.getAttribute('action') && root.method === 'get'
-          : root.action === submit && root.method === 'post') &&
-        (!root.target || root.target === '_self')
-    },
-    site.login.form,
-    site.login.username,
-    site.login.password,
-    site.login.button,
-    new URL(site.login.submit, site.origin).href,
-    !!site.login.endpoint,
-  )
 
 let signedIn = async (page: Page, site: Site) =>
   at(page, site, site.signedIn.path) && !!await page.$(site.signedIn.marker)
@@ -537,118 +508,15 @@ let from = async (
       await act(action)
       return await observe()
     },
-    signIn: async (find) => {
-      let page = await fresh({ cookies: [] }, site.login.path, true)
-      if (
-        !await present(page, site.login.form, true) ||
-        !at(page, site, site.login.path) || !await formOn(page, site)
-      ) {
-        report('finding the website sign-in form')
-        return { failed: 'The website did not show the expected sign-in form.' }
-      }
-      let credential = await find()
-      if (!credential) {
-        return {
-          failed:
-            'Save a username and password in Connections before opening this browser.',
-        }
-      }
-      if (!at(page, site, site.login.path) || !await formOn(page, site)) {
-        return {
-          failed:
-            'The website changed its sign-in form. Try again from Connections.',
-        }
-      }
-      let field = (selector: string) => `${site.login.form} ${selector}`
-      await page.type(field(site.login.username), credential.username)
-      await page.type(field(site.login.password), credential.password)
-      if (!await formOn(page, site)) return 'failed'
-      if (site.login.endpoint) {
-        if (
-          !await page.$eval(
-            site.login.form,
-            (form) => (form as HTMLFormElement).checkValidity(),
-          )
-        ) {
-          return {
-            failed:
-              'The website did not accept the sign-in format. Check the saved username and password in Connections.',
-          }
-        }
-        let status: number | undefined
-        let failure: string | undefined
-        let cors = false
-        let tracked = new Map<string, string>()
-        let net = await page.createCDPSession()
-        net.on('Network.requestWillBeSent', ({ requestId, request }) => {
-          if (
-            request.url == site.login.endpoint ||
-            request.url == site.login.follow?.url
-          ) {
-            tracked.set(requestId, request.method)
-          }
-        })
-        net.on('Network.responseReceived', ({ requestId, response }) => {
-          let method = tracked.get(requestId)
-          if (method && method != 'OPTIONS') status = response.status
-        })
-        net.on(
-          'Network.loadingFailed',
-          ({ requestId, errorText, corsErrorStatus, blockedReason }) => {
-            let method = tracked.get(requestId)
-            if (!method) return
-            cors ||= !!corsErrorStatus
-            let reason: string | undefined = corsErrorStatus?.corsError ??
-              blockedReason
-            if (!reason && /^net::ERR_[A-Z0-9_]+$/.test(errorText)) {
-              reason = errorText
-            }
-            if (reason) failure = `${method} ${reason}`
-          },
-        )
-        await net.send('Network.enable', { maxPostDataSize: 0 })
-        submitting = true
-        try {
-          await page.click(field(site.login.button))
-          if (
-            await present(page, site.signedIn.marker, false, 2 * WAIT) &&
-            await signedIn(page, site)
-          ) return 'signed-in'
-          if (status == 400 || status == 401 || status == 403) {
-            return {
-              failed:
-                'The website refused the sign-in. Check the saved username and password in Connections.',
-            }
-          }
-          report(
-            failure
-              ? `posting the website sign-in form: ${failure}`
-              : status == null
-              ? 'submitting the website sign-in form'
-              : `waiting for the website to finish signing in after HTTP ${status}`,
-          )
-          return {
-            failed: cors
-              ? 'The website did not allow sign-in from the managed browser. Sign in directly on the website.'
-              : 'The website did not finish signing in. Try again from Connections.',
-          }
-        } finally {
-          submitting = false
-          await net.detach()
-        }
-      }
-      await Promise.all([
-        page.waitForNavigation({
-          waitUntil: 'domcontentloaded',
-          timeout: WAIT,
-        }),
-        page.click(field(site.login.button)),
-      ])
-      if (site.challenge && at(page, site, site.challenge.path)) {
-        return 'challenge'
-      }
-      return await signedIn(page, site) ? 'signed-in' : 'failed'
-    },
+    signIn: async (find) =>
+      await signIn(
+        await fresh({ cookies: [] }, site.login.path, true),
+        site,
+        find,
+        (allowed) => submitting = allowed,
+        report,
+        WAIT,
+      ),
     restore: async (state) => {
       let page = await fresh(state, site.signedIn.path, true)
       if (

@@ -1,0 +1,141 @@
+import type { Page } from '@cloudflare/puppeteer'
+import { equal, test } from '@yaks/testing'
+import { signIn } from './sign-in.ts'
+import type { Site } from './site.ts'
+
+let site: Site = {
+  origin: 'https://test.example',
+  pages: ['/'],
+  login: {
+    path: '/login',
+    form: '#login',
+    submit: '/login',
+    username: '#username',
+    password: '#password',
+    button: '#submit',
+  },
+  signedIn: { path: '/account', marker: 'h1', cookies: [] },
+}
+
+let submitOf = (
+  result: 401 | 'signed-in' | 'challenge' | 'cors',
+  site: Site,
+) => {
+  let steps: string[] = []
+  let reports: string[] = []
+  let events = new Map<string, (event: Record<string, unknown>) => void>()
+  let ready = Promise.withResolvers<'signed-in' | 'challenge'>()
+  let emit = (name: string, event: Record<string, unknown>) =>
+    events.get('Network.' + name)?.({ requestId: 'login', ...event })
+  let button = {
+    evaluate: () => Promise.resolve(false),
+    click: () => {
+      steps.push('click')
+      emit('requestWillBeSent', {
+        request: {
+          url: site.login.endpoint ?? site.origin + site.login.submit,
+          method: 'POST',
+        },
+      })
+      if (result == 'signed-in' || result == 'challenge') {
+        ready.resolve(result)
+      } else {
+        if (result == 'cors') {
+          emit('loadingFailed', {
+            corsErrorStatus: { corsError: 'MissingAllowOriginHeader' },
+            errorText: 'net::ERR_FAILED',
+          })
+        } else emit('responseReceived', { response: { status: result } })
+        let expired = new Error('No completed sign-in')
+        expired.name = 'TimeoutError'
+        ready.reject(expired)
+      }
+      return Promise.resolve()
+    },
+  }
+  let form = {
+    evaluate: () => Promise.resolve(true),
+    $: (selector: string) =>
+      Promise.resolve(
+        selector == site.login.button ? button : {
+          type: (text: string) => {
+            steps.push(selector + '=' + text)
+            return Promise.resolve()
+          },
+        },
+      ),
+  }
+  let page = {
+    url: () => site.origin + site.login.path,
+    evaluate: () => Promise.resolve(false),
+    waitForSelector: () => Promise.resolve(form),
+    createCDPSession: () =>
+      Promise.resolve({
+        on: (name: string, receive: (event: Record<string, unknown>) => void) =>
+          events.set(name, receive),
+        send: () => Promise.resolve(),
+        detach: () => Promise.resolve(events.clear()),
+      }),
+    waitForFunction: async () => {
+      steps.push('wait')
+      let state = await ready.promise
+      return {
+        jsonValue: () => Promise.resolve(state),
+        dispose: () => Promise.resolve(),
+      }
+    },
+  } as unknown as Page
+  let run = () =>
+    signIn(
+      page,
+      site,
+      () =>
+        Promise.resolve({
+          username: 'fixture-user',
+          password: 'fixture-password',
+        }),
+      (enabled) => steps.push(enabled ? 'allow' : 'disallow'),
+      (stage) => reports.push(stage),
+      10,
+    )
+  return { run, steps, reports }
+}
+
+test('the sign-in waits before clicking the page button and returns private verification', async () => {
+  let { run, steps } = submitOf('challenge', site)
+  equal(await run(), 'challenge')
+  equal(steps, [
+    '#username=fixture-user',
+    '#password=fixture-password',
+    'wait',
+    'allow',
+    'click',
+    'disallow',
+  ])
+})
+
+test('a native form rejection asks for corrected credentials without a tracker bug', async () => {
+  let { run, reports } = submitOf(401, site)
+  let result = await run()
+  equal(
+    typeof result == 'object' && result.failed.includes('Check the saved'),
+    true,
+  )
+  equal(reports, [])
+})
+
+test('a scripted form blocked by CORS reports the protocol cause without credentials', async () => {
+  let scripted = {
+    ...site,
+    login: { ...site.login, endpoint: 'https://api.test.example/auth' },
+  }
+  let { run, reports } = submitOf('cors', scripted)
+  let result = await run()
+  equal(
+    typeof result == 'object' && result.failed.includes('blocked sign-in'),
+    true,
+  )
+  equal(reports, [
+    'posting the website sign-in form: POST MissingAllowOriginHeader',
+  ])
+})

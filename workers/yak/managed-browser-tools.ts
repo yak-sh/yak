@@ -222,7 +222,7 @@ export let managedBrowserTools: Row[] = [
       return {
         space,
         text: run.mode == 'challenge'
-          ? 'Waiting for verification. Ask the person to take over in the Operator, finish two-step verification and hand the browser back.'
+          ? 'Waiting for verification. Ask the person to take over in the Operator, complete the verification step and hand the browser back.'
           : 'Browser opened and signed in.',
         value: { run: lease.id, connection, ...run },
       }
@@ -259,7 +259,7 @@ export let managedBrowserTools: Row[] = [
         browserAt(ctx.env, connection).act(principal, run, action),
       )
       let text = value.mode == 'challenge'
-        ? 'Waiting for verification. Ask the person to take over in the Operator, finish two-step verification and hand the browser back. Check status before continuing.'
+        ? 'Waiting for verification. Ask the person to take over in the Operator, complete the verification step and hand the browser back. Check status before continuing.'
         : value.mode == 'person'
         ? 'Under human control. Wait for the person to hand the browser back, then check status.'
         : value.mode == 'signing-in'
