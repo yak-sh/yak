@@ -81,6 +81,7 @@ import {
   linkFor,
   linkMount,
   outside,
+  PREVIEW_PATH_HELP,
   PRIVATE,
   reading,
   RECORD,
@@ -178,10 +179,7 @@ export let viewport = (args: Args) => {
 let page = (value: unknown) => {
   let path = within(value)
   if (path == null) {
-    throw refuse(
-      'arguments',
-      'path: a page within this app, such as about/ or details.html',
-    )
+    throw refuse('arguments', `path: ${PREVIEW_PATH_HELP}`)
   }
   return path
 }

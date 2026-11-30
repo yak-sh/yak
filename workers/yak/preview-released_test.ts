@@ -123,6 +123,56 @@ test('a public release opens as a visitor sees it', async () => {
   assertStringIncludes(String(said.text), 'The open release')
 })
 
+test('a release preview resolves page paths from the app root', async () => {
+  let root = `https://${space}.${k.host}/open/`
+  for (
+    let [path, page] of [
+      ['', ''],
+      ['/', ''],
+      ['about/', 'about/'],
+      ['details.html', 'details.html'],
+      ['/guide/details.html?tab=2#top', 'guide/details.html?tab=2#top'],
+      ['?tab=2#top', '?tab=2#top'],
+    ]
+  ) {
+    let said = await agent.answer('app_preview', {
+      space,
+      app: 'open',
+      released: true,
+      screenshot: false,
+      path,
+    })
+    equal(said.value?.url, root + page)
+  }
+})
+
+test('a preview refuses addresses outside the app path format', async () => {
+  for (
+    let path of [
+      'https://example.org/',
+      '//example.org/details.html',
+      `https://${space}.${k.host}/open/`,
+      'https://[',
+      'guide\\details.html',
+      '_preview/ticket/',
+    ]
+  ) {
+    let refusal = await assertRejects(
+      () =>
+        agent.answer('app_preview', {
+          space,
+          app: 'open',
+          released: true,
+          screenshot: false,
+          path,
+        }),
+      Error,
+      'path: Use a path from the app root',
+    )
+    assertStringIncludes(refusal.message, '/guide/details.html?tab=2#top')
+  }
+})
+
 test('a refused preview step names the input and explains how to write a wait', async () => {
   for (
     let [steps, sent, example] of [
@@ -208,6 +258,14 @@ test('an unreleased app points a live preview call to its private draft', async 
   })
   equal(preview.value?.draft, draft)
   equal(preview.value?.isolated, true)
+})
+
+test('a draft preview keeps the page path under its private link', async () => {
+  let args = { ...unreleased, draft }
+  let root = (await agent.answer('app_preview', args)).value!.url
+  let page = 'guide/details.html?tab=2#top'
+  let said = await agent.answer('app_preview', { ...args, path: `/${page}` })
+  equal(said.value?.url, `${root}${page}`)
 })
 
 test('an app without a draft or release points preview callers to app_files', async () => {

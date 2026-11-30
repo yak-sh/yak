@@ -108,18 +108,30 @@ export let aimed = (pathname: string): Aimed | null => {
     }
 }
 
-/** The page `value` names within an app, as a link's address ends: its path,
- * query and hash from the app's root, without the leading slash; null where it
- * leaves the app or names a preview of its own. */
+/** The format shared by the preview tool's argument and refusal. */
+export let PREVIEW_PATH_HELP =
+  'Use a path from the app root, such as about/ or /guide/details.html?tab=2#top. ' +
+  'A leading slash, query string, and fragment are optional. Omit path or use / for the front page. ' +
+  'Full URLs, paths starting with //, backslashes in the path, and _preview/ directories are refused.'
+
+/** A page reference resolved from the app's root, ready to append to its URL. */
 /// within('/about/?tab=2#top') -> 'about/?tab=2#top'
 /// within(null) -> ''
 /// within('https://elsewhere.example/') -> null
 /// within('a/_preview/t/') -> null
 export let within = (value: unknown): string | null => {
-  let path = value == null ? '' : String(value).replace(/^\/+/, '')
-  let parsed = new URL(path, 'https://preview.invalid/')
+  if (value == null) return ''
+  if (typeof value != 'string') return null
+  let path = value.replace(/[\t\r\n]/g, '').trim()
+  let [pathname] = path.split(/[?#]/, 1)
   if (
-    parsed.origin != 'https://preview.invalid' ||
+    /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(pathname) || pathname.includes('\\')
+  ) {
+    return null
+  }
+  let parsed = URL.parse(path, 'https://preview.invalid/')
+  if (
+    !parsed || parsed.origin != 'https://preview.invalid' ||
     parsed.pathname.includes(`/${PREVIEW}/`)
   ) return null
   return parsed.pathname.slice(1) + parsed.search + parsed.hash

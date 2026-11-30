@@ -13,6 +13,7 @@ import {
   RENDER,
   STEP,
 } from '@yaks/platform/browser-visit'
+import { PREVIEW_PATH_HELP } from '@yaks/platform/preview'
 
 let seconds = (ms: number) => String(ms / 1000)
 let word = (description: string) => ({ ...str(description), minLength: 1 })
@@ -31,9 +32,7 @@ export let tools = [worded(
       properties: {
         space: SPACE,
         app: APP,
-        path: str(
-          'page relative to the app root, e.g. about/; defaults to the front page',
-        ),
+        path: str(PREVIEW_PATH_HELP),
         width: {
           type: 'integer',
           ...bounds(width),
