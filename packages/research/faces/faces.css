@@ -56,6 +56,28 @@
 .FaceReview_Meta {
   color: #c0cbc3;
 }
+.FaceReview .FaceReview_SetAside {
+  flex: none;
+  color: inherit;
+  background: transparent;
+  border-color: #707e75;
+  white-space: nowrap;
+}
+.FaceReview_Finds {
+  max-height: min(12rem, 30vh);
+  overflow: auto;
+  padding: .65rem .85rem max(.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #394740;
+  background: #292f2b;
+}
+.FaceReview_Finds ul {
+  margin: .35rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+.FaceReview_Finds button {
+  color: inherit;
+  text-align: start;
+}
 .FaceReview_Canvas {
   display: grid;
   place-items: center;
@@ -427,11 +449,11 @@
   .FaceReview_Bar {
     padding-inline: .4rem;
   }
-  .FaceReview .FaceReview_Bar[data-archive] {
+  .FaceReview .FaceReview_Bar {
     flex-wrap: wrap;
     gap: .25rem;
   }
-  .FaceReview_Bar[data-archive] .FaceReview_Title {
+  .FaceReview_Bar .FaceReview_Title {
     order: 1;
     flex: 1 0 100%;
     padding-inline: .4rem;

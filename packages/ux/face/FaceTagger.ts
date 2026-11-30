@@ -34,11 +34,15 @@ import {
   type TagStore,
 } from './tags.ts'
 import { NameProposal } from './NameProposal.ts'
+import { reviewGroups, useReviewFaces } from './review.ts'
 
 export type { Face, TagStore } from './tags.ts'
+export { reviewGroups, useReviewFaces, useUnnamedFaces } from './review.ts'
 export {
+  asideFaces,
   confirmGroup,
   confirmTags,
+  faceFinds,
   faces,
   faceSuggestions,
   fillPortrait,
@@ -263,12 +267,13 @@ export let FaceTagger = (
   let patch = (part: Record<string, unknown>) =>
     front.mutate([{ entity: { eid: key }, FaceTagger: part }])
   let rows = useRows(store, faces(photo.eid)) as Face[]
+  let [marked] = useRows(store, line`.entity.eid=${photo.eid} .faces_set_aside`)
   let [found, show] = useState<Match[]>([])
   let [issue, report] = useState('')
-  let selection = s.face
+  let selection = marked ? undefined : s.face
   let active = rows.find((row) => row.entity.eid == selection)
   let model = active?.face_embedded?.model
-  let assigned = s.person ?? active?.identified?.person
+  let assigned = selection ? s.person ?? active?.identified?.person : undefined
   let [person] = useRows(store, line`.entity.eid=${assigned ?? key} *`)
   let group = person?.face_group && !person.face_merged
     ? person.entity.eid
@@ -316,8 +321,16 @@ export let FaceTagger = (
     '.limit=12',
   ].filter(Boolean).join(' ')
   let choices = useHits(searchLine, 12, search)
+  let crops = useReviewFaces(
+    store,
+    selection && found.length
+      ? line`.entity.eid=${found.map((row) => row.face)} .face ?portrait`
+      : '',
+  )
+  let shown = new Set(crops.map((row) => row.entity.eid))
+  let eligible = found.filter((match) => shown.has(match.face))
   let proposed = !assigned && !s.text?.trim()
-    ? found.flatMap((match) => match.person ? [match.person] : [])
+    ? eligible.flatMap((match) => match.person ? [match.person] : [])
     : []
   let preferred = useHits(
     proposed.length
@@ -327,29 +340,21 @@ export let FaceTagger = (
     search,
     0,
   )
-  let groups = useHits(
-    s.naming ? '.face_group !face_merged * .limit=12' : '',
-    12,
-    search,
-    0,
+  let groups = useRows(
+    store,
+    selection && s.naming ? reviewGroups + ' * .limit=12' : '',
   )
-  let options = rankPeople([...choices, ...preferred, ...groups], found)
+  let options = rankPeople([...choices, ...preferred, ...groups], eligible)
     .filter((row) => row.entity.eid != group)
-  let likely = !s.text && !assigned && found[0]?.score >= 0.55
-    ? options.find((row) => row.entity.eid == found[0]?.person)
+  let likely = !s.text && !assigned && eligible[0]?.score >= 0.55
+    ? options.find((row) => row.entity.eid == eligible[0]?.person)
     : undefined
 
   let review = assigned
-    ? found.filter((match) =>
+    ? eligible.filter((match) =>
       !match.person && match.score >= 0.55 && !s.rejected?.includes(match.face)
     )
     : []
-  let crops = useRows(
-    store,
-    line`.entity.eid=${
-      review.length ? review.map((row) => row.face) : [key]
-    } ?portrait`,
-  ) as Face[]
   let pick = (eid: string | null) => {
     if (s.busy) return
     void patch({
@@ -432,7 +437,7 @@ export let FaceTagger = (
     { className: 'FaceTagger', 'aria-label': 'Tag faces' },
     stage(
       photo,
-      untagged ? rows.filter((row) => !row.identified) : rows,
+      marked ? [] : untagged ? rows.filter((row) => !row.identified) : rows,
       (eid) => pick(eid),
       selection,
     ),

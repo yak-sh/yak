@@ -1,9 +1,12 @@
 import { cosine } from '@yaks/embedding'
 import type { Bundle, Comp, Graph, ReadOpts } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 
 export type Match = { face: string; person?: string; score: number }
 export type VectorOf = (eid: string) => Float32Array | null
+type Find = Match & { source: string; photo: string }
+
+let photoOf = (row: Bundle) => (row.face as { photo: string }).photo
 
 /** Similar faces from the graph's private image neighbourhood. */
 export let matches = async (
@@ -14,14 +17,20 @@ export let matches = async (
   untagged: boolean,
   confirmed = false,
 ): Promise<Match[]> => {
-  let [visible] = await graph.get([anchor], ['face'], read)
+  let [visible] = await graph.read(
+    line`.entity.eid=${anchor} .face !face.photo.faces_set_aside.at`,
+    read,
+  )
   let query = visible?.face ? vectorOf(anchor) : null
   if (!query) return []
+  let near = sub(
+    line`.near=${anchor} .order=similar .face !face.photo.faces_set_aside.at`,
+  )
   let q = untagged
-    ? line`.near=${anchor} .order=similar .face !identified`
+    ? line`${near} !identified`
     : confirmed
-    ? line`.near=${anchor} .order=similar .face .identified !identified.score`
-    : line`.near=${anchor} .order=similar .face .identified`
+    ? line`${near} .identified !identified.score`
+    : line`${near} .identified`
   let rows = await graph.read(q, read)
   return rows.flatMap((row) => {
     let face = row.entity.eid
@@ -38,6 +47,57 @@ export let matches = async (
 export let SUGGEST = 0.4
 export let AUTOMATIC = 0.65
 export let LEAD = 0.1
+
+/** Show the best strong match for each face on a set-aside photo. Each
+ * matching person or other face appears only once, with its best example. */
+export let notableFinds = async (
+  graph: Graph,
+  photo: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+): Promise<Find[]> => {
+  let [held] = await graph.get([photo], ['faces_set_aside'], read)
+  if (!held?.faces_set_aside) return []
+  let rows = await graph.read(line`.face.photo=${photo} .face_embedded`, read)
+  let found: Find[] = []
+  for (let { entity: { eid: source } } of rows) {
+    let vector = vectorOf(source)
+    if (!vector) continue
+    let [other] = await graph.read(
+      line`.near=${source} .order=similar .face.photo!=${photo} .face_embedded ?identified .limit=1`,
+      read,
+    )
+    if (!other) continue
+    let face = other.entity.eid
+    let example = vectorOf(face)
+    let score = example ? cosine(vector, example) : 0
+    if (score < AUTOMATIC) continue
+    let person = other.identified as
+      | { person: string; score?: number }
+      | undefined
+    let named = person && person.score == null
+      ? (await graph.get([person.person], ['face_group', 'face_merged'], read))[
+        0
+      ]
+      : undefined
+    found.push({
+      source,
+      face,
+      photo: photoOf(other),
+      score: Math.min(score, 1),
+      ...named && !named.face_group && !named.face_merged
+        ? { person: named.entity.eid }
+        : {},
+    })
+  }
+  let seen = new Set<string>()
+  return found.sort((a, b) => b.score - a.score).filter(({ face, person }) => {
+    let key = person ?? face
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
 
 /** Pick a clear winner among distinct people. A rejection cannot promote the
  * next candidate into an automatic tag. */
@@ -66,7 +126,7 @@ export let knownMatches = async (
   let query = vectorOf(face)
   if (!query) return []
   let tagged = await graph.read(
-    '.face .face_embedded .identified !identified.score .fields=identified.person',
+    '.face .face_embedded .identified !identified.score !face.photo.faces_set_aside.at .fields=identified.person',
     read,
   )
   let ids = [
@@ -123,7 +183,7 @@ export let personSuggestions = async (
 ): Promise<Match[]> => {
   let [references, rejected] = await Promise.all([
     graph.read(
-      line`.identified.person=${person} !identified.score .face .face_embedded .order=-face.score .limit=8`,
+      line`.identified.person=${person} !identified.score .face .face_embedded !face.photo.faces_set_aside.at .order=-face.score .limit=8`,
       read,
     ),
     graph.read(line`.face_rejection.person=${person}`, read),
@@ -180,8 +240,8 @@ export let clusters = async (
 ): Promise<{ clusters: string[][]; next?: string }> => {
   let rows = await graph.read(
     after
-      ? line`.face .face_embedded !identified .limit=256 .after=${after}`
-      : '.face .face_embedded !identified .limit=256',
+      ? line`.face .face_embedded !identified !face.photo.faces_set_aside.at .limit=256 .after=${after}`
+      : '.face .face_embedded !identified !face.photo.faces_set_aside.at .limit=256',
     read,
   )
   return {

@@ -196,6 +196,69 @@ test('recognition checks consent, uses the private index and clears it when disa
     enabled: true,
     matches: [{ face: b, person, score: 1 }],
   })
+  let another = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'image/jpeg' },
+      body: Uint8Array.of(...original, 3),
+    }),
+    p.env,
+  )
+  equal(another.status, 200)
+  let otherPhoto = (await another.json()).eid
+  let other = mint(), later = mint(), request = mint()
+  let apply = async (rows: Bundle[]) => {
+    let r = await store('/apply', {
+      method: 'POST',
+      body: JSON.stringify(rows),
+    }, ADA_OWNS)
+    equal(r.status, 200, await r.text())
+  }
+  await apply([
+    { entity: { eid: photo }, faces_set_aside: {} },
+    { entity: { eid: other }, face: { photo: otherPhoto, ...detection } },
+    { entity: { eid: later }, face: { photo, ...detection } },
+    {
+      entity: { eid: request },
+      face_name_request: { face: later, photo },
+    },
+  ])
+  for (let face of [other, later]) {
+    let r = await ask('face_embed', { face, authorized: true })
+    equal(r.status, 200, await r.text())
+  }
+  equal((await lookup()).clusters, [])
+  equal((await lookup('?face=' + a + '&suggest=1')).matches, [])
+  equal((await lookup('?face=' + other + '&untagged=1')).matches, [])
+  let unnamed = await lookup('?photo=' + photo)
+  equal(unnamed.finds.length, 1)
+  equal(unnamed.finds[0].face, other)
+  equal(unnamed.finds[0].person, undefined)
+  let named = await ask('face_identify', { face: other, person })
+  equal(named.status, 200, await named.text())
+  equal((await lookup('?person=' + person)).matches, [])
+  let { finds } = await lookup('?photo=' + photo)
+  equal(finds.length, 1)
+  equal(finds[0].person, person)
+  equal(finds[0].face, other)
+  equal(finds[0].photo, otherPhoto)
+  let match = await ask('face_match', { face: later })
+  equal(match.status, 200, await match.text())
+  let propose = await ask('face_propose_name', { request })
+  equal(propose.status, 200, await propose.text())
+  let review = await store(
+    '/query?q=' + encodeURIComponent('.face !face.photo.faces_set_aside.at'),
+    {},
+    ADA_OWNS,
+  )
+  equal((await review.json()).map((row: Bundle) => row.entity.eid), [other])
+  let noName = await store('/query?q=.session.source=' + request, {}, ADA_OWNS)
+  equal(await noName.json(), [])
+  await apply([{ entity: { eid: photo }, faces_set_aside: null }])
+  equal((await lookup('?photo=' + photo)).finds, [])
+  ok((await lookup('?person=' + person)).matches.some(
+    (match: { face: string }) => match.face === later,
+  ))
   let dormant = await store('/dormant', { method: 'POST' }, KERNEL)
   equal(dormant.status, 200, await dormant.text())
   await set(false)

@@ -24,6 +24,7 @@ export type TagStore = {
 
 export type Tag = { face: string; person: string }
 export type Match = { face: string; person?: string; score: number }
+export type FaceFind = Match & { source: string; photo: string }
 export type Frame = { eid: string; url: string; alt?: string }
 export type Portrait = {
   component: string
@@ -52,6 +53,19 @@ export type Face = Bundle & {
 export let faces = (photo: string): string =>
   line`.face.photo=${photo} ?portrait ?identified ?face_embedded`
 
+/** One photo mark governs its current and future detections. */
+export let asideFaces = (photo: string, setAside: boolean): Bundle => ({
+  entity: { eid: photo },
+  faces_set_aside: setAside ? {} : null,
+})
+
+/** Read strong cross-photo matches for a set-aside photo. */
+export let faceFinds = async (
+  url: URL,
+  photo: string,
+  signal?: AbortSignal,
+): Promise<FaceFind[]> => (await faceAnswer(url, { photo }, signal)).finds ?? []
+
 /** Read private, ephemeral similarity suggestions. */
 export let lookup = async (
   url: URL,
@@ -73,12 +87,18 @@ let faceMatches = async (
   url: URL,
   params: Record<string, string>,
   signal?: AbortSignal,
-): Promise<Match[]> => {
+): Promise<Match[]> => (await faceAnswer(url, params, signal)).matches ?? []
+
+let faceAnswer = async (
+  url: URL,
+  params: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<{ matches?: Match[]; finds?: FaceFind[] }> => {
   let at = new URL('face/matches', url)
   at.search = new URLSearchParams(params).toString()
   let response = await fetch(at, { signal })
-  if (!response.ok) throw new Error('Face suggestions could not be loaded')
-  return (await response.json()).matches ?? []
+  if (!response.ok) throw new Error('Face matches could not be loaded')
+  return await response.json()
 }
 
 let calls = async (

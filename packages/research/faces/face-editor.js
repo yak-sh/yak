@@ -2,7 +2,12 @@ import { h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Button, Field, IconButton, Tile } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
-import { faceSuggestions, lookup } from '@yaks/ux/face-tagger'
+import {
+  faceSuggestions,
+  lookup,
+  useReviewFaces,
+  useUnnamedFaces,
+} from '@yaks/ux/face-tagger'
 import { rankFaceNames } from './face-picker.js'
 
 const glyphs = {
@@ -71,7 +76,7 @@ function Clue({ options, face, group, photo, accept, run, busy }) {
     options.store,
     `.face_name_request.${kind}=${
       group ?? face
-    } !cancelled ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1`,
+    } !cancelled !face_name_request.photo.faces_set_aside.at ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1`,
   )
   const candidate = request?.face_name_suggestion
   const waiting = request && !request.completed && !request.failed && !candidate
@@ -180,28 +185,31 @@ export function FaceEditor({
     person !== active.identified?.person && !dismissed.includes(person) &&
     all.findIndex((match) => match.person === person) === i
   )
-  const suggested = (automatic ? [] : candidates.slice(0, 4)).map((m) => ({
-    ...m,
-    row: options.person(m.person),
-  }))
-  const peers = answers.peers
+  const peerMatches = answers.peers
     .filter(({ score, face }) => score >= 0.55 && !hiddenPeers.includes(face))
     .slice(0, 4)
-  const groups = useRows(
-    options.store,
-    group && merging ? '.face_group.sample !face_merged .limit=50' : '',
-  )
-    .filter((row) => row.entity.eid !== group)
+  const groups = useUnnamedFaces(options.store, 50, !!group && merging)
+    .filter((row) => row.identified.person !== group)
   const examples = [
     ...new Set([
-      ...[...suggested, ...peers].flatMap(({ face }) => face ? [face] : []),
-      ...groups.map((row) => row.face_group.sample),
+      ...[...candidates, ...peerMatches].flatMap(({ face }) =>
+        face ? [face] : []
+      ),
     ]),
   ]
-  const portraits = useRows(
+  const portraits = useReviewFaces(
     options.store,
     examples.length ? `.entity.eid=${examples.join(',')} .face ?portrait` : '',
   )
+  const eligible = new Set(portraits.map(({ entity }) => entity.eid))
+  const peers = peerMatches.filter(({ face }) => eligible.has(face))
+  const suggested =
+    (automatic
+      ? []
+      : candidates.filter(({ face }) => !face || eligible.has(face)).slice(
+        0,
+        4,
+      )).map((m) => ({ ...m, row: options.person(m.person) }))
   const people = options.people()
   const matches = useMemo(
     () =>
@@ -429,22 +437,18 @@ export function FaceEditor({
         className: 'FaceReview_Suggestions',
         'aria-label': 'Other unnamed people',
       },
-      groups.map((item) => {
-        const sample = portraits.find((row) =>
-          row.entity.eid === item.face_group.sample
-        )
-        const title = sample
-          ? options.title(sample.face.photo)
-          : 'Unnamed person'
+      groups.map((sample) => {
+        const target = sample.identified.person
+        const title = options.title(sample.face.photo)
         return h(
           Button,
           {
-            key: item.entity.eid,
+            key: target,
             type: 'button',
             className: 'FaceReview_Chip',
             title,
             disabled: busy,
-            onClick: () => save(item.entity.eid),
+            onClick: () => save(target),
           },
           h(Avatar, { src: crop(options.api, sample) }),
           title,

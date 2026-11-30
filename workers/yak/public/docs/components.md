@@ -875,10 +875,10 @@ The complete list of reserved names:
     durable_retirement edge effect email entity entry error event exception
     execution face face_embedded face_group face_import face_merged
     face_name_request face_name_suggestion face_recognition face_rejection
-    face_review failed favorite featured fee feed feedback file
-    file_retirement filed finding fired form form_guest form_mail form_phone
-    form_post former free_ai_budget free_spaces friend_invite fund
-    fund_receipt gallery geocode gift git_backfill gitobj grant
+    face_review faces_set_aside failed favorite featured fee feed feedback
+    file file_retirement filed finding fired form form_guest form_mail
+    form_phone form_post former free_ai_budget free_spaces friend_invite
+    fund fund_receipt gallery geocode gift git_backfill gitobj grant
     grants_listed handoff_spent heard heard_turn hearing held holds home
     hook hostname identified image inference install installed integration
     integration_install interrupted invite inviting key keyword_replies

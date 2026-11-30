@@ -199,12 +199,13 @@ export let watches = (graph: Graph, base: WatchesOpts = {}): Watches => {
   }
 
   // Refresh: the result is a property of the whole set, so run the query
-  // again. It moved when a member left, or when an entity the transaction
-  // wrote is in it and was not, as it now is, before.
+  // again. A change to a referenced entity can add, remove or reorder an
+  // untouched member. A write to a member can also change what it carries.
   let refresh = (w: Live, now: Map<Eid, Bundle>) =>
     after(graph.read(whole(w.query), { now: w.now, durable: true }), (set) => {
       let rows = new Map(set.map((b) => [b.entity.eid, b]))
-      let left = [...w.members.keys()].some((eid) => !rows.has(eid))
+      let changed = set.length != w.members.size ||
+        [...w.members.keys()].some((eid, i) => eid != set[i].entity.eid)
       let moved = [...now].some(([eid, b]) =>
         rows.has(eid) && !same(w.whole.get(eid), b)
       )
@@ -215,7 +216,7 @@ export let watches = (graph: Graph, base: WatchesOpts = {}): Watches => {
       }
       w.members = rows
       w.whole = whole
-      if (left || moved) publish(w, live.project(set))
+      if (changed || moved) publish(w, live.project(set))
     })
 
   const live = transient(graph)

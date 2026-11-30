@@ -303,13 +303,12 @@ let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
   let index = await at.recognition?.()
   if (!index || !at.app) return []
   let eid = String(argsOf(call).face)
-  let [row] = await graph.get(
-    [eid],
-    ['face', 'face_embedded', 'identified'],
+  let [row] = await graph.read(
+    line`.entity.eid=${eid} .face .face_embedded !identified !face.photo.faces_set_aside.at`,
     at.read,
   )
   let model = (row?.face_embedded as Comp | undefined)?.model
-  if (!row?.face || row.identified || model != FACE_MODEL) return []
+  if (model != FACE_MODEL) return []
   let [found, rejected] = await Promise.all([
     knownMatches(graph, eid, index.get, at.read),
     rejectedPeople(graph, eid, at.read),

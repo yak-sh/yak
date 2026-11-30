@@ -3,14 +3,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { AppShell, Button } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
+  asideFaces,
   confirmGroup,
   confirmTags,
+  faceFinds,
   faces,
   faceSuggestions,
   fillPortrait,
   mergeGroup,
   rejectTag,
   removeTag,
+  useReviewFaces,
 } from '@yaks/ux/face-tagger'
 import { Avatar, crop, FaceAction, FaceEditor } from './face-editor.js'
 import { PhotoDetails } from './photo-details.js'
@@ -101,6 +104,56 @@ function FaceStrip({ rows, api, pick, selected, label, title }) {
   )
 }
 
+function NotableFinds({ photo, options, markedAt }) {
+  const [finds, show] = useState([])
+  const [issue, report] = useState('')
+  const [latest] = useRows(
+    options.store,
+    '.face .face_embedded ?updated .order=-updated.at .limit=1',
+  )
+  useEffect(() => {
+    if (!markedAt || !latest) return
+    const abort = new AbortController()
+    faceFinds(options.api, photo, abort.signal).then((answer) => {
+      if (abort.signal.aborted) return
+      show(answer)
+      report('')
+    }).catch((error) => {
+      if (!abort.signal.aborted) report(message(error))
+    })
+    return () => abort.abort()
+  }, [options.api, photo, markedAt, latest?.updated?.at])
+  if (issue) return h('p', { role: 'status' }, issue)
+  if (!finds.length) return null
+  return h(
+    'section',
+    { className: 'FaceReview_Finds', 'aria-label': 'Notable finds' },
+    h('strong', null, 'Notable finds'),
+    h(
+      'ul',
+      null,
+      finds.map(({ face, person, photo }) => {
+        const title = options.title(photo)
+        const named = person && options.person(person)
+        return h(
+          'li',
+          { key: person ?? face },
+          h(
+            Button,
+            {
+              type: 'button',
+              onClick: () => options.openPhoto(photo),
+            },
+            named
+              ? `Possible match for ${options.name(named)} · ${title}`
+              : `Possible match in ${title}`,
+          ),
+        )
+      }),
+    ),
+  )
+}
+
 export function FaceWorkspace(
   { options, photo, firstFace, anchorPerson, afterReview, back, archive },
 ) {
@@ -121,10 +174,14 @@ export function FaceWorkspace(
   const rows = useRows(options.store, photo.eid ? faces(photo.eid) : '')
   const [scan] = useRows(
     options.store,
-    photo.eid ? `.entity.eid=${photo.eid} ?photo_scanned ?face_import` : '',
+    photo.eid
+      ? `.entity.eid=${photo.eid} ?photo_scanned ?face_import ?faces_set_aside`
+      : '',
   )
-  const active = options.writable &&
-    aspect && rows.find((row) => row.entity.eid === selected)
+  const aside = !!scan?.faces_set_aside
+  const active = options.writable && !aside && aspect
+    ? rows.find((row) => row.entity.eid === selected)
+    : undefined
   const person = active?.identified?.person
   const unknown = person && !options.person(person)
   const [held] = useRows(
@@ -151,6 +208,7 @@ export function FaceWorkspace(
     trigger.current?.focus({ preventScroll: true })
   }
   const next = (direction, unnamed) => {
+    if (aside) return
     const index = rows.findIndex((row) => row.entity.eid === selected)
     const start = index < 0 ? direction > 0 ? -1 : 0 : index
     for (let i = 1; i <= rows.length; i++) {
@@ -293,7 +351,9 @@ export function FaceWorkspace(
         h(
           'small',
           { className: 'FaceReview_Meta' },
-          rows.length || scan?.photo_scanned
+          aside
+            ? 'Faces set aside'
+            : rows.length || scan?.photo_scanned
             ? rows.length + (rows.length === 1 ? ' face' : ' faces')
             : scan?.face_import
             ? 'Finding faces…'
@@ -336,6 +396,16 @@ export function FaceWorkspace(
           label: 'Copy photo link',
           onClick: copy,
         }),
+      photo.eid && options.writable && h(Button, {
+        type: 'button',
+        className: 'FaceReview_SetAside',
+        onClick: () => {
+          select(undefined)
+          say('')
+          void options.store.apply([asideFaces(photo.eid, !aside)])
+            .catch((error) => say(message(error)))
+        },
+      }, aside ? 'Restore faces' : 'Set aside faces'),
     ),
     h(
       AppShell.Body,
@@ -380,7 +450,7 @@ export function FaceWorkspace(
                 } else setMissing(true)
               },
             }),
-            aspect && rows.map((row, i) =>
+            !aside && aspect && rows.map((row, i) =>
               h(
                 'button',
                 {
@@ -422,13 +492,20 @@ export function FaceWorkspace(
           untag,
           groupFaces,
         }),
-        status &&
-          h('p', { className: 'FaceReview_Status', role: 'status' }, status),
+        status && h('p', {
+          className: 'FaceReview_Status',
+          role: 'status',
+        }, status),
       ),
       archive && details &&
         h(PhotoDetails, { archive, options, faces: rows, photo, close: back }),
     ),
-    rows.length > 0 &&
+    aside && options.writable && h(NotableFinds, {
+      photo: photo.eid,
+      options,
+      markedAt: scan.faces_set_aside.at,
+    }),
+    !aside && rows.length > 0 &&
       h(FaceStrip, {
         rows,
         api: options.api,
@@ -456,7 +533,7 @@ export function PersonSuggestions({ options, person, open, close }) {
   const ids = (result?.found ?? []).map(({ face }) => face).filter((face) =>
     !handled.includes(face)
   )
-  const rows = useRows(
+  const rows = useReviewFaces(
     options.store,
     ids.length
       ? `.entity.eid=${ids.join(',')} .face ?portrait !identified`

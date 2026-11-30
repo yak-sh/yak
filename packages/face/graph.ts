@@ -204,6 +204,42 @@ let changed = (tx: Tx, batch: Bundle[], tags: Bundle[], merges: Bundle[]) => {
   })
 }
 
+// Matching reads the index before it commits. A photo can be set aside in
+// between, so check the photo again in the transaction that saves the tag.
+let availableMatches = (tx: Tx, batch: Bundle[]) => {
+  let matches = batch.filter((row) =>
+    row.$was?.face_embedded &&
+    typeof aspect(row, 'identified')?.score == 'number'
+  )
+  if (!matches.length) return batch
+  return after(
+    tx.get(matches.map(({ entity }) => entity.eid), ['face']),
+    (faces) => {
+      let photos = new Map(faces.flatMap((row) => {
+        let photo = aspect(row, 'face')?.photo
+        return typeof photo == 'string' ? [[row.entity.eid, photo]] : []
+      }))
+      let ids = [...new Set(photos.values())]
+      if (!ids.length) return batch
+      return after(tx.get(ids, ['faces_set_aside']), (rows) => {
+        let marked = new Set(
+          rows.filter((row) => row.faces_set_aside).map(({ entity }) =>
+            entity.eid
+          ),
+        )
+        for (let patch of batch) {
+          if (patch.faces_set_aside) marked.add(patch.entity.eid)
+          if (patch.faces_set_aside === null) marked.delete(patch.entity.eid)
+        }
+        return batch.filter((row) => {
+          let photo = photos.get(row.entity.eid)
+          return !photo || !marked.has(photo) || !matches.includes(row)
+        })
+      })
+    },
+  )
+}
+
 /** A face tag or group merge is an ordinary write. Keep reviewer attribution,
  * automatic-match corrections and group membership in the same transaction. */
 export let plugins = (): Plugin[] => [{
@@ -213,7 +249,7 @@ export let plugins = (): Plugin[] => [{
     precondition: hook(
       ['identified', 'face_merged'],
       (batch, tx, _error, context) => {
-        if (context?.trusted) return batch
+        if (context?.trusted) return availableMatches(tx, batch)
         let tags = batch.filter((row) => Object.hasOwn(row, 'identified'))
         let merges = batch.filter((row) => row.face_merged)
         return tags.length || merges.length

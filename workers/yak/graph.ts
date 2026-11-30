@@ -209,6 +209,7 @@ import { busyAfter, photos } from '@yaks/face/client'
 import {
   clusters,
   matches,
+  notableFinds,
   personSuggestions,
   suggestions,
 } from '@yaks/face/matches'
@@ -3195,10 +3196,20 @@ export class Store extends Durable {
         ...actor ? { $actor: actor } : {},
       }, graph)
       let index = await store.recognition?.()
+      let query = new URL(request.url).searchParams
+      let photo = query.get('photo')
+      if (photo) {
+        let finds = index
+          ? await this.#faceReads.run(
+            this.#faceIndex(graph),
+            () => notableFinds(graph, photo, index.get, store.read),
+          )
+          : []
+        return Response.json({ enabled: !!index, finds })
+      }
       if (!index) {
         return Response.json({ enabled: false, matches: [], clusters: [] })
       }
-      let query = new URL(request.url).searchParams
       let anchor = query.get('face')
       let person = query.get('person')
       if (!anchor && !person) {

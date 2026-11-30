@@ -12,6 +12,8 @@ import {
   FaceTagger,
   type FaceTaggerProps,
   type TagStore,
+  useReviewFaces,
+  useUnnamedFaces,
 } from '@yaks/ux/face-tagger'
 import { bindUploads } from '@yaks/ux/upload'
 import { uxDoc } from '@yaks/ux/vocab'
@@ -51,19 +53,11 @@ let stateId = derivedEid('page|face-import')
 let Review = (
   { front, ...opts }: FaceImportProps & { front: Client },
 ): JSX.Element => {
-  let faces = useRows(
+  let faces = useReviewFaces(
     opts.store,
     '.face .portrait !identified .limit=100',
-  ) as Face[]
-  let unnamed = useRows(opts.store, '.face_group !face_merged .limit=100')
-  let samples = unnamed.flatMap((row) => {
-    let face = (row.face_group as { sample?: string }).sample
-    return face ? [face] : []
-  })
-  let members = useRows(
-    opts.store,
-    line`.entity.eid=${samples.length ? samples : [stateId]} .face ?portrait`,
-  ) as Face[]
+  )
+  let members = useUnnamedFaces(opts.store)
   let select = (row: Face, group = false) =>
     void front.mutate([{
       entity: { eid: stateId },

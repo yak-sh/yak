@@ -26,7 +26,7 @@ export let NameProposal = (
   let [row] = useRows(
     store,
     asked +
-      ' !cancelled ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1',
+      ' !cancelled !face_name_request.photo.faces_set_aside.at ?face_name_suggestion ?completed ?failed ?content .order=-created.at .limit=1',
   )
   let candidate = row?.face_name_suggestion as {
     name: string

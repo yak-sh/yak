@@ -106,6 +106,8 @@ export let startName = async (call: Bundle, graph: Graph, access: Access) => {
   ])
   let request = row?.face_name_request as Request | undefined
   if (!request || row.cancelled || started?.session) return []
+  let [photo] = await graph.get([request.photo], ['faces_set_aside'], at.read)
+  if (photo?.faces_set_aside) return [{ entity: { eid }, cancelled: {} }]
   let faces = await named(graph, at, request)
   let clues = [
     ...await standard(graph, at, request.photo),
@@ -207,6 +209,9 @@ export let recordName = async (call: Bundle, graph: Graph) => {
     (!reply?.output && !reply?.refusal) ||
     comp(reply, 'entry')?.session != session
   ) return []
+  let requestPhoto = (row.face_name_request as Request).photo
+  let [photo] = await graph.get([requestPhoto], ['faces_set_aside'])
+  if (photo?.faces_set_aside) return [{ entity: { eid }, cancelled: {} }]
   if (reply.refusal) {
     return [{
       entity: { eid },

@@ -133,7 +133,8 @@ export let automaticPhotoRecipe = (): Bundle[] =>
     {
       name: 'automatic-match',
       title: 'Apply confident matches',
-      match: '$face .face .face_embedded !identified',
+      match:
+        '$face .face .face_embedded !identified .face.photo=$photo; $photo !faces_set_aside',
       write: [call('face_match', { face: '$face' })],
     },
   ], ['index'])
@@ -156,7 +157,9 @@ export let faceNameRecipe = (): Bundle[] => {
       entity: { eid: faceNameStep },
       doc: { title: 'Read the photo and clues' },
       step: {
-        match: '$request .face_name_request !completed !cancelled',
+        match:
+          '$request .face_name_request.photo=$photo !completed !cancelled; ' +
+          '$photo !faces_set_aside',
         write: [call('face_propose_name', { request: '$request' })],
         when: 'write',
       },
@@ -165,7 +168,9 @@ export let faceNameRecipe = (): Bundle[] => {
       entity: { eid: reply },
       doc: { title: 'Record the proposed name' },
       step: {
-        match: '$request .face_name_request !completed !cancelled; ' +
+        match:
+          '$request .face_name_request.photo=$photo !completed !cancelled; ' +
+          '$photo !faces_set_aside; ' +
           '$session .session.source=$request; ' +
           '$answer .entry.session=$session (.output|.refusal) .content',
         write: [

@@ -3,14 +3,13 @@ import store from './api/client.js'
 import {
   automaticPhotoRecipe,
   faceNameRecipe,
-  faceNameStep,
   photoGroup,
   photoTypes,
 } from '@yaks/face/recipe'
 import { Button } from '@yaks/ui/parts'
 import { kits, themes } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
-import { useRows } from '@yaks/ux'
+import { useReviewFaces, useUnnamedFaces } from '@yaks/ux/face-tagger'
 import { bindUploads } from '@yaks/ux/upload'
 import { db, person, photoUrl } from './data.js'
 import { Avatar, crop } from './face-editor.js'
@@ -74,6 +73,11 @@ const options = {
   name,
   photoUrl,
   title,
+  openPhoto: (address) => {
+    const photo = db.photos.find((row) => file(row) === address)
+    if (photo && routes) routes.open(photo.eid)
+    else photoView(address)
+  },
   clues,
   people: () => db.people,
   portrait: {
@@ -236,13 +240,11 @@ export function syncPhotoRoute(id) {
 }
 
 function Queue() {
-  const pending = useRows(store, '.face .portrait !identified .limit=100')
-  const groups = useRows(store, '.face_group.sample !face_merged .limit=100')
-  const samples = groups.map((row) => row.face_group.sample)
-  const unnamed = useRows(
+  const pending = useReviewFaces(
     store,
-    samples.length ? `.entity.eid=${samples.join(',')} .face ?portrait` : '',
+    '.face .portrait !identified .limit=100',
   )
+  const unnamed = useUnnamedFaces(store)
   const strip = (label, rows) =>
     h(
       'div',
@@ -275,13 +277,19 @@ function Queue() {
 
 const setup = async () => {
   const recipe = automaticPhotoRecipe()
-  const needed = recipe.filter((row) => row.step).map((row) => row.entity.eid)
+  const names = faceNameRecipe()
+  const needed = [...recipe, ...names].filter((row) => row.step)
+    .map((row) => row.entity.eid)
   const steps = await store.query(
-    `.entity.eid=${[...needed, faceNameStep, galleryRule].join(',')} .step`,
+    `.entity.eid=${[...needed, galleryRule].join(',')} .step`,
   )
-  const installed = new Set(steps.map((row) => row.entity.eid))
-  if (needed.some((id) => !installed.has(id))) await store.apply(recipe)
-  if (!installed.has(faceNameStep)) await store.apply(faceNameRecipe())
+  const installed = new Map(
+    steps.map((row) => [row.entity.eid, row.step.match]),
+  )
+  const changed = (row) =>
+    row.step && installed.get(row.entity.eid) !== row.step.match
+  if (recipe.some(changed)) await store.apply(recipe)
+  if (names.some(changed)) await store.apply(names)
   if (!installed.has(galleryRule)) {
     await store.apply([{
       entity: { eid: galleryRule },

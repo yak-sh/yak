@@ -54,6 +54,18 @@ test('an entity that stops matching leaves the answer', () => {
   c.close()
 })
 
+test('a watch restores a match when only its referenced entity changed', () => {
+  let c = boxClient()
+  c.mutate([dal(), { entity: { eid: 'n1' }, note: { recipe: 'r1', stars: 5 } }])
+  let notes = c.watch('.note.recipe.recipe.course=dinner')
+  assertEquals(notes.value.map(({ entity }) => entity.eid), ['n1'])
+  c.mutate([{ entity: { eid: 'r1' }, recipe: { course: 'pudding' } }])
+  assertEquals(notes.value, [])
+  c.mutate([dal()])
+  assertEquals(notes.value.map(({ entity }) => entity.eid), ['n1'])
+  c.close()
+})
+
 test('a deleted entity leaves the answer', () => {
   let c = boxClient()
   c.mutate([dal()])

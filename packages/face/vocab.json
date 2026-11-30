@@ -177,6 +177,35 @@
         }
       }
     },
+    "faces_set_aside": {
+      "$id": "urn:uuid:95f4b94e-ed27-4ab0-aec8-82f5fe9e089b",
+      "component": true,
+      "floor": "editor",
+      "type": "object",
+      "description": "The faces in this photo are set aside from review, suggestions and naming. The recognition index can still find them.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:8d612ea6-1838-4fee-8a35-090d1731c375",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "by": {
+          "$id": "urn:uuid:051106ea-8d66-47b5-9ede-6244c7d78507",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        },
+        "via": {
+          "$id": "urn:uuid:b6840f1d-6022-4a79-8462-cc666070e4cc",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        }
+      }
+    },
     "face_index_photo": {
       "$id": "urn:uuid:b07aa598-3e41-405a-8b75-612efd3ebec3",
       "tool": true,
