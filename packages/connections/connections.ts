@@ -1978,7 +1978,10 @@ export let credential = async (
 }
 
 /** Read both site sign-in fields from one version of the vaulted credential. */
-export let loginCredential = async (c: Ctx, connection: Bundle) => {
+export let loginCredential = async (
+  c: Ctx,
+  connection: Bundle,
+): Promise<{ username: string; password: string } | undefined> => {
   let i = await known(c.graph.read, integrated(connection))
   if (!i || !keyed(i) || !loginFields(fieldsOf(i))) return
   let fields = await keyFields(c, connection, fieldsOf(i))
