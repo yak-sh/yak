@@ -76,7 +76,7 @@ let keep = (env: Env, id: string, name: string, data: unknown) =>
   vaultOf(env).seal(id, { handle: id, name, value: JSON.stringify(data) })
 
 let spaceFor = async (env: Env, person: string, ref: string) =>
-  (await dirOf(env).seats(person, 'viewer')).find(({ space }) =>
+  (await dirOf(env).seats(person)).find(({ space }) =>
     !space.trashed && (space.eid == ref || space.slug == ref)
   )?.space
 
@@ -266,6 +266,18 @@ export let browserObject = (
       return result.value ?? new Response(null, { status: 404 })
     },
     revoke: browser.revoke,
+    consumeCode: (username: string, code: string) => {
+      let key = pilotId(username)
+      return vaultOf(env).lock(key, async () => {
+        let proof = await fromVault<PilotProof>(env, key)
+        if (
+          !proof || proof.until <= browserNow(env) ||
+          sha256(code) != proof.codeHash
+        ) return false
+        await vaultOf(env).erase([key])
+        return true
+      })
+    },
     forget: (revision: string) =>
       vaultOf(env).lock(
         savedId(revision),
@@ -489,6 +501,10 @@ export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
     )
   ) {
     let proof = await input(req)
+    if (proof?.op == 'remove' && browserId(proof.username)) {
+      await vaultOf(env).erase([pilotId(proof.username)])
+      return new Response(null, { status: 204 })
+    }
     if (
       !proof || !browserId(proof.username) ||
       typeof proof.passwordHash != 'string' ||
@@ -519,7 +535,7 @@ export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
 
 export let pilotDoor = (req: Request, env: Env): Promise<Response> => {
   let secret = env.SESSION_SECRET
-  if (!secret || !vaulted(env)) {
+  if (!secret || !env.MANAGED_BROWSER || !vaulted(env)) {
     return Promise.resolve(no(404, 'Pilot unavailable.'))
   }
   return browserPilot(req, pilotSite(apex(env)), {
@@ -544,6 +560,11 @@ export let pilotDoor = (req: Request, env: Env): Promise<Response> => {
         secret,
       ),
     verified: (text, hash) => sha256(text) == hash,
+    consume: (username, code) =>
+      env.MANAGED_BROWSER!.getByName(pilotId(username)).consumeCode(
+        username,
+        code,
+      ),
     now: () => browserNow(env),
   })
 }

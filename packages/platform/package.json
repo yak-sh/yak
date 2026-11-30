@@ -119,6 +119,7 @@
     "./managed-browser": "./managed-browser.ts",
     "./managed-browser-wire": "./managed-browser-wire.ts",
     "./browser-login-view": "./browser-login-view.ts",
+    "./browser-viewer": "./browser-viewer.ts",
     "./managed-browser-pilot": "./managed-browser-pilot.ts",
     "./browser-mockup": "./browser-mockup.ts",
     "./browser-wire": "./browser-wire.ts",

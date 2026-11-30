@@ -35,6 +35,7 @@ export type PilotAuth = {
   seal(stage: 'challenge' | 'account', proof: Proof): Promise<string>
   open(stage: 'challenge' | 'account', text: string): Promise<Proof | null>
   verified(text: string, digest: string): boolean
+  consume(username: string, code: string): Promise<boolean>
   now(): number
 }
 
@@ -157,8 +158,7 @@ export let browserPilot = async (
       let challenge = await check('challenge', CHALLENGE)
       let proof = challenge && await auth.find(challenge.username)
       if (
-        proof && proof.until > auth.now() &&
-        auth.verified(fields.get('code') ?? '', proof.codeHash)
+        proof && await auth.consume(proof.username, fields.get('code') ?? '')
       ) {
         let account = { username: proof.username, until: proof.until }
         return redirect(

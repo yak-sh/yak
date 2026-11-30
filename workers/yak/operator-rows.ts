@@ -17,7 +17,11 @@ import {
 } from './operator-aside.ts'
 
 export { mountTalk } from './operator-talk-browser.ts'
-export { mountConnected } from '@yaks/platform/connected-activity-browser'
+import { mountConnected as connected } from '@yaks/platform/connected-activity-browser'
+import { mountBrowserViewer } from '@yaks/platform/browser-viewer'
+
+export let mountConnected = (root: HTMLElement, person: string): () => void =>
+  connected(root, person, { viewer: mountBrowserViewer })
 export { rememberChat } from '@yaks/platform/operator-copy-browser'
 
 // Its message box (operator-box-browser.ts), whose words are drafts bound here, in

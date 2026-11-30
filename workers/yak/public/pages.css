@@ -1935,3 +1935,35 @@
     box-shadow: 0 0 0 .15rem var(--card);
   }
 }
+
+.BrowserViewer_Panel {
+  display: grid;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.BrowserViewer_Bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.BrowserViewer_Status {
+  margin: 0;
+}
+
+.BrowserViewer_Screen {
+  max-inline-size: 100%;
+  block-size: auto;
+  border-radius: 0.35rem;
+}
+
+.BrowserViewer_Screen:focus-visible {
+  outline-offset: 0.2rem;
+}
+
+.BrowserViewer_Screen[tabindex="0"] {
+  touch-action: none;
+}

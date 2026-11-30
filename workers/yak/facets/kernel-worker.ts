@@ -224,7 +224,7 @@ let hosting = async (env: Env) => (await import('../inference.ts')).hosting(env)
 export let classes: Record<string, Deferred> = {
   ManagedBrowser: entered(
     DurableObject,
-    ['start', 'act', 'fetch', 'revoke', 'forget', 'alarm'],
+    ['start', 'act', 'fetch', 'revoke', 'consumeCode', 'forget', 'alarm'],
     async (ctx, env) =>
       (await import('../managed-browser.ts')).browserObject(
         ctx,
