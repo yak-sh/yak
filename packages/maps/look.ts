@@ -128,7 +128,8 @@ export let LOOK: string = `
 
 @media (max-width: 44rem) {
   .MapExplorer_Panel {
-    inset-block-start: 4.5rem;
+    inset-block: auto 4.5rem;
+    max-height: min(60%, calc(100% - 9rem));
   }
 }
 `

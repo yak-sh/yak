@@ -1,8 +1,8 @@
 .IconButton {
   position: relative;
   justify-content: center;
-  min-height: max(2rem, var(--tap));
-  min-width: max(2rem, var(--tap));
+  min-height: max(44px, var(--tap, 0px));
+  min-width: max(44px, var(--tap, 0px));
   padding: 0;
 }
 
@@ -18,11 +18,4 @@
 .IconButton[aria-expanded='true'] {
   background: var(--soft);
   color: var(--text);
-}
-
-@media (pointer: coarse) {
-  .IconButton {
-    min-width: max(44px, var(--tap));
-    min-height: max(44px, var(--tap));
-  }
 }
