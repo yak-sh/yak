@@ -2019,7 +2019,7 @@ let chatParts = async (
     ? h(ActivityLists, { data: talked.activity, space: space.slug })
     : null
   let agents = boxed && who.person && !who.visit && !talked.helper
-    ? h(ConnectedAgents)
+    ? h(ConnectedAgents, null)
     : null
   let title = fresh ? `Message ${operator}` : talked.title || 'Not here'
   let skip: [string, string] = fresh || talked.title
