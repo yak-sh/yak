@@ -1,6 +1,8 @@
 body.Ancestry {
   --bg: var(--archive-bg, #f7f5ef);
-  --text: var(--archive-text, #243a35);
+  --text: var(--archive-ink, #243a35);
+  --heading: var(--text);
+  --surface: var(--archive-panel, #fffdf8);
   --accent: var(--archive-action, #28574b);
   --border: var(--line);
   --font: system-ui, sans-serif;

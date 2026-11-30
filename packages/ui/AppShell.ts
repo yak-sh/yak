@@ -26,7 +26,7 @@ export let description =
 export let sheet = (c: Colors): Sheet => ({
   AppShell: { col: true, grow: true },
   AppShell_Bar: { row: true, spaced: true, bg: c.surface },
-  AppShell_Label: { bold: true, fg: c.text },
+  AppShell_Label: { bold: true, fg: c.heading },
   AppShell_Body: { row: true, grow: true },
   AppShell_Main: { col: true, grow: true },
   AppShell_Canvas: { col: true, grow: true },

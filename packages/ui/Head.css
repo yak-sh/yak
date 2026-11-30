@@ -19,10 +19,12 @@
   font-size: var(--h1);
   font-weight: 600;
   line-height: 1.3;
-  color: var(--text);
+  color: var(--heading);
   overflow-wrap: anywhere;
 }
-a.Head_Title,
+a.Head_Title {
+  text-decoration: none;
+}
 .Head_Link {
   color: inherit;
   text-decoration: none;

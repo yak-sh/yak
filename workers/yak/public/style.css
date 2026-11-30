@@ -190,7 +190,7 @@
   .Said {
     padding: 0.1rem 0.4rem;
     background: var(--mine);
-    color: var(--text);
+    color: var(--heading);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }

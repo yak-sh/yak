@@ -67,7 +67,7 @@ export let description =
  * width, and so are its id, kind and facts. */
 export let sheet = (c: Colors): Sheet => ({
   Head: { gap: true },
-  Head_Title: { fg: c.text, spaced: true },
+  Head_Title: { fg: c.heading, spaced: true },
   Head_Id: { fg: c.muted, bold: false },
   Head_Kind: { fg: c.muted, bold: false },
   Head_Sub: { fg: c.muted, wrap: true },
