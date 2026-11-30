@@ -206,7 +206,12 @@ import {
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
 import { photos } from '@yaks/face/client'
-import { clusters, matches } from '@yaks/face/matches'
+import {
+  clusters,
+  matches,
+  personSuggestions,
+  suggestions,
+} from '@yaks/face/matches'
 import { FACE_MODEL } from '@yaks/face/protocol'
 import { RECOGNITION_TERMS } from '@yaks/platform/space-pages'
 import type { Access as FaceAccess } from '@yaks/face/tools'
@@ -6597,7 +6602,8 @@ export class Store extends Durable {
         }
         let query = new URL(request.url).searchParams
         let anchor = query.get('face')
-        if (!anchor) {
+        let person = query.get('person')
+        if (!anchor && !person) {
           let page = await clusters(
             graph,
             index.get,
@@ -6609,13 +6615,17 @@ export class Store extends Durable {
         let found = await this.#faceReads.run(
           this.#faceIndex(graph),
           () =>
-            matches(
-              graph,
-              anchor,
-              index.get,
-              store.read,
-              query.get('untagged') == '1',
-            ),
+            person
+              ? personSuggestions(graph, person, index.get, store.read)
+              : query.get('suggest') == '1'
+              ? suggestions(graph, anchor!, index.get, store.read)
+              : matches(
+                graph,
+                anchor!,
+                index.get,
+                store.read,
+                query.get('untagged') == '1',
+              ),
         )
         return Response.json({ enabled: true, matches: found })
       } catch (error) {

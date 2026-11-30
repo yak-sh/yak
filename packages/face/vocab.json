@@ -180,13 +180,12 @@
     "face_index_photo": {
       "$id": "urn:uuid:b07aa598-3e41-405a-8b75-612efd3ebec3",
       "tool": true,
-      "title": "Index the faces in an authorized photo",
-      "description": "Index the cropped faces in an imported photo with documented permission.",
+      "title": "Index the faces in an imported photo",
+      "description": "Index the cropped faces in an imported photo when its space enables recognition. An omitted authorization uses the space's instruction to process uploads automatically.",
       "destructive": false,
       "idempotent": true,
       "required": [
-        "photo",
-        "authorized"
+        "photo"
       ],
       "input": {
         "photo": {
@@ -389,6 +388,29 @@
           "$id": "urn:uuid:1d1171b8-c4b6-4a1c-a4c5-5d7cf7605f9e",
           "type": "string",
           "ref": "face",
+          "death": "cascade",
+          "index": true
+        }
+      }
+    },
+    "face_rejection": {
+      "$id": "urn:uuid:50e6a99c-5cce-4921-b2d3-e36245c582a5",
+      "component": true,
+      "type": "object",
+      "description": "A reviewer dismissed this suggested identification.",
+      "required": ["face", "person"],
+      "properties": {
+        "face": {
+          "$id": "urn:uuid:6f60b5c5-4752-4b7b-889c-e50f7f975622",
+          "type": "string",
+          "ref": "face",
+          "death": "cascade",
+          "index": true
+        },
+        "person": {
+          "$id": "urn:uuid:3b6f5896-729b-4ba6-9dcd-3119cde80bec",
+          "type": "string",
+          "ref": "entity",
           "death": "cascade",
           "index": true
         }

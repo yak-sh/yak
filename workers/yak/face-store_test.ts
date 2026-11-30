@@ -1,4 +1,4 @@
-import { photoGroup, photoRecipe, photoWorkflow } from '@yaks/face/recipe'
+import { automaticPhotoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { FACE_MODEL, INDEX_RECORD } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
@@ -232,7 +232,7 @@ test('recognition checks consent, uses the private index and clears it when disa
   equal(await rows.json(), [])
 })
 
-test('a folder scan writes one face row per crop and reviews unconfirmed faces', async () => {
+test('a photo upload is scanned and indexed without approval and suggestions can be dismissed', async () => {
   let paths: string[] = []
   let vec = new Float32Array(512)
   let other = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 3)
@@ -281,7 +281,7 @@ test('a folder scan writes one face row per crop and reviews unconfirmed faces',
   let store = appStore(p.env.STORE, space, app)
   let recipe = await store('/apply', {
     method: 'POST',
-    body: JSON.stringify(photoRecipe()),
+    body: JSON.stringify(automaticPhotoRecipe()),
   }, ADA_OWNS)
   equal(recipe.status, 200, await recipe.text())
   let cookie = await as(ADA)
@@ -297,7 +297,7 @@ test('a folder scan writes one face row per crop and reviews unconfirmed faces',
         path: 'album/photo.jpg',
         bytes: original.byteLength,
         mime: 'image/jpeg',
-        group: photoGroup(true),
+        group: 'album',
       },
     }]),
   }, ADA_OWNS)
@@ -348,8 +348,10 @@ test('a folder scan writes one face row per crop and reviews unconfirmed faces',
   let scanned = await ready('.photo_indexed')
   equal(scanned.entity.eid, photo)
   equal(paths, ['/scan', '/index'])
-  let [attachment] = await query('.attachment.group=' + photoGroup(true))
+  let [attachment] = await query('.attachment.group=album')
   equal(attachment.entity.eid, pending)
+  let [imported] = await query('.face_import')
+  equal(imported.face_import, {})
 
   let found = await query('.face .portrait !identified')
   equal(found.length, 2)
@@ -409,6 +411,35 @@ test('a folder scan writes one face row per crop and reviews unconfirmed faces',
   await tag('face_identify')
   equal((await ready('.face .identified')).entity.eid, face.entity.eid)
   equal((await query('.face .portrait !identified')).length, 1)
+  let otherFace = found.find((row) => row.entity.eid != face.entity.eid)!
+  let suggestions = async (q: string) => {
+    let response = await apps.fetch(
+      visit('/cookbook/api/face/matches?' + q, { headers: { cookie } }),
+      p.env,
+    )
+    equal(response.status, 200)
+    return (await response.json()).matches
+  }
+  equal(await suggestions('person=' + person), [{
+    face: otherFace.entity.eid,
+    person,
+    score: 1,
+  }])
+  equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [{
+    face: face.entity.eid,
+    person,
+    score: 1,
+  }])
+  let reject = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: mint() },
+      face_rejection: { face: otherFace.entity.eid, person },
+    }]),
+  }, ADA_OWNS)
+  equal(reject.status, 200, await reject.text())
+  equal(await suggestions('person=' + person), [])
+  equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [])
   await tag('face_unidentify')
   equal((await query('.face .portrait !identified')).length, 2)
   await tag('face_forget')

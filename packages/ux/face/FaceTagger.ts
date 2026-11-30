@@ -36,6 +36,17 @@ import {
 import { NameProposal } from './NameProposal.ts'
 
 export type { Face, TagStore } from './tags.ts'
+export {
+  confirmGroup,
+  confirmTags,
+  faces,
+  faceSuggestions,
+  fillPortrait,
+  lookup,
+  mergeGroup,
+  rejectTag,
+  removeTag,
+} from './tags.ts'
 
 export type FaceTaggerProps = {
   store: TagStore

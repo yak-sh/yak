@@ -4,7 +4,7 @@ import { pixels } from '@yaks/onnx/image'
 import { FACE_MODEL } from './protocol.ts'
 import { align } from './align.ts'
 import { type Point, portrait, type Rect } from './geometry.ts'
-import { detectGeometry } from './yunet.ts'
+import { detectGeometry, type Geometry } from './yunet.ts'
 
 export let aura: Model = {
   url: new URL('./auraface.onnx', import.meta.url).href,
@@ -27,6 +27,18 @@ let overlap = (a: Rect, b: Rect) =>
 let same = (a: Rect, b: Rect) => {
   let both = overlap(a, b)
   return both / (a.w * a.h + b.w * b.h - both)
+}
+
+let nearest = (face: Rect, candidates: Geometry[]) => {
+  let overlap = 0.35
+  let best: Geometry | undefined
+  for (let candidate of candidates) {
+    let score = same(candidate.box, face)
+    if (score < overlap) continue
+    best = candidate
+    overlap = score
+  }
+  return best
 }
 
 let pointValue = (image: Pixels, x: number, y: number, c: number) =>
@@ -64,24 +76,12 @@ export let aligned = (
 
 /** Embed the selected face. Its landmark map and aligned pixels are local
  * to this call; only the vector is returned to the caller. */
-export let represent = async (
+let embed = async (
   image: Pixels,
-  face: Rect,
+  points: Point[],
   run: Run,
-): Promise<Float32Array | null> => {
-  let r = portrait(face, image)
-  let crop = window(image, r)
-  let target = {
-    x: (face.x * image.w - r.x) / r.w,
-    y: (face.y * image.h - r.y) / r.h,
-    w: face.w * image.w / r.w,
-    h: face.h * image.h / r.h,
-  }
-  let detections = await detectGeometry(crop, run)
-  let chosen = detections.map((d) => ({ ...d, overlap: same(d.box, target) }))
-    .sort((a, b) => b.overlap - a.overlap)[0]
-  if (!chosen || chosen.overlap < 0.35) return null
-  let data = aligned(crop, chosen.landmarks)
+): Promise<Float32Array> => {
+  let data = aligned(image, points)
   let out = await run(aura, {
     data: { type: 'float32', dims: [1, 3, 112, 112], data },
   })
@@ -94,6 +94,32 @@ export let represent = async (
   }
   return vector
 }
+
+/** Retry with the original scan's framing if the tighter crop loses a face. */
+export let representations = (image: Pixels, run: Run) => {
+  let geometry: Promise<Geometry[]> | undefined
+  return async (face: Rect): Promise<Float32Array | null> => {
+    let r = portrait(face, image)
+    let crop = window(image, r)
+    let target = {
+      x: (face.x * image.w - r.x) / r.w,
+      y: (face.y * image.h - r.y) / r.h,
+      w: face.w * image.w / r.w,
+      h: face.h * image.h / r.h,
+    }
+    let chosen = nearest(target, await detectGeometry(crop, run))
+    if (chosen) return await embed(crop, chosen.landmarks, run)
+    let original = nearest(
+      face,
+      await (geometry ??= detectGeometry(image, run)),
+    )
+    return original ? await embed(image, original.landmarks, run) : null
+  }
+}
+
+/** Embed a face using landmarks kept inside the inference service. */
+export let represent = (image: Pixels, face: Rect, run: Run) =>
+  representations(image, run)(face)
 
 export class InvalidAlignment extends Error {}
 

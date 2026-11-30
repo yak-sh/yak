@@ -636,6 +636,7 @@ let COVERS: Record<string, string[]> = {
     'photo_indexed',
     'face_group',
     'face_merged',
+    'face_rejection',
     'face_name_request',
     'face_name_suggestion',
   ],

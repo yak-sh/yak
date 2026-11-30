@@ -10,7 +10,7 @@ import {
   PHOTO_LIMIT,
 } from './protocol.ts'
 import { detect } from './yunet.ts'
-import { InvalidAlignment, recognizer, represent } from './auraface.ts'
+import { InvalidAlignment, recognizer, representations } from './auraface.ts'
 
 let binary = (bytes: Uint8Array) =>
   new Response(
@@ -102,8 +102,9 @@ export let service =
           throw new InvalidImage('Invalid face list')
         }
         let answer = new Uint8Array(boxes.length * INDEX_RECORD)
+        let represent = representations(image, run)
         for (let [i, box] of boxes.map(bounds).entries()) {
-          let vector = await represent(image, box, run)
+          let vector = await represent(box)
           if (!vector) continue
           let offset = i * INDEX_RECORD
           answer[offset] = 1

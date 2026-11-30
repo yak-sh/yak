@@ -72,25 +72,27 @@ view closes.
 
 Detection and portrait crops are available in every space. Recognition is off
 until a space owner enables it in Settings and accepts the terms shown there.
-Before asking for recognition, obtain and document the required permissions for
-the faces in the folder. The space setting is the owner's acknowledgement. Each
-import still needs authorization for the photos it contains.
+Before processing photos for recognition, obtain and document any required
+notices, permissions and releases.
 [Terms of service](https://yaks.app/terms#face-recognition)
 
-Pass `authorized: true` to `bindFaceImport` only after the app's user explicitly
-authorizes recognition for the selected folder. Import with the default options
-for detection and portraits alone. Uploads keep their authorization mode when
-they resume. The workflow computes suggested people from confirmed tags whenever
-someone opens review. Confirmations and removals are recorded as the person who
-performed them.
+An app whose owner directs it to match every uploaded photo can install
+`automaticPhotoRecipe()` from `@yaks/face/recipe`. It scans supported image
+uploads and indexes them while face recognition is enabled in their space. For a
+folder-by-folder workflow, `bindFaceImport` takes `authorized: true` after the
+app's user authorizes recognition for the selected folder. Uploads resume in the
+mode they started in.
+
+Review suggestions use confirmed tags as matching examples. Confirmations and
+removals are recorded as the person who performed them. A
+`face_rejection{face, person}` dismisses a suggestion on the photo and person.
 
 ## Workflow and app data
 
-The importer installs `photoRecipe()` from `@yaks/face/recipe`. Each imported
-photo's `face_import{authorized}` starts a case. The case calls
-`face_scan_photo` once to find and crop faces and, when authorized,
-`face_index_photo` once to index them. The review queue reads faces with a
-portrait that still need a confirmed person.
+Both recipes use `face_import{authorized}` to start a case for an uploaded
+photo. `face_scan_photo` finds and crops faces. `face_index_photo` indexes the
+detected faces for matching. The review queue reads faces with a portrait that
+still need a confirmed person.
 
 `face{photo, box, score}` points at the original blob. The face's
 `portrait{artifact, batch, offset, bytes}` gives the crop's address and where

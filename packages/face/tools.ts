@@ -196,14 +196,20 @@ let indexPhoto = async (call: Bundle, graph: Graph, access: Access) => {
     at.read,
   )
   if (
-    authorized !== true ||
-    (row?.face_import as Comp | undefined)?.authorized !== true
+    authorized !== undefined && (
+      authorized !== true ||
+      (row?.face_import as Comp | undefined)?.authorized !== true
+    )
   ) {
     throw new CallError('consent', 'Confirm permission to recognize this photo')
+  }
+  if (!row?.face_import) {
+    throw new CallError('photo', 'Queue this photo for face import first')
   }
   if (row?.photo_indexed) return []
   let index = await at.recognition?.()
   if (!index) {
+    if (authorized === undefined) return []
     throw new CallError('disabled', 'Face recognition is off for this space')
   }
   let faces = await graph.read(

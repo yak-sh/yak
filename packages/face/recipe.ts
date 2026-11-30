@@ -1,5 +1,6 @@
 import { link } from '@yaks/edge'
 import { type Bundle, derivedEid, identityEid } from '@yaks/graph'
+import { line } from '@yaks/query'
 
 /** The photo import workflow's identity within an app store. */
 export let photoWorkflow: string = derivedEid('workflow|photo-import')
@@ -10,6 +11,17 @@ let call = (name: string, args: Record<string, unknown>): Bundle => ({
 })
 
 let photo = '$photo .blob .face_import'
+
+export let photoTypes: string[] = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/tiff',
+  'image/avif',
+  'image/heic',
+  'image/heif',
+]
 
 type Stage = {
   name: string
@@ -43,16 +55,17 @@ let intake = (name: string, title: string, authorized: boolean): Stage => ({
   write: [importPhoto('$photo', authorized)],
 })
 
+let scan: Stage = {
+  name: 'scan',
+  title: 'Find faces and crop portraits',
+  match: photo + ' !photo_scanned',
+  write: [call('face_scan_photo', { photo: '$photo' })],
+}
+
 let stages: Stage[] = [
   intake('uploads', 'Queue photo uploads', false),
   intake('opted', 'Queue authorized photo uploads', true),
-  {
-    name: 'scan',
-    title: 'Find faces and crop portraits',
-    match: photo + ' !photo_scanned',
-    write: [call('face_scan_photo', { photo: '$photo' })],
-    after: ['uploads', 'opted'],
-  },
+  { ...scan, after: ['uploads', 'opted'] },
   {
     name: 'index',
     title: 'Index faces with permission',
@@ -69,13 +82,11 @@ export let photoScanStep: string = stepId('scan')
 
 /** A workflow shared by an app's uploaded photos. Each photo gets a case.
  * Scanning and optional indexing each record one call per photo. */
-export let photoRecipe = (replace = false): Bundle[] => [
-  ...replace
-    ? ['detect', 'crop', 'embed', 'review', 'confirm'].map((name) => ({
-      entity: { eid: stepId(name) },
-      $delete: true,
-    }))
-    : [],
+let recipe = (stages: Stage[], retired: string[] = []): Bundle[] => [
+  ...retired.map((name) => ({
+    entity: { eid: stepId(name) },
+    $delete: true,
+  })),
   {
     entity: { eid: photoWorkflow },
     workflow: {},
@@ -94,6 +105,32 @@ export let photoRecipe = (replace = false): Bundle[] => [
     ]
   }),
 ]
+
+export let photoRecipe = (replace = false): Bundle[] =>
+  recipe(
+    stages,
+    replace ? ['detect', 'crop', 'embed', 'review', 'confirm'] : [],
+  )
+
+/** An app's upload workflow when the space owner directs automatic matching. */
+export let automaticPhotoRecipe = (): Bundle[] =>
+  recipe([
+    {
+      name: 'images',
+      title: 'Queue uploaded photos',
+      match: '$photo .blob !face_import; $upload .attachment.blob=$photo ' +
+        line`.attachment.mime=${photoTypes}`,
+      write: [importPhoto('$photo')],
+    },
+    { ...scan, after: ['images'] },
+    {
+      name: 'automatic-index',
+      title: 'Match faces when recognition is enabled',
+      match: photo + ' .photo_scanned !photo_indexed',
+      write: [call('face_index_photo', { photo: '$photo' })],
+      after: ['scan'],
+    },
+  ], ['index'])
 
 let namingWorkflow = derivedEid('workflow|face-names')
 

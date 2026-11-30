@@ -51,10 +51,24 @@ export let lookup = async (
   face: string,
   untagged: boolean,
   signal?: AbortSignal,
+): Promise<Match[]> =>
+  await faceMatches(url, { face, ...untagged ? { untagged: '1' } : {} }, signal)
+
+/** Read review suggestions for a face or for a person's confirmed examples. */
+export let faceSuggestions = async (
+  url: URL,
+  target: { face: string } | { person: string },
+  signal?: AbortSignal,
+): Promise<Match[]> =>
+  await faceMatches(url, { ...target, suggest: '1' }, signal)
+
+let faceMatches = async (
+  url: URL,
+  params: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<Match[]> => {
   let at = new URL('face/matches', url)
-  at.searchParams.set('face', face)
-  if (untagged) at.searchParams.set('untagged', '1')
+  at.search = new URLSearchParams(params).toString()
   let response = await fetch(at, { signal })
   if (!response.ok) throw new Error('Face suggestions could not be loaded')
   return (await response.json()).matches ?? []
@@ -110,6 +124,16 @@ export let confirmTags = async (
   tags: Tag[],
 ): Promise<void> => {
   if (tags.length) await calls(store, 'face_identify', tags)
+}
+
+/** Dismiss one suggestion wherever the app presents it. */
+export let rejectTag = async (store: TagStore, tag: Tag): Promise<void> => {
+  await store.apply([{
+    entity: {
+      eid: derivedEid('face-rejection|' + tag.face + '|' + tag.person),
+    },
+    face_rejection: { ...tag },
+  }])
 }
 
 /** Remove the identified person from a face. */

@@ -30,6 +30,58 @@ export let matches = async (
   })
 }
 
+// A review suggestion leaves the decision to the editor. On the archive's
+// labeled pairs, correct neighbors at 0.46 and 0.52 were hidden by the old 0.55 cutoff.
+let SUGGEST = 0.4
+
+export let suggestions = async (
+  graph: Graph,
+  face: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+): Promise<Match[]> => {
+  let [found, rejected] = await Promise.all([
+    matches(graph, face, vectorOf, read, false),
+    graph.read(line`.face_rejection.face=${face}`, read),
+  ])
+  let seen = new Set(
+    rejected.map((row) => (row.face_rejection as { person: string }).person),
+  )
+  return found.filter(({ person, score }) => {
+    if (!person || score < SUGGEST || seen.has(person)) return false
+    seen.add(person)
+    return true
+  })
+}
+
+/** Review candidates for a person, based on their confirmed face examples. */
+export let personSuggestions = async (
+  graph: Graph,
+  person: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+): Promise<Match[]> => {
+  let [references, rejected] = await Promise.all([
+    graph.read(
+      line`.identified.person=${person} .face .face_embedded .order=-face.score .limit=8`,
+      read,
+    ),
+    graph.read(line`.face_rejection.person=${person}`, read),
+  ])
+  let seen = new Set(
+    rejected.map((row) => (row.face_rejection as { face: string }).face),
+  )
+  let found: Match[] = []
+  for (let { entity: { eid } } of references) {
+    found.push(...await matches(graph, eid, vectorOf, read, true))
+  }
+  return found.sort((a, b) => b.score - a.score).filter(({ face, score }) => {
+    if (score < SUGGEST || seen.has(face)) return false
+    seen.add(face)
+    return true
+  }).slice(0, 24).map((match) => ({ ...match, person }))
+}
+
 let GROUP = 0.55
 
 /** Group connected untagged faces inside a bounded page. Groups and scores
