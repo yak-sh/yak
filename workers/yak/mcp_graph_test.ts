@@ -185,6 +185,7 @@ test('a tool that names one app reads the directory once', async () => {
     let made = await connector(k, cookie).tool('app_new', {
       slug: 'once',
       title: 'Once',
+      starter: false,
     })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
     let hops = async (name: string, args: Record<string, unknown>) => {
