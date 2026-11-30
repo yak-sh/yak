@@ -2,6 +2,8 @@
 import { map, parse, tokens } from '@yaks/query/core'
 import { appList, PLATFORM_STORE } from './names.ts'
 
+export let QUERY_GUIDE = '/docs/querying'
+
 type Advice = { message: string; code?: string }
 let advise = (message: string): Advice => ({ message })
 
@@ -42,6 +44,18 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (word == 'select') {
+    return explain(
+      'Use .fields=component.property to select returned fields, or ' +
+        '?component to include a whole component without filtering on it.',
+    )
+  }
+  if (word == 'results' && message.includes('closest declared: .result')) {
+    return explain(
+      'Use .result to match tool results and .fields=result to return their properties. ' +
+        'To read a specific call’s result, use .result.call=<call eid>.',
+    )
+  }
   if (word == 'in' && !page) {
     return advise(
       '.in= chooses which app to query. Include a filter for its rows, ' +

@@ -4,6 +4,7 @@ import { answers, asked, ShowMissing } from '@yaks/graph/tools'
 import { conjoin, whole } from '@yaks/query/core'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
+import { queryGuided } from '@yaks/mcp/tools'
 import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
@@ -214,12 +215,12 @@ let spaceSchema = (
  * keeps beside the call rather than bundles it would write to the apps. */
 export let attachmentCore = (
   ctx: Ctx,
-  opts: CoreOpts,
+  { queryGuide, ...opts }: CoreOpts,
   spaceAt: SpaceAt,
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
 ): Tool[] =>
-  core(opts).map((tool) => {
+  core(opts).map((tool): Tool => {
     let name = tool.name ?? ''
     if (name == 'graph_schema') return spaceSchema(ctx, tool, vocabIn, vocabAt)
     if (!scoped(name)) return tool
@@ -268,4 +269,8 @@ export let attachmentCore = (
         ) as Bundle[]
       },
     }
-  })
+  }).map((tool) =>
+    tool.name == 'graph_query' && queryGuide
+      ? { ...tool, run: queryGuided(tool.run, queryGuide) }
+      : tool
+  )

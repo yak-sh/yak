@@ -196,6 +196,7 @@ export type Options = {
   /** how a read is narrowed to one part of this deployment's graph, appended
    * to `graph_query`'s description — see {@link CoreOpts.narrow} */
   narrow?: CoreOpts['narrow']
+  queryGuide?: CoreOpts['queryGuide']
   /** what every tool this server lists declares about signing in
    * ({@link Security}), declared per tool because that is where a client reads
    * it — a tool carrying `securitySchemes` in its own `meta` keeps that
@@ -474,6 +475,7 @@ export let listing = (opts: Options): Tool[] =>
       scopeRequired: opts.scopeRequired,
       undo: opts.undo,
       narrow: opts.narrow,
+      queryGuide: opts.queryGuide,
     })),
     ...toolsOf(opts.graph.plugins),
     ...(opts.tools ?? []),

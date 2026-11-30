@@ -318,7 +318,7 @@ let ownStore = (space: Space) =>
  * only to a member: the caller's seat is admitted first. `apps` is the
  * space's apps where the caller read them already. */
 export let noApp = async (
-  ctx: Pick<Ctx, 'dir'>,
+  ctx: Pick<Ctx, 'dir' | 'person'>,
   space: Space,
   slug: unknown,
   apps?: App[],
@@ -335,13 +335,29 @@ export let noApp = async (
     })
     if (recover.length) return refuse('conflict', recover.join('\n'))
   }
-  let held = here.filter((a) => !a.trashed).map((a) => a.slug)
+  let active = here.filter((a) => !a.trashed)
+  let held = active.map((a) => a.slug)
+  let renamed = active.find((app) => app.slugs.includes(String(slug)))
+  let home = slug == 'site' && active.find((app) => app.home)
+  let local = renamed
+    ? ` The app now uses ${space.slug}/${renamed.slug}.`
+    : home
+    ? ` The app at this space’s root URL is ${space.slug}/${home.slug}.`
+    : closestApps(String(slug), held) ||
+      (held.length ? ` Active apps here: ${listed(held.slice(0, 5))}.` : '')
+  let elsewhere = retained || renamed || home ? '' : closestApps(
+    String(slug),
+    (await ctx.dir.reachable(ctx.person))
+      .filter((candidate) => candidate.space.eid != space.eid)
+      .map(({ space, app }) => `${space.slug}/${app.slug}`),
+  )
   return new CallError(
     'missing',
     'App not found in the selected space. Call app_list with that space to find its active app slugs.',
     `no app ${slug} in ${space.slug}. ` +
       `${appList(space.slug)} lists active app slugs and trash eids.` +
-      closestApps(String(slug), held) +
+      local +
+      (elsewhere ? ` In your other spaces:${elsewhere}` : '') +
       (held.length
         ? ''
         : ' This space has no active apps. app_new makes one.') +

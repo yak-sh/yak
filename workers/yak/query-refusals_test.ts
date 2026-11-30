@@ -34,7 +34,17 @@ test('graph_query refusals in a checks app speak its words', async () => {
       '.note',
       '.note is a property, not a component — try `.check.note`',
     )
-    await refused('.check{note', '.check{note is written .check.note')
+    for (
+      let [q, hint] of [
+        ['.check{note', '.check{note is written .check.note'],
+        ['.check&.select=check.note', '.fields=component.property'],
+        ['.check&.resulte', 'closest declared: .result'],
+        ['.check.nte', 'closest declared: check.note'],
+      ]
+    ) {
+      let error = await refused(q, hint)
+      assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
+    }
     assertEquals(
       JSON.parse(
         await agent.tool('graph_query', {

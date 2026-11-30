@@ -334,3 +334,31 @@ test('app tools share short ids for live and trashed apps', async () => {
   let restored = await owner.tool('app_restore', { app: bare })
   ok(restored.includes(`${other}/shelf is back`), restored)
 })
+
+test('app_files supplies a qualified name when the app is in another space', async () => {
+  let { message } = await throws(
+    () => owner.tool('app_files', { space, app: 'shelf', op: 'list' }),
+    `no app shelf in ${space}`,
+  ) as Error
+  ok(message.includes(`${other}/shelf`), message)
+  await owner.tool('app_files', { app: `${other}/shelf`, op: 'list' })
+})
+
+test('app_files gives the current address for a renamed app', async () => {
+  await owner.tool('app_set', { space: other, app: 'shell', slug: 'cabinet' })
+  let { message } = await throws(
+    () => owner.tool('app_files', { space: other, app: 'shell', op: 'list' }),
+    `no app shell in ${other}`,
+  ) as Error
+  ok(message.includes(`The app now uses ${other}/cabinet.`), message)
+})
+
+test('app_files names the home app when a caller guesses site from its root URL', async () => {
+  await owner.tool('app_set', { space: other, app: 'recipes', home: true })
+  let { message } = await throws(
+    () => owner.tool('app_files', { app: `${other}/site`, op: 'list' }),
+    `no app site in ${other}`,
+  ) as Error
+  ok(message.includes(`root URL is ${other}/recipes.`), message)
+  await owner.tool('app_files', { app: `${other}/recipes`, op: 'list' })
+})

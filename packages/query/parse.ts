@@ -519,6 +519,17 @@ export let parseDot = (
   }
   let o = rest.match(OPS)
   if (!o) {
+    if (bracket == null && rest == '{}') throw spelled(token, `.${pathStr}`)
+    if (head == '.limit' && /^\(\d+\)$/.test(rest)) {
+      throw spelled(token, `.limit=${rest.slice(1, -1)}`)
+    }
+    if (dotted && rest == ';') {
+      throw new SyntaxError(
+        'A semicolon separates entity patterns in a rule or builder match. ' +
+          'Read one pattern per query, and follow references as .component.ref.target.property. ' +
+          'For separate reads, reuse the first query’s eids in the second.',
+      )
+    }
     // `doc.title~copy` is a clause short of its `~=`, not a word: searched,
     // it matched the words doc, title and copy, and nothing it meant.
     if (!dotted && bracket == null && !rest.startsWith('~')) return null

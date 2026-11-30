@@ -254,6 +254,11 @@ refused([
   ['.eid!=', 'needs an entity id, for example .entity.eid!=#3b5bc70420'],
   ['.doc.title=', 'is written !doc.title'],
   ['.app{name:', 'a property is queried as .app.<prop>=<value>'],
+  ['house_file{} .limit(500)', 'Try q: ".house_file .limit=500"'],
+  [
+    '$photo .wedding_photo; $face .face.photo=$photo.wedding_photo.blob .limit=2',
+    'Read one pattern per query',
+  ],
   ['.a=1|', 'empty alternative'],
   ['(.a=1', 'unclosed group'],
   // a directive's property path takes no stray dot, and says what it takes

@@ -23,6 +23,8 @@
 import type { Schema, Tool } from '@yaks/graph'
 import type { Guide } from '@yaks/graph'
 import { type Search, tier } from '@yaks/graph/tools'
+import { refusalOf } from '@yaks/tools'
+import { CallError } from '@yaks/tools/errors'
 import type { Vocab } from '@yaks/vocab'
 
 export type { Search }
@@ -61,6 +63,8 @@ export type CoreOpts = {
    * clause a query grammar does not have is said by the server that answers
    * it, where an agent reads it at the moment it writes the query. */
   narrow?: string
+  /** The reference page linked from query syntax and vocabulary refusals. */
+  queryGuide?: string
   /** extra arguments every read here takes, as the JSON Schema of each,
    * merged into each read tool's input, for a server whose reads are scoped by
    * something of its own — yaks.app's signed-out endpoint names which app to
@@ -73,6 +77,33 @@ export type CoreOpts = {
   /** Required scope arguments. Defaults to all declared scope arguments. */
   scopeRequired?: string[]
 }
+
+/** Attach the query guide while keeping private details out of reports. */
+export let queryGuided =
+  (run: Tool['run'], guide: string): Tool['run'] => async (call, graph) => {
+    try {
+      return await run(call, graph)
+    } catch (error) {
+      let refusal = refusalOf(error)
+      if (refusal && ['SyntaxError', 'Unknown'].includes(refusal.code)) {
+        let summary = refusal.summary ??
+          (refusal.code == 'SyntaxError'
+            ? 'Invalid query syntax.'
+            : refusal.said)
+        let detail = error instanceof CallError
+          ? error.detail
+          : summary != refusal.said
+          ? refusal.said
+          : undefined
+        throw new CallError(
+          refusal.code,
+          summary,
+          [detail, `Query guide: ${guide}`].filter(Boolean).join('\n'),
+        )
+      }
+      throw error
+    }
+  }
 
 /**
  * The pointer a refusal naming a component or property this graph does not
@@ -184,6 +215,9 @@ export let core = (opts: CoreOpts): Tool[] =>
         : undefined
       return {
         ...t,
+        ...(t.name == 'graph_query' && opts.queryGuide
+          ? { run: queryGuided(t.run, opts.queryGuide) }
+          : {}),
         ...(added ? { description: `${t.description} ${added}` } : {}),
         // A server with a way back makes a delete one it can take back.
         ...(t.name == 'graph_apply' && opts.undo ? { destructive: false } : {}),

@@ -83,8 +83,8 @@ import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
 import { pageAdvice, scope, unasked } from './query-line.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
-import { queryRefusal } from '@yaks/platform/query-refusal'
-import { apex, type Host, hosted } from '@yaks/platform/host'
+import { QUERY_GUIDE, queryRefusal } from '@yaks/platform/query-refusal'
+import { apex, type Host, hosted, url as hostUrl } from '@yaks/platform/host'
 import {
   defaultSpace,
   inAppRows,
@@ -762,6 +762,7 @@ export let connected = (ctx: Ctx, reach: Reach[], graph: Graph) => ({
       aim: AIM,
       undo: UNDO,
       narrow: NARROW,
+      queryGuide: hostUrl(ctx.env, QUERY_GUIDE),
     },
     async (slug) =>
       reach.find((r) =>

@@ -130,6 +130,7 @@ import { isTestAddress } from '@yaks/platform/bots'
 import { refuse } from './tool.ts'
 import { inApp } from './attachment-core.ts'
 import { url as hostUrl } from '@yaks/platform/host'
+import { QUERY_GUIDE } from '@yaks/platform/query-refusal'
 import { source, within } from '@yaks/workerd/rate'
 import * as appAddress from './app-address.ts'
 import { opened as unseal, seal } from './lib/token.ts'
@@ -832,6 +833,7 @@ let stranger = async (
     security: asked,
     scope: scope(env),
     scopeRequired: ['app'],
+    queryGuide: hostUrl(env, QUERY_GUIDE),
     report: reporter(ctx, clientOf(req.headers.get('mcp-session-id') ?? '')),
     refused: hearing(env),
     ...connector(env),

@@ -424,12 +424,14 @@ export let push = (
  * release went live while it wrote its files. */
 let RACES = 3
 
-// Older Workers give the same missing-app sentence without refusal metadata.
+// The connector may put a report summary before the missing-app detail.
+// Older Workers give just the detail and may omit refusal metadata.
 let missingApp = (error: unknown, app: string) =>
   error instanceof CallError &&
   (error.code == 'missing' || error.code == 'mcp_tool') &&
-  (error.message.startsWith(`no app ${app} in `) ||
-    error.message == `no app ${app}`)
+  error.message.split('\n').some((line) =>
+    line.startsWith(`no app ${app} in `) || line == `no app ${app}`
+  )
 
 let pushing = async (
   ask: Ask,

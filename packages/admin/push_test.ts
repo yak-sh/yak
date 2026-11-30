@@ -647,7 +647,19 @@ test('malformed list data is a defect immediately', async () => {
 
 test('a push to an app that does not exist creates it first', async () => {
   let p = platform()
-  await push(p.ask, [file('index.html')], { app: 'mail' })
+  let ask: Ask = (method, params) => {
+    let { name } = params as { name: string }
+    if (name != 'app_files' || p.made.length) return p.ask(method, params)
+    return Promise.resolve({
+      isError: true,
+      _meta: { [REFUSAL_CODE]: 'missing' },
+      content: [{
+        type: 'text',
+        text: 'App not found in the selected space.\nno app mail in checks.',
+      }],
+    })
+  }
+  await push(ask, [file('index.html')], { app: 'mail' })
   assertEquals(p.held('mail'), ['index.html'])
   assertEquals(p.deployed, ['mail'])
 })
