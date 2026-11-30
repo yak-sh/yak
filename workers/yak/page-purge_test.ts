@@ -5,10 +5,12 @@
 // purged again until it lands (pages-effects.ts), and what Site kept stands
 // no longer than its short lifetime meanwhile (@yaks/platform/kept `SHORT`).
 import { system } from '@yaks/fp'
-import { equal, test } from '@yaks/testing'
-import { type Bundle, type Graph, graph } from '@yaks/graph'
+import { equal, test, throws } from '@yaks/testing'
+import { type Bundle, type Graph, graph, type Plugin } from '@yaks/graph'
 import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
+import { storage as durableStorage } from '@yaks/durable-object/store'
+import { durable } from '../../packages/durable-object/testing.ts'
 import { Unpurged } from '@yaks/workerd/purge'
 import { keep, kept } from '@yaks/platform/kept'
 import { platformVocab } from './vocab.ts'
@@ -18,9 +20,13 @@ import type { Stored } from './graph.ts'
 
 // One directory's rows across incarnations, each with a fresh effect pool,
 // over a Purger that can refuse, and a clock nobody waits on.
-let fixture = () => {
+let fixture = (db?: ReturnType<typeof durable>) => {
   let vocab = platformVocab()
-  let storage = ram(vocab)
+  let faults: string[] = []
+  let storage = db
+    ? durableStorage(db, vocab, { report: (e) => void faults.push(e.name) })
+    : ram(vocab)
+  if (db && 'install' in storage) storage.install()
   let now = Date.parse('2026-11-30T12:00:00Z')
   let refusing = false
   let purged: string[] = []
@@ -38,7 +44,7 @@ let fixture = () => {
   }
   // An incarnation of the directory; a `crashed` one dies between each
   // write's commit and its purge.
-  let boot = (crashed = false) => {
+  let boot = (crashed = false, last?: Plugin) => {
     let store = {
       meta: true,
       env: { PURGER },
@@ -52,7 +58,11 @@ let fixture = () => {
     let mine = pages({}, { store }).map((p) =>
       crashed ? { ...p, hooks: { ...p.hooks, effect: undefined } } : p
     )
-    let g: Graph = graph({ vocab, storage, plugins: [fx, ...mine] })
+    let g: Graph = graph({
+      vocab,
+      storage,
+      plugins: [fx, ...mine, ...last ? [last] : []],
+    })
     store.graph = g
     fx.handle(pagesEffects({}, { store }))
     return {
@@ -71,6 +81,7 @@ let fixture = () => {
   }
   return {
     boot,
+    faults,
     purged,
     refuse: (v: boolean) => refusing = v,
     advance: (ms: number) => now += ms,
@@ -97,6 +108,48 @@ let changes: [string, Bundle][] = [
   ['unpublished', { entity: { eid: 'a' }, published: null }],
   ['trashed', { entity: { eid: 'a' }, trashed: {} }],
 ]
+
+test('a directory access change and its queued purge share the Durable Object transaction', async () => {
+  using db = durable()
+  let p = fixture(db)
+  let one = p.boot()
+  await one.write(space)
+  await one.write(app)
+  p.advance(PURGING + 1)
+  await one.drain()
+  await one.stop()
+
+  let refusing = true
+  let beforeCommit: Plugin = {
+    name: 'test rollback',
+    hooks: {
+      commit: (rows) => {
+        if (refusing) throw new Error('rolled back')
+        return rows
+      },
+    },
+  }
+  let next = p.boot(true, beforeCommit)
+  let change = changes[0][1]
+  let access = async () =>
+    ((await next.g.read('.app') as Bundle[])[0].app as typeof app.app).access
+  let pending = () => next.g.read('.effect.handler=purge_pages&?effect.target')
+  try {
+    await throws(() => next.write(change), 'rolled back')
+    equal(await access(), 'public')
+    equal(await next.owed(), [])
+    equal(await pending(), [])
+
+    refusing = false
+    await next.write(change)
+    equal(await access(), 'private')
+    equal((await next.owed()).map((row) => row.tags), ['site,space:s'])
+    equal((await pending()).length, 1)
+    equal(p.faults, [])
+  } finally {
+    await next.stop()
+  }
+})
 
 // What each change purges where nothing fails.
 let owes = async (change: Bundle) => {

@@ -253,68 +253,68 @@ let shows = (b: Bundle) =>
  * assertEquals(await owed([buried], rows, new Set(['c'])), [])
  * ```
  */
-export let owed = async (
+export let owed = (
   applied: Bundle[],
-  rows: (eids: string[]) => Promise<Bundle[]>,
+  rows: (eids: string[]) => Bundle[] | Promise<Bundle[]>,
   quiet: ReadonlySet<string> = new Set(),
-): Promise<string[]> => {
-  let tags = new Set<string>()
+): string[] | Promise<string[]> => {
   let transfers = applied.filter((b) =>
     b.app_transfer_answer && (b.app_transfer_answer as { slugs?: string }).slugs
   )
-  for (
-    let row of transfers.length
-      ? await rows(transfers.map((b) => b.entity.eid))
-      : []
-  ) {
-    let transfer = row.app_transfer as { from: string; app: string } | undefined
-    if (!transfer) continue
-    tags.add(spaceTag(idOf(transfer.from)))
-    tags.add(appTag(idOf(transfer.app)))
-  }
-  let gone = applied.filter((b) => b.tombstone && !quiet.has(b.entity.eid))
-  if (gone.length || applied.some((b) => has(b, LISTED))) tags.add(SITE_TAG)
-  for (let b of gone) {
-    tags.add(appTag(b.entity.eid))
-    tags.add(spaceTag(b.entity.eid))
-    tags.add(hostTag(b.entity.eid))
-  }
   let touched = applied.filter((b) =>
     !b.tombstone &&
     (shows(b) || has(b, ['gallery', 'member', 'public_file', ...DOMAIN]))
   )
-  let now = new Map(
-    (touched.length ? await rows(touched.map((b) => b.entity.eid)) : [])
-      .map((row) => [row.entity.eid, row]),
-  )
-  for (let b of touched) {
-    let row = now.get(b.entity.eid)
-    let seat = row?.member as { space: string | { eid: string } } | undefined
-    let file = row?.public_file as { app: string | { eid: string } } | undefined
-    if (file && 'public_file' in b) tags.add(appTag(idOf(file.app)))
-    if (seat && 'member' in b) tags.add(spaceTag(idOf(seat.space)))
-    if (row?.hostname && has(b, DOMAIN)) tags.add(hostTag(b.entity.eid))
-    if (row?.app) {
-      if ((row.published || 'published' in b) && lists(b)) tags.add(SITE_TAG)
-      // A card with no screenshot points where its files say (gallery.ts
-      // `CARD`), so a release of a published app moves it.
-      if (row.published && sets(b.app, ['source']) && !shot(row)) {
-        tags.add(cardTag(b.entity.eid))
-      }
-      if (unshown(b, row)) continue
-      let app = row.app as { space: string | { eid: string } }
-      if (
-        has(b, ROUTING) || sets(b.app, ['slug', 'space']) || indexed(b) ||
-        'publishing' in b && !released(row)
-      ) {
-        tags.add(spaceTag(idOf(app.space)))
-      } else if (shows(b) && !lowers(b)) tags.add(appTag(b.entity.eid))
-    } else if (row?.space) {
-      if (sets(b.space, ['slug']) || has(b, ROUTING)) tags.add(SITE_TAG)
-      if (shows(b)) tags.add(spaceTag(b.entity.eid))
+  let eids = [...new Set([...transfers, ...touched].map((b) => b.entity.eid))]
+  return after(eids.length ? rows(eids) : [], (found) => {
+    let now = new Map(found.map((row) => [row.entity.eid, row]))
+    let tags = new Set<string>()
+    for (let b of transfers) {
+      let transfer = now.get(b.entity.eid)?.app_transfer as
+        | { from: string; app: string }
+        | undefined
+      if (!transfer) continue
+      tags.add(spaceTag(idOf(transfer.from)))
+      tags.add(appTag(idOf(transfer.app)))
     }
-  }
-  return [...tags]
+    let gone = applied.filter((b) => b.tombstone && !quiet.has(b.entity.eid))
+    if (gone.length || applied.some((b) => has(b, LISTED))) tags.add(SITE_TAG)
+    for (let b of gone) {
+      tags.add(appTag(b.entity.eid))
+      tags.add(spaceTag(b.entity.eid))
+      tags.add(hostTag(b.entity.eid))
+    }
+    for (let b of touched) {
+      let row = now.get(b.entity.eid)
+      let seat = row?.member as { space: string | { eid: string } } | undefined
+      let file = row?.public_file as
+        | { app: string | { eid: string } }
+        | undefined
+      if (file && 'public_file' in b) tags.add(appTag(idOf(file.app)))
+      if (seat && 'member' in b) tags.add(spaceTag(idOf(seat.space)))
+      if (row?.hostname && has(b, DOMAIN)) tags.add(hostTag(b.entity.eid))
+      if (row?.app) {
+        if ((row.published || 'published' in b) && lists(b)) tags.add(SITE_TAG)
+        // A card with no screenshot points where its files say (gallery.ts
+        // `CARD`), so a release of a published app moves it.
+        if (row.published && sets(b.app, ['source']) && !shot(row)) {
+          tags.add(cardTag(b.entity.eid))
+        }
+        if (unshown(b, row)) continue
+        let app = row.app as { space: string | { eid: string } }
+        if (
+          has(b, ROUTING) || sets(b.app, ['slug', 'space']) || indexed(b) ||
+          'publishing' in b && !released(row)
+        ) {
+          tags.add(spaceTag(idOf(app.space)))
+        } else if (shows(b) && !lowers(b)) tags.add(appTag(b.entity.eid))
+      } else if (row?.space) {
+        if (sets(b.space, ['slug']) || has(b, ROUTING)) tags.add(SITE_TAG)
+        if (shows(b)) tags.add(spaceTag(b.entity.eid))
+      }
+    }
+    return [...tags]
+  })
 }
 
 // The entities a batch deletes by name.
@@ -362,7 +362,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       let at = context?.transaction
       if (!at || !meta || !env.PURGER) return applied
       return after(
-        owed(applied, async (eids) => await tx.get(eids), quiet.get(at)),
+        owed(applied, (eids) => tx.get(eids), quiet.get(at)),
         (tags) => {
           if (!tags.length) return applied
           let cards = tags.filter((tag) => tag.startsWith('card:'))
