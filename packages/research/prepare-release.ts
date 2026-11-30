@@ -66,40 +66,50 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
   ])
 }
 
-let lookupNotes = `### Research by source
+let lookupNotes = `### Collaborative research
 
-Choose a source in Research → Work queue, or choose Needs a person. An open
-task's work_lookup{source, query} points to the next repository and names the
-record to find. Its research_lookup{person, parish, years, volume} adds search
-details. Read the task's attempts before searching. Check the linked
-work_source{url, agents} and work only where agents is true and the requested
-record is accessible through a permitted route. For ArkivDigital, signed-in
-FamilySearch, and other sources that require a person, leave the task
-available on that source's worklist. Update the lookup and release any claim
-you hold if the next step needs a person. If a public search is blocked, log
-the attempt and plan the next lookup through an accessible source.
+Research → Work queue lists open work by source. A task's work_lookup{source,
+query} points to work_source{url, agents}. Its research_lookup{person, parish,
+years, volume} narrows the search. Read the existing task and its attempts
+before searching. Agents work through permitted routes with agents=true.
+For ArkivDigital and other sources requiring a person, set the next lookup
+and release your claim so it is available in Needs a person or that source's
+list. Log a blocked or unsuccessful search with its exact scope and query.
 
-Record the scope and result on the worklist. A found record also keeps the
-transcription, page or image, and any direct record link. Record another
-lookup on the same lead when more work is needed. Otherwise saving closes
-the task. Add a source or choose an existing one when planning new work.`
+Use the native claim lease and token with $was. Use work_attempt for every
+meaningful search, work_evidence for findings, and work_question/work_handoff
+comments for questions or handoffs. Record result saves the search, and
+for a find, its transcription, page or image, and direct link when available.
+Set another lookup to keep the lead open. Otherwise saving closes the task.
+Shared task marks own status. Keep genealogy_lead and research_log history
+and person links. General journal entries can stand alone. See
+https://yaks.app/docs/store.md#shared-work-queues.
+
+Keep distinct candidate identities and relationships. Use relationship_case
+with one kinship per option and work with kinship_evidence and the original
+citation. Resolve exclusive cases with compare-and-set on choice and status
+while adjusting alternatives together. The tree shows accepted and, when
+enabled, unique provisional links. Save originals lawfully, with provenance.
+Use stable aliases for imports.`
 
 /** Extend the current Ancestry release's research files. */
 export let researchFiles = async (shell: string): Promise<File[]> => {
   let read = fromRelease(shell)
   return await Promise.all([
-    read('NOTES.md').then((notes) => ({
-      path: 'NOTES.md',
-      content: (notes.includes(lookupNotes)
-        ? notes.trimEnd()
-        : notes.trimEnd() + '\n\n' + lookupNotes) + '\n',
-    })),
+    patchFile(read, 'NOTES.md', (notes) => {
+      if (notes.includes(lookupNotes)) return notes
+      let protocol = /^Collaborative research protocol: .+$/m
+      if (!protocol.test(notes)) {
+        throw Error('Ancestry’s research notes changed.')
+      }
+      return notes.replace(protocol, () => lookupNotes)
+    }),
     patchFile(read, 'vocab.json', (vocab) => {
       let live = JSON.parse(vocab)
       live.$defs.research_lookup = manifest().$defs!.research_lookup
       return JSON.stringify(live, null, 2) + '\n'
     }),
-    Deno.readTextFile(new URL('ancestry/research-queue.js', here)).then(
+    Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(
       (content) => ({ path: 'research-queue.js', content }),
     ),
   ])
