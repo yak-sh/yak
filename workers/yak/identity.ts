@@ -393,6 +393,9 @@ let grants = (env: Env, dir = dirOf(env)) => {
   }
 }
 
+export let oauthGrants = (env: Env, person: string, dir?: Directory) =>
+  grants(env, dir).listUserGrants(person)
+
 /** The agents a person has connected (connected.ts), read through `dir`
  * when a page holds one, so they come in its trip. */
 export let agents = (env: Env, person: string, dir?: Directory) =>

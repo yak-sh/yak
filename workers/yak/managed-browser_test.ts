@@ -8,9 +8,11 @@ import {
 } from '@yaks/platform/managed-browser-wire'
 import { directoryOf, stamp } from './directory.ts'
 import { managedDoor, viewerRef } from './managed-browser.ts'
-import { platform, signedInAs } from './testing.ts'
+import { kv, platform, signedInAs } from './testing.ts'
 
+let oauth = kv()
 let { env } = platform('managed browser probe', {
+  OAUTH_KV: oauth,
   VAULT: d1() as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
   MANAGED_BROWSER: {
@@ -64,6 +66,29 @@ test('browser connection controls open for the enabled spaces', async () => {
     equal(await reply.json(), { agents: [] })
   }
   equal((await controls('elsewhere')).status, 404)
+})
+
+test('a pre-directory OAuth grant can be selected for a browser connection', async () => {
+  let id = 'legacy-oauth-grant'
+  await oauth.put(
+    `grant:${member}:${id}`,
+    JSON.stringify({
+      id,
+      clientId: 'legacy-connector',
+      createdAt: Math.floor(Date.now() / 1000),
+    }),
+  )
+  let reply = await managedDoor(
+    new Request(
+      'https://yaks.app' + MANAGED_BROWSER + '?space=checks',
+      { headers: { cookie: memberCookie } },
+    ),
+    env,
+  )
+  equal(reply.status, 200)
+  equal(await reply.json(), {
+    agents: [{ id: 'oauth:' + id, label: 'Connected agent' }],
+  })
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {

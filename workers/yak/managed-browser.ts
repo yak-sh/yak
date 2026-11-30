@@ -407,16 +407,23 @@ let ownLogin = async (req: Request, env: Env, space: Space, person: string) => {
     let dir = dirOf(env)
     let book = ledger(env.OAUTH_KV, dir)
     let [grants, listed] = await Promise.all([
-      dir.grants(person),
+      env.OAUTH_KV
+        ? import('./identity.ts').then(({ oauthGrants }) =>
+          oauthGrants(env, person, dir)
+        )
+        : { items: [] },
       book?.ids(person),
     ])
     let cli = await Promise.all(
       (listed ?? []).map((id) => book!.held(person, id)),
     )
     let agents = [
-      ...grants.rows.map((g) => ({
+      ...grants.items.map((g) => ({
         id: 'oauth:' + g.id,
-        label: agentCalled(g.redirect, g.name).name ?? 'Connected agent',
+        label: agentCalled(
+          g.redirectUri,
+          typeof g.metadata?.client == 'string' ? g.metadata.client : undefined,
+        ).name ?? 'Connected agent',
       })),
       ...cli.flatMap((g) =>
         g && g.exp * 1000 > browserNow(env)
