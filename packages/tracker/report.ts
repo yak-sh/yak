@@ -12,7 +12,10 @@ let PAGE_REQUEST = new RegExp(`^${PAGE_ID}$`)
 let PAGE_RETRY = new RegExp(`^${PAGE_ID}:[1-9]\\d{0,2}:\\d{1,5}$`)
 
 /** Browser request correlation, with only the shapes the page emits. */
-export let pageAttempt = (id?: string | null, retry?: string | null) =>
+export let pageAttempt = (
+  id?: string | null,
+  retry?: string | null,
+): { page_request: string; page_retry?: string } | undefined =>
   id && PAGE_REQUEST.test(id)
     ? {
       page_request: id,
