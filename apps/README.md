@@ -9,7 +9,7 @@ from main when their source changes. To push a working directory manually, use
 the same connector tools:
 
 ```sh
-yak admin push apps/<name> --as admin
+yak admin push apps/<name> --as admin --message "<what changed and why>"
 ```
 
 It creates the app when it does not exist yet (`app_new`), writes every file

@@ -374,7 +374,7 @@ let boot = async (
     return {
       ...door,
       owner: await signIn({ ...door, deliveries }, `owner@${apex()}`),
-      dir: directoryOf(p.env.STORE),
+      dir: directoryOf(p.env.STORE, p.env),
       mailDomains: domains,
       views,
       reported,
@@ -647,6 +647,9 @@ export let connector = (
   // and the value they answered (@yaks/tools `valueIn`). The words carry more
   // than the answer, and a long text only by a tag beside it.
   let answer = async (name: string, args: unknown = {}) => {
+    if (name == 'app_deploy' && args && typeof args == 'object') {
+      args = { message: 'Release the fixture changes for this check', ...args }
+    }
     let out = await call('tools/call', { name, arguments: args })
     let text = String(out.content[0].text)
     if (out.isError) throw new Error(text)

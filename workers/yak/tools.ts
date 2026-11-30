@@ -387,6 +387,7 @@ import {
   latest,
   overtaken,
   record,
+  releaseMessage,
   releaseOf,
   TURN,
   unfenced,
@@ -396,7 +397,7 @@ import {
 import {
   addressed,
   backTo,
-  changeNote,
+  BUILT,
   crossed,
   deployedOver,
   type Files,
@@ -412,6 +413,7 @@ import {
   type Version,
   whatChanged,
 } from '@yaks/platform/versions'
+import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
 import { digest } from '@yaks/graph/sha256'
 import {
   crossedPaths,
@@ -434,6 +436,7 @@ import {
   goingBack,
   guessed,
   history,
+  keptFile,
   modifying,
   NEW,
   openDraft,
@@ -1666,7 +1669,7 @@ let releaseRefusal = async (
 ): Promise<string> => {
   let blobs = r2RawObjects(ctx.env.BLOBS)
   let [live, drafts] = await Promise.all([
-    served(blobs, app),
+    served(blobs, app, ctx.env),
     draftsOf(ctx.dir, app),
   ])
   let other = await Promise.all(
@@ -1714,15 +1717,16 @@ let published = async (
   // manifest the store refuses fails the release: the words and the tables
   // must agree, and a half-planted vocabulary is what `unknown component` is
   // made of.
-  let kept = !recompile && target?.source && target.script ? target : undefined
+  let kept = !recompile && target?.source && target.script
+    ? {
+      ...target,
+      files: await versionFiles(ctx, target),
+    }
+    : undefined
   let held = pins(r2Objects(ctx.env.BLOBS))
-  let note = message?.trim() || undefined
   let early = Promise.all([
     ctx.dir.deployHead(standing),
     declaring(blobs, space, app),
-    !target && !note && standing.version
-      ? served(r2RawObjects(ctx.env.BLOBS), standing)
-      : null,
     ...Object.values(kept?.files ?? {}).map(async (sha) => {
       if (!await held.has(sha)) throw refuse('missing', `no blob for ${sha}`)
     }),
@@ -1821,7 +1825,7 @@ let published = async (
   )
   snapshot.catch(() => {})
   let [
-    [head, { file: vocabFile, source, pkg }, priorFiles],
+    [head, { file: vocabFile, source, pkg }],
     [stored, serving],
   ] = await Promise.all([early, readServing()])
   let version = target?.version ?? head.newest + 1
@@ -2210,7 +2214,8 @@ let published = async (
             dirPart.storeName(space, app),
             appDoc(source ?? {}, vocabFile),
           ),
-          message: target ? note : note ?? changeNote(priorFiles, pinned),
+          message,
+          git: ctx.env,
           head,
           view,
         },
@@ -2501,6 +2506,7 @@ export let released = async (
 ): Promise<
   { version: number; said: string; serves?: string; review?: DeployReview }
 > => {
+  if (!target) message = releaseMessage(message)
   let c = ctx.clock ?? clock()
   if (ctx.reopen) {
     let current = await reacquire(ctx, space, app, true, !!who.administrative)
@@ -2622,9 +2628,9 @@ export let released = async (
       : staged(
         blobs,
         target
-          ? target.files
+          ? await versionFiles(ctx, target)
           : over
-          ? await over(await served(blobs, standing))
+          ? await over(await served(blobs, standing, ctx.env))
           : (await c.time(
             'staged',
             () => drafting(blobs, ctx.dir, standing, taken),
@@ -2635,7 +2641,7 @@ export let released = async (
     // Inspect losses before compiling, planting a schema or deploying a worker.
     if (reviewing && base != null) {
       // What serves, as app_files compares a draft with it.
-      let live = await served(blobs, standing)
+      let live = await served(blobs, standing, ctx.env)
       let candidate = files.manifest()
       if (!candidate) {
         throw new Error('release has a file without a pinned sha')
@@ -2689,7 +2695,7 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!integerIn(base, SAFE_POSITIVE)) {
     throw refuse('arguments', 'base is the live version to repair')
   }
-  let message = args.message == null ? undefined : text(args.message, 'message')
+  let message = releaseMessage(args.message)
   let source = repairManifest(text(args.repair_vocab, 'repair_vocab'))
   let { space, app, who, store } = await inApp(ctx, args, true, true)
   let raw = r2RawObjects(ctx.env.BLOBS)
@@ -2822,10 +2828,43 @@ let releaseAt = <V extends Version>(theirs: V[], number: number) => {
   return version
 }
 
+let versionFiles = (ctx: Ctx, version: Version) =>
+  version.tree ? atTree(ctx.env, version.tree) : Promise.resolve(version.files)
+
+let copyMessage = async (
+  ctx: Ctx,
+  app: App,
+  all: Version[],
+  was: number,
+  to: number,
+  message: unknown,
+) => {
+  if (message != null) return releaseMessage(message)
+  let releases = all.filter((v) => v.version > was && v.version <= to)
+  if (releases.some((v) => !v.message?.trim())) {
+    await importReleases(ctx.env, gitDirectory(meta(ctx.env)), app.eid)
+    ctx.dir.reread()
+    releases = await ctx.dir.deploys(app, to)
+  }
+  return releaseMessage(crossed(releases, was, to))
+}
+
 // The files a copy of a release takes.
 let offered = async (ctx: Ctx, version: Version) =>
   taken(
-    version.source
+    version.tree
+      ? {
+        ...version.source
+          ? Object.fromEntries(
+            Object.entries(
+              await filesAt(r2RawObjects(ctx.env.BLOBS), version.source),
+            )
+              .filter(([path]) => path.startsWith(BUILT)),
+          )
+          : {},
+        ...await versionFiles(ctx, version),
+      }
+      : version.source
       ? await filesAt(r2RawObjects(ctx.env.BLOBS), version.source)
       : version.files,
   )
@@ -3462,7 +3501,7 @@ export let drafted = async (
   let keep = replace ? new Set(changes.map((c) => c.path)) : null
   let { already, draft, drafts, value: gone } = await modifying(
     raw,
-    directory(bound(env.DIRECTORY, dirPart.fetch, env)),
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: env }),
     space,
     app,
     who,
@@ -5185,6 +5224,11 @@ let OURS: Row[] = [
               'it keeps still stands',
           )
         }
+        for (let change of back.changes) {
+          if (change.sha) {
+            change.sha = await keptFile(ctx.env, rows, change.path, change.sha)
+          }
+        }
         let gone = (await Promise.all(
           back.changes.map(async (c) =>
             c.sha && !await blobs.has(addressed(c.sha)) ? [c.path] : []
@@ -5255,6 +5299,7 @@ let OURS: Row[] = [
                 `${app.slug}, so what is there is what there has been`,
           )
         }
+        want = await keptFile(ctx.env, all, path, want)
         if (!await blobs.has(addressed(want))) {
           throw refuse(
             'missing',
@@ -5764,9 +5809,6 @@ let OURS: Row[] = [
       if (args.confirm != null && typeof args.confirm != 'boolean') {
         throw refuse('invalid', 'confirm must be a boolean')
       }
-      if (args.message != null && typeof args.message != 'string') {
-        throw refuse('invalid', 'message must be text')
-      }
       let rows = (args.rows ?? 'none') as Rows
       if (rows != 'none' && rows != 'all') {
         throw refuse('invalid', 'rows must be none or all')
@@ -5803,6 +5845,7 @@ let OURS: Row[] = [
           },
         }
       }
+      let message = releaseMessage(args.message)
       paused(ctx, space)
       let drafts = await draftsOf(ctx.dir, app)
       if (
@@ -5839,7 +5882,7 @@ let OURS: Row[] = [
           reload,
           base: base as number | undefined,
           confirm: args.confirm as boolean | undefined,
-          message: (args.message as string | undefined)?.trim() || undefined,
+          message,
           draft,
           rows,
           // It outlasts its caller (outlast.ts), so it can wait its turn.
@@ -6011,6 +6054,21 @@ let OURS: Row[] = [
         }
       }
       let moves = await ctx.dir.switches(app)
+      let page = all.slice(0, KEEP)
+      let files = new Map(
+        await Promise.all(
+          [
+            ...new Set(
+              page.flatMap((
+                v,
+                i,
+              ) => [v, deployedOver(all, moves, v) ?? all[i + 1]]),
+            ),
+          ]
+            .filter((v): v is typeof all[number] => !!v)
+            .map(async (v) => [v.eid, await versionFiles(ctx, v)] as const),
+        ),
+      )
       let numbers = new Map(all.map((v) => [v.eid, v.version]))
       // Who moved it, as the person reads it: "you", or the name they go by
       // here, or an agent's for its person (stamps.ts `writers`). An eid is
@@ -6031,15 +6089,17 @@ let OURS: Row[] = [
           }${all.length > KEEP ? `, newest ${KEEP}` : ''}`,
           // Each says what it changed over the version it went out over,
           // which a deploy after a rollback makes older than the number below.
-          ...all.slice(0, KEEP).map((v, i) => {
+          ...page.map((v, i) => {
             let over = deployedOver(all, moves, v)
             let base = over ?? all[i + 1]
             return `- v${v.version}${
               v.version == app.version ? ' (live)' : ''
             }${v.version == app.published?.version ? ' (offered)' : ''}${
               v.at ? ` ${v.at}` : ''
-            } — ${whatChanged(base?.files ?? null, v.files)}${
-              over && over != all[i + 1] ? ` (over v${over.version})` : ''
+            } — ${
+              whatChanged(base ? files.get(base.eid)! : null, files.get(v.eid)!)
+            }${over && over != all[i + 1] ? ` (over v${over.version})` : ''}${
+              v.commit ? ` [${v.commit}]` : ''
             }${v.message ? `\n${indented(v.message)}` : ''}`
           }),
           ...moves.sort((a, b) =>
@@ -6109,7 +6169,9 @@ let OURS: Row[] = [
       }
       // What serves now is the live version's manifest, already in hand; only
       // an app whose live version is not on record reads its release's index.
-      let now = live?.files ?? await served(r2RawObjects(ctx.env.BLOBS), app)
+      let now = live
+        ? await versionFiles(ctx, live)
+        : await served(r2RawObjects(ctx.env.BLOBS), app, ctx.env)
       let { version, said } = await released(
         ctx,
         space,
@@ -6127,7 +6189,9 @@ let OURS: Row[] = [
         : ''
       return {
         text: `put ${space.slug}/${app.slug} back to v${version}, live ` +
-          `now: ${url(space, app, ctx.env)} — ${whatChanged(now, want.files)}` +
+          `now: ${url(space, app, ctx.env)} — ${
+            whatChanged(now, await versionFiles(ctx, want))
+          }` +
           left + said,
         space,
       }
@@ -8009,6 +8073,9 @@ let OURS: Row[] = [
       properties: {
         space: SPACE,
         name: str('the published name, from app_published'),
+        message: str(
+          'the release message for this copy. Defaults to the publisher’s commit message',
+        ),
         as: str(
           "the new app slug; defaults to the source app's slug if free, " +
             'otherwise its published name, adding -2, -3, etc. if taken. ' +
@@ -8119,6 +8186,14 @@ let OURS: Row[] = [
       let version = installing(offer, args.version)
       let theirs = await ctx.dir.deploys(offer.app)
       let release = releaseAt(theirs, version)
+      let message = await copyMessage(
+        ctx,
+        offer.app,
+        theirs,
+        version - 1,
+        version,
+        args.message,
+      )
       // A copy of a release the space has no reason to trust is born in the
       // sandbox (T-1857), borrowing nothing, until its owner lets it out.
       let [source, ok] = await Promise.all([
@@ -8246,7 +8321,7 @@ let OURS: Row[] = [
         {
           preserve: true,
           accepted,
-          message: crossed(theirs, version - 1, version) || undefined,
+          message,
           draft,
         },
       )
@@ -8290,7 +8365,14 @@ let OURS: Row[] = [
     idempotent: true,
     input: {
       type: 'object',
-      properties: { space: SPACE, app: APP, skill: shared.SKILL_ARG },
+      properties: {
+        space: SPACE,
+        app: APP,
+        skill: shared.SKILL_ARG,
+        message: str(
+          'the release message for this update. Defaults to the publisher’s commit messages',
+        ),
+      },
     },
     run: async (ctx, args) => {
       if (args.skill != null) return await shared.updated(ctx, args)
@@ -8349,6 +8431,14 @@ let OURS: Row[] = [
         return { text: `${waits}; it stays at v${was}`, space }
       }
       to = take
+      let message = await copyMessage(
+        ctx,
+        from.app,
+        theirs,
+        was,
+        to,
+        args.message,
+      )
       let source = await offered(ctx, releaseAt(theirs, to))
       let said = await offeredWords(r2RawObjects(ctx.env.BLOBS), source)
       let accepted = Object.keys(
@@ -8383,7 +8473,7 @@ let OURS: Row[] = [
           reload,
           preserve: true,
           accepted,
-          message: crossed(theirs, was, to) || undefined,
+          message,
           draft,
         },
       )

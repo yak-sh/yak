@@ -2849,6 +2849,7 @@ export class Store extends Durable {
     let ns = this.#bind.STORE
     if (!ns) throw new Refused('directory unavailable')
     return directory({ fetch: (req) => directoryFetch(req, { STORE: ns }) }, {
+      git: this.#bind,
       copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
       time: clockOf(this.#time),
     })

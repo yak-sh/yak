@@ -1015,6 +1015,7 @@ export let cornerAt = async (
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -1654,6 +1655,7 @@ export let named = (
   }
   return titling(
     directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: env,
       copy: copyOf(env),
       time: env.CLOCK,
     }),
@@ -2059,6 +2061,7 @@ let appDoor = async (
     try {
       let sent = await req.json().catch(() => ({})) as {
         copy?: unknown
+        message?: unknown
         version?: unknown
       }
       let { saved, snippets, undone } = await import('./save.ts')
@@ -2066,7 +2069,15 @@ let appDoor = async (
       let store = appStore(env.STORE, space, app, env)
       return Response.json(
         path == '/save'
-          ? await saved(ctx, space, app, who, store, snippets(sent?.copy))
+          ? await saved(
+            ctx,
+            space,
+            app,
+            who,
+            store,
+            snippets(sent?.copy),
+            sent?.message,
+          )
           : await undone(ctx, space, app, who, store, sent?.version),
       )
     } catch (e) {
@@ -2946,6 +2957,7 @@ let routeApp = (
     ? regionalOf(env.SERVING_COPY, region)
     : undefined
   let dir = view ?? directory(direct, {
+    git: env,
     copy: serving,
     time: env.CLOCK,
     memory: env.STORE,
@@ -3003,6 +3015,7 @@ let routeApp = (
       let route = reading &&
           (upload || !person && !edge)
         ? directory(direct, {
+          git: env,
           copy: serving,
           time: env.CLOCK,
           copyFirst: true,
@@ -3620,7 +3633,7 @@ let served = async (
         {
           req,
           env,
-          dir: directory(direct),
+          dir: directory(direct, { git: env }),
           space: space!,
           app: app!,
           at: bare,

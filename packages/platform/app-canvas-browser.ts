@@ -163,8 +163,16 @@ let draftActions = (
       '[data-draft-act]',
     )
     if (!button || pending) return
-    let draft = button.closest<HTMLElement>('[data-key]')!.dataset.key!
+    let row = button.closest<HTMLElement>('[data-key]')!
+    let draft = row.dataset.key!
     let act = button.dataset.draftAct as DraftAction['act']
+    let field = row.querySelector<HTMLTextAreaElement>('[data-release-message]')
+    let message = act == 'release' ? field?.value : undefined
+    if (act == 'release' && !message?.trim()) {
+      say('Write what changed and why for the next agent.')
+      field?.focus()
+      return
+    }
     if (
       act == 'discard' &&
       !root.ownerDocument.defaultView?.confirm('Discard this draft?')
@@ -175,7 +183,7 @@ let draftActions = (
     try {
       let [answer] = await graph.mutate([{
         entity: { eid: mint() },
-        appDraftAct: { app, draft, act },
+        appDraftAct: { app, draft, act, ...message ? { message } : {} },
       }], { optimistic: false })
       let said = answer?.appDraftActed as { said: string } | undefined
       say(said?.said ?? '')

@@ -31,13 +31,15 @@
 // ./refs.ts, and the row joining a commit to whatever it was built from is the
 // application's own, written there alongside the moved ref.
 
-import type { Blobs } from '@yaks/blob'
+import { type Blobs, hasher } from '@yaks/blob'
 import { link } from '@yaks/edge'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { keyed, valueOf } from '@yaks/key'
 import { line } from '@yaks/query'
-import { type Commit, commitBody } from './commit.ts'
+import { lanes } from '@yaks/fp'
+import { type Commit, commitBody, treeOf } from './commit.ts'
+import { sha1 } from './sha1.ts'
 import { BLOB, COMPAT, GITOBJ, PARENT, TREE_ENTRY } from './comp.ts'
 import {
   framed,
@@ -85,6 +87,8 @@ export type Index = {
   blob: (sha: string) => Promise<Oids>
   /** a tree over children already written */
   tree: (children: Child[]) => Promise<Oids>
+  /** The entries of an existing tree, with both object IDs. */
+  children: (tree: Oids) => Promise<Child[]>
   /** a commit over a tree and parents already written */
   commit: (mint: Mint) => Promise<Oids>
   /** a whole deploy manifest, bottom up: every blob, every directory, and the
@@ -96,6 +100,65 @@ export type Index = {
 /** The commit a manifest follows: its tree, and the manifest that tree was
  * made from. */
 export type Base = { tree: Oids; files: Files }
+
+/** Resolve a Git commit to its root tree. */
+export let commitTree = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  commit: string,
+): Promise<string> => {
+  let [row] = await g.read(
+    line`.gitobj.type=commit&.${BLOB}&.entity.eid=${commit}`,
+  )
+  let sha = (row?.[BLOB] as Comp | undefined)?.sha
+  let body = typeof sha == 'string' ? await bytes.get(sha) : undefined
+  let tree = body && treeOf(body)
+  if (!tree) throw new Error(`git: missing commit tree ${commit}`)
+  return tree
+}
+
+/** List the files below a tree, without reading any file bodies. */
+export let listFiles = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  tree: string,
+): Promise<Files> => {
+  type At = { path: string; oid: string; tree: boolean }
+  let next: At[] = [{ path: '', oid: tree, tree: true }]
+  let files: [string, string][] = []
+  while (next.length) {
+    let walk = next
+    next = []
+    let ids = [...new Set(walk.map((at) => at.oid))]
+    let shas = new Map<string, string>()
+    for (let i = 0; i < ids.length; i += 100) {
+      let rows = await g.read(
+        line`.${GITOBJ}&.${BLOB}&.entity.eid=${ids.slice(i, i + 100)}`,
+      )
+      for (let row of rows) {
+        shas.set(row.entity.eid, String((row[BLOB] as Comp).sha))
+      }
+    }
+    await lanes(6)(walk, async (at) => {
+      let sha = shas.get(at.oid)
+      if (!sha) throw new Error(`git: missing object ${at.oid}`)
+      if (!at.tree) {
+        files.push([at.path, sha])
+        return
+      }
+      let body = await bytes.get(sha)
+      if (!body) throw new Error(`git: missing tree body ${at.oid}`)
+      for (let child of treeEntries(body)) {
+        next.push({
+          path: at.path + child.name + (child.mode == DIR ? '/' : ''),
+          oid: child.oid,
+          tree: child.mode == DIR,
+        })
+      }
+    })
+  }
+  return Object.fromEntries(files)
+}
 
 /**
  * Each object's SHA-256 id by its SHA-1 id, for those of `oids` the graph
@@ -169,7 +232,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   // ever called for trees and commits.
   let put = async (body: Uint8Array<ArrayBuffer>): Promise<string> => {
     let sha = await sha256(body)
-    if (!await store.has(sha)) await store.put(sha, body)
+    await store.put(sha, body)
     return sha
   }
 
@@ -225,20 +288,21 @@ export let index = (g: Writes, store: Blobs): Index => {
         let oid256 = byId.get(b.entity.eid)
         if (oid256) out.set(sha, { oid: b.entity.eid, oid256 })
       }
-      let fresh = await Promise.all(
-        part.filter((sha) => !out.has(sha))
-          .map(async (sha) => {
-            let bytes = await store.get(sha)
-            if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
-            let oids = await ids('blob', bytes)
-            return { sha, bytes, oids }
-          }),
-      )
+      let fresh = []
+      let unseen = part.filter((sha) => !out.has(sha))
+      for (let i = 0; i < unseen.length; i += 6) {
+        fresh.push(
+          ...await Promise.all(
+            unseen.slice(i, i + 6).map(async (sha) => ({
+              sha,
+              ...await nameBlob(store, sha),
+            })),
+          ),
+        )
+      }
       if (fresh.length) {
         await g.apply(
-          fresh.flatMap(({ sha, bytes, oids }) =>
-            rows(oids, 'blob', bytes.length, sha)
-          ),
+          fresh.flatMap(({ sha, size, oids }) => rows(oids, 'blob', size, sha)),
         )
         for (let { sha, oids } of fresh) out.set(sha, oids)
       }
@@ -282,7 +346,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   // Both native Git tree bodies carry the same names in the same order, with
   // child ids in their own format. Read one object row, then bytes, regardless
   // of how many unchanged entries the directory contains.
-  let entries = async (tree: Oids): Promise<Map<string, Oids>> => {
+  let readChildren = async (tree: Oids): Promise<Child[]> => {
     let [row] = await g.read(line`.${GITOBJ}&?${BLOB}&.entity.eid=${tree.oid}`)
     let sha = String((row?.[BLOB] as Comp)?.sha ?? '')
     let body = sha && await store.get(sha)
@@ -310,10 +374,11 @@ export let index = (g: Writes, store: Blobs): Index => {
       // the other ids; the objects themselves are never rewritten.
       known = await names(g, one.map((e) => e.oid))
     }
-    return new Map(one.flatMap((e) => {
+    return one.map((e) => {
       let oid256 = known.get(e.oid)
-      return oid256 ? [[e.name, { oid: e.oid, oid256 }]] : []
-    }))
+      if (!oid256) throw new Error(`git: missing compatibility ID for ${e.oid}`)
+      return { ...e, oid256 }
+    })
   }
 
   // Bottom up: a directory has no id until every child under it has one.
@@ -326,7 +391,9 @@ export let index = (g: Writes, store: Blobs): Index => {
     was?: { dir: Dir; oids: Oids },
   ): Promise<Oids> => {
     if (was && same(at, was.dir)) return was.oids
-    let held = was ? await entries(was.oids) : new Map<string, Oids>()
+    let held = new Map(
+      was ? (await readChildren(was.oids)).map((e) => [e.name, e]) : [],
+    )
     let stood = (name: string, sha?: string) =>
       held.has(name) &&
       (sha == null ? was?.dir.dirs.has(name) : was?.dir.files.get(name) == sha)
@@ -347,6 +414,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   return {
     blob,
     tree,
+    children: readChildren,
     commit,
     files: async (m, base) =>
       fold(
@@ -358,4 +426,31 @@ export let index = (g: Writes, store: Blobs): Index => {
         base && { dir: nest(base.files), oids: base.tree },
       ),
   }
+}
+
+let nameBlob = async (store: Blobs, sha: string) => {
+  if (store.open) {
+    let opened = await store.open(sha)
+    if (!opened) throw new Error(`git: no bytes stored under ${sha}`)
+    let { size } = opened
+    let one = sha1()
+    let two = hasher()
+    let prefix = header('blob', size)
+    one.update(prefix)
+    two.add(prefix)
+    let measured = 0
+    for await (let part of await opened.read()) {
+      measured += part.byteLength
+      one.update(part)
+      two.add(part)
+    }
+    if (measured != size) throw new Error(`git: truncated blob ${sha}`)
+    return {
+      size,
+      oids: { oid: hex(one.digest()), oid256: two.end(prefix.length + size) },
+    }
+  }
+  let bytes = await store.get(sha)
+  if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
+  return { size: bytes.length, oids: await ids('blob', bytes) }
 }

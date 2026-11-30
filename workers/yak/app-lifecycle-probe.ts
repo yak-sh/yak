@@ -35,7 +35,7 @@ import { storageDoor } from './page-storage.ts'
 import { appDoc, appVocab, grew } from './vocab.ts'
 import { sqliteApp } from './sqlite-app-probe.ts'
 import { ramApp } from './ram-app-probe.ts'
-import { PLATFORM_OBJECT } from './door.ts'
+import { GIT_STORE, PLATFORM_OBJECT } from './door.ts'
 import type { Env } from './env.ts'
 import { mode } from '@yaks/member'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
@@ -536,7 +536,9 @@ export let lifecycleStores = (
   env.STORE = {
     idFromName: (name) => name,
     get: (name, options) => {
-      if (String(name) == PLATFORM_OBJECT) return namespace.get(name, options)
+      if ([PLATFORM_OBJECT, GIT_STORE].includes(String(name))) {
+        return namespace.get(name, options)
+      }
       return branched(String(name))
     },
   }

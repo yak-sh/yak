@@ -82,7 +82,12 @@ test('the app lists every open draft and its actions name only that draft', asyn
       headers: { cookie: as, 'content-type': 'application/json' },
       body: JSON.stringify([{
         entity: { eid: crypto.randomUUID() },
-        appDraftAct: { app, draft, act },
+        appDraftAct: {
+          app,
+          draft,
+          act,
+          message: 'Release the chosen garden changes.',
+        },
       }]),
     })
 

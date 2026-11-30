@@ -150,14 +150,18 @@ let drawn = await after(
     files: [file('index.html', '<h1>Recipes</h1>')],
   }),
 )
-let live = await after(call('app_deploy', { app: 'recipes' }))
+let live = await after(
+  call('app_deploy', { app: 'recipes', message: 'Release the recipes page.' }),
+)
 let changing = await after(
   call('app_files', {
     app: 'recipes',
     files: [file('index.html', '<h1>Every recipe</h1>')],
   }),
 )
-let again = await after(call('app_deploy', { app: 'recipes' }))
+let again = await after(
+  call('app_deploy', { app: 'recipes', message: 'Release the recipes page.' }),
+)
 
 test('beside a newcomer’s chat, what their app keeps and can do as their Operator decides them, before any page', () => {
   equal(started, {

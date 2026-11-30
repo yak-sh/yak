@@ -312,7 +312,11 @@ test('a deploy is a version, and one word puts it back', async () => {
     let pending = await agent.answer('app_files', { ...app, op: 'list' })
     assertEquals((pending.value as { unreleased: boolean }).unreleased, true)
     assertStringIncludes(pending.text, 'Nothing is released yet')
-    assertMatch(await agent.tool('app_deploy', app), /v1/)
+    let firstMessage = 'Publish the recipe page so visitors can find it.'
+    assertMatch(
+      await agent.tool('app_deploy', { ...app, message: firstMessage }),
+      /v1/,
+    )
 
     // v2: the change that broke it, with a file that did not exist before.
     await agent.tool('app_files', {
@@ -322,7 +326,12 @@ test('a deploy is a version, and one word puts it back', async () => {
         { path: 'broken.js', content: 'throw new Error("no")' },
       ],
     })
-    assertMatch(await agent.tool('app_deploy', app), /v2/)
+    let secondMessage =
+      'Add a script to exercise rollback.\n\nIt throws on purpose.'
+    assertMatch(
+      await agent.tool('app_deploy', { ...app, message: secondMessage }),
+      /v2/,
+    )
     assertStringIncludes((await served('')).text, 'OOPS')
 
     // What it has to pick from: newest first, with what each deploy changed.
@@ -390,8 +399,8 @@ test('a deploy is a version, and one word puts it back', async () => {
       return { version, message }
     })
     assertEquals(notes, [
-      { version: 2, message: 'Added broken.js. Changed index.html.' },
-      { version: 1, message: 'First release with index.html.' },
+      { version: 2, message: secondMessage },
+      { version: 1, message: firstMessage },
     ])
     for (let { path, sha } of files) {
       assertStringIncludes(listing.text, `${path} — sha256 ${sha}`)

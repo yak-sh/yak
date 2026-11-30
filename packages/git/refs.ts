@@ -70,6 +70,7 @@ export type Landing = {
   committer: Who
   /** the commit message */
   message: string
+  headers?: Record<string, string>
   /**
    * The manifest a commit on this branch was made from, where the caller
    * knows it. The new manifest is folded against the branch's last commit
@@ -111,7 +112,7 @@ let named = async (g: Writes, oid: string): Promise<Oids | null> => {
 /** What a commit is folded against: its tree, read off its body, and the
  * manifest the caller says it was made from. */
 let based = async (
-  repo: Repo,
+  repo: Pick<Repo, 'objects' | 'bytes'>,
   commit: string,
   was: NonNullable<Landing['was']>,
 ): Promise<Base | undefined> => {
@@ -146,20 +147,63 @@ export let commitOnto = async (
   l: Landing,
 ): Promise<Oids> => {
   let name = l.branch ?? MAIN
-  let git = index(repo.objects, repo.bytes)
   let at = await refAt(repo.refs, l.app, name)
-  let parent = at ? await named(repo.objects, at) : null
-  let base = parent && l.was ? await based(repo, parent.oid, l.was) : undefined
-  let commit = await git.commit({
-    tree: await git.files(l.files, base),
-    parents: parent ? [parent] : [],
-    author: l.author,
-    committer: l.committer,
-    message: l.message,
-  })
+  let { commit } = await prepareCommit(repo, l, at)
   await repo.refs.apply([
     ...l.beside?.(commit) ?? [],
     moved(l.app, name, commit.oid),
   ])
   return commit
 }
+
+/** Build several objects with batched graph writes. Their bodies are kept
+ * before a batch can publish pointers to them. */
+export let preparing = async <T>(
+  repo: Pick<Repo, 'objects' | 'bytes'>,
+  build: (git: ReturnType<typeof index>) => Promise<T>,
+): Promise<T> => {
+  let pending = new Map<Eid, Bundle>()
+  let flush = async () => {
+    if (!pending.size) return
+    await repo.objects.apply([...pending.values()])
+    pending.clear()
+  }
+  let git = index({
+    read: repo.objects.read,
+    apply: async (rows) => {
+      for (let row of rows) pending.set(row.entity.eid, row)
+      if (pending.size >= 300) await flush()
+      return rows
+    },
+  }, repo.bytes)
+  let result = await build(git)
+  await flush()
+  return result
+}
+
+/** Write immutable objects before the caller's transaction moves its refs. */
+export let prepareCommit = (
+  repo: Pick<Repo, 'objects' | 'bytes'>,
+  l: Pick<
+    Landing,
+    'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
+  >,
+  at: string | null,
+) =>
+  preparing(repo, async (git) => {
+    let parent = at ? await named(repo.objects, at) : null
+    if (at && !parent) throw new Error(`git: missing parent ${at}`)
+    let base = parent && l.was
+      ? await based(repo, parent.oid, l.was)
+      : undefined
+    let tree = await git.files(l.files, base)
+    let commit = await git.commit({
+      tree,
+      parents: parent ? [parent] : [],
+      author: l.author,
+      committer: l.committer,
+      message: l.message,
+      headers: l.headers,
+    })
+    return { commit, tree }
+  })

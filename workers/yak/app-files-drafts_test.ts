@@ -28,7 +28,15 @@ let run = (
 ) => {
   let ctx: Ctx = { env, dir, person: ADA, call, who }
   let tool = TOOLS.find((t) => t.name == name)!
-  return tool.run(ctx, validateToolInput({ inputSchema: tool.input }, args))
+  return tool.run(
+    ctx,
+    validateToolInput(
+      { inputSchema: tool.input },
+      name == 'app_deploy'
+        ? { message: 'Release the chosen draft changes.', ...args }
+        : args,
+    ),
+  )
 }
 let made = async (slug: string) => {
   await run('app_new', { slug, title: slug, access: 'public', starter: false })
@@ -152,7 +160,13 @@ test("an app with a live version keeps what live holds in every draft, and each 
     ok(
       message.includes(
         `app_deploy ${
-          JSON.stringify({ space: space.slug, app, draft, base: 1 })
+          JSON.stringify({
+            space: space.slug,
+            app,
+            draft,
+            base: 1,
+            message: 'Release the chosen draft changes.',
+          })
         }`,
       ),
       message,

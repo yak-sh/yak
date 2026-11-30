@@ -268,6 +268,14 @@ export let dropZone = (slug?: string, to = '/deploy') =>
       placeholder: 'e.g. oak-street-church',
       'aria-label': 'Website name',
     }),
+    h(Field, {
+      name: 'message',
+      lines: true,
+      rows: 2,
+      required: true,
+      placeholder: 'What changed and why?',
+      'aria-label': 'Release message',
+    }),
     h(
       Button,
       { mod: 'go', type: 'submit' },

@@ -31,16 +31,19 @@ import {
   releaseNotice,
   releaseUpdate,
 } from './tools.ts'
-import { overtaken, record, releaseOf, versions, waiting } from './versions.ts'
+import {
+  overtaken,
+  record,
+  releaseMessage,
+  releaseOf,
+  versions,
+  waiting,
+} from './versions.ts'
 import { served } from './written.ts'
 
 /** What a save answers: the version it released, or the live one where
  * nothing it was sent differed, and the keys it changed. */
 export type Saved = { version: number | null; keys: string[] }
-
-/** The release's message, naming the snippets it changed. */
-export let saying = (keys: string[]) =>
-  `Saved on the page: ${keys.join(', ')} in ${COPY}`
 
 /** The snippets and lists of `sent` that change `text`, a copy file. A file
  * that is not one is refused, naming why, since Save cannot say where a key
@@ -110,6 +113,7 @@ let savedPrivately = async (
   who: Who,
   store: Door,
   sent: Record<string, Value>,
+  message: string,
 ): Promise<Saved | undefined> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
   let c = ctx.clock ?? clock()
@@ -118,7 +122,7 @@ let savedPrivately = async (
     if (live.access != 'private' || live.published || !live.source) return
     let index = await atRelease(raw, live.source)
     if (!index) return
-    let files = filesOf(index)
+    let files = live.commit ? await served(raw, live, ctx.env) : filesOf(index)
     if (!carried(live, files)) return
     let copy = index[COPY]
     let text = copy?.text ??
@@ -139,7 +143,6 @@ let savedPrivately = async (
       ),
     ])
     let version = head.newest + 1
-    let message = saying(keys)
     try {
       await c.time(
         'record',
@@ -151,6 +154,7 @@ let savedPrivately = async (
             accessWas: live.access,
             speaks: head.speaks,
             message,
+            git: ctx.env,
           }),
       )
     } catch (error) {
@@ -185,9 +189,11 @@ export let saved = async (
   who: Who,
   store: Door,
   sent: Record<string, Value>,
+  note: unknown,
 ): Promise<Saved> => {
+  let message = releaseMessage(note)
   if (app.access == 'private' && !app.published) {
-    let quick = await savedPrivately(ctx, space, app, who, store, sent)
+    let quick = await savedPrivately(ctx, space, app, who, store, sent, message)
     if (quick) return quick
   }
   let raw = r2RawObjects(ctx.env.BLOBS)
@@ -196,10 +202,10 @@ export let saved = async (
   // What changes is said before the fence is taken, so a save sent again
   // after its answer was lost releases nothing twice. The fence then holds
   // the live files still while the snippets are set in them.
-  let keys = changing(await textOf(await served(raw, app)), sent)
+  let keys = changing(await textOf(await served(raw, app, ctx.env)), sent)
   if (!keys.length) return { version: app.version ?? null, keys }
   let { version } = await released(ctx, space, app, who, store, {
-    message: saying(keys),
+    message,
     purgeInBackground: true,
     over: async (live) => {
       let { file } = await changedCopy(await textOf(live), sent)

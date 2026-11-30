@@ -592,6 +592,11 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   win.addEventListener('resize', regrip)
 
   let panel = opts.panel
+  let message = doc.createElement('textarea')
+  message.rows = 2
+  message.placeholder = 'What changed and why?'
+  message.setAttribute('aria-label', 'Release message')
+  message.dataset.releaseMessage = ''
   let button = (says: string, press: () => void) => {
     let b = doc.createElement('button')
     b.type = 'button'
@@ -661,6 +666,12 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     }
     let places = Object.keys(sent)
     if (!places.length) return
+    let note = message.value
+    if (!note.trim()) {
+      said.textContent = 'Write what changed and why for the next agent.'
+      message.focus()
+      return
+    }
     for (let place of places) {
       let values = pending.get(place)
       if (!values) pending.set(place, values = [])
@@ -681,7 +692,11 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       )
       let asked = perf.now()
       try {
-        let { version, keys: made } = await post('save', { copy })
+        let { version, keys: made } = await post('save', {
+          copy,
+          message: note,
+        })
+        if (message.value == note) message.value = ''
         for (let place of places) {
           becomes(place, sent[place])
           // Spend only the last submission for this place and only its text.
@@ -765,7 +780,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     panel.replaceChildren(says, link, done)
   } else {
     count.textContent = 'Loading your changes…'
-    panel.replaceChildren(count, save, discard, said, undo, done)
+    panel.replaceChildren(count, message, save, discard, said, undo, done)
   }
 
   // Every element shows its key's draft, or the page's words where it has
@@ -775,7 +790,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     if (!ready || closed) return
     let changes = mine().filter(changed).length
     count.textContent = changes ? counted(changes) : hint(win)
-    save.hidden = discard.hidden = !changes
+    message.hidden = save.hidden = discard.hidden = !changes
     for (let el of marked) {
       let place = placeAt(el), value = shows(place)
       el.toggleAttribute(CHANGED, changed(place))

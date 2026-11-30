@@ -40,10 +40,19 @@ let page = async () => await (await k.at(host, '/site/')).text()
 let shows = (html: string, hero: string, note: string) =>
   ok(html.includes(`>${hero}</h1>`) && html.includes(`>${note}</p>`), html)
 
-let first = await post('save', { copy: { hero: 'Hello' } })
-let second = await post('save', { copy: { note: 'New' } })
+let first = await post('save', {
+  message: 'Welcome visitors with a new heading.',
+  copy: { hero: 'Hello' },
+})
+let second = await post('save', {
+  message: 'Update the visitor note.',
+  copy: { note: 'New' },
+})
 let saved = await page()
-let again = await post('save', { copy: { note: 'New' } })
+let again = await post('save', {
+  message: 'Update the visitor note.',
+  copy: { note: 'New' },
+})
 let listed = (await agent.answer('app_files', { ...app, op: 'list' }))
   .value as {
     unreleased: boolean
@@ -60,7 +69,10 @@ let refused = [
   await post('save', { copy: { always: ['One', 3] } }),
 ].map((r) => r.status)
 let after = await page()
-let list = await post('save', { copy: { always: ['Members', 'Guests'] } })
+let list = await post('save', {
+  message: 'List who can visit.',
+  copy: { always: ['Members', 'Guests'] },
+})
 let grown = await page()
 
 test('each save sets its snippets in the live copy.json and releases it', () => {
@@ -80,7 +92,7 @@ test("it releases only the copy: the draft's other edits stay unreleased", () =>
 })
 
 test('the release names the snippets it changed, and who saved it', () => {
-  ok(history.includes('Saved on the page: note in copy.json'), history)
+  ok(history.includes('Update the visitor note.'), history)
   ok(/→ v3 \S+ by you/.test(history), history)
 })
 
@@ -158,7 +170,7 @@ test('a public save commits before purging and answers while purge is pending', 
           cookie: publicOwner.cookie,
           'content-type': 'application/json',
         },
-        body: '{"copy":{"hero":"Saved"}}',
+        body: '{"copy":{"hero":"Saved"},"message":"Update the heading."}',
       },
     )
     let response = await Promise.race([saving, unanswered])
@@ -215,7 +227,7 @@ test('concurrent private page saves reuse the live declaration and merge both ed
   let save = async (copy: Record<string, string>) => {
     let response = await at('api/save', {
       method: 'POST',
-      body: JSON.stringify({ copy }),
+      body: JSON.stringify({ copy, message: 'Update the page copy.' }),
     })
     let answer = await response.json()
     equal(response.status, 200, JSON.stringify(answer))

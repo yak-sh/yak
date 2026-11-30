@@ -34,11 +34,23 @@ import { type Clock, groupBy, lanes, system } from '@yaks/fp'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
-import type { App, Directory, Space } from './directory.ts'
+import {
+  type App,
+  appAbout,
+  appDraftOf,
+  type Directory,
+  type Row,
+  type Space,
+  writtenOf,
+} from './directory.ts'
 import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
 import { vouched, type Who } from './session.ts'
 import { refuse } from './tool.ts'
 import { META } from '@yaks/platform/release-index'
+import { atCommit, type Bound, draftCommit, type Held } from './gitobj.ts'
+import { type Line, line } from '@yaks/query'
+import { directoryPages } from '@yaks/platform/directory-pages'
+import { caught } from './defects.ts'
 import {
   GRACE,
   holds,
@@ -71,6 +83,7 @@ export { type AppDraft, withLegacy }
 export type Written = {
   eid: string
   draft: string | null
+  commit?: string | null
   path: string
   sha: string | null
   was: string | null
@@ -496,8 +509,16 @@ export let draftRoot = (app: Pick<App, 'eid'>) => `.drafts/${app.eid}`
 /** The files the serving release names, path to sha; none for an app never
  * released. A release's index never changes, so this is read once per
  * isolate (release.ts `filesAt`). */
-export let served = async (raw: Objects, app: App): Promise<Files> =>
-  app.source ? await filesAt(raw, app.source) : {}
+export let served = async (
+  raw: Objects,
+  app: App,
+  git?: Bound,
+): Promise<Files> =>
+  app.commit && git
+    ? await atCommit(git, app.commit)
+    : app.source
+    ? await filesAt(raw, app.source)
+    : {}
 
 /** What a draft holds, as a write or a read finds it; with no draft
  * (`of` none), the live files. */
@@ -508,6 +529,7 @@ export type Draft = {
   root: string
   /** path to sha: the serving release, with the draft's writes over it */
   files: Files
+  committed?: Files
   /** the draft's own writes */
   rows: Written[]
   /** whether those writes leave files other than the serving release's */
@@ -519,16 +541,22 @@ export type Draft = {
  * writes laid over them; the serving release's alone with no draft. */
 export let drafting = async (
   raw: Objects,
-  dir: Pick<Directory, 'written'>,
+  dir: Pick<Directory, 'written' | 'git'>,
   app: App,
   of: AppDraft | null,
 ): Promise<Draft> => {
-  let { files, rows, base } = await over(dir, app, of, served(raw, app))
+  let { files, rows, base, committed } = await over(
+    dir,
+    app,
+    of,
+    served(raw, app, dir.git),
+  )
   let root = draftRoot(app)
   return {
     of,
     root,
     files,
+    committed: committed ?? base,
     rows,
     unreleased: !same(base, files),
     view: viewOf(raw, root, files),
@@ -556,16 +584,81 @@ export let holding = async (raw: Objects, dir: Directory, app: App) => {
 
 // The draft's own writes laid over `base`.
 let over = async (
-  dir: Pick<Directory, 'written'>,
+  dir: Pick<Directory, 'written' | 'git'>,
   app: App,
   of: AppDraft | null,
   base: Promise<Files>,
 ) => {
-  let [files, rows] = await Promise.all([
+  let [files, rows, committed] = await Promise.all([
     base,
     of ? dir.written(app, of.eid) : Promise.resolve([]),
+    of?.commit && dir.git ? atCommit(dir.git, of.commit) : null,
   ])
-  return { files: overlaid(files, rows), rows, base: files }
+  let changes = committed
+    ? rows.map((row) => ({ ...row, sha: committed[row.path] ?? null }))
+    : rows
+  return { files: overlaid(files, changes), rows, base: files, committed }
+}
+
+/** Import open drafts during the same sweep that imports their releases. */
+export let importDrafts = async (raw: Objects, git: Bound, dir: Held) => {
+  let read = async (q: Line) => await dir.read(q) as Row[]
+  let [old, drafts] = await Promise.all([
+    directoryPages(read, line`.app&.app.draft`, 32),
+    directoryPages(read, line`.app_draft&!app_draft.commit`, 32),
+  ])
+  let pending: { app: string; draft: AppDraft }[] = drafts.map((row) => ({
+    app: typeof row.app_draft!.app == 'string'
+      ? row.app_draft!.app
+      : row.app_draft!.app.eid,
+    draft: appDraftOf(row),
+  }))
+  for (let row of old) {
+    let app = appAbout(row)
+    for (let draft of withLegacy(app, [])) pending.push({ app: app.eid, draft })
+  }
+  for (let { app: eid, draft } of pending) {
+    try {
+      let [row] = await read(line`.app&.entity.eid=${eid}`)
+      if (!row?.app) continue
+      let app = appAbout(row) as App
+      let [base, wrote] = await Promise.all([
+        served(raw, app, git),
+        directoryPages(
+          read,
+          line`.written.draft=${draft.eid}&.written.app=${app.eid}`,
+          64,
+        ).then((rows) => rows.map(writtenOf)),
+      ])
+      let at = newest(wrote)[0]?.at ?? draft.at ?? row.created?.at ??
+        new Date(0).toISOString()
+      let commit = await draftCommit(
+        git,
+        draft.eid,
+        overlaid(base, wrote),
+        at,
+        app.commit ?? null,
+        base,
+      )
+      let openingRow = opening(app, draft, false)
+      let pointer = unpointed(draft)
+      await dir.write([{
+        entity: { eid: app.eid },
+        ...pointer.app ? { app: pointer.app } : {},
+        $was: { app: { source: token(app.source), ...pointer.was } },
+      }, {
+        ...openingRow,
+        app_draft: { ...openingRow.app_draft, commit: commit.sha },
+        $was: {
+          app_draft: { ...openingRow.$was.app_draft, commit: token(null) },
+        },
+      }])
+    } catch (error) {
+      if (!(error instanceof Stale)) {
+        caught(error, { request: 'git draft backfill', app: eid })
+      }
+    }
+  }
 }
 
 /** One change to what a draft's preview link serves, as its pages hear it:
@@ -805,6 +898,15 @@ export let modifying = async <T>(
         if (!heads.has(w.path)) heads.set(w.path, w.eid)
       }
       let pointer = unpointed(d)
+      let openingRow = opening(row, d, fresh)
+      let commit = dir.git && await draftCommit(
+        dir.git,
+        id,
+        applied(draft.files, todo),
+        at,
+        d.commit ?? row.commit ?? null,
+        draft.committed ?? draft.files,
+      )
       await dir.stamp({
         entities: [
           {
@@ -819,7 +921,18 @@ export let modifying = async <T>(
               },
             },
           },
-          opening(row, d, fresh),
+          commit
+            ? {
+              ...openingRow,
+              app_draft: { ...openingRow.app_draft, commit: commit.sha },
+              $was: {
+                app_draft: {
+                  ...openingRow.$was.app_draft,
+                  commit: token(d.commit ?? null),
+                },
+              },
+            }
+            : openingRow,
           ...todo.map((c) => ({
             entity: {
               eid: derivedEid(
@@ -830,6 +943,7 @@ export let modifying = async <T>(
             written: {
               app: row.eid,
               draft: id,
+              ...commit ? { commit: commit.sha } : {},
               path: c.path,
               ...c.sha ? { sha: c.sha } : {},
               ...draft.files[c.path] ? { was: draft.files[c.path] } : {},
@@ -858,7 +972,12 @@ export let modifying = async <T>(
         drafts: [
           ...drafts.filter((o) => o.eid != id),
           // Written just now, so no release has left it behind.
-          { ...d, legacy: undefined, behind: undefined },
+          {
+            ...d,
+            ...commit ? { commit: commit.sha } : {},
+            legacy: undefined,
+            behind: undefined,
+          },
         ],
       }
     } catch (e) {
@@ -928,6 +1047,23 @@ export let restoring = (
     ? then
     : gone.find((w) => w.sha != now)?.sha
   return { then, want }
+}
+
+/** Resolve a retained file through the commit that wrote it. Older history
+ * can still name the bytes directly, including the original value of a path. */
+export let keptFile = async (
+  git: Bound,
+  rows: Written[],
+  path: string,
+  sha: string,
+): Promise<string> => {
+  let object = rows.find((row) =>
+    row.path == path && row.sha == sha && row.commit
+  )
+  if (!object?.commit) return sha
+  let files = await atCommit(git, object.commit)
+  if (!files[path]) throw new Error(`git: ${object.commit} has no ${path}`)
+  return files[path]
 }
 
 /**

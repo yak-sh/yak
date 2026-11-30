@@ -1,37 +1,16 @@
-// A deploy as a git commit — the adapter, and only the adapter. @yaks/git owns
-// the objects, the branch and the landing (`commitOnto`, refs.ts); what is left
-// here is the four things that are yaks.app's and could not be anyone else's:
-//
-//   which stores    the objects' own (`GIT_STORE`, door.ts) and the directory
-//   which bytes     `git/<sha>` for a body we minted, `pins()` for app files
-//   what a deploy is  its manifest, its clock, and who signed it
-//   what to record  the `commit{target}` row joining a commit to its release
-//
-// Two stores, and which is which. A git object is named by the digest of its
-// own bytes, so the same file deployed by two apps in two spaces is one row —
-// which a per-app graph could not say — and the objects live in a store of
-// their own, reached over its door like any other. A ref belongs to one app,
-// and access to an app is decided in the directory, so that is where it stays.
-//
-// A deploy already says everything A commit needs. Its manifest is `path →
-// sha256` over bytes the platform pinned (versions.ts), its `created` is the
-// moment and the actor, and the version before it is the parent. So nothing
-// here computes: it reads a deploy and hands @yaks/git a landing.
-//
-// Identity. The author is the actor who deployed, at a pseudonym —
-// `<actor>@users.yaks.app` — until somebody opts into their own address
-// standing in a public history. The committer is always the platform. Both
-// clocks are the deploy's own `created.at`, which is what makes minting
-// repeatable: the same deploys make the same object ids however often this
-// runs, so the backfill below is idempotent by construction and not by a flag.
-//
-// Nothing here may fail A deploy. It runs as an effect — post-commit, isolated
-// by @yaks/effects — so a bucket that will not answer costs the release its
-// commit and nothing else, and the daily sweep mints whatever was missed.
+// Application source lives in the shared Git object store. The directory
+// keeps app and space refs, release metadata and the links between them.
+// Git bodies and file bytes are content addressed in R2.
 import type { Blobs as Bytes, Objects } from '@yaks/blob'
 import {
-  commitOnto,
+  commitTree,
+  DIR,
+  listFiles,
   MAIN,
+  moved,
+  names,
+  prepareCommit,
+  preparing,
   refAt as branchAt,
   refEid,
   type Released,
@@ -39,16 +18,20 @@ import {
   type Repo,
   type Writes,
 } from '@yaks/git'
+import type { Child, Oids } from '@yaks/git'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
+import { token } from '@yaks/graph/sha256'
+import { Stale } from '@yaks/graph/errors'
 import { type Line, line, stringify, whole } from '@yaks/query'
 import { r2Objects } from './lib/objects.ts'
 import { GIT_STORE, storeOf } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { spaceHost } from '@yaks/platform/host'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
-import { pins } from '@yaks/platform/versions'
+import { changeNote, own, pins } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
+import { directoryPages } from '@yaks/platform/directory-pages'
 
 export { MAIN, refEid }
 
@@ -82,6 +65,7 @@ export let PSEUDONYM = 'users.yaks.app'
 export type Bound = {
   BLOBS?: Parameters<typeof r2Objects>[0]
   STORE?: Namespace
+  META?: Meta
   APEX?: string
 }
 
@@ -132,6 +116,7 @@ export let bodies = (blobs: Objects): Bytes => {
   return {
     has: async (sha) => await blobs.has(BODY + sha) || await app.has(sha),
     get: async (sha) => await blobs.read(BODY + sha) ?? await app.get(sha),
+    open: async (sha) => await app.open!(sha) ?? await blobs.open(BODY + sha),
     put: (sha, bytes) => blobs.put(BODY + sha, bytes),
   }
 }
@@ -145,6 +130,8 @@ type Deploy = {
   at: string
   by: Eid | null
   message: string
+  commit: string | null
+  appCommit: string | null
 }
 
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
@@ -170,9 +157,11 @@ let deployOf = (b: Bundle): Deploy | null => {
       app: id(d.app) as Eid,
       version: Number(d.version ?? 0),
       files: JSON.parse(str(d.files) || '{}') as Record<string, string>,
-      at: str(made?.at),
+      at: str(made?.at) || new Date(0).toISOString(),
       by: (id(made?.by) || null) as Eid | null,
-      message: str(d.message).trim(),
+      message: str(d.message),
+      commit: str(d.commit) || null,
+      appCommit: str(d.app_commit) || null,
     }
   } catch {
     return null
@@ -189,15 +178,19 @@ let placed = async (dir: Held, env: Bound, app: Eid) => {
   let [space] = await dir.read(line`.entity.eid=${id(a.space)}`)
   let s = space?.space as Record<string, unknown> | undefined
   if (!s) return null
+  let origin = `https://${spaceHost(env, str(s.slug))}`
   return {
-    prefix: `${str(s.slug)}/${str(a.slug)}/`,
-    repo: `https://${spaceHost(env, str(s.slug))}/${str(a.slug)}.git`,
+    space: space.entity.eid,
+    slug: str(a.slug),
+    previous: str(a.git_slug),
+    origin,
+    repo: `${origin}/${str(a.slug)}.git`,
   }
 }
 
 /** Who deployed, as a git author. A deploy nobody signed — a seeded app, a
  * restore — is authored by the platform that wrote it. */
-let author = async (dir: Held, deploy: Deploy) => {
+let author = async (dir: Held, deploy: Pick<Deploy, 'by' | 'at'>) => {
   if (!deploy.by) return { ...COMMITTER, at: deploy.at }
   let [row] = await dir.read(line`.entity.eid=${deploy.by}`)
   let doc = row?.doc as Record<string, unknown> | undefined
@@ -216,6 +209,208 @@ let author = async (dir: Held, deploy: Deploy) => {
 export let refAt = (dir: Held, app: Eid, name = MAIN): Promise<string | null> =>
   branchAt(writes(dir), app, name)
 
+let code = (files: Record<string, string>) =>
+  Object.fromEntries(own(Object.keys(files)).map((path) => [path, files[path]]))
+
+let objectsOf = (env: Bound) => {
+  if (!env.BLOBS || !env.STORE) {
+    throw new Error('app Git storage is unavailable')
+  }
+  return { objects: graphOf(env.STORE), bytes: bodies(r2Objects(env.BLOBS)) }
+}
+
+let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()
+
+// Keep only path and hash metadata for recently used immutable snapshots.
+let remember = (env: Bound, sha: string, files: Record<string, string>) => {
+  let kept = manifests.get(env.STORE!) ?? new Map()
+  manifests.set(env.STORE!, kept)
+  if (Object.keys(files).length <= 2_000) kept.set(sha, files)
+  if (kept.size > 32) kept.delete(kept.keys().next().value!)
+  return files
+}
+
+/** Read a version's source from its Git tree. */
+export let atTree = async (env: Bound, tree: string) => {
+  let held = env.STORE && manifests.get(env.STORE)?.get(tree)
+  if (held) return held
+  let { objects, bytes } = objectsOf(env)
+  return remember(env, tree, await listFiles(objects, bytes, tree))
+}
+
+export let atCommit = async (env: Bound, commit: string) => {
+  let held = env.STORE && manifests.get(env.STORE)?.get(commit)
+  if (held) return held
+  let { objects, bytes } = objectsOf(env)
+  return remember(
+    env,
+    commit,
+    await atTree(env, await commitTree(objects, bytes, commit)),
+  )
+}
+
+/** Write the objects and return the directory rows for the release's batch. */
+export let prepared = async (
+  env: Bound,
+  dir: Held,
+  deploy: Omit<Deploy, 'commit' | 'appCommit'>,
+  parent: string | null,
+  previous?: Record<string, string>,
+) => {
+  let at = await placed(dir, env, deploy.app)
+  if (!at) throw new Error(`git: cannot locate app ${deploy.app}`)
+  let repo = repository(at.repo)
+  let files = code(deploy.files)
+  let writtenBy = await author(dir, deploy)
+  let { commit, tree } = await prepareCommit(objectsOf(env), {
+    files,
+    author: writtenBy,
+    committer: { ...COMMITTER, at: deploy.at },
+    message: deploy.message,
+    headers: { 'yak-release': deploy.eid },
+    was: previous ? () => code(previous) : undefined,
+  }, parent)
+  remember(env, commit.oid, files)
+  remember(env, tree.oid, files)
+  return {
+    at,
+    app: deploy.app,
+    release: deploy.eid,
+    author: writtenBy,
+    message: deploy.message,
+    sha: commit.oid,
+    tree,
+    repo,
+    row: {
+      entity: { eid: commit.oid },
+      commit: {
+        repo: repo.entity.eid,
+        message: deploy.message,
+        target: deploy.eid,
+        tree: tree.oid,
+        parent,
+      },
+    },
+  }
+}
+
+type Split = Awaited<ReturnType<typeof prepared>>
+
+/** Prepare the canonical release. A caller publishing several apps supplies
+ * all their subtrees together and can attach each version to the one SHA. */
+export let spaceCommit = async (
+  env: Bound,
+  dir: Held,
+  first: Split,
+  others: Split[] = [],
+) => {
+  let { space, origin } = first.at
+  let parent = await refAt(dir, space)
+  let { objects, bytes } = objectsOf(env)
+  let named = async (oid: string): Promise<Oids> => {
+    let oid256 = (await names(objects, [oid])).get(oid)
+    if (!oid256) throw new Error(`git: missing object ${oid}`)
+    return { oid, oid256 }
+  }
+  let splits = [first, ...others]
+  let { commit, tree } = await preparing({ objects, bytes }, async (git) => {
+    let parentIds = parent ? await named(parent) : null
+    let root = parent
+      ? await git.children(
+        await named(await commitTree(objects, bytes, parent)),
+      )
+      : []
+    let apps = root.find((e) => e.name == 'apps')
+    let trees = new Map(
+      (apps ? await git.children(apps) : []).map((e) => [e.name, e]),
+    )
+    for (let split of splits) {
+      let { slug, previous } = split.at
+      if (split.at.space != space) {
+        throw new Error('Git commit spans multiple spaces')
+      }
+      if (previous && previous != slug) {
+        let occupants = await dir.read(
+          line`.app.space=${space}&.app.slug=${previous}&.app.git_slug=${previous}`,
+        )
+        if (!occupants.some((row) => row.entity.eid != split.app)) {
+          trees.delete(previous)
+        }
+      }
+      trees.set(slug, { name: slug, mode: DIR, ...split.tree })
+    }
+    let contents: Child = {
+      name: 'apps',
+      mode: DIR,
+      ...await git.tree([...trees.values()]),
+    }
+    let tree = await git.tree([
+      ...root.filter((e) => e.name != 'apps'),
+      contents,
+    ])
+    let commit = await git.commit({
+      tree,
+      parents: parentIds ? [parentIds] : [],
+      author: first.author,
+      committer: { ...COMMITTER, at: first.author.at },
+      message: first.message,
+      headers: { 'yak-release': first.release },
+    })
+    return { commit, tree }
+  })
+  let repo = repository(`${origin}/.git`)
+  let ref = moved(space, MAIN, commit.oid)
+  return {
+    sha: commit.oid,
+    ref: ref.entity.eid,
+    rows: [
+      repo,
+      {
+        entity: { eid: commit.oid },
+        commit: {
+          target: space,
+          repo: repo.entity.eid,
+          message: first.message,
+          tree: tree.oid,
+          parent,
+        },
+      },
+      ...splits.flatMap((split) => [
+        split.repo,
+        { ...split.row, commit: { ...split.row.commit, origin: commit.oid } },
+        moved(split.app, MAIN, split.sha),
+      ]),
+      { ...ref, $was: { ref: { commit: token(parent) } } },
+    ] satisfies Bundle[],
+  }
+}
+
+export let spaceMoved = (e: unknown, ref: string) =>
+  e instanceof Stale && e.eid == ref && e.comp == 'ref' && e.prop == 'commit'
+
+/** Drafts keep source files in commits without advancing the release ref. */
+export let draftCommit = async (
+  env: Bound,
+  draft: string,
+  files: Record<string, string>,
+  at: string,
+  parent: string | null,
+  before: Record<string, string>,
+) => {
+  files = code(files)
+  let { commit, tree } = await prepareCommit(objectsOf(env), {
+    files,
+    author: { ...COMMITTER, at },
+    committer: { ...COMMITTER, at },
+    message: 'Edit app draft',
+    headers: { 'yak-draft': draft },
+    was: () => code(before),
+  }, parent)
+  remember(env, commit.oid, files)
+  remember(env, tree.oid, files)
+  return { sha: commit.oid }
+}
+
 /**
  * One deploy as a landing, or `null` where there is nothing to land — no
  * bindings, no app to place it under, or a commit about that deploy already.
@@ -227,7 +422,7 @@ let landing = async (
   dir: Held,
   deploy: Deploy,
 ): Promise<Released | null> => {
-  if (!env.BLOBS || !env.STORE) return null
+  if (!env.BLOBS || !env.STORE || deploy.commit) return null
   if ((await dir.read(line`.commit.target=${deploy.eid}`)).length) return null
   let at = await placed(dir, env, deploy.app)
   if (!at) return null
@@ -291,36 +486,96 @@ export let releases = (env: Bound, dir: Held): Releases => ({
 })
 
 /**
- * Every deploy of every app that has no commit yet, oldest first — the one
- * sweep, run daily (git.ts) rather than once, because a deploy whose effect
- * failed is exactly the same hole as a deploy from before any of this existed.
- *
- * Per app, in `version` order, so the chain a clone walks is the order the
- * versions actually happened in. An app whose commit fails is skipped and left
- * for tomorrow: one app's bucket is never another app's problem.
- *
- * Only the deploys no commit targets are read: the job runs inside the
- * directory's own object, and reading every deploy with its manifest held
- * that object for seconds each day, long enough for its queue to overflow.
+ * Import an app's old deploys in order. Every deploy pointer is guarded, so
+ * an interrupted or concurrent pass resumes from the commits already kept.
  */
-export let backfilled = async (env: Bound, dir: Held): Promise<number> => {
-  let deploys = (await dir.read(line`.deploy&!commits_target&?created`))
-    .map(deployOf)
-    .filter((d): d is Deploy => !!d)
-  let apps = new Map<Eid, Deploy[]>()
-  for (let d of deploys) apps.set(d.app, [...apps.get(d.app) ?? [], d])
+export let importReleases = async (env: Bound, dir: Held, app: Eid) => {
+  let deploys = (await directoryPages(
+    dir.read,
+    line`.deploy.app=${app}&?created`,
+    32,
+  ))
+    .map(deployOf).filter((d): d is Deploy => !!d)
+    .sort((a, b) => a.version - b.version)
+  let previous: Deploy | undefined
   let made = 0
-  for (let all of apps.values()) {
-    for (let d of all.sort((a, b) => a.version - b.version)) {
-      try {
-        let l = await landing(env, dir, d)
-        if (!l) continue
-        await commitOnto(l.repo, l)
-        made++
-      } catch (e) {
-        caught(e, { request: 'git backfill' })
-        break
+  for (let d of deploys) {
+    if (!d.commit) {
+      if (!d.message.trim()) {
+        d.message = '[Generated from historical file changes]\n\n' +
+          changeNote(previous?.files ?? null, d.files)
       }
+      let split = await prepared(
+        env,
+        dir,
+        d,
+        previous?.appCommit ?? null,
+        previous?.files,
+      )
+      for (;;) {
+        let commit = await spaceCommit(env, dir, split)
+        try {
+          await dir.write([
+            ...commit.rows,
+            {
+              entity: { eid: d.eid },
+              deploy: {
+                commit: commit.sha,
+                app_commit: split.sha,
+                tree: split.tree.oid,
+              },
+              $was: { deploy: { commit: token(null) } },
+            },
+            { entity: { eid: app }, app: { git_slug: split.at.slug } },
+          ])
+          d.commit = commit.sha
+          d.appCommit = split.sha
+          made++
+          break
+        } catch (e) {
+          if (!(e instanceof Stale)) throw e
+          let [won] = await dir.read(line`.entity.eid=${d.eid}`)
+          let found = won && deployOf(won)
+          if (found?.commit && found.appCommit) {
+            d.commit = found.commit
+            d.appCommit = found.appCommit
+            break
+          }
+          if (!spaceMoved(e, commit.ref)) throw e
+        }
+      }
+    }
+    previous = d
+  }
+  return { deploys, made }
+}
+
+/** Each pass imports legacy releases and advances their refs, keeping the
+ * app's serving commit at the version it last released or selected. */
+export let backfilled = async (env: Bound, dir: Held): Promise<number> => {
+  if (!env.BLOBS || !env.STORE) return 0
+  let apps = await directoryPages(
+    dir.read,
+    line`.app&.app.version>0&!app.commit`,
+    32,
+  )
+  let made = 0
+  for (let row of apps) {
+    let app = row.entity.eid
+    let version = Number((row.app as Record<string, unknown>).version)
+    try {
+      let imported = await importReleases(env, dir, app)
+      made += imported.made
+      let live = imported.deploys.find((d) => d.version == version)
+      let newest = imported.deploys.at(-1)
+      if (!live?.appCommit || !newest?.appCommit) continue
+      await dir.write([{
+        entity: { eid: app },
+        app: { commit: live.appCommit },
+        $was: { app: { version: token(version), commit: token(null) } },
+      }, moved(app, MAIN, newest.appCommit)])
+    } catch (e) {
+      if (!(e instanceof Stale)) caught(e, { request: 'git backfill', app })
     }
   }
   return made

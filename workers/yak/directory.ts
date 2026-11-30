@@ -5,6 +5,8 @@ import type {
 import { appStanding } from '@yaks/platform/app-authority'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import { RECENT } from '@yaks/platform/versions'
+import type { Bound as GitStorage } from './gitobj.ts'
+import type { Written } from './written.ts'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import type { ByDay } from '@yaks/ui/chart'
 import {
@@ -308,6 +310,7 @@ export type AppInfo = {
   slug: string
   space: string
   version: number | null
+  commit?: string | null
   lenses?: Record<string, number>
   // A borrowed property can move this while the app's own files stay put.
   declaration?: string | null
@@ -724,6 +727,7 @@ export type Row = MeteredRow & {
   }
   written?: {
     app: Id
+    commit?: string | null
     draft?: string | null
     path: string
     sha?: string | null
@@ -734,6 +738,7 @@ export type Row = MeteredRow & {
   }
   app_draft?: {
     app: Id
+    commit?: string | null
     base?: number | null
     by?: Id | null
     via?: Id | null
@@ -757,6 +762,7 @@ export type Row = MeteredRow & {
     slug: string | null
     space: Id
     version: number | null
+    commit?: string | null
     lenses?: Record<string, number> | null
     declaration?: string | null
     source?: string | null
@@ -855,6 +861,9 @@ export type Row = MeteredRow & {
   deploy?: {
     app: Id
     version: number
+    commit?: string | null
+    app_commit?: string | null
+    tree?: string | null
     draft?: Id
     files?: string
     worker?: string
@@ -866,6 +875,7 @@ export type Row = MeteredRow & {
     message?: string | null
     screenshot?: string | null
   }
+  commit?: { message?: string | null; tree?: string | null }
   restored?: {
     app: Id
     at?: string | null
@@ -1909,6 +1919,7 @@ export let appAbout = (r: Row): AppInfo => ({
   slug: appSlug(r),
   space: idOf(r.app!.space),
   version: r.app!.version,
+  commit: r.app!.commit ?? null,
   ...(r.app!.lenses ? { lenses: r.app!.lenses } : {}),
   declaration: r.app!.declaration ?? null,
   source: r.app!.source ?? null,
@@ -2032,6 +2043,9 @@ let mailOf = (r: Row): MailDomain | null =>
 export let deployOf = (r: Row) => ({
   eid: r.entity.eid,
   version: r.deploy!.version ?? 0,
+  commit: r.deploy!.commit ?? null,
+  appCommit: r.deploy!.app_commit ?? null,
+  tree: r.deploy!.tree ?? null,
   at: r.created?.at ?? '',
   files: (() => {
     try {
@@ -2056,6 +2070,7 @@ export let deployOf = (r: Row) => ({
 export let appDraftOf = (r: Row) => ({
   eid: r.entity.eid,
   base: r.app_draft!.base ?? null,
+  commit: r.app_draft!.commit ?? null,
   by: r.app_draft!.by ? idOf(r.app_draft!.by) : null,
   via: r.app_draft!.via ? idOf(r.app_draft!.via) : null,
   at: r.app_draft!.at ?? null,
@@ -2103,9 +2118,10 @@ let openDraftIds = (apps: App[], rows: Map<string, AppDraft[]>) =>
   ]))
 
 /** One file written into an app (written.ts `Written`), as a row reads. */
-export let writtenOf = (r: Row) => ({
+export let writtenOf = (r: Row): Written => ({
   eid: r.entity.eid,
   draft: r.written!.draft ?? null,
+  commit: r.written!.commit ?? null,
   path: r.written!.path,
   sha: r.written!.sha ?? null,
   was: r.written!.was ?? null,
@@ -2768,7 +2784,7 @@ export let listingOf = async (
 // What is kept is the text: every caller parses rows of its own.
 export let directory = (
   via: Fetcher,
-  options: ServingDirectoryOptions & { memory?: object } = {},
+  options: ServingDirectoryOptions & { memory?: object; git?: GitStorage } = {},
 ) => {
   let serving = servingDirectory(via, options)
   let door = remote(via)
@@ -2825,6 +2841,7 @@ export let directory = (
         ({ text }) => (JSON.parse(text) as { count: number }).count,
       ),
     pageQuery,
+    git: options.git,
     apply: (bundles, headers) =>
       change(bundles, () => door.apply(bundles, headers)),
     whereabouts: door.whereabouts,
@@ -3077,6 +3094,7 @@ export let directoryRows = (rows: {
   purgeTrashEntities?: (eids: string[]) => Promise<void>
   whereabouts?: (people: string[]) => Promise<WhereaboutsRow[]>
   query: (q: Line) => Promise<ReadRow[]>
+  git?: GitStorage
   /** how many entities a `.count` line matches, which only a reader that
    * says a number asks */
   count?: (q: Line) => Promise<number>
@@ -3093,6 +3111,27 @@ export let directoryRows = (rows: {
   // would say `.app=`, which is a question about rows naming none.
   let many = (apps: Pick<App, 'eid'>[], about: (eids: string[]) => Line) =>
     apps.length ? query(about(apps.map((a) => a.eid))) : Promise.resolve([])
+  let commitNotes = async (releases: ReturnType<typeof deployOf>[]) => {
+    let ids = [...new Set(releases.flatMap((v) => v.commit ? [v.commit] : []))]
+    let commits = new Map<string, NonNullable<Row['commit']>>()
+    for (let i = 0; i < ids.length; i += 100) {
+      for (
+        let row of await query(
+          line`.entity.eid=${ids.slice(i, i + 100)}&.commit`,
+        )
+      ) commits.set(row.entity.eid, row.commit!)
+    }
+    for (let v of releases) {
+      if (!v.commit) continue
+      let commit = commits.get(v.commit)
+      if (!commit?.tree || commit.message == null) {
+        throw new Error(`release v${v.version}: missing commit ${v.commit}`)
+      }
+      v.message = commit.message
+      v.tree ??= commit.tree
+    }
+    return releases
+  }
   let decided = decisions(query)
   let held = (to: string, person: string) => {
     let invited = found()?.invited
@@ -3186,6 +3225,7 @@ export let directoryRows = (rows: {
     // since is read, rather than this request's first answer (versions.ts
     // `waiting` watches another's release lift its fence).
     reread: () => forget(META_STORE),
+    git: rows.git,
     // A write that changes the directory: a batch of bundles, each minting at
     // an eid its author chose (T-32455), answered as applied.
     apply: write,
@@ -4188,7 +4228,7 @@ export let directoryRows = (rows: {
         query,
         line`.written.app=${app.eid}${
           sub(draft ? line`&.written.draft=${draft}` : NONE)
-        }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by`,
+        }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by,written.commit`,
         512,
       )).map(writtenOf),
     // What every row an app's history keeps names, and no more: each write's
@@ -4273,13 +4313,13 @@ export let directoryRows = (rows: {
     // The list reads the newest messages even when the live pointer rolled
     // back, and reads manifests only when comparing a draft with live.
     deployNotes: async (app: Pick<App, 'eid'>) =>
-      (await query(
-        line`.deploy.app=${app.eid}&?created&.fields=deploy.version,deploy.message,created.at&.order=-deploy.version&.limit=${RECENT}`,
-      )).map(deployOf),
+      await commitNotes((await query(
+        line`.deploy.app=${app.eid}&?created&.fields=deploy.version,deploy.commit,deploy.tree,deploy.message,created.at&.order=-deploy.version&.limit=${RECENT}`,
+      )).map(deployOf)),
     // What the next release needs from history, without any file manifests.
     deployHead: async (app: Pick<App, 'eid' | 'version'>) => {
       let releases =
-        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.speaks`
+        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.speaks,deploy.app_commit,deploy.files`
       let newest = await one(
         line`${sub(releases)}&.order=-deploy.version&.limit=1`,
       )
@@ -4291,6 +4331,8 @@ export let directoryRows = (rows: {
       return {
         newest: newest?.deploy?.version ?? 0,
         live: live?.entity.eid ?? null,
+        commit: newest?.deploy?.app_commit ?? null,
+        files: newest?.deploy ? deployOf(newest).files : undefined,
         speaks: live?.deploy?.speaks,
       }
     },
@@ -4325,6 +4367,7 @@ export let directoryRows = (rows: {
         (row) => row.deploy?.app,
         deployOf,
       )
+      await commitNotes([...all.values()].flat())
       for (let held of all.values()) held.sort((a, b) => b.version - a.version)
       return all
     },
@@ -4500,7 +4543,7 @@ export let directoryRows = (rows: {
       let row = await one(
         line`.deploy.app=${app.eid}&.deploy.version=${version}&?created&?code_review`,
       )
-      return row?.deploy ? deployOf(row) : null
+      return row?.deploy ? (await commitNotes([deployOf(row)]))[0] : null
     },
     // A toolkit remake keeps the deploy's version and records its new
     // source in the switch history. Both histories own immutable assets a
@@ -5256,7 +5299,10 @@ export let directoryRows = (rows: {
 // `accounted`), whether its app is in the trash (graph.ts `tick`) — must not be
 // a moment old.
 let reached = new WeakMap<Namespace, Directory>()
-export let directoryOf = (ns: Namespace): Directory => {
+export let directoryOf = (ns: Namespace, git?: GitStorage): Directory => {
+  if (git) {
+    return directory({ fetch: (req) => fetch(req, { STORE: ns }) }, { git })
+  }
   let held = reached.get(ns)
   if (!held) {
     reached.set(

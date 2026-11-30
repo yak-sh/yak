@@ -81,6 +81,7 @@ export type DraftAction = {
   app: string
   draft: string
   act: 'release' | 'discard'
+  message?: string
 }
 
 export let DRAFT_PREVIEW = '/draft-preview'

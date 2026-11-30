@@ -62,6 +62,10 @@
           "$id": "urn:uuid:4ebf9465-7dd9-4065-88cb-8b58c2c9058f",
           "type": "string"
         },
+        "message": {
+          "$id": "urn:uuid:0c2b3c16-b1d3-44e6-8cd2-f4743a12afe2",
+          "type": "string"
+        },
         "act": {
           "$id": "urn:uuid:5a95e079-9887-4577-82dc-f79f35a079f1",
           "type": "string",

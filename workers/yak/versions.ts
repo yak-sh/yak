@@ -20,6 +20,23 @@ import { acting, vouched, type Who } from './session.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { refuse } from './tool.ts'
 import type { AppDraft } from './written.ts'
+import {
+  type Bound,
+  held,
+  importReleases,
+  prepared,
+  spaceCommit,
+  spaceMoved,
+} from './gitobj.ts'
+import { meta } from './meta.ts'
+import { RELEASE_MESSAGE } from '@yaks/platform/versions'
+
+export let releaseMessage = (message: unknown): string => {
+  if (typeof message != 'string' || !message.trim()) {
+    throw refuse('arguments', RELEASE_MESSAGE)
+  }
+  return message
+}
 
 // One app the sweep must read the referrers of: the row, and where its keys
 // live in the bucket (erase.ts `under`). The key space it pins into is the
@@ -226,6 +243,7 @@ export let record = async (
     join,
     speaks,
     message,
+    git,
     head,
     accessWas,
     view = null,
@@ -245,6 +263,7 @@ export let record = async (
     speaks?: Record<string, number>
     /** Everything the release changed and why, as its deployer wrote it. */
     message?: string
+    git?: Bound
     head?: Awaited<ReturnType<Directory['deployHead']>>
     /** A release without a fence commits only while the app stays private. */
     accessWas?: App['access']
@@ -263,72 +282,129 @@ export let record = async (
     by: actor.actor ?? actor.person ?? null,
     via: actor.via ? instrumentEid(actor.via) : null,
   }
-  return await dir.stamp({
-    entities: [
-      ...rows,
-      {
-        entity: { eid: app.eid },
-        app: {
+  let appCommit = target?.appCommit ?? null
+  let split: Awaited<ReturnType<typeof prepared>> | undefined
+  let history = git?.STORE && git.BLOBS
+    ? held(meta({ ...git, STORE: git.STORE }))
+    : undefined
+  if (git && history) {
+    let previous = { commit: head.commit, files: head.files }
+    if (head.newest && (!head.commit || target && !appCommit)) {
+      let { deploys } = await importReleases(git, history, app.eid)
+      let newest = deploys.find((d) => d.version == head!.newest)
+      previous = { commit: newest?.appCommit ?? null, files: newest?.files }
+      if (target) {
+        appCommit = deploys.find((d) => d.eid == target.eid)?.appCommit ?? null
+      }
+    }
+    if (target) {
+      if (!appCommit) throw new Error(`release v${version} has no Git commit`)
+    } else {
+      split = await prepared(
+        git,
+        history,
+        {
+          eid,
+          app: app.eid,
           version,
-          declaration,
-          source: app.source,
-          ...taken?.legacy ? { draft: null } : {},
-          fence: null,
-          script: app.script,
-          worker,
-          ...(app.lenses ? { lenses: app.lenses } : {}),
+          files,
+          at,
+          by: moved.by,
+          message: releaseMessage(message),
         },
-        last_deploy: moved,
-        release_view: view,
-        ...join === undefined ? {} : { join: { declared: join } },
-        ...seeded ? { seeded: { at, version } } : {},
-        $was: {
-          app: {
-            version: token(app.version),
-            declaration: token(app.declaration),
-            source: token(sourceWas),
-            ...accessWas !== undefined
-              ? { access: token(accessWas), space: token(app.space) }
-              : {},
-            ...taken?.legacy ? { draft: token(taken.eid) } : {},
-            fence: token(fenceWas),
+        previous.commit,
+        previous.files,
+      )
+      appCommit = split.sha
+    }
+  }
+  let switchEid = mint()
+  for (;;) {
+    let canonical = git && history && split
+      ? await spaceCommit(git, history, split)
+      : undefined
+    try {
+      return await dir.stamp({
+        entities: [
+          ...rows,
+          ...canonical?.rows ?? [],
+          {
+            entity: { eid: app.eid },
+            app: {
+              version,
+              ...appCommit ? { commit: appCommit } : {},
+              ...split ? { git_slug: split.at.slug } : {},
+              declaration,
+              source: app.source,
+              ...taken?.legacy ? { draft: null } : {},
+              fence: null,
+              script: app.script,
+              worker,
+              ...(app.lenses ? { lenses: app.lenses } : {}),
+            },
+            last_deploy: moved,
+            release_view: view,
+            ...join === undefined ? {} : { join: { declared: join } },
+            ...seeded ? { seeded: { at, version } } : {},
+            $was: {
+              app: {
+                version: token(app.version),
+                declaration: token(app.declaration),
+                source: token(sourceWas),
+                ...accessWas !== undefined
+                  ? { access: token(accessWas), space: token(app.space) }
+                  : {},
+                ...taken?.legacy ? { draft: token(taken.eid) } : {},
+                fence: token(fenceWas),
+              },
+            },
           },
-        },
-      },
-      ...taken && !taken.legacy
-        ? [{ entity: { eid: taken.eid }, $delete: true }]
-        : [],
-      ...homes.map(({ app, release }) => ({
-        entity: { eid: app.eid },
-        app: { declaration: release },
-        $was: { app: { declaration: token(app.declaration) } },
-      })),
-      ...target ? [] : [{
-        entity: { eid },
-        deploy: {
-          ...speaks ? { speaks } : { lenses: app.lenses },
-          app: app.eid,
-          version,
-          ...taken ? { draft: taken.eid } : {},
-          files: JSON.stringify(files),
-          worker,
-          script: app.script ?? '',
-          source: app.source,
-          // Optional is derived; the stored mark can only raise severity.
-          ...reload == 'required' ? { reload } : {},
-          ...message ? { message } : {},
-        },
-      }],
-      {
-        entity: { eid: mint() },
-        switched: {
-          app: app.eid,
-          from: head.live,
-          to: eid,
-          source: app.source,
-          ...moved,
-        },
-      },
-    ],
-  }, vouched(actor))
+          ...taken && !taken.legacy
+            ? [{ entity: { eid: taken.eid }, $delete: true }]
+            : [],
+          ...homes.map(({ app, release }) => ({
+            entity: { eid: app.eid },
+            app: { declaration: release },
+            $was: { app: { declaration: token(app.declaration) } },
+          })),
+          ...target ? [] : [{
+            entity: { eid },
+            deploy: {
+              ...speaks ? { speaks } : { lenses: app.lenses },
+              app: app.eid,
+              version,
+              ...canonical && split
+                ? {
+                  commit: canonical.sha,
+                  app_commit: split.sha,
+                  tree: split.tree.oid,
+                }
+                : {},
+              ...taken ? { draft: taken.eid } : {},
+              files: JSON.stringify(files),
+              worker,
+              script: app.script ?? '',
+              source: app.source,
+              // Optional is derived; the stored mark can only raise severity.
+              ...reload == 'required' ? { reload } : {},
+              ...!canonical && message ? { message } : {},
+            },
+          }],
+          {
+            entity: { eid: switchEid },
+            switched: {
+              app: app.eid,
+              from: head.live,
+              to: eid,
+              source: app.source,
+              ...moved,
+            },
+          },
+        ],
+      }, vouched(actor))
+    } catch (error) {
+      if (!canonical || !spaceMoved(error, canonical.ref)) throw error
+      dir.reread()
+    }
+  }
 }

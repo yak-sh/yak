@@ -7,6 +7,7 @@ import type { Version } from './versions.ts'
 export type AppDraft = {
   eid: string
   base: number | null
+  commit?: string | null
   by: string | null
   via: string | null
   at: string | null

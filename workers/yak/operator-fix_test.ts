@@ -29,7 +29,12 @@ test('a break starts one Operator run that fixes the app', async () => {
         },
       }],
     },
-    { calls: [{ name: 'app_deploy', arguments: { app: 'msp' } }] },
+    {
+      calls: [{
+        name: 'app_deploy',
+        arguments: { app: 'msp', message: 'Release the fix for msp.' },
+      }],
+    },
     { text: 'Declared asm_share in vocab.json and deployed.' },
     { text: 'Investigated the unknown property.' },
     { text: 'I investigated after the credit arrived.' },

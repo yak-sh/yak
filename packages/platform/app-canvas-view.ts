@@ -23,6 +23,7 @@ import {
   Check,
   Chip,
   Empty,
+  Field,
   Icon,
   Identity,
   layer,
@@ -140,6 +141,13 @@ let draftList = (app: string, drafts: ShownDraft[]): Node => [
               d.crossed.join(', '),
             )
             : null,
+          h(Field, {
+            'data-release-message': '',
+            lines: true,
+            rows: 2,
+            'aria-label': 'Release message',
+            placeholder: 'What changed and why?',
+          }),
         ),
         h(
           Rows.Actions,

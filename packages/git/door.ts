@@ -25,7 +25,7 @@ import { advertise, type Refs, SERVICE, uploadPack } from './http.ts'
 import type { Objects } from './objects.ts'
 
 /** The two addresses smart HTTP knocks on, under a name wearing `.git`. */
-export let DOORS: RegExp = /^\/([^/.]+)\.git\/(info\/refs|git-upload-pack)$/
+export let DOORS: RegExp = /^\/([^/.]*)\.git\/(info\/refs|git-upload-pack)$/
 
 /** The advertisement asked for at the name's own address, where a clone of
  * the browser's URL begins. */

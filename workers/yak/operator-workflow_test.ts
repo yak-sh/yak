@@ -167,7 +167,10 @@ let plan: [string, object][] = [
       { path: 'worker.js', content: source },
     ],
   }],
-  ['app_deploy', { app: 'church' }],
+  ['app_deploy', {
+    app: 'church',
+    message: 'Release the requested church changes.',
+  }],
   ['connection_need', { app: 'church', integration: 'youtube' }],
   ['wake_set', {
     every: '0 9 * * 6 America/Detroit',

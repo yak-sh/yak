@@ -10,12 +10,14 @@
 // registration, the cross-store write and the vocabulary all have to be right
 // for this file to pass.
 import { line } from '@yaks/query'
+import type { Comp } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
   assertNotEquals,
   assertObjectMatch,
+  assertStringIncludes,
 } from '@std/assert'
 import { treeEntries } from '@yaks/git'
 import { r2Objects } from './lib/objects.ts'
@@ -24,13 +26,24 @@ import * as dirPart from './directory.ts'
 import type { App, Space } from './directory.ts'
 import { GIT_STORE, storeOf } from './door.ts'
 import type { Env } from './env.ts'
-import { backfilled, BODY, held, MAIN, refAt, refEid } from './gitobj.ts'
+import {
+  atCommit,
+  backfilled,
+  BODY,
+  held,
+  MAIN,
+  prepared,
+  refAt,
+  refEid,
+  spaceCommit,
+} from './gitobj.ts'
 import { platform } from './testing.ts'
 import { KERNEL, meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
+import { mint } from '@yaks/graph/identity'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let by = { 'x-yak-person': ADA, 'x-yak-role': 'owner' }
@@ -117,12 +130,68 @@ let bodyOf = async (env: Env, git: ReturnType<typeof metaOf>, oid: string) => {
 // will read it.
 let headOf = (env: Env, app: App) => refAt(held(meta(env)), app.eid)
 
+test('one canonical space commit can release two app subtrees', async () => {
+  let p = platform('space repository')
+  let { env } = p
+  let { app, space, platform: dir } = await standing(env)
+  let pantry = mint()
+  await dir.write([{
+    entity: { eid: pantry },
+    app: { slug: 'pantry', space: space.eid, version: 0, access: 'public' },
+  }])
+  let store = pins(r2Objects(env.BLOBS))
+  let message = 'Share the recipe name between the recipe list and the pantry.'
+  let splits = await Promise.all([app.eid, pantry].map(async (id, i) => {
+    let text = utf8.encode(`page ${i}`)
+    let sha = await digest(text)
+    await store.put(sha, text)
+    let release = mint()
+    let split = await prepared(env, dir, {
+      eid: release,
+      app: id,
+      version: 1,
+      files: { 'index.html': sha },
+      at: '2026-11-30T00:00:00Z',
+      by: null,
+      message,
+    }, null)
+    return { id, release, split, sha }
+  }))
+  let merged = await spaceCommit(env, dir, splits[0].split, [splits[1].split])
+  await dir.write([
+    ...merged.rows,
+    ...splits.map(({ id, release, split }) => ({
+      entity: { eid: release },
+      deploy: {
+        app: id,
+        version: 1,
+        commit: merged.sha,
+        app_commit: split.sha,
+        tree: split.tree.oid,
+      },
+    })),
+  ])
+  assertEquals(await refAt(dir, space.eid), merged.sha)
+  assertEquals(await atCommit(env, merged.sha), {
+    'apps/recipes/index.html': splits[0].sha,
+    'apps/pantry/index.html': splits[1].sha,
+  })
+  for (let { id, split, sha } of splits) {
+    assertEquals(await refAt(dir, id), split.sha)
+    assertEquals(await atCommit(env, split.sha), { 'index.html': sha })
+  }
+})
+
 // Every commit about this app's deploys, and what each follows — the chain a
 // clone walks, read from the directory and the object store together.
 let chain = async (env: Env, git: ReturnType<typeof metaOf>, app: App) => {
   let out: { oid: string; parent: string | null; message: string }[] = []
   for (let d of await meta(env).query(line`.deploy.app=${app.eid}`)) {
-    let [c] = await meta(env).query(line`.commit.target=${d.entity.eid}`)
+    let [c] = await meta(env).query(
+      (d.deploy as Comp)?.app_commit
+        ? line`.entity.eid=${String((d.deploy as Comp).app_commit)}&.commit`
+        : line`.commit.target=${d.entity.eid}`,
+    )
     if (!c) continue
     let { body } = await bodyOf(env, git, c.entity.eid)
     out.push({
@@ -280,8 +349,15 @@ test('the sweep commits what nothing committed, once', async () => {
   let p = platform('a probe secret')
   let { env } = p
   let { app, git, platform: dir } = await standing(env)
+  let note = 'Update the home page.\n\nThe new service hours are in effect.'
   for (let v of [1, 2, 3]) {
-    await deploy(p, app, v, { 'index.html': `v${v}\n` })
+    await deploy(
+      p,
+      app,
+      v,
+      { 'index.html': `v${v}\n` },
+      v == 2 ? note : undefined,
+    )
   }
   let full = await chain(env, git, app)
   assertEquals(full.length, 3)
@@ -297,7 +373,13 @@ test('the sweep commits what nothing committed, once', async () => {
 
   assertEquals(await backfilled(env, dir), 3)
   let again = await chain(env, git, app)
-  assertEquals(again.map((c) => c.oid), full.map((c) => c.oid))
+  assertEquals(again.length, full.length)
+  assertStringIncludes(
+    again[0].message,
+    '[Generated from historical file changes]',
+  )
+  assertStringIncludes(again[1].message, note)
+  assertStringIncludes(again[2].message, 'Changed index.html.')
   assertEquals(again[0].parent, null)
   assertEquals(again[1].parent, again[0].oid)
   assertEquals(again[2].parent, again[1].oid)

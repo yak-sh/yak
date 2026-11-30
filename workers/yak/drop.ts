@@ -41,6 +41,7 @@ import { type Part, parts } from './form.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { refuse } from './tool.ts'
 import type { Change } from './written.ts'
+import { releaseMessage } from './versions.ts'
 
 // How many bytes a drop's files may hold waiting on their puts at once
 // (tools.ts `pinning`). The isolate's 128 MB also holds the file being
@@ -124,6 +125,7 @@ export let received = async (
   held = HELD,
 ) => {
   let asked = ''
+  let message: string | undefined
   let name = ''
   let files: Change[] = []
   for await (let part of parts(req)) {
@@ -135,12 +137,20 @@ export let received = async (
             'That name cannot be an address — letters, digits and hyphens.',
           )),
       ).trim().toLowerCase()
+    } else if (part.name == 'message') {
+      message = new TextDecoder().decode(
+        await gathered(
+          part.body,
+          16_384,
+          () => refuse('arguments', 'The release message is too long.'),
+        ),
+      )
     } else if (part.name == 'file' && part.filename && !name) {
       name = part.filename
       files = await opened(part, room, pinning(blobs, held))
     }
   }
-  return { asked, name, files }
+  return { asked, name, files, message }
 }
 
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
@@ -196,6 +206,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
           'starting with a letter or a digit.',
       )
     }
+    let message = releaseMessage(form.message)
     let ctx = { env, dir, person: who.person! }
     // A name nobody has taken is a new app; a name that is somebody's is an
     // update of it, which is what dropping the same zip twice means. app_new
@@ -212,7 +223,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     // what every write in tools.ts goes through.
     let it = await inApp(ctx, { space: space.slug, app: slug }, true)
     let { paths } = await wrotePinned(env, space, it.app, it.who, form.files)
-    await call(ctx, 'app_deploy', { space: space.slug, app: slug })
+    await call(ctx, 'app_deploy', { space: space.slug, app: slug, message })
     // The version this drop became, read back rather than parsed out of the
     // tool's sentence: the row is where a version lives.
     let now = await dir.app(space, slug)

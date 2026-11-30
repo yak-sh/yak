@@ -40,6 +40,9 @@ export type Version = {
   script?: string
   source?: string | null
   reload?: Reload | null
+  commit?: string | null
+  appCommit?: string | null
+  tree?: string | null
   /** Everything the release changed and why, as whoever released it wrote it
    * (app_deploy `message`): what the next agent at the app reads first. */
   message?: string | null
@@ -180,6 +183,7 @@ export let fingerprintPath = (path: string) => {
 export let pins = (blobs: Objects): Blobs => ({
   has: (sha) => blobs.has(addressed(sha)),
   get: async (sha) => await blobs.read(addressed(sha)) ?? undefined,
+  open: (sha) => blobs.open(addressed(sha)),
   // The address is the content, so bytes already there are the bytes being
   // written: one head, and a put only where there is nothing.
   put: async (sha, bytes) => {
@@ -228,7 +232,11 @@ let fileSummary = (verb: string, paths: string[]) => {
   return shown ? `${verb} ${shown}${rest > 0 ? ` and ${rest} more` : ''}.` : ''
 }
 
-/** A release note based on its files when the deployer supplied no message. */
+/** The prompt shared by release doors when the caller supplied no message. */
+export let RELEASE_MESSAGE =
+  'Write what changed and why in the person’s terms for the next agent.'
+
+/** A summary for an existing release whose deployer supplied no message. */
 export let changeNote = (before: Files | null, after: Files) => {
   if (!before) {
     return fileSummary('First release with', Object.keys(after).sort()) ||

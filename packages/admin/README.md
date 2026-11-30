@@ -322,8 +322,8 @@ app holds it rather than deleting it. A checkout without their bytes
 them.
 
 ```sh
-yak admin push apps/mail --space reviewer --as reviewer
-yak admin push apps/mail --space reviewer --as reviewer --confirm
+yak admin push apps/mail --space reviewer --as reviewer --message "Send one reminder per appointment"
+yak admin push apps/mail --space reviewer --as reviewer --message "Send one reminder per appointment" --confirm
 ```
 
 ## The deploy catch-up

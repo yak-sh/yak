@@ -792,6 +792,7 @@ let stranger = async (
   let ctx: Ctx = {
     env,
     dir: directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: env,
       copy: copyOf(env),
       time: env.CLOCK,
     }),
@@ -860,6 +861,7 @@ let CANARY = '/api/defect'
 let canary = async (req: Request, env: Env): Promise<Response> => {
   let { who } = await asking(env, req)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -906,6 +908,7 @@ let answered = async (
     preview = JSON.parse(said)
   } catch { /* The protocol answers below. */ }
   let base = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })
@@ -1061,6 +1064,7 @@ let answered = async (
   // request itself writes to the directory.
   let reopen = () => {
     let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: env,
       copy: copyOf(env),
       time: env.CLOCK,
     })

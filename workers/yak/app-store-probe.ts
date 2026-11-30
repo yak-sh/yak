@@ -24,7 +24,7 @@ import { open } from '@yaks/sqlite/db'
 import { cleanup } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
-import { PLATFORM_OBJECT } from './door.ts'
+import { GIT_STORE, PLATFORM_OBJECT } from './door.ts'
 import type { Env } from './env.ts'
 import { appGuard, authenticating, vouchOf } from '@yaks/platform/app-authority'
 import { appDoc, appVocab } from './vocab.ts'
@@ -246,7 +246,7 @@ export let stores = (
   env.STORE = {
     idFromName: (name) => name,
     get: (name, options) =>
-      String(name) == PLATFORM_OBJECT
+      [PLATFORM_OBJECT, GIT_STORE].includes(String(name))
         ? directory.get(name, options)
         : at(String(name)),
   }

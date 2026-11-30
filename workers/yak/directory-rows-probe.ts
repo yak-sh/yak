@@ -28,7 +28,7 @@ import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
-import { doorOf, PLATFORM_OBJECT } from './door.ts'
+import { doorOf, GIT_STORE, PLATFORM_OBJECT } from './door.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { EPOCH, fenced, READS, type ServingCopyDoor } from './directory-copy.ts'
 import type { Env, Vars } from './env.ts'
@@ -41,7 +41,7 @@ import {
   whereaboutsAsked,
 } from './directory.ts'
 import { type Meta, metaOf } from './meta.ts'
-import { platformVocab } from './vocab.ts'
+import { gitVocab, platformVocab } from './vocab.ts'
 import { bindings } from './binding-probe.ts'
 
 let vocab = platformVocab()
@@ -207,6 +207,7 @@ export let rows = (
   meta.purgeTrashEntities = retained.purgeTrashEntities
   let local = part(meta)
   let dir = directoryRows({
+    git: env,
     query: async (q) =>
       (await g.read(q) as Row[]).map((row) => ({
         ...row,
@@ -238,13 +239,39 @@ export let hosting = <T extends { env: Env }>(
     return Object.assign(scenario, { dir: directoryOf(scenario.env.STORE) })
   }
   let stores = scenario.env.STORE
+  let words = gitVocab()
+  let git = graph({ vocab: words, storage: ram(words) })
+  let gitDoor = {
+    fetch: async (req: Request) => {
+      let url = new URL(req.url)
+      if (url.pathname == '/query') {
+        return Response.json(
+          await git.read(whole(url.searchParams.get('q') ?? '')),
+        )
+      }
+      if (url.pathname == '/apply' && req.method == 'POST') {
+        return Response.json(
+          await git.apply(await req.json() as Bundle[], { trusted: true }),
+        )
+      }
+      throw new Error(
+        `Unhandled Git fixture request: ${req.method} ${url.pathname}`,
+      )
+    },
+  }
   let directory: ReturnType<typeof rows>
   scenario.env.STORE = {
     idFromName: (name) => name,
-    get: (name, options) =>
-      String(name) == PLATFORM_OBJECT
-        ? { fetch: directory.fetch }
-        : stores.get(name, options),
+    get: (name, options) => {
+      switch (String(name)) {
+        case PLATFORM_OBJECT:
+          return { fetch: directory.fetch }
+        case GIT_STORE:
+          return gitDoor
+        default:
+          return stores.get(name, options)
+      }
+    },
   }
   // Effect handlers register against the namespace they will deliver to.
   // Install its closure before constructing the graph and its handlers.

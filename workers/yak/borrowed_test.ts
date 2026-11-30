@@ -40,7 +40,11 @@ let deployed = async (slug: string, defs: Record<string, unknown>) => {
       { path: 'vocab.json', content: JSON.stringify({ $defs: defs }) },
     ],
   })
-  await call(ctx, 'app_deploy', { space: 'ada', app: slug })
+  await call(ctx, 'app_deploy', {
+    space: 'ada',
+    app: slug,
+    message: 'Release the vocabulary example.',
+  })
   return (await dir.app(space, slug))!
 }
 let text = { type: 'string' }

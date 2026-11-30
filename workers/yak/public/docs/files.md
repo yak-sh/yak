@@ -449,7 +449,10 @@ Describe everything you changed and why in the person's terms, including what
 they can now do or see. Before changing an existing app, read its recent release
 notes in `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the
 version history, and the app's Git history uses each note as its commit message.
-If you omit `message`, the release records a file summary.
+The release requires a nonblank message and records it in the space’s Git
+commit. A space editor can clone all app source with
+`git clone https://<space>.yaks.app/.git`. Each app is under `apps/<slug>/`.
+Clone one app with `git clone https://<space>.yaks.app/<slug>.git`.
 
     app_deploy(app: 'church', base: 19, message: `Adds a Christmas services
     page and links it from the home page's menu.
@@ -477,7 +480,8 @@ version**, not just from the last deploy:
 
 A deployer can raise the level for a contract the vocabulary does not describe:
 
-    app_deploy(app: 'recipes', reload: 'required')
+    app_deploy(app: 'recipes', reload: 'required',
+      message: 'Reload open pages so they use the new recipe fields.')
 
 Use this when, for example, a worker route or the meaning of a value sent to a
 peer changes incompatibly. The only explicit value is `'required'`. Leaving

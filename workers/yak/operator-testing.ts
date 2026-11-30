@@ -339,7 +339,10 @@ export let released = async (ctx: Ctx, slug: string, title: string) => {
     app: slug,
     files: [{ path: 'index.html', content: `<h1>${title}</h1>` }],
   })
-  await run('app_deploy', { app: slug })
+  await run('app_deploy', {
+    app: slug,
+    message: 'Publish the app used by this check.',
+  })
 }
 
 /** Each line a frame sends, drawn as HTML as the page draws it, under its id

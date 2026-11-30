@@ -81,6 +81,16 @@
           "$id": "urn:uuid:1d18f9e0-7509-4ebc-9683-4ce91bd875eb",
           "type": "number"
         },
+        "commit": {
+          "$id": "urn:uuid:fa08dbfd-1a42-4a55-b39f-32f1afceb488",
+          "type": "string",
+          "description": "the Git commit naming this app code snapshot"
+        },
+        "git_slug": {
+          "$id": "urn:uuid:d918172b-3abf-4c35-be72-fd70d8c62163",
+          "type": "string",
+          "description": "the name of the app subtree in the space Git repository"
+        },
         "declaration": {
           "$id": "urn:uuid:39044ccf-6917-4f41-98e2-92902d921996",
           "type": "string",
@@ -175,6 +185,21 @@
         "version": {
           "$id": "urn:uuid:90caeb7a-2025-4f5d-b523-c862fd586bab",
           "type": "number"
+        },
+        "commit": {
+          "$id": "urn:uuid:a5106c3f-661e-438a-9c22-18de2f3abeed",
+          "type": "string",
+          "description": "the Git commit naming this app code snapshot"
+        },
+        "app_commit": {
+          "$id": "urn:uuid:4aaad8cd-10bc-4a74-abb6-328bc61dcdcf",
+          "type": "string",
+          "description": "the SHA of this release in the app-only Git history"
+        },
+        "tree": {
+          "$id": "urn:uuid:fec0c138-7580-49c6-9094-e7065438c11b",
+          "type": "string",
+          "description": "the SHA of the app subtree in this release"
         },
         "draft": {
           "$id": "urn:uuid:79d4e6ad-31b9-41ae-9447-bafeda000218",
@@ -1298,6 +1323,11 @@
           "type": "string",
           "description": "the draft it was written into: an app_draft row while that draft is open"
         },
+        "commit": {
+          "$id": "urn:uuid:8d95981e-42ee-4be2-a3f5-5b03f43d1a24",
+          "type": "string",
+          "description": "the draft commit that wrote this path"
+        },
         "path": {
           "$id": "urn:uuid:681a97a8-1329-4474-a255-79b7d8ca09de",
           "type": "string",
@@ -1345,6 +1375,11 @@
           "type": "string",
           "ref": "app",
           "death": "cascade"
+        },
+        "commit": {
+          "$id": "urn:uuid:ee30a9f8-3c1d-4e7f-a729-dc885c7b7914",
+          "type": "string",
+          "description": "the Git commit naming this app code snapshot"
         },
         "base": {
           "$id": "urn:uuid:21a84d63-60d9-4192-93b6-1bf3ede05272",

@@ -322,6 +322,7 @@ let shownFiles = (
 // The directory an Operator reads through: the Worker's binding onto it.
 let opening = (env: Env) => () =>
   directory(bound(env.DIRECTORY, directoryPart.fetch, env), {
+    git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })

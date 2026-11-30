@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { blobPrefix } from './blob-key.ts'
 import {
   assert,
   assertEquals,
@@ -2601,44 +2602,50 @@ test('a page and an upload are served where the cache hop is refused', async () 
   assertEquals(new Uint8Array(await got.arrayBuffer()), body)
 })
 
-test('photo and file uploads enforce space R2 limits from actual bytes', async () => {
-  await using scenario = platform()
-  let { env, files } = scenario
-  stores(env)
-  let { dir, space, app } = await seeded(env, 'public', scenario.dir)
-  let cookie = await as(ADA)
-  env.FILES = {
-    fetch: (req) =>
-      req.method == 'POST'
-        ? Promise.resolve(new Response(null, { status: 204 }))
-        : fileDoor.fetch(req, env),
-  }
-  let list = env.BLOBS.list.bind(env.BLOBS)
-  let occupied = 0
-  // Synthetic size metadata exercises GB ceilings without allocating GBs.
-  env.BLOBS.list = async (opts) => {
-    let page = await list(opts)
-    if (opts.prefix == 'ada/') {
-      page.objects.push({
-        key: 'ada/another/blob',
-        size: occupied,
-        uploaded: new Date(),
-      })
+for (let tier of ['free', 'plus'] as const) {
+  test(`photo and file uploads enforce space R2 limits from bytes on ${tier}`, async () => {
+    await using scenario = platform()
+    let { env, files } = scenario
+    stores(env)
+    let { dir, space, app } = await seeded(env, 'public', scenario.dir)
+    let cookie = await as(ADA)
+    env.FILES = {
+      fetch: (req) =>
+        req.method == 'POST'
+          ? Promise.resolve(new Response(null, { status: 204 }))
+          : fileDoor.fetch(req, env),
     }
-    return page
-  }
-  let upload = (path: string, body: string, length?: string) =>
-    apps.fetch(
-      visit(`/cookbook/api/${path}`, {
-        method: path == 'blob' ? 'POST' : 'PUT',
-        body,
-        headers: { cookie, ...(length ? { 'content-length': length } : {}) },
-      }),
-      env,
-    )
-  for (let tier of ['free', 'plus'] as const) {
+    let list = env.BLOBS.list.bind(env.BLOBS)
+    let occupied = 0
+    // Synthetic size metadata exercises GB ceilings without allocating GBs.
+    env.BLOBS.list = async (opts) => {
+      let page = await list(opts)
+      if (opts.prefix == 'ada/') {
+        page.objects.push({
+          key: 'ada/another/blob',
+          size: occupied,
+          uploaded: new Date(),
+        })
+      }
+      return page
+    }
+    let upload = (path: string, body: string, length?: string) =>
+      apps.fetch(
+        visit(`/cookbook/api/${path}`, {
+          method: path == 'blob' ? 'POST' : 'PUT',
+          body,
+          headers: { cookie, ...(length ? { 'content-length': length } : {}) },
+        }),
+        env,
+      )
+    let photos = () =>
+      [...files.held.keys()].filter((key) =>
+        key.startsWith(blobPrefix(space, app))
+      )
+    let clearPhotos = () => photos().forEach((key) => files.held.delete(key))
     let cap = tier == 'plus' ? 50 * 1024 ** 3 : 1024 ** 3
     occupied = cap - 3
+    files.held.clear()
     // The hourly reading puts the space near its line, so R2 itself is read.
     await stamp(env, {
       entities: [{
@@ -2647,7 +2654,6 @@ test('photo and file uploads enforce space R2 limits from actual bytes', async (
         meter: { files: occupied },
       }],
     })
-    files.held.clear()
     // No length header, and an understated length: both are refused on bytes.
     for (let length of [undefined, '1']) {
       for (let path of ['blob', 'files/new.txt']) {
@@ -2659,13 +2665,13 @@ test('photo and file uploads enforce space R2 limits from actual bytes', async (
           error.message,
           `${tier == 'plus' ? 50 : 1} GB of photos and files`,
         )
-        assertEquals(files.held.size, 0)
+        assertEquals(photos().length, 0)
       }
     }
     let yes = await upload('blob', 'abc')
     assertEquals(yes.status, 200)
     let photo = await yes.json()
-    assertEquals(files.held.size, 1)
+    assertEquals(photos().length, 1)
     // At the limit, the same content is free and reads remain available.
     let duplicate = await upload('blob', 'abc')
     assertEquals(duplicate.status, 200)
@@ -2675,7 +2681,7 @@ test('photo and file uploads enforce space R2 limits from actual bytes', async (
     let no = await upload('blob', 'x')
     assertEquals(no.status, 413)
     await no.body?.cancel()
-    files.held.clear()
+    clearPhotos()
     let put = await upload('files/new.txt', 'abc')
     assertEquals(put.status, 200)
     await put.body?.cancel()
@@ -2714,8 +2720,8 @@ test('photo and file uploads enforce space R2 limits from actual bytes', async (
     )
     let [stood] = (listing.value as { spaces: Listed[] }).spaces
     assertEquals(stood.standing.limits.files, { used: cap - 3, limit: cap })
-  }
-})
+  })
+}
 
 test('an open visitor cannot choose generated media, and the editor browser can', async () => {
   let p = platform()

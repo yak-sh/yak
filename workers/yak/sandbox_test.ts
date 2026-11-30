@@ -218,7 +218,10 @@ test('the machine tools write, run and read, and a ship copies out', async () =>
     paths: ['dist'],
     into: 'site',
   })
-  await tool('app_deploy').run(ctx, { app: 'chess' })
+  await tool('app_deploy').run(ctx, {
+    app: 'chess',
+    message: 'Release the chess app.',
+  })
 
   // The release serves them — the .wasm as application/wasm, whole (files.ts
   // MIME), which is what makes the ship path a bytes path.

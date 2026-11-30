@@ -100,7 +100,9 @@ let load = async (
   }
   let says = () => panel.textContent
   let shown = () =>
-    [...panel.children].filter((el) => !(el as HTMLElement).hidden)
+    [...panel.children].filter((el) =>
+      !(el as HTMLElement).hidden && el.tagName != 'TEXTAREA'
+    )
       .map((el) => el.textContent).join(' · ')
   let button = (name: string) =>
     panel.querySelector(`[data-${name}]`) as HTMLButtonElement
@@ -252,11 +254,16 @@ test('a page with nothing marked says so and offers the Operator, the ask typed'
 test('Save sends the drafts, and the page then shows the saved words as its own', async () => {
   let p = await load(BODY, { save: OK({ version: 4, keys: ['hero.title'] }) })
   p.heard(placeOf('hero.title'), 'Build it by asking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent, [{
     url: 'https://ada.yaks.app/cookbook/api/save',
-    body: { copy: { 'hero.title': 'Build it by asking' } },
+    body: {
+      copy: { 'hero.title': 'Build it by asking' },
+      message: 'Explain the updated copy.',
+    },
   }])
   equal(p.drafts.places(), [])
   equal(p.q('h1').textContent, 'Build it by asking')
@@ -272,6 +279,8 @@ test('Save shows the words saved at once, and spends the drafts only once it ans
   let { held, answer } = later()
   let p = await load(BODY, { save: held })
   p.heard(placeOf('hero.title'), 'Build it by asking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   equal(p.q('h1').textContent, 'Build it by asking')
   ok(!p.q('h1').hasAttribute('data-yak-changed'))
@@ -298,6 +307,8 @@ test('a save that fails after showing puts the page back, keeps the draft, and s
   let { held, answer } = later()
   let p = await load(BODY, { save: held })
   p.heard(placeOf('cta'), 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   equal(p.q('button').textContent, 'Start cooking')
   // Pressed into and left while on its way, the draft stays.
@@ -321,16 +332,23 @@ test('a Save pressed while one is on its way goes after it', async () => {
   let first = later()
   let p = await load(BODY, { save: first.held })
   p.heard(placeOf('cta'), 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   p.heard(placeOf('hero.title'), 'Build it by asking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent.length, 1)
   first.answer(OK({ version: 4, keys: ['cta'] }))
   await p.settled()
   equal(p.sent.map((s) => s.body), [
-    { copy: { cta: 'Start cooking' } },
-    { copy: { 'hero.title': 'Build it by asking' } },
+    { copy: { cta: 'Start cooking' }, message: 'Explain the updated copy.' },
+    {
+      copy: { 'hero.title': 'Build it by asking' },
+      message: 'Explain the updated copy.',
+    },
   ])
   p.mode.stop()
 })
@@ -344,9 +362,13 @@ test('Undo after a queued save returns to the last confirmed words', async () =>
   let p = await load(BODY, answers)
   let place = placeOf('cta')
   p.heard(place, 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   p.heard(place, 'Start baking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   answers.save = OK({ version: 4, keys: ['cta'] })
   first.answer({ status: 503, body: null })
@@ -364,6 +386,8 @@ test('a save that fails after Done restores the page and keeps the draft', async
   let p = await load(BODY, { save: held })
   let place = placeOf('cta')
   p.heard(place, 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   let stopped = p.mode.stop()
   equal(p.q('button').textContent, 'Start cooking')
@@ -382,6 +406,8 @@ test('a refused save keeps every draft, and says why', async () => {
     },
   })
   p.heard(placeOf('cta'), 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   equal(p.drafts.text(placeOf('cta')), 'Start cooking')
@@ -399,6 +425,8 @@ test('Undo takes the save back, and its changes are drafts again', async () => {
     'save/undo': OK({ version: 3 }),
   })
   p.heard(placeOf('cta'), 'Start cooking')
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   p.press(p.button('undo'))
@@ -534,10 +562,13 @@ test('Save sends the list whole, and a list typed on another device is drawn', a
     p.q('ul').innerHTML,
     '<li class="Plan_Item">Members</li><li class="Plan_Item">Visitors</li><li class="Plan_Item">Guests</li>',
   )
+  ;(p.panel.querySelector('[data-release-message]') as HTMLTextAreaElement)
+    .value = 'Explain the updated copy.'
   p.press(p.button('save'))
   await p.settled()
   equal(p.sent.map((s) => s.body), [{
     copy: { always: ['Members', 'Visitors', 'Guests'] },
+    message: 'Explain the updated copy.',
   }])
   equal(p.drafts.places(), [])
   equal(p.words(), ['Members', 'Visitors', 'Guests'])

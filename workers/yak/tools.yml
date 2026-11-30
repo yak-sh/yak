@@ -233,8 +233,8 @@ app_files:
     same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
     the app slug shown by app_list. Omit op to list files, or supply file
     data to write with op omitted. Use op: read to read file contents.
-    Before editing an existing app, read the recent release notes returned
-    by either operation. Use app_versions when you need older notes.
+    Before editing an existing app, read the recent commit messages returned
+    by either operation. Use app_versions when you need older messages.
     op is one of:
     write (or op left out): requires path and either content (text) or
     base64 (bytes) for one file, or files: [{path, content}, …] for several.
@@ -545,7 +545,7 @@ app_deploy:
     op: discard drops them.
     Options wait for the person to choose one (decision_new); release only
     the one they chose.
-    Send a message with every release. Describe what changed and why in the
+    A nonblank Git commit message is required for every release. Describe what changed and why in the
     person's terms, including what they can now do or see. The person and
     the next agent see the full note in version history. Before releasing,
     check the private draft with app_preview at

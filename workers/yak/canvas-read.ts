@@ -136,7 +136,7 @@ let makingOf = async (
   let drafts = await draftsOf({ ...dir, written }, app)
   let own = theirs(drafts, found.who)
   let [draft, list, steps] = await Promise.all([
-    drafting(r2RawObjects(env.BLOBS), { written }, app, own),
+    drafting(r2RawObjects(env.BLOBS), { written, git: env }, app, own),
     draftList(dir, app, drafts, own, written),
     stepsOf(found, space),
   ])

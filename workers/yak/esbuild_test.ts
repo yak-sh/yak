@@ -86,7 +86,12 @@ let scenario = async (
   let { dir } = await seeded(p.env, 'public', p.dir)
   let ctx = { env: p.env, dir, person: ADA } as Ctx
   let tool = async (name: string, args: Record<string, unknown> = {}) =>
-    (await call(ctx, name, { space: 'ada', app: 'cookbook', ...args })).text
+    (await call(ctx, name, {
+      space: 'ada',
+      app: 'cookbook',
+      ...name == 'app_deploy' ? { message: 'Release the built cookbook.' } : {},
+      ...args,
+    })).text
   let write = (files: Record<string, string>) =>
     tool('app_files', {
       files: Object.entries(files).map(([path, content]) => ({
@@ -821,6 +826,7 @@ test('a deploy overtaken for the fence waits its turn', async () => {
     },
   })
   let out = await call({ env: s.env, dir, person: ADA } as Ctx, 'app_deploy', {
+    message: 'Release the rebuilt script.',
     space: 'ada',
     app: 'cookbook',
   })

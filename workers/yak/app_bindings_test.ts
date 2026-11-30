@@ -95,7 +95,13 @@ let fixture = async (vault = false) => {
   let space = (await dir.space('ada'))!
   let app = (await dir.app(space, 'cookbook'))!
   let tool = async (name: string, args: Record<string, unknown> = {}) =>
-    (await call(ctx, name, { ...where, ...args })).text
+    (await call(ctx, name, {
+      ...where,
+      ...name == 'app_deploy'
+        ? { message: 'Release the fixture with its new bindings.' }
+        : {},
+      ...args,
+    })).text
   let write = (config: unknown, path = 'wrangler.jsonc') =>
     tool('app_files', {
       files: [

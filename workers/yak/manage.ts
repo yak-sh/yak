@@ -186,6 +186,7 @@ export let manage = async (
   let url = new URL(req.url)
   let dirOf = () =>
     directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      git: env,
       copy: copyOf(env),
       time: env.CLOCK,
     })

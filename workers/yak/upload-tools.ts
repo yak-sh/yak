@@ -202,6 +202,7 @@ export let receiveUpload = async (request: Request, env: Env) => {
     return json(401, 'invalid_upload_link', 'Request a new upload link.')
   }
   let dir = directory.directory(bound(env.DIRECTORY, directory.fetch, env), {
+    git: env,
     copy: copyOf(env),
     time: env.CLOCK,
   })

@@ -860,7 +860,10 @@ test('Operator updates a sandboxed copy with a space connection at the owner’s
       path: 'index.html',
       content: `<h1>${heading}</h1>`,
     })
-    await call(publisher, 'app_deploy', source)
+    await call(publisher, 'app_deploy', {
+      ...source,
+      message: 'Release the app with its connected services.',
+    })
     await call(publisher, 'app_publish', { ...source, name: 'publisher-notes' })
   }
   await release('First')

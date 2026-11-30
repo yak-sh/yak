@@ -90,8 +90,9 @@ async (
   // D-131924); a fetch from it is the same repository, named by eid.
   let space = await dir.answering(at)
   if (!space) return null
-  let app = await dir.answeringApp(space, slug)
-  if (!app || app.trashed) return null
+  let app = slug ? await dir.answeringApp(space, slug) : null
+  if (slug && (!app || app.trashed)) return null
+  let repository = app?.eid ?? space.eid
   let who = await cloner(env, req, said, dir, space)
   return {
     reads: writes(who.role),
@@ -100,20 +101,12 @@ async (
     // been released clones as an empty repository rather than a refusal.
     refs: {
       list: async () => {
-        let commit = await refAt(held(meta(env)), app.eid)
+        let commit = await refAt(held(meta(env)), repository)
         return commit ? [{ name: MAIN, oid: commit }] : []
       },
     },
     objects: objects(
       graphOf(env.STORE),
-      // The prefix a pin key is built from, so it ends in the separator:
-      // `pinned` (versions.ts) writes `<prefix>versions/<sha>`, where
-      // `keyed` gets the same separator from a path's own leading slash.
-      // Handed the slugs alone, the fallback that reads an unmigrated app's
-      // bytes asks for `ada/recipesversions/<sha>`, finds nothing, and the
-      // pack breaks mid-stream — which is a clone that fails after the
-      // commits are already minted. gitobj.ts `placed` mints with this same
-      // prefix, so the door reads what the commit was written from.
       bodies(r2Objects(env.BLOBS)),
     ),
   }

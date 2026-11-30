@@ -113,7 +113,11 @@ let shopping = async () => {
       app: 'shop',
       files: await shopFiles(),
     })
-    return (await call(ctx, 'app_deploy', { space: 'ada', app: 'shop' })).text
+    return (await call(ctx, 'app_deploy', {
+      space: 'ada',
+      app: 'shop',
+      message: 'Release the shop page.',
+    })).text
   }
   let shirts = async () =>
     await (await apps.fetch(visit('/shop/api/query?.product&?doc'), env))

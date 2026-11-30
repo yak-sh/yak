@@ -1,6 +1,7 @@
 // Platform operations run as the selected yaks.app connection. Without --as,
 // connections computes the person's own account, else the oldest sign-in.
 
+import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 import * as fs from '@yaks/file/io'
 import { checkout } from './checkout.ts'
 import { basename, dirname, isAbsolute, resolve } from 'node:path'
@@ -1028,6 +1029,13 @@ export let runs = (
 
     admin_push: verb(async (call) => {
       let a = argsOf(call)
+      let message = word(a, 'message')
+      if (!message?.trim()) {
+        throw new CallError(
+          'arguments',
+          `--message is required. ${RELEASE_MESSAGE}`,
+        )
+      }
       let dir = String(a.dir).replace(/\/+$/, '')
       let at = await writing(a)
       note(`reading ${dir}…`)
@@ -1053,7 +1061,7 @@ export let runs = (
       let source = await workingSource(dir, run)
       let lines = await push(rpc(at.bearer), files, to, {
         ...known,
-        message: word(a, 'message'),
+        message,
         checkout: {
           earlier: async function* (path) {
             if (source) {

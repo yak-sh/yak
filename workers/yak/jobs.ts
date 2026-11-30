@@ -116,7 +116,11 @@ export let jobs: Record<string, Job> = {
   git: (env, row) =>
     reporting(env, row, async () => {
       let { backfilled, held } = await import('./gitobj.ts')
-      let made = await backfilled(env, held(meta(env)))
+      let { importDrafts } = await import('./written.ts')
+      let { r2RawObjects } = await import('./lib/objects.ts')
+      let dir = held(meta(env))
+      let made = await backfilled(env, dir)
+      await importDrafts(r2RawObjects(env.BLOBS), env, dir)
       if (made) console.log(`yak-git: ${made} deploys committed`)
     }),
 }

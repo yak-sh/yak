@@ -559,7 +559,11 @@ let deployRoundTrips = await (async () => {
   }
   let written = await costs('app_files', write)
   let resent = await costs('app_files', write)
-  let deploy = await costs('app_deploy', { space: 'ada', app: 'recipes' })
+  let deploy = await costs('app_deploy', {
+    space: 'ada',
+    app: 'recipes',
+    message: 'Release the recipes page.',
+  })
   let list = { space: 'ada', app: 'recipes', op: 'list' }
   let listing = await costs('app_files', list)
   let read = {
@@ -576,15 +580,15 @@ let deployRoundTrips = await (async () => {
 test('a deploy says how many round trips it took', async () => {
   let { written, resent, deploy, listing, reread, listed } = deployRoundTrips
   for (let { stmts } of [written, resent, deploy, listing]) assert(stmts > 0)
-  // A draft puts each file at its content address. Resending the same write
-  // uses the hashes the draft already holds.
-  assertEquals({ hops: written.hops, r2: written.r2 }, { hops: 3, r2: 2 })
+  // The first draft writes its Git objects and content-addressed files.
+  // A resend reuses the same draft without touching the bucket.
+  assertEquals({ hops: written.hops, r2: written.r2 }, { hops: 7, r2: 7 })
   assertEquals(resent.r2, 0)
-  assert(deploy.hops <= 21, JSON.stringify(deploy))
+  assert(deploy.hops <= 33, JSON.stringify(deploy))
   // Deploy reads the page for validation and packing, opens the stylesheet
-  // to check its references, and puts the release index and declaration.
+  // to check its references, and puts the release index, declaration, app commit and space commit.
   // No asset has left service on this first release, so it writes no pointer.
-  assertEquals(deploy.r2, 5)
+  assertEquals(deploy.r2, 11)
   assertEquals(listing.r2, 0)
   // Once the release's index is held, reading a file costs only its bytes.
   assertEquals(reread.r2, 1)
@@ -655,12 +659,15 @@ let signedRoundTrips = await (async () => {
       ...app,
       files: [{ path: 'index.html', content: '<h1>hi</h1>' }],
     }),
-    deploy: await hops('app_deploy', app),
+    deploy: await hops('app_deploy', {
+      ...app,
+      message: 'Release the recipes page.',
+    }),
   }
 })()
 test('a deploy through the connector asks the directory each thing once until it writes', () => {
-  assert(signedRoundTrips.files <= 7, JSON.stringify(signedRoundTrips))
-  assert(signedRoundTrips.deploy <= 26, JSON.stringify(signedRoundTrips))
+  assert(signedRoundTrips.files <= 14, JSON.stringify(signedRoundTrips))
+  assert(signedRoundTrips.deploy <= 38, JSON.stringify(signedRoundTrips))
 })
 
 // And what a listing costs (T-35431, T-123502). The shape is what the exact

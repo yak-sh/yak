@@ -26,7 +26,7 @@ export let previewDraft = async (ctx: Ctx, q: URLSearchParams) => {
 }
 
 export let actOnDraft = async (ctx: Ctx, bundle: Bundle) => {
-  let { app, draft, act } = bundle.appDraftAct as Partial<DraftAction>
+  let { app, draft, act, message } = bundle.appDraftAct as Partial<DraftAction>
   if (
     typeof app != 'string' || typeof draft != 'string' ||
     !app || !draft || (act != 'release' && act != 'discard')
@@ -43,6 +43,7 @@ export let actOnDraft = async (ctx: Ctx, bundle: Bundle) => {
       space: found.space.slug,
       app,
       draft,
+      message,
     })
     said = out.value?.deployed ? `Released v${out.value.version}.` : out.text
   }

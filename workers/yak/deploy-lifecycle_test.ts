@@ -24,7 +24,11 @@ let fixture = async (env: Env, dir: Directory) => {
   let ctx: Ctx = { env, dir, person: ADA }
   await call(ctx, 'space_new', { slug: 'ada', title: 'Ada' })
   await call(ctx, 'app_new', { space: 'ada', slug: 'recipes', title: 'R' })
-  let args = { space: 'ada', app: 'recipes' }
+  let args = {
+    space: 'ada',
+    app: 'recipes',
+    message: 'Release the recipe changes for this check.',
+  }
   let write = (text: string) =>
     call(ctx, 'app_files', {
       ...args,
@@ -74,6 +78,8 @@ let fixture = async (env: Env, dir: Directory) => {
         sourceWas: app.source,
         fenceWas: app.fence,
         reload,
+        git: env,
+        message: `Publish the ${text} recipe fixture.`,
       },
     )
   }
@@ -284,7 +290,10 @@ let crossed = await (async () => {
       path: 'vocab.json',
       content: '{}',
     })
-    await call(f.ctx, 'app_deploy', copy)
+    await call(f.ctx, 'app_deploy', {
+      ...copy,
+      message: 'Release the copy’s changes.',
+    })
   }
   await remove()
   await update()
@@ -362,7 +371,10 @@ let restored = await (async () => {
       path: 'vocab.json',
       content: '{}',
     })
-    await call(f.ctx, 'app_deploy', copy)
+    await call(f.ctx, 'app_deploy', {
+      ...copy,
+      message: 'Release the copy’s changes.',
+    })
   }
   // Removing an empty word and restoring the kept release must admit that
   // release's declaration again, without changing any version or file.

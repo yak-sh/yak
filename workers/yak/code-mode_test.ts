@@ -680,7 +680,7 @@ test('nested calls discover new app vocabulary and data without naming a store',
   let script = `
     await tools.yaks.app_new({space:'code-mode-person',slug: 'code-graph', title: 'Code graph'});
     await tools.yaks.app_files({space:'code-mode-person',app: 'code-graph', files: [{path: 'vocab.json', content: JSON.stringify({$defs:{code_note:{component:true,type:'object',properties:{body:{type:'string'}}}}})}]});
-    await tools.yaks.app_deploy({space:'code-mode-person',app: 'code-graph'});
+    await tools.yaks.app_deploy({space:'code-mode-person',app: 'code-graph', message:'Release the graph app.'});
     await tools.yaks.graph_apply({bundles:[{entity:{eid:'$note'},code_note:{body:'new graph'}}]});
     let rows = await tools.yaks.graph_query({q:'.code_note'});
     return {rows, schema:await tools.yaks.graph_schema({space:'code-mode-person',component:'code_note'})};
@@ -763,7 +763,7 @@ test('one connector call creates, writes and deploys a mockup through the shared
       script: `
     await tools.yaks.app_new({slug: 'code-proof', title: 'Code proof', access: 'public'});
     await tools.yaks.app_files({app: 'code-proof', files: [{path: 'index.html', content: '<!doctype html><h1>Published in one call</h1>'}]});
-    return await tools.yaks.app_deploy({app: 'code-proof'});
+    return await tools.yaks.app_deploy({app: 'code-proof', message:'Release the app for this check.'});
   `,
     },
   })

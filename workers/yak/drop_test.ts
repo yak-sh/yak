@@ -27,6 +27,7 @@ let drops = (
 ) => {
   let form = new FormData()
   form.set('file', file)
+  form.set('message', 'Release the website files in this upload.')
   if (slug != null) form.set('slug', slug)
   return k.at(host, '/deploy', {
     method: 'POST',

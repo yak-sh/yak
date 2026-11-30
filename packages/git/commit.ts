@@ -37,6 +37,8 @@ export type Commit = {
   committer: Who
   /** the message, newline-terminated on the way out */
   message: string
+  /** application metadata, stored in the commit header */
+  headers?: Record<string, string>
 }
 
 let utf8 = new TextEncoder()
@@ -76,6 +78,12 @@ export let commitBody = (c: Commit): Uint8Array<ArrayBuffer> => {
     ...(c.parents ?? []).map((p) => `parent ${p}\n`),
     `author ${signature(c.author)}\n`,
     `committer ${signature(c.committer)}\n`,
+    ...Object.entries(c.headers ?? {}).map(([key, value]) => {
+      if (!/^[a-z][a-z0-9-]*$/.test(key) || /[\r\n\0]/.test(value)) {
+        throw new Error('git: invalid commit header')
+      }
+      return `${key} ${value}\n`
+    }),
     `\n`,
     c.message.replace(/\n*$/, '\n'),
   ]

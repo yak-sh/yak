@@ -32,7 +32,12 @@ let { env } = scenario
 let { dir, space } = await seeded(env, 'public', runtime.dir)
 let ctx: Ctx = { env, dir, person: ADA }
 let run = (name: string, args: Record<string, unknown>) =>
-  TOOLS.find((t) => t.name == name)!.run(ctx, args)
+  TOOLS.find((t) => t.name == name)!.run(
+    ctx,
+    name == 'app_deploy'
+      ? { message: 'Publish the previewed changes.', ...args }
+      : args,
+  )
 await run('app_new', { slug: 'draft', title: 'Draft', access: 'public' })
 await run('app_files', {
   app: 'draft',
@@ -666,7 +671,12 @@ test('a stylesheet from a new draft state answers while its branch cannot take n
   let { dir } = await seeded(env, 'public', runtime.dir)
   let ctx: Ctx = { env, dir, person: ADA }
   let run = (name: string, args: Record<string, unknown>) =>
-    TOOLS.find((t) => t.name == name)!.run(ctx, args)
+    TOOLS.find((t) => t.name == name)!.run(
+      ctx,
+      name == 'app_deploy'
+        ? { message: 'Publish the previewed changes.', ...args }
+        : args,
+    )
   await run('app_new', {
     slug: 'preview-css',
     title: 'Styles',

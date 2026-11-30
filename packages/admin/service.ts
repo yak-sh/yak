@@ -32,6 +32,8 @@
 // The apps main keeps in git are pushed from its committed files, each once
 // the Worker its pages import from is live (`ready` in the catch-up).
 
+import { RELEASE_MESSAGE } from '@yaks/platform/versions'
+
 import { checkout } from './checkout.ts'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
@@ -451,6 +453,7 @@ export let box = (
         filesAt(run, blobs(dir, stopping), sha, to.dir),
         releaseMessage(run, sha, [to.dir, ...to.links ?? []], previous),
       ])
+      if (!message?.trim()) throw new Error(`Git ${sha}: ${RELEASE_MESSAGE}`)
       let key = JSON.stringify([zone(), at.address, 'main', to.space, to.app])
       return await push(rpc(at.bearer), files, to, {
         ...await versions(homeOf(host.config.db), key),
