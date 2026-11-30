@@ -9,7 +9,7 @@
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
-import { scriptBrowser } from '@yaks/browser/script'
+import { mint } from '@yaks/graph'
 import { incoming } from '@yaks/platform/app-outbound'
 import {
   DurableObject,
@@ -53,22 +53,16 @@ let lending = (env: Env): import('../code-runtime.ts').Lend => {
     ScriptTail(
       opts: { props: { call: string } },
     ): import('../code-runtime.ts').Tail
+    ScriptBrowser(
+      opts: { props: { scope: string } },
+    ): import('../code-runtime.ts').Outbound
   }
   return {
     outbound: (caller) =>
       services.ScriptOutbound({ props: caller ? { caller } : {} }),
     tail: (call) => services.ScriptTail({ props: { call } }),
-    ...env.BROWSER_SESSION
-      ? {
-        browser: () =>
-          new class extends RpcTarget {
-            #fetch = scriptBrowser((req) => env.BROWSER_SESSION!.fetch(req))
-
-            fetch(req: Request): Promise<Response> {
-              return this.#fetch(req)
-            }
-          }(),
-      }
+    ...env.BROWSER_SESSION && env.SESSION_SECRET
+      ? { browser: () => services.ScriptBrowser({ props: { scope: mint() } }) }
       : {},
   }
 }
@@ -403,6 +397,11 @@ export let classes: Record<string, Deferred> = {
     let { scriptOutbound } = await import('../outbound.ts')
     let { caller } = (ctx as { props: { caller?: Caller } }).props
     return { fetch: (req: Request) => scriptOutbound(req, env, caller) }
+  }),
+  ScriptBrowser: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
+    let { scriptBrowserDoor } = await import('../script-browser.ts')
+    let { scope } = (ctx as { props: { scope: string } }).props
+    return { fetch: scriptBrowserDoor(env, scope) }
   }),
   ScriptTail: entered(WorkerEntrypoint, ['tail'], async (ctx, env) => {
     let { settleScript } = await import('../script-spend.ts')

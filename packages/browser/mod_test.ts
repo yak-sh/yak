@@ -149,19 +149,33 @@ test('a control disconnect closes after the reconnect window', async () => {
 
 test('code can attach only to a session it acquired', async () => {
   let { scriptBrowser } = await import('./script.ts')
-  let fetch = () => Promise.resolve(Response.json({ sessionId: 'own' }))
-  let script = scriptBrowser(fetch)
-  let other = scriptBrowser(fetch)
+  let visited: string[] = []
+  let fetch = (req: Request) => {
+    visited.push(new URL(req.url).pathname)
+    return Promise.resolve(Response.json({ sessionId: 'own' }))
+  }
+  let scoped = (scope: string) => ({
+    issue: (id: string) => Promise.resolve(scope + '.' + id),
+    open: (ref: string) =>
+      Promise.resolve(
+        ref.startsWith(scope + '.') ? ref.slice(scope.length + 1) : undefined,
+      ),
+  })
+  let script = () => scriptBrowser(fetch, scoped('first'))
+  let other = scriptBrowser(fetch, scoped('second'))
   let base = 'https://fake.host/v1/devtools/browser'
   let connect = (id: string) =>
     new Request(base + '/' + id, { headers: { upgrade: 'websocket' } })
-  equal((await script(connect('own'))).status, 404)
-  equal((await script(new Request(base, { method: 'POST' }))).status, 200)
-  equal((await script(connect('own'))).status, 200)
-  equal((await other(connect('own'))).status, 404)
-  equal((await script(connect('managed'))).status, 404)
+  equal((await script()(connect('own'))).status, 404)
+  let issued = await script()(new Request(base, { method: 'POST' }))
+  let { sessionId } = await issued.json()
+  equal(sessionId, 'first.own')
+  equal((await script()(connect(sessionId))).status, 200)
+  equal(visited, ['/v1/devtools/browser', '/v1/devtools/browser/own'])
+  equal((await other(connect(sessionId))).status, 404)
+  equal((await script()(connect('managed'))).status, 404)
   equal(
-    (await script(new Request('https://fake.host/v1/sessions'))).status,
+    (await script()(new Request('https://fake.host/v1/sessions'))).status,
     404,
   )
 })
