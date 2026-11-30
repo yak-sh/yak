@@ -61,7 +61,9 @@ import { letters } from './letters.ts'
 import { packageTools } from './package-tools.ts'
 import { PUBLISHED, sending } from './published.ts'
 import {
+  at,
   composed,
+  located,
   type Reach,
   read,
   trashed,
@@ -523,6 +525,7 @@ let held = (
     // translation for every door a person's own line arrives at (@yaks/platform/page-wire).
     let one = await byName(self, typeof q == 'string' ? lined(line) : line)
     let at = where.length == 1 ? where[0] : undefined
+    if (at) ctx.activityApp?.(at.app)
     try {
       let answer = at
         ? await queried(
@@ -838,6 +841,12 @@ export let reachWrite = async (
     check,
     async () => (await defaultSpace(ctx))?.slug,
   )
+  if (ctx.activityApp) {
+    let places = new Set(out.where.split(' and '))
+    for (let target of one ? [...scope, one] : scope) {
+      if (places.has(at(target))) ctx.activityApp(target.app)
+    }
+  }
   return aliased(out)
 }
 
@@ -886,7 +895,18 @@ export let reaching = async (
     view: () => null,
     read: (q) => storage.read(q),
     rows: (q) => storage.rows(q),
-    get: (eids, comps) => storage.get(eids, comps),
+    get: (eids, comps) => {
+      if (!ctx.activityApp) return storage.get(eids, comps)
+      return fresh(async () => {
+        let { bundles, sources } = await located(ctx.env, reach, eids, {
+          want: comps ? new Set(comps) : null,
+        })
+        for (let target of reach) {
+          if (sources.has(at(target))) ctx.activityApp?.(target.app)
+        }
+        return bundles
+      })
+    },
     // A name or a short handle where an eid goes (`reached`). Both are reads,
     // so they work here as they do inside a store: `get` and `read` fan across
     // the reach, and whichever store this caller can see that holds it answers.

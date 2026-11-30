@@ -65,6 +65,8 @@ export type Ctx = {
   activity?: Binding
   /** Route an Operator conversation returned by this call into its activity. */
   activityLink?: (call: string, space: string, open: unknown) => void
+  /** An app admitted for this connector call. */
+  activityApp?: (app: App) => void
   /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
    * a caller who hears it is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void
@@ -844,6 +846,7 @@ export let reacquire = async (
       )
       if (!trash) await awake(scope, space, who, app)
       ctx.dir = scope.dir
+      if (app) ctx.activityApp?.(app)
       return {
         space,
         app,
@@ -973,6 +976,7 @@ let reached = async (
       }
       await awake(scope, space, who, trash ? undefined : app)
       admitted(ctx, space, who, who.guest ? [app] : page?.roster)
+      ctx.activityApp?.(app)
       if (write && !who.guest) ctx.ahead?.(space, who)
       return {
         space,

@@ -92,9 +92,12 @@ import { instrumentEid, UNNAMED } from '@yaks/platform/instrument'
 import { agentCalled } from '@yaks/platform/agents'
 import {
   activity,
+  type ActivityApp,
+  activityMachine,
   answerActivity,
   binding,
   CONVERSATION_META,
+  MACHINE_META,
   operatorLink,
   refusedActivity,
   withOperator,
@@ -102,7 +105,7 @@ import {
 import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, asset, docs, SIGNIN } from './preauth.ts'
-import type { Reach } from './reach.ts'
+import { at, type Reach } from './reach.ts'
 import { PROMPTS } from './prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
@@ -337,6 +340,7 @@ let minted = async (
   secret: string | undefined,
 ): Promise<string> => {
   let name = String((info as { name?: unknown } | null)?.name ?? '')
+    .trim().replace(/\s+/g, '-')
     .replace(/[^\w.-]/g, '')
     .slice(0, 40)
   let via = crypto.randomUUID()
@@ -410,7 +414,9 @@ let scopeFor = (rpc: Rpc) => {
 let agentOf = (auth: Caller, session: string) =>
   auth.via == 'grant'
     ? 'yak'
-    : auth.agent ?? agentCalled(undefined, clientOf(session)).name ?? UNNAMED
+    : auth.agent && auth.agent != UNNAMED
+    ? auth.agent
+    : agentCalled(undefined, clientOf(session)).name ?? UNNAMED
 
 let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
   if (!env.WIRE || auth.via == 'session' || rpc.method != 'tools/call') return
@@ -429,11 +435,24 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
   }
   let current: string | undefined
   let linked: ReturnType<typeof operatorLink>
+  let machine = activityMachine(meta?.[MACHINE_META])
+  let apps = new Map<string, ActivityApp>()
+  let app = ({ eid, slug }: Pick<dirPart.App, 'eid' | 'slug'>) => {
+    if (apps.size < 2) apps.set(eid, { id: eid, name: slug })
+  }
+  let on = (reach: Reach[], rows: Bundle[]) => {
+    let stores = new Set(
+      rows.flatMap((row) => Object.values(row._stores ?? {})),
+    )
+    for (let target of reach) {
+      if (stores.has(at(target))) app(target.app)
+    }
+  }
   let link = (call: string, space: string, open: unknown) => {
     if (current == call) linked = operatorLink(space, open)
   }
-  let step = (invocation: Invocation, finished = false) =>
-    activity(
+  let step = (invocation: Invocation, finished = false) => ({
+    ...activity(
       invocation.call.entity.eid,
       invocation.started,
       auth.agent ?? UNNAMED,
@@ -441,17 +460,28 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
       invocation.tool ?? named(),
       (invocation.call.call as { args?: Record<string, unknown> })?.args,
       finished,
-    )
+    ),
+    ...machine ? { machine } : {},
+    ...apps.size == 1 ? { app: apps.values().next().value! } : {},
+  })
   let start = (invocation: Invocation) => {
     let row = step(invocation)
     current = row.id
     return row
   }
-  let settled = (invocation: Invocation, result: Outcome) => {
+  let settled = (
+    invocation: Invocation,
+    result: Outcome,
+    reach: Reach[] = [],
+  ) => {
+    if (result.state == 'returned' && !apps.size && reach.length) {
+      on(reach, result.answer)
+    }
     let row = step(invocation, true)
     let start = linked && result.state == 'returned'
       ? withOperator(row, auth.person, connection, linked)
       : row
+    if (start.operator) delete start.app
     let value =
       (result.state == 'returned'
         ? result.answer.find((row) =>
@@ -465,9 +495,14 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
     let accepted = value?.value?.running === true ||
       chat && ['empty', 'pending', 'running'].includes(status ?? '') ||
       ['conversation_start', 'conversation_send'].includes(start.tool)
+    let failure = result.state == 'refused'
+      ? 'refused' as const
+      : result.state == 'failed' || chat && status == 'failed'
+      ? 'failed' as const
+      : undefined
     let outcome = result.state == 'refused'
       ? refusedActivity(result.code)
-      : result.state == 'failed' || chat && status == 'failed'
+      : failure == 'failed'
       ? 'Failed'
       : result.state == 'accepted' || result.state == 'returned' && accepted
       ? 'Accepted'
@@ -479,10 +514,11 @@ let observing = (env: Env, auth: Caller, rpc: Rpc, session?: string) => {
         ...start,
         ended: Date.now(),
         outcome,
+        failure,
       }).catch((error) => caught(error, { request: 'mcp activity finish' })),
     )
   }
-  return { bound, link, start, settled }
+  return { bound, link, start, settled, app }
 }
 
 let early = (observation: ReturnType<typeof observing>, outcome: Outcome) => {
@@ -655,7 +691,9 @@ let door = async (
     // and the platform's answers this agent is owed (stream.ts `Reply`).
     handle: mcp({
       ...shared,
-      settled: observation?.settled,
+      settled: observation &&
+        ((invocation, result) =>
+          observation.settled(invocation, result, reach)),
       advise: retryAdvice(ctx),
       roster: (_names, invocation) =>
         noticed(ctx, {
@@ -1041,6 +1079,7 @@ let answered = async (
     who,
     activity: observation?.bound,
     activityLink: observation?.link,
+    activityApp: observation?.app,
     clock: c,
     // A write's answer ends with what is unseen in its space (agent.ts
     // `answered`), and this request counts its reads (hops.ts), so that

@@ -86,12 +86,20 @@ let SIGN_IN = 'not signed in — run `yak auth yaks.app`, or set YAKS_TOKEN'
  * response that carried it. */
 export let rpc = (door: Door): Rpc => {
   let go = door.fetch ?? ((r: Request) => fetch(r))
+  let platform = /^https:\/\/yaks\.app\/mcp(?:\?|$)/.test(door.url)
   let n = 0
   let session: string | null = null
   return async (method, params = {}) => {
     let token = typeof door.token == 'function'
       ? await door.token()
       : door.token
+    if (platform && token && method == 'tools/call') {
+      let call = params as { _meta?: Record<string, unknown> }
+      params = {
+        ...call,
+        _meta: { 'app.yaks/machine': Deno.hostname(), ...call._meta },
+      }
+    }
     let { url, init } = forwarded(door.url, token, false, {
       method: 'POST',
       headers: {

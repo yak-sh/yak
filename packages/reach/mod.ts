@@ -460,6 +460,12 @@ export type Reach = {
     sink: (frame: Frame) => void,
   ) => () => void
   composed: (members: Member[], eids: string[], ask?: Ask) => Promise<Bundle[]>
+  /** The merged rows and the members that supplied them. */
+  located: (
+    members: Member[],
+    eids: string[],
+    ask?: Ask,
+  ) => Promise<{ bundles: Bundle[]; sources: Set<string> }>
   routed: (
     members: Member[],
     named: Member | undefined,
@@ -628,11 +634,11 @@ export let reach = (words: Words): Reach => {
    * the kind. `_stores` says which member holds which component, and rides
    * on a bundle that spans two or wears a remote member's piece; it names
    * `entity` too when the spine, and so the `num`, is a remote member's. */
-  let composed = async (
+  let gatheredRows = async (
     members: Member[],
     eids: string[],
     ask: Ask = {},
-  ): Promise<Bundle[]> => {
+  ) => {
     let { want = null, apart = new Set<string>(), said, must, live = false } =
       ask
     let spaces = new Map(members.map((m) => [m.at, spaceOf(m)]))
@@ -684,7 +690,7 @@ export let reach = (words: Words): Reach => {
         space,
       )
     }
-    return eids.filter((e) => held.has(e)).flatMap((eid) => {
+    let bundles = eids.filter((e) => held.has(e)).flatMap((eid) => {
       let one = held.get(eid)!
       // The spaces this entity wears a disputed word in. None, and the bundle
       // is one; two, and it is one per space: the same eid, answered twice,
@@ -699,6 +705,19 @@ export let reach = (words: Words): Reach => {
         ? [parted(one)]
         : spaces.map((space) => parted(one, space))
     })
+    return { bundles, held }
+  }
+
+  let composed: Reach['composed'] = async (members, eids, ask) =>
+    (await gatheredRows(members, eids, ask)).bundles
+
+  let located: Reach['located'] = async (members, eids, ask) => {
+    let { bundles, held } = await gatheredRows(members, eids, ask)
+    let sources = new Set<string>()
+    for (let row of held.values()) {
+      for (let source of Object.keys(row.kinds)) sources.add(source)
+    }
+    return { bundles, sources }
   }
 
   // Every word in reach as one vocabulary: the core plus each member's own. A
@@ -1248,7 +1267,7 @@ export let reach = (words: Words): Reach => {
     })
   }
 
-  return { read, watch, composed, routed, written, spoken }
+  return { read, watch, composed, located, routed, written, spoken }
 }
 
 // The keys of a bundle that name no component: its address and its death.

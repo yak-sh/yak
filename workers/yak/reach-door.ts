@@ -121,13 +121,14 @@ import {
 } from './build-door.ts'
 import { wearing } from './operator-settings.ts'
 import { caught } from './defects.ts'
-import type { Directory } from './directory.ts'
+import { type Directory, url as appUrl } from './directory.ts'
 import { storeOf } from './door.ts'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
 import { KERNEL, meta } from './meta.ts'
 import { type Reach, read, rereading, socketsOf, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
+import { inAppRows } from './tool.ts'
 import { vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import { acting, updatesApply, waitingSeats } from './updates.ts'
@@ -275,6 +276,29 @@ export let reachDoor = async (
       let id = url.searchParams.get('call')
       let link = id && env.WIRE ? await activityCall(env, person, id) : null
       if (!link) return absent()
+      let go = (location: string) =>
+        new Response(null, {
+          status: 303,
+          headers: { location, 'cache-control': 'private, no-store' },
+        })
+      if ('id' in link) {
+        let target = await dir.appAt(link.id)
+        if (!target) return absent()
+        try {
+          let { space, app } = await inAppRows(caller, {
+            space: target.space.eid,
+            app: target.app.eid,
+          })
+          return go(
+            app.version
+              ? appUrl(space, app, env)
+              : `${chatPath(space.slug)}?app=${encodeURIComponent(app.slug)}`,
+          )
+        } catch (error) {
+          if (error instanceof CallError) return absent()
+          throw error
+        }
+      }
       let seat = await seatIn(link.space)
       if (!seat) return absent()
       let space = seat.space
@@ -286,13 +310,7 @@ export let reachDoor = async (
         { open: link.task },
       ) as { allowed: boolean }
       if (!allowed) return absent()
-      return new Response(null, {
-        status: 303,
-        headers: {
-          location: chatPath(space.slug, link.task),
-          'cache-control': 'private, no-store',
-        },
-      })
+      return go(chatPath(space.slug, link.task))
     }
     if (door == '/query' && req.method == 'GET') {
       let q = new URL(req.url).searchParams

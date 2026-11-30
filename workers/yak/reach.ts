@@ -558,6 +558,14 @@ export let composed = (
   ask: Ask = {},
 ) => fan().composed(membersOf(env, reach).members, eids, ask)
 
+/** The same merged read with the member addresses that supplied its rows. */
+export let located = (
+  env: Env,
+  reach: Reach[],
+  eids: string[],
+  ask: Ask = {},
+) => fan().located(membersOf(env, reach).members, eids, ask)
+
 // The words one store declares as its own — its `vocab.json` as the store last
 // accepted it (T-32502), read back through the same door the deploy wrote it
 // at and loaded as the document it means (vocab.ts `meant`).

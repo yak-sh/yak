@@ -264,6 +264,10 @@ export let ASSETS: Asset[] = [
   { name: '_home.js', bundle: homeScript, named: true },
   ...homeFigures,
   { name: 'sky.js', file: skyScript, named: true },
+  {
+    name: '_connected-activity.css',
+    file: here('../../packages/platform/connected-activity.css'),
+  },
   ...['style.css', 'pages.css'].map((name) => ({ name, named: true })),
   // The kit's own guide's sheets, drawn with the kit's (sheet-assets.ts).
   ...SHEETS.map((name) => ({ name, named: true })),

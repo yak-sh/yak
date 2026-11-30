@@ -2,62 +2,112 @@ import { createElement as h } from 'react'
 import { fragment } from '@yaks/html/dom'
 import type { Frame } from '@yaks/sync'
 import {
+  actionOf,
   ACTIVITY_AGE,
   ACTIVITY_LINE,
   ACTIVITY_LINK,
+  activityAgent,
+  activityAt,
   type ActivityStep,
   activityStep,
   recentActivity,
   RUNNING_AGE,
+  runningActivity,
+  stepFailure,
   stepOutcome,
 } from './connected-activity.ts'
-import { ConnectedConversation } from './connected-activity-view.ts'
+import { pretty } from '@yaks/ui/relative'
+import {
+  ConnectedAction,
+  ConnectedCall,
+  ConnectedConversation,
+} from './connected-activity-view.ts'
 import { pageGraph, REACH } from './page-graph.ts'
 
 /** Mount a live browser in the initiating call's slot. The disposer stops
  * streaming when the fold closes, the page hides, or the run ends. */
 export type MountViewer = (slot: HTMLElement, ref: string) => () => void
 
-type Step = ReturnType<typeof stepIn>
-type Fold = {
-  node: HTMLDetailsElement
-  name: HTMLElement
-  list: HTMLOListElement
-  steps: Map<string, Step>
-  destroy: () => void
-}
-
-let labels = {
-  conversation: 'Conversation',
-  operator: 'Operator conversation',
-  session: 'Connector session',
-  unavailable: 'Conversation unavailable',
-}
-
 let place = (parent: Element, child: Element, at: number) => {
   let next = parent.children[at] ?? null
   if (next !== child) parent.insertBefore(child, next)
 }
 
+let field = <T extends HTMLElement>(node: Element, name: string): T =>
+  node.querySelector<T>(`[data-connected-${name}]`)!
+
+let clock = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+let targetOf = (step: ActivityStep) =>
+  step.operator ? 'Operator conversation' : step.app?.name
+
+let relative = (at: number, now: number) => {
+  let ms = Math.max(0, now - at)
+  let [unit, size] = ms < 60_000
+    ? ['s', 1000] as const
+    : ms < 3_600_000
+    ? [' min', 60_000] as const
+    : ['h', 3_600_000] as const
+  let n = Math.floor(ms / size)
+  return { text: `${n}${unit} ago`, next: at + (n + 1) * size }
+}
+
 let stepIn = (doc: Document, id: string) => {
-  let node = doc.createElement('li')
-  node.className = 'Rows_Item'
-  let line = doc.createElement('p')
-  let tool = doc.createElement('code')
-  let words = doc.createTextNode('')
-  line.append(tool, words)
-  let link = doc.createElement('a')
-  link.href = `${REACH}${ACTIVITY_LINK}?call=${encodeURIComponent(id)}`
-  link.textContent = 'Open the conversation'
-  let slot = doc.createElement('div')
-  node.append(line, link, slot)
+  let node = fragment(doc, h(ConnectedCall)).firstElementChild as HTMLElement
+  let time = field<HTMLTimeElement>(node, 'time')
+  let icon = field(node, 'icon')
+  let action = field(node, 'action')
+  let target = field<HTMLAnchorElement>(node, 'target')
+  let result = field(node, 'result')
+  let details = field(node, 'details')
+  let tool = field(node, 'tool')
+  let slot = field(node, 'viewer')
+  let href = `${REACH}${ACTIVITY_LINK}?call=${encodeURIComponent(id)}`
   let ref: string | undefined
   let stop: (() => void) | undefined
+  let drawn: ActivityStep | undefined
+  let outcome: string | undefined
   let clear = () => {
     stop?.()
     stop = undefined
     ref = undefined
     slot.replaceChildren()
+  }
+  let render = (step: ActivityStep, now: number) => {
+    let said = stepOutcome(step, now)
+    if (drawn === step && outcome == said) return
+    let kind = step.action ?? actionOf(step.tool)
+    let before = drawn && (drawn.action ?? actionOf(drawn.tool))
+    if (kind != before) {
+      icon.replaceChildren(fragment(doc, h(ConnectedAction, { action: kind })))
+    }
+    let failed = stepFailure(step)
+    let name = targetOf(step)
+    time.dateTime = new Date(step.at).toISOString()
+    time.title = pretty(time.dateTime)
+    time.textContent = clock.format(step.at)
+    action.textContent = step.summary
+    action.title = step.summary
+    target.textContent = name ?? ''
+    target.title = name ?? ''
+    target.hidden = !name
+    if (name) target.href = href
+    else target.removeAttribute('href')
+    if (failed) node.dataset.failed = failed
+    else delete node.dataset.failed
+    result.textContent = failed == 'refused'
+      ? 'Refused'
+      : said.replace(/^(\d+ rows?) returned$/, '$1')
+    result.title = said
+    result.hidden = !said
+    tool.textContent = step.tool
+    details.textContent = [step.summary, said].filter(Boolean).join(' · ')
+    drawn = step
+    outcome = said
   }
   return {
     node,
@@ -68,9 +118,7 @@ let stepIn = (doc: Document, id: string) => {
       open: boolean,
       viewer?: MountViewer,
     ) {
-      tool.textContent = step.tool
-      words.data = ` · ${step.summary} · ${stepOutcome(step, now)}`
-      link.hidden = !step.operator
+      render(step, now)
       let next = open ? step.viewer?.ref : undefined
       if (ref == next) return
       clear()
@@ -82,19 +130,46 @@ let stepIn = (doc: Document, id: string) => {
   }
 }
 
-let foldIn = (doc: Document, draw: () => void): Fold => {
+let foldIn = (doc: Document, draw: () => void) => {
   let node = fragment(doc, h(ConnectedConversation))
     .firstElementChild as HTMLDetailsElement
-  let steps = new Map<string, Step>()
+  let name = field(node, 'name')
+  let latest = field(node, 'latest')
+  let age = field<HTMLTimeElement>(node, 'age')
+  let at = 0, working = false
+  let last: ActivityStep | undefined
   node.addEventListener('toggle', draw)
   return {
     node,
-    name: node.querySelector('[data-connected-name]')!,
-    list: node.querySelector('[data-connected-steps]')!,
-    steps,
-    destroy: () => {
+    list: field<HTMLOListElement>(node, 'steps'),
+    update(step: ActivityStep, active: boolean) {
+      working = active
+      if (last === step) return
+      last = step
+      at = activityAt(step)
+      name.textContent = [activityAgent(step.agent), step.machine].filter(
+        Boolean,
+      ).join(' · ')
+      name.title = name.textContent
+      latest.textContent = [
+        targetOf(step),
+        stepFailure(step) ? stepOutcome(step, at) : step.summary,
+      ]
+        .filter(Boolean).join(' · ')
+      latest.title = latest.textContent
+      age.dateTime = new Date(at).toISOString()
+      age.title = pretty(age.dateTime)
+    },
+    tick(now: number) {
+      node.toggleAttribute('data-idle', !working && at + RUNNING_AGE <= now)
+      age.toggleAttribute('data-working', working)
+      let { text, next } = relative(at, now)
+      text = working ? 'Now' : text
+      if (age.textContent != text) age.textContent = text
+      return working ? Infinity : next
+    },
+    destroy() {
       node.removeEventListener('toggle', draw)
-      for (let step of steps.values()) step.clear()
       node.remove()
     },
   }
@@ -131,7 +206,8 @@ export let mountConnected = (
   let aside = root.closest('aside')
   let shell = root.closest('.Shell')
   let rows = new Map<string, ActivityStep>()
-  let folds = new Map<string, Fold>()
+  let folds = new Map<string, ReturnType<typeof foldIn>>()
+  let calls = new Map<string, ReturnType<typeof stepIn>>()
   let message = root.querySelector('p') ??
     root.appendChild(doc.createElement('p'))
   let stop: (() => void) | undefined
@@ -144,12 +220,28 @@ export let mountConnected = (
     panel.open && !doc.hidden &&
     !root.closest('[hidden], [inert]') && panel.getClientRects().length > 0
 
-  let draw = () => {
+  let expiry = Infinity
+  let tick = (now = feed.now()) => {
     clearTimeout(timer)
+    if (now >= expiry) return draw()
+    let next = expiry
+    for (let fold of folds.values()) next = Math.min(next, fold.tick(now))
+    if (stop && shown() && Number.isFinite(next)) {
+      timer = setTimeout(tick, Math.max(1, next - now))
+    }
+  }
+  let draw = () => {
     let now = feed.now()
     let steps = recentActivity(rows.values(), now)
     let groups = Map.groupBy(steps, (step) => step.group)
-    let live = !!stop && shown()
+    let live = !!stop && shown() && fresh
+    let kept = new Set(steps.map((step) => step.id))
+    for (let [id, row] of calls) {
+      if (kept.has(id)) continue
+      row.clear()
+      row.node.remove()
+      calls.delete(id)
+    }
     for (let [id, fold] of folds) {
       if (groups.has(id)) continue
       fold.destroy()
@@ -161,36 +253,29 @@ export let mountConnected = (
       : received
       ? 'No recent connector calls.'
       : 'Loading activity…'
-    let next = Infinity
+    expiry = Infinity
     let i = 1
     for (let [id, group] of groups) {
       let fold = folds.get(id)
       if (!fold) folds.set(id, fold = foldIn(doc, draw))
       if (expanded.delete(id)) fold.node.open = true
-      fold.name.textContent = `${group[0].agent} · ${labels[group[0].kind]}`
+      fold.update(
+        group[0],
+        live && group.some((step) => runningActivity(step, now)),
+      )
       place(root, fold.node, i++)
-      let remaining = new Set(fold.steps.keys())
       for (let [index, step] of group.entries()) {
-        let row = fold.steps.get(step.id)
-        if (!row) fold.steps.set(step.id, row = stepIn(doc, step.id))
-        remaining.delete(step.id)
-        row.update(step, now, live && fresh && fold.node.open, viewer)
+        let row = calls.get(step.id)
+        if (!row) calls.set(step.id, row = stepIn(doc, step.id))
         place(fold.list, row.node, index)
-        next = Math.min(next, step.at + ACTIVITY_AGE)
-        if (!step.outcome && step.at + RUNNING_AGE > now) {
-          next = Math.min(next, step.at + RUNNING_AGE)
+        row.update(step, now, live && fold.node.open, viewer)
+        expiry = Math.min(expiry, step.at + ACTIVITY_AGE)
+        if (runningActivity(step, now)) {
+          expiry = Math.min(expiry, step.at + RUNNING_AGE)
         }
       }
-      for (let id of remaining) {
-        let row = fold.steps.get(id)!
-        row.clear()
-        row.node.remove()
-        fold.steps.delete(id)
-      }
     }
-    if (live && Number.isFinite(next)) {
-      timer = setTimeout(draw, Math.max(1, next - now))
-    }
+    tick(now)
   }
   let receive = (changed: Frame) => {
     unavailable = !!changed.refused
@@ -250,6 +335,7 @@ export let mountConnected = (
     linked?.()
     stop?.()
     clearTimeout(timer)
+    for (let row of calls.values()) row.clear()
     for (let fold of folds.values()) fold.destroy()
   }
 }

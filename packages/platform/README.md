@@ -37,7 +37,10 @@ opaque identifier in `tools/call` metadata at
 underscores or hyphens. Send the same reference for each call in that
 conversation. yaks.app scopes it to the person and the connection and keeps only
 the derived grouping key. A client without a reference can keep its connector
-session by returning the `Mcp-Session-Id` header from initialization.
+session by returning the `Mcp-Session-Id` header from initialization. Clients
+can send a machine name in `params._meta["app.yaks/machine"]` to label their
+calls in the account's private feed. Use up to 48 ASCII letters, digits, periods
+or hyphens, beginning with a letter or digit.
 
 ## Exports and example
 

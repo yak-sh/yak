@@ -1,0 +1,63 @@
+import { mint } from '@yaks/graph'
+import {
+  type Activity,
+  ACTIVITY_LINK,
+  MACHINE_META,
+} from '@yaks/platform/connected-activity'
+import { equal, test } from '@yaks/testing'
+import { connector, fresh, reach, signIn } from './probe.ts'
+
+test('connected activity opens only the caller’s currently accessible app', async () => {
+  let calls: Activity[] = []
+  let k = await fresh({}, (env) => {
+    let wire = env.WIRE
+    env.WIRE = {
+      idFromName: (name) => wire.idFromName(name),
+      get: (id) => ({
+        fetch: async (req) => {
+          if (new URL(req.url).pathname == '/activity/finish') {
+            calls.push(await req.clone().json())
+          }
+          return await wire.get(id).fetch(req)
+        },
+      }),
+    }
+  })
+  let owner = await signIn(k)
+  let browser = connector(k, owner.cookie)
+  let { slug: space } = (await k.dir.own(owner.person))!
+  let app = 'recipes'
+  await browser.tool('app_new', { space, slug: app, title: 'Recipes' })
+  let token = /yak login (\S+)/.exec(await browser.tool('grant'))![1]
+  let agent = connector(k, undefined, token)
+  let eid = mint()
+  let written = await agent.call('tools/call', {
+    name: 'graph_apply',
+    arguments: {
+      space,
+      app,
+      entities: [{ entity: { eid }, doc: { title: 'Private recipe' } }],
+    },
+    _meta: { [MACHINE_META]: 'laptop' },
+  })
+  equal(Boolean(written.isError), false)
+  await agent.tool('graph_show', { ids: [eid] })
+  await k.settled()
+  let write = calls.find((call) => call.tool == 'graph_apply')!
+  let read = calls.find((call) => call.tool == 'graph_show')!
+  equal(write.agent, 'yak')
+  equal(write.machine, 'laptop')
+  equal(write.outcome, undefined)
+  equal(write.app?.name, app)
+  equal(read.app, write.app)
+  equal(read.outcome, '1 row returned')
+  equal(JSON.stringify(calls).includes('Private recipe'), false)
+  let path = `${ACTIVITY_LINK}?call=${read.id}`
+  let link = await reach(k, owner, path)
+  equal(link.status, 303)
+  equal(link.headers.get('location')?.endsWith(`/operator?app=${app}`), true)
+  let other = await signIn(k)
+  equal((await reach(k, other, path)).status, 404)
+  await browser.tool('app_delete', { space, app })
+  equal((await reach(k, owner, path)).status, 404)
+})

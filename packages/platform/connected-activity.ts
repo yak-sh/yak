@@ -10,6 +10,7 @@ export let ACTIVITY_BYTES = 512
 /** Opaque client metadata. Implementations that send it must use a stable
  * reference for the open conversation, unrelated to its title or location. */
 export let CONVERSATION_META = 'app.yaks/conversation'
+export let MACHINE_META = 'app.yaks/machine'
 
 export type Conversation =
   | 'conversation'
@@ -18,6 +19,8 @@ export type Conversation =
   | 'unavailable'
 export type Binding = { group: string; kind: Conversation }
 export type OperatorLink = { space: string; task: string }
+export type ActivityApp = { id: string; name: string }
+export type Action = 'read' | 'write' | 'browser' | 'run'
 export type Activity = Binding & {
   id: string
   agent: string
@@ -27,6 +30,10 @@ export type Activity = Binding & {
   at: number
   ended?: number
   outcome?: string
+  failure?: 'refused' | 'failed'
+  action?: Action
+  machine?: string
+  app?: ActivityApp
   operator?: OperatorLink
 }
 
@@ -50,6 +57,31 @@ export let activityStep = (row: Bundle): ActivityStep => ({
 
 let REFERENCE = /^[a-zA-Z0-9_-]{1,160}$/
 let UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
+let MACHINE = /^[a-z\d][a-z\d.-]{0,47}$/i
+
+export let activityMachine = (value: unknown) =>
+  typeof value == 'string' && MACHINE.test(value) ? value : undefined
+
+export let activityAgent = (name: string) => {
+  switch (name.toLowerCase()) {
+    case 'yak':
+      return 'yak CLI'
+    case 'agent':
+    case '':
+      return 'Connected agent'
+    default:
+      return name
+  }
+}
+
+export let actionOf = (tool: string, readOnly?: boolean): Action =>
+  tool.startsWith('browser_')
+    ? 'browser'
+    : readOnly || /^(graph_(show|query|schema|trash)|search)$/.test(tool)
+    ? 'read'
+    : /^(graph_apply|app_(new|deploy|delete|restore|rename))$/.test(tool)
+    ? 'write'
+    : 'run'
 
 export let operatorLink = (
   space: string,
@@ -123,18 +155,25 @@ export let activity = (
   at: number,
   agent: string,
   bound: Binding,
-  tool?: Pick<Tool, 'name' | 'title' | 'step'>,
+  tool?: Pick<Tool, 'name' | 'title' | 'step' | 'readOnly'>,
   args?: Record<string, unknown>,
   finished = false,
 ): Activity => {
   let name = tool?.name ?? ''
-  let words = tool && stepOf(tool, approved(name, args))
+  let selectors = approved(name, args)
+  let words = tool && stepOf(tool, selectors)
+  let action = selectors.op == 'write' || selectors.op == 'delete'
+    ? 'write'
+    : selectors.op
+    ? 'read'
+    : actionOf(name, tool?.readOnly)
   return {
     id,
     at,
     ...bound,
-    agent: /[/:@]|\p{Cc}/u.test(agent) ? 'Agent' : short(agent, 64),
+    agent: /[/:@]|\p{Cc}/u.test(agent) ? 'agent' : short(agent, 64),
     tool: short(name, 56) || 'Unknown tool',
+    action,
     summary: short((finished ? words?.done : words?.doing) ?? 'Use a tool', 96),
   }
 }
@@ -153,9 +192,14 @@ let REFUSALS = new Map([
 export let refusedActivity = (code: string): string =>
   REFUSALS.get(code) ?? 'Tool refused the request'
 
+let REFUSED = new Set([...REFUSALS.values(), refusedActivity('')])
+
 let rowsReturned = (n: number) => `${n} ${n == 1 ? 'row' : 'rows'} returned`
 
-export let answerActivity = (tool: string, answer: Bundle[]): string => {
+export let answerActivity = (
+  tool: string,
+  answer: Bundle[],
+): string | undefined => {
   if (tool == 'graph_query' || tool == 'graph_show') {
     let value = (answer[0]?.output as Comp | undefined)?.value as
       | { count?: number; tally?: unknown; distinct?: unknown }
@@ -171,30 +215,37 @@ export let answerActivity = (tool: string, answer: Bundle[]): string => {
     }
     return rowsReturned(answer.length)
   }
-  return 'Finished'
 }
 
 /** Keep UTF-8 byte size bounded even for non-ASCII connection names. */
-export let boundedActivity = (step: Activity): Activity => {
+export let boundedActivity = ({ machine, ...step }: Activity): Activity => {
   let { agent, summary } = step
   let size = () =>
     new TextEncoder().encode(JSON.stringify({
       ...step,
-      agent,
+      agent: agent || 'Agent',
       summary,
+      machine,
     })).length
   for (
     let extra = size() - ACTIVITY_BYTES;
     extra > 0;
     extra = size() - ACTIVITY_BYTES
   ) {
-    if (summary) summary = summary.slice(0, Math.max(0, summary.length - extra))
-    else if (agent) agent = agent.slice(0, Math.max(0, agent.length - extra))
+    if (machine) machine = undefined
+    else if (summary) {
+      summary = summary.slice(0, Math.max(0, summary.length - extra))
+    } else if (agent) agent = agent.slice(0, Math.max(0, agent.length - extra))
     else {throw new Error(
         'Activity exceeds its byte budget without display text',
       )}
   }
-  return { ...step, agent: agent || 'Agent', summary }
+  return {
+    ...step,
+    agent: agent || 'Agent',
+    summary,
+    ...machine ? { machine } : {},
+  }
 }
 
 export let activityAt = (step: Activity) => step.ended ?? step.at
@@ -207,6 +258,20 @@ export let recentActivity = <T extends Activity>(
     .sort((a, b) => activityAt(b) - activityAt(a) || b.id.localeCompare(a.id))
     .slice(0, ACTIVITY_LIMIT)
 
+export let runningActivity = (step: Activity, now: number): boolean =>
+  step.ended == null && step.at + RUNNING_AGE > now
+
 export let stepOutcome = (step: Activity, now: number): string =>
-  step.outcome ??
-    (step.at + RUNNING_AGE <= now ? 'Outcome unavailable' : 'Running')
+  step.outcome == 'Finished' ? '' : step.outcome ??
+    (step.ended != null
+      ? ''
+      : runningActivity(step, now)
+      ? 'Running'
+      : 'Outcome unavailable')
+
+export let stepFailure = (step: Activity): Activity['failure'] =>
+  step.failure ??
+    (step.outcome == 'Failed' ? 'failed' : step.outcome &&
+        REFUSED.has(step.outcome)
+      ? 'refused'
+      : undefined)

@@ -49,6 +49,7 @@ import {
   type Activity,
   ACTIVITY_LINE,
   ACTIVITY_WS,
+  type ActivityApp,
   type OperatorLink,
 } from '@yaks/platform/connected-activity'
 import { activityWire } from '@yaks/platform/connected-activity-wire'
@@ -479,7 +480,7 @@ export class Wire extends Durable {
     if (path == '/activity/call') {
       let id = url.searchParams.get('id')
       let step = (await this.activity.snapshot()).find((step) => step.id == id)
-      return Response.json(step?.operator ?? null)
+      return Response.json(step?.operator ?? step?.app ?? null)
     }
     if (path == '/activity/viewer') {
       let { call, ref } = await req.json() as { call: string; ref?: string }
@@ -647,7 +648,7 @@ export let activityCall = async (env: Env, person: string, id: string) => {
   if (!response.ok) {
     throw new Error(`Wire activity lookup returned ${response.status}`)
   }
-  return response.json() as Promise<OperatorLink | null>
+  return response.json() as Promise<OperatorLink | ActivityApp | null>
 }
 
 /** Attach a browser-service reference to the initiating call, or remove it. */

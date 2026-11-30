@@ -4,11 +4,18 @@ import { parseHTML } from 'linkedom'
 import { mint } from '@yaks/graph'
 import type { Frame } from '@yaks/sync'
 import { equal, test } from '@yaks/testing'
-import { activity, activityRow, binding } from './connected-activity.ts'
+import { FakeTime } from '@std/testing/time'
+import {
+  activity,
+  activityRow,
+  binding,
+  RUNNING_AGE,
+} from './connected-activity.ts'
 import { ConnectedAgents } from './connected-activity-view.ts'
 import { mountConnected } from './connected-activity-browser.ts'
 
 test('a completion updates its open fold and a viewer lives only while open', () => {
+  using time = new FakeTime()
   let { document, Event } = parseHTML(
     `<html><body>${renderToStaticMarkup(h(ConnectedAgents))}</body></html>`,
   )
@@ -23,12 +30,22 @@ test('a completion updates its open fold and a viewer lives only while open', ()
   let call = activity(
     mint(),
     now,
-    'Agent A',
+    'yak',
     binding(person, connection, null, mint()),
     {
       name: 'graph_query',
       title: 'Query entities',
     },
+  )
+  let app = { id: mint(), name: 'recipes' }
+  let before = activity(
+    mint(),
+    now - RUNNING_AGE,
+    'ChatGPT',
+    binding(person, mint(), null),
+    { name: 'graph_apply', title: 'Updated the data' },
+    {},
+    true,
   )
   let stop = mountConnected(root, person, {
     viewer: (_, ref) => {
@@ -36,7 +53,7 @@ test('a completion updates its open fold and a viewer lives only while open', ()
       return () => calls.push('closed')
     },
     feed: {
-      now: () => now,
+      now: Date.now,
       subscribe: (receive) => {
         pushed = receive
         return () => {
@@ -54,10 +71,28 @@ test('a completion updates its open fold and a viewer lives only while open', ()
     pushed({
       id: 'feed',
       reset: true,
-      bundles: [activityRow({ ...call, viewer: { ref: 'opaque' } })],
+      bundles: [
+        activityRow({ ...before, ended: before.at, outcome: 'Finished' }),
+        activityRow({ ...call, machine: 'office', viewer: { ref: 'opaque' } }),
+      ],
     })
     let fold = root.querySelector<HTMLDetailsElement>('details')!
     let line = fold.querySelector('li')
+    equal(
+      fold.querySelector('[data-connected-name]')?.textContent,
+      'yak CLI · office',
+    )
+    equal(fold.querySelector('[data-connected-age]')?.textContent, 'Now')
+    let older = fold.nextElementSibling!
+    equal(older.querySelector('[data-connected-name]')?.textContent, 'ChatGPT')
+    equal(older.hasAttribute('data-idle'), true)
+    equal(older.textContent?.includes('Finished'), false)
+    equal(root.textContent?.includes('Conversation unavailable'), false)
+    equal(
+      line?.querySelector('time')?.textContent?.match(/^\d\d:\d\d$/)?.length,
+      1,
+    )
+    equal(!!line?.querySelector('svg'), true)
     equal(line?.textContent?.includes('Running'), true)
     equal(calls, [])
     toggle(fold, true)
@@ -67,6 +102,7 @@ test('a completion updates its open fold and a viewer lives only while open', ()
       bundles: [
         activityRow({
           ...call,
+          app,
           viewer: { ref: 'opaque' },
           outcome: '3 rows returned',
           ended: now,
@@ -74,7 +110,43 @@ test('a completion updates its open fold and a viewer lives only while open', ()
       ],
     })
     equal(fold.querySelector('li'), line)
-    equal(line?.textContent?.includes('3 rows returned'), true)
+    equal(line?.querySelector('[data-connected-result]')?.textContent, '3 rows')
+    equal(line?.querySelector('a')?.textContent, 'recipes')
+    equal(
+      line?.querySelector('a')?.getAttribute('href')?.endsWith(
+        `?call=${call.id}`,
+      ),
+      true,
+    )
+    time.tick(2_000)
+    equal(fold.querySelector('[data-connected-age]')?.textContent, '2s ago')
+    let failed = {
+      ...before,
+      id: mint(),
+      at: now + 2_000,
+      ended: now + 2_000,
+      failure: 'refused' as const,
+      outcome: 'Access refused',
+    }
+    pushed({ id: 'feed', bundles: [activityRow(failed)] })
+    equal(root.querySelector('details'), older)
+    let refusal = older.querySelector<HTMLDetailsElement>('li details')!
+    equal(refusal.open || false, false)
+    equal(
+      refusal.querySelector('[data-connected-result]')?.textContent,
+      'Refused',
+    )
+    toggle(refusal, true)
+    equal(
+      refusal.querySelector('[data-connected-tool]')?.textContent,
+      'graph_apply',
+    )
+    equal(
+      refusal.querySelector('[data-connected-details]')?.textContent?.endsWith(
+        'Access refused',
+      ),
+      true,
+    )
     // Another live update for this step does not reopen the same viewer.
     equal(calls, ['opaque'])
     toggle(fold, false)
