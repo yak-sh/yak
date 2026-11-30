@@ -541,7 +541,7 @@ small {
 }
 .file-icon {
   font-size: 25px;
-  color: #8f9c78;
+  color: var(--muted);
   width: 25px;
   text-align: center;
 }
