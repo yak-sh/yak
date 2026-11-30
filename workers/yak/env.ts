@@ -441,6 +441,11 @@ export let hasStore = (
   env: Partial<Env>,
 ): env is Partial<Env> & Pick<Env, 'STORE'> => !!env.STORE
 
+export let hasScriptBrowser = (
+  env: Env,
+): env is Env & Required<Pick<Env, 'BROWSER_SESSION' | 'SESSION_SECRET'>> =>
+  !!(env.BROWSER_SESSION && env.SESSION_SECRET)
+
 // One part's handler shape: a request and its env, nothing else.
 export type Handler = (req: Request, env: Env) => Promise<Response>
 

@@ -21,7 +21,7 @@ import {
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
 import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
-import type { Env, Inbound } from '../env.ts'
+import { type Env, hasScriptBrowser, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
 import type { Conversion } from '../arrival.ts'
@@ -61,7 +61,7 @@ let lending = (env: Env): import('../code-runtime.ts').Lend => {
     outbound: (caller) =>
       services.ScriptOutbound({ props: caller ? { caller } : {} }),
     tail: (call) => services.ScriptTail({ props: { call } }),
-    ...env.BROWSER_SESSION && env.SESSION_SECRET
+    ...hasScriptBrowser(env)
       ? { browser: () => services.ScriptBrowser({ props: { scope: mint() } }) }
       : {},
   }

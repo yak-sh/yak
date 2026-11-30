@@ -97,3 +97,34 @@ test('the entry says its deploy, and hands every other request to the router', a
     ['platform', true],
   )
 })
+
+test('the script browser service forwards upgrades only for sessions issued to its run', async () => {
+  let base = 'https://fake.host/v1/devtools/browser'
+  let upgrades: [string, string | null][] = []
+  let env = {
+    SESSION_SECRET: 'test signing key',
+    BROWSER_SESSION: {
+      fetch: (req: Request) => {
+        if (req.method == 'POST') {
+          return Promise.resolve(Response.json({ sessionId: 'provider-id' }))
+        }
+        upgrades.push([req.url, req.headers.get('upgrade')])
+        return Promise.resolve(new Response(null, { status: 204 }))
+      },
+    },
+  }
+  let bound = (scope: string) =>
+    new entry.ScriptBrowser(
+      { props: { scope } },
+      env,
+    ) as typeof env.BROWSER_SESSION
+  let connect = (ref: string) =>
+    new Request(`${base}/${ref}`, { headers: { upgrade: 'websocket' } })
+  let reply = await bound('one').fetch(new Request(base, { method: 'POST' }))
+  let { sessionId } = await reply.json()
+  equal((await bound('one').fetch(connect(sessionId))).status, 204)
+  equal((await bound('two').fetch(connect(sessionId))).status, 404)
+  equal((await bound('one').fetch(connect(sessionId + 'a'))).status, 404)
+  equal((await bound('one').fetch(connect('provider-id'))).status, 404)
+  equal(upgrades, [[`${base}/provider-id`, 'websocket']])
+})

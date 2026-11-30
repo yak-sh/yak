@@ -33,7 +33,7 @@ import { opened, operatorOf, ran } from './repl.ts'
 import type { Answer } from '@yaks/code-mode'
 import { sharing } from './lib/shared.ts'
 import { url } from '@yaks/platform/host'
-import type { Env } from './env.ts'
+import { type Env, hasScriptBrowser } from './env.ts'
 
 // The puppeteer a script's browser runs (puppeteer-asset.ts), read from this
 // version's assets once per isolate, and only by a script that browses.
@@ -46,7 +46,7 @@ let puppeteer = (env: Env) =>
     throw new Error(`script puppeteer ${r.status}`)
   })
 // Whether a script here may launch a browser.
-let browsing = (env: Env) => !!(env.LOADER && env.BROWSER_SESSION)
+let browsing = (env: Env) => !!env.LOADER && hasScriptBrowser(env)
 // Both agent doors offer short executions over the connector's tools. Each
 // nested call reads the caller's reach anew, including apps just deployed.
 // A host that narrows a turn once it heard words it cannot vouch for says
