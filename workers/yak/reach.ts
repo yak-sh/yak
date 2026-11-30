@@ -199,19 +199,20 @@ export let trashed = async (
 // owner or editor writes, and so does anyone at all when the app is open.
 let rejectedBy = async (response: Response, address: string, write = false) => {
   let no = await answered(response)
-  let claim = response.status == 409 ? claimConflict(no) : undefined
-  if (
-    write && response.status == STATUS.Stale && no.name == 'Stale' &&
-    'eid' in no && typeof no.eid == 'string'
-  ) {
-    let call = JSON.stringify({ q: `id=${no.eid}&.in=${address}` })
-    return refuse(
-      'conflict',
-      `${address}: ${no.message}\nRe-read with graph_query ${call}, then merge your edit and retry with the current token.`,
-    )
-  }
+  let claim = response.status == STATUS.Stale ? claimConflict(no) : undefined
+  let eid = write && response.status == STATUS.Stale && no.name == 'Stale' &&
+      'eid' in no && typeof no.eid == 'string'
+    ? no.eid
+    : undefined
   let error = claim
     ? refuse('conflict', `${address}: ${claim}\n${no.message}`)
+    : eid
+    ? refuse(
+      'conflict',
+      `${address}: ${no.message}\nRe-read with graph_query ${
+        JSON.stringify({ q: `id=${eid}&.in=${address}` })
+      }, then merge your edit and retry with the current token.`,
+    )
     : rejected(response.status, `${address}: ${no.message}`)
   if (misfit(no)) Object.assign(error, { misfit: true })
   if (response.headers.has(FILED)) reported(error)

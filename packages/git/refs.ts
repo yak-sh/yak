@@ -94,7 +94,7 @@ export type Landing = {
  * row itself.
  */
 export let refAt = async (
-  refs: Writes,
+  refs: Pick<Writes, 'read'>,
   app: Eid,
   name = MAIN,
 ): Promise<string | null> => {

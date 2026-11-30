@@ -122,6 +122,8 @@ export type Ctx = {
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
   // this call has answered (outlast.ts).
   outlast?: true
+  /** The Operator uses a separate roster for privileged platform reads. */
+  surface?: 'operator'
   // The least role the tool being run declares (`Tool.role`), set by the
   // roster for the length of its call (tools.ts `TOOLS`): admitting the
   // caller to a space refuses a seat below it (`callerIn`).
@@ -221,6 +223,8 @@ export type Tool = {
   // space-scoped tool meets in the directory never reaches it. A credential
   // narrowed to one space is refused it (`accounted`).
   account?: boolean
+  /** A connector tool outside the Operator's delegated tool roster. */
+  connectorOnly?: boolean
   // The least role in its space a call needs: `owner`, `editor`, `viewer`;
   // or `self`, what only the person may do, for themselves (mail as them, a
   // terminal signed in as them). Admitting the caller refuses a seat below it

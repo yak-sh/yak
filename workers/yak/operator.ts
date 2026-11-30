@@ -924,6 +924,7 @@ export let operatorRoster = async (
   },
 ): Promise<Tool[]> => {
   ctx.dir = ctx.reopen!()
+  ctx.surface = 'operator'
   // A server on the person's own machine (tunnel.ts `machine`) is offered only
   // to the Operator of the space whose tunnel reaches it, and is told that
   // their Operator asks, and which conversation: the one this session works

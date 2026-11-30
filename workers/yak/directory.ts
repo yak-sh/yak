@@ -14,10 +14,12 @@ import {
   type Built,
   type Line,
   line,
+  stringify,
   sub,
   whole,
 } from '@yaks/query'
 import { after, system, together } from '@yaks/fp'
+import { DRAFT, refAt } from '@yaks/git'
 import { changingRoutes, routesOf } from '@yaks/platform/route-memory'
 import {
   PAGE_ROUTE,
@@ -4316,13 +4318,19 @@ export let directoryRows = (rows: {
       await commitNotes((await query(
         line`.deploy.app=${app.eid}&?created&.fields=deploy.version,deploy.commit,deploy.tree,deploy.message,created.at&.order=-deploy.version&.limit=${RECENT}`,
       )).map(deployOf)),
-    // What the next release needs from history, without any file manifests.
-    deployHead: async (app: Pick<App, 'eid' | 'version'>) => {
+    // Read the Git draft tip alongside the history when a release may reuse it.
+    deployHead: async (
+      app: Pick<App, 'eid' | 'version'>,
+      withDraft = false,
+    ) => {
       let releases =
         line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.speaks,deploy.app_commit,deploy.files`
-      let newest = await one(
-        line`${sub(releases)}&.order=-deploy.version&.limit=1`,
-      )
+      let [newest, draft] = await Promise.all([
+        one(line`${sub(releases)}&.order=-deploy.version&.limit=1`),
+        withDraft
+          ? refAt({ read: (q) => query(whole(stringify(q))) }, app.eid, DRAFT)
+          : undefined,
+      ])
       let live = newest?.deploy?.version == app.version
         ? newest
         : app.version
@@ -4332,6 +4340,7 @@ export let directoryRows = (rows: {
         newest: newest?.deploy?.version ?? 0,
         live: live?.entity.eid ?? null,
         commit: newest?.deploy?.app_commit ?? null,
+        draft,
         files: newest?.deploy ? deployOf(newest).files : undefined,
         speaks: live?.deploy?.speaks,
       }

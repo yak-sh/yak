@@ -278,7 +278,10 @@ export let releaseRecord = async (
     view?: import('@yaks/platform/release-index').ReleaseView | null
   } = {},
 ) => {
-  head ??= await dir.deployHead(app)
+  head ??= await dir.deployHead(
+    app,
+    !!taken?.commit && !sourceCommit && !target,
+  )
   let eid = target?.eid ?? mint()
   // Who put it live, and when: the agent writing for a person, or the person
   // (M-31958), with its session. The deploy row's `created` says the same of
@@ -308,6 +311,13 @@ export let releaseRecord = async (
     if (target) {
       if (!appCommit) throw new Error(`release v${version} has no Git commit`)
     } else {
+      let source = sourceCommit
+      if (!source && taken?.commit) {
+        let tip = head.draft === undefined
+          ? await refAt(history, app.eid, DRAFT)
+          : head.draft
+        if (tip == taken.commit) source = tip
+      }
       split = await prepared(
         git,
         history,
@@ -322,10 +332,7 @@ export let releaseRecord = async (
         },
         previous.commit,
         previous.files,
-        sourceCommit ??
-          (taken?.commit && await refAt(history, app.eid, DRAFT) == taken.commit
-            ? taken.commit
-            : undefined),
+        source,
         sourceCommit != null,
       )
       appCommit = split.sha

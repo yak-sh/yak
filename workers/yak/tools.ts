@@ -1752,7 +1752,8 @@ let published = async (
     : undefined
   let held = pins(r2Objects(ctx.env.BLOBS))
   let early = Promise.all([
-    deferred?.previous?.next ?? ctx.dir.deployHead(standing),
+    deferred?.previous?.next ??
+      ctx.dir.deployHead(standing, !!closing?.commit && !deferred && !target),
     declaring(blobs, space, app),
     ...Object.values(kept?.files ?? {}).map(async (sha) => {
       if (!await held.has(sha)) throw refuse('missing', `no blob for ${sha}`)
@@ -4208,6 +4209,7 @@ let STARS = { type: 'integer', minimum: 1, maximum: 5 }
 let storeInspection = (administrative: boolean): Row => ({
   name: administrative ? 'admin_store_inspect' : 'store_inspect',
   readOnly: true,
+  connectorOnly: administrative,
   input: {
     type: 'object',
     properties: {
