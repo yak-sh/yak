@@ -573,6 +573,13 @@ test('only a current owner of the space turns recognition on, and only their acc
         args: { face, authorized: true },
       }),
     }, { ...ADA_OWNS, ...KERNEL })).status == 200
+  let lookup = async () => {
+    let response = await store('/face/matches', {}, { ...ADA_OWNS, ...KERNEL })
+    equal(response.status, 200, await response.clone().text())
+    let answer = await response.json()
+    for (let cluster of answer.clusters) cluster.sort()
+    return answer
+  }
   let consent = (by: string) =>
     dir.apply({
       entities: [{
@@ -602,24 +609,52 @@ test('only a current owner of the space turns recognition on, and only their acc
   // The owner's own press accepts, and indexing starts.
   await set(ADA, true)
   equal((await dir.at(space.eid))?.faceRecognition?.by, ADA)
+  await time.advance(0)
+  await p.settled()
   equal(await embeds(faces[0]), true)
+  equal(await embeds(faces[1]), true)
+  let indexed = { enabled: true, clusters: [faces.slice(0, 2).sort()] }
+  equal(await lookup(), indexed)
+  await set(ADA, true)
+  equal(await lookup(), indexed)
   // An accepter who no longer owns the space is asked again by its owner.
   let held = (await dir.seated(ADA)).find((s) => s.space.eid == space.eid)!
   await dir.apply({
     entities: [{ entity: { eid: held.seat }, member: { role: 'editor' } }],
   }, ADA_OWNS)
   await seat(bea, 'owner')
-  equal(await embeds(faces[1]), false)
+  equal(await embeds(faces[2]), false)
+  equal(await lookup(), { enabled: false, matches: [], clusters: [] })
+  await set(bea, true)
+  equal((await dir.at(space.eid))?.faceRecognition?.by, bea)
+  equal(await lookup(), { enabled: false, matches: [], clusters: [] })
+  equal(await embeds(faces[2]), false)
+  await time.advance(0)
+  await p.settled()
+  equal(await lookup(), { enabled: true, clusters: [] })
+  equal(await (await store('/query?q=.face_embedded', {}, ADA_OWNS)).json(), [])
+  equal(await embeds(faces[0]), true)
+  equal(await embeds(faces[1]), true)
+  equal(await lookup(), indexed)
+
+  // Turning off stale consent still clears templates.
+  let next = (await dir.seated(bea)).find((s) => s.space.eid == space.eid)!
+  await dir.apply({
+    entities: [
+      { entity: { eid: held.seat }, member: { role: 'owner' } },
+      { entity: { eid: next.seat }, member: { role: 'editor' } },
+    ],
+  }, ADA_OWNS)
   await set(root, false)
   equal((await dir.at(space.eid))?.faceRecognition, undefined)
   await time.advance(0)
   await p.settled()
   equal(await (await store('/query?q=.face_embedded', {}, ADA_OWNS)).json(), [])
-  await set(bea, true)
+  await set(ADA, true)
   equal(await embeds(faces[1]), true)
   // The admin still turns it off.
   await set(root, false)
   equal((await dir.at(space.eid))?.faceRecognition, undefined)
   equal(await embeds(faces[2]), false)
-  equal(embedded, 2)
+  equal(embedded, 5)
 })

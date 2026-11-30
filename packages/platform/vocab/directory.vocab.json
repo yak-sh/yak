@@ -2333,10 +2333,13 @@
     "clear_face_templates": {
       "effect": true,
       "target": ".space",
+      "changed": [
+        "face_recognition"
+      ],
       "removed": [
         "face_recognition"
       ],
-      "description": "Clear a space’s app stores of face templates after its owner turns off recognition."
+      "description": "Clear a space’s app stores of face templates when consent to recognition is replaced or removed."
     },
     "face_recognition": {
       "$id": "urn:uuid:3f8b2d8f-353c-4b4e-8adc-9c7023cdc048",

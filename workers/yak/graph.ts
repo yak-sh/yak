@@ -3247,7 +3247,9 @@ export class Store extends Durable {
     let upload = keptAt(env, space, app)
     let activation = async () => {
       let setting = await dir.recognition(space.eid)
-      return setting?.terms == RECOGNITION_TERMS ? setting.at : undefined
+      if (setting?.terms == RECOGNITION_TERMS) {
+        return JSON.stringify([setting.by, setting.at])
+      }
     }
     return {
       person: person && person != eid ? person : undefined,
