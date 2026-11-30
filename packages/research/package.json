@@ -1,0 +1,14 @@
+{
+  "name": "@yaks/research",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vocabulary for historical and genealogical research.",
+  "license": "Apache-2.0",
+  "exports": {
+    "./vocab": "./vocab.ts",
+    "./manifest": "./manifest.ts"
+  },
+  "dependencies": {
+    "@yaks/vocab": "0.2.32"
+  }
+}

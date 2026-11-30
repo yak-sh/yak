@@ -5469,6 +5469,13 @@
           ]
         }
       },
+      "packages/research": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@yaks/vocab@0.2.32"
+          ]
+        }
+      },
       "packages/resend": {
         "packageJson": {
           "dependencies": [

@@ -1,0 +1,1007 @@
+{
+  "$id": "urn:uuid:e6fafa0d-e381-4424-9c82-2fc56b2d9705",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "Research",
+  "$defs": {
+    "ancestor_person": {
+      "$id": "urn:uuid:37933e5d-6a49-467f-bfde-8da70be403c2",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "first": {
+          "$id": "urn:uuid:ac2d89f1-3d96-438f-9361-8111fbe9c3e0",
+          "type": "string"
+        },
+        "last": {
+          "$id": "urn:uuid:6fb8e223-f553-41b3-93f8-4bbde65b61c0",
+          "type": "string"
+        },
+        "maiden": {
+          "$id": "urn:uuid:0b90cb1c-c0ae-4e4b-8799-95851c5369c9",
+          "type": "string"
+        },
+        "known_as": {
+          "$id": "urn:uuid:a6f55cc6-4942-44a5-a614-e8645fd98d0e",
+          "type": "string"
+        },
+        "gender": {
+          "$id": "urn:uuid:824385b9-74b9-4632-9e13-587bb847d4e0",
+          "type": "string"
+        },
+        "born": {
+          "$id": "urn:uuid:f9c90864-dd21-4ce1-aefb-fed5206659df",
+          "type": "string"
+        },
+        "died": {
+          "$id": "urn:uuid:fb52ca0b-8615-4cd3-9917-14f87d81c68a",
+          "type": "string"
+        },
+        "deceased": {
+          "$id": "urn:uuid:1208041c-03e8-47a6-8b09-8ae892c701ee",
+          "type": "boolean"
+        },
+        "birthplace": {
+          "$id": "urn:uuid:26be38f7-471e-427b-ab41-0b8d490060e2",
+          "type": "string"
+        },
+        "photo": {
+          "$id": "urn:uuid:2eea0e40-5282-426e-ac29-c0f4280d166d",
+          "type": "string"
+        },
+        "confidence": {
+          "$id": "urn:uuid:37a51480-05c9-4564-98b7-df142da471fa",
+          "type": "string"
+        },
+        "evidence_notes": {
+          "$id": "urn:uuid:cf049020-0afa-4b6f-b54a-a6d8a6d75031",
+          "type": "string",
+          "description": "Historical wording and general source or evidence notes. Ratings and citations for individual facts belong on ancestor_fact records."
+        }
+      }
+    },
+    "kinship": {
+      "$id": "urn:uuid:18bca09c-b551-4952-bd68-74349d366cdd",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "from": {
+          "$id": "urn:uuid:3c2c556a-c25c-43f0-b52d-4f26dd016507",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "to": {
+          "$id": "urn:uuid:59b9d8e0-11d8-458d-b45c-7ff4379fc1b9",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "kind": {
+          "$id": "urn:uuid:41b5eb43-f4fd-446e-8adf-fb1197e99da5",
+          "type": "string",
+          "description": "Relationship kind. ancestor is a directional assertion from an ancestor to a descendant at an unknown generational distance; it is not a parent edge and is excluded from generation layout and calculated kinship paths."
+        },
+        "certainty": {
+          "$id": "urn:uuid:9d6d2b5e-a323-4691-a0a4-dc18f78d4605",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:a0e78802-649f-40bf-8d64-49cc29f307e6",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach"
+        },
+        "married": {
+          "$id": "urn:uuid:f011009f-464a-4f6b-a149-20c494c23866",
+          "type": "string"
+        },
+        "detail": {
+          "$id": "urn:uuid:b3e6568d-7001-43db-a472-31c1b3a659eb",
+          "type": "string"
+        },
+        "decision": {
+          "$id": "urn:uuid:06842469-8449-40a6-bcb0-71e2f9eaa47c",
+          "type": "string"
+        },
+        "question": {
+          "$id": "urn:uuid:821d93a0-be7d-43f4-96d4-744b91fea6d2",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Optional relationship_case grouping mutually exclusive alternatives."
+        },
+        "role": {
+          "$id": "urn:uuid:b7f62b8d-2b21-4c1a-abc8-eb5de488573a",
+          "type": "string"
+        }
+      },
+      "description": "Relationship assertion between people. decision: accepted, provisional, candidate, rejected, or superseded. Missing decision is interpreted from certainty for legacy rows. Candidates and rejected links are never traversed by the tree. For competing links in an exclusive case, use relationship_case.chosen."
+    },
+    "genealogy_event": {
+      "$id": "urn:uuid:9ebdf366-1053-47cf-9ea8-af9f5ce3f8d2",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:2953b6cc-f535-4acf-b27e-724c606cc454",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "kind": {
+          "$id": "urn:uuid:8c97b001-72b7-4efd-83f8-5963dacf61c4",
+          "type": "string"
+        },
+        "date": {
+          "$id": "urn:uuid:44de9ec4-1c98-4f28-92b7-f716ebe4f659",
+          "type": "string"
+        },
+        "place": {
+          "$id": "urn:uuid:e7d1b48e-56c9-45ce-a04d-7dcc51cd9cf9",
+          "type": "string"
+        },
+        "certainty": {
+          "$id": "urn:uuid:9bc61737-c20a-44a5-97d0-9a995ca6ea78",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:cc139a07-ebcd-485a-82e4-49b920cc17f6",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach"
+        },
+        "detail": {
+          "$id": "urn:uuid:9fdcdec5-6ed8-4906-9fb0-5278d94bae66",
+          "type": "string"
+        }
+      }
+    },
+    "genealogy_source": {
+      "$id": "urn:uuid:20e9efa9-2daa-4b16-b5df-629b57ca6fa5",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "date": {
+          "$id": "urn:uuid:9c653285-f90f-4d59-ac9e-b86a33d7153b",
+          "type": "string"
+        },
+        "category": {
+          "$id": "urn:uuid:ce26f7ac-eccc-4972-a0c2-4945feced84e",
+          "type": "string"
+        },
+        "access": {
+          "$id": "urn:uuid:aa8736ea-cca7-4c74-9f2c-3b0940a12dbd",
+          "type": "string"
+        }
+      }
+    },
+    "genealogy_lead": {
+      "$id": "urn:uuid:1988cc7d-d78d-4927-9da7-894aec0d03ea",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:a03b2626-a533-455c-a7f2-91531b56429b",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach"
+        },
+        "status": {
+          "$id": "urn:uuid:72017792-5202-49b7-b3aa-92ed87a9204a",
+          "type": "string"
+        },
+        "priority": {
+          "$id": "urn:uuid:5f1241ef-9aa8-49e3-b9c0-ae832201562e",
+          "type": "string"
+        },
+        "branch": {
+          "$id": "urn:uuid:e20801c2-1c99-436f-9485-fe79b1fdc8d6",
+          "type": "string"
+        },
+        "assignee": {
+          "$id": "urn:uuid:4b4d5bb2-3580-4dfe-a82b-ddb1a1552b1a",
+          "type": "string"
+        },
+        "lease_until": {
+          "$id": "urn:uuid:1dd00296-b3cf-4602-bb71-9a30db075db7",
+          "type": "string"
+        },
+        "lease_token": {
+          "$id": "urn:uuid:ef28f3fb-3521-47e8-920d-d649810d944b",
+          "type": "string"
+        },
+        "next_step": {
+          "$id": "urn:uuid:8f1f6af7-b43d-4cd5-bc90-aa031ed8c3e8",
+          "type": "string"
+        }
+      },
+      "description": "Research work queue. Claim a lead with compare-and-set on its assignment, lease and status. Append research_log entries for each attempt; release or renew expired leases. Do not replace historical notes."
+    },
+    "genealogy_photo": {
+      "$id": "urn:uuid:dfe76d23-04b0-48ff-9b91-c1ce9c43f605",
+      "component": true,
+      "type": "object",
+      "description": "One photograph or documentary image, including a source-only record awaiting an original. Caption is doc.body; title is doc.title. Image is a private blob SHA, a local archived photos/ path, or an HTTPS image URL.",
+      "properties": {
+        "image": {
+          "$id": "urn:uuid:3f013e9a-dd9a-4179-8bde-68d147f95b51",
+          "type": "string"
+        },
+        "face_blob": {
+          "$id": "urn:uuid:45bf5589-362f-4de7-b877-384c7247d2fc",
+          "type": "string",
+          "ref": "blob",
+          "death": "detach",
+          "description": "The app blob used to scan a copy of this archived photograph."
+        },
+        "date": {
+          "$id": "urn:uuid:aff36cf5-a236-42c6-847f-55023b44d9b8",
+          "type": "string"
+        },
+        "place": {
+          "$id": "urn:uuid:6912d6fb-1001-47a3-b84b-6e89677d2d8a",
+          "type": "string"
+        },
+        "credit": {
+          "$id": "urn:uuid:3f78dd92-86de-4d42-8642-9498f67909b4",
+          "type": "string"
+        },
+        "original_url": {
+          "$id": "urn:uuid:4e557de0-9859-4b2b-b64e-dce45f4bf6e8",
+          "type": "string"
+        },
+        "rights": {
+          "$id": "urn:uuid:57d126fa-9206-43fd-9411-20d830cb9f6b",
+          "type": "string"
+        },
+        "source": {
+          "$id": "urn:uuid:1bd21f7a-0edc-425d-ae8f-66815109c7d7",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Supporting genealogy_source record, if known."
+        },
+        "kind": {
+          "$id": "urn:uuid:84e1686e-b15e-41ed-9ef9-d10c6bddf2d2",
+          "type": "string"
+        },
+        "certainty": {
+          "$id": "urn:uuid:b4f51deb-7fb9-438e-a5eb-a80930d9a3f5",
+          "type": "string"
+        }
+      }
+    },
+    "photo_subject": {
+      "$id": "urn:uuid:c51f4920-3fd3-4c71-aab2-74c3e8b05a49",
+      "component": true,
+      "type": "object",
+      "description": "Links one photograph to a person, with identification notes and optional primary portrait selection.",
+      "properties": {
+        "photo": {
+          "$id": "urn:uuid:b063354d-23c9-41d5-95bd-8657bc030a5d",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The genealogy_photo entity."
+        },
+        "subject": {
+          "$id": "urn:uuid:61b95b9f-384c-4b35-a0d4-9711ffec3845",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The ancestor_person depicted or associated."
+        },
+        "primary": {
+          "$id": "urn:uuid:6a199093-8fa6-487f-a731-1759a01eb960",
+          "type": "boolean",
+          "description": "Use this image as the person's portrait, if an image is present and it depicts the person."
+        },
+        "note": {
+          "$id": "urn:uuid:c864dc5d-f725-47c8-88c1-c84e85456a3a",
+          "type": "string"
+        },
+        "position": {
+          "$id": "urn:uuid:b119b02d-c619-41c1-b1db-dc66ce3dc957",
+          "type": "string"
+        }
+      }
+    },
+    "genealogy_document": {
+      "$id": "urn:uuid:fdd152e5-27bd-41fb-aa8c-477ae48bafb0",
+      "component": true,
+      "type": "object",
+      "description": "An archived original document or link-only bibliographic record. The binary is either an uploaded private blob or a path in documents/. The description and citation locator are retained separately from the original bytes. Rights and archive status explain whether copying is permitted and whether a local copy exists.",
+      "properties": {
+        "file": {
+          "$id": "urn:uuid:6e3d5a91-9820-4e73-90dd-037ab635bf8a",
+          "type": "string"
+        },
+        "filename": {
+          "$id": "urn:uuid:000fa7a5-77d1-4641-b7bd-1140e10a415b",
+          "type": "string"
+        },
+        "mime": {
+          "$id": "urn:uuid:5660861a-5b9a-4763-bedc-75107fa335e1",
+          "type": "string"
+        },
+        "date": {
+          "$id": "urn:uuid:c7489dac-ccdd-4205-a583-a628de6040b2",
+          "type": "string"
+        },
+        "kind": {
+          "$id": "urn:uuid:034ab60f-6eb7-449e-a264-5e5550cf0df9",
+          "type": "string"
+        },
+        "credit": {
+          "$id": "urn:uuid:3ad29eef-7c63-45fe-b054-b870fb6445ca",
+          "type": "string"
+        },
+        "original_url": {
+          "$id": "urn:uuid:45a56894-2f64-48ab-9e08-f3c628dc587f",
+          "type": "string"
+        },
+        "rights": {
+          "$id": "urn:uuid:0bda8fad-61cd-48ef-963d-32fa0e29b44a",
+          "type": "string"
+        },
+        "status": {
+          "$id": "urn:uuid:6ddbf1f5-d997-4d87-9058-fcf1728e0491",
+          "type": "string"
+        },
+        "locator": {
+          "$id": "urn:uuid:fdb1ba98-bd87-4372-a7c8-65283bbd702f",
+          "type": "string"
+        },
+        "sha256": {
+          "$id": "urn:uuid:60e1a4db-d027-4075-a740-222989027d64",
+          "type": "string"
+        },
+        "bytes": {
+          "$id": "urn:uuid:1345971a-feaf-48eb-9b9d-cdff3c1eefcc",
+          "type": "number"
+        },
+        "source": {
+          "$id": "urn:uuid:97f2c64f-4cf7-43c8-b478-8470dd01529b",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Supporting genealogy_source record."
+        },
+        "part_of": {
+          "$id": "urn:uuid:1a19822a-a70d-4897-8f48-c0f8843514ae",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Optional parent document for this page or part."
+        },
+        "part_number": {
+          "$id": "urn:uuid:85b53e11-6e15-4e80-9069-4baa2305e5e2",
+          "type": "number",
+          "description": "One-based reading order; omit when unknown."
+        }
+      }
+    },
+    "document_subject": {
+      "$id": "urn:uuid:decda756-548e-4372-8430-eb604d628390",
+      "component": true,
+      "type": "object",
+      "description": "Connects a document to a person in the family tree.",
+      "properties": {
+        "document": {
+          "$id": "urn:uuid:42102506-7f88-43dd-a84a-ce17e9b76e8c",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The genealogy_document entity."
+        },
+        "subject": {
+          "$id": "urn:uuid:9f156e16-1042-46c1-9b85-c7a3645e2c11",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The ancestor_person described in the document."
+        },
+        "note": {
+          "$id": "urn:uuid:d1ffe57b-b805-4a8c-8ef4-7287f272be2e",
+          "type": "string"
+        },
+        "role": {
+          "$id": "urn:uuid:5e98de92-e928-43b9-ad09-59235e9d3202",
+          "type": "string",
+          "description": "How the person relates to this document, e.g. author or recipient."
+        }
+      }
+    },
+    "relationship_case": {
+      "$id": "urn:uuid:fcf392cd-cb61-4f59-a3b8-99842649ae58",
+      "component": true,
+      "type": "object",
+      "description": "A question about a relationship or identity, grouping competing kinship assertions. An exclusive case may choose one assertion; other options and evidence remain. A case can stay unresolved.",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:482839ca-e4e6-42dd-8f9b-12b345bc42f6",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "Person whose relationship is being investigated"
+        },
+        "role": {
+          "$id": "urn:uuid:7e79a17e-4173-433b-af46-dfb03f1d5a19",
+          "type": "string"
+        },
+        "exclusive": {
+          "$id": "urn:uuid:afc99219-bc5a-40ae-8f63-548c98374c2c",
+          "type": "boolean"
+        },
+        "status": {
+          "$id": "urn:uuid:8fb005ee-1895-4e5f-9b85-9cf077dc409c",
+          "type": "string"
+        },
+        "chosen": {
+          "$id": "urn:uuid:00daddf5-3599-4dc1-95b4-4d774d2a1d8d",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Kinship assertion chosen as the current resolution, if any"
+        },
+        "resolution": {
+          "$id": "urn:uuid:6a34da3e-0a41-46b2-8434-e95f6e128c46",
+          "type": "string"
+        }
+      }
+    },
+    "kinship_evidence": {
+      "$id": "urn:uuid:d03c02d6-a3f0-4ce3-9e18-d74c7556b3c7",
+      "component": true,
+      "type": "object",
+      "description": "Independent supporting or conflicting evidence for a kinship assertion; append rather than overwrite.",
+      "properties": {
+        "relation": {
+          "$id": "urn:uuid:d9fe81ad-59ce-4762-9fd4-655a054f23f1",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The kinship assertion being assessed"
+        },
+        "source": {
+          "$id": "urn:uuid:a6c4b326-ce39-4337-b67c-7ce581f51820",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Source record"
+        },
+        "document": {
+          "$id": "urn:uuid:1058246e-484d-4296-bd23-e817abe8152d",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Archived genealogy_document, if available"
+        },
+        "stance": {
+          "$id": "urn:uuid:7e7c5814-b670-41ff-9ef4-2d95a0c00fe6",
+          "type": "string"
+        },
+        "locator": {
+          "$id": "urn:uuid:cda95969-8293-42e3-8a12-ec6dff53fdc4",
+          "type": "string"
+        },
+        "reviewer": {
+          "$id": "urn:uuid:bdc2ffcf-b890-4bd0-9315-aac5473934b6",
+          "type": "string"
+        },
+        "date": {
+          "$id": "urn:uuid:538e70b9-bb3e-4d75-9b37-19e11878afa7",
+          "type": "string"
+        }
+      }
+    },
+    "research_log": {
+      "$id": "urn:uuid:6e89aa1f-7269-403d-a99f-979aba663f91",
+      "component": true,
+      "type": "object",
+      "description": "Append-only research journal entry. Record searched repositories, exact query/scope, results or failed attempts, provenance, and a concrete next step. Link to a lead and person when possible.",
+      "properties": {
+        "lead": {
+          "$id": "urn:uuid:0b3c6228-2e36-48a1-86a1-a8ca8eed0d13",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Associated genealogy_lead"
+        },
+        "subject": {
+          "$id": "urn:uuid:73b82777-f7cd-4b97-a04c-f96ecdfce747",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Person investigated"
+        },
+        "source": {
+          "$id": "urn:uuid:5e4b6a14-f866-416d-90e1-3d7ce59c99dc",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Evidence source"
+        },
+        "document": {
+          "$id": "urn:uuid:5323b420-7bbd-431c-911f-129d7b29251f",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Archived document"
+        },
+        "date": {
+          "$id": "urn:uuid:8e8cb255-f4a1-4f02-9249-eb12bfc87d09",
+          "type": "string"
+        },
+        "researcher": {
+          "$id": "urn:uuid:d2063f7b-d3f1-4e33-8c25-96f3ae6299a6",
+          "type": "string"
+        },
+        "repository": {
+          "$id": "urn:uuid:bcc5d211-2673-496f-a446-3bdfeb111438",
+          "type": "string"
+        },
+        "query": {
+          "$id": "urn:uuid:adfb2b73-af85-48e2-ad98-2ddb9ce4fa9c",
+          "type": "string"
+        },
+        "outcome": {
+          "$id": "urn:uuid:73d16838-ee02-47ae-af5d-e2da4b684fc8",
+          "type": "string"
+        },
+        "next_step": {
+          "$id": "urn:uuid:ab433ec7-5e1f-45e4-9fb2-036da887e8d1",
+          "type": "string"
+        },
+        "original_url": {
+          "$id": "urn:uuid:e268c5fa-a28d-462a-aeb1-022c5e12f0c7",
+          "type": "string"
+        }
+      }
+    },
+    "family_self": {
+      "$id": "urn:uuid:1f5a1630-808d-47ec-8d03-fcd93921f667",
+      "component": true,
+      "type": "object",
+      "personal": "entity",
+      "floor": "viewer",
+      "description": "Private account preference: the ancestor_person which the signed-in family member identifies as their own. Stored on their authenticated platform person entity. This is a navigation preference, not proof of biological identity or permission to edit genealogy.",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:72e02215-eccd-49d1-999c-fdd707f03341",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "The family tree person used as the origin for relationship paths."
+        }
+      }
+    },
+    "genealogy_story": {
+      "$id": "urn:uuid:b60abfb8-1acc-4b04-8834-7c8648226fd1",
+      "component": true,
+      "type": "object",
+      "description": "A private family story or biography. Title and prose are stored in doc; a draft is visible only to people already allowed in this archive.",
+      "properties": {
+        "summary": {
+          "$id": "urn:uuid:e4872b95-4ec3-45ae-9d53-18e4336ad63c",
+          "type": "string",
+          "description": "A short introduction shown in the story list."
+        },
+        "period": {
+          "$id": "urn:uuid:2349a909-17d4-41c6-ac30-90e5ca5a8913",
+          "type": "string",
+          "description": "Readable date, years or place and period for this story."
+        },
+        "stage": {
+          "$id": "urn:uuid:a323d470-0a89-4e12-a86a-92c780b0f777",
+          "type": "string",
+          "description": "Editorial state: draft or ready. This does not change access."
+        }
+      }
+    },
+    "story_subject": {
+      "$id": "urn:uuid:8b9dcbc5-befe-4a96-ae66-64d6b15a2631",
+      "component": true,
+      "type": "object",
+      "description": "A graph connection from a family story to a person in the archive.",
+      "properties": {
+        "story": {
+          "$id": "urn:uuid:6c194451-72c2-48d5-b3a9-3cf5ef8df95a",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "subject": {
+          "$id": "urn:uuid:01033c19-863f-4844-84b7-db56cf9d31b1",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        }
+      }
+    },
+    "story_citation": {
+      "$id": "urn:uuid:d23a1719-0db1-42ae-ae3e-96d88037f179",
+      "component": true,
+      "type": "object",
+      "description": "A numbered story citation to a source or archived document; the locator identifies a specific page or record.",
+      "properties": {
+        "story": {
+          "$id": "urn:uuid:6e8ff5e8-0a99-4ebf-b325-53ca81a906dd",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "record": {
+          "$id": "urn:uuid:955811b4-0cf9-4f57-81cf-b4ce79682832",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "number": {
+          "$id": "urn:uuid:ea3fcccc-d6fd-4557-97ad-27ae5160f0ca",
+          "type": "number",
+          "description": "In-story citation number, as [1] in the prose."
+        },
+        "locator": {
+          "$id": "urn:uuid:9334db9d-e099-4220-9c7a-e4c434b3d9b1",
+          "type": "string",
+          "description": "Specific page, image, entry or other citation detail."
+        }
+      }
+    },
+    "ancestor_fact": {
+      "$id": "urn:uuid:851a13dc-bc45-421c-a592-ff817d76cdf7",
+      "component": true,
+      "type": "object",
+      "description": "Evidence assessment for one exact value of one field on an ancestor profile. Alternative values may coexist without changing the current profile projection.",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:51ae00eb-aca3-440c-9302-e6e77a68890b",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "Person whose fact is being assessed."
+        },
+        "field": {
+          "$id": "urn:uuid:d9e17cf2-ec20-4a6e-9895-d96e5e7326ba",
+          "type": "string",
+          "description": "Profile field, such as born, died or birthplace."
+        },
+        "value": {
+          "$id": "urn:uuid:d818daf1-c141-4500-b0f8-8865482951cf",
+          "type": "string",
+          "description": "Exact proposed value as recorded."
+        },
+        "confidence": {
+          "$id": "urn:uuid:59aa842e-9024-4030-92de-89345f9ed31d",
+          "type": "string",
+          "description": "Confidence in this exact value, not the person overall."
+        }
+      }
+    },
+    "ancestor_fact_citation": {
+      "$id": "urn:uuid:7b9d65fd-24dd-4909-9a5d-af1bc8650429",
+      "component": true,
+      "type": "object",
+      "description": "A record that supports, contradicts, or gives context to an exact ancestor fact.",
+      "properties": {
+        "fact": {
+          "$id": "urn:uuid:b9b4d2d4-35a0-428b-92c8-1d3d4cc57399",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "The exact claim being cited."
+        },
+        "record": {
+          "$id": "urn:uuid:570fc610-48cb-4f80-b4f6-41a4b6766e80",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Existing archive source or document."
+        },
+        "stance": {
+          "$id": "urn:uuid:65951887-2781-4ae7-bf8b-dc66a9e9b7eb",
+          "type": "string",
+          "description": "Supports, Contradicts, or Context."
+        },
+        "locator": {
+          "$id": "urn:uuid:3873390d-0f76-4570-b9ca-6171a9889551",
+          "type": "string",
+          "description": "Specific page, line, or entry."
+        },
+        "note": {
+          "$id": "urn:uuid:5be047ba-24a1-40ec-a805-e05979ebcf81",
+          "type": "string",
+          "description": "What this record says about the fact."
+        }
+      }
+    },
+    "genealogy_document_text": {
+      "$id": "urn:uuid:ef3c8b6f-879d-49d4-a9da-8b809d929d25",
+      "component": true,
+      "type": "object",
+      "description": "A transcription or translation of a document or page, stored separately from the original and from annotations. Text lives in doc.body.",
+      "properties": {
+        "document": {
+          "$id": "urn:uuid:d6ebeb44-d12c-4dfc-8d60-69b541cccdaf",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "Document or page transcribed."
+        },
+        "kind": {
+          "$id": "urn:uuid:5a45cb22-1e28-4b90-993d-b8f4c6e83e6b",
+          "type": "string",
+          "description": "transcription or translation"
+        },
+        "language": {
+          "$id": "urn:uuid:22842c7d-8aed-4202-8b34-9a0d272e0fda",
+          "type": "string",
+          "description": "BCP 47 tag of the text"
+        },
+        "derived_from": {
+          "$id": "urn:uuid:8dbc5798-8fe5-4e6c-a619-add120a857c2",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Exact transcription used by a translation."
+        },
+        "status": {
+          "$id": "urn:uuid:c4568c36-8589-42f7-952f-f187c63ff218",
+          "type": "string",
+          "description": "Editorial state, e.g. working or reviewed"
+        },
+        "method": {
+          "$id": "urn:uuid:b98d129f-c9ff-4063-894a-09de9fdc8fcd",
+          "type": "string",
+          "description": "Editorial method or uncertainty notation"
+        },
+        "attribution": {
+          "$id": "urn:uuid:c6c72c90-ee77-4852-84ba-47569673ee93",
+          "type": "string",
+          "description": "Credit or provenance"
+        }
+      }
+    },
+    "genealogy_document_annotation": {
+      "$id": "urn:uuid:74a493bf-b5f9-417f-acc8-40c51488281c",
+      "component": true,
+      "type": "object",
+      "description": "A page-specific gloss, reading note, correction or context. The annotation lives in doc.body, not in the original or the transcription.",
+      "properties": {
+        "document": {
+          "$id": "urn:uuid:3a0d944c-a6b4-486f-870f-73de4ba3f8a7",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "Exact source document or page."
+        },
+        "text_record": {
+          "$id": "urn:uuid:bebe12d3-7536-4b2b-aaa2-9b2af6f1bd0b",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "Optional targeted transcription or translation."
+        },
+        "kind": {
+          "$id": "urn:uuid:1c9105d7-6edc-496b-b95d-52fa5ac88cb7",
+          "type": "string",
+          "description": "Annotation type"
+        },
+        "locator": {
+          "$id": "urn:uuid:bfd7d8cd-1bf4-4ea6-a100-4a38721692ae",
+          "type": "string",
+          "description": "Page region or line locator"
+        },
+        "quote": {
+          "$id": "urn:uuid:97511a69-d118-4364-bd3a-f95a09ae334a",
+          "type": "string",
+          "description": "Words anchoring the annotation"
+        },
+        "language": {
+          "$id": "urn:uuid:514d2065-b73e-48c9-ab2f-93abd928b4e3",
+          "type": "string",
+          "description": "BCP 47 tag of the annotation"
+        },
+        "attribution": {
+          "$id": "urn:uuid:0d8f3aed-2e82-4b11-a9f0-d7297e1e6624",
+          "type": "string",
+          "description": "Credit or provenance"
+        },
+        "certainty": {
+          "$id": "urn:uuid:f389f470-5328-4cbb-ae07-845639a29abc",
+          "type": "string",
+          "description": "Uncertainty of the interpretation, if any"
+        }
+      }
+    },
+    "research_place": {
+      "$id": "urn:uuid:278ecb17-bcc0-4d7a-88c9-8f4d244f85ee",
+      "component": true,
+      "type": "object",
+      "description": "A named place in the historical record. Its name and context live in doc.",
+      "properties": {
+        "parent": {
+          "$id": "urn:uuid:b83567dc-72bf-4f6d-8858-887e1a3ec12b",
+          "type": "string",
+          "ref": "research_place",
+          "death": "detach"
+        }
+      }
+    },
+    "research_citation": {
+      "$id": "urn:uuid:8f4b5f50-fbed-4fdf-aab0-94586bf2d88e",
+      "component": true,
+      "type": "object",
+      "description": "Evidence for a historical assertion. The locator names a page, entry or other part of the source.",
+      "properties": {
+        "subject": {
+          "$id": "urn:uuid:b1fcb1af-966d-4b08-ba40-9daaa755fb2c",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "record": {
+          "$id": "urn:uuid:aa4ceaa0-5f63-4181-bedf-35011af052ce",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach"
+        },
+        "locator": {
+          "$id": "urn:uuid:ab91cf0d-b476-4b1f-b2fa-91765cf339eb",
+          "type": "string"
+        },
+        "stance": {
+          "$id": "urn:uuid:454897f1-69d0-4b08-ae7a-a40192135e1c",
+          "type": "string",
+          "enum": [
+            "supports",
+            "contradicts",
+            "context"
+          ]
+        },
+        "note": {
+          "$id": "urn:uuid:568f7eeb-b901-4938-b022-3ff49a031282",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "record"
+      ]
+    },
+    "history_topic": {
+      "$id": "urn:uuid:d361102d-aa48-4e70-85ec-2fe57595b0b7",
+      "component": true,
+      "type": "object",
+      "description": "A subject being researched across people, places, organizations, events and sources.",
+      "properties": {}
+    },
+    "history_topic_subject": {
+      "$id": "urn:uuid:5c3f56a1-a622-4eb6-978d-9176a75f8785",
+      "component": true,
+      "type": "object",
+      "description": "Associates a subject or research task with a history topic.",
+      "properties": {
+        "topic": {
+          "$id": "urn:uuid:b9cad6cb-5cad-425f-bf5b-55a74a5810c9",
+          "type": "string",
+          "ref": "history_topic",
+          "death": "cascade"
+        },
+        "subject": {
+          "$id": "urn:uuid:cf7af3e4-f28d-4a83-a46a-e5943ba6a813",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        }
+      },
+      "required": [
+        "topic",
+        "subject"
+      ]
+    },
+    "history_organization": {
+      "$id": "urn:uuid:4f11c0e4-8c15-4f29-b96d-a4de5b267e19",
+      "component": true,
+      "type": "object",
+      "description": "An organization in the historical record, with its name and context in doc.",
+      "properties": {
+        "place": {
+          "$id": "urn:uuid:9274edbd-e75d-4ad2-9bcf-7083da3ac862",
+          "type": "string",
+          "ref": "research_place",
+          "death": "detach"
+        }
+      }
+    },
+    "history_event": {
+      "$id": "urn:uuid:f31e27e5-1633-4ed9-b920-39dc72c638cd",
+      "component": true,
+      "type": "object",
+      "description": "An occurrence in the historical record. Dates are text so approximate dates and ranges retain their original precision.",
+      "properties": {
+        "place": {
+          "$id": "urn:uuid:2071ac24-31cc-49ee-b3d1-8f107c6f10ee",
+          "type": "string",
+          "ref": "research_place",
+          "death": "detach"
+        },
+        "from": {
+          "$id": "urn:uuid:8db8995d-7a59-4afc-a7d1-88872556acc9",
+          "type": "string"
+        },
+        "to": {
+          "$id": "urn:uuid:23a6e674-2543-44c0-b6b2-0b238efb04ab",
+          "type": "string"
+        }
+      }
+    },
+    "history_participation": {
+      "$id": "urn:uuid:0fe8aab4-3a62-472e-a36f-fef4fa08855d",
+      "component": true,
+      "type": "object",
+      "description": "A person's or organization's part in a historical event.",
+      "properties": {
+        "event": {
+          "$id": "urn:uuid:c1882b8e-97d5-436e-a4a7-5e5caab88185",
+          "type": "string",
+          "ref": "history_event",
+          "death": "cascade"
+        },
+        "subject": {
+          "$id": "urn:uuid:9313b07d-d744-41ec-94d4-fd10bb9f1988",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "role": {
+          "$id": "urn:uuid:1156b214-35c3-414f-8289-337283afdd50",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "subject"
+      ]
+    },
+    "history_membership": {
+      "$id": "urn:uuid:908f2057-532f-42e4-9e87-ddcb70fe8110",
+      "component": true,
+      "type": "object",
+      "description": "A person's membership or role in an organization, with dates as recorded.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:c8809d0e-1e53-48e8-8e65-4967334221fe",
+          "type": "string",
+          "ref": "ancestor_person",
+          "death": "cascade"
+        },
+        "organization": {
+          "$id": "urn:uuid:b6a8e839-bdcd-4f54-a3d9-ad96f652d2f5",
+          "type": "string",
+          "ref": "history_organization",
+          "death": "cascade"
+        },
+        "role": {
+          "$id": "urn:uuid:57c7fec4-56cf-4c44-93a2-7898245c9ee8",
+          "type": "string"
+        },
+        "from": {
+          "$id": "urn:uuid:cfe8e96e-3ae0-47c7-80f7-f64b9fd924ef",
+          "type": "string"
+        },
+        "to": {
+          "$id": "urn:uuid:d79a1820-f3de-4740-9ca5-9a3c6bce615c",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person",
+        "organization"
+      ]
+    }
+  }
+}

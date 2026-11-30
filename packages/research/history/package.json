@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "dependencies": {
+    "@yaks/data-editor": "platform",
+    "@yaks/platform": "platform",
+    "@yaks/ui": "platform",
+    "@yaks/ux": "platform",
+    "@yaks/workflow": "platform",
+    "preact": "10.29.7"
+  }
+}

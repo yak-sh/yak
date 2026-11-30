@@ -4742,6 +4742,12 @@ importers:
         specifier: 0.2.24
         version: link:../text
 
+  packages/research:
+    dependencies:
+      '@yaks/vocab':
+        specifier: 0.2.32
+        version: link:../vocab
+
   packages/resend:
     dependencies:
       '@yaks/api':
