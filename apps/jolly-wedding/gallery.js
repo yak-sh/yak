@@ -24,6 +24,7 @@ let state = {
   filter: null,
   at: -1,
   photo: null,
+  neighbors: null,
   generation: 0,
 }
 let clearTagger = () => {}
@@ -142,10 +143,11 @@ let hideTags = () => {
   tag.setAttribute('aria-expanded', 'false')
 }
 
-let openPhoto = (photo, at) => {
+let openPhoto = (photo, at, neighbors = null) => {
   hideTags()
   state.at = at
   state.photo = photo
+  state.neighbors = neighbors
   image.srcset = [640, 960, 1600, 2048].map((width) =>
     photoURL(photo, width) + ' ' + width + 'w'
   ).join(', ')
@@ -156,13 +158,19 @@ let openPhoto = (photo, at) => {
   byId('download').href = photoURL(photo) + '?download'
   byId('download').download = photo.name
   tag.hidden = !state.editor
-  previous.disabled = at <= 0
-  next.disabled = at < 0 || at >= state.photos.length - 1 && !state.next
+  previous.disabled = neighbors ? !neighbors.previous : at === 0
+  next.disabled = neighbors
+    ? !neighbors.next
+    : at >= state.photos.length - 1 && !state.next
   if (!dialog.open) dialog.showModal()
 }
 
 let step = async (by) => {
-  if (state.at < 0) return
+  if (state.neighbors) {
+    let id = by < 0 ? state.neighbors.previous : state.neighbors.next
+    if (id) routes.go(photoPath(id), { keepScroll: true })
+    return
+  }
   let at = state.at + by
   if (by > 0 && at === state.photos.length && state.next) await load()
   let photo = state.photos[at]
@@ -194,12 +202,14 @@ let show = async ({ path, search }) => {
   }
   let at = state.photos.findIndex((photo) => photo.id === id)
   if (at >= 0) return openPhoto(state.photos[at], at)
-  let response = await fetch('catalog?' + new URLSearchParams({ id }))
+  let query = new URLSearchParams({ id })
+  if (filter === 'mine') query.set('mine', '')
+  let response = await fetch('catalog?' + query)
   if (showing !== turn || !response.ok) return
-  let { photo, editor } = await response.json()
+  let { photo, editor, previous, next } = await response.json()
   if (showing !== turn) return
   state.editor = editor
-  openPhoto(photo, at)
+  openPhoto(photo, at, { previous, next })
 }
 
 for (let filter of filters) {
