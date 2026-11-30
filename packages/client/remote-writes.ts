@@ -22,7 +22,13 @@ export type Edit = {
 export type Writing = {
   scope: string
   identity: (recovering?: boolean) => Promise<string | null>
-  send: (key: string, batch: Pick<Batch, 'entities'>) => Promise<Receipt>
+  send: (
+    key: string,
+    batch: Pick<Batch, 'entities'>,
+    person: string | null,
+  ) => Promise<Receipt>
+  /** The transport verifies the queue owner when it sends the write. */
+  checksOwner?: () => boolean
   words: () => Promise<Record<string, { sync?: string }>>
   vocab: Pick<Vocab, 'def'>
   clock: Clock
@@ -86,14 +92,14 @@ export let writes = (opts: Writing): {
           if (sent.image) opts.accepted(sent.image, receipt)
         },
         send: async (key, { entities }) => {
-          let current = await opts.identity()
           if (closed) throw new Error('Write outbox is closed')
-          if (current !== person) {
+          if (!opts.checksOwner?.() && await opts.identity() !== person) {
             throw new Error(
               'Write is unsaved: the signed-in person has changed',
             )
           }
-          return opts.send(key, { entities })
+          if (closed) throw new Error('Write outbox is closed')
+          return opts.send(key, { entities }, person)
         },
       })
       queue.onPending(loaded)

@@ -455,6 +455,8 @@ export let browser = (k: Kernel, host: string, cookie?: string) => {
       let h of [
         'content-type',
         'content-length',
+        'idempotency-key',
+        'x-yak-write-owner',
         'x-yak-name',
         'x-yak-state',
         'x-yak-version',

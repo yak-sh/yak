@@ -10,6 +10,7 @@ export let CLIENT_SCRIPT = 'export const store = () => ({})\n'
 
 let scripts: Record<string, string> = {
   '/_client.js': CLIENT_SCRIPT,
+  '/_edit-query.js': 'export const editPlanner = () => {}\n',
   '/_uploads.js': 'export const uploads = () => ({})\n',
   '/data.js': 'export const open = () => {}\n',
   '/_install.js': 'void 0\n',

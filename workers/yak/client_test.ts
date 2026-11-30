@@ -45,6 +45,10 @@ test('the served client: a page saves, lists and watches', async () => {
       headers: { 'if-none-match': served.headers.get('etag') ?? '' },
     })
     assertEquals([again.status, await again.text()], [304, ''])
+    let edits = await k.at(`${jeff7}.yaks.app`, '/recipes/api/_edit-query.js')
+    assertEquals(edits.status, 200)
+    assertMatch(edits.headers.get('content-type') ?? '', /javascript/)
+    assertStringIncludes(await edits.text(), 'export const editPlanner')
     let uploads = await k.at(`${jeff7}.yaks.app`, '/recipes/api/_uploads.js')
     assertEquals(uploads.status, 200)
     assertMatch(uploads.headers.get('content-type') ?? '', /javascript/)
@@ -82,6 +86,23 @@ test('the served client: a page saves, lists and watches', async () => {
     assertEquals(owner.person, them.person)
     assertEquals(owner.name, them.name) // a name, never an address
     assertEquals([owner.role, owner.reads, owner.writes], ['owner', true, true])
+    assertEquals(owner.writeOwner, true)
+    let wrongOwner = await k.at(
+      `${jeff7}.yaks.app`,
+      '/recipes/api/apply?owned=1',
+      {
+        method: 'POST',
+        headers: {
+          cookie,
+          'content-type': 'application/json',
+          'x-yak-write-owner': 'anonymous',
+        },
+        body: JSON.stringify({ entities: [{ doc: { title: 'Unsent' } }] }),
+      },
+    )
+    assertEquals(wrongOwner.status, 409)
+    assertEquals((await wrongOwner.json()).error.code, 'write_owner_changed')
+    assertEquals(await store.query('.doc'), [])
     assertEquals(owner.signIn, null) // already in; nowhere to send them
     let guest = await mod.store(`${anyone.origin}/recipes/api/`).me()
     assertEquals([guest.person, guest.name, guest.role], [null, null, null])

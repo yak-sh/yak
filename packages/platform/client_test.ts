@@ -4,6 +4,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
+import { editPlanner } from '@yaks/client/edit-query'
 import { parseHTML } from 'linkedom'
 import { morph, store } from './client.js'
 
@@ -420,5 +421,64 @@ test('the store loads its uploads on demand and binds them to the app and owner'
     equal(requests[0].headers.get('x-yak-upload-owner'), 'photographer')
   } finally {
     app.close()
+  }
+})
+
+test('the watched row paints while its optional query planner loads', async () => {
+  let module = Promise.withResolvers<{ editPlanner: typeof editPlanner }>()
+  let wire = Promise.withResolvers<Response>()
+  let asked = Promise.withResolvers<void>()
+  let time = clock()
+  let loads: string[] = []
+  let calls: string[] = []
+  let before = { entity: { eid: 'note' }, doc: { title: 'Before' } }
+  let after = { ...before, doc: { title: 'After' } }
+  let page = store(new URL('https://edits.test/notes/api/'), {
+    clock: time,
+    events: new EventTarget(),
+    connect: () =>
+      Object.assign(new EventTarget(), {
+        close() {},
+        readyState: 0,
+      }) as WebSocket,
+    loadEdits: (url) => {
+      loads.push(url.pathname)
+      return module.promise
+    },
+    fetch: (url, init) => {
+      let door = url.pathname.split('/').at(-1)!
+      calls.push(door)
+      if (door == 'who') {
+        return Promise.resolve(Response.json({
+          person: 'writer',
+          writeOwner: true,
+        }))
+      }
+      if (door == 'query') return Promise.resolve(Response.json([before]))
+      if (door == 'vocab.json') return Promise.resolve(Response.json([]))
+      equal([door, url.searchParams.get('owned')], ['apply', '1'])
+      equal(new Headers(init?.headers).get('x-yak-write-owner'), 'writer')
+      asked.resolve()
+      return wire.promise
+    },
+  })
+  try {
+    let values: unknown
+    let watching = page.subscribe('.doc', (rows) => values = rows)
+    await page.outbox.ready
+    await watching.ready
+    equal(loads, [])
+    let edit = page.edit(after)
+    equal(values, [after])
+    equal(loads, ['/notes/api/_edit-query.js'])
+    await asked.promise
+    equal(calls.filter((door) => door == 'who'), ['who'])
+    module.resolve({ editPlanner })
+    await page.prepareEdits()
+    wire.resolve(Response.json({ ok: true, aliases: {}, bundles: [after] }))
+    await edit.confirmed
+    equal(values, [after])
+  } finally {
+    page.close()
   }
 })

@@ -1137,7 +1137,8 @@ export class Store extends Durable {
         free: (body) => store.ceiling.free(body),
         stops: stopped,
       },
-      ready: (request) => store.#ready(request),
+      ready: (request) =>
+        elapsed('apply_ready_wait', () => store.#ready(request)),
       serve: (request) => store.#serve(request),
       commit: async (request, mark) => {
         if (request.headers.has(ROUTE_MEMORY)) {
@@ -5578,9 +5579,11 @@ export class Store extends Durable {
         let answer: Response
         try {
           if (writing) {
-            answer = await this.#boundedWrite(request, this.#log.write)
+            answer = await elapsed('apply_wait', () =>
+              this.#boundedWrite(request, this.#log.write))
           } else {
-            let no = await elapsed('ready_wait', () => this.#ready(request))
+            let no = await elapsed('ready_wait', () =>
+              this.#ready(request))
             if (no) answer = no
             else {
               // Writes kept during an outage land before a read is answered.

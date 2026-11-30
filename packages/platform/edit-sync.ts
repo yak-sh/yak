@@ -5,7 +5,17 @@ export let bindSync = (
   outbox: Remote['outbox'],
   element: HTMLElement,
   events: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  prepare: Remote['prepareEdits'],
 ) => {
+  let doc = element.ownerDocument
+  let edit = ({ target }: Event) => {
+    if (!(target as Element | null)?.closest?.('form, [contenteditable]')) {
+      return
+    }
+    doc.removeEventListener('focusin', edit)
+    void prepare()
+  }
+  doc.addEventListener('focusin', edit)
   let timer: ReturnType<typeof setTimeout> | undefined
   let value = ''
   let draw = () => {
@@ -34,6 +44,7 @@ export let bindSync = (
   events.addEventListener('offline', draw)
   draw()
   return () => {
+    doc.removeEventListener('focusin', edit)
     stop()
     clearTimeout(timer)
     events.removeEventListener('online', draw)

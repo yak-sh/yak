@@ -1,5 +1,5 @@
 // The query grammar shared by an app's HTTP reads and socket subscriptions.
-import { bareLine, tokens, untokens } from '@yaks/query'
+import { bareLine, lex, untokens } from '@yaks/query'
 
 // The riders the page's grammar writes bare and the Store's writes dotted. They
 // are the same three words meaning the same three things; only the syntax
@@ -88,11 +88,11 @@ let piped = (search: string): string => {
  * no use for and rides across untouched, the way any word it does not know
  * would.
  */
-export let lined = (search: string): string =>
+export let lined = (search: string, tokenize = lex): string =>
   untokens(
-    tokens(piped(bareLine(search))).map((seg) => {
+    tokenize(piped(bareLine(search))).map((seg) => {
       if (seg == '|') return seg
-      if (seg.startsWith('(')) return `(${lined(seg.slice(1, -1))})`
+      if (seg.startsWith('(')) return `(${lined(seg.slice(1, -1), tokenize)})`
       let m = OPERATOR.exec(seg)
       if (!m) return glued(plain(seg), true)
       // Contains (`~=`) reads its value as one literal, commas and all.
@@ -111,10 +111,10 @@ export let lined = (search: string): string =>
 /// lineOf(new URL('http://h/api/query?.doc&limit=2')) -> '.doc&.limit=2'
 /// lineOf(new URL('http://h/api/query?q=id%3Dx')) -> '.entity.eid=x'
 /// lineOf(new URL('http://h/api/query?live=1')) -> null
-export let lineOf = (url: URL): string | null => {
+export let lineOf = (url: URL, tokenize = lex): string | null => {
   let { searchParams: params } = url
   let line = params.get('live') == '1' || params.has('q')
     ? params.get('q')
     : url.search.slice(1)
-  return line == null ? null : lined(line)
+  return line == null ? null : lined(line, tokenize)
 }

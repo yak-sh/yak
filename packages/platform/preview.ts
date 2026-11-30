@@ -35,6 +35,7 @@
  *
  * @module
  */
+import { EDIT_CLIENT } from './edit-client-path.ts'
 import { UPLOAD_CLIENT } from './upload-client-path.ts'
 import { DOORS as STORE } from '@yaks/api'
 import { type Level, writes } from '@yaks/member'
@@ -250,6 +251,7 @@ export let viewer = <G extends { person: string | null; role: Level | null }>(
 export let DOORS: string[] = [
   ...STORE,
   '/client.js',
+  '/' + EDIT_CLIENT,
   '/' + UPLOAD_CLIENT,
   '/storage.js',
   '/storage',

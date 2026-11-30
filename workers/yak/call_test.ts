@@ -334,7 +334,7 @@ test('the app apply door refuses unknown options and preserves rehearsals', asyn
   assertEquals(no.status, 400)
   assertEquals(
     (await no.json() as { message: string }).message,
-    'unknown option "dry"; options: check',
+    'unknown option "dry"; options: check, owned',
   )
   let checked = await ask('check=1')
   assertEquals(checked.status, 200, await checked.text())

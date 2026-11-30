@@ -39,6 +39,8 @@ export type Who = {
   /** Explicit platform administrative access, vouched by the kernel. */
   administrative?: boolean
   person: string | null
+  /** Display name, when it arrived with this person’s routing snapshot. */
+  title?: string | null
   /** Earlier guest instruments this person claimed, freshly read from the directory. */
   browsers?: string[]
   /** The writer credited for work authorized by this person. */

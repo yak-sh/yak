@@ -116,6 +116,7 @@ import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { Pending } from '@yaks/api/log'
 import { belowFloor, blobDoor } from './uploads.ts'
+import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
 import { uploadRefusal } from '@yaks/platform/uploads'
 import {
   batched,
@@ -1635,16 +1636,23 @@ export let apiAllowed = (
 // directory. An app writing as itself (dispatch.ts `owning`, `env.APP`) is not
 // a person, so the directory is not asked to name one — the store knows the
 // app it holds and writes no person row for it (graph.ts `#vouching`).
-export let named = (env: Env, who: Who, app?: App) =>
-  app && itsApp(who, app)
-    ? Promise.resolve({} as Record<string, string>)
-    : titling(
-      directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-        copy: copyOf(env),
-        time: env.CLOCK,
-      }),
-      who.person,
-    )
+export let named = async (
+  env: Env,
+  who: Who,
+  app?: App,
+): Promise<Record<string, string>> => {
+  if (app && itsApp(who, app)) return {}
+  if (who.title !== undefined) {
+    return who.title ? { 'x-yak-title': who.title } : {}
+  }
+  return titling(
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      copy: copyOf(env),
+      time: env.CLOCK,
+    }),
+    who.person,
+  )
+}
 
 // What a write answers, either way it was routed: the entities it touched, and
 // the aliases the batch minted for the `$alias` names it was written with. One
@@ -2289,7 +2297,11 @@ export let storeApi = async (
         // `gathered`): each in turn was a round trip of the page's first
         // wait.
         let [name, invited, join] = await Promise.all([
-          person ? dir.nameAt(person) : null,
+          who.title !== undefined
+            ? who.title
+            : person
+            ? dir.nameAt(person)
+            : null,
           invitedHere(dir, space, app, person, mayRead, mayPost),
           // The role pressing Join gives them, where the app's own rows list
           // them and it is more than they hold (join.ts), else null.
@@ -2303,6 +2315,7 @@ export let storeApi = async (
           // A stranger reading the sample writes, and their first write gives
           // them a store of their own (visit.ts).
           writes: mayPost || onSample(app),
+          writeOwner: true,
           signIn: person
             ? null
             : signInAt(req.headers.get('referer') || req.url, env),
@@ -2415,11 +2428,13 @@ export let storeApi = async (
   if (path == '/apply') {
     let check: boolean
     try {
-      check = writeOptions(req).check
+      check = writeOptions(req, [OWNED]).check
     } catch (e) {
       return refusedOptions(e)
     }
     if (req.method != 'POST') return json(405, 'method_not_allowed')
+    let changed = writeOwnerRefusal(req, who.person)
+    if (changed) return changed
     if (!mayPost && (!mayRead || !who.person || !friendPage)) return refused()
     let type = req.headers.get('content-type')?.split(';')[0].trim()
     if (poured(req)) {
@@ -3019,12 +3034,6 @@ let routeApp = (
             : null,
       )
       let credential = sessionReading(req, env, dir)
-      // The name `/who` tells a person beside their standing (api `/who`, and
-      // `/me`, its shipped name), asked with the route so a page's first
-      // question waits on that one trip.
-      if (person && !edge && /\/api\/(?:who|me)$/.test(url.pathname)) {
-        dir.nameAt(person).catch(() => {})
-      }
       return (await Promise.all([read, credential]))[0]
     },
     formerly: (space) => c.time('moved', () => dir.formerly(space)),
@@ -3223,7 +3232,12 @@ let appAccess = async (
           )
           : whoIs(req, env, seatOf, space!.eid, dir),
     )
+  if (path == '/api/apply' && req.method == 'POST') {
+    let changed = writeOwnerRefusal(req, who.person)
+    if (changed) return changed
+  }
   if (path.startsWith('/api/') && !itsApp(who, app)) {
+    if (person && who.person == person) who = { ...who, title: routing.title }
     let browsers = browserClaims(routing, person, who)
     who = browsers ? { ...who, browsers } : await browsersOf(env, who)
   }

@@ -6,6 +6,8 @@
     ".": "./mod.ts",
     "./named": "./named.ts",
     "./remote": "./remote.ts",
+    "./remote/browser": "./remote-browser.ts",
+    "./edit-query": "./edit-query.ts",
     "./uploads": "./uploads.ts"
   },
   "license": "Apache-2.0",

@@ -227,6 +227,7 @@
     "./fingerprint": "./fingerprint.ts",
     "./files-routes": "./files-routes.ts",
     "./blob-routes": "./blob-routes.ts",
+    "./write-owner": "./write-owner.ts",
     "./uploads": "./uploads.ts",
     "./connector-upload": "./connector-upload.ts",
     "./kept": "./kept.ts",

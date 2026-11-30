@@ -26,7 +26,11 @@
 // line as the query string itself and the Store takes it as one parameter, and
 // three of the page's riders lost their leading dot on the way over.
 import type { Bundle } from '@yaks/graph'
-export { lined, lineOf } from './page-query.ts'
+import { tokens } from '@yaks/query'
+import * as page from './page-query.ts'
+
+export let lined = (search: string): string => page.lined(search, tokens)
+export let lineOf = (url: URL): string | null => page.lineOf(url, tokens)
 import { IDEMPOTENCY } from '@yaks/api/log'
 import { Refused } from '@yaks/graph/errors'
 

@@ -692,9 +692,9 @@ let SHORT_CONTAINS = new RegExp(
 // A `(` opening a token starts a group: everything to its matching `)` is one
 // token, parsed on its own (parse below), so `|` and `&` inside it bind there.
 // A `|` outside quotes, brackets and groups is its own token, the OR separator.
-/** A query's tokens, with quoted values, path brackets and groups kept whole.
+/** A query’s tokens, with quoted values, path brackets and groups kept whole.
  * `|` is its own token; whitespace and `&` separate tokens. */
-let lex = (q: string): string[] => {
+export let lex = (q: string): string[] => {
   let out: string[] = []
   let cur = ''
   let quote = ''

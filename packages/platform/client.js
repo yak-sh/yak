@@ -1,14 +1,21 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { uploading } from '@yaks/blob/browser'
-import { metadata as readMetadata, remote } from '@yaks/client/remote'
+import { metadata as readMetadata, remote } from '@yaks/client/remote/browser'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { paced } from '@yaks/vocab'
-import { loadVocab } from '@yaks/vocab/runtime'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
 import { sleep, system } from '@yaks/fp'
 import { carried } from './installs.ts'
 import { bindSync } from './edit-sync.ts'
+import {
+  OWNED,
+  OWNED_APPLY,
+  OWNER_CHANGED,
+  ownerOf,
+  WRITE_OWNER,
+} from './write-owner.ts'
+import { EDIT_CLIENT } from './edit-client-path.ts'
 import { friendsOver } from './friends-at.ts'
 import { named } from './listing.ts'
 import { lineOf } from './page-query.ts'
@@ -93,7 +100,12 @@ let door = (base, fetch) => {
   return async (path, init) => answered(path, await sent(path, init))
 }
 
+let unsupportedOwner = (path, error) =>
+  path == OWNED_APPLY && error.status == 400 &&
+  error.message.startsWith(`unknown option "${OWNED}";`)
+
 let answered = (path, { r, body }) => {
+  let apply = path == 'apply' || path == OWNED_APPLY
   if (!r.ok) {
     let error = refused(r, body)
     // A timeout, overload or proxy HTML is not a deliberate store refusal.
@@ -102,7 +114,8 @@ let answered = (path, { r, body }) => {
       explicit = !!JSON.parse(body).error
     } catch { /* unknown response */ }
     if (
-      path == 'apply' && explicit && r.status < 500 &&
+      apply && explicit && r.status < 500 &&
+      error.code != OWNER_CHANGED && !unsupportedOwner(path, error) &&
       ![408, 425, 429].includes(r.status)
     ) {
       error.outcome = 'refused'
@@ -111,7 +124,7 @@ let answered = (path, { r, body }) => {
   }
   let receipt = body ? JSON.parse(body) : null
   if (
-    path == 'apply' && (r.status == 202 || receipt?.pending ||
+    apply && (r.status == 202 || receipt?.pending ||
       receipt?.ok !== true || !receipt?.aliases ||
       typeof receipt.aliases != 'object' || Array.isArray(receipt.aliases) ||
       !Array.isArray(receipt?.bundles))
@@ -271,6 +284,7 @@ let retrying =
  *   connect?: (url: URL) => import('@yaks/sync').Socket,
  *   fetch?: (input: URL, init?: RequestInit) => Promise<Response>,
  *   events?: EventTarget,
+ *   loadEdits?: (url: URL) => Promise<Pick<typeof import('@yaks/client/edit-query'), 'editPlanner'>>,
  *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads'>>,
  * }} [options]
  */
@@ -279,6 +293,7 @@ export let store = (base, {
   connect = (url) => new WebSocket(url),
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
+  loadEdits = (url) => import(url.href),
   loadUploads = (url) => import(url.href),
 } = {}) => {
   base = based(base)
@@ -405,6 +420,43 @@ export let store = (base, {
   // Every file this app published, by path.
   let publicFiles = () => ask('public')
 
+  // Older hosts still verify the outbox owner with a separate read.
+  let checksWriteOwner = false
+  let identity = async (recovering = false) => {
+    let who = await ask(
+      'who',
+      undefined,
+      recovering ? { when: unanswered, tries: Infinity } : READ,
+    )
+    checksWriteOwner = who?.writeOwner === true
+    return who?.person ?? null
+  }
+  /** @type {import('@yaks/client/remote/browser').RemoteOpts['send']} */
+  let send = async (key, payload, person) => {
+    let headers = {
+      'content-type': 'application/json',
+      'idempotency-key': key,
+    }
+    let path = checksWriteOwner ? OWNED_APPLY : 'apply'
+    if (checksWriteOwner) headers[WRITE_OWNER] = ownerOf(person)
+    try {
+      return await ask(path, {
+        method: 'POST',
+        headers,
+        body: stringify(payload),
+      })
+    } catch (error) {
+      if (unsupportedOwner(path, error)) checksWriteOwner = false
+      throw error
+    }
+  }
+  let editAttempts = 0
+  let edits = () =>
+    again(() => {
+      let url = new URL(EDIT_CLIENT, base)
+      if (editAttempts++) url.searchParams.set('retry', String(editAttempts))
+      return loadEdits(url)
+    })
   let client = remote({
     url: base.href,
     clock: clock === system ? undefined : clock,
@@ -428,23 +480,17 @@ export let store = (base, {
         relay: paint(frame.relay),
       }
     },
-    identity: async (recovering) =>
-      (await ask(
-        'who',
-        undefined,
-        recovering ? { when: unanswered, tries: Infinity } : READ,
-      ))?.person ?? null,
-    send: (key, payload) =>
-      ask('apply', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'idempotency-key': key,
-        },
-        body: stringify(payload),
-      }),
+    identity,
+    send,
+    checksOwner: () => checksWriteOwner,
     words,
-    shape: () => words().then(() => loadVocab(documents)),
+    editPlanner: async () => {
+      let [{ editPlanner }] = await Promise.all([
+        edits(),
+        words(),
+      ])
+      return editPlanner(documents)
+    },
     vocab,
     pacing,
   })
@@ -528,10 +574,8 @@ export let store = (base, {
     mint,
     issue: client.issue,
     prepareEdits: client.prepareEdits,
-    syncStatus: (element) => {
-      void client.prepareEdits()
-      return bindSync(client.outbox, element, events)
-    },
+    syncStatus: (element) =>
+      bindSync(client.outbox, element, events, client.prepareEdits),
     outbox: client.outbox,
     watch: client.watch,
     readOnce: query,
@@ -572,6 +616,7 @@ export let {
   operatorSend,
   outbox,
   pay,
+  prepareEdits,
   publicFiles,
   publish,
   query,

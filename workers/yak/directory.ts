@@ -3321,6 +3321,7 @@ export let directoryRows = (rows: {
           line`|(.invite.to.space.slug=${slug}&.invite.person=${person})`,
           line`|(.invite.to.app.space.space.slug=${slug}&.invite.person=${person})`,
           line`|(.browser.by=${person})`,
+          line`|(.entity.eid=${person}&?doc&?email)`,
           ...over
             ? [
               line`|(.space.slug=${META.space})`,
@@ -3369,6 +3370,7 @@ export let directoryRows = (rows: {
       // `browsersOf`), read in this same trip.
       let said: Page & {
         browsers?: string[]
+        title?: string | null
         releaseViews?: NonNullable<Row['release_view']>[]
       } = page
       if (views) {
@@ -3383,8 +3385,12 @@ export let directoryRows = (rows: {
         }
       }
       if (person) {
+        let caller = rows.find((row) => row.entity.eid == person)
         said = {
           ...said,
+          title:
+            caller && nameOf(caller.doc?.title, caller.email?.address ?? '') ||
+            null,
           browsers: rows.filter((row) =>
             row.browser?.by && idOf(row.browser.by) == person
           ).map((row) => instrumentEid(row.entity.eid)),
