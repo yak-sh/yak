@@ -38,6 +38,9 @@ export type Serving = { main?: string; assets?: Assets }
 /** The server source an app's config names when it names none. */
 export let WORKER = 'worker.js'
 
+/** The UTF-8 byte limit for an app's standing notes. */
+export let NOTES_LIMIT = 4096
+
 /** Extensions eligible for the browser compiler. */
 export let script = /\.(?:js|mjs|ts|mts|tsx|jsx)$/
 

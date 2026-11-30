@@ -912,7 +912,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   if (!ctx.env.SESSION_SECRET) {
     throw refuse('unavailable', 'Draft previews are not configured')
   }
-  let live = args.released === true
+  let live = args.released === true || args.draft === null
   let { space, app, who } = await inApp(ctx, args, !live || steps.length > 0)
   let keep = args.keep === true
   if (keep && (!live || !screenshot)) {
@@ -939,10 +939,11 @@ export let preview = async (ctx: Ctx, args: Args) => {
   if (live) {
     return released(ctx, space, app, who, path, view, steps, screenshot, keep)
   }
-  if (args.draft != null && typeof args.draft != 'string') {
+  let draftId = args.draft ?? undefined
+  if (draftId !== undefined && typeof draftId != 'string') {
     throw refuse('arguments', "draft: the id of one of the app's drafts")
   }
-  let of = await shownDraft(ctx, space, app, args.draft as string | undefined)
+  let of = await shownDraft(ctx, space, app, draftId)
   let { draft, link, mount, at } = await linkOf(ctx, space, app, who, of)
   ctx.doing?.('the draft is building for its private link')
   await following(ctx, space, app, draft, link, mount, who)

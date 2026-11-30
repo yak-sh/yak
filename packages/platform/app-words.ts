@@ -1,7 +1,7 @@
 // What an app store says when a query names a word its app does not declare:
 // the refusal in the app's own words, pointing at the app's components and at
 // where the platform keeps what a caller guessed.
-import { unknownName, unqualified } from '@yaks/vocab'
+import { nearest, unknownName, unqualified } from '@yaks/vocab'
 
 // Words callers guess for something the platform keeps elsewhere, and where
 // it is read instead.
@@ -36,7 +36,7 @@ export let ELSEWHERE: Record<string, string> = {
  * )
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .wake.note', ['item'], props),
- *   'unknown prop: .note — no component is named note, and none has a property of that name',
+ *   'unknown prop: .note (closest app components: .item)',
  * )
  * assertEquals(
  *   inAppWords('unknown prop: ._tx', ['recipe'], props).startsWith('unknown prop: ._tx — an app'),
@@ -68,7 +68,16 @@ export let inAppWords = (
       }), or read one by id with graph_show`
   }
   let alone = /^\.(\w+) is a property, not a component/.exec(message)?.[1]
-  if (!alone) return message
-  let at = own.filter((c) => props(c).includes(alone))
-  return at.length ? unqualified(alone, at) : unknownName(alone, own, props)
+  let at = alone ? own.filter((c) => props(c).includes(alone)) : []
+  if (alone && at.length) return unqualified(alone, at)
+  let guessed = alone ? unknownName(alone, own, props) : message
+  let missing = /^unknown prop: \.(\w+) — no component is named /.exec(guessed)
+  if (!missing) return guessed
+  let [, name] = missing
+  let close = nearest(name, own, 3, { fallback: true })
+  return close.length
+    ? `unknown prop: .${name} (closest app components: ${
+      close.map((c) => `.${c}`).join(', ')
+    })`
+    : guessed
 }

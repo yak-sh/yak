@@ -82,6 +82,28 @@ test('only a space owner can inspect and retry held store writes', async () => {
         'platform admin required',
       )
     }
+    let target = { space: slug, app: 'notes' }
+    await assertRejects(
+      () => owner.tool('admin_store_inspect', target),
+      Error,
+      'platform admin required',
+    )
+    let platform = connector(k, k.owner.cookie)
+    let refused = await assertRejects(
+      () => platform.tool('store_inspect', target),
+      Error,
+      `admin_store_inspect ${JSON.stringify(target)}`,
+    )
+    assertStringIncludes(refused.message, 'Your spaces are')
+    assertEquals(
+      await platform.narrow(
+        'admin_store_inspect',
+        target,
+        '.result[0].output.value | has("physical")',
+      ),
+      true,
+    )
+    await platform.tool('store_trace', { ...target, next: 1 })
     assertStringIncludes(
       await owner.tool('store_writes', { space: slug, app: 'notes' }),
       'no kept writes',

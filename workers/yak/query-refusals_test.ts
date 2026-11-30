@@ -17,7 +17,9 @@ test('graph_query refusals in a checks app speak its words', async () => {
       path: 'vocab.json',
       op: 'write',
       content: vocabFile({
-        check: { note: txt },
+        check: { note: txt, id: txt },
+        genealogy: { title: txt },
+        source_work: { title: txt },
         wedding_photo: {
           path: txt,
           blob: { ...txt, ref: 'entity', death: 'detach' },
@@ -33,13 +35,22 @@ test('graph_query refusals in a checks app speak its words', async () => {
       )
     await refused(
       '.sandwich',
-      'graph_schema lists every word this space declares, with its ' +
-        'properties. Only for a new word',
+      'Call graph_schema() to list the components and their properties.',
     )
     await refused(
       '.note',
       '.note is a property, not a component — try `.check.note`',
     )
+    for (
+      let [q, hint] of [
+        ['.id', '.check.id'],
+        ['.genealogy_maintainer', '.genealogy'],
+        ['.work_source', '.source_work'],
+      ]
+    ) {
+      let { message } = await refused(q, 'Call graph_schema()')
+      assertStringIncludes(message, hint)
+    }
     for (
       let [q, hint] of [
         ['.check{note', '.check{note is written .check.note'],

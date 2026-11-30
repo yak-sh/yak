@@ -92,12 +92,14 @@ export let tools = [worded(
             PREVIEW_WAIT_HELP + ' ' +
             "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },
-        draft: str(
-          'Pass an open draft id when several drafts are open. Omit draft to ' +
-            'show the only open draft. Released or discarded ids are closed. ' +
-            'Use released: true for the live app, or write with app_files ' +
+        draft: {
+          type: ['string', 'null'],
+          description:
+            'Pass an open draft id when several drafts are open. Omit draft to ' +
+            'show the only open draft, or pass null to see the live release. ' +
+            'Released or discarded ids are closed. Write with app_files ' +
             'without draft to open a new draft when none are open.',
-        ),
+        },
         released: {
           type: 'boolean',
           description:

@@ -104,6 +104,13 @@ await agent.tool('app_set', { space, app: 'shut', access: 'private' })
 let opened = (app: string) =>
   agent.answer('app_preview', { space, app, released: true })
 
+test('a null draft previews the live app without opening a browser', async () => {
+  let args = { space, app: 'shut', screenshot: false }
+  let live = await agent.answer('app_preview', { ...args, released: true })
+  let preview = await agent.answer('app_preview', { ...args, draft: null })
+  equal(preview.value, live.value)
+})
+
 test('a private release opens signed in as the caller, for its space alone', async () => {
   let said = await opened('shut')
   let visit = visits.at(-1)!

@@ -214,8 +214,8 @@ export let teach = (env: Host = {}, own?: string[], released = true) =>
           ? ` (it declares ${own.map((c) => `.${c}`).join(', ')})`
           : ' (it declares no components yet)'
         : '') +
-      '. graph_schema lists every word this space declares, with its ' +
-      'properties. Only for a new word: declare it in vocab.json, like ' +
+      '. Call graph_schema() to list the components and their properties. ' +
+      'Only for a new word: declare it in vocab.json, like ' +
       `${EXAMPLE}, and deploy the app with app_deploy to install it`
     : ' — the app has not been deployed yet, so none of the words its ' +
       'vocab.json declares are installed: app_deploy installs them. A word ' +

@@ -970,8 +970,8 @@ export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
 
 /** Read a retained app's store without restoring it. The caller still needs
  * a seat; the diagnostic tools additionally require ownership. */
-export let retainedApp = (ctx: Ctx, args: Args) =>
-  reached(ctx, args, false, false, true)
+export let retainedApp = (ctx: Ctx, args: Args, over = false) =>
+  reached(ctx, args, false, over, true)
 
 /** The app a call names wherever it is, its own trash included: the trash's
  * own doors, app_delete and app_restore. A space in the trash is still

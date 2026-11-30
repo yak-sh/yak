@@ -113,6 +113,13 @@ export let queryRefusal = async (
         '.recipe if the schema lists recipe.',
     )
   }
+  if (word == 'id' || /^\.id is a property, not a component/.test(message)) {
+    return explain(
+      'To find an entity by its id, use id=<eid> in graph_query or call ' +
+        'graph_show with ids: ["<eid>"]. Call graph_schema() for the declared ' +
+        `components and properties. ${message}`,
+    )
+  }
   if (word || /^\.\w+ is a property, not a component/.test(message)) {
     return explain(
       `${message}\nTo sort by a property, give its full component.property ` +

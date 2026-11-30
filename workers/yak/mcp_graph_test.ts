@@ -2229,15 +2229,20 @@ test(
       await claim(50, 'day 2')
       // The second reward, built on the same read, is refused by name — and the
       // sentence says which property moved, so the caller re-reads and merges.
-      await assertRejects(
+      let conflict = await assertRejects(
         () => claim(60, 'day 2'),
         Error,
         'player.claimed',
       )
+      assertStringIncludes(conflict.message, 'current: "day 2"')
+      let retry = conflict.message.match(
+        /Re-read with graph_query (\{[^\n]+\})/,
+      )
+      assert(retry)
       let [row] = JSON.parse(
-        await agent.tool('graph_query', { app: 'idler', query: '.player' }),
-      ) as { player: { gold: number } }[]
-      assertEquals(row.player.gold, 50)
+        await agent.tool('graph_query', JSON.parse(retry[1])),
+      ) as { player: { gold: number; claimed: string } }[]
+      assertEquals(row.player, { gold: 50, claimed: 'day 2' })
     } finally {
       await k.stop()
     }

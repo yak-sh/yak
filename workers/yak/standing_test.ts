@@ -6,8 +6,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { App, Space } from './directory.ts'
+import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import {
-  CAP,
   type Entry,
   HAS_NOTES,
   listed,
@@ -64,6 +64,8 @@ test('the notes refusal reports the size, limit and excess bytes', () => {
   assert(no.includes(String(CAP + 1)), no)
   assert(no.includes(String(CAP)), no)
   assert(no.includes('(1 byte over)'), no)
+  assert(no.includes('app_upload'), no)
+  assert(no.includes('app_upload_link'), no)
   assert(tooLong('NOTES.md', CAP + 904).includes('(904 bytes over)'))
   // The same file named the other way is the same file.
   assertEquals(tooLong('/NOTES.md', CAP + 1), no)

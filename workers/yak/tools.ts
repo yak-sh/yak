@@ -134,7 +134,7 @@ import {
   warm,
   whereIn,
 } from './files.ts'
-import { seedy } from '@yaks/platform/files'
+import { NOTES_LIMIT, seedy } from '@yaks/platform/files'
 import { linkFor } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
@@ -1239,11 +1239,19 @@ let titled = (v: unknown) => {
 let ownsApp = async (ctx: Ctx, args: Args, over = false) =>
   owner(await inApp(ctx, args, true, over))
 
-let inspectsApp = async (ctx: Ctx, args: Args) => {
+let inspectsApp = async (ctx: Ctx, args: Args, forInspection = false) => {
   try {
     return owner(await retainedApp(ctx, args))
   } catch (e) {
     if (e instanceof CallError && e.code == 'access') {
+      if (forInspection && await admin(ctx)) {
+        let call = JSON.stringify(args)
+        throw refuse(
+          'access',
+          `Retry with admin_store_inspect ${call} using your platform-admin account. ` +
+            e.message,
+        )
+      }
       throw refuse(
         'access',
         e.message + ' Store inspection requires the space owner: connect ' +
@@ -4197,6 +4205,56 @@ let TRACE_NEXT = { type: 'integer', minimum: 0, maximum: 100 }
 let TRACE_RATE = { type: 'number', minimum: 0, maximum: 1 }
 let STARS = { type: 'integer', minimum: 1, maximum: 5 }
 
+let storeInspection = (administrative: boolean): Row => ({
+  name: administrative ? 'admin_store_inspect' : 'store_inspect',
+  readOnly: true,
+  input: {
+    type: 'object',
+    properties: {
+      space: SPACE,
+      app: str(
+        "the app in this space, using its slug from app_list(space: '<space slug>') " +
+          "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
+      ),
+      seq: SAFE_POSITIVE,
+      eid: { type: 'string', minLength: 1, maxLength: 256 },
+      since: { type: 'string', format: 'date-time' },
+      until: { type: 'string', format: 'date-time' },
+      after: { type: 'integer', minimum: 0 },
+    },
+    required: ['app'],
+  },
+  run: async (ctx, args) => {
+    if (administrative && !await admin(ctx)) {
+      throw refuse(
+        'access',
+        'platform admin required. Space owners can call store_inspect with the same arguments.',
+      )
+    }
+    let { space, store } = administrative
+      ? await retainedApp(ctx, args, true)
+      : await inspectsApp(ctx, args, true)
+    let seq = args.seq == null ? undefined : Number(args.seq)
+    if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
+      throw refuse('arguments', 'seq must be a positive integer')
+    }
+    let result = await inspectStore(store, {
+      seq,
+      eid: args.eid == null ? undefined : String(args.eid),
+      ...(args.since != null || args.until != null
+        ? {
+          deletions: {
+            since: String(args.since ?? ''),
+            until: String(args.until ?? ''),
+            after: args.after == null ? undefined : Number(args.after),
+          },
+        }
+        : {}),
+    })
+    return { text: '', value: result, space }
+  },
+})
+
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
 let OURS: Row[] = [
@@ -4800,6 +4858,7 @@ let OURS: Row[] = [
     destructive: false,
     openWorld: true,
     input: FILES_INPUT,
+    slots: { notesLimit: String(NOTES_LIMIT) },
     run: fileReadAdvice(async (ctx, args) => {
       let batch = files(args.files)
       let fan = entries(args.drafts)
@@ -6393,8 +6452,13 @@ let OURS: Row[] = [
       required: ['app', 'next'],
     },
     run: async (ctx, args) => {
-      if (!await admin(ctx)) throw refuse('access', 'platform admin required')
-      let { space, store } = await inApp(ctx, args, true)
+      if (!await admin(ctx)) {
+        throw refuse(
+          'access',
+          'platform admin required. Connect with a platform-admin account and retry store_trace.',
+        )
+      }
+      let { space, store } = await inApp(ctx, args, true, true)
       let next = Number(args.next),
         rate = args.rate == null ? undefined : Number(args.rate)
       if (
@@ -6420,47 +6484,8 @@ let OURS: Row[] = [
       return { text: '', value, space }
     },
   },
-  {
-    name: 'store_inspect',
-    readOnly: true,
-    input: {
-      type: 'object',
-      properties: {
-        space: SPACE,
-        app: str(
-          "the app in this space, using its slug from app_list(space: '<space slug>') " +
-            "or its eid from that list's trash. A bare Store's direct /inspect needs no app.",
-        ),
-        seq: SAFE_POSITIVE,
-        eid: { type: 'string', minLength: 1, maxLength: 256 },
-        since: { type: 'string', format: 'date-time' },
-        until: { type: 'string', format: 'date-time' },
-        after: { type: 'integer', minimum: 0 },
-      },
-      required: ['app'],
-    },
-    run: async (ctx, args) => {
-      let { space, store } = await inspectsApp(ctx, args)
-      let seq = args.seq == null ? undefined : Number(args.seq)
-      if (seq != null && !integerIn(seq, SAFE_POSITIVE)) {
-        throw refuse('arguments', 'seq must be a positive integer')
-      }
-      let result = await inspectStore(store, {
-        seq,
-        eid: args.eid == null ? undefined : String(args.eid),
-        ...(args.since != null || args.until != null
-          ? {
-            deletions: {
-              since: String(args.since ?? ''),
-              until: String(args.until ?? ''),
-              after: args.after == null ? undefined : Number(args.after),
-            },
-          }
-          : {}),
-      })
-      return { text: '', value: result, space }
-    },
-  },
+  storeInspection(false),
+  storeInspection(true),
   {
     name: 'store_writes',
     readOnly: true,

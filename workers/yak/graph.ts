@@ -7072,7 +7072,9 @@ export class Store extends Durable {
     if (answer.ok || this.#get('name') == PLATFORM_STORE) return answer
     let said = await answer.json() as { error?: string; message?: string }
     let defs = meant(this.#get('vocab')).$defs ?? {}
-    let own = Object.keys(defs).sort()
+    let own = Object.keys(defs).filter((c) =>
+      defs[c]?.tool !== true && defs[c]?.lens !== true
+    ).sort()
     let message = inAppWords(
       said.message ?? '',
       own,

@@ -300,7 +300,8 @@ app_files:
     and home screens use the yaks.app icon. NOTES.md
     beside index.html holds the app's notes in the person's words, returned
     by the about tool; like vocab.json it is never served on the web.
-    NOTES.md is limited to 4096 bytes.
+    NOTES.md is limited to {{notesLimit}} UTF-8 bytes. Store larger documents
+    as uploads with app_upload or app_upload_link.
     Documentation: https://yaks.app/docs/files.
 app_test:
   title: Run app tests
@@ -484,8 +485,8 @@ app_preview:
     app at its own address with its live data, to check what people see after
     app_deploy or after rows were written. Pass draft with an open draft id
     when several drafts are open. Omit it to show the only open draft.
-    Released or discarded draft ids are closed. Use released: true to see
-    the live app. When no draft is open, an app_files write without draft
+    Released or discarded draft ids are closed. Pass draft: null or
+    released: true to see the live app. When no draft is open, an app_files write without draft
     opens one. Returns the address, a PNG
     screenshot the client displays, the page's visible text, and console
     messages, JavaScript errors, the page's HTTP status, whether the page fits
@@ -686,7 +687,7 @@ store_trace:
     doing: 'Watching how %{app} reads and saves…'
     done: 'Watched how %{app} reads and saves'
   description: >-
-    Platform-admin only. Record the next N requests to an app's Store into
+    Platform-admin only. Name any space and app to record the next N Store requests into
     its space's tracker. next is 0..100; optional rate sets ordinary-request
     sampling probability from 0 to 1. Threshold traces are retained above
     10,000 rows read or written. The setting lasts for this Store incarnation;
@@ -705,7 +706,8 @@ store_inspect:
     returned next as after until next is null, adding the page counts.
     Name seq to dry-run one held write and
     report phase durations and bundle count. Only
-    the space owner can inspect it; connect with that owner's account.
+    the space owner can use this tool; platform admins can call
+    admin_store_inspect with the same arguments.
     Use app_list() to find the space. Set app to an active app slug in
     app_list(space: '<space slug>'), or use an eid from that space's trash list
     to inspect a retained store without restoring it. A bare Store's direct
@@ -713,6 +715,14 @@ store_inspect:
     the Store. A dry run with seq needs
     the app running; omit seq to inspect it while trashed. The dry run rolls back every graph batch;
     this tool never retries or applies the write.
+admin_store_inspect:
+  title: Inspect a store as platform admin
+  description: >-
+    Platform-admin only. Inspect bounded table row counts and index names
+    for an app store in any space. Use space and an app slug, or the eid
+    of a retained app. Name eid to inspect physical row presence, since and
+    until to count deletions, or seq to dry-run a held write. Accepts the
+    same arguments as store_inspect.
 store_writes:
   title: Inspect kept store writes
   step:

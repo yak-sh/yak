@@ -16,7 +16,7 @@ import { queryJson } from '@yaks/durable-object'
 import { applyBatches } from '@yaks/api'
 import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
-import { misfit, Refused, status } from '@yaks/graph/errors'
+import { misfit, Refused, STATUS, status } from '@yaks/graph/errors'
 import { claimConflict } from '@yaks/tools/errors'
 import {
   type App,
@@ -197,9 +197,19 @@ export let trashed = async (
 // A write's `check` rehearses the batch: every phase runs and the transaction
 // is rolled back (@yaks/graph `check`). The access rule is the page's: an
 // owner or editor writes, and so does anyone at all when the app is open.
-let rejectedBy = async (response: Response, address: string) => {
+let rejectedBy = async (response: Response, address: string, write = false) => {
   let no = await answered(response)
   let claim = response.status == 409 ? claimConflict(no) : undefined
+  if (
+    write && response.status == STATUS.Stale && no.name == 'Stale' &&
+    'eid' in no && typeof no.eid == 'string'
+  ) {
+    let call = JSON.stringify({ q: `id=${no.eid}&.in=${address}` })
+    return refuse(
+      'conflict',
+      `${address}: ${no.message}\nRe-read with graph_query ${call}, then merge your edit and retry with the current token.`,
+    )
+  }
   let error = claim
     ? refuse('conflict', `${address}: ${claim}\n${no.message}`)
     : rejected(response.status, `${address}: ${no.message}`)
@@ -257,7 +267,7 @@ let memberOf = (
           if (res.status == 202) {
             throw new Pending(`${at(r)}: ${await told(res)}`)
           }
-          if (!res.ok) throw await rejectedBy(res, at(r))
+          if (!res.ok) throw await rejectedBy(res, at(r), true)
           return await res.json() as Bundle[]
         }, {
           method: 'POST',

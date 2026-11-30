@@ -37,6 +37,7 @@
 // the file is refused over CAP at the write rather than truncated at the read
 // — half of what somebody wrote is worse than a pointer to all of it.
 import { once } from '@yaks/fp'
+import { NOTES_LIMIT as CAP } from '@yaks/platform/files'
 import { clock } from './timing.ts'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import {
@@ -66,14 +67,6 @@ import { sharing } from './lib/shared.ts'
 /** The file, at the app's root. */
 export let NOTES = 'NOTES.md'
 
-/**
- * The most an app's notes may be. Every agent that can reach the app is handed
- * them, so they are the notes themselves and not the reasoning behind them;
- * 4 KB is a page of prose, and a person with more to say than that is writing
- * a guide rather than a note.
- */
-export let CAP = 4096
-
 let root = (path: string) => path.replace(/^\/+/, '')
 
 /**
@@ -88,9 +81,10 @@ export let tooLong = (path: string, n: number): string =>
   root(path) == NOTES && n > CAP
     ? `${root(path)} is ${n} bytes — ${CAP} at most (${n - CAP} byte${
       n == CAP + 1 ? '' : 's'
-    } over). Every agent that can ` +
-      "reach the app is handed it, so keep it to the app's own notes, not " +
-      'the reasoning behind them.'
+    } over). To store the full file as an upload, call app_upload for a ` +
+      'chat attachment or app_upload_link for local bytes, then PUT those ' +
+      'bytes to the returned URL with its Authorization header. ' +
+      "Keep the app's standing notes in NOTES.md."
     : ''
 
 /** One app on the roster: its rows, and what it says about itself. */
