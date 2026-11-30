@@ -146,6 +146,32 @@ let saying = (req: Request, said?: Said) =>
 let spend = (req: Request, res: Response) =>
   heard(req.headers.get('cookie')) ? unsaid(res, MANAGE) : res
 
+// The Connections page already reads the person's seats for its space picker.
+// That read also admits them. The ordinary route still resolves redirects
+// and addresses where the caller does not have a seat.
+let managingSpace = async (
+  dir: ReturnType<typeof directory>,
+  slug: string,
+  person: string,
+  view: SpaceView,
+  conversationRead: boolean,
+) => {
+  if (view == 'connections') {
+    let seat = (await dir.seated(person)).find((s) => s.space.slug == slug)
+    if (seat) {
+      return { space: seat.space, role: seat.role, administrative: false }
+    }
+  }
+  return await dir.page(
+    slug,
+    null,
+    person,
+    view == 'operator' || view == 'updates' || view == 'matches' ||
+      view == 'dashboard' || view == 'versions',
+    !conversationRead,
+  )
+}
+
 // A person's spaces and account, at the apex (T-39354): the person's own
 // pages at `/manage/account/<page>`, each space's settings at
 // `/manage/<space>/<page>` (T-136122), and its Operator at its own address,
@@ -178,7 +204,7 @@ export let manage = async (
   let conversationRead = 'space' in at && at.view == 'operator' && !at.open &&
     !at.door && req.method == 'GET' && !q.has('attachment') &&
     (q.has('talk') || q.has('counts'))
-  let page: ReturnType<typeof dir.page> | undefined
+  let page: ReturnType<typeof managingSpace> | undefined
   // The colo's note of which space's Operator this member reaches.
   let note: Promise<string | null> | undefined
   let readSeat = false
@@ -196,15 +222,7 @@ export let manage = async (
           reached(space ? 'operator_foreseen' : 'operator_unforeseen', null)
         )
       }
-      page = dir.page(
-        at.space,
-        null,
-        person,
-        at.view == 'operator' || at.view == 'updates' ||
-          at.view == 'matches' || at.view == 'dashboard' ||
-          at.view == 'versions',
-        !conversationRead,
-      )
+      page = managingSpace(dir, at.space, person, at.view, conversationRead)
       page.catch(() => {})
       if (conversationRead) {
         if (q.has('talk') && !q.has('line') && !q.has('counts')) {
@@ -315,14 +333,8 @@ export let manage = async (
     return everyUpdate(req, env, dir, person, until, asked, c)
   }
   let view = at.view
-  let paged = page ?? dir.page(
-    at.space,
-    null,
-    person,
-    view == 'operator' || view == 'updates' || view == 'matches' ||
-      view == 'dashboard' || view == 'versions',
-    !conversationRead,
-  )
+  let paged = page ??
+    managingSpace(dir, at.space, person, view, conversationRead)
   if (
     !page && !conversationRead &&
     (req.method == 'GET' || req.method == 'HEAD') && !at.door
@@ -937,7 +949,10 @@ let desk = async (
   }
   // Everything a page shows, asked at once: nothing here waits on anything but
   // the apps it says something about.
-  let shelved = dir.apps(space).then((apps) => shelf(apps, space, who))
+  let appSpace = view == 'connections' ? walkTo(space.slug, space.eid) : space
+  let shelved = dir.apps(appSpace).then((apps) =>
+    shelf(apps.filter((app) => app.space == space.eid), space, who)
+  )
   // The agents the person connected, for the pages that say how to make an
   // app with one: Apps and New app. They are drawn with them only if their
   // row is in hand once everything else is, since a person whose grants are
