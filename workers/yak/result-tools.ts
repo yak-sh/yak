@@ -1,6 +1,6 @@
 import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
 import { valued } from '@yaks/tools/value'
-import { PATIENCE } from '@yaks/tools/outlast'
+import { KEPT, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
 import { resultDoor } from './build-door.ts'
 import { opened } from './anon.ts'
@@ -163,8 +163,10 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
       PATIENCE / 1000
     } seconds for the answer, so call ` +
     'it at once, without waiting first; if the call is still running then, ' +
-    'call result_wait again with the same handle. This does not start the ' +
-    'tool again.',
+    'call result_wait again with the same handle. The same handle can ' +
+    `retrieve a completed answer for ${
+      KEPT / 60_000
+    } minutes without running the tool again.`,
   inputSchema: {
     type: 'object',
     properties: { result_handle: { type: 'string' } },

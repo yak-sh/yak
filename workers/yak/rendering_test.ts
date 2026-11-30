@@ -1398,6 +1398,54 @@ test('the visit deadline while waiting for step 7 names the missing element', as
   assertEquals(waiting?.aborted, true)
 })
 
+test('a preview blocked on app data names the failed request in the selector refusal', async () => {
+  let p = page({ world: () => 'Opening the archive…' })
+  let goto = p.p.goto
+  p.p.goto = async (...args) => {
+    let response = await goto(...args)
+    p.hear.get('response')?.({
+      url: () => 'https://x.invalid/site/~private/api/query?q=private',
+      status: () => 503,
+    })
+    return response
+  }
+  p.p.waitForSelector = () => Promise.resolve(null)
+  let failed = await assertRejects(
+    () =>
+      render(bound(p.browsing), {
+        url: 'https://x.invalid/site/~private/',
+        view,
+        steps: [{ tap: '#map' }],
+      }),
+    Error,
+    'Step 1 waited',
+  )
+  assertStringIncludes(failed.message, 'Opening the archive…')
+  assertStringIncludes(
+    failed.message,
+    'HTTP 503 for /site/~<preview>/api/query',
+  )
+  assertEquals(failed.message.includes('~private'), false)
+  assertEquals(failed.message.includes('q=private'), false)
+})
+
+test('a preview of an HTTP error captures it without attempting clicks', async () => {
+  let p = page()
+  p.p.goto = () => Promise.resolve({ status: () => 503 })
+  let result = await capture(p.browsing, {
+    url: 'https://x.invalid/',
+    view,
+    steps: [{ tap: '#map' }],
+  })
+  assertEquals(result.status, 503)
+  assertEquals(result.image, 'png-bytes')
+  assertStringIncludes(
+    result.errors.join('\n'),
+    'HTTP 503. Browser steps did not run.',
+  )
+  assertEquals(p.log.some((line) => line.includes('#map')), false)
+})
+
 test('the kernel bounds even a browser binding that never replies', async () => {
   let time = clock()
   let signal: AbortSignal | undefined

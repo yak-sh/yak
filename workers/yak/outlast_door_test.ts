@@ -1,7 +1,7 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { connector, fresh, seed, unique } from './probe.ts'
 import { Outlast } from './outlast-object.ts'
 import { PATIENCE } from '@yaks/tools/outlast'
@@ -19,13 +19,16 @@ let outlasts = (
   time?: Env['CLOCK'],
 ) => {
   let objects = new Map<string, Outlast>()
+  let stores = new Map<string, ReturnType<typeof durable>>()
   env.OUTLAST = {
     idFromName: (name) => (named?.(name), name),
     get: (id) => {
       let name = id as string
       if (!objects.has(name)) {
+        let storage = stores.get(name) ?? durable()
+        stores.set(name, storage)
         let ctx = {
-          storage: durable(),
+          storage,
           acceptWebSocket() {},
           getWebSockets: () => [],
         }
@@ -34,6 +37,7 @@ let outlasts = (
       return objects.get(name)!
     },
   } satisfies Outlasts
+  return () => objects.clear()
 }
 
 test('a code_mode result handle waits for the original invocation', async () => {
@@ -70,6 +74,65 @@ test('a code_mode result handle waits for the original invocation', async () => 
     assertEquals(runs, 1)
   } finally {
     ready.resolve()
+    await k.stop()
+  }
+})
+
+test('a preview refusal is readable by the same handle after the host restarts', async () => {
+  let time = clock(Date.now())
+  let opening = Promise.withResolvers<void>()
+  let finish = Promise.withResolvers<void>()
+  let restart = () => {}
+  let visits = 0
+  let summary = 'Step 1 waited for a visible element matching "#map".'
+  let detail = 'HTTP 503 for /api/query'
+  let k = await fresh({
+    BROWSER: {
+      fetch: async () => {
+        visits++
+        opening.resolve()
+        await finish.promise
+        return Response.json({
+          failed: summary + '\n' + detail,
+          refusal: 'browser_wait_expired',
+          refusalSummary: summary,
+          duration: 100,
+        }, { status: 400 })
+      },
+    },
+  }, (env) => restart = outlasts(env, undefined, time))
+  try {
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    await agent.tool('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content: '<h1>Map</h1>' }],
+    })
+    let first = agent.answer('app_preview', {
+      space,
+      app: 'site',
+      steps: [{ tap: '#map' }],
+    })
+    await Promise.race([
+      opening.promise,
+      first.then((out) => {
+        throw new Error(out.text)
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let { value } = await first
+    let read = () =>
+      agent.answer('result_wait', { result_handle: value?.result_handle })
+    finish.resolve()
+    await assertRejects(read, Error, summary)
+    restart()
+    let saved = await assertRejects(read, Error, summary)
+    assertStringIncludes(saved.message, detail)
+    assertEquals(visits, 1)
+  } finally {
+    finish.resolve()
     await k.stop()
   }
 })

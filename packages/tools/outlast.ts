@@ -1,7 +1,10 @@
 /** Join an in-flight tool call and keep its answer for later pickup.
  * @module
  */
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, derivedEid, type Graph, mint, Stale } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
+import { persist } from './persist.ts'
+import { type Clock, system } from '@yaks/fp'
 
 /** How long a tool call waits for its answer before saying it is still
  * running: well inside the minute a client gives a call, so a caller hears
@@ -9,7 +12,7 @@ import type { Bundle } from '@yaks/graph'
  * second call. */
 export let PATIENCE: number = 40_000
 
-/** How long an answer nobody heard is kept for the next call to hear. */
+/** How long a completed answer stays available by its handle. */
 export let KEPT: number = 15 * 60_000
 
 /** How a call ended: its answer, or the refusal it said. */
@@ -17,7 +20,7 @@ export type Ended =
   & { timing?: string }
   & (
     | { said: Bundle[] }
-    | { refused: { code: string; text: string } }
+    | { refused: { code: string; text: string; summary?: string } }
   )
 
 /** What a caller hears: how the call ended, when it was asked, and whether it
@@ -25,7 +28,7 @@ export type Ended =
  * and what it is doing when the run has said. */
 export type Heard =
   | Ended & { asked: string; late?: true }
-  | { running: string; doing?: string }
+  | { running: string; run?: string; doing?: string }
 
 /** A run: given how to say what it is doing now, it ends. */
 export type Run = (doing: (step: string) => void) => Promise<Ended>
@@ -37,10 +40,69 @@ export type Keep = {
   delete(key: string): Promise<boolean>
 }
 
-type Unread = { asked: string; ended: number; out: Ended }
+export type KeptRun =
+  & { asked: string }
+  & ({ ended: number; out: Ended } | { ended?: undefined; out?: undefined })
+
+/** The durable record of each invocation for which a handle was issued. */
+export type RunResults = {
+  get(run: string): Promise<KeptRun | undefined>
+  put(run: string, record: KeptRun): Promise<void>
+}
+
+/** Store issued handles in the graph owned by the invocation host. */
+export let runResults = (
+  g: Graph,
+  arm: (at: number) => Promise<void>,
+  time: Clock = system,
+): RunResults & { sweep(): Promise<number | null> } => ({
+  get: async (id) => {
+    let [row] = await g.get([id], ['result'])
+    return (row?.result as { value: KeptRun } | undefined)?.value
+  },
+  put: async (id, record) => {
+    let at = time.now()
+    await arm(at + KEPT)
+    await g.apply([{
+      entity: { eid: id },
+      result: { value: record },
+      updated: { at: new Date(at).toISOString() },
+    }], { trusted: true, stamp: false })
+  },
+  sweep: async () => {
+    let rows = await g.read(
+      '.updated.at .fields=updated.at .order=updated.at .limit=100',
+    )
+    let now = time.now()
+    let at = (row: Bundle) => (row.updated as { at: string }).at
+    let next = (row: Bundle) => Date.parse(at(row)) + KEPT
+    let expired = rows.filter((row) => next(row) <= now)
+    if (expired.length) {
+      try {
+        await g.book(expired.map((row) => ({
+          entity: row.entity,
+          $was: { updated: { at: token(at(row)) } },
+          $delete: true,
+        })))
+      } catch (error) {
+        if (!(error instanceof Stale)) throw error
+        return now
+      }
+    }
+    return rows[expired.length]
+      ? next(rows[expired.length])
+      : rows.length == 100
+      ? now
+      : null
+  },
+})
+
+type Unread = { run: string } | { asked: string; ended: number; out: Ended }
 type Job = {
+  id?: string
   asked: string
   ended: Promise<Ended>
+  pending?: Promise<void>
   heard: boolean
   late?: true
   doing?: string
@@ -62,12 +124,12 @@ let timer: After = (ms, callback) => {
 /** Calls sharing an invocation key and lookup of a particular pending run. */
 export type Calls = {
   (run: Run, wait?: number): Promise<Heard>
-  read(asked: string, wait?: number): Promise<Heard>
+  read(asked: string, wait?: number, run?: string): Promise<Heard>
 }
 
 /** One key's calls share a run, each waiting up to `patience`. The run
  * answers with its result or refusal. */
-export let outlasting = (keep: Keep, {
+export let outlasting = (keep: Keep, results: RunResults, {
   patience = PATIENCE,
   now = Date.now,
   after = timer,
@@ -80,12 +142,25 @@ export let outlasting = (keep: Keep, {
 } = {}): Calls => {
   let job: Promise<Job> | null = null
   let taking = Promise.resolve()
-  let take = (asked?: string) => {
+  let legacy = (asked: string) => derivedEid('outlast:' + asked)
+  let take = (run?: string) => {
     let next = taking.then(async () => {
       let unread = await keep.get<Unread>(UNREAD)
-      if (!unread || (asked && asked != unread.asked)) return
+      if (!unread) return
+      let id = 'run' in unread ? unread.run : legacy(unread.asked)
+      if (run && run != id) return
+      let record = 'run' in unread ? await results.get(id) : unread
+      if ('out' in unread && now() - unread.ended < KEPT) {
+        await results.put(id, {
+          asked: unread.asked,
+          ended: unread.ended,
+          out: unread.out,
+        })
+      }
       await keep.delete(UNREAD)
-      if (now() - unread.ended < KEPT) return unread
+      if (record?.out && now() - record.ended < KEPT) {
+        return { id, ...record, out: record.out }
+      }
     })
     taking = next.then(() => {}, () => {})
     return next
@@ -94,6 +169,7 @@ export let outlasting = (keep: Keep, {
     let unread = await take()
     if (unread) {
       return {
+        id: unread.id,
         asked: unread.asked,
         ended: Promise.resolve(unread.out),
         heard: false,
@@ -105,34 +181,78 @@ export let outlasting = (keep: Keep, {
       ended: Promise.resolve({ said: [] }),
       heard: false,
     }
-    j.ended = run((step) => j.doing = step)
+    j.ended = run((step) => j.doing = step).then(async (out) => {
+      if (j.pending) {
+        await j.pending
+        let id = j.id!
+        try {
+          await persist(
+            () => results.put(id, { asked: j.asked, ended: now(), out }),
+            report,
+            { now, after },
+          )
+        } catch (error) {
+          report(error)
+          out = {
+            refused: {
+              code: 'unavailable',
+              text: 'The tool finished, but its answer could not be stored.',
+            },
+          }
+          await results.put(id, { asked: j.asked, ended: now(), out })
+        }
+      }
+      return out
+    })
     return j
   }
-  // Kept once every caller waiting has been answered: a timer runs after the
-  // promise callbacks that answer the callers who were still waiting.
-  let settle = async (mine: Promise<Job>, j: Job, out: Ended) => {
-    if (!j.heard && !j.late) {
-      await keep.put(UNREAD, { asked: j.asked, ended: now(), out })
-      if (j.heard) await keep.delete(UNREAD)
+  // Only the convenience replay is one-shot. A handle always reads its own row.
+  let settle = async (mine: Promise<Job>, j: Job) => {
+    try {
+      if (j.id && !j.heard && !j.late) {
+        await keep.put(UNREAD, { run: j.id })
+        if (j.heard) await keep.delete(UNREAD)
+      }
+    } finally {
+      if (job == mine) job = null
     }
-    if (job == mine) job = null
   }
   let hear = async (j: Job, wait: number): Promise<Heard> => {
     let cancel = () => {}
-    let out = await Promise.race([
-      j.ended,
-      new Promise<null>((done) => cancel = after(wait, () => done(null))),
-    ])
-    cancel()
-    if (!out) return { running: j.asked, ...j.doing ? { doing: j.doing } : {} }
-    j.heard = true
-    return { ...out, asked: j.asked, ...j.late ? { late: true as const } : {} }
+    try {
+      let out = await Promise.race([
+        j.ended,
+        new Promise<null>((done) =>
+          cancel = after(wait, () => {
+            j.id ??= mint()
+            j.pending ??= results.put(j.id, { asked: j.asked })
+            done(null)
+          })
+        ),
+      ])
+      if (out) {
+        j.heard = true
+        return {
+          ...out,
+          asked: j.asked,
+          ...j.late ? { late: true as const } : {},
+        }
+      }
+      await j.pending
+      return {
+        running: j.asked,
+        run: j.id,
+        ...j.doing ? { doing: j.doing } : {},
+      }
+    } finally {
+      cancel()
+    }
   }
   let ask = async (run: Run, wait = patience) => {
     if (!job) {
       let mine: Promise<Job> = begin(run).then((j) => {
         j.ended.then(
-          (out) => after(0, () => settle(mine, j, out).catch(report)),
+          () => after(0, () => settle(mine, j).catch(report)),
           (error) => {
             if (job == mine) job = null
             report(error)
@@ -147,11 +267,30 @@ export let outlasting = (keep: Keep, {
     }
     return hear(await job, wait)
   }
-  let read = async (asked: string, wait = patience): Promise<Heard> => {
+  let read = async (
+    asked: string,
+    wait = patience,
+    run?: string,
+  ): Promise<Heard> => {
     let active = await job
-    if (active?.asked == asked) return hear(active, wait)
-    let unread = active ? undefined : await take(asked)
-    if (unread) return { ...unread.out, asked, late: true }
+    if (active && (run ? active.id == run : active.asked == asked)) {
+      return hear(active, wait)
+    }
+    let id = run ?? legacy(asked)
+    let unread = await take(id)
+    let record = unread ?? await results.get(id)
+    if (record?.out && now() - record.ended < KEPT) {
+      return { ...record.out, asked, late: true }
+    }
+    if (record && !record.out) {
+      let error = new Error(
+        'The tool execution restarted before recording an answer.',
+      )
+      report(error)
+      let out = { refused: { code: 'unavailable', text: error.message } }
+      await results.put(id, { asked, ended: now(), out })
+      return { ...out, asked }
+    }
     return {
       asked,
       refused: {

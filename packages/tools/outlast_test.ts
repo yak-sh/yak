@@ -1,5 +1,11 @@
 import { clock, equal, test } from '@yaks/testing'
-import { type Ended, type Keep, KEPT, outlasting } from './outlast.ts'
+import {
+  type Ended,
+  type Keep,
+  KEPT,
+  type KeptRun,
+  outlasting,
+} from './outlast.ts'
 
 let memory = (): Keep & { held: Map<string, unknown> } => {
   let held = new Map<string, unknown>()
@@ -36,7 +42,13 @@ let runs = () => {
 // The object's calls, on a clock the test advances.
 let calls = (keep: Keep, patience: number) => {
   let c = clock()
-  return { c, call: outlasting(keep, { patience, now: c.now, after: c.after }) }
+  let records = new Map<string, KeptRun>()
+  let reopen = () =>
+    outlasting(keep, {
+      get: (id) => Promise.resolve(records.get(id)),
+      put: (id, record) => Promise.resolve(void records.set(id, record)),
+    }, { patience, now: c.now, after: c.after, report: () => {} })
+  return { c, call: reopen(), reopen }
 }
 
 let zero = '1970-01-01T00:00:00.000Z'
@@ -53,11 +65,11 @@ test('a call past patience is still running; the next joins it and hears how it 
   let r = runs()
   let first = call(r.run, 20)
   await c.advance(20)
-  equal(await first, { running: zero })
+  equal((await first as { running: string }).running, zero)
   r.say('restoring files')
   let waiting = call(r.run, 20)
   await c.advance(20)
-  equal(await waiting, { running: zero, doing: 'restoring files' })
+  equal((await waiting as { doing: string }).doing, 'restoring files')
   let joined = call(r.run)
   await c.advance(0)
   r.end(body('deployed v42'))
@@ -103,20 +115,37 @@ test('an answer kept past its time is dropped and the call runs', async () => {
   equal(r.begun(), 2)
 })
 
-test('a pending result can be picked up once without asking the tool again', async () => {
-  let keep = memory()
-  let { c, call } = calls(keep, 10)
+test('a handle reads the same refusal after pickup, a newer run and restart', async () => {
+  let { c, call, reopen } = calls(memory(), 10)
   let r = runs()
   let first = call(r.run)
   await c.advance(10)
-  await first
-  r.end(body('finished'))
+  let { run } = await first as { run: string }
+  let refusal = {
+    refused: { code: 'browser_wait_expired', text: 'Step 2 timed out.' },
+  }
+  r.end(refusal)
   await c.advance(0)
-  let found = await Promise.all([call.read(zero), call.read(zero)])
-  equal(found.filter((answer) => 'said' in answer), [{
-    ...body('finished'),
+  let expected = { ...refusal, asked: zero, late: true as const }
+  equal(await call.read(zero, 10, run), expected)
+  await call(() => Promise.resolve(body('new answer')))
+  equal(await reopen().read(zero, 10, run), expected)
+  equal(r.begun(), 1)
+})
+
+test('a reset before completion leaves an interrupted result behind the handle', async () => {
+  let { c, call, reopen } = calls(memory(), 10)
+  let r = runs()
+  let first = call(r.run)
+  await c.advance(10)
+  let { run } = await first as { run: string }
+  let stopped = await reopen().read(zero, 10, run)
+  equal(stopped, {
     asked: zero,
-    late: true,
-  }])
+    refused: {
+      code: 'unavailable',
+      text: 'The tool execution restarted before recording an answer.',
+    },
+  })
   equal(r.begun(), 1)
 })

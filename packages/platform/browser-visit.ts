@@ -221,6 +221,7 @@ export type PageRequest = {
   url(): string
   isNavigationRequest(): boolean
   frame(): unknown
+  failure?(): { errorText: string } | null
   respond(answer: {
     status: number
     contentType: string
@@ -236,6 +237,7 @@ type Events = {
   error: Error
   request: PageRequest
   requestfailed: PageRequest
+  response: { url(): string; status(): number }
 }
 export type Page = {
   on<Event extends keyof Events>(
@@ -866,11 +868,25 @@ let pageText = (most: number) =>
     ' characters left out …\\n' + text.slice(head - most)
 })()`
 
-type Finding = { page: Page; step: string; selector: string; since: number }
+type Finding = {
+  page: Page
+  step: string
+  selector: string
+  since: number
+  problems: string[]
+}
+
+// Keep the route useful without carrying request queries or preview codes.
+let sameOriginPath = (origin: string, address: string) => {
+  let url = URL.parse(address)
+  if (url?.origin == origin && !EDGE.test(url.pathname)) {
+    return url.pathname.replace(/\/~[^/]+/g, '/~<preview>')
+  }
+}
 class ElementWaitExpired extends Error {}
 
 let missing = async (
-  { page, step, selector, since }: Finding,
+  { page, step, selector, since, problems }: Finding,
   ended: number,
   time: Clock,
   report: (error: unknown) => void,
@@ -898,7 +914,11 @@ let missing = async (
     `${step} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
     }. No match appeared. Later steps did not run.`,
-    `${seen}\nRun the preceding steps on their own to inspect the page. ` +
+    `${seen}\n` +
+      (problems.length
+        ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
+        : '') +
+      'Run the preceding steps on their own to inspect the page. ' +
       `Update the selector to match the visible control, or insert {"wait": ${PREVIEW_WAIT_EXAMPLE}} before the failed step if the control appears later. ` +
       PREVIEW_WAIT_RANGE,
   )
@@ -1041,9 +1061,34 @@ let loaded = async (
       let console: Rendered['console'] = []
       let dialogs: Rendered['dialogs'] = []
       let errors: string[] = []
+      let problems: string[] = []
+      let problem = (text: string) => {
+        text = text.slice(0, 500)
+        if (problems.includes(text)) return
+        if (problems.length == 5) problems.shift()
+        problems.push(text)
+      }
+      let networkError = (text: string) => {
+        text = text.slice(0, 500)
+        if (errors.length < 100 && !errors.includes(text)) errors.push(text)
+        problem(text)
+      }
       let error = (e: unknown) => {
         if (errors.length < 100) errors.push(message(e))
+        problem(e instanceof Error ? e.message : String(e))
       }
+      let origin = new URL(url).origin
+      page.on('response', (response) => {
+        if (response.status() < 400) return
+        let path = sameOriginPath(origin, response.url())
+        if (path) networkError(`HTTP ${response.status()} for ${path}`)
+      })
+      page.on('requestfailed', (request) => {
+        let failure = request.failure?.()?.errorText
+        if (!failure || failure == 'net::ERR_ABORTED') return
+        let path = sameOriginPath(origin, request.url())
+        if (path) networkError(`${failure} for ${path}`)
+      })
       page.on('console', (m) => {
         if (console.length < 100 && !edge(m)) {
           console.push({ type: m.type(), text: m.text().slice(0, 2000) })
@@ -1091,9 +1136,10 @@ let loaded = async (
       } catch (e) {
         if (closed(e)) throw e
         if (
-          audit === false && e instanceof Error &&
+          e instanceof Error &&
           e.message === `Navigation timeout of ${LOAD} ms exceeded`
         ) {
+          if (audit !== false) report(e)
           throw waitExpired(
             `The page did not reach DOMContentLoaded within ${
               LOAD / 1000
@@ -1149,7 +1195,15 @@ let loaded = async (
       let filming = view.record
         ? await recording(await page.createCDPSession(), view)
         : undefined
-      for (let [i, step] of steps.entries()) {
+      let canAct = audit === false || status > 0 && status < 400
+      if (!canAct && steps.length) {
+        errors.push(
+          status
+            ? `The page answered HTTP ${status}. Browser steps did not run.`
+            : 'The browser could not load the page. Browser steps did not run.',
+        )
+      }
+      for (let [i, step] of (canAct ? steps : []).entries()) {
         signal.throwIfAborted()
         if (!('wait' in step)) await ready()
         let at = `Step ${i + 1}`
@@ -1197,7 +1251,7 @@ let loaded = async (
         try {
           await taken(page, view, step, async (selector, action) => {
             waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
-            finding = { page, step: at, selector, since: time.now() }
+            finding = { page, step: at, selector, since: time.now(), problems }
             let el = await shown(page, selector, signal)
             if (!el) throw new ElementWaitExpired()
             finding = undefined

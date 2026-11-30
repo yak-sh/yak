@@ -234,7 +234,12 @@ test('a released private preview executes steps in its signed-in browser', async
 let unreleased = { space, app: 'unborn', screenshot: false }
 await agent.tool('app_new', { space, slug: unreleased.app, title: 'Unborn' })
 let unwritten = { ...unreleased, app: 'unwritten' }
-await agent.tool('app_new', { space, slug: unwritten.app, title: 'Unwritten' })
+await agent.tool('app_new', {
+  space,
+  slug: unwritten.app,
+  title: 'Unwritten',
+  starter: false,
+})
 let draft = (await agent.answer('app_files', {
   space,
   app: unreleased.app,

@@ -31,6 +31,7 @@ export type Asked = {
   patience?: number
   /** Read this run's answer without starting any work. */
   pickup?: string
+  run?: string
 }
 
 /** The objects calls outlast their callers in (index.ts `Outlast`). */
@@ -57,6 +58,7 @@ type Result = {
   key: string
   tool: string
   asked: string
+  run?: string
   person: string
   scope: string | null
 }
@@ -83,6 +85,7 @@ export let outlasted = async (
         key,
         tool: name,
         asked: running,
+        run: heard.run,
         person: asked.person,
         scope: scopeOf(asked.who),
       } satisfies Result,
@@ -113,7 +116,12 @@ export let outlasted = async (
   if (heard.timing) include?.(heard.timing)
   let before = heard.late ? earlier(name, heard.asked) : ''
   if ('refused' in heard) {
-    throw new CallError(heard.refused.code, before + heard.refused.text)
+    let { code, text, summary } = heard.refused
+    throw new CallError(
+      code,
+      before + (summary ?? text),
+      summary ? text.slice(summary.length + 1) : undefined,
+    )
   }
   return heard.said.map((b) => {
     let content = b.content as { body?: string } | undefined
@@ -151,6 +159,7 @@ export let resultOf = async (
       call,
       args: {},
       pickup: result.asked,
+      run: result.run,
     },
     undefined,
     secret,

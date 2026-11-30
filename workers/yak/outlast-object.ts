@@ -3,7 +3,11 @@
 // would, as the person and through the credential the door verified, with
 // the directory opened afresh as mcp.ts opens it.
 import { CallError } from '@yaks/tools/errors'
-import { mint } from '@yaks/graph'
+import { graph, mint } from '@yaks/graph'
+import { storage } from '@yaks/durable-object/store'
+import { provenanceDoc } from '@yaks/provenance/vocab'
+import { toolsDoc } from '@yaks/tools/vocab'
+import { loadVocab, pick } from '@yaks/vocab/runtime'
 import { Durable, type State } from '@yaks/durable-object/object'
 import type { Clock } from '@yaks/fp'
 import { running } from './agent.ts'
@@ -13,7 +17,12 @@ import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { narrowed } from './grants.ts'
-import { type Ended, type Heard, outlasting } from '@yaks/tools/outlast'
+import {
+  type Ended,
+  type Heard,
+  outlasting,
+  runResults,
+} from '@yaks/tools/outlast'
 import { clock } from './timing.ts'
 import type { Asked } from './outlast.ts'
 import { PUBLISHED } from './published.ts'
@@ -65,7 +74,11 @@ let ran = async (
   } catch (e) {
     if (e instanceof CallError) {
       return {
-        refused: { code: e.code, text: e.message },
+        refused: {
+          code: e.code,
+          text: e.message,
+          ...e.detail ? { summary: e.summary } : {},
+        },
         timing: c.header('tool_'),
       }
     }
@@ -82,17 +95,26 @@ let ran = async (
   }
 }
 
-/** The object: it holds no graph, only the answer nobody heard, in its
- * counted keys, and its one entry is `call`, this key's call joined or
- * begun. */
+let vocab = loadVocab([
+  pick(toolsDoc, ['result']),
+  pick(provenanceDoc, ['updated']),
+])
+
+/** The invocation host keeps issued handles in a private graph. */
 export class Outlast extends Durable {
   #once: ReturnType<typeof outlasting>
   #env: Env
   constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `outlast ${entry}` }),
+      open: () =>
+        Promise.resolve({ works: { results: () => results.sweep() } }),
+      alarm: { now: time?.now },
     })
-    this.#once = outlasting(this.keys, {
+    let store = storage(ctx.storage, vocab)
+    let g = graph({ storage: store, vocab, provenance: false, clock: time })
+    let results = runResults(g, (at) => this.clock.arm(at), time)
+    this.#once = outlasting(this.keys, results, {
       ...time,
       report: (e) => caught(e, { request: 'keep tool result' }),
     })
@@ -103,7 +125,7 @@ export class Outlast extends Durable {
       'call',
       () =>
         asked.pickup
-          ? this.#once.read(asked.pickup, asked.patience)
+          ? this.#once.read(asked.pickup, asked.patience, asked.run)
           : this.#once((doing) => ran(this.#env, asked, doing), asked.patience),
     )
   }
