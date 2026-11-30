@@ -418,10 +418,12 @@ export let compile = async (
   return done(answer)
 }
 
+type FetchJob = (req: Request) => Promise<Response>
+
 /** The compiler's server. Losing the esbuild subprocess interrupts the job.
  * esbuild's API reports a closed service channel without an exit reason. */
 export let serving =
-  (build = compile) => async (req: Request): Promise<Response> => {
+  (build: typeof compile = compile): FetchJob => async (req) => {
     if (req.method != 'POST') return new Response('POST a job', { status: 405 })
     let began = performance.now()
     let { ask, catalog, origin, shared } = await req.json() as Job
@@ -453,4 +455,5 @@ export let serving =
     }
   }
 
-export default { fetch: serving() }
+let server: { fetch: FetchJob } = { fetch: serving() }
+export default server
