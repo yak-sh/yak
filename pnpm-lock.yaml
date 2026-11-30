@@ -190,7 +190,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@hyzyla/pdfium@3.0.0': 872f549ca9f1caeaa262e0bc747d6ea8936812c038de1e6127c286713183a3f0
+  '@hyzyla/pdfium@3.0.0': 13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce
   linkedom@0.18.15: e8a0c548dd9171f254dbf2ddfade780370973a4fa7295ddabeb5d461d4e91fef
 
 importers:
@@ -222,7 +222,7 @@ importers:
         version: 0.2.0
       '@hyzyla/pdfium':
         specifier: 3.0.0
-        version: 3.0.0(patch_hash=872f549ca9f1caeaa262e0bc747d6ea8936812c038de1e6127c286713183a3f0)
+        version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
       '@luca/esbuild-deno-loader':
         specifier: npm:@jsr/luca__esbuild-deno-loader@0.11.1
         version: '@jsr/luca__esbuild-deno-loader@0.11.1'
@@ -6718,7 +6718,7 @@ importers:
         version: 1.7.0(typescript@6.0.3)
       '@hyzyla/pdfium':
         specifier: 3.0.0
-        version: 3.0.0(patch_hash=872f549ca9f1caeaa262e0bc747d6ea8936812c038de1e6127c286713183a3f0)
+        version: 3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)
       '@resvg/resvg-wasm':
         specifier: 2.6.2
         version: 2.6.2
@@ -11347,7 +11347,7 @@ snapshots:
 
   '@huggingface/tokenizers@0.2.0': {}
 
-  '@hyzyla/pdfium@3.0.0(patch_hash=872f549ca9f1caeaa262e0bc747d6ea8936812c038de1e6127c286713183a3f0)': {}
+  '@hyzyla/pdfium@3.0.0(patch_hash=13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce)': {}
 
   '@img/colour@1.1.0': {}
 

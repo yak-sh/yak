@@ -76,6 +76,44 @@ let DIVISIONS = 5
 // Native PDF text gives a density estimate for pages that also have images.
 let DENSE = 8192
 
+type PdfObject = {
+  type: string
+  objects?(): Iterable<PdfObject>
+  isInvisible?(): boolean
+}
+
+function* contents(
+  objects: Iterable<PdfObject>,
+  depth = 0,
+): Iterable<PdfObject> {
+  for (let object of objects) {
+    if (object.type == 'form' && depth < 32 && object.objects) {
+      yield* contents(object.objects(), depth + 1)
+    } else yield object
+  }
+}
+
+/** A dense invisible text layer already reads the scan. Sparse layers and
+ * mixed pages with painted text still need the rendered page. */
+export let needsScan = (
+  text: string,
+  objects: Iterable<PdfObject>,
+): boolean => {
+  if (!text.trim()) return true
+  let embedded = text.trim().length >= DENSE
+  let invisible = false, bitmap = false
+  for (let object of contents(objects)) {
+    if (object.type == 'form') return true
+    if (object.type == 'image') bitmap = true
+    if (object.type == 'text' && embedded) {
+      if (object.isInvisible?.()) invisible = true
+      else embedded = false
+    }
+    if (bitmap && !embedded) return true
+  }
+  return bitmap && !invisible
+}
+
 /** Read a scan, subdividing cut-off or timed-out PDF regions in page order. A result is
  * complete only once each region finishes. */
 export let transcribe = (

@@ -1,8 +1,13 @@
 diff --git a/dist/index.esm.browser.js b/dist/index.esm.browser.js
-index 654f6f159466616dcad786d59c2c0f5403b67952..755fc297aefd3d2bc0c853e4b7e02484ee6a1e64 100644
 --- a/dist/index.esm.browser.js
 +++ b/dist/index.esm.browser.js
-@@ -239,9 +239,22 @@ var PDFiumShadingObject = class extends PDFiumObjectBase {
+@@ -104,2 +104,5 @@ var PDFiumTextObject = class extends PDFiumObjectBase {
++	isInvisible() {
++		return this.module._FPDFTextObj_GetTextRenderMode(this.objectIdx) === 3;
++	}
+ };
+ var PDFiumPathObject = class extends PDFiumObjectBase {
+@@ -239,9 +242,22 @@ var PDFiumShadingObject = class extends PDFiumObjectBase {
 -	}
 -};
 -var PDFiumFormObject = class extends PDFiumObjectBase {
@@ -35,10 +40,15 @@ index 654f6f159466616dcad786d59c2c0f5403b67952..755fc297aefd3d2bc0c853e4b7e02484
 +};
 +//#endregion
 diff --git a/dist/index.esm.js b/dist/index.esm.js
-index c95f5d39b856180e17487eef23234207d182d41b..8e6883c96d56bd4c6419d55950286ae74ccac075 100644
 --- a/dist/index.esm.js
 +++ b/dist/index.esm.js
-@@ -239,9 +239,22 @@ var PDFiumShadingObject = class extends PDFiumObjectBase {
+@@ -104,2 +104,5 @@ var PDFiumTextObject = class extends PDFiumObjectBase {
++	isInvisible() {
++		return this.module._FPDFTextObj_GetTextRenderMode(this.objectIdx) === 3;
++	}
+ };
+ var PDFiumPathObject = class extends PDFiumObjectBase {
+@@ -239,9 +242,22 @@ var PDFiumShadingObject = class extends PDFiumObjectBase {
 -	}
 -};
 -var PDFiumFormObject = class extends PDFiumObjectBase {
@@ -71,10 +81,18 @@ index c95f5d39b856180e17487eef23234207d182d41b..8e6883c96d56bd4c6419d55950286ae7
 +};
 +//#endregion
 diff --git a/dist/objects.d.ts b/dist/objects.d.ts
-index 132f7e6fa0cad1bc2e22825f5ea90ecfb774b67d..11bdcc22f3889df8f3617aa20fe1c245f732e59f 100644
+index 132f7e6fa0cad1bc2e22825f5ea90ecfb774b67d..bfaaa61c5b76567f985c2dd356910a720410f1fc 100644
 --- a/dist/objects.d.ts
 +++ b/dist/objects.d.ts
-@@ -47,6 +47,7 @@ export declare class PDFiumShadingObject extends PDFiumObjectBase {
+@@ -20,6 +20,7 @@ export declare class PDFiumTextObject extends PDFiumObjectBase {
+     type: "text";
+     private readonly loadTextPage;
+     constructor(options: PDFiumObjectOptions);
++    isInvisible(): boolean;
+     /**
+      * Extract the text of this text object. A text object often holds a single word or line, so join
+      * the text of several objects for longer text. The first call on a page loads the page's text
+@@ -47,6 +48,7 @@ export declare class PDFiumShadingObject extends PDFiumObjectBase {
  }
  export declare class PDFiumFormObject extends PDFiumObjectBase {
      type: "form";

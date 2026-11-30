@@ -83,6 +83,37 @@ test('a page containing an image renders the whole rotated page for OCR', () => 
   assertEquals(second.color, true)
 })
 
+test('a searchable scan serves its embedded OCR and can still render a preview', async () => {
+  let line = 'The newspaper has a searchable text layer under the scan. '
+    .repeat(4)
+  let scan = (lines: number, mode: number) =>
+    document([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> /XObject << /I 6 0 R >> >> /Contents 5 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      stream(
+        `q 612 0 0 792 0 0 cm /I Do Q BT /F 5 Tf ${mode} Tr 10 760 Td 10 TL ` +
+          `(${line}) Tj T* `.repeat(lines) + 'ET',
+      ),
+      red,
+    ])
+  let embedded = scan(55, 3)
+  let OCR = await (await posted('?page=1', embedded)).json()
+  assertStringIncludes(OCR.text, 'searchable text layer')
+  assertEquals(OCR.image, undefined)
+  for (
+    let [query, pdf] of [
+      ['?page=1&render=1', embedded],
+      ['?page=1', scan(1, 3)],
+      ['?page=1', scan(55, 0)],
+    ] as const
+  ) {
+    let { image } = await (await posted(query, pdf)).json()
+    assertEquals(typeof image, 'string')
+  }
+})
+
 test('a rendered PDF scan splits in reading order and keeps every row', async () => {
   let res = await split(
     new Request('https://raster/pdf/split', {
