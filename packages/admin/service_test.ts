@@ -604,11 +604,11 @@ test('each destination releases changed source and retries a failed release inde
   let release = releases(
     {
       tree: (sha) => Promise.resolve(trees[sha]),
-      release: (sha, to) => {
+      release: (sha, to, previous) => {
         if (sha == 'd' && to.space == 'first' && fails++ < 2) {
           return Promise.reject(new Error('503'))
         }
-        pushed.push(`${sha}:${to.space}`)
+        pushed.push(`${sha}:${to.space}:${previous ?? 'initial'}`)
         return Promise.resolve([])
       },
     },
@@ -623,12 +623,12 @@ test('each destination releases changed source and retries a failed release inde
     console.log = log
   }
   equal(pushed, [
-    'a:first',
-    'a:second',
-    'c:first',
-    'c:second',
-    'd:second',
-    'd:first',
+    'a:first:initial',
+    'a:second:initial',
+    'c:first:b',
+    'c:second:b',
+    'd:second:c',
+    'd:first:c',
   ])
   equal(reports, ['release:first/demo: Error: 503'])
 })

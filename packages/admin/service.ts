@@ -42,6 +42,7 @@ import {
   commitCarried,
   fileHistory,
   filesAt,
+  releaseMessage,
   writeCarried,
 } from './git-files.ts'
 import { onMain } from './landing.ts'
@@ -248,7 +249,7 @@ export type Doors = {
   /** the source tree and its linked files at a commit */
   tree: (sha: string, to: Release) => Promise<string | undefined>
   /** push an app's files as a commit holds them, and say what was done */
-  release: (sha: string, to: Release) => Promise<string[]>
+  release: (sha: string, to: Release, previous?: string) => Promise<string[]>
   now: () => number
   /** the pause between looks, cut short by shutdown */
   wait: (ms: number, signal: AbortSignal) => Promise<void>
@@ -444,17 +445,16 @@ export let box = (
         ? tree
         : undefined
     },
-    release: async (sha, to) => {
+    release: async (sha, to, previous) => {
       let at = await account(host)(to.as ?? ADMIN)
-      let { files, source } = await filesAt(
-        run,
-        blobs(dir, stopping),
-        sha,
-        to.dir,
-      )
+      let [{ files, source }, message] = await Promise.all([
+        filesAt(run, blobs(dir, stopping), sha, to.dir),
+        releaseMessage(run, sha, [to.dir, ...to.links ?? []], previous),
+      ])
       let key = JSON.stringify([zone(), at.address, 'main', to.space, to.app])
       return await push(rpc(at.bearer), files, to, {
         ...await versions(homeOf(host.config.db), key),
+        message,
         review: false,
         keep: to.keep,
         sent: sentTexts(homeOf(host.config.db)),
@@ -770,7 +770,11 @@ export let releases = (
       try {
         tree = await doors.tree(sha, to)
         if (tree && tree != last?.tree) {
-          let said = await doors.release(sha, to)
+          let said = await doors.release(
+            sha,
+            to,
+            last?.tree ? last.sha : undefined,
+          )
           console.log(
             `@yaks/admin — pushed ${to.space}/${to.app} at ${
               sha.slice(0, 8)

@@ -5,10 +5,38 @@ import {
   fileHistory,
   filesAt,
   objects,
+  releaseMessage,
 } from './git-files.ts'
 import { fileOf } from './push.ts'
 
 let encode = (text: string) => new TextEncoder().encode(text)
+
+test('a catch-up note preserves the relevant Git commit bodies', async () => {
+  let message = await releaseMessage(
+    (args) => {
+      equal(args, [
+        '--literal-pathspecs',
+        'log',
+        '--format=%B%x00',
+        '--reverse',
+        'previous..head',
+        '--',
+        'apps/demo',
+        'shared/file.txt',
+      ])
+      return Promise.resolve(
+        'Add a calendar\n\nShow all services.\n\0\nFix its mobile layout\n\0',
+      )
+    },
+    'head',
+    ['apps/demo', 'shared/file.txt'],
+    'previous',
+  )
+  equal(
+    message,
+    'Add a calendar\n\nShow all services.\n\nFix its mobile layout',
+  )
+})
 
 test('Git batch lengths preserve binary bytes and missing paths', () => {
   let reply = encode(

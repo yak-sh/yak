@@ -138,7 +138,10 @@ Five steps:
    page. Fix the reported problems before deploying and preview again. Its writes stay on
    the draft's branch of the app's rows, apart from the released app. The browser runs on Cloudflare:
    these connector tools need no local files, CLI, computer or browser.
-4. app_deploy — release them. app_files keeps its edits private until this
+4. app_deploy — release them. Send message with every release. Explain what
+   changed and why in the person's terms, including what they can now do or see.
+   The person and the next agent see it in the version history.
+   app_files keeps its edits private until this
    runs; then they serve at once, as the version an error will name. It also
    registers any components the app declares in a vocab.json beside
    index.html — {"$defs": {"recipe":
@@ -154,7 +157,8 @@ Five steps:
 
 app_list is what they already have — every app, its address and what is
 broken in it. Before changing one, read it back in one call:
-app_files(app, op: 'read') answers every text file in it.
+app_files(app, op: 'read') answers its text files and recent release notes.
+Read the notes before editing. app_versions shows the version history.
 
 Open pages hear a newer release as a cancelable window yak-release event,
 with detail {version, reload}, where reload is 'optional' or 'required'. The

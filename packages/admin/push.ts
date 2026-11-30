@@ -113,6 +113,8 @@ export type Checkout = {
  * `confirm`. */
 export type PushOptions = {
   checkout?: Checkout
+  /** What the release changes and why, passed through to app_deploy. */
+  message?: string
   base?: number
   confirm?: boolean
   review?: boolean
@@ -576,7 +578,12 @@ let pushing = async (
   opts.progress?.({ phase: 'deploy', state: 'start' })
   // A release that outlasts app_deploy's patience answers that it is still
   // running; the same call again waits for it and answers how it ended.
-  let args = { ...at, base, ...opts.confirm ? { confirm: true } : {} }
+  let args = {
+    ...at,
+    base,
+    ...opts.confirm ? { confirm: true } : {},
+    ...opts.message ? { message: opts.message } : {},
+  }
   let deployed = await reply(ask, 'app_deploy', args)
   while (valueOf(deployed)?.running === true) {
     deployed = await reply(ask, 'app_deploy', args)

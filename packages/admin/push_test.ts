@@ -175,12 +175,21 @@ test('a push sends the version it read and remembers its deployed version', asyn
 test('a release still running is asked for again until it says how it ended', async () => {
   let p = platform({ mail: held('index.html') }, '', 0, 2)
   let seen: number[] = []
-  await push(p.ask, [file('new.js')], { app: 'mail' }, {
+  let notes: unknown[] = []
+  let message = 'Show archived mail.\n\nPeople asked to find old threads.'
+  let ask: Ask = (method, params) => {
+    let { name, arguments: args } = params as { name: string; arguments: Args }
+    if (name == 'app_deploy') notes.push(args.message)
+    return p.ask(method, params)
+  }
+  await push(ask, [file('new.js')], { app: 'mail' }, {
+    message,
     remember: (version: number) => {
       seen.push(version)
     },
   })
   assertEquals(p.bases, [1, 1, 1])
+  assertEquals(notes, [message, message, message])
   assertEquals(p.deployed, ['mail'])
   assertEquals(seen, [1, 2])
 })

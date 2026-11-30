@@ -3,7 +3,7 @@
 // app_versions lists each under its version, and a copy updated from its
 // publisher carries the messages of the releases it crossed.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import { connector, kernel, seed, unique } from './probe.ts'
 
 let k = await kernel()
@@ -26,7 +26,7 @@ let name = unique('church')
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_install', { space, name, as: 'copy' })
 await deploy('<h1>Locust Grove</h1><a href="christmas">Christmas</a>', second)
-await deploy('<h1>Locust Grove</h1>')
+await deploy('<h1>Locust Grove</h1>', ' \n ')
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_update', { space, app: 'copy' })
 let versions = await agent.tool('app_versions', app)
@@ -38,6 +38,7 @@ await k.stop()
 test('app_versions shows each release with its message whole', () => {
   assertStringIncludes(versions, `v1 `)
   assertStringIncludes(versions, `  ${first}`)
+  assertStringIncludes(versions, '  Changed index.html.')
   assertStringIncludes(
     versions,
     '  Adds a Christmas services page.\n\n  The church asked',
@@ -52,8 +53,8 @@ test('an agent reading the app reads what the latest releases changed', () => {
     let releases = (said.value as {
       releases: { version: number; message: string }[]
     }).releases
-    // v3 said nothing, so it is not shown; the two that did are, newest first.
     assertEquals(releases.map((r) => [r.version, r.message]), [
+      [3, 'Changed index.html.'],
       [2, second],
       [1, first],
     ])
@@ -62,7 +63,6 @@ test('an agent reading the app reads what the latest releases changed', () => {
 
 test("a copy's releases say what its publisher's said", () => {
   assertStringIncludes(copy, `  ${first}`)
-  assertStringIncludes(copy, '  Adds a Christmas services page.')
-  // One release crossed says its words alone, under no version of its own.
-  assert(!copy.includes('v2:'), copy)
+  assertStringIncludes(copy, '  v2:\n  Adds a Christmas services page.')
+  assertStringIncludes(copy, '  v3:\n  Changed index.html.')
 })

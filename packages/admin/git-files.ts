@@ -41,6 +41,30 @@ export let carrying = (to: Target, files: Carried[], writer: string): string =>
     ),
   ].join('\n')
 
+/** Full messages for commits touching the app's source, oldest first. On
+ * startup, use the latest matching commit as no previous tip is known. */
+export let releaseMessage = async (
+  run: (args: string[]) => Promise<string>,
+  sha: string,
+  paths: string[],
+  previous?: string,
+): Promise<string | undefined> => {
+  let log = (range: string, options: string[]) =>
+    run([
+      '--literal-pathspecs',
+      'log',
+      '--format=%B%x00',
+      ...options,
+      range,
+      '--',
+      ...paths,
+    ])
+  let messages = previous ? await log(`${previous}..${sha}`, ['--reverse']) : ''
+  messages ||= await log(sha, ['-1'])
+  return messages.split('\0').map((message) => message.trim()).filter(Boolean)
+    .join('\n\n') || undefined
+}
+
 /** Git's earlier texts and the platform hashes already merged into them. A
  * retry can find its commit even if Git formatted or combined the text. */
 export let fileHistory = async function* (

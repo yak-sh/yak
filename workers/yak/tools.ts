@@ -396,6 +396,7 @@ import {
 import {
   addressed,
   backTo,
+  changeNote,
   crossed,
   deployedOver,
   type Files,
@@ -1714,9 +1715,13 @@ let published = async (
   // made of.
   let kept = !recompile && target?.source && target.script ? target : undefined
   let held = pins(r2Objects(ctx.env.BLOBS))
+  let note = message?.trim() || undefined
   let early = Promise.all([
     ctx.dir.deployHead(standing),
     declaring(blobs, space, app),
+    !target && !note && standing.version
+      ? served(r2RawObjects(ctx.env.BLOBS), standing)
+      : null,
     ...Object.values(kept?.files ?? {}).map(async (sha) => {
       if (!await held.has(sha)) throw refuse('missing', `no blob for ${sha}`)
     }),
@@ -1814,8 +1819,10 @@ let published = async (
     () => files.finish(parsed.config, standing.source),
   )
   snapshot.catch(() => {})
-  let [[head, { file: vocabFile, source, pkg }], [stored, serving]] =
-    await Promise.all([early, readServing()])
+  let [
+    [head, { file: vocabFile, source, pkg }, priorFiles],
+    [stored, serving],
+  ] = await Promise.all([early, readServing()])
   let version = target?.version ?? head.newest + 1
   // And what its declaration is called. A rollback selects a version again,
   // so it declares under a name of its own: a declaration once written is
@@ -2202,7 +2209,7 @@ let published = async (
             dirPart.storeName(space, app),
             appDoc(source ?? {}, vocabFile),
           ),
-          message,
+          message: target ? note : note ?? changeNote(priorFiles, pinned),
           head,
           view,
         },
@@ -2681,8 +2688,7 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!integerIn(base, SAFE_POSITIVE)) {
     throw refuse('arguments', 'base is the live version to repair')
   }
-  let message = text(args.message, 'message').trim()
-  if (!message) throw refuse('arguments', 'message is required')
+  let message = args.message == null ? undefined : text(args.message, 'message')
   let source = repairManifest(text(args.repair_vocab, 'repair_vocab'))
   let { space, app, who, store } = await inApp(ctx, args, true, true)
   let raw = r2RawObjects(ctx.env.BLOBS)
@@ -5716,8 +5722,9 @@ let OURS: Row[] = [
         message: {
           type: 'string',
           description:
-            'everything this release changes and why, in full, as a commit ' +
-            'message says it: every agent that works on the app next reads it',
+            'Write release notes in the person’s terms. Describe everything ' +
+            'that changed and why, including what they can now do or see. ' +
+            'Send this with every release. The next agent reads it before editing.',
         },
         draft: str(
           'the id of the draft to release, from app_files. Left out, this ' +
@@ -5816,6 +5823,7 @@ let OURS: Row[] = [
             base,
             confirm: args.confirm,
             reload,
+            message: args.message,
             rows: args.rows,
           })
         }`

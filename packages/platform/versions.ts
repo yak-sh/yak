@@ -222,6 +222,26 @@ export let whatChanged = (before: Files | null, after: Files) => {
   return before ? 'no files changed' : `${n} ${n == 1 ? 'file' : 'files'}`
 }
 
+let fileSummary = (verb: string, paths: string[]) => {
+  let shown = paths.slice(0, 3).join(', ')
+  let rest = paths.length - 3
+  return shown ? `${verb} ${shown}${rest > 0 ? ` and ${rest} more` : ''}.` : ''
+}
+
+/** A release note based on its files when the deployer supplied no message. */
+export let changeNote = (before: Files | null, after: Files) => {
+  if (!before) {
+    return fileSummary('First release with', Object.keys(after).sort()) ||
+      'First release with no files.'
+  }
+  let diff = changed(before, after)
+  return [
+    fileSummary('Added', diff.added),
+    fileSummary('Changed', diff.changed),
+    fileSummary('Removed', diff.removed),
+  ].filter(Boolean).join(' ') || 'Released again with no file changes.'
+}
+
 /** Two versions with the same files are the same release: the manifest is
  * the whole of what a version is. */
 /// same({ a: '1', b: '2' }, { b: '2', a: '1' }) -> true

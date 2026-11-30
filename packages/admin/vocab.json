@@ -1035,6 +1035,10 @@
           "type": "boolean",
           "description": "deploy after reviewing the files a stale base would remove or replace"
         },
+        "message": {
+          "type": "string",
+          "description": "release notes explaining what changed and why in the person's terms"
+        },
         "dir": {
           "type": "string",
           "description": "the directory holding the app's files"

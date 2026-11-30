@@ -424,13 +424,12 @@ it.
 
 ## Releases and reload notices for open pages
 
-`app_deploy` makes the draft a new release. **Always send `message`**:
-everything the release changes and why, in full, written from the change you
-just made, as a commit message says it. Other agents and the space's Operator
-work on the same app, and the message is how they learn what you changed:
-`app_files` shows the newest messages to whoever reads the app next,
-`app_versions` lists them, and the app's git history uses each as its commit
-message.
+`app_deploy` makes the draft a new release. Send `message` with every release.
+Describe everything you changed and why in the person's terms, including what
+they can now do or see. Before changing an existing app, read its recent release
+notes in `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the
+version history, and the app's Git history uses each note as its commit message.
+If you omit `message`, the release records a file summary.
 
     app_deploy(app: 'church', base: 19, message: `Adds a Christmas services
     page and links it from the home page's menu.

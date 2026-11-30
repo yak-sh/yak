@@ -1053,6 +1053,7 @@ export let runs = (
       let source = await workingSource(dir, run)
       let lines = await push(rpc(at.bearer), files, to, {
         ...known,
+        message: word(a, 'message'),
         checkout: {
           earlier: async function* (path) {
             if (source) {
