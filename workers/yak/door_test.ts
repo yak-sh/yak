@@ -1,7 +1,8 @@
 // The kernel's door to a store: where its object stands, what it says on
 // every request, and what it counts. Its resends are @yaks/durable-object's
 // (packages/durable-object/door_test.ts).
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
+import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { assertEquals, assertRejects } from '@std/assert'
 import {
   ACCEPTED,
@@ -85,6 +86,43 @@ test('a directory revision read receives its whole answer across a deploy reset'
   })
   assertEquals(await dir.space('missing'), null)
   assertEquals(ns.gets.length, 2)
+})
+
+test('a queued graph read gives up while an unconfirmed write keeps its receipt', async () => {
+  let time = clock()
+  let arrived: Request[] = []
+  let late = Promise.withResolvers<Response>()
+  let store = door(
+    {
+      idFromName: (name) => name,
+      get: () => ({
+        fetch: (req) => {
+          arrived.push(req)
+          return late.promise.then((r) => r.clone())
+        },
+      }),
+    },
+    'ada/cookbook',
+    { eid: 'app', access: 'private' },
+    undefined,
+    undefined,
+    time,
+  )
+  let read = store('/query?q=.doc')
+  let write = store('/apply', { method: 'POST', body: '[]' })
+  await time.advance(10_000)
+  assertEquals((await read).status, 504)
+  let unconfirmed = await write
+  assertEquals(unconfirmed.status, 504)
+  assertEquals(
+    (await unconfirmed.json()).message,
+    'The Store has not confirmed the write. Check its state before trying again.',
+  )
+  assertEquals(arrived.map((req) => req.signal.aborted), [true, false])
+  assertEquals(arrived[1].headers.has(IDEMPOTENCY), true)
+  assertEquals(await arrived[1].text(), '[]')
+  late.resolve(Response.json([]))
+  assertEquals(arrived.length, 2)
 })
 
 test('an interrupted recovery command is not silently sent again', async () => {

@@ -15,6 +15,7 @@ import { type Door, IDEMPOTENCY } from '@yaks/durable-object/door'
 import { queryJson } from '@yaks/durable-object'
 import { applyBatches } from '@yaks/api'
 import { durable, INTENT, Pending } from '@yaks/api/log'
+import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, status } from '@yaks/graph/errors'
 import {
   type App,
@@ -51,7 +52,7 @@ import {
 } from '@yaks/reach'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { refuse, rejected } from './tool.ts'
-import { caught } from './defects.ts'
+import { caught, reported } from './defects.ts'
 import { said as told } from '@yaks/api/log'
 import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
@@ -195,6 +196,14 @@ export let trashed = async (
 // A write's `check` rehearses the batch: every phase runs and the transaction
 // is rolled back (@yaks/graph `check`). The access rule is the page's: an
 // owner or editor writes, and so does anyone at all when the app is open.
+let rejectedBy = async (response: Response, address: string) => {
+  let no = await answered(response)
+  let error = rejected(response.status, `${address}: ${no.message}`)
+  if (misfit(no)) Object.assign(error, { misfit: true })
+  if (response.headers.has(FILED)) reported(error)
+  return error
+}
+
 let memberOf = (
   env: Env,
   r: Reach,
@@ -213,7 +222,7 @@ let memberOf = (
       async (res) => {
         // Said with the store's address, as a write's refusal is: in a read of
         // several, it says whose words the sentence speaks of.
-        if (!res.ok) throw rejected(res.status, `${at(r)}: ${await told(res)}`)
+        if (!res.ok) throw await rejectedBy(res, at(r))
         return await queryJson(res)
       },
       {},
@@ -244,13 +253,7 @@ let memberOf = (
           if (res.status == 202) {
             throw new Pending(`${at(r)}: ${await told(res)}`)
           }
-          if (!res.ok) {
-            // A write that did not fit the store's words still says so, so the
-            // page's door can file it as the app's break (apps.ts `mistaken`).
-            let no = await answered(res)
-            let e = rejected(res.status, `${at(r)}: ${no.message}`)
-            throw misfit(no) ? Object.assign(e, { misfit: true }) : e
-          }
+          if (!res.ok) throw await rejectedBy(res, at(r))
           return await res.json() as Bundle[]
         }, {
           method: 'POST',

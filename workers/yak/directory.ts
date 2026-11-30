@@ -2269,7 +2269,7 @@ export let appStore = (
       (await declarationOf({ ...env, BLOBS: blobs }, space, app)).vocab,
     )
   })
-  return storeOf(ns, at.name, at.app, jittered(env?.CLOCK), vocab)
+  return storeOf(ns, at.name, at.app, jittered(env?.CLOCK), vocab, env?.CLOCK)
 }
 
 /** Prepare a declaration without selecting it for ordinary Store requests.

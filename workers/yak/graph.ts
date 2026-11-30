@@ -2291,14 +2291,23 @@ export class Store extends Durable {
     if (this.#told('borrowers').length || this.#told('operators').length) {
       this.#feed()
     }
-    // The registry is fresh, and the sockets are not: they belong to the
-    // runtime and outlive every incarnation of this object, so whatever they
-    // are watching is re-opened against the new one. Without this a deploy
-    // would leave every open page subscribed to a registry nothing commits to.
-    let restored = this.#dormant ? undefined : this.#live.wake(!rebinding)
+    // Attach inherited sockets to the new registry when it is built, so
+    // socket events can reach one another. Static snapshots deferred on a
+    // cold start may use other Stores. Restore them outside the HTTP path.
+    let live = this.#live
+    let restored = this.#dormant
+      ? undefined
+      : apart(() => live.wake(!rebinding))
     this.#pageWatchesReady = restored
-    if (isPromise(restored)) {
-      let kept = restored.catch((error) =>
+    if (!this.#dormant && (isPromise(restored) || !rebinding)) {
+      let kept = apart(async () => {
+        await restored
+        if (!rebinding) {
+          await yielded()
+          while (this.#draft) await this.#draft
+          if (live == this.#live) await live.wake()
+        }
+      }).catch((error) =>
         defect(error, { request: 'socket restore', store: name })
       )
       this.#ctx.waitUntil?.(kept)
@@ -5683,19 +5692,6 @@ export class Store extends Durable {
     if (this.#refused) return this.#stalled()
     let selected = this.#select(request)
     if (this.#refused) return this.#stalled()
-    // A new socket gets its own standing at the handshake and on each
-    // frame. Restoring other tabs can wait on remote reads and must not
-    // delay this upgrade. Reads and writes still wait for the restore.
-    let live = this.#live
-    if (
-      new URL(request.url).pathname == '/ws' &&
-      request.headers.get('upgrade')?.toLowerCase() == 'websocket'
-    ) {
-      let restored = Promise.resolve().then(() => live.wake()).catch((error) =>
-        defect(error, { request: 'socket restore', store: this.#name() })
-      )
-      this.#ctx.waitUntil?.(restored)
-    } else await live.wake()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
     if (selected.deploymentMoved) await this.#deployed('queue')

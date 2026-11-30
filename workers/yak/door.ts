@@ -14,8 +14,10 @@
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
 import type { Caller } from '@yaks/egress'
+import type { Clock } from '@yaks/fp'
+import { answerBy } from '@yaks/workerd/fetch'
 import { apart, elapsed, heard, hop, WAITS, writing } from './lib/hops.ts'
-import { background, caught, defect } from './defects.ts'
+import { background, caught, defect, filing } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
 import { borrows } from '@yaks/reach'
@@ -341,6 +343,8 @@ let stamped = (req: Request) => (stamp(req.headers), req)
 
 type QueryVocab = () => Promise<Vocab>
 
+let GRAPH_WAIT = 10_000
+
 let queryVocab = async (name: string, req: Request, load?: QueryVocab) => {
   if (name == PLATFORM_STORE) {
     return (await import('./vocab.ts')).platformVocab()
@@ -409,6 +413,7 @@ export let storeOf = (
   app?: Served,
   wait?: (ms: number) => Promise<void>,
   appVocab?: QueryVocab,
+  clock?: Clock,
 ): Door => {
   let send = (req: Request) => placed(ns, name).fetch(req)
   let uses = () =>
@@ -431,8 +436,60 @@ export let storeOf = (
     name == PLATFORM_STORE
       ? routedWrite(ns, req, () => reached(req))
       : reached(req)
-  let reached = async (req: Request) =>
-    storeAnswer(name, req, await send(req), appVocab, uses)
+  let reached = (req: Request): Promise<Response> => {
+    let answer = async (req: Request) =>
+      storeAnswer(name, req, await send(req), appVocab, uses)
+    let path = new URL(req.url).pathname
+    if (!app || app.base != null || (path != '/query' && path != '/apply')) {
+      return answer(req)
+    }
+    // A queued Durable Object fetch can outlast the gateway even before the
+    // object starts. Cancel a late read. A write still owns its receipt and
+    // may commit after this answer, so keep its one send alive.
+    let write = path == '/apply'
+    let sent: Promise<Response>
+    return answerBy(
+      (signal) => {
+        sent = answer(
+          write ? req : new Request(req, {
+            signal: AbortSignal.any([signal, req.signal]),
+          }),
+        )
+        return sent
+      },
+      GRAPH_WAIT,
+      (ms) => {
+        let error = Error('The Store did not answer its graph request in time')
+        defect(error, {
+          request: `store ${path}`,
+          store: name,
+          elapsed_ms: String(ms),
+        }, { fault: 'store graph timeout' })
+        if (write) {
+          background(apart(() =>
+            sent.then(
+              () => {},
+              (error) =>
+                caught(error, { request: `store ${path}`, store: name }),
+            )
+          ))
+        }
+        return Response.json({
+          error: 'StoreTimeout',
+          message: write
+            ? 'The Store has not confirmed the write. Check its state before trying again.'
+            : 'The Store is taking longer than usual. Try again shortly.',
+        }, {
+          status: 504,
+          headers: {
+            'cache-control': 'no-store',
+            ...filing(error) ? { [FILED]: '1' } : {},
+          },
+        })
+      },
+      clock,
+    )
+  }
   return resending(doorOf(open, name, app), {
     report: (e, path) =>
       defect(e, { request: `store ${path.split('?')[0]}`, store: name }),

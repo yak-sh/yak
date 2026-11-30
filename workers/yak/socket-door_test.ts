@@ -66,7 +66,7 @@ test('a page socket opens in one round trip to its store, whatever it borrows', 
     { status: 101, asked: ['/ws'] },
   ]))
 
-test('a Store accepts a reconnect while another socket waits to restore', async () => {
+test('a Store answers queries, writes and reconnects while a socket restores', async () => {
   let name = 'ada/cookbook'
   let ctx = state(name)
   using _storage = ctx.storage
@@ -75,11 +75,11 @@ test('a Store accepts a reconnect while another socket waits to restore', async 
   let checked = Promise.withResolvers<void>()
   let restore = Promise.withResolvers<void>()
   let hold = false
-  let store = new Store(ctx, {
+  let bind = {
     STORE: {
       ...directory,
-      get: (id) => ({
-        fetch: async (req) => {
+      get: (id: unknown) => ({
+        fetch: async (req: Request) => {
           if (hold && new URL(req.url).searchParams.get('q')?.includes(old)) {
             checked.resolve()
             await restore.promise
@@ -88,7 +88,8 @@ test('a Store accepts a reconnect while another socket waits to restore', async 
         },
       }),
     },
-  })
+  }
+  let store = new Store(ctx, bind)
   let ask = (path: string, person: string, init: RequestInit = {}) =>
     store.fetch(
       new Request('http://store' + path, {
@@ -110,13 +111,26 @@ test('a Store accepts a reconnect while another socket waits to restore', async 
     equal((await ask('/ws', old, upgrade)).status, 101)
     await ctx.settled()
     hold = true
+    store = new Store(ctx, bind)
     let answer = ask('/ws', back, upgrade)
     try {
       await checked.promise
+      let title = 'Written during socket restoration'
+      let write = ask('/apply', back, {
+        method: 'POST',
+        body: JSON.stringify([{
+          entity: { eid: crypto.randomUUID() },
+          doc: { title },
+        }]),
+      })
+      let query = ask('/query?q=.doc', back)
       let time = clock()
-      let timely = within(answer, 1, time)
+      let timely = within(Promise.all([answer, write, query]), 1, time)
       await time.advance(1)
-      equal((await timely)?.status, 101)
+      equal((await timely)?.map((response) => response.status), [101, 200, 200])
+      let read = await ask('/query?q=.doc', back)
+      let rows = await read.json() as { doc: { title: string } }[]
+      equal(rows.some((row) => row.doc.title == title), true)
     } finally {
       restore.resolve()
       await answer
