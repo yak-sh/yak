@@ -498,6 +498,8 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
             let id = row.entity.eid
             let source = byId.get(eidOf(row.work_lookup?.source) ?? '')
             let requests = byTask.get(id)
+            let worklist = !!props.upload &&
+              (!!active || source?.work_source.agents === false)
             let lookup = props.upload && (active || row == item) &&
               props.actor && source &&
               row.work_lookup &&
@@ -538,7 +540,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                     upload: props.upload,
                   })
                   : null,
-                active && requests
+                worklist && requests
                   ? h(History, {
                     app: props.app,
                     rows: requests,
@@ -557,8 +559,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                     now,
                     sources,
                     sourceLink,
-                    worklist: !!props.upload &&
-                      (!!active || source?.work_source.agents === false),
+                    worklist,
                   })
                   : null,
               ),
