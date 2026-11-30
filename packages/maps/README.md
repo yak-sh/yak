@@ -101,3 +101,13 @@ alone, handed to rclone in its environment.
 
 `@yaks/maps/testing` makes a PMTiles archive from a few tiles (`archive`) and a
 bucket in memory that counts its reads (`bucket`).
+
+For record maps, pass `points={[{id, at}]}` and `onPoint(id)` to `Map`. Changing
+the points refreshes the layer without moving the map. Pass
+`overlay={{url, corners, opacity}}` to place an image below those points. Supply
+its four corners as longitude/latitude pairs, starting at top left and
+proceeding clockwise. Opacity runs from zero to one.
+
+`<YearSlider range year initial onYear>` from `@yaks/maps/YearSlider` lets a
+person scrub across an inclusive year range, enter a year directly, or choose
+all years. The app applies the selected year to its own records.

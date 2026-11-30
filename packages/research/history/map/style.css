@@ -1,0 +1,122 @@
+.ArchiveMapPage {
+  box-sizing: border-box;
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.ArchiveMapPage_Title {
+  margin-block: 0.75rem 1.5rem;
+}
+
+.ArchiveMap {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.ArchiveMap_Controls,
+.ArchiveMap_Content {
+  display: grid;
+  gap: 1rem;
+}
+
+.ArchiveMap_Controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+}
+
+.ArchiveMap_Content {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 32%);
+  align-items: start;
+}
+
+.ArchiveMap_Surface {
+  position: relative;
+  --map-ratio: 4/3;
+}
+
+.ArchiveMap_Zoom {
+  position: absolute;
+  inset: auto auto 0.5rem 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.ArchiveMap_Control,
+.ArchiveMap_Overlay,
+.ArchiveMap_Panel,
+.ArchiveMap_Details,
+.ArchiveMap_Evidence {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ArchiveMap_Links {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ArchiveMap_Links {
+  flex-wrap: wrap;
+}
+
+.ArchiveMap_Range {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.ArchiveMap_Details {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ArchiveMap_Note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.ArchiveMap_Record,
+.ArchiveMap_List {
+  padding: 0.25rem 0;
+}
+
+.ArchiveMap_Places {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+
+.ArchiveMap_Place {
+  appearance: none;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.ArchiveMap_Place:hover,
+.ArchiveMap_Place[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 44rem) {
+  .ArchiveMap_Content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

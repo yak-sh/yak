@@ -19,6 +19,10 @@ export let LOOK: string = `
   .maplibregl-cooperative-gesture-screen .maplibregl-desktop-message{display:none}
   .maplibregl-cooperative-gesture-screen .maplibregl-mobile-message{display:block}
 }
+.MapYear{display:grid;gap:.5rem}
+.MapYear_Controls{display:flex;align-items:center;gap:.5rem}
+.MapYear_Range{width:100%;min-width:0;accent-color:var(--accent)}
+.MapYear_Exact{max-width:6.5rem}
 .MapFrame{display:grid;gap:calc(var(--gap,16px)/2);margin:0}
 .MapView{aspect-ratio:var(--map-ratio,16/10);width:100%;border:1px solid var(--border,#cfc5b3);border-radius:var(--radius,8px);background:var(--bg,#f6f1e7);overflow:hidden}
 .MapBox{position:relative}
@@ -38,3 +42,12 @@ export let LOOK: string = `
 .MapPin circle{fill:var(--bg,#fff)}
 .MapPin_Label{order:-1;margin-bottom:2px;padding:1px 6px;border-radius:4px;background:var(--bg,#fff);color:var(--text,#2b2620);font-family:var(--font,inherit);font-size:var(--small,13px);font-weight:600;white-space:nowrap;box-shadow:0 1px 2px rgb(0 0 0/.2)}
 `
+
+/** Install the map controls' stylesheet in this page. */
+export let look = (doc: Document) => {
+  if (doc.querySelector('style[data-yaks-maps]')) return
+  let sheet = doc.createElement('style')
+  sheet.dataset.yaksMaps = ''
+  sheet.textContent = LOOK
+  doc.head.append(sheet)
+}

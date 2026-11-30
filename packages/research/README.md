@@ -21,3 +21,23 @@ installations take the published files.
 
 Keep originals in the archive's uploads and cite their source records. Legacy
 Ancestry originals stay at their private archive paths.
+
+## Archive map
+
+The two Map views read the same places, events, and uploaded maps. A place uses
+`research_place{longitude, latitude, precision, recorded_as, parent}` with
+`doc{title, body}`. Preserve recorded place text. Use `recorded_as` for exact
+spellings that the evidence identifies with this place. The map lists records
+awaiting a location, including ambiguous spellings.
+
+Use `history_event{place, from, to}` for an event with a place. Use
+`research_place_record{place, subject, from, to}` to record a residence, a
+building's period of use, or another sourced appearance at a place. Attach
+`research_citation{subject, record, locator, stance, note}` to the claim. The
+year slider shows dates and inclusive ranges. An unknown date stays in All
+years. Use `present` as the end of an ongoing period supported by evidence.
+
+Keep a historical scan as an upload on a
+`genealogy_document{file, date, source}` row. Add `historical_map{corners}` to
+the same row using the coordinates of the image's four corners, clockwise from
+top left, with longitude first.

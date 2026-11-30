@@ -7,11 +7,21 @@
  *
  * @module
  */
-import { createElement as h, type ReactElement } from 'react'
+import { createElement as h, type ReactElement, useEffect, useRef } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
 import type { LngLat, Pin } from './draw.ts'
 import { Frame } from './frame.ts'
 import type { Tiles } from './providers.ts'
+import {
+  addPoints,
+  type Overlay,
+  type Point,
+  showOpacity,
+  showOverlay,
+  showPoints,
+} from './layers.ts'
+
+export { fitPoints } from './layers.ts'
 
 export type MapProps = {
   /** where it opens: longitude east, then latitude north */
@@ -20,6 +30,11 @@ export type MapProps = {
   zoom?: number
   /** the places it pins */
   pins?: Pin[]
+  /** Clickable points, which may change without moving the map. */
+  points?: Point[]
+  onPoint?: (id: string) => void
+  /** An optional georeferenced image. */
+  overlay?: Overlay
   /** what the map shows, said to a screen reader */
   title?: string
   lang?: string
@@ -29,8 +44,24 @@ export type MapProps = {
 }
 
 /** A map a person moves, with a pin for each place. */
-export let Map = (p: MapProps): ReactElement =>
-  h(Frame, {
+export let Map = (p: MapProps): ReactElement => {
+  let live = useRef<MapLibre | undefined>(undefined)
+  let current = useRef(p)
+  current.current = p
+  let corners = p.overlay?.corners
+  let url = p.overlay?.url
+  useEffect(() => {
+    if (live.current) showPoints(live.current, p.points ?? [])
+  }, [p.points])
+  useEffect(() => {
+    if (live.current) {
+      showOverlay(live.current, corners && url ? { url, corners } : undefined)
+    }
+  }, [url, corners])
+  useEffect(() => {
+    if (live.current) showOpacity(live.current, p.overlay?.opacity ?? 1)
+  }, [url, corners, p.overlay?.opacity])
+  return h(Frame, {
     center: p.center,
     zoom: p.zoom ?? 12,
     pins: p.pins,
@@ -38,6 +69,20 @@ export let Map = (p: MapProps): ReactElement =>
     lang: p.lang,
     base: p.base,
     provider: p.provider,
-    onMap: p.onMap,
     title: p.title ?? 'Map',
+    onMap: (drawing) => {
+      drawing.once('remove', () => {
+        if (live.current === drawing) live.current = undefined
+      })
+      drawing.once('load', () => {
+        let { points, overlay } = current.current
+        live.current = drawing
+        addPoints(drawing, (id) => current.current.onPoint?.(id))
+        showPoints(drawing, points ?? [])
+        showOverlay(drawing, overlay)
+        showOpacity(drawing, overlay?.opacity ?? 1)
+      })
+      current.current.onMap?.(drawing)
+    },
   }) as ReactElement
+}

@@ -4,6 +4,7 @@ import { WorkQueue } from '@yaks/workflow/queue'
 import { tasksQuery } from '@yaks/workflow/work'
 import { h } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
+import { ArchiveMap } from './map/view.js'
 import {
   dated,
   Edit,
@@ -208,6 +209,16 @@ export let Page = (props) => {
       : h(Notice, { mod: 'negative' }, 'This record is unavailable.')
   } else if (section === 'timeline') {
     page = h(Timeline, { app, who })
+  } else if (section === 'map') {
+    page = card(
+      'Archive map',
+      null,
+      h(ArchiveMap, {
+        app,
+        files: props.files,
+        href: (row) => href('record', row.entity.eid),
+      }),
+    )
   } else if (name && eidPattern.test(name)) {
     page = h(Topic, { app, who, all, eid: name })
   } else {
@@ -231,6 +242,7 @@ export let Page = (props) => {
         { class: 'History_Nav', 'aria-label': 'History Research' },
         nav('topics', 'Topics'),
         nav('timeline', 'Timeline'),
+        nav('map', 'Map'),
         nav('archive', 'Archive'),
         nav('research', 'Work queue'),
         linked &&

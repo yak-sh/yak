@@ -6,7 +6,7 @@ import type { Map as MapLibre, MapOptions } from 'maplibre-gl'
 import { type Tiles, TILES_DEFAULT } from './providers.ts'
 import { style } from './style.ts'
 import { themeOf } from './theme.ts'
-import { LOOK } from './look.ts'
+import { look } from './look.ts'
 
 /** A point as MapLibre takes it: longitude east, then latitude north. */
 export type LngLat = [number, number]
@@ -27,19 +27,6 @@ export type Drawing = {
   lang?: string
   base?: string
   provider?: Tiles
-}
-
-let looked = false
-// The map's own few rules, once a page (MapLibre's canvas and pins, and the
-// credit line): inline, since a stylesheet beside a compiled module has no
-// address a page can be sure of.
-let look = () => {
-  if (looked) return
-  looked = true
-  let sheet = document.createElement('style')
-  sheet.dataset.yaksMaps = ''
-  sheet.textContent = LOOK
-  document.head.append(sheet)
 }
 
 /** A pin's element: a drop in the accent colour, and its label above it.
@@ -68,7 +55,7 @@ export let draw = async (
   el: HTMLElement,
   d: Drawing,
 ): Promise<MapLibre> => {
-  look()
+  look(el.ownerDocument)
   let { default: maplibre } = await import('maplibre-gl')
   let base = d.base ?? MAPS, provider = d.provider ?? TILES_DEFAULT
   let options: MapOptions = {

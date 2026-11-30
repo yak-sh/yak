@@ -828,6 +828,29 @@
           "type": "string",
           "ref": "research_place",
           "death": "detach"
+        },
+        "longitude": {
+          "$id": "urn:uuid:56738e60-0169-4f26-bcde-fa63d11d7f4f",
+          "type": "number",
+          "description": "Longitude in decimal degrees, east positive. Leave both coordinates blank if the place cannot be located."
+        },
+        "latitude": {
+          "$id": "urn:uuid:2cae9eb0-8ca9-446a-96c7-40b5b6ea629c",
+          "type": "number",
+          "description": "Latitude in decimal degrees, north positive."
+        },
+        "precision": {
+          "$id": "urn:uuid:47dda4ae-cfa0-4220-9cfc-984e1e99f2b7",
+          "type": "string",
+          "description": "What the point represents, such as Building, Township or State. State explicitly when the location is approximate."
+        },
+        "recorded_as": {
+          "$id": "urn:uuid:0bb09bf2-3d29-4664-957c-941b7d492be8",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other exact place names used in archive records. Add a name only when it refers to this same place."
         }
       }
     },
@@ -1001,6 +1024,66 @@
       "required": [
         "person",
         "organization"
+      ]
+    },
+    "research_place_record": {
+      "$id": "urn:uuid:297a50d7-8847-4a2d-acc6-a3ca9a3b9fc3",
+      "component": true,
+      "type": "object",
+      "description": "A record placing a person, building or event at a named place. Attach research_citation records to this assertion to cite the source and locator.",
+      "properties": {
+        "place": {
+          "$id": "urn:uuid:8d4bb270-ef84-4be7-9f8f-9a9d710ce0d7",
+          "type": "string",
+          "ref": "research_place",
+          "death": "cascade"
+        },
+        "subject": {
+          "$id": "urn:uuid:42d2121e-7b7d-41cd-a443-6828111ae76c",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "from": {
+          "$id": "urn:uuid:2c8b9f1b-0c4f-423a-8405-9406300f6880",
+          "type": "string",
+          "description": "Date or first year as recorded, such as 1852-08-28 or c. 1852. Omit when unknown."
+        },
+        "to": {
+          "$id": "urn:uuid:8b257672-3023-4d90-ac36-aa061e44b91a",
+          "type": "string",
+          "description": "Last year of a documented period, inclusive. Use present for a location still in use. Leave blank for a single occurrence."
+        }
+      },
+      "required": [
+        "place",
+        "subject"
+      ]
+    },
+    "historical_map": {
+      "$id": "urn:uuid:4398a39f-5a39-4af4-a1d8-1fc7e12ad4ee",
+      "component": true,
+      "type": "object",
+      "description": "Georeferencing on a genealogy_document that holds an uploaded historical map image.",
+      "properties": {
+        "corners": {
+          "$id": "urn:uuid:228bae3a-3926-4f69-8287-60a6e332c3ec",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 4,
+          "maxItems": 4,
+          "description": "Four [longitude, latitude] corners in image order, starting top left and proceeding clockwise."
+        }
+      },
+      "required": [
+        "corners"
       ]
     }
   }

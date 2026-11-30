@@ -2,6 +2,7 @@
   "private": true,
   "dependencies": {
     "@yaks/data-editor": "platform",
+    "@yaks/maps": "platform",
     "@yaks/platform": "platform",
     "@yaks/ui": "platform",
     "@yaks/ux": "platform",
