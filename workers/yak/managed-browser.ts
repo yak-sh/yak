@@ -167,9 +167,14 @@ export let browserObject = (
             until,
             cookies,
           })
+          return until
         }
       }),
-    forget: (lease) => vaultOf(env).erase([savedId(lease.revision)]),
+    forget: (revision) =>
+      vaultOf(env).lock(
+        savedId(revision),
+        () => vaultOf(env).erase([savedId(revision)]),
+      ),
     reserve: async (lease) => {
       let space = await spaceFor(env, lease.person, lease.space)
       if (!space) {
@@ -279,11 +284,7 @@ export let browserObject = (
         return true
       })
     },
-    forget: (revision: string) =>
-      vaultOf(env).lock(
-        savedId(revision),
-        () => vaultOf(env).erase([savedId(revision)]),
-      ),
+    forget: browser.forget,
     alarm: browser.alarm,
   }
 }
@@ -425,7 +426,7 @@ let ownLogin = async (req: Request, env: Env, space: Space, person: string) => {
       }],
     }, { actor: { by: person } })
     await browserAt(env, id).revoke(had.revision)
-    await vaultOf(env).erase([had.revision, savedId(had.revision)])
+    await vaultOf(env).erase([had.revision])
     return new Response(null, { status: 204 })
   }
   let { username, password, remember, agent } = body
@@ -467,7 +468,7 @@ let ownLogin = async (req: Request, env: Env, space: Space, person: string) => {
   }
   if (had) {
     await browserAt(env, id).revoke(had.revision)
-    await vaultOf(env).erase([had.revision, savedId(had.revision)])
+    await vaultOf(env).erase([had.revision])
   }
   return Response.json({ id }, { headers: { 'cache-control': 'no-store' } })
 }

@@ -4,11 +4,12 @@ import { managedBrowser, managedBrowserDollars } from './managed-browser.ts'
 import { pilotSite } from './managed-browser-pilot.ts'
 import type { Lease, Usage } from './managed-browser-wire.ts'
 
-let fixture = () => {
+let fixture = (savedFor?: number) => {
   let time = clock()
   let runs = new Map<string, unknown>()
   let spent: Usage[] = []
   let releases: string[] = []
+  let forgotten: string[] = []
   let alarms: number[] = []
   let lease: Lease = {
     id: 'run',
@@ -24,9 +25,9 @@ let fixture = () => {
   let driver: Driver = {
     act: () =>
       Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
-    signIn: () => Promise.resolve('challenge'),
+    signIn: () => Promise.resolve(savedFor == null ? 'challenge' : 'signed-in'),
     restore: () => Promise.resolve(false),
-    clean: () => Promise.resolve(undefined),
+    clean: () => Promise.resolve(savedFor == null ? undefined : []),
     input: () => Promise.resolve(),
     watch: () => {
       throw new Error('unexpected watch')
@@ -53,8 +54,12 @@ let fixture = () => {
       allows: () => Promise.resolve(true),
       credential: () => Promise.resolve(undefined),
       remembered: () => Promise.resolve(undefined),
-      remember: () => Promise.resolve(),
-      forget: () => Promise.resolve(),
+      remember: () =>
+        Promise.resolve(savedFor == null ? undefined : time.now() + savedFor),
+      forget: (revision) => {
+        forgotten.push(revision)
+        return Promise.resolve()
+      },
       reserve: () => Promise.resolve(),
       settle: (_, usage) => {
         spent.push(usage)
@@ -77,7 +82,7 @@ let fixture = () => {
     })
   let run = fresh()
   let start = () => run.start(lease, pilotSite('test.example'), false)
-  return { time, spent, releases, alarms, lease, run, fresh, start }
+  return { time, spent, releases, forgotten, alarms, lease, run, fresh, start }
 }
 
 test('browser access binds account, space, agent and conversation and charges once', async () => {
@@ -126,4 +131,15 @@ test('the alarm closes and reconciles a browser after its object restarted', asy
 
 test('twenty received viewer messages cost one relay request', () => {
   equal(managedBrowserDollars(0, 0, 1, 40), managedBrowserDollars(0, 0, 3))
+})
+
+test('the alarm drops expired sign-in after its browser has already closed', async () => {
+  let { lease, time, start, run, fresh, alarms, forgotten } = fixture(60_000)
+  await start()
+  await run.act(lease, lease.id, { kind: 'signIn' })
+  await run.act(lease, lease.id, { kind: 'close' })
+  equal(alarms.at(-1), 60_000)
+  await time.advance(60_000)
+  await fresh().alarm()
+  equal(forgotten, [lease.revision])
 })

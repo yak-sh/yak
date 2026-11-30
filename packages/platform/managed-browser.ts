@@ -49,8 +49,8 @@ type BrowserDeps = {
   allows(lease: Lease): Promise<boolean>
   credential(lease: Lease): Promise<Credential | undefined>
   remembered(lease: Lease): Promise<Cookie[] | undefined>
-  remember(lease: Lease, cookies: Cookie[]): Promise<void>
-  forget(lease: Lease): Promise<void>
+  remember(lease: Lease, cookies: Cookie[]): Promise<number | undefined>
+  forget(revision: string): Promise<void>
   reserve(lease: Lease): Promise<void>
   settle(lease: Lease, usage: Usage): Promise<void>
   open(
@@ -88,10 +88,14 @@ export type ManagedBrowser = {
   ): Promise<Record<string, unknown>>
   watch(who: Pick<Principal, 'person' | 'space'>, id: string): Promise<Response>
   revoke(revision: string): Promise<void>
+  forget(revision: string): Promise<void>
   alarm(): Promise<void>
 }
 
+type SavedSignIn = { revision: string; until: number }
+
 let KEY = 'run'
+let SAVED = 'saved-sign-in'
 let equal = (a: Principal, b: Principal) =>
   a.person == b.person && a.space == b.space &&
   a.agent == b.agent && a.conversation == b.conversation
@@ -109,6 +113,28 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       )
   let save = (record: Receipt) => storage.put(KEY, record)
   let fault = (record: Receipt, stage: string) => deps.report(record, stage)
+
+  let remembered = () => storage.get<SavedSignIn>(SAVED)
+  let rearm = async () => {
+    let saved = await remembered()
+    let next = Math.min(
+      active?.record.until ?? Infinity,
+      saved?.until ?? Infinity,
+    )
+    if (Number.isFinite(next)) {
+      await storage.setAlarm(Math.max(time.now() + 1, next))
+    } else await storage.deleteAlarm()
+  }
+  let forget = async (revision: string) => {
+    await deps.forget(revision)
+    if ((await remembered())?.revision == revision) await storage.delete(SAVED)
+  }
+  let remember = async (lease: Lease, cookies: Cookie[]) => {
+    let until = await deps.remember(lease, cookies)
+    if (until == null) return
+    await storage.put(SAVED, { revision: lease.revision, until })
+    await rearm()
+  }
 
   let close = async (entry: NonNullable<typeof active>, outcome: string) => {
     let { record, run } = entry
@@ -145,8 +171,8 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     }
     await deps.settle(record, usage)
     await storage.delete(KEY)
-    await storage.deleteAlarm()
     active = undefined
+    await rearm()
     return usage
   }
 
@@ -215,8 +241,8 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         }
         let entry: NonNullable<typeof active> = { record }
         await save(record)
-        await storage.setAlarm(record.until)
         active = entry
+        await rearm()
         try {
           await deps.reserve(lease)
           let driver = await deps.open(lease, site, async (remote, at) => {
@@ -236,13 +262,16 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
             },
           }, {
             credential: () => deps.credential(lease),
-            remember: (cookies) => deps.remember(lease, cookies),
+            remember: (cookies) => remember(lease, cookies),
             time,
             report: (stage) => fault(record, stage),
           })
           let cookies = restore ? await deps.remembered(lease) : undefined
           let restored = cookies ? await entry.run.restore(cookies) : false
-          if (cookies && !restored) await deps.forget(lease)
+          if (cookies && !restored) {
+            await forget(lease.revision)
+            await rearm()
+          }
           return { mode: entry.run.mode, restored }
         } catch (error) {
           await close(entry, 'failed')
@@ -348,11 +377,27 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       serial(async () => {
         let entry = await seen()
         if (entry?.record.revision == revision) await close(entry, 'revoked')
+        await forget(revision)
+        await rearm()
+      }),
+    forget: (revision) =>
+      serial(async () => {
+        await seen()
+        await forget(revision)
+        await rearm()
       }),
     alarm: () =>
       serial(async () => {
         let entry = await seen()
-        if (entry) await close(entry, 'expired')
+        let saved = await remembered()
+        if (saved && saved.until <= time.now()) await forget(saved.revision)
+        if (
+          entry &&
+          (!entry.run || entry.record.ended != null ||
+            entry.record.until <= time.now())
+        ) {
+          await close(entry, 'expired')
+        } else await rearm()
       }),
   }
 }
