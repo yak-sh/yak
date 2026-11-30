@@ -1,7 +1,7 @@
 // The handout library's page: every handout on one shelf, narrowed by who it
 // is for or by a search, and each one as a page to read, print or download.
 // Only the owner and editors see the controls; anyone with the link reads.
-import { apply, drafts, me, search, subscribe, upload } from './api/client.js'
+import { apply, drafts, me, search, subscribe, upload, router } from './api/client.js'
 import * as h from './handout.js'
 import { esc, footer, forms, need, toaster } from './ui.js'
 
@@ -26,7 +26,7 @@ let badge = (r) =>
     : ''
 
 let card = (r) =>
-  `<li><a class="card" href="#/h/${esc(r.entity.eid)}">
+  `<li><a class="card" data-route href="h/${esc(r.entity.eid)}">
     <span class="card__for">${esc(r.handout.audience || 'Everyone')}${
     r.handout.team ? ` · ${esc(r.handout.team)}` : ''
   }</span>
@@ -104,7 +104,7 @@ let handoutHtml = (r) => {
     }</span>
       </p>`
     : ''
-  return `<a class="back" href="#/">← All handouts</a>
+  return `<a class="back" data-route href="./">← All handouts</a>
   <article class="sheet">
     <p class="sheet__for">${esc(r.handout.audience || 'Everyone')}${
     r.handout.team ? ` · ${esc(r.handout.team)}` : ''
@@ -133,16 +133,21 @@ let handoutHtml = (r) => {
 
 // ── drawing ─────────────────────────────────────────────────────────────
 
-let route = () => location.hash.replace(/^#\/?/, '')
+let at = ''
+let routes = router({
+  legacy: (fragment) => {
+    let path = fragment.replace(/^\//, '')
+    if (!path || path.startsWith('h/')) return path
+  },
+})
 
 let draw = () => {
   if (!loaded) return
-  let at = route()
   if (at.startsWith('h/')) {
     let r = rows.find((x) => x.entity.eid == at.slice(2))
     stage.innerHTML = r
       ? handoutHtml(r)
-      : '<p class="empty">That handout is not here any more. <a href="#/">See all handouts</a></p>'
+      : '<p class="empty">That handout is not here any more. <a data-route href="./">See all handouts</a></p>'
     document.title = r ? `${r.doc?.title} · Handout library` : 'Handout library'
   } else {
     stage.innerHTML = shelfHtml()
@@ -213,7 +218,7 @@ let edit = (r) =>
     remove: r
       ? async () => {
         await apply({ entity: { eid: r.entity.eid }, tombstone: {} })
-        location.hash = '#/'
+        routes.go()
       }
       : null,
   })
@@ -271,9 +276,9 @@ stage.addEventListener('submit', async (ev) => {
 
 // ── start ───────────────────────────────────────────────────────────────
 
-addEventListener('hashchange', () => {
+routes.start(({ path }) => {
+  at = path
   draw()
-  scrollTo(0, 0)
 })
 subscribe(h.EVERYTHING, (all) => {
   rows = all
