@@ -112,7 +112,7 @@ test("the apex's pages are the home app's, kept and purged with it", () => {
     let tags = page.tags.split(',')
     assert(tags.includes('site'), page.tags)
     assert(tags.some((t) => t.startsWith('app:')), page.tags)
-    assertStringIncludes(page.kept, 'public')
+    assertEquals(page.kept, 'public, max-age=30, must-revalidate')
     assertEquals(
       page.headers.get('link'),
       '<https://yaks.app/style.css>; rel=preload; as=style',

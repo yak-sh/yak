@@ -360,7 +360,7 @@ test("Site keeps the stranger's sign-in card, with its validator", async () => {
   assertEquals(card.status, 200)
   assertEquals(
     card.headers.get('cache-control'),
-    'public, max-age=30, must-revalidate',
+    'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0',
   )
   let form = parseHTML(await card.text()).document.querySelector('form')!
   assertEquals(form.getAttribute('action'), '/login')

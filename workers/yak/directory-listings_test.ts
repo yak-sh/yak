@@ -193,7 +193,7 @@ for (let path of ['/', '/gallery']) {
     equal(observed.first, 200)
     equal(
       observed.fresh,
-      KEPT,
+      'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0',
     )
     ok(observed.etag.startsWith('W/"'))
     ok(observed.beforeDeadline)
@@ -215,7 +215,7 @@ for (let path of ['/', '/gallery']) {
   })
 }
 
-test('directory listings: an offered app picture is kept like the gallery and revalidates by its sha', async () => {
+test('directory listings: an offered app picture has a short lifetime and revalidates by its sha', async () => {
   let f = await fixture()
   try {
     let dir = directory({ fetch: (req) => dirPart.fetch(req, f.env) })

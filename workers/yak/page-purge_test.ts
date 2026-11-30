@@ -10,7 +10,7 @@ import { type Bundle, type Graph, graph } from '@yaks/graph'
 import { effects } from '@yaks/effects'
 import { ram } from '@yaks/ram'
 import { Unpurged } from '@yaks/workerd/purge'
-import { keep, kept, SHORT } from '@yaks/platform/kept'
+import { keep, kept } from '@yaks/platform/kept'
 import { platformVocab } from './vocab.ts'
 import { plugins as pages, PURGING } from './facets/pages-graph.ts'
 import { AGAIN, effects as pagesEffects, LATE } from './facets/pages-effects.ts'
@@ -114,7 +114,9 @@ let owes = async (change: Bundle) => {
 for (let [what, change] of changes) {
   let tags = await owes(change)
 
-  test(`an app ${what} owes a purge`, () => equal(tags.length > 0, true))
+  test(`an app ${what} owes a purge of the platform listings`, () => {
+    equal(tags.includes('site'), true)
+  })
 
   test(`an app ${what} whose purge crashed after its commit is purged by its stored run`, async () => {
     let p = fixture()
@@ -193,6 +195,10 @@ test('nothing Site keeps of an app outlives its short lifetime or is answered st
     ]
   ) {
     let age = Number(/max-age=(\d+)/.exec(cache)?.[1])
-    equal([age <= SHORT, /stale/.test(cache)], [true, false], cache)
+    equal([age, /must-revalidate/.test(cache), /stale/.test(cache)], [
+      30,
+      true,
+      false,
+    ], cache)
   }
 })

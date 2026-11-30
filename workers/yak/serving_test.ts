@@ -1575,7 +1575,7 @@ test('Site keeps public worker pages and their release file fallbacks by default
   let problem = await held('/p/1', '?q=a%26b')
   assertEquals(
     problem.headers.get('cache-control'),
-    'public, max-age=300, must-revalidate',
+    'public, max-age=30, must-revalidate',
   )
   assertEquals(
     problem.headers.get('x-yak-browser-cache'),

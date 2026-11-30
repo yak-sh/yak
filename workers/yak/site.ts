@@ -17,7 +17,6 @@ import {
   fixed,
   hostTag,
   KEEP,
-  KEPT,
   kept,
   listingAt,
   NOW,
@@ -27,6 +26,7 @@ import {
   SEEN,
   shareable,
   SITE_TAG,
+  siteLifetime,
   TAGS,
   visitor,
 } from '@yaks/platform/kept'
@@ -247,7 +247,6 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       personal(req.url),
       new URL(asked.url).pathname,
       !copied,
-      !!env.PURGER,
     )
   }
   let root = `/${encodeURIComponent(apex(env))}`
@@ -397,13 +396,13 @@ let rendered = async (
   return timed(await validated(req, page, env, path), c, 'site_')
 }
 
-// A picture's bytes are its sha's, so its etag is the sha: kept like the
-// listing that shows it, and purged with it. So is a card's redirect, which a
-// release of its app purges too, since its files say where it points.
+// A picture's etag is its sha. The picture and card redirect are purged
+// with the listing, and revalidate after a short lifetime because the
+// picture's visibility can change with the app's.
 let pictured = (req: Request, page: Response, path: string) => {
   let headers = new Headers(page.headers)
   let [eid, sha] = path.slice(gallery.IMAGE.length).split('/')
-  headers.set('cache-control', KEPT)
+  headers.set('cache-control', siteLifetime('app'))
   headers.set(
     TAGS,
     [SITE_TAG, ...sha == gallery.CARD ? [cardTag(eid)] : []].join(','),
@@ -439,11 +438,12 @@ export let validated = async (
   let body = await page.text()
   let headers = new Headers(page.headers)
   headers.delete('content-length')
-  // No deploy or quiet hour makes a visitor wait on the home page's render: the
-  // edge answers from the page it holds and renders the next behind them. A
-  // listing change purges these pages through the directory's usual hook.
-  headers.set('cache-control', KEPT)
-  // A page the home app served is purged by its releases too (`fromHome`).
+  // App provenance follows the page from `fromHome`, even at the apex.
+  // Listing changes purge both kinds through the directory's usual hook.
+  headers.set(
+    'cache-control',
+    siteLifetime(headers.has(KEEP) ? 'app' : 'platform'),
+  )
   headers.set(
     TAGS,
     [SITE_TAG, ...headers.get(KEEP)?.split(',') ?? []].join(','),

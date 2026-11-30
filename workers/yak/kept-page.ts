@@ -12,9 +12,10 @@ import {
   dataAtEdge,
   fixed,
   FRESH,
-  KEPT,
+  LISTING,
   listingAt,
   pageAt,
+  PICTURES,
   publicRead,
   type Said,
   scope,
@@ -252,11 +253,6 @@ export let homed = (path: string) =>
 export let isStatic = (path: string) =>
   STATICS.includes(path) || GUIDE.test(path)
 
-/** Where the gallery serves an app's chosen screenshot by its sha (gallery.ts
- * `image`). Site keeps each beside the listings that show it, and a listing
- * change purges both. */
-export let PICTURES = '/gallery/image/'
-
 /** The sign-in card (identity.ts `GET /login`). A stranger's is the same for
  * everyone, so Site keeps it; a request that could be somebody's, or carries
  * an address to go back to, is identity.ts's to answer (@yaks/platform/kept
@@ -299,12 +295,11 @@ export let listing = async (
   // A hit carries the old render's timing, not work done for this view, and
   // the home page's lifetime is its edge's: a browser still revalidates it.
   let cached = hit(shown)
-  if (cached || shown.headers.get('cache-control') == KEPT) {
+  let background = shown.headers.get('cache-control') == LISTING
+  if (cached || background) {
     shown = new Response(shown.body, shown)
     if (cached) shown.headers.delete('server-timing')
-    if (shown.headers.get('cache-control') == KEPT) {
-      shown.headers.set('cache-control', FRESH)
-    }
+    if (background) shown.headers.set('cache-control', FRESH)
   }
   if (req.method == 'GET') return shown
   await shown.body?.cancel()

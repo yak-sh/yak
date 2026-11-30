@@ -45,9 +45,8 @@
  * two pages. It is tagged with its app and its space (`appTag`, `spaceTag`)
  * and purged when what it shows changes. A purge owed is stored work retried
  * until it lands, and until then what was kept lives no longer than its short
- * lifetime (`KEPT`, at most `SHORT`), past which it is asked again before
- * anyone is answered from it: nothing is kept stale while it revalidates,
- * since a stale page may be of an app no longer anyone's to read.
+ * lifetime (`KEPT`, at most `SHORT`). App answers revalidate before serving
+ * again. The platform's public listings have their own lifetime.
  *
  * ```ts
  * import { fileAt, pageAt } from '@yaks/platform/kept'
@@ -302,10 +301,10 @@ export let publicPage = async (
 /** The longest Site keeps anything of an app before asking again (s): what a
  * purge not yet landed can leave of an app made private, unpublished or
  * trashed. Purges keep what is kept right; this keeps a missed one brief. */
-export let SHORT = 300
+export let SHORT = 30
 
 /** How long Site holds a page before asking again. */
-export let KEPT = 'public, max-age=30, must-revalidate'
+export let KEPT = `public, max-age=${SHORT}, must-revalidate`
 
 /** What Site says of a pass for now only (`passed`), which no cache holds. */
 export let UNKEPT = 'private, no-store'
@@ -313,10 +312,25 @@ export let UNKEPT = 'private, no-store'
 /** What a browser is told of a listing's lifetime: the edge's is its own. */
 export let FRESH = 'public, max-age=30, must-revalidate'
 
-// A page or file of an app's release, the same for everyone.
-let RELEASE = `public, max-age=${SHORT}, must-revalidate`
-let UPLOAD = `public, max-age=${SHORT}, must-revalidate`
 let PUBLIC_READ = 'public, max-age=10, must-revalidate'
+
+/** Site revalidates public platform pages in the background for a day. */
+export let LISTING =
+  'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0'
+
+/** Site's lifetime for the answer's source. App workers can opt into a
+ * shorter shared lifetime. */
+export let siteLifetime = (
+  kind: 'app' | 'platform' | 'read',
+  workerAge?: number,
+): string =>
+  kind == 'platform'
+    ? LISTING
+    : kind == 'read'
+    ? PUBLIC_READ
+    : workerAge && workerAge < SHORT
+    ? `public, max-age=${workerAge}, must-revalidate`
+    : KEPT
 
 /** The header a kept answer names its purge tags in. */
 export let TAGS = 'cache-tag'
@@ -351,9 +365,9 @@ export let hostTag = (eid: string): string => `host:${eid}`
  * release can change and the listings beside it cannot. */
 export let cardTag = (eid: string): string => `card:${eid}`
 
-// Bumped when how a page is woven changes and kept pages must not wait out
-// their freshness: every key moves, and the old pages are never read again.
-let PAGES = 8
+// Move the keys when the rendering or cache policy changes, so old entries
+// expire without being read.
+let PAGES = 9
 
 // What a key says of the session it is for.
 let heldBy = (session: string) => sha256(session).slice(0, 32)
@@ -364,8 +378,8 @@ let heldBy = (session: string) => sha256(session).slice(0, 32)
  * `session` keys a signed-in person's own copy of a page kept for strangers:
  * the digest of their session token, which only they hold, so nobody else's
  * request ever reads it, and a forged cookie names a key Site never filled. */
-/// pageAt('ada.yaks.app', '/menu/', '/menu/') -> 'https://site.invalid/@ada.yaks.app/menu/?g=8&mount=%2Fmenu%2F'
-/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=8&mount=%2Fmenu%2F&search=%3Fv%3Dr.%26utm_source%3Dx'
+/// pageAt('ada.yaks.app', '/menu/', '/menu/') -> 'https://site.invalid/@ada.yaks.app/menu/?g=9&mount=%2Fmenu%2F'
+/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=9&mount=%2Fmenu%2F&search=%3Fv%3Dr.%26utm_source%3Dx'
 export let pageAt = (
   host: string,
   path: string,
@@ -685,7 +699,6 @@ export let kept = async (
   personal = false,
   path = '',
   cache = true,
-  purgeUploads = false,
 ): Promise<Response> => {
   let upload = uploaded(path), read = publicRead(path)
   let tags = answer.headers.get(KEEP)
@@ -712,17 +725,7 @@ export let kept = async (
       ? answer.headers.get('cache-control') ?? (alone.worker ? UNKEPT : '')
       : UNKEPT,
   )
-  // Withdrawals purge uploads by app. Revalidation bounds a missed purge.
-  let lifetime = read
-    ? PUBLIC_READ
-    : upload
-    ? purgeUploads && alone.app ? UPLOAD : FRESH
-    : alone.worker
-    ? `public, max-age=${alone.worker}, must-revalidate`
-    : alone.app && answer.ok &&
-        (!alone.outsider || fixed(path) && keptLong(headers.get(BROWSER)))
-    ? RELEASE
-    : KEPT
+  let lifetime = siteLifetime(read ? 'read' : 'app', alone.worker)
   headers.set('cache-control', cache ? lifetime : UNKEPT)
   if (cache) {
     headers.set(
@@ -735,12 +738,16 @@ export let kept = async (
 
 // ── The apex's listings, at Site ───────────────────────────────────────────
 
+/** Where the gallery serves pictures whose visibility follows an app. */
+export let PICTURES = '/gallery/image/'
+
 /** Where Site keeps one of the apex's own pages. The hostname is a
  * placeholder for a service binding; the apex is in the path because the
- * cache keys by path and entrypoint, not the request hostname. */
-/// listingAt('yaks.app', '/gallery') -> 'https://site.invalid/yaks.app/gallery'
+ * cache keys by path and entrypoint. The generation skips entries stored
+ * under the older lifetime. */
+/// listingAt('yaks.app', '/gallery') -> 'https://site.invalid/yaks.app/gallery?g=2'
 export let listingAt = (apex: string, path: string): string =>
-  `https://site.invalid/${encodeURIComponent(apex)}${path}`
+  `https://site.invalid/${encodeURIComponent(apex)}${path}?g=2`
 
 /** Whether a visit to the sign-in card is a stranger's with nowhere to return
  * to: no session cookie and no credentials, so nobody is signed in to be sent

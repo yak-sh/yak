@@ -377,7 +377,7 @@ let purged = await fixture('public', false, true)
 test('withdrawing an upload evicts a still-fresh edge response', async () => {
   let first = await purged.ask()
   assertEquals(await first.text(), firstText)
-  await purged.time.advance(31_000)
+  await purged.time.advance(29_000)
   let warm = await purged.ask()
   assertEquals(await warm.text(), firstText)
   assertEquals(purged.edge.misses(), 1)

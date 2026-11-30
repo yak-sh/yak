@@ -541,14 +541,15 @@ test("the apex's listings come from Site, with their own lifetime", async () => 
       headers: {
         'content-type': 'text/html',
         'cf-cache-status': 'HIT',
-        'cache-control': 'public, max-age=30, stale-while-revalidate=86400',
+        'cache-control':
+          'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0',
         'server-timing': 'site_old;dur=9',
       },
     })
   )
   let res = await f.go('https://yaks.app/')
   assertEquals(await res.text(), 'home')
-  assertEquals(f.asked, ['https://site.invalid/yaks.app/'])
+  assertEquals(f.asked, ['https://site.invalid/yaks.app/?g=2'])
   assertEquals(
     res.headers.get('cache-control'),
     'public, max-age=30, must-revalidate',
@@ -563,7 +564,7 @@ test("the apex's static pages and the guide's come from Site", async () => {
     )
     let res = await f.go(`https://yaks.app${path}?utm_source=x`)
     assertEquals(await res.text(), path)
-    assertEquals(f.asked, [`https://site.invalid/yaks.app${path}`])
+    assertEquals(f.asked, [`https://site.invalid/yaks.app${path}?g=2`])
     assertEquals(f.forwarded.length, 0)
   }
 })
@@ -613,7 +614,7 @@ test("a stranger's sign-in card comes from Site and keeps the ad's arrival", asy
     },
   })
   assertEquals(await res.text(), 'card')
-  assertEquals(f.asked, ['https://site.invalid/yaks.app/login'])
+  assertEquals(f.asked, ['https://site.invalid/yaks.app/login?g=2'])
   assertEquals(f.forwarded.length, 0)
   assertStringIncludes(
     res.headers.get('set-cookie')!,
