@@ -100,11 +100,11 @@ let SCRIPT = `(o, pages, forgot) => {
     line: ["Part of this page didn't load, so it may not work."],
   }
   let reported = false
-  let report = (message) => {
+  let report = (message, cause) => {
     if (reported || checked) return
     reported = true
     try {
-      let body = JSON.stringify({ message, stack: 'Error: ' + message + '\\n    at ' + location.href, page: location.href, mechanism: 'onerror' })
+      let body = JSON.stringify({ message, cause, stack: 'Error: ' + message + '\\n    at ' + location.href, page: location.href, mechanism: 'onerror' })
       if (!navigator.sendBeacon?.(o.report, body)) {
         fetch(o.report, { method: 'POST', body, keepalive: true }).catch(() => {})
       }
@@ -199,16 +199,70 @@ let SCRIPT = `(o, pages, forgot) => {
   addEventListener('load', settle, true)
   // The site's own script or stylesheet that failed before the page loaded.
   let broke
-  let ours = (at) => {
-    try { return new URL(at, location.href).origin == location.origin } catch { return false }
+  let navigation = window.navigation
+  let leaving
+  let pagehideAt = null
+  navigation?.addEventListener('navigate', (event) => {
+    leaving = event.destination.sameDocument ? undefined : event
+  })
+  navigation?.addEventListener('navigatesuccess', () => { leaving = undefined })
+  addEventListener('pagehide', (event) => { pagehideAt = event.timeStamp })
+  addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      pagehideAt = null
+      leaving = undefined
+    }
+  })
+  let missed = (file, at) => {
+    let entry = performance.getEntriesByName(file, 'resource').at(-1)
+    let timing = entry ? {
+      initiatorType: entry.initiatorType,
+      startTime: entry.startTime,
+      workerStart: entry.workerStart,
+      fetchStart: entry.fetchStart,
+      requestStart: entry.requestStart,
+      responseStart: entry.responseStart,
+      responseEnd: entry.responseEnd,
+      responseStatus: entry.responseStatus,
+      transferSize: entry.transferSize,
+      nextHopProtocol: entry.nextHopProtocol,
+    } : null
+    return {
+      at,
+      timing,
+      online: navigator.onLine ?? null,
+      visibility: document.visibilityState,
+      pagehideAt,
+      navigatingAway: navigation
+        ? !!leaving && !leaving.defaultPrevented && !leaving.signal.aborted
+        : null,
+      userAgent: navigator.userAgent ?? null,
+    }
+  }
+  let ownFile = (at) => {
+    try {
+      let url = new URL(at, location.href)
+      if (url.origin == location.origin) return url.href
+    } catch {}
   }
   let heard = (e) => {
     let t = e.target
     let file = t != window && (t?.tagName == 'SCRIPT' || t?.tagName == 'LINK' && t.rel == 'stylesheet')
       ? t.src || t.href
       : e.filename
-    if (broke || !file || !ours(file)) return
-    broke = t != window ? 'A file the page needs did not load: ' + file : (e.message || 'A script failed') + ' at ' + file
+    let own = !broke && file && ownFile(file)
+    if (!own) return
+    if (t == window) {
+      broke = { message: (e.message || 'A script failed') + ' at ' + file }
+      return
+    }
+    let load = missed(own, e.timeStamp)
+    // A miss with no timing during page teardown can be a canceled load.
+    if (load.pagehideAt !== null && load.pagehideAt <= load.at && !load.timing) return
+    broke = {
+      message: 'A file the page needs did not load: ' + file,
+      cause: 'Resource load: ' + JSON.stringify(load),
+    }
   }
   addEventListener('error', heard, true)
   // A blank document may have finished loading without running a needed
@@ -253,7 +307,7 @@ let SCRIPT = `(o, pages, forgot) => {
     let bare = text.length <= 80 && !document.body?.querySelector('img, canvas, svg, video, iframe')
     clearTimeout(slow)
     draw(bare ? 'failed' : 'line')
-    if (window[early]) report(broke)
+    if (window[early]) report(broke.message, broke.cause)
   }
   addEventListener('load', () => setTimeout(judge, 0), { once: true })
 }`

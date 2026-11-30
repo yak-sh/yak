@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { equal, match, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import {
   type Failure,
@@ -33,7 +33,9 @@ let opening = (
   let ids = 0
   let hear = new Map<string, Set<(e: unknown) => void>>()
   let painted = false
-  let reports: { message: string; page: string }[] = []
+  let reports: { message: string; page: string; cause?: string }[] = []
+  let resources = new Map<string, object>()
+  let navigation = new EventTarget()
   let kept = new Map([
     ['https://yaks.app/.forgot', 1],
     ['https://yaks.app/ada', 1],
@@ -43,6 +45,7 @@ let opening = (
   // A window of the page's own: linkedom's writes through to the process's.
   let w: Record<PropertyKey, unknown> = {
     PerformanceObserver: { supportedEntryTypes: ['paint'] },
+    navigation,
   }
   if (o.reporter === false) w[Symbol.for('yaks.early-report')] = () => []
   let script = html.match(/<script data-yak-opening>([\s\S]*?)<\/script>/)![1]
@@ -68,6 +71,8 @@ let opening = (
     w,
     document,
     {
+      onLine: true,
+      userAgent: 'Test browser',
       sendBeacon: (_at: string, body: string) => reports.push(JSON.parse(body)),
     },
     {
@@ -78,8 +83,12 @@ let opening = (
       reload: () => reloaded++,
     },
     {
-      getEntriesByName: (name: string) =>
-        name == 'first-contentful-paint' && painted ? [{}] : [],
+      getEntriesByName: (name: string, type?: string) =>
+        type == 'resource' && resources.has(name)
+          ? [resources.get(name)]
+          : name == 'first-contentful-paint' && painted
+          ? [{}]
+          : [],
     },
     (fn: () => void, ms: number) => {
       timers.push({ at: clock + ms, fn, id: ++ids })
@@ -117,6 +126,8 @@ let opening = (
     window: w,
     document,
     reports,
+    resources,
+    navigation,
     kept: () => [...kept.keys()],
     reloaded: () => reloaded,
     at,
@@ -288,6 +299,76 @@ test('a failed script is reported here only where the page reporter never ran', 
   equal(failed(false), [
     'TypeError: x is undefined at https://yaks.app/_yak/chat.js',
   ])
+})
+
+let failedLoad = (page: ReturnType<typeof opening>) => {
+  page.paint()
+  page.parsed(PAGE)
+  page.fire('error', {
+    target: { tagName: 'SCRIPT', src: 'https://yaks.app/_yak/report.js' },
+    timeStamp: 200,
+  })
+  page.loaded()
+}
+
+test('the fallback reports resource timing and browser state from the load failure', () => {
+  let page = opening(undefined, { reporter: false })
+  let timing = {
+    initiatorType: 'script',
+    startTime: 50,
+    requestStart: 60,
+    responseStart: 80,
+    responseEnd: 90,
+    responseStatus: 503,
+    transferSize: 400,
+  }
+  page.resources.set('https://yaks.app/_yak/report.js', timing)
+  page.navigation.dispatchEvent(Object.assign(new Event('navigate'), {
+    destination: { sameDocument: false },
+    signal: new AbortController().signal,
+  }))
+  page.fire('pagehide', { timeStamp: 100 })
+  failedLoad(page)
+  equal(page.reports.length, 1)
+  match(page.reports[0], {
+    message:
+      'A file the page needs did not load: https://yaks.app/_yak/report.js',
+    page: 'https://yaks.app/ada',
+    cause: 'Resource load: ' + JSON.stringify({
+      at: 200,
+      timing,
+      online: true,
+      visibility: 'visible',
+      pagehideAt: 100,
+      navigatingAway: true,
+      userAgent: 'Test browser',
+    }),
+  })
+})
+
+test('a missing timing entry is reported unless the page was already leaving', () => {
+  let open = opening(undefined, { reporter: false })
+  open.navigation.dispatchEvent(Object.assign(new Event('navigate'), {
+    destination: { sameDocument: false },
+    signal: new AbortController().signal,
+  }))
+  failedLoad(open)
+  equal(
+    open.reports[0]?.cause,
+    'Resource load: ' + JSON.stringify({
+      at: 200,
+      timing: null,
+      online: true,
+      visibility: 'visible',
+      pagehideAt: null,
+      navigatingAway: true,
+      userAgent: 'Test browser',
+    }),
+  )
+  let leaving = opening(undefined, { reporter: false })
+  leaving.fire('pagehide', { timeStamp: 100 })
+  failedLoad(leaving)
+  equal([leaving.screen(), leaving.reports], [null, []])
 })
 
 test("a worker's page says at once why the open failed, and reports only what is the site's", () => {
