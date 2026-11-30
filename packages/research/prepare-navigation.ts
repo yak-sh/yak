@@ -1,0 +1,99 @@
+type File = { path: string; content: string }
+
+let replace = (
+  source: string,
+  find: string | RegExp,
+  to: string | ((match: string) => string),
+) => {
+  let updated = source.replace(
+    find,
+    (match) => typeof to === 'string' ? to : to(match),
+  )
+  if (updated === source) {
+    throw Error('Ancestry navigation could not find ' + find)
+  }
+  return updated
+}
+
+let page = (html: string) => {
+  if (html.includes('paintRoute()')) return html
+  html = replace(
+    html,
+    'class="AppShell_Bar"',
+    'class="AppShell_Bar Ancestry_Header"',
+  )
+  html = replace(
+    html,
+    '<nav>',
+    '<nav class="Ancestry_Nav" aria-label="Archive">',
+  )
+  html = replace(
+    html,
+    /<button data-tab="[^"]+"(?: class="active")?/g,
+    (button) => button.replace(' class="active"', '') + ' class="Ancestry_Tab"',
+  )
+  html = replace(
+    html,
+    '<button id="myprofile"',
+    '<button class="Ancestry_Profile" id="myprofile"',
+  )
+  return replace(
+    html,
+    '</head>',
+    `<link rel="stylesheet" href="./navigation.css">
+<script type="module" blocking="render">
+  import { paintRoute } from './navigation.js'
+  paintRoute()
+</script></head>`,
+  )
+}
+
+let app = (js: string) => {
+  if (js.includes('paintTab(t)')) return js
+  js = replace(
+    js,
+    'tabs, routes, recordPath, recordHref',
+    'tabs, routes, routeTab, paintTab, recordPath, recordHref',
+  )
+  js = replace(
+    js,
+    `document.querySelector('[data-tab="'+v+'"]').classList.toggle('active',v===t)}`,
+    '}paintTab(t);',
+  )
+  return replace(
+    js,
+    `  const path=route.path.replace(/\\/$/,'');
+  const part=path==='family-map'?'map':path||'tree',q=route.search;`,
+    '  const part=routeTab(route),q=route.search;',
+  )
+}
+
+let workspace = (css: string) =>
+  css.replace(
+    /^ *body:has\(#treepage:not\(\[hidden\]\)\) (?:> header|\.brand|\.mark)[^{}]*\{[^{}]*\}\n/gm,
+    '',
+  )
+
+/** Stage the navigation changes over the current Ancestry shell. */
+export let navigationFiles = (shell: string): Promise<File[]> =>
+  Promise.all(
+    ([
+      ['index.html', page],
+      ['app.js', app],
+      ['tree-workspace.css', workspace],
+      ['navigation.js', undefined],
+      ['navigation.css', undefined],
+    ] as const).map(async ([path, update]) => {
+      let content = update
+        ? update(await Deno.readTextFile(`${shell}/${path}`))
+        : await Deno.readTextFile(
+          new URL(`./ancestry/${path}`, import.meta.url),
+        )
+      return { path, content }
+    }),
+  )
+
+if (import.meta.main) {
+  let [shell] = Deno.args
+  console.log(JSON.stringify(await navigationFiles(shell)))
+}
