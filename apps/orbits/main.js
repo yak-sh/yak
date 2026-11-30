@@ -316,8 +316,20 @@ function go(body) {
 }
 
 // Old bookmarks named a built-in body. Map those names to views.
-let bodies = { hole, sun, mercury, venus, earth, moon, mars, jupiter, saturn,
-  uranus, neptune, eris }
+let bodies = {
+  hole,
+  sun,
+  mercury,
+  venus,
+  earth,
+  moon,
+  mars,
+  jupiter,
+  saturn,
+  uranus,
+  neptune,
+  eris,
+}
 let openBody = async () => {
   let { router } = await import(new URL('api/client.js', document.baseURI).href)
   let app = router({
@@ -326,6 +338,8 @@ let openBody = async () => {
       if (name && Object.hasOwn(bodies, name)) return name
     },
   })
-  app.start(({ path }) => go(Object.hasOwn(bodies, path) ? bodies[path] : earth))
+  app.start(({ path }) =>
+    go(Object.hasOwn(bodies, path) ? bodies[path] : earth)
+  )
 }
 openBody().catch((error) => globalThis.reportError(error))
