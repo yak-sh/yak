@@ -289,7 +289,7 @@ test('a refused save puts its field back, saying why', async () => {
   equal(p.saved(), 0)
 })
 
-test('a dialog added after binding saves its own form and keeps its paste until confirmation', async () => {
+test('a credential dialog keeps its paste in the form until confirmation', async () => {
   let reply = Promise.withResolvers<string>()
   let sent = Promise.withResolvers<FormData>()
   using p = page(390, stash(), {
@@ -318,7 +318,8 @@ test('a dialog added after binding saves its own form and keeps its paste until 
   p.fire(form, 'submit')
   equal(form.querySelector('.Save_Count')?.textContent, 'Saving…')
   equal(Object.fromEntries(await sent.promise), { key: 'pasted key' })
-  ok(p.drafts.text('connection:key').includes('pasted key'))
+  equal(p.field('key').value, 'pasted key')
+  equal(p.drafts.text('connection:key'), '')
   reply.resolve('Key saved.')
   await Promise.resolve()
   equal(form.querySelector('.Save_Count')?.textContent, 'Key saved.')
