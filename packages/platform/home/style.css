@@ -1,14 +1,9 @@
 @import url('style.css');
 
-/* The home page's type scale: the site's tokens re-pointed so its words grow
-   with the window, from a phone's 18px body to 21px on a wide screen, and
-   every part sized by a token grows with them. */
 .Story_Page {
-  --size: clamp(1.125rem, 1rem + .3vw, 1.3125rem);
+  /* Give captions and fine print more room while using the site scale for prose. */
   --small: clamp(1rem, .875rem + .25vw, 1.125rem);
   --fine: clamp(.9375rem, .8125rem + .25vw, 1.0625rem);
-  --lead: clamp(1.25rem, 1.05rem + .45vw, 1.5rem);
-  --title-size: clamp(1.5rem, 1.1rem + 1vw, 2.15rem);
   --measure: 45rem;
   --phone-width: 22rem;
   --phone-height: clamp(6rem, 18dvh, 8.5rem);
@@ -71,7 +66,7 @@
 }
 
 .Home_Story .Title-hero {
-  --title-size: clamp(2.35rem, 1.25rem + 3.4vw, 4.75rem);
+  --title-size: clamp(2.35rem, 3.9vw, 4.4rem);
   text-wrap: balance;
   color: light-dark(#293843, #f1f1f8);
 }
@@ -757,7 +752,7 @@
   display: flex;
   align-items: start;
   gap: .75rem;
-  font-size: clamp(1.6rem, 1.1rem + 1.4vw, 2.5rem);
+  font-size: clamp(1.5rem, 1rem + 1.2vw, 2.15rem);
   line-height: 1.2;
 }
 

@@ -1811,7 +1811,7 @@
 
   .Plan_Price {
     color: var(--text);
-    font-size: calc(var(--size) * 1.9);
+    font-size: 2rem;
     font-weight: 800;
     line-height: 1.1;
   }
