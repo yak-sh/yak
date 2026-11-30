@@ -212,13 +212,14 @@ questions and handoffs, so work can resume in another session. See ${
 Use @yaks/client at ./api/client.js. Read with useRows(app, filter) on kit
 pages. Plain JavaScript pages use:
 
-  import { apply, me, subscribe } from './api/client.js'
+  import { edit, me, mint, subscribe } from './api/client.js'
 
   subscribe('.doc', draw)             // what the page draws, and again
                                        // whenever it changes, on any device
   let who = await me()                 // who is looking, asked beside it
-  await apply({ entity: { eid: '$r' },
-                doc: { title: 'Lemon cake', body: '3 lemons...' } })
+  let change = edit({ entity: { eid: mint() },
+                      doc: { title: 'Lemon cake', body: '3 lemons...' } })
+  change.confirmed.catch(showErrorBesideRecord)
 
 A page loads in one round when every read it starts with goes out at once:
 subscribe to what it draws, every kind in one line ('(.recipe|.chore)&?doc'),
@@ -227,10 +228,14 @@ ahead of a read that does not need it. subscribe(...).ready is the first rows,
 for a page that must have them before it goes on. Call guide with page speed
 for why, for how to see a slow page's rounds, and for what else slows one.
 
-A browser write is saved only when apply answers with its accepted receipt.
-The client durably keeps intent before sending and automatically retries with
-the same identity after a dropped response or a new page on this origin.
-A rejected unknown outcome remains unsaved, not lost: keep the editable draft.
+Submit inputs, forms and buttons with edit(). Its local changes reach live
+watches in the same turn. Close an editor as soon as you submit. Show the
+reason beside the edited row if the store refuses it and the change rolls
+back. Put syncStatus(element) on a status element in the app shell.
+The client keeps the edit in IndexedDB before sending and retries with the
+same write key after a dropped response or reload. Use change.confirmed when
+another operation needs the server's receipt. apply() is also available for
+operations that need an immediate answer from the server.
 Import outbox from the same client for pending(), onPending(draw), and its
 ready promise; pending entries are pending or refused, never saved. A definite
 refusal stays inspectable until explicitly retried with retry(key) or discarded

@@ -84,6 +84,8 @@ export type Outbox<T, R> = {
 export let durableOutbox = <T, R>(opts: {
   scope: string
   send: (key: string, sent: T) => Promise<R>
+  accepted?: (entry: Pending<T>, receipt: R) => void
+  waitForRetry?: (sent: T) => boolean
   store?: OutboxStore<T>
   report?: (error: unknown) => void
   timer?: (fn: () => void, ms: number) => unknown
@@ -154,6 +156,7 @@ export let durableOutbox = <T, R>(opts: {
           entries.delete(key)
           waiting.get(key)?.resolve(result)
           waiting.delete(key)
+          opts.accepted?.(entry, result)
           notify()
         } catch (error) {
           let refused = (error as { outcome?: string })?.outcome === 'refused'
@@ -169,8 +172,10 @@ export let durableOutbox = <T, R>(opts: {
             await disk?.put(entry)
             notify()
           }
-          waiting.get(key)?.reject(error)
-          waiting.delete(key)
+          if (refused || !opts.waitForRetry?.(entry.sent)) {
+            waiting.get(key)?.reject(error)
+            waiting.delete(key)
+          }
           if (!refused) {
             report(error)
             arm(error)

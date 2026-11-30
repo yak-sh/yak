@@ -415,14 +415,28 @@ export let controls = ({ doc, client, kinds = [], files, accepts }) => {
 /** The form a row of `kind` is added (`row` absent) or edited with, kept as a
  * draft while it is typed (M-59093): `who` is the store's `me()`, `desk` its
  * `drafts()` (null for nobody signed in), `done` is called once it saved or
- * deleted, and `redraw` once its draft was discarded. The form is the
- * element answered; it saves through `client.apply`. */
+ * deleted, and `redraw` once its draft was discarded. With `refused`, the
+ * destination draws live rows and receives errors after the editor closes. */
 export let drawForm = async (
-  { doc, client, kinds, kind, row, who, desk, files, accepts, done, redraw },
+  {
+    doc,
+    client,
+    kinds,
+    kind,
+    row,
+    who,
+    desk,
+    files,
+    accepts,
+    done,
+    redraw,
+    refused,
+  },
 ) => {
   let { h, drawField } = controls({ doc, client, kinds, files, accepts })
   let eid = row?.entity.eid
   let writes = who.writes
+  if (writes) void client.prepareEdits?.()
   // What was typed and not saved, here or on another device (M-59093).
   let spot = `data:${kind.name}:${eid ?? 'new'}`
   let unsaved = desk?.text(spot) ||
@@ -485,12 +499,31 @@ export let drawForm = async (
     desk
       ? desk.spend(spot, also).then((ok) => ok || client.apply(also))
       : client.apply(also)
+  let edit = (bundle) => {
+    if (!refused || !client.edit) return false
+    if (bundle.entity.eid === '$row' && !kind.derived && client.mint) {
+      bundle.entity.eid = client.mint()
+    }
+    let sent = desk
+      ? desk.spend(spot, [bundle], { optimistic: true })
+      : client.edit(bundle).confirmed
+    done()
+    void sent.then((ok) => {
+      if (ok === false) {
+        refused(
+          client.issue?.(bundle.entity.eid) ?? 'The store refused this edit.',
+          bundle,
+        )
+      }
+    }, (err) => refused(err.message, bundle))
+    return true
+  }
   let save = async (e) => {
     e.preventDefault()
     try {
       let bundle = patch(kind, row, saying())
       if (!bundle) return done()
-      telling('Saving…')
+      if (edit(bundle)) return
       await saved([bundle])
       done()
     } catch (err) {
@@ -508,8 +541,9 @@ export let drawForm = async (
       return
     }
     try {
-      telling('Deleting…')
-      await saved([{ entity: { eid }, tombstone: {} }])
+      let bundle = { entity: { eid }, tombstone: {} }
+      if (edit(bundle)) return
+      await saved([bundle])
       done()
     } catch (err) {
       telling(err.message, true)

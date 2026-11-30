@@ -4,7 +4,7 @@
  * or peer writes. App routes supply identity, vocabulary and the HTTP wire.
  * @module
  */
-import type { Bundle, Reduced } from '@yaks/graph'
+import type { Bundle, Eid, Reduced } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
 import { type Clock, type Resolvers, resolvers, system } from '@yaks/fp'
 import { browserPage, sayTab } from '@yaks/notify/tab'
@@ -18,8 +18,10 @@ import {
 } from '@yaks/sync'
 import type { Vocab } from '@yaks/vocab'
 import { type Answer, answer, reducedOf } from './remote-answer.ts'
+import { edited, type EditQuery, editQuery } from './remote-edit.ts'
 import { writes, type Writing } from './remote-writes.ts'
 import type { Watch } from './watch.ts'
+export type { Edit } from './remote-writes.ts'
 
 type Snapshot = Bundle[] | Reduced
 type Listener = (rows: Bundle[]) => void
@@ -33,12 +35,15 @@ export type RemoteOpts =
     readOnce: (query: string) => Promise<Snapshot>
     line?: (query: string) => string
     present?: (frame: Frame) => Frame
+    shape?: () => Promise<Vocab>
     pacing: Pick<Vocab, 'comp'>
     clock?: Clock
     report?: (error: unknown) => void
   }
 
-export type Remote = ReturnType<typeof writes> & {
+export type Remote = Omit<ReturnType<typeof writes>, 'images'> & {
+  /** Prepare local query evaluation alongside the editor's first reads. */
+  prepareEdits: () => Promise<void> | undefined
   /** Open a live query, shared by all readers of the same line. */
   watch: (query?: string) => Watch
   /** Read the store once, for a snapshot operation. */
@@ -59,17 +64,10 @@ type Entry = {
   ready: boolean
   heard: boolean
   first: Resolvers<Snapshot>
+  line: string
+  edit?: EditQuery | null
   listeners: Set<Listener>
   readers: number
-}
-
-let publish = (entry: Entry, value: Snapshot) => {
-  entry.ready = true
-  entry.refused = undefined
-  entry.value = Array.isArray(value) ? value : []
-  entry.reduced = Array.isArray(value) ? undefined : value
-  entry.first.resolve(value)
-  for (let fn of entry.listeners) fn(entry.value)
 }
 
 export let remote = (opts: RemoteOpts): Remote => {
@@ -88,6 +86,51 @@ export let remote = (opts: RemoteOpts): Remote => {
   let unsay: (() => void) | undefined
   let closed = false
   let serial = 0
+  let shape: Vocab | undefined
+  let preparing: Promise<void> | undefined
+  let prepare = () =>
+    preparing ??= opts.shape?.().then((vocab) => {
+      shape = vocab
+      changed()
+    }).catch((error) => {
+      preparing = undefined
+      report(error)
+    })
+  let plan = (entry: Entry) => {
+    if (!shape || entry.edit !== undefined) return entry.edit ?? undefined
+    try {
+      return entry.edit = editQuery(entry.line, shape)
+    } catch {
+      // A store can know query features or vocabulary the page does not.
+      entry.edit = null
+    }
+  }
+  let draw = (entry: Entry, force = false) => {
+    let pending = images()
+    let base = entry.answer.rows()
+    let next = entry.reduced
+      ? []
+      : pending.size
+      ? edited(base, pending, plan(entry))
+      : base
+    if (
+      !force && next.length === entry.value.length &&
+      next.every((row, i) => row === entry.value[i])
+    ) return
+    entry.value = next
+    for (let fn of entry.listeners) fn(next)
+  }
+  let changed = () => {
+    if (images().size) void prepare()
+    for (let entry of byQuery.values()) draw(entry)
+  }
+  let publish = (entry: Entry, reduced?: Reduced) => {
+    entry.ready = true
+    entry.refused = undefined
+    entry.reduced = reduced
+    draw(entry, true)
+    entry.first.resolve(reduced ?? entry.value)
+  }
 
   let stopSocket = () => {
     unsay?.()
@@ -113,7 +156,7 @@ export let remote = (opts: RemoteOpts): Remote => {
     let shown = opts.present?.(frame) ?? frame
     said.heard(frame.relay ?? [])
     entry.answer.land(shown, said.held())
-    publish(entry, reducedOf(shown) ?? entry.answer.rows())
+    publish(entry, reducedOf(shown))
   }
   let pending = (id: string) => {
     let entry = byId.get(id)
@@ -161,15 +204,28 @@ export let remote = (opts: RemoteOpts): Remote => {
     said.wrote(bundles, connected)
     if (connected) pace(bundles)
     for (let entry of byQuery.values()) {
-      if (entry.answer.relay(bundles)) publish(entry, entry.answer.rows())
+      if (entry.answer.relay(bundles)) draw(entry)
     }
     idle()
   }
-  let { apply, outbox } = writes({
+  let { apply, edit, images, issue, outbox } = writes({
     ...opts,
     scope: opts.url,
     clock,
     relay,
+    changed,
+    accepted: (_image, receipt) => {
+      let rows = new Map<Eid, Bundle[]>()
+      for (let { $alias: _alias, ...row } of receipt.bundles) {
+        rows.set(row.entity.eid, [row])
+      }
+      for (let entry of byQuery.values()) {
+        if (entry.reduced) continue
+        let base = entry.answer.stored()
+        let next = edited(base, rows, plan(entry))
+        if (next !== base) entry.answer.committed(next)
+      }
+    },
   })
   let readOnce = (query = '') => opts.readOnce(query)
 
@@ -184,6 +240,7 @@ export let remote = (opts: RemoteOpts): Remote => {
         ready: false,
         heard: false,
         first: resolvers<Snapshot>(),
+        line: opts.line?.(query) ?? query,
         listeners: new Set(),
         readers: 0,
       }
@@ -193,7 +250,7 @@ export let remote = (opts: RemoteOpts): Remote => {
       byId.set(made.id, made)
       let w = open()
       try {
-        w.subscribe(opts.line?.(query) ?? query, made.id)
+        w.subscribe(made.line, made.id)
       } catch (error) {
         byQuery.delete(query)
         byId.delete(made.id)
@@ -207,7 +264,14 @@ export let remote = (opts: RemoteOpts): Remote => {
         let waiting = () => byId.has(made.id) && !made.heard
         void readOnce(query).then(
           (value) => {
-            if (waiting()) publish(made, value)
+            if (!waiting()) return
+            if (Array.isArray(value)) {
+              made.answer.land(
+                { id: made.id, reset: true, bundles: value },
+                [],
+              )
+            }
+            publish(made, Array.isArray(value) ? undefined : value)
           },
           (error) => {
             if (
@@ -220,6 +284,7 @@ export let remote = (opts: RemoteOpts): Remote => {
           },
         ).catch(report)
       }
+      if (images().size) draw(made)
     }
     let own = entry
     own.readers++
@@ -265,8 +330,11 @@ export let remote = (opts: RemoteOpts): Remote => {
   }
   let subscribe = (query: string, draw: (value: Snapshot) => void): Stop => {
     let watching = watch(query)
+    let shown = false
     let update = () => {
-      if (watching.ready) draw(watching.reduced ?? watching.value)
+      if (!shown && !watching.ready && !watching.value.length) return
+      shown = true
+      draw(watching.reduced ?? watching.value)
     }
     watching.subscribe(update)
     update()
@@ -277,6 +345,9 @@ export let remote = (opts: RemoteOpts): Remote => {
     readOnce,
     subscribe,
     apply,
+    edit,
+    issue,
+    prepareEdits: prepare,
     outbox,
     reopen: () => socket?.reopen(),
     close: () => {

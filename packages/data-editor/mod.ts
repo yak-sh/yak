@@ -56,6 +56,7 @@ export type Kind = {
   hint?: string
   line: string
   fields: Field[]
+  derived?: boolean
 }
 
 // What is not a row a person keeps: a link between rows, what lives only in a
@@ -161,6 +162,9 @@ export let kinds = (defs: Record<string, PropSchema> = {}): Kind[] => {
       ...def.description ? { hint: def.description } : {},
       line: `.${name}`,
       fields: fields(name, def),
+      ...Object.values(def.properties ?? {}).some((prop) => prop.identity)
+        ? { derived: true }
+        : {},
     }))
   return [...own, {
     name: 'doc',

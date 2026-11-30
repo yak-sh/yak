@@ -46,6 +46,7 @@ export let draftEid = (by: string, place: string): string =>
 /** As much of a graph as a desk needs: a write answered with the batch as
  * the store took it, and a watch. A @yaks/client `client()` is one. */
 export type Client = {
+  edit?: (bundles: Bundle[], shown: Bundle[]) => Bundle[] | Promise<Bundle[]>
   mutate: (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
   watch: (query: string) => {
     value: Bundle[]
@@ -74,7 +75,11 @@ export type Drafts = {
   type: (place: string, text: string) => void
   /** it was sent, or discarded: empty it at once, in one batch with `also`
    * (the send it went into) */
-  spend: (place: string, also?: Bundle[]) => Promise<boolean>
+  spend: (
+    place: string,
+    also?: Bundle[],
+    opts?: { optimistic?: boolean },
+  ) => Promise<boolean>
   /** Restore text from another source, preserving subsequent typing.
    * `over` is the source text already imported (default: empty). */
   restore: (place: string, text: string, over?: string) => void
@@ -254,10 +259,13 @@ export let desk = (
     return kept
   }
 
-  let forward = (bundles: Bundle[]) => {
+  let forward = (bundles: Bundle[], optimistic?: boolean) => {
     if (!bundles.length) return Promise.resolve(true)
     try {
-      return Promise.resolve(client.mutate(bundles)).then(() => true, (err) => {
+      let sent = optimistic && client.edit
+        ? client.edit(bundles, bundles)
+        : client.mutate(bundles)
+      return Promise.resolve(sent).then(() => true, (err) => {
         opts.report?.(err)
         return false
       })
@@ -269,7 +277,12 @@ export let desk = (
 
   // A write of what is typed, over what it was typed over, with `also`
   // beside it in one batch.
-  let send = (place: string, also: Bundle[] = [], spent?: string) => {
+  let send = (
+    place: string,
+    also: Bundle[] = [],
+    spent?: string,
+    optimistic?: boolean,
+  ) => {
     clearTimeout(timers.get(place))
     timers.delete(place)
     let by = opts.by()
@@ -307,7 +320,7 @@ export let desk = (
       return false
     }
     try {
-      return Promise.resolve(client.mutate([
+      let bundles = [
         ...also,
         ...eid
           ? [{
@@ -316,7 +329,11 @@ export let desk = (
             typed,
           }]
           : [],
-      ])).then((applied) => {
+      ]
+      let written = optimistic && also.length && client.edit
+        ? client.edit(bundles, also)
+        : client.mutate(bundles)
+      return Promise.resolve(written).then((applied) => {
         let d = applied.find((b) => b.entity.eid == eid)?.draft as
           | { text?: string; rev?: number }
           | undefined
@@ -421,12 +438,12 @@ export let desk = (
     text: (place) => seen(place).value,
     type: (place, text) =>
       step(place, (h) => ({ ...h, local: text, stuck: false })),
-    spend: (place, also = []) => {
+    spend: (place, also = [], { optimistic } = {}) => {
       let h = get(place)
       if (!behind(h) && !h.local) {
-        return forward(also)
+        return forward(also, optimistic)
       }
-      return send(place, also, h.local)
+      return send(place, also, h.local, optimistic)
     },
     restore: (place, text, over = '') =>
       step(place, (h) => ({

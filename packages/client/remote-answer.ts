@@ -17,6 +17,8 @@ export type Answer = {
   land: (frame: Frame, own: Bundle[]) => void
   relay: (bundles: Bundle[]) => boolean
   rows: () => Bundle[]
+  stored: () => Bundle[]
+  committed: (next: Bundle[]) => void
 }
 
 export let answer = (): Answer => {
@@ -33,6 +35,10 @@ export let answer = (): Answer => {
   }
   return {
     relay,
+    stored: () => [...rows.values()],
+    committed: (next) => {
+      rows = new Map(next.map((row) => [row.entity.eid, row]))
+    },
     land: (f, own) => {
       if (f.reset) {
         rows.clear()

@@ -1,11 +1,14 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { uploading } from '@yaks/blob/browser'
 import { metadata as readMetadata, remote } from '@yaks/client/remote'
+import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { paced } from '@yaks/vocab'
+import { loadVocab } from '@yaks/vocab/runtime'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
 import { sleep, system } from '@yaks/fp'
 import { carried } from './installs.ts'
+import { bindSync } from './edit-sync.ts'
 import { friendsOver } from './friends-at.ts'
 import { named } from './listing.ts'
 import { lineOf } from './page-query.ts'
@@ -16,6 +19,7 @@ import {
 } from './upload-client-path.ts'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
+export { mint }
 export { digest } from '@yaks/blob/browser'
 export { qr } from './qr.ts'
 
@@ -130,7 +134,10 @@ let pageVersion = (base) => {
     doc?.querySelector('script[data-yak-at][data-yak-version]')
   let { yakApi, yakAt, yakVersion } = tag?.dataset ?? {}
   if (yakVersion == null || !/^[0-9]+$/.test(yakVersion)) return null
-  let mount = new URL(yakApi || yakAt, globalThis.location?.href ?? doc.baseURI)
+  let mount = new URL(
+    yakApi || yakAt,
+    globalThis.location?.href ?? doc.baseURI,
+  )
   let own = new URL('api/', mount)
   return own.origin == base.origin && own.pathname == base.pathname
     ? yakVersion
@@ -283,12 +290,13 @@ export let store = (base, {
     init ? once(path, init) : again(() => once(path), read)
   // The store's words: each component it declares, by name, its documents
   // (`vocab.json`) merged. Asked once, and again after a failure.
-  let vocabulary, definitions
+  let vocabulary, definitions, documents
   let words = () =>
     vocabulary ??= rawAsk('vocab.json', undefined, {
       when: unanswered,
       tries: Infinity,
     }).then((docs) => {
+      documents = docs
       let defs = {}
       for (let doc of docs) {
         for (let [name, def] of Object.entries(doc.$defs ?? {})) {
@@ -436,6 +444,7 @@ export let store = (base, {
         body: stringify(payload),
       }),
     words,
+    shape: () => words().then(() => loadVocab(documents)),
     vocab,
     pacing,
   })
@@ -457,6 +466,7 @@ export let store = (base, {
   // Published pages use the app's JSON envelope and named-reference rows.
   /** @type {(bundles: any) => Promise<any>} */
   let apply = client.apply
+  let edit = client.edit
   /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */
   let subscribe = client.subscribe
   let upload = uploading(ask, again)
@@ -514,6 +524,14 @@ export let store = (base, {
 
   return {
     apply,
+    edit,
+    mint,
+    issue: client.issue,
+    prepareEdits: client.prepareEdits,
+    syncStatus: (element) => {
+      void client.prepareEdits()
+      return bindSync(client.outbox, element, events)
+    },
     outbox: client.outbox,
     watch: client.watch,
     readOnce: query,
@@ -532,7 +550,7 @@ export let store = (base, {
     unpublish,
     publicFiles,
     drafts: (opts) =>
-      browserDrafts({ apply, me, subscribe }, String(base), opts),
+      browserDrafts({ apply, edit, me, subscribe }, String(base), opts),
     friends: friendsOver(
       { query, apply },
       new URL('allow?at=friends', base).href,
@@ -545,9 +563,11 @@ export default app
 
 export let {
   apply,
+  edit,
   drafts,
   friends,
   me,
+  issue,
   metadata,
   operatorSend,
   outbox,
@@ -558,6 +578,7 @@ export let {
   readOnce,
   search,
   subscribe,
+  syncStatus,
   unpublish,
   upload,
   uploads,

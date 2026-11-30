@@ -7,6 +7,9 @@ export { draftEid } from './desk.ts'
 
 /** The published store client, without any platform implementation here. */
 export type Store = {
+  edit?: (bundles: Bundle[], opts: { show: Bundle[] }) => {
+    confirmed: Promise<{ bundles: Bundle[] }>
+  }
   apply: (
     bundles: Bundle[],
   ) => Promise<{ bundles: Bundle[]; pending?: boolean }>
@@ -220,6 +223,10 @@ export let browserDrafts = (
       stash = temporary(scope, by ?? GUEST, stash, opts.volatile)
     }
     current.value = desk({
+      edit: client.edit
+        ? async (bundles, show) =>
+          (await client.edit!(bundles, { show }).confirmed).bundles
+        : undefined,
       mutate: async (bundles) => {
         let receipt = await client.apply(bundles)
         if (receipt.pending) {
@@ -279,10 +286,14 @@ export let browserDrafts = (
     type: (place: string, text: string) => drafts().type(place, text),
     restore: (place: string, text: string, over?: string) =>
       drafts().restore(place, text, over),
-    spend: async (place: string, also: Bundle[] = []) => {
+    spend: async (
+      place: string,
+      also: Bundle[] = [],
+      opts?: { optimistic?: boolean },
+    ) => {
       await ready
       if (!current.value || closed) return false
-      return current.value.spend(place, also)
+      return current.value.spend(place, also, opts)
     },
     /** Stop before replacing a field; rebind its replacement to the same place. */
     bind: (field: HTMLInputElement | HTMLTextAreaElement, place: string) => {

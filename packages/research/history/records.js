@@ -73,6 +73,26 @@ export let dated = (row) => {
 export let Listing = ({ app, kind, who }) => {
   let rows = useRows(app, kind.line + '&?doc&.limit=' + MAX)
   let [filter, setFilter] = useState('')
+  let [refused, setRefused] = useState([])
+  useEffect(() => {
+    if (!app.outbox) return
+    let update = () =>
+      setRefused(
+        app.outbox.pending().flatMap((entry) =>
+          entry.state === 'refused'
+            ? (entry.sent.image ?? []).filter((row) => row[kind.name]).map((
+              row,
+            ) => ({
+              row,
+              key: entry.key,
+              message: entry.refusal?.message,
+            }))
+            : []
+        ),
+      )
+    update()
+    return app.outbox.onPending(update)
+  }, [app, kind.name])
   let shown = rows.filter((row) =>
     (nameOf(row) + ' ' + (row.doc?.body ?? '')).toLowerCase()
       .includes(filter.trim().toLowerCase())
@@ -121,6 +141,25 @@ export let Listing = ({ app, kind, who }) => {
       )
       : h('p', {}, filter ? 'No matching records.' : 'No records yet.'),
     rows.length === MAX && h('p', {}, 'Showing up to ' + MAX + ' records.'),
+    refused.map(({ row, key, message }) => {
+      let eid = row.entity.eid
+      let existing = rows.find((item) => item.entity.eid === eid)
+      return h(
+        Notice,
+        { key, mod: 'negative', role: 'alert' },
+        h(
+          'a',
+          { href: href(kind.name, existing ? eid : 'new') },
+          nameOf(existing ?? row),
+        ),
+        ' · ' + (message ?? 'The store refused this edit.'),
+        h(
+          Button,
+          { mod: 'quiet', onClick: () => app.outbox.forget(key) },
+          'Dismiss',
+        ),
+      )
+    }),
   )
 }
 
@@ -190,6 +229,9 @@ export let Edit = ({
         desk: drafts,
         files,
         done: () => location.hash = href(kind.name),
+        refused: (message) => {
+          if (live) setProblem(message)
+        },
         redraw: () => redraw((n) => n + 1),
       })
       if (!live) return

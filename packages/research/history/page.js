@@ -3,7 +3,7 @@ import { useRows } from '@yaks/ux'
 import { WorkQueue } from '@yaks/workflow/queue'
 import { tasksQuery } from '@yaks/workflow/work'
 import { h } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { readHistoryMap } from './map/history.js'
 import { ArchiveMap } from './map/view.js'
 import {
@@ -27,6 +27,12 @@ let useRoute = () => {
     return () => removeEventListener('hashchange', change)
   }, [])
   return route.split('/')
+}
+
+let SyncStatus = ({ app }) => {
+  let element = useRef(null)
+  useEffect(() => app.syncStatus?.(element.current), [app])
+  return h('small', { ref: element, hidden: true })
 }
 
 let card = (title, action, body) =>
@@ -249,5 +255,6 @@ export let Page = (props) => {
       mod: section === 'map' && 'canvas',
       class: section !== 'map' ? 'History' : undefined,
     }, page),
+    who.writes && h(AppShell.Status, {}, h(SyncStatus, { app })),
   )
 }

@@ -42,3 +42,25 @@ export let useObserved = <T>(source: {
   )
   return useStore(subscribe, () => source.peek())
 }
+
+/** Bind an entity's buttons or inputs to optimistic edits. Read `issue`
+ * beside the value so a refusal remains visible after the rollback. */
+export let useStoreEdit = (
+  app: {
+    edit: (bundle: Bundle) => unknown
+    issue: (eid: string) => string | undefined
+    prepareEdits?: () => unknown
+    outbox: { onPending: (changed: () => void) => () => void }
+  },
+  eid: string,
+) => {
+  useEffect(() => {
+    void app.prepareEdits?.()
+  }, [app])
+  let issue = useStore(app.outbox.onPending, () => app.issue(eid))
+  return {
+    issue,
+    edit: (components: Omit<Bundle, 'entity'>) =>
+      app.edit({ ...components, entity: { eid } }),
+  }
+}

@@ -88,7 +88,7 @@ For a handoff, send the claim update and the note in one `graph_apply` call.
 The platform serves one client beside every app, at `./api/client.js`:
 
     <script type="module">
-      import { apply, me, readOnce, search, subscribe, upload, watch }
+      import { edit, me, mint, readOnce, search, subscribe, upload, watch }
         from './api/client.js'
     </script>
 
@@ -111,9 +111,9 @@ at `../api/client.js`.
 `client.js` exports the app’s bound client as its default export. Its named
 exports include the same store methods.
 
-- the functions `watch`, `subscribe`, `apply`, `readOnce`, `search`, `upload`,
-  `uploads`, `me` and `operatorSend`, and the `outbox` object, each documented
-  below.
+- the functions `watch`, `subscribe`, `edit`, `apply`, `readOnce`, `search`,
+  `upload`, `uploads`, `me` and `operatorSend`, and the `outbox` object, each
+  documented below.
 - `drafts`, which keeps a person's typed input in the store
   ([Realtime Sync and Persistence](./storage.md)).
 - `publish`, `unpublish` and `publicFiles`, which put a file on the public web
@@ -142,6 +142,7 @@ The module also exports these functions.
 - `morph(el, html)`, which draws HTML into an element in place, documented
   below.
 - `store(base)`, described next.
+- `mint()`, a fresh entity ID for a record created in the page.
 
 `store(base)` returns the same store interface bound to the address you pass.
 Call `close()` when you are done with that client. Every app in a space shares
@@ -411,6 +412,29 @@ status of 500 or more, or neither a receipt nor a JSON error. A refusal (any
 other JSON error, such as `refused` for an unknown property, or `not_a_writer`;
 see Error responses below) is kept as `refused` and is not sent again until
 `retry(key)`. Either way, `apply` throws.
+
+## Optimistic edits
+
+Submit record edits with `edit(bundle)` or `edit(bundles)` and draw the records
+through `watch`, `subscribe` or `useRows`. The client updates local watch values
+immediately. It keeps the edit in IndexedDB before sending and retries dropped
+requests with the same write key. The queue is scoped to the store and signed-in
+person and resumes when they open it again.
+
+    let change = edit({ entity: { eid: mint() }, doc: { title: 'Lemon cake' } })
+    closeEditor()
+    change.confirmed.catch((error) => showRecordError(error.message))
+
+Use `change.confirmed` when another operation needs a confirmed receipt. If the
+store refuses the edit, the client removes its local changes and keeps the
+reason in `outbox.pending()`. `issue(eid)` reads the reason for an entity. Pass
+a status element in the app shell to `syncStatus(element)` to show a quiet
+indicator during a slow delivery or when offline.
+
+Simple live filters can show new and removed matches locally. Queries that
+depend on server ranking or joins keep their server membership until it updates.
+Use an ID from `mint()` for a new record whose link should work immediately. An
+alias still asks the server to assign its permanent ID.
 
 ## Bundle format
 
