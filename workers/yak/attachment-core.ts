@@ -1,12 +1,6 @@
-import {
-  argsOf,
-  type Bundle,
-  type Comp,
-  type Graph,
-  type Tool,
-} from '@yaks/graph'
+import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { answers, asked } from '@yaks/graph/tools'
+import { answers, asked, ShowMissing } from '@yaks/graph/tools'
 import { conjoin, whole } from '@yaks/query/core'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
@@ -90,56 +84,56 @@ export let inApp = (name: string, args: Record<string, unknown>) => {
   return { ...rest, filters: [`.in=${at}`, ...filters] }
 }
 
-/**
- * graph_show's answer, where an id the reach does not hold is the platform
- * directory's: said as that store's, with the call that reads it, rather than
- * as an id that names nothing. Only a caller who may read the directory is
- * told; for anyone else the read refuses and the answer stands.
- */
+// The directory is outside the default app reach. Check it only for callers
+// who can read it, so the retry can name the store without echoing references.
+let directoryMatches = async (graph: Graph, ids: string[]) => {
+  try {
+    return await graph.read(whole(conjoin(
+      `.entity.eid=${ids.join(',')}`,
+      `.in=${PLATFORM_STORE}`,
+    )))
+  } catch (error) {
+    if (refusalOf(error)) return []
+    throw error
+  }
+}
+
 let located = async (
   graph: Graph,
   args: Record<string, unknown>,
   shown: Bundle[] | Promise<Bundle[]>,
 ): Promise<Bundle[]> => {
   let { ids, clauses } = asked(args)
-  let rows: Bundle[] = [], refused: Refused | undefined
+  let rows: Bundle[] = []
   try {
     rows = await shown
-  } catch (e) {
-    if (!(e instanceof Refused) || clauses.length) throw e
-    refused = e
+    if (!rows.some((b) => b.entity.eid == '$said')) return rows
+  } catch (error) {
+    if (!(error instanceof ShowMissing)) throw error
   }
   let missing = ids.filter((id) => !rows.some(answers(id)))
-  if (clauses.length || !missing.length) return rows
-  let there: Bundle[]
-  try {
-    there = await graph.read(whole(conjoin(
-      `.entity.eid=${missing.join(',')}`,
-      `.in=${PLATFORM_STORE}`,
-    )))
-  } catch (e) {
-    if (refusalOf(e)) return stood(refused, rows)
-    throw e
-  }
-  let held = missing.filter((id) => there.some(answers(id)))
-  if (!held.length) return stood(refused, rows)
-  let one = held.length == 1
-  let note = `${held.join(', ')} ${one ? 'is' : 'are'} in ` +
-    `${PLATFORM_STORE}, not the apps graph_show read: it reads ` +
-    `${one ? 'it' : 'them'} with app ${PLATFORM_STORE}, or ` +
-    `in=${PLATFORM_STORE} among the ids`
-  if (refused) throw new Refused(`${note}; ${refused.message}`)
+  let there = clauses.length || !missing.length
+    ? []
+    : await directoryMatches(graph, missing)
+  let held = missing.filter((id) => there.some(answers(id))).length
+  let notes = [
+    held
+      ? `${
+        held == 1
+          ? 'One requested reference is'
+          : 'Some requested references are'
+      } in ` +
+        `${PLATFORM_STORE}. Retry graph_show with app: "${PLATFORM_STORE}" or add ` +
+        `"in=${PLATFORM_STORE}" to ids.`
+      : '',
+    missing.length > held
+      ? 'Some requested references name nothing in this store selection. Use search or graph_query in the store that owns them, then copy its returned references.'
+      : '',
+  ].filter(Boolean).join(' ')
+  if (!rows.length) throw new Refused(notes)
   return rows.map((b) =>
-    b.entity.eid == '$said'
-      ? { ...b, content: { body: `${note}; ${(b.content as Comp).body}` } }
-      : b
+    b.entity.eid == '$said' ? { ...b, content: { body: notes } } : b
   )
-}
-
-// The answer as it stood: the refusal, or the rows.
-let stood = (refused: Refused | undefined, rows: Bundle[]) => {
-  if (refused) throw refused
-  return rows
 }
 
 // Attach the destination to bundles after graph_apply has built the patch.

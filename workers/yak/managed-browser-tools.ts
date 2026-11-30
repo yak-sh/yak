@@ -4,12 +4,13 @@ import {
   type Principal,
 } from '@yaks/platform/managed-browser-wire'
 import { PILOT_ID } from '@yaks/platform/managed-browser-pilot'
-import { apex } from '@yaks/platform/host'
+import type { BrowserNext } from '@yaks/browser'
+import { apex, url } from '@yaks/platform/host'
 import {
   browserSite,
   browserSiteTitle,
 } from '@yaks/platform/managed-browser-sites'
-import { manageAt } from '@yaks/platform/routes'
+import { chatPath, manageAt } from '@yaks/platform/routes'
 import { known } from '@yaks/connections'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
@@ -138,18 +139,51 @@ let space = string(
   'The space that owns the connection and pays for the browser.',
 )
 
-let valid = async <T>(
-  work: Promise<{ value: T | null; refusal: string | null }>,
+let recovery = (
+  ctx: Ctx,
+  space: Space,
+  connection: string,
+  run: string,
+  restore = false,
 ) => {
-  let result = await work
-  if (!result.value) {
-    throw refuse(
-      'conflict',
-      result.refusal ??
-        'Browser unavailable. The browser service returned no run state. Stop using this run and start a new browser if needed.',
-    )
+  let target = { space: space.slug, connection }
+  let status = `browser_act ${
+    JSON.stringify({ ...target, run, action: { kind: 'status' } })
+  }`
+  let start = `browser_start ${
+    JSON.stringify({ ...target, ...restore ? { restore } : {} })
+  }`
+  let connections = manageAt(space.slug, 'connections', ctx.env)
+  let operator = url(ctx.env, chatPath(space.slug))
+  return {
+    connection:
+      `Ask the space owner to open Connections (${connections}?detail=${
+        encodeURIComponent(connection)
+      }), check and save the sign-in details, then retry with ${start}.`,
+    verify:
+      `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish verification on the site, and select Hand back. Then call ${status} and continue when mode is agent.`,
+    status: `Wait for the browser to be ready, then call ${status}.`,
+    restart:
+      `If you still need the browser, call ${start} and use its new run reference.`,
+  } satisfies Record<BrowserNext, string>
+}
+
+let valid = async <T>(
+  work: Promise<
+    { value: T | null; refusal: string | null; next?: BrowserNext }
+  >,
+  advice: Record<BrowserNext, string>,
+) => {
+  let { value, refusal, next } = await work
+  if (value) return value
+  if (refusal) {
+    throw new CallError('conflict', refusal, next && advice[next])
   }
-  return result.value
+  throw new CallError(
+    'conflict',
+    'Browser unavailable. The browser service returned no run state.',
+    advice.restart,
+  )
 }
 
 export let managedBrowserTools: Row[] = [
@@ -198,12 +232,14 @@ export let managedBrowserTools: Row[] = [
         call: ctx.call!,
         id: mint(),
       }
+      let advice = recovery(ctx, space, connection, lease.id, lease.remember)
       let run = await valid(
         browserAt(ctx.env, connection).start(
           lease,
           login.site,
           args.restore === true,
         ),
+        advice,
       )
       if (ctx.activity) {
         await activityViewer(
@@ -222,7 +258,7 @@ export let managedBrowserTools: Row[] = [
       return {
         space,
         text: run.mode == 'challenge'
-          ? 'Waiting for verification. Ask the person to take over in the Operator, complete the verification step and hand the browser back.'
+          ? `Waiting for verification. ${advice.verify}`
           : 'Browser opened and signed in.',
         value: { run: lease.id, connection, ...run },
       }
@@ -255,15 +291,17 @@ export let managedBrowserTools: Row[] = [
         )
       }
       let run = args.run
+      let advice = recovery(ctx, space, connection, run)
       let { image, ...value } = await valid(
         browserAt(ctx.env, connection).act(principal, run, action),
+        advice,
       )
       let text = value.mode == 'challenge'
-        ? 'Waiting for verification. Ask the person to take over in the Operator, complete the verification step and hand the browser back. Check status before continuing.'
+        ? `Waiting for verification. ${advice.verify}`
         : value.mode == 'person'
-        ? 'Under human control. Wait for the person to hand the browser back, then check status.'
+        ? `Under human control. ${advice.status}`
         : value.mode == 'signing-in'
-        ? 'Signing in. Wait and check status.'
+        ? `Signing in. ${advice.status}`
         : typeof value.text == 'string' && value.text
         ? value.text
         : `Browser: ${value.mode}.`

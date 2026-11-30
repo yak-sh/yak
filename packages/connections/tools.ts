@@ -39,7 +39,7 @@ export let runs = (): Runs => ({
       keep: Array.isArray(args.keep) ? args.keep : undefined,
       ...about(args),
       image: args.image == null ? undefined : str(args.image),
-    })
+    }, true)
   },
 
   connection_list: (call, graph) => list(graph.read, str(argsOf(call).owner)),

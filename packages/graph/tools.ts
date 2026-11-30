@@ -295,6 +295,9 @@ export let answers = (id: string) => (b: Bundle): boolean => {
   return (b.doc as { title?: unknown } | undefined)?.title === id
 }
 
+/** A graph_show read in which none of the requested references were found. */
+export class ShowMissing extends Refused {}
+
 type Shown = { rows: Bundle[]; missing: string[] }
 
 // The eids `said` names, or the refusal of the first that names nothing.
@@ -560,7 +563,7 @@ export let runs = (seams: Seams = {}): Runs => {
       // A call naming nothing at all is told where an id that exists is
       // found: by its words, or by what it holds.
       if (!rows.length) {
-        throw new Refused(
+        throw new ShowMissing(
           `${said}; ${
             find ? 'search finds an entity by its words, and ' : ''
           }graph_query by what it holds`,

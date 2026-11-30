@@ -1,9 +1,9 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { integrationEid } from '@yaks/connections'
+import { integrationEid, known } from '@yaks/connections'
 import { platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
-import { connectionsOf } from './connections.ts'
+import { connectionsOf, ctxOf } from './connections.ts'
 import { KERNEL } from './meta.ts'
 import { keepListings } from './catalog.ts'
 import { operating } from './operator.ts'
@@ -127,4 +127,52 @@ test('Operator connection tools cannot request for another person or write for a
     'owner must be the selected space or the caller',
   )
   assertStringIncludes(failures[1], 'There is no tool called connection_need')
+})
+
+test('store_connection_need reuses an owner ask and links the named app with the existing integration fields', async () => {
+  let integration = 'archive-login'
+  let fields = [
+    { name: 'username', label: 'Username', shown: true },
+    { name: 'password', label: 'Password' },
+  ]
+  await tools.run('store_connection_need', { integration, fields })
+  let matching = async () =>
+    (await connectionsOf(env, space, person)).list
+      .filter((c) => c.integration == integration)
+  let [ask] = await matching()
+  assertEquals(ask.apps, [])
+  await tools.run('store_connection_need', {
+    integration,
+    app: 'videos',
+    fields: [{ name: 'username', label: 'Email' }, fields[1]],
+  })
+  let again = await matching()
+  assertEquals(again.map((c) => [c.eid, c.apps.map((a) => a.slug)]), [
+    [ask.eid, ['videos']],
+  ])
+  assertEquals(
+    (await known(ctxOf(env).graph.read, integration))?.fields,
+    fields,
+  )
+})
+
+test('asking for a built integration uses its catalog entry even with custom metadata', async () => {
+  let integration = 'elevenlabs'
+  let read = ctxOf(env).graph.read
+  let before = await known(read, integration)
+  assertEquals(before?.built, true)
+  let args = { integration, app: 'videos' }
+  await tools.run('store_connection_need', args)
+  let matching = async () =>
+    (await connectionsOf(env, space, person)).list
+      .filter((c) => c.integration == integration)
+  let [ask] = await matching()
+  await tools.run('store_connection_need', {
+    ...args,
+    title: 'Replacement',
+    hosts: ['example.test'],
+    image: 'https://example.test/icon',
+  })
+  assertEquals((await matching()).map((c) => c.eid), [ask.eid])
+  assertEquals(await known(read, integration), before)
 })

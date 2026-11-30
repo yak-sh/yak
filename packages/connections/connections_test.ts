@@ -451,6 +451,12 @@ test(
       { ...link('other', 'uses', eid), tombstone: {} },
     ])
     await connect(c, eid, { key: 'k' })
+    assertEquals(
+      await need(g.read, { ...texts, owner: 'space' }, true).then((rows) =>
+        rows[0].entity.eid
+      ),
+      eid,
+    )
     assertEquals(await at(g, stray), undefined)
     assertEquals(
       of(await at(g, edgeEid('other', 'uses', eid)), 'uses').binding,

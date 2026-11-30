@@ -336,8 +336,9 @@ export let noApp = async (
     if (recover.length) return refuse('conflict', recover.join('\n'))
   }
   let held = here.filter((a) => !a.trashed).map((a) => a.slug)
-  return refuse(
+  return new CallError(
     'missing',
+    'App not found in the selected space. Call app_list with that space to find its active app slugs.',
     `no app ${slug} in ${space.slug}. ` +
       `${appList(space.slug)} lists active app slugs and trash eids.` +
       closestApps(String(slug), held) +

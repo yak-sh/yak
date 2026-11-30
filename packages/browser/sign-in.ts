@@ -92,6 +92,13 @@ let track = async (page: Page, site: Site, reply: Reply) => {
     let method = requests.get(requestId)
     if (method && method != 'OPTIONS') reply.status = response.status
   })
+  // Chromium can withhold responseReceived when CORS blocks the response.
+  net.on('Network.responseReceivedExtraInfo', ({ requestId, statusCode }) => {
+    if (!requests.has(requestId)) return
+    if (statusCode == 403 || requests.get(requestId) != 'OPTIONS') {
+      reply.status = statusCode
+    }
+  })
   net.on('Network.loadingFailed', (failure) => {
     let method = requests.get(failure.requestId)
     if (!method) return
@@ -106,14 +113,24 @@ let track = async (page: Page, site: Site, reply: Reply) => {
   return net
 }
 
-let failed = (reply: Reply, report: (stage: string) => void): SignIn => {
+let failed = (
+  site: Site,
+  reply: Reply,
+  report: (stage: string) => void,
+): SignIn => {
+  if (reply.cors || reply.failure && reply.status == 403) {
+    return {
+      failed:
+        `The website blocks automated sign-in from the hosted browser. Ask the person to sign in directly at ${site.origin} and share the information needed for this task.`,
+    }
+  }
   if (
     !reply.failure &&
     (reply.status == 400 || reply.status == 401 || reply.status == 403)
   ) {
     return {
-      failed:
-        'The website refused the sign-in. Check the saved username and password in Connections.',
+      failed: 'The website refused the saved sign-in.',
+      next: 'connection',
     }
   }
   report(
@@ -124,9 +141,8 @@ let failed = (reply: Reply, report: (stage: string) => void): SignIn => {
       : `waiting for the website to finish signing in after HTTP ${reply.status}`,
   )
   return {
-    failed: reply.cors
-      ? 'The website blocked sign-in from the hosted browser. Sign in directly on the website.'
-      : 'The website did not finish signing in. Try again from Connections.',
+    failed: 'The website did not finish signing in.',
+    next: 'connection',
   }
 }
 
@@ -157,7 +173,7 @@ let submit = async (
     })
     submitting(true)
     let [result] = await Promise.all([waiting, button.click()])
-    return result || failed(reply, report)
+    return result || failed(site, reply, report)
   } finally {
     stop.abort()
     submitting(false)
@@ -188,19 +204,22 @@ export let signIn = async (
       return 'challenge'
     }
     report('finding the website sign-in form')
-    return { failed: 'The website did not show the expected sign-in form.' }
+    return {
+      failed:
+        'The website did not show the expected sign-in form. Ask the person to confirm they can sign in directly on the website.',
+    }
   }
   let credential = await find()
   if (!credential) {
     return {
-      failed:
-        'Save a username and password in Connections before opening this browser.',
+      failed: 'No saved username and password were available for the browser.',
+      next: 'connection',
     }
   }
   if (!await approved(form, site)) {
     return {
       failed:
-        'The website changed its sign-in form. Try again from Connections.',
+        'The website changed its sign-in form. Ask the person to confirm they can sign in directly on the website.',
     }
   }
   await (await form.$(site.login.username))!.type(credential.username)
@@ -218,8 +237,8 @@ export let signIn = async (
     })
   ) {
     return {
-      failed:
-        'The website did not accept the sign-in format. Check the saved username and password in Connections.',
+      failed: 'The website did not accept the saved sign-in format.',
+      next: 'connection',
     }
   }
   return await submit(

@@ -392,14 +392,15 @@ let linked = (
 
 // The asks `owner` has standing through an integration for these scopes:
 // shared connections needing a credential, grouped by binding for separate asks.
-let waitingFor = async (
+let withScopes = async (
   read: Read,
   owner: Eid,
   integration: string,
   scopes: string[],
+  status: Status,
 ): Promise<Bundle[]> =>
   (await read(
-    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}&.${CONNECTION}.status=needed`,
+    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}&.${CONNECTION}.status=${status}`,
   )).filter((b) => same(strs(comp(b, CONNECTION).scopes), scopes))
 
 let inGroup = async (
@@ -425,7 +426,11 @@ let asksOf = async (
   scopes: string[],
   binding?: string,
 ): Promise<Bundle[]> =>
-  inGroup(read, await waitingFor(read, owner, integration, scopes), binding)
+  inGroup(
+    read,
+    await withScopes(read, owner, integration, scopes, 'needed'),
+    binding,
+  )
 
 // A separate credential only answers other asks for its binding.
 let separately = async (read: Read, eid: Eid) =>
@@ -437,11 +442,12 @@ let separately = async (read: Read, eid: Eid) =>
 // `to`, the connection now connected, as it was to the ask.
 let answered = async (read: Read, b: Bundle, to: Eid): Promise<Bundle[]> => {
   let c = comp(b, CONNECTION)
-  let needed = (await waitingFor(
+  let needed = (await withScopes(
     read,
     String(c.owner),
     String(c.integration),
     strs(c.scopes),
+    'needed',
   )).filter((o) => o.entity.eid != b.entity.eid && o.entity.eid != to)
   if (!needed.length) return []
   let asks = await inGroup(read, needed, await separately(read, b.entity.eid))
@@ -468,7 +474,11 @@ let answered = async (read: Read, b: Bundle, to: Eid): Promise<Bundle[]> => {
  * through that integration for the same scopes is reused. With `separate`,
  * the binding also identifies the ask. With `each`, each owner asks for
  * their own. The connection comes first. */
-export let need = async (read: Read, a: Need): Promise<Bundle[]> => {
+export let need = async (
+  read: Read,
+  a: Need,
+  request = false,
+): Promise<Bundle[]> => {
   let keep = placesOf(a.keep)
   if (keep.length) {
     let i = await known(read, a.integration)
@@ -480,7 +490,7 @@ export let need = async (read: Read, a: Need): Promise<Bundle[]> => {
       )
     }
   }
-  let [made, ...rest] = await asked(read, a)
+  let [made, ...rest] = await asked(read, a, request)
   let eid = made.entity.eid
   return [
     keep.length
@@ -503,12 +513,17 @@ let placesOf = (keep: Place[] = []): Place[] =>
     return { via: String(via).trim(), at: String(at).trim() }
   })
 
-let asked = async (read: Read, a: Need): Promise<Bundle[]> => {
+let asked = async (
+  read: Read,
+  a: Need,
+  request: boolean,
+): Promise<Bundle[]> => {
   let hosts = a.hosts ?? []
-  let fields = a.fields?.length ? fielded(a.fields) : []
   let name = a.integration
-  let about = told(a)
   let i = await known(read, name)
+  let fields = (!i || !request) && a.fields?.length ? fielded(a.fields) : []
+  let catalog = i?.built && request
+  let about = catalog ? {} : told(a)
   if (fields.length && i && !i.fields?.length) {
     throw new CallError(
       'fields',
@@ -526,13 +541,15 @@ let asked = async (read: Read, a: Need): Promise<Bundle[]> => {
       `${name} already asks for ${i.fields.map((f) => f.name).join(', ')}`,
     )
   }
-  if (hosts.length && i?.built) {
+  if (hosts.length && i?.built && !catalog) {
     throw new CallError(
       'hosts',
       `${name} is built, and sends its credential to its own hosts`,
     )
   }
-  let naming = i && a.hosts != null && !same(i.hosts, hosts) ? i : undefined
+  let naming = i && !catalog && a.hosts != null && !same(i.hosts, hosts)
+    ? i
+    : undefined
   if (naming && naming.owner != a.owner) {
     throw new CallError(
       'hosts',
@@ -631,14 +648,21 @@ let asked = async (read: Read, a: Need): Promise<Bundle[]> => {
       ...retold,
     ]
   }
-  // Reuse an ask standing for the same scopes and group.
-  let standing = a.each ? undefined : (await asksOf(
+  // An owner-only request can reuse a saved credential without granting it
+  // to a new app. Otherwise reuse the open ask for the same scopes and group.
+  let saved = !request || a.app || a.each || a.task || a.keep?.length
+    ? undefined
+    : (await inGroup(
+      read,
+      await withScopes(read, a.owner, name, a.scopes ?? [], 'connected'),
+    ))[0]
+  let standing = saved ?? (a.each ? undefined : (await asksOf(
     read,
     a.owner,
     name,
     a.scopes ?? [],
     a.separate ? binding : undefined,
-  ))[0]
+  ))[0])
   if (standing) {
     return [
       {

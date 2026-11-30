@@ -611,18 +611,21 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
       let [row] = JSON.parse(await admin.tool('graph_show', args)) as Bundle[]
       assertEquals(row.entity.eid, eid, JSON.stringify(args))
     }
-    await assertRejects(
-      () => admin.tool('graph_show', { id: short(eid) }),
+    let other = short(eid)
+    let directed = await assertRejects(
+      () => admin.tool('graph_show', { id: other }),
       Error,
-      `${short(eid)} is in yak/platform, not the apps graph_show read: it ` +
-        'reads it with app yak/platform, or in=yak/platform among the ids',
+      'Retry graph_show with app: "yak/platform"',
     )
-    // Someone who cannot read the directory hears the id named nothing.
-    await assertRejects(
-      () => agent.tool('graph_show', { id: short(eid) }),
+    assert(!directed.message.includes(other))
+    assert(!directed.message.includes(eid))
+    let hidden = await assertRejects(
+      () => agent.tool('graph_show', { id: other }),
       Error,
-      `${short(eid)} names nothing`,
+      'references name nothing',
     )
+    assert(!hidden.message.includes(other))
+    assert(!hidden.message.includes('yak/platform'))
   } finally {
     await k.stop()
   }

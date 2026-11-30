@@ -1682,7 +1682,7 @@ test(
       )
       assertMatch(
         missing.message,
-        new RegExp(`^no app scratch in ${jeff54}\\.`),
+        new RegExp(`no app scratch in ${jeff54}\\.`),
       )
       // The Operator's store, named after its page, is told its doors.
       await assertRejects(

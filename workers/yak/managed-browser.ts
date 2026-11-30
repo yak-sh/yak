@@ -170,7 +170,7 @@ let answered = async <T>(work: Promise<T>) => {
     return { value: await work, refusal: null }
   } catch (error) {
     if (error instanceof BrowserActionError) {
-      return { value: null, refusal: error.message }
+      return { value: null, refusal: error.message, next: error.next }
     }
     throw error
   }

@@ -140,7 +140,9 @@ let listed = once(() =>
     let schema = routed(definition.inputSchema ?? {})
     let properties = schema.properties as Record<string, object> | undefined
     let required = schema.required as string[] | undefined ?? []
+    let needsConnection = kind == 'directory' && name == 'connection_need'
     let listsConnections = kind == 'directory' && name == 'connection_list'
+    let ownerOptional = needsConnection || listsConnections
     let description = listedIn(definition.description)
     return {
       ...definition,
@@ -156,11 +158,27 @@ let listed = once(() =>
           // A directory connection's app is already a package argument. It accepts
           // its slug or id; every app-store tool adds this routing argument.
           ...(kind == 'app' ? { app: APP } : {}),
-          ...(listsConnections
-            ? { owner: { ...properties?.owner, description: listOwner } }
+          ...(needsConnection
+            ? {
+              app: {
+                type: 'string',
+                description:
+                  'The slug or entity ID of the app that will use the connection. Omit to request it for the owner alone.',
+              },
+            }
+            : {}),
+          ...(ownerOptional
+            ? {
+              owner: {
+                ...properties?.owner,
+                description: listsConnections
+                  ? listOwner
+                  : `Omit owner to request a connection for the selected space. ${ownerChoices}`,
+              },
+            }
             : {}),
         },
-        required: listsConnections
+        required: ownerOptional
           ? required.filter((arg) => arg != 'owner')
           : [...required, ...(kind == 'app' ? ['app'] : [])],
       },
@@ -202,7 +220,10 @@ export let invokePackage = async (
         input.owner = space.eid
       }
     }
-    if ('app' in (definition.inputSchema?.properties as object ?? {})) {
+    if (
+      appArg != null &&
+      'app' in (definition.inputSchema?.properties as object ?? {})
+    ) {
       let apps = await ctx.dir.apps(space)
       let app = apps.find((a) => a.eid == appArg || a.slug == appArg)
       if (!app || app.trashed) throw await noApp(ctx, space, appArg, apps)
@@ -215,9 +236,10 @@ export let invokePackage = async (
     ? String(input.integration ?? '')
     : ''
   let read = integration ? ctxOf(ctx.env).graph.read : undefined
-  let earlier = read && input.site != null
+  let earlier = read && (input.site != null || input.image != null)
     ? await known(read, integration)
     : undefined
+  if (earlier?.built) delete input.image
   if (integration && input.image != null) {
     if (who.role != 'owner') {
       throw refuse('access', 'Only the owner can set an integration icon.')
@@ -234,7 +256,7 @@ export let invokePackage = async (
     source: source ?? ctx.call,
     title: await titling(ctx.dir, who.person),
   })
-  if (read && input.site != null && input.image == null) {
+  if (read && !earlier?.built && input.site != null && input.image == null) {
     let current = await known(read, integration)
     if (current?.site && current.site != earlier?.site) {
       let image = await discoverIcon(ctx.env, current)

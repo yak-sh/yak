@@ -18,7 +18,7 @@ let site: Site = {
 }
 
 let submitOf = (
-  result: 401 | 'signed-in' | 'challenge' | 'cors',
+  result: 401 | 'signed-in' | 'challenge' | 'cors' | 'edge' | 'network',
   site: Site,
 ) => {
   let steps: string[] = []
@@ -45,6 +45,11 @@ let submitOf = (
             corsErrorStatus: { corsError: 'MissingAllowOriginHeader' },
             errorText: 'net::ERR_FAILED',
           })
+        } else if (result == 'edge' || result == 'network') {
+          if (result == 'edge') {
+            emit('responseReceivedExtraInfo', { statusCode: 403 })
+          }
+          emit('loadingFailed', { errorText: 'net::ERR_FAILED' })
         } else emit('responseReceived', { response: { status: result } })
         let expired = new Error('No completed sign-in')
         expired.name = 'TimeoutError'
@@ -118,24 +123,33 @@ test('a native form rejection asks for corrected credentials without a tracker b
   let { run, reports } = submitOf(401, site)
   let result = await run()
   equal(
-    typeof result == 'object' && result.failed.includes('Check the saved'),
+    typeof result == 'object' && result.next == 'connection',
     true,
   )
   equal(reports, [])
 })
 
-test('a scripted form blocked by CORS reports the protocol cause without credentials', async () => {
-  let scripted = {
-    ...site,
-    login: { ...site.login, endpoint: 'https://api.test.example/auth' },
-  }
-  let { run, reports } = submitOf('cors', scripted)
+for (let block of ['cors', 'edge'] as const) {
+  test(`a scripted form blocked by ${block} tells the caller to sign in directly without a tracker bug`, async () => {
+    let scripted = {
+      ...site,
+      login: { ...site.login, endpoint: 'https://api.test.example/auth' },
+    }
+    let { run, reports } = submitOf(block, scripted)
+    let result = await run()
+    equal(
+      typeof result == 'object' &&
+        result.failed.includes('blocks automated sign-in') &&
+        result.failed.includes(site.origin),
+      true,
+    )
+    equal(reports, [])
+  })
+}
+
+test('a sign-in network failure without evidence of a website block reaches the tracker', async () => {
+  let { run, reports } = submitOf('network', site)
   let result = await run()
-  equal(
-    typeof result == 'object' && result.failed.includes('blocked sign-in'),
-    true,
-  )
-  equal(reports, [
-    'posting the website sign-in form: POST MissingAllowOriginHeader',
-  ])
+  equal(typeof result == 'object' && result.next == 'connection', true)
+  equal(reports, ['posting the website sign-in form: POST net::ERR_FAILED'])
 })

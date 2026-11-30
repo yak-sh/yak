@@ -31,6 +31,7 @@
 import { type App, type Directory, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
+import { CallError } from '@yaks/tools/errors'
 import { closestApps } from '@yaks/platform/names'
 import { based } from '@yaks/platform/woven'
 import { acting } from './apps.ts'
@@ -390,8 +391,9 @@ export let runCommand = async (
   let all = await reachable(actor)
   let mine = picked(all, said)
   if (said && !mine.length) {
-    throw refuse(
+    throw new CallError(
       'missing',
+      'Command target not found. Call app_list() and use the app’s space and slug.',
       `no app ${said}. app_list() lists your apps.` +
         (all.length
           ? closestApps(said, all.map((r) => at(r.space, r.app)))

@@ -21,6 +21,10 @@ let missing = await agent.call('tools/call', {
   name: 'app_files',
   arguments: { space, app: unique('gone'), op: 'list' },
 })
+let command = await agent.call('tools/call', {
+  name: 'command',
+  arguments: { name: 'list_notes', app: space + '/gone' },
+})
 let ambiguous = await (async () => {
   let app = { space, app: 'notes' }
   await agent.tool('app_files', {
@@ -64,11 +68,22 @@ test('a refusal inside a space keeps the space and never reaches the tracker', a
     r.tool_refusal.space == them.eids[space] && r.refusal.code == 'missing'
   )
   equal(rows.length, 1)
-  ok(rows[0].refusal.code)
+  equal(
+    rows[0].content.body,
+    'App not found in the selected space. Call app_list with that space to find its active app slugs.',
+  )
   equal(
     k.reported.filter((r) => JSON.stringify(r).includes('app_files')).length,
     0,
   )
+})
+
+test('a missing command app is reported with a retry instruction', async () => {
+  equal(command.isError, true)
+  let rows = await heard('command')
+  equal(rows.map((r) => r.content.body), [
+    'Command target not found. Call app_list() and use the app’s space and slug.',
+  ])
 })
 
 test('the connector warns inside a repeated refusal and resets after a successful call', async () => {

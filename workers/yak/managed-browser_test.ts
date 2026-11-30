@@ -197,6 +197,57 @@ test('the Operator and member agents can start a browser with the space’s stor
     })
     await call(caller, 'browser_start', { ...args, connection: eid })
   }
+  let run = mint()
+  let deniedBrowser = {
+    ...operator,
+    env: {
+      ...env,
+      MANAGED_BROWSER: {
+        getByName: () => ({
+          start: () =>
+            Promise.resolve({
+              value: null,
+              refusal: 'The website refused the saved sign-in.',
+              next: 'connection',
+            }),
+          act: () =>
+            Promise.resolve({
+              value: null,
+              refusal: 'Waiting for verification.',
+              next: 'verify',
+            }),
+        }),
+      } as unknown as Env['MANAGED_BROWSER'],
+    },
+  }
+  let retry = await assertRejects(
+    () => call(deniedBrowser, 'browser_start', { ...args, connection: eid }),
+    Error,
+  )
+  assertStringIncludes(
+    retry.message,
+    `/manage/peterson/connections?detail=${eid}`,
+  )
+  assertStringIncludes(
+    retry.message,
+    `browser_start {"space":"peterson","connection":"${eid}"}`,
+  )
+  let verify = await assertRejects(
+    () =>
+      call(deniedBrowser, 'browser_act', {
+        ...args,
+        connection: eid,
+        run,
+        action: { kind: 'observe' },
+      }),
+    Error,
+  )
+  assertStringIncludes(verify.message, 'select Take over')
+  assertStringIncludes(verify.message, 'select Hand back')
+  assertStringIncludes(
+    verify.message,
+    `"run":"${run}","action":{"kind":"status"}`,
+  )
   equal(await dir.read(line`.browser_login.space=${peterson}`), [])
   for (let { lease, site } of started) {
     equal([lease.connection, site.origin], [eid, 'https://app.arkivdigital.se'])

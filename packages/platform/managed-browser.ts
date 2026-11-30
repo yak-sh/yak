@@ -3,6 +3,7 @@ import type { Socket as Wire } from '@yaks/api'
 type Socket = Wire<string | Uint8Array>
 import {
   BrowserActionError,
+  type BrowserNext,
   browserRun,
   type Frame,
   type Run,
@@ -97,6 +98,7 @@ type Receipt = Lease & {
   ended?: number
   outcome?: string
   refusal?: string
+  next?: BrowserNext
 }
 
 export type ManagedBrowser = {
@@ -125,7 +127,12 @@ let equal = (a: Principal, b: Principal) =>
   a.person == b.person && a.space == b.space &&
   a.agent == b.agent && a.conversation == b.conversation
 
-type EndedRun = Principal & { id: string; outcome: string; refusal?: string }
+type EndedRun = Principal & {
+  id: string
+  outcome: string
+  refusal?: string
+  next?: BrowserNext
+}
 
 let endedReasons: Record<string, string> = {
   expired:
@@ -134,14 +141,18 @@ let endedReasons: Record<string, string> = {
     'Browser closed after five minutes without agent activity or a viewer. Start a new browser if you still need one.',
   revoked:
     'Access ended. This space no longer has access to the saved sign-in. Check the space’s Connections page before starting another browser.',
-  failed:
-    'Browser closed. The run failed to open or sign in. Check the connection in Connections before starting another browser.',
+  failed: 'Browser closed before sign-in completed.',
 }
 
-let endedRun = (outcome: string, refusal?: string) =>
+let endedRun = (outcome: string, refusal?: string, next?: BrowserNext) =>
   new BrowserActionError(
     refusal ?? endedReasons[outcome] ??
-      'Browser closed. The run has ended. Start a new browser if you still need one.',
+      'Browser closed. The run has ended.',
+    refusal
+      ? next
+      : outcome == 'failed' || outcome == 'revoked'
+      ? 'connection'
+      : 'restart',
   )
 
 export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
@@ -250,12 +261,18 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     await released(record, time.now())
   }
 
-  let close = async (entry: Entry, outcome: string, refusal?: string) => {
+  let close = async (
+    entry: Entry,
+    outcome: string,
+    refusal?: string,
+    next?: BrowserNext,
+  ) => {
     let { record, run } = entry
     if (record.ended == null) {
       record.ended = time.now()
       record.outcome = outcome
       record.refusal = refusal
+      record.next = next
       await save(record)
     }
     await run?.close().catch(() => fault(record, 'closing the controller'))
@@ -277,6 +294,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         conversation,
         outcome: usage.outcome,
         refusal: record.refusal,
+        next: record.next,
       } satisfies EndedRun,
     )
     await storage.delete(KEY)
@@ -294,6 +312,23 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         fault(entry.record, 'reconciling a closed managed browser')
       ),
     )
+  }
+
+  let failedSignIn = async (entry: Entry, error: unknown) => {
+    if (error instanceof BrowserActionError) {
+      await close(entry, 'failed', error.message, error.next)
+    } else await close(entry, 'failed')
+  }
+
+  let signIn = async (entry: Entry, run: Run) => {
+    try {
+      let mode = await run.signIn()
+      if (mode == 'closed') throw endedRun('failed')
+      return mode
+    } catch (error) {
+      if (run.mode == 'closed') await failedSignIn(entry, error)
+      throw error
+    }
   }
 
   let connect = async (entry: Entry, resuming: boolean) => {
@@ -372,7 +407,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         : undefined)
     if (outcome) {
       await close(entry, outcome)
-      throw endedRun(outcome, record.refusal)
+      throw endedRun(outcome, record.refusal, record.next)
     }
     if (!await deps.allows(record)) {
       await close(entry, 'revoked')
@@ -442,12 +477,10 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
             await forget(lease.revision)
             await rearm()
           }
-          if (!restored && await run.signIn() == 'closed') {
-            throw endedRun('failed')
-          }
+          if (!restored) await signIn(entry, run)
           return { mode: run.mode, restored }
         } catch (error) {
-          if (active === entry) await close(entry, 'failed')
+          if (active === entry) await failedSignIn(entry, error)
           throw error
         }
       }),
@@ -457,7 +490,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         if (!entry || entry.record.id != id || !equal(entry.record, who)) {
           let last = await storage.get<EndedRun>(LAST)
           if (last?.id == id && equal(last, who)) {
-            throw endedRun(last.outcome, last.refusal)
+            throw endedRun(last.outcome, last.refusal, last.next)
           }
           throw new BrowserActionError(
             'Run unavailable. No active browser matches this reference in this space and agent conversation. Use the space and run returned by browser_start in this conversation, or start a new browser.',
@@ -472,12 +505,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         await save(entry.record)
         switch (action.kind) {
           case 'signIn': {
-            let mode = await run!.signIn()
-            if (mode == 'closed') {
-              await close(entry, 'failed')
-              throw endedRun('failed')
-            }
-            return { mode }
+            return { mode: await signIn(entry, run!) }
           }
           case 'status':
             return { mode: run!.mode }

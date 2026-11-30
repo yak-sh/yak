@@ -33,7 +33,13 @@ export type Observation = {
   image?: string
 }
 
-export type SignIn = 'signed-in' | 'challenge' | 'failed' | { failed: string }
+export type BrowserNext = 'connection' | 'verify' | 'status' | 'restart'
+
+export type SignIn =
+  | 'signed-in'
+  | 'challenge'
+  | 'failed'
+  | { failed: string; next?: BrowserNext }
 export type Frame = { jpeg: Uint8Array; width: number; height: number }
 
 export type Driver = {
@@ -67,7 +73,11 @@ export type Run = {
   close(): Promise<void>
 }
 
-export class BrowserActionError extends Error {}
+export class BrowserActionError extends Error {
+  constructor(message: string, public next?: BrowserNext) {
+    super(message)
+  }
+}
 
 export class BrowserPaused extends BrowserActionError {
   constructor(mode: Exclude<Mode, 'agent'> | 'private-page' = 'private-page') {
@@ -83,6 +93,13 @@ export class BrowserPaused extends BrowserActionError {
         'private-page':
           'Private page. The current page is outside the pilot’s readable pages. Ask the person to take over in the Operator and return to a supported page, or close the run.',
       }[mode],
+      mode == 'challenge'
+        ? 'verify'
+        : mode == 'closed'
+        ? 'restart'
+        : mode == 'person' || mode == 'signing-in'
+        ? 'status'
+        : undefined,
     )
   }
 }
@@ -231,7 +248,7 @@ export let browserRun = (
           let result = await driver.signIn(credential)
           if (typeof result == 'object') {
             await close()
-            throw new BrowserActionError(result.failed)
+            throw new BrowserActionError(result.failed, result.next)
           }
           if (result == 'signed-in' && await clean()) await change('agent')
           else if (result == 'challenge') await change('challenge')
