@@ -45,7 +45,8 @@ let fixture = (savedFor?: number, funds = Infinity) => {
       Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
     signIn: () => Promise.resolve(savedFor == null ? 'challenge' : 'signed-in'),
     restore: () => Promise.resolve(false),
-    clean: () => Promise.resolve(savedFor == null ? undefined : []),
+    clean: () =>
+      Promise.resolve(savedFor == null ? undefined : { cookies: [] }),
     input: () => Promise.resolve(),
     watch: () => Promise.resolve(() => Promise.resolve()),
     close: () => Promise.resolve(),

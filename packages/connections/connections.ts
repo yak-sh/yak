@@ -105,6 +105,7 @@ import {
 } from './identity.ts'
 import { through } from './graph.ts'
 import { pasted } from './paste.ts'
+import { loginFields } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
 
@@ -1974,6 +1975,20 @@ export let credential = async (
   if (i && keyed(i)) return keyOf(c, b, i, field)
   if (field != null && field != fieldsOf()[0].name) return undefined
   return granted(c, b)
+}
+
+/** Read both site sign-in fields from one version of the vaulted credential. */
+export let loginCredential = async (c: Ctx, connection: Bundle) => {
+  let i = await known(c.graph.read, integrated(connection))
+  if (!i || !keyed(i) || !loginFields(fieldsOf(i))) return
+  let fields = await keyFields(c, connection, fieldsOf(i))
+  let { username, password } = fields ?? {}
+  if (
+    typeof username == 'string' && username && typeof password == 'string' &&
+    password
+  ) {
+    return { username, password }
+  }
 }
 
 let granted = async (c: Ctx, b: Bundle): Promise<string | undefined> => {

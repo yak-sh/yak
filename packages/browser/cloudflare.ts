@@ -25,6 +25,7 @@ import {
   destination,
   readable,
   requestAllowed,
+  type SignInState,
   type Site,
 } from './site.ts'
 
@@ -42,10 +43,9 @@ export type ManagedOptions = {
   report: (stage: string) => void
 }
 
-export type Checkpoint = {
+export type Checkpoint = SignInState & {
   tabs: { id: number; path: string }[]
   selected: number
-  cookies: Cookie[]
 }
 
 // The managed run sends a heartbeat each minute while it has budget.
@@ -100,6 +100,7 @@ let intercept = (
   page: Page,
   report: ManagedOptions['report'],
   signingIn: () => boolean,
+  submitting: () => boolean,
 ) =>
 (request: HTTPRequest) => {
   let navigation = request.isNavigationRequest()
@@ -111,6 +112,9 @@ let intercept = (
       request.method(),
       top,
       navigation,
+      submitting() && !navigation &&
+        (request.method() === 'OPTIONS' ||
+          request.frame() === page.mainFrame()),
     )
   let work = allow ? request.continue() : request.abort('blockedbyclient')
   void work.catch(() => report('applying a site request policy'))
@@ -127,7 +131,7 @@ let at = (page: Page, site: Site, path: string) =>
 
 let formOn = (page: Page, site: Site) =>
   page.evaluate(
-    (form, username, password, button, submit) => {
+    (form, username, password, button, submit, scripted) => {
       let root = document.querySelector(form)
       let user = root?.querySelector(username)
       let pass = root?.querySelector(password)
@@ -142,7 +146,9 @@ let formOn = (page: Page, site: Site) =>
         !user.readOnly && !pass.readOnly && !enter.hasAttribute('formaction') &&
         !enter.hasAttribute('formmethod') &&
         !enter.hasAttribute('formtarget') &&
-        root.action === submit && root.method === 'post' &&
+        (scripted
+          ? !root.getAttribute('action') && root.method === 'get'
+          : root.action === submit && root.method === 'post') &&
         (!root.target || root.target === '_self')
     },
     site.login.form,
@@ -150,10 +156,20 @@ let formOn = (page: Page, site: Site) =>
     site.login.password,
     site.login.button,
     new URL(site.login.submit, site.origin).href,
+    !!site.login.endpoint,
   )
 
 let signedIn = async (page: Page, site: Site) =>
   at(page, site, site.signedIn.path) && !!await page.$(site.signedIn.marker)
+
+let present = async (page: Page, selector: string, visible = false) => {
+  try {
+    return !!await page.waitForSelector(selector, { visible, timeout: WAIT })
+  } catch (error) {
+    if (error instanceof Error && error.name == 'TimeoutError') return false
+    throw error
+  }
+}
 
 let kept = async (page: Page, site: Site): Promise<Cookie[]> =>
   (await page.cookies(site.origin)).flatMap((cookie) =>
@@ -184,6 +200,40 @@ let cookieIn = (page: Page, site: Site, cookies: Cookie[]) =>
       url: site.origin,
     })),
   )
+
+let stateOf = async (page: Page, site: Site): Promise<SignInState> => {
+  let cookies = await kept(page, site)
+  let names = site.signedIn.storage
+  if (!names?.length) return { cookies }
+  let storage = await page.evaluate(
+    (keys) =>
+      Object.fromEntries(keys.flatMap((key) => {
+        let value = localStorage.getItem(key)
+        return value && value.length <= 65_536 ? [[key, value]] : []
+      })),
+    names,
+  )
+  return { cookies, storage }
+}
+
+let stateIn = async (page: Page, site: Site, state: SignInState) => {
+  await cookieIn(page, site, state.cookies)
+  let storage = Object.entries(state.storage ?? {}).filter(([key]) =>
+    site.signedIn.storage?.includes(key)
+  )
+  if (!storage.length) return
+  let { identifier } = await page.evaluateOnNewDocument(
+    (origin, entries) => {
+      if (
+        location.origin !== origin || document.defaultView !== globalThis.top
+      ) return
+      for (let [key, value] of entries) localStorage.setItem(key, value)
+    },
+    site.origin,
+    storage,
+  )
+  return () => page.removeScriptToEvaluateOnNewDocument(identifier)
+}
 
 let cast = async (
   cdp: CDPSession,
@@ -274,6 +324,7 @@ let from = async (
 > => {
   let context = await browser.createBrowserContext()
   let credentialsPresent = false
+  let submitting = false
   let selectedId = 0
   let serial = 0
   let tabs = new Map<number, Tab>()
@@ -305,7 +356,10 @@ let from = async (
     await page.setViewport({ width: WIDTH, height: HEIGHT })
     await page.setBypassServiceWorker(true)
     await page.setCacheEnabled(false)
-    page.on('request', intercept(site, page, report, () => credentialsPresent))
+    page.on(
+      'request',
+      intercept(site, page, report, () => credentialsPresent, () => submitting),
+    )
     await page.setRequestInterception(true)
     page.on(
       'popup',
@@ -338,14 +392,18 @@ let from = async (
     if (url) await pageAt(page, site, url)
     return page
   }
-  let fresh = async (cookies: Cookie[], path: string, login = false) => {
+  let fresh = async (state: SignInState, path: string, login = false) => {
     await context.close()
     credentialsPresent = login
     tabs.clear()
     context = await browser.createBrowserContext()
     let page = await add()
-    if (cookies.length) await cookieIn(page, site, cookies)
-    await pageAt(page, site, path)
+    let clear = await stateIn(page, site, state)
+    try {
+      await pageAt(page, site, path)
+    } finally {
+      await clear?.()
+    }
     return page
   }
   let act = async (action: Action) => {
@@ -456,7 +514,7 @@ let from = async (
     // A redirect from an expired sign-in is private even during recovery.
     credentialsPresent = true
     let page = await add(undefined, checkpoint.tabs[0].id)
-    await cookieIn(page, site, checkpoint.cookies)
+    let clear = await stateIn(page, site, checkpoint)
     for (let { id, path } of checkpoint.tabs) {
       let page = tabs.get(id)?.page ?? await add(undefined, id)
       if (readable(site, new URL(path, site.origin).href)) {
@@ -464,6 +522,7 @@ let from = async (
       }
       if (!readable(site, page.url())) await pageAt(page, site, site.pages[0])
     }
+    await clear?.()
     await select(checkpoint.selected)
     credentialsPresent = false
   } else await add(site.pages[0])
@@ -474,8 +533,11 @@ let from = async (
       return await observe()
     },
     signIn: async (find) => {
-      let page = await fresh([], site.login.path, true)
-      if (!at(page, site, site.login.path) || !await formOn(page, site)) {
+      let page = await fresh({ cookies: [] }, site.login.path, true)
+      if (
+        !await present(page, site.login.form, true) ||
+        !at(page, site, site.login.path) || !await formOn(page, site)
+      ) {
         return 'failed'
       }
       let credential = await find()
@@ -487,6 +549,18 @@ let from = async (
       await page.type(field(site.login.username), credential.username)
       await page.type(field(site.login.password), credential.password)
       if (!await formOn(page, site)) return 'failed'
+      if (site.login.endpoint) {
+        submitting = true
+        try {
+          await page.click(field(site.login.button))
+          return await present(page, site.signedIn.marker) &&
+              await signedIn(page, site)
+            ? 'signed-in'
+            : 'failed'
+        } finally {
+          submitting = false
+        }
+      }
       await Promise.all([
         page.waitForNavigation({
           waitUntil: 'domcontentloaded',
@@ -499,27 +573,34 @@ let from = async (
       }
       return await signedIn(page, site) ? 'signed-in' : 'failed'
     },
-    restore: async (cookies) => {
-      let page = await fresh(cookies, site.signedIn.path, true)
-      if (await signedIn(page, site)) {
+    restore: async (state) => {
+      let page = await fresh(state, site.signedIn.path, true)
+      if (
+        await present(page, site.signedIn.marker) && await signedIn(page, site)
+      ) {
         credentialsPresent = false
         return true
       }
-      await fresh([], site.pages[0])
+      await fresh({ cookies: [] }, site.pages[0])
       return false
     },
     clean: async () => {
       let active = tab()
       await nextDocument(active)
       if (!await signedIn(active.page, site)) return
-      let cookies = await kept(active.page, site)
+      let state = await stateOf(active.page, site)
       if (
         !site.signedIn.cookies.every((name) =>
-          cookies.some((c) => c.name == name)
-        )
+          state.cookies.some((c) => c.name == name)
+        ) || site.signedIn.storage?.some((name) => !state.storage?.[name])
       ) return
-      let page = await fresh(cookies, site.signedIn.path)
-      return await signedIn(page, site) ? cookies : undefined
+      let page = await fresh(state, site.signedIn.path, true)
+      if (
+        !await present(page, site.signedIn.marker) ||
+        !await signedIn(page, site)
+      ) return
+      credentialsPresent = false
+      return state
     },
     input: async (input) => {
       let { page, dialog } = tab()
@@ -552,7 +633,7 @@ let from = async (
       return {
         tabs: pages,
         selected: selectedId,
-        cookies: await kept(tab().page, site),
+        ...await stateOf(tab().page, site),
       }
     },
   }

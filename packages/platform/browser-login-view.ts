@@ -3,16 +3,19 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { More } from '@yaks/ui/More'
 
-export let browserLoginView = (space: string): ReactElement =>
-  h(
-    Card,
-    { 'data-browser-login': space },
-    h(Card.Title, null, 'Browser sign-in'),
+export let browserLoginView = (
+  space: string,
+  connection?: { eid: string; title: string },
+): ReactElement => {
+  let contents = [
     h(
       Card.Sub,
       null,
-      'Give a connected agent access to the disposable browser pilot. The vault fills the password for you.',
+      connection
+        ? 'Choose which agent can sign in with your saved sign-in details.'
+        : 'Give a connected agent access to the disposable browser pilot. The vault fills the password for you.',
     ),
     h(
       Form,
@@ -27,7 +30,7 @@ export let browserLoginView = (space: string): ReactElement =>
           h('option', { value: '' }, 'Loading connected agents…'),
         ),
       ),
-      h(
+      !connection && h(
         'label',
         null,
         'Pilot username',
@@ -39,7 +42,7 @@ export let browserLoginView = (space: string): ReactElement =>
           required: true,
         }),
       ),
-      h(
+      !connection && h(
         'label',
         null,
         'Pilot password',
@@ -79,4 +82,14 @@ export let browserLoginView = (space: string): ReactElement =>
       }, 'Revoke browser access'),
     ),
     h('p', { role: 'status', 'data-browser-login-status': '' }),
-  )
+  ]
+  let data = { 'data-browser-login': space }
+  return connection
+    ? h(
+      More,
+      { ...data, 'data-browser-connection': connection.eid },
+      h(More.Summary, null, `Agent browser access to ${connection.title}`),
+      h(More.Body, null, contents),
+    )
+    : h(Card, data, h(Card.Title, null, 'Browser sign-in'), contents)
+}

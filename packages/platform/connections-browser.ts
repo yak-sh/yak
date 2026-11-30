@@ -329,14 +329,16 @@ let start = (doc: Document = document) => {
         root,
         pageGraph([connectionsWords, paymentWords], person),
       )
-      let login = root.parentElement?.querySelector<HTMLElement>(
-        '[data-browser-login]',
+      let closeLogins = Array.from(
+        root.parentElement?.querySelectorAll<HTMLElement>(
+          '[data-browser-login]',
+        ) ?? [],
+        bindBrowserLogin,
       )
-      let closeLogin = login ? bindBrowserLogin(login) : undefined
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)
         stop()
-        closeLogin?.()
+        closeLogins.forEach((close) => close())
       }, { once: true })
     }
   }

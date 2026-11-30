@@ -1,5 +1,5 @@
 import { type Clock, locks, system } from '@yaks/fp'
-import type { Cookie, Credential } from './site.ts'
+import type { Credential, SignInState } from './site.ts'
 
 export type Mode = 'agent' | 'signing-in' | 'challenge' | 'person' | 'closed'
 export type Status = { mode: Mode; yours: boolean }
@@ -39,8 +39,8 @@ export type Frame = { jpeg: Uint8Array; width: number; height: number }
 export type Driver = {
   act(action: Action): Promise<Observation>
   signIn(find: () => Promise<Credential | undefined>): Promise<SignIn>
-  restore(cookies: Cookie[]): Promise<boolean>
-  clean(): Promise<Cookie[] | undefined>
+  restore(state: SignInState): Promise<boolean>
+  clean(): Promise<SignInState | undefined>
   input(input: Input): Promise<void>
   watch(frame: (frame: Frame) => void): Promise<() => Promise<void>>
   /** Check the session and return true if it was replaced. */
@@ -57,7 +57,7 @@ export type Run = {
   get mode(): Mode
   act(action: Action): Promise<Observation>
   signIn(): Promise<Mode>
-  restore(cookies: Cookie[]): Promise<boolean>
+  restore(state: SignInState): Promise<boolean>
   join(id: string, viewer: Viewer): Promise<boolean>
   leave(id: string): Promise<void>
   take(id: string): Promise<boolean>
@@ -100,7 +100,7 @@ export let browserRun = (
     resumed = false,
   }: {
     credential: () => Promise<Credential | undefined>
-    remember?: (cookies: Cookie[]) => Promise<void>
+    remember?: (state: SignInState) => Promise<void>
     report: (stage: string) => void
     time?: Clock
     reconnect?: number

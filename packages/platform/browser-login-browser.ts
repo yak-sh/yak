@@ -5,6 +5,7 @@ type Login = {
   id?: string
   agent?: string
   remember?: boolean
+  needed?: boolean
 }
 
 export let bindBrowserLogin = (root: HTMLElement): () => void => {
@@ -14,8 +15,10 @@ export let bindBrowserLogin = (root: HTMLElement): () => void => {
   let session = root.querySelector<HTMLElement>('[data-browser-login-actions]')!
   let status = root.querySelector<HTMLElement>('[data-browser-login-status]')!
   let gone = new AbortController()
-  let path = MANAGED_BROWSER + '?space=' +
-    encodeURIComponent(root.dataset.browserLogin!)
+  let connection = root.dataset.browserConnection
+  let params = new URLSearchParams({ space: root.dataset.browserLogin! })
+  if (connection) params.set('connection', connection)
+  let path = MANAGED_BROWSER + '?' + params
   let options = { signal: gone.signal, cache: 'no-store' as const }
 
   let read = async () => {
@@ -30,11 +33,13 @@ export let bindBrowserLogin = (root: HTMLElement): () => void => {
       option.selected = agent.id == login.agent
       return option
     }))
-    select.disabled = button.disabled = !login.agents.length
+    select.disabled = button.disabled = !login.agents.length || !!login.needed
     session.hidden = !login.id
     let remembered = form.querySelector<HTMLInputElement>('[name=remember]')!
     remembered.checked = !!login.remember
-    status.textContent = login.id
+    status.textContent = login.needed
+      ? 'Save the sign-in details first.'
+      : login.id
       ? 'Browser access granted.'
       : login.agents.length
       ? ''
@@ -82,8 +87,10 @@ export let bindBrowserLogin = (root: HTMLElement): () => void => {
     void write({
       op: 'save',
       agent: fields.get('agent'),
-      username: fields.get('username'),
-      password: fields.get('password'),
+      ...connection ? {} : {
+        username: fields.get('username'),
+        password: fields.get('password'),
+      },
       remember: fields.has('remember'),
     })
   }
@@ -95,10 +102,15 @@ export let bindBrowserLogin = (root: HTMLElement): () => void => {
   }
   form.addEventListener('submit', submit)
   session.addEventListener('click', click)
-  void read().catch(failed)
+  let open = () => {
+    if (root.hasAttribute('open')) void read().catch(failed)
+  }
+  if (connection) root.addEventListener('toggle', open)
+  else void read().catch(failed)
   return () => {
     gone.abort()
     form.removeEventListener('submit', submit)
     session.removeEventListener('click', click)
+    root.removeEventListener('toggle', open)
   }
 }

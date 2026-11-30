@@ -8,7 +8,7 @@ import {
   type Run,
 } from '@yaks/browser'
 import type { Checkpoint, ManagedOptions } from '@yaks/browser/cloudflare'
-import type { Cookie, Credential, Site } from '@yaks/browser/site'
+import type { Credential, SignInState, Site } from '@yaks/browser/site'
 import { type Clock, type Hold, locks, system } from '@yaks/fp'
 import { browserDollars } from './meter.ts'
 import {
@@ -49,8 +49,8 @@ type BrowserDeps = {
   report(lease: Lease, stage: string): void
   allows(lease: Lease): Promise<boolean>
   credential(lease: Lease): Promise<Credential | undefined>
-  remembered(lease: Lease): Promise<Cookie[] | undefined>
-  remember(lease: Lease, cookies: Cookie[]): Promise<number | undefined>
+  remembered(lease: Lease): Promise<SignInState | undefined>
+  remember(lease: Lease, state: SignInState): Promise<number | undefined>
   forget(revision: string): Promise<void>
   reserve(lease: Lease, increment: number, until: number): Promise<void>
   settle(
@@ -179,8 +179,8 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     await deps.forget(revision)
     if ((await remembered())?.revision == revision) await storage.delete(SAVED)
   }
-  let remember = async (lease: Lease, cookies: Cookie[]) => {
-    let until = await deps.remember(lease, cookies)
+  let remember = async (lease: Lease, state: SignInState) => {
+    let until = await deps.remember(lease, state)
     if (until == null) return
     await storage.put(SAVED, { revision: lease.revision, until })
     await rearm()

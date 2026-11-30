@@ -61,6 +61,7 @@ import {
   lend,
   list,
   listing,
+  loginCredential,
   need,
   pick,
   recall,
@@ -1456,7 +1457,7 @@ test('a deleted owner takes its connections, and their credentials', async () =>
 test(
   'the tools: need writes nothing secret, and list answers the owner’s',
   async () => {
-    let { g } = await setup()
+    let { g, c } = await setup()
     let run = Object.fromEntries(
       loadTools([connectionsDoc], runs()).map((t) => [t.name, t.run]),
     )
@@ -1490,7 +1491,7 @@ test(
       { name: 'username', label: 'Username or email', shown: true },
       { name: 'password', label: 'Password' },
     ]
-    await g.apply(
+    let [website] = await g.apply(
       await run.connection_need(
         asked({
           owner: 'space',
@@ -1502,6 +1503,11 @@ test(
       ),
     )
     assertEquals((await known(g.read, 'website'))?.fields, fields)
+    let saved = { username: 'person@example.test', password: 'test password' }
+    await connect(c, website.entity.eid, { fields: saved })
+    let row = (await at(g, website.entity.eid))!
+    assertEquals(of(row, 'secret').value, '[set]')
+    assertEquals(await loginCredential(c, row), saved)
   },
 )
 

@@ -80,7 +80,7 @@
     "browser_login": {
       "$id": "urn:uuid:51121a17-b4ee-4e7a-b449-0b13d87dcaf0",
       "component": true,
-      "description": "A person’s permission for one connected agent to sign in at an enrolled browser site. Its credential is kept under the revision in the vault.",
+      "description": "A person’s permission for one connected agent to use this connection at an enrolled browser site. The revision scopes the active browser and saved sign-in.",
       "properties": {
         "person": {
           "$id": "urn:uuid:54f63054-2b48-4f7d-b5d8-367180d4de79",

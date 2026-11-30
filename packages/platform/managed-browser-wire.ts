@@ -15,6 +15,7 @@ export type Lease = Principal & {
   connection: string
   revision: string
   call: string
+  integration?: string
 }
 
 export type Usage = {

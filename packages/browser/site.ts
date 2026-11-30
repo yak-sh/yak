@@ -12,9 +12,17 @@ export type Site = {
     username: string
     password: string
     button: string
+    /** Exact HTTPS endpoint a scripted form posts to. Native forms stay on
+     * the page's origin and POST to submit. */
+    endpoint?: string
   }
   challenge?: { path: string; submit: string }
-  signedIn: { path: string; marker: string; cookies: readonly string[] }
+  signedIn: {
+    path: string
+    marker: string
+    cookies: readonly string[]
+    storage?: readonly string[]
+  }
 }
 
 export type Credential = { username: string; password: string }
@@ -27,6 +35,11 @@ export type Cookie = {
   secure: true
   httpOnly: true
   sameSite?: 'Strict' | 'Lax' | 'None'
+}
+
+export type SignInState = {
+  cookies: Cookie[]
+  storage?: Record<string, string>
 }
 
 export let allowedHosts = (site: Site): string[] => [
@@ -55,18 +68,23 @@ export let requestAllowed = (
   method: string,
   top: boolean,
   navigation: boolean,
+  submitting = false,
 ): boolean => {
   let path = destination(site, url)
   if (top) {
     if (method == 'POST') {
       return path != null &&
-        (path == site.login.submit || path == site.challenge?.submit)
+        ((!site.login.endpoint && path == site.login.submit) ||
+          path == site.challenge?.submit)
     }
     return method == 'GET' && path != null &&
       (site.pages.includes(path) || path == site.login.path ||
         path == site.challenge?.path || path == site.signedIn.path)
   }
   if (navigation) return false
+  if (method == 'POST' || method == 'OPTIONS') {
+    return submitting && url == site.login.endpoint
+  }
   if (method != 'GET' && method != 'HEAD') return false
   try {
     let target = new URL(url)

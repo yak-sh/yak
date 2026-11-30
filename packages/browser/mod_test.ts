@@ -35,6 +35,40 @@ test('site policy limits top-level form submissions and isolates dependencies', 
   ], [true, false, false, false, false, false, false, false, true, false])
 })
 
+test('a scripted sign-in can post only to its enrolled endpoint while filling', () => {
+  let endpoint = 'https://assets.example/oauth/token'
+  let enrolled = { ...site, login: { ...site.login, endpoint } }
+  equal([
+    requestAllowed(enrolled, endpoint, 'POST', false, false),
+    requestAllowed(enrolled, endpoint, 'POST', false, false, true),
+    requestAllowed(
+      enrolled,
+      endpoint + '?next=elsewhere',
+      'POST',
+      false,
+      false,
+      true,
+    ),
+    requestAllowed(enrolled, endpoint, 'OPTIONS', false, false, true),
+    requestAllowed(enrolled, endpoint, 'POST', false, true, true),
+    requestAllowed(
+      enrolled,
+      'https://test.example/login',
+      'POST',
+      true,
+      true,
+      true,
+    ),
+    requestAllowed(
+      enrolled,
+      'https://test.example/challenge',
+      'POST',
+      true,
+      true,
+    ),
+  ], [false, true, false, true, false, false, true])
+})
+
 let observed = { text: 'Welcome back', targets: [], tabs: [], dialog: false }
 
 let fixture = () => {
@@ -47,7 +81,7 @@ let fixture = () => {
       await find()
       return 'challenge'
     },
-    clean: () => Promise.resolve(verified ? [] : undefined),
+    clean: () => Promise.resolve(verified ? { cookies: [] } : undefined),
     restore: () => Promise.resolve(false),
     input: () => {
       verified = true

@@ -2072,7 +2072,7 @@ operator_retry:
 browser_connections:
   title: Browser connections
   description: |
-    List the disposable pilot sign-in this agent can use. The person grants access to this agent in the space’s Connections page. Pass the connection reference and the same space to browser_start.
+    List the saved site sign-ins this agent can use. The person grants access to this agent in the space’s Connections page. Pass the connection reference and the same space to browser_start.
   step:
     doing: Find browser sign-in
     done: Listed browser sign-in
@@ -2080,7 +2080,7 @@ browser_connections:
 browser_start:
   title: Start a managed browser
   description: |
-    Open an isolated browser for a permitted connection. Pass the returned run and the same space to browser_act in this conversation. The run stays open while in use and charges the space’s budget in one-minute increments, including time spent watching or in human control. It closes after five minutes with no agent action and nobody watching or in control, or when the budget cannot fund another increment. The person can watch or take over from Connected agents in the Operator.
+    Open an isolated browser for a permitted connection. Pass the returned connection and run and the same space to browser_act in this conversation. The run stays open while in use and charges the space’s budget in one-minute increments, including time spent watching or in human control. It closes after five minutes with no agent action and nobody watching or in control, or when the budget cannot fund another increment. The person can watch or take over from Connected agents in the Operator.
   step:
     doing: Open a managed browser
     done: Opened a managed browser

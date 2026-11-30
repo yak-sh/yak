@@ -3,12 +3,9 @@ import {
   type Lease,
   type Principal,
 } from '@yaks/platform/managed-browser-wire'
-import {
-  PILOT_ID,
-  pilotIn,
-  pilotSite,
-} from '@yaks/platform/managed-browser-pilot'
+import { pilotIn } from '@yaks/platform/managed-browser-pilot'
 import { apex } from '@yaks/platform/host'
+import { browserSite } from '@yaks/platform/managed-browser-sites'
 import { mint } from '@yaks/graph'
 import { caught } from './defects.ts'
 import { activityViewer } from './stream.ts'
@@ -16,8 +13,10 @@ import {
   browserAt,
   browserId,
   browserLogin,
-  connectionId,
+  browserLogins,
   type Login,
+  loginReady,
+  pilotLogin,
   viewerRef,
 } from './managed-browser.ts'
 import { type Ctx, inSpace, refuse } from './tool.ts'
@@ -52,22 +51,29 @@ let browserOn = async (ctx: Ctx, args: Record<string, unknown>) => {
       ? ''
       : ctx.activity?.group ?? '',
   }
-  let connection = connectionId(ctx.person, space.eid)
-  let grant = (await browserLogin(ctx.env, connection))?.browser_login as
-    | Login
-    | undefined
+  return { principal, space }
+}
+
+let browserFor = async (ctx: Ctx, args: Record<string, unknown>) => {
+  let { principal, space } = await browserOn(ctx, args)
+  let row = args.connection == null
+    ? await pilotLogin(ctx.env, principal.person, principal.space)
+    : browserId(args.connection)
+    ? await browserLogin(ctx.env, args.connection)
+    : undefined
+  let grant = row?.browser_login as Login | undefined
+  let site = grant && browserSite(grant.site, apex(ctx.env))
   if (
-    grant?.person != principal.person || grant.space != principal.space ||
-    grant.site != PILOT_ID || grant.agent != principal.agent
+    !row || !grant || !site || grant.person != principal.person ||
+    grant.space != principal.space || grant.agent != principal.agent ||
+    !loginReady(row, grant)
   ) {
     throw refuse(
       'access',
-      grant
-        ? 'Access missing for this agent. The saved pilot sign-in is unavailable to this connection. Ask the person to select the calling agent in the space’s Connections page.'
-        : 'Access missing. The person has no pilot sign-in for this space. Ask them to add one and select the calling agent in the space’s Connections page.',
+      'This agent has no access to that browser sign-in. Grant access on the space’s Connections page.',
     )
   }
-  return { grant, connection, principal, space }
+  return { grant, site, connection: row.entity.eid, principal, space }
 }
 
 let string = (description: string) => ({ type: 'string', description })
@@ -93,11 +99,20 @@ export let managedBrowserTools: Row[] = [
     readOnly: true,
     input: { type: 'object', properties: { space } },
     run: async (ctx, args) => {
-      let { space, connection } = await browserOn(ctx, args)
+      let { space, principal } = await browserOn(ctx, args)
+      let connections = (await browserLogins(ctx.env, principal)).map((
+        row,
+      ) => ({
+        connection: row.entity.eid,
+        site: (row.browser_login as Login).site,
+      }))
       return {
         space,
-        text: `Disposable browser pilot · ${connection}`,
-        value: { connection, site: PILOT_ID },
+        text: connections.length
+          ? connections.map(({ site, connection }) => `${site} · ${connection}`)
+            .join('\n')
+          : 'This agent has no browser sign-ins in this space.',
+        value: { ...connections[0], connections },
       }
     },
   },
@@ -115,24 +130,22 @@ export let managedBrowserTools: Row[] = [
       },
     },
     run: async (ctx, args) => {
-      let { space, connection, grant, principal } = await browserOn(ctx, args)
-      if (args.connection != connection) {
-        throw refuse(
-          'access',
-          'Connection unavailable. This reference is outside the current agent and space. Use browser_connections in this space to get its reference.',
-        )
-      }
+      let { space, connection, grant, principal, site } = await browserFor(
+        ctx,
+        args,
+      )
       let lease: Lease = {
         ...principal,
         connection,
         revision: grant.revision,
+        integration: grant.site,
         call: ctx.call!,
         id: mint(),
       }
       let run = await valid(
         browserAt(ctx.env, connection).start(
           lease,
-          pilotSite(apex(ctx.env)),
+          site,
           args.restore === true,
         ),
       )
@@ -155,7 +168,7 @@ export let managedBrowserTools: Row[] = [
         text: run.restored
           ? 'Browser opened with saved sign-in.'
           : 'Browser opened.',
-        value: { run: lease.id, ...run },
+        value: { run: lease.id, connection, ...run },
       }
     },
   },
@@ -169,11 +182,12 @@ export let managedBrowserTools: Row[] = [
       properties: {
         space,
         run: string('Run reference from browser_start.'),
+        connection: string('Connection reference returned by browser_start.'),
         action: { type: 'object' },
       },
     },
     run: async (ctx, args) => {
-      let { space, connection, principal } = await browserOn(ctx, args)
+      let { space, connection, principal } = await browserFor(ctx, args)
       let action = command(args.action)
       if (!action || !browserId(args.run)) {
         throw refuse(

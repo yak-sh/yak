@@ -144,6 +144,7 @@ export {
   lacking,
   lend,
   list,
+  loginCredential,
   namesOf,
   type Need,
   need,
