@@ -41,3 +41,6 @@ Keep a historical scan as an upload on a
 `genealogy_document{file, date, source}` row. Add `historical_map{corners}` to
 the same row using the coordinates of the image's four corners, clockwise from
 top left, with longitude first.
+
+In History Research, open **Archive → Documents** to upload the scan and enter
+its corners in the document form.

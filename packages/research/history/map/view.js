@@ -1,6 +1,5 @@
 import { fitPoints, Map as Basemap } from '@yaks/maps/Map'
 import { YearSlider } from '@yaks/maps/YearSlider'
-import { TILES } from '@yaks/maps/providers'
 import { Button, Notice } from '@yaks/ui/parts'
 import { h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -162,7 +161,6 @@ let MapSurface = ({ groups, overlay, opacity, choose, zoomRequested }) => {
       title: 'Map of places in the archive',
       center: center.current,
       zoom: 2,
-      provider: TILES.openfreemap,
       points,
       overlay: overlay && { ...overlay, opacity: opacity / 100 },
       onPoint: choose,
@@ -177,15 +175,16 @@ let MapSurface = ({ groups, overlay, opacity, choose, zoomRequested }) => {
         { class: 'ArchiveMap_Zoom' },
         h(
           Button,
-          { 'aria-label': 'Zoom in', onClick: () => map.zoomIn() },
-          '+',
+          { className: 'ArchiveMap_ZoomButton', onClick: () => map.zoomIn() },
+          'Zoom in',
         ),
         h(
           Button,
-          { 'aria-label': 'Zoom out', onClick: () => map.zoomOut() },
-          '−',
+          { className: 'ArchiveMap_ZoomButton', onClick: () => map.zoomOut() },
+          'Zoom out',
         ),
         h(Button, {
+          className: 'ArchiveMap_ZoomButton',
           onClick: () => fitPoints(map, visible()),
         }, 'Show all pins'),
       ),
@@ -203,7 +202,7 @@ let Overlay = ({ overlays, overlay, choose, opacity, setOpacity, href }) =>
       h(
         'select',
         {
-          class: 'Field',
+          class: 'Field ArchiveMap_Layer',
           value: overlay?.id ?? '',
           onChange: (e) => choose(e.currentTarget.value),
         },

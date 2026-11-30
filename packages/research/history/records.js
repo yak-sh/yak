@@ -1,4 +1,4 @@
-import { kinds } from '@yaks/data-editor'
+import { fields, kinds } from '@yaks/data-editor'
 import { drawForm } from '@yaks/data-editor/form'
 import { Button, Notice, Rows } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
@@ -14,7 +14,6 @@ let names = {
   history_participation: 'Event participants',
   research_place: 'Places',
   research_place_record: 'Place records',
-  historical_map: 'Historical maps',
   genealogy_event: 'Genealogy events',
   ancestor_fact: 'Person facts',
   ancestor_person: 'People',
@@ -35,6 +34,14 @@ export let records = (defs) =>
   kinds(defs).filter((k) => k.name in names).map((k) => ({
     ...k,
     label: names[k.name],
+    fields: k.name === 'genealogy_document' && defs.historical_map
+      ? [
+        ...k.fields,
+        ...fields('historical_map', defs.historical_map).filter((f) =>
+          f.comp === 'historical_map'
+        ),
+      ]
+      : k.fields,
   })).sort((a, b) => a.label.localeCompare(b.label))
 
 export let eidOf = (ref) => typeof ref == 'string' ? ref : ref?.eid

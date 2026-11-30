@@ -44,6 +44,11 @@
   gap: 0.25rem;
 }
 
+.ArchiveMap_ZoomButton {
+  background: var(--bg);
+  color: var(--text);
+}
+
 .ArchiveMap_Control,
 .ArchiveMap_Overlay,
 .ArchiveMap_Panel,
@@ -51,6 +56,16 @@
 .ArchiveMap_Evidence {
   display: grid;
   gap: 0.5rem;
+  min-width: 0;
+}
+
+.ArchiveMap_Control {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ArchiveMap_Layer {
+  width: 100%;
+  min-width: 0;
 }
 
 .ArchiveMap_Links {
@@ -84,6 +99,10 @@
 .ArchiveMap_Record,
 .ArchiveMap_List {
   padding: 0.25rem 0;
+}
+
+.ArchiveMap_List {
+  background: var(--bg);
 }
 
 .ArchiveMap_Places {
