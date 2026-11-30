@@ -32,3 +32,9 @@ body.Ancestry {
     height: auto;
   }
 }
+
+@media (max-width: 720px) {
+  .Ancestry_Nav {
+    column-gap: 3px;
+  }
+}
