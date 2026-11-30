@@ -12,25 +12,42 @@ let setupOf = (i: Integration) =>
 /** Which built integrations have sign-in configured, for showing setup links.
  * Read the directory's sealed records together. The sign-in itself reads its
  * credential from the vault when the person follows the link. */
-export let configuredSignIns = async (
+export let configuredConnections = async (
   read: Read,
   integrations: Integration[],
-): Promise<Set<string>> => {
+  brokers: string[] = [],
+): Promise<{ integrations: Set<string>; brokers: Set<string> }> => {
   let setups = integrations.filter((i) => i.built).map((i) => {
     let name = setupOf(i)
     return { i, eids: name ? secretEids(name) : [] }
   })
-  let ids = [...new Set(setups.flatMap(({ eids }) => eids))]
+  let brokerSetups = brokers.filter((name) => Object.hasOwn(BROKERS, name))
+    .map((name) => ({ name, eids: secretEids(brokerSecret(name)) }))
+  let ids = [
+    ...new Set([...setups, ...brokerSetups].flatMap(({ eids }) => eids)),
+  ]
   let rows = ids.length
     ? await read(
       line`.entity.eid=${ids}&.secret.value&!provisional&!failed&.fields=entity.eid`,
     )
     : []
   let kept = new Set(rows.map((row) => row.entity.eid))
-  return new Set(
-    setups.filter(({ i, eids }) =>
-      connectable(i, eids.some((e) => kept.has(e)))
-    )
-      .map(({ i }) => i.name),
-  )
+  let configured = (eids: string[]) => eids.some((e) => kept.has(e))
+  return {
+    integrations: new Set(
+      setups.filter(({ i, eids }) => connectable(i, configured(eids))).map((
+        { i },
+      ) => i.name),
+    ),
+    brokers: new Set(
+      brokerSetups.filter(({ eids }) => configured(eids))
+        .map(({ name }) => name),
+    ),
+  }
 }
+
+export let configuredSignIns = async (
+  read: Read,
+  integrations: Integration[],
+): Promise<Set<string>> =>
+  (await configuredConnections(read, integrations)).integrations

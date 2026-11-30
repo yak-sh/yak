@@ -396,14 +396,11 @@ let sealing = (
     for (let address of held.eids) minted.delete(address)
     let kept = isOpRef(held.value) ? { op: held.value } : { value: held.value }
     let name = comp.name
-    let put = () =>
-      after(vault.read(eid), (was) => {
-        let named = typeof name == 'string' ? name : was?.name
-        return vault.seal(eid, {
-          ...named ? { name: named } : {},
-          handle: h as string,
-          ...kept,
-        })
+    let put = (named?: string) =>
+      vault.seal(eid, {
+        ...named ? { name: named } : {},
+        handle: h as string,
+        ...kept,
       })
     let mark = (said: Bundle) => write([{ ...said, entity: { eid } }])
     // Sealed: the mark comes off, and with it any failure an earlier try, or
@@ -418,12 +415,19 @@ let sealing = (
         }))
     return settle(
       () =>
-        tried(put, clock, (err) =>
-          mark({
-            entity: { eid },
-            [PROVISIONAL]: { note: 'Saving the key, trying again' },
-            content: { body: `saving the key, trying again: ${told(err)}` },
-          })),
+        tried(
+          () =>
+            typeof name == 'string'
+              ? put(name)
+              : after(vault.read(eid), (was) => put(was?.name)),
+          clock,
+          (err) =>
+            mark({
+              entity: { eid },
+              [PROVISIONAL]: { note: 'Saving the key, trying again' },
+              content: { body: `saving the key, trying again: ${told(err)}` },
+            }),
+        ),
       sealed,
       (err) =>
         after(

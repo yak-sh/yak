@@ -61,12 +61,12 @@ import {
   begin,
   bindingOf,
   borrowed,
-  brokerOf,
   carry,
   catalogHeld,
   type CatalogKept,
   catalogued,
   chatConnections,
+  configuredConnections,
   connect,
   connectable,
   CONNECTION,
@@ -762,27 +762,15 @@ export let connectionsOf = async (
       .map((b) => String(comp(b, CONNECTION).integration)),
   )
   let vault = vaulted(env) ? vaultOf(env) : null
-  // Built integrations can use the same broker. Its credential is read once
-  // for this view, including for the catalogue below.
-  let brokers = new Map<string, Promise<boolean>>()
-  let hasBroker = (name: string) => {
-    let found = brokers.get(name)
-    if (found) return found
-    let ready = vault
-      ? brokerOf(vault, name).then(Boolean)
-      : Promise.resolve(false)
-    brokers.set(name, ready)
-    return ready
-  }
+  let configured = vault && at.catalog !== false
+    ? configuredConnections(read, built, [BROKER])
+    : undefined
+  configured?.catch(() => {})
   let offered = async (i: Integration) => {
     if (taken.has(i.name) || i.testing && !enable.includes(i.name)) return false
     if (connectable(i) || !vault) return connectable(i)
-    return connectable(
-      i,
-      i.broker
-        ? await hasBroker(i.broker.name)
-        : await signsInWith(vault, read, i),
-    )
+    if (!(await configured)?.integrations.has(i.name)) return false
+    return !i.chat_grant || !!await signsInWith(vault, read, i)
   }
   let card = async (i: Integration, brief = true): Promise<Offered> => ({
     name: i.name,
@@ -813,7 +801,7 @@ export let connectionsOf = async (
     let [all, offered, brokered] = await Promise.all([
       offersOf(env, built),
       offers,
-      hasBroker(BROKER),
+      configured?.then(({ brokers }) => brokers.has(BROKER)),
     ])
     let ready = new Set(offered.map((b) => b.name))
     let can = all.filter((o) =>
@@ -1088,7 +1076,9 @@ export let lending = async (
 // A connected mark is written beside the credential, before the vault has
 // sealed it. Do not replace a working loan when sealing was given up on.
 let ready = async (env: Env, connection: string) => {
-  let [b] = await readOf(env)(line`.entity.eid=${connection}&.${CONNECTION}&*`)
+  let [b] = await readOf(env)(
+    line`.entity.eid=${connection}&.${CONNECTION}&?failed&?exception&?content&?${PROVISIONAL}`,
+  )
   if (!b || comp(b, CONNECTION).status != 'connected') {
     throw new Error('The connection was not saved.')
   }
@@ -1741,7 +1731,20 @@ export let connecting = async (
     let given = givenOf(form, fields)
     let login = !!i?.owner && loginFields(fields)
     if (typeof given == 'string') return no(given)
-    await timing.time('connection_write', () => connect(c, eid, given))
+    await timing.time('connection_write', () =>
+      connect(
+        {
+          ...c,
+          graph: {
+            read: c.graph.read,
+            apply: (rows) =>
+              timing.time('connection_apply', () =>
+                Promise.resolve(c.graph.apply(rows))),
+          },
+        },
+        eid,
+        given,
+      ))
     await timing.time('connection_ready', () => ready(env, eid))
     if (login) {
       background(

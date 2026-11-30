@@ -392,21 +392,21 @@ let linked = (
 
 // The asks `owner` has standing through an integration for these scopes:
 // shared connections needing a credential, grouped by binding for separate asks.
-let asksOf = async (
+let waitingFor = async (
   read: Read,
   owner: Eid,
   integration: string,
   scopes: string[],
+): Promise<Bundle[]> =>
+  (await read(
+    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.integration=${integration}&.${CONNECTION}.status=needed`,
+  )).filter((b) => same(strs(comp(b, CONNECTION).scopes), scopes))
+
+let inGroup = async (
+  read: Read,
+  needed: Bundle[],
   binding?: string,
 ): Promise<Bundle[]> => {
-  let needed = (await read(
-    line`.${CONNECTION}.owner=${owner}&.${CONNECTION}.status=${'needed'}${
-      sub(ALL)
-    }`,
-  )).filter((b) => {
-    let c = comp(b, CONNECTION)
-    return c.integration == integration && same(strs(c.scopes), scopes)
-  })
   if (!needed.length) return []
   let used = await links(read, 'to', needed.map((b) => b.entity.eid))
   return needed.filter((b) => {
@@ -418,6 +418,15 @@ let asksOf = async (
   })
 }
 
+let asksOf = async (
+  read: Read,
+  owner: Eid,
+  integration: string,
+  scopes: string[],
+  binding?: string,
+): Promise<Bundle[]> =>
+  inGroup(read, await waitingFor(read, owner, integration, scopes), binding)
+
 // A separate credential only answers other asks for its binding.
 let separately = async (read: Read, eid: Eid) =>
   (await links(read, 'to', eid)).map((l) => comp(l, USES))
@@ -428,13 +437,14 @@ let separately = async (read: Read, eid: Eid) =>
 // `to`, the connection now connected, as it was to the ask.
 let answered = async (read: Read, b: Bundle, to: Eid): Promise<Bundle[]> => {
   let c = comp(b, CONNECTION)
-  let asks = (await asksOf(
+  let needed = (await waitingFor(
     read,
     String(c.owner),
     String(c.integration),
     strs(c.scopes),
-    await separately(read, b.entity.eid),
   )).filter((o) => o.entity.eid != b.entity.eid && o.entity.eid != to)
+  if (!needed.length) return []
+  let asks = await inGroup(read, needed, await separately(read, b.entity.eid))
   if (!asks.length) return []
   let served = await links(read, 'to', asks.map((o) => o.entity.eid))
   return [
@@ -452,8 +462,8 @@ let answered = async (read: Read, b: Bundle, to: Eid): Promise<Bundle[]> => {
  * with the custom integration a key for an unbuilt service needs — made only
  * where no integration holds the name, so it never writes over one, and owned
  * by whoever made it. Its hosts may wait: a key kept before anyone uses it is
- * sent nowhere, and its owner names them once, asking with them, after which
- * they never change. What is said about it (`About`) is written with it, or
+ * sent nowhere, and its owner may name them once. On a new integration the
+ * owner can correct hosts until its first credential. What is said about it (`About`) is written with it, or
  * changed by its owner asking again. An ask the owner already has standing
  * through that integration for the same scopes is reused. With `separate`,
  * the binding also identifies the ask. With `each`, each owner asks for
