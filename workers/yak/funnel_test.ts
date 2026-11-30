@@ -746,7 +746,7 @@ test('a landing page visited at its own address is a home page visit counted und
   }
 })
 
-test("a badge's or a paid space's line's link, followed by a browser, is a step naming its app; a crawler's is none", async () => {
+test("a badge's or a paid space's line's link, followed by a browser, is a step naming its app, a test's when marked as an agent's check whatever browser took it; a crawler's or an unmarked headless browser's is none", async () => {
   let k = await kernel()
   let app = crypto.randomUUID()
   let before = k.views.points.length
@@ -757,6 +757,9 @@ test("a badge's or a paid space's line's link, followed by a browser, is a step 
       [`/organizations?app=${app}`, 'Googlebot/2.1'],
       ['/organizations?app=recipes', BROWSER],
       ['/organizations', BROWSER],
+      [`/apps/none?app=${app}`, BROWSER],
+      [`/?app=${app}`, HEADLESS],
+      [`/?app=${app}&utm_source=agent-check`, HEADLESS],
     ]
   ) {
     let r = await k.at(k.host, path, { headers: { 'user-agent': ua } })
@@ -766,7 +769,7 @@ test("a badge's or a paid space's line's link, followed by a browser, is a step 
     k.views.points.slice(before)
       .filter((p) => p.indexes?.[0] == FUNNEL && p.blobs![1] == 'badge')
       .map((p) => [p.blobs![5], p.blobs![7]]),
-    [['browser', app], ['browser', app]],
+    [['browser', app], ['browser', app], ['test', app]],
   )
 })
 

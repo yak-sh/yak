@@ -153,20 +153,27 @@ export let stepOf = (
   return p
 }
 
-/** Whether this answer at the apex is a person opening one of its pages: a
- * GET answered with a page, or a 304 for a page the browser holds, by a
- * browser rather than a crawler, and opened rather than fetched ahead. */
-export let isPage = (req: Request, res: Response) =>
+// Whether this answer at the apex is one of its pages opened: a GET answered
+// with a page, or a 304 for a page the browser holds, opened rather than
+// fetched ahead.
+let opened = (req: Request, res: Response) =>
   req.method == 'GET' && (res.status == 304 || isView(res)) &&
-  isPerson(req) && !lookingAhead(req)
+  !lookingAhead(req)
+
+/** Whether this answer at the apex is a person opening one of its pages
+ * (`opened`), by a browser rather than a crawler. */
+export let isPage = (req: Request, res: Response) =>
+  opened(req, res) && isPerson(req)
 
 /** The app whose badge, or whose paid space's line "Website by yaks.app",
- * a person followed to this page at the apex: the app its own address names
+ * was followed to this page at the apex: the app its own address names
  * (`?app=`, @yaks/platform/woven `badgeOf` and `bylineOf`), where it is a
- * page a person opened (`isPage`); else null. A step for it names the app
- * where a click names its call to action (funnel.ts `badges`). */
+ * page opened (`opened`); else null. Whose follow it counts as, a person's, a
+ * test's or nobody's, is the funnel's to say (funnel.ts `step`), as for a
+ * home page's visit (`isHome`). A step for it names the app where a click
+ * names its call to action (funnel.ts `badges`). */
 export let badgeFollowed = (req: Request, res: Response): string | null =>
-  isPage(req, res) ? cameFrom(new URL(req.url))?.app ?? null : null
+  opened(req, res) ? cameFrom(new URL(req.url))?.app ?? null : null
 
 /** Whether this answer at the apex is a visit to a home page: a GET of `/`
  * or of a home page's own address (variant.ts) that was answered. A 304 is a
