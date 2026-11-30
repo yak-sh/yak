@@ -3,6 +3,8 @@
  * unobserved path creates neither channels, events, IDs nor clocks. This module
  * depends only on the web platform, not on a graph, server or UI. */
 
+import { type Capture, collecting } from './capture.ts'
+
 export type Kind =
   | 'process-start'
   | 'apply'
@@ -126,9 +128,11 @@ let forwards = new WeakMap<
 >()
 let capacity = 256
 let recordings = new WeakMap<Channel, number>()
-let roots = new WeakMap<
+type Roots = { parent?: string; captures: Capture[] }
+let roots = new WeakMap<Channel, (id: string) => Roots | undefined>()
+let captures = new WeakMap<
   Channel,
-  (id: string) => { parent?: string } | undefined
+  (history: boolean) => { events: Capture; stop: () => void }
 >()
 let links = new WeakMap<
   object,
@@ -146,6 +150,8 @@ let counts = (input?: Counts): Counts | undefined => {
 
 let create = (now: () => number): Channel => {
   let listeners = new Set<(event: Event) => void>()
+  let collectingSpans = collecting()
+  let listening = () => listeners.size > 0 || collectingSpans.active
   // Delivery owns a snapshot. Subscription changes replace it, so reentrant
   // delivery remains isolated without copying the listeners for every event.
   let delivery: ((event: Event) => void)[] = []
@@ -159,8 +165,9 @@ let create = (now: () => number): Channel => {
   >()
   let epoch = 0
   let historians = 0
-  let emit = (event: Event): Event => {
+  let emit = (event: Event, roots?: Capture[]): Event => {
     Object.freeze(event)
+    collectingSpans.emit(event, roots)
     if (historians) {
       ring[next] = event
       next = (next + 1) % capacity
@@ -192,17 +199,22 @@ let create = (now: () => number): Channel => {
     sql: a.sql,
     query: a.query,
   })
+  let awaken = () => {
+    if (listening()) return
+    open.clear()
+    recordings.set(out, ++epoch)
+  }
+  let quiet = () => {
+    if (!listening()) open.clear()
+  }
   let out: Channel = {
     get active() {
-      return listeners.size > 0
+      return listening()
     },
     subscribe: (listener, options) => {
       let history = options?.history !== false
       if (history) historians++
-      if (!listeners.size) {
-        open.clear()
-        recordings.set(out, ++epoch)
-      }
+      awaken()
       // Each subscription owns its unsubscribe, even for the same callback.
       let subscribed = (e: Event) => listener(e)
       listeners.add(subscribed)
@@ -211,7 +223,7 @@ let create = (now: () => number): Channel => {
         if (listeners.delete(subscribed)) {
           if (history) historians--
           delivery = [...listeners]
-          if (!listeners.size) open.clear()
+          quiet()
         }
       }
     },
@@ -226,7 +238,7 @@ let create = (now: () => number): Channel => {
       return out
     },
     begin: (a) => {
-      if (!listeners.size) return
+      if (!listening()) return
       let start = now()
       // Copy code metadata before delivering: a listener may mutate its caller.
       let at = context()
@@ -246,7 +258,7 @@ let create = (now: () => number): Channel => {
       open.set(id, accumulated)
       let begun = event(a, id, 'start', start)
       begun.start = start
-      emit(begun)
+      emit(begun, root?.captures)
       let span = new Begun(
         id,
         start,
@@ -259,12 +271,12 @@ let create = (now: () => number): Channel => {
             ? at as Scope
             : undefined,
         },
-        () => !ended && !!listeners.size && epoch == recording,
+        () => !ended && listening() && epoch == recording,
         (o) => {
           if (ended) return
           ended = true
           // A disconnected recording cannot finish in a later recording.
-          if (!listeners.size || epoch != recording) return
+          if (!listening() || epoch != recording) return
           open.delete(id)
           // Normalizing counts and constructing the event belong to this
           // span's work, rather than gaps between its parent's children.
@@ -285,16 +297,32 @@ let create = (now: () => number): Channel => {
       return span
     },
     instant: (a, o) => {
-      if (!listeners.size) return
+      if (!listening()) return
       let id = `${epoch}.${++sequence}`
-      roots.get(out)?.(id)
+      let root = roots.get(out)?.(id)
       return emit({
         ...event(a, id, 'instant', now()),
         outcome: o?.outcome,
         counts: counts(o?.counts),
-      })
+      }, root?.captures)
     },
   }
+  captures.set(out, (history) => {
+    awaken()
+    if (history) historians++
+    let events = collectingSpans.start()
+    let stopped = false
+    return {
+      events,
+      stop: () => {
+        if (stopped) return
+        stopped = true
+        collectingSpans.stop(events)
+        if (history) historians--
+        quiet()
+      },
+    }
+  })
   forwards.set(out, (ctx, events, origin) => {
     if (!live(ctx) || (ctx.parent && !open.has(ctx.parent)) || !events.length) {
       return
@@ -434,19 +462,18 @@ export function record<T>(
   options: { parent?: string; history?: boolean } = {},
 ): Recorded<T> | Promise<Recorded<T>> {
   let c = channel(target)
-  let events = new Map<string, Event>()
+  let { events, stop } = captures.get(c)!(options.history !== false)
   let root: string | undefined
-  let stop = c.subscribe((e) => {
-    if (e.stage == 'end' || !events.has(e.id)) events.set(e.id, e)
-  }, { history: options.history })
   let before = roots.get(c)
   // Nominate before delivery: another subscriber can reenter the producer
   // before this recorder receives the original root's start event.
   roots.set(c, (id) => {
+    let outer = before?.(id)
     let nominated = root == null
     root ??= id
-    before?.(id)
-    return nominated ? { parent: options.parent } : undefined
+    return nominated
+      ? { parent: options.parent, captures: [...outer?.captures ?? [], events] }
+      : outer
   })
   let done = (result: T): Recorded<T> => {
     stop()
