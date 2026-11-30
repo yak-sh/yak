@@ -16,6 +16,7 @@ export type Lease = Principal & {
   revision: string
   call: string
   integration?: string
+  remember?: boolean
 }
 
 export type Usage = {

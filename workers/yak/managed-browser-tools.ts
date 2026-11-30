@@ -3,10 +3,9 @@ import {
   type Lease,
   type Principal,
 } from '@yaks/platform/managed-browser-wire'
-import { PILOT_ID, pilotIn } from '@yaks/platform/managed-browser-pilot'
+import { PILOT_ID } from '@yaks/platform/managed-browser-pilot'
 import { apex } from '@yaks/platform/host'
 import {
-  browserLoginAnchor,
   browserSite,
   browserSiteTitle,
 } from '@yaks/platform/managed-browser-sites'
@@ -24,9 +23,8 @@ import {
   browserId,
   browserLogin,
   browserLogins,
-  type Login,
-  loginReady,
-  pilotLogin,
+  browserRevision,
+  migrateBrowserSignIns,
   viewerRef,
 } from './managed-browser.ts'
 import { type Ctx, inSpace, refuse } from './tool.ts'
@@ -35,9 +33,8 @@ import type { Row } from './tool-words.ts'
 let connectionList = (space: Space) =>
   `browser_connections ${JSON.stringify({ space: space.slug })}`
 
-let grantAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
+let signInAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
   let page = manageAt(space.slug, 'connections', ctx.env)
-  let agent = ctx.who?.agent ?? 'the connected agent'
   let rows = await ctx.dir.read(
     line`.connection.owner=${space.eid}&.fields=connection.integration`,
   )
@@ -54,15 +51,13 @@ let grantAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
       name,
       (await known(ctxOf(ctx.env).graph.read, name))?.title,
     )
-    return `“Agent browser access to ${title}” (${page}#${
-      browserLoginAnchor(eid)
-    })`
+    return `${title} (${page}?detail=${encodeURIComponent(eid)})`
   }))
   let directions = choices.length
     ? `Ask the space owner to open ${
       choices.join(' or ')
-    } on the space’s Connections page, choose ${agent} under Agent, and click Grant access. Save the site’s sign-in details first if the page asks.`
-    : `Ask the space owner to open the space’s Connections page (${page}), connect the site they need, and open its Agent browser access section. For the test account, open Browser sign-in (${page}#${browserLoginAnchor()}). Choose ${agent} under Agent and click Grant access.`
+    } in Connections and save the sign-in details.`
+    : `Ask the space owner to open Connections (${page}) and save the site’s sign-in details.`
   let [one] = shown
   let retry = shown.length == 1
     ? `browser_start ${
@@ -77,10 +72,10 @@ let grantAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
 let browserOn = async (ctx: Ctx, args: Record<string, unknown>) => {
   let { space } = await inSpace(ctx, args)
   let who = ctx.who
-  if (!pilotIn(space) || space.trashed) {
+  if (space.trashed) {
     throw refuse(
       'unavailable',
-      'Managed browsing is unavailable in this space. Choose a space with managed browsing enabled.',
+      'Restore this space before opening a browser in it.',
     )
   }
   if (!ctx.env.MANAGED_BROWSER || !ctx.env.SESSION_SECRET) {
@@ -89,58 +84,59 @@ let browserOn = async (ctx: Ctx, args: Record<string, unknown>) => {
       'This deployment has no managed browser service. Use another research tool.',
     )
   }
-  if (!browserId(ctx.call) || !who?.grant || who.via == 'session') {
-    throw new CallError(
+  let agent =
+    who?.via == 'session' && who.actor == space.eid && who.agent == 'operator'
+      ? `operator:${space.eid}`
+      : who?.grant && who.via != 'session'
+      ? `${who.via}:${who.grant}`
+      : null
+  if (!browserId(ctx.call) || !agent || ctx.app) {
+    throw refuse(
       'access',
-      'A connected agent is required.',
-      `Connect ${who?.agent ?? 'your agent'} first. ${await grantAdvice(
-        ctx,
-        space,
-        args.connection,
-      )}`,
+      'Open a managed browser from the space’s Operator or your agent.',
     )
   }
   let principal: Principal = {
     person: ctx.person,
     space: space.eid,
-    agent: `${who.via}:${who.grant}`,
-    conversation: ctx.activity?.kind == 'unavailable'
+    agent,
+    conversation: who?.agent == 'operator'
+      ? who.instrument ?? ''
+      : ctx.activity?.kind == 'unavailable'
       ? ''
       : ctx.activity?.group ?? '',
   }
   return { principal, space }
 }
 
-let browserFor = async (ctx: Ctx, args: Record<string, unknown>) => {
+let browserFor = async (
+  ctx: Ctx,
+  args: Record<string, unknown>,
+  start = false,
+) => {
   let { principal, space } = await browserOn(ctx, args)
-  let row = args.connection == null
-    ? await pilotLogin(ctx.env, principal.person, principal.space)
-    : browserId(args.connection)
-    ? await browserLogin(ctx.env, args.connection)
+  if (start) await migrateBrowserSignIns(ctx.env, space.eid)
+  let login = browserId(args.connection)
+    ? await browserLogin(ctx.env, args.connection, principal)
+    : args.connection == null
+    ? (await browserLogins(ctx.env, principal)).find(({ name }) =>
+      name == PILOT_ID
+    )
     : undefined
-  let grant = row?.browser_login as Login | undefined
-  let site = grant && browserSite(grant.site, apex(ctx.env))
-  if (
-    !row || !grant || !site || grant.person != principal.person ||
-    grant.space != principal.space || grant.agent != principal.agent ||
-    !loginReady(row, grant)
-  ) {
-    let legacy = grant?.site == PILOT_ID && grant.person == principal.person &&
-      grant.space == principal.space
-    let detail = legacy
-      ? `Ask the person to open Browser sign-in on the space’s Connections page (${
-        manageAt(space.slug, 'connections', ctx.env)
-      }#${browserLoginAnchor()}). Choose ${
-        ctx.who?.agent ?? 'the connected agent'
-      } under Agent and click Grant access. Then call ${connectionList(space)}.`
-      : await grantAdvice(ctx, space, args.connection)
-    throw new CallError('access', 'Browser sign-in access is missing.', detail)
+  if (!login) {
+    throw new CallError(
+      'missing',
+      'No saved sign-in for this browser connection.',
+      await signInAdvice(ctx, space, args.connection),
+    )
   }
-  return { grant, site, connection: row.entity.eid, principal, space }
+  return { login, principal, space }
 }
 
 let string = (description: string) => ({ type: 'string', description })
-let space = string('The space that grants access and pays for the browser.')
+let space = string(
+  'The space that owns the connection and pays for the browser.',
+)
 
 let valid = async <T>(
   work: Promise<{ value: T | null; refusal: string | null }>,
@@ -163,18 +159,16 @@ export let managedBrowserTools: Row[] = [
     input: { type: 'object', properties: { space } },
     run: async (ctx, args) => {
       let { space, principal } = await browserOn(ctx, args)
-      let connections = (await browserLogins(ctx.env, principal)).map((
-        row,
-      ) => ({
-        connection: row.entity.eid,
-        site: (row.browser_login as Login).site,
-      }))
+      await migrateBrowserSignIns(ctx.env, space.eid)
+      let connections = (await browserLogins(ctx.env, principal)).map(
+        ({ row, name }) => ({ connection: row.entity.eid, site: name }),
+      )
       return {
         space,
         text: connections.length
           ? connections.map(({ site, connection }) => `${site} · ${connection}`)
             .join('\n')
-          : await grantAdvice(ctx, space),
+          : await signInAdvice(ctx, space),
         value: { ...connections[0], connections },
       }
     },
@@ -193,22 +187,21 @@ export let managedBrowserTools: Row[] = [
       },
     },
     run: async (ctx, args) => {
-      let { space, connection, grant, principal, site } = await browserFor(
-        ctx,
-        args,
-      )
+      let { space, login, principal } = await browserFor(ctx, args, true)
+      let connection = login.row.entity.eid
       let lease: Lease = {
         ...principal,
         connection,
-        revision: grant.revision,
-        integration: grant.site,
+        revision: browserRevision(connection, principal),
+        integration: login.name,
+        remember: args.restore === true,
         call: ctx.call!,
         id: mint(),
       }
       let run = await valid(
         browserAt(ctx.env, connection).start(
           lease,
-          site,
+          login.site,
           args.restore === true,
         ),
       )
@@ -228,9 +221,9 @@ export let managedBrowserTools: Row[] = [
       }
       return {
         space,
-        text: run.restored
-          ? 'Browser opened with saved sign-in.'
-          : 'Browser opened.',
+        text: run.mode == 'challenge'
+          ? 'Waiting for verification. Ask the person to take over in the Operator, finish two-step verification and hand the browser back.'
+          : 'Browser opened and signed in.',
         value: { run: lease.id, connection, ...run },
       }
     },
@@ -250,7 +243,10 @@ export let managedBrowserTools: Row[] = [
       },
     },
     run: async (ctx, args) => {
-      let { space, connection, principal } = await browserFor(ctx, args)
+      let { space, login, principal } = await browserFor(ctx, args)
+      let connection = browserId(args.connection)
+        ? args.connection
+        : login.row.entity.eid
       let action = command(args.action)
       if (!action || !browserId(args.run)) {
         throw refuse(

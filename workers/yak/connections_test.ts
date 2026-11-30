@@ -624,7 +624,7 @@ test('the owner can attach a connected space key to a live app from the page', a
   assert(!s.dump().includes(key))
 })
 
-test('a key added on the page is attached to an app under the name its code reads', async () => {
+test('the Connections page attaches a key under its default binding', async () => {
   let s = await setup()
   await s.post({
     do: 'add',
@@ -634,28 +634,25 @@ test('a key added on the page is attached to an app under the name its code read
   })
   let app = await liveApp(s)
   let [esv] = (await s.shown()).list
-  assertStringIncludes(
-    await (await desk({
-      space: s.space.slug,
-      apps: [],
-      view: 'connections',
-      drawn: [pageRow('space', '', { ...await s.shown(), open: esv.eid })],
-    })).text(),
-    'name="binding"',
-  )
+  let html = await (await desk({
+    space: s.space.slug,
+    apps: [],
+    view: 'connections',
+    drawn: [pageRow('space', '', { ...await s.shown(), open: esv.eid })],
+  })).text()
+  assert(!html.includes('name="binding"'))
   assertEquals(
     await s.post({
       do: 'attach',
       connection: esv.eid,
       app: app.eid,
-      binding: 'ESV',
     }),
     {
       say: 'Notes can now use ESV API.',
       no: false,
     },
   )
-  assertEquals(Object.keys(await envOf(ctxOf(s.p.env), app.eid)), ['ESV'])
+  assertEquals(Object.keys(await envOf(ctxOf(s.p.env), app.eid)), ['ESV_API'])
 })
 
 test('attaching a space connection is an owner tool, not an editor tool', async () => {

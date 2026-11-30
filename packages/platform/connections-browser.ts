@@ -23,7 +23,6 @@
  *
  * @module
  */
-import { bindBrowserLogin } from './browser-login-browser.ts'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -358,16 +357,9 @@ let start = (doc: Document = document) => {
         root,
         pageGraph([connectionsWords, paymentWords], person),
       )
-      let closeLogins = Array.from(
-        root.parentElement?.querySelectorAll<HTMLElement>(
-          '[data-browser-login]',
-        ) ?? [],
-        bindBrowserLogin,
-      )
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)
         stop()
-        closeLogins.forEach((close) => close())
       }, { once: true })
     }
   }

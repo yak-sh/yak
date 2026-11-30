@@ -64,7 +64,6 @@ import {
 } from './page-parts.ts'
 import {
   about,
-  connects,
   credentialHelp,
   credentialLabel,
   detail,
@@ -193,22 +192,10 @@ let STATUS = {
   broken: 'Needs reconnecting',
 }
 
-// Where a key may be sent, said once beside wherever it is pasted.
-// Addresses, each as code, a comma apart.
-let codes = (hosts: string[]) =>
-  hosts.flatMap((x, i) => [i ? ', ' : null, h('code', null, x)])
-
-let reach = (hosts: string[]) =>
-  hosts.length
-    ? ['yaks.app keeps it and only ever sends it to ', codes(hosts), '.']
-    : null
-
 // A button a connection's form sends: quiet unless it is the card's one
 // next step.
 let press = (value: string, label: string, quiet = true) =>
   h(Button, { mod: !quiet && 'go', type: 'submit', name: 'do', value }, label)
-
-let callsOf = (n: number) => `${n} ${n == 1 ? 'call' : 'calls'}`
 
 // The app's access to this connection is separate from its own visibility.
 // Expanding the choice does not write anything. The form inside confirms it.
@@ -230,7 +217,7 @@ let access = (
   personal ? null : h(
     More,
     { 'data-key': `access-${a.app}-${a.anyone}`, 'data-save-fold': '' },
-    h(More.Summary, null, 'Who can use this'),
+    h(More.Summary, null, 'Visitor access'),
     h(
       More.Body,
       null,
@@ -260,28 +247,6 @@ let credentialFields = (face: Face, id: string) => [
   keyBox(id, 'API key', null, '', face.fields),
   h(Save.Slot, { label: 'Save' }),
 ]
-
-let appDetails = (a: Using) =>
-  dotted([
-    a.borrower != null ? `Their copy of ${a.title}` : [
-      h('code', null, `env.${a.binding}`),
-      a.direct ? ', the key itself' : '',
-    ],
-    calls(a),
-    a.lends == null
-      ? ''
-      : `Lent to installed copies, ${callsOf(a.lends)} a month each`,
-  ])
-
-// The calls an app made through a connection this month, against its cap.
-let calls = (a: { calls: number; cap: number | null }) =>
-  a.cap == null
-    ? `${callsOf(a.calls)} this month`
-    : `${a.calls} of ${callsOf(a.cap)} this month`
-
-// What a row's line says, each part a dot apart.
-let dotted = (parts: Kids[]) =>
-  parts.filter(Boolean).flatMap((p, i) => i ? [' · ', p] : [p])
 
 // The kids given, or nothing where none of them is anything.
 let any = (...kids: Kids[]) => kids.some(Boolean) ? kids : null
@@ -425,17 +390,6 @@ let connection = (
           c.each,
         ),
       )
-  let details = (a: Using) =>
-    h(
-      Rows.Item,
-      { as: 'li' },
-      h(
-        Rows.Main,
-        null,
-        h(Rows.Name, null, a.borrower ?? a.title),
-        h(Rows.Meta, null, appDetails(a)),
-      ),
-    )
   // The space's own apps first, then the copies borrowing it.
   let rows = [...c.apps].sort((a, b) =>
     Number(a.borrower != null) - Number(b.borrower != null)
@@ -458,8 +412,6 @@ let connection = (
       rows.map((a) => using(a, !!only)),
     )
     : h(Card.Sub, null, 'No app uses it yet.')
-  // Letting one more app use it: the app, and, folded under the advanced
-  // options, the name its code reads it by, which most never change.
   let attaching = c.status == 'connected' && !c.own && c.available.length > 0
   let attach = attaching
     ? form(
@@ -479,36 +431,7 @@ let connection = (
         ),
         'Only app members can use this connection by default.',
       ),
-      { id: id('attaching'), class: 'Connection_Attach' },
-    )
-    : null
-  let named = attaching
-    ? labeled(
-      id('bind'),
-      'Name its code reads it by',
-      h(Field, {
-        id: id('bind'),
-        form: id('attaching'),
-        name: 'binding',
-        autocomplete: 'off',
-        spellcheck: 'false',
-        pattern: '[A-Za-z_][A-Za-z0-9_]*',
-        placeholder: c.binding,
-      }),
-      [
-        'Left empty, its code reads ',
-        h('code', null, `env.${c.binding}`),
-        '. An agent can rename it later.',
-      ],
-    )
-    : null
-  let reached = c.hosts.length
-    ? h(
-      Form.Hint,
-      null,
-      `Its ${credential} can only go to `,
-      codes(c.hosts),
-      '.',
+      { class: 'Connection_Attach' },
     )
     : null
   // Whether a service this space added is in the integration directory, for
@@ -661,19 +584,10 @@ let connection = (
     ? c.apps.filter((a) => a.borrower == null && !a.direct).map(lend)
     : []
   let folded = [
-    !ask && rows.length
-      ? h(Rows, { as: 'ul', className: 'Connection_Apps' }, rows.map(details))
-      : null,
-    reached,
-    c.scopes.length && !c.keyed
-      ? h(Form.Hint, null, `May use: ${c.scopes.join(', ')}.`)
-      : null,
-    h(Form.Hint, null, connects(c.face, c.keyed)),
     howTo(c.face, false),
     ...about(c.face),
     ...links(c.face),
     ...lent,
-    named,
     listing,
     told,
     icon,
@@ -798,10 +712,14 @@ let borrowing = (
       h(
         More.Body,
         null,
-        h(Form.Hint, null, appDetails(b.app)),
-        b.hosts.length ? h(Form.Hint, null, reach(b.hosts)) : null,
+        b.app.cap == null ? null : h(
+          Form.Hint,
+          null,
+          `This app can make up to ${b.app.cap} requests a month with this connection.`,
+        ),
         howTo(b.face, false),
-        detail(b.face, b.keyed),
+        ...about(b.face),
+        ...links(b.face),
       ),
     ),
   )
@@ -1494,7 +1412,7 @@ export let connectionsView = (
       ),
       labeled(
         'new-hosts',
-        'Allowed hosts',
+        'API addresses',
         h(Field, {
           id: 'new-hosts',
           name: 'hosts',
@@ -1503,7 +1421,7 @@ export let connectionsView = (
           placeholder: 'api.example.com',
           required: true,
         }),
-        'The API key is sent only to these addresses.',
+        'Enter the addresses from the API documentation. The API key is sent only to these addresses.',
       ),
       labeled(
         'new-key',

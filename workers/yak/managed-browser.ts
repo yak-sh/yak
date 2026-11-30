@@ -17,28 +17,22 @@ import {
   pilotSite,
 } from '@yaks/platform/managed-browser-pilot'
 import { browserSite } from '@yaks/platform/managed-browser-sites'
-import {
-  fieldsOf,
-  integrationEid,
-  known,
-  loginCredential,
-} from '@yaks/connections'
-import { loginFields, pasted } from '@yaks/connections/form'
+import { integrationEid, known, loginCredential } from '@yaks/connections'
+import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
 import type { Upgrade } from '@yaks/api'
 import { BrowserActionError } from '@yaks/browser'
 import type { Checkpoint } from '@yaks/browser/cloudflare'
 import type { Credential, SignInState } from '@yaks/browser/site'
 import { system } from '@yaks/fp'
-import { type Bundle, type Comp, identityEid, mint, token } from '@yaks/graph'
+import { type Bundle, identityEid, token } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
-import { agentCalled } from '@yaks/platform/agents'
 import { apex } from '@yaks/platform/host'
 import { ModelError } from '@yaks/model'
 import { caught } from './defects.ts'
 import { copyOf } from './directory-copy.ts'
-import { directory, fetch as dirFetch, type Space, stamp } from './directory.ts'
+import { directory, fetch as dirFetch, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { held as oauthHeld } from './grant-rows.ts'
 import { ledger } from './grants.ts'
@@ -50,10 +44,9 @@ import { activityViewer } from './stream.ts'
 import { vaulted, vaultOf } from './vault.ts'
 import { comp, ctxOf } from './connections.ts'
 
-export type Login = {
+type LegacyLogin = {
   person: string
   space: string
-  agent: string
   site: string
   revision: string
   remember: boolean
@@ -81,17 +74,11 @@ export let browserId = (s: unknown): s is string =>
   typeof s == 'string' &&
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(s)
 
-export let browserLogin = async (env: Env, connection: string) =>
+let connectionRow = async (env: Env, connection: string) =>
   (await meta(env).query(
-    line`.entity.eid=${connection}&.browser_login&?connection&?secret&?provisional&?failed`,
-    {
-      live: true,
-    },
+    line`.entity.eid=${connection}&.connection&?secret&?provisional&?failed`,
+    { live: true },
   ))[0]
-
-export let pilotLogin = async (env: Env, person: string, space: string) =>
-  await browserLogin(env, connectionId(person, space)) ??
-    await browserLogin(env, oldConnectionId(person, space))
 
 let fromVault = async <T>(env: Env, id: string) => {
   let value = (await vaultOf(env).read(id))?.value
@@ -109,53 +96,68 @@ let seatFor = async (env: Env, person: string, ref: string) =>
 let spaceFor = async (env: Env, person: string, ref: string) =>
   (await seatFor(env, person, ref))?.space
 
-let agentStands = async (env: Env, person: string, agent: string) => {
-  let [via, id, extra] = agent.split(':')
+// This identity binds a run to its authenticated caller, independent of
+// which site it opens. Ending the caller's credential also ends the run.
+let callerStands = async (env: Env, lease: Lease) => {
+  let [via, id, extra] = lease.agent.split(':')
   if (!id || extra) return false
+  if (via == 'operator') return id == lease.space
   let dir = dirOf(env)
-  if (via == 'oauth') return !!await oauthHeld(dir, id, person)
-  return via == 'grant' && !!await ledger(env.OAUTH_KV, dir)?.stands(person, id)
+  if (via == 'oauth') return !!await oauthHeld(dir, id, lease.person)
+  return via == 'grant' &&
+    !!await ledger(env.OAUTH_KV, dir)?.stands(lease.person, id)
 }
 
-let matches = (row: Login | undefined, lease: Lease) =>
-  row?.person == lease.person && row.space == lease.space &&
-  row.agent == lease.agent && row.revision == lease.revision
+type Member = Pick<Lease, 'space' | 'person'>
 
-export let loginReady = (row: Bundle, grant: Login): boolean => {
-  if (row.entity.eid == oldConnectionId(grant.person, grant.space)) {
-    return grant.site == PILOT_ID
-  }
-  let c = comp(row, 'connection')
-  return !row.provisional && !row.failed && c.status == 'connected' &&
-    c.integration == grant.site &&
-    (c.owner == grant.person || c.owner == grant.space) &&
-    !!comp(row, 'secret').name
+let ready = (row: Bundle | undefined): row is Bundle =>
+  !!row && !row.provisional && !row.failed &&
+  comp(row, 'connection').status == 'connected' && !!comp(row, 'secret').name
+
+export let browserRevision = (connection: string, who: Member) =>
+  identityEid('browser_sign_in', [connection, who.space, who.person])
+
+let siteLogin = (env: Env, row: Bundle | undefined, who: Member) => {
+  if (!ready(row)) return
+  let { owner, integration } = comp(row, 'connection')
+  let name = String(integration)
+  let site = browserSite(name, apex(env))
+  if (
+    !site || (owner != who.space &&
+      !(owner == who.person && name == PILOT_ID &&
+        row.entity.eid == connectionId(who.person, who.space)))
+  ) return
+  return { row, site, name }
 }
 
-export let browserLogins = async (
-  env: Env,
-  who: Pick<Lease, 'space' | 'person' | 'agent'>,
-) =>
-  (await meta(env).query(
-    line`.browser_login.space=${who.space}&.browser_login.person=${who.person}&.browser_login.agent=${who.agent}&?connection&?secret&?provisional&?failed`,
+export let browserLogin = async (env: Env, connection: string, who: Member) => {
+  let at = connection == oldConnectionId(who.person, who.space)
+    ? connectionId(who.person, who.space)
+    : connection
+  return siteLogin(env, await connectionRow(env, at), who)
+}
+
+export let browserLogins = async (env: Env, who: Member) => {
+  let rows = await meta(env).query(
+    line`.connection.owner=${who.space}&.connection.status=connected&?secret&?provisional&?failed`,
     { live: true },
-  ))
-    .filter((row) =>
-      loginReady(row, row.browser_login as Login) &&
-      !!browserSite((row.browser_login as Login).site, apex(env))
-    )
+  )
+  let personal = await connectionRow(env, connectionId(who.person, who.space))
+  return [...rows, personal].flatMap((row) => {
+    let login = siteLogin(env, row, who)
+    return login ? [login] : []
+  })
+}
 
 let authorized = async (env: Env, lease: Lease) => {
-  let [row, seat, agent] = await Promise.all([
-    browserLogin(env, lease.connection),
+  let [login, seat, caller] = await Promise.all([
+    browserLogin(env, lease.connection, lease),
     seatFor(env, lease.person, lease.space),
-    agentStands(env, lease.person, lease.agent),
+    callerStands(env, lease),
   ])
-  let grant = row?.browser_login as Login | undefined
-  return seat && pilotIn(seat.space) && agent && row && grant &&
-      (comp(row, 'connection').owner != lease.space || seat.role == 'owner') &&
-      matches(grant, lease) && loginReady(row, grant)
-    ? row
+  return login && seat && caller &&
+      (lease.integration ?? PILOT_ID) == login.name
+    ? login
     : undefined
 }
 
@@ -194,9 +196,13 @@ export let browserObject = (
     },
     allows: async (lease) => !!await authorized(env, lease),
     credential: async (lease) => {
-      let row = await authorized(env, lease)
-      if (row?.connection) return await loginCredential(ctxOf(env), row)
-      if (row) return await fromVault<Credential>(env, lease.revision)
+      let login = await authorized(env, lease)
+      if (!login) return
+      let c = ctxOf(env)
+      let integration = await known(c.graph.read, login.name)
+      if (integration?.hosts.includes(new URL(login.site.origin).hostname)) {
+        return await loginCredential(c, login.row)
+      }
     },
     remembered: async (lease) => {
       let key = savedId(lease.revision)
@@ -212,10 +218,7 @@ export let browserObject = (
     },
     remember: (lease, state) =>
       vaultOf(env).lock(savedId(lease.revision), async () => {
-        let row = (await browserLogin(env, lease.connection))?.browser_login as
-          | Login
-          | undefined
-        if (!row?.remember || !matches(row, lease)) return
+        if (!lease.remember || !await authorized(env, lease)) return
         let until = Math.min(
           browserNow(env) + 7 * 24 * 60 * 60_000,
           ...state.cookies.filter((cookie) => cookie.expires > 0).map((
@@ -448,200 +451,113 @@ let input = async (req: Request) => {
   }
 }
 
-let wasRevision = (row: Bundle | undefined) => ({
-  browser_login: {
-    revision: token((row?.browser_login as Comp | undefined)?.revision ?? null),
-  },
-})
-
 let pilotFields = [
   { name: 'username', label: 'Username', shown: true },
   { name: 'password', label: 'Password' },
 ]
 
-let ownLogin = async (
-  req: Request,
-  env: Env,
-  space: Space,
-  person: string,
-  ref: string | null,
-) => {
-  if (ref && !browserId(ref)) return no(404, 'Browser connection unavailable.')
+let movedLogin = async (env: Env, source: Bundle, old: LegacyLogin) => {
+  let id = connectionId(old.person, old.space)
+  let current = await connectionRow(env, id)
+  let fields = await fromVault<Credential>(env, old.revision)
+  if (!fields?.username || !fields.password) return
   let c = ctxOf(env)
-  let id = ref ?? connectionId(person, space.eid)
-  let existing = ref
-    ? await browserLogin(env, id)
-    : await pilotLogin(env, person, space.eid)
-  let had = existing?.browser_login as Login | undefined
-  let grantId = existing?.entity.eid ?? id
-  let site = PILOT_ID
-  let needed = false
-  if (ref) {
-    let [row] = await c.graph.read(
-      line`.entity.eid=${ref}&.connection&?secret&?provisional&?failed`,
-    )
-    let connection = comp(row, 'connection')
-    site = String(connection.integration ?? '')
-    let profile = browserSite(site, apex(env))
-    let integration = profile && await known(c.graph.read, site)
-    let owner = connection.owner == space.eid &&
-      (await dirOf(env).seats(person, 'owner')).some((seat) =>
-        seat.space.eid == space.eid
-      )
-    if (
-      !row || !owner || !profile || site == PILOT_ID ||
-      !integration?.hosts.includes(new URL(profile.origin).hostname) ||
-      !loginFields(fieldsOf(integration)) ||
-      (had && (had.person != person || had.space != space.eid))
-    ) return no(404, 'Browser connection unavailable.')
-    needed = connection.status != 'connected' || !!row.provisional ||
-      !!row.failed
-  }
-  if (req.method == 'GET') {
-    let dir = dirOf(env)
-    let book = ledger(env.OAUTH_KV, dir)
-    let [grants, listed] = await Promise.all([
-      env.OAUTH_KV
-        ? import('./identity.ts').then(({ oauthGrants }) =>
-          oauthGrants(env, person, dir)
-        )
-        : { items: [] },
-      book?.ids(person),
-    ])
-    let cli = await Promise.all(
-      (listed ?? []).map((id) => book!.held(person, id)),
-    )
-    let agents = [
-      ...grants.items.map((g) => ({
-        id: 'oauth:' + g.id,
-        label: agentCalled(
-          g.redirectUri,
-          typeof g.metadata?.client == 'string' ? g.metadata.client : undefined,
-        ).name ?? 'Connected agent',
-      })),
-      ...cli.flatMap((g) =>
-        g && g.exp * 1000 > browserNow(env)
-          ? [{ id: 'grant:' + g.id, label: 'yak · ' + g.id }]
-          : []
-      ),
-    ]
-    return Response.json({
-      agents,
-      ...needed ? { needed: true } : {},
-      ...had ? { id: grantId, agent: had.agent, remember: had.remember } : {},
-    }, { headers: { 'cache-control': 'no-store' } })
-  }
-  if (req.method != 'POST') return no(405, 'Use GET or POST.')
-  let body = await input(req)
-  if (!body) return no(400, 'Enter the connection details.')
-  if (body.op == 'forget' && had) {
-    await stamp(env, {
-      entities: [{
-        entity: { eid: grantId },
-        $was: wasRevision(existing),
-        browser_login: { remember: false },
-      }],
-    }, { actor: { by: person } })
-    await browserAt(env, grantId).forget(had.revision)
-    return new Response(null, { status: 204 })
-  }
-  if (body.op == 'revoke' && had) {
-    await stamp(env, {
-      entities: [{
-        entity: { eid: grantId },
-        $was: wasRevision(existing),
-        browser_login: null,
-        ...!ref && existing?.connection
-          ? { secret: null, connection: { status: 'needed' } }
-          : {},
-      }],
-    }, { actor: { by: person } })
-    await browserAt(env, grantId).revoke(had.revision)
-    if (!existing?.connection) await vaultOf(env).erase([had.revision])
-    return new Response(null, { status: 204 })
-  }
-  let { username, password, remember, agent } = body
-  if (
-    body.op != 'save' || needed ||
-    (!ref && (typeof username != 'string' || !username ||
-      username.length > 256 ||
-      typeof password != 'string' || !password || password.length > 512)) ||
-    typeof agent != 'string' || agent.length > 256 ||
-    !await agentStands(env, person, agent)
-  ) {
-    return no(
-      400,
-      ref
-        ? 'Save the sign-in details and choose a connected agent.'
-        : 'Choose a connected agent and enter the pilot username and password.',
-    )
-  }
-  let revision = mint()
-  let grant: Bundle = {
-    entity: { eid: id },
-    $was: wasRevision(grantId == id ? existing : undefined),
-    browser_login: {
-      person,
-      space: space.eid,
-      agent,
-      revision,
-      site,
-      remember: remember === true,
-    },
-  }
-  let entities = [grant]
-  if (ref) {
-    grant.$was!.connection = {
-      status: token('connected'),
-      owner: token(space.eid),
-      integration: token(site),
-    }
-  } else {
+  if (!ready(current)) {
     let row = {
       entity: { eid: id },
-      secret: { name: pilotSecret(person, space.eid) },
+      secret: { name: pilotSecret(old.person, old.space) },
     }
-    Object.assign(
-      grant,
-      pasted(row, PILOT_ID, pilotFields, {
-        fields: { username: String(username), password: String(password) },
-      }),
-      {
-        connection: {
-          integration: PILOT_ID,
-          owner: person,
-          status: 'connected',
-        },
-      },
-    )
-    if (!await known(c.graph.read, PILOT_ID)) {
-      entities.push({
+    let integration = !await known(c.graph.read, PILOT_ID)
+      ? [{
         entity: { eid: integrationEid(PILOT_ID) },
         integration: {
           name: PILOT_ID,
-          title: 'Browser pilot',
+          title: 'Browser test account',
           hosts: [`checks.${apex(env)}`],
           fields: pilotFields,
         },
+      }]
+      : []
+    await stamp(env, {
+      entities: [...integration, {
+        ...pasted(row, PILOT_ID, pilotFields, { fields }),
+        connection: {
+          integration: PILOT_ID,
+          owner: old.person,
+          status: 'connected',
+        },
+      }],
+    })
+    current = await connectionRow(env, id)
+  }
+  let kept = ready(current) && await loginCredential(c, current)
+  if (
+    !kept || kept.username != fields.username ||
+    kept.password != fields.password
+  ) {
+    throw new Error(
+      `Could not migrate the saved browser sign-in at ${source.entity.eid}`,
+    )
+  }
+  return id
+}
+
+// Inline records already use the connection vault. Older records stored the
+// sign-in under a revision. Verify its new vault entry before retiring the row.
+export let migrateBrowserSignIns = async (env: Env, space: string) => {
+  let old = await meta(env).query(
+    line`.browser_login.space=${space}&?connection`,
+    {
+      live: true,
+    },
+  )
+  for (let row of old) {
+    await vaultOf(env).lock(row.entity.eid, async () => {
+      let [source] = await meta(env).query(
+        line`.entity.eid=${row.entity.eid}&.browser_login&?connection`,
+        { live: true },
+      )
+      if (!source) return
+      let legacy = source.browser_login as LegacyLogin
+      let id = source.connection
+        ? source.entity.eid
+        : legacy.site == PILOT_ID
+        ? await movedLogin(env, source, legacy)
+        : undefined
+      if (!id) return
+      let oldSession = savedId(legacy.revision)
+      if (legacy.remember) {
+        let saved = await fromVault<{ until: number } & SignInState>(
+          env,
+          oldSession,
+        )
+        if (saved && saved.until > browserNow(env)) {
+          let next = savedId(browserRevision(id, legacy))
+          await vaultOf(env).lock(next, async () => {
+            if (!await vaultOf(env).read(next)) {
+              await keep(env, next, 'Managed browser sign-in', saved)
+            }
+          })
+        }
+      }
+      await stamp(env, {
+        entities: [{
+          entity: source.entity,
+          $was: { browser_login: { revision: token(legacy.revision) } },
+          browser_login: null,
+        }],
       })
-    }
-    if (grantId != id) {
-      entities.push({
-        entity: { eid: grantId },
-        $was: wasRevision(existing),
-        browser_login: null,
+      // Leave saved browser state to its existing expiry so an active run
+      // can still finish through a deploy.
+      if (!source.connection) await vaultOf(env).erase([legacy.revision])
+    }).catch((error) =>
+      caught(error, {
+        request: 'migrate browser sign-in',
+        space,
+        connection: row.entity.eid,
       })
-    }
+    )
   }
-  let written = await stamp(env, { entities }, { actor: { by: person } })
-  if (written.some((row) => row.entity.eid == id && row.failed)) {
-    return no(503, 'The sign-in details could not be saved.')
-  }
-  if (had) {
-    await browserAt(env, grantId).revoke(had.revision)
-    if (!existing?.connection) await vaultOf(env).erase([had.revision])
-  }
-  return Response.json({ id }, { headers: { 'cache-control': 'no-store' } })
 }
 
 export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
@@ -663,15 +579,6 @@ export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
     !pilotIn(space)
   ) {
     return no(404, 'Managed browser unavailable.')
-  }
-  if (url.pathname == MANAGED_BROWSER) {
-    return await ownLogin(
-      req,
-      env,
-      space,
-      person.person,
-      url.searchParams.get('connection'),
-    )
   }
   if (
     url.pathname == MANAGED_BROWSER + '/pilot' && req.method == 'POST' &&

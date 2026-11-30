@@ -1,35 +1,50 @@
 import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
-import { mint } from '@yaks/graph'
+import { identityEid, mint } from '@yaks/graph'
+import { PILOT_ID } from '@yaks/platform/managed-browser-pilot'
+import { vaultOf } from './vault.ts'
 import { connect, loginCredential, need } from '@yaks/connections'
 import { assertRejects, assertStringIncludes } from '@std/assert'
+import { line } from '@yaks/query'
+import type { Lease } from '@yaks/platform/managed-browser-wire'
+import type { Site } from '@yaks/browser/site'
+import type { Env } from './env.ts'
 import { call } from './tools.ts'
 import { equal, test } from '@yaks/testing'
-import {
-  BROWSER_VIEW,
-  MANAGED_BROWSER,
-} from '@yaks/platform/managed-browser-wire'
+import { BROWSER_VIEW } from '@yaks/platform/managed-browser-wire'
 import { directoryOf, stamp } from './directory.ts'
-import { browserLogin, managedDoor, viewerRef } from './managed-browser.ts'
+import {
+  browserLogin,
+  managedDoor,
+  migrateBrowserSignIns,
+  viewerRef,
+} from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
 import { kv, platform, signedInAs } from './testing.ts'
 
 let oauth = kv()
+let started: { lease: Lease; site: Site }[] = []
 let { env } = platform('managed browser probe', {
   OAUTH_KV: oauth,
   VAULT: d1() as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
   MANAGED_BROWSER: {
-    getByName: () => {
-      throw new Error('Unexpected browser lookup')
-    },
+    getByName: () =>
+      ({
+        start: (lease: Lease, site: Site) => {
+          started.push({ lease, site })
+          return Promise.resolve({
+            value: { mode: 'agent', restored: false },
+            refusal: null,
+          })
+        },
+      }) as ReturnType<NonNullable<Env['MANAGED_BROWSER']>['getByName']>,
   },
 })
 let dir = directoryOf(env.STORE)
 let owner = mint()
 let member = mint()
 let peterson = 'f9e359e0-37cc-4f80-bcc8-0973f06765fb'
-let jeff = 'e7f3a4a5-bf3a-43d5-a3d4-8489aa47495d'
 let space = await dir.mint(owner, 'checks', 'Checks', {
   'x-yak-person': owner,
   'x-yak-role': 'owner',
@@ -41,7 +56,7 @@ await stamp(env, {
       entity: { eid: mint() },
       member: { person: member, space, role: 'viewer' },
     },
-    ...[[peterson, 'peterson'], [jeff, 'jeff'], [mint(), 'elsewhere']].flatMap(
+    ...[[peterson, 'peterson']].flatMap(
       ([eid, slug]) => [
         { entity: { eid }, space: { slug, store: slug } },
         {
@@ -52,67 +67,57 @@ await stamp(env, {
     ),
   ],
 })
-let ownerCookie = await signedInAs(env, owner)
 let memberCookie = await signedInAs(env, member)
 
-test('browser connection controls open for the enabled spaces', async () => {
-  let controls = (slug: string) =>
-    managedDoor(
-      new Request(
-        'https://yaks.app' + MANAGED_BROWSER + '?space=' + slug,
-        { headers: { cookie: ownerCookie } },
-      ),
-      env,
-    )
-  for (let slug of ['checks', 'peterson', 'jeff']) {
-    let reply = await controls(slug)
-    equal(reply.status, 200)
-    equal(await reply.json(), { agents: [] })
-  }
-  equal((await controls('elsewhere')).status, 404)
-})
-
-test('a pre-directory OAuth grant can be selected for a browser connection', async () => {
-  let id = 'legacy-oauth-grant'
+let oauthAgent = async (person: string, id: string) => {
   await oauth.put(
-    `grant:${member}:${id}`,
+    `grant:${person}:${id}`,
     JSON.stringify({
       id,
-      clientId: 'legacy-connector',
+      clientId: 'fixture-connector',
       createdAt: Math.floor(Date.now() / 1000),
     }),
   )
-  let reply = await managedDoor(
-    new Request(
-      'https://yaks.app' + MANAGED_BROWSER + '?space=checks',
-      { headers: { cookie: memberCookie } },
-    ),
-    env,
-  )
-  equal(reply.status, 200)
-  equal(await reply.json(), {
-    agents: [{ id: 'oauth:' + id, label: 'Connected agent' }],
+  return 'oauth:' + id
+}
+
+test('a legacy browser sign-in moves into an ordinary connection and keeps its reference', async () => {
+  let eid = identityEid('browser_login', [member, space, PILOT_ID])
+  let revision = mint()
+  let fields = { username: 'test-user', password: 'fixture password' }
+  let agent = await oauthAgent(member, 'legacy-oauth-grant')
+  await vaultOf(env).seal(revision, {
+    handle: revision,
+    value: JSON.stringify(fields),
   })
-  let fields = { username: 'pilot-user', password: 'pilot fixture' }
-  let body = JSON.stringify({ op: 'save', agent: 'oauth:' + id, ...fields })
-  let saved = await managedDoor(
-    new Request('https://yaks.app' + MANAGED_BROWSER + '?space=checks', {
-      method: 'POST',
-      headers: {
-        cookie: memberCookie,
-        origin: 'https://yaks.app',
-        'content-length': String(body.length),
+  await stamp(env, {
+    entities: [{
+      entity: { eid },
+      browser_login: {
+        person: member,
+        space,
+        site: PILOT_ID,
+        agent,
+        revision,
+        remember: true,
       },
-      body,
-    }),
-    env,
+    }],
+  })
+  let who = { person: member, space, agent }
+  await migrateBrowserSignIns(env, space)
+  let login = (await browserLogin(env, eid, who))!
+  equal(await loginCredential(ctxOf(env), login.row), fields)
+  equal(await dir.read(line`.browser_login.space=${space}`), [])
+  equal(await vaultOf(env).read(revision), undefined)
+  equal(
+    (await browserLogin(env, eid, who))?.row.entity.eid,
+    login.row.entity.eid,
   )
-  equal(saved.status, 200)
-  let row = (await browserLogin(env, (await saved.json()).id))!
-  equal(await loginCredential(ctxOf(env), row), fields)
+  await migrateBrowserSignIns(env, space)
+  equal(await loginCredential(ctxOf(env), login.row), fields)
 })
 
-test('a space owner grants browser access to an existing vaulted site login', async () => {
+test('the Operator and member agents can start a browser with the space’s stored sign-in', async () => {
   let ctx = ctxOf(env)
   let [row] = await ctx.graph.apply(
     await need(ctx.graph.read, {
@@ -120,80 +125,83 @@ test('a space owner grants browser access to an existing vaulted site login', as
       integration: 'arkivdigital',
       hosts: ['app.arkivdigital.se'],
       fields: [
-        { name: 'username', label: 'Username or email', shown: true },
+        { name: 'username', label: 'Username', shown: true },
         { name: 'password', label: 'Password' },
       ],
     }),
   )
   let eid = row.entity.eid
   let id = 'arkivdigital-agent-grant'
-  await oauth.put(
-    `grant:${owner}:${id}`,
-    JSON.stringify({
-      id,
-      clientId: 'fixture-connector',
-      createdAt: Math.floor(Date.now() / 1000),
-    }),
-  )
-  let controls = (body?: string, cookie = ownerCookie) =>
-    managedDoor(
-      new Request(
-        `https://yaks.app${MANAGED_BROWSER}?space=peterson&connection=${eid}`,
-        {
-          method: body ? 'POST' : 'GET',
-          headers: {
-            cookie,
-            origin: 'https://yaks.app',
-            ...body ? { 'content-length': String(body.length) } : {},
-          },
-          body,
-        },
-      ),
-      env,
-    )
-  let caller = {
+  await oauthAgent(member, id)
+  let operator = {
     env,
     dir,
     person: owner,
     call: mint(),
-    who: { person: owner, via: 'oauth' as const, grant: id, agent: 'ChatGPT' },
+    who: {
+      person: owner,
+      via: 'session' as const,
+      actor: peterson,
+      agent: 'operator',
+    },
   }
   let args = { space: 'peterson' }
   let denied = await assertRejects(
-    () => call(caller, 'browser_start', { ...args, connection: eid }),
+    () => call(operator, 'browser_start', { ...args, connection: eid }),
     Error,
   )
-  for (
-    let said of [
-      denied.message,
-      (await call(caller, 'browser_connections', args)).text,
-    ]
-  ) {
-    assertStringIncludes(
-      said,
-      `/manage/peterson/connections#browser-sign-in-${eid}`,
-    )
-    assertStringIncludes(said, 'Agent browser access to ArkivDigital')
-    assertStringIncludes(
-      said,
-      'choose ChatGPT under Agent, and click Grant access',
-    )
-  }
-  let grant = JSON.stringify({ op: 'save', agent: 'oauth:' + id })
-  equal((await controls(grant)).status, 400)
+  assertStringIncludes(
+    denied.message,
+    `/manage/peterson/connections?detail=${eid}`,
+  )
+  assertStringIncludes(denied.message, 'save the sign-in details')
+
   let fields = { username: 'test@example.test', password: 'fixture password' }
   await connect(ctx, eid, { fields })
-  equal(await (await controls(grant)).json(), { id: eid })
-  let result = (await browserLogin(env, eid))!
-  equal(await loginCredential(ctx, result), fields)
-  equal(JSON.stringify(result).includes(fields.password), false)
+  await stamp(env, {
+    entities: [{
+      entity: { eid },
+      browser_login: {
+        person: owner,
+        space: peterson,
+        site: 'arkivdigital',
+        agent: 'oauth:old',
+        revision: mint(),
+        remember: false,
+      },
+    }],
+  })
+  let memberAgent = {
+    env,
+    dir,
+    person: member,
+    call: mint(),
+    who: { person: member, via: 'oauth' as const, grant: id, agent: 'ChatGPT' },
+  }
+  await assertRejects(() =>
+    call(memberAgent, 'browser_start', { ...args, connection: eid })
+  )
   await stamp(env, {
     entities: [{
       entity: { eid: mint() },
-      member: { person: member, space: peterson, role: 'editor' },
+      member: { person: member, space: peterson, role: 'viewer' },
     }],
   })
-  equal((await controls(undefined, memberCookie)).status, 404)
+  for (let caller of [memberAgent, operator]) {
+    equal((await call(caller, 'browser_connections', args)).value, {
+      connection: eid,
+      site: 'arkivdigital',
+      connections: [{ connection: eid, site: 'arkivdigital' }],
+    })
+    await call(caller, 'browser_start', { ...args, connection: eid })
+  }
+  equal(await dir.read(line`.browser_login.space=${peterson}`), [])
+  for (let { lease, site } of started) {
+    equal([lease.connection, site.origin], [eid, 'https://app.arkivdigital.se'])
+    let login = (await browserLogin(env, lease.connection, lease))!
+    equal(await loginCredential(ctx, login.row), fields)
+  }
+  equal(started.map(({ lease }) => lease.person), [member, owner])
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {

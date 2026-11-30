@@ -236,9 +236,8 @@ test('connections: the space’s ask of each person offers nothing to connect, a
   let own = await card(true)
   assert(own.querySelector('[name="key"]'))
   assertEquals(pressed(own, 'disconnect'), 'Remove')
-  assertEquals(own.querySelector('code')?.textContent, 'env.WEATHER')
-  assertStringIncludes(own.textContent!, '3 of 10 calls this month')
-  assertEquals(ask.textContent!.includes('calls this month'), false)
+  assertEquals(own.textContent!.includes('env.WEATHER'), false)
+  assertEquals(own.textContent!.includes('calls this month'), false)
   assertEquals(own.querySelector('button[value="open"]'), null)
 })
 
@@ -453,7 +452,7 @@ test('connections: the API key and its Save come before app access and advanced 
   let advanced = fold(needed, 'Advanced')
   assert(!advanced.hasAttribute('open'))
   assertEquals(how(advanced), { open: false, says: HOW })
-  assert(advanced.querySelector('code')?.textContent == 'api.weather.test')
+  assertEquals(advanced.textContent!.includes('api.weather.test'), false)
   assert(
     !fold(await card('connected'), 'Replace the API key').hasAttribute('open'),
   )
@@ -617,7 +616,7 @@ test('connections: a site login can be saved before a separate, deliberate visit
   let apps = credentials.nextElementSibling!
   assertEquals(apps.querySelector('h3')?.textContent, 'Used by Notes')
   assertStringIncludes(apps.textContent!, 'Only app members can make requests')
-  let change = fold(apps, 'Who can use this')
+  let change = fold(apps, 'Visitor access')
   assert(!change.hasAttribute('open'))
   assertStringIncludes(
     change.textContent!,
@@ -635,10 +634,9 @@ test('connections: a site login can be saved before a separate, deliberate visit
   assertEquals(apps.querySelector('code'), null)
   let advanced = fold(card, 'Advanced')
   assert(!advanced.hasAttribute('open'))
-  assertStringIncludes(
-    advanced.textContent!,
-    'env.WEATHER · 3 calls this month',
-  )
+  assertEquals(advanced.textContent!.includes('env.WEATHER'), false)
+  assertEquals(advanced.textContent!.includes('calls this month'), false)
+  assertEquals(advanced.querySelector('[name=binding]'), null)
 })
 
 test('connections: retained credentials offer restore and a separate confirmation page', async () => {
@@ -682,8 +680,7 @@ test('connections: a lent connection names each copy borrowing it, recalls one, 
       ],
     }],
   }, 'w')
-  assertStringIncludes(text, 'Lent to installed copies, 5 calls a month each')
-  assertStringIncludes(text, 'Their copy of Notes · 3 of 5 calls this month')
+  assertStringIncludes(text, 'Their copy of Notes borrows this connection.')
   assertEquals(
     pressed.filter(([, does]) => does == 'recall' || does == 'lend'),
     [

@@ -120,7 +120,6 @@
     "./browser-visit": "./browser-visit.ts",
     "./managed-browser": "./managed-browser.ts",
     "./managed-browser-wire": "./managed-browser-wire.ts",
-    "./browser-login-view": "./browser-login-view.ts",
     "./browser-viewer": "./browser-viewer.ts",
     "./managed-browser-pilot": "./managed-browser-pilot.ts",
     "./managed-browser-sites": "./managed-browser-sites.ts",

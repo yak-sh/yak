@@ -9,7 +9,7 @@ import {
 import { pilotSite } from './managed-browser-pilot.ts'
 import type { Lease, Usage } from './managed-browser-wire.ts'
 
-let fixture = (savedFor?: number, funds = Infinity) => {
+let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
   let time = clock()
   let runs = new Map<string, unknown>()
   let spent: Usage[] = []
@@ -43,10 +43,9 @@ let fixture = (savedFor?: number, funds = Infinity) => {
   let driver: Driver = {
     act: () =>
       Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
-    signIn: () => Promise.resolve(savedFor == null ? 'challenge' : 'signed-in'),
+    signIn: () => Promise.resolve(challenge ? 'challenge' : 'signed-in'),
     restore: () => Promise.resolve(false),
-    clean: () =>
-      Promise.resolve(savedFor == null ? undefined : { cookies: [] }),
+    clean: () => Promise.resolve({ cookies: [] }),
     input: () => Promise.resolve(),
     watch: () => Promise.resolve(() => Promise.resolve()),
     close: () => Promise.resolve(),
@@ -270,10 +269,10 @@ test('running out of budget closes the run and preserves the budget refusal', as
 })
 
 test('browser actions explain when verification requires a handoff', async () => {
-  let { start, run, lease } = fixture()
-  await start()
-  equal(await run.act(lease, lease.id, { kind: 'signIn' }), {
+  let { start, run, lease } = fixture(undefined, Infinity, true)
+  equal(await start(), {
     mode: 'challenge',
+    restored: false,
   })
   await throws(
     () => run.act(lease, lease.id, { kind: 'observe' }),
@@ -291,7 +290,6 @@ test('twenty received viewer messages cost one relay request', () => {
 test('the alarm drops expired sign-in after its browser has already closed', async () => {
   let { lease, time, start, run, fresh, alarms, forgotten } = fixture(60_000)
   await start()
-  await run.act(lease, lease.id, { kind: 'signIn' })
   await run.act(lease, lease.id, { kind: 'close' })
   equal(alarms.at(-1), 60_000)
   await time.advance(60_000)

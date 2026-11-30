@@ -133,7 +133,7 @@ let endedReasons: Record<string, string> = {
   idle:
     'Browser closed after five minutes without agent activity or a viewer. Start a new browser if you still need one.',
   revoked:
-    'Access ended. This connection no longer allows the run. Ask the person to check its grant in Connections before starting another browser.',
+    'Access ended. This space no longer has access to the saved sign-in. Check the space’s Connections page before starting another browser.',
   failed:
     'Browser closed. The run failed to open or sign in. Check the connection in Connections before starting another browser.',
 }
@@ -441,6 +441,9 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           if (cookies && !restored) {
             await forget(lease.revision)
             await rearm()
+          }
+          if (!restored && await run.signIn() == 'closed') {
+            throw endedRun('failed')
           }
           return { mode: run.mode, restored }
         } catch (error) {
