@@ -301,6 +301,7 @@ let from = async (
   let context = await browser.createBrowserContext()
   let credentialsPresent = false
   let submitting = false
+  let verifying = false
   let selectedId = 0
   let serial = 0
   let tabs = new Map<number, Tab>()
@@ -334,7 +335,17 @@ let from = async (
     await page.setCacheEnabled(false)
     page.on(
       'request',
-      intercept(site, page, report, () => credentialsPresent, () => submitting),
+      intercept(
+        site,
+        page,
+        report,
+        () => credentialsPresent,
+        () =>
+          submitting || verifying && (
+              at(page, site, site.login.path) ||
+              !!site.challenge && at(page, site, site.challenge.path)
+            ),
+      ),
     )
     await page.setRequestInterception(true)
     page.on(
@@ -371,6 +382,7 @@ let from = async (
   let fresh = async (state: SignInState, path: string, login = false) => {
     await context.close()
     credentialsPresent = login
+    verifying = false
     tabs.clear()
     context = await browser.createBrowserContext()
     let page = await add()
@@ -508,15 +520,18 @@ let from = async (
       await act(action)
       return await observe()
     },
-    signIn: async (find) =>
-      await signIn(
+    signIn: async (find) => {
+      let result = await signIn(
         await fresh({ cookies: [] }, site.login.path, true),
         site,
         find,
         (allowed) => submitting = allowed,
         report,
         WAIT,
-      ),
+      )
+      verifying = result == 'challenge'
+      return result
+    },
     restore: async (state) => {
       let page = await fresh(state, site.signedIn.path, true)
       if (

@@ -8,7 +8,7 @@ let words = (status: Status) => {
     case 'signing-in':
       return 'View paused for sign-in'
     case 'challenge':
-      return 'Take over to complete two-step verification'
+      return 'Take over to finish verification.'
     case 'person':
       return status.yours
         ? 'You have control'
