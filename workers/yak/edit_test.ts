@@ -68,7 +68,8 @@ let box = (left: number, top: number, right: number, bottom: number) =>
 
 let drawn = (
   attrs: string,
-  { badged = false, position = 'static', barBottom = 800 } = {},
+  { badged = false, position = 'static', barBottom = 800, pageHeight = 800 } =
+    {},
 ) => {
   let win = parseHTML(
     `<html><head><script data-yak-at="/cookbook/" ${attrs}></script></head><body><h2>Dues</h2><p>Paid in May.</p><footer><button>Save</button></footer></body></html>`,
@@ -79,6 +80,10 @@ let drawn = (
   })
   Object.defineProperty(doc.documentElement, 'clientHeight', { value: 800 })
   Object.defineProperty(doc.documentElement, 'clientWidth', { value: 390 })
+  Object.defineProperty(doc.documentElement, 'scrollHeight', {
+    value: pageHeight,
+  })
+  Object.defineProperty(doc.documentElement, 'scrollWidth', { value: 390 })
   let bar = doc.querySelector('footer')!
   bar.getBoundingClientRect = () => box(0, 750, 390, barBottom)
   let control = doc.querySelector('button')!
@@ -193,4 +198,12 @@ test('the corner avoids a sticky bar only when it is at its inset', () => {
       .host.getAttribute('at')
   equal(at(800), 'raised')
   equal(at(795), 'br')
+})
+
+test('the corner avoids absolute controls anchored inside a full-screen workspace', () => {
+  let at = (pageHeight: number) =>
+    drawn(`data-yak-edit="${CHAT}"`, { position: 'absolute', pageHeight })
+      .host.getAttribute('at')
+  equal(at(800), 'raised')
+  equal(at(1200), 'br')
 })

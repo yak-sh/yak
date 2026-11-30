@@ -112,12 +112,29 @@ export let cornerTools = () => {
         return Math.abs(offset - inset) < 1
       })
     }
+    let scrollable = /^(auto|scroll|overlay)$/
+    let still = (el) => {
+      let viewport = document.scrollingElement ?? page
+      if (
+        viewport.scrollHeight > viewport.clientHeight ||
+        viewport.scrollWidth > viewport.clientWidth
+      ) return false
+      for (let up = el.parentElement; up && up != page; up = up.parentElement) {
+        let { overflowX, overflowY } = getComputedStyle(up)
+        if (
+          scrollable.test(overflowX) && up.scrollWidth > up.clientWidth ||
+          scrollable.test(overflowY) && up.scrollHeight > up.clientHeight
+        ) return false
+      }
+      return true
+    }
     let pinOf = (el, pins) => {
       if (!el || el == page) return null
       if (pins.has(el)) return pins.get(el)
       let style = getComputedStyle(el)
       let pin = style.position == 'fixed' ||
-          style.position == 'sticky' && stuck(el, style)
+          style.position == 'sticky' && stuck(el, style) ||
+          style.position == 'absolute' && still(el)
         ? el
         : pinOf(el.parentElement, pins)
       pins.set(el, pin)
