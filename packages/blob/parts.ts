@@ -36,7 +36,7 @@ export type Multipart = {
 export type Assembly = {
   uploadPart: (
     n: number,
-    value: ReadableStream<Uint8Array>,
+    value: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>,
   ) => Promise<{ partNumber: number; etag: string }>
   complete: (
     parts: { partNumber: number; etag: string }[],
@@ -390,7 +390,9 @@ export let memoryMultipart = (
     },
     resumeMultipartUpload: (key, id) => ({
       uploadPart: async (partNumber, value) => {
-        let bytes = new Uint8Array(await new Response(value).arrayBuffer())
+        let bytes = value instanceof Uint8Array
+          ? value.slice()
+          : new Uint8Array(await new Response(value).arrayBuffer())
         let etag = `${partNumber}.${++n}`
         held(key, id).parts.set(partNumber, { bytes, etag })
         return { partNumber, etag }

@@ -103,10 +103,11 @@ test('a stream past the most it may be is refused', async () => {
   equal([...held.keys()], [])
 })
 
-test('a stream of unknown length goes up in pieces, the bucket never given it whole', async () => {
+test('a stream of unknown length goes up in parallel parts before it is visible', async () => {
   let { bucket, held } = memoryBucket()
   let multipart = memoryMultipart(bucket.put)
-  let sizes: number[] = []
+  let parts: number[] = []
+  let started = Promise.withResolvers<void>()
   let resumeMultipartUpload: typeof multipart.resumeMultipartUpload = (
     key,
     id,
@@ -115,9 +116,11 @@ test('a stream of unknown length goes up in pieces, the bucket never given it wh
     return {
       ...up,
       uploadPart: async (n, value) => {
-        let got = await up.uploadPart(n, value)
-        sizes.push(held.size)
-        return got
+        equal(held.has(key), false)
+        parts.push(n)
+        if (n == 3) started.resolve()
+        await started.promise
+        return await up.uploadPart(n, value)
       },
     }
   }
@@ -131,14 +134,13 @@ test('a stream of unknown length goes up in pieces, the bucket never given it wh
   let stream = new ReadableStream<Uint8Array>({
     pull(out) {
       if (offset == file.length) return out.close()
-      equal(sizes.length, offset / PIECE)
       let piece = file.subarray(offset, offset + PIECE)
       offset += piece.length
       out.enqueue(piece)
     },
   }, { highWaterMark: 0 })
   await objects.put('big', { stream })
-  equal(sizes, [0, 0, 0])
+  equal(parts, [1, 2, 3])
   equal(held.get('big'), file)
   await objects.put('small', { stream: streamOf(encode('hi')).stream })
   equal(new TextDecoder().decode(held.get('small')), 'hi')

@@ -18,17 +18,15 @@
 // replaced and swept where content-addressed bytes are not.
 
 import { sleep } from '@yaks/fp'
-import { fixed } from './fixed.ts'
+import {
+  type Discard,
+  discardNow,
+  publishing,
+  streaming,
+} from './object-put.ts'
 import type { Multipart } from './parts.ts'
 import type { Blobs } from './store.ts'
-import {
-  gathered,
-  hashing,
-  PIECE,
-  type Put,
-  type Staged,
-  type Streamed,
-} from './stream.ts'
+import { hashing, type Put, type Staged, type Streamed } from './stream.ts'
 
 /**
  * The bucket these stores call, keyed by string. Cloudflare R2's `R2Bucket` is
@@ -337,9 +335,15 @@ export let objectBlobs = (
   put: async (sha, bytes) => {
     await patient(() => bucket.put(prefix + sha, bytes), pause)
   },
+  ...bucket.createMultipartUpload && bucket.resumeMultipartUpload
+    ? {
+      publish: (sha, sent, check) =>
+        publishing(bucket, pause, discardNow)(prefix + sha, sent, check),
+    }
+    : {},
   stage: staging(
     {
-      put: (key, sent) => streamed(bucket, key, sent, pause),
+      put: streaming(bucket, pause, discardNow),
       open: (key) => open(bucket, key, pause),
       has: async (key) =>
         (await patient(() => bucket.head(key), pause)) != null,
@@ -355,87 +359,6 @@ export let objectBlobs = (
  * before it could let it go. */
 export let STAGING = 'staging/'
 
-// A stream put to a bucket. A stream is read once, so it is sent once, and a
-// failure cancels it. One of a known length goes as it is; one of unknown
-// length, which a bucket will not take as a stream, goes up in pieces of
-// `PIECE` bytes, each held while it is sent, as the bucket's multipart upload
-// where it has one. Only a bucket without one (a test's, in memory) is given
-// it whole.
-let streamed = async (
-  bucket: Pick<Bucket, 'put'> & Partial<Multipart>,
-  key: string,
-  sent: Streamed,
-  pause: Pause,
-) => {
-  if (sent.size != null) {
-    let upload = fixed(sent.stream, sent.size)
-    try {
-      await bucket.put(key, upload.body)
-      await upload.done
-    } catch (e) {
-      await upload.cancel(e)
-      throw e
-    }
-    return
-  }
-  if (!bucket.createMultipartUpload || !bucket.resumeMultipartUpload) {
-    return void await bucket.put(key, await gathered(sent))
-  }
-  let next = pieces(sent.stream)
-  let first = await next.next()
-  let bytes = first.done ? new Uint8Array() : first.value
-  if (bytes.length < PIECE) {
-    return void await patient(() => bucket.put(key, bytes), pause)
-  }
-  let { uploadId } = await patient(
-    () => bucket.createMultipartUpload!(key),
-    pause,
-  )
-    .catch(async (error) => {
-      await next.return(undefined)
-      throw error
-    })
-  let up = bucket.resumeMultipartUpload(key, uploadId)
-  let done: { partNumber: number; etag: string }[] = []
-  let send = (piece: Uint8Array) =>
-    patient(() => {
-      let part = fixed(
-        new Blob([piece as Uint8Array<ArrayBuffer>]).stream(),
-        piece.byteLength,
-      )
-      return up.uploadPart(done.length + 1, part.body)
-        .finally(() => part.done.catch(() => {}))
-    }, pause)
-  try {
-    done.push(await send(bytes))
-    for await (let piece of next) done.push(await send(piece))
-    await patient(() => up.complete(done), pause)
-  } catch (e) {
-    await next.return(undefined)
-    await up.abort().catch(() => {})
-    throw e
-  }
-}
-
-// A stream as pieces of `PIECE` bytes, the last as many as are left.
-async function* pieces(stream: ReadableStream<Uint8Array>) {
-  let piece = new Uint8Array(PIECE), at = 0
-  for await (let chunk of stream) {
-    for (let from = 0; from < chunk.byteLength;) {
-      let n = Math.min(PIECE - at, chunk.byteLength - from)
-      piece.set(chunk.subarray(from, from + n), at)
-      at += n
-      from += n
-      if (at == PIECE) {
-        yield piece
-        piece = new Uint8Array(PIECE)
-        at = 0
-      }
-    }
-  }
-  if (at) yield piece.subarray(0, at)
-}
-
 /**
  * A content-addressed store's `stage` over a store keyed by name: the stream
  * lands at a key under {@link STAGING}, hashed as it passes, and `keep` moves
@@ -449,10 +372,11 @@ export let staging = (
   },
   prefix: string,
   pause: Pause = sleep,
+  discard: Discard = discardNow,
 ) =>
 async (sent: Streamed, most = Infinity): Promise<Staged> => {
   let key = `${STAGING}${Date.now()}.${crypto.randomUUID()}`
-  let drop = () => objects.delete(key)
+  let drop = () => discard(() => objects.delete(key))
   let { through, seen } = hashing(sent.size, most)
   try {
     await objects.put(key, {
@@ -493,13 +417,19 @@ async (sent: Streamed, most = Infinity): Promise<Staged> => {
  * // let photos = prefixed(bucketObjects(env.BLOBS), 'ada/photos/blobs/')
  * ```
  */
-export let prefixed = (objects: Objects, prefix: string): Blobs => ({
+export let prefixed = (
+  objects: Objects,
+  prefix: string,
+  discard?: Discard,
+): Blobs => ({
   exact: true,
   has: (sha) => objects.has(prefix + sha),
   get: async (sha) => (await objects.read(prefix + sha)) ?? undefined,
   open: (sha) => objects.open(prefix + sha),
   put: (sha, bytes) => objects.put(prefix + sha, bytes),
-  stage: staging(objects, prefix),
+  publish: objects.publish &&
+    ((sha, sent, check) => objects.publish!(prefix + sha, sent, check)),
+  stage: staging(objects, prefix, undefined, discard),
 })
 
 /**
@@ -513,6 +443,8 @@ export type Objects = {
   /** store these bytes under this key, replacing what was there: held
    * whole, or streamed ({@link Streamed}) */
   put(key: string, bytes: Put): Promise<void>
+  /** Stream bytes to this key, making them visible only after `check` passes. */
+  publish?<T>(key: string, sent: Streamed, check: () => Promise<T>): Promise<T>
   /** the bytes under this key, or null; a miss is one round trip, like a hit,
    * where `has` then `get` is two */
   read(key: string): Promise<Uint8Array<ArrayBuffer> | null>
@@ -564,14 +496,18 @@ let walk = async (bucket: Bucket, prefix: string, pause: Pause) => {
 export let bucketObjects = (
   bucket: Bucket & Partial<Multipart>,
   pause: Pause = sleep,
+  discard: Discard = discardNow,
 ): Objects => ({
   has: async (key) => (await patient(() => bucket.head(key), pause)) != null,
   put: async (key, bytes) => {
     if (!(bytes instanceof Uint8Array)) {
-      return streamed(bucket, key, bytes, pause)
+      return streaming(bucket, pause, discard)(key, bytes)
     }
     await patient(() => bucket.put(key, bytes), pause)
   },
+  publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
+    ? publishing(bucket, pause, discard)
+    : undefined,
   read: async (key) => (await load(bucket, key, pause))?.bytes ?? null,
   load: (key) => load(bucket, key, pause),
   get: async (key) => {

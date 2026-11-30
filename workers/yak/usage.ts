@@ -65,6 +65,7 @@ import { KERNEL, meta } from './meta.ts'
 import { type Alerts, type Hour, type Usage, warning } from './usage-alert.ts'
 import { type Answer as Asked, ask, said } from '@yaks/cloudflare/analytics'
 import { caught } from './defects.ts'
+import { elapsed } from './lib/hops.ts'
 import { visited } from './views.ts'
 
 // The whole month so far, grouped by Durable Object id. Invocation type
@@ -620,7 +621,10 @@ export let fullFiles = async (
     dir.apps(space),
     dir.departedApps(space),
   ])
-  let sizes = await fileSizes(env, space, apps, undefined, undefined, departed)
+  let sizes = await elapsed(
+    'r2_quota_wait',
+    () => fileSizes(env, space, apps, undefined, undefined, departed),
+  )
   let held = holding(space, apps, sizes)
   let delta = 0
   // A batch may repeat a path; parallel puts can finish in either order.

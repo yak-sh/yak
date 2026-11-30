@@ -311,15 +311,19 @@ kept, and from there to whoever reads them.
 
 - `bodyOf(request)` is a request's or a response's body as a **Streamed**:
   `{ stream, size? }`, with the length it declares.
-- `Objects.put(key, streamed)` puts a stream. One of known length goes as it is;
-  one of unknown length goes up in `PIECE` (8 MiB) parts of the bucket's
-  multipart upload, so a put holds one part at most.
+- `Objects.put(key, streamed)` sends a known-length stream of at most `PIECE` (8
+  MiB) in one PUT. Larger streams use multipart when the bucket supports it. A
+  stream of unknown length is read up to one part to choose the method. The
+  multipart writer sends up to three parts in parallel and can fill the next
+  part while they are in flight.
 - `stage(store, put, most?)` lands bytes in a content-addressed store, hashed as
   they pass, and answers their address, length and first `HEAD` bytes, with
   `keep` and `drop`. A bucket store stages under `STAGING` and moves the object
-  to its address on `keep`. `stored` stages and keeps in one call. `filed` and
-  the upload door stage their bytes this way, and a stream past `most` fails
-  with `TooMany`.
+  to its address on `keep`. `stored` stages and keeps in one call. A stream past
+  `most` fails with `TooMany`.
+- `filed` can publish a signed upload directly at its expected address. It
+  checks the digest, length and upload policy before the bucket publishes the
+  object. Without an expected address, `filed` stages the stream first.
 - `open(key).read(range?)` streams an object back, a range or all of it.
 - `holding(put, most)` holds bytes whole only up to `most`, for a caller that
   does better with small files whole.

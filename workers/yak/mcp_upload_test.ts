@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertRejects } from '@std/assert'
-import { addressOf } from '@yaks/blob'
+import { addressOf, PIECE, STAGING } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { PDFDocument } from 'pdf-lib'
@@ -20,6 +20,10 @@ pdf.addPage([24, 24]).drawImage(await pdf.embedJpg(jpeg), {
 let scan = new Uint8Array(await pdf.save())
 let openAI = 'https://files.oaiusercontent.com'
 let delivered: string[] = []
+let multipart: { key: string; parts: number[]; complete?: boolean }[] = []
+let staged: string[] = []
+let aborted = Promise.withResolvers<void>()
+let releaseAbort = Promise.withResolvers<void>()
 let k = await fresh({
   CHAT_FILE_FETCH: ((input, init) => {
     let at = input as URL
@@ -34,6 +38,36 @@ let k = await fresh({
         }),
     )
   }) as typeof fetch,
+}, (env) => {
+  let bucket = env.BLOBS
+  env.BLOBS = {
+    ...bucket,
+    put: (key, bytes) => {
+      if (key.startsWith(STAGING)) staged.push(key)
+      return bucket.put(key, bytes)
+    },
+    resumeMultipartUpload: (key, id) => {
+      let upload = bucket.resumeMultipartUpload(key, id)
+      let trace: typeof multipart[number] = { key, parts: [] }
+      multipart.push(trace)
+      return {
+        uploadPart: (n, bytes) => {
+          trace.parts.push(n)
+          return upload.uploadPart(n, bytes)
+        },
+        complete: async (parts) => {
+          let done = await upload.complete(parts)
+          trace.complete = true
+          return done
+        },
+        abort: async () => {
+          aborted.resolve()
+          await releaseAbort.promise
+          await upload.abort()
+        },
+      }
+    },
+  }
 })
 let space = unique('checks'), app = 'records'
 let person = await seed(k, [{ slug: space, apps: [] }])
@@ -155,4 +189,54 @@ test('an MCP binary grant accepts only the specified scanned PDF and links it to
     q: `.edge.from=${document.entity.eid}&.contains&.edge`,
   })
   assertEquals(rows.map((row) => (row.edge as Comp).to), [attachment])
+})
+
+test('a large binary grant publishes verified parts at the digest without staging a copy', async () => {
+  let bytes = new Uint8Array(PIECE + 17)
+  let sha256 = await addressOf(bytes)
+  let name = 'large.bin', mime = 'application/octet-stream'
+  let { value } = await agent.answer('app_upload_link', {
+    ...scope,
+    name,
+    mime,
+    sha256,
+    bytes: bytes.length,
+  })
+  assert(value)
+  let at = new URL(String(value.url))
+  let headers = {
+    ...value.headers as Record<string, string>,
+    'content-length': String(bytes.length),
+  }
+  let send = () =>
+    k.at(at.host, at.pathname, {
+      method: 'PUT',
+      headers,
+      body: new Blob([bytes]).stream(),
+    })
+
+  bytes[bytes.length - 1] ^= 1
+  try {
+    let wrong = await send()
+    assertEquals(wrong.status, 400)
+    await wrong.body?.cancel()
+    await aborted.promise
+    assertEquals(multipart.map((upload) => upload.complete), [undefined])
+  } finally {
+    releaseAbort.resolve()
+  }
+  bytes[bytes.length - 1] ^= 1
+  let answer = await send()
+  assertEquals(answer.status, 200)
+  let receipt = await answer.json()
+  await verify(receipt, bytes, name, mime)
+  assertEquals(staged, [])
+  assertEquals(
+    multipart.map(({ key, parts, complete }) => [
+      key.endsWith(`/blobs/${sha256}`),
+      parts,
+      complete,
+    ]),
+    [[true, [1, 2], undefined], [true, [1, 2], true]],
+  )
 })

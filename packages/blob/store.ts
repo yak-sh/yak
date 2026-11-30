@@ -49,6 +49,12 @@ export type Blobs = {
    * passes and refused past `most`, for the caller to keep at its address or
    * drop (./stream.ts `stage`). */
   stage?: (sent: Streamed, most?: number) => Promise<Staged>
+  /** Stream to a known address, making it visible only after `check` passes. */
+  publish?: <T>(
+    sha: string,
+    sent: Streamed,
+    check: () => Promise<T>,
+  ) => Promise<T>
   /** Let go of these objects, keeping each one a row of `held` still names:
    * what an expired value leaves behind. A store that cannot tell which rows
    * name an object leaves this out and keeps everything. */

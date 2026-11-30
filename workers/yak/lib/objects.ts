@@ -12,7 +12,7 @@ import { addressed } from '@yaks/platform/versions'
 import { background, failing, streaming } from '../defects.ts'
 import { sleep } from '@yaks/fp'
 import { storedBytes } from '@yaks/workerd/cache'
-import { elapsed, hop, type Tally } from './hops.ts'
+import { apart, elapsed, hop, type Tally } from './hops.ts'
 import { releaseFiles } from '../release.ts'
 import type { Env } from '../env.ts'
 
@@ -40,8 +40,15 @@ export let counted = (objects: Objects, tally?: Tally): Objects => {
     },
     put: (key, bytes) => {
       trip('put')
-      return elapsed('r2_wait', () => objects.put(key, bytes))
+      return elapsed('r2_put_wait', () => objects.put(key, bytes))
     },
+    publish: objects.publish && ((key, bytes, check) => {
+      trip('publish')
+      return elapsed(
+        'upload_publish_wait',
+        () => objects.publish!(key, bytes, check),
+      )
+    }),
     read: (key) => {
       trip('read')
       return elapsed('r2_wait', () => objects.read(key))
@@ -87,9 +94,16 @@ let raw = new WeakMap<Bucket, Objects>()
 
 /** The bucket's physical keys, for staging and sweeping. */
 export let r2RawObjects = (bucket: Bucket, pause = sleep): Objects => {
-  let objects = raw.get(bucket) ?? counted(bucketObjects(bucket, pause))
+  let objects = raw.get(bucket) ??
+    counted(bucketObjects(bucket, pause, discard))
   raw.set(bucket, objects)
   return objects
+}
+
+/** Release temporary upload data after the response, reporting cleanup failures. */
+export let discard = (remove: () => Promise<void>): Promise<void> => {
+  background(apart(() => remove().catch(failing('upload cleanup'))))
+  return Promise.resolve()
 }
 
 /** The app's file keys, resolved through an immutable release index. */

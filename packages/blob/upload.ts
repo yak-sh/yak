@@ -31,6 +31,7 @@ import {
 } from './representation.ts'
 import type { Blobs } from './store.ts'
 import {
+  hashing,
   lengthOf,
   type Put,
   type Seen,
@@ -280,10 +281,24 @@ export let filed = async (
   name: UploadName,
   check?: (rows: Bundle[]) => unknown,
 ): Promise<File> => {
+  let called = (seen: Seen) => typeof name == 'function' ? name(seen) : name
+  if (at.expected && !(bytes instanceof Uint8Array) && at.store.publish) {
+    let { sha } = at.expected
+    let publish = at.store.publish
+    return await admitting(at, bytes, async (most) => {
+      let { through, seen } = hashing(bytes.size, most)
+      return await publish(sha, {
+        stream: bytes.stream.pipeThrough(through),
+        size: bytes.size,
+      }, async () => {
+        let got = await seen
+        return await checked(read, at, got, mime, called(got), check)
+      })
+    })
+  }
   let staged = await admitted(at, bytes)
   try {
-    let called = typeof name == 'function' ? name(staged) : name
-    return await settled(read, at, staged, mime, called, check)
+    return await settled(read, at, staged, mime, called(staged), check)
   } finally {
     await staged.drop()
   }
@@ -292,13 +307,20 @@ export let filed = async (
 /** Bytes staged in `at`'s store as they arrive, refused with {@link Untaken}
  * past the most it takes: before any are read where their length is said,
  * and as they pass where it is not. The caller drops them. */
-export let admitted = async (at: Upload, bytes: Put): Promise<Staged> => {
+export let admitted = (at: Upload, bytes: Put): Promise<Staged> =>
+  admitting(at, bytes, (most) => stage(at.store, bytes, most))
+
+let admitting = async <T>(
+  at: Upload,
+  bytes: Put,
+  save: (most: number) => Promise<T>,
+): Promise<T> => {
   let size = lengthOf(bytes)
   if (size != null) admit(at, size)
   if (size != null && at.expected && size != at.expected.bytes) throw changed()
   let most = Math.min(at.limit ?? Infinity, at.accepts?.maxLength ?? Infinity)
   try {
-    return await stage(at.store, bytes, most)
+    return await save(most)
   } catch (e) {
     if (e instanceof TooMany) admit(at, e.most + 1)
     throw e
@@ -312,6 +334,26 @@ let changed = () =>
     'The upload must match its SHA-256 and size.',
   )
 
+let checked = async (
+  read: Read,
+  at: Upload,
+  { sha, head, size }: Seen,
+  mime: string,
+  name: string,
+  check?: (rows: Bundle[]) => unknown,
+  finish?: (file: File) => File | Promise<File>,
+): Promise<File> => {
+  if (at.expected && (at.expected.sha != sha || at.expected.bytes != size)) {
+    throw changed()
+  }
+  await roomFor(at, sha, size)
+  let file = await described(read, at, sha, head, mime, name, size)
+  admit(at, size, file.mime)
+  if (finish) file = await finish(file)
+  await check?.(file.bundles)
+  return file
+}
+
 /** {@link filed}, for bytes already staged: the caller drops them. */
 export let settled = async (
   read: Read,
@@ -322,15 +364,7 @@ export let settled = async (
   check?: (rows: Bundle[]) => unknown,
   finish?: (file: File) => File | Promise<File>,
 ): Promise<File> => {
-  let { sha, head, size } = staged
-  if (at.expected && (at.expected.sha != sha || at.expected.bytes != size)) {
-    throw changed()
-  }
-  await roomFor(at, sha, size)
-  let file = await described(read, at, sha, head, mime, name, size)
-  admit(at, size, file.mime)
-  if (finish) file = await finish(file)
-  await check?.(file.bundles)
+  let file = await checked(read, at, staged, mime, name, check, finish)
   await staged.keep()
   return file
 }

@@ -140,7 +140,11 @@ let atApex = async (req: Request, env: Env, path: string) => {
     return bound(env.BILLING, billing.fetch, env).fetch(req)
   }
   if (path == UPLOAD_PATH) {
-    return (await import('./upload-tools.ts')).receiveUpload(req, env)
+    let c = clock()
+    return c.counting(async () => {
+      let { receiveUpload } = await import('./upload-tools.ts')
+      return timed(await receiveUpload(req, env), c)
+    })
   }
   // The payment provider's webhook doors (payment-doors.ts), each its own
   // endpoint with its own signing secret. Not under `/api/` — that prefix is

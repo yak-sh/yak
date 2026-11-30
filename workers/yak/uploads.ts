@@ -32,7 +32,7 @@ import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
 import type { Env } from './env.ts'
 import * as files from './files.ts'
-import { r2Objects } from './lib/objects.ts'
+import { discard, r2Objects } from './lib/objects.ts'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
@@ -50,7 +50,7 @@ export let acceptsOf = async (env: Env, space: Space, app: App) =>
   (await declarationOf(env, space, app)).vocab.blob as Accepts | undefined
 
 export let uploadBlobs = (bucket: Env['BLOBS'], space: Space, app: App) =>
-  prefixed(r2Objects(bucket), blobPrefix(space, app))
+  prefixed(r2Objects(bucket), blobPrefix(space, app), discard)
 
 /** Where the app's uploads are kept: its prefix in the bucket, counted as
  * every trip to it is (lib/objects.ts), in its own scope and words, held to
