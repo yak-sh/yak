@@ -348,7 +348,7 @@ test('the next deploy follows the last one and moves the branch', async () => {
 test('the sweep commits what nothing committed, once', async () => {
   let p = platform('a probe secret')
   let { env } = p
-  let { app, git, platform: dir } = await standing(env)
+  let { app, space, git, platform: dir } = await standing(env)
   let note = 'Update the home page.\n\nThe new service hours are in effect.'
   for (let v of [1, 2, 3]) {
     await deploy(
@@ -368,6 +368,7 @@ test('the sweep commits what nothing committed, once', async () => {
   await dir.write([
     ...full.map((c) => ({ entity: { eid: c.oid }, commit: null })),
     { entity: { eid: refEid(app.eid, MAIN) }, ref: null },
+    { entity: { eid: app.eid }, app: { slug: null } },
   ])
   assertEquals((await chain(env, git, app)).length, 0)
 
@@ -384,6 +385,11 @@ test('the sweep commits what nothing committed, once', async () => {
   assertEquals(again[1].parent, again[0].oid)
   assertEquals(again[2].parent, again[1].oid)
   assertEquals(await headOf(env, app), again[2].oid)
+  let head = await refAt(dir, space.eid)
+  assert(head)
+  assertEquals(Object.keys(await atCommit(env, head)), [
+    `apps/~${app.eid}/index.html`,
+  ])
 
   // And a second pass writes nothing: a deploy that has a commit is skipped.
   assertEquals(await backfilled(env, dir), 0)

@@ -179,12 +179,15 @@ let placed = async (dir: Held, env: Bound, app: Eid) => {
   let s = space?.space as Record<string, unknown> | undefined
   if (!s) return null
   let origin = `https://${spaceHost(env, str(s.slug))}`
+  // Trash releases the public slug. Use a name outside the slug grammar so
+  // archived history cannot take the path of an app that claims it next.
+  let slug = str(a.slug) || `~${app}`
   return {
     space: space.entity.eid,
-    slug: str(a.slug),
+    slug,
     previous: str(a.git_slug),
     origin,
-    repo: `${origin}/${str(a.slug)}.git`,
+    repo: `${origin}/${slug}.git`,
   }
 }
 
