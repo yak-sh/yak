@@ -15,6 +15,25 @@ let bounded = ({ x, y, w, h }: Rect, size: Size) => {
   }
 }
 
+let span = (start: number, length: number): [number, number] => {
+  if (start >= 0 && start + length <= 1) return [start, length]
+  let from = clamped(start, 1), to = clamped(start + length, 1)
+  if (from < to) return [from, to - from]
+  let width = Math.min(length, 1)
+  return [start < 0 ? 0 : 1 - width, width]
+}
+
+/** Clip an overlapping selection or move it to the nearest edge. */
+export let clampBox = (box: Rect | null): Rect | null => {
+  if (
+    !box || ![box.x, box.y, box.w, box.h].every(Number.isFinite) ||
+    box.w <= 0 || box.h <= 0
+  ) return null
+  let [x, w] = span(box.x, box.w)
+  let [y, h] = span(box.y, box.h)
+  return { x, y, w, h }
+}
+
 /** Widen a normalized face box, include shoulders, and bound the crop to
  * the oriented source image. The returned rectangle is in whole pixels. */
 export let portrait = (b: Rect, size: Size): Rect => {

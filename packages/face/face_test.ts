@@ -1,6 +1,7 @@
 import type { Tensors } from '@yaks/onnx'
 import { equal, ok, test } from '@yaks/testing'
 import { align, detect, portrait, template } from './mod.ts'
+import { clampBox } from './geometry.ts'
 
 test('YuNet suppresses duplicate boxes in an oriented photo', async () => {
   let image = { w: 32, h: 32, rgb: new Uint8Array(32 * 32 * 3) }
@@ -45,6 +46,16 @@ test('a portrait includes extra room beneath the face and stays inside the photo
     w: 70,
     h: 83,
   })
+})
+
+test('crop selections crossing or outside the photo clamp to its edges', () => {
+  equal(clampBox({ x: -0.25, y: 2, w: 0.5, h: 0.25 }), {
+    x: 0,
+    y: 0.75,
+    w: 0.25,
+    h: 0.25,
+  })
+  equal(clampBox({ x: 0, y: 0, w: 0, h: 0.25 }), null)
 })
 
 test('alignment reverses translation, rotation and scale when sampling', () => {

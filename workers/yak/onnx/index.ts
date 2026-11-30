@@ -1,6 +1,7 @@
 import { Container } from '@cloudflare/containers'
 import type { Bucket } from '@yaks/blob'
 import { admitted, resized } from '@yaks/face/admit'
+import type { Fetch } from '@yaks/face/client'
 import { PHOTO_SIDE, withPhoto } from '@yaks/face/protocol'
 import {
   IMAGE_INPUT_LIMIT,
@@ -21,18 +22,25 @@ export class Inference extends Container<Env> {
   override defaultPort = 8080
   override sleepAfter = '30s'
   override enableInternet = false
-  override fetch = admitted(withPhoto(
-    (key) => this.env.BLOBS.get(key),
-    resized((request) => super.fetch(request), {
+  override fetch: Fetch
+
+  constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
+    super(ctx, env)
+    this.fetch = admitted(resized((request) => super.fetch(request), {
       limit: IMAGE_INPUT_LIMIT,
-      stream: (body) => transformImage(body, PHOTO_SIDE, this.env.IMAGES),
+      stream: (body) => transformImage(body, PHOTO_SIDE, env.IMAGES),
       remote: (source) => remoteImage(source, PHOTO_SIDE),
-    }),
-  ))
+    }))
+  }
 }
 
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
-    return env.INFERENCE.getByName('inference').fetch(request)
+    // An active object can keep serving the previous version during deploy.
+    // Resolve references before crossing that boundary so it receives bytes.
+    return withPhoto(
+      (key) => env.BLOBS.get(key),
+      (request) => env.INFERENCE.getByName('inference').fetch(request),
+    )(request)
   },
 }

@@ -15,9 +15,12 @@ type Resize = {
 
 let invalid = (code: unknown) => code == 9520 || code == 9523 || code == 9413
 let unreadable = () =>
-  new Response('Unsupported, damaged or oversized photo', {
-    status: 422,
-  })
+  new Response(
+    'The photo could not be resized. Export a smaller JPEG or WebP and upload it again.',
+    {
+      status: 422,
+    },
+  )
 
 let released = (body: ReadableStream<Uint8Array>, release: () => void) => {
   let reader = body.getReader()

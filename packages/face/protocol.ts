@@ -51,11 +51,16 @@ async (request: Request): Promise<Response> => {
   if (!key) return await run(request)
   let photo = await read(decodeURIComponent(key))
   if (!photo) {
-    return new Response('This photo has no uploaded bytes', { status: 422 })
+    return new Response(
+      'Upload the photo again to restore its missing bytes.',
+      { status: 422 },
+    )
   }
   if (photo.size != Number(request.headers.get(PHOTO_BYTES))) {
     await photo.body.cancel()
-    return new Response('Photo length mismatch', { status: 422 })
+    return new Response('The photo is incomplete. Upload it again.', {
+      status: 422,
+    })
   }
   let headers = new Headers(request.headers)
   headers.delete(PHOTO_OBJECT)

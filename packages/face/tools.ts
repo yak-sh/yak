@@ -67,11 +67,16 @@ let source = async (
   if (!row?.blob && !row?.artifact) {
     throw new CallError(
       'photo',
-      'No uploaded photo at that address in this app',
+      'Choose a photo already uploaded to this app or upload it again',
     )
   }
   let photo = await at.photo(eid)
-  if (!photo) throw new CallError('photo', 'This photo has no uploaded bytes')
+  if (!photo) {
+    throw new CallError(
+      'photo',
+      'Upload the photo again to restore its missing bytes',
+    )
+  }
   let mime = (row.artifact as Comp | undefined)?.media_type
   let source = await at.prepare?.(
     eid,
@@ -80,7 +85,7 @@ let source = async (
   )
   if (source) return { ...photo, source }
   if (photo.size < 1 || photo.size > PHOTO_LIMIT) {
-    throw new CallError('photo', 'Photos must be between 1 byte and 32 MiB')
+    throw new CallError('photo', 'Upload a smaller JPEG or WebP and try again')
   }
   return photo
 }

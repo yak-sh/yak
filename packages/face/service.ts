@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import type { Run } from '@yaks/onnx'
 import { InvalidImage, jpeg, pixels } from '@yaks/onnx/image'
 import { run as native } from '@yaks/onnx/native'
-import { portrait, type Rect } from './geometry.ts'
+import { clampBox, portrait, type Rect } from './geometry.ts'
 import {
   FACE_LIMIT,
   type Found,
@@ -20,34 +20,44 @@ let binary = (bytes: Uint8Array) =>
     { headers: { 'content-type': 'application/octet-stream' } },
   )
 
+class PhotoRefusal extends Error {}
+
 let holding = async (req: Request) => {
   let size = Number(req.headers.get(PHOTO_BYTES))
   if (
     !req.body || !Number.isSafeInteger(size) || size < 1 || size > PHOTO_LIMIT
   ) {
-    throw new InvalidImage('Unsupported photo size')
+    throw new PhotoRefusal(
+      'The photo could not be read at this size. Upload a smaller JPEG or WebP and try again.',
+    )
   }
   let data = new Uint8Array(size), at = 0
   for await (let chunk of req.body) {
     if (at + chunk.length > size) {
-      throw new InvalidImage('Photo length mismatch')
+      throw new PhotoRefusal('The photo is incomplete. Upload it again.')
     }
     data.set(chunk, at)
     at += chunk.length
   }
-  if (at != size) throw new InvalidImage('Photo length mismatch')
+  if (at != size) {
+    throw new PhotoRefusal('The photo is incomplete. Upload it again.')
+  }
   return data
 }
 
-let bounds = (value: unknown): Rect => {
-  let box = value as Rect | null
-  if (
-    !box || [box.x, box.y, box.w, box.h].some((n) => !Number.isFinite(n)) ||
-    box.x < 0 || box.y < 0 || box.w <= 0 || box.h <= 0 ||
-    box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9
-  ) {
-    throw new InvalidImage('Invalid portrait box')
+let selection = () => new PhotoRefusal('Choose a face on the photo again.')
+
+let requested = (req: Request): unknown => {
+  try {
+    return JSON.parse(req.headers.get('x-yak-face-box') ?? 'null')
+  } catch {
+    throw selection()
   }
+}
+
+let bounds = (value: unknown): Rect => {
+  let box = clampBox(value as Rect | null)
+  if (!box) throw selection()
   return box
 }
 
@@ -80,9 +90,7 @@ export let service =
     try {
       let bytes = await holding(req)
       if (pathname == '/embed') {
-        let box = bounds(
-          JSON.parse(req.headers.get('x-yak-face-box') ?? 'null'),
-        )
+        let box = bounds(requested(req))
         let vector = await recognizer(box, run).embed({
           bytes,
           mediaType: 'image/*',
@@ -97,11 +105,11 @@ export let service =
       }
       let image = await pixels(bytes, PHOTO_SIDE)
       if (pathname == '/index') {
-        let boxes: unknown = JSON.parse(
-          req.headers.get('x-yak-face-box') ?? 'null',
-        )
+        let boxes = requested(req)
         if (!Array.isArray(boxes) || boxes.length > FACE_LIMIT) {
-          throw new InvalidImage('Invalid face list')
+          throw new PhotoRefusal(
+            `Send a list of up to ${FACE_LIMIT} face selections.`,
+          )
         }
         let answer = new Uint8Array(boxes.length * INDEX_RECORD)
         let represent = representations(image, run)
@@ -118,9 +126,7 @@ export let service =
         return binary(answer)
       }
       if (pathname == '/crop') {
-        let box = bounds(
-          JSON.parse(req.headers.get('x-yak-face-box') ?? 'null'),
-        )
+        let box = bounds(requested(req))
         let bytes = await jpeg(image, portrait(box, image))
         return new Response(bytes as Uint8Array<ArrayBuffer>, {
           headers: { 'content-type': 'image/jpeg' },
@@ -144,12 +150,20 @@ export let service =
         headers: { 'content-type': 'application/x-ndjson' },
       })
     } catch (error) {
-      if (error instanceof InvalidAlignment) {
+      if (error instanceof PhotoRefusal) {
         return new Response(error.message, { status: 422 })
+      }
+      if (error instanceof InvalidAlignment) {
+        return new Response(
+          `${error.message}. Try a clearer photo of the face.`,
+          {
+            status: 422,
+          },
+        )
       }
       if (error instanceof InvalidImage) {
         return new Response(
-          'Unsupported, damaged or oversized photo or invalid crop',
+          'The photo could not be decoded. Export a smaller JPEG or WebP and upload it again.',
           { status: 422 },
         )
       }
