@@ -522,6 +522,7 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
       space: binlab49,
       slug: 'notes',
       title: 'Notes again',
+      starter: false,
     })
     assertStringIncludes(
       await agent.tool('app_delete', { ...at, forever: true }),

@@ -18,10 +18,10 @@ test('the app lists every open draft and its actions name only that draft', asyn
   let app = eids[`${space}/garden`]
   let address = { space, app: 'garden' }
   let agent = connector(k, cookie)
-  let write = async (files: Record<string, string>) =>
+  let write = async (files: Record<string, string>, draft?: 'new') =>
     (await agent.answer('app_files', {
       ...address,
-      draft: 'new',
+      draft,
       files: Object.entries(files).map(([path, content]) => ({
         path,
         content,
@@ -33,8 +33,8 @@ test('the app lists every open draft and its actions name only that draft', asyn
   let legacy = await write({
     'notes.html': '<p>Notes</p>',
     'beds.css': 'p{color:green}',
-  })
-  let left = await write({ 'index.html': '<h1>Draft garden</h1>' })
+  }, 'new')
+  let left = await write({ 'index.html': '<h1>Draft garden</h1>' }, 'new')
   let row = (await k.dir.appAt(app))!.app
   let edited = new Date(Date.now() - 2 * 3_600_000).toISOString()
   await k.dir.stamp({
@@ -59,7 +59,7 @@ test('the app lists every open draft and its actions name only that draft', asyn
         })),
     ],
   })
-  await deploy(await write({ 'index.html': '<h1>Garden v2</h1>' }))
+  await deploy(await write({ 'index.html': '<h1>Garden v2</h1>' }, 'new'))
 
   let get = (path: string, as = cookie) =>
     k.at(k.host, path, { headers: { cookie: as }, redirect: 'manual' })

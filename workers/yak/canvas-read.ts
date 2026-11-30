@@ -18,6 +18,7 @@ import {
 } from '@yaks/platform/app-canvas'
 import { editedAt } from '@yaks/platform/draft-choice'
 import { madeOf, pagesOf } from '@yaks/platform/app-made'
+import { appStarter } from '@yaks/platform/app-starter'
 import { VOCABS } from '@yaks/platform/manifest'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
@@ -143,8 +144,11 @@ let makingOf = async (
     bytes ? new TextDecoder().decode(bytes) : ''
   let file = VOCABS.find((p) => p in draft.files)
   let words = file ? await draft.view.read(`${draft.root}/${file}`) : null
+  // The starter stays editable in the draft. Show the app's data and commands
+  // first, then open Preview when the builder writes a page.
+  let starter = app.version ? null : appStarter(app.title, env)
   let pages = pagesOf(
-    await Promise.all(
+    (await Promise.all(
       Object.keys(draft.files).filter((p) => p.endsWith('.html')).map(
         async (p) =>
           [p, decoded(await draft.view.read(`${draft.root}/${p}`))] as [
@@ -152,7 +156,7 @@ let makingOf = async (
             string,
           ],
       ),
-    ),
+    )).filter(([path, html]) => path != 'index.html' || html != starter),
   )
   let shown = !!pages.length && draft.unreleased && !!env.SESSION_SECRET &&
     draft.of

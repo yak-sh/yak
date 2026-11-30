@@ -70,7 +70,7 @@ export let bases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => ({
 // holds, what the Plus plan costs and adds, and how the Operator says times
 // in writing and on a call.
 let slots = (env: Host) => ({
-  app_culture: hosted(APP_CULTURE, env),
+  app_culture: hosted(APP_CULTURE, env).replace(/^# /, '## '),
   free_apps: String(FREE.apps),
   free_emails: String(LETTERS.free),
   plus_price: String(PRICE.plus),

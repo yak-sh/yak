@@ -157,11 +157,22 @@ test('staging tool URLs and app mail use the same configured host', async () => 
     title: 'Recipes',
   })
   assertStringIncludes(made.text, 'https://ada.yaks.fyi/')
+  let draft = made.value?.draft
+  assert(typeof draft == 'string')
   assertEquals(made.value, {
     eid: (made.value as { eid: string }).eid,
     url: 'https://ada.yaks.fyi/recipes/',
     deployed: false,
+    draft,
   })
+  let starter = await call(ctx, 'app_files', {
+    space: 'ada',
+    app: 'recipes',
+    draft,
+    op: 'read',
+    path: 'index.html',
+  })
+  assertStringIncludes(String(starter.value?.content), 'https://yaks.fyi/')
   let listed = await call(ctx, 'app_list', {})
   assertStringIncludes(listed.text, 'https://ada.yaks.fyi/recipes/')
   assertEquals(apps(listed)[0].mailbox, 'ada.recipes@yaks.fyi')
@@ -524,7 +535,12 @@ let deployRoundTrips = await (async () => {
   let ADA = 'a0000000-0000-4000-8000-0000000000ad'
   let setup: Ctx = { env, dir, person: ADA }
   await call(setup, 'space_new', { slug: 'ada', title: 'Ada' })
-  await call(setup, 'app_new', { space: 'ada', slug: 'recipes', title: 'R' })
+  await call(setup, 'app_new', {
+    space: 'ada',
+    slug: 'recipes',
+    title: 'R',
+    starter: false,
+  })
   await booted(setup)
 
   // A request is one Ctx and one clock (mcp.ts), so each gesture below gets

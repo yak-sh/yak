@@ -457,7 +457,12 @@ let sourceSpace = (await directoryOf(env!.STORE).space(k.owner.name))!
 
 test('script files are temporary or belong to the selected app draft', async () => {
   let space = sourceSpace.slug, app = 'script-files'
-  await agent.tool('app_new', { space, slug: app, title: 'Script files' })
+  await agent.tool('app_new', {
+    space,
+    slug: app,
+    title: 'Script files',
+    starter: false,
+  })
   let file = (args: Record<string, unknown>) =>
     agent.answer('app_files', { space, app, ...args })
   let first =

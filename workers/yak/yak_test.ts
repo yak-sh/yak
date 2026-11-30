@@ -89,12 +89,24 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     assertMatch(await nowhere.text(), /Nothing here yet/)
     let { person, cookie, eids, name: called } = await seed(k, [{
       slug: jeff69,
-      apps: ['recipes', 'garden'],
+      apps: [],
     }])
+    let agent = connector(k, cookie)
+    let recipes = await agent.answer('app_new', {
+      space: jeff69,
+      slug: 'recipes',
+      title: 'recipes',
+      starter: false,
+    })
+    await agent.tool('app_new', {
+      space: jeff69,
+      slug: 'garden',
+      title: 'garden',
+    })
     // No app claims the bare hostname by being first (T-33040), so it lists
     // what is here, once released: a page, not a 404. home_test.ts holds
     // that page.
-    await connector(k, cookie).tool('app_deploy', {
+    await agent.tool('app_deploy', {
       space: jeff69,
       app: 'recipes',
     })
@@ -195,7 +207,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
       headers: { cookie },
     })).json()
     let [app] = await meta(k).query(
-      `.entity.eid=${eids[`${jeff69}/recipes`]}&?app`,
+      `.entity.eid=${recipes.value!.eid}&?app`,
     )
     let store = (app.app as { store: string }).store
     assert(store, 'the app has a store handle')
