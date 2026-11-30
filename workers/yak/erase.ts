@@ -70,6 +70,7 @@ import { own } from '@yaks/platform/versions'
 import { holding, pruned } from './written.ts'
 import { purgedPrefix, retiring, retiringPrefix } from './file-retirement.ts'
 import { refuse } from './tool.ts'
+import { perUnit } from '@yaks/platform/price'
 import { dollars } from './numbers.ts'
 import { returnWork } from './number-release.ts'
 import { shown } from '@yaks/phone'
@@ -275,8 +276,8 @@ export let keeping = (d: Doomed, env: HostEnv = {}): string[] => [
   ...d.hosts.map((h) => `${h.name} stops serving until the space is back`),
   ...d.lines.map((l) =>
     `${shown(l.number)} stays the space's, and costs ${
-      dollars(l.monthly)
-    } a month until it is erased`
+      perUnit(dollars(l.monthly), 'month')
+    } until it is erased`
   ),
   ...(d.members.length > 1
     ? [

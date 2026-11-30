@@ -342,7 +342,7 @@ test('the frame is asked for on the body, above what it frames', () => {
 // allowances live in one place — @yaks/platform/plans `LETTERS`, which the send
 // door and the standing line both read — so a page quoting a number nothing
 // enforces is exactly the copy this test exists to prevent: it was pulled once
-// for saying "100 emails a month" of a platform that could not send one at all.
+// for saying "100 emails per month" of a platform that could not send one at all.
 let flat = (html: string) => html.replace(/\s{2,}|[^\S ]/g, ' ')
 
 // The plans in the order every page shows them, and what each holds a space to.
@@ -377,7 +377,7 @@ let allowance = (tier: Tier) => {
     apps: limits.apps == null ? 'Unlimited apps' : `${limits.apps} apps`,
     visitors: 'Unlimited visitors',
     data: `${size(limits.bytes)} of app data`,
-    emails: `${count(LETTERS[tier])} emails a month`,
+    emails: `${count(LETTERS[tier])} emails per month`,
     ...(FILES[tier] == null
       ? {}
       : { files: `${size(FILES[tier])} of photos and files` }),
@@ -479,10 +479,10 @@ test('the pricing page tabulates the limits the code holds a space to', () => {
     ['Connections', (t) => String(LIMITS[t].connections ?? 'Unlimited')],
     ['App data', (t) => size(LIMITS[t].bytes)],
     ['Photos and files', (t) => size(FILES[t])],
-    ['Visits a month', (t) => count(LIMITS[t].requests)],
-    ['Emails a month', (t) => count(LETTERS[t])],
-    ['AI use a month', (t) => t == 'free' ? 'Included' : `$${BUDGET[t]}`],
-    ['Compute time a month', (t) => hours(SECONDS[t])],
+    ['Visits per month', (t) => count(LIMITS[t].requests)],
+    ['Emails per month', (t) => count(LETTERS[t])],
+    ['AI use per month', (t) => t == 'free' ? 'Included' : `$${BUDGET[t]}`],
+    ['Compute time per month', (t) => hours(SECONDS[t])],
     ['Sandboxes at once', (t) => String(AWAKE[t])],
   ]
   let table = pricing().querySelector('.Limits table')!
@@ -995,7 +995,7 @@ test('the townships page installs the township app and counts with its own funct
 // The home page's hero and the pages it is split with say the free plan's
 // apps and the Plus plan's price in their own copy, as the code holds a space to them.
 test('the split home pages quote the free apps and the Plus plan price the code holds', () => {
-  let apps = `${FREE.apps} apps`, plus = `$${PRICE.plus} a month`
+  let apps = `${FREE.apps} apps`, plus = `$${PRICE.plus} per month`
   for (
     let [key, said] of [
       ['build.hello.note', `Free for ${apps}.`],
@@ -1026,7 +1026,7 @@ test('the plan pages quote the prices the offers name, and no other', () => {
     let body = parseHTML(read(page)).document.body
     body.querySelector('[data-copy="pricing.plans.renewal"]')?.remove()
     let text = flat(body.textContent!)
-    let prices = [...text.matchAll(/\$(\d+) (?:a|per) (month|year)/g)]
+    let prices = [...text.matchAll(/\$(\d+) per (month|year)/g)]
     let says = (dollars: number, kind: string) =>
       assert(
         prices.some(([, n, per]) => Number(n) == dollars && per == kind),
@@ -1058,9 +1058,9 @@ test('the pages quote the selling fee the code charges', () => {
       .querySelector('.Fee')!
     return [fee.textContent, flat(fee.parentElement!.textContent!)]
   }
-  assertEquals(says(250), [rate(250), `We take ${rate(250)} of each sale.`])
+  assertEquals(says(250), [rate(250), `We take ${rate(250)} per sale.`])
   // Nothing set is nothing taken, and the page says so in the same sentence.
-  assertEquals(says(0), ['0%', 'We take 0% of each sale.'])
+  assertEquals(says(0), ['0%', 'We take 0% per sale.'])
   // The terms name the fee too — a seller has to read what it costs them where
   // they read what they are responsible for — and they name it as a rate, so
   // the "no price on this page" rule above (which is about dollars) still

@@ -558,7 +558,7 @@ let CONNECTIONS: Row[] = [
           calledOn(u) +
           (u.lends == null
             ? ''
-            : `; lends to installed copies at ${u.lends} calls a month each`)
+            : `; lends to installed copies at ${u.lends} calls per month each`)
         )
         return `${c.integration} (${c.eid}): ${c.status}${
           c.account ? ` as ${c.account}` : ''

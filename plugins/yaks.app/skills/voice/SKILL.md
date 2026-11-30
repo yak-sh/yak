@@ -80,7 +80,7 @@ top of the app's `vocab.json`:
     { "rtc": "open", "$defs": { … } }
 
 Then anyone who may write to the app can join, which on an `open` app is anyone
-with the link, at up to 60 requests to `./api/rtc/` a minute each.
+with the link, at up to 60 requests to `./api/rtc/` per minute each.
 
 ## Cost and the monthly allowance
 

@@ -228,7 +228,7 @@
         },
         "dollars": {
           "type": "string",
-          "description": "the new budget in dollars a month, or plan for the plan's"
+          "description": "the new budget in dollars per month, or plan for the plan's"
         },
         "as": {
           "type": "string",

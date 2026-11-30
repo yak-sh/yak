@@ -20,6 +20,7 @@ import { given, read as configAt, used } from '@yaks/cli/config'
 import type { Options as TrackerOptions } from '@yaks/tracker/routes'
 import { type Account, account } from './account.ts'
 import { ADMIN, isFleetAddress } from '@yaks/platform/bots'
+import { perUnit } from '@yaks/platform/price'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { funnelLines } from '@yaks/platform/funnel'
 import { cameFrom, firstApps, firstsLines, weekly } from '@yaks/platform/firsts'
@@ -552,7 +553,7 @@ export let runs = (
       let now = bps == null
         ? await feeNow(at.bearer)
         : await setFee(at.bearer, Number(bps))
-      return [said(call, `${now.bps} bps — ${now.rate} of each sale`)]
+      return [said(call, `${now.bps} bps — ${perUnit(now.rate, 'sale')}`)]
     }),
 
     // Whether a space sells on the platform's own account, the house: read

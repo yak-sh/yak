@@ -476,7 +476,7 @@ export let carried = async (
   let shared = named(false), each = named(true)
   let borrowed = loans.map((l) =>
     `${integrationOf(lent.find((b) => b.entity.eid == comp(l, 'edge').to))} ` +
-    `(${comp(l, USES).cap} calls a month)`
+    `(${comp(l, USES).cap} calls per month)`
   )
   let own = `https://${space.slug}.${apex(env)}/${copy.slug}/api/connections/`
   return {
@@ -1684,7 +1684,7 @@ export let connecting = async (
       return {
         say: cap == null
           ? 'Stopped lending to installed copies.'
-          : `Installed copies may each make ${cap} calls a month.`,
+          : `Installed copies may each make ${cap} calls per month.`,
         no: false,
       }
     }

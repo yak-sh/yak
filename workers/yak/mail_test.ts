@@ -583,7 +583,7 @@ test('past the month allowance a send bounces naming the ceiling', async () => {
     ((await read(store, NOTE)).bounced as { reason: string })
       .reason,
   )
-  assert(why.includes('100 emails a month'), why)
+  assert(why.includes('100 emails per month'), why)
   assert(why.includes('still arrive'), why)
   // Nothing went, so nothing was counted on top of the hundred.
   assertEquals((await spent()).emails, 100)

@@ -4,6 +4,8 @@
 // a letter. The hourly sweep reads a settled hour and keeps sent levels. A
 // letter is all a spike earns: no visitor is ever refused to keep a bill down.
 
+import { perUnit } from '@yaks/platform/price'
+
 // What the Workers Paid plan includes each month, and what a million more of
 // each costs (workers/yak/README.md, What a million views cost). A row written
 // costs what a thousand rows read do.
@@ -66,7 +68,9 @@ export let warning = (
   let hot = projection >= 25 ? 'spike' : ''
   if (hour && hot && !next.rate) {
     lines.push(
-      `Recent rate projects up to $${projection.toFixed(0)}/day ` +
+      `Recent rate projects up to ${
+        perUnit('$' + projection.toFixed(0), 'day')
+      } ` +
         `at overage rates if sustained (hour from ${hour.since} to ${hour.until})`,
     )
   }

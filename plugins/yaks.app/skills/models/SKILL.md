@@ -340,7 +340,7 @@ POSTs text to `./api/speech/speak` and gets an MP3 back, or POSTs a recording to
 also name a Deepgram Aura-2 voice
 (<https://developers.deepgram.com/docs/tts-models>), or one of OpenAI's
 (`cedar`, `marin`, `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`,
-`verse`, `fable`, `nova` or `onyx`), spoken at $0.015 a thousand characters. A
+`verse`, `fable`, `nova` or `onyx`), spoken at $0.015 per thousand characters. A
 recording posted is up to 25 MB in any audio type a browser's `MediaRecorder`
 makes; a longer one is kept at `./api/blob` and heard from there (below).
 `turns` are what each speaker said, `{speaker, text, from, to}`, with `from` and
@@ -468,7 +468,8 @@ said, and deleting the upload deletes them.
 A page hears a microphone live through a WebSocket at `./api/speech/listen`: it
 sends raw audio as binary messages and is told each turn as it ends, one
 speaker's words up to a pause or another voice. Deepgram's Nova-3 hears it and
-tells the speakers apart, at $0.0097 a minute heard, from the same space budget.
+tells the speakers apart, at $0.0097 per minute heard, from the same space
+budget.
 
 The query says what the audio is: `encoding` is `linear16` (16-bit little-endian
 PCM, the default) or `mulaw`, `rate` its samples a second, 8000 to 48000 (16000
@@ -671,9 +672,9 @@ the link, and every turn they ask for spends the space's budget. Visitors
 together may spend 25% of the space's monthly budget; past that, the app tells
 them it answers visitors again on the 1st, while its members go on as before.
 The space's owner sets the share with `space_set` and `visitors`, a percent from
-0 to 100. One visitor may ask for 50 model calls a day (UTC), so no one stranger
-spends the whole share; past it, the app tells them it answers them again
-tomorrow. The owner sets the number with `space_set` and `visitor_calls`.
+0 to 100. One visitor may ask for 50 model calls per day (UTC), so no one
+stranger spends the whole share; past it, the app tells them it answers them
+again tomorrow. The owner sets the number with `space_set` and `visitor_calls`.
 
 Since every line after a `using` asks for a turn, a visitor to an `open` app
 writes entries only in transcripts they started; a line in a member's transcript

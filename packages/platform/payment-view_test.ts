@@ -11,7 +11,7 @@ import {
 } from './payment_fixture_test.ts'
 
 let cost = (tier: 'plus' | 'pro', per: 'month' | 'year') =>
-  `$${(per == 'year' ? YEARLY : PRICE)[tier]} a ${per}`
+  `$${(per == 'year' ? YEARLY : PRICE)[tier]} per ${per}`
 
 let plan = (over: Partial<PlanCard>): PlanCard => ({
   tier: 'free',
@@ -100,7 +100,7 @@ test('a free space is offered the yearly Pro plan by invoice, where it may be', 
   has(
     offered.textContent!,
     'Pay by invoice instead',
-    '$490 a year, due 60 days after each invoice',
+    '$490 per year, due 60 days after each invoice',
   )
   equal(!!offered.querySelector('form[data-invoice] [name=email]'), true)
   equal(billing({ sold }).textContent!.includes('Pay by invoice'), false)
@@ -203,7 +203,7 @@ test('selling names the provider it sells through, and its buttons say what they
   equal(
     selling(shop(), 'free').querySelector('[data-door="checkout"]')
       ?.textContent,
-    `Subscribe — $${PRICE.plus} a month`,
+    `Subscribe — $${PRICE.plus} per month`,
   )
   has(selling().textContent!, 'Selling is not available here yet.')
 })
@@ -237,20 +237,20 @@ test('selling spells out every cost and works a $20 sale through them', () => {
     selling(shop({ costs, ...over }), tier).textContent!
   has(
     text({ fee: 100 }),
-    'Paybox: 2.9% + 30¢ a payment',
+    'Paybox: 2.9% + 30¢ per payment',
     'adds 1.5%',
-    'yaks.app: 1% of each sale',
+    'yaks.app: 1% per sale',
     'about 2 days after each sale',
     'about 7 days after your first sale',
     'Paybox keeps its fee on a refunded payment. yaks.app gives its fee back.',
-    'Disputes: $15',
+    'Disputes: $15 per dispute',
     'Any sales tax you owe is yours to pay.',
     '−$0.88',
     '−$0.20',
     '$18.92',
   )
   has(text({ fee: 0 }), 'yaks.app: nothing per sale', '$19.12')
-  has(text({ fee: 100 }, 'free'), 'The Plus plan: $12 a month')
+  has(text({ fee: 100 }, 'free'), 'The Plus plan: $12 per month')
   has(
     text({ state: 'ready', house: true, fee: 100 }),
     'as the house',

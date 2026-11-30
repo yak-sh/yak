@@ -4,6 +4,7 @@
 // app. The app's page, its gallery card and the checkout that sells it all
 // say it through `priceTag`, so a buyer reads one price in all three.
 import { count } from './standing.ts'
+import { PRICE, YEARLY } from './plans.ts'
 
 /** How often a recurring price is charged, in the payment provider's words. */
 export type Interval = 'month' | 'year'
@@ -52,15 +53,29 @@ export let amount = (cents: number): string =>
     cents % 100 ? `.${String(cents % 100).padStart(2, '0')}` : ''
   }`
 
+/** A formatted amount and the unit it is charged per. */
+export let perUnit = (value: string, unit: string): string =>
+  `${value} per ${unit}`
+
 /** A price in words, as a buyer reads it.
  *
  * ```ts
  * import { priceTag } from '@yaks/platform/price'
  * import { equal } from '@yaks/testing'
  * equal(priceTag({ cents: 4000, interval: null }), '$40 once')
- * equal(priceTag({ cents: 500, interval: 'month' }), '$5 a month')
- * equal(priceTag({ cents: 5000, interval: 'year' }), '$50 a year')
+ * equal(priceTag({ cents: 500, interval: 'month' }), '$5 per month')
+ * equal(priceTag({ cents: 5000, interval: 'year' }), '$50 per year')
  * ```
  */
 export let priceTag = ({ cents, interval }: Price): string =>
-  `${amount(cents)} ${interval ? `a ${interval}` : 'once'}`
+  interval ? perUnit(amount(cents), interval) : `${amount(cents)} once`
+
+/** The list price of a paid plan at its billing interval. */
+export let planPrice = (
+  tier: 'plus' | 'pro',
+  interval: Interval = 'month',
+): string =>
+  priceTag({
+    cents: (interval == 'year' ? YEARLY : PRICE)[tier]! * 100,
+    interval,
+  })

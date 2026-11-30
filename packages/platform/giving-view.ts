@@ -1,5 +1,6 @@
 import { createElement as h } from 'react'
 import { Button, Card, Field, Form, Notice } from '@yaks/ui/parts'
+import { perUnit } from './price.ts'
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
 
 export type Tally = { gifts: number; cents: number }
@@ -110,7 +111,7 @@ export let reviewForm = (
       h(
         'strong',
         null,
-        `${money(total)}${choice.monthly ? ' each month' : ''}`,
+        choice.monthly ? perUnit(money(total), 'month') : money(total),
       ),
       covered ? ` including ${money(covered)} to cover estimated fees.` : null,
     ),

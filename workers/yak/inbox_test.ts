@@ -540,7 +540,7 @@ test(
       )
       // And the send door, past the same allowance, says so on the letter.
       let why = await outbound(SECOND)
-      assertStringIncludes(why, '100 emails a month')
+      assertStringIncludes(why, '100 emails per month')
       assertStringIncludes(why, 'still arrive')
     } finally {
       await k.stop()

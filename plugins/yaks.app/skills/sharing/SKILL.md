@@ -66,7 +66,7 @@ properties only by the platform (<https://yaks.app/docs/selling.md>), and
 (<https://yaks.app/docs/mail.md>). A component you declare in `vocab.json` can
 set the same kind of limit: `"floor": "person"` accepts writes only from someone
 signed in, `"floor": "editor"` only from the owner and editors, and
-`"pace": "1s"` accepts one write a second from each writer
+`"pace": "1s"` accepts one write per second from each writer
 (<https://yaks.app/docs/components.md>, "Write permissions and rate limits:
 `floor` and `pace`"). The same `floor` in the manifest's `blob` says who may
 upload a file (<https://yaks.app/docs/files.md>, "Upload and read permissions").
@@ -433,7 +433,7 @@ installed, opening the published app in that browser goes to their own app. Rows
 written before signing up have their `created.by` filled in when they sign in.
 
 **Limits.** The platform pays for a visitor's store until it is installed, so a
-first write from one network address makes at most 10 stores a minute, and an
+first write from one network address makes at most 10 stores per minute, and an
 app's strangers hold at most 10,000 stores nobody has installed. Past either,
 the write is refused 429 with `sign_up` and a `signIn` address. Once a day,
 yaks.app erases a store nobody claimed that has gone 90 days without use, the
@@ -634,7 +634,7 @@ data. Disconnecting the lender's connection has the same effect on its copies.
 
 The connections page does the same without an agent. On the lender's side, the
 connection's Advanced options hold **Lend to copies of** the app, with the calls
-a month each copy may make; saving a new number changes every copy's cap, and
+per month each copy may make; saving a new number changes every copy's cap, and
 **Stop lending** recalls them all. Each copy borrowing it is a row naming the
 copy's space, with its calls this month against the cap and **Recall**, which
 leaves that copy asking for its own; the cap and recalling it are all the lender

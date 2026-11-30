@@ -144,7 +144,7 @@ test("the base's files say the platform's own numbers", async () => {
   ])
   assertStringIncludes(
     String((starting.doc as { body: string }).body),
-    `$${PRICE.plus} a month`,
+    `$${PRICE.plus} per month`,
   )
   assert(!String(first.instructions).includes('{{'))
 })

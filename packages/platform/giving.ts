@@ -3,6 +3,7 @@
 // year-end statement say. Pure: the door reads the fund row and the provider's
 // costs and hands them here, and writes what comes back.
 import { type Costs, covering } from '@yaks/host/payments'
+import { perUnit } from './price.ts'
 
 /** A fund as its row carries it (`fund{holder, amounts_cents, statement}`
  * and `doc.title`). */
@@ -244,7 +245,8 @@ export let totalOf = (choice: Omit<Choice, 'key'>, rates: Rates) => {
   let price = priceOf(choice, rates)
   if ('refused' in price) return ''
   let { covered, total } = price.charge
-  return `${covered ? `${money(covered)} added · ` : ''}${money(total)} total${
-    choice.monthly ? ' per month' : ''
+  let label = `${money(total)} total`
+  return `${covered ? `${money(covered)} added · ` : ''}${
+    choice.monthly ? perUnit(label, 'month') : label
   }`
 }

@@ -186,7 +186,7 @@ export let trialSaid = (
  * equal(
  *   planned({ slug: 'yourname', tier: 'plus' }),
  *   'yourname is on the Plus plan: as many apps as it likes, 2,500 emails and ' +
- *     '36,000 compute seconds a month.',
+ *     '36,000 compute seconds per month.',
  * )
  * ```
  */
@@ -206,7 +206,7 @@ export let planned = (
     count(letters(space.tier))
   } emails and ${
     count(allowance('seconds', space.tier))
-  } compute seconds a month.`
+  } compute seconds per month.`
 }
 
 /** A space's plan as its Billing page shows it, in a line: the plan, the day
@@ -478,7 +478,7 @@ export let atCeiling = (
     emails: () =>
       `${space.slug} is on ${planName(space.tier)}, which is ${
         count(letters(space.tier))
-      } emails a month, and this month's are sent — it can send ` +
+      } emails per month, and this month's are sent — it can send ` +
       `again on the 1st, and letters written to it still arrive`,
     // Every model call on the space stops here, the Operator's and its apps'
     // alike, so it names neither: models answer again on the 1st. Voice
@@ -500,7 +500,7 @@ export let atCeiling = (
     seconds: () =>
       `${space.slug} has reached its limit of ${
         count(allowance('seconds', space.tier))
-      } compute seconds a month on ${planName(space.tier)}. ` +
+      } compute seconds per month on ${planName(space.tier)}. ` +
       `That covers sandbox time and compiling TypeScript and npm packages. ` +
       `The allowance resets on the 1st. You can still use your apps and ` +
       `deploy plain HTML, CSS and JavaScript`,
@@ -558,7 +558,7 @@ export let aiUse = (tier: 'plus' | 'pro'): string =>
  * equal(
  *   beyond(),
  *   '$35 of AI use per month, 50 GB of app data, 250 GB of photos and ' +
- *     'files and 10,000 emails a month',
+ *     'files and 10,000 emails per month',
  * )
  * ```
  */
@@ -566,7 +566,7 @@ export let beyond = (): string =>
   `${aiUse('pro')}, ${size(PRO.bytes)} of app data, ` +
   `${size(PRO.files)} of photos and files and ${
     count(letters('pro'))
-  } emails a month`
+  } emails per month`
 
 // A refusal points to the space's plan settings and says what room an upgrade
 // can give, including the one-time building credit for each paid plan. A

@@ -286,7 +286,7 @@ export let FEATURES: Feature[] = [
     app: true,
     says: 'Put {app} on {domain}',
     ask:
-      'I’d like {app} at its own address, {domain}. Check whether the domain is free, tell me what it costs a year, and set it up once I say yes.',
+      'I’d like {app} at its own address, {domain}. Check whether the domain is free, tell me what it costs per year, and set it up once I say yes.',
   },
   {
     name: 'people',

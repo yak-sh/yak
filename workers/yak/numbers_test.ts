@@ -153,7 +153,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
 
     assertStringIncludes(
       await tool('number_find', { toll_free: true }),
-      `${FREE} (833) 555-0100 — $1.00 up front and $2.00 a month`,
+      `${FREE} (833) 555-0100 — $1.00 up front and $2.00 per month`,
     )
     assertStringIncludes(
       await tool('number_buy', { number: FREE }),
@@ -175,7 +175,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     assertEquals(filed[0].isvReseller, 'yaks.app')
     assertEquals(
       await tool('number_status'),
-      '(833) 555-0100 — not assigned yet; $1.00 up front and $2.00 a month; ' +
+      '(833) 555-0100 — not assigned yet; $1.00 up front and $2.00 per month; ' +
         'verification needed (Waiting For Customer): Add a picture of the ' +
         'sign-up card; approved for calls, texts to people who know it',
     )
@@ -227,7 +227,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     )
     await assertRejects(() => tool('number_assign', { number: FREE }))
     assertStringIncludes(await readTrash(), '(833) 555-0100')
-    assertStringIncludes(await readTrash(), '$2.00 a month')
+    assertStringIncludes(await readTrash(), '$2.00 per month')
     await assertRejects(
       () => cached.send({ to: '+12695550142', text: 'Queued before release' }),
       Error,
@@ -594,7 +594,7 @@ test('a space buys a local voip.ms number by area code at its price and our marg
       agent.tool(name, { space: slug, ...args })
 
     let offer = `${LOCAL} (269) 201-5487 (BATTLE CRK, MI) — ` +
-      '$0.40 up front and $2.10 a month'
+      '$0.40 up front and $2.10 per month'
     assertStringIncludes(await tool('number_find', { area: '269' }), offer)
     assertStringIncludes(
       await tool('number_find', { state: 'MI', city: 'Battle Creek' }),
@@ -645,7 +645,7 @@ test('a space buys a local voip.ms number by area code at its price and our marg
     await assertRejects(
       () => tool('number_buy', { number: '+12695550000' }),
       Error,
-      `On offer in 269: ${LOCAL} ($0.40 up front and $2.10 a month)`,
+      `On offer in 269: ${LOCAL} ($0.40 up front and $2.10 per month)`,
     )
     assertStringIncludes(
       await tool('number_buy', { number: LOCAL }),
@@ -948,7 +948,7 @@ test('a carrier-confirmed return leaves the trash and stops monthly billing even
     assertStringIncludes(await (await press()).text(), 'still returning')
     assertEquals(vms.held.size, 1)
     assertEquals(sub.only, '192.0.2.1')
-    assertStringIncludes(await tool('number_status'), '$4.10 a month')
+    assertStringIncludes(await tool('number_status'), '$4.10 per month')
 
     vms.groups.set('1', { ring_group: '1', name: 'y2692015487', members: '' })
     vms.slowGroups = 2

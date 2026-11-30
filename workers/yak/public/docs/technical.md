@@ -130,21 +130,21 @@ CNAME flattening for this case.
 
 A plan belongs to a space, and each space is free or on a paid plan; it is
 upgraded, changed or cancelled from that space, and its members pay nothing. The
-free plan allows five apps, 1 GB of app data, and 100 emails a month. A person
+free plan allows five apps, 1 GB of app data, and 100 emails per month. A person
 owns one free space, and every other space they make is on a paid plan; a space
 somebody invited you into does not count toward yours, and spaces that were free
 before stay free. Each space has its own monthly AI budget. The Free plan
 includes limited AI use per month, and the allowance can change. The Plus plan
 includes $8 of AI use per month, unlimited apps, 10 GB of app data, 50 GB of
-photos and files, and 2,500 emails a month. The Pro plan includes $35 of AI use
-per month, 50 GB of app data, 250 GB of photos and files, and 10,000 emails a
-month. Visitors are never capped on any plan: an app is served to however many
-people come. The hourly meter estimates each space's request units (an ordinary
-request uses one unit; incoming WebSocket messages use one unit per 20 messages,
-as Cloudflare bills them), and your assistant is told when a month passes 50,000
-on Free, 1,000,000 on the Plus plan or 5,000,000 on the Pro plan. Operations
-that exceed a limit are refused, but existing apps and data are not deleted.
-Your assistant receives a notice when usage reaches 80% of a limit.
+photos and files, and 2,500 emails per month. The Pro plan includes $35 of AI
+use per month, 50 GB of app data, 250 GB of photos and files, and 10,000 emails
+per month. Visitors are never capped on any plan: an app is served to however
+many people come. The hourly meter estimates each space's request units (an
+ordinary request uses one unit; incoming WebSocket messages use one unit per 20
+messages, as Cloudflare bills them), and your assistant is told when a month
+passes 50,000 on Free, 1,000,000 on the Plus plan or 5,000,000 on the Pro plan.
+Operations that exceed a limit are refused, but existing apps and data are not
+deleted. Your assistant receives a notice when usage reaches 80% of a limit.
 
 Every page an app serves on the free plan wears a small "Made with yaks.app"
 badge in a corner. On a published app it opens the app's own page on yaks.app,
@@ -197,13 +197,13 @@ These limits apply to both plans:
 - An app's own `worker.js` gets **50 ms of CPU** and **50 outgoing requests**
   per request. Waiting for an external API does not count toward CPU time.
 - A sign-in code lasts **ten minutes**, allows **five guesses**, and yaks.app
-  sends at most **three an hour** to one address.
+  sends at most **three per hour** to one address.
 - Without signing in, one place (one IP address) may ask for **5 sign-in
   codes**, register **10 connector clients**, make **60 connector tool calls**
-  and send **1 piece of feedback** a minute, and make **300 requests a minute**
-  for an app's data. Past that the answer is HTTP 429 with `Retry-After: 60`.
-  Signed-in people are not counted, and neither are an app's pages, files and
-  uploaded images.
+  and send **1 piece of feedback** per minute, and make **300 requests per
+  minute** for an app's data. Past that the answer is HTTP 429 with
+  `Retry-After: 60`. Signed-in people are not counted, and neither are an app's
+  pages, files and uploaded images.
 
 ## Current limitations
 

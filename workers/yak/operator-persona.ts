@@ -30,7 +30,8 @@ import { APP_CULTURE, PERSONA } from './content.ts'
 import type { Space } from './directory.ts'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
-import { FREE, LETTERS, PRICE } from '@yaks/platform/plans'
+import { FREE, LETTERS } from '@yaks/platform/plans'
+import { planPrice } from '@yaks/platform/price'
 import { KERNEL, meta } from './meta.ts'
 import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
@@ -73,7 +74,7 @@ let slots = (env: Host) => ({
   app_culture: hosted(APP_CULTURE, env).replace(/^# /, '## '),
   free_apps: String(FREE.apps),
   free_emails: String(LETTERS.free),
-  plus_price: String(PRICE.plus),
+  plus_price: planPrice('plus'),
   plus_emails: LETTERS.plus.toLocaleString('en-US'),
   time_policy: timePolicy,
 })

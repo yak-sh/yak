@@ -37,13 +37,11 @@ import {
   NAMES,
   paid,
   planName,
-  PRICE,
   PRO_GRANT,
   SUBSCRIBED,
   WARN,
-  YEARLY,
 } from './plans.ts'
-import { amount } from './price.ts'
+import { amount, perUnit, planPrice } from './price.ts'
 import {
   aiUse,
   beyond,
@@ -111,16 +109,10 @@ export let paymentView = (view: PaymentView, rows: PaymentRows): Kids =>
 
 let hostOf = (view: PaymentView): Host => ({ APEX: view.apex })
 
-// The meter's prices are whole US dollars, as on the public pricing page.
-let plusPrice = () => `$${count(PRICE.plus)}`
 let plusOffer = () =>
   `The Plus plan includes ${
     aiUse('plus')
   }. If it is your first paid subscription, it adds $${SUBSCRIBED} of building credit.`
-
-// What a plan costs, said on its button: "$49 a month", "$490 a year".
-let priced = (want: Want) =>
-  `$${count((want.per == 'year' ? YEARLY : PRICE)[want.tier]!)} a ${want.per}`
 
 // A button that leaves for the provider's page (./payment-browser.ts).
 let leaving = (door: Door, label: string, want?: Want, quiet = false) =>
@@ -188,7 +180,7 @@ let planCard = (view: PaymentView, plan: PlanCard, payer?: Payer) => {
       'checkout',
       `${plan.free && want.tier == 'plus' ? 'Keep' : 'Get'} ${
         planName(want.tier)
-      } for ${space} — ${priced(want)}`,
+      } for ${space} — ${planPrice(want.tier, want.per)}`,
       want,
     )
   // Someone the provider has met can always reach their own billing,
@@ -283,7 +275,7 @@ let byInvoice = (due: number) =>
           `For an organization that pays by check or bank transfer: ${
             planName('pro')
           } for a year, ${
-            priced({ tier: 'pro', per: 'year' })
+            planPrice('pro', 'year')
           }, due ${due} days after each invoice is sent. The plan starts when the first invoice is paid, and each year's invoice comes as the year turns.`,
         ),
         labeled(
@@ -333,8 +325,8 @@ let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
       ),
       c.cap
         ? `Past its monthly AI budget, ${space} spends credit you buy in $${BLOCK} blocks, never more than ${
-          dollars(c.cap)
-        } a month. ${dollars(c.left)} is left to spend this month, and ${
+          perUnit(dollars(c.cap), 'month')
+        }. ${dollars(c.left)} is left to spend this month, and ${
           dollars(c.drawn)
         } spent. Credit not spent carries to next month.`
         : `Past its monthly AI budget, ${space} can spend credit you buy in $${BLOCK} blocks, up to a monthly cap in dollars you choose here. Nothing is ever charged past it.`,
@@ -495,7 +487,7 @@ let sellingPage = (view: PaymentView, rows: PaymentRows) => {
           : null,
         actions: paying ? account : leaving(
           'checkout',
-          `Subscribe — ${plusPrice()} a month`,
+          `Subscribe — ${planPrice('plus')}`,
           { tier: 'plus', per: 'month' },
         ),
       }),
@@ -564,9 +556,7 @@ let leadOf = (at: Selling, paying: boolean) => {
       : at.state == 'setup'
       ? `Finish connecting your ${by} account to start taking payments.`
       : `Your apps can take card payments, and ${by} pays the money into your bank account.${
-        paying
-          ? ''
-          : ` Selling comes with the Plus plan, ${plusPrice()} a month.`
+        paying ? '' : ` Selling comes with the Plus plan, ${planPrice('plus')}.`
       }`,
   )
 }
@@ -685,10 +675,10 @@ let costing = (
       Rows,
       { as: 'ul' },
       paying ? null : fact(
-        `The Plus plan: ${plusPrice()} a month`,
+        `The Plus plan: ${planPrice('plus')}`,
         `Selling comes with the ${NAMES.plus} and ${NAMES.pro} plans.`,
       ),
-      fact(`${by}: ${card} a payment`, [
+      fact(`${by}: ${perUnit(card, 'payment')}`, [
         `On a card from the ${costs.country}. A card from another country adds ${
           rate(costs.abroad)
         }. Rates in other countries are on `,
@@ -701,7 +691,7 @@ let costing = (
       ]),
       fact(
         bps
-          ? `yaks.app: ${rate(bps)} of each sale`
+          ? `yaks.app: ${perUnit(rate(bps), 'sale')}`
           : 'yaks.app: nothing per sale',
         bps
           ? 'Taken from the same payment. Nothing else is charged per sale.'
@@ -719,7 +709,7 @@ let costing = (
           (bps ? ' yaks.app gives its fee back.' : ''),
       ),
       fact(
-        `Disputes: ${small(costs.dispute)}`,
+        `Disputes: ${perUnit(small(costs.dispute), 'dispute')}`,
         `If a buyer disputes a charge with their bank, ${by} charges you ${
           small(costs.dispute)
         }, and gives it back if you win.`,

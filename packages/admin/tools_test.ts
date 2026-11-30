@@ -104,7 +104,7 @@ test('fee uses computed own account by default and --as selects another bearer',
       sent.push(headers.get('authorization')!)
       return Response.json({ bps: 250, rate: '2.5%' })
     }, async () => {
-      equal(body(await ask('admin_fee')), '250 bps — 2.5% of each sale')
+      equal(body(await ask('admin_fee')), '250 bps — 2.5% per sale')
       await ask('admin_fee', { as: 'probe' })
     })
     equal(sent, ['Bearer own-bearer', 'Bearer probe-bearer'])

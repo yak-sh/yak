@@ -60,7 +60,7 @@ yearly renewal price. An agent can search with `domain_search(query)` and send
 you to the same Domains page.
 
 You pay Cloudflare’s price for the first year with no markup. The Pro plan and
-the Plus plan billed yearly cover up to $12 a year toward one domain renewal.
+the Plus plan billed yearly cover up to $12 per year toward one domain renewal.
 Your first purchase is the default. To change it, choose **Make included
 domain** beside another domain in the space. You pay any remainder and the
 registrar’s full price for other domains.

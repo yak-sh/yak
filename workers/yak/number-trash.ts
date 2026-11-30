@@ -15,6 +15,7 @@ import {
   stopCalls,
 } from './number-release.ts'
 import { syncVoice, voiceOf } from './number-voice.ts'
+import { perUnit } from '@yaks/platform/price'
 import { dollars } from './numbers.ts'
 import type { Who } from './session.ts'
 
@@ -31,7 +32,7 @@ export let binnedNumber = async (
   await stopCalls(env, line.eid)
   return `${shown(line.number)} is in the trash. Texts have stopped. ` +
     `${(await releaseStatus(env, line.eid)).calls} ` +
-    `It still costs ${dollars(line.monthly)} a month. ` +
+    `It still costs ${perUnit(dollars(line.monthly), 'month')}. ` +
     'Restore it on the manage page to bring its assignment back. ' +
     'Only your confirmation returns it to the phone company.'
 }
@@ -65,8 +66,8 @@ export let heldNumber: Kind<PhoneLine> = {
       shown(l.number)
     } stops taking calls and texts and waits in the trash until you restore or permanently return it`,
     `it still costs ${
-      dollars(l.monthly)
-    } a month until returned to the phone company`,
+      perUnit(dollars(l.monthly), 'month')
+    } until returned to the phone company`,
   ],
   press: (l) => `Move ${shown(l.number)} to trash`,
   act: async (env, dir, _space, l, who) => await binnedNumber(env, dir, l, who),
@@ -79,8 +80,8 @@ export let trashedNumber: Kind<PhoneLine> = {
   title: (l) => `Return ${shown(l.number)} for good?`,
   until: (l) =>
     `It is in the trash and can be restored. It still costs ${
-      dollars(l.monthly)
-    } a month.`,
+      perUnit(dollars(l.monthly), 'month')
+    }.`,
   stop: (l) =>
     l.ordering
       ? 'The phone company is still confirming this order.'

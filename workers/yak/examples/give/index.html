@@ -268,7 +268,7 @@ let draw = async () => {
   $('once').setAttribute('aria-pressed', String(!choice.monthly))
   $('monthly').setAttribute('aria-pressed', String(choice.monthly))
   let { cents, monthly } = choice
-  let every = monthly ? ' a month' : ''
+  let every = monthly ? ' per month' : ''
   $('give').disabled = true
   if (!choice.cents) {
     $('give').replaceChildren(text('Give'))

@@ -323,7 +323,7 @@ import { rate } from '@yaks/platform/fee'
 import { payments, plans } from './payments.ts'
 import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
-import { INTERVALS, priceTag } from '@yaks/platform/price'
+import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
 import { appStarter } from '@yaks/platform/app-starter'
 import { mailFrom } from '@yaks/platform/host'
@@ -4126,7 +4126,7 @@ let sells = (space: Space, cut: string) => {
   let state = selling(space)
   let kept = space.seller?.house
     ? 'on yaks.app’s own account, with no fee'
-    : `yaks.app keeps ${cut} of each sale`
+    : `yaks.app keeps ${perUnit(cut, 'sale')}`
   return state == 'ready'
     ? `It takes payments, ${kept}.`
     : state == 'setup'
@@ -4638,8 +4638,8 @@ let OURS: Row[] = [
           `can be sold in ${space.slug} until they have been through it. They ` +
           `are the merchant: their charge, their money, their name on the ` +
           `statement, and refunds and disputes are theirs. We take ` +
-          `${rate(await platformFee(ctx.env))} ` +
-          `of each sale. Call space_sell again for a fresh link — it opens the ` +
+          `${perUnit(rate(await platformFee(ctx.env)), 'sale')}. ` +
+          `Call space_sell again for a fresh link — it opens the ` +
           `same ${name} account, never a second one.` +
           (await linkable(ctx.env, space)
             ? ` If they already have a ${name} account they would rather ` +

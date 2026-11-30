@@ -525,12 +525,12 @@
           "$id": "urn:uuid:c79a417b-65ec-4899-bb98-84aee9b6661e",
           "type": "number",
           "stamped": true,
-          "description": "the most calls a month that may go out through it (@yaks/egress `calls`); past it the egress refuses them until the month turns. None is no limit. Only the host sets it, never the app it caps"
+          "description": "the most calls per month that may go out through it (@yaks/egress `calls`); past it the egress refuses them until the month turns. None is no limit. Only the host sets it, never the app it caps"
         },
         "lends": {
           "$id": "urn:uuid:8e56cee6-bbee-4637-b941-d636a953c710",
           "type": "number",
-          "description": "on an app's link to a connection its own space keeps: the connection is lent to every copy installed from the app, which borrows it rather than asking for its own, and this is the cap each copy's link borrows it under, in calls a month. None lends it to no copy. The space owner's act, and only a sentinel every caller shares is lent: never a direct key, nor a link where each person connects their own"
+          "description": "on an app's link to a connection its own space keeps: the connection is lent to every copy installed from the app, which borrows it rather than asking for its own, and this is the cap each copy's link borrows it under, in calls per month. None lends it to no copy. The space owner's act, and only a sentinel every caller shares is lent: never a direct key, nor a link where each person connects their own"
         },
         "lender": {
           "$id": "urn:uuid:12beda06-9115-4fd1-8c69-7677e4adb778",

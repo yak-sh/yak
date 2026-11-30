@@ -172,7 +172,7 @@ test('a space erase letter keeps a held number through the space trash grace', (
     true,
   )
   assertStringIncludes(sent.body, 'puts the space in the trash')
-  assertStringIncludes(sent.body, 'costs $1.50 a month until it is erased')
+  assertStringIncludes(sent.body, 'costs $1.50 per month until it is erased')
   assert(!sent.body.includes('It cannot be undone'))
 })
 

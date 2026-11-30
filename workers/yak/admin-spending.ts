@@ -18,6 +18,7 @@ import { Card, type Col, Empty, Group, Table } from '@yaks/ui/parts'
 import { Sort, sortAt, type SortRow, type SortValue } from '@yaks/ux'
 import { type ByDay, columns, series, sparkline, summed } from '@yaks/ui/chart'
 import { creditFacts, type CreditPool } from '@yaks/platform/provider-credits'
+import { perUnit } from '@yaks/platform/price'
 import { count, dollars } from '@yaks/platform/standing'
 import { type byPerson, SOURCES } from '@yaks/platform/meter'
 import { day } from './html.ts'
@@ -616,8 +617,8 @@ let carried = (asked: Asked[], now: number) => {
           Math.round(days) == 1 ? 'day' : 'days'
         }`,
         `${dollars(costOf(all))}, about ${
-          dollars(costOf(all) * month)
-        } a month`,
+          perUnit(dollars(costOf(all) * month), 'month')
+        }`,
       ],
       ['Read from the provider’s cache', pct(all.read, sentOf(all))],
     ]),

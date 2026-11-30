@@ -1,6 +1,7 @@
 // A space's monthly model and voice budget as a person reads it, the same on
 // the box's admin_budget and the platform admin's Operator (workers/yak
 // budget.ts).
+import { perUnit } from './price.ts'
 import { line } from '@yaks/query'
 
 /** The Free plan's monthly allowance, as set by the platform's owner. */
@@ -28,10 +29,10 @@ export type SpaceBudget = {
 let usd = (n: number) => `$${n.toFixed(2)}`
 
 export let freeBudgetLine = (b: FreeBudget): string =>
-  `Free plan: ${usd(b.dollars)} a month (from ${b.from} UTC)`
+  `Free plan: ${perUnit(usd(b.dollars), 'month')} (from ${b.from} UTC)`
 
 export let budgetLines = (b: SpaceBudget): string[] => [
-  `${b.space}: ${usd(b.limit)} a month (${
+  `${b.space}: ${perUnit(usd(b.limit), 'month')} (${
     b.dollars == null ? "its plan's" : 'set by the platform'
   })`,
   `spent    ${usd(b.spent)} this month`,

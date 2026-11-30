@@ -15,6 +15,7 @@ import type { Env } from './env.ts'
 import { freePlan, standing } from './budget.ts'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { rate } from '@yaks/platform/fee'
+import { perUnit } from '@yaks/platform/price'
 import { refuse } from './tool.ts'
 
 let text = (v: unknown) => typeof v == 'string' ? v.trim() : ''
@@ -192,7 +193,7 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
     run: async () => {
       let meta = await dir.space(META.space)
       if (!meta) throw refuse('missing', 'the directory has not seeded yet')
-      return `${meta.fee} bps — ${rate(meta.fee)} of each sale`
+      return `${meta.fee} bps — ${perUnit(rate(meta.fee), 'sale')}`
     },
   },
 ]

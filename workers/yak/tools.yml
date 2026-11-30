@@ -523,7 +523,7 @@ app_preview:
     on one shows each file written to that draft, and once app_deploy
     releases it, what was released. A new app's first draft is released
     with app_deploy and its address handed over, not this link. screenshot: false returns only the URL without
-    browser cost. Browser use costs $0.09/hour from the space's monthly
+    browser cost. Browser use costs $0.09 per hour from the space's monthly
     budget; the result reports the estimated cost. External database, bucket
     and Durable Object bindings are not available in a draft preview.
     A draft worker's external service calls still reach those services.
@@ -896,7 +896,7 @@ connection_lend:
   description: >-
     Lend a shared connection this app uses to copies installed from it. Only
     the owner of the app's space may lend its own connection. Each copy gets
-    a sentinel and a cap of calls a month, never the key or the source app's
+    a sentinel and a cap of calls per month, never the key or the source app's
     data. A new cap also changes copies already borrowing it. cap: null stops
     lending and gives every copy borrowing through this app a connection
     needing its own key. A copy may replace a borrowed connection with its
@@ -1210,7 +1210,7 @@ domain_search:
     renewal prices or a reason a name is unavailable. The owner buys from
     Domains in the space settings. The first year costs the registrar's price
     with no markup. The Pro plan, and the Plus plan billed yearly, cover up to
-    $12 a year toward one domain renewal. Other domains renew at the registrar's
+    $12 per year toward one domain renewal. Other domains renew at the registrar's
     price. The space owns the domain and can attach it to an app at any time.
     Documentation: https://yaks.app/docs/domains.
 place_find:
@@ -1525,7 +1525,7 @@ member_add:
     invite. For an app everyone with the link may write to without signing
     in, set access 'open' (app_set) instead. Inviting someone who already
     accepted changes their role and sends nothing. Invitations never count
-    against the space's monthly emails, and one person may send 50 an hour.
+    against the space's monthly emails, and one person may send 50 per hour.
     Returns
     the role and scope; the accept link goes only to the invited address, so
     there is none to pass on. If delivery fails, calling again sends it.

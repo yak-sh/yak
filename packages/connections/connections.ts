@@ -42,7 +42,7 @@
 //
 // Or the app's space lends the copies its connection (`lend`): its link says
 // `lends`, and each copy is linked to that same connection instead of asking,
-// its link capped at that many calls a month and naming the `lender`. The
+// its link capped at that many calls per month and naming the `lender`. The
 // copy calls out through it at once and never holds the key. A space knows
 // which of its apps' links are borrowed by their `lender`, and which copies
 // borrow its own connection the same way. Stopping a lend (`recall`) gives the
@@ -778,7 +778,7 @@ export let carry = async (
 
 /** Lend the connection an app uses through an integration to every copy
  * installed from it, from then on: each copy borrows it at install (`carry`)
- * under a cap of `cap` calls a month, and a new cap moves every copy already
+ * under a cap of `cap` calls per month, and a new cap moves every copy already
  * borrowing it. `null` stops lending it, and every copy borrowing it through
  * this app asks for its own (`recall`). The cap a copy borrows under is the
  * host's to write, so the host applies this as itself, once it has checked
@@ -793,7 +793,7 @@ export let lend = async (
   if (a.cap != null && !(Number.isInteger(a.cap) && a.cap > 0)) {
     throw new CallError(
       'cap',
-      'a cap is a whole number of calls a month, at least one',
+      'a cap is a whole number of calls per month, at least one',
     )
   }
   let used = await usingLink(read, a)

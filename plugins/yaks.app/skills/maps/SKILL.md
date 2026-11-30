@@ -38,8 +38,8 @@ place_find { query: "Nakasongola, Uganda" }
 Write the point into the app's code or its rows. A page never looks a place up
 while someone visits: `place_find` keeps every answer, so asking again costs
 nothing, and the geocoder behind it (OpenStreetMap's Nominatim) allows a single
-request a second for all of yaks.app. A place a person has pinned in Google Maps
-or sent as coordinates is written in as given.
+request per second for all of yaks.app. A place a person has pinned in Google
+Maps or sent as coordinates is written in as given.
 
 `at`, `center` and a pin's `at` are **longitude first, then latitude**, as
 MapLibre takes them: east is positive longitude and north is positive latitude.

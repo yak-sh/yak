@@ -931,7 +931,9 @@ let buildsPage = (d: Reading, today: number) => {
         ['Spent this month', dollars(spent)],
         [
           'Limits',
-          `${dollars(PER_BUILD)} a build, ${PER_SOURCE} a day from one address`,
+          `${
+            dollars(PER_BUILD)
+          } per build, ${PER_SOURCE} per day from one address`,
         ],
       ]),
       h(Group, null, 'Builds'),

@@ -76,7 +76,7 @@ test('account warning rises once per threshold and rearms after a rate spike', (
 
 test('a storm of rows written is a letter, priced a thousand times a row read', () => {
   let storm = warning(usage(11), hourly(11, { rows_written: 5e6 }), null)
-  assertStringIncludes(storm.body, 'Recent rate projects up to $120/day')
+  assertStringIncludes(storm.body, 'Recent rate projects up to $120 per day')
   assertStringIncludes(
     storm.body,
     `hour from ${at(9).toISOString()} to ${at(10).toISOString()}`,

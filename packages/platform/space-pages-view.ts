@@ -9,6 +9,7 @@
  *
  * @module
  */
+import { perUnit } from './price.ts'
 import { createElement as h } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -375,7 +376,7 @@ let binnedRow = (view: SpaceView, s: SpaceSettings, b: Binned) =>
         Rows.Meta,
         null,
         `Kept until restored or purged${
-          b.monthly ? ` · ${b.monthly} a month` : ''
+          b.monthly ? ` · ${perUnit(b.monthly, 'month')}` : ''
         }`,
       ),
     ),

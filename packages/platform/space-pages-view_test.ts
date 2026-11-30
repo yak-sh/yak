@@ -151,7 +151,7 @@ test('the trash lists apps and numbers with Restore, a number with its price and
     ),
     ['a1', 'n1'],
   )
-  equal(at.textContent!.includes('$1.15 a month'), true)
+  equal(at.textContent!.includes('$1.15 per month'), true)
   equal(
     at.querySelector('a[href*="numbererase"]')?.getAttribute('href'),
     'https://yaks.app/space/ada/confirm/numbererase/n1',

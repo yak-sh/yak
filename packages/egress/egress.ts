@@ -80,11 +80,11 @@ export class Capped extends Refused {
   integration: string
   /** what a person calls that integration */
   title: string
-  /** the calls a month the link may make */
+  /** the calls per month the link may make */
   cap: number
   constructor(owner: Eid, integration: string, title: string, cap: number) {
     super(
-      `${title} calls through this connection are capped at ${cap} a month ` +
+      `${title} calls through this connection are capped at ${cap} per month ` +
         `for this app, and this month's are used up`,
     )
     this.name = 'Capped'

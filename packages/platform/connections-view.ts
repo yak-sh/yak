@@ -42,14 +42,8 @@ import { type Host, spaceHost } from './host.ts'
 import { FRIENDS_ACCESS } from './app-friends.ts'
 import { enabling, integrationLogo, managePath } from './routes.ts'
 import { aiUse, connectionsFull, count } from './standing.ts'
-import {
-  ceilings,
-  NAMES,
-  planName,
-  PRICE,
-  SUBSCRIBED,
-  type Tier,
-} from './plans.ts'
+import { ceilings, NAMES, planName, SUBSCRIBED, type Tier } from './plans.ts'
+import { planPrice } from './price.ts'
 import { choice } from './side-parts.ts'
 import type { Picked } from './side-rows.ts'
 import {
@@ -126,7 +120,7 @@ let full = (slug: string, plan: { tier: Tier | null; held: number }) => {
         'data-door': 'checkout',
         'data-plan': 'plus',
         'data-per': 'month',
-      }, `Get ${planName('plus')} — $${count(PRICE.plus)} a month`),
+      }, `Get ${planName('plus')} — ${planPrice('plus')}`),
     ),
     h(Notice, { className: 'Bill_Say', role: 'status' }),
   )
@@ -715,7 +709,7 @@ let borrowing = (
         b.app.cap == null ? null : h(
           Form.Hint,
           null,
-          `This app can make up to ${b.app.cap} requests a month with this connection.`,
+          `This app can make up to ${b.app.cap} requests per month with this connection.`,
         ),
         howTo(b.face, false),
         ...about(b.face),

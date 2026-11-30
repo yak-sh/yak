@@ -87,7 +87,7 @@ test('the fee is read off the platform’s own space row', async () => {
 // element on the way out, and the number in the file is what a crawler reading
 // the repo sees and what serves when the directory will not answer.
 test('the pricing page is quoted the rate that is set', () => {
-  let page = `<p>We take <span class="Fee">0%</span> of each sale.</p>`
+  let page = `<p>We take <span class="Fee">0%</span> per sale.</p>`
   assertStringIncludes(quoted(page, 250), 'We take <span class="Fee">2.5%<')
   assertEquals(quoted(page, 0), page)
   // The mark is the span's class, whatever else the span carries.

@@ -532,11 +532,11 @@ test('a refusal names the ceiling and where the plans are written', () => {
   assertStringIncludes(atCeiling(space(), 'apps'), '5 apps')
   // The letters are the one refusal that is not the free tier's alone, and
   // the one that only stops the send (T-33688).
-  assertStringIncludes(atCeiling(space(), 'emails'), '100 emails a month')
+  assertStringIncludes(atCeiling(space(), 'emails'), '100 emails per month')
   assertStringIncludes(atCeiling(space(), 'emails'), 'still arrive')
   assertStringIncludes(
     atCeiling(space({}, 'plus'), 'emails'),
-    '2,500 emails a month',
+    '2,500 emails per month',
   )
   assert(
     !/checkout/i.test(gauged(space(), 5, NOW)),

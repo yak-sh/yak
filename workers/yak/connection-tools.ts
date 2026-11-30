@@ -198,7 +198,7 @@ let CONNECTIONS: Row[] = [
           type: ['integer', 'null'],
           minimum: 1,
           description:
-            'the calls a month each installed copy may make; null stops lending and recalls outstanding loans from this app',
+            'the calls per month each installed copy may make; null stops lending and recalls outstanding loans from this app',
         },
       },
       required: ['app', 'integration', 'cap'],
@@ -222,7 +222,7 @@ let CONNECTIONS: Row[] = [
       if (args.cap !== null && typeof args.cap != 'number') {
         throw refuse(
           'cap',
-          'Give a whole number of calls a month, or null to stop lending.',
+          'Give a whole number of calls per month, or null to stop lending.',
         )
       }
       let cap = args.cap as number | null
@@ -231,7 +231,7 @@ let CONNECTIONS: Row[] = [
         space,
         text: cap == null
           ? `${space.slug}/${app.slug} stopped lending ${integration}; every copy borrowing through it needs its own connection now.`
-          : `${space.slug}/${app.slug} lends ${integration} to copies installed from it, capped at ${cap} calls a month each. A changed cap reaches copies already borrowing it. The key stays in the vault; each copy keeps its own data and may connect its own key instead.`,
+          : `${space.slug}/${app.slug} lends ${integration} to copies installed from it, capped at ${cap} calls per month each. A changed cap reaches copies already borrowing it. The key stays in the vault; each copy keeps its own data and may connect its own key instead.`,
       }
     },
   },

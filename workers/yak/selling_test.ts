@@ -436,7 +436,7 @@ test('the fee is an owner’s to set, and is charged on the next request', async
   // And the page a seller reads says the number the checkout will take.
   let page = await sell.priceAt(
     dir,
-    new Response('<p>We take <span class="Fee">0%</span> of each sale.</p>'),
+    new Response('<p>We take <span class="Fee">0%</span> per sale.</p>'),
   )
   assertStringIncludes(await page.text(), 'We take <span class="Fee">2.5%<')
 })
@@ -825,7 +825,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   )
   let quote = await review.text()
   assertEquals(review.status, 200)
-  assertStringIncludes(quote, '$26.24 each month')
+  assertStringIncludes(quote, '$26.24 per month')
   assertStringIncludes(quote, '$1.24 to cover estimated fees')
   assertEquals(asked.length, 0)
 

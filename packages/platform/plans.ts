@@ -250,7 +250,7 @@ export let DOMAIN_RENEWAL: string =
   `One domain’s renewal is included on ${planName('pro')}, and on ${
     planName('plus')
   } when you pay yearly. ` +
-  'The plan covers up to $12 a year for that domain. Other domains renew at the registrar’s price, with no markup.'
+  'The plan covers up to $12 per year for that domain. Other domains renew at the registrar’s price, with no markup.'
 
 // ---- the space (D-131886) ----------------------------------------------------
 //

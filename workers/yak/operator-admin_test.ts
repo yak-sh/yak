@@ -111,7 +111,7 @@ let outputs = admins.at(-1)!.items.flatMap((i) =>
 test("the admin's Operator reads any space's budget", () => {
   assertMatch(
     outputs[0],
-    /^From the admin_budget tool:\nadas: \$\d+\.\d\d a month \(its plan's\)\nspent {4}\$0\.00 this month/,
+    /^From the admin_budget tool:\nadas: \$\d+\.\d\d per month \(its plan's\)\nspent {4}\$0\.00 this month/,
   )
 })
 

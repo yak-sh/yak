@@ -22,6 +22,7 @@
 // day of the month it was bought (@yaks/platform/meter-graph `lines`), and a
 // space that is erased releases every number it holds (erase.ts).
 import { type Numbers, type Offer, shown, type TollFree } from '@yaks/phone'
+import { perUnit } from '@yaks/platform/price'
 import { numberPrice, uses } from '@yaks/platform/numbers'
 import { manageAt } from '@yaks/platform/routes'
 import { ModelError } from '@yaks/model'
@@ -199,7 +200,7 @@ let where = (space: Space, apps: App[], number: string) => {
 }
 
 let priced = (l: Pick<PhoneLine, 'upfront' | 'monthly'>) =>
-  `${dollars(l.upfront)} up front and ${dollars(l.monthly)} a month`
+  `${dollars(l.upfront)} up front and ${perUnit(dollars(l.monthly), 'month')}`
 
 // The toll-free form, from a call's arguments.
 let formOf = (number: string, a: Args): TollFree => {
@@ -697,7 +698,7 @@ export let numberTools: Row[] = [
         ),
         summary: str('what the texts are, in a sentence or two'),
         sample: str('a text exactly as it will be sent, with its STOP line'),
-        volume: str('texts a month: 10, 100, 1,000, 10,000 or 100,000'),
+        volume: str('texts per month: 10, 100, 1,000, 10,000 or 100,000'),
         opt_in: str('how people agree to be texted, in words'),
         opt_in_images: {
           type: 'array',
@@ -782,8 +783,8 @@ export let numberTools: Row[] = [
           let { calls, returning } = await releaseStatus(ctx.env, line.eid)
           said.push(
             `${shown(line.number)} — in the trash; ${
-              dollars(line.monthly)
-            } a month. ${calls} ` + (returning
+              perUnit(dollars(line.monthly), 'month')
+            }. ${calls} ` + (returning
               ? 'The phone company is still returning it.'
               : 'Restore it on the manage page.'),
           )

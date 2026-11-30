@@ -40,15 +40,15 @@ test('saving: what they pay is summed and set beside the plan', () => {
   let paid = PRICE.pro + 126
   assertEquals(
     pay('directory', String(paid - 55.5)),
-    `You pay $${paid} a month for these. They are $${PRICE.pro} a month ` +
-      'here, which is $126 less each month and $1,512 less each year.',
+    `You pay $${paid} per month for these. They are $${PRICE.pro} per month ` +
+      'here, which is $126 less per month and $1,512 less per year.',
   )
 })
 
 test('saving: a sum no more than the plan says the plan saves nothing', () => {
   let { pay } = opened()
   let none =
-    `You pay $20 a month for these, which is no more than the $${PRICE.pro} ` +
+    `You pay $20 per month for these, which is no more than the $${PRICE.pro} ` +
     'plan. It would not save you money.'
   assertEquals(pay('website', '20'), none)
   // Words and an amount below nothing count for nothing, and a page emptied

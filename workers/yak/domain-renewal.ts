@@ -8,6 +8,7 @@ import {
   RENEWAL_WINDOW,
 } from '@yaks/domains'
 import { domainCredit } from '@yaks/platform/plans'
+import { amount, perUnit } from '@yaks/platform/price'
 import { managePath } from '@yaks/platform/routes'
 import { day } from '@yaks/ui/relative'
 import type { Bundle } from '@yaks/graph'
@@ -160,7 +161,9 @@ let courtesyNotice = (
       day(expires, 'UTC')
     }, is still covered. ` +
       'After that, it renews at the registrar’s price with no markup. ' +
-      'The Plus plan covers up to $12 a year toward one domain renewal when you pay yearly.',
+      `The Plus plan covers up to ${
+        perUnit(amount(domainCredit('plus', 'year')), 'year')
+      } toward one domain renewal when you pay yearly.`,
   )
 
 export let prepareRenewal = async (

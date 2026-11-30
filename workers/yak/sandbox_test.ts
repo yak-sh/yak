@@ -990,7 +990,7 @@ test("the month of sandbox time is the space's, and it refuses", async () => {
         cmd: 'ls',
       }),
     Error,
-    'compute seconds a month',
+    'compute seconds per month',
   )
   assertStringIncludes(no.message, 'resets on the 1st')
   assertStringIncludes(no.message, 'deploy plain HTML, CSS and JavaScript')

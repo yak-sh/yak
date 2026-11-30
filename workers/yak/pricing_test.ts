@@ -72,14 +72,14 @@ test('a price is stored on the offer, kept on a republish and taken off', async 
   assertEquals(await stored(), { cents: 4000, interval: null })
   assertStringIncludes(
     await publish({ price: '$5', interval: 'month' }),
-    'a copy costs $5 a month, for new buyers',
+    'a copy costs $5 per month, for new buyers',
   )
   assertEquals(await stored(), { cents: 500, interval: 'month' })
-  assertStringIncludes(await publish(), 'a copy costs $5 a month\n')
-  assertStringIncludes(await listed(), '; $5 a month; ')
+  assertStringIncludes(await publish(), 'a copy costs $5 per month\n')
+  assertStringIncludes(await listed(), '; $5 per month; ')
   assertStringIncludes(
     await publish({ price: 50, interval: 'year' }),
-    '$50 a year',
+    '$50 per year',
   )
   assertStringIncludes(await publish({ free: true }), 'it is free again')
   assertEquals(await stored(), null)

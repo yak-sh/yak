@@ -4,6 +4,7 @@
 // resumed, subscribed, told}`, and whether it runs, waits or has ended is
 // computed from them here; workers/yak trial.ts writes the marks and sends
 // the letters this says are due.
+import { priceTag } from './price.ts'
 import { STARTER, SUBSCRIBED, type Tier } from './plans.ts'
 
 let DAY_MS = 86_400_000
@@ -436,7 +437,9 @@ export let letter = (
         `${a.slug}'s trial of ${a.plan} has ended.`,
         `Your apps keep running, and everyone you shared them with can keep ` +
         `using them. Nothing is deleted. Making new apps and new versions ` +
-        `waits until you subscribe to ${a.plan}, $${a.price} a month: ` +
+        `waits until you subscribe to ${a.plan}, ${
+          priceTag({ cents: a.price * 100, interval: 'month' })
+        }: ` +
         a.plans,
         `If you'd like to talk over whether it's right for you, reply to ` +
         `this letter.`,
