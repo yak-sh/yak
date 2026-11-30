@@ -10,7 +10,12 @@
 // that checks out, builds, type-checks or tests the Worker comes through here
 // first, and an edit to their sources reaches them on that next step.
 import { fileURLToPath } from 'node:url'
-import { current, differs, wanted } from '../packages/cli/lockfile.ts'
+import {
+  current,
+  differs,
+  installedFrom,
+  wanted,
+} from '../packages/cli/lockfile.ts'
 let root = new URL('../', import.meta.url)
 let read = (url: URL) => JSON.parse(Deno.readTextFileSync(url))
 let text = (path: string) => {
@@ -54,7 +59,8 @@ export let imports = (root: URL): Record<string, string> => {
 
 let at = fileURLToPath(root).replace(/\/$/, '')
 let installed = import.meta.main ? text(current(at)) : undefined
-let agreed = !import.meta.main || !differs(text(wanted(at)), installed)
+let agreed = !import.meta.main ||
+  !differs(text(wanted(at)), text(installedFrom(at)) ?? installed)
 // Agreeing, pnpm's record is made newer than the lockfile, so the `yak` shim
 // (bin/install) skips this check until the lockfile next changes.
 if (import.meta.main && agreed && installed !== undefined) {

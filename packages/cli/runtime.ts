@@ -295,7 +295,7 @@ let build = async ({ root, commit, patch, files, target, hash }: {
     await disk.writeFile(to, bytes, { mode: mode ?? undefined })
   }
   let { installed } = await import('./dependencies.ts')
-  await installed(target)
+  await installed(target, root)
   if (!patch.length && !files.length) {
     await disk.writeTextFile(`${target}/.base`, commit)
   }

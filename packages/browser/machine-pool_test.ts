@@ -1,0 +1,72 @@
+import { equal, test } from '@yaks/testing'
+import { machinePool } from './machine-pool.ts'
+
+let fixture = (initial = ['pilot.example']) => {
+  let processes: {
+    hosts: string[]
+    messages: string[]
+    closed: boolean
+    receive(data: string): void
+    exit(): void
+  }[] = []
+  let received: string[][] = []
+  let ended: string[] = []
+  let pool = machinePool(
+    2,
+    (hosts, receive, exit) => {
+      let process = {
+        hosts,
+        receive,
+        exit,
+        messages: [] as string[],
+        closed: false,
+      }
+      processes.push(process)
+      return {
+        ready: () => true,
+        send: (data) => process.messages.push(data),
+        close: () => process.closed = true,
+      }
+    },
+    (id, data) => received.push([id, data]),
+    (id) => ended.push(id),
+    initial,
+  )
+  return { pool, processes, received, ended }
+}
+
+test('a blank Chromium is assigned once and replaced within capacity', () => {
+  let { pool, processes, received, ended } = fixture()
+  processes[0].receive('idle')
+  equal(pool.start('first', ['pilot.example']), 'warm')
+  pool.send('first', 'request')
+  processes[0].receive('response')
+  equal(processes[0].messages, ['request'])
+  equal(received, [['first', 'response']])
+  equal(pool.start('second', ['pilot.example']), 'warm')
+  equal(processes.length, 2)
+  pool.start('busy', ['pilot.example'])
+  equal(ended, ['busy'])
+  pool.close('first')
+  equal(processes[0].closed, true)
+  processes[0].exit()
+  equal(processes.length, 3)
+  equal(pool.start('third', ['pilot.example']), 'warm')
+  pool.send('third', 'fresh')
+  equal(processes[2].messages, ['fresh'])
+  equal(processes[0].messages, ['request'])
+})
+
+test('a mismatched allowlist gets a fresh process and a disconnect closes the pool', () => {
+  let { pool, processes } = fixture()
+  equal(pool.start('other', ['different.example']), 'starting')
+  equal(processes[0].closed, true)
+  equal(processes[1].hosts, ['different.example'])
+  processes[0].exit()
+  equal(pool.start('same', ['different.example', 'different.example']), 'warm')
+  pool.stop()
+  equal(processes.map((process) => process.closed), [true, true, true])
+  processes[1].exit()
+  processes[2].exit()
+  equal(processes.length, 3)
+})

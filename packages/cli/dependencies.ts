@@ -8,7 +8,7 @@ import * as platform from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
-import { current, differs, wanted } from './lockfile.ts'
+import { current, differs, installedFrom, wanted } from './lockfile.ts'
 
 let dir = (): string => fileURLToPath(new URL('../../', import.meta.url))
 
@@ -42,22 +42,84 @@ export let members = (root: string = dir()): string[] => {
 
 /** Whether root's node_modules was installed from another lockfile. */
 export let stale = (root: string = dir()): boolean =>
-  differs(read(wanted(root)), read(current(root)))
+  differs(read(wanted(root)), read(installedFrom(root)) ?? read(current(root)))
+
+let linked = (root: string) => `${root}/.workspace-links`
+
+let remove = (root: string, trees: string[]) => {
+  for (let tree of trees) {
+    let path = `${root}/${tree}`
+    if (existsSync(path)) io.removeSync(path, { recursive: true })
+  }
+}
+
+/** Copy pnpm's relative layout into a private runtime snapshot. Package files
+ * use hard links like pnpm's store does. Workspace links resolve inside the
+ * snapshot. Only a checkout with the same install inputs can supply it. */
+let linkWorkspace = async (source: string, root: string): Promise<boolean> => {
+  if (
+    platform.os != 'linux' ||
+    !existsSync(`${source}/node_modules/.modules.yaml`) ||
+    (await io.stat(source)).dev != (await io.stat(root)).dev
+  ) return false
+  using lock = await io.open(wanted(source))
+  await lock.lock(false)
+  let paths = ['.', ...members(root)]
+  let inputs = [
+    'pnpm-lock.yaml',
+    'pnpm-workspace.yaml',
+    '.npmrc',
+    '.pnpmfile.cjs',
+    ...paths.map((path) => `${path}/package.json`),
+  ]
+  if (
+    stale(source) ||
+    inputs.some((path) => read(`${source}/${path}`) !== read(`${root}/${path}`))
+  ) return false
+  let trees = [
+    'node_modules',
+    ...paths.slice(1).map((path) => `${path}/node_modules`),
+  ]
+    .filter((tree) => existsSync(`${source}/${tree}`))
+  let result = await spawnCommand('cp', {
+    args: ['-al', '--parents', '--', ...trees, root],
+    cwd: source,
+    stdout: 'null',
+    stderr: 'piped',
+  }).output()
+  if (!result.success) {
+    remove(root, trees)
+    console.warn(
+      'Could not link the runtime workspace:',
+      new TextDecoder().decode(result.stderr).trim(),
+    )
+    return false
+  }
+  await io.writeTextFile(linked(root), JSON.stringify(trees))
+  return true
+}
 
 /** Install a stale checkout. Installers take turns by locking the lockfile,
  * which a frozen install only reads. */
-export let installed = async (root: string = dir()): Promise<boolean> => {
+export let installed = async (
+  root: string = dir(),
+  source?: string,
+): Promise<boolean> => {
   if (!stale(root)) return false
   using lock = await io.open(wanted(root))
   await lock.lock(true)
   if (!stale(root)) return false
+  let lockfile = read(wanted(root))!
+  let prior = read(linked(root))
+  if (prior) {
+    remove(root, JSON.parse(prior))
+    await io.remove(linked(root))
+  }
   // pnpm installs around a tree another installer made, leaving its packages
   // resolvable: start that one over.
   if (!existsSync(`${root}/node_modules/.modules.yaml`)) {
-    for (let path of ['.', ...members(root)]) {
-      let tree = `${root}/${path}/node_modules`
-      if (existsSync(tree)) io.removeSync(tree, { recursive: true })
-    }
+    remove(root, ['.', ...members(root)].map((path) => `${path}/node_modules`))
+    if (source && await linkWorkspace(source, root)) return true
   }
   // pnpm's progress goes to stderr: whatever installs, a command building its
   // runtime snapshot (./runtime.ts) among them, keeps stdout for its answer.
@@ -70,6 +132,7 @@ export let installed = async (root: string = dir()): Promise<boolean> => {
   for await (let chunk of child.stdout) await platform.stderr.write(chunk)
   let { code } = await child.status
   if (code) throw new Error(`pnpm install in ${root} exited ${code}`)
+  await io.writeTextFile(installedFrom(root), lockfile)
   return true
 }
 

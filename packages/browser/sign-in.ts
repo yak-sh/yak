@@ -222,8 +222,16 @@ export let signIn = async (
         'The website changed its sign-in form. Ask the person to confirm they can sign in directly on the website.',
     }
   }
-  await (await form.$(site.login.username))!.type(credential.username)
-  await (await form.$(site.login.password))!.type(credential.password)
+  let [username, password] = await Promise.all([
+    form.$(site.login.username),
+    form.$(site.login.password),
+  ])
+  if (!username || !password) return 'failed'
+  // Chromium delivers the field's text and input event in one CDP command.
+  await username.focus()
+  await page.keyboard.sendCharacter(credential.username)
+  await password.focus()
+  await page.keyboard.sendCharacter(credential.password)
   if (await page.evaluate(outcome, outcomeAt(site)) == 'challenge') {
     return 'challenge'
   }

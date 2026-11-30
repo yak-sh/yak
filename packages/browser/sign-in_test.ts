@@ -22,6 +22,7 @@ let submitOf = (
   site: Site,
 ) => {
   let steps: string[] = []
+  let focused = ''
   let reports: string[] = []
   let events = new Map<string, (event: Record<string, unknown>) => void>()
   let ready = Promise.withResolvers<'signed-in' | 'challenge'>()
@@ -63,8 +64,8 @@ let submitOf = (
     $: (selector: string) =>
       Promise.resolve(
         selector == site.login.button ? button : {
-          type: (text: string) => {
-            steps.push(selector + '=' + text)
+          focus: () => {
+            focused = selector
             return Promise.resolve()
           },
         },
@@ -72,6 +73,12 @@ let submitOf = (
   }
   let page = {
     url: () => site.origin + site.login.path,
+    keyboard: {
+      sendCharacter: (text: string) => {
+        steps.push(focused + '=' + text)
+        return Promise.resolve()
+      },
+    },
     evaluate: () => Promise.resolve(false),
     waitForSelector: () => Promise.resolve(form),
     createCDPSession: () =>

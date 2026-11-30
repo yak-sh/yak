@@ -10,6 +10,11 @@ export let wanted = (root: string): string => `${root}/pnpm-lock.yaml`
 export let current = (root: string): string =>
   `${root}/node_modules/.pnpm/lock.yaml`
 
+/** The input a completed frozen install used. pnpm's virtual store lock can
+ * differ from it when pnpm normalizes or selects entries for this host. */
+export let installedFrom = (root: string): string =>
+  `${root}/node_modules/.pnpm/.yak-lock.yaml`
+
 // A formatter may have rewrapped the lockfile's flow mappings (`{ a: 1, }` over
 // three lines where pnpm writes `{a: 1}`): its whitespace and trailing commas
 // are not what pnpm installed.

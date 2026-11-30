@@ -1,5 +1,6 @@
 import type {
   Browser,
+  BrowserContext,
   CDPSession,
   Dialog,
   HTTPRequest,
@@ -258,7 +259,7 @@ let from = async (
 ): Promise<
   Omit<Driver, 'close'> & { checkpoint(): Promise<Checkpoint | undefined> }
 > => {
-  let context = await browser.createBrowserContext()
+  let context: BrowserContext | undefined
   let credentialsPresent = false
   let submitting = false
   let verifying = false
@@ -288,10 +289,13 @@ let from = async (
         'Tab limit reached. Use closeTab before opening another.',
       )
     }
+    context ??= await browser.createBrowserContext()
     let page = await context.newPage()
     let item: Tab = { page }
-    await page.setViewport({ width: WIDTH, height: HEIGHT })
-    await page.setBypassServiceWorker(true)
+    await Promise.all([
+      page.setViewport({ width: WIDTH, height: HEIGHT }),
+      page.setBypassServiceWorker(true),
+    ])
     await page.setCacheEnabled(false)
     page.on(
       'request',
@@ -340,11 +344,11 @@ let from = async (
     return page
   }
   let fresh = async (state: SignInState, path: string, login = false) => {
-    await context.close()
+    await context?.close()
+    context = undefined
     credentialsPresent = login
     verifying = false
     tabs.clear()
-    context = await browser.createBrowserContext()
     let page = await add()
     let clear = await stateIn(page, site, state)
     try {
@@ -473,9 +477,10 @@ let from = async (
     await clear?.()
     await select(checkpoint.selected)
     credentialsPresent = false
-  } else await add(site.pages[0])
+  }
   return {
     act: async (action) => {
+      if (!tabs.size) await add(site.pages[0])
       await nextDocument(tab())
       await act(action)
       return await observe()
@@ -535,6 +540,7 @@ let from = async (
       }
     },
     watch: async (frame) => {
+      if (!tabs.size) await add(site.pages[0])
       viewer = frame
       await switchCast()
       return async () => {
@@ -543,7 +549,11 @@ let from = async (
       }
     },
     checkpoint: async () => {
-      if (credentialsPresent || !readable(site, tab().page.url())) return
+      if (
+        credentialsPresent || !tabs.size || !readable(site, tab().page.url())
+      ) {
+        return
+      }
       let pages = [...tabs.entries()].flatMap(([id, { page }]) =>
         readable(site, page.url())
           ? [{ id, path: destination(site, page.url())! }]
