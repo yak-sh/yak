@@ -53,11 +53,12 @@
 // listed row. A row no page shows owes nothing, so neither a sign-in code
 // buried nor an effect's finished run purges a page (T-148652): each was a
 // purge of every listing, waiting on the account's purge bucket before the
-// write answered. What a delete takes is read before it does
-// (`quietened`); a casualty of its cascade, unread, owes as it always has.
+// write answered. Read a row before an explicit delete or a component
+// removal that could tombstone it. An unread casualty of a cascade still
+// owes a purge.
 import type { Bundle, Hook, Plugin, Tx } from '@yaks/graph'
-import { hook, type HookContext } from '@yaks/graph/plugin'
-import { dead, TOMBSTONE } from '@yaks/graph/bundle'
+import type { HookContext } from '@yaks/graph/plugin'
+import { comps, dead, TOMBSTONE } from '@yaks/graph/bundle'
 import { mint } from '@yaks/graph'
 import { owe } from '@yaks/effects'
 import { after } from '@yaks/fp'
@@ -322,28 +323,33 @@ export let owed = (
   })
 }
 
-// The entities a batch deletes by name.
-let killing = (bundles: Bundle[]) => [
-  ...new Set(bundles.filter(dead).map((b) => b.entity.eid)),
+// Removing the last substantive component also tombstones the row.
+let losing = (bundles: Bundle[]) => [
+  ...new Set(
+    bundles
+      .filter((b) => dead(b) || comps(b).some(([, comp]) => comp === null))
+      .map((b) => b.entity.eid),
+  ),
 ]
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => {
   // Each attempt's deleted entities that held nothing a page shows, read
   // while they stand and heard by the same attempt's effect.
   let quiet = new WeakMap<object, Set<string>>()
-  let quietened = hook(['$delete', TOMBSTONE], (bundles, tx, _err, context) => {
+  let quietened: Hook = (bundles, tx, _err, context) => {
     let at = context?.transaction
-    let killed = killing(bundles)
     let { env, meta } = options.store
-    if (!at || !killed.length || !meta || !env.PURGER) return bundles
-    return after(tx.get(killed), (rows) => {
+    if (!at || !meta || !env.PURGER) return bundles
+    let losses = losing(bundles)
+    if (!losses.length) return bundles
+    return after(tx.get(losses), (rows) => {
       quiet.set(
         at,
         new Set(rows.filter((r) => !shown(r)).map((r) => r.entity.eid)),
       )
       return bundles
     })
-  })
+  }
   // What each attempt owes the edge, worked out in its transaction (`owes`)
   // and purged after its commit (`effect`): the gallery cards, which no
   // access decides, and the rest, kept as the `page_purge` row `eid`.
@@ -428,8 +434,10 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
     admission: () => true,
     // What `quietened` reads, gathered with the batch.
     wants: (bundles) => {
-      let killed = killing(bundles)
-      return killed.length ? [{ eids: killed }] : []
+      let { env, meta } = options.store
+      if (!meta || !env.PURGER) return []
+      let losses = losing(bundles)
+      return losses.length ? [{ eids: losses }] : []
     },
     hooks: { precondition: quietened, commit: owes, effect },
   }]

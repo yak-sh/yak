@@ -367,9 +367,14 @@ test('the Git wake answers before importing retained releases, once', async () =
   // The hole a deploy from before any of this leaves, and the hole a failed
   // effect leaves, are the same hole: the deploys stand, nothing says they
   // were committed. The objects stay — they are named by their own bytes.
+  purged.length = 0
+  let [removed] = await dir.write([
+    { entity: { eid: refEid(app.eid, MAIN) }, ref: null },
+  ])
+  assert(removed.tombstone)
+  assertEquals(purged, [])
   await dir.write([
     ...full.map((c) => ({ entity: { eid: c.oid }, commit: null })),
-    { entity: { eid: refEid(app.eid, MAIN) }, ref: null },
     { entity: { eid: app.eid }, app: { slug: null } },
   ])
   assertEquals((await chain(env, git, app)).length, 0)
