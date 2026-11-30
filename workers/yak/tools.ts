@@ -189,6 +189,7 @@ import { unbranched, watching } from './preview.ts'
 import { tools as previewTools } from './preview-tools.ts'
 import { DEMO, demonstrate, ours } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
+import { overBudget } from '@yaks/platform/directory-pages'
 import { appFolder, landed, listing, sandboxPath } from './ship.ts'
 import {
   commandListing,
@@ -658,7 +659,13 @@ let FILES_INPUT: Shape = {
       type: 'string',
       enum: ['base64'],
       description:
-        'For read with a single path, return the original bytes in base64 (up to 1 MiB).',
+        'For read with a single path, return the original bytes in base64 (up to 1 MiB, optionally from offset).',
+    },
+    offset: {
+      type: 'integer',
+      minimum: 0,
+      description:
+        'For a single base64 read, start at this zero-based byte and return up to 1 MiB. Use the returned next_offset to continue.',
     },
     base64: str(
       'the file bytes, base64-encoded, instead of content: for a file ' +
@@ -780,6 +787,42 @@ let opless = (args: Args) => {
 
 // An app_files refusal of an argument ends with the whole shape its op takes
 // (T-1031): a write refused for its path learns what else a write may send.
+let fileReadAdvice = (run: Tool['run']): Tool['run'] => async (ctx, args) => {
+  try {
+    return await run(ctx, args)
+  } catch (error) {
+    if (!overBudget(error) || !['list', 'read'].includes(String(args.op))) {
+      throw error
+    }
+    let { space, app, draft, path, paths, encoding, offset } = args
+    let at = { space, app, draft }
+    let call = (input: Args) =>
+      'app_files ' + JSON.stringify({ ...at, ...input })
+    let asked = typeof path == 'string'
+      ? path
+      : Array.isArray(paths)
+      ? paths[0]
+      : undefined
+    let same = call({ op: args.op, path, paths, encoding, offset })
+    let detail = args.op == 'read' && paths == null && path != null
+      ? `Retry when the Store's other reads finish with ${same}.`
+      : args.op == 'read' && asked
+      ? `Read one path at a time, starting with ${
+        call({ op: 'read', path: asked })
+      }.`
+      : args.op == 'list'
+      ? `Retry the listing when the Store's other reads finish with ${same}.`
+      : `List the paths with ${
+        call({ op: 'list' })
+      }, then pass one path per read.`
+    throw new CallError(
+      'Refused',
+      'Query page exceeds the Store read budget.',
+      detail,
+    )
+  }
+}
+
 let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
   ...tool,
   run: async (ctx, args) => {
@@ -4597,7 +4640,7 @@ let OURS: Row[] = [
     destructive: false,
     openWorld: true,
     input: FILES_INPUT,
-    run: async (ctx, args) => {
+    run: fileReadAdvice(async (ctx, args) => {
       let batch = files(args.files)
       let fan = entries(args.drafts)
       let op = opOf(args, batch.length + fan.length)
@@ -4610,6 +4653,16 @@ let OURS: Row[] = [
         (op != 'read' || args.path == null || args.paths != null)
       ) {
         throw refuse('arguments', 'encoding requires op: read with one path')
+      }
+      if (
+        args.offset != null &&
+        (args.encoding != 'base64' || typeof args.offset != 'number' ||
+          !Number.isSafeInteger(args.offset) || args.offset < 0)
+      ) {
+        throw refuse(
+          'arguments',
+          'offset takes a nonnegative integer for a base64 read.',
+        )
       }
       let c = ctx.clock ?? clock()
       // Reading is the platform admin's in every space, the way the graph
@@ -4886,23 +4939,61 @@ let OURS: Row[] = [
           )
         }
         if (opened) {
+          let offset = args.offset as number | undefined
+          let retry = (offset: number) =>
+            'app_files ' + JSON.stringify({
+              space: space.slug,
+              app: app.slug,
+              draft: selectedDraft(d) ?? NEW,
+              op: 'read',
+              path,
+              encoding: 'base64',
+              offset,
+            })
           let tooLarge = () =>
-            refuse('limit', 'a base64 read can hold at most 1 MiB')
-          if (opened.size > FILE_BYTES) throw tooLarge()
+            new CallError(
+              'limit',
+              'A base64 read can hold at most 1 MiB.',
+              `${path} is ${opened.size} bytes. Read its first byte range with ${
+                retry(0)
+              }. ` +
+                'Continue with each returned next_offset and join the decoded bytes.',
+            )
+          if (offset == null && opened.size > FILE_BYTES) throw tooLarge()
+          if (offset != null && offset >= opened.size) {
+            throw refuse(
+              'arguments',
+              `Offset ${offset} is outside ${path} (${opened.size} bytes). Start with ${
+                retry(0)
+              }.`,
+            )
+          }
+          let end = Math.min(opened.size, (offset ?? 0) + FILE_BYTES)
           let data = await heldUpTo({
-            size: opened.size,
-            stream: await opened.read(),
+            size: end - (offset ?? 0),
+            stream: await opened.read(
+              offset == null ? undefined : { from: offset, to: end - 1 },
+            ),
           }, FILE_BYTES)
           if (!(data instanceof Uint8Array)) {
             await data.stream.cancel()
             throw tooLarge()
           }
           return {
-            text: `Read ${path} as base64 (${size(data.byteLength)}).`,
+            text: `Read ${path} as base64 (${size(data.byteLength)}).` +
+              (offset != null && end < opened.size
+                ? ` Continue with ${retry(end)}.`
+                : ''),
             space,
             value: {
               base64: base64(data),
               size: data.byteLength,
+              ...offset == null ? {} : {
+                offset,
+                sha: d.files[path],
+                total_size: opened.size,
+                next_offset: end < opened.size ? end : null,
+              },
               version: app.version ?? 0,
             },
             ...await outside({ [path]: d.files[path] })
@@ -4925,7 +5016,7 @@ let OURS: Row[] = [
       // changed and why, so it builds on them rather than over them.
       if (op == 'read') {
         around().catch(() => {})
-        let [d, all] = await Promise.all([draft(), versions(ctx.dir, app)])
+        let [d, all] = await Promise.all([draft(), ctx.dir.deployNotes(app)])
         let asked = [...list(args.path, 'path'), ...list(args.paths, 'paths')]
           .map(named)
         let paths = asked.length ? asked : own(Object.keys(d.files)).sort()
@@ -5337,7 +5428,7 @@ let OURS: Row[] = [
           draft: into,
         },
       }
-    },
+    }),
   }),
   // The workbench (sandbox.ts, T-34264): the machine tools, and shipping
   // what they built. They are here rather than in a tier of their own because
@@ -7790,10 +7881,16 @@ let OURS: Row[] = [
         let name = text(args.name, 'name')
         let one = await shared.reading(ctx, name)
         if (!one) {
-          throw refuse(
+          let names = await shared.closest(ctx, name)
+          let detail = names.length
+            ? 'Closest skills: ' + names.map((name) =>
+              `app_published ${JSON.stringify({ name })}`
+            ).join(', ') + '.'
+            : 'List published offers with app_published {}.'
+          throw new CallError(
             'missing',
-            `no skill is installable as ${name} — app_published lists what ` +
-              'is on offer',
+            'No skill has that published name.',
+            `${JSON.stringify(name)}. ${detail}`,
           )
         }
         // A published skill's instructions are its maker's words (T-1883).

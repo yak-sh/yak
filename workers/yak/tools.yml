@@ -245,7 +245,9 @@ app_files:
     its SHA-256, the live version, which paths the selected draft changed
     and every other open draft;
     read: path returns one file whole (its text, a picture as an image,
-    other bytes as their SHA-256, size and media type). Pass paths for
+    other bytes as their SHA-256, size and media type). For raw bytes, set
+    encoding to base64. Add offset: 0 to read in 1 MiB ranges, then pass
+    each returned next_offset until it is null. Pass paths for
     several files, or omit both to read every text file up to 64 KB total;
     patch: requires path, find and replace, or edits: [{path, find, replace}, …]
     for multiple edits. Use empty replace to remove the matched text. Make find unique

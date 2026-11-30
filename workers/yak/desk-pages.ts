@@ -1,7 +1,10 @@
 import { contents, Shell } from '@yaks/ui/parts'
 import { browserLoginView } from '@yaks/platform/browser-login-view'
 import { pilotIn } from '@yaks/platform/managed-browser-pilot'
-import { browserSite } from '@yaks/platform/managed-browser-sites'
+import {
+  browserSite,
+  browserSiteTitle,
+} from '@yaks/platform/managed-browser-sites'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -283,7 +286,13 @@ let connectionsPage = (at: DeskPage, env: Host) => {
         ...c.list.filter((row) =>
           !row.own && !row.each && browserSite(row.integration, apex(env))
         ).map((row) =>
-          browserLoginView(at.space, { eid: row.eid, title: row.face.title })
+          browserLoginView(at.space, {
+            eid: row.eid,
+            title: browserSiteTitle(
+              row.integration,
+              row.face.title == row.integration ? undefined : row.face.title,
+            ),
+          })
         ),
         browserLoginView(at.space),
       ]

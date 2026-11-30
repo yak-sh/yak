@@ -22,10 +22,19 @@ let ARKIVDIGITAL: Site = {
   },
 }
 
+let SITES = new Map([['arkivdigital', {
+  title: 'ArkivDigital',
+  site: ARKIVDIGITAL,
+}]])
+
+/** The site name shown by the browser sign-in controls. */
+export let browserSiteTitle = (name: string, title?: string): string =>
+  title || SITES.get(name)?.title || name
+
 /** The hosted browser only fills credentials at a site with an enrolled form. */
 export let browserSite = (name: string, apex: string): Site | undefined =>
-  name == PILOT_ID
-    ? pilotSite(apex)
-    : name == 'arkivdigital'
-    ? ARKIVDIGITAL
-    : undefined
+  name == PILOT_ID ? pilotSite(apex) : SITES.get(name)?.site
+
+/** Anchor of the space’s browser access controls for a saved sign-in. */
+export let browserLoginAnchor = (connection?: string): string =>
+  connection ? `browser-sign-in-${connection}` : 'browser-sign-in'

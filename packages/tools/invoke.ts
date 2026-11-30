@@ -3,6 +3,7 @@ import type { Bundle, Comp, Graph, NamedTool } from '@yaks/graph'
 import { who } from '@yaks/graph/call'
 import { signed } from '@yaks/graph/provenance'
 import { status, unheard } from '@yaks/graph/errors'
+import { QuerySyntax } from '@yaks/query/core'
 import { asking } from '@yaks/graph/asker'
 import type { Opts, Refusal } from './runner.ts'
 import { CallError, parsed, resolved, validated } from './args.ts'
@@ -58,7 +59,8 @@ export let refusalOf = (error: unknown): Refusal | undefined => {
     : undefined
   if (code == undefined) return undefined
   let said = (error as Error).message || String(error)
-  return error instanceof CallError && error.detail
+  return error instanceof QuerySyntax ||
+      error instanceof CallError && error.detail
     ? { code, said, summary: error.summary }
     : { code, said }
 }

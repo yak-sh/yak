@@ -4,7 +4,7 @@ type Row = { entity: { eid: string } }
 type Read<R> = (query: Built) => Promise<R[]>
 
 // The directory can relay a budget refusal from a rolling Store release.
-let overBudget = (error: unknown) =>
+export let overBudget = (error: unknown) =>
   error instanceof Error &&
   error.message.startsWith('Query page exceeds the Store read budget.')
 

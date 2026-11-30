@@ -3,9 +3,19 @@ import {
   type Lease,
   type Principal,
 } from '@yaks/platform/managed-browser-wire'
-import { pilotIn } from '@yaks/platform/managed-browser-pilot'
+import { PILOT_ID, pilotIn } from '@yaks/platform/managed-browser-pilot'
 import { apex } from '@yaks/platform/host'
-import { browserSite } from '@yaks/platform/managed-browser-sites'
+import {
+  browserLoginAnchor,
+  browserSite,
+  browserSiteTitle,
+} from '@yaks/platform/managed-browser-sites'
+import { manageAt } from '@yaks/platform/routes'
+import { known } from '@yaks/connections'
+import { line } from '@yaks/query'
+import { CallError } from '@yaks/tools/errors'
+import { comp, ctxOf } from './connections.ts'
+import type { Space } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { caught } from './defects.ts'
 import { activityViewer } from './stream.ts'
@@ -22,25 +32,72 @@ import {
 import { type Ctx, inSpace, refuse } from './tool.ts'
 import type { Row } from './tool-words.ts'
 
+let connectionList = (space: Space) =>
+  `browser_connections ${JSON.stringify({ space: space.slug })}`
+
+let grantAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
+  let page = manageAt(space.slug, 'connections', ctx.env)
+  let agent = ctx.who?.agent ?? 'the connected agent'
+  let rows = await ctx.dir.read(
+    line`.connection.owner=${space.eid}&.fields=connection.integration`,
+  )
+  let sites = rows.flatMap((row) => {
+    let name = String(comp(row, 'connection').integration ?? '')
+    return name != PILOT_ID && browserSite(name, apex(ctx.env))
+      ? [{ name, eid: row.entity.eid }]
+      : []
+  })
+  let exact = sites.find(({ eid }) => eid == requested)
+  let shown = exact ? [exact] : sites
+  let choices = await Promise.all(shown.map(async ({ name, eid }) => {
+    let title = browserSiteTitle(
+      name,
+      (await known(ctxOf(ctx.env).graph.read, name))?.title,
+    )
+    return `“Agent browser access to ${title}” (${page}#${
+      browserLoginAnchor(eid)
+    })`
+  }))
+  let directions = choices.length
+    ? `Ask the space owner to open ${
+      choices.join(' or ')
+    } on the space’s Connections page, choose ${agent} under Agent, and click Grant access. Save the site’s sign-in details first if the page asks.`
+    : `Ask the space owner to open the space’s Connections page (${page}), connect the site they need, and open its Agent browser access section. For the test account, open Browser sign-in (${page}#${browserLoginAnchor()}). Choose ${agent} under Agent and click Grant access.`
+  let [one] = shown
+  let retry = shown.length == 1
+    ? `browser_start ${
+      JSON.stringify({ space: space.slug, connection: one.eid })
+    }`
+    : `${
+      connectionList(space)
+    } and pass the returned connection and the same space to browser_start`
+  return `${directions} Then call ${retry}.`
+}
+
 let browserOn = async (ctx: Ctx, args: Record<string, unknown>) => {
   let { space } = await inSpace(ctx, args)
   let who = ctx.who
   if (!pilotIn(space) || space.trashed) {
     throw refuse(
       'unavailable',
-      'Pilot disabled. This space is outside the active browser pilot. Stop here or use a space where the pilot is enabled.',
+      'Managed browsing is unavailable in this space. Choose a space with managed browsing enabled.',
     )
   }
   if (!ctx.env.MANAGED_BROWSER || !ctx.env.SESSION_SECRET) {
     throw refuse(
       'unavailable',
-      'Pilot unavailable. This deployment has no managed browser service. Use another research tool.',
+      'This deployment has no managed browser service. Use another research tool.',
     )
   }
   if (!browserId(ctx.call) || !who?.grant || who.via == 'session') {
-    throw refuse(
+    throw new CallError(
       'access',
-      'Agent access required. This call has no connected agent grant. Ask the person to connect this agent and grant it access in the space’s Connections page.',
+      'A connected agent is required.',
+      `Connect ${who?.agent ?? 'your agent'} first. ${await grantAdvice(
+        ctx,
+        space,
+        args.connection,
+      )}`,
     )
   }
   let principal: Principal = {
@@ -68,10 +125,16 @@ let browserFor = async (ctx: Ctx, args: Record<string, unknown>) => {
     grant.space != principal.space || grant.agent != principal.agent ||
     !loginReady(row, grant)
   ) {
-    throw refuse(
-      'access',
-      'This agent has no access to that browser sign-in. Grant access on the space’s Connections page.',
-    )
+    let legacy = grant?.site == PILOT_ID && grant.person == principal.person &&
+      grant.space == principal.space
+    let detail = legacy
+      ? `Ask the person to open Browser sign-in on the space’s Connections page (${
+        manageAt(space.slug, 'connections', ctx.env)
+      }#${browserLoginAnchor()}). Choose ${
+        ctx.who?.agent ?? 'the connected agent'
+      } under Agent and click Grant access. Then call ${connectionList(space)}.`
+      : await grantAdvice(ctx, space, args.connection)
+    throw new CallError('access', 'Browser sign-in access is missing.', detail)
   }
   return { grant, site, connection: row.entity.eid, principal, space }
 }
@@ -111,7 +174,7 @@ export let managedBrowserTools: Row[] = [
         text: connections.length
           ? connections.map(({ site, connection }) => `${site} · ${connection}`)
             .join('\n')
-          : 'This agent has no browser sign-ins in this space.',
+          : await grantAdvice(ctx, space),
         value: { ...connections[0], connections },
       }
     },

@@ -79,7 +79,8 @@ import { ceiling, serve, unseenBlock } from './unseen.ts'
 import { appVocab, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
-import { scope, unasked } from './query-line.ts'
+import { pageAdvice, scope, unasked } from './query-line.ts'
+import { overBudget } from '@yaks/platform/directory-pages'
 import { queryRefusal } from '@yaks/platform/query-refusal'
 import { apex, type Host, hosted } from '@yaks/platform/host'
 import {
@@ -515,11 +516,7 @@ let held = (
       : []
     let known = matches.length == 1 ? matches[0] : undefined
     let where = said ? [known || await named(ctx, said)] : reach
-    if (said && !line) {
-      let { space, app } = where[0]
-      let defs = (await vocabAt(ctx.env, space, app)).$defs ?? {}
-      throw refuse('arguments', unasked(app.slug, said, defs))
-    }
+    if (said && !line) throw refuse('arguments', unasked(said))
     // An agent's grammar is the page's (guide.md): `id=`, `limit=` and `after=`
     // where the store writes `.entity.eid=`, `.limit=` and `.after=`, and a value
     // written as it reads rather than as a store would parse it. One
@@ -540,6 +537,13 @@ let held = (
         : await read(ctx.env, where, whole(one))
       return { answer, reduced: !!aggregate(parse(one)) }
     } catch (e) {
+      if (overBudget(e)) {
+        throw new CallError(
+          'Refused',
+          'Query page exceeds the Store read budget.',
+          pageAdvice(one, said),
+        )
+      }
       let location = at && `${at.space.slug}/${at.app.slug}`
       let hint = await queryRefusal(e, one, location)
       if (e instanceof Error && e.name == 'Unknown' && 'prop' in e) {

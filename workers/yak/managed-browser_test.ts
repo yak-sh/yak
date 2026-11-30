@@ -2,6 +2,8 @@ import { d1 } from '../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
 import { mint } from '@yaks/graph'
 import { connect, loginCredential, need } from '@yaks/connections'
+import { assertRejects, assertStringIncludes } from '@std/assert'
+import { call } from './tools.ts'
 import { equal, test } from '@yaks/testing'
 import {
   BROWSER_VIEW,
@@ -149,6 +151,34 @@ test('a space owner grants browser access to an existing vaulted site login', as
       ),
       env,
     )
+  let caller = {
+    env,
+    dir,
+    person: owner,
+    call: mint(),
+    who: { person: owner, via: 'oauth' as const, grant: id, agent: 'ChatGPT' },
+  }
+  let args = { space: 'peterson' }
+  let denied = await assertRejects(
+    () => call(caller, 'browser_start', { ...args, connection: eid }),
+    Error,
+  )
+  for (
+    let said of [
+      denied.message,
+      (await call(caller, 'browser_connections', args)).text,
+    ]
+  ) {
+    assertStringIncludes(
+      said,
+      `/manage/peterson/connections#browser-sign-in-${eid}`,
+    )
+    assertStringIncludes(said, 'Agent browser access to ArkivDigital')
+    assertStringIncludes(
+      said,
+      'choose ChatGPT under Agent, and click Grant access',
+    )
+  }
   let grant = JSON.stringify({ op: 'save', agent: 'oauth:' + id })
   equal((await controls(grant)).status, 400)
   let fields = { username: 'test@example.test', password: 'fixture password' }

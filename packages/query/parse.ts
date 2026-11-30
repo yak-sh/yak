@@ -176,8 +176,38 @@ let EID = 'eid'
 // one it has. Suffix presence `.p!` and optional `.p?` still arrive from kept
 // app releases and are translated below; `.p!=` with no value, absence `.p=`
 // with no value, and a dotted prefix `!.p` are refused.
-let spelled = (token: string, one: string) =>
-  new SyntaxError(`${token} is written ${one}`)
+class SyntaxEdit extends SyntaxError {
+  constructor(
+    message: string,
+    readonly from: number,
+    readonly to: number,
+    readonly replacement?: string,
+    readonly at = from,
+  ) {
+    super(message)
+  }
+
+  shifted(offset: number): SyntaxEdit {
+    return new SyntaxEdit(
+      this.message,
+      this.from + offset,
+      this.to + offset,
+      this.replacement,
+      this.at + offset,
+    )
+  }
+}
+
+let spelled = (token: string, one: string) => {
+  let at = [...token].findIndex((c, i) => c != one[i])
+  return new SyntaxEdit(
+    `${token} is written ${one}`,
+    0,
+    token.length,
+    one,
+    at < 0 ? token.length : at,
+  )
+}
 
 let needsText = (path: string): SyntaxError =>
   new SyntaxError(
@@ -664,7 +694,7 @@ let SHORT_CONTAINS = new RegExp(
 // A `|` outside quotes, brackets and groups is its own token, the OR separator.
 /** A query's tokens, with quoted values, path brackets and groups kept whole.
  * `|` is its own token; whitespace and `&` separate tokens. */
-export let tokens = (q: string): string[] => {
+let lex = (q: string): string[] => {
   let out: string[] = []
   let cur = ''
   let quote = ''
@@ -708,11 +738,26 @@ export let tokens = (q: string): string[] => {
       cur = ''
     } else cur += c
   }
-  if (quote) throw new SyntaxError(`unclosed quote: ${cur}`)
-  if (bracket) throw new SyntaxError(`unclosed bracket: ${cur}`)
-  if (depth) throw new SyntaxError(`unclosed group: ${cur}`)
+  if (quote || bracket || depth) {
+    let what = quote ? 'quote' : bracket ? 'bracket' : 'group'
+    throw new SyntaxEdit(
+      `unclosed ${what}`,
+      q.length,
+      q.length,
+      quote || (bracket ? ']' : ')'.repeat(depth)),
+    )
+  }
   if (cur) out.push(cur)
   return out
+}
+
+export let tokens = (q: string): string[] => {
+  try {
+    return lex(q)
+  } catch (error) {
+    if (error instanceof SyntaxEdit) throw described(q, {}, error)
+    throw error
+  }
 }
 
 /**
@@ -824,9 +869,14 @@ let kept = (tok: string): boolean => {
 let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
   if (EVERY.has(tok)) return [every()]
   if (tok.startsWith('(')) {
-    let group = parse(tok.slice(1, -1), opts)
-    old.push(...retired(group))
-    return group.clauses
+    try {
+      let group = fresh(tok.slice(1, -1), opts)
+      old.push(...retired(group))
+      return group.clauses
+    } catch (error) {
+      if (error instanceof SyntaxEdit) throw error.shifted(1)
+      throw error
+    }
   }
   if (!/^["']/.test(tok)) {
     let cs = parseDot(tok, opts)
@@ -841,17 +891,42 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
   return [text(stripQuotes(tok))]
 }
 
-let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
-  toks.flatMap((tok, i) => {
-    if (tok == '~' || ALONE.test(tok)) throw stray(toks, i, opts)
-    // `.doc.title~ =cake`: the `~` kept to its path and the `=` did not.
-    if (tok.endsWith('~') && toks[i + 1]?.startsWith('=')) {
-      throw stray(toks, i + 1, opts)
+type Token = { text: string; at: number }
+
+let clauses = (
+  partsOfLine: Token[],
+  opts: ParseOpts,
+  old: string[],
+): Clause[] => {
+  let toks = partsOfLine.map((part) => part.text)
+  return partsOfLine.flatMap(({ text: tok, at }, i) => {
+    try {
+      if (tok == '~' || ALONE.test(tok)) {
+        throw stray(partsOfLine, toks, i, opts).shifted(-at)
+      }
+      if (tok.endsWith('~') && toks[i + 1]?.startsWith('=')) {
+        throw stray(partsOfLine, toks, i + 1, opts).shifted(-at)
+      }
+      let offset = 0
+      return parts(tok, toks[i - 1], toks[i + 1]).flatMap((p) => {
+        let start = tok.indexOf(p, offset)
+        offset = start + p.length
+        try {
+          return read(p, opts, old)
+        } catch (error) {
+          if (error instanceof SyntaxEdit) throw error.shifted(start)
+          throw error
+        }
+      })
+    } catch (error) {
+      if (error instanceof SyntaxEdit) throw error.shifted(at)
+      if (error instanceof SyntaxError) {
+        throw new SyntaxEdit(error.message, at, at + tok.length)
+      }
+      throw error
     }
-    return parts(tok, toks[i - 1], toks[i + 1]).flatMap((p) =>
-      read(p, opts, old)
-    )
   })
+}
 
 // An operator written with spaces around it (`.entity ~= mossvale`) is a token
 // of its own: read as a search word it matches nothing, and the clause beside
@@ -860,7 +935,12 @@ let clauses = (toks: string[], opts: ParseOpts, old: string[]): Clause[] =>
 // and a `~` short of its `=` meant `~=`.
 let ALONE = new RegExp(`${OPS.source}$`)
 let PIECE = /^[~!<>=-]+$/
-let stray = (toks: string[], i: number, opts: ParseOpts): SyntaxError => {
+let stray = (
+  positions: Token[],
+  toks: string[],
+  i: number,
+  opts: ParseOpts,
+): SyntaxEdit => {
   let before = toks[i - 1]
   let j = i, said = ''
   while (j < toks.length && (j == i || PIECE.test(said))) said += toks[j++]
@@ -871,24 +951,35 @@ let stray = (toks: string[], i: number, opts: ParseOpts): SyntaxError => {
     let nextClause = opts.requireContainsValue && value.startsWith('.') &&
       VALUED.test(value)
     if (!value || nextClause) {
-      return needsText(before.startsWith('.') ? before : `.${before}`)
+      let at = positions[i].at
+      return new SyntaxEdit(
+        needsText(before.startsWith('.') ? before : `.${before}`).message,
+        at,
+        at + toks[i].length,
+      )
     }
   }
   if (op.startsWith('~')) op = `~=${op.slice(1).replace(/^=/, '')}`
   let written = toks.slice(before ? i - 1 : i, j).join(' ')
   if (before && value) {
-    return spelled(
-      written,
-      `${before}${op}${value}: an operator joins a property and its value ` +
-        `with no spaces`,
+    let corrected = `${before}${op}${value}`
+    return new SyntaxEdit(
+      `${written} is written ${corrected}: an operator joins a property and its value with no spaces`,
+      positions[i - 1].at,
+      positions[j - 1].at + toks[j - 1].length,
+      corrected,
+      positions[i].at,
     )
   }
   let meant = op.includes('-')
     ? `${before ?? '.requires'}${op}T-42`
     : `${before ?? '.doc.title'}${op}cake`
-  return new SyntaxError(
+  let at = positions[i].at
+  return new SyntaxEdit(
     `${toks[i]} stands alone: an operator joins a property and its value ` +
       `with no spaces (${meant})`,
+    at,
+    at + toks[i].length,
   )
 }
 
@@ -951,7 +1042,13 @@ export let parse = (q: string, opts: ParseOpts = {}): And => {
     parsed.set(key, hit)
     return hit
   }
-  let ast = frozen(fresh(q, opts))
+  let ast: And
+  try {
+    ast = frozen(fresh(q, opts))
+  } catch (error) {
+    if (error instanceof SyntaxEdit) throw described(q, opts, error)
+    throw error
+  }
   parsed.set(key, ast)
   if (parsed.size > PARSED) parsed.delete(parsed.keys().next().value!)
   return ast
@@ -968,15 +1065,22 @@ let fresh = (q: string, opts: ParseOpts): And => {
   // is (a and b) or c. A parenthesised group is one term, so `.a=1 (.b=2|.c=3)`
   // is a and (b or c). An empty alternative is refused rather than read as
   // "nothing", which would quietly select nothing.
-  let alts: string[][] = [[]]
-  for (let tok of tokens(q)) {
-    if (tok == '|') alts.push([])
-    else alts[alts.length - 1].push(tok)
+  let alts: Token[][] = [[]]
+  let end = 0
+  let separator = -1
+  for (let tok of lex(q)) {
+    let at = q.indexOf(tok, end)
+    end = at + tok.length
+    if (tok == '|') {
+      if (!alts.at(-1)!.length) throw emptyAlternative(at)
+      separator = at
+      alts.push([])
+    } else alts.at(-1)!.push({ text: tok, at })
   }
   let old: string[] = []
   let groups = alts.map((toks) => clauses(toks, opts, old))
-  if (alts.length > 1 && alts.some((toks) => !toks.length)) {
-    throw new SyntaxError(`an empty alternative beside |: ${q}`)
+  if (separator >= 0 && !alts.at(-1)!.length) {
+    throw emptyAlternative(separator)
   }
   let out = groups.length == 1 ? groups[0] : alternation(groups)
   let ast: And = {
@@ -985,6 +1089,51 @@ let fresh = (q: string, opts: ParseOpts): And => {
   }
   if (old.length) RETIRED.set(ast, old)
   return ast
+}
+
+let emptyAlternative = (at: number) =>
+  new SyntaxEdit('an empty alternative beside |', at, at + 1, '')
+
+/** Keep the caller's query in the answer and out of refusal reports. */
+export class QuerySyntax extends SyntaxError {
+  constructor(message: string, readonly summary: string) {
+    super(message)
+  }
+}
+
+let described = (
+  q: string,
+  opts: ParseOpts,
+  first: SyntaxEdit,
+): QuerySyntax => {
+  let retry = q
+  let error = first
+  let suggestion = ''
+  for (let i = 0; i < 16 && error.replacement !== undefined; i++) {
+    retry = retry.slice(0, error.from) + error.replacement +
+      retry.slice(error.to)
+    try {
+      if (retry.trim() && fresh(retry, opts).clauses[0]?.kind != 'never') {
+        suggestion = `\nTry q: ${JSON.stringify(retry.trim())}`
+      }
+      break
+    } catch (next) {
+      if (!(next instanceof SyntaxEdit)) break
+      error = next
+    }
+  }
+  let start = q.lastIndexOf('\n', first.at - 1) + 1
+  let end = q.indexOf('\n', first.at)
+  let source = q.slice(start, end < 0 ? undefined : end)
+  let indent = source.slice(0, first.at - start).replace(/[^\t]/g, ' ')
+  return new QuerySyntax(
+    `${first.message} (character ${
+      first.at + 1
+    })\n${source}\n${indent}^${suggestion}`,
+    first.message == 'an empty alternative beside |'
+      ? first.message
+      : 'Invalid query syntax.',
+  )
 }
 
 // The alternatives beside `|`, with every directive lifted out to the whole

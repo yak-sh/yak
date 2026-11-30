@@ -3,6 +3,7 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { browserLoginAnchor } from './managed-browser-sites.ts'
 import { More } from '@yaks/ui/More'
 
 export let browserLoginView = (
@@ -83,7 +84,10 @@ export let browserLoginView = (
     ),
     h('p', { role: 'status', 'data-browser-login-status': '' }),
   ]
-  let data = { 'data-browser-login': space }
+  let data = {
+    id: browserLoginAnchor(connection?.eid),
+    'data-browser-login': space,
+  }
   return connection
     ? h(
       More,

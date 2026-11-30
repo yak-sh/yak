@@ -393,12 +393,18 @@ let needsReach = (
 // session and every later call is compared against.
 let scopeFor = (rpc: Rpc) => {
   let args = rpc.params?.arguments as Record<string, unknown> | undefined
-  return rpc.method == 'tools/call' && rpc.params?.name == 'graph_query' &&
-      typeof args?.q == 'string'
-    ? queryScope(
+  if (
+    rpc.method != 'tools/call' || rpc.params?.name != 'graph_query' ||
+    typeof args?.q != 'string'
+  ) return
+  try {
+    return queryScope(
       [args.q, ...(Array.isArray(args.filters) ? args.filters : [])].join('&'),
     ).said
-    : undefined
+  } catch (error) {
+    // The tool itself returns syntax errors through the ordinary refusal path.
+    if (!(error instanceof SyntaxError)) throw error
+  }
 }
 
 let agentOf = (auth: Caller, session: string) =>

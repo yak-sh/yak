@@ -1,4 +1,13 @@
-import { bareLine, kinded, parse, tokens, untokens } from '@yaks/query'
+import {
+  bareLine,
+  fields,
+  kinded,
+  limit,
+  parse,
+  stringify,
+  tokens,
+  untokens,
+} from '@yaks/query'
 import { projection } from '@yaks/graph/read'
 import { compile, Unsupported } from '@yaks/sql'
 import { Unknown, type Vocab } from '@yaks/vocab'
@@ -60,20 +69,38 @@ export let confirmedRefusal = (
   }
 }
 
-// `.in=` alone says which app to read and nothing about what: a line with no
-// clause left reads nothing, and an empty answer reads as an empty app. So it
-// is refused with a line that reads what the app keeps.
-export let unasked = (
-  slug: string,
-  said: string,
-  defs: Record<string, { tool?: unknown; rule?: unknown; extends?: unknown }>,
-) => {
-  let kinds = Object.entries(defs)
-    .filter(([, d]) => !d.tool && !d.rule && !d.extends)
-    .map(([name]) => name)
-  let line = kinds.length ? `.${kinds[0]}&?doc` : '.doc'
-  return `'.in=${said}' says which app to read, not what: a row carries ` +
-    `the components its line names. ${slug} keeps ` +
-    `${kinds.length ? kinds.join(', ') : 'doc'}, so ` +
-    `'${line}&.in=${said}' reads ${kinds.length ? 'each with its doc' : 'them'}`
+let queryCall = (q: string) => `graph_query ${JSON.stringify({ q })}`
+
+/** Retry the same selection and cursor with a smaller page, or return only
+ * entity IDs when the rows themselves are too wide. */
+export let pageAdvice = (line: string, scope?: string): string => {
+  let ast = parse(line)
+  let n = ast.clauses.find((c) => c.kind == 'limit')?.n
+  let page = n == null ? 10 : Math.max(1, Math.floor(n / 2))
+  let clauses = ast.clauses.filter((c) => c.kind != 'limit')
+  let call = (parts: typeof ast.clauses, after = '') =>
+    queryCall(untokens([
+      stringify({ kind: 'and', clauses: parts }),
+      ...scope ? [`.in=${scope}`] : [],
+      ...after ? [after] : [],
+    ]))
+  let smaller = call([...clauses, limit(page)])
+  let compact = call([
+    ...clauses.filter((c) => c.kind != 'fields' && c.kind != 'every'),
+    fields('entity.eid'),
+    limit(page),
+  ])
+  let next = call([
+    ...clauses.filter((c) => c.kind != 'after'),
+    limit(page),
+  ], '.after=<last entity.eid>')
+  return `Read a smaller page with ${smaller}. If rows are still too wide, ` +
+    `read only their IDs with ${compact}. To continue the smaller page, use ${next} ` +
+    'with its last entity.eid as .after.'
 }
+
+// The app selector only names the store. Start with a bounded sample of its
+// own rows, even when it has no declared components yet.
+export let unasked = (said: string): string =>
+  `'.in=${said}' chooses the app. Read its first page with ` +
+  `${queryCall(`.in=${said}&.limit=5`)}.`

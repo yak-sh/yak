@@ -1,3 +1,4 @@
+import { score } from '@yaks/names'
 // A skill one space shares with the whole platform (D-160631, T-161782): the
 // gallery's verbs, said of a skill. A space keeps its skills in its Operator
 // store (operator-skills.ts); publishing one writes its text, at the version
@@ -681,12 +682,23 @@ export let codeReviewed = async (
   }
 }
 
+let visible = async (ctx: Ctx) => {
+  let [all, offers] = await Promise.all([admin(ctx), ctx.dir.skillOffers()])
+  return offers.filter(({ skill }) => all || standing(skill) == 'listed')
+}
+
+/** Names the caller can open, ranked against the name they asked for. */
+export let closest = async (ctx: Ctx, asked: string): Promise<string[]> =>
+  (await visible(ctx)).map(({ skill }) => ({
+    name: skill.published.name,
+    rank: score(asked, skill.published.name),
+  })).sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name))
+    .slice(0, 3).map(({ name }) => name)
+
 /** The skills `app_published` lists: the installable ones, and for the
  * platform admin, who reviews them, those awaiting review too. */
 export let listing = async (ctx: Ctx, words: string[]): Promise<string[]> => {
-  let all = await admin(ctx)
-  let shown = (await ctx.dir.skillOffers())
-    .filter(({ skill }) => all || standing(skill) == 'listed')
+  let shown = await visible(ctx)
   let uptakes = await ctx.dir.uptakes(
     shown.map(({ skill }) => ({ of: skill.eid, maker: skill.space })),
   )

@@ -1,8 +1,9 @@
 // Reading an app back in one call (T-124200): the budget at its seam, then
 // the tool through the connector, over a release and over a draft.
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { peruse } from './files_read.ts'
+import { FILE_BYTES } from '@yaks/code-mode'
 import { digest } from '@yaks/graph/sha256'
 import { connector, kernel, seed, unique } from './probe.ts'
 import type { Bundle } from '@yaks/graph'
@@ -172,4 +173,27 @@ test('op read of other bytes answers their sha, size and media type', async () =
     mediaType: 'application/wasm',
   })
   assertEquals(said.includes('\\u0000'), false)
+})
+
+test('the base64 refusal gives a range call that can finish reading the same draft file', async () => {
+  let path = 'large.bin'
+  let content = 'a'.repeat(FILE_BYTES) + 'end'
+  await agent.tool('app_files', { ...app, path, content })
+  let error = await assertRejects(
+    () => back({ path, encoding: 'base64' }),
+    Error,
+  )
+  assertStringIncludes(error.message, `${content.length} bytes`)
+  let [json] = error.message.match(/\{[^\n]+\}/)!
+  let retry = JSON.parse(json)
+  assertEquals(retry.offset, 0)
+  let first = await agent.answer('app_files', retry)
+  assertEquals(first.value?.size, FILE_BYTES)
+  assertEquals(first.value?.next_offset, FILE_BYTES)
+  let last = await agent.answer('app_files', {
+    ...retry,
+    offset: first.value?.next_offset,
+  })
+  assertEquals(last.value?.base64, btoa('end'))
+  assertEquals(last.value?.next_offset, null)
 })

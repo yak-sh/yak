@@ -156,7 +156,18 @@ test('a published skill is installable only once yaks.app has reviewed it', asyn
     await run(admin, 'app_published', { name: 'pitch-copy' }),
     '    Lead with what the reader gets.',
   )
+  let pending = await assertRejects(
+    () => run(taker, 'app_published', { name: 'pitch-cop' }),
+    Error,
+  )
+  assertEquals(pending.message.includes('pitch-copy'), false)
   await reviewed()
+  await refused(
+    taker,
+    'app_published',
+    { name: 'pitch-cop' },
+    'app_published {"name":"pitch-copy"}',
+  )
   let letter = (await letterTo(replyTo(env)))!
   assertStringIncludes(letter.body, 'An agent reviewed it: approve.')
   assertStringIncludes(letter.body, 'Lead with what the reader gets.')
