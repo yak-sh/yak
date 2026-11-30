@@ -9,6 +9,7 @@ import { storeWords } from './vocab.ts'
 import { type Extractor, indexDocument, pageBundle } from './documents.ts'
 import { documentPages } from '@yaks/platform/document-graph'
 import { transcribe } from '@yaks/platform/document-ocr'
+import { failure, requestTimedOut } from '@yaks/workers-ai'
 import { cited, type Hit, hits, type PageHit } from './document-search.ts'
 
 let vocab = storeWords('app').vocab
@@ -276,4 +277,38 @@ test('a dense PDF scan starts with smaller regions', async () => {
     'scan bottom bottom',
   ])
   assertEquals(text, images.join('\n\n'))
+})
+
+test('a dense scan subdivides the timed-out region and keeps its siblings', async () => {
+  let seen: string[] = []
+  let timeout = failure(Error('3046: Request timeout'))
+  let text = await transcribe(
+    ({ messages }) => {
+      let part = messages[0].content.find((c) => c.type == 'image_url')!
+        .image_url.url.split(',')[1]
+      seen.push(part)
+      if (part == '000') return Promise.reject(timeout)
+      return Promise.resolve(reply(part))
+    },
+    '',
+    'image/png',
+    {
+      text: 'x'.repeat(53081),
+      split: (part) => Promise.resolve([part + '0', part + '1']),
+      timedOut: requestTimedOut,
+    },
+  )
+  assertEquals(seen, [
+    '000',
+    '0000',
+    '0001',
+    '001',
+    '010',
+    '011',
+    '100',
+    '101',
+    '110',
+    '111',
+  ])
+  assertEquals(text, seen.slice(1).join('\n\n'))
 })

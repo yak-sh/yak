@@ -321,12 +321,16 @@ let answers = (out: unknown, model: string): Record<string, Answer> => {
 
 let message = (e: unknown): string => e instanceof Error ? e.message : String(e)
 
+/** Whether Workers AI ran out of time for this inference request. */
+export let requestTimedOut = (e: unknown): boolean =>
+  /^(?:3007|3046):|request timeout/i.test(message(e))
+
 // How the binding says every model of this kind is busy: in its own words,
 // as the 429 it was answered, or as the model timing out on the request
 // (3046), which a later ask may not.
 let busy = (e: unknown) =>
-  /\b429\b|too many requests|rate.?limit|capacity|^3046:|request timeout/i
-    .test(message(e))
+  requestTimedOut(e) ||
+  /\b429\b|too many requests|rate.?limit|capacity/i.test(message(e))
 
 // How the binding says the account's prepaid credits, which a partner model
 // is paid from, are spent: a ceiling, which asking again meets too.

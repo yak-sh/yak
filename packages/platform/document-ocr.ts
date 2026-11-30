@@ -36,6 +36,7 @@ type Transcription = {
 let transcription = (
   image: string,
   mime: string,
+  max_tokens: number,
   penalty?: number,
 ): Transcription => ({
   messages: [{
@@ -53,7 +54,7 @@ let transcription = (
     ],
   }],
   chat_template_kwargs: { enable_thinking: false },
-  max_tokens: 8192,
+  max_tokens,
   temperature: 0,
   ...penalty ? { frequency_penalty: penalty } : {},
 })
@@ -62,16 +63,20 @@ export type SplitScan = (
   image: string,
 ) => Promise<[string, string] | undefined>
 
-type Scan = { split: SplitScan; text: string }
+type Scan = {
+  split: SplitScan
+  text: string
+  timedOut?: (error: unknown) => boolean
+}
 
 // Repetition on tables or maps can exhaust the budget even on a small scan.
 // Keep the penalty off the first read because it can change repeated figures.
 let LOOPING = 0.3
-let DIVISIONS = 3
+let DIVISIONS = 5
 // Native PDF text gives a density estimate for pages that also have images.
 let DENSE = 8192
 
-/** Read a scan, subdividing cut-off PDF regions in page order. A result is
+/** Read a scan, subdividing cut-off or timed-out PDF regions in page order. A result is
  * complete only once each region finishes. */
 export let transcribe = (
   run: (input: Transcription) => Promise<unknown>,
@@ -97,11 +102,22 @@ export let transcribe = (
       if (halves) return readParts(halves, depth + 1, chars / 2)
       split = undefined
     }
-    let answer = await run(transcription(part, mime))
-    if (!cut(answer)) return speech(answer)
-    if (depth == 0 || !split) {
-      answer = await run(transcription(part, mime, LOOPING))
+    // Each crop has less to transcribe. Bound generation time if it repeats.
+    let tokens = depth ? 4096 : 8192
+    let answer
+    try {
+      answer = await run(transcription(part, mime, tokens))
       if (!cut(answer)) return speech(answer)
+      if (depth == 0 || !split) {
+        answer = await run(transcription(part, mime, tokens, LOOPING))
+        if (!cut(answer)) return speech(answer)
+      }
+    } catch (error) {
+      if (split && scan?.timedOut?.(error)) {
+        let halves = await split(part)
+        if (halves) return readParts(halves, depth + 1, chars / 2)
+      }
+      throw error
     }
     let halves = await split?.(part)
     return halves ? readParts(halves, depth + 1, chars / 2) : speech(answer)

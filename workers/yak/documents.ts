@@ -9,6 +9,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { mediaTypeOf } from '@yaks/blob'
+import { requestTimedOut } from '@yaks/workers-ai'
 import { type SplitScan, transcribe } from '@yaks/platform/document-ocr'
 import type { Stored } from './graph.ts'
 import { directoryOf } from './directory.ts'
@@ -206,7 +207,7 @@ export let extractor = (
             ? mime
             : mediaTypeOf(new Uint8Array(body)) ?? mime)
           : undefined,
-        text != null ? { split, text } : undefined,
+        text != null ? { split, text, timedOut: requestTimedOut } : undefined,
       ),
     markdown: async () => {
       let file = new Response(await opened(), {
