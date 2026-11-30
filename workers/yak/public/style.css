@@ -94,6 +94,7 @@
     font-weight: 800;
     line-height: var(--title-leading, 1.6);
     text-wrap: balance;
+    color: var(--heading);
   }
 
   .Title-hero {
@@ -190,7 +191,7 @@
   .Said {
     padding: 0.1rem 0.4rem;
     background: var(--mine);
-    color: var(--heading);
+    color: var(--text);
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
   }
