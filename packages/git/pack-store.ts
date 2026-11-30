@@ -52,6 +52,11 @@ async function* withIndex(
 
 class RefMoved extends Error {}
 
+export type StoredPacks = {
+  refresh: (tip: string) => Promise<void>
+  objects: (failed?: (error: unknown) => void) => Objects
+}
+
 /**
  * One replaceable pack and reachability index for a repository's main ref.
  * The two share an object so every range comes from the same publication.
@@ -61,7 +66,7 @@ export let storedPacks = (
   bucket: Bucket,
   key: string,
   current: () => Promise<string | null>,
-) => {
+): StoredPacks => {
   let saved = () => opened(bucket, key)
   let refresh = async (
     tip: string,
