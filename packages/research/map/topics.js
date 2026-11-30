@@ -24,10 +24,10 @@ export let historyScope = (
     [...history, ...organizations].map((row) => row.entity.eid),
   )
   let main = new Set(
-    history.flatMap((row) => eidOf(row.history_event.place) ?? []),
+    history.flatMap((row) => eidOf(row.history_event?.place) ?? []),
   )
   for (let row of organizations) {
-    let id = eidOf(row.history_organization.place)
+    let id = eidOf(row.history_organization?.place)
     if (id) main.add(id)
   }
   for (let id of sites) {

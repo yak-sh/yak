@@ -63,7 +63,7 @@ export let familyMap = (data, files) => {
     if (categories.includes('birth') && placesById.has(eidOf(place))) {
       let site = placesById.get(eidOf(place))
       for (
-        let name of [site.doc?.title, ...site.research_place.recorded_as ?? []]
+        let name of [site.doc?.title, ...site.research_place?.recorded_as ?? []]
       ) {
         births.add(birthKey(eidOf(person), name))
       }
@@ -92,7 +92,7 @@ export let familyMap = (data, files) => {
         value,
         entryOf(row, {
           label: birth ? 'Birth' : 'Residence',
-          from: birth ? person?.ancestor_person.born : undefined,
+          from: birth ? person?.ancestor_person?.born : undefined,
           subject,
           layers: [birth ? 'birth' : 'home'],
         }),
@@ -100,7 +100,7 @@ export let familyMap = (data, files) => {
     }
   }
   for (let row of people) {
-    let { birthplace, born } = row.ancestor_person
+    let { birthplace, born } = row.ancestor_person ?? {}
     if (birthplace && !births.has(birthKey(row.entity.eid, birthplace))) {
       groups.add(
         undefined,
@@ -115,7 +115,7 @@ export let familyMap = (data, files) => {
     }
   }
   for (let row of events) {
-    let { place, kind, date, subject, source } = row.genealogy_event
+    let { place, kind, date, subject, source } = row.genealogy_event ?? {}
     if (!linked.has(row.entity.eid)) {
       groups.add(
         undefined,

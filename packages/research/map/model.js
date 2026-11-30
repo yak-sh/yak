@@ -26,7 +26,7 @@ let namedPlaces = (places) => {
     for (
       let name of [
         row.doc?.title,
-        ...(row.research_place.recorded_as ?? []),
+        ...(row.research_place?.recorded_as ?? []),
       ].map(spelling).filter(Boolean)
     ) {
       names.set(name, names.has(name) && names.get(name) !== id ? null : id)
@@ -38,8 +38,8 @@ let namedPlaces = (places) => {
 let placeOf = (row) => ({
   id: row.entity.eid,
   label: nameOf(row),
-  precision: row.research_place.precision,
-  at: at([row.research_place.longitude, row.research_place.latitude]),
+  precision: row.research_place?.precision,
+  at: at([row.research_place?.longitude, row.research_place?.latitude]),
   row,
   entries: [],
   layers: [],

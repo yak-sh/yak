@@ -77,7 +77,7 @@ let Evidence = ({ app, entry, href, files }) => {
 
 export let PlaceDetails = ({ app, group, people, href, files }) => {
   let row = group.row
-  let parent = row?.research_place.parent
+  let parent = row?.research_place?.parent
   return h(
     'section',
     { class: 'ArchiveMap_Evidence' },

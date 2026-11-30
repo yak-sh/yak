@@ -42,17 +42,26 @@ export let historyMap = (data, files) => {
       site.layers = [...new Set([...site.layers, ...layers])]
     }
   }
-  for (let row of [...history, ...organizations]) {
-    if (linked.has(row.entity.eid) && !row.history_event) continue
-    let { place, from, to } = row.history_event ?? row.history_organization
-    if (place || row.history_event) {
+  for (let row of history) {
+    let { place, from, to } = row.history_event ?? {}
+    groups.add(
+      eidOf(place),
+      undefined,
+      entryOf(row, {
+        from,
+        to,
+        layers: topics(row.entity.eid, eidOf(place)),
+      }),
+    )
+  }
+  for (let row of organizations) {
+    let place = eidOf(row.history_organization?.place)
+    if (place && !linked.has(row.entity.eid)) {
       groups.add(
-        eidOf(place),
+        place,
         undefined,
         entryOf(row, {
-          from,
-          to,
-          layers: topics(row.entity.eid, eidOf(place)),
+          layers: topics(row.entity.eid, place),
         }),
       )
     }

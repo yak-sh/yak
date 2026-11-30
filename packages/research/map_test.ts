@@ -87,7 +87,10 @@ let records = {
     },
     { entity: { eid: 'unknown' }, history_event: { from: '1852' } },
   ],
-  organizations: [],
+  organizations: [{
+    entity: { eid: 'association' },
+    doc: { title: 'Association with no recorded location' },
+  }],
   topics: [
     { entity: { eid: 'church' }, doc: { title: 'Church' } },
     { entity: { eid: 'fur' }, doc: { title: 'Fur trade' } },
