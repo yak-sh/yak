@@ -96,7 +96,9 @@ let UNSEEN = [
   'starter',
   'visitor_share',
 ]
-let DRAFT = ['draft', 'fence', 'followed']
+// Git backfill attaches history to the release Site already serves. A
+// release change also writes the version and source through the release door.
+let UNSHOWN_APP = ['draft', 'fence', 'followed', 'commit', 'git_slug']
 // A space's routing: which app answers which path, and whether any does.
 let ROUTING = ['home', 'trashed', 'former']
 // What the kept apex pages show beside apps: the listings (an integration's
@@ -159,7 +161,7 @@ let shows = (b: Bundle) =>
   SHOWN.some((part) =>
     part in b &&
     (part != 'app' || b.app == null ||
-      Object.keys(b.app).some((p) => !DRAFT.includes(p)))
+      Object.keys(b.app).some((p) => !UNSHOWN_APP.includes(p)))
   )
 
 /**

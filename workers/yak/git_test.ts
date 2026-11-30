@@ -38,6 +38,7 @@ import {
   spaceCommit,
 } from './gitobj.ts'
 import { platform } from './testing.ts'
+import { recording } from './probe.ts'
 import { KERNEL, meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { record } from './versions.ts'
@@ -346,7 +347,8 @@ test('the next deploy follows the last one and moves the branch', async () => {
 })
 
 test('the Git wake answers before importing retained releases, once', async () => {
-  await using p = platform('a probe secret')
+  let { purged, PURGER } = recording()
+  await using p = platform('a probe secret', { PURGER })
   let { env } = p
   let { app, space, git, platform: dir } = await standing(env)
   let note = 'Update the home page.\n\nThe new service hours are in effect.'
@@ -371,6 +373,8 @@ test('the Git wake answers before importing retained releases, once', async () =
     { entity: { eid: app.eid }, app: { slug: null } },
   ])
   assertEquals((await chain(env, git, app)).length, 0)
+  await p.settled()
+  purged.length = 0
 
   let committed = false
   let firstPass = {
@@ -415,6 +419,7 @@ test('the Git wake answers before importing retained releases, once', async () =
   assertEquals(again[1].parent, again[0].oid)
   assertEquals(again[2].parent, again[1].oid)
   assertEquals(await headOf(env, app), again[2].oid)
+  assertEquals(purged, [])
   let head = await refAt(dir, space.eid)
   assert(head)
   assertEquals(Object.keys(await atCommit(env, head)), [
