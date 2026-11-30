@@ -6,7 +6,6 @@ import { clock, equal, ok, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
 import { appStore, storeName } from './directory.ts'
-import { BRANCH } from './door.ts'
 import { settingsRow } from '@yaks/platform/space-pages'
 import { KERNEL } from './meta.ts'
 import { spaceApply } from './space-pages.ts'
@@ -433,11 +432,11 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   }])
   let draft = await store('/branches', { method: 'POST' }, KERNEL)
   equal(draft.status, 201)
-  let branch = String((await draft.json()).branch.id)
-  let preview = await store('/face/matches?person=' + person, {}, {
+  let branch = Number((await draft.json()).branch.id)
+  let draftStore = appStore(p.env.STORE, space, { ...app, branch })
+  let preview = await draftStore('/face/matches?person=' + person, {}, {
     ...ADA_OWNS,
     ...KERNEL,
-    [BRANCH]: branch,
   })
   equal(preview.status, 200)
   equal((await preview.json()).matches, [{
@@ -445,12 +444,25 @@ test('a photo upload is scanned and indexed without approval and suggestions can
     person,
     score: 1,
   }])
+  let dismissal = {
+    entity: { eid: mint() },
+    face_rejection: { face: otherFace.entity.eid, person },
+  }
+  let previewReject = await draftStore('/apply', {
+    method: 'POST',
+    body: JSON.stringify([dismissal]),
+  }, ADA_OWNS)
+  equal(previewReject.status, 200, await previewReject.text())
+  let previewAfter = await draftStore('/face/matches?person=' + person, {}, {
+    ...ADA_OWNS,
+    ...KERNEL,
+  })
+  equal(previewAfter.status, 200)
+  equal((await previewAfter.json()).matches, [])
+  equal((await suggestions('person=' + person)).length, 1)
   let reject = await store('/apply', {
     method: 'POST',
-    body: JSON.stringify([{
-      entity: { eid: mint() },
-      face_rejection: { face: otherFace.entity.eid, person },
-    }]),
+    body: JSON.stringify([dismissal]),
   }, ADA_OWNS)
   equal(reject.status, 200, await reject.text())
   equal(await suggestions('person=' + person), [])

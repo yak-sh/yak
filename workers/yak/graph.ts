@@ -1872,14 +1872,20 @@ export class Store extends Durable {
       let bound = planned.bind({
         options: optionsOf(onBranch),
         host: { ...lending, duties: () => Promise.resolve() },
-        storage: (_host, _extend, _words, history) =>
+        storage: (_host, extend, _words, history) =>
           moded(driver(ctx.storage, observe, this.#measure), words.vocab, {
             ...opened,
             number: numbered(words.vocab),
             derived: words.derived,
             over: (layout) => words.overFor(layout),
             history: history!,
+            extend,
           }, mode),
+        extend: () => [
+          semantic(statements(drive), null, {
+            image: () => this.#faceReads.getStore(),
+          }),
+        ],
         effects: () => quiet,
         graph: (options) =>
           graph({

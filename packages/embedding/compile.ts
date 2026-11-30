@@ -92,7 +92,7 @@ export type Semantic = Extension & {
  */
 export let semantic = (
   db: Statements,
-  space: { model: string },
+  space: { model: string } | null,
   opts: SemanticOpts = {},
 ): Semantic => {
   let held: Near[] | null = null
@@ -101,7 +101,7 @@ export let semantic = (
   let asked: Screen | null = null
   let rank: Rank = opts.rank ??
     ((query, limit, within) =>
-      nearest(db, query, { model: space.model, limit, within }))
+      space ? nearest(db, query, { model: space.model, limit, within }) : [])
 
   // The fields over components a table stands for (@yaks/sql `Site.absent`):
   // one nothing has written yet holds no text, and excludes no entity.
@@ -116,8 +116,9 @@ export let semantic = (
           : f
       )
   }
-  let near = (anchor: string, site: Site): Expr => {
+  let near = (anchor: string, site: Site): Expr | null => {
     let image = opts.image?.()
+    if (!image && !space) return null
     let fields = image ? [] : live(site)
     let visible = visibleVectors(
       site.vocab,
@@ -127,7 +128,7 @@ export let semantic = (
     )
     let vec = image
       ? image.get(anchor, visible)
-      : vectorOf(db, anchor, space.model, visible)
+      : space && vectorOf(db, anchor, space.model, visible)
     if (!vec) {
       held = []
       return FALSE
