@@ -242,7 +242,7 @@ test('cut-off regions are split until the completed text can be cited as one pag
         },
         image,
         'image/png',
-        (part) => Promise.resolve(parts.get(part)),
+        { text: '', split: (part) => Promise.resolve(parts.get(part)) },
       ),
   })
   let [found] = await lookup(f, 'Helen')
@@ -251,4 +251,24 @@ test('cut-off regions are split until the completed text can be cited as one pag
     found.text,
     'Minutes of the board\n\nAgenda: elections\n\nHelen Lee won the election.',
   )
+})
+
+test('a dense PDF scan starts with smaller regions', async () => {
+  let images: string[] = []
+  let text = await transcribe(
+    ({ messages }) => {
+      let part = messages[0].content.find((c) => c.type == 'image_url')!
+        .image_url.url.split(',')[1]
+      images.push(part)
+      return Promise.resolve(reply(part))
+    },
+    'scan',
+    'image/png',
+    {
+      text: 'A paragraph from the native text. '.repeat(400),
+      split: () => Promise.resolve(['upper', 'lower']),
+    },
+  )
+  assertEquals(images, ['upper', 'lower'])
+  assertEquals(text, 'upper\n\nlower')
 })

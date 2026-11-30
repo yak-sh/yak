@@ -62,33 +62,41 @@ export type SplitScan = (
   image: string,
 ) => Promise<[string, string] | undefined>
 
+type Scan = { split: SplitScan; text: string }
+
 // Repetition on tables or maps can exhaust the budget even on a small scan.
 // Keep the penalty off the first read because it can change repeated figures.
 let LOOPING = 0.3
 let DIVISIONS = 3
+// Native PDF text gives a density estimate for pages that also have images.
+let DENSE = 8192
 
 /** Read a scan, subdividing cut-off PDF regions in page order. A result is
  * complete only once each region finishes. */
-export let transcribe = (
+export let transcribe = async (
   run: (input: Transcription) => Promise<unknown>,
   image: string,
   mime = 'image/png',
-  split?: SplitScan,
+  scan?: Scan,
 ): Promise<string> => {
+  let readParts = async ([top, bottom]: [string, string], depth: number) =>
+    [await read(top, depth), await read(bottom, depth)].filter(Boolean).join(
+      '\n\n',
+    )
   let read = async (part: string, depth: number): Promise<string> => {
     let answer = await run(transcription(part, mime))
     if (!cut(answer)) return speech(answer)
-    if (depth == 0 || depth == DIVISIONS || !split) {
+    if (depth == 0 || depth == DIVISIONS || !scan) {
       answer = await run(transcription(part, mime, LOOPING))
       if (!cut(answer)) return speech(answer)
     }
-    let halves = depth < DIVISIONS ? await split?.(part) : undefined
-    if (!halves) return speech(answer)
-    let top = await read(halves[0], depth + 1)
-    let bottom = await read(halves[1], depth + 1)
-    return [top, bottom].filter(Boolean).join('\n\n')
+    let halves = depth < DIVISIONS ? await scan?.split(part) : undefined
+    return halves ? readParts(halves, depth + 1) : speech(answer)
   }
-  return read(image, 0)
+  let halves = scan && scan.text.length >= DENSE
+    ? await scan.split(image)
+    : undefined
+  return halves ? readParts(halves, 1) : read(image, 0)
 }
 
 /** Maximum PNG bytes kept for one rendered scan. */

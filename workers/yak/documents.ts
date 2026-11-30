@@ -60,12 +60,12 @@ export let legible = async (
 
 export type Extractor = {
   pdf(page?: number): Promise<PdfPage>
-  ocr(image: string, scannedPage?: boolean): Promise<string>
+  ocr(image: string, nativeText?: string): Promise<string>
   markdown(): Promise<string>
 }
 
 export let pageText = (source: Extractor, page: PdfPage): Promise<string> =>
-  page.image ? source.ocr(page.image, true) : Promise.resolve(page.text)
+  page.image ? source.ocr(page.image, page.text) : Promise.resolve(page.text)
 
 // A parser's refusal belongs to this upload and is recorded without replaying
 // the same bytes. Transport and provider failures still use the effect retry.
@@ -197,16 +197,16 @@ export let extractor = (
       }
       return res.json()
     },
-    ocr: (image, scannedPage) =>
+    ocr: (image, text) =>
       transcribe(
         (input) => ai.run(VISION, input),
         image,
-        !scannedPage && mime?.startsWith('image/')
+        text == null && mime?.startsWith('image/')
           ? (typeof body == 'function'
             ? mime
             : mediaTypeOf(new Uint8Array(body)) ?? mime)
           : undefined,
-        scannedPage ? split : undefined,
+        text != null ? { split, text } : undefined,
       ),
     markdown: async () => {
       let file = new Response(await opened(), {
