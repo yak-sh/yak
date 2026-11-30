@@ -430,25 +430,22 @@ they can now do or see. Before changing an existing app, read its recent release
 notes in `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the
 version history, and the app's Git history uses each note as its commit message.
 The release requires a nonblank message and records it in the space’s Git
-commit. Sign in with `yak auth yaks.app` if you have not already. An owner can
-clone a private space with the same yak sign-in.
+commit. Sign in with `yak auth yaks.app` to set up the Git credential helper for
+your yaks.app spaces. Then clone the space with Git.
 
 ```sh
-git -c credential.useHttpPath=true -c credential.helper= \
-  -c 'credential.helper=!yak git credential' clone https://jeff.yaks.app/.git
+yak auth yaks.app
+git clone https://jeff.yaks.app/.git
 ```
 
 Replace `jeff` with your space slug. Each app is under `apps/<slug>/`. For one
-app's history, use the same command with `https://<space>.yaks.app/<slug>.git`.
-The helper hands Git a short-lived grant for the space.
+app's history, clone `https://<space>.yaks.app/<slug>.git`. The helper hands Git
+a short-lived grant for the space when you clone, fetch or push.
 
-Owner and editor seats can push from either clone. Save the credential helper
-for the clone, then push a space change to `main`.
+Owner and editor seats can push from either clone. In a space clone, push to
+`main`.
 
 ```sh
-git config --local credential.useHttpPath true
-git config --local --add credential.helper ''
-git config --local --add credential.helper '!yak git credential'
 git push origin HEAD:main
 ```
 

@@ -19,19 +19,21 @@ import {
   type Released,
   type Releases,
   type Repo,
+  storedPacks,
   type Writes,
 } from '@yaks/git'
-import type { Child, Oids } from '@yaks/git'
+import type { Child, Kind, Oids } from '@yaks/git'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { type Line, line, stringify, whole } from '@yaks/query'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { GIT_STORE, storeOf } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { spaceHost } from '@yaks/platform/host'
-import { KERNEL, type Meta, metaOf } from './meta.ts'
+import { KERNEL, type Meta, meta, metaOf } from './meta.ts'
+import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
@@ -114,14 +116,17 @@ export let graphOf = (ns: Namespace): Writes =>
  * {@link BODY} and read from there first. Serving a pack reads through this
  * same door (@yaks/git `objects`), which is why it is exported.
  */
-export let bodies = (blobs: Objects): Bytes => {
+export let bodies = (blobs: Objects) => {
   let app = pins(blobs)
   return {
     has: async (sha) => await blobs.has(BODY + sha) || await app.has(sha),
-    get: async (sha) => await blobs.read(BODY + sha) ?? await app.get(sha),
+    get: async (sha: string, type?: Kind) =>
+      type == 'blob'
+        ? await app.get(sha) ?? await blobs.read(BODY + sha) ?? undefined
+        : await blobs.read(BODY + sha) ?? await app.get(sha),
     open: async (sha) => await app.open!(sha) ?? await blobs.open(BODY + sha),
     put: (sha, bytes) => blobs.put(BODY + sha, bytes),
-  }
+  } satisfies Bytes
 }
 
 // A deploy, as everything below reads one.
@@ -224,6 +229,19 @@ export let objectsOf = (env: Bound) => {
   }
   return { objects: graphOf(env.STORE), bytes: bodies(r2Objects(env.BLOBS)) }
 }
+
+/** The space handle owns its pack across renames and until permanent erasure. */
+export let spacePacks = (
+  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  space: { eid: Eid; store: string },
+  from = objectReader(graphOf(env.STORE), bodies(r2Objects(env.BLOBS))),
+) =>
+  storedPacks(
+    from,
+    r2RawObjects(env.BLOBS),
+    space.store + '/.git/pack',
+    () => refAt(held(meta(env)), space.eid),
+  )
 
 let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()
 

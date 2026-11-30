@@ -4,6 +4,13 @@
     "git_mint": {
       "effect": true,
       "created": ["deploy"]
+    },
+    "git_pack": {
+      "effect": true,
+      "created": ["ref"],
+      "changed": ["ref.commit"],
+      "target": ".ref.name=\"refs/heads/main\" .ref.app.space",
+      "description": "Refresh the stored clone pack when the space's main branch advances."
     }
   }
 }

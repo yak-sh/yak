@@ -2,7 +2,7 @@
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { r2Objects } from './lib/objects.ts'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -18,6 +18,7 @@ import { digest } from '@yaks/graph/sha256'
 import { concat, DELIM, FLUSH, mark, pkt } from '@yaks/git'
 import { held, refAt } from './gitobj.ts'
 import { meta } from './meta.ts'
+import { unpack } from '../../packages/git/unpack.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let BEN = 'b0000000-0000-4000-8000-0000000000be'
@@ -74,6 +75,7 @@ let deploy = async (
   app: App,
   version: number,
   files: Record<string, string>,
+  canonical = false,
 ) => {
   let dir = directory({ fetch: (r: Request) => dirPart.fetch(r, env) })
   let manifest: Record<string, string> = {}
@@ -84,7 +86,15 @@ let deploy = async (
   }
   let space = (await dir.space('ada'))!
   let current = (await dir.app(space, app.slug))!
-  await record(dir, WHO, current, version, manifest, '')
+  await record(
+    dir,
+    WHO,
+    current,
+    version,
+    manifest,
+    '',
+    canonical ? { git: env, message: 'Update the recipes page.' } : {},
+  )
   await settled()
 }
 
@@ -228,4 +238,77 @@ test('a trashed app is gone to a credential as much as to nobody', async () => {
     assertEquals(res!.headers.get('www-authenticate'), null)
     assertEquals(await res!.text(), 'git: no such repository\n')
   }
+})
+
+let loadPack = async (env: Env, token: string, want: string, have?: string) => {
+  let req = new Request('https://ada.yaks.app/.git/git-upload-pack', {
+    method: 'POST',
+    headers: { 'git-protocol': 'version=2', ...basic(token) },
+    body: concat([
+      pkt('command=fetch\n'),
+      mark(DELIM),
+      pkt(`want ${want}\n`),
+      have ? pkt(`have ${have}\n`) : pkt('done\n'),
+      mark(FLUSH),
+    ]),
+  })
+  let res = (await answer({
+    env,
+    req,
+    path: new URL(req.url).pathname,
+    space: 'ada',
+  }))!
+  assertEquals(res.status, 200)
+  let bytes = new Uint8Array(await res.arrayBuffer())
+  let text = new TextDecoder()
+  let prefix = (have ? '0014acknowledgments\n000aready\n0001' : '') +
+    '000dpackfile\n'
+  assertEquals(text.decode(bytes.subarray(0, prefix.length)), prefix)
+  let parts: Uint8Array[] = []
+  for (let i = prefix.length; i < bytes.length;) {
+    let size = Number.parseInt(text.decode(bytes.subarray(i, i + 4)), 16)
+    if (!size) break
+    assertEquals(bytes[i + 4], 1)
+    parts.push(bytes.subarray(i + 5, i + size))
+    i += size
+  }
+  return unpack(concat(parts), () => Promise.resolve(undefined))
+}
+
+test('space ref moves refresh the clone pack and a fetch sends only missing objects', async () => {
+  let p = platform(SECRET)
+  let { env } = p
+  let { space, app } = await standing(env, 'private')
+  let token = await tokenFor(env, ADA)
+  let tip = async () => {
+    let commit = await refAt(held(meta(env)), space.eid)
+    assert(commit)
+    return commit
+  }
+  let packKey = space.store + '/.git/pack'
+  let packHead = async () => {
+    let object = await env.BLOBS.get(packKey, {
+      range: { offset: 0, length: 40 },
+    })
+    return object && new TextDecoder().decode(await object.arrayBuffer())
+  }
+  await deploy(p, app, 1, { 'index.html': '<h1>first</h1>' }, true)
+  let before = await tip()
+  assertEquals(await packHead(), before)
+  let initial = await loadPack(env, token, before)
+
+  await deploy(p, app, 2, { 'index.html': '<h1>second</h1>' }, true)
+  let after = await tip()
+  assertEquals(await packHead(), after)
+  let full = await loadPack(env, token, after)
+  let extra = await loadPack(env, token, after, before)
+  assertEquals(extra.has(after), true)
+  assertEquals(
+    [...extra.keys()].sort(),
+    [...full.keys()].filter((oid) => !initial.has(oid)).sort(),
+  )
+  assertEquals(
+    [...full.keys()].sort(),
+    [...initial.keys(), ...extra.keys()].sort(),
+  )
 })

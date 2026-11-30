@@ -409,6 +409,12 @@ The `fetch` command is answered with a packfile, side-band framed as version 2
 requires, holding everything the `want` lines reach minus everything the `have`
 lines reach.
 
+A host can wrap its object reader with `storedPacks` and refresh it after its
+main ref moves. It keeps one clone pack and reachability index per repository. A
+clone of that tip streams the stored pack. A fetch uses the index to pack only
+missing objects, and a fast-forward refresh copies the compressed entries it
+already holds and adds the new ones.
+
 Only what is implemented is advertised: `ls-refs`, `fetch`, `object-format=sha1`
 and `server-option`. A client that is never told about shallow clones,
 partial-clone filters or SHA-256 packs never asks for them. A `want` for an

@@ -1,11 +1,12 @@
 // Mint deploy commits and import retained history when its wake fires.
 import { type Line } from '@yaks/query'
-import { minting } from '@yaks/git'
+import { MAIN, minting } from '@yaks/git'
 import type { Bundle } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
+import type { Row } from '../directory.ts'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store
@@ -31,6 +32,21 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         write: (bundles: Bundle[]) => Promise.resolve(write(bundles)),
       }
       await minting(releases(at.env, dir))([row], tx)
+    },
+    git_pack: async (event, tx) => {
+      let { STORE, BLOBS, META, CLOCK } = at.env
+      if (!STORE || !BLOBS) return
+      let [row] = await tx.get([event.entity.eid])
+      let ref = row?.ref as
+        | { app?: string; name?: string; commit?: string }
+        | undefined
+      if (ref?.name != MAIN || !ref.app || !ref.commit) return
+      let [space] = await tx.get([ref.app])
+      if (!space?.space || space.tombstone) return
+      let { spaceOf } = await import('../directory.ts')
+      let { spacePacks } = await import('../gitobj.ts')
+      await spacePacks({ STORE, BLOBS, META, CLOCK }, spaceOf(space as Row))
+        .refresh(ref.commit)
     },
   }
 }

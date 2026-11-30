@@ -18,12 +18,9 @@
 // about shallow clones never asks for one. `server-option` is named because
 // ignoring the options is the whole of implementing it.
 //
-// We DO not negotiate, we subtract (./objects.ts). A `fetch` that has sent
-// `done` gets the objects its wants reach minus the ones its haves reach, in
-// one packfile. A `fetch` that is still negotiating gets the acknowledgments
-// section with `NAK` — never a false `ready` — and the client sends `done` on
-// the next round, resending its haves, which is where the subtraction happens.
-// One extra round trip, and no state kept between requests.
+// A `fetch` gets the objects its wants reach minus the ones its haves reach.
+// Once the client sends `done` or offers a common commit, the response carries
+// a pack. A stateless client that hears only `NAK` can drop the haves it sent.
 //
 // A want must be reachable from A ref. Anything else would serve an object
 // that was unlinked or never published to whoever guessed its id — the same
@@ -196,7 +193,13 @@ async function* packfile(
   prepare: () => Promise<ReadableStream<Uint8Array>>,
   progress: boolean,
   failed?: (reason: unknown) => void,
+  ready = false,
 ) {
+  if (ready) {
+    yield pkt('acknowledgments\n')
+    yield pkt('ready\n')
+    yield mark(DELIM)
+  }
   yield pkt('packfile\n')
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   try {
@@ -218,22 +221,33 @@ async function* packfile(
       }
     }
     reader = (await packing).getReader()
-    let rest = new Uint8Array(0)
+    let rest: Uint8Array = new Uint8Array(0)
     while (true) {
       let got = await reader.read()
       if (got.done) break
-      rest = concat([rest, got.value])
-      while (rest.length >= BAND) {
-        yield band(1, rest.subarray(0, BAND))
-        rest = rest.slice(BAND)
+      let bytes = got.value
+      if (rest.length) {
+        let n = BAND - rest.length
+        rest = concat([rest, bytes.subarray(0, n)])
+        if (rest.length < BAND) continue
+        yield band(1, rest)
+        bytes = bytes.subarray(n)
       }
+      let i = 0
+      for (; i + BAND <= bytes.length; i += BAND) {
+        yield band(1, bytes.subarray(i, i + BAND))
+      }
+      rest = bytes.subarray(i)
     }
     if (rest.length) yield band(1, rest)
   } catch (error) {
     failed?.(error)
     yield band(3, new TextEncoder().encode('Could not prepare the Git pack.\n'))
   } finally {
-    reader?.releaseLock()
+    if (reader) {
+      await reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
   }
   yield mark(FLUSH)
 }
@@ -257,8 +271,10 @@ let fetch = async (
 ): Promise<Response> => {
   let wants = value(args, 'want')
   let haves = value(args, 'have')
-  if (!args.includes('done')) {
-    return body([pkt('acknowledgments\n'), pkt('NAK\n')])
+  let negotiating = !args.includes('done')
+  let nak = () => body([pkt('acknowledgments\n'), pkt('NAK\n')])
+  if (negotiating && (!haves.length || !wants.length)) {
+    return nak()
   }
   if (!wants.length) return body([])
 
@@ -269,12 +285,20 @@ let fetch = async (
     let bad = stray.find((w) => !ours.has(w))
     if (bad) return err(`upload-pack: not our ref ${bad}`)
   }
+  if (negotiating) {
+    let known = from.common
+      ? await from.common(wants, haves)
+      : haves.filter(Set.prototype.has, new Set(await from.reach(wants)))
+    if (!known.length) return nak()
+    haves = known
+  }
   return git(
     'result',
     streamed(packfile(
       () => from.pack(wants, haves),
       !args.includes('no-progress'),
       failed,
+      negotiating,
     )),
   )
 }

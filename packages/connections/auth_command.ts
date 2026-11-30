@@ -7,6 +7,20 @@ import { authorize } from './authorize.ts'
 import { Refused } from '@yaks/graph/errors'
 import { connect, need, pick } from './connections.ts'
 import { authIO, authorizeCLI } from './authorize_cli.ts'
+import { installGitCredential } from './git-config.ts'
+
+let git = async (
+  integration: unknown,
+  context: Parameters<CliCommand['run']>[2],
+) => {
+  if (integration != 'yaks.app') return
+  try {
+    await installGitCredential()
+  } catch (error) {
+    if ((error as { code?: string }).code != 'ENOENT') throw error
+    context.note('Install Git and run yak auth yaks.app to set up Git access.')
+  }
+}
 
 export let auth: CliCommand['run'] = async (args, host, context) => {
   if (args.key) {
@@ -40,20 +54,21 @@ export let auth: CliCommand['run'] = async (args, host, context) => {
     await connect({ graph: host.graph, vault: host.vault }, b.entity.eid, {
       key,
     }, as)
+    await git(integration, context)
     context.out(`${integration} connected.`)
     return 0
   }
-  context.out(
-    await authorizeCLI(
-      authorize({
-        graph: host.graph,
-        vault: host.vault,
-        owner: await person(host),
-      }, yaksApp({ graph: host.graph, vault: host.vault })),
-      typeof args.name == 'string' ? args.name : undefined,
-      undefined,
-      typeof args.as == 'string' ? args.as : context.as,
-    ),
+  let connected = await authorizeCLI(
+    authorize({
+      graph: host.graph,
+      vault: host.vault,
+      owner: await person(host),
+    }, yaksApp({ graph: host.graph, vault: host.vault })),
+    typeof args.name == 'string' ? args.name : undefined,
+    undefined,
+    typeof args.as == 'string' ? args.as : context.as,
   )
+  await git(args.name, context)
+  context.out(connected)
   return 0
 }

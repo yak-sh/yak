@@ -25,7 +25,7 @@ import { lanes } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
 import { WALK_LIMIT } from '@yaks/query/core'
-import { treeOf } from './commit.ts'
+import { commitParts, treeOf } from './commit.ts'
 import { BLOB, GITOBJ, PARENT } from './comp.ts'
 import type { Kind } from './oid.ts'
 import { type Obj, pack } from './pack.ts'
@@ -45,6 +45,8 @@ export type Objects = {
   reach: (wants: string[], haves?: string[]) => Promise<string[]>
   /** objects in the ref tips' snapshots, without walking prior commits */
   snapshots?: (tips: string[]) => Promise<string[]>
+  /** Common commits offered by the client during fetch negotiation. */
+  common?: (wants: string[], haves: string[]) => Promise<string[]>
   /** those objects' bytes, one at a time, in the order given */
   read: (oids: string[]) => AsyncIterable<Obj>
   /** both at once: the packfile that a clone of these commits consists of */
@@ -52,6 +54,26 @@ export type Objects = {
     wants: string[],
     haves?: string[],
   ) => Promise<ReadableStream<Uint8Array>>
+}
+
+/** The outgoing links of every object reachable from a commit. */
+export type Catalog = Map<string, string[]>
+
+export let reachable = (from: Catalog, roots: string[]): Set<string> => {
+  let found = new Set<string>()
+  let next = [...roots]
+  while (next.length) {
+    let oid = next.pop()!
+    let links = from.get(oid)
+    if (!links || found.has(oid)) continue
+    found.add(oid)
+    for (let link of links) next.push(link)
+  }
+  return found
+}
+
+export type History = Objects & {
+  catalog: (tip: string, prior?: Catalog) => Promise<Catalog>
 }
 
 // How many ids go into one query's any-of list.
@@ -62,7 +84,10 @@ let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 /** An object reader over a graph that carries this package's components and
  * the @yaks/blob store that holds the bytes — the same pair the index writes
  * to. */
-export let objects = (g: Reads, store: Blobs): Objects => {
+export let objects = (
+  g: Reads,
+  store: { get: (sha: string, kind: Kind) => ReturnType<Blobs['get']> },
+): History => {
   // One query per batch of the frontier, with the results appended.
   let some = async (
     query: (list: string[]) => Line,
@@ -122,13 +147,56 @@ export let objects = (g: Reads, store: Blobs): Objects => {
           let row = rows.get(oid)
           if (!row) throw new Error(`git: no object ${oid}`)
           let sha = String(comp(row, BLOB).sha)
-          let bytes = await store.get(sha)
+          let type = comp(row, GITOBJ).type as Kind
+          let bytes = await store.get(sha, type)
           if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
-          ready.set(oid, { type: comp(row, GITOBJ).type as Kind, bytes })
+          ready.set(oid, { type, bytes })
         })
         for (let oid of group) yield ready.get(oid)!
       }
     }
+  }
+
+  // One graph walk gets the commit frontier; its bodies name the tree
+  // frontier. Previously packed objects already carry their immutable links.
+  let catalog = async (tip: string, prior: Catalog = new Map()) => {
+    let links = new Map(prior)
+    let commits = prior.has(tip) ? [] : [
+      ...new Set([
+        tip,
+        ...await ancestors(tip),
+      ]),
+    ].filter((oid) => !links.has(oid))
+    let trees = new Set<string>()
+    let n = 0
+    for await (let obj of read(commits)) {
+      let { tree, parents } = commitParts(obj.bytes)
+      links.set(commits[n++], [tree, ...parents])
+      trees.add(tree)
+    }
+    while (trees.size) {
+      let front = [...trees].filter((oid) => !links.has(oid))
+      trees.clear()
+      let at = 0
+      for await (let obj of read(front)) {
+        let entries = treeEntries(obj.bytes)
+        links.set(front[at++], entries.map((e) => e.oid))
+        for (let entry of entries) {
+          if (entry.mode == DIR) trees.add(entry.oid)
+          else if (!links.has(entry.oid)) links.set(entry.oid, [])
+        }
+      }
+    }
+    let all = reachable(links, [tip])
+    let out: Catalog = new Map()
+    for (let oid of all) {
+      let children = links.get(oid)!
+      if (children.some((child) => !all.has(child))) {
+        throw new Error(`git: incomplete history at ${oid}`)
+      }
+      out.set(oid, children)
+    }
+    return out
   }
 
   // The walk itself. `seen` comes in holding what the client has and goes out
@@ -182,6 +250,14 @@ export let objects = (g: Reads, store: Blobs): Objects => {
   }
 
   return {
+    catalog,
+    common: async (wants, haves) => {
+      let known = new Set(wants)
+      for (let want of wants) {
+        for (let parent of await ancestors(want)) known.add(parent)
+      }
+      return haves.filter((oid) => known.has(oid))
+    },
     reach,
     snapshots: (tips) => walk(tips, new Set(), false),
     read,

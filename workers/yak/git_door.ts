@@ -26,8 +26,7 @@
 // the digest of its own bytes and the same file deployed twice is one row
 // (gitobj.ts). So this reads a branch from the directory and hands @yaks/git a
 // reader over the other store.
-import { DRAFT, objects } from '@yaks/git'
-import { RECEIVE } from '@yaks/git'
+import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
 import { bound as bindReport, caught } from './defects.ts'
@@ -35,7 +34,7 @@ import { r2Objects } from './lib/objects.ts'
 import { type Directory, directory, type Space } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
-import { bodies, graphOf, held, MAIN, refAt } from './gitobj.ts'
+import { bodies, graphOf, held, MAIN, refAt, spacePacks } from './gitobj.ts'
 import { held as heldGrant, ledger, narrowed } from './grants.ts'
 import { meta } from './meta.ts'
 import type { Arrived } from '@yaks/platform/routes'
@@ -101,6 +100,9 @@ async (
   let pushing = new URL(req.url).pathname.endsWith('/' + RECEIVE) ||
     new URL(req.url).searchParams.get('service') == RECEIVE
   let writesHere = writes(who.role) && !space.trashed
+  let head: Promise<string | null> | undefined
+  let current = () => head ??= refAt(held(meta(env)), repository)
+  let from = objects(graphOf(env.STORE), bodies(r2Objects(env.BLOBS)))
   let draft = app && who.person
     ? async () => await refAt(held(meta(env)), repository, DRAFT)
     : null
@@ -110,7 +112,7 @@ async (
     refs: {
       list: async () => {
         let [commit, pending] = await Promise.all([
-          refAt(held(meta(env)), repository),
+          current(),
           draft?.(),
         ])
         return [
@@ -136,10 +138,11 @@ async (
         },
       }
       : {},
-    objects: objects(
-      graphOf(env.STORE),
-      bodies(r2Objects(env.BLOBS)),
-    ),
+    objects: app || pushing
+      ? from
+      : spacePacks(env, space, from).objects(bindReport((error) =>
+        caught(error, { request: 'stored Git pack', space: at })
+      )),
   }
 }
 

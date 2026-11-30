@@ -91,11 +91,16 @@ export let deflate = async (
 async function* chunks(
   count: number,
   objects: AsyncIterable<Obj> | Iterable<Obj>,
+  prior?: { count: number; entries: ReadableStream<Uint8Array> },
 ): AsyncGenerator<Uint8Array> {
   let sum = sha1()
   let said = 0
   let out = (bytes: Uint8Array) => (sum.update(bytes), bytes)
   yield out(head(count))
+  if (prior) {
+    said = prior.count
+    for await (let bytes of prior.entries) yield out(bytes)
+  }
   for await (let o of objects) {
     said++
     yield out(entry(o.type, o.bytes.length))
@@ -121,8 +126,9 @@ async function* chunks(
 export let pack = (
   count: number,
   objects: AsyncIterable<Obj> | Iterable<Obj>,
+  prior?: { count: number; entries: ReadableStream<Uint8Array> },
 ): ReadableStream<Uint8Array> => {
-  let it = chunks(count, objects)
+  let it = chunks(count, objects, prior)
   return new ReadableStream({
     pull: async (c) => {
       let { value, done } = await it.next()
