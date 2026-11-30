@@ -23,14 +23,15 @@ export let BROWSER_LIMIT: number = 3 * 60_000
 export let BROWSER_RECEIPT_WAIT: number = 2 * 60_000
 
 /** Browser allocation and the always-active 128 MiB relay, at overage rates.
- * Outgoing viewer frames have no per-message request fee. */
+ * Cloudflare counts twenty inbound socket messages as one billed request. */
 export let managedBrowserDollars = (
   browserMs: number,
   relayMs: number,
   requests: number,
+  received = 0,
 ): number =>
   browserDollars(browserMs) + relayMs / 1000 * 0.125 * 12.5 / 1e6 +
-  requests * 0.15 / 1e6
+  (requests + received / 20) * 0.15 / 1e6
 
 type Storage = {
   get<T>(key: string): Promise<T | undefined>
@@ -66,6 +67,7 @@ type Receipt = Lease & {
   browserAt?: number
   remote?: string
   requests: number
+  received?: number
   frames: number
   bytes: number
   ended?: number
@@ -130,9 +132,15 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       browserMs,
       relayMs,
       requests: record.requests,
+      received: record.received ?? 0,
       frames: record.frames,
       bytes: record.bytes,
-      dollars: managedBrowserDollars(browserMs, relayMs, record.requests),
+      dollars: managedBrowserDollars(
+        browserMs,
+        relayMs,
+        record.requests,
+        record.received,
+      ),
       outcome: record.outcome ?? outcome,
     }
     await deps.settle(record, usage)
@@ -292,7 +300,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         socket.addEventListener('error', leave)
         socket.addEventListener('message', ({ data }) => {
           if (used.ended != null) return
-          used.requests++
+          used.received = (used.received ?? 0) + 1
           let message = viewerMessage(data)
           if (!message) return
           if (message.kind == 'ack') {

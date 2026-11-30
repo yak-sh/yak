@@ -22,6 +22,7 @@ export type Usage = {
   browserMs: number
   relayMs: number
   requests: number
+  received: number
   frames: number
   bytes: number
   dollars: number

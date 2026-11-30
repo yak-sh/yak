@@ -55,6 +55,11 @@
           "type": "integer",
           "stamped": true
         },
+        "received": {
+          "$id": "urn:uuid:d165bc04-6dff-4f84-8915-43a37aa92206",
+          "type": "integer",
+          "stamped": true
+        },
         "frames": {
           "$id": "urn:uuid:628e25a7-a2f4-4fa4-a101-a688f80f433f",
           "type": "integer",

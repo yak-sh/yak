@@ -220,6 +220,7 @@ export let browserObject = (
             browser_ms: usage.browserMs,
             relay_ms: usage.relayMs,
             requests: usage.requests,
+            received: usage.received,
             frames: usage.frames,
             bytes: usage.bytes,
             dollars: usage.dollars,

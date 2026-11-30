@@ -103,6 +103,7 @@ test('browser access binds account, space, agent and conversation and charges on
     browserMs: 15_000,
     relayMs: 15_000,
     requests: 3,
+    received: 0,
     frames: 0,
     bytes: 0,
     dollars: managedBrowserDollars(15_000, 15_000, 3),
@@ -121,4 +122,8 @@ test('the alarm closes and reconciles a browser after its object restarted', asy
     'expired',
     70_000,
   ]])
+})
+
+test('twenty received viewer messages cost one relay request', () => {
+  equal(managedBrowserDollars(0, 0, 1, 40), managedBrowserDollars(0, 0, 3))
 })
