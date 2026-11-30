@@ -156,8 +156,9 @@ export let bindConnections = (
     if (!held) return
     // The address alone says what is open: its hash, or the `detail` the
     // server drew it opened on.
+    let search = new URLSearchParams(win.location.search)
     let key = openedIn(win.location.hash, placed) ??
-      new URLSearchParams(win.location.search).get('detail') ?? undefined
+      search.get('detail') ?? undefined
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
     if (key && !holds(held, key)) {
@@ -165,7 +166,7 @@ export let bindConnections = (
       asked.set('detail', key)
       asking(askOf(asked))
     }
-    drawConnections(root, view, held, key ?? null)
+    drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
     // Settings without a credential use the graph's write door. The key
     // form posts directly so the page graph never queues the pasted value.
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
@@ -206,6 +207,12 @@ export let bindConnections = (
     return acted?.say ?? ''
   }
   let here = () => new URL(win.location.href)
+  let shut = () => {
+    let now = here()
+    now.hash = ''
+    now.searchParams.delete('detail')
+    go(now)
+  }
   // The plan offered at the space's connections leaves for its checkout.
   let checkout = async (button: HTMLButtonElement) => {
     let said = button.closest('.Bill')?.querySelector<HTMLElement>('.Bill_Say')
@@ -239,8 +246,7 @@ export let bindConnections = (
     let now = here()
     if (link.hasAttribute('data-modal-close')) {
       event.preventDefault()
-      now.hash = ''
-      return go(now)
+      return shut()
     }
     if (to.origin != now.origin || to.pathname != now.pathname) return
     event.preventDefault()
@@ -248,9 +254,7 @@ export let bindConnections = (
   }
   let cancel = (e: Event) => {
     e.preventDefault()
-    let now = here()
-    now.hash = ''
-    go(now)
+    shut()
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   let searching = (form: HTMLFormElement) => {

@@ -26,17 +26,33 @@ let windowAt = (at: string) => {
     assign: (to: string) => went.push(to),
   })
   let went: string[] = []
-  let move = (_: unknown, __: string, to: string) => {
+  let events = new EventTarget()
+  let history = [location.href]
+  let pos = 0
+  let move = (to: string) => {
     let next = new URL(to, location.href)
     location.search = next.search
     location.hash = next.hash
+    return next.href
   }
   return {
     went,
     win: {
       location,
-      history: { pushState: move, replaceState: move },
-      addEventListener: () => {},
+      history: {
+        pushState: (_: unknown, __: string, to: string) => {
+          history.splice(++pos, history.length, move(to))
+        },
+        replaceState: (_: unknown, __: string, to: string) => {
+          history[pos] = move(to)
+        },
+        back: () => {
+          if (pos == 0) return
+          move(history[--pos])
+          events.dispatchEvent(new Event('popstate'))
+        },
+      },
+      addEventListener: events.addEventListener.bind(events),
     } as unknown as Window,
   }
 }
@@ -187,7 +203,7 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
   equal(away.went, ['https://service.test/authorize'])
 })
 
-test('a kind of service, the search and the trash ask the row again', () => {
+test('choosing a kind of service asks the row again', () => {
   let { asked, click, root } = bound({
     c: connections({
       catalog: {
@@ -204,8 +220,33 @@ test('a kind of service, the search and the trash ask the row again', () => {
   equal(asked.at(-1), connectionsPage(SPACE, 'q=crm'))
 })
 
-test('a service the row was read for closes, and stays closed as the row moves', () => {
-  let b = bound({ at: '#hubspot' })
+test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {
+  let { win, root, held, click, asked } = bound()
+  let toggle = () => root.querySelector('[aria-controls="credential-trash"]')!
+  let states = () => [
+    win.location.search,
+    toggle().getAttribute('aria-expanded'),
+    root.querySelector('#credential-trash')!.hasAttribute('hidden'),
+  ]
+  equal(states(), ['', 'false', true])
+  click(toggle())
+  equal(asked.at(-1), connectionsPage(SPACE, 'trash=1'))
+  equal(states(), ['?trash=1', 'true', false])
+  click(toggle())
+  equal(states(), ['', 'false', true])
+  win.history.back()
+  equal(states(), ['?trash=1', 'true', false])
+  held('trash=1', connections({ trash: [] }))
+  equal(
+    root.querySelector('#credential-trash')!.textContent,
+    'No saved credentials in the trash.',
+  )
+  win.history.back()
+  equal(states(), ['', 'false', true])
+})
+
+test('a dialog opened by detail clears its URL and stays closed as the row moves', () => {
+  let b = bound({ at: '?detail=hubspot' })
   let hubspot = { ...offered('hubspot'), face: face('hubspot', 'HubSpot') }
   let read = connections({ open: 'hubspot', asked: hubspot })
   b.held('detail=hubspot', read)
@@ -216,6 +257,7 @@ test('a service the row was read for closes, and stays closed as the row moves',
     )!,
   )
   equal(b.shownBody(), null)
+  equal(b.win.location.search, '')
   b.held('detail=hubspot', { ...read, list: [] })
   equal(b.shownBody(), null)
 })

@@ -239,7 +239,7 @@ test('connections: the space’s ask of each person offers nothing to connect, a
   assertEquals(own.querySelector('code')?.textContent, 'env.WEATHER')
   assertStringIncludes(own.textContent!, '3 of 10 calls this month')
   assertEquals(ask.textContent!.includes('calls this month'), false)
-  assertEquals(own.textContent!.includes('Open to anyone'), false)
+  assertEquals(own.querySelector('button[value="open"]'), null)
 })
 
 test('connections: first a grid of cards, theirs on their own space and then the space’s, each opening the rest behind its button', async () => {
@@ -418,18 +418,43 @@ let listed = async (listed = false) =>
 let pressed = (root: ParentNode, value: string) =>
   root.querySelector(`button[value="${value}"]`)?.textContent
 
-test('connections: how to get a key sits open beside a connection needing one, and closed once connected', async () => {
+let fold = (within: ParentNode, title: string) =>
+  [...within.querySelectorAll('details')].find((d) =>
+    d.firstElementChild?.textContent == title
+  )!
+
+test('connections: the API key and its Save come before app access and advanced instructions', async () => {
   let card = async (status: 'needed' | 'connected') =>
     parseHTML(await listing(status)).document
       .querySelector('[data-connection="w"]')!
-  assertEquals(how(await card('needed')), { open: true, says: HOW })
-  assertEquals(how(await card('connected')), { open: false, says: HOW })
+  let needed = await card('needed')
+  let fields = fold(needed, 'Enter your API key')
+  assert(fields.hasAttribute('open'))
+  assertStringIncludes(
+    fields.textContent!,
+    'Copy an API key from your Weather account.',
+  )
+  assertEquals(
+    fields.querySelector('[name=key]')?.getAttribute('type'),
+    'password',
+  )
+  assertEquals(
+    fields.querySelector('form')?.lastElementChild?.getAttribute(
+      'data-save-label',
+    ),
+    'Save key',
+  )
+  let advanced = fold(needed, 'Advanced')
+  assert(!advanced.hasAttribute('open'))
+  assertEquals(how(advanced), { open: false, says: HOW })
+  assert(advanced.querySelector('code')?.textContent == 'api.weather.test')
+  assert(
+    !fold(await card('connected'), 'Replace the API key').hasAttribute('open'),
+  )
 })
 
 test('connections: a service the space added can be changed there, all but where its key goes', async () => {
-  let told = [...(await listed()).querySelectorAll('details')].find((d) =>
-    d.querySelector('summary')?.textContent == 'Change what Weather says'
-  )!
+  let told = fold(fold(await listed(), 'Advanced'), 'Change what Weather says')
   assertEquals(
     told.querySelector('[name="title"]')?.getAttribute('value'),
     'Weather',
@@ -448,6 +473,11 @@ test('connections: a service the space added can be changed there, all but where
     'about',
   )
   assertEquals(told.querySelector('[name="hosts"]'), null)
+  assertEquals(
+    told.querySelector('textarea')?.parentElement?.nextElementSibling
+      ?.getAttribute('data-save-label'),
+    'Save',
+  )
 })
 
 test('connections: a service the space added is listed in the integration directory from there, or taken out', async () => {
@@ -535,6 +565,7 @@ let buttons = async (
   let card = document.querySelector(`[${at}"${open}"]`)!
   let value = (el: Element | null) => el?.getAttribute('value') ?? undefined
   return {
+    card,
     text: card.textContent ?? '',
     pressed: [...card.querySelectorAll('form button')].map((b) => {
       let named = b.getAttribute('form')
@@ -549,11 +580,63 @@ let buttons = async (
   }
 }
 
+test('connections: a site login can be saved before a separate, deliberate visitor-access confirmation', async () => {
+  let { card } = await buttons('data-connection=', {
+    list: [{
+      ...added('needed'),
+      face: {
+        ...named('Archive'),
+        theirs: true,
+        fields: [
+          { name: 'username', label: 'Username', shown: true },
+          { name: 'password', label: 'Password' },
+        ],
+      },
+      apps: [used({ calls: 3 })],
+    }],
+  }, 'w')
+  let credentials = fold(card, 'Sign in to Archive')
+  assertEquals(
+    [...credentials.querySelectorAll('input[name^="key."]')]
+      .map((field) => [field.getAttribute('name'), field.getAttribute('type')]),
+    [['key.username', 'text'], ['key.password', 'password']],
+  )
+  let save = credentials.querySelector('[data-save-slot]')!
+  assertEquals(save.getAttribute('data-save-label'), 'Save sign-in details')
+  assertEquals(save.nextElementSibling, null)
+
+  let apps = credentials.nextElementSibling!
+  assertEquals(apps.querySelector('h3')?.textContent, 'Used by Notes')
+  assertStringIncludes(apps.textContent!, 'Only app members can make requests')
+  let change = fold(apps, 'Change access')
+  assert(!change.hasAttribute('open'))
+  assertStringIncludes(
+    change.textContent!,
+    'including visitors who aren’t members',
+  )
+  assertStringIncludes(
+    change.textContent!,
+    'may access account data, use up quota, or incur charges',
+  )
+  assertEquals(pressed(change, 'open'), 'Confirm visitor access')
+  assertEquals(
+    change.querySelector('form [name=app]')?.getAttribute('value'),
+    'notes',
+  )
+  assertEquals(apps.querySelector('code'), null)
+  let advanced = fold(card, 'Advanced')
+  assert(!advanced.hasAttribute('open'))
+  assertStringIncludes(
+    advanced.textContent!,
+    'env.WEATHER · 3 calls this month',
+  )
+})
+
 test('connections: retained credentials offer restore and a separate confirmation page', async () => {
   let html = await desk({
     ...page,
     view: 'connections',
-    drawn: [pageRow('space', '', {
+    drawn: [pageRow('space', 'trash=1', {
       on: true,
       list: [],
       borrowed: [],
@@ -591,12 +674,13 @@ test('connections: a lent connection names each copy borrowing it, recalls one, 
     }],
   }, 'w')
   assertStringIncludes(text, 'Lent to installed copies, 5 calls a month each')
-  assertStringIncludes(text, 'SamTheir copy of Notes · 3 of 5 calls this month')
+  assertStringIncludes(text, 'Their copy of Notes · 3 of 5 calls this month')
   assertEquals(
     pressed.filter(([, does]) => does == 'recall' || does == 'lend'),
     [
       ['Recall', 'recall', 'copy', undefined],
       ['Stop lending', 'lend', 'notes', undefined],
+      ['Save', 'lend', 'notes', '5'],
     ],
   )
 })
@@ -619,15 +703,15 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
     assertStringIncludes(text, 'Borrowed from Jeff')
     assertStringIncludes(
       text,
-      'Only members call out · 3 of 100 calls this month',
+      'Only app members can make requests',
     )
     return pressed
   }
   // Who may call out through it is the borrowing space's to say.
-  let open = ['Open to anyone', 'open', 'copy', undefined]
+  let open = ['Confirm visitor access', 'open', 'copy', undefined]
   assertEquals(await replaced(lent), [
+    ['Save key', 'own', 'copy', undefined],
     open,
-    ['Save', 'own', 'copy', undefined],
   ])
   assertEquals(await replaced({ ...lent, keyed: false }), [
     ['Connect your own', 'own', 'copy', undefined],
@@ -639,7 +723,7 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
   ])
 })
 
-test('connection dialogs have one card: its title and close in its head, what acts on the connection in a card at the top of its main pane', async () => {
+test('connection dialogs have one card with the title and close in its head', async () => {
   let cases: Partial<Connections>[] = [
     ...(['connected', 'needed'] as const).map((status) => ({
       list: [{ ...added(status), face: CAL }],
@@ -687,7 +771,7 @@ test('connection dialogs have one card: its title and close in its head, what ac
     assert(head.querySelector('.Card_Mark'))
     if (!over.asked) assert(head.querySelector('.State'))
     if (over.list?.[0].status == 'connected') {
-      let acts = body.querySelector('.Modal_Main > .Modal_Actions')!
+      let acts = fold(body, 'Advanced')
       assertEquals(pressed(acts, 'disconnect'), 'Disconnect')
       assertEquals(pressed(head, 'disconnect'), undefined)
     }

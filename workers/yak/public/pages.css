@@ -526,6 +526,39 @@
     grid-template-columns: minmax(0, 1fr);
     gap: .75rem;
   }
+  .Connection_Section {
+    clear: both;
+    border-block-start: 1px solid var(--border2);
+    padding-block-start: var(--card-gap);
+    margin-block-start: var(--card-gap);
+  }
+  .Connection_Section > .Section_Title {
+    font-size: 1rem;
+  }
+  .Connection_Section > .Card_Sub {
+    margin: 0;
+  }
+  .Connection_Apps {
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .Connection_Apps > .Section + .Section {
+    margin: 0;
+  }
+  .Connection_Section > .Connection_Attach {
+    margin-block-start: var(--half-gap);
+  }
+  .Connection_Trash {
+    border-block-start: 1px solid var(--border2);
+    padding-block-start: var(--half-gap);
+  }
+  .Connection_TrashItems:not([hidden]) {
+    display: grid;
+    gap: var(--half-gap);
+    margin-block-start: var(--half-gap);
+  }
 
   .Identity_Cards {
     max-width: 18rem;

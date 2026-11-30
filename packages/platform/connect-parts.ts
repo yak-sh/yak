@@ -48,6 +48,22 @@ export let links = (face: Face) =>
     link(face, face.docs, 'Integration docs'),
   ].filter(Boolean)
 
+/** A short instruction beside the fields. The service's full instructions
+ * are available separately. */
+export let credentialHelp = (face: Face): Kids => {
+  let service = link(face, face.site, face.title) ?? face.title
+  if (siteLogin(face)) {
+    return [
+      'Use the username and password you use to sign in to ',
+      service,
+      '.',
+    ]
+  }
+  return credentialLabel(face) == 'key'
+    ? ['Copy an API key from your ', service, ' account.']
+    : ['Use the credentials from your ', service, ' account.']
+}
+
 /** What the service is: its line, its pitch and what the integration reaches. */
 export let about = (face: Face) =>
   [

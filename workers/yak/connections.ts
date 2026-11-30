@@ -1693,14 +1693,9 @@ export let connecting = async (
       })
       if (bundles.length) await c.graph.apply(bundles)
       await rebound(env, [app])
-      let [l] = await c.graph.read(
-        line`.entity.eid=${edgeEid(app, USES, eid)}&.${USES}`,
-      )
       let at = (await dirOf(env).appAt(app))!.app
       return {
-        say: `${at.title || at.slug} can now use ${integrationOf(b)}, as env.${
-          comp(l, USES).binding
-        }. Only its members can call out through it.`,
+        say: `${at.title || at.slug} can now use ${integrationOf(b)}.`,
         no: false,
       }
     }
@@ -1714,8 +1709,8 @@ export let connecting = async (
       }])
       return {
         say: act == 'open'
-          ? 'Anyone using the app may call out through it now.'
-          : 'Only its members may call out through it now.',
+          ? 'Anyone who can open the app can now use this connection.'
+          : 'Only app members can use this connection now.',
         no: false,
       }
     }

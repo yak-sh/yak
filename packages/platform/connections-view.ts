@@ -35,6 +35,7 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
+import { Section } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
 import { type Host, spaceHost, url } from './host.ts'
@@ -64,13 +65,13 @@ import {
 import {
   about,
   connects,
+  credentialHelp,
   credentialLabel,
   detail,
   howTo,
   keyBox,
   links,
   logo,
-  raw,
   signingIn,
   siteLogin,
 } from './connect-parts.ts'
@@ -209,16 +210,71 @@ let press = (value: string, label: string, quiet = true) =>
 
 let callsOf = (n: number) => `${n} ${n == 1 ? 'call' : 'calls'}`
 
-// Who may call out through an app's link, and the button that changes it:
-// the app's space's to say, a copy's borrowed link included.
-let callers = (a: Using) =>
-  a.anyone ? 'Anyone may call out' : 'Only members call out'
+// The app's access to this connection is separate from its own visibility.
+// Expanding the choice does not write anything. The form inside confirms it.
+let access = (
+  a: Using,
+  credential: string,
+  form: (kids: Kids) => Kids,
+  personal = false,
+) => [
+  h(
+    Section.Sub,
+    null,
+    personal
+      ? 'Only you can use this connection in the app.'
+      : a.anyone
+      ? `Anyone who can open the app can make requests using ${credential}.`
+      : `Only app members can make requests using ${credential}.`,
+  ),
+  personal ? null : h(
+    More,
+    { 'data-key': `access-${a.app}-${a.anyone}`, 'data-save-fold': '' },
+    h(More.Summary, null, 'Change access'),
+    h(
+      More.Body,
+      null,
+      h(
+        Form.Hint,
+        null,
+        a.anyone
+          ? `Only app members will be able to make requests using ${credential}.`
+          : `Anyone who can open ${a.title}, including visitors who aren’t members, will be able to make requests using ${credential}. Those requests may access account data, use up quota, or incur charges.`,
+      ),
+      form(h(
+        Form.Actions,
+        null,
+        a.anyone
+          ? press('close', 'Limit to members')
+          : press('open', 'Confirm visitor access'),
+      )),
+    ),
+  ),
+]
 
-let opening = (a: Using) =>
-  press(
-    a.anyone ? 'close' : 'open',
-    a.anyone ? 'Members only' : 'Open to anyone',
-  )
+let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) => {
+  if (!c.keyed) return 'connected account'
+  let label = credentialLabel(c.face)
+  return label == 'key' ? 'API key' : label
+}
+
+let credentialFields = (face: Face, id: string) => [
+  h(Form.Hint, null, credentialHelp(face)),
+  keyBox(id, 'API key', null, '', face.fields),
+  h(Save.Slot, { label: `Save ${credentialLabel(face)}` }),
+]
+
+let appDetails = (a: Using) =>
+  dotted([
+    a.borrower != null ? `Their copy of ${a.title}` : [
+      h('code', null, `env.${a.binding}`),
+      a.direct ? ', the key itself' : '',
+    ],
+    calls(a),
+    a.lends == null
+      ? ''
+      : `Lent to installed copies, ${callsOf(a.lends)} a month each`,
+  ])
 
 // The calls an app made through a connection this month, against its cap.
 let calls = (a: { calls: number; cap: number | null }) =>
@@ -253,15 +309,9 @@ let reconnect = (c: Shown) =>
     !c.lacking.length && c.status == 'connected',
   )
 
-// One connection, as a card: its head says what it is and how it stands and
-// holds what acts on all of it (connecting, disconnecting); under it the key
-// it still wants, how to get one, the apps using it and the copies borrowing
-// it, a box to let one more use it, and folded away what few people need:
-// lending it to the copies people install, the name its code reads, a new
-// key, and for a service this space added, what it says and whether it is
-// listed. The space's side of an app that asks each person to connect
-// their own is only the ask: nothing here connects it, and it stays while
-// the app asks. Its forms post to the page it is on, `action`.
+// The credential, the apps using it, and the connection's advanced settings.
+// For an app that asks each person to connect their own, the space's side
+// shows only the request.
 let connection = (
   c: Shown,
   on: boolean,
@@ -296,16 +346,16 @@ let connection = (
   // removing it would only leave the app a new one waiting. A person's own,
   // for an app that asks each person, is theirs to remove.
   let waiting = c.status == 'needed' && c.apps.length && !c.each
+  let disconnect = ask || waiting ? null : form(
+    press('disconnect', c.status == 'needed' ? 'Remove' : 'Disconnect'),
+    { class: 'Card_Form' },
+  )
   let actions = any(
     !ask && !c.keyed && open && !reconnects(c)
       ? form(signingIn(c.face, 'Connect', 'signin'), { class: 'Card_Form' })
       : null,
     reconnects(c) ? form(reconnect(c), { class: 'Card_Form' }) : null,
-    ask || waiting ? null : form(
-      press('disconnect', c.status == 'needed' ? 'Remove' : 'Disconnect'),
-      { class: 'Card_Form' },
-    ),
-    ...links(c.face),
+    keying ? null : disconnect,
   )
   let stands = ask ? status('Each person connects their own') : status(
     login
@@ -324,47 +374,61 @@ let connection = (
     : c.lacking.length && reconnects(c)
     ? noticed(FULLER)
     : null
-  let paste = keying
-    ? h(
-      More,
-      { open, 'data-save-fold': '' },
-      h(
-        More.Summary,
-        null,
-        login
-          ? open ? `Sign in to ${c.face.title}` : 'Replace sign-in'
-          : open
-          ? credential == 'key' ? 'Paste the key' : 'Enter credentials'
-          : `Replace ${credential == 'key' ? 'the key' : credential}`,
-      ),
-      h(
-        More.Body,
-        null,
-        form(
-          [
-            held('do', 'key'),
-            keyBox(
-              id('key'),
-              'Key',
-              h(Save.Slot, { label: `Save ${credential}` }),
-              reach(c.hosts),
-              c.face.fields,
-            ),
-          ],
-          { 'data-save': id('key'), 'data-save-reset': '' },
-        ),
-      ),
+  let fields = keying
+    ? form(
+      [held('do', 'key'), credentialFields(c.face, id('key'))],
+      { 'data-save': id('key'), 'data-save-reset': '' },
     )
     : null
+  let paste = keying && h(
+    More,
+    { open, 'data-save-fold': '' },
+    h(
+      More.Summary,
+      null,
+      login
+        ? open ? `Sign in to ${c.face.title}` : 'Replace sign-in details'
+        : open
+        ? credential == 'key' ? 'Enter your API key' : 'Enter credentials'
+        : `Replace ${credential == 'key' ? 'the API key' : credential}`,
+    ),
+    h(More.Body, null, fields),
+  )
   let forApp = (a: Using, kids: Kids, at: Record<string, unknown> = {}) =>
     form([held('app', a.app), kids], at)
-  // An app that uses it: what its code reads and, for one it shares, who may
-  // call out through it there, which the person opens to anyone or closes to
-  // members, and the calls it made through it this month against any cap. A
-  // person's own is only ever theirs to call out through. A copy another
-  // space borrows it for is that space, its calls against the cap it was lent
-  // under, and the button that takes the loan back.
-  let using = (a: Using) =>
+  let using = (a: Using, only: boolean) =>
+    a.borrower != null
+      ? h(
+        Rows.Item,
+        { as: 'li' },
+        h(
+          Rows.Main,
+          null,
+          h(Rows.Name, null, a.borrower),
+          h(
+            Rows.Meta,
+            null,
+            `Their copy of ${a.title} borrows this connection.`,
+          ),
+        ),
+        c.each ? null : h(
+          Rows.Actions,
+          null,
+          forApp(a, press('recall', 'Recall')),
+        ),
+      )
+      : h(
+        Section,
+        { as: 'li' },
+        only ? null : h(Rows.Name, null, a.title),
+        access(
+          a,
+          `your ${accessCredential(c)}`,
+          (kids) => forApp(a, kids),
+          c.each,
+        ),
+      )
+  let details = (a: Using) =>
     h(
       Rows.Item,
       { as: 'li' },
@@ -372,38 +436,14 @@ let connection = (
         Rows.Main,
         null,
         h(Rows.Name, null, a.borrower ?? a.title),
-        h(
-          Rows.Meta,
-          null,
-          dotted(
-            a.borrower != null ? [`Their copy of ${a.title}`, calls(a)] : [
-              [
-                h('code', null, `env.${a.binding}`),
-                a.direct ? ', the key itself' : '',
-              ],
-              c.each ? '' : callers(a),
-              calls(a),
-              a.lends == null
-                ? ''
-                : `Lent to installed copies, ${callsOf(a.lends)} a month each`,
-            ],
-          ),
-        ),
-      ),
-      c.each ? null : h(
-        Rows.Actions,
-        null,
-        forApp(
-          a,
-          a.borrower != null ? press('recall', 'Recall') : opening(a),
-          { class: 'Rows_Form' },
-        ),
+        h(Rows.Meta, null, appDetails(a)),
       ),
     )
   // The space's own apps first, then the copies borrowing it.
   let rows = [...c.apps].sort((a, b) =>
     Number(a.borrower != null) - Number(b.borrower != null)
   )
+  let only = rows.length == 1 && rows[0].borrower == null ? rows[0] : null
   let apps = ask
     ? c.apps.length
       ? h(
@@ -414,8 +454,12 @@ let connection = (
         } connects their own account, from the app.`,
       )
       : null
-    : c.apps.length
-    ? h(Rows, { as: 'ul' }, rows.map(using))
+    : rows.length
+    ? h(
+      Rows,
+      { as: 'ul', className: 'Connection_Apps' },
+      rows.map((a) => using(a, !!only)),
+    )
     : h(Card.Sub, null, 'No app uses it yet.')
   // Letting one more app use it: the app, and, folded under the advanced
   // options, the name its code reads it by, which most never change.
@@ -436,12 +480,9 @@ let connection = (
           ),
           press('attach', 'Attach', false),
         ),
-        'Only its members can call out through it.' +
-          (credential == 'key'
-            ? ' Its code is handed a sentinel, never the key.'
-            : ''),
+        'Only app members can use this connection by default.',
       ),
-      { id: id('attaching') },
+      { id: id('attaching'), class: 'Connection_Attach' },
     )
     : null
   let named = attaching
@@ -464,8 +505,7 @@ let connection = (
       ],
     )
     : null
-  // Where a key nobody pastes here goes, and what a sign-in granted.
-  let reached = !keying && c.hosts.length
+  let reached = c.hosts.length
     ? h(
       Form.Hint,
       null,
@@ -509,7 +549,7 @@ let connection = (
   let told = c.about
     ? h(
       More,
-      null,
+      { 'data-save-fold': '' },
       h(More.Summary, null, `Change what ${c.face.title} says`),
       editing(
         'about',
@@ -559,6 +599,7 @@ let connection = (
             }),
             'Written for whoever connects it and the agent helping them, in Markdown.',
           ),
+          h(Save.Slot),
         ),
       ),
     )
@@ -631,6 +672,7 @@ let connection = (
             ),
             `How many calls each installed copy may make each month. A copy can connect with its own ${credential} instead.`,
           ),
+          a.lends == null ? null : h(Save.Slot),
         ],
         a.lends == null ? {} : { 'data-save': field },
       ),
@@ -640,35 +682,38 @@ let connection = (
   let lent = lendable
     ? c.apps.filter((a) => a.borrower == null && !a.direct).map(lend)
     : []
-  let folded = any(
+  let folded = [
+    !ask && rows.length
+      ? h(Rows, { as: 'ul', className: 'Connection_Apps' }, rows.map(details))
+      : null,
+    reached,
+    c.scopes.length && !c.keyed
+      ? h(Form.Hint, null, `May use: ${c.scopes.join(', ')}.`)
+      : null,
     h(Form.Hint, null, connects(c.face, c.keyed)),
+    howTo(c.face, false),
+    ...about(c.face),
+    ...links(c.face),
     ...lent,
     named,
-    reached,
     listing,
     told,
     icon,
-  )
+    keying ? disconnect : null,
+  ]
   let as = c.title || c.account
-  // What this connection is here: whom it is for, the account it signed in
-  // as, what uses it and what it may do; then, quieter, the service itself.
-  let here = h(
-    'section',
-    { className: 'Connection_Here', 'aria-labelledby': id('here') },
-    h('h3', { id: id('here') }, 'This connection'),
-    context,
-    as && c.status == 'connected'
-      ? h(Card.Sub, null, 'Connected as ', h('strong', null, as))
-      : null,
-    howTo(c.face, open && !ask),
-    paste,
+  let usage = h(
+    Section,
+    { className: 'Connection_Section', 'aria-labelledby': id('apps') },
+    h(
+      Section.Title,
+      { as: 'h3', id: id('apps') },
+      only ? `Used by ${only.title}` : 'Apps using this connection',
+    ),
     apps,
     attach,
-    c.scopes.length && !c.keyed
-      ? h(Card.Sub, null, `May use: ${c.scopes.join(', ')}.`)
-      : null,
+    context,
   )
-  let service = about(c.face)
   return h(
     Modal.Body,
     { 'data-connection': c.eid },
@@ -682,18 +727,14 @@ let connection = (
       null,
       actions ? h(Modal.Actions, { 'aria-label': 'Actions' }, actions) : null,
       notice,
-      here,
-      service.length
-        ? h(
-          'section',
-          { className: 'Connection_About', 'aria-labelledby': id('about') },
-          h('h3', { id: id('about') }, `About ${c.face.title}`),
-          service,
-        )
+      as && c.status == 'connected'
+        ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
         : null,
+      paste,
+      usage,
       h(
         More,
-        null,
+        { className: 'Connection_Section', 'data-save-fold': '' },
         h(More.Summary, null, 'Advanced'),
         h(More.Body, null, folded),
       ),
@@ -744,26 +785,16 @@ let borrowing = (
     )
     : null
   let id = `own-${b.eid}-${b.app.app}`
+  let credential = credentialLabel(b.face)
   let own = on && b.keyed && !mine
     ? h(
       More,
       null,
-      h(More.Summary, null, 'Use your own key'),
+      h(More.Summary, null, `Use your own ${credential}`),
       h(
         More.Body,
         null,
-        b.face.instructions ? raw(b.face.instructions) : null,
-        form(
-          keyBox(
-            id,
-            'Paste your key',
-            h(Save.Slot, {}),
-            reach(b.hosts),
-            b.face.fields,
-          ),
-          b.eid,
-          true,
-        ),
+        form(credentialFields(b.face, id), b.eid, true),
       ),
     )
     : null
@@ -775,36 +806,26 @@ let borrowing = (
       status: status(`Borrowed from ${b.lender}`, 'positive'),
       actions: [actions, close],
     }),
-    detail(b.face, b.keyed),
+    own,
     h(
-      Card.Sub,
-      null,
-      `${b.app.title} calls out with ${b.lender}’s key until you use your own. The key stays hidden, and neither of you sees the other’s data.`,
+      Section,
+      { className: 'Connection_Section', 'aria-labelledby': id },
+      h(Section.Title, { as: 'h3', id }, `Used by ${b.app.title}`),
+      access(b.app, `${b.lender}’s ${accessCredential(b)}`, form),
     ),
     h(
-      Rows,
-      { as: 'ul' },
+      More,
+      { className: 'Connection_Section', 'data-save-fold': '' },
+      h(More.Summary, null, 'Advanced'),
       h(
-        Rows.Item,
-        { as: 'li' },
-        h(
-          Rows.Main,
-          null,
-          h(Rows.Name, null, b.app.title),
-          h(
-            Rows.Meta,
-            null,
-            dotted([
-              h('code', null, `env.${b.app.binding}`),
-              callers(b.app),
-              calls(b.app),
-            ]),
-          ),
-        ),
-        h(Rows.Actions, null, form(opening(b.app), b.eid, false, 'Rows_Form')),
+        More.Body,
+        null,
+        h(Form.Hint, null, appDetails(b.app)),
+        b.hosts.length ? h(Form.Hint, null, reach(b.hosts)) : null,
+        howTo(b.face, false),
+        detail(b.face, b.keyed),
       ),
     ),
-    own,
   )
 }
 
@@ -839,6 +860,62 @@ let card = (
 // The link a card's button follows: this page, opened on one thing.
 let openedOn = (action: string, value: string) =>
   `${action}#${encodeURIComponent(value)}`
+
+let credentialTrash = (
+  space: string,
+  action: string,
+  href: string,
+  open: boolean,
+  credentials: Connections['trash'],
+) =>
+  h(
+    'div',
+    { className: 'Connection_Trash' },
+    h(Button, {
+      href,
+      mod: 'quiet',
+      'aria-controls': 'credential-trash',
+      'aria-expanded': open,
+    }, 'Trash'),
+    h(
+      'div',
+      {
+        id: 'credential-trash',
+        className: 'Connection_TrashItems',
+        hidden: !open,
+      },
+      !open
+        ? null
+        : !credentials
+        ? h(Loading, { as: 'p', state: 'trash' }, 'Loading trash…')
+        : credentials.length
+        ? credentials.map((one) =>
+          h(
+            Card,
+            { as: 'form', method: 'post', action },
+            h(Card.Title, null, one.integration),
+            h(
+              Card.Sub,
+              null,
+              'Saved ',
+              h(Time, { at: new Date(one.at).toISOString() }),
+              '. Kept privately until restored or permanently erased.',
+            ),
+            held('retained', one.id),
+            h(
+              Form.Actions,
+              null,
+              press('restore-credential', 'Restore credential', false),
+              h(Button, {
+                href: `/space/${space}/confirm/credentialerase/${one.id}`,
+                mod: 'quiet',
+              }, 'Erase saved credential…'),
+            ),
+          )
+        )
+        : h(Card.Sub, null, 'No saved credentials in the trash.'),
+    ),
+  )
 
 // What each of a server's states says, beside its name.
 let MCP_STATE: Record<string, [string, 'positive' | 'negative' | undefined]> = {
@@ -1335,8 +1412,12 @@ export let connectionsView = (
     'https://page.invalid',
   )
   if (c.catalog?.q) context.searchParams.set('q', c.catalog.q)
-  if (c.trash) context.searchParams.set('trash', '1')
-  let action = `${context.pathname}${context.search}`
+  let trashOpen = new URLSearchParams(view.ask).has('trash')
+  let pathOf = (to: URL) => `${to.pathname}${to.search}`
+  let ordinary = pathOf(context)
+  context.searchParams.set('trash', '1')
+  let withTrash = pathOf(context)
+  let action = trashOpen ? withTrash : ordinary
   // The service the page was opened to add: a key to paste, or a sign-in to
   // start, and which space it goes to.
   let close = h(Modal.Close, {
@@ -1755,49 +1836,6 @@ export let connectionsView = (
           'This server has nowhere safe to keep a key, so connecting is switched off.',
         ),
       ),
-      c.trash
-        ? h(
-          More,
-          { open: true },
-          h(More.Summary, null, 'Saved credentials in the trash'),
-          h(
-            More.Body,
-            null,
-            c.trash.length
-              ? c.trash.map((one) =>
-                h(
-                  Card,
-                  { as: 'form', method: 'post', action },
-                  h(Card.Title, null, one.integration),
-                  h(
-                    Card.Sub,
-                    null,
-                    'Saved ',
-                    h(Time, { at: new Date(one.at).toISOString() }),
-                    '. Kept privately until restored or permanently erased.',
-                  ),
-                  held('retained', one.id),
-                  h(
-                    Form.Actions,
-                    null,
-                    press('restore-credential', 'Restore credential', false),
-                    h(Button, {
-                      href:
-                        `/space/${at.space}/confirm/credentialerase/${one.id}`,
-                      mod: 'quiet',
-                    }, 'Erase saved credential…'),
-                  ),
-                )
-              )
-              : h(Card.Sub, null, 'No saved credentials in the trash.'),
-          ),
-        )
-        : c.on
-        ? h(Button, {
-          href: `${action}${action.includes('?') ? '&' : '?'}trash=1`,
-          mod: 'quiet',
-        }, 'Saved credentials in the trash')
-        : null,
       group('Requested by agents', grid(asks.map(shown))),
       group('Yours', grid(yours)),
       c.mcp ? mcpServers(c.mcp, c.on, action) : null,
@@ -1821,6 +1859,15 @@ export let connectionsView = (
           null,
           h(More.Summary, null, 'Add a key for a service not listed'),
           h(More.Body, null, add),
+        )
+        : null,
+      c.on || trashOpen
+        ? credentialTrash(
+          at.space,
+          action,
+          trashOpen ? ordinary : withTrash,
+          trashOpen,
+          c.trash,
         )
         : null,
     ]),

@@ -598,7 +598,10 @@ test('the owner can attach a connected space key to a live app from the page', a
     drawn: [pageRow('space', '', { ...before, open: connected.eid })],
   })).text()
   assertStringIncludes(page, 'Let an app use it')
-  assertStringIncludes(page, 'Only its members can call out through it')
+  assertStringIncludes(
+    page,
+    'Only app members can use this connection by default.',
+  )
   assertEquals(
     await s.post({
       do: 'attach',
@@ -606,8 +609,7 @@ test('the owner can attach a connected space key to a live app from the page', a
       app: app.eid,
     }),
     {
-      say: 'Notes can now use Weather, as env.SKY. Only its members can call ' +
-        'out through it.',
+      say: 'Notes can now use Weather.',
       no: false,
     },
   )
@@ -649,8 +651,7 @@ test('a key added on the page is attached to an app under the name its code read
       binding: 'ESV',
     }),
     {
-      say: 'Notes can now use ESV API, as env.ESV. Only its members can call ' +
-        'out through it.',
+      say: 'Notes can now use ESV API.',
       no: false,
     },
   )
