@@ -1,3 +1,4 @@
+import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 import {
   credentialAt,
   restoreCredential,
@@ -1610,7 +1611,25 @@ export let connecting = async (
     // What is said about a custom integration is its owner's to change: for
     // a space's, the space's owner (@yaks/connections `set`). Where its key
     // goes never changes.
+    if (act == 'icon') {
+      let file = form.get('icon')
+      if (!(file instanceof File) || !file.size) {
+        return no('Choose an icon to upload.')
+      }
+      let integration = integrationOf(b)
+      let image = await suppliedIcon(env, integration, String(owner), file)
+      let bundles = await set(c.graph.read, {
+        owner: String(owner),
+        integration,
+        image,
+      })
+      await c.graph.apply(bundles)
+      return { say: 'Saved the service icon.', no: false }
+    }
     if (act == 'about' || act == 'list' || act == 'unlist') {
+      let before = act == 'about'
+        ? await known(c.graph.read, integrationOf(b))
+        : undefined
       let bundles = await set(c.graph.read, {
         ...act == 'about'
           ? Object.fromEntries(ABOUT.map((k) => [k, field(k)]))
@@ -1619,6 +1638,10 @@ export let connecting = async (
         integration: integrationOf(b),
       })
       if (bundles.length) await c.graph.apply(bundles)
+      if (act == 'about' && field('site') && field('site') != before?.site) {
+        let current = await known(c.graph.read, integrationOf(b))
+        if (current) await discoverIcon(env, current)
+      }
       return {
         say: act == 'about'
           ? `Saved what ${integrationOf(b)} says.`

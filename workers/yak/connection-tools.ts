@@ -1,3 +1,4 @@
+import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 // The connection tools (T-38030), their rows apart from connections.ts so a
 // page that only serves a space never compiles the roster's words (T-148886).
 import { integrationDirectory } from './catalog.ts'
@@ -50,6 +51,40 @@ import {
 // Attaching a connected credential remains a platform verb. The package owns
 // need and list; published.ts translates their former connector arguments.
 let CONNECTIONS: Row[] = [
+  {
+    name: 'platform_integration_icon_fill',
+    destructive: false,
+    idempotent: true,
+    openWorld: true,
+    input: {
+      type: 'object',
+      properties: { integration: str('the custom integration by name') },
+      required: ['integration'],
+    },
+    run: async (ctx, args) => {
+      let { who, env } = ctx
+      if (
+        !who || who.via == 'grant' || who.space || who.spaceEid ||
+        !await admin(ctx)
+      ) {
+        throw refuse('access', 'Platform admin sign-in required')
+      }
+      let name = text(args.integration, 'integration')
+      let i = await known(ctxOf(env).graph.read, name)
+      if (!i || i.built || i.categories && !i.owner || !i.site) {
+        throw refuse('integration', 'Choose a custom integration with a site.')
+      }
+      if (i.image || i.logo) return { text: `${name} already has an icon.` }
+      let image = await discoverIcon(env, i)
+      return {
+        text: image
+          ? `Saved the icon for ${name}.`
+          : `No icon was saved for ${name}.`,
+        value: { image: image ?? null },
+      }
+    },
+  },
+
   {
     name: 'platform_connection_import',
     role: 'owner',
@@ -354,6 +389,7 @@ let CONNECTIONS: Row[] = [
         title: str('what a person calls the service, as its maker writes it'),
         tagline: str('one line saying what the service is'),
         site: str("the service's https address on the web"),
+        image: str('a public HTTPS icon URL, fetched and stored by yaks.app'),
         instructions: str(
           'how a person gets its key, in markdown, written for them and the ' +
             'agent helping them: where to sign up, which page issues the ' +
@@ -381,7 +417,14 @@ let CONNECTIONS: Row[] = [
       let about = Object.fromEntries(
         ABOUT.filter((k) => args[k] != null).map((k) => [k, String(args[k])]),
       )
+      let earlier = args.site != null
+        ? await known(c.graph.read, name)
+        : undefined
+      let image = args.image == null
+        ? undefined
+        : await suppliedIcon(ctx.env, name, space.eid, String(args.image))
       let bundles = await set(c.graph.read, {
+        image,
         ...about,
         owner: space.eid,
         integration: name,
@@ -389,6 +432,9 @@ let CONNECTIONS: Row[] = [
       })
       if (bundles.length) await c.graph.apply(bundles)
       let i = await known(c.graph.read, name)
+      if (i?.site && i.site != earlier?.site && args.site != null) {
+        await discoverIcon(ctx.env, i)
+      }
       let shown = (await c.graph.read(
         line`.entity.eid=${integrationEid(name)}&.${PUBLISHED}`,
       )).length > 0

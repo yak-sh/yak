@@ -278,7 +278,8 @@ export let bindConnections = (
     let target = by?.getAttribute('formtarget') ?? form.getAttribute('target')
     let to = new URL(form.getAttribute('action') ?? '', win.location.href)
     if (
-      form.method != 'post' || (target && target != '_self') ||
+      form.method != 'post' || form.enctype == 'multipart/form-data' ||
+      (target && target != '_self') ||
       to.pathname != win.location.pathname
     ) return
     event.preventDefault()

@@ -434,6 +434,10 @@ let CONNECTIONS: Row[] = [
           description: 'for an integration that is not built in: the API ' +
             'hosts its key may be sent to, e.g. ["api.weatherapi.com"]',
         },
+        site: str("for a custom integration: the service's HTTPS website"),
+        image: str(
+          'for a custom integration: a public HTTPS icon URL, fetched and stored by yaks.app; omit to use the site icon',
+        ),
         scopes: {
           type: 'array',
           items: { type: 'string' },

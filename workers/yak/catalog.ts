@@ -1,3 +1,4 @@
+import { storedIcon } from '@yaks/platform/integration-icons'
 // The catalog the connections page offers (@yaks/connections `catalogue`):
 // the built integrations, and every service Nango lists that a connection
 // here can use. The person sees each service, never who brokers it.
@@ -321,6 +322,8 @@ export let logoDoor = async (
   fetcher: Fetch = fetch,
 ) => {
   if (!path.startsWith(LOGOS)) return null
+  let stored = await storedIcon(env.BLOBS, path)
+  if (stored) return stored
   let name = decodeURIComponent(path.slice(LOGOS.length))
   let l: Pick<Listing, 'name' | 'title' | 'logo'> | undefined = imaged(name)
   if (!l) {

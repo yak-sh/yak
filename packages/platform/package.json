@@ -45,6 +45,7 @@
     "./connected-activity-browser": "./connected-activity-browser.ts",
     "./operator-settings": "./operator-settings.ts",
     "./connect-parts": "./connect-parts.ts",
+    "./integration-icons": "./integration-icons.ts",
     "./connections-page": "./connections-page.ts",
     "./connections-view": "./connections-view.ts",
     "./connections-browser": "./connections-browser.ts",

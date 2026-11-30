@@ -563,6 +563,35 @@ let connection = (
       ),
     )
     : null
+  let iconAt = new URL(action, 'https://example.invalid')
+  iconAt.searchParams.set('detail', c.eid)
+  let icon = c.about
+    ? form(
+      [
+        labeled(
+          id('icon'),
+          'Service icon',
+          h(Field, {
+            id: id('icon'),
+            name: 'icon',
+            type: 'file',
+            accept:
+              'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico',
+            required: true,
+          }),
+        ),
+        h(
+          Form.Actions,
+          null,
+          press('icon', c.face.image ? 'Replace icon' : 'Upload icon', false),
+        ),
+      ],
+      {
+        action: iconAt.pathname + iconAt.search,
+        enctype: 'multipart/form-data',
+      },
+    )
+    : null
   // Lending it to the copies people install of an app here: the calls a
   // month each copy may make, saved again to change it, and the button that
   // stops lending and takes every loan back. Only a shared sentinel the app
@@ -618,6 +647,7 @@ let connection = (
     reached,
     listing,
     told,
+    icon,
   )
   let as = c.title || c.account
   // What this connection is here: whom it is for, the account it signed in

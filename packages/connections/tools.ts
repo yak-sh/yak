@@ -38,6 +38,7 @@ export let runs = (): Runs => ({
       task: args.task == null ? undefined : str(args.task),
       keep: Array.isArray(args.keep) ? args.keep : undefined,
       ...about(args),
+      image: args.image == null ? undefined : str(args.image),
     })
   },
 

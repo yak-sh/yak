@@ -1,3 +1,5 @@
+import { keepIcon, siteIcon } from '@yaks/platform/integration-icons'
+import { integrationLogo } from '@yaks/platform/routes'
 // A catalog card's logo door answers only an SVG document: the broker's, kept
 // once fetched, from whichever of its addresses answers one, else the
 // service's initial, reported.
@@ -131,4 +133,31 @@ test("a built integration's logo is served from its row's address", async () => 
   let d = await door({ [gmail]: SVG })
   equal(await d.get('gmail'), { status: 200, body: SVG, cache: WEEK })
   equal(d.asked, [gmail])
+})
+
+test('a custom integration uses its largest working site icon from the blob store', async () => {
+  let { env } = platform({})
+  let requests: string[] = []
+  let fetcher: typeof fetch = (input) => {
+    let url = new URL(String(input))
+    requests.push(url.pathname)
+    return Promise.resolve(
+      url.pathname == '/'
+        ? new Response(`
+          <link rel="icon" sizes="16x16" href="/small.ico">
+          <link rel="icon" sizes="192x192" href="/large.svg">
+          <link rel="apple-touch-icon" href="/touch.png">
+        `)
+        : new Response(url.pathname == '/large.svg' ? SVG : PAGE),
+    )
+  }
+  let bytes = await siteIcon('https://service.example.com/', fetcher)
+  let image = await keepIcon(env.BLOBS, bytes!)
+  let url = integrationLogo({ name: 'mine', image })!
+  let path = new URL(url).pathname
+  let answer = (await logoDoor(env, path, fetcher))!
+  equal(await answer.text(), SVG)
+  equal(answer.headers.get('content-type'), 'image/svg+xml')
+  equal(answer.headers.get('x-content-type-options'), 'nosniff')
+  equal(requests, ['/', '/touch.png', '/large.svg'])
 })

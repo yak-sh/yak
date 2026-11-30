@@ -379,7 +379,7 @@ export let catalogHeld = (
  * where its credential is sent. */
 export type About = Pick<
   Integration,
-  'title' | 'tagline' | 'site' | 'instructions' | 'example' | 'check'
+  'title' | 'tagline' | 'site' | 'instructions' | 'example' | 'check' | 'image'
 >
 /** The properties of {@link About}, in the order a page shows them. */
 export let ABOUT = [
@@ -413,6 +413,15 @@ export let told = (
       )
     }
     out[k] = v || null
+  }
+  if (a.image != null) {
+    if (typeof a.image != 'string' || !/^[a-f0-9]{64}$/.test(a.image)) {
+      throw new CallError(
+        'image',
+        'The host must store the integration icon first.',
+      )
+    }
+    out.image = a.image
   }
   return out
 }

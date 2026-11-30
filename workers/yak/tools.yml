@@ -923,6 +923,11 @@ integration_publish:
     exposes its description, input schema, revision and permission floor from
     the current app release. Only the app owner publishes it. listed: false
     withdraws discovery and preserves customer orders and connections.
+platform_integration_icon_fill:
+  title: Fill a custom integration’s site icon
+  description: >
+    Platform admin only. Download and store the site icon of an existing custom
+    integration whose icon is empty. Icons already stored are preserved.
 platform_connection_import:
   title: Import a platform provider key
   description: >

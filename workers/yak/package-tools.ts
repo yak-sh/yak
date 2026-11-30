@@ -1,6 +1,9 @@
+import { discoverIcon, suppliedIcon } from './integration-icons.ts'
+import { INTEGRATION, known } from '@yaks/connections'
+import { ctxOf } from './connections.ts'
 // Package declarations are the connector's fixed store-tool roster. The host
 // lends the store and caller; the package owns the arguments and implementation.
-import type { Bundle, NamedTool } from '@yaks/graph'
+import type { Bundle, Comp, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { loadTools } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
@@ -208,11 +211,40 @@ export let invokePackage = async (
   } else if (name == 'mail_send' && input.from == null && appTarget) {
     input.from = mailbox(space, appTarget.app, ctx.env)
   }
-  return callStored(store, name, input, who, {
+  let integration = kind == 'directory' && name == 'connection_need'
+    ? String(input.integration ?? '')
+    : ''
+  let read = integration ? ctxOf(ctx.env).graph.read : undefined
+  let earlier = read && input.site != null
+    ? await known(read, integration)
+    : undefined
+  if (integration && input.image != null) {
+    if (who.role != 'owner') {
+      throw refuse('access', 'Only the owner can set an integration icon.')
+    }
+    input.image = await suppliedIcon(
+      ctx.env,
+      integration,
+      String(input.owner),
+      String(input.image),
+    )
+  }
+  let made = await callStored(store, name, input, who, {
     space: kind == 'directory' ? space.eid : undefined,
     source: source ?? ctx.call,
     title: await titling(ctx.dir, who.person),
   })
+  if (read && input.site != null && input.image == null) {
+    let current = await known(read, integration)
+    if (current?.site && current.site != earlier?.site) {
+      let image = await discoverIcon(ctx.env, current)
+      let row = made.find((b) => b[INTEGRATION])
+      if (image && row) {
+        row[INTEGRATION] = { ...(row[INTEGRATION] as Comp), image }
+      }
+    }
+  }
+  return made
 }
 
 /** Invoke a selected store's declaration as the caller its door authorized. */

@@ -342,7 +342,7 @@
           "$id": "urn:uuid:b93ce951-9b1c-4e00-8531-fc19b58837bc",
           "type": "string",
           "format": "uri",
-          "description": "the address of the service logo, served through the host image door where no SVG is kept on the row"
+          "description": "the address of a catalog logo, or the content address of a custom icon in the host blob store"
         },
         "service": {
           "$id": "urn:uuid:99203d03-ed08-4f96-8d39-ede91f9682d2",
@@ -653,6 +653,10 @@
         "site": {
           "type": "string",
           "description": "for a custom integration: the service's https address on the web"
+        },
+        "image": {
+          "type": "string",
+          "description": "for a custom integration: a public HTTPS icon URL, fetched and stored by yaks.app; omit to use the site icon"
         },
         "task": {
           "type": "string",

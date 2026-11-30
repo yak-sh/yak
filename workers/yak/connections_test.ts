@@ -59,6 +59,7 @@ import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
 import { vaultOf } from './vault.ts'
 import { within } from './defects.ts'
+import { logoDoor } from './catalog.ts'
 import { tallying } from './lib/hops.ts'
 import type { Env } from './env.ts'
 import { parseHTML } from 'linkedom'
@@ -90,7 +91,7 @@ let setup = async (vault = true) => {
   ], as)
   let space = (await dir.space('ada'))!
   let who: Who = { person, role: 'owner' }
-  let post = (fields: Record<string, string>, search = '?space=ada') => {
+  let post = (fields: Record<string, string | File>, search = '?space=ada') => {
     let form = new FormData()
     for (let [k, v] of Object.entries(fields)) form.set(k, v)
     return connecting(
@@ -1992,4 +1993,37 @@ test("a Gmail connect approved by the beginner's own address connects at once, a
     'ada@example.com',
   ])
   assertEquals(await s.mailed(), [])
+})
+
+test('the connection owner can upload and replace their custom service icon', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather private',
+    hosts: 'api.weather.example',
+    key: 'example-key',
+  })
+  let [row] = await s.at.query(
+    line`.connection.integration=${'Weather private'}`,
+  )
+  let image = async (svg: string) => {
+    let done = await s.post({
+      do: 'icon',
+      connection: row.entity.eid,
+      icon: new File([svg], 'icon.svg', { type: 'image/svg+xml' }),
+    }) as Said
+    assertEquals(done.no, false)
+    let [i] = await s.at.query(
+      line`.entity.eid=${integrationEid('Weather private')}&.integration`,
+    )
+    let url = integrationLogo(i.integration as { name: string; image: string })!
+    let res = await logoDoor(s.p.env, new URL(url).pathname)
+    assertEquals(await res?.text(), svg)
+    return url
+  }
+  let first = await image('<svg xmlns="http://www.w3.org/2000/svg"/>')
+  let second = await image(
+    '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+  )
+  assert(first != second)
 })
