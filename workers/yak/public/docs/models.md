@@ -44,8 +44,8 @@ page, or a worker.
 | Ask a text model                     | Write a [transcript entry](#transcripts-entries-and-turns), or make a [synchronous call](#synchronous-calls-with-apiairun).                                                                                                                                                                         |
 | Read a scan or photo                 | Send an [uploaded image](#image-input-vision-models) to a vision model. [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows) turns its answer into app rows for review.                                                                                        |
 | Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
-| Transcribe a recording or microphone | [Deepgram](#speech-with-apispeech) through `./api/speech/hear` or `./api/speech/listen`, using the space allowance.                                                                                                                                                                                 |
-| Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator's `speech_new`, billed to the connected account.                                                                                                                                                  |
+| Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget.                                                                                                                                       |
+| Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
 | Generate an image                    | [GPT Image](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                                            |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
 | Use an outside service               | [Connections and egress](https://yaks.app/docs/code#api-keys-and-connections) let pages, workers and agent scripts call a connected service.                                                                                                                                                        |
@@ -335,9 +335,9 @@ says so, and `503` while the model is busy. Show the person `error.message`.
 
 ## Speech with `./api/speech`
 
-yaks.app hears and speaks through Deepgram, with nothing to connect. A page or
-worker POSTs text to `./api/speech/speak` and gets an MP3 back, or POSTs a
-recording to `./api/speech/hear` and gets its words:
+ElevenLabs speaks text and transcribes recordings by default. A page or worker
+POSTs text to `./api/speech/speak` and gets an MP3 back, or POSTs a recording to
+`./api/speech/hear` and gets its words:
 
     let spoken = await fetch('./api/speech/speak', {
       method: 'POST',
@@ -353,7 +353,8 @@ recording to `./api/speech/hear` and gets its words:
     })
     let { text, turns, seconds } = await heard.json()
 
-`text` is up to 2,000 characters, and `voice` names another Aura-2 voice
+`text` is up to 2,000 characters. `voice` defaults to ElevenLabs’ George and can
+also name a Deepgram Aura-2 voice
 (<https://developers.deepgram.com/docs/tts-models>), or one of OpenAI's
 (`cedar`, `marin`, `alloy`, `ash`, `ballad`, `coral`, `echo`, `sage`, `shimmer`,
 `verse`, `fable`, `nova` or `onyx`), spoken at $0.015 a thousand characters. A
@@ -362,17 +363,17 @@ makes; a longer one is kept at `./api/blob` and heard from there (below).
 `turns` are what each speaker said, `{speaker, text, from, to}`, with `from` and
 `to` its seconds in the recording and `speaker` numbering the voices from 0. The
 same people who may call a model may use speech, and it spends the same space
-budget: $0.030 a thousand characters spoken, and $0.0043 a minute heard. A
-refusal is `{error: {code, message}}`: `402` past the budget, `413` a recording
-too large, `503` while speech is paused.
+budget. The ElevenLabs rates are $0.08 per thousand characters spoken and $0.20
+per hour transcribed. A refusal is `{error: {code, message}}`: `402` past the
+budget, `413` a recording too large, `503` while speech is paused.
 
 ### ElevenLabs voices: `"provider": "elevenlabs"`
 
-ElevenLabs speaks in lifelike voices: its premade ones, and voices a person
-designs from a description or clones from recordings, kept on their own
-ElevenLabs account. The space connects ElevenLabs at its connections page
-(<https://yaks.app/manage/connections>) in one of two ways, and its speech is
-then charged to that ElevenLabs account, not the space's budget:
+ElevenLabs’ premade voices use the platform connection by default. To use voices
+in an account you connect, request `provider: "elevenlabs"` and the voice ID.
+Requests through that connection are billed to the connected account. Connect it
+at the [space’s connections page](https://yaks.app/manage/connections) in either
+of these ways:
 
 - **Its key**, pasted as the space's connection, which the app uses.
 - **A sign-in to the person's own account**, through ElevenLabs' MCP server
@@ -434,10 +435,11 @@ adds them to the account.
 
 ### Hearing a long recording: `{"blob"}`
 
-A recording the app keeps at `./api/blob` is heard whole, up to 2 GB: a two-hour
-meeting is about 100 MB as an MP3, and costs about $0.52. The page uploads it
-(`upload` on [Files and Uploads](/docs/files), in parts and resumed for a large
-file), then POSTs its `url` as `blob`:
+A recording the app keeps at `./api/blob` is heard whole, up to the provider’s
+file limit. A two-hour meeting costs about $0.40 against the space budget
+through ElevenLabs. The page uploads it (`upload` on
+[Files and Uploads](/docs/files), in parts and resumed for a large file), then
+POSTs its `url` as `blob`:
 
     import { query, subscribe, upload } from './api/client.js'
 
@@ -472,12 +474,11 @@ receives:
 
 Asking again for a recording already heard answers `200` with its `heard` and
 charges nothing; one being heard answers `202` again; one that failed is heard
-again. Its minutes are charged to the space once heard. It is refused before
-anything is heard with `413` past 2 GB ("Speech hears a recording of up to 2 GB;
-this one is 3 GB."), `404` for an address the app keeps no file at, and `402`
-when the budget can't cover a recording of its size. The rows read as the upload
-does, so whoever may read the file may read what it said, and deleting the
-upload deletes them.
+again. The space pays for the minutes once the recording is transcribed through
+the platform connection. The endpoint returns `413` past the provider’s file
+limit, `404` for a missing file, and `402` if the budget cannot cover it. The
+rows read as the upload does, so whoever may read the file may read what it
+said, and deleting the upload deletes them.
 
 ### Hearing as it is spoken: `./api/speech/listen`
 

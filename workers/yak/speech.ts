@@ -78,8 +78,13 @@ export let LINES = new Map<Provider, { secret: keyof Env; scheme: Scheme }>([
   [OPENAI, { secret: 'OPENAI_CALLS_SECRET', scheme: 'standard' }],
 ])
 
-/** The provider every app's ./api/speech/ door speaks through. */
-export let PROVIDER = DEEPGRAM
+/** The platform provider for reading text and hearing recordings. */
+export let defaultSpeech = (env: Speaking): Provider =>
+  speechOf(env, ELEVENLABS) ? ELEVENLABS : DEEPGRAM
+
+/** The provider named by a speech API request. */
+export let speechProvider = (name: string): Provider | undefined =>
+  [...SECRETS.keys()].find((provider) => provider.name == name)
 
 /** A voice an Operator may speak in, with the provider it is one of. */
 export type Voiced = Voice & { provider: Provider }
@@ -387,7 +392,7 @@ let sending = (provider: Provider, own: Own): Provider =>
  * platform's key, or null where neither is. */
 export let voicing = (
   env: Speaking,
-  provider: Provider = PROVIDER,
+  provider: Provider = defaultSpeech(env),
   own?: Own,
 ): Voicing | null => {
   if (own) {
@@ -412,7 +417,7 @@ let hostOf = (provider: Provider) => new URL(provider.api).host
  * someone who owns it, as the space's Operator uses one; undefined where it
  * has none. */
 export let appKey = async (
-  env: Env,
+  env: Partial<Env> & Pick<Env, 'STORE'>,
   app: { eid: string },
   provider: Provider,
   person?: string | null,
@@ -501,7 +506,10 @@ export let making = (on: Voicing | null): Voicing => {
 }
 
 /** `provider` and its key, or null where it is off. */
-export let speechOf = (env: Speaking, provider: Provider = PROVIDER) => {
+export let speechOf = (
+  env: Speaking,
+  provider: Provider = defaultSpeech(env),
+) => {
   // By name: a copy of a provider aimed elsewhere (SPEECH_API) is the same.
   let secret = [...SECRETS].find(([p]) => p.name == provider.name)?.[1]
   let key = secret && env[secret]
@@ -551,10 +559,11 @@ let reading = (
  * that can't be read is reported and lets speech go ahead. */
 export let paused = async (
   env: Speaking,
-  provider: Provider = PROVIDER,
+  provider: Provider | undefined = undefined,
   now = Date.now(),
 ): Promise<string | null> => {
   env = await keyed(env)
+  provider ??= defaultSpeech(env)
   let on = speechOf(env, provider)
   if (!on) return 'Speech is not switched on here.'
   let floor = Number(env.SPEECH_FLOOR)
@@ -582,7 +591,7 @@ export let paused = async (
 /** That speech through `provider` went ahead at `at` elsewhere (a call the
  * Worker let ring through, operator-calls.ts `reached`): what this isolate
  * says until its own reading of the balance comes back. */
-export let passed = (at: number, provider: Provider = PROVIDER) => {
+export let passed = (at: number, provider: Provider) => {
   let newest = last.get(provider.name)
   if (!newest || newest.at < at) last.set(provider.name, { at, under: false })
 }
@@ -642,7 +651,7 @@ export let speaking = async (
     env,
     space,
     spoken(on.provider, text),
-    provider,
+    on.provider,
     () => speak({ ...on, ...o, text }),
     person,
   )
@@ -659,16 +668,19 @@ export let hearing = async (
   type: string,
   seconds = 10,
   person?: string,
+  selected?: Voicing,
 ) => {
   env = await keyed(env)
-  let on = speechOf(env)
+  let on = selected ?? voicing(env)
   if (!on) throw new ModelError('speech_off', 'Speech is not switched on here.')
+  let work = () => hear({ ...on, audio, type, seconds })
+  if (on.own) return await work()
   return await charged(
     env,
     space,
     heard(on.provider.hear, seconds),
-    undefined,
-    () => hear({ ...on, audio, type }),
+    on.provider,
+    work,
     person,
   )
 }
@@ -753,7 +765,7 @@ let refused = (json: Parameters<Answer>[0]['json'], why: string) =>
  * platform's, with the key it asks it with: the app's own credential for it
  * (`appKey`, for `person` asking), else the platform's; or why there is
  * none. */
-let appVoicing = async (
+export let appVoicing = async (
   env: Env,
   app: { eid: string },
   space: string,
@@ -761,17 +773,18 @@ let appVoicing = async (
   name?: string,
   voice?: string,
 ): Promise<Voicing | string> => {
-  let provider = name == undefined
-    ? VOICES.find((v) => v.id == voice)?.provider ?? PROVIDER
-    : OWN.get(name) ?? [...SECRETS.keys()].find((p) => p.name == name)
+  let named = name ?? VOICES.find((v) => v.id == voice)?.provider.name ??
+    (voice?.startsWith('aura-') ? DEEPGRAM.name : undefined)
+  let provider = named == undefined ? defaultSpeech(env) : speechProvider(named)
   if (!provider) {
     return `no provider is called ${name}: name one of ${
       [...new Set([...SECRETS.keys()].map((p) => p.name))].join(', ')
     }`
   }
-  let own = OWN.has(provider.name)
-    ? await appKey(env, app, provider, person, space)
-    : undefined
+  let own =
+    (named != undefined || !speechOf(env, provider)) && OWN.has(provider.name)
+      ? await appKey(env, app, provider, person, space)
+      : undefined
   let on = voicing(env, provider, own)
   if (on) return on
   return OWN.has(provider.name)
@@ -799,7 +812,7 @@ let MAX_AUDIO = 25 * 1024 * 1024
  *   clones one from recordings posted as a form (`name`, `description`?,
  *   `files`), answering `{"voice"}`, its id.
  *
- * A provider is the platform's (Deepgram) unless `provider` names another;
+ * A provider is the platform's (ElevenLabs) unless `provider` names another;
  * design and voice are ElevenLabs'. A provider in OWN is asked with the key
  * of the connection through it that the app uses, charged to that account,
  * else with the platform's, charged to the space; design and voice take the
@@ -940,7 +953,7 @@ export let speechDoor: Answer = async (asked) => {
     if (type.startsWith('application/json')) {
       let { asking } = await import('./hearings.ts')
       let body = await req.json().catch(() => null) as { blob?: unknown }
-      return await asking(asked, body?.blob)
+      return await asking(asked, body?.blob, on)
     }
     if (!type.startsWith('audio/') && !type.startsWith('video/')) {
       return json(400, 'bad_request', 'post the recording with its audio type')
@@ -952,13 +965,14 @@ export let speechDoor: Answer = async (asked) => {
     let audio = new Uint8Array(await req.arrayBuffer())
     if (audio.length > most) return json(413, 'too_large', posted(most))
     if (!audio.length) return json(400, 'bad_request', 'post a recording')
-    let got = on.own ? await hear({ ...on, audio, type }) : await hearing(
+    let got = await hearing(
       env,
       space,
       audio,
       type,
       undefined,
       asked.who.person ?? undefined,
+      on,
     )
     return Response.json({
       text: got.text,

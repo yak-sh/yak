@@ -68,6 +68,47 @@ export let paced = ({ min, max }: Speeds, speed = 1): number =>
 /** A request as a provider words it: the path under its API, and the rest. */
 export type Asked = { path: string; init: RequestInit }
 
+/** A multipart request with an audio file, including recordings read as a stream. */
+export let audioForm = (
+  fields: Record<string, string>,
+  audio: BodyInit,
+  type: string,
+): RequestInit => {
+  if (!(audio instanceof ReadableStream)) {
+    let body = new FormData()
+    for (let [name, value] of Object.entries(fields)) body.set(name, value)
+    body.set('file', new Blob([audio as BlobPart], { type }), 'audio')
+    return { method: 'POST', body }
+  }
+  let boundary = crypto.randomUUID()
+  let encode = new TextEncoder()
+  let parts = Object.entries(fields).map(([name, value]) =>
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`
+  ).join('')
+  let media = new Blob([], { type }).type || 'application/octet-stream'
+  let header = parts + `--${boundary}\r\n` +
+    'Content-Disposition: form-data; name="file"; filename="audio"\r\n' +
+    `Content-Type: ${media}\r\n\r\n`
+  let reader = audio.getReader()
+  let body = new ReadableStream<Uint8Array>({
+    start: (out) => out.enqueue(encode.encode(header)),
+    pull: async (out) => {
+      let next = await reader.read()
+      if (!next.done) out.enqueue(next.value)
+      else {
+        out.enqueue(encode.encode(`\r\n--${boundary}--\r\n`))
+        out.close()
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+  return {
+    method: 'POST',
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    body,
+  }
+}
+
 /** A provider's HTTP API, its base and key already given. */
 export type Ask = (path: string, init?: RequestInit) => Promise<Response>
 
@@ -533,12 +574,12 @@ let alone = (text: string): Turn[] => text ? [{ speaker: 0, text }] : []
  * ```
  */
 export let hear = async (
-  o: Calling & { audio: BodyInit; type: string },
+  o: Calling & { audio: BodyInit; type: string; seconds?: number },
 ): Promise<Heard> => {
   let { hear } = o.provider
   let { path, init } = hear.request(o.audio, o.type, hear.model)
   let said = hear.read(await (await asking(o)(path, init)).json())
-  let seconds = said.seconds ?? 0
+  let seconds = said.seconds ?? o.seconds ?? 0
   return {
     text: said.text,
     turns: said.turns ?? alone(said.text),

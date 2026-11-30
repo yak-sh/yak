@@ -291,6 +291,24 @@
           "type": "string",
           "format": "date-time",
           "stamped": true
+        },
+        "provider": {
+          "$id": "urn:uuid:b7402fda-5706-4512-bfa3-76679388a405",
+          "type": "string",
+          "description": "The speech provider chosen for this recording.",
+          "stamped": true
+        },
+        "own": {
+          "$id": "urn:uuid:fc3f48af-0ae0-472c-bd99-1f5c37dfb3bb",
+          "type": "boolean",
+          "description": "Whether to use the app’s own connection for the provider.",
+          "stamped": true
+        },
+        "person": {
+          "$id": "urn:uuid:1e67d279-61a8-4392-958b-d3f057dc1ea1",
+          "type": "string",
+          "description": "The person who asked, for the app’s connected account or the space’s budget.",
+          "stamped": true
         }
       },
       "$comment": "hearings.ts"

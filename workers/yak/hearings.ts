@@ -24,7 +24,14 @@ import type { Stored } from './graph.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { size } from '@yaks/fp'
 import { unaffordable } from '@yaks/platform/standing'
-import { hearing, paused, speechOf } from './speech.ts'
+import {
+  appKey,
+  hearing,
+  paused,
+  speechProvider,
+  type Voicing,
+  voicing,
+} from './speech.ts'
 import { blobKey } from './uploads.ts'
 import { useOf } from '@yaks/blob/upload'
 import { keyed } from './platform-keys.ts'
@@ -47,7 +54,7 @@ export let turnId = (recording: string, n: number) =>
  * (202). Refused with words that say why: an address the app keeps no file
  * at, a file past what the provider hears, a budget that can't cover it.
  */
-export let asking = async (asked: Asked, address: unknown) => {
+export let asking = async (asked: Asked, address: unknown, on: Voicing) => {
   let { space, app, json } = asked
   let env = await keyed(asked.env)
   let sha = shaOf(address)
@@ -73,7 +80,7 @@ export let asking = async (asked: Asked, address: unknown) => {
   if (!head) {
     return json(404, 'no_such_file', 'the app keeps no file at that address')
   }
-  let { hear } = speechOf(env)!.provider
+  let { hear } = on.provider
   if (head.size > hear.bytes) {
     return json(
       413,
@@ -82,15 +89,22 @@ export let asking = async (asked: Asked, address: unknown) => {
         `${size(head.size)}.`,
     )
   }
-  let why = await paused(env)
-  if (why) return json(503, 'speech_off', why)
-  let paying = await directoryOf(env.STORE).withBudget(space)
-  let short = unaffordable(paying, 'models', heard(hear, guessed(head.size)))
-  if (short) return json(402, 'limit', short)
+  if (!on.own) {
+    let why = await paused(env, on.provider)
+    if (why) return json(503, 'speech_off', why)
+    let paying = await directoryOf(env.STORE).withBudget(space)
+    let short = unaffordable(paying, 'models', heard(hear, guessed(head.size)))
+    if (short) return json(402, 'limit', short)
+  }
   try {
     await graph.apply([{
       entity: { eid: recording },
-      hearing: { at: new Date().toISOString() },
+      hearing: {
+        at: new Date().toISOString(),
+        provider: on.provider.name,
+        own: on.own,
+        person: asked.who.person ?? null,
+      },
       failed: null,
       $was: {
         hearing: { at: token((row.hearing as Comp | undefined)?.at ?? null) },
@@ -163,9 +177,27 @@ export let hearWhole = async (
       entity: { eid: recording },
       failed: { reason },
     }], { trusted: true })
+  let request = row.hearing as Comp
+  let provider = typeof request.provider == 'string'
+    ? speechProvider(request.provider)
+    : undefined
+  let person = typeof request.person == 'string' ? request.person : undefined
+  let own = request.own && provider
+    ? await appKey(env, found.app, provider, person, found.space.eid)
+    : undefined
+  if (request.own && !own) {
+    return await fail('The speech connection is unavailable.')
+  }
+  let on = voicing(env, provider, own)
+  if (!on) return await fail('Speech is not switched on here.')
   let key = blobPrefix(found.space, found.app) + sha
   let [head, file] = await Promise.all([BLOBS.head(key), BLOBS.get(key)])
   if (!head || !file) return await fail('The recording is no longer kept.')
+  if (head.size > on.provider.hear.bytes) {
+    return await fail(
+      `Speech hears a recording of up to ${size(on.provider.hear.bytes)}.`,
+    )
+  }
   let type = String((row.attachment as Comp).mime ?? '') ||
     'application/octet-stream'
   let got
@@ -176,6 +208,8 @@ export let hearWhole = async (
       file.body,
       type,
       guessed(head.size),
+      person,
+      on,
     )
   } catch (e) {
     let final = e instanceof ModelError ||
@@ -187,7 +221,7 @@ export let hearWhole = async (
     throw e
   }
   let had = await at.graph.read(line`.heard_turn.recording=${recording}`)
-  let speakers = speechOf(env)!.provider.hear.speakers
+  let speakers = on.provider.hear.speakers
   for (
     let batch of landed(
       recording,

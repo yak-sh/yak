@@ -1327,6 +1327,23 @@ test("ElevenLabs hears a recording as its speakers' turns, leaving out sounds", 
   equal(got.dollars, 0.005)
 })
 
+test('ElevenLabs receives the unchanged bytes of a streamed recording as an audio file', async () => {
+  let audio = new ReadableStream<Uint8Array>({
+    start: (stream) => {
+      stream.enqueue(new Uint8Array([0, 255]))
+      stream.enqueue(new Uint8Array([13, 10]))
+      stream.close()
+    },
+  })
+  let { path, init } = ELEVENLABS.hear.request(audio, 'audio/mpeg', 'scribe_v2')
+  equal(path, '/v1/speech-to-text')
+  let form = await new Response(init.body, { headers: init.headers }).formData()
+  let file = form.get('file') as File
+  equal(file.type, 'audio/mpeg')
+  equal([...new Uint8Array(await file.arrayBuffer())], [0, 255, 13, 10])
+  equal(form.get('diarize'), 'true')
+})
+
 test('a provider that makes no voices refuses to design one', async () => {
   await assertRejects(
     () =>

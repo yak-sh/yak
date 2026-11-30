@@ -12,7 +12,13 @@
 // https://elevenlabs.io/docs/api-reference/text-to-voice/create
 // https://elevenlabs.io/docs/api-reference/voices/ivc/create
 // https://elevenlabs.io/pricing/api
-import type { Format, Provider, Turn, Voice } from './mod.ts'
+import {
+  audioForm,
+  type Format,
+  type Provider,
+  type Turn,
+  type Voice,
+} from './mod.ts'
 import { unbase64 } from './audio.ts'
 import { query } from './query.ts'
 
@@ -139,17 +145,18 @@ export let ELEVENLABS: Provider = {
     speakers: true,
     // Its limit is 5 GB, sent whole in a form.
     bytes: 5 * 1024 ** 3,
-    request: (audio, type, model) => {
-      let form = new FormData()
-      form.set('model_id', model)
-      form.set('diarize', 'true')
-      form.set('tag_audio_events', 'false')
-      form.set('file', new Blob([audio as BlobPart], { type }), 'audio')
-      return {
-        path: '/v1/speech-to-text',
-        init: { method: 'POST', body: form },
-      }
-    },
+    request: (audio, type, model) => ({
+      path: '/v1/speech-to-text',
+      init: audioForm(
+        {
+          model_id: model,
+          diarize: 'true',
+          tag_audio_events: 'false',
+        },
+        audio,
+        type,
+      ),
+    }),
     read: (said) => {
       let { text, words, audio_duration_secs } = said as {
         text?: string
@@ -158,7 +165,8 @@ export let ELEVENLABS: Provider = {
       }
       return {
         text: text ?? '',
-        seconds: audio_duration_secs,
+        seconds: audio_duration_secs ??
+          words?.findLast((w) => w.end != null)?.end,
         ...words?.length ? { turns: turnsOf(words) } : {},
       }
     },

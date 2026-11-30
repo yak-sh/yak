@@ -15,6 +15,7 @@ import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { ModelError } from '@yaks/model'
 import {
+  DEEPGRAM,
   heard,
   type Open,
   type Raw,
@@ -262,8 +263,8 @@ export let listen = async (
       1008,
     )
   }
-  let on = speechOf(env)
-  let why = on ? await paused(env) : 'Speech is not switched on here.'
+  let on = speechOf(env, DEEPGRAM)
+  let why = on ? await paused(env, DEEPGRAM) : 'Speech is not switched on here.'
   if (why || !on) return failed('speech_off', why!)
   let chosen = meeting(on.provider.turns)
   meter = minutes(env, space, chosen, report)

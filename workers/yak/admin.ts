@@ -124,6 +124,12 @@ import {
 } from '@yaks/platform/funnel'
 import { type ByDay, series } from '@yaks/ui/chart'
 import { caught } from './defects.ts'
+import {
+  creditPools,
+  subscriptionCredits,
+} from '@yaks/platform/provider-credits'
+import { ELEVENLABS } from '@yaks/speech'
+import { keyed as withPlatformKeys } from './platform-keys.ts'
 import { operatorDoor } from './build-door.ts'
 import { type Listed, listed, type Worked } from './operator-view.ts'
 import {
@@ -1664,6 +1670,27 @@ let sessionsPage = async (
 // How many of the spaces that spent most the Spending page asks.
 let SPENDERS = 30
 
+// Read the account the serving key belongs to. Only the counters and tier
+// reach the page, including when the account answers with other details.
+let providerCredits = async (env: Env) => {
+  let { ELEVENLABS_API_KEY: key } = await withPlatformKeys(env)
+  if (!key) return creditPools()
+  try {
+    let res = await fetch(ELEVENLABS.api + '/v1/user/subscription', {
+      headers: { [ELEVENLABS.header!]: ELEVENLABS.authorization(key) },
+      redirect: 'error',
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!res.ok) {
+      throw new Error(`ElevenLabs subscription answered ${res.status}`)
+    }
+    return creditPools(subscriptionCredits(await res.json()))
+  } catch (error) {
+    caught(error, { request: 'provider credits', provider: ELEVENLABS.name })
+    return creditPools()
+  }
+}
+
 // Where the platform's dollars went over the last thirty days
 // (admin-spending.ts): every space's and every person's days from the
 // directory, and the conversations and requests of the Operators of the spaces
@@ -1676,11 +1703,12 @@ let spendingPage = async (
   person: string,
 ) => {
   let now = Date.now()
-  let [read, work] = await Promise.all([
+  let [read, work, pools] = await Promise.all([
     dir.read(line`.space&.fields=${fieldsOf({
       spaces: [...TILES.spaces, 'trend', 'space.test'],
     }).spaces!}`) as Promise<Row[]>,
     dir.read(line`.work_spend.last>=${spendingSince(now)}&.fields=work_spend`),
+    providerCredits(env),
   ])
   let attributed = byPerson(
     [...workOf(work), ...d.ready ? [] : legacyWork(read)],
@@ -1735,6 +1763,7 @@ let spendingPage = async (
       now,
       new Map(named.map((r) => [r.entity.eid, personName(r)])),
       attributed,
+      pools,
     ),
   )
 }

@@ -9,6 +9,7 @@ import { platform } from './directory-rows-probe.ts'
 import { stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
 import { budget } from '@yaks/platform/meter'
+import { ELEVENLABS } from '@yaks/speech'
 import {
   modelOf,
   offered,
@@ -44,6 +45,20 @@ let deepgram = endpoints(globalThis).open(async (req) => {
   if (url.pathname.startsWith('/v1/text-to-speech/')) {
     voices.push(`${url.pathname.split('/').at(-1)} ${eleven}`)
     return new Response(new Uint8Array([6]))
+  }
+  if (url.pathname == '/v1/speech-to-text' && eleven == 'platform-key') {
+    let form = await req.formData()
+    if (form.get('model_id') == 'scribe_v2') {
+      return Response.json({
+        text: 'Book Friday',
+        words: [{
+          text: 'Book Friday',
+          start: 0,
+          end: 120,
+          speaker_id: 'speaker_0',
+        }],
+      })
+    }
   }
   if (url.pathname == '/v2/voices') {
     return Response.json({
@@ -536,6 +551,24 @@ test('without an account connection a configured platform ElevenLabs key bills t
     voices: [{ id: 'v2', name: 'Stock', about: '' }],
   })
   equal(budget(await space()).spent, 11 / 1000 * 0.08)
+})
+
+test('unnamed speech uses the platform ElevenLabs key and the shared space budget', async () => {
+  voices = []
+  let { space, ask, connected } = await fixture(1, {
+    ELEVENLABS_API_KEY: 'platform-key',
+  })
+  await connected('their-key')
+  let spoke = await ask('/speech/speak', '{"text":"Hello"}', 'application/json')
+  equal(spoke.status, 200)
+  equal(voices, [`${ELEVENLABS.speak.voice} platform-key`])
+  let recording = await ask('/speech/hear', 'recording', 'audio/mpeg')
+  equal(await recording.json(), {
+    text: 'Book Friday',
+    turns: [{ speaker: 0, text: 'Book Friday', from: 0, to: 120 }],
+    seconds: 120,
+  })
+  equal(budget(await space()).spent, 0.0004 + 0.20 / 30)
 })
 
 test('without a connection the app uses, ElevenLabs is refused, and the platform’s providers make no voices', async () => {

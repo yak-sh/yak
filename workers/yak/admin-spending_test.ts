@@ -135,6 +135,26 @@ test('the spending page says what each day spent, by source and by who covered i
   ])
 })
 
+test('provider grants show dated balances and their daily spend rates', () => {
+  let openai = [...page.document.querySelectorAll('h3')].find((h) =>
+    h.textContent == 'OpenAI'
+  )?.parentElement
+  assertEquals(texts(openai!, 'dt, dd'), [
+    'Grant',
+    '$30,000.00',
+    'Ends',
+    '2027-11-05',
+    'Grant used',
+    '$101.17',
+    'Grant left',
+    '$29,898.83',
+    'Average spend per day',
+    '$4.05',
+    'Balance read on',
+    '2026-11-30',
+  ])
+})
+
 // T-4174: each person's work, wherever they did it, and what no person
 // started apart; the space's own budget pays for both.
 test('the spending page says what each person’s own work spent', () => {

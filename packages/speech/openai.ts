@@ -10,7 +10,15 @@
 // https://developers.openai.com/api/docs/guides/realtime-conversations
 // https://developers.openai.com/api/reference/resources/realtime/server-events
 // https://developers.openai.com/api/reference/resources/live/primary-websocket
-import type { Cue, Provider, Raw, Said, Setup, Voice } from './mod.ts'
+import {
+  audioForm,
+  type Cue,
+  type Provider,
+  type Raw,
+  type Said,
+  type Setup,
+  type Voice,
+} from './mod.ts'
 import { base64, mulawed, unbase64 } from './audio.ts'
 
 // The realtime model's voices; its TTS model speaks in the same ones.
@@ -157,15 +165,10 @@ export let OPENAI: Provider = {
     speakers: false,
     // Its transcriptions' limit, a file sent in a form.
     bytes: 25 * 1024 ** 2,
-    request: (audio, type, model) => {
-      let form = new FormData()
-      form.set('model', model)
-      form.set('file', new Blob([audio as BlobPart], { type }), 'audio')
-      return {
-        path: '/v1/audio/transcriptions',
-        init: { method: 'POST', body: form },
-      }
-    },
+    request: (audio, type, model) => ({
+      path: '/v1/audio/transcriptions',
+      init: audioForm({ model }, audio, type),
+    }),
     read: (said) => {
       let { text, usage } = said as {
         text?: string

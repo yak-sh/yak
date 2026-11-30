@@ -1,3 +1,4 @@
+import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
 import { Loading, Notice, Transcript } from '@yaks/ui/parts'
 import { wordsPage } from '@yaks/ui/parts'
@@ -111,6 +112,7 @@ import {
   setupOf,
   speaking,
   speechOf,
+  VOICES,
 } from './speech.ts'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
@@ -758,14 +760,14 @@ export let operatorAnswer = async (
       if (!text || text.length > SAID) {
         throw refuse('arguments', `Send up to ${SAID} characters to say.`)
       }
-      let { voice, provider, speed } = setupOf(
-        env,
-        await settingsAt(env, space, who),
-      )
+      let settings = await settingsAt(env, space, who)
+      let voice = VOICES.find((v) => v.id == settings.voice)
+      let call = setupOf(env, settings)
+      let playback = speechOf(env, ELEVENLABS)
+        ? { voice: voice?.id, provider: voice?.provider, speed: call.speed }
+        : call
       let said = await speaking(env, space, text, {
-        voice,
-        provider,
-        speed,
+        ...playback,
         person: who.person ?? undefined,
       })
       return new Response(said.body, {

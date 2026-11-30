@@ -17,6 +17,7 @@ import {
 import { Card, type Col, Empty, Group, Table } from '@yaks/ui/parts'
 import { Sort, sortAt, type SortRow, type SortValue } from '@yaks/ux'
 import { type ByDay, columns, series, sparkline, summed } from '@yaks/ui/chart'
+import { creditFacts, type CreditPool } from '@yaks/platform/provider-credits'
 import { count, dollars } from '@yaks/platform/standing'
 import { type byPerson, SOURCES } from '@yaks/platform/meter'
 import { day } from './html.ts'
@@ -630,6 +631,23 @@ let carried = (asked: Asked[], now: number) => {
   )
 }
 
+let grant = (pool: CreditPool, today: string) =>
+  h(
+    Card,
+    { key: pool.name },
+    h('h3', null, pool.name),
+    facts(creditFacts(pool, today)),
+    pool.note ? note(pool.note) : null,
+  )
+
+let grants = (pools: CreditPool[], now: number) =>
+  section(
+    'Provider credit pools',
+    ...pools.map((pool) =>
+      grant(pool, new Date(now).toISOString().slice(0, 10))
+    ),
+  )
+
 /** The page's body: each day, the top spaces, the top conversations, every
  * conversation and helper, and what each request carries. */
 export let spendingBody = (
@@ -639,6 +657,7 @@ export let spendingBody = (
   now = Date.now(),
   names: Map<string, string> = new Map(),
   attributed: ReturnType<typeof byPerson> = { people: {}, nobody: {} },
+  pools: CreditPool[] = [],
 ): ReactElement => {
   let runs = runsOf(asked)
   let unread = asked.filter((a) => a.spending instanceof Error)
@@ -646,6 +665,7 @@ export let spendingBody = (
     Fragment,
     null,
     daily(spaces, asked, now),
+    pools.length ? grants(pools, now) : null,
     byWho(attributed, names, base, now),
     section('Top spaces', topSpaces(spaces, base, now)),
     section('Top conversations', topRuns(runs, base)),
