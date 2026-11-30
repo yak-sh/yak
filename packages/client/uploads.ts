@@ -2,7 +2,7 @@ import { type Ask, type Uploaded, uploading } from '@yaks/blob/browser'
 import { type Clock, same, system } from '@yaks/fp'
 import { type Eid, mint } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
-import { type Client, client } from './client.ts'
+import { type Client, replica } from './replica.ts'
 import { uploadDisk } from './upload-idb.ts'
 import {
   missingFile,
@@ -82,13 +82,9 @@ export type UploadOptions = {
   broadcast?: (name: string) => BroadcastChannel | undefined
 }
 
-/** Add resumable uploads to a page client. When a host has no page graph yet,
- * the queue creates one locally. The upload door writes each attachment. */
-export let uploads = (
-  opts: UploadOptions,
-  page?: Client,
-): UploadQueue => {
-  let box = page ?? client(loadVocab(uploadWords), [], {
+/** The graph for a queue, with the upload vocabulary available to its watches. */
+export let uploadReplica = (page?: Client): Client => {
+  let box = page ?? replica(loadVocab(uploadWords), [], {
     vault: false,
     wireVault: false,
     provenance: false,
@@ -102,8 +98,17 @@ export let uploads = (
     throw new Error('These upload components disagree with the page vocabulary')
   }
 
-  return uploadQueue(opts, box, !page)
+  return box
 }
+
+/** Build a queue with the host's replica assembly. */
+export let withUploads = (
+  open: typeof uploadReplica,
+): (opts: UploadOptions, page?: Client) => UploadQueue =>
+(opts, page) => uploadQueue(opts, open(page), !page)
+
+/** Add resumable uploads to a page client. The upload door writes each attachment. */
+export let uploads = /* @__PURE__ */ withUploads(uploadReplica)
 
 /** Put an upload queue on a graph that already speaks the upload vocabulary. */
 export let uploadQueue = (

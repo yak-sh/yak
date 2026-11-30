@@ -88,7 +88,8 @@ let row = (t: Taught) => `'${t.spell}' ${t.word}: ${t.means}`
 // What a CLI or an MCP server prints when asked how a query is written. Every
 // statement here is one the parser enforces; a caller that knows a schema adds
 // its own after it.
-export let FORMAT = `Filters are dot-params: '.comp.prop=value'. A property is
+let format = () =>
+  `Filters are dot-params: '.comp.prop=value'. A property is
 always named with its component ('.task.status=open'); a name alone is a
 component, and a property named alone is refused with the forms that name it.
 Operators — ${OPERATORS.map(row).join('; ')}.
@@ -133,3 +134,5 @@ matches: '.limit=200' then the same line carrying your last id pages it; an
 '.order=' survives a window and the window pages inside it, because the cursor
 names an ENTITY, never a place. A reply that carries a window says so, and
 says the total it is a prefix of. The empty query selects nothing.`
+
+export let FORMAT = /* @__PURE__ */ format()

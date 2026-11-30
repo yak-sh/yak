@@ -9,10 +9,12 @@ export let appOutbox = (
   identity: () => Promise<string | null>,
 ): OutboxStore<Bundle[]> => {
   let disk: OutboxStore<Envelope> | undefined
+  let closed = false
   return {
     load: async () => {
       if (!globalThis.indexedDB) return []
       let person = await identity()
+      if (closed) return []
       disk = outboxIdb<Envelope>(`${scope}:${person ?? 'anonymous'}`)
       try {
         return (await disk.load()).map(({ sent, ...entry }) => ({
@@ -34,6 +36,9 @@ export let appOutbox = (
       await disk?.put({ ...entry, sent: { entities: entry.sent } })
     },
     remove: async (key) => await disk?.remove(key),
-    close: () => disk?.close?.(),
+    close: () => {
+      closed = true
+      disk?.close?.()
+    },
   }
 }

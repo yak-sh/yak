@@ -180,22 +180,32 @@ let holds = (c: Clause, ignore: string[] = []): boolean =>
 // lost each one a line did not name (T-153319). A projection's row is
 // narrowed on purpose, so one carrying nothing but its name is still an
 // answer: an entity whose named properties it lacks.
-export let listed = (rows: Row[], asked: string): Row[] => {
-  let hidden = STAMPS.filter((s) => !names(asked, s))
-  let narrowed = projects(asked).length > 0
-  let out: Row[] = []
-  for (let row of rows) {
+export let listRow = (asked: string) => {
+  let fields = projects(asked)
+  let hidden = STAMPS.filter((s) =>
+    !['.', '!', '?'].some((mark) => asked.includes(mark + s)) &&
+    !fields.some((path) => path.includes(s))
+  )
+  return (row: Row): Row | undefined => {
     let kept = Object.fromEntries(
       Object.entries(row).filter(([k]) => !hidden.includes(k)),
     )
     // `entity` and `kind` name a row; one with nothing else left was a stamp.
     if (
-      narrowed || Object.keys(kept).some((k) => k != 'entity' && k != 'kind')
+      fields.length ||
+      Object.keys(kept).some((k) => k != 'entity' && k != 'kind')
     ) {
-      out.push(kept)
+      return kept
     }
   }
-  return out
+}
+
+export let listed = (rows: Row[], asked: string): Row[] => {
+  let keep = listRow(asked)
+  return rows.flatMap((row) => {
+    let kept = keep(row)
+    return kept ? [kept] : []
+  })
 }
 
 // Outputs speak human (db.ts `human()`) at an app's store too: a property that

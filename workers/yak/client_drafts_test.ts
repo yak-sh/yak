@@ -4,7 +4,7 @@
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import { parseHTML } from 'linkedom'
-import { type Clock, clock, test } from '@yaks/testing'
+import { type Clock, clock, test, until } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import * as publicClient from '@yaks/platform/client'
 import { kernel, seed, unique } from './probe.ts'
@@ -119,10 +119,8 @@ let row = (eid: string, text: string, rev: number): Bundle => ({
   entity: { eid },
   draft: { by: writer, place: 'compose', text, rev },
 })
-let settled = async (ready: () => boolean) => {
-  for (let i = 0; i < 100 && !ready(); i++) await Promise.resolve()
-  assert(ready(), 'transport did not settle')
-}
+let settled = (ready: () => boolean) =>
+  until(ready, { label: 'draft transport to settle' })
 
 let base = 'https://draft-client.test/notes/api/'
 let stores: { close: () => void }[] = []

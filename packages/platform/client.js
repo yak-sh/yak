@@ -1,7 +1,5 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { metadata as readMetadata } from '@yaks/client'
-import { replica } from '@yaks/client/replica'
-import { loadVocab } from '@yaks/vocab'
 import { WriteRefused } from '@yaks/sync'
 import { STATUS } from '@yaks/graph/errors'
 import { appClient } from './app-client.ts'
@@ -22,7 +20,11 @@ import {
 } from './write-owner.ts'
 import { friendsOver } from './friends-at.ts'
 import { lineOf } from './page-query.ts'
-import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
+import {
+  UPLOAD_CLIENT,
+  UPLOAD_OWNER,
+  UPLOAD_ROW,
+} from './upload-client-path.ts'
 import { morph as lay } from '@yaks/ui/navigate'
 export { draftEid }
 export { mint }
@@ -299,17 +301,7 @@ export let store = (base, {
   connect = (url) => new WebSocket(url),
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
-  loadUploads = async (url) => {
-    let { uploadQueue, uploadWords } = await blobs(url.href)
-    return {
-      uploads: (options) =>
-        uploadQueue(
-          options,
-          replica(loadVocab(uploadWords), [], { provenance: false }),
-          true,
-        ),
-    }
-  },
+  loadUploads = () => import(new URL(UPLOAD_CLIENT, import.meta.url).href),
 } = {}) => {
   base = based(base)
   let once = door(base, fetch)
@@ -499,6 +491,11 @@ export let store = (base, {
       return documents
     },
     recover: 'indexedDB' in globalThis,
+    firstFrame: globalThis.requestAnimationFrame &&
+      (() =>
+        new Promise((ready) =>
+          requestAnimationFrame(() => clock.after(0, ready))
+        )),
   })
   let app = new URL('..', base).href
   let moved = (e) => {

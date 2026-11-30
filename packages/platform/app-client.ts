@@ -1,20 +1,23 @@
-import { type Client, replica } from '@yaks/client/replica'
-import { editQuery } from '@yaks/client/edit-query'
+import type { Client } from '@yaks/client/replica'
 import { type Bundle, type Eid, isFieldOp, type Reduced } from '@yaks/graph'
 import { composed, comps, dead } from '@yaks/graph/bundle'
 import { isAlias, mint } from '@yaks/graph/identity'
-import type { Clock } from '@yaks/fp'
+import { type Clock, same } from '@yaks/fp'
 import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
-import { durableOf, loadVocab, syncOf, type VocabDoc } from '@yaks/vocab'
+import type { VocabDoc } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
 import { appOutbox } from './app-outbox.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
-import { listed, named, unnamed } from './listing.ts'
+import { named, unnamed } from './listing.ts'
 
 type BundleMeta = { $was?: Bundle['$was']; kind?: Bundle['kind'] }
 type Snapshot = Bundle[] | Reduced
 type Patch = Omit<Bundle, 'entity'> & { entity?: Bundle['entity'] }
 type Receipt = { ok: true; aliases: Record<string, Eid>; bundles: Bundle[] }
+type Engine = typeof import('./_client-replica.js')
+
+let replicaModule = (): Promise<Engine> =>
+  import(new URL(CLIENT_MODULES.replica, import.meta.url).href)
 
 type Options = {
   url: string
@@ -25,6 +28,8 @@ type Options = {
   line: (query: string) => string
   read: (query: string) => Promise<Snapshot>
   identity: () => Promise<string | null>
+  engine?: () => Promise<Engine>
+  firstFrame?: () => Promise<void>
   send: (
     key: string,
     entities: Bundle[],
@@ -59,6 +64,17 @@ export let appClient = (opts: Options) => {
     })
   let sending = new AbortController()
   let closed = false
+  let engine: Engine | undefined
+  let documents: Promise<VocabDoc[]> | undefined
+  let words = () =>
+    documents ??= opts.vocabulary().catch((error) => {
+      documents = undefined
+      throw error
+    })
+  let disk = appOutbox(opts.url, owner)
+  let saved: ReturnType<typeof disk.load> | undefined
+  let restore = () => saved ??= disk.load()
+  let pendingListeners = new Set<() => void>()
   let refs = new Set<string>()
   let names: Record<Eid, string> = Object.create(null)
   let naming = 0
@@ -119,11 +135,18 @@ export let appClient = (opts: Options) => {
     ]))
     return { reset: true, coverage, bundles }
   }
-  let start = () =>
-    opening ??= opts.vocabulary().then(async (docs) => {
-      if (closed) throw new Error('client is closed')
-      let vocab = loadVocab(docs)
-      let needsSchema = docs.some((doc) =>
+  let build = async (): Promise<Client> => {
+    if (closed) throw new Error('client is closed')
+    let [docs, runtime] = await Promise.all([
+      words(),
+      (opts.engine ?? replicaModule)(),
+    ])
+    if (closed) throw new Error('client is closed')
+    engine = runtime
+    let { replica, loadVocab, durableOf, syncOf } = runtime
+    let vocab = loadVocab(docs)
+    let needsSchema =
+      docs.some((doc) =>
         Object.values(doc.$defs ?? {}).some((def) =>
           (def.component === true || def.extends === true) &&
           Object.values(def.properties ?? {}).some((prop) =>
@@ -131,70 +154,100 @@ export let appClient = (opts: Options) => {
           )
         )
       ) || vocab.all.some((comp) => vocab.def(comp)?.constraints?.length)
-      let ownsRows = globalThis.indexedDB && vocab.all.some((comp) =>
+    let ownsRows = globalThis.indexedDB &&
+      vocab.all.some((comp) =>
         syncOf(vocab, comp) === 'none' && durableOf(vocab, comp) === 'forever'
       )
-      let schema = needsSchema
-        ? import(
-          new URL(CLIENT_MODULES.schema, import.meta.url).href
-        ) as Promise<typeof import('./_client-schema.js')>
-        : undefined
-      let local = ownsRows
-        ? import(
-          new URL(CLIENT_MODULES.vault, import.meta.url).href
-        ) as Promise<typeof import('./_client-vault.js')>
-        : undefined
-      let [validator, storage] = schema || local
-        ? await Promise.all([schema, local])
-        : []
-      if (closed) {
-        throw new Error('client is closed')
-      }
-      let plugins = validator
-        ? [validator.admitSchema(vocab, { replica: true })]
-        : []
-      let vault = storage ? storage.appVault(opts.url, owner) : false
-      return current = replica(vocab, plugins, {
-        url: opts.url,
-        connect: opts.connect,
-        fetch: opts.fetch,
-        provenance: false,
-        vault,
-        retainUnownedProps: true,
-        timer: (fn, ms) =>
-          opts.clock.after(ms, fn),
-        time: () => opts.clock.now(),
-        outbox: appOutbox(opts.url, owner),
-        transport: {
-          retryWrites: true,
-          cancelTimer: (cancel) => (cancel as () => void)(),
-          initial: snapshot,
-          frame: rememberRows,
-          request: async (key, bundles) =>
-            (await opts.send(key, bundles, await owner(), sending.signal))
-              .bundles,
-        },
-        report: ({ error }) => {
-          if (
-            closed || sending.signal.aborted || !error ||
-            (error as { outcome?: string }).outcome === 'unknown'
-          ) {
-            return
-          }
-          queueMicrotask(() => {
-            if (!closed) globalThis.reportError?.(error)
-          })
-        },
-      })
-    }).catch((error) => {
+    let schema = needsSchema
+      ? import(
+        new URL(CLIENT_MODULES.schema, import.meta.url).href
+      ) as Promise<typeof import('./_client-schema.js')>
+      : undefined
+    let local = ownsRows
+      ? import(
+        new URL(CLIENT_MODULES.vault, import.meta.url).href
+      ) as Promise<typeof import('./_client-vault.js')>
+      : undefined
+    let [validator, storage] = schema || local
+      ? await Promise.all([schema, local])
+      : []
+    if (closed) {
+      throw new Error('client is closed')
+    }
+    let plugins = validator
+      ? [validator.admitSchema(vocab, { replica: true })]
+      : []
+    let vault = storage ? storage.appVault(opts.url, owner) : false
+    current = replica(vocab, plugins, {
+      url: opts.url,
+      connect: opts.connect,
+      fetch: opts.fetch,
+      provenance: false,
+      vault,
+      retainUnownedProps: true,
+      timer: (fn, ms) => opts.clock.after(ms, fn),
+      time: () => opts.clock.now(),
+      outbox: { ...disk, load: restore },
+      transport: {
+        retryWrites: true,
+        cancelTimer: (cancel) => (cancel as () => void)(),
+        initial: snapshot,
+        frame: rememberRows,
+        request: async (key, bundles) =>
+          (await opts.send(key, bundles, await owner(), sending.signal))
+            .bundles,
+      },
+      report: ({ error }) => {
+        if (
+          closed || sending.signal.aborted || !error ||
+          (error as { outcome?: string }).outcome === 'unknown'
+        ) {
+          return
+        }
+        queueMicrotask(() => {
+          if (!closed) globalThis.reportError?.(error)
+        })
+      },
+    })
+    current.wire!.onPending(() => {
+      for (let fn of pendingListeners) fn()
+    })
+    return current
+  }
+  let activate: (() => void) | undefined
+  let start = () => {
+    activate?.()
+    return opening ??= build().catch((error) => {
       opening = undefined
       throw error
     })
+  }
+  // Let an ordinary server snapshot reach the browser's first frame before
+  // requesting the live engine. Slow fills, restored writes and a page that
+  // starts editing can bring the engine up independently of that frame.
+  let startWatching = (seed: Promise<boolean>) => {
+    if (opening) return opening
+    if (!opts.firstFrame) return start()
+    return opening = new Promise<void>((go) => {
+      let timer = opts.clock.after(150, () => activate?.())
+      activate = () => {
+        activate = undefined
+        timer()
+        go()
+      }
+      void seed.then(async (shown) => {
+        if (shown && activate) await opts.firstFrame!()
+      }).then(() => activate?.(), () => activate?.())
+    }).then(build).catch((error) => {
+      opening = undefined
+      throw error
+    })
+  }
   let handles = new Set<() => void>()
   let active = new Map<string, Set<ReturnType<typeof watch>>>()
   let planFor = (line: string, page: Client) => {
     try {
-      return editQuery(line, page.vocab)
+      return engine!.editQuery(line, page.vocab)
     } catch { /* server vocabulary */ }
   }
   let watch = (query = '') => {
@@ -208,6 +261,8 @@ export let appClient = (opts: Options) => {
     let refused: string | undefined
     let shut = false
     let cut: ((row: Bundle) => Bundle) | undefined
+    let listed: ReturnType<Engine['listRow']> | undefined
+    let provisional: Snapshot | undefined
     let painted = new WeakMap<Bundle, { meta?: BundleMeta; value?: Bundle }>()
     let revision = naming
     let project = (all: Bundle[]) => {
@@ -219,10 +274,9 @@ export let appClient = (opts: Options) => {
         let meta = metadata.get(row.entity.eid)
         let previous = painted.get(row)
         if (!previous || previous.meta !== meta) {
-          let [value] = named(listed([cut?.(row) ?? row], line), {
-            refs: [...refs],
-            names,
-          }) as Bundle[]
+          let kept = (listed ??= engine!.listRow(line))(cut?.(row) ?? row)
+          let value = kept &&
+            named([kept], { refs: [...refs], names })[0] as Bundle
           previous = {
             meta,
             value: value && meta ? { ...value, ...meta } : value,
@@ -238,9 +292,27 @@ export let appClient = (opts: Options) => {
     }
     let draw = () => {
       if (shut || !inner) return
-      rows = project(inner.value)
-      reduced = inner.reduced
       refused = inner.refused
+      if (
+        provisional !== undefined && !inner.ready && !inner.value.length &&
+        !refused
+      ) return
+      let nextRows = project(inner.value)
+      let nextReduced = inner.reduced
+      if (
+        !refused && provisional !== undefined &&
+        same(provisional, nextReduced ?? nextRows)
+      ) {
+        if (inner.ready) {
+          provisional = undefined
+          first.resolve(reduced ?? rows)
+          for (let fn of listeners) fn(rows)
+        }
+        return
+      }
+      provisional = undefined
+      rows = nextRows
+      reduced = nextReduced
       if (refused) first.reject(new Error(refused))
       else if (inner.ready) first.resolve(reduced ?? rows)
       for (let fn of listeners) fn(rows)
@@ -250,6 +322,9 @@ export let appClient = (opts: Options) => {
       first: first.promise,
       get ready() {
         return inner?.ready ?? false
+      },
+      get snapshot() {
+        return provisional
       },
       get value() {
         return rows
@@ -296,7 +371,31 @@ export let appClient = (opts: Options) => {
         void answer.catch(() => {})
         filling.set(line, answer)
       }
-      void start().then(open).catch(first.reject).finally(() =>
+      // The server's own answer can draw while the live graph loads. Local
+      // rows and queued writes must be restored before showing their queries.
+      let answer = filling.get(line)!
+      let seed = Promise.all([answer, words(), opts.recover ? restore() : []])
+        .then(
+          ([value, docs, queued]) => {
+            if (
+              shut || inner || queued.some((entry) =>
+                entry.state === 'pending'
+              ) ||
+              docs.some((doc) =>
+                Object.values(doc.$defs ?? {}).some((def) =>
+                  def.sync === 'none' || def.sync === 'peers'
+                )
+              )
+            ) return false
+            provisional = structuredClone(value)
+            rows = Array.isArray(provisional) ? provisional : []
+            reduced = Array.isArray(provisional) ? undefined : provisional
+            for (let fn of listeners) fn(rows)
+            return true
+          },
+          () => false,
+        )
+      void startWatching(seed).then(open).catch(first.reject).finally(() =>
         filling.delete(line)
       )
     }
@@ -306,7 +405,11 @@ export let appClient = (opts: Options) => {
     let watching = watch(query)
     let shown: Snapshot | undefined
     let update = () => {
-      if (!shown && !watching.ready && !watching.value.length) return
+      if (
+        shown === undefined && watching.snapshot === undefined &&
+        !watching.ready &&
+        !watching.value.length
+      ) return
       let next = watching.reduced ?? watching.value
       if (next === shown) return
       shown = next
@@ -389,19 +492,10 @@ export let appClient = (opts: Options) => {
     pending,
     syncing: () => pending().some((write) => write.state === 'pending'),
     onPending: (fn: () => void) => {
-      let stop: (() => void) | undefined
-      let active = true
-      let listen = (page: Client) => {
-        if (!active) return
-        stop = page.wire!.onPending(fn)
-        fn()
-      }
-      if (current) listen(current)
-      else void start().then(listen).catch(() => {})
-      return () => {
-        active = false
-        stop?.()
-      }
+      let hear = () => fn()
+      pendingListeners.add(hear)
+      if (current) hear()
+      return () => void pendingListeners.delete(hear)
     },
     retry: async (key: string) => (await start()).wire!.retry(key),
     forget: async (key: string) => (await start()).wire!.forget(key),
@@ -410,7 +504,13 @@ export let appClient = (opts: Options) => {
       current?.wire?.closeOutbox()
     },
   }
-  if (opts.recover) void outbox.ready.catch(() => {})
+  if (opts.recover) {
+    void restore().then((rows) => {
+      if (!closed && rows.length) return outbox.ready
+    }).catch((error) => {
+      if (!closed) globalThis.reportError?.(error)
+    })
+  }
   return {
     watch,
     subscribe,
@@ -450,7 +550,10 @@ export let appClient = (opts: Options) => {
     reopen: () => current?.wire?.reopen(),
     close: () => {
       closed = true
+      activate?.()
       outbox.close()
+      if (!current) disk.close?.()
+      pendingListeners.clear()
       for (let close of handles) close()
       current?.close()
     },

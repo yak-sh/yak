@@ -290,9 +290,9 @@ body snippet with each match wrapped between `\x01` and `\x02`, and
 ### subscribe(filter, cb)
 
 Calls back with the current stored and relayed rows as they change. The first
-stored rows can arrive over HTTP while the WebSocket opens. `subscribe` returns
-the function that ends the subscription. Its `ready` property is a promise of
-the first rows. It is described in full in its own section below.
+stored rows can arrive over HTTP while the live client loads. `subscribe`
+returns the function that ends the subscription. Its `ready` property is a
+promise of the first rows available in the live client.
 
 ### uploads()
 
@@ -627,8 +627,9 @@ which keeps what the person has open and playing.
   it. A socket that does not open retries on its own, with exponential backoff.
   Calling `readOnce` with the same filter before subscribing only sends the
   store the same request twice.
-- **`ready` resolves with the first rows**, for a page that needs them before it
-  continues. It rejects with the store's refusal of the filter:
+- **`ready` resolves with the live client's first rows.** Use it when a page
+  needs the local graph ready for edits. The callback can draw an HTTP snapshot
+  sooner. A filter refusal rejects `ready`.
 
       let open = subscribe('.task.status=open&?doc', draw)
       let [who, tasks] = await Promise.all([me(), open.ready])

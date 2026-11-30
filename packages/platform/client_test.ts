@@ -1,11 +1,71 @@
 import { stub } from '@std/testing/mock'
 import { clockReply, type Frame, receive, subscriptions } from '@yaks/api'
-import { type Bundle, graph } from '@yaks/graph'
+import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { parseHTML } from 'linkedom'
+import * as engine from './_client-replica.js'
+import { appClient } from './app-client.ts'
 import { morph, store } from './client.js'
+
+test('a cold watch paints its fill before the replica and hands off without a redraw', async () => {
+  let rows = [{ entity: { eid: mint() }, recipe: { title: 'Dal' } }]
+  let clockAt = clock()
+  let painted = Promise.withResolvers<void>()
+  let frame = Promise.withResolvers<void>()
+  let reads = 0, loads = 0
+  let page = appClient({
+    url: 'https://cold.test/recipes/api/',
+    clock: clockAt,
+    connect: () =>
+      Object.assign(new EventTarget(), {
+        readyState: 0,
+        close() {},
+      }) as unknown as WebSocket,
+    fetch: () => Promise.reject(new Error('Unexpected request')),
+    read: () => {
+      reads++
+      return Promise.resolve(rows)
+    },
+    line: (query) => query,
+    vocabulary: () =>
+      Promise.resolve([{
+        $defs: {
+          recipe: {
+            component: true,
+            properties: { title: { type: 'string' } },
+          },
+        },
+      }]),
+    identity: () => Promise.resolve(null),
+    send: () => Promise.reject(new Error('Unexpected write')),
+    recover: false,
+    engine: () => {
+      loads++
+      return Promise.resolve(engine)
+    },
+    firstFrame: () => frame.promise,
+  })
+  let seen: unknown[] = []
+  let off = page.subscribe('.recipe', (snapshot) => {
+    seen.push(snapshot)
+    painted.resolve()
+  })
+  let other = page.subscribe('.recipe', () => {})
+  try {
+    await painted.promise
+    equal(seen, [rows])
+    equal([reads, loads], [1, 0])
+    frame.resolve()
+    equal(await off.ready, rows)
+    equal(await other.ready, rows)
+    equal(seen, [rows])
+    equal([reads, loads], [1, 1])
+  } finally {
+    page.close()
+  }
+})
 
 test('a page uses its kept vocabulary only at its own store', async () => {
   let { document } = parseHTML(

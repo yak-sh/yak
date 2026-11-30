@@ -2,9 +2,9 @@
 // said as data and written into public/ by @yaks/web/assets `write`.
 //
 // Made, and gitignored: the store client an app's pages import
-// (the app binding of @yaks/client), as one module (`_client.js`, served at
-// `./api/client.js`): fetched as parts, the parts were a round trip after
-// the client's own on every load. The browser modules of packages and of
+// (the app binding of @yaks/client) is `_client.js`, served at
+// `./api/client.js`. The page can draw its HTTP result before loading the live
+// replica. Feature modules load when the app uses them. The browser modules of packages and of
 // this Worker the platform's pages load, each with all it imports. The
 // Operator chat page's words (`_words.js`, operator-words.ts). The site's own
 // pages (site/mod.ts). And the kit's share of the look (sheet-assets.ts
@@ -32,7 +32,10 @@ import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
 import { SHARED } from './page-imports.ts'
-import { CLIENT_MODULES } from '../../packages/platform/client-modules.ts'
+import {
+  CLIENT_IMPORTS,
+  CLIENT_MODULES,
+} from '../../packages/platform/client-modules.ts'
 import { cornerTools } from '../../packages/platform/corner.js'
 
 let here = (path: string) => new URL(path, import.meta.url)
@@ -64,8 +67,11 @@ export let ASSETS: Asset[] = [
     name,
     bundle: here('../../packages/platform/' + name),
   })),
-  { name: '_edit-query.js', bundle: of('@yaks/client/edit-query') },
-  { name: '_uploads.js', bundle: of('@yaks/client/uploads') },
+  ...Object.entries(CLIENT_IMPORTS).map(([name, external]) => ({
+    name,
+    bundle: here('../../packages/platform/' + name),
+    external,
+  })),
   { name: '_draft.js', bundle: of('@yaks/draft/browser') },
   { name: '_outbox.js', bundle: of('@yaks/sync/outbox') },
   { name: '_wire.js', bundle: of('@yaks/vocab/wire') },
