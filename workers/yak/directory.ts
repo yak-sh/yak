@@ -3825,15 +3825,22 @@ export let directoryRows = (rows: {
       let row = await one(line`.entity.eid=${eid}`)
       return row?.space ? spaceOf(row) : null
     },
-    // Read consent and outstanding cleanup together so turning recognition
-    // back on cannot expose templates kept under the previous consent.
+    // The space's consent to face recognition, when a current owner of it
+    // accepted: a row anyone else wrote, or one whose accepter no longer owns
+    // the space, is none. Read with the space's owners and outstanding
+    // cleanup at once, so turning recognition back on cannot expose
+    // templates kept under the previous consent.
     recognition: async (eid: string): Promise<Space['faceRecognition']> => {
       let rows = await query(
-        line`(.entity.eid=${eid} .face_recognition)|(.effect.handler=${CLEAR_FACE_TEMPLATES} .effect.target=${eid})`,
+        line`(.entity.eid=${eid} .face_recognition)|(.effect.handler=${CLEAR_FACE_TEMPLATES} .effect.target=${eid})|(.member.space=${eid}&.member.role=owner)`,
       )
       if (rows.some((row) => row.effect)) return
       let consent = rows.find((row) => row.face_recognition)?.face_recognition
-      if (consent) return { ...consent, by: idOf(consent.by) }
+      let by = consent && idOf(consent.by)
+      let owner = rows.some((row) =>
+        row.member && idOf(row.member.person) == by
+      )
+      if (consent && owner) return { ...consent, by: by! }
     },
     // One app by eid, with the space it belongs to — what an installed app's
     // pin names (`installed.of`), and how an offer is read back.

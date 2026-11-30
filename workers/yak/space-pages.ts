@@ -60,6 +60,12 @@ let owned = async (dir: Directory, person: string, eid: string) => {
     : undefined
 }
 
+// Whether face recognition is on for the space: accepted by one of its
+// current owners, as the store's gate reads it (directory.ts `recognition`).
+let accepted = async (dir: Directory, space: Space) =>
+  !!space.faceRecognition &&
+  (await dir.owners(space)).includes(space.faceRecognition.by)
+
 /** The rows `line`, a line of a space's pages, asks of `person`. */
 export let spaceRows = async (
   env: Env,
@@ -90,7 +96,7 @@ let pageRows = async (
       home: apps.find((a) => a.home && !a.trashed)?.slug ?? '',
       byline: !!space.byline,
       badge: !space.badgeHidden,
-      faceRecognition: !!space.faceRecognition,
+      faceRecognition: await accepted(dir, space),
       paying: paid(space.tier),
       included: included(space),
       logo: logoPath(space),
@@ -210,10 +216,16 @@ let settle = async (
   }
   if (
     set.faceRecognition != null &&
-    set.faceRecognition != !!space.faceRecognition
+    set.faceRecognition != await accepted(dir, space)
   ) {
     if (!who.person) {
       throw new CallError('access', 'Sign in to change face recognition')
+    }
+    if (set.faceRecognition && who.administrative) {
+      throw new CallError(
+        'access',
+        'Only the space’s owner turns on face recognition.',
+      )
     }
     await dir.apply({
       entities: [{

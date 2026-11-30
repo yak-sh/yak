@@ -2,11 +2,11 @@ import { automaticPhotoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { FACE_MODEL, INDEX_RECORD, withPhoto } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
-import { clock, equal, ok, test, until } from '@yaks/testing'
+import { clock, equal, ok, test, throws, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
-import { appStore, storeName } from './directory.ts'
-import { settingsRow } from '@yaks/platform/space-pages'
+import { appStore, META, storeName } from './directory.ts'
+import { RECOGNITION_TERMS, settingsRow } from '@yaks/platform/space-pages'
 import { KERNEL } from './meta.ts'
 import { spaceApply } from './space-pages.ts'
 import type { Env } from './env.ts'
@@ -495,4 +495,124 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   let bytes = new Uint8Array(await jpeg.arrayBuffer())
   equal(await addressOf(bytes), kept.entity.eid)
   equal(paths, ['/scan', '/index'])
+})
+
+test('only a current owner of the space turns recognition on, and only their acceptance indexes', async () => {
+  let embedded = 0
+  let vector = new Float32Array(512)
+  vector[0] = 1
+  await using p = platform({
+    ONNX: {
+      fetch: () => (embedded++, Promise.resolve(new Response(vector.buffer))),
+    } as Env['ONNX'],
+  })
+  let { app, space, dir } = await seeded(p.env, 'private')
+  let root = mint(), bea = mint()
+  let meta = await dir.space(META.space) ??
+    (await dir.apply({
+      entities: [{ entity: { eid: '$meta' }, space: { slug: META.space } }],
+    }, ADA_OWNS),
+      (await dir.space(META.space))!)
+  await dir.apply({
+    entities: [
+      { entity: { eid: root }, person: {} },
+      { entity: { eid: bea }, person: {} },
+      {
+        entity: { eid: mint() },
+        member: { space: meta.eid, person: root, role: 'owner' },
+      },
+    ],
+  }, ADA_OWNS)
+  let store = appStore(p.env.STORE, space, app)
+  let upload = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
+      body: original,
+    }),
+    p.env,
+  )
+  let photo = (await upload.json()).eid
+  let faces = [mint(), mint(), mint()]
+  equal(
+    (await store('/apply', {
+      method: 'POST',
+      body: JSON.stringify(
+        faces.map((eid) => ({
+          entity: { eid },
+          face: { photo, ...detection },
+        })),
+      ),
+    }, ADA_OWNS)).status,
+    200,
+  )
+  let set = (person: string, faceRecognition: boolean) =>
+    spaceApply(
+      [settingsRow(space.eid, {
+        slug: space.slug,
+        title: space.title,
+        home: '',
+        byline: false,
+        paying: false,
+        included: false,
+        faceRecognition,
+      })],
+      p.env,
+      dir,
+      { person, role: 'owner' },
+      person,
+      space.eid,
+    )
+  let embeds = async (face: string) =>
+    (await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'face_embed',
+        args: { face, authorized: true },
+      }),
+    }, { ...ADA_OWNS, ...KERNEL })).status == 200
+  let consent = (by: string) =>
+    dir.apply({
+      entities: [{
+        entity: { eid: space.eid },
+        face_recognition: {
+          by,
+          at: new Date().toISOString(),
+          terms: RECOGNITION_TERMS,
+        },
+      }],
+    }, ADA_OWNS)
+  let seat = (person: string, role: string) =>
+    dir.apply({
+      entities: [{
+        entity: { eid: mint() },
+        member: { space: space.eid, person, role },
+      }],
+    }, ADA_OWNS)
+
+  // The platform's admin holds no seat here: their press is refused.
+  await throws(() => set(root, true), 'Only the space’s owner')
+  equal((await dir.at(space.eid))?.faceRecognition, undefined)
+  // A row an admin already wrote starts no indexing.
+  await consent(root)
+  equal(await embeds(faces[0]), false)
+  equal(embedded, 0)
+  // The owner's own press accepts, and indexing starts.
+  await set(ADA, true)
+  equal((await dir.at(space.eid))?.faceRecognition?.by, ADA)
+  equal(await embeds(faces[0]), true)
+  // An accepter who no longer owns the space is asked again by its owner.
+  let held = (await dir.seated(ADA)).find((s) => s.space.eid == space.eid)!
+  await dir.apply({
+    entities: [{ entity: { eid: held.seat }, member: { role: 'editor' } }],
+  }, ADA_OWNS)
+  await seat(bea, 'owner')
+  equal(await embeds(faces[1]), false)
+  await set(bea, true)
+  equal(await embeds(faces[1]), true)
+  // The admin still turns it off.
+  await set(root, false)
+  equal((await dir.at(space.eid))?.faceRecognition, undefined)
+  equal(await embeds(faces[2]), false)
+  equal(embedded, 2)
 })
