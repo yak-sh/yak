@@ -8,8 +8,13 @@ import { store } from '@yaks/platform/client'
 let receipt = {
   ok: true,
   aliases: { $note: 'note' },
-  bundles: [{ entity: { eid: 'note' } }],
+  bundles: [{ entity: { eid: 'note' }, $alias: '$note' }],
 }
+let words = [{
+  $defs: {
+    doc: { component: true, properties: { body: { type: 'string' } } },
+  },
+}]
 let payload = { entity: { eid: '$note' }, doc: { body: 'precious' } }
 let json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status })
@@ -19,7 +24,7 @@ let wire = (
 ) =>
   stub(globalThis, 'fetch', (url, init) => {
     if (String(url).endsWith('/who')) return Promise.resolve(identity())
-    if (String(url).endsWith('/vocab.json')) return Promise.resolve(json([]))
+    if (String(url).endsWith('/vocab.json')) return Promise.resolve(json(words))
     assert(String(url).endsWith('/apply'))
     return Promise.resolve(
       send(
@@ -50,11 +55,12 @@ let waitsAsAsked = await (async () => {
   let client = store(base, { clock: time })
   try {
     await client.outbox.ready
-    await assertRejects(() => client.apply(payload), Error, 'kept')
+    let writing = client.apply(payload)
     await settled(() => time.pending() == 1)
     await time.advance(4_999)
     let early = calls
     await time.advance(1)
+    assertEquals(await writing, receipt)
     await settled(() => client.outbox.pending().length == 0)
     return [early, calls]
   } finally {
@@ -83,7 +89,10 @@ let retriesPreserveReceipt = await (async () => {
   let off = client.outbox.onPending(() => changed++)
   try {
     await client.outbox.ready
-    await assertRejects(() => client.apply(payload), Error, 'unsaved')
+    let writing = client.apply(payload)
+    let answered = false
+    void writing.then(() => answered = true)
+    await settled(() => time.pending() == 1)
     let [pending] = client.outbox.pending()
     assertEquals(pending.state, 'pending')
     assertEquals(pending.sent, { entities: [payload] })
@@ -95,9 +104,9 @@ let retriesPreserveReceipt = await (async () => {
     assertEquals(calls.length, 2)
     assertEquals(client.outbox.pending().length, 1)
     response = json(receipt)
-    // Unknown has already rejected its caller: the saved receipt removes the
-    // retained intent, not a fabricated success for that earlier caller.
-    await time.advance(1000)
+    assertEquals(answered, false)
+    await time.advance(2000)
+    assertEquals(await writing, receipt)
     await settled(() => client.outbox.pending().length == 0)
     assertEquals(calls.length, 3)
     assert(calls.every((c) => c.key == calls[0].key && c.body == calls[0].body))
@@ -153,25 +162,29 @@ test('public apply writes for nobody when who answers null', async () => {
 })
 
 test('public outbox never sends when identity fails or changes under the cookie', async () => {
-  let person = 'jo', fail = true, sends = 0
+  let person = 'jo', fail = true, sends = 0, checks = 0
   using _fetch = wire(() => {
     sends++
     return json(receipt)
-  }, () => fail ? json({}, 503) : json({ person }))
-  let failed = store(base), changed = store(base)
+  }, () => {
+    checks++
+    return fail ? json({}, 503) : json({ person })
+  })
+  let time = clock()
+  let failed = store(base, { clock: time }),
+    changed = store(base, { clock: time })
   try {
-    await assertRejects(() => failed.apply(payload))
+    void failed.apply(payload).catch(() => {})
+    await settled(() => checks === 1)
     assertEquals(sends, 0)
     fail = false
     await changed.outbox.ready
     person = 'al'
-    await assertRejects(
-      () => changed.apply(payload),
-      Error,
-      'person has changed',
+    void changed.apply(payload).catch(() => {})
+    await settled(() =>
+      checks === 3 && changed.outbox.pending()[0]?.state === 'pending'
     )
     assertEquals(sends, 0)
-    assertEquals(changed.outbox.pending()[0].state, 'pending')
   } finally {
     failed.outbox.close()
     changed.outbox.close()
@@ -180,6 +193,10 @@ test('public outbox never sends when identity fails or changes under the cookie'
 
 test('public outbox fails closed when browser IndexedDB cannot open', async () => {
   let before = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  let reports: unknown[] = []
+  using _reported = stub(globalThis, 'reportError', (error) => {
+    reports.push(error)
+  })
   let sends = 0
   using _fetch = wire(() => {
     sends++
@@ -199,6 +216,11 @@ test('public outbox fails closed when browser IndexedDB cannot open', async () =
     await assertRejects(() => client.apply(payload), Error, 'disk unavailable')
     assertEquals(sends, 0)
     assertEquals(client.outbox.pending(), [])
+    assert(
+      reports.some((error) =>
+        error instanceof Error && error.message === 'disk unavailable'
+      ),
+    )
   } finally {
     client.outbox.close()
     if (before) Object.defineProperty(globalThis, 'indexedDB', before)
@@ -213,7 +235,7 @@ test('public outbox closed during identity recheck never starts the write', asyn
   let checking = Promise.withResolvers<void>()
   let client = store(base), checks = 0, sends = 0
   using _fetch = stub(globalThis, 'fetch', (url) => {
-    if (String(url).endsWith('/vocab.json')) return Promise.resolve(json([]))
+    if (String(url).endsWith('/vocab.json')) return Promise.resolve(json(words))
     if (String(url).endsWith('/who')) {
       if (++checks == 1) return Promise.resolve(json({ person: 'jo' }))
       checking.resolve()
@@ -223,11 +245,12 @@ test('public outbox closed during identity recheck never starts the write', asyn
     return Promise.resolve(json(receipt))
   })
   try {
-    let answer = assertRejects(() => client.apply(payload), Error, 'closed')
+    void client.apply(payload).catch(() => {})
     await checking.promise
     client.outbox.close()
     identity.resolve(json({ person: 'jo' }))
-    await answer
+    await settled(() => checks === 2)
+    await clock().advance(0)
     assertEquals(sends, 0)
   } finally {
     client.outbox.close()

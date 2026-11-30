@@ -5,7 +5,7 @@ import { assert, assertEquals, assertThrows } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import { parseHTML } from 'linkedom'
 import { type Clock, clock, test } from '@yaks/testing'
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
 import * as publicClient from '@yaks/platform/client'
 import { kernel, seed, unique } from './probe.ts'
 
@@ -13,6 +13,8 @@ let k = await kernel()
 let slug = unique('draftclient')
 await seed(k, [{ slug, apps: ['notes'] }])
 let host = `${slug}.yaks.app`
+let writer = mint()
+let otherWriter = mint()
 let vocabulary = await k.at(host, '/notes/api/vocab.json')
 assertEquals(vocabulary.status, 200)
 let words = await vocabulary.json()
@@ -48,7 +50,7 @@ let storage = () => {
 
 let transport = (
   apply: (call: Call) => Response | Promise<Response>,
-  me = () => Promise.resolve(json({ person: 'jo' })),
+  me = () => Promise.resolve(json({ person: writer })),
 ) => {
   let sockets = new Set<Socket>()
   class Socket extends EventTarget {
@@ -81,7 +83,9 @@ let transport = (
   let fetcher = stub(globalThis, 'fetch', (input, init) => {
     let url = new URL(String(input))
     if (url.pathname.endsWith('/who')) return me()
-    if (url.pathname.endsWith('/query')) return Promise.resolve(json([]))
+    if (url.pathname.endsWith('/query')) {
+      return Promise.resolve(Response.json([]))
+    }
     if (url.pathname.endsWith('/vocab.json')) {
       return Promise.resolve(Response.json(words))
     }
@@ -113,7 +117,7 @@ let transport = (
 }
 let row = (eid: string, text: string, rev: number): Bundle => ({
   entity: { eid },
-  draft: { by: 'jo', place: 'compose', text, rev },
+  draft: { by: writer, place: 'compose', text, rev },
 })
 let settled = async (ready: () => boolean) => {
   for (let i = 0; i < 100 && !ready(); i++) await Promise.resolve()
@@ -143,7 +147,7 @@ let recovery = await (async () => {
   })
   let stash = storage()
   let opts = {
-    by: 'jo',
+    by: writer,
     stash,
     pace: 0,
     report: (e: unknown) => reports.push(e),
@@ -151,7 +155,8 @@ let recovery = await (async () => {
   let first = store(base).drafts(opts)
   first.type('compose', 'A precious unsent thought')
   let text = first.text('compose')
-  await settled(() => reports.length == 1)
+  await settled(() => calls.length == 1 || reports.length > 0)
+  assertEquals(reports, [])
   first.close()
   closeOutboxes()
   return { calls, reports, stash, opts, text }
@@ -166,13 +171,14 @@ test('public drafts recover a reload without crossing app or person scopes', asy
   assertEquals(text, 'A precious unsent thought')
   let otherApp = store('https://draft-client.test/other/api/')
     .drafts(opts)
-  let otherPerson = store(base).drafts({ ...opts, by: 'al' })
+  let otherPerson = store(base).drafts({ ...opts, by: otherWriter })
   let reload = store(base).drafts(opts)
   try {
     assertEquals(otherApp.text('compose'), '')
     assertEquals(otherPerson.text('compose'), '')
     assertEquals(reload.text('compose'), 'A precious unsent thought')
-    await settled(() => reports.length >= 2)
+    await settled(() => calls.length >= 2)
+    assertEquals(reports, [])
     assert(calls.every((c) => c.base == base))
     assertEquals(stash.length, 1)
   } finally {
@@ -205,15 +211,15 @@ let pendingReceipt = await (async () => {
   })
   let stash = storage()
   let desk = store(base, time).drafts({
-    by: 'jo',
+    by: writer,
     stash,
     pace: 0,
     report: (e: unknown) => reports.push(e),
   })
-  let eid = publicClient.draftEid('jo', 'compose')
+  let eid = publicClient.draftEid(writer, 'compose')
   try {
     desk.type('compose', 'first')
-    await settled(() => reports.length == 1)
+    await settled(() => calls.length == 1)
     let initialText = desk.text('compose')
     await time.advance(1000)
     await started.promise
@@ -243,7 +249,7 @@ test('public drafts retry a pending receipt with one identity and keep typing un
     'first, and still typing',
   )
   assert(calls[2].key != calls[0].key)
-  assertEquals(reports.length, 1)
+  assertEquals(reports, [])
 })
 
 // A saved draft is the starting point; only spending it and recovering the
@@ -254,13 +260,17 @@ let pendingSend = await (async () => {
     calls.push(call)
     return json({
       bundles: [
-        row(publicClient.draftEid('jo', 'compose'), 'Never lose this send', 1),
+        row(
+          publicClient.draftEid(writer, 'compose'),
+          'Never lose this send',
+          1,
+        ),
       ],
     })
   })
   let stash = storage()
   let opts = {
-    by: 'jo',
+    by: writer,
     stash,
     pace: 0,
     report: (e: unknown) => reports.push(e),
@@ -268,7 +278,7 @@ let pendingSend = await (async () => {
   let time = clock()
   let client = publicClient.store(base, { clock: time })
   let desk = client.drafts(opts)
-  let eid = publicClient.draftEid('jo', 'compose')
+  let eid = publicClient.draftEid(writer, 'compose')
   desk.type('compose', 'Never lose this send')
   await settled(() => stash.length == 0)
   return {
@@ -300,13 +310,14 @@ test('public drafts preserve a pending send across reload instead of accepting w
     assertEquals(desk.text('compose'), '')
     assertEquals(stash.length, 1)
     hear([row(eid, '', 2)])
-    assertEquals(await send, false)
-    assertEquals(desk.text('compose'), 'Never lose this send')
-    assertEquals(reports.length, 1)
+    let answered = false
+    void send.then(() => answered = true)
+    assertEquals(desk.text('compose'), '')
+    assertEquals(reports, [])
     // The outbox sends it again once its wait is over.
     await time.advance(1000)
     await settled(() => calls.length == 3)
-    assert(calls.length >= 2)
+    assertEquals(answered, false)
     let retries = calls.slice(1)
     assert(retries[0].key)
     assert(
@@ -366,23 +377,25 @@ test('public drafts wait for identity, then a visitor nobody knows types here an
   }
 })
 
-test('public drafts DOM binding follows another interface and preserves composition until it ends', () => {
+test('public drafts DOM binding follows another interface and preserves composition until it ends', async () => {
   let reports: unknown[] = []
   using wire = transport((call) => json({ bundles: call.bundles }))
   let { document, Event } = parseHTML('<textarea></textarea>')
   let field = document.querySelector(
     'textarea',
   )! as unknown as HTMLTextAreaElement
-  let desk = store(base).drafts({
-    by: 'jo',
+  let client = store(base)
+  await client.prepareEdits()
+  let desk = client.drafts({
+    by: writer,
     stash: false,
     report: (e: unknown) => reports.push(e),
   })
   let off = desk.bind(field, 'compose')
   try {
-    let eid = publicClient.draftEid('jo', 'compose')
+    let eid = publicClient.draftEid(writer, 'compose')
     wire.hear([row(eid, 'second interface', 1)])
-    assertEquals(field.value, 'second interface')
+    await settled(() => field.value === 'second interface')
     field.dispatchEvent(new Event('compositionstart'))
     field.value = 'second interface, composing'
     wire.hear([row(eid, 'remote update', 2)])

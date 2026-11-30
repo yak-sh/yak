@@ -1,0 +1,435 @@
+import { type Client, client as replica } from '@yaks/client'
+import { editQuery } from '@yaks/client/edit-query'
+import { type Bundle, type Eid, isFieldOp, type Reduced } from '@yaks/graph'
+import { composed, comps, dead } from '@yaks/graph/bundle'
+import { admitSchema } from '@yaks/graph/schema'
+import { isAlias, mint } from '@yaks/graph/identity'
+import type { Clock } from '@yaks/fp'
+import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
+import { durableOf, loadVocab, syncOf, type VocabDoc } from '@yaks/vocab'
+import { stringify } from '@yaks/vocab/wire'
+import { appOutbox, appVault } from './app-outbox.ts'
+import { listed, named, unnamed } from './listing.ts'
+
+type BundleMeta = { $was?: Bundle['$was']; kind?: Bundle['kind'] }
+type Snapshot = Bundle[] | Reduced
+type Patch = Omit<Bundle, 'entity'> & { entity?: Bundle['entity'] }
+type Receipt = { ok: true; aliases: Record<string, Eid>; bundles: Bundle[] }
+
+type Options = {
+  url: string
+  clock: Clock
+  connect: SyncOpts['connect']
+  fetch: Fetch
+  vocabulary: () => Promise<VocabDoc[]>
+  line: (query: string) => string
+  read: (query: string) => Promise<Snapshot>
+  identity: () => Promise<string | null>
+  send: (
+    key: string,
+    entities: Bundle[],
+    person: string | null,
+    signal: AbortSignal,
+  ) => Promise<Receipt>
+  recover: boolean
+}
+
+let accepted = (bundles: Bundle[]): Receipt => {
+  let rows = new Map<Eid, Bundle>()
+  let aliases: Record<string, Eid> = Object.create(null)
+  for (let b of bundles) {
+    let eid = b.entity.eid
+    if (b.$alias) aliases[b.$alias] = eid
+    let prior = rows.get(eid)
+    rows.set(eid, prior ? { ...prior, ...b, ...composed([prior, b])[0] } : b)
+  }
+  return { ok: true, aliases: { ...aliases }, bundles: [...rows.values()] }
+}
+
+// The browser address supplies credentials, release, query spelling and JSON
+// envelope. All graph state and delivery live in the same client as a replica.
+export let appClient = (opts: Options) => {
+  let current: Client | undefined
+  let opening: Promise<Client> | undefined
+  let identity: Promise<string | null> | undefined
+  let owner = () =>
+    identity ??= opts.identity().catch((error) => {
+      identity = undefined
+      throw error
+    })
+  let sending = new AbortController()
+  let closed = false
+  let refs = new Set<string>()
+  let names: Record<Eid, string> = Object.create(null)
+  let naming = 0
+  let metadata = new Map<Eid, BundleMeta>()
+  let remember = (frame: Frame) => {
+    for (let ref of frame.refs ?? []) {
+      if (!refs.has(ref)) naming++
+      refs.add(ref)
+    }
+    for (let [eid, name] of Object.entries(frame.names ?? {})) {
+      if (names[eid] !== name) naming++
+      names[eid] = name
+    }
+  }
+  let rememberRows = (frame: Frame) => {
+    remember(frame)
+    for (let { entity, kind, $was } of frame.bundles ?? []) {
+      if (kind === undefined && $was === undefined) continue
+      metadata.set(entity.eid, {
+        ...(kind === undefined ? {} : { kind }),
+        ...($was === undefined ? {} : { $was }),
+      })
+    }
+  }
+  let filling = new Map<string, Promise<Snapshot>>()
+  let snapshot = async (line: string) => {
+    let pending = filling.get(line)
+    filling.delete(line)
+    let rows = await (pending ?? opts.read(line))
+    if (!Array.isArray(rows)) return rows
+    for (let row of rows) {
+      for (let [comp, fields] of Object.entries(row)) {
+        if (!fields || typeof fields !== 'object') continue
+        for (let [prop, field] of Object.entries(fields)) {
+          let value = field as { eid?: string; name?: string } | null
+          if (
+            value && typeof value.eid === 'string' &&
+            typeof value.name === 'string'
+          ) {
+            remember({
+              id: '',
+              refs: [comp + '.' + prop],
+              names: { [value.eid]: value.name },
+            })
+          }
+        }
+      }
+    }
+    let bundles = unnamed(rows)
+    let coverage = Object.fromEntries(bundles.map((row) => [
+      row.entity.eid,
+      Object.fromEntries(
+        comps(row).filter(([name]) => name !== 'kind').map(([name, value]) => [
+          name,
+          Object.keys(value ?? {}),
+        ]),
+      ),
+    ]))
+    return { reset: true, coverage, bundles }
+  }
+  let start = () =>
+    opening ??= opts.vocabulary().then((docs) => {
+      if (closed) throw new Error('client is closed')
+      let vocab = loadVocab(docs)
+      return current = replica(vocab, [admitSchema(vocab, { replica: true })], {
+        url: opts.url,
+        connect: opts.connect,
+        fetch: opts.fetch,
+        provenance: false,
+        wireVault: false,
+        vault: globalThis.indexedDB && vocab.all.some((comp) =>
+            syncOf(vocab, comp) === 'none' &&
+            durableOf(vocab, comp) === 'forever'
+          )
+          ? appVault(opts.url, owner)
+          : false,
+        retainUnownedProps: true,
+        timer: (fn, ms) => opts.clock.after(ms, fn),
+        time: () =>
+          opts.clock.now(),
+        outbox: appOutbox(opts.url, owner),
+        transport: {
+          retryWrites: true,
+          cancelTimer: (cancel) => (cancel as () => void)(),
+          initial: snapshot,
+          frame: rememberRows,
+          request: async (key, bundles) =>
+            (await opts.send(key, bundles, await owner(), sending.signal))
+              .bundles,
+        },
+        report: ({ error }) => {
+          if (
+            closed || sending.signal.aborted || !error ||
+            (error as { outcome?: string }).outcome === 'unknown'
+          ) {
+            return
+          }
+          queueMicrotask(() => {
+            if (!closed) globalThis.reportError?.(error)
+          })
+        },
+      })
+    }).catch((error) => {
+      opening = undefined
+      throw error
+    })
+  let handles = new Set<() => void>()
+  let active = new Map<string, Set<ReturnType<typeof watch>>>()
+  let local = (line: string, page: Client) => {
+    try {
+      let plan = editQuery(line, page.vocab)
+      return !!plan.test && !plan.projected
+    } catch {
+      return false
+    }
+  }
+  let watch = (query = '') => {
+    let line = opts.line(query)
+    let first = Promise.withResolvers<Snapshot>()
+    void first.promise.catch(() => {})
+    let listeners = new Set<(rows: Bundle[]) => void>()
+    let inner: ReturnType<Client['watch']> | undefined
+    let rows: Bundle[] = []
+    let reduced: Reduced | undefined
+    let refused: string | undefined
+    let shut = false
+    let cut: ((row: Bundle) => Bundle) | undefined
+    let painted = new WeakMap<Bundle, { meta?: BundleMeta; value?: Bundle }>()
+    let revision = naming
+    let project = (all: Bundle[]) => {
+      if (revision !== naming) {
+        revision = naming
+        painted = new WeakMap()
+      }
+      let next = all.flatMap((row) => {
+        let meta = metadata.get(row.entity.eid)
+        let previous = painted.get(row)
+        if (!previous || previous.meta !== meta) {
+          let [value] = named(listed([cut?.(row) ?? row], line), {
+            refs: [...refs],
+            names,
+          }) as Bundle[]
+          previous = {
+            meta,
+            value: value && meta ? { ...value, ...meta } : value,
+          }
+          painted.set(row, previous)
+        }
+        let { value } = previous
+        return value ? [value] : []
+      })
+      return next.length === rows.length && next.every((b, i) => b === rows[i])
+        ? rows
+        : next
+    }
+    let draw = () => {
+      if (shut || !inner) return
+      rows = project(inner.value)
+      reduced = inner.reduced
+      refused = inner.refused
+      if (refused) first.reject(new Error(refused))
+      else if (inner.ready) first.resolve(reduced ?? rows)
+      for (let fn of listeners) fn(rows)
+    }
+    let handle = {
+      query,
+      first: first.promise,
+      get ready() {
+        return inner?.ready ?? false
+      },
+      get value() {
+        return rows
+      },
+      get reduced() {
+        return reduced
+      },
+      get refused() {
+        return refused
+      },
+      subscribe: (fn: (rows: Bundle[]) => void) => {
+        if (!shut) listeners.add(fn)
+        return () => void listeners.delete(fn)
+      },
+      close: () => {
+        if (shut) return
+        shut = true
+        inner?.close()
+        listeners.clear()
+        handles.delete(handle.close)
+        let group = active.get(line)
+        group?.delete(handle)
+        if (!group?.size) active.delete(line)
+      },
+    }
+    let open = (page: Client) => {
+      if (shut) return
+      let evaluate: 'local' | 'server' = local(line, page) ? 'local' : 'server'
+      try {
+        cut = editQuery(line, page.vocab).cut
+      } catch { /* server vocabulary */ }
+      inner = page.watch(line, { evaluate })
+      inner.subscribe(draw)
+      draw()
+    }
+    handles.add(handle.close)
+    let group = active.get(line) ?? new Set()
+    group.add(handle)
+    active.set(line, group)
+    if (current) open(current)
+    else {
+      if (!filling.has(line)) {
+        let answer = opts.read(query)
+        void answer.catch(() => {})
+        filling.set(line, answer)
+      }
+      void start().then(open).catch(first.reject).finally(() =>
+        filling.delete(line)
+      )
+    }
+    return handle
+  }
+  let subscribe = (query: string, draw: (rows: Snapshot) => void) => {
+    let watching = watch(query)
+    let shown: Snapshot | undefined
+    let update = () => {
+      if (!shown && !watching.ready && !watching.value.length) return
+      let next = watching.reduced ?? watching.value
+      if (next === shown) return
+      shown = next
+      draw(next)
+    }
+    watching.subscribe(update)
+    update()
+    return Object.assign(watching.close, { ready: watching.first })
+  }
+  let applying = 0
+  let write = async (
+    patches: Patch | Patch[],
+    { key, server }: { key?: string; server?: boolean } = {},
+  ): Promise<Receipt> => {
+    let input = unnamed(
+      structuredClone(Array.isArray(patches) ? patches : [patches]),
+    )
+    void owner().catch(() => {})
+    let page = current ?? await start()
+    applying++
+    try {
+      let bundles = input as Bundle[]
+      return accepted(
+        await (
+          server || bundles.some((b) =>
+              typeof b?.entity?.eid !== 'string' ||
+              comps(b).some(([, values]) =>
+                Object.values(values ?? {}).some(isFieldOp)
+              )
+            ) ||
+            bundles.every((b) => !dead(b) && !comps(b).length && !b.$was)
+            ? page.wire!.submit(bundles, key)
+            : page.mutate(bundles, {
+              key,
+              optimistic: (key == null || !page.wire!.pending().some((entry) =>
+                entry.key === key
+              )) &&
+                !bundles.some((b) => isAlias(b.entity.eid)),
+            })
+        ),
+      )
+    } catch (error) {
+      if (error instanceof WriteRefused) {
+        let { status, signIn } = error.refusal
+        Object.assign(error, { status, signIn, code: error.refusal.error })
+      }
+      throw error
+    } finally {
+      applying--
+    }
+  }
+  let keyed = new Map<string, { body: string; receipt: Promise<Receipt> }>()
+  let apply = (
+    patches: Patch | Patch[],
+    options?: { key?: string; server?: boolean },
+  ) => {
+    let key = options?.key
+    if (!key) return write(patches, options)
+    let body = stringify(Array.isArray(patches) ? patches : [patches])
+    let prior = keyed.get(key)
+    if (prior) {
+      return prior.body === body
+        ? prior.receipt
+        : Promise.reject(new Error('Write key already names different intent'))
+    }
+    let receipt = write(patches, options).finally(() => keyed.delete(key))
+    keyed.set(key, { body, receipt })
+    return receipt
+  }
+  let pending = () =>
+    current?.wire?.pending().map(({ sent, ...entry }) => ({
+      ...entry,
+      sent: { entities: sent },
+    })) ?? []
+  let outbox = {
+    get ready() {
+      return Promise.all([owner(), start().then((p) => p.wire!.outboxReady)])
+        .then(() => {})
+    },
+    pending,
+    syncing: () => pending().some((write) => write.state === 'pending'),
+    onPending: (fn: () => void) => {
+      let stop: (() => void) | undefined
+      let active = true
+      let listen = (page: Client) => {
+        if (!active) return
+        stop = page.wire!.onPending(fn)
+        fn()
+      }
+      if (current) listen(current)
+      else void start().then(listen).catch(() => {})
+      return () => {
+        active = false
+        stop?.()
+      }
+    },
+    retry: async (key: string) => (await start()).wire!.retry(key),
+    forget: async (key: string) => (await start()).wire!.forget(key),
+    close: () => {
+      sending.abort(new Error('Write outbox is closed'))
+      current?.wire?.closeOutbox()
+    },
+  }
+  if (opts.recover) void outbox.ready.catch(() => {})
+  return {
+    watch,
+    subscribe,
+    apply,
+    query: async (query = '') => {
+      if (applying || outbox.syncing()) {
+        let line = opts.line(query)
+        let known = [...active.get(line) ?? []].find((w) => w.ready)
+        if (known) return known.reduced ?? known.value
+        if (current && local(line, current)) {
+          let watching = watch(query)
+          try {
+            return await watching.first
+          } finally {
+            watching.close()
+          }
+        }
+      }
+      return opts.read(query)
+    },
+    // Published pages can still call edit(). The compatibility handle uses
+    // the same graph transaction and the same acceptance as apply().
+    edit: (patch: Patch | Patch[], _options?: { show?: Patch[] }) => {
+      let key = 'outbox:' + mint()
+      let bundles = structuredClone(Array.isArray(patch) ? patch : [patch])
+      let confirmed = apply(bundles, { key })
+      void confirmed.catch(() => {})
+      return { key, bundles, confirmed }
+    },
+    issue: (eid: Eid) =>
+      pending().findLast((entry) =>
+        entry.sent.entities.some((b) => b?.entity?.eid === eid)
+      )?.refusal?.message,
+    outbox,
+    prepareEdits: () => start().then(() => undefined),
+    reopen: () => current?.wire?.reopen(),
+    close: () => {
+      closed = true
+      outbox.close()
+      for (let close of handles) close()
+      current?.close()
+    },
+  }
+}

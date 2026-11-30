@@ -436,7 +436,7 @@ export let drawForm = async (
   let { h, drawField } = controls({ doc, client, kinds, files, accepts })
   let eid = row?.entity.eid
   let writes = who.writes
-  if (writes) void client.prepareEdits?.()
+  if (writes) void client.prepareEdits?.()?.catch?.(() => {})
   // What was typed and not saved, here or on another device (M-59093).
   let spot = `data:${kind.name}:${eid ?? 'new'}`
   let unsaved = desk?.text(spot) ||
@@ -499,14 +499,12 @@ export let drawForm = async (
     desk
       ? desk.spend(spot, also).then((ok) => ok || client.apply(also))
       : client.apply(also)
-  let edit = (bundle) => {
-    if (!refused || !client.edit) return false
+  let submit = (bundle) => {
+    if (!refused) return false
     if (bundle.entity.eid === '$row' && !kind.derived && client.mint) {
       bundle.entity.eid = client.mint()
     }
-    let sent = desk
-      ? desk.spend(spot, [bundle], { optimistic: true })
-      : client.edit(bundle).confirmed
+    let sent = desk ? desk.spend(spot, [bundle]) : client.apply(bundle)
     done()
     void sent.then((ok) => {
       if (ok === false) {
@@ -523,7 +521,7 @@ export let drawForm = async (
     try {
       let bundle = patch(kind, row, saying())
       if (!bundle) return done()
-      if (edit(bundle)) return
+      if (submit(bundle)) return
       await saved([bundle])
       done()
     } catch (err) {
@@ -542,7 +540,7 @@ export let drawForm = async (
     }
     try {
       let bundle = { entity: { eid }, tombstone: {} }
-      if (edit(bundle)) return
+      if (submit(bundle)) return
       await saved([bundle])
       done()
     } catch (err) {

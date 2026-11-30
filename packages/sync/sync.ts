@@ -26,6 +26,8 @@
 import type { Bundle, Eid, Graph, Plugin } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
+import { status } from '@yaks/graph/errors'
+import { isAlias, mint } from '@yaks/graph/identity'
 import {
   ACK,
   asked,
@@ -33,6 +35,7 @@ import {
   clean,
   ECHO,
   echoed,
+  replicate,
   ruling,
   SENT,
 } from './mark.ts'
@@ -49,6 +52,7 @@ import { durableOutbox, type OutboxStore, type Pending } from './outbox.ts'
 import { pacer } from './pace.ts'
 import { type Mine, saying } from './saying.ts'
 import { land } from './inbound.ts'
+import { rebase } from './rebase.ts'
 import {
   type Ask,
   type Connect,
@@ -99,6 +103,13 @@ export type SyncOpts = {
   replica?: Replica
   /** how a write is sent (default: the global `fetch`) */
   fetch?: Fetch
+  /** Writes and subscription snapshots may use a host's own wire envelope. */
+  request?: (key: string, sent: Bundle[]) => Promise<Bundle[]>
+  initial?: (query: string) => Promise<Omit<Frame, 'id'>>
+  frame?: (frame: Frame) => void
+  /** Keep a hosted writer's receipt open during transient delivery failures. */
+  retryWrites?: boolean
+  cancelTimer?: (handle: unknown) => void
   /** Local epoch milliseconds for clock measurement (default: monotonic epoch). */
   time?: () => number
   /** how the socket is opened (default: the global `WebSocket`) */
@@ -146,6 +157,7 @@ export type Sync = {
   onReady: (fn: (id: string, ready: boolean) => void) => () => void
   /** why the server refused this subscription, until it answers it again */
   refusal: (id: string) => Refusal | undefined
+  reopen: () => void
   /** Send an input batch whose identity the server must resolve before this
    * graph can hold it. The caller has separated browser-owned components.
    * `key` names the write, so a send after a `WriteUnknown` under the same key
@@ -153,7 +165,10 @@ export type Sync = {
   submit: (sent: Bundle[], key?: string) => Promise<Bundle[]>
   /** Apply optimistically, but answer only after server acceptance. Local-only
    * writes stay synchronous. Refusals and unknown outcomes reject. */
-  apply: (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
+  apply: (bundles: Bundle[], key?: string) => Bundle[] | Promise<Bundle[]>
+  outboxReady: Promise<void>
+  closeOutbox: () => void
+  refuse: (bundles: Bundle[], error: unknown, key?: string) => Promise<never>
   pending: () => Pending<Bundle[]>[]
   onPending: (fn: () => void) => () => void
   retry: (key: string) => Promise<void>
@@ -196,6 +211,30 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
   let outbox = durableOutbox<Bundle[], Bundle[]>({
     scope: opts.outboxScope ?? JSON.stringify([opts.url, opts.headers ?? {}]),
     store: opts.outbox,
+    timer: opts.timer,
+    cancelTimer: opts.cancelTimer,
+    waitForRetry: () => opts.retryWrites === true,
+    restored: opts.retryWrites
+      ? async (entries) => {
+        for (let { key, sent, state } of entries) {
+          if (
+            state !== 'pending' || sent.some((b) =>
+              typeof b?.entity?.eid !== 'string' || isAlias(b.entity.eid) ||
+              dead(b)
+            )
+          ) continue
+          let ids = sent.map((b) => b.entity.eid)
+          let held = new Map(
+            (await graph.get(ids)).map((b) => [b.entity.eid, b]),
+          )
+          let bundles = sent.map((b) =>
+            asking(b, held.get(b.entity.eid) ?? null)
+          )
+          await replicate(graph, sent)
+          originals.set(key, { bundles, held: false, release: protect(ids) })
+        }
+      }
+      : undefined,
     report: (error) => {
       if (
         !(error instanceof WriteUnknown) && !(error instanceof WriteRefused)
@@ -205,7 +244,17 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     },
     send: async (key, sent) => {
       let original = originals.get(key)
+      let reconcile = (landing: Bundle[]) => {
+        let ordered = [...originals]
+        let after = ordered.findIndex(([id]) => id === key) + 1
+        return rebase(
+          graph,
+          landing,
+          ordered.slice(after).map(([, write]) => write),
+        )
+      }
       let result = await exchange(original?.bundles ?? sent, {
+        land: reconcile,
         graph,
         url: opts.url,
         fetch: opts.fetch ?? ((r) => globalThis.fetch(r)),
@@ -214,6 +263,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
         held: original?.held ?? true,
         sent,
         key,
+        request: opts.request,
         moved: () => w.reopen(),
       })
       if (result.refused) {
@@ -234,11 +284,14 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     key: string = `outbox:${crypto.randomUUID()}`,
     release?: (accepted?: boolean) => void,
   ) => {
-    originals.set(key, { bundles, held, release })
+    if (!originals.has(key)) originals.set(key, { bundles, held, release })
     return outbox.submit(sent, key)
   }
   let writes = 0
-  let receipts = new Map<number, { answer?: Promise<Bundle[] | undefined> }>()
+  let receipts = new Map<number, {
+    key?: string
+    answer?: Promise<Bundle[] | undefined>
+  }>()
   let asks = new Map<string, Ask>()
   let receivers = new Map<string, (frame: Frame) => void>()
   let members = new Map<string, Set<Eid>>()
@@ -256,6 +309,12 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     if (was) notify(id, false)
   }
   let said = saying()
+  let protect = (eids: Eid[]) => {
+    let release = opts.replica?.protect(eids)
+    return release && ((accepted?: boolean) => {
+      for (let id of release(accepted)) w.ask(id)
+    })
+  }
 
   let queue = <T>(run: () => Promise<T>): Promise<T> => {
     // Start admission now, not behind an HTTP response. Otherwise a second
@@ -271,30 +330,32 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
   let send = (bundles: Bundle[], held = false) => {
     let sent = outward(bundles, graph.vocab)
     if (!sent.length) return
-    let protect = opts.replica?.protect(bundles.map((b) => b.entity.eid))
-    let release = protect && ((accepted?: boolean) => {
-      for (let id of protect(accepted)) w.ask(id)
-    })
+    let release = protect(bundles.map((b) => b.entity.eid))
+    let receipt = receipts.get(bundles[0][ACK] as number)
     let answer = queue(() =>
-      deliver(bundles, sent, held, undefined, release).then(async (applied) => {
-        // A held deletion deferred the whole caller batch. The HTTP door
-        // admits only server components, so its accepted answer cannot carry
-        // the page/peer half. Apply that half now through the ordinary graph
-        // hooks: page values stay local and peer values use their socket.
-        let companions = held
-          ? bundles.flatMap((b) => {
-            if (dead(b)) return []
-            let own = Object.fromEntries(
-              comps(b).filter(([name]) =>
-                syncOf(graph.vocab, name) != 'server'
-              ),
-            )
-            return Object.keys(own).length ? [{ entity: b.entity, ...own }] : []
-          })
-          : []
-        let local = companions.length ? await graph.apply(companions) : []
-        return [...applied, ...local]
-      })
+      deliver(bundles, sent, held, receipt?.key, release).then(
+        async (applied) => {
+          // A held deletion deferred the whole caller batch. The HTTP door
+          // admits only server components, so its accepted answer cannot carry
+          // the page/peer half. Apply that half now through the ordinary graph
+          // hooks: page values stay local and peer values use their socket.
+          let companions = held
+            ? bundles.flatMap((b) => {
+              if (dead(b)) return []
+              let own = Object.fromEntries(
+                comps(b).filter(([name]) =>
+                  syncOf(graph.vocab, name) != 'server'
+                ),
+              )
+              return Object.keys(own).length
+                ? [{ entity: b.entity, ...own }]
+                : []
+            })
+            : []
+          let local = companions.length ? await graph.apply(companions) : []
+          return [...applied, ...local]
+        },
+      )
     ).catch((error) => {
       if (
         !(error instanceof WriteRefused) && !(error instanceof WriteUnknown)
@@ -316,9 +377,40 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
   let submit = (sent: Bundle[], key?: string): Promise<Bundle[]> =>
     queue(() => deliver(sent, sent, true, key))
 
-  let apply = (bundles: Bundle[]): Bundle[] | Promise<Bundle[]> => {
+  let refused = (
+    bundles: Bundle[],
+    error: unknown,
+    key?: string,
+  ): Promise<never> => {
+    if (
+      error instanceof WriteRefused || !(error instanceof Error) ||
+      status(error) >= 500
+    ) {
+      return Promise.reject(error)
+    }
+    let refusal = {
+      ...error,
+      error: error.name,
+      message: error.message,
+      status: status(error),
+    }
+    return outbox.refuse(bundles, {
+      ...refusal,
+      name: error.name,
+    }, key ?? `outbox:${mint()}`).then(() => {
+      throw new WriteRefused(bundles, refusal)
+    })
+  }
+
+  let apply = (
+    bundles: Bundle[],
+    key?: string,
+  ): Bundle[] | Promise<Bundle[]> => {
     let id = ++writes
-    let receipt: { answer?: Promise<Bundle[] | undefined> } = {}
+    let receipt: {
+      key?: string
+      answer?: Promise<Bundle[] | undefined>
+    } = { key }
     receipts.set(id, receipt)
     try {
       let result = after(
@@ -329,6 +421,13 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
         },
       )
       if (result instanceof Promise) {
+        if (opts.retryWrites) {
+          return result.catch((error) => {
+            receipts.delete(id)
+            if (receipt.answer) throw error
+            return refused(bundles, error, key)
+          })
+        }
         // A fire-and-forget caller still has report(). Awaiting this promise
         // still rejects, so recovery-sensitive callers can keep their copies.
         result.catch(() => receipts.delete(id))
@@ -336,6 +435,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       return result
     } catch (error) {
       receipts.delete(id)
+      if (opts.retryWrites) return refused(bundles, error, key)
       throw error
     }
   }
@@ -419,56 +519,8 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     pending,
     again: said.again,
     land: (frame: Frame) => {
-      let receive = receivers.get(frame.id)
-      if (receive) return receive(frame)
-      if (frame.refused) {
-        // Kept for the watch to say why, and heard even by one never ready.
-        refusals.set(frame.id, frame.refused)
-        let was = states.get(frame.id)?.ready
-        pending(frame.id)
-        if (!was) notify(frame.id, false)
-        return report({
-          sent: [],
-          refused: frame.refused,
-          reverted: false,
-          subscription: frame.id,
-        })
-      }
-      // Another connection's word on a value takes it over (./saying.ts).
-      said.heard(frame.relay ?? [])
-      refusals.delete(frame.id)
-      let state = states.get(frame.id)
-      let safe = frame
-      // With a working-set policy, ownership lives there, not in a duplicate
-      // registry here. Standalone sync still protects cross-subscription rows.
-      if (!opts.replica) {
-        if (frame.peerCoverage || frame.peers || frame.peerGone) {
-          throw new Error('rider delivery requires a working-set replica')
-        }
-        let held = members.get(frame.id) ?? new Set<Eid>()
-        if (frame.reset) held.clear()
-        for (let b of frame.bundles ?? []) held.add(b.entity.eid)
-        for (let eid of frame.gone ?? []) held.delete(eid)
-        members.set(frame.id, held)
-        safe = {
-          ...frame,
-          gone: frame.gone?.filter((eid) =>
-            ![...members.values()].some((set) => set.has(eid))
-          ),
-        }
-      }
-      let out = after(
-        opts.replica
-          ? opts.replica.land(frame, said.mine)
-          : land(graph, safe, said.mine),
-        () => {
-          if (state && states.get(frame.id) === state && !state.ready) {
-            state.ready = true
-            notify(frame.id, true)
-          }
-        },
-      )
-      return out
+      heard.add(frame.id)
+      return received(frame)
     },
     report: (error) => {
       if (
@@ -478,7 +530,78 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       }
     },
   })
+  let heard = new Set<string>()
+  let received = (frame: Frame) => {
+    opts.frame?.(frame)
+    let receive = receivers.get(frame.id)
+    if (receive) return receive(frame)
+    if (frame.refused) {
+      // Kept for the watch to say why, and heard even by one never ready.
+      refusals.set(frame.id, frame.refused)
+      let was = states.get(frame.id)?.ready
+      pending(frame.id)
+      if (!was) notify(frame.id, false)
+      return report({
+        sent: [],
+        refused: frame.refused,
+        reverted: false,
+        subscription: frame.id,
+      })
+    }
+    // Another connection's word on a value takes it over (./saying.ts).
+    said.heard(frame.relay ?? [])
+    refusals.delete(frame.id)
+    let state = states.get(frame.id)
+    let safe = frame
+    // With a working-set policy, ownership lives there, not in a duplicate
+    // registry here. Standalone sync still protects cross-subscription rows.
+    if (!opts.replica) {
+      if (frame.peerCoverage || frame.peers || frame.peerGone) {
+        throw new Error('rider delivery requires a working-set replica')
+      }
+      let held = members.get(frame.id) ?? new Set<Eid>()
+      if (frame.reset) held.clear()
+      for (let b of frame.bundles ?? []) held.add(b.entity.eid)
+      for (let eid of frame.gone ?? []) held.delete(eid)
+      members.set(frame.id, held)
+      safe = {
+        ...frame,
+        gone: frame.gone?.filter((eid) =>
+          ![...members.values()].some((set) => set.has(eid))
+        ),
+      }
+    }
+    let out = after(
+      opts.replica
+        ? opts.replica.land(frame, said.mine)
+        : land(graph, safe, said.mine),
+      () => {
+        if (state && states.get(frame.id) === state && !state.ready) {
+          state.ready = true
+          notify(frame.id, true)
+        }
+      },
+    )
+    return out
+  }
   let relay = pacer(() => graph.vocab, w.relay, timer)
+  let fill = (query: Ask, id: string) => {
+    if (!opts.initial || typeof query !== 'string' || w.connected()) return
+    let waiting = () => asks.has(id) && !heard.has(id)
+    void opts.initial(query).then((frame) => {
+      if (waiting()) return received({ ...frame, id })
+    }).catch((error) => {
+      if (
+        waiting() && error?.status >= 400 && error.status < 500 &&
+        ![408, 425, 429].includes(error.status)
+      ) {
+        return received({
+          id,
+          refused: { error: error.name, message: error.message },
+        })
+      }
+    })
+  }
 
   let serial = 0
   return {
@@ -496,7 +619,9 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       if (subOpts?.receive) receivers.set(key, subOpts.receive)
       else opts.replica?.subscribe(key, query, subOpts)
       try {
-        return w.subscribe(query, key)
+        let id = w.subscribe(query, key)
+        fill(query, id)
+        return id
       } catch (error) {
         asks.delete(key)
         if (!receivers.delete(key)) opts.replica?.unsubscribe(key)
@@ -512,6 +637,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       let ready = states.get(id)?.ready
       states.delete(id)
       refusals.delete(id)
+      heard.delete(id)
       asks.delete(id)
       members.delete(id)
       w.unsubscribe(id)
@@ -528,8 +654,12 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       return () => listeners.delete(fn)
     },
     refusal: (id) => refusals.get(id),
+    reopen: w.reopen,
     submit,
     apply,
+    outboxReady: outbox.ready,
+    closeOutbox: outbox.close,
+    refuse: refused,
     idle: () => sending,
     pending: outbox.pending,
     onPending: outbox.onPending,

@@ -220,14 +220,14 @@ questions and handoffs, so work can resume in another session. See ${
 Use @yaks/client at ./api/client.js. Read with useRows(app, filter) on kit
 pages. Plain JavaScript pages use:
 
-  import { edit, me, mint, subscribe } from './api/client.js'
+  import { apply, me, mint, subscribe } from './api/client.js'
 
   subscribe('.doc', draw)             // what the page draws, and again
                                        // whenever it changes, on any device
   let who = await me()                 // who is looking, asked beside it
-  let change = edit({ entity: { eid: mint() },
+  let receipt = apply({ entity: { eid: mint() },
                       doc: { title: 'Lemon cake', body: '3 lemons...' } })
-  change.confirmed.catch(showErrorBesideRecord)
+  receipt.catch(showErrorBesideRecord)
 
 A page loads in one round when every read it starts with goes out at once:
 subscribe to what it draws, every kind in one line ('(.recipe|.chore)&?doc'),
@@ -236,18 +236,17 @@ ahead of a read that does not need it. subscribe(...).ready is the first rows,
 for a page that must have them before it goes on. Call guide with page speed
 for why, for how to see a slow page's rounds, and for what else slows one.
 
-Submit inputs, forms and buttons with edit(). Its local changes reach live
-watches in the same turn. Close an editor as soon as you submit. Show the
+Submit inputs, forms and buttons with apply(). It changes the page graph and
+its live watches immediately. Close an editor as soon as you submit. Show the
 reason beside the edited row if the store refuses it and the change rolls
 back. Put syncStatus(element) on a status element in the app shell.
 The client keeps the edit in IndexedDB before sending and retries with the
-same write key after a dropped response or reload. Use change.confirmed when
-another operation needs the server's receipt. apply() is also available for
-operations that need an immediate answer from the server.
+same write key after a dropped response or reload. Await apply() when another
+operation needs the server's receipt. Transient failures stay syncing.
 Import outbox from the same client for pending(), onPending(draw), and its
 ready promise; pending entries are pending or refused, never saved. A definite
-refusal stays inspectable until explicitly retried with retry(key) or discarded
-with forget(key). Closing the tab pauses delivery until another page opens.
+refusal keeps the original fields. syncStatus lets a person review and correct
+them, and issue(eid) supplies the reason beside a record. Closing the tab pauses delivery until another page opens.
 IndexedDB failure refuses to send rather than pretending this browser's intent
 was saved. Recovery is scoped to this app and signed-in person.
 

@@ -89,6 +89,9 @@ export type Ask = string | true
 /** One push from the server: the entities now in the set, the ones that left
  * it, or the refusal that closed the subscription. */
 export type Frame = {
+  /** A host can attach display names for referenced people. */
+  refs?: string[]
+  names?: Record<string, string>
   /** an opted-in subscriber echoes this after applying the frame */
   ack?: string
   transient?: import('@yaks/graph').TransientFrame[]

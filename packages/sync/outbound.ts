@@ -45,6 +45,7 @@ export class WriteRefused extends Error {
  * the server may already have committed it. */
 export class WriteUnknown extends Error {
   readonly outcome = 'unknown'
+  retry?: { after: number }
   constructor(public sent: Bundle[], cause: unknown) {
     super(
       `write outcome unknown: ${
@@ -53,6 +54,7 @@ export class WriteUnknown extends Error {
       { cause },
     )
     this.name = 'WriteUnknown'
+    this.retry = (cause as { retry?: { after: number } } | null)?.retry
   }
 }
 
@@ -101,6 +103,9 @@ export type PostOpts = {
   key?: string
   /** told when the answer says the address moved ({@link MOVED}) */
   moved?: () => void
+  /** Adapt a host's write envelope and credentials at the transport boundary. */
+  request?: (key: string, sent: Bundle[]) => Promise<Bundle[]>
+  land?: (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
 }
 
 export type PostResult = {
@@ -141,6 +146,31 @@ export let exchange = async (
     opts.report({ sent, error, reverted: false })
     return { settled: false, error }
   }
+  let land = opts.land ?? ((patches) => replicate(graph, patches))
+  let refuse = async (refused: Refusal): Promise<PostResult> => {
+    let back = opts.held ? [] : inverse(bundles, graph.vocab)
+    if (back.length) await land(back)
+    opts.report({ sent, refused, reverted: back.length > 0 })
+    return { settled: true, refused }
+  }
+  let accept = async (applied: Bundle[]): Promise<PostResult> => {
+    let landing = [
+      ...(opts.held ? [] : guessed(bundles, graph.vocab)),
+      ...applied,
+    ]
+    if (landing.length) await land(landing)
+    return { settled: true, applied }
+  }
+  if (opts.request) {
+    let applied: Bundle[]
+    try {
+      applied = await opts.request(opts.key!, sent)
+    } catch (error) {
+      if (error instanceof WriteRefused) return await refuse(error.refusal)
+      return unknown(error)
+    }
+    return await accept(applied)
+  }
   let res: Response
   try {
     res = await opts.fetch(
@@ -174,10 +204,7 @@ export let exchange = async (
     if (res.status >= 500 && refused.error == `HTTP ${res.status}`) {
       return unknown(new Error(refused.message))
     }
-    let back = opts.held ? [] : inverse(bundles, graph.vocab)
-    if (back.length) await replicate(graph, back)
-    opts.report({ sent, refused, reverted: back.length > 0 })
-    return { settled: true, refused }
+    return await refuse(refused)
   }
   if (res.headers.has(MOVED)) opts.moved?.()
   let applied: Bundle[]
@@ -186,12 +213,7 @@ export let exchange = async (
   } catch (error) {
     return unknown(error)
   }
-  let landing = [
-    ...(opts.held ? [] : guessed(bundles, graph.vocab)),
-    ...applied,
-  ]
-  if (landing.length) await replicate(graph, landing)
-  return { settled: true, applied }
+  return await accept(applied)
 }
 
 /** Send an optimistic or held write and say whether its outcome is known. */

@@ -5,8 +5,6 @@
   "exports": {
     ".": "./mod.ts",
     "./named": "./named.ts",
-    "./remote": "./remote.ts",
-    "./remote/browser": "./remote-browser.ts",
     "./edit-query": "./edit-query.ts",
     "./uploads": "./uploads.ts",
     "./router": "./router.ts"

@@ -2,7 +2,18 @@ import { named, only, projection } from '@yaks/graph'
 import { filter, matcher } from '@yaks/match'
 import { type Clause, parse } from '@yaks/query/core'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
-import type { EditPlanner, EditQuery } from './remote-edit.ts'
+import type { Bundle } from '@yaks/graph'
+
+export type EditQuery = {
+  cut: (row: Bundle) => Bundle
+  projected: boolean
+  test?: (row: Bundle) => boolean
+  sort?: (rows: Bundle[]) => Bundle[]
+  limit?: number
+  own?: Record<string, string[]>
+}
+
+export type EditPlanner = (line: string) => EditQuery
 
 // A server-ranked query, a join, or a cursor over unseen data keeps its
 // authoritative membership. Direct predicates can be tested on the changed row.
@@ -24,7 +35,14 @@ export let editQuery = (line: string, vocab: Vocab): EditQuery => {
   let sort = compiled && order.length
     ? matcher({ kind: 'and', clauses: order }, vocab)
     : undefined
-  return { cut, test, sort, limit, own: projectionPlan?.own }
+  return {
+    cut,
+    test,
+    sort,
+    limit,
+    own: projectionPlan?.own,
+    projected: !!projectionPlan,
+  }
 }
 
 export let editPlanner = (docs: VocabDoc[]): EditPlanner => {

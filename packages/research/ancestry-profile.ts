@@ -22,7 +22,7 @@ const profileEditor=bindPersonFields($('#detail'),{
   read:(key,id)=>account?.writes?fieldSpec(person(selected||focus),db.events,key,id):null,
   save:async (spec,values)=>{
     const patch=await fieldPatch(spec,values,was);
-    if(patch)await edit(patch).confirmed;
+    if(patch)await apply(patch);
   },
   redraw:(key,id)=>{
     drawDetail();

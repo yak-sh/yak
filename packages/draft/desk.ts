@@ -46,7 +46,6 @@ export let draftEid = (by: string, place: string): string =>
 /** As much of a graph as a desk needs: a write answered with the batch as
  * the store took it, and a watch. A @yaks/client `client()` is one. */
 export type Client = {
-  edit?: (bundles: Bundle[], shown: Bundle[]) => Bundle[] | Promise<Bundle[]>
   mutate: (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
   watch: (query: string) => {
     value: Bundle[]
@@ -259,12 +258,10 @@ export let desk = (
     return kept
   }
 
-  let forward = (bundles: Bundle[], optimistic?: boolean) => {
+  let forward = (bundles: Bundle[]) => {
     if (!bundles.length) return Promise.resolve(true)
     try {
-      let sent = optimistic && client.edit
-        ? client.edit(bundles, bundles)
-        : client.mutate(bundles)
+      let sent = client.mutate(bundles)
       return Promise.resolve(sent).then(() => true, (err) => {
         opts.report?.(err)
         return false
@@ -281,7 +278,6 @@ export let desk = (
     place: string,
     also: Bundle[] = [],
     spent?: string,
-    optimistic?: boolean,
   ) => {
     clearTimeout(timers.get(place))
     timers.delete(place)
@@ -330,9 +326,7 @@ export let desk = (
           }]
           : [],
       ]
-      let written = optimistic && also.length && client.edit
-        ? client.edit(bundles, also)
-        : client.mutate(bundles)
+      let written = client.mutate(bundles)
       return Promise.resolve(written).then((applied) => {
         let d = applied.find((b) => b.entity.eid == eid)?.draft as
           | { text?: string; rev?: number }
@@ -438,12 +432,12 @@ export let desk = (
     text: (place) => seen(place).value,
     type: (place, text) =>
       step(place, (h) => ({ ...h, local: text, stuck: false })),
-    spend: (place, also = [], { optimistic } = {}) => {
+    spend: (place, also = []) => {
       let h = get(place)
       if (!behind(h) && !h.local) {
-        return forward(also, optimistic)
+        return forward(also)
       }
-      return send(place, also, h.local, optimistic)
+      return send(place, also, h.local)
     },
     restore: (place, text, over = '') =>
       step(place, (h) => ({

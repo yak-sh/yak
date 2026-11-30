@@ -88,7 +88,7 @@ For a handoff, send the claim update and the note in one `graph_apply` call.
 The platform serves one client beside every app, at `./api/client.js`:
 
     <script type="module">
-      import { edit, me, mint, readOnce, search, subscribe, upload, watch }
+      import { apply, me, mint, readOnce, search, subscribe, upload, watch }
         from './api/client.js'
     </script>
 
@@ -226,11 +226,9 @@ Components declared `sync: peers` go over the subscription WebSocket. The client
 relays them after any stored part of the same call is acknowledged. See
 [Realtime Sync and Persistence](./storage.md) for delivery and lifetime.
 
-If the answer is neither an acceptance nor a refusal (the request failed, or
-yaks.app itself is failing, not your data), `apply` throws an `Error`, and the
-write stays in the `outbox` (below), which sends it again on its own until the
-store answers it. Don't call `apply` with the write again: that is a second
-write.
+The promise stays pending during a transient failure. The outbox sends the same
+write again until the store accepts or refuses it. Keep the same key when
+recovering a write you named explicitly.
 
 ### watch(filter)
 
@@ -406,30 +404,27 @@ the writes after it.
 - `outbox.ready` is a promise that resolves once the kept writes are loaded, and
   `outbox.close()` stops the outbox.
 
-A write stays `pending`, and is sent again a second later, while its outcome is
-unknown: the request failed, or the answer was a 202, a 408, 425 or 429, a
-status of 500 or more, or neither a receipt nor a JSON error. A refusal (any
-other JSON error, such as `refused` for an unknown property, or `not_a_writer`;
-see Error responses below) is kept as `refused` and is not sent again until
-`retry(key)`. Either way, `apply` throws.
+Transient transport failures, pending replies and overloaded stores keep the
+write pending. The outbox retries with backoff and the same key. A deliberate
+refusal rejects `apply()` and keeps the write, the reason and any field named by
+the refusal in the outbox.
 
-## Optimistic edits
+## Optimistic writes
 
-Submit record edits with `edit(bundle)` or `edit(bundles)` and draw the records
-through `watch`, `subscribe` or `useRows`. The client updates local watch values
-immediately. It keeps the edit in IndexedDB before sending and retries dropped
-requests with the same write key. The queue is scoped to the store and signed-in
-person and resumes when they open it again.
+Submit record changes with `apply(bundle)` or `apply(bundles)` and draw the
+records through `watch`, `subscribe` or `useRows`. The client applies the write
+to the page graph immediately, saves it in the outbox, and sends it to the
+store. The promise resolves with the server's receipt, including its stamps.
 
-    let change = edit({ entity: { eid: mint() }, doc: { title: 'Lemon cake' } })
+    let receipt = apply({ entity: { eid: mint() }, doc: { title: 'Lemon cake' } })
     closeEditor()
-    change.confirmed.catch((error) => showRecordError(error.message))
+    receipt.catch((error) => showRecordError(error.message))
 
-Use `change.confirmed` when another operation needs a confirmed receipt. If the
-store refuses the edit, the client removes its local changes and keeps the
-reason in `outbox.pending()`. `issue(eid)` reads the reason for an entity. Pass
-a status element in the app shell to `syncStatus(element)` to show a quiet
-indicator during a slow delivery or when offline.
+A refusal restores the affected fields in the page graph. `issue(eid)` reads the
+reason beside the record. Pass a status element to `syncStatus(element)` to show
+when changes are syncing and let a person review and correct a refused write.
+Their original values stay in the outbox until they send a correction
+successfully or discard them.
 
 Simple live filters can show new and removed matches locally. Queries that
 depend on server ranking or joins keep their server membership until it updates.

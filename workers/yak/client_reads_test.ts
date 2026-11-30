@@ -6,6 +6,9 @@ import { type Clock, clock, test } from '@yaks/testing'
 import { store } from '@yaks/platform/client'
 
 let base = 'https://reads-client.test/house/api/'
+let houseWords = [{
+  $defs: { house_item: { component: true, properties: {} } },
+}]
 let asked = (
   answer: (path: string) => unknown,
   status = 200,
@@ -80,16 +83,17 @@ test('a read on its way when a write lands answers nobody who asks after', async
 })
 
 test("a subscription's ready is the first rows its callback is handed", async () => {
-  let wire = asked(() => [{ entity: { eid: 'a' } }])
+  let answer = [{ entity: { eid: 'a' }, house_item: {} }]
+  let wire = asked((path) => path == 'vocab.json' ? houseWords : answer)
   let heard: unknown[] = []
   let live = wire.client().subscribe(
     '.house_item',
     (rows: unknown) => heard.push(rows),
   )
   let rows = await live.ready
-  assertEquals(rows, [{ entity: { eid: 'a' } }])
+  assertEquals(rows, answer)
   assertEquals(heard, [rows])
-  assertEquals(wire.paths, ['query?.house_item'])
+  assertEquals(wire.paths, ['query?.house_item', 'vocab.json'])
   live()
 })
 
@@ -152,10 +156,11 @@ test('a read the store refuses is not asked again', async () => {
 test('a write made while the connection is away waits for who is writing', async () => {
   let wire = dropping(
     8,
-    (path) =>
-      path == 'who'
-        ? { person: 'jo' }
-        : { ok: true, aliases: {}, bundles: [{ entity: { eid: 'a' } }] },
+    (path) => {
+      if (path == 'who') return { person: 'jo' }
+      if (path == 'vocab.json') return houseWords
+      return { ok: true, aliases: {}, bundles: [{ entity: { eid: 'a' } }] }
+    },
   )
   let time = clock()
   let receipt = wire.client(time).apply({ entity: { eid: 'a' } })
@@ -175,12 +180,17 @@ test('a watch a stopped store refused is declared again after the wait it asked'
       close() {},
     }) as unknown as WebSocket
   let time = clock()
-  let live = store(base, {
+  let page = store(base, {
     clock: time,
     connect,
-    fetch: () => new Promise(() => {}),
+    fetch: (url) =>
+      url.pathname.endsWith('/vocab.json')
+        ? Promise.resolve(Response.json(houseWords))
+        : new Promise(() => {}),
     events: new EventTarget(),
-  }).subscribe('.house_item', () => {})
+  })
+  await page.prepareEdits()
+  let live = page.subscribe('.house_item', () => {})
   let [{ id }] = sent
   sock.dispatchEvent(
     new MessageEvent('message', {
@@ -197,7 +207,7 @@ test('a watch a stopped store refused is declared again after the wait it asked'
   live()
 })
 
-test('a store that moved is watched from a new socket at once, and only its own', () => {
+test('a store that moved is watched from a new socket at once, and only its own', async () => {
   type Sock = EventTarget & { sent: { subscribe?: string }[]; closed: boolean }
   let opened: Sock[] = []
   let connect = () => {
@@ -212,11 +222,16 @@ test('a store that moved is watched from a new socket at once, and only its own'
     return s as unknown as WebSocket
   }
   let events = new EventTarget()
-  let live = store('https://moved-client.test/house/api/', {
+  let page = store('https://moved-client.test/house/api/', {
     connect,
-    fetch: () => new Promise(() => {}),
+    fetch: (url) =>
+      url.pathname.endsWith('/vocab.json')
+        ? Promise.resolve(Response.json(houseWords))
+        : new Promise(() => {}),
     events,
-  }).subscribe(
+  })
+  await page.prepareEdits()
+  let live = page.subscribe(
     '.house_item',
     () => {},
   )

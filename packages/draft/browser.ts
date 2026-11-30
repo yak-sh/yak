@@ -7,9 +7,6 @@ export { draftEid } from './desk.ts'
 
 /** The published store client, without any platform implementation here. */
 export type Store = {
-  edit?: (bundles: Bundle[], opts: { show: Bundle[] }) => {
-    confirmed: Promise<{ bundles: Bundle[] }>
-  }
   apply: (
     bundles: Bundle[],
   ) => Promise<{ bundles: Bundle[]; pending?: boolean }>
@@ -223,10 +220,6 @@ export let browserDrafts = (
       stash = temporary(scope, by ?? GUEST, stash, opts.volatile)
     }
     current.value = desk({
-      edit: client.edit
-        ? async (bundles, show) =>
-          (await client.edit!(bundles, { show }).confirmed).bundles
-        : undefined,
       mutate: async (bundles) => {
         let receipt = await client.apply(bundles)
         if (receipt.pending) {

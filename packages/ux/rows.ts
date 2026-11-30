@@ -47,7 +47,7 @@ export let useObserved = <T>(source: {
  * beside the value so a refusal remains visible after the rollback. */
 export let useStoreEdit = (
   app: {
-    edit: (bundle: Bundle) => unknown
+    apply: (bundle: Bundle) => Promise<unknown>
     issue: (eid: string) => string | undefined
     prepareEdits?: () => unknown
     outbox: { onPending: (changed: () => void) => () => void }
@@ -55,7 +55,7 @@ export let useStoreEdit = (
   eid: string,
 ): {
   issue: string | undefined
-  edit: (components: Omit<Bundle, 'entity'>) => unknown
+  apply: (components: Omit<Bundle, 'entity'>) => Promise<unknown>
 } => {
   useEffect(() => {
     void app.prepareEdits?.()
@@ -63,7 +63,7 @@ export let useStoreEdit = (
   let issue = useStore(app.outbox.onPending, () => app.issue(eid))
   return {
     issue,
-    edit: (components: Omit<Bundle, 'entity'>) =>
-      app.edit({ ...components, entity: { eid } }),
+    apply: (components: Omit<Bundle, 'entity'>) =>
+      app.apply({ ...components, entity: { eid } }),
   }
 }

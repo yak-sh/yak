@@ -4,7 +4,6 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { editPlanner } from '@yaks/client/edit-query'
 import { parseHTML } from 'linkedom'
 import { morph, store } from './client.js'
 
@@ -42,16 +41,19 @@ test('a page uses its kept vocabulary only at its own store', async () => {
   try {
     await history.words()
     await archive.words()
-    history.subscribe('.doc', () => {})
-    archive.subscribe('.doc', () => {})
-    equal(seen, [
-      ['/history/~token/api/vocab.json', '2'],
-      ['/archive/~token/api/vocab.json', null],
-      ['/history/~token/api/ws', '2'],
-      ['/history/~token/api/query', '2'],
-      ['/archive/~token/api/ws', null],
-      ['/archive/~token/api/query', null],
-    ])
+    await history.subscribe('.doc', () => {}).ready
+    await archive.subscribe('.doc', () => {}).ready
+    equal(
+      seen.filter(([path]) => !path.endsWith('/who')).sort(),
+      [
+        ['/history/~token/api/vocab.json', '2'],
+        ['/archive/~token/api/vocab.json', null],
+        ['/history/~token/api/ws', '2'],
+        ['/history/~token/api/query', '2'],
+        ['/archive/~token/api/ws', null],
+        ['/archive/~token/api/query', null],
+      ].sort(),
+    )
   } finally {
     history.close()
     archive.close()
@@ -63,11 +65,20 @@ test('a page uses its kept vocabulary only at its own store', async () => {
 test('public apply retains and retries a preview edit when IndexedDB is denied', async () => {
   let time = clock()
   let bundle = { entity: { eid: '$note' }, doc: { body: 'Draft edit' } }
-  let receipt = { ok: true, aliases: { $note: 'note' }, bundles: [] }
+  let receipt = {
+    ok: true,
+    aliases: { $note: 'note' },
+    bundles: [{ entity: { eid: 'note' }, $alias: '$note' }],
+  }
+  let onAttempt = () => {}
   let sends: { key: string | null; body: unknown }[] = []
   using _fetch = stub(globalThis, 'fetch', (url, init) => {
     if (String(url).endsWith('/vocab.json')) {
-      return Promise.resolve(Response.json([]))
+      return Promise.resolve(Response.json([{
+        $defs: {
+          doc: { component: true, properties: { body: { type: 'string' } } },
+        },
+      }]))
     }
     if (String(url).endsWith('/who')) {
       return Promise.resolve(Response.json({ person: 'jo', writes: true }))
@@ -77,6 +88,7 @@ test('public apply retains and retries a preview edit when IndexedDB is denied',
       key: new Headers(init?.headers).get('idempotency-key'),
       body: JSON.parse(String(init?.body)),
     })
+    onAttempt()
     return sends.length === 1
       ? Promise.reject(new TypeError('Offline'))
       : Promise.resolve(Response.json(receipt))
@@ -95,7 +107,10 @@ test('public apply retains and retries a preview edit when IndexedDB is denied',
   })
   try {
     equal((await page.me()).writes, true)
-    await throws(() => page.apply(bundle), 'Offline')
+    let writing = page.apply(bundle)
+    let attempted = Promise.withResolvers<void>()
+    onAttempt = attempted.resolve
+    await attempted.promise
     let [pending] = page.outbox.pending()
     equal(pending.state, 'pending')
     equal(pending.sent, { entities: [bundle] })
@@ -109,7 +124,7 @@ test('public apply retains and retries a preview edit when IndexedDB is denied',
     await accepted.promise
     off()
     equal(sends, [sends[0], sends[0]])
-    equal(await page.apply(bundle), receipt)
+    equal((await writing).aliases, receipt.aliases)
   } finally {
     page.outbox.close()
     if (before) Object.defineProperty(globalThis, 'indexedDB', before)
@@ -189,6 +204,7 @@ test('pages relay live rows alongside stored writes, and forget them on disconne
     })
     let socket = () => latest
     let open = async () => {
+      await app.prepareEdits()
       let s = socket()
       s.readyState = 1
       s.open()
@@ -424,38 +440,38 @@ test('the store loads its uploads on demand and binds them to the app and owner'
   }
 })
 
-test('the watched row paints while its optional query planner loads', async () => {
-  let module = Promise.withResolvers<{ editPlanner: typeof editPlanner }>()
+test('apply paints a local write before the receipt and preserves a refusal', async () => {
   let wire = Promise.withResolvers<Response>()
   let asked = Promise.withResolvers<void>()
-  let time = clock()
-  let loads: string[] = []
-  let calls: string[] = []
   let before = { entity: { eid: 'note' }, doc: { title: 'Before' } }
   let after = { ...before, doc: { title: 'After' } }
   let page = store(new URL('https://edits.test/notes/api/'), {
-    clock: time,
+    clock: clock(),
     events: new EventTarget(),
     connect: () =>
       Object.assign(new EventTarget(), {
         close() {},
         readyState: 0,
       }) as WebSocket,
-    loadEdits: (url) => {
-      loads.push(url.pathname)
-      return module.promise
-    },
     fetch: (url, init) => {
       let door = url.pathname.split('/').at(-1)!
-      calls.push(door)
-      if (door == 'who') {
-        return Promise.resolve(Response.json({
-          person: 'writer',
-          writeOwner: true,
-        }))
+      if (door === 'who') {
+        return Promise.resolve(
+          Response.json({ person: 'writer', writeOwner: true }),
+        )
       }
-      if (door == 'query') return Promise.resolve(Response.json([before]))
-      if (door == 'vocab.json') return Promise.resolve(Response.json([]))
+      if (door === 'query') return Promise.resolve(Response.json([before]))
+      if (door === 'vocab.json') {
+        return Promise.resolve(Response.json([{
+          $defs: {
+            doc: {
+              component: true,
+              required: ['title'],
+              properties: { title: { type: 'string' } },
+            },
+          },
+        }]))
+      }
       equal([door, url.searchParams.get('owned')], ['apply', '1'])
       equal(new Headers(init?.headers).get('x-yak-write-owner'), 'writer')
       asked.resolve()
@@ -463,21 +479,153 @@ test('the watched row paints while its optional query planner loads', async () =
     },
   })
   try {
-    let values: unknown
-    let watching = page.subscribe('.doc', (rows) => values = rows)
-    await page.outbox.ready
-    await watching.ready
-    equal(loads, [])
-    let edit = page.edit(after)
-    equal(values, [after])
-    equal(loads, ['/notes/api/_edit-query.js'])
+    let watching = page.watch('.doc')
+    await watching.first
+    let editing = page.apply(after)
+    equal(watching.value[0].doc, after.doc)
+    equal((await page.query('.doc'))[0].doc, after.doc)
     await asked.promise
-    equal(calls.filter((door) => door == 'who'), ['who'])
-    module.resolve({ editPlanner })
-    await page.prepareEdits()
-    wire.resolve(Response.json({ ok: true, aliases: {}, bundles: [after] }))
-    await edit.confirmed
-    equal(values, [after])
+    wire.resolve(
+      Response.json({ error: 'Refused', message: 'Duplicate title' }, {
+        status: 400,
+      }),
+    )
+    await throws(() => editing, 'Duplicate title')
+    equal(watching.value[0].doc, before.doc)
+    equal(page.issue('note'), 'Duplicate title')
+    equal(page.outbox.pending()[0].sent.entities, [after])
+  } finally {
+    page.close()
+  }
+})
+
+test('refusing two queued writes to one field keeps the newer value until its own refusal', async () => {
+  let answers = [
+    Promise.withResolvers<Response>(),
+    Promise.withResolvers<Response>(),
+  ]
+  let first = Promise.withResolvers<void>()
+  let second = Promise.withResolvers<void>()
+  let original = { entity: { eid: 'record' }, doc: { title: 'Original' } }
+  let page = store('https://ordered.test/api/', {
+    events: new EventTarget(),
+    connect: () =>
+      Object.assign(new EventTarget(), {
+        close() {},
+        readyState: 0,
+      }) as WebSocket,
+    fetch: (url) => {
+      if (url.pathname.endsWith('/vocab.json')) {
+        return Promise.resolve(Response.json([{
+          $defs: {
+            doc: { component: true, properties: { title: { type: 'string' } } },
+          },
+        }]))
+      }
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(
+          Response.json({ person: 'writer', writeOwner: true }),
+        )
+      }
+      if (url.pathname.endsWith('/query')) {
+        return Promise.resolve(Response.json([original]))
+      }
+      ;(answers.length === 2 ? first : second).resolve()
+      return answers.shift()!.promise
+    },
+  })
+  try {
+    let [one, two] = answers
+    let watch = page.watch('.doc')
+    await watch.first
+    let turn = (title: string) => page.apply({ ...original, doc: { title } })
+    let older = turn('Earlier')
+    let newer = turn('Later')
+    let no = (message: string) =>
+      Response.json({ error: 'Refused', message }, { status: 400 })
+    await first.promise
+    one.resolve(no('Earlier refused'))
+    await throws(() => older, 'Earlier refused')
+    equal(watch.value[0].doc, { title: 'Later' })
+    await second.promise
+    two.resolve(no('Later refused'))
+    await throws(() => newer, 'Later refused')
+    equal(watch.value[0].doc, original.doc)
+  } finally {
+    page.close()
+  }
+})
+
+test('transient answers stay pending with one key until acceptance', async () => {
+  let time = clock()
+  let replies: (() => Response | Promise<Response>)[] = [
+    () => Promise.reject(new TypeError('Offline')),
+    () => Response.json({}, { status: 202 }),
+    () =>
+      Response.json({ error: 'Busy', message: 'Restarting' }, { status: 503 }),
+    () =>
+      Response.json({ error: 'Paced', message: 'Overloaded' }, { status: 429 }),
+    () => new Response('Bad gateway', { status: 502 }),
+    () => Response.json({ error: 'Timeout' }, { status: 408 }),
+    () => new Response('{', { status: 200 }),
+  ]
+  let change = { entity: { eid: 'note' }, doc: { title: 'Saved' } }
+  let attempts: (string | null)[] = []
+  let armed = Promise.withResolvers<number>()
+  let page = store('https://retries.test/api/', {
+    clock: {
+      ...time,
+      after: (ms, fn) => {
+        armed.resolve(ms)
+        return time.after(ms, fn)
+      },
+    },
+    events: new EventTarget(),
+    fetch: (url, init) => {
+      if (url.pathname.endsWith('/vocab.json')) {
+        return Promise.resolve(Response.json([{
+          $defs: {
+            doc: { component: true, properties: { title: { type: 'string' } } },
+          },
+        }]))
+      }
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(
+          Response.json({ person: 'writer', writeOwner: true }),
+        )
+      }
+      let key = new Headers(init?.headers).get('idempotency-key')
+      attempts.push(key)
+      return Promise.resolve(
+        replies.shift()?.() ?? Response.json({
+          ok: true,
+          aliases: {},
+          bundles: [change],
+        }),
+      )
+    },
+  })
+  try {
+    await page.outbox.ready
+    await throws(
+      () => page.apply({ ...change, doc: { missing: 42 } }),
+      'missing',
+    )
+    equal(attempts, [])
+    equal(page.outbox.pending()[0].sent.entities[0].doc, { missing: 42 })
+    await page.outbox.forget(page.outbox.pending()[0].key)
+    let writing = page.apply(change)
+    for (let delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+      equal(await armed.promise, delay)
+      armed = Promise.withResolvers<number>()
+      equal(page.outbox.pending()[0].state, 'pending')
+      equal(page.issue('note'), undefined)
+      await time.advance(delay)
+    }
+    equal((await writing).bundles, [change])
+    equal(attempts.length, 8)
+    equal(new Set(attempts).size, 1)
+    equal(page.outbox.pending(), [])
   } finally {
     page.close()
   }

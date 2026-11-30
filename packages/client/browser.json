@@ -10,8 +10,6 @@
   "entries": [
     ".",
     "./named",
-    "./remote",
-    "./remote/browser",
     "./edit-query",
     "./uploads"
   ]

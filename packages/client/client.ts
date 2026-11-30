@@ -62,6 +62,11 @@ export type ClientOpts = {
   /** Override durable write storage or its per-app/identity scope. */
   outbox?: import('@yaks/sync').OutboxStore<Bundle[]>
   outboxScope?: string
+  /** The host's authenticated transport and first subscription snapshot. */
+  transport?: Pick<
+    import('@yaks/sync').SyncOpts,
+    'request' | 'initial' | 'frame' | 'retryWrites' | 'cancelTimer'
+  >
   /** the server's base URL — the origin `/apply`, `/query` and `/ws` are
    * served under. Omit it and the graph is local only: nothing is posted
    * anywhere. */
@@ -276,6 +281,7 @@ export let client = (
   let cache: Retained
   let wire = opts.url
     ? sync(g, {
+      ...opts.transport,
       url: opts.url,
       outbox: opts.outbox,
       outboxScope: opts.outboxScope,
@@ -295,6 +301,7 @@ export let client = (
   let page = wire && (opts.page === undefined ? browserPage() : opts.page)
   let unsay = page ? sayTab(page, wire!.tab) : undefined
 
+  let retryWrites = opts.transport?.retryWrites
   let seen = watches(g, { signal: opts.signal })
 
   let vault = opts.vault === undefined ? ordinary() : opts.vault || null
@@ -529,10 +536,19 @@ export let client = (
       return store.tx((tx) => tx.get([eid]))[0]
     },
     mutate: (bundles, opts = {}) => {
-      let held = opts.optimistic === false || opts.key != null
-      let claim = wire && submission(vocab, bundles, held)
+      let held = opts.optimistic === false ||
+        (opts.key != null && opts.optimistic !== true)
+      let claim
+      try {
+        claim = wire && submission(vocab, bundles, held)
+      } catch (error) {
+        if (wire && retryWrites) {
+          return wire.refuse(bundles, error, opts.key)
+        }
+        throw error
+      }
       if (!wire) return g.apply(bundles)
-      if (!claim) return wire.apply(bundles)
+      if (!claim) return wire.apply(bundles, opts.key)
       return wire.submit(claim.sent, opts.key).then(async (applied) => {
         let at = new Map(
           applied.flatMap((b) =>

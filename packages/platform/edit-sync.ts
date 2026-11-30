@@ -1,39 +1,49 @@
-import type { Remote } from '@yaks/client/remote'
+import type { appClient } from './app-client.ts'
+import { review } from './refused-writes.ts'
+
+type Hosted = ReturnType<typeof appClient>
 
 /** Show queued delivery in the app's chrome. Fast writes need no indicator. */
 export let bindSync = (
-  outbox: Remote['outbox'],
+  outbox: Hosted['outbox'],
   element: HTMLElement,
   events: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
-  prepare: Remote['prepareEdits'],
+  apply: Hosted['apply'],
 ) => {
   let doc = element.ownerDocument
-  let edit = ({ target }: Event) => {
-    if (!(target as Element | null)?.closest?.('form, [contenteditable]')) {
-      return
-    }
-    doc.removeEventListener('focusin', edit)
-    void prepare()
-  }
-  doc.addEventListener('focusin', edit)
+  let status = doc.createElement('span')
+  let failures = doc.createElement('button')
+  failures.type = 'button'
+  failures.textContent = 'Review unsaved changes'
+  failures.hidden = true
+  element.replaceChildren(status, failures)
+  let stopReview = review(failures, outbox, apply)
   let timer: ReturnType<typeof setTimeout> | undefined
   let value = ''
+  let show = () => {
+    status.textContent = value
+    element.hidden = !value && failures.hidden
+  }
   let draw = () => {
+    failures.hidden = !outbox.pending().some((write) =>
+      write.state === 'refused'
+    )
     value = outbox.syncing()
       ? globalThis.navigator?.onLine === false
         ? 'Offline · edits queued'
         : 'Syncing edits'
       : ''
-    if (!value || !element.hidden || globalThis.navigator?.onLine === false) {
+    if (
+      !value || !element.hidden || !failures.hidden ||
+      globalThis.navigator?.onLine === false
+    ) {
       clearTimeout(timer)
       timer = undefined
-      element.textContent = value
-      element.hidden = !value
+      show()
     } else {
       timer ??= setTimeout(() => {
         timer = undefined
-        element.textContent = value
-        element.hidden = !value
+        show()
       }, 500)
     }
   }
@@ -44,7 +54,7 @@ export let bindSync = (
   events.addEventListener('offline', draw)
   draw()
   return () => {
-    doc.removeEventListener('focusin', edit)
+    stopReview()
     stop()
     clearTimeout(timer)
     events.removeEventListener('online', draw)

@@ -1,10 +1,12 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { uploading } from '@yaks/blob/browser'
-import { metadata as readMetadata, remote } from '@yaks/client/remote/browser'
+import { metadata as readMetadata } from '@yaks/client'
+import { WriteRefused } from '@yaks/sync'
+import { STATUS } from '@yaks/graph/errors'
+import { appClient } from './app-client.ts'
 import { router as routes } from '@yaks/client/router'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
-import { paced } from '@yaks/vocab'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
 import { sleep, system } from '@yaks/fp'
 import { carried } from './installs.ts'
@@ -16,9 +18,7 @@ import {
   ownerOf,
   WRITE_OWNER,
 } from './write-owner.ts'
-import { EDIT_CLIENT } from './edit-client-path.ts'
 import { friendsOver } from './friends-at.ts'
-import { named } from './listing.ts'
 import { lineOf } from './page-query.ts'
 import {
   UPLOAD_CLIENT,
@@ -110,16 +110,18 @@ let answered = (path, { r, body }) => {
   if (!r.ok) {
     let error = refused(r, body)
     // A timeout, overload or proxy HTML is not a deliberate store refusal.
-    let explicit = false
+    let explicit
     try {
-      explicit = !!JSON.parse(body).error
+      explicit = JSON.parse(body).error
     } catch { /* unknown response */ }
     if (
-      apply && explicit && r.status < 500 &&
+      apply && explicit && (r.status < 500 ||
+        (typeof explicit === 'string' && STATUS[explicit] < 500)) &&
       error.code != OWNER_CHANGED && !unsupportedOwner(path, error) &&
       ![408, 425, 429].includes(r.status)
     ) {
       error.outcome = 'refused'
+      error.refusal = JSON.parse(body)
     }
     throw error
   }
@@ -226,7 +228,7 @@ let folded = (e, name) => name == 'open' && e.localName == 'details'
 // phone asleep, a train in a tunnel), or a platform that is busy or down.
 // Anything else is a refusal.
 let busy = (e) =>
-  e.status == null || e.status >= 500 || e.status == 408 || e.status == 429
+  e.status == null || e.status >= 500 || [408, 425, 429].includes(e.status)
 
 // Whether the request never had an answer: the connection, not the platform.
 let unanswered = (e) => e.status == null
@@ -285,7 +287,6 @@ let retrying =
  *   connect?: (url: URL) => import('@yaks/sync').Socket,
  *   fetch?: (input: URL, init?: RequestInit) => Promise<Response>,
  *   events?: EventTarget,
- *   loadEdits?: (url: URL) => Promise<Pick<typeof import('@yaks/client/edit-query'), 'editPlanner'>>,
  *   loadUploads?: (url: URL) => Promise<Pick<typeof import('@yaks/client/uploads'), 'uploads'>>,
  * }} [options]
  */
@@ -294,7 +295,6 @@ export let store = (base, {
   connect = (url) => new WebSocket(url),
   fetch = (input, init) => globalThis.fetch(input, init),
   events = /** @type {EventTarget} */ (globalThis),
-  loadEdits = (url) => import(url.href),
   loadUploads = (url) => import(url.href),
 } = {}) => {
   base = based(base)
@@ -309,7 +309,7 @@ export let store = (base, {
   let vocabulary, definitions, documents
   let words = () =>
     vocabulary ??= rawAsk('vocab.json', undefined, {
-      when: unanswered,
+      when: busy,
       tries: Infinity,
     }).then((docs) => {
       documents = docs
@@ -329,7 +329,6 @@ export let store = (base, {
       throw error
     })
   let vocab = { def: (name) => definitions?.[name] }
-  let pacing = { comp: (name) => ({ pace: paced(definitions?.[name]?.pace) }) }
   let readWire = (value, payload, text) => {
     // No extra request for a page whose answers contain no byte tags. Only
     // the vocabulary, never a global JSON reviver, gives the tag meaning.
@@ -361,7 +360,9 @@ export let store = (base, {
   // component without filtering on it. A dotted word addresses that
   // component's own property ('.recipe.minutes<=30'), never a second
   // component; '&?doc' is the way to ask for one of those.
-  let query = (filter = '') => ask(queryPath(filter))
+  let read = (filter = '') => ask(queryPath(filter))
+  /** @type {(filter?: string) => Promise<any>} */
+  let query = (filter = '') => client.query(filter)
   // Full-text over the docs, ranked. A word names no component to leave out,
   // the way `id=` does not, so a search with no filter answers whole entities
   // — the app's own components included, which is what a page drawing cards
@@ -427,13 +428,17 @@ export let store = (base, {
     let who = await ask(
       'who',
       undefined,
-      recovering ? { when: unanswered, tries: Infinity } : READ,
+      recovering ? { when: busy, tries: Infinity } : READ,
     )
     checksWriteOwner = who?.writeOwner === true
     return who?.person ?? null
   }
-  /** @type {import('@yaks/client/remote/browser').RemoteOpts['send']} */
-  let send = async (key, payload, person) => {
+  let send = async (key, entities, person, signal) => {
+    signal.throwIfAborted()
+    if (!checksWriteOwner && await identity() !== person) {
+      throw new Error('Write is unsaved: the signed-in person has changed')
+    }
+    signal.throwIfAborted()
     let headers = {
       'content-type': 'application/json',
       'idempotency-key': key,
@@ -444,23 +449,26 @@ export let store = (base, {
       return await ask(path, {
         method: 'POST',
         headers,
-        body: stringify(payload),
+        signal,
+        body: stringify({ entities }),
       })
     } catch (error) {
       if (unsupportedOwner(path, error)) checksWriteOwner = false
+      if (error.outcome === 'refused') {
+        throw new WriteRefused(entities, {
+          ...error.refusal,
+          error: error.code ?? error.name,
+          message: error.message,
+          status: error.status,
+          ...(error.signIn ? { signIn: error.signIn } : {}),
+        })
+      }
       throw error
     }
   }
-  let editAttempts = 0
-  let edits = () =>
-    again(() => {
-      let url = new URL(EDIT_CLIENT, base)
-      if (editAttempts++) url.searchParams.set('retry', String(editAttempts))
-      return loadEdits(url)
-    })
-  let client = remote({
+  let client = appClient({
     url: base.href,
-    clock: clock === system ? undefined : clock,
+    clock,
     connect: (address) => {
       let url = new URL(address)
       let version = pageVersion(base)
@@ -468,32 +476,15 @@ export let store = (base, {
       return connect(url)
     },
     fetch: (request) => fetch(new URL(request.url), request),
-    decode: readWire,
     line: (filter) => lineOf(new URL(queryPath(filter), base)) ?? '',
-    readOnce: query,
-    present: (frame) => {
-      let { refs = [], names = {} } = frame
-      let paint = (rows) => rows && named(rows, { refs, names })
-      return {
-        ...frame,
-        bundles: paint(frame.bundles),
-        peers: paint(frame.peers),
-        relay: paint(frame.relay),
-      }
-    },
-    identity,
+    read,
+    identity: () => identity(true),
     send,
-    checksOwner: () => checksWriteOwner,
-    words,
-    editPlanner: async () => {
-      let [{ editPlanner }] = await Promise.all([
-        edits(),
-        words(),
-      ])
-      return editPlanner(documents)
+    vocabulary: async () => {
+      await words()
+      return documents
     },
-    vocab,
-    pacing,
+    recover: 'indexedDB' in globalThis,
   })
   let app = new URL('..', base).href
   let moved = (e) => {
@@ -511,7 +502,7 @@ export let store = (base, {
     client.close()
   }
   // Published pages use the app's JSON envelope and named-reference rows.
-  /** @type {(bundles: any) => Promise<any>} */
+  /** @type {(bundles: any, options?: { key?: string }) => Promise<any>} */
   let apply = client.apply
   let edit = client.edit
   /** @type {(filter: string, draw: (rows: any) => void) => (() => void) & { ready: Promise<any> }} */
@@ -575,8 +566,7 @@ export let store = (base, {
     mint,
     issue: client.issue,
     prepareEdits: client.prepareEdits,
-    syncStatus: (element) =>
-      bindSync(client.outbox, element, events, client.prepareEdits),
+    syncStatus: (element) => bindSync(client.outbox, element, events, apply),
     outbox: client.outbox,
     watch: client.watch,
     readOnce: query,
@@ -595,9 +585,9 @@ export let store = (base, {
     unpublish,
     publicFiles,
     drafts: (opts) =>
-      browserDrafts({ apply, edit, me, subscribe }, String(base), opts),
+      browserDrafts({ apply, me, subscribe }, String(base), opts),
     friends: friendsOver(
-      { query, apply },
+      { query, apply: (bundles) => client.apply(bundles, { server: true }) },
       new URL('allow?at=friends', base).href,
     ),
   }

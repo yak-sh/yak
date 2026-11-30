@@ -73,7 +73,10 @@ let bounds = (vocab: Vocab): Map<string, NumericConstraint[]> =>
 
 /** Validate opted-in schemas and numeric bounds on the complete proposed row.
  * Install this after other write hooks so none can rewrite a checked value. */
-export let admitSchema = (vocab: Vocab): Plugin => {
+export let admitSchema = (
+  vocab: Vocab,
+  { replica }: { replica?: boolean } = {},
+): Plugin => {
   let said = checks(vocab), limited = bounds(vocab)
   if (!said.size && !limited.size) return { name: 'schema' }
   let names = new Set([...said.keys(), ...limited.keys()])
@@ -121,7 +124,11 @@ export let admitSchema = (vocab: Vocab): Plugin => {
           let value = row[comp] as Comp | undefined
           if (!value) continue
           for (let prop of required.get(comp) ?? []) {
-            if (value[prop] == null) {
+            // A replica can lack a server-owned stamp until acceptance.
+            if (
+              value[prop] == null &&
+              !(replica && vocab.prop(comp, prop)?.stamped)
+            ) {
               throw new Refused(`${comp}.${prop} is required`, at(comp, prop))
             }
           }

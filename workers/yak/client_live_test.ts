@@ -95,7 +95,7 @@ test('kit views show the same app changes across tabs without a refresh', async 
   try {
     await show('one', one)
     await show('two', two)
-    equal(made.length, 2)
+    await until(() => made.length === 2)
     let firstReads = httpReads
     let saved = await one.apply({ doc: { title: 'Lemon cake' } })
     let { eid } = saved.bundles[0].entity

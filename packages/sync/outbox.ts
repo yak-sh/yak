@@ -8,7 +8,14 @@ export type Pending<T> = {
   state: 'pending' | 'refused'
   /** Admission order, retained across pages independently of random keys. */
   at?: number
-  refusal?: { name: string; message: string }
+  refusal?: {
+    name: string
+    message: string
+    eid?: string
+    comp?: string
+    prop?: string
+    was?: string | null
+  }
 }
 
 /** The disk seam. A completed put/remove means the transaction committed. */
@@ -73,6 +80,11 @@ export type Outbox<T, R> = {
   onPending: (fn: () => void) => () => void
   retry: (key: string) => Promise<void>
   forget: (key: string) => Promise<void>
+  refuse: (
+    sent: T,
+    refusal: NonNullable<Pending<T>['refusal']>,
+    key: string,
+  ) => Promise<void>
   close: () => void
 }
 
@@ -85,6 +97,7 @@ export let durableOutbox = <T, R>(opts: {
   scope: string
   send: (key: string, sent: T) => Promise<R>
   accepted?: (entry: Pending<T>, receipt: R) => void
+  restored?: (entries: Pending<T>[]) => void | Promise<void>
   waitForRetry?: (sent: T) => boolean
   store?: OutboxStore<T>
   report?: (error: unknown) => void
@@ -104,19 +117,32 @@ export let durableOutbox = <T, R>(opts: {
   let rerun = false
   let last = 0
   let alarm: unknown
+  let failures = 0
   let report = (error: unknown) => opts.report?.(error)
   let notify = () => {
-    for (let fn of listeners) fn()
+    for (let fn of listeners) {
+      try {
+        fn()
+      } catch (error) {
+        report(error)
+      }
+    }
   }
   // The next drain, `wait` ms on, or as long as the failure asked for
   // (`retry.after`, a store past its rows' Retry-After), whichever is longer.
   let arm = (error?: unknown) => {
     if (closed || alarm !== undefined) return
     let asked = (error as { retry?: { after?: unknown } } | null)?.retry?.after
-    alarm = (opts.timer ?? setTimeout)(() => {
-      alarm = undefined
-      void drain()
-    }, Math.max(opts.wait ?? 1000, typeof asked == 'number' ? asked : 0))
+    alarm = (opts.timer ?? setTimeout)(
+      () => {
+        alarm = undefined
+        void drain()
+      },
+      Math.max(
+        Math.min((opts.wait ?? 1000) * 2 ** failures++, 30_000),
+        typeof asked == 'number' ? asked : 0,
+      ),
+    )
   }
   let load = async () => {
     if (!disk && globalThis.indexedDB) disk = outboxIdb<T>(opts.scope)
@@ -130,21 +156,23 @@ export let durableOutbox = <T, R>(opts: {
     disk?.close?.()
     disk = undefined
     return []
-  }).then((rows) => {
+  }).then(async (rows) => {
     rows.sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     for (let row of rows) {
       last = Math.max(last, row.at ?? 0)
       entries.set(row.key, row)
     }
+    if (rows.length) await opts.restored?.(rows)
     notify()
   })
   let drain = async () => {
-    if (closed) return
+    if (closed || alarm !== undefined) return
     if (running) {
       rerun = true
       return
     }
     running = true
+    rerun = false
     try {
       await ready
       for (let [key, entry] of entries) {
@@ -153,6 +181,7 @@ export let durableOutbox = <T, R>(opts: {
         try {
           let result = await opts.send(key, entry.sent)
           await disk?.remove(key)
+          failures = 0
           entries.delete(key)
           waiting.get(key)?.resolve(result)
           waiting.delete(key)
@@ -165,9 +194,17 @@ export let durableOutbox = <T, R>(opts: {
           // written after puts it back.
           if (refused) {
             entry.state = 'refused'
+            let no = error as Error & {
+              refusal?: NonNullable<Pending<T>['refusal']>
+            }
+            let { eid, comp, prop, was } = no.refusal ?? {}
             entry.refusal = {
-              name: (error as Error).name,
-              message: (error as Error).message,
+              name: no.name,
+              message: no.message,
+              ...(eid ? { eid } : {}),
+              ...(comp ? { comp } : {}),
+              ...(prop ? { prop } : {}),
+              ...(was !== undefined ? { was } : {}),
             }
             await disk?.put(entry)
             notify()
@@ -190,7 +227,7 @@ export let durableOutbox = <T, R>(opts: {
       arm()
     } finally {
       running = false
-      if (rerun) {
+      if (rerun && alarm === undefined) {
         rerun = false
         void drain()
       }
@@ -273,6 +310,24 @@ export let durableOutbox = <T, R>(opts: {
       waiting.get(key)?.reject(new Error('Write explicitly discarded'))
       waiting.delete(key)
       notify()
+    },
+    refuse: (sent, refusal, key) => {
+      admission = admission.catch(() => {}).then(async () => {
+        await ready
+        if (closed || entries.has(key)) return
+        last = Math.max(Date.now(), last + 0.001)
+        let entry: Pending<T> = {
+          key,
+          sent,
+          refusal,
+          state: 'refused',
+          at: last,
+        }
+        await disk?.put(entry)
+        entries.set(key, entry)
+        notify()
+      })
+      return admission
     },
     close: () => {
       closed = true

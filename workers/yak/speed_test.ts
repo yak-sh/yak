@@ -30,6 +30,13 @@ let run = (client: Record<string, unknown>) =>
   script(...bound.map((n) => client[n]), document)
 
 let base = 'https://kitchen.test/kitchen/api/'
+let WORDS = [{
+  $defs: {
+    recipe: { component: true, properties: {} },
+    chore: { component: true, properties: {} },
+    doc: { component: true, properties: { title: { type: 'string' } } },
+  },
+}]
 let ROWS = [
   { entity: { eid: 'r' }, recipe: {}, doc: { title: 'Soup' } },
   { entity: { eid: 'c' }, chore: {}, doc: { title: 'Dishes' } },
@@ -46,7 +53,11 @@ let numbered = () => {
     await Promise.resolve()
     heard = Math.max(heard, round)
     return Response.json(
-      path == 'who' ? { person: 'jo', name: 'Jo', reads: true } : ROWS,
+      path == 'who'
+        ? { person: 'jo', name: 'Jo', reads: true }
+        : path == 'vocab.json'
+        ? WORDS
+        : ROWS,
     )
   })
   let socket = stub(
@@ -68,7 +79,11 @@ test("the guide's fast page loads its data in one round", async () => {
   try {
     await run(page)
     await until(() => document.querySelectorAll('li').length == 2, { poll: 0 })
-    assertEquals(wire.rounds, { 'who': 1, 'query?(.recipe|.chore)&?doc': 1 })
+    assertEquals(wire.rounds, {
+      'who': 1,
+      'query?(.recipe|.chore)&?doc': 1,
+      'vocab.json': 1,
+    })
     assertEquals(
       [...document.querySelectorAll('li')].map((li) => li.textContent),
       ['Cook: Soup', 'Do: Dishes'],
