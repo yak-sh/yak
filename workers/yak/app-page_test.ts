@@ -85,6 +85,24 @@ test('a published app has a page that opens it first and offers a copy second', 
   )
 })
 
+test('a copy is said to be free beside its button, unless its maker priced it', async () => {
+  let said = async (over: Partial<App>) =>
+    parseHTML((await visit([offer(over)])).html).document
+      .querySelector('.Listing_Doors + .Note')!.textContent
+  assertEquals(
+    await said({}),
+    'Your copy is free: its own address, its own data, and the people you choose.',
+  )
+  let priced = {
+    ...app().published!,
+    price: { cents: 4000, interval: null },
+  }
+  assertEquals(
+    await said({ published: priced }),
+    'Your copy is yours: its own address, its own data, and the people you choose.',
+  )
+})
+
 test('only a listed app is offered to search engines', async () => {
   let noindex = '<meta name="robots" content="noindex">'
   assertStringIncludes((await visit([offer()])).html, noindex)

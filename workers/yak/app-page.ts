@@ -103,8 +103,12 @@ export let page = (a: Shown, env: Host = {}) => {
             h(Button, { type: 'submit' }, 'Make your own copy'),
           ),
         ),
+        // What a copy costs, beside the button, in the sign-in page's words
+        // (signin-pages.ts `copying`): nothing, unless its maker priced it.
         small(
-          'Your copy is yours: its own address, its own data, and the people you choose.',
+          `Your copy is ${
+            a.app.published?.price ? 'yours' : 'free'
+          }: its own address, its own data, and the people you choose.`,
         ),
       ),
       h(
