@@ -271,13 +271,19 @@ let from = async (
       await cast(await tab().page.createCDPSession(), time, viewer)
   }
   let select = async (id: number) => {
-    if (!tabs.has(id)) throw new BrowserActionError('Choose an open tab.')
+    if (!tabs.has(id)) {
+      throw new BrowserActionError(
+        'Tab unavailable. This tab is no longer open. Observe to list the open tabs.',
+      )
+    }
     selectedId = id
     await switchCast()
   }
   let add = async (url?: string) => {
     if (tabs.size >= TABS) {
-      throw new BrowserActionError('Close a tab before opening another.')
+      throw new BrowserActionError(
+        'Tab limit reached. Use closeTab before opening another.',
+      )
     }
     let page = await context.newPage()
     let item: Tab = { page }
@@ -344,7 +350,9 @@ let from = async (
         if (
           !site.pages.includes(action.path) && action.path != site.signedIn.path
         ) {
-          throw new BrowserActionError('Choose a supported page.')
+          throw new BrowserActionError(
+            'Navigation refused. This path is outside the pilot’s supported pages. Stay on the pilot site or close the run.',
+          )
         }
         await pageAt(page, site, action.path)
         return
@@ -362,7 +370,11 @@ let from = async (
                 el.type,
               )
           )
-        ) throw new BrowserActionError('Choose a text input.')
+        ) {
+          throw new BrowserActionError(
+            'Input refused. This target is outside the supported text fields. Observe and choose a text input.',
+          )
+        }
         await field.focus()
         await page.keyboard.sendCharacter(action.text)
         return
@@ -377,7 +389,9 @@ let from = async (
         return
       case 'closeTab': {
         if (tabs.size < 2) {
-          throw new BrowserActionError('Close the run to close its last tab.')
+          throw new BrowserActionError(
+            'One tab remains. Use close to end the run and close its last tab.',
+          )
         }
         let closed = selectedId
         await select([...tabs.keys()].find((id) => id != closed)!)
@@ -394,7 +408,9 @@ let from = async (
           TARGETS,
           action.target,
         ).catch(() => {
-          throw new BrowserActionError('The target did not appear.')
+          throw new BrowserActionError(
+            'Wait expired. The target did not appear. Observe before trying another action.',
+          )
         })
         return
     }

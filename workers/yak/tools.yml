@@ -2061,7 +2061,7 @@ operator_retry:
 browser_connections:
   title: Browser connections
   description: |
-    List the managed browser sign-in this agent can use. The connection reference is safe to pass to browser_start.
+    List the disposable pilot sign-in this agent can use. The person grants access to this agent in the space’s Connections page. Pass the connection reference and the same space to browser_start.
   step:
     doing: Find browser sign-in
     done: Listed browser sign-in
@@ -2069,7 +2069,7 @@ browser_connections:
 browser_start:
   title: Start a managed browser
   description: |
-    Open an isolated browser for a permitted connection. Use browser_act to sign in from the vault and to work in the open tab. The person can watch the browser from Connected agents in the Operator.
+    Open an isolated browser for a permitted connection for up to three minutes, including time spent waiting for a person. Pass the returned run and the same space to browser_act in this conversation. The person can watch the browser from Connected agents in the Operator.
   step:
     doing: Open a managed browser
     done: Opened a managed browser
@@ -2077,7 +2077,7 @@ browser_start:
 browser_act:
   title: Use a managed browser
   description: |
-    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), signIn, status or close. After signIn asks for a two-step code, let the person take over in the Operator and hand the browser back. Observe again before continuing.
+    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), signIn, status or close. Use status to check whether the browser is ready. After signIn asks for a two-step code, ask the person to take over in the Operator and hand the browser back. Observe again when the mode is agent.
   step:
     doing: Use the managed browser
     done: Used the managed browser

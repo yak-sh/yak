@@ -100,7 +100,7 @@ test('only the controller sees a challenge and the agent resumes on a fresh safe
   equal(await run.signIn(), 'challenge')
   frame()
   equal([one.seen(), two.seen()], [1, 1])
-  await throws(() => run.act({ kind: 'observe' }), 'paused')
+  await throws(() => run.act({ kind: 'observe' }), 'Waiting for verification')
   equal(await run.take('one'), true)
   equal(await run.take('two'), false)
   frame()
@@ -127,7 +127,7 @@ test('takeover waits for the already running action and blocks later ones', asyn
   let earlier = run.act({ kind: 'observe' })
   await entered.promise
   let take = run.take('viewer')
-  let later = throws(() => run.act({ kind: 'observe' }), 'paused')
+  let later = throws(() => run.act({ kind: 'observe' }), 'Under human control')
   result.resolve(observed)
   equal(await earlier, observed)
   equal(await take, true)

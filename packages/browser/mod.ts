@@ -67,8 +67,20 @@ export type Run = {
 export class BrowserActionError extends Error {}
 
 export class BrowserPaused extends BrowserActionError {
-  constructor() {
-    super('The browser is paused for sign-in or human control.')
+  constructor(mode: Exclude<Mode, 'agent'> | 'private-page' = 'private-page') {
+    super(
+      {
+        'signing-in':
+          'Signing in. The vault sign-in is in progress. Wait and check browser_act with action status.',
+        challenge:
+          'Waiting for verification. Ask the person to take over in the Operator, finish two-step verification and hand the browser back. Check status before continuing.',
+        person:
+          'Under human control. Wait for the person to hand the browser back in the Operator. Check status before continuing.',
+        closed: 'Browser closed. Start a new browser if you still need one.',
+        'private-page':
+          'Private page. The current page is outside the pilot’s readable pages. Ask the person to take over in the Operator and return to a supported page, or close the run.',
+      }[mode],
+    )
   }
 }
 
@@ -146,7 +158,7 @@ export let browserRun = (
     }
   }
   let ready = () => {
-    if (mode != 'agent') throw new BrowserPaused()
+    if (mode != 'agent') throw new BrowserPaused(mode)
   }
   let clean = async () => {
     let cookies = await driver.clean()

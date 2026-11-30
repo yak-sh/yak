@@ -22,6 +22,8 @@ let { env } = platform('managed browser probe', {
 let dir = directoryOf(env.STORE)
 let owner = mint()
 let member = mint()
+let peterson = 'f9e359e0-37cc-4f80-bcc8-0973f06765fb'
+let jeff = 'e7f3a4a5-bf3a-43d5-a3d4-8489aa47495d'
 let space = await dir.mint(owner, 'checks', 'Checks', {
   'x-yak-person': owner,
   'x-yak-role': 'owner',
@@ -33,21 +35,35 @@ await stamp(env, {
       entity: { eid: mint() },
       member: { person: member, space, role: 'viewer' },
     },
+    ...[[peterson, 'peterson'], [jeff, 'jeff'], [mint(), 'elsewhere']].flatMap(
+      ([eid, slug]) => [
+        { entity: { eid }, space: { slug, store: slug } },
+        {
+          entity: { eid: mint() },
+          member: { person: owner, space: eid, role: 'owner' },
+        },
+      ],
+    ),
   ],
 })
 let ownerCookie = await signedInAs(env, owner)
 let memberCookie = await signedInAs(env, member)
 
-test('a space owner can open their browser connection controls', async () => {
-  let reply = await managedDoor(
-    new Request(
-      'https://yaks.app' + MANAGED_BROWSER + '?space=checks',
-      { headers: { cookie: ownerCookie } },
-    ),
-    env,
-  )
-  equal(reply.status, 200)
-  equal(await reply.json(), { agents: [] })
+test('browser connection controls open for the enabled spaces', async () => {
+  let controls = (slug: string) =>
+    managedDoor(
+      new Request(
+        'https://yaks.app' + MANAGED_BROWSER + '?space=' + slug,
+        { headers: { cookie: ownerCookie } },
+      ),
+      env,
+    )
+  for (let slug of ['checks', 'peterson', 'jeff']) {
+    let reply = await controls(slug)
+    equal(reply.status, 200)
+    equal(await reply.json(), { agents: [] })
+  }
+  equal((await controls('elsewhere')).status, 404)
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {

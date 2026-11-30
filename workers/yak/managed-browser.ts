@@ -12,6 +12,7 @@ import {
 import {
   browserPilot,
   PILOT_ID,
+  pilotIn,
   type PilotProof,
   pilotSite,
 } from '@yaks/platform/managed-browser-pilot'
@@ -99,7 +100,7 @@ let authorized = async (env: Env, lease: Lease) => {
     spaceFor(env, lease.person, lease.space),
     agentStands(env, lease.person, lease.agent),
   ])
-  return !!space && agent &&
+  return !!space && pilotIn(space) && agent &&
     matches(row?.browser_login as Login | undefined, lease)
 }
 
@@ -178,7 +179,9 @@ export let browserObject = (
     reserve: async (lease) => {
       let space = await spaceFor(env, lease.person, lease.space)
       if (!space) {
-        throw new BrowserActionError('This browser connection is unavailable.')
+        throw new BrowserActionError(
+          'Space access ended. Ask the space owner for access before starting another browser.',
+        )
       }
       let dollars = managedBrowserDollars(BROWSER_LIMIT, BROWSER_LIMIT, 1_000)
       try {
@@ -194,7 +197,11 @@ export let browserObject = (
           error instanceof ModelError &&
           ['limit', 'submitted'].includes(error.code)
         ) {
-          throw new BrowserActionError(error.message)
+          throw new BrowserActionError(
+            error.code == 'limit'
+              ? `Browser budget reached. ${error.message}`
+              : `Browser start already submitted. ${error.message}`,
+          )
         }
         throw error
       }
@@ -489,7 +496,7 @@ export let managedDoor = async (req: Request, env: Env): Promise<Response> => {
   let space = person && await spaceFor(env, person.person, slug)
   if (
     !person || !space || (person.space && person.space != space.eid) ||
-    space.slug != 'checks'
+    !pilotIn(space)
   ) {
     return no(404, 'Managed browser unavailable.')
   }

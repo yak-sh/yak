@@ -103,6 +103,17 @@ test('browser access binds account, space, agent and conversation and charges on
   equal((await run.act(lease, lease.id, { kind: 'observe' })).text, 'Ready')
   await run.act(lease, lease.id, { kind: 'close' })
   await run.alarm()
+  await throws(
+    () => run.act(lease, lease.id, { kind: 'status' }),
+    'Browser closed.',
+  )
+  await throws(
+    () =>
+      run.act({ ...lease, conversation: 'another conversation' }, lease.id, {
+        kind: 'status',
+      }),
+    'Run unavailable.',
+  )
   equal(releases, ['provider'])
   equal(spent, [{
     browserMs: 15_000,
@@ -122,11 +133,30 @@ test('the alarm closes and reconciles a browser after its object restarted', asy
   equal(alarms, [lease.until])
   await time.advance(70_000)
   await fresh().alarm()
+  await throws(
+    () => fresh().act(lease, lease.id, { kind: 'status' }),
+    'Browser expired.',
+  )
   equal(releases, ['provider'])
   equal(spent.map((line) => [line.outcome, line.browserMs]), [[
     'expired',
     70_000,
   ]])
+})
+
+test('browser actions explain when verification requires a handoff', async () => {
+  let { start, run, lease } = fixture()
+  await start()
+  equal(await run.act(lease, lease.id, { kind: 'signIn' }), {
+    mode: 'challenge',
+  })
+  await throws(
+    () => run.act(lease, lease.id, { kind: 'observe' }),
+    'Ask the person to take over in the Operator',
+  )
+  equal(await run.act(lease, lease.id, { kind: 'status' }), {
+    mode: 'challenge',
+  })
 })
 
 test('twenty received viewer messages cost one relay request', () => {

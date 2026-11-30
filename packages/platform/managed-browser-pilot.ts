@@ -3,6 +3,12 @@ import type { Site } from '@yaks/browser/site'
 export let PILOT_ROOT: string = '/_yaks/browser-pilot'
 export let PILOT_ID: string = 'checks-browser-pilot'
 
+// The two additional spaces are selected by identity so a reused slug
+// does not inherit pilot access.
+export let pilotIn = ({ eid, slug }: { eid: string; slug: string }) =>
+  slug == 'checks' || eid == 'f9e359e0-37cc-4f80-bcc8-0973f06765fb' ||
+  eid == 'e7f3a4a5-bf3a-43d5-a3d4-8489aa47495d'
+
 export let pilotSite = (apex: string): Site => ({
   origin: `https://checks.${apex}`,
   pages: [PILOT_ROOT],

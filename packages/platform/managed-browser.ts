@@ -95,10 +95,28 @@ export type ManagedBrowser = {
 type SavedSignIn = { revision: string; until: number }
 
 let KEY = 'run'
+let LAST = 'last-run'
 let SAVED = 'saved-sign-in'
 let equal = (a: Principal, b: Principal) =>
   a.person == b.person && a.space == b.space &&
   a.agent == b.agent && a.conversation == b.conversation
+
+type EndedRun = Principal & { id: string; outcome: string }
+
+let endedReasons: Record<string, string> = {
+  expired:
+    'Browser expired. The run reached its time limit. Start a new browser if you still need one.',
+  revoked:
+    'Access ended. This connection no longer allows the run. Ask the person to check its grant in Connections before starting another browser.',
+  failed:
+    'Browser closed. The run failed to open or sign in. Check the connection in Connections before starting another browser.',
+}
+
+let endedRun = (outcome: string) =>
+  new BrowserActionError(
+    endedReasons[outcome] ??
+      'Browser closed. The run has ended. Start a new browser if you still need one.',
+  )
 
 export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
   let time = deps.time ?? system
@@ -170,6 +188,18 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       outcome: record.outcome ?? outcome,
     }
     await deps.settle(record, usage)
+    let { id, person, space, agent, conversation } = record
+    await storage.put(
+      LAST,
+      {
+        id,
+        person,
+        space,
+        agent,
+        conversation,
+        outcome: usage.outcome,
+      } satisfies EndedRun,
+    )
     await storage.delete(KEY)
     active = undefined
     await rearm()
@@ -189,20 +219,19 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
   }
 
   let usable = async (entry: NonNullable<typeof active>) => {
-    if (
-      entry.record.ended != null || !entry.run ||
-      time.now() >= entry.record.until
-    ) {
-      await close(entry, 'expired')
-      throw new BrowserActionError('This browser run ended.')
+    let { record, run } = entry
+    if (record.ended != null || !run || time.now() >= record.until) {
+      let usage = await close(
+        entry,
+        time.now() >= record.until ? 'expired' : 'closed',
+      )
+      throw endedRun(usage.outcome)
     }
     if (!await deps.allows(entry.record)) {
       await close(entry, 'revoked')
-      throw new BrowserActionError(
-        'This browser connection no longer allows this run.',
-      )
+      throw endedRun('revoked')
     }
-    return entry.run
+    return run
   }
 
   let send = (socket: Socket, value: Parameters<Socket['send']>[0]) => {
@@ -223,13 +252,13 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           time.now() < last.record.until
         ) {
           throw new BrowserActionError(
-            'This connection already has an active browser.',
+            'Connection busy. It already has an active browser. Use status or close with your existing run reference, or wait for that run to end before starting another.',
           )
         }
         if (last) await close(last, 'expired')
         if (!await deps.allows(lease)) {
           throw new BrowserActionError(
-            'This browser connection is unavailable.',
+            'Access ended. This connection no longer grants browser access. Ask the person to check its grant in Connections.',
           )
         }
         let record: Receipt = {
@@ -282,15 +311,25 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       serial(async () => {
         let entry = await seen()
         if (!entry || entry.record.id != id || !equal(entry.record, who)) {
-          throw new BrowserActionError('This browser run is unavailable.')
+          let last = await storage.get<EndedRun>(LAST)
+          if (last?.id == id && equal(last, who)) throw endedRun(last.outcome)
+          throw new BrowserActionError(
+            'Run unavailable. No active browser matches this reference in this space and agent conversation. Use the space and run returned by browser_start in this conversation, or start a new browser.',
+          )
         }
         let run = await usable(entry)
         entry.record.requests++
         switch (action.kind) {
           case 'close':
             return { mode: 'closed', usage: await close(entry, 'closed') }
-          case 'signIn':
-            return { mode: await run.signIn() }
+          case 'signIn': {
+            let mode = await run.signIn()
+            if (mode == 'closed') {
+              await close(entry, 'failed')
+              throw endedRun('failed')
+            }
+            return { mode }
+          }
           case 'status':
             return { mode: run.mode }
           default:

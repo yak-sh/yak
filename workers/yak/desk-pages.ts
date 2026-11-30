@@ -1,5 +1,6 @@
 import { contents, Shell } from '@yaks/ui/parts'
 import { browserLoginView } from '@yaks/platform/browser-login-view'
+import { pilotIn } from '@yaks/platform/managed-browser-pilot'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -276,7 +277,7 @@ let connectionsPage = (at: DeskPage, env: Host) => {
       connectionsView(view, c),
       drawing(at),
     ),
-    at.space == 'checks' && at.person && c.on
+    pilotIn(view.space) && at.person && c.on
       ? browserLoginView(at.space)
       : null,
   )
