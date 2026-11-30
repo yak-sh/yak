@@ -60,16 +60,17 @@ let submitOf = (
     },
   }
   let form = {
-    evaluate: () => Promise.resolve(true),
-    $: (selector: string) =>
-      Promise.resolve(
-        selector == site.login.button ? button : {
-          focus: () => {
-            focused = selector
-            return Promise.resolve()
-          },
-        },
-      ),
+    evaluate: (
+      _read: unknown,
+      _login: Site['login'],
+      _at: string,
+      _submit: string,
+      focus?: 'username' | 'password',
+    ) => {
+      if (focus) focused = site.login[focus]
+      return Promise.resolve(true)
+    },
+    $: () => Promise.resolve(button),
   }
   let page = {
     url: () => site.origin + site.login.path,

@@ -4,34 +4,45 @@ import type { Site } from './site.ts'
 
 let address = (site: Site, path: string) => new URL(path, site.origin).href
 
-let approved = (form: ElementHandle<Element>, site: Site) =>
+let approved = (
+  form: ElementHandle<Element>,
+  site: Site,
+  focus?: 'username' | 'password',
+) =>
   form.evaluate(
-    (root, login, locationOf, submit) => {
+    (root, login, locationOf, submit, focus) => {
       let user = root.querySelector(login.username)
       let pass = root.querySelector(login.password)
       let button = root.querySelector(login.button)
-      return location.href == locationOf && root.isConnected &&
-        root instanceof HTMLFormElement &&
-        user instanceof HTMLInputElement &&
-        ['text', 'email'].includes(user.type) &&
-        pass instanceof HTMLInputElement && pass.type == 'password' &&
-        (button instanceof HTMLButtonElement ||
-          button instanceof HTMLInputElement) &&
-        button.type == 'submit' && user.form === root && pass.form === root &&
-        button.form === root &&
-        !user.matches(':disabled, [readonly]') &&
-        !pass.matches(':disabled, [readonly]') &&
-        !button.matches(
-          ':disabled, [formaction], [formmethod], [formtarget]',
-        ) &&
-        (login.endpoint
-          ? !root.getAttribute('action') && root.method == 'get'
-          : root.action == submit && root.method == 'post') &&
-        (!root.target || root.target == '_self')
+      if (
+        !(location.href == locationOf && root.isConnected &&
+          root instanceof HTMLFormElement &&
+          user instanceof HTMLInputElement &&
+          ['text', 'email'].includes(user.type) &&
+          pass instanceof HTMLInputElement && pass.type == 'password' &&
+          (button instanceof HTMLButtonElement ||
+            button instanceof HTMLInputElement) &&
+          button.type == 'submit' && user.form === root && pass.form === root &&
+          button.form === root &&
+          !user.matches(':disabled, [readonly]') &&
+          !pass.matches(':disabled, [readonly]') &&
+          !button.matches(
+            ':disabled, [formaction], [formmethod], [formtarget]',
+          ) &&
+          (login.endpoint
+            ? !root.getAttribute('action') && root.method == 'get'
+            : root.action == submit && root.method == 'post') &&
+          (!root.target || root.target == '_self'))
+      ) return false
+      if (!focus) return true
+      let field = focus == 'username' ? user : pass
+      field.focus()
+      return document.activeElement === field
     },
     site.login,
     address(site, site.login.path),
     address(site, site.login.submit),
+    focus,
   )
 
 let outcomeAt = (site: Site) => ({
@@ -216,21 +227,15 @@ export let signIn = async (
       next: 'connection',
     }
   }
-  if (!await approved(form, site)) {
+  if (!await approved(form, site, 'username')) {
     return {
       failed:
         'The website changed its sign-in form. Ask the person to confirm they can sign in directly on the website.',
     }
   }
-  let [username, password] = await Promise.all([
-    form.$(site.login.username),
-    form.$(site.login.password),
-  ])
-  if (!username || !password) return 'failed'
   // Chromium delivers the field's text and input event in one CDP command.
-  await username.focus()
   await page.keyboard.sendCharacter(credential.username)
-  await password.focus()
+  if (!await approved(form, site, 'password')) return 'failed'
   await page.keyboard.sendCharacter(credential.password)
   if (await page.evaluate(outcome, outcomeAt(site)) == 'challenge') {
     return 'challenge'

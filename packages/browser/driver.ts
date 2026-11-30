@@ -292,11 +292,6 @@ let from = async (
     context ??= await browser.createBrowserContext()
     let page = await context.newPage()
     let item: Tab = { page }
-    await Promise.all([
-      page.setViewport({ width: WIDTH, height: HEIGHT }),
-      page.setBypassServiceWorker(true),
-    ])
-    await page.setCacheEnabled(false)
     page.on(
       'request',
       intercept(
@@ -311,7 +306,12 @@ let from = async (
             ),
       ),
     )
-    await page.setRequestInterception(true)
+    await Promise.all([
+      page.setViewport({ width: WIDTH, height: HEIGHT }),
+      page.setBypassServiceWorker(true),
+      page.setCacheEnabled(false),
+      page.setRequestInterception(true),
+    ])
     page.on(
       'popup',
       (pop) => {

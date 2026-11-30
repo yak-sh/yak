@@ -59,7 +59,11 @@ export let machineSessions = (
       )
       socket.addEventListener('close', () => transport.onclose?.())
       socket.addEventListener('error', () => transport.onclose?.())
-      return puppeteer.connect({ transport, protocolTimeout: 5_000 })
+      return puppeteer.connect({
+        transport,
+        defaultViewport: null,
+        protocolTimeout: 5_000,
+      })
         .finally(() => signal.removeEventListener('abort', abort))
     },
     release,
