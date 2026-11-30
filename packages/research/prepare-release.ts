@@ -11,6 +11,7 @@ import { reviewWords } from './ancestry-review-vocab.ts'
 
 type File = { path: string; content: string }
 let here = new URL('./', import.meta.url)
+let sourceFile = (path: string) => Deno.readTextFile(new URL(path, here))
 
 let replace = (content: string, from: string, to: string) => {
   if (content.includes(to)) return content
@@ -114,9 +115,7 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
     }),
     patchFile(read, 'package.json', (content) => {
       let pkg = JSON.parse(content)
-      for (let name of ['@yaks/platform', '@yaks/query']) {
-        pkg.dependencies[name] = 'platform'
-      }
+      pkg.dependencies['@yaks/query'] = 'platform'
       return JSON.stringify(pkg, null, 2) + '\n'
     }),
     {
@@ -126,11 +125,22 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
         ai: { binding: 'AI' },
       }),
     },
-    ...['ancestry-review-worker.ts', 'ancestry-review.ts'].map(async (
-      path,
-    ) => ({
-      path: path.endsWith('-worker.ts') ? 'worker.ts' : path,
-      content: await Deno.readTextFile(new URL(path, here)),
+    sourceFile('ancestry-review-worker.ts').then((content) => ({
+      path: 'worker.ts',
+      // The app compiler exposes browser packages. Ship the existing decoder
+      // beside this worker so both readers use the same implementation.
+      content: content.replace(
+        '@yaks/platform/document-ocr',
+        './document-ocr.ts',
+      ),
+    })),
+    sourceFile('ancestry-review.ts').then((content) => ({
+      path: 'ancestry-review.ts',
+      content,
+    })),
+    sourceFile('../platform/document-ocr.ts').then((content) => ({
+      path: 'document-ocr.ts',
+      content,
     })),
     Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(
       (content) => ({ path: 'research-queue.js', content }),
