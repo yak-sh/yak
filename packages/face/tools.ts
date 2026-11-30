@@ -30,12 +30,12 @@ export type FaceStore = {
   read: ReadOpts
   photo: (eid: string) => Promise<Photo | null>
   open: (eid: string) => Promise<Opened | null>
-  /** A bounded display copy for an original too large to send to inference. */
+  /** A signed image source when direct resizing cannot take the original. */
   prepare?: (
     eid: string,
     size: number,
     mime?: string,
-  ) => Promise<Photo | undefined>
+  ) => Promise<URL | undefined>
   keep: (address: string, bytes: Uint8Array) => Promise<void>
   /** An authenticated human, distinct from an app's own workflow actor. */
   person?: string
@@ -63,7 +63,7 @@ let source = async (
   at: FaceStore,
   eid: string,
 ): Promise<Photo> => {
-  let [row] = await graph.get([eid], ['artifact', 'blob', 'image'], at.read)
+  let [row] = await graph.get([eid], ['artifact', 'blob'], at.read)
   if (!row?.blob && !row?.artifact) {
     throw new CallError(
       'photo',
@@ -72,16 +72,13 @@ let source = async (
   }
   let photo = await at.photo(eid)
   if (!photo) throw new CallError('photo', 'This photo has no uploaded bytes')
-  let image = row.image as { w: number; h: number } | undefined
-  if (photo.size > PHOTO_LIMIT || image && image.w * image.h > 12_000_000) {
-    let mime = (row.artifact as Comp | undefined)?.media_type
-    let copy = await at.prepare?.(
-      eid,
-      photo.size,
-      typeof mime == 'string' ? mime : undefined,
-    )
-    if (copy) return copy
-  }
+  let mime = (row.artifact as Comp | undefined)?.media_type
+  let source = await at.prepare?.(
+    eid,
+    photo.size,
+    typeof mime == 'string' ? mime : undefined,
+  )
+  if (source) return { ...photo, source }
   if (photo.size < 1 || photo.size > PHOTO_LIMIT) {
     throw new CallError('photo', 'Photos must be between 1 byte and 32 MiB')
   }

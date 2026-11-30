@@ -205,7 +205,7 @@ import {
   writeOptions,
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
-import { photos } from '@yaks/face/client'
+import { busyAfter, photos } from '@yaks/face/client'
 import {
   clusters,
   matches,
@@ -493,6 +493,7 @@ import {
   regionalPageAsked,
   regionalPageRows,
   type Row as DirectoryRow,
+  url as appUrl,
 } from './directory.ts'
 import { UPDATE_WAITING } from '@yaks/platform/update-waiting'
 import {
@@ -535,8 +536,9 @@ import {
 } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
-import { apex, spaceHost, url } from '@yaks/platform/host'
+import { apex, url } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
+import { IMAGE_INPUT_LIMIT } from '@yaks/platform/blob-images'
 import { ELSEWHERE, inAppWords } from '@yaks/platform/app-words'
 
 import {
@@ -3260,14 +3262,13 @@ export class Store extends Durable {
       },
       open: (eid) => upload.store.open!(eid),
       prepare: async (sha, size, mime) => {
+        if (size <= IMAGE_INPUT_LIMIT) return
         let [use] = mime
           ? []
           : await graph.read(line`.attachment.blob=${sha} .limit=1`)
         let type = mime ?? (use?.attachment as Comp | undefined)?.mime
         return await faceInput(
-          new URL(
-            `https://${spaceHost(env, space.slug)}/${app.slug}/api/blob/${sha}`,
-          ),
+          new URL('api/blob/' + sha, appUrl(space, app, env)),
           app.eid,
           sha,
           size,
@@ -3316,12 +3317,18 @@ export class Store extends Durable {
           throw error
         })
         let start = performance.now()
+        let busy = false
         try {
-          return await env.ONNX!.fetch(request)
+          let response = await env.ONNX!.fetch(request)
+          busy = busyAfter(response) != null
+          return response
         } finally {
-          await hold.settle(
-            Math.min(60, (performance.now() - start) / 1000) * 0.00002056,
-          )
+          if (busy) await hold.release()
+          else {
+            await hold.settle(
+              Math.min(60, (performance.now() - start) / 1000) * 0.00002056,
+            )
+          }
         }
       }),
     }

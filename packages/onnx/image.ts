@@ -9,12 +9,24 @@ let raster = new Set(['jpeg', 'png', 'webp', 'tiff', 'gif', 'heif'])
 
 /** Read one oriented frame as RGB. JPEG EXIF orientation is applied before
  * coordinates are handed to a model. */
-export let pixels = async (bytes: Uint8Array): Promise<Pixels> => {
+export let pixels = async (
+  bytes: Uint8Array,
+  side?: number,
+): Promise<Pixels> => {
   try {
     let source = sharp(bytes, { limitInputPixels: PIXELS })
     let { format } = await source.metadata()
     if (!format || !raster.has(format)) throw new InvalidImage()
-    let { data, info } = await source.autoOrient().toColourspace('srgb')
+    source.autoOrient()
+    if (side) {
+      source.resize({
+        width: side,
+        height: side,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+    }
+    let { data, info } = await source.toColourspace('srgb')
       .flatten({ background: '#fff' }).raw().toBuffer({
         resolveWithObject: true,
       })

@@ -9,6 +9,7 @@
     "./vocab": "./vocab.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
+    "./admit": "./admit.ts",
     "./client": "./client.ts",
     "./matches": "./matches.ts",
     "./protocol": "./protocol.ts",

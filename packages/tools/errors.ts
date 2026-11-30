@@ -17,6 +17,14 @@ export class CallError extends Error {
   }
 }
 
+/** An operation was declined before it started and can be tried again. */
+export class Busy extends Error {
+  override name = 'Busy'
+  constructor(message: string, public after: number) {
+    super(message)
+  }
+}
+
 /** A stored claim exists but no result does. The caller must reconcile it:
  * running the tool again could repeat an effect the outside world already
  * saw. */

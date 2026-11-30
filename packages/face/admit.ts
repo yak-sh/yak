@@ -1,0 +1,136 @@
+import { bodyOf, holding } from '@yaks/blob/stream'
+import type { Fetch } from './client.ts'
+import {
+  COPY_LIMIT,
+  PHOTO_BYTES,
+  PHOTO_LIMIT,
+  PHOTO_SOURCE,
+} from './protocol.ts'
+
+type Resize = {
+  limit: number
+  stream: (bytes: ReadableStream<Uint8Array>) => Promise<Response>
+  remote: (source: URL) => Promise<Response>
+}
+
+let invalid = (code: unknown) => code == 9520 || code == 9523 || code == 9413
+let unreadable = () =>
+  new Response('Unsupported, damaged or oversized photo', {
+    status: 422,
+  })
+
+let released = (body: ReadableStream<Uint8Array>, release: () => void) => {
+  let reader = body.getReader()
+  return new ReadableStream<Uint8Array>({
+    async pull(out) {
+      try {
+        let part = await reader.read()
+        if (!part.done) return void out.enqueue(part.value)
+        release()
+        out.close()
+      } catch (error) {
+        release()
+        out.error(error)
+      }
+    },
+    async cancel(why) {
+      try {
+        await reader.cancel(why)
+      } finally {
+        release()
+      }
+    },
+  }, { highWaterMark: 0 })
+}
+
+/** Feed inference only a scaled copy when Images can decode the source.
+ * The native decoder also bounds its input and can read other formats. */
+export let resized =
+  (send: Fetch, resize: Resize): Fetch => async (request) => {
+    if (request.method != 'POST') return await send(request)
+    let source = request.headers.get(PHOTO_SOURCE)
+    let length = Number(request.headers.get(PHOTO_BYTES))
+    let original: Request | undefined
+    let copy: Response
+    try {
+      if (source) {
+        if (request.body) {
+          let headers = new Headers(request.headers)
+          headers.delete(PHOTO_SOURCE)
+          original = new Request(request, { headers })
+        }
+        copy = await resize.remote(new URL(source))
+      } else if (request.body && length > 0 && length <= resize.limit) {
+        let input = request.clone()
+        original = request
+        copy = await resize.stream(input.body!)
+      } else return await send(request)
+    } catch (error) {
+      if (invalid((error as { code?: number } | null)?.code)) {
+        if (original && length <= PHOTO_LIMIT) return await send(original)
+        void original?.body?.cancel()
+        return unreadable()
+      }
+      void original?.body?.cancel()
+      throw error
+    }
+    if (
+      !copy.ok || !copy.body || copy.headers.get('content-type') != 'image/webp'
+    ) {
+      await copy.body?.cancel()
+      let code = /err=(\d+)/.exec(copy.headers.get('cf-resized') ?? '')?.[1]
+      if (invalid(code) && original && length <= PHOTO_LIMIT) {
+        return await send(original)
+      }
+      void original?.body?.cancel()
+      if (invalid(code)) return unreadable()
+      throw Error(`Photo transformation returned ${copy.status}`)
+    }
+    void original?.body?.cancel()
+    let bytes = await holding(bodyOf(copy), COPY_LIMIT)
+    if (!(bytes instanceof Uint8Array)) {
+      await bytes.stream.cancel()
+      throw Error('Resized face input exceeds its byte limit')
+    }
+    let headers = new Headers(request.headers)
+    headers.delete(PHOTO_SOURCE)
+    headers.set(PHOTO_BYTES, String(bytes.byteLength))
+    headers.delete('content-length')
+    return await send(
+      new Request(request.url, {
+        method: 'POST',
+        headers,
+        body: bytes,
+        signal: request.signal,
+      }),
+    )
+  }
+
+/** Hold the container's one slot through the last streamed portrait. */
+export let admitted = (send: Fetch): Fetch => {
+  let active: object | undefined
+  return async (request) => {
+    if (request.method != 'POST') return await send(request)
+    if (active) {
+      return new Response(null, {
+        status: 503,
+        headers: { 'retry-after': '2' },
+      })
+    }
+    let slot = active = {}
+    let release = () => {
+      if (active == slot) active = undefined
+    }
+    try {
+      let response = await send(request)
+      if (!response.body) {
+        release()
+        return response
+      }
+      return new Response(released(response.body, release), response)
+    } catch (error) {
+      release()
+      throw error
+    }
+  }
+}

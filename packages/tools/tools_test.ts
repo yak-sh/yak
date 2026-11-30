@@ -25,6 +25,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { idDoc } from '@yaks/id/vocab'
 import { executionComputed } from './state.ts'
 import { loadVocab } from '@yaks/vocab'
+import { Busy } from './errors.ts'
 import {
   answerOf,
   callDoc,
@@ -220,6 +221,53 @@ test('recorded call effects recover pending and crashed calls without reconcilia
   assertEquals(await next.g.read('.effect'), [])
   await next.fx.work(next.g, AbortSignal.abort(), 1)
   assertEquals((await next.g.read('.result')).length, 2)
+})
+
+test('a scheduled call a busy service declined resumes without a failed attempt', async () => {
+  let vocab = words(effectDoc.$defs)
+  let time = clock(Date.now())
+  let reports: unknown[] = []
+  let fx = effects(vocab, {
+    defer: true,
+    clock: time,
+    report: (e) => reports.push(e),
+  })
+  let g = graph({
+    vocab,
+    storage: ram(vocab, { computed: executionComputed }),
+    plugins: [fx],
+  })
+  let calls = 0
+  let r = runner(g, {
+    tools: [{
+      ...echo,
+      run: (call, graph) => {
+        if (++calls == 1) throw new Busy('Inference is busy', 2000)
+        return echo.run(call, graph)
+      },
+    }],
+    report: (e) => reports.push(e),
+  })
+  fx.handle({
+    call_ready: (event, _tx, _write, attempt) =>
+      r.due(event.entity.eid, { defer: attempt?.defer }),
+  })
+  let turn = async () => {
+    await fx.work(g, AbortSignal.abort(), 1)
+    await fx.idle()
+  }
+  await r.ensure()
+  await g.apply([called('example_echo', { value: 'photo' })])
+  await turn()
+  let [queued] = await g.read('.effect')
+  assertEquals((queued?.effect as Comp)?.waiting, 'Inference is busy')
+  assertEquals((queued?.effect as Comp)?.attempts, 0)
+  assertEquals(await g.read('.result'), [])
+  await time.advance(2000)
+  await turn()
+  assertEquals((await g.read('.result ?content')).map(body), ['photo 2'])
+  assertEquals(await g.read('.effect'), [])
+  assertEquals([calls, reports], [2, []])
 })
 
 test('a call is the transcript: the ask, the answer, the result beside it', async () => {

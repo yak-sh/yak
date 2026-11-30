@@ -1,7 +1,7 @@
 import type { Embedder, ImageInput } from '@yaks/embedding'
 import type { Model, Pixels, Run } from '@yaks/onnx'
 import { pixels } from '@yaks/onnx/image'
-import { FACE_MODEL } from './protocol.ts'
+import { FACE_MODEL, PHOTO_SIDE } from './protocol.ts'
 import { align } from './align.ts'
 import { type Point, portrait, type Rect } from './geometry.ts'
 import { detectGeometry, type Geometry } from './yunet.ts'
@@ -126,7 +126,7 @@ export class InvalidAlignment extends Error {}
 export let recognizer = (face: Rect, run: Run): Embedder<ImageInput> => ({
   model: FACE_MODEL,
   embed: async ({ bytes }) => {
-    let vector = await represent(await pixels(bytes), face, run)
+    let vector = await represent(await pixels(bytes, PHOTO_SIDE), face, run)
     if (!vector) throw new InvalidAlignment('Could not align the selected face')
     return vector
   },

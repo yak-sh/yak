@@ -783,7 +783,8 @@ export let assemble = (
         let run = host.runner
         // The runner standing when the run is due: one the binding's tools
         // moved since is made again.
-        let due: Handlers[string] = (e) => host.runner.due(e.entity.eid)
+        let due: Handlers[string] = (e, _tx, _write, attempt) =>
+          host.runner.due(e.entity.eid, { defer: attempt?.defer })
         fx.handle(
           Object.fromEntries(
             run.rules.filter((r) => declared.has(r.rule.name)).map((

@@ -1,5 +1,5 @@
 import { holding } from '@yaks/blob/stream'
-import { CallError } from '@yaks/tools/errors'
+import { Busy, CallError } from '@yaks/tools/errors'
 import {
   CROP_LIMIT,
   FACE_LIMIT,
@@ -13,6 +13,13 @@ import {
 
 export type Fetch = (request: Request) => Promise<Response>
 
+export let busyAfter = (response: Response): number | undefined => {
+  let seconds = Number(response.headers.get('retry-after'))
+  return response.status == 503 && Number.isFinite(seconds) && seconds > 0
+    ? seconds * 1000
+    : undefined
+}
+
 let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
   let { headers, body } = photoInput(photo)
   let req = new Request('http://onnx' + path, {
@@ -25,6 +32,11 @@ let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
     signal: AbortSignal.timeout(60_000),
   })
   let res = await fetch(req)
+  let delay = busyAfter(res)
+  if (delay) {
+    await res.body?.cancel()
+    throw new Busy('Face inference is busy', delay)
+  }
   if (res.status == 422) {
     let why = (await res.text()).slice(0, 200)
     throw new CallError('photo', why)

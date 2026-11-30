@@ -11,6 +11,8 @@ let raster = new Set([
   'image/gif',
   'image/avif',
 ])
+let sourceTypes = new Set([...raster, 'image/heic', 'image/heif', 'image/tiff'])
+export let isImageSource = (mime: string) => sourceTypes.has(mime)
 let label = 'blob-image-source'
 let hour = 60 * 60 * 1000
 
@@ -52,7 +54,7 @@ export let sourceMime = async (
 ): Promise<string | null> => {
   let data = await opened<Source>(label, token, secret)
   return data?.app == app && data.sha == sha && data.until > now &&
-      raster.has(data.mime)
+      isImageSource(data.mime)
     ? data.mime
     : null
 }
@@ -68,7 +70,18 @@ export let isRaster = (mime: string) => raster.has(mime)
 
 let quality = 82
 let format = 'image/webp'
-let limit = 20_000_000
+export const IMAGE_INPUT_LIMIT: number = 20_000_000
+
+export let transformImage = async (
+  source: ReadableStream<Uint8Array>,
+  width: number,
+  images: Images,
+): Promise<Response> =>
+  (await images.input(source).transform({
+    width,
+    height: width,
+    fit: 'scale-down',
+  }).output({ format, quality, anim: false })).response()
 
 export let resizeImage = async (
   source: Response,
@@ -78,15 +91,11 @@ export let resizeImage = async (
 ): Promise<Response> => {
   if (!source.body) return source
   let size = Number(source.headers.get('content-length'))
-  if (!images || !size || size > limit) {
+  if (!images || !size || size > IMAGE_INPUT_LIMIT) {
     await source.body.cancel()
     return await remote()
   }
-  return (await images.input(source.body).transform({
-    width,
-    height: width,
-    fit: 'scale-down',
-  }).output({ format, quality, anim: false })).response()
+  return await transformImage(source.body, width, images)
 }
 
 type ImageFetch = (
@@ -110,6 +119,17 @@ export let remoteImage = (url: URL, width: number, send: ImageFetch = fetch) =>
     },
   })
 
+export let signedBlobImage = async (
+  url: URL,
+  app: string,
+  sha: string,
+  mime: string,
+  secret: string,
+) => {
+  url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, secret))
+  return url
+}
+
 export let remoteBlobImage = async (
   url: URL,
   app: string,
@@ -119,8 +139,11 @@ export let remoteBlobImage = async (
   width: number,
   send?: ImageFetch,
 ) => {
-  url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, secret))
-  return await remoteImage(url, width, send)
+  return await remoteImage(
+    await signedBlobImage(url, app, sha, mime, secret),
+    width,
+    send,
+  )
 }
 
 export let imageReply = async (

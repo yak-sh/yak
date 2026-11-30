@@ -73,7 +73,7 @@ import {
 } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
-import { CallError, UnfinishedCall } from './errors.ts'
+import { Busy, CallError, UnfinishedCall } from './errors.ts'
 export { UnfinishedCall } from './errors.ts'
 import { persist } from './persist.ts'
 import { invoke } from './invoke.ts'
@@ -97,6 +97,8 @@ let running = new WeakMap<Graph, Map<Eid, Promise<Bundle[]>>>()
 
 /** A refusal as its answer says it: the code that classes it and its words. */
 export type Refusal = { code: string; said: string; summary?: string }
+
+type Defer = (delay: number, reason: string) => Promise<void>
 
 /** What hears a refusal: the refusal, the call it answered and the tool. */
 export type Refused = (
@@ -279,7 +281,10 @@ export type Runner = {
   /** run one call a rule selected, if it is this runner's to take: what an
    * effect handler calls. A held call, including one in flight here, or one
    * removed since selection returns an empty answer. */
-  due: (call: Eid, opts?: { redrive?: boolean }) => Promise<Bundle[]>
+  due: (
+    call: Eid,
+    opts?: { redrive?: boolean; defer?: Defer },
+  ) => Promise<Bundle[]>
   /** Explicit recovery over eligible call identities, including unanswered
    * claims. Durable effect hosts recover recorded runs instead of sweeping. */
   drive: (opts?: { redrive?: boolean }) => Promise<Bundle[]>
@@ -534,7 +539,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
 
   let perform = async (
     id: Eid,
-    o: { redrive?: boolean; due?: boolean },
+    o: { redrive?: boolean; due?: boolean; defer?: Defer },
   ): Promise<Bundle[]> => {
     let [call] = await g.get([id])
     if (!call?.call) {
@@ -594,7 +599,14 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       if (error instanceof Stale) return []
       throw error
     }
-    return execute({ ...call, execution: claim() }, tool)
+    return execute(
+      { ...call, execution: claim() },
+      tool,
+      false,
+      false,
+      undefined,
+      o.defer,
+    )
   }
 
   // Running a claimed call: the tool, its answer, and the record of both.
@@ -604,6 +616,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     direct = false,
     unrecorded = false,
     cut?: AbortSignal,
+    defer?: Defer,
   ): Promise<Bundle[]> => {
     let id = call.entity.eid
     let started = now()
@@ -668,7 +681,17 @@ export let runner = (g: Graph, opts: Opts): Runner => {
           }
           return out
         },
+        !!defer,
       )
+    } catch (error) {
+      if (!defer || !(error instanceof Busy)) throw error
+      await g.apply([{
+        entity: { eid: id },
+        execution: null,
+        $was: { execution: { by: token(owner) } },
+      }])
+      await defer(error.after, error.message)
+      return []
     } finally {
       held.delete(id)
     }
@@ -693,7 +716,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
 
   let due = async (
     id: Eid,
-    o: { redrive?: boolean } = {},
+    o: { redrive?: boolean; defer?: Defer } = {},
   ): Promise<Bundle[]> =>
     inflight.has(id)
       ? []

@@ -7,7 +7,7 @@ import { QuerySyntax } from '@yaks/query/core'
 import { asking } from '@yaks/graph/asker'
 import type { Opts, Refusal } from './runner.ts'
 import { CallError, parsed, resolved, validated } from './args.ts'
-import { Interrupted } from './errors.ts'
+import { Busy, Interrupted } from './errors.ts'
 import { actionable, exceptionOf } from './fault.ts'
 import { MOST } from './result.ts'
 import { said } from './said.ts'
@@ -87,6 +87,7 @@ export let invoke = async (
   g: Graph,
   opts: Pick<Opts, 'host' | 'process' | 'report' | 'refused' | 'most'>,
   land: Land,
+  defer = false,
 ): Promise<Bundle[]> => {
   let id = call.entity.eid
   let host = opts.host ?? g
@@ -192,6 +193,7 @@ export let invoke = async (
       answered = await land(made, 'done')
     }
   } catch (error) {
+    if (defer && error instanceof Busy) throw error
     // This catches both the tool's own throw and a rejection of what it
     // returned: a transaction the graph refuses is this call's failure,
     // rather than a call left claimed with nothing recorded about it.

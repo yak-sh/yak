@@ -1,8 +1,8 @@
 import type { Pixels, Tensors } from '@yaks/onnx'
 import type { Rect } from './geometry.ts'
+import { PHOTO_SIDE } from './protocol.ts'
 
 let SIDE = 640
-let LARGE = 1920
 let STEP = 512
 
 type Tile = Rect & { scale: number }
@@ -25,7 +25,7 @@ export let tiles = ({ w, h }: Pick<Pixels, 'w' | 'h'>): Tile[] => {
     scale: preview,
   }]
   if (long <= SIDE) return scene
-  let scale = Math.min(1, LARGE / long)
+  let scale = Math.min(1, PHOTO_SIDE / long)
   let width = Math.ceil(w * scale), height = Math.ceil(h * scale)
   for (let y of offsets(height)) {
     for (let x of offsets(width)) {

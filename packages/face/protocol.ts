@@ -1,6 +1,8 @@
 import type { Detection, Rect } from './geometry.ts'
 
 export const PHOTO_LIMIT: number = 32 * 1024 * 1024
+export const PHOTO_SIDE: number = 1920
+export const COPY_LIMIT: number = 12 * 1024 * 1024
 export const CROP_LIMIT: number = 2 * 1024 * 1024
 export const FACE_LIMIT: number = 100
 export const VECTOR_BYTES: number = 512 * Float32Array.BYTES_PER_ELEMENT
@@ -10,12 +12,15 @@ export const INDEX_RECORD: number = VECTOR_BYTES + 1
 export type Found = { detection: Detection; jpeg?: string }
 export type Photo =
   & { size: number }
+  & { source?: URL }
   & (
     | { bytes: ReadableStream<Uint8Array>; key?: never }
     | { key: string; bytes?: never }
   )
 
 let PHOTO_OBJECT = 'x-yak-photo-object'
+export const PHOTO_SOURCE: string = 'x-yak-photo-source'
+export const PHOTO_BYTES: string = 'x-yak-photo-bytes'
 
 /** The private inference request carries a stored photo by reference. */
 export let photoInput = (photo: Photo): {
@@ -24,8 +29,9 @@ export let photoInput = (photo: Photo): {
 } => ({
   headers: {
     'content-type': 'application/octet-stream',
-    'x-yak-photo-bytes': String(photo.size),
+    [PHOTO_BYTES]: String(photo.size),
     ...photo.key ? { [PHOTO_OBJECT]: encodeURIComponent(photo.key) } : {},
+    ...photo.source ? { [PHOTO_SOURCE]: photo.source.href } : {},
   },
   body: photo.bytes,
 })
@@ -47,7 +53,7 @@ async (request: Request): Promise<Response> => {
   if (!photo) {
     return new Response('This photo has no uploaded bytes', { status: 422 })
   }
-  if (photo.size != Number(request.headers.get('x-yak-photo-bytes'))) {
+  if (photo.size != Number(request.headers.get(PHOTO_BYTES))) {
     await photo.body.cancel()
     return new Response('Photo length mismatch', { status: 422 })
   }

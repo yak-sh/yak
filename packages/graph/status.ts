@@ -53,6 +53,7 @@ export let STATUS: Record<string, number> = {
   // the same call is taken later, so it is answered and retried, never
   // reported. Only a service that stays slow is, by whoever watches it.
   Unsent: 503,
+  Busy: 503,
 }
 
 /** The HTTP status an error answers with (default 500). Below 500 is the

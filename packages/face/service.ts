@@ -7,7 +7,9 @@ import {
   FACE_LIMIT,
   type Found,
   INDEX_RECORD,
+  PHOTO_BYTES,
   PHOTO_LIMIT,
+  PHOTO_SIDE,
 } from './protocol.ts'
 import { detect } from './yunet.ts'
 import { InvalidAlignment, recognizer, representations } from './auraface.ts'
@@ -19,7 +21,7 @@ let binary = (bytes: Uint8Array) =>
   )
 
 let holding = async (req: Request) => {
-  let size = Number(req.headers.get('x-yak-photo-bytes'))
+  let size = Number(req.headers.get(PHOTO_BYTES))
   if (
     !req.body || !Number.isSafeInteger(size) || size < 1 || size > PHOTO_LIMIT
   ) {
@@ -93,7 +95,7 @@ export let service =
           ),
         )
       }
-      let image = await pixels(bytes)
+      let image = await pixels(bytes, PHOTO_SIDE)
       if (pathname == '/index') {
         let boxes: unknown = JSON.parse(
           req.headers.get('x-yak-face-box') ?? 'null',
