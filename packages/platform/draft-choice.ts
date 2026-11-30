@@ -79,22 +79,33 @@ let pick = <D extends Draft>(drafts: D[], asked?: string | null) =>
     ? current(drafts)[0]
     : undefined
 
-/** One line per open draft, with its age and the paths it edited. */
-let optionsOf = (drafts: { draft: Draft; writes: Write[] }[], now: number) =>
-  [
-    "Pass draft: '<id>' to choose an open draft.",
-    ...drafts.map(({ draft, writes }) => {
-      let first = writes.reduce<string | null>(
-        (at, w) => w.at && (!at || w.at < at) ? w.at : at,
-        null,
-      )
-      let age = relative(draft.at ?? first, now) || 'age unknown'
-      let paths = draftPaths(writes)
-      return `- ${draft.eid} · ${age} · ${
-        paths.join(', ') || 'no files changed'
-      }`
-    }),
-  ].join('\n')
+type Retry = (draft: string) => string
+
+/** What an editor can choose, with a call naming each draft. */
+export let draftOptions = (
+  drafts: { draft: AppDraft; writes?: Write[] }[],
+  retry: Retry,
+  now: number,
+) =>
+  drafts.map(({ draft, writes }) => {
+    let first = writes?.reduce<string | null>(
+      (at, w) => w.at && (!at || w.at < at) ? w.at : at,
+      null,
+    )
+    let age = relative(draft.at ?? first, now) || 'age unknown'
+    let author = draft.via
+      ? `author session ${draft.via}`
+      : 'no author session recorded'
+    let base = draft.base == null ? 'no base release' : `base v${draft.base}`
+    let changed = writes &&
+      (draftPaths(writes).join(', ') || 'no files changed')
+    return [
+      `- ${draft.eid} · ${age} · ${author} · ${base}` +
+      (draft.behind ? ' · left behind by a release' : '') +
+      (changed ? ` · ${changed}` : ''),
+      retry(draft.eid),
+    ].join('\n')
+  }).join('\n')
 
 export let WRITE_DRAFT = 'An app_files write without draft opens a new draft.'
 
@@ -207,38 +218,40 @@ type History<A> = {
 }
 
 /** The draft app_files and app_preview use. Only a refusal reads history. */
-export let toolDraft =
-  (asked?: string | null, clock: Clock = system) =>
-  async <A extends App, D extends Draft>(
-    history: History<A>,
-    app: A,
-    drafts: D[],
-  ) => {
-    let picked = pick(drafts, asked)
-    if (picked || !asked && !current(drafts).length) return picked ?? null
-    // An unnamed call chooses among the current drafts; a named one that
-    // closed is shown every open draft, behind or not.
-    let among = asked ? drafts : current(drafts)
-    let [released, options] = await Promise.all([
-      asked ? history.draftRelease(app, asked) : null,
-      Promise.all(among.map(async (draft) => ({
-        draft,
-        writes: await history.written(app, draft.eid),
-      }))),
-    ])
-    let next = options.length
-      ? optionsOf(options, clock.now())
-      : 'There are no open drafts. Omit draft to read live files with app_files. ' +
-        WRITE_DRAFT
-    if (asked) {
-      throw new CallError(
-        'missing',
-        `${closed(app.slug, asked, app.version, released)}\n${next}`,
-      )
-    }
-    let live = app.version ? '' : ' The app has no live version yet.'
+export let toolDraft = (
+  retry: Retry,
+  asked?: string | null,
+  clock: Clock = system,
+  hint = 'Choose a draft by calling:',
+) =>
+async <A extends App, D extends AppDraft>(
+  history: History<A>,
+  app: A,
+  drafts: D[],
+) => {
+  let picked = pick(drafts, asked)
+  if (picked || !asked && !current(drafts).length) return picked ?? null
+  let [released, options] = await Promise.all([
+    asked ? history.draftRelease(app, asked) : null,
+    Promise.all(drafts.map(async (draft) => ({
+      draft,
+      writes: await history.written(app, draft.eid),
+    }))),
+  ])
+  let next = options.length
+    ? `${hint}\n${draftOptions(options, retry, clock.now())}`
+    : 'There are no open drafts. Omit draft to read live files with app_files. ' +
+      WRITE_DRAFT
+  if (asked) {
     throw new CallError(
-      'arguments',
-      `${app.slug} has ${among.length} open drafts.${live}\n${next}`,
+      'missing',
+      `${closed(app.slug, asked, app.version, released)}\n${next}`,
     )
   }
+  let live = app.version ? '' : ' The app has no live version yet.'
+  throw new CallError(
+    'arguments',
+    `${app.slug} has ${drafts.length} open drafts.${live}`,
+    next,
+  )
+}

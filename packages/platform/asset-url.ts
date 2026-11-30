@@ -392,6 +392,43 @@ export type Unfound = {
   imports: boolean
 }
 
+/** A refused candidate, with locations checked against the sibling file indexes. */
+export let unfoundSaid = (
+  missing: Unfound[],
+  version: number | null,
+  live: Record<string, string>,
+  siblings: (readonly [string, Record<string, string>])[],
+  draft?: string,
+): string => {
+  let lines = missing.slice(0, 20).map((m) => {
+    let elsewhere = siblings.filter(([, files]) =>
+      Object.hasOwn(files, m.missing)
+    )
+      .map(([id]) => id)
+    let serving = version == null
+      ? 'There is no live release.'
+      : `${
+        Object.hasOwn(live, m.missing) ? 'Present' : 'Absent'
+      } in live v${version}.`
+    let other = elsewhere.length
+      ? `Present in open ${elsewhere.length == 1 ? 'draft' : 'drafts'} ${
+        elsewhere.join(', ')
+      }.`
+      : 'Absent from every other open draft.'
+    return `${m.file} ${
+      m.imports ? 'imports' : 'loads'
+    } ${m.ref}, and there is ` +
+      `no ${m.missing} in the release candidate. ${serving} ${other}`
+  })
+  if (missing.length > 20) lines.push(`and ${missing.length - 20} more`)
+  let into = draft ? ` (draft: '${draft}')` : ''
+  return 'nothing went live: this release is missing files its pages ' +
+    `load:\n${
+      lines.join('\n')
+    }\nWrite each one with app_files${into}, or change ` +
+    'the reference, then app_deploy again.'
+}
+
 let TAG = /<(img|audio|video|source|link|script)\b([^>]*)>/gi
 let HTML_COMMENT = /<!--[\s\S]*?-->/g
 let JS_COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm

@@ -126,10 +126,37 @@ test("an app with a live version keeps what live holds in every draft, and each 
   let live = { 'index.html': '<h1>live</h1>', 'about.html': '<p>about</p>' }
   await run('app_files', { app, files: sent(live) })
   await run('app_deploy', { app })
-  let ids = (await fanned(app)).value!.drafts as string[]
+  let instrument = crypto.randomUUID()
+  let who = { person: ADA, agent: 'Claude', via: 'oauth' as const, instrument }
+  let ids = (await run(
+    'app_files',
+    {
+      app,
+      files: sent(SHARED),
+      drafts: OWN.map((own) => ({ files: sent(own) })),
+    },
+    crypto.randomUUID(),
+    who,
+  )).value!.drafts as string[]
   equal(await open(app), [...ids].sort())
   for (let [i, id] of ids.entries()) {
     equal(await held(app, id), await shas({ ...live, ...SHARED, ...OWN[i] }))
+  }
+  let { message } = await throws(
+    () => run('app_deploy', { app, base: 1 }),
+    `has ${ids.length} open drafts`,
+  ) as Error
+  for (let draft of ids) {
+    let line = message.split('\n').find((l) => l.startsWith(`- ${draft} · `))!
+    ok(line.includes(`author session ${instrument} · base v1`), message)
+    ok(
+      message.includes(
+        `app_deploy ${
+          JSON.stringify({ space: space.slug, app, draft, base: 1 })
+        }`,
+      ),
+      message,
+    )
   }
   for (
     let args of [
@@ -142,12 +169,12 @@ test("an app with a live version keeps what live holds in every draft, and each 
       () => run('app_files', { app, ...args }),
       ids.map((id, i) => [id, Object.keys(OWN[i])]),
     )
+    ok(refusal.includes(`author session ${instrument} · base v1`), refusal)
     if (args.op != 'list') continue
     ok(!refusal.includes('list takes nothing more'), refusal)
-    let draft = refusal.match(/Pass (draft): '<id>'/)![1]
-    let selected = refusal.match(/^\s*- (\S+) ·/m)![1]
-    let listed = (await run('app_files', { app, ...args, [draft]: selected }))
-      .value!
+    let retry = recovery(refusal, 'app_files')
+    let selected = String(retry.draft)
+    let listed = (await run('app_files', retry)).value!
     equal(listed.draft, selected)
     equal(
       Object.fromEntries(

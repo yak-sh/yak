@@ -729,11 +729,16 @@ test('a release takes the draft named, else the conversation’s own, else the p
     mine('ben', BEN, null),
     mine('old', null, null),
   ]
-  assertEquals(releasing(APPROW, drafts, ONE)?.eid, 'one')
-  assertEquals(releasing(APPROW, drafts, ONE, 'ben')?.eid, 'ben')
-  assertThrows(() => releasing(APPROW, drafts, TWO), Error, 'one, old')
-  assertEquals(releasing(APPROW, drafts.slice(0, 2), TWO)?.eid, 'one')
-  assertEquals(releasing(APPROW, [drafts[1]], TWO), null)
+  let retry = (id: string) => `name draft ${id}`
+  assertEquals(releasing(APPROW, drafts, ONE, retry)?.eid, 'one')
+  assertEquals(releasing(APPROW, drafts, ONE, retry, 'ben')?.eid, 'ben')
+  assertThrows(
+    () => releasing(APPROW, drafts, TWO, retry),
+    Error,
+    'name draft old',
+  )
+  assertEquals(releasing(APPROW, drafts.slice(0, 2), TWO, retry)?.eid, 'one')
+  assertEquals(releasing(APPROW, [drafts[1]], TWO, retry), null)
   assertThrows(() => chosen(APPROW, drafts, ONE, 'gone'), Error, 'released')
   let two = [...drafts, mine('two', ADA, 'session-one')]
   assertThrows(

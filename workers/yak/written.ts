@@ -30,7 +30,7 @@ import { releasesPrefix } from '@yaks/platform/file-root'
 // files the deploy left, and the guard on the draft's row sends one whose
 // draft a release closed back to choose again.
 import { type Objects, STAGING } from '@yaks/blob'
-import { groupBy, lanes } from '@yaks/fp'
+import { type Clock, groupBy, lanes, system } from '@yaks/fp'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
@@ -57,7 +57,12 @@ import {
   SHA,
 } from '@yaks/platform/versions'
 import { linkFor } from '@yaks/platform/preview'
-import { type AppDraft, current, withLegacy } from '@yaks/platform/draft-choice'
+import {
+  type AppDraft,
+  current,
+  draftOptions,
+  withLegacy,
+} from '@yaks/platform/draft-choice'
 export { type AppDraft, withLegacy }
 
 /** One file written into an app (the directory's `written` row): the sha it
@@ -217,6 +222,12 @@ export let chosen = (
   drafts: AppDraft[],
   who: Who,
   asked?: Asked,
+  multiple = (own: AppDraft[]) =>
+    refuse(
+      'arguments',
+      `this conversation holds ${own.length} drafts of ${app.slug}: ` +
+        `${whichDraft(own)}, for the one this call means`,
+    ),
 ): AppDraft | null => {
   // A draft a call opens is the one it opened, where that run landed.
   if (opensNew(asked)) {
@@ -241,13 +252,7 @@ export let chosen = (
     return named
   }
   let own = current(drafts).filter(ownBy(who))
-  if (own.length > 1) {
-    throw refuse(
-      'arguments',
-      `this conversation holds ${own.length} drafts of ${app.slug}: ` +
-        `${whichDraft(own)}, for the one this call means`,
-    )
-  }
+  if (own.length > 1) throw multiple(own)
   return own[0] ?? null
 }
 
@@ -385,19 +390,20 @@ export let releasing = (
   app: App,
   drafts: AppDraft[],
   who: Who,
+  retry: (draft: string) => string,
   asked?: string | null,
+  clock: Clock = system,
 ): AppDraft | null => {
-  let mine = chosen(app, drafts, who, asked == NEW ? null : asked)
+  let multiple = () =>
+    refuse(
+      'arguments',
+      `${app.slug} has ${drafts.length} open drafts. Choose a draft to release.\n` +
+        draftOptions(drafts.map((draft) => ({ draft })), retry, clock.now()),
+    )
+  let mine = chosen(app, drafts, who, asked == NEW ? null : asked, multiple)
   if (mine || asked) return mine
   let theirs = current(drafts).filter((d) => !d.by || d.by == who.person)
-  if (theirs.length > 1) {
-    throw refuse(
-      'arguments',
-      `${app.slug} has ${theirs.length} open drafts: ${
-        whichDraft(theirs)
-      }, for the one to release`,
-    )
-  }
+  if (theirs.length > 1) throw multiple()
   return theirs[0] ?? null
 }
 

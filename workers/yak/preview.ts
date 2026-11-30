@@ -724,7 +724,16 @@ let shownDraft = async (
   app: App,
   asked?: string | null,
 ) => {
-  let d = await toolDraft(asked, ctx.env.CLOCK)(
+  let retry = (draft: string) =>
+    `app_preview ${
+      JSON.stringify({
+        space: space.slug,
+        app: app.slug,
+        released: false,
+        draft,
+      })
+    }`
+  let d = await toolDraft(retry, asked, ctx.env.CLOCK)(
     ctx.dir,
     app,
     await draftsOf(ctx.dir, app),

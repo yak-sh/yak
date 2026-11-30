@@ -211,7 +211,7 @@
       "$id": "urn:uuid:cc334f61-0eb2-43b5-8798-e2d3ada50d70",
       "component": true,
       "type": "object",
-      "description": "Text extracted from one stored document page; searchable by words and meaning.",
+      "description": "Text extracted from one stored document page, searchable by words and meaning. Add or replace the source with library_add (use documents[].replaces to replace it). If the file is already stored as a blob, write attachment{blob, name, mime} on the document entity. The server creates document_page rows from the attachment.",
       "properties": {
         "document": {
           "$id": "urn:uuid:5ab9633e-2f1c-41ac-9558-f47f6c91a3c3",

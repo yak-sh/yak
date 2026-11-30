@@ -4,7 +4,12 @@
 // extracted like a Word file's, a visitor's question is answered citing it
 // with its original address, and a visitor's upload is refused.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import * as io from '@yaks/file/io'
 import './html-rewriter.ts'
 import { ANSWER } from './documents.ts'
@@ -136,6 +141,18 @@ test('a library app keeps a web article and answers a visitor citing it', async 
     assertEquals(shelf.entity.eid, article.eid)
     assertEquals(shelf.attachment.source, ARTICLE)
     assertEquals(shelf.document_text?.pages, 1)
+
+    let writeRefusal = await assertRejects(
+      () =>
+        agent.tool('graph_apply', {
+          ...at,
+          entities: [{ document_page: { document: article.eid } }],
+        }),
+      Error,
+      'document_page.document is server-owned',
+    )
+    assertStringIncludes(writeRefusal.message, 'library_add')
+    assertStringIncludes(writeRefusal.message, 'documents[].replaces')
 
     // A stranger asks, and the answer cites the article by its title.
     let visitor = { 'cf-connecting-ip': '198.18.7.7' }

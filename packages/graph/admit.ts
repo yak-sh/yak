@@ -38,9 +38,13 @@ import { Misfit, Refused, type Where } from './errors.ts'
 import { prunable } from './prune.ts'
 export { Misfit, misfit, Refused } from './errors.ts'
 
-let serverOwned = (at: Required<Where>): never => {
+let serverOwned = (vocab: Vocab, at: Required<Where>): never => {
+  let comp = vocab.comp(at.comp)
+  let guidance = comp && !comp.writable.length && comp.description
+    ? ` Leave ${at.comp} out of the patch. ${comp.description}`
+    : ' Leave this property out of the patch.'
   throw new Misfit(
-    `${at.comp}.${at.prop} is server-owned (stamped); only trusted writers may write it`,
+    `${at.comp}.${at.prop} is server-owned (stamped); only trusted writers may write it.${guidance}`,
     at,
   )
 }
@@ -67,7 +71,7 @@ export let unstamped = (
     for (let [name, patch] of comps(b)) {
       for (let k of Object.keys(patch ?? {})) {
         if (vocab.prop(name, k)?.stamped && !restored?.(b, name, k)) {
-          serverOwned({ eid: named(b), comp: name, prop: k })
+          serverOwned(vocab, { eid: named(b), comp: name, prop: k })
         }
       }
     }

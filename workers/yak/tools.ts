@@ -138,7 +138,7 @@ import { seedy } from '@yaks/platform/files'
 import { linkFor } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
-import { type Unfound, unfound } from '@yaks/platform/asset-url'
+import { type Unfound, unfound, unfoundSaid } from '@yaks/platform/asset-url'
 import {
   type Access,
   addresses,
@@ -1655,17 +1655,24 @@ export let releaseUpdate = async (
   })
 }
 
-// The refusal of a release whose pages load files it does not have, in the
-// caller's terms: which file names which reference, and what is not there.
-let unfoundSaid = (missing: Unfound[]) => {
-  let lines = missing.slice(0, 20).map((m) =>
-    `${m.file} ${m.imports ? 'imports' : 'loads'} ${m.ref}, and there is ` +
-    `no ${m.missing}`
+// Read file indexes only when a candidate is missing a dependency.
+let releaseRefusal = async (
+  ctx: Ctx,
+  app: App,
+  closing: AppDraft | null,
+  missing: Unfound[],
+): Promise<string> => {
+  let blobs = r2RawObjects(ctx.env.BLOBS)
+  let [live, drafts] = await Promise.all([
+    served(blobs, app),
+    draftsOf(ctx.dir, app),
+  ])
+  let other = await Promise.all(
+    drafts.filter((draft) => draft.eid != closing?.eid).map(async (draft) =>
+      [draft.eid, (await drafting(blobs, ctx.dir, app, draft)).files] as const
+    ),
   )
-  if (missing.length > 20) lines.push(`and ${missing.length - 20} more`)
-  return 'nothing went live: this release is missing files its pages ' +
-    `load:\n${lines.join('\n')}\nWrite each one with app_files, or change ` +
-    'the reference, then app_deploy again.'
+  return unfoundSaid(missing, app.version, live, other, closing?.eid)
 }
 
 let published = async (
@@ -1791,7 +1798,12 @@ let published = async (
       ),
   )
   let unloaded = await broken
-  if (unloaded.length) throw refuse('arguments', unfoundSaid(unloaded))
+  if (unloaded.length) {
+    throw refuse(
+      'arguments',
+      await releaseRefusal(ctx, standing, closing, unloaded),
+    )
+  }
   // The release's index is complete once the compile has written into it, and
   // nothing selects it until `record` moves the pointers, so it goes to the
   // bucket now, beside everything below rather than after it (T-124005). The
@@ -4598,7 +4610,14 @@ let OURS: Row[] = [
           bytes: new TextEncoder().encode(appStarter(app.title, ctx.env)),
         }],
         ctx.clock,
-        toolDraft(null, ctx.env.CLOCK),
+        toolDraft(
+          (draft) =>
+            `app_files ${
+              JSON.stringify({ space: space.slug, app: s, op: 'list', draft })
+            }`,
+          null,
+          ctx.env.CLOCK,
+        ),
       )
       // No link to hand on yet (T-135905): its address serves nothing until
       // a version is released, so the text says not to give it, and
@@ -4676,7 +4695,32 @@ let OURS: Row[] = [
       // `draft: 'new'` opens the draft named for this call, so the call run
       // again after it was cut off lands in it (written.ts `anew`).
       let id = draftArg(args)
-      let choose = (id?: string | null) => toolDraft(id, ctx.env.CLOCK)
+      let retry = (draft: string) =>
+        `app_files ${
+          JSON.stringify({
+            space: space.slug,
+            app: app.slug,
+            op: write ? 'list' : op,
+            ...op == 'read' || op == 'history' ? { path: args.path } : {},
+            ...op == 'read'
+              ? {
+                paths: args.paths,
+                encoding: args.encoding,
+                offset: args.offset,
+              }
+              : {},
+            draft,
+          })
+        }`
+      let choose = (id?: string | null) =>
+        toolDraft(
+          retry,
+          id,
+          ctx.env.CLOCK,
+          write
+            ? 'Inspect a draft with the call below, then set draft to that id in your original call.'
+            : undefined,
+        )
       let asked = id == NEW ? anew(NEW, ctx.call) : choose(id)
       let heldBy = (d: AppDraft | null) => d ? choose(d.eid) : asked
       // A path as the app names it: written.ts keys the draft by app-relative
@@ -5763,12 +5807,19 @@ let OURS: Row[] = [
           await ctx.dir.draftRelease(app, named),
         )
       }
-      let draft = releasing(
-        app,
-        drafts,
-        who,
-        named,
-      )
+      let retry = (draft: string) =>
+        `app_deploy ${
+          JSON.stringify({
+            space: space.slug,
+            app: app.slug,
+            draft,
+            base,
+            confirm: args.confirm,
+            reload,
+            rows: args.rows,
+          })
+        }`
+      let draft = releasing(app, drafts, who, retry, named, ctx.env.CLOCK)
       let { version, said, serves, review } = await released(
         ctx,
         space,

@@ -905,17 +905,37 @@ test('a deploy whose page loads a file it lacks is refused, and the live release
     await write([{ path: 'index.html', content: '<h1>Math</h1>' }])
     assertMatch(await agent.tool('app_deploy', app), /v1/)
 
-    await write([
-      {
-        path: 'admin/index.html',
-        content: '<script type="module" src="admin.js"></script>',
-      },
-      { path: 'admin/admin.js', content: "import './queue.js'" },
-    ])
-    await assertRejects(
-      () => agent.tool('app_deploy', app),
-      Error,
-      'admin/admin.js imports ./queue.js, and there is no admin/queue.js',
+    let { value } = await agent.answer('app_files', {
+      ...app,
+      files: [
+        {
+          path: 'admin/index.html',
+          content: '<script type="module" src="admin.js"></script>',
+        },
+        { path: 'admin/admin.js', content: "import './queue.js'" },
+      ],
+    })
+    let draft = String(value?.draft)
+    let deploy = () => agent.tool('app_deploy', { ...app, draft })
+    let refusal = () =>
+      assertRejects(
+        deploy,
+        Error,
+        'admin/admin.js imports ./queue.js, and there is no admin/queue.js',
+      )
+    assertStringIncludes(
+      (await refusal()).message,
+      'Absent in live v1. Absent from every other open draft.',
+    )
+    let queue = { path: 'admin/queue.js', content: 'export let q = []' }
+    let sibling = await agent.answer('app_files', {
+      ...app,
+      draft: 'new',
+      files: [queue],
+    })
+    assertStringIncludes(
+      (await refusal()).message,
+      `Absent in live v1. Present in open draft ${sibling.value?.draft}.`,
     )
     let served = async () => {
       let res = await k.at(`${space}.yaks.app`, '/math/admin/admin.js')
@@ -924,8 +944,22 @@ test('a deploy whose page loads a file it lacks is refused, and the live release
     }
     assertEquals(await served(), 404)
 
-    await write([{ path: 'admin/queue.js', content: 'export let q = []' }])
-    assertMatch(await agent.tool('app_deploy', app), /v2/)
+    await agent.tool('app_files', { ...app, draft, files: [queue] })
+    assertMatch(await deploy(), /v2/)
+    assertEquals(await served(), 200)
+
+    let deleted = await agent.answer('app_files', {
+      ...app,
+      draft: 'new',
+      op: 'delete',
+      path: queue.path,
+    })
+    let missing = await assertRejects(
+      () => agent.tool('app_deploy', { ...app, draft: deleted.value?.draft }),
+      Error,
+      'Present in live v2.',
+    )
+    assertStringIncludes(missing.message, queue.path)
     assertEquals(await served(), 200)
   } finally {
     await k.stop()
