@@ -25,6 +25,10 @@
  * until {@link SPREAD} past when it was sent (T-124694). Any other purge's
  * answer keeps its own short lifetime as the bound.
  *
+ * A purge refused past the last try rejects. One that must land is its
+ * caller's to keep as stored work and purge again until it does (yaks.app's
+ * directory, workers/yak facets/pages-effects.ts).
+ *
  * @module
  */
 import { Durable, type State } from '@yaks/durable-object/object'
@@ -49,10 +53,10 @@ let BUCKET = 25
 let REFILL = 12_000
 // The refusal that means "too many, wait".
 let LIMITED = 1134
-// How many refusals a tag takes before it is given up on. A refusal means
+// How many refusals a tag takes before this purge rejects. A refusal means
 // the bucket is emptier than the Purger knew (a new Purger starts it full),
-// and it waits a token out before trying again; past the last, the answers
-// keep their own short lifetime and the failure is reported.
+// and it waits a token out before trying again; past the last, the caller
+// hears it, and one whose purge must land tries again later.
 let TRIES = 3
 
 let sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))

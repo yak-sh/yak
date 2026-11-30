@@ -891,16 +891,16 @@ The complete list of reserved names:
     offer openai opened openrouter operator operator_alerts operator_credit
     operator_reach order output output_of outreach_batch outreach_letter
     outreach_read outreach_trial outreach_write outreach_written own_number
-    parent pending pending_upload pending_upload_failed person person_name
-    persona phone phone_line phone_login phone_release phone_slow
-    photo_indexed photo_scanned plan play_invite portrait preview price
-    pro_grant product project proposed provider provisional public_file
-    published push_subscription quarantined question questions rating reads
-    recalled recipient reconnecting ref referenced refund_failed
-    refund_request refund_retry refund_sale refund_sent refusal
-    refusal_report register_domain register_writes registration relationship
-    release_remake release_view renew_domain_order renew_domains
-    renew_transferred_domain report report_refusals repository
+    page_purge parent pending pending_upload pending_upload_failed person
+    person_name persona phone phone_line phone_login phone_release
+    phone_slow photo_indexed photo_scanned plan play_invite portrait preview
+    price pro_grant product project proposed provider provisional
+    public_file published purge_pages push_subscription quarantined question
+    questions rating reads recalled recipient reconnecting ref referenced
+    refund_failed refund_request refund_retry refund_sale refund_sent
+    refusal refusal_report register_domain register_writes registration
+    relationship release_remake release_view renew_domain_order
+    renew_domains renew_transferred_domain report report_refusals repository
     representation requires restored result retired revision
     role_free_spaces rtc rtc_lapse sale_access sale_artifact satisfies
     screen screenshot secret seeded seller sender sending serves

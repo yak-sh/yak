@@ -1,0 +1,38 @@
+{
+  "$id": "urn:uuid:b1b6cb7f-8e34-4ccf-9ffb-6eec587e86f1",
+  "$defs": {
+    "page_purge": {
+      "$id": "urn:uuid:e6785be7-4f77-49bb-889f-a057f05302fe",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "properties": {
+        "tags": {
+          "$id": "urn:uuid:48ecc185-71a1-4b3c-af5b-3a138a69b229",
+          "type": "string",
+          "description": "the purge tags the write made wrong, comma-separated as a cache-tag header names them"
+        },
+        "at": {
+          "$id": "urn:uuid:0c1fa124-d61e-42fa-bdd6-ab776b073715",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the write that owes them committed"
+        },
+        "reported": {
+          "$id": "urn:uuid:15234977-b0b5-4385-9a07-2c48766b60a6",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was reported still undone past its bound, which it is once"
+        }
+      },
+      "description": "a purge of the edge a directory write owes, written in the write's own transaction and kept until Cloudflare confirms it: what the pages a write changed (who may open an app, whether it is published, trashed or moved) are purged by, so a lost purge is retried rather than left to the pages' lifetime"
+    },
+    "purge_pages": {
+      "effect": true,
+      "created": [
+        "page_purge"
+      ],
+      "description": "purge the tags a write owes the edge, again until Cloudflare confirms it, and report once when it stays undone past its bound"
+    }
+  }
+}

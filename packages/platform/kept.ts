@@ -43,9 +43,11 @@
  * A page is keyed by the hostname routed, the path and the mount (`pageAt`),
  * so two spaces never share a key and one app mounted at two addresses keeps
  * two pages. It is tagged with its app and its space (`appTag`, `spaceTag`)
- * and purged when what it shows changes; its short freshness (`KEPT`) is the
- * bound on a purge that never happened, and past it a visitor is answered
- * from the cache while it is served again behind them.
+ * and purged when what it shows changes. A purge owed is stored work retried
+ * until it lands, and until then what was kept lives no longer than its short
+ * lifetime (`KEPT`, at most `SHORT`), past which it is asked again before
+ * anyone is answered from it: nothing is kept stale while it revalidates,
+ * since a stale page may be of an app no longer anyone's to read.
  *
  * ```ts
  * import { fileAt, pageAt } from '@yaks/platform/kept'
@@ -297,10 +299,13 @@ export let publicPage = async (
 
 // ── An app's pages, at Site ────────────────────────────────────────────────
 
-/** How long Site holds a page before asking again, and how long past that a
- * visitor may still be answered from it while it is asked (stale while it
- * revalidates). Purges keep it right; this keeps a missed purge brief. */
-export let KEPT = 'public, max-age=30, stale-while-revalidate=86400'
+/** The longest Site keeps anything of an app before asking again (s): what a
+ * purge not yet landed can leave of an app made private, unpublished or
+ * trashed. Purges keep what is kept right; this keeps a missed one brief. */
+export let SHORT = 300
+
+/** How long Site holds a page before asking again. */
+export let KEPT = 'public, max-age=30, must-revalidate'
 
 /** What Site says of a pass for now only (`passed`), which no cache holds. */
 export let UNKEPT = 'private, no-store'
@@ -308,9 +313,9 @@ export let UNKEPT = 'private, no-store'
 /** What a browser is told of a listing's lifetime: the edge's is its own. */
 export let FRESH = 'public, max-age=30, must-revalidate'
 
-let RELEASE_PAGE = 'public, max-age=300, stale-while-revalidate=86400'
-let RELEASE_ASSET = 'public, max-age=86400, must-revalidate'
-let UPLOAD = 'public, max-age=300, must-revalidate'
+// A page or file of an app's release, the same for everyone.
+let RELEASE = `public, max-age=${SHORT}, must-revalidate`
+let UPLOAD = `public, max-age=${SHORT}, must-revalidate`
 let PUBLIC_READ = 'public, max-age=10, must-revalidate'
 
 /** The header a kept answer names its purge tags in. */
@@ -567,11 +572,11 @@ export let workerMaxAge = (answer: Response): number => {
     cache.some((d) => /^(?:private|no-store)(?:=|$)/.test(d))
   ) return 0
   let shared = cache.find((d) => /^s-maxage=\d+$/.test(d))
-  if (shared) return Math.min(300, Number(shared.slice('s-maxage='.length)))
+  if (shared) return Math.min(SHORT, Number(shared.slice('s-maxage='.length)))
   let type = answer.headers.get('content-type') ?? ''
   return cache.includes('public') ||
       /^(?:text\/html|application\/json)\b/i.test(type)
-    ? 300
+    ? SHORT
     : 0
 }
 
@@ -714,10 +719,9 @@ export let kept = async (
     ? purgeUploads && alone.app ? UPLOAD : FRESH
     : alone.worker
     ? `public, max-age=${alone.worker}, must-revalidate`
-    : alone.app && answer.ok && fixed(path) && keptLong(headers.get(BROWSER))
-    ? RELEASE_ASSET
-    : alone.app && !alone.outsider && answer.ok
-    ? RELEASE_PAGE
+    : alone.app && answer.ok &&
+        (!alone.outsider || fixed(path) && keptLong(headers.get(BROWSER)))
+    ? RELEASE
     : KEPT
   headers.set('cache-control', cache ? lifetime : UNKEPT)
   if (cache) {

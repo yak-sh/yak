@@ -204,7 +204,7 @@ export let directoryConfig: Config = {
     'yak/refusals',
     'yak/outreach',
     'yak/domains',
-    { use: 'yak/pages', facets: ['graph'] },
+    'yak/pages',
     { use: 'yak/publishing', facets: ['graph'] },
     { use: 'yak/attribution', words: ['browser', 'attribute_writes'] },
     'yak/git',
@@ -689,7 +689,10 @@ export let domains = beside({
     vocab: '@yaks/domains/vocab',
     effects: './facets/domains-effects.ts',
   },
-  'yak/pages': { graph: './facets/pages-graph.ts' },
+  'yak/pages': {
+    graph: './facets/pages-graph.ts',
+    effects: './facets/pages-effects.ts',
+  },
   'yak/attribution': { effects: './facets/attribution-effects.ts' },
   'yak/models': { effects: './facets/models-effects.ts' },
   'yak/git': {

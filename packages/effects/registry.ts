@@ -81,6 +81,7 @@ import {
 } from './trace.ts'
 import { generation, marked, ORIGIN, unmark, type Write } from './write.ts'
 import { settleStale } from './cleanup.ts'
+import { owing } from './enqueue.ts'
 import {
   describe,
   type Description,
@@ -905,7 +906,11 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       owed.delete(key!)
       pooled!.start(mine)
     }
-    if (key && (left.delete(key) || mine?.length)) {
+    // A run a hook owed in the transaction (./enqueue.ts `owe`) is left work
+    // as a run written in the batch is.
+    if (
+      key && (left.delete(key) || mine?.length || pooled && owing.has(key))
+    ) {
       // The local worker may be asleep after an empty pass. A host nudge
       // notifies other workers, but cannot wake this registry's own pool.
       pooled!.wake()

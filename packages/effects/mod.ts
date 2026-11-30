@@ -88,5 +88,5 @@ export { type Listed, WORKER, type Worker } from './worker.ts'
 
 export * from './expire.ts'
 
-export { effectInvocation, enqueue } from './enqueue.ts'
+export { effectInvocation, enqueue, owe } from './enqueue.ts'
 export { firstPending } from './ready.ts'

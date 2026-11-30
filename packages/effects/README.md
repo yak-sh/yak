@@ -935,4 +935,6 @@ or work left during draining. Ordinary component transitions owe their runs
 through declarations. The handler must be declared and the graph must keep a
 durable effect pool. A run written this way, or put back to pending by a retry,
 wakes this process's worker as its commit lands, since a store's `watch` hears
-only other processes.
+only other processes. `owe(tx, context, handler, target, next?)` owes one from a
+hook inside a write's own transaction (a `commit` hook), so the run stands or
+falls with the write, due at `next` or at once, and wakes the pool the same way.

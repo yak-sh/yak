@@ -9,8 +9,15 @@
 // After the commit and before the answer, because the writer's next look at
 // the address must be what it wrote: app_deploy, app_set and the rest answer
 // only once their purge has. Every door writes the directory through here, so
-// none has to remember to. A purge lost to a crash between the two leaves a
-// page no longer than its short lifetime (@yaks/platform/kept `KEPT`).
+// none has to remember to.
+//
+// The purge is also stored work, written in the write's own transaction (a
+// `page_purge` row and its `purge_pages` run, ./pages-effects.ts): the purge
+// after the commit takes the row away once Cloudflare confirms it, and one
+// lost to a crash between the two, or refused past the Purger's last try, is
+// purged again by the run until it lands. Until then a page or asset kept at
+// the edge stands no longer than its short lifetime (@yaks/platform/kept
+// `SHORT`).
 //
 // A release is the exception (T-124483). It purges its app's pages as it
 // raises its fence (tools.ts `released`), beside its own work rather than
@@ -51,6 +58,8 @@
 import type { Bundle, Hook, Plugin, Tx } from '@yaks/graph'
 import { hook, type HookContext } from '@yaks/graph/plugin'
 import { dead, TOMBSTONE } from '@yaks/graph/bundle'
+import { mint } from '@yaks/graph'
+import { owe } from '@yaks/effects'
 import { after } from '@yaks/fp'
 import type { Options } from './store.ts'
 import { background, caught } from '../defects.ts'
@@ -119,6 +128,11 @@ let released = (row: Bundle) =>
   !!(row.app as { version?: number | null }).version
 let PARTS = [...new Set(['app', 'space', ...APP_PARTS, ...SPACE_PARTS])]
 let SHOWN = PARTS.filter((part) => !UNSEEN.includes(part))
+
+// How long the purge after a write's commit has before its stored run purges
+// the same tags itself (ms): past the Purger's wait for its bucket's tokens.
+export let PURGING = 60_000
+let iso = (ms: number) => new Date(ms).toISOString()
 
 let has = (b: Bundle, names: string[]) => names.some((name) => name in b)
 let sets = (comp: unknown, props: string[]) =>
@@ -325,40 +339,83 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       return bundles
     })
   })
+  // What each attempt owes the edge, worked out in its transaction (`owes`)
+  // and purged after its commit (`effect`): the gallery cards, which no
+  // access decides, and the rest, kept as the `page_purge` row `eid`.
+  let owing = new WeakMap<
+    object,
+    { cards: string[]; rest: string[]; eid: string }
+  >()
+  let keys = [
+    ...new Set([
+      ...PARTS,
+      ...LISTED,
+      'member',
+      'public_file',
+      ...DOMAIN,
+      TOMBSTONE,
+    ]),
+  ]
+  let owes: Hook = Object.assign(
+    (applied: Bundle[], tx: Tx, _err?: unknown, context?: HookContext) => {
+      let { env, meta } = options.store
+      let at = context?.transaction
+      if (!at || !meta || !env.PURGER) return applied
+      return after(
+        owed(applied, async (eids) => await tx.get(eids), quiet.get(at)),
+        (tags) => {
+          if (!tags.length) return applied
+          let cards = tags.filter((tag) => tag.startsWith('card:'))
+          let rest = tags.filter((tag) => !tag.startsWith('card:'))
+          let eid = mint()
+          owing.set(at, { cards, rest, eid })
+          if (!rest.length) return applied
+          let now = options.store.now()
+          return after(
+            tx.patch([{
+              entity: { eid },
+              page_purge: { tags: rest.join(','), at: iso(now) },
+            }]),
+            () =>
+              after(
+                owe(tx, context, 'purge_pages', eid, iso(now + PURGING)),
+                () => applied,
+              ),
+          )
+        },
+      )
+    },
+    { keys },
+  )
   let effect: Hook = Object.assign(
     async (
       applied: Bundle[],
-      tx: Tx,
+      _tx: Tx,
       _err?: unknown,
       context?: HookContext,
     ) => {
-      let { env, meta } = options.store
-      if (!meta || !env.PURGER) return applied
-      let still = context?.transaction && quiet.get(context.transaction)
-      let tags = await owed(applied, async (eids) => await tx.get(eids), still)
-      let cards = tags.filter((tag) => tag.startsWith('card:'))
-      if (cards.length) {
+      let { env, graph } = options.store
+      let owes = context?.transaction && owing.get(context.transaction)
+      if (!owes) return applied
+      if (owes.cards.length) {
         background(
-          purge(env.PURGER, cards).catch((e) =>
+          purge(env.PURGER, owes.cards).catch((e) =>
             caught(e, { request: 'gallery card purge' })
           ),
         )
       }
-      await purge(env.PURGER, tags.filter((tag) => !tag.startsWith('card:')))
+      if (!owes.rest.length) return applied
+      // A purge refused here is its stored run's to purge again, and to
+      // report once it stays undone (./pages-effects.ts).
+      try {
+        await purge(env.PURGER, owes.rest)
+      } catch {
+        return applied
+      }
+      await graph.book([{ entity: { eid: owes.eid }, $delete: true }])
       return applied
     },
-    {
-      keys: [
-        ...new Set([
-          ...PARTS,
-          ...LISTED,
-          'member',
-          'public_file',
-          ...DOMAIN,
-          TOMBSTONE,
-        ]),
-      ],
-    },
+    { keys },
   )
   return [{
     name: 'yak/pages',
@@ -368,6 +425,6 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       let killed = killing(bundles)
       return killed.length ? [{ eids: killed }] : []
     },
-    hooks: { precondition: quietened, effect },
+    hooks: { precondition: quietened, commit: owes, effect },
   }]
 }
