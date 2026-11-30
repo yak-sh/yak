@@ -107,7 +107,7 @@ let ACTIONS: Record<string, string> = {
   '[data-inbox-action="transfer"]': 'updates-transfer',
   '.Composer button[type="submit"]': 'send-message',
   '.Save button[type="button"]': 'save',
-  '[data-save]': 'save',
+  '[data-save] button[type="submit"]': 'save',
   '[data-sort]': 'sort',
   '[aria-haspopup="dialog"]': 'dialog',
   '[aria-expanded]': 'disclosure',

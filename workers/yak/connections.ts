@@ -1744,9 +1744,18 @@ export let connecting = async (
     let i = await known(c.graph.read, integration)
     let fields = fieldsOf(i)
     let given = givenOf(form, fields)
+    let login = !!i?.owner && loginFields(fields)
     if (typeof given == 'string') return no(given)
     await timing.time('connection_write', () => connect(c, eid, given))
     await timing.time('connection_ready', () => ready(env, eid))
+    if (login) {
+      background(
+        rebound(env, apps).catch((error) =>
+          caught(error, { request: 'bind site sign-in', connection: eid })
+        ),
+      )
+      return { say: 'Sign-in details saved.', no: false }
+    }
     // A person's own number is set up once its key is kept, where a phone
     // connects one through this integration (operator-line.ts).
     let [number] = await Promise.all([
@@ -1759,9 +1768,7 @@ export let connecting = async (
     ])
     if (number) return number
     return {
-      say: i?.owner && loginFields(fields)
-        ? 'Sign-in details saved.'
-        : fields.length > 1
+      say: fields.length > 1
         ? 'Credentials saved.'
         : 'Saved. The key is kept safe and never shown again.',
       no: false,

@@ -228,7 +228,7 @@ let bindForms = (
         label: surface.dataset.saveLabel,
         message,
         done,
-        onSave: save,
+        onSave: () => save(),
         onDiscard: discard,
       }),
     )
@@ -336,7 +336,7 @@ let bindForms = (
       draw()
     }
   }
-  let save = () => {
+  let save = (input?: Event) => {
     if (!count()) return writing
     let pending = forms.filter((form) =>
       groups.some((g) => g.form == form && changed(g))
@@ -344,7 +344,7 @@ let bindForms = (
     if (pending.some((form) => form.reportValidity?.() === false)) {
       return writing
     }
-    let measured = result(doc)
+    let measured = result(doc, input)
     let sends: Sent[] = pending.map((form) => {
       let fields = groups.filter((g) =>
         g.form == form &&
@@ -385,7 +385,7 @@ let bindForms = (
     // without a named action save all pending edits.
     if ((event as SubmitEvent).submitter?.getAttribute('name')) return
     event.preventDefault()
-    void save()
+    void save(event)
   }
   let rebase = (event: Event) => {
     let field = event.target as HTMLSelectElement
