@@ -389,6 +389,7 @@ export let appMarkImage = (at: string, app: MarkedApp): {
  * (workers/yak catalog.ts `logoDoor`), by the integration's name. */
 export let LOGOS = '/connections/logo/'
 export let STORED_LOGOS: string = `${LOGOS}file/`
+export let ICON_LIMIT = 1024 * 1024
 /** Where an integration's logo is drawn from, read from its row: its own
  * SVG as a `data:` address, else the logo door for a row that names its
  * logo's address (`image`), made absolute on the apex, or none where it has

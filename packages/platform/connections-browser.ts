@@ -31,6 +31,7 @@ import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { refusal } from './account-browser.ts'
+import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import { leaveTo, paymentWords } from './payment-rows.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
@@ -141,6 +142,22 @@ export let bindConnections = (
   let held: Connections | undefined
   let watch: ReturnType<typeof graph.watch> | undefined
   let off = () => {}
+  let icons = new Map<HTMLElement, () => void>()
+  let icon = () => {
+    for (let [mark, close] of icons) {
+      if (root.contains(mark)) continue
+      close()
+      icons.delete(mark)
+    }
+    let mark = root.querySelector<HTMLElement>(
+      'dialog[open] .Modal_Body:not([hidden]) [data-connection-icon]',
+    )
+    if (!mark || !mark.closest('details')?.open || icons.has(mark)) return
+    icons.set(
+      mark,
+      bindConnectionIcon(mark, view.person, win.location.pathname),
+    )
+  }
   let asking = (next: string) => {
     if (watch && next == ask) return
     ask = next
@@ -167,6 +184,7 @@ export let bindConnections = (
       asking(askOf(asked))
     }
     drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
+    icon()
     // Settings without a credential use the graph's write door. The key
     // form posts directly so the page graph never queues the pasted value.
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
@@ -305,6 +323,7 @@ export let bindConnections = (
   root.addEventListener('cancel', cancel, true)
   root.addEventListener('input', typed)
   root.addEventListener('submit', sent)
+  root.addEventListener('toggle', icon, true)
   win.addEventListener('popstate', moved)
   asking(base)
   draw()
@@ -314,6 +333,8 @@ export let bindConnections = (
     root.removeEventListener('cancel', cancel, true)
     root.removeEventListener('input', typed)
     root.removeEventListener('submit', sent)
+    root.removeEventListener('toggle', icon, true)
+    for (let close of icons.values()) close()
     win.removeEventListener?.('popstate', moved)
     off()
     watch?.close()

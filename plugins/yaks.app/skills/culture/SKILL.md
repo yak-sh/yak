@@ -17,6 +17,11 @@ Jeff, in his own words:
   controls, icons and tooltips. Use prominent page titles for documents and
   articles.
 - **Instant edits.** Show changes immediately and sync them in the background.
+- **Standard labels.** Use familiar words such as Save, Sign in, Settings, Icon,
+  Delete, and Share. “humans don't work like agents. these things are like
+  keywords and you can't just swap in synonyms.”
+- **Consistent names.** Use the same name on the screen, in error messages, and
+  in the docs. “it's a basic design principle: use consistent names for things.”
 - **World-class design and speed.** Make it beautiful, lightning fast, and a
   pleasure to use, including when you build it from scratch.
 

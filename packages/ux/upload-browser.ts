@@ -1,6 +1,6 @@
 import { createElement as h, type JSX } from 'react'
 import { surface } from '@yaks/react/draw'
-import { Button, Drop } from '@yaks/ui/parts'
+import { Button, Drop, Logo } from '@yaks/ui/parts'
 import {
   type UploadBundle,
   uploadedBytes,
@@ -15,6 +15,8 @@ export type UploadZone = {
    * settings control which uploads the server takes. */
   accept?: string
   label?: string
+  /** Use the image itself as the picker for a single replaceable image. */
+  image?: { src?: string; limit: number }
 }
 
 let display = (row: UploadBundle, online: boolean): string => {
@@ -83,7 +85,7 @@ let isFiles = (event: DragEvent) =>
 export let bindUploads = (
   root: HTMLElement,
   queue: UploadQueue,
-  { accept, label = 'File uploads' }: UploadZone = {},
+  { accept, label = 'File uploads', image }: UploadZone = {},
 ): () => void => {
   let watch = queue.watch()
   let face = surface(root)
@@ -93,6 +95,12 @@ export let bindUploads = (
   let over = false
   let problem = ''
   let pending: UploadInput[] = []
+  let preview: string | undefined
+
+  let clearPreview = () => {
+    if (preview) URL.revokeObjectURL(preview)
+    preview = undefined
+  }
 
   let failed = (error: unknown) => {
     problem = error instanceof Error ? error.message : String(error)
@@ -104,7 +112,25 @@ export let bindUploads = (
     problem = ''
     draw()
     try {
-      pending = await files
+      let chosen = await files
+      if (image) {
+        let [first] = chosen
+        if (!first) return
+        let file = 'file' in first ? first.file : first
+        if (file.size > image.limit) {
+          throw new Error(`Choose an image under ${image.limit / 1024} KB.`)
+        }
+        await Promise.all(
+          watch.value.filter((row) => row.upload_failed).map((row) =>
+            queue.cancel(row.entity.eid)
+          ),
+        )
+        clearPreview()
+        preview = URL.createObjectURL(file)
+        chosen = [first]
+      }
+      pending = chosen
+      if (image) draw()
       await queue.add(pending)
       pending = []
     } catch (error) {
@@ -131,14 +157,21 @@ export let bindUploads = (
   let draw = () => {
     if (closed) return
     let rows = watch.value
-    let disabled = !ready || saving || !!pending.length
+    let latest = image
+      ? rows.reduce<UploadBundle | undefined>(
+        (last, row) => !last || last.upload.at <= row.upload.at ? row : last,
+        undefined,
+      )
+      : undefined
+    let inFlight = latest && !latest.upload_result && !latest.upload_failed
+    let disabled = !ready || saving || !!pending.length || !!inFlight
     face.draw(h(
       Drop,
       { 'aria-label': label },
       h(
         Drop.Zone,
         {
-          mod: over && 'over',
+          mod: [over && 'over', image && 'icon'],
           onDragOver: (event: DragEvent) => {
             if (!isFiles(event)) return
             event.preventDefault()
@@ -163,22 +196,34 @@ export let bindUploads = (
             draw()
             if (!disabled) void save(dropped(event.dataTransfer))
           },
+          onPaste: (event: ClipboardEvent) => {
+            let files = Array.from(event.clipboardData?.files ?? [])
+            if (!image || !files.length) return
+            event.preventDefault()
+            if (!disabled) void save(files)
+          },
         },
         h(Drop.File, {
           type: 'file',
-          multiple: true,
+          multiple: !image,
           accept,
           disabled,
+          'aria-label': image ? label : undefined,
           onChange: picked,
         }),
-        h(
-          Drop.Say,
-          {},
-          h(Drop.Choose, {}, 'Choose files'),
-          ' or drop files or folders here',
-        ),
+        image
+          ? h(Logo.Mark, {
+            src: latest?.upload_result?.url || preview || image.src,
+            className: 'Drop_Icon',
+          })
+          : h(
+            Drop.Say,
+            {},
+            h(Drop.Choose, {}, 'Choose files'),
+            ' or drop files or folders here',
+          ),
       ),
-      h(
+      !image && h(
         'div',
         {},
         h(
@@ -195,7 +240,7 @@ export let bindUploads = (
           h(Drop.Choose, {}, 'Choose folder'),
         ),
       ),
-      (problem || saving || !ready || !queue.online) &&
+      !image && (problem || saving || !ready || !queue.online) &&
         h(
           Drop.Said,
           { role: 'status' },
@@ -213,8 +258,24 @@ export let bindUploads = (
           onClick: () => ready ? void save(pending) : open(),
         }, 'Retry')
         : null,
-      progress(rows),
-      h(
+      image &&
+        h(
+          Drop.Said,
+          { role: 'status' },
+          problem || latest?.upload_failed?.reason ||
+            (saving || inFlight
+              ? queue.online ? 'Saving…' : 'Will save when you reconnect'
+              : latest?.upload_result
+              ? 'Saved'
+              : ''),
+        ),
+      image && !problem && latest?.upload_failed &&
+        !latest.upload_failed.missing && h(Button, {
+          type: 'button',
+          onClick: () => void queue.retry(latest.entity.eid).catch(failed),
+        }, 'Retry'),
+      !image && progress(rows),
+      !image && h(
         Drop.Chosen,
         { 'aria-label': 'Files' },
         rows.map((row) =>
@@ -233,6 +294,7 @@ export let bindUploads = (
   draw()
   open()
   return () => {
+    clearPreview()
     closed = true
     off()
     watch.close()

@@ -83,7 +83,7 @@ export let keyBox = (
  * let form = new FormData()
  * form.set('key', ' k ')
  * assertEquals(givenOf(form, [{ name: 'key', label: 'Key' }]), { key: 'k' })
- * assertEquals(givenOf(new FormData(), [{ name: 'key', label: 'Key' }]), 'Paste the key first.')
+ * assertEquals(givenOf(new FormData(), [{ name: 'key', label: 'API key' }]), 'Enter the API key.')
  * ```
  */
 export let givenOf = (
@@ -92,7 +92,7 @@ export let givenOf = (
 ): Pasted | string => {
   let at = (k: string) => String(form.get(k) ?? '').trim()
   if (fields.length == 1) {
-    return at('key') ? { key: at('key') } : 'Paste the key first.'
+    return at('key') ? { key: at('key') } : 'Enter the API key.'
   }
   let said = Object.fromEntries(
     fields.map((f) => [f.name, at(`key.${f.name}`)]),

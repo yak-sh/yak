@@ -27,7 +27,7 @@ export let credentialLabel = (face: Face): string =>
     ? 'sign-in details'
     : face.fields.length > 1
     ? 'credentials'
-    : 'key'
+    : 'API key'
 
 /** The box a key is pasted in: @yaks/connections' own, wherever a person is
  * asked for a key. */
@@ -44,8 +44,8 @@ let paragraphs = (text?: string) =>
 /** The links to the service's homepage and its integration docs. */
 export let links = (face: Face) =>
   [
-    link(face, face.site, 'Service homepage'),
-    link(face, face.docs, 'Integration docs'),
+    link(face, face.site, 'Website'),
+    link(face, face.docs, 'Documentation'),
   ].filter(Boolean)
 
 /** A short instruction beside the fields. The service's full instructions
@@ -53,13 +53,9 @@ export let links = (face: Face) =>
 export let credentialHelp = (face: Face): Kids => {
   let service = link(face, face.site, face.title) ?? face.title
   if (siteLogin(face)) {
-    return [
-      'Use the username and password you use to sign in to ',
-      service,
-      '.',
-    ]
+    return ['Use your ', service, ' username and password.']
   }
-  return credentialLabel(face) == 'key'
+  return credentialLabel(face) == 'API key'
     ? ['Copy an API key from your ', service, ' account.']
     : ['Use the credentials from your ', service, ' account.']
 }
@@ -72,8 +68,8 @@ export let about = (face: Face) =>
     face.details
       ? h(
         'section',
-        { 'aria-label': 'About this integration' },
-        h('h4', null, 'About this integration'),
+        { 'aria-label': `About ${face.title}` },
+        h('h4', null, `About ${face.title}`),
         paragraphs(face.details),
       )
       : null,
@@ -133,7 +129,7 @@ export let howTo = (f: Face, open: boolean) =>
           ? 'Sign-in instructions'
           : f.fields.length > 1
           ? 'Credential instructions'
-          : 'How to get the key',
+          : 'How to get an API key',
       ),
       h(More.Body, null, raw(f.instructions)),
     )

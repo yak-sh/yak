@@ -183,13 +183,13 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
     Promise.reject(
       new WriteRefused(b, {
         error: 'arguments',
-        message: 'Paste the key first.',
+        message: 'Enter the API key.',
       } as never),
     )
   let no = bound({ c: custom(), at: '#weather', answer: refused })
   equal(
     await no.press({ do: 'about' }).catch((e) => e.message),
-    'Paste the key first.',
+    'Enter the API key.',
   )
   let away = bound({
     c: custom(),

@@ -55,7 +55,7 @@ let drawn = {
 // it says.
 let how = (card: Element) => {
   let fold = [...card.querySelectorAll('details.More')].find((d) =>
-    d.querySelector('summary')?.textContent == 'How to get the key'
+    d.querySelector('summary')?.textContent == 'How to get an API key'
   )
   return fold && {
     open: fold.hasAttribute('open'),
@@ -291,7 +291,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
     'Requested by agents',
     'Yours',
     'Connected for ada.yaks.fyi',
-    'All services',
+    'Find a connection',
   ])
   // Each group's cards, and the one link each card's button follows.
   let under = (g: Element) =>
@@ -323,13 +323,13 @@ test('connections: first a grid of cards, theirs on their own space and then the
     [...document.querySelectorAll('input[type="password"]')]
       .filter((input) => !input.closest('[hidden]'))
       .map((i) => i.closest('details')?.querySelector('summary')?.textContent),
-    ['Add a key for a service not listed'],
+    ['Add an API key'],
   )
   // Elsewhere the page is the space's alone.
   let other = parseHTML(await drawn(undefined, false)).document
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
-    ['Requested by agents', 'Connected', 'All services'],
+    ['Requested by agents', 'Connected', 'Find a connection'],
   )
   // Opened on one, it is drawn whole at the top, saying which space it is
   // connected for, and every form there posts to the page it is on.
@@ -442,7 +442,7 @@ test('connections: the API key and its Save come before app access and advanced 
     fields.querySelector('form')?.lastElementChild?.getAttribute(
       'data-save-label',
     ),
-    'Save key',
+    'Save',
   )
   let advanced = fold(needed, 'Advanced')
   assert(!advanced.hasAttribute('open'))
@@ -454,7 +454,8 @@ test('connections: the API key and its Save come before app access and advanced 
 })
 
 test('connections: a service the space added can be changed there, all but where its key goes', async () => {
-  let told = fold(fold(await listed(), 'Advanced'), 'Change what Weather says')
+  let told = fold(fold(await listed(), 'Advanced'), 'About Weather')
+  assertEquals(told.querySelectorAll('form').length, 1)
   assertEquals(
     told.querySelector('[name="title"]')?.getAttribute('value'),
     'Weather',
@@ -474,8 +475,9 @@ test('connections: a service the space added can be changed there, all but where
   )
   assertEquals(told.querySelector('[name="hosts"]'), null)
   assertEquals(
-    told.querySelector('textarea')?.parentElement?.nextElementSibling
-      ?.getAttribute('data-save-label'),
+    told.querySelector('form')?.lastElementChild?.getAttribute(
+      'data-save-label',
+    ),
     'Save',
   )
 })
@@ -483,14 +485,14 @@ test('connections: a service the space added can be changed there, all but where
 test('connections: a service the space added is listed in the integration directory from there, or taken out', async () => {
   assertEquals(
     pressed(await listed(), 'list'),
-    'List in the integration directory',
+    'List publicly',
   )
   let out = await listed(true)
   assertEquals(
     out.querySelector('a[href="/integrations#Weather"]')?.textContent,
-    'integration directory',
+    'public directory',
   )
-  assertEquals(pressed(out, 'unlist'), 'Take it out')
+  assertEquals(pressed(out, 'unlist'), 'Unlist')
 })
 
 test('connections: a page opened to add one from the directory offers it first, saying how to get its key', async () => {
@@ -513,7 +515,7 @@ test('connections: a page opened to add one from the directory offers it first, 
   let site = card.querySelector('a[href="https://api.esv.org"]')!
   assertEquals(
     [site.getAttribute('href'), site.getAttribute('rel'), site.textContent],
-    ['https://api.esv.org', 'nofollow ugc', 'Service homepage'],
+    ['https://api.esv.org', 'nofollow ugc', 'Website'],
   )
   assertEquals(
     card.querySelector<HTMLInputElement>('[name=integration]')!.value,
@@ -602,23 +604,23 @@ test('connections: a site login can be saved before a separate, deliberate visit
     [['key.username', 'text'], ['key.password', 'password']],
   )
   let save = credentials.querySelector('[data-save-slot]')!
-  assertEquals(save.getAttribute('data-save-label'), 'Save sign-in details')
+  assertEquals(save.getAttribute('data-save-label'), 'Save')
   assertEquals(save.nextElementSibling, null)
 
   let apps = credentials.nextElementSibling!
   assertEquals(apps.querySelector('h3')?.textContent, 'Used by Notes')
   assertStringIncludes(apps.textContent!, 'Only app members can make requests')
-  let change = fold(apps, 'Change access')
+  let change = fold(apps, 'Who can use this')
   assert(!change.hasAttribute('open'))
   assertStringIncludes(
     change.textContent!,
-    'including visitors who aren’t members',
+    'including people who aren’t members',
   )
   assertStringIncludes(
     change.textContent!,
-    'may access account data, use up quota, or incur charges',
+    'access account data, use up quota, or incur charges',
   )
-  assertEquals(pressed(change, 'open'), 'Confirm visitor access')
+  assertEquals(pressed(change, 'open'), 'Allow visitors')
   assertEquals(
     change.querySelector('form [name=app]')?.getAttribute('value'),
     'notes',
@@ -708,9 +710,9 @@ test('connections: a borrowed connection says whose it is, and gives way to a ke
     return pressed
   }
   // Who may call out through it is the borrowing space's to say.
-  let open = ['Confirm visitor access', 'open', 'copy', undefined]
+  let open = ['Allow visitors', 'open', 'copy', undefined]
   assertEquals(await replaced(lent), [
-    ['Save key', 'own', 'copy', undefined],
+    ['Save', 'own', 'copy', undefined],
     open,
   ])
   assertEquals(await replaced({ ...lent, keyed: false }), [
@@ -958,12 +960,12 @@ test('connections: a built integration is offered by its face, and a site is lin
   )
   assertEquals(
     card.querySelector('a[href="https://cal.test/"]')?.textContent,
-    'Service homepage',
+    'Website',
   )
   let unsafe = parseHTML(await offered('javascript:alert(1)', true)).document
     .querySelector('#connect .Card')!
   assertEquals(unsafe.querySelector('a[href^="javascript:"]'), null)
-  assertEquals(unsafe.textContent.includes('Service homepage'), false)
+  assertEquals(unsafe.textContent.includes('Website'), false)
 })
 
 test('connections: a service with its own MCP server offers signing in there beside its key', async () => {
@@ -1042,11 +1044,11 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     }
     assertEquals(
       modal.querySelector('a[href="https://cal.test/"]')?.textContent,
-      'Service homepage',
+      'Website',
     )
     assertEquals(
       modal.querySelector('a[href="https://cal.test/docs"]')?.textContent,
-      'Integration docs',
+      'Documentation',
     )
     let form = modal.querySelector('form')!
     assertEquals(form.getAttribute('method'), 'post')

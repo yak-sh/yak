@@ -119,3 +119,48 @@ test('the kit drop zone shows a storage refusal and can retry the same folder', 
     off()
   }
 })
+
+test('an icon can be pasted onto its preview and queues only one file', async () => {
+  let { document, Event } = parseHTML('<html><body><main></main></body></html>')
+  let root = document.querySelector('main')!
+  let picked = Promise.withResolvers<UploadInput[]>()
+  let queue: UploadQueue = {
+    ready: Promise.resolve(),
+    online: true,
+    watch: () => ({ value: [], subscribe: () => () => {}, close: () => {} }),
+    add: (files) => {
+      picked.resolve(Array.from(files))
+      return Promise.resolve([mint()])
+    },
+    retry: () => Promise.resolve(),
+    cancel: () => Promise.resolve(),
+    close: () => {},
+  }
+  let off = bindUploads(root, queue, {
+    label: 'Icon',
+    image: { src: 'https://example.com/icon.png', limit: 1024 },
+  })
+  try {
+    await queue.ready
+    let zone = root.querySelector('.Drop_Zone')!
+    equal(
+      zone.querySelector('img')?.getAttribute('src'),
+      'https://example.com/icon.png',
+    )
+    equal(zone.querySelector('input')?.getAttribute('aria-label'), 'Icon')
+    equal(zone.querySelector('input')?.hasAttribute('multiple'), false)
+    let one = new File(['one'], 'first.png', { type: 'image/png' })
+    let two = new File(['two'], 'second.png', { type: 'image/png' })
+    let paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.assign(paste, { clipboardData: { files: [one, two] } })
+    zone.dispatchEvent(paste)
+    equal(await picked.promise, [one])
+    ok(
+      root.querySelector('.Drop_Zone img')?.getAttribute('src')?.startsWith(
+        'blob:',
+      ),
+    )
+  } finally {
+    off()
+  }
+})

@@ -40,7 +40,7 @@ import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
 import { type Host, spaceHost, url } from './host.ts'
 import { FRIENDS_ACCESS } from './app-friends.ts'
-import { enabling, managePath } from './routes.ts'
+import { enabling, integrationLogo, managePath } from './routes.ts'
 import { aiUse, connectionsFull, count } from './standing.ts'
 import {
   ceilings,
@@ -230,7 +230,7 @@ let access = (
   personal ? null : h(
     More,
     { 'data-key': `access-${a.app}-${a.anyone}`, 'data-save-fold': '' },
-    h(More.Summary, null, 'Change access'),
+    h(More.Summary, null, 'Who can use this'),
     h(
       More.Body,
       null,
@@ -239,29 +239,26 @@ let access = (
         null,
         a.anyone
           ? `Only app members will be able to make requests using ${credential}.`
-          : `Anyone who can open ${a.title}, including visitors who aren’t members, will be able to make requests using ${credential}. Those requests may access account data, use up quota, or incur charges.`,
+          : `Anyone who can open ${a.title}, including people who aren’t members, could use ${credential} through the app. They may be able to access account data, use up quota, or incur charges.`,
       ),
       form(h(
         Form.Actions,
         null,
         a.anyone
           ? press('close', 'Limit to members')
-          : press('open', 'Confirm visitor access'),
+          : press('open', 'Allow visitors'),
       )),
     ),
   ),
 ]
 
-let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) => {
-  if (!c.keyed) return 'connected account'
-  let label = credentialLabel(c.face)
-  return label == 'key' ? 'API key' : label
-}
+let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) =>
+  c.keyed ? credentialLabel(c.face) : 'connected account'
 
 let credentialFields = (face: Face, id: string) => [
   h(Form.Hint, null, credentialHelp(face)),
   keyBox(id, 'API key', null, '', face.fields),
-  h(Save.Slot, { label: `Save ${credentialLabel(face)}` }),
+  h(Save.Slot, { label: 'Save' }),
 ]
 
 let appDetails = (a: Using) =>
@@ -389,8 +386,8 @@ let connection = (
       login
         ? open ? `Sign in to ${c.face.title}` : 'Replace sign-in details'
         : open
-        ? credential == 'key' ? 'Enter your API key' : 'Enter credentials'
-        : `Replace ${credential == 'key' ? 'the API key' : credential}`,
+        ? `Enter your ${credential}`
+        : `Replace the ${credential}`,
     ),
     h(More.Body, null, fields),
   )
@@ -520,7 +517,7 @@ let connection = (
     ? h(
       Form.Field,
       null,
-      h(Form.Label, { as: 'span' }, 'Integration directory'),
+      h(Form.Label, { as: 'span' }, 'Public listing'),
       h(
         Form.Hint,
         null,
@@ -529,7 +526,7 @@ let connection = (
             'Listed in the ',
             h('a', {
               href: `${DIRECTORY}#${encodeURIComponent(c.integration)}`,
-            }, 'integration directory'),
+            }, 'public directory'),
             `, for anyone to connect with their own ${credential}.`,
           ]
           : `Once listed, anyone could connect it with their own ${credential}.`,
@@ -538,9 +535,7 @@ let connection = (
         h(
           Form.Actions,
           null,
-          c.listed
-            ? press('unlist', 'Take it out')
-            : press('list', 'List in the integration directory'),
+          c.listed ? press('unlist', 'Unlist') : press('list', 'List publicly'),
         ),
       ),
     )
@@ -550,22 +545,21 @@ let connection = (
     ? h(
       More,
       { 'data-save-fold': '' },
-      h(More.Summary, null, `Change what ${c.face.title} says`),
-      editing(
-        'about',
-        h(
-          Form,
-          { as: More.Body },
+      h(More.Summary, null, `About ${c.face.title}`),
+      h(
+        More.Body,
+        null,
+        editing('about', [
           (
             [
-              ['title', 'Its name', 'What people call it'],
-              ['tagline', 'One line about it', 'What it is, in a line'],
-              ['site', 'Its site', 'https://…'],
-              ...credential == 'key'
+              ['title', 'Name', c.face.title],
+              ['tagline', 'Description', 'Short description'],
+              ['site', 'Website', 'https://…'],
+              ...credential == 'API key'
                 ? [
                   [
                     'example',
-                    'What its key looks like',
+                    'API key format',
                     'rk_live_••••••••',
                   ] as const,
                 ]
@@ -600,37 +594,21 @@ let connection = (
             'Written for whoever connects it and the agent helping them, in Markdown.',
           ),
           h(Save.Slot, { label: 'Save' }),
-        ),
+        ]),
       ),
     )
     : null
-  let iconAt = new URL(action, 'https://example.invalid')
-  iconAt.searchParams.set('detail', c.eid)
   let icon = c.about
-    ? form(
-      [
-        labeled(
-          id('icon'),
-          'Service icon',
-          h(Field, {
-            id: id('icon'),
-            name: 'icon',
-            type: 'file',
-            accept:
-              'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,.ico',
-            required: true,
-          }),
-        ),
-        h(
-          Form.Actions,
-          null,
-          press('icon', c.face.image ? 'Replace icon' : 'Upload icon', false),
-        ),
-      ],
-      {
-        action: iconAt.pathname + iconAt.search,
-        encType: 'multipart/form-data',
-      },
+    ? h(
+      Form.Field,
+      null,
+      h(Form.Label, { as: 'span' }, 'Icon'),
+      h('div', {
+        'data-key': id('icon'),
+        'data-kept': '',
+        'data-connection-icon': c.eid,
+        'data-icon-src': integrationLogo(c.face, env),
+      }, logo(c.face, env)),
     )
     : null
   // Lending it to the copies people install of an app here: the calls a
@@ -1441,7 +1419,7 @@ export let connectionsView = (
           h(
             Notice,
             null,
-            'This service is in the catalog, but connecting through this provider is not available yet.',
+            `You can’t connect ${i.face.title} here yet.`,
           ),
           h(Button, { type: 'button', disabled: true }, 'Connect'),
         ]
@@ -1453,7 +1431,7 @@ export let connectionsView = (
           i.keyed
             ? keyBox(
               `add-${i.name}`,
-              'Paste the key',
+              'API key',
               press('add', 'Connect', false),
               '',
               i.face.fields,
@@ -1486,14 +1464,14 @@ export let connectionsView = (
     h(
       Card.Sub,
       null,
-      "For a service your apps call that isn't listed. Services others have added are in the ",
-      h('a', { href: url(env, DIRECTORY) }, 'integration directory'),
+      'Add an API key for a website or API. Browse more in the ',
+      h('a', { href: url(env, DIRECTORY) }, 'public directory'),
       '.',
     ),
     fieldsOf(
       labeled(
         'new-name',
-        'Service',
+        'Name',
         h(Field, {
           id: 'new-name',
           name: 'integration',
@@ -1513,14 +1491,14 @@ export let connectionsView = (
           placeholder: 'api.example.com',
           required: true,
         }),
-        'yaks.app keeps the key and only ever sends it to these addresses.',
+        'The API key is sent only to these addresses.',
       ),
       labeled(
         'new-key',
-        'Key',
+        'API key',
         h(Field, {
           id: 'new-key',
-          placeholder: 'Paste the service’s access key',
+          placeholder: 'Paste your API key',
           name: 'key',
           type: 'password',
           autocomplete: 'off',
@@ -1530,13 +1508,12 @@ export let connectionsView = (
       ),
       labeled(
         'new-instructions',
-        optional('How to get the key'),
+        optional('How to get an API key'),
         h(Field, {
           lines: true,
           id: 'new-instructions',
           name: 'instructions',
-          placeholder:
-            'Where to sign up, which page gives the key, and what to paste',
+          placeholder: 'Where to find the API key',
         }),
       ),
       h(Form.Actions, null, press('add', 'Connect', false)),
@@ -1552,7 +1529,7 @@ export let connectionsView = (
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own. A service the
   // space began connecting and did not finish, which no app asks for, is
-  // nobody's ask, and its card in All services connects it.
+  // nobody's ask, and its catalog card connects it.
   let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
   let asks = c.list.filter((one) => started(one) && one.apps.length)
   let rest = c.list.filter((one) => !started(one))
@@ -1655,8 +1632,8 @@ export let connectionsView = (
           type: 'search',
           name: 'q',
           value: cat.q,
-          placeholder: `Search ${count(cat.total)} services`,
-          'aria-label': 'Search services',
+          placeholder: `Search ${count(cat.total)} connections`,
+          'aria-label': 'Search connections',
           autocomplete: 'off',
         }),
         h(Button, { type: 'submit' }, 'Search'),
@@ -1679,13 +1656,13 @@ export let connectionsView = (
           ? cat.matched > cat.found.length
             ? `The first ${cat.found.length} of ${
               count(cat.matched)
-            } services matching “${cat.q}”.`
+            } connections matching “${cat.q}”.`
             : `${
               cat.matched == 1
-                ? 'One service matches'
-                : `${cat.matched} services match`
+                ? 'One connection matches'
+                : `${cat.matched} connections match`
             } “${cat.q}”.`
-          : `No service matches “${cat.q}”. Add a key for it below.`,
+          : `No connections match “${cat.q}”. You can add an API key below.`,
       ),
       grid(cat.found.map(tile), finds),
     ]
@@ -1828,11 +1805,11 @@ export let connectionsView = (
       c.on ? null : h(
         Card,
         null,
-        heading("Keys can't be saved here yet"),
+        heading('Connections are unavailable'),
         h(
           Card.Sub,
           null,
-          'This server has nowhere safe to keep a key, so connecting is switched off.',
+          'API keys and sign-in details can’t be saved right now.',
         ),
       ),
       group('Requested by agents', grid(asks.map(shown))),
@@ -1846,15 +1823,15 @@ export let connectionsView = (
           h(
             'p',
             null,
-            'Connect a service below, or ask an agent to build an app that uses one: what it asks for shows up here.',
+            'Add a connection below. Connections requested by your apps also appear here.',
           ),
         ),
-      h(Stack, null, h(Group, { id: 'find' }, 'All services'), finding, found),
+      h(Stack, null, h(Group, { id: 'find' }, 'Find a connection'), finding, found),
       c.on
         ? h(
           More,
           null,
-          h(More.Summary, null, 'Add a key for a service not listed'),
+          h(More.Summary, null, 'Add an API key'),
           h(More.Body, null, add),
         )
         : null,

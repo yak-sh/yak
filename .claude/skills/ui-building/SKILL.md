@@ -54,6 +54,11 @@ and its send button on one line is `Say`, a set of choices is `Choices`. When a
 screen needs a part the kit lacks, the part goes into a kit, where every screen
 and both hosts get it, rather than into markup styled where it's used.
 
+For uploads, `@yaks/ui` has `Drop`. In a browser,
+`bindUploads` from `@yaks/ux/upload` draws it over the
+`@yaks/client/uploads` queue. Pass its `image` option for an icon or photo
+that the person clicks, drops onto or pastes to replace.
+
 The pull the other way comes from packages/browse. The browsing app has parts
 from before the kits: `block` parts in its components, styled in
 packages/browse/styles.css (`Search`, `Filter`, `Row`, `Tray` and more). One of

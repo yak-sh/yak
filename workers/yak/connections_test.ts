@@ -1718,7 +1718,7 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
       }, s.p.env)
       let { document } = parseHTML(await res.text())
       let fold = [...document.querySelectorAll('details')].find((d) =>
-        d.querySelector('summary')?.textContent == 'How to get the key'
+        d.querySelector('summary')?.textContent == 'How to get an API key'
       )!
       return fold.querySelector('.More_Body')!
     }
@@ -2018,6 +2018,8 @@ test('the connection owner can upload and replace their custom service icon', as
       line`.entity.eid=${integrationEid('Weather private')}&.integration`,
     )
     let url = integrationLogo(i.integration as { name: string; image: string })!
+    assertEquals(done.upload?.url, url)
+    assertEquals(done.upload?.bytes, new Blob([svg]).size)
     let res = await logoDoor(s.p.env, new URL(url).pathname)
     assertEquals(await res?.text(), svg)
     return url

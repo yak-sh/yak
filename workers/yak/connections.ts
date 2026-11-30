@@ -1116,7 +1116,11 @@ let attached = async (
 }
 
 /** What a POST from the page answers, when it is not a redirect. */
-export type Said = { say: string; no: boolean }
+export type Said = {
+  say: string
+  no: boolean
+  upload?: import('@yaks/blob/browser').Uploaded
+}
 
 let no = (say: string): Said => ({ say, no: true })
 
@@ -1604,7 +1608,7 @@ export let connecting = async (
     if (act == 'icon') {
       let file = form.get('icon')
       if (!(file instanceof File) || !file.size) {
-        return no('Choose an icon to upload.')
+        return no('Choose an icon.')
       }
       let integration = integrationOf(b)
       let image = await suppliedIcon(env, integration, String(owner), file)
@@ -1614,7 +1618,17 @@ export let connecting = async (
         image,
       })
       await c.graph.apply(bundles)
-      return { say: 'Saved the service icon.', no: false }
+      return {
+        say: 'Icon saved.',
+        no: false,
+        upload: {
+          eid: image,
+          attachment: integrationEid(integration),
+          url: integrationLogo({ name: integration, image }, env)!,
+          mime: file.type,
+          bytes: file.size,
+        },
+      }
     }
     if (act == 'about' || act == 'list' || act == 'unlist') {
       let before = act == 'about'

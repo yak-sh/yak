@@ -37,6 +37,15 @@
   --pencil-style: solid;
   background: var(--card);
 }
+.Drop_Zone-icon {
+  display: inline-flex;
+  width: fit-content;
+  padding: var(--half-gap);
+}
+.Drop_Icon {
+  width: var(--tap);
+  height: var(--tap);
+}
 .Drop_Zone:has(.Drop_File:disabled) {
   opacity: .55;
   cursor: not-allowed;

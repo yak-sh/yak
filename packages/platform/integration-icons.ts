@@ -7,9 +7,9 @@ import {
 } from '@yaks/blob'
 import { isSvg } from '@yaks/connections'
 import { CallError } from '@yaks/tools/errors'
-import { STORED_LOGOS } from './routes.ts'
+import { ICON_LIMIT, STORED_LOGOS } from './routes.ts'
 
-export let ICON_LIMIT = 1024 * 1024
+export { ICON_LIMIT }
 let ICON_KEY = 'integrations/icons/'
 let ID = /^[a-f0-9]{64}$/
 

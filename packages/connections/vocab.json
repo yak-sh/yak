@@ -616,7 +616,7 @@
               }
             }
           },
-          "description": "for a custom key only: what a person gives to connect it, when it is more than one key (an access key ID, a secret key, a region), each with a name and the label the connections page asks for it by. The app reads each as env.<BINDING>_<NAME>. Omit for one key"
+          "description": "the fields for a custom connection, such as Username and Password for a website sign-in, or an access key ID, secret key, and region for an API. The app reads each as env.<BINDING>_<NAME>. Omit for one API key"
         },
         "each": {
           "type": "boolean",

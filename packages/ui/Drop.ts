@@ -23,6 +23,7 @@ import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { Field } from './Field.ts'
+import { Logo } from './Logo.ts'
 
 /** A place to drop files on, and what is chosen. */
 export let Drop:
@@ -133,6 +134,15 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   ['Drop, Zone-over', h(Drop, {}, zone('over'))],
+  [
+    'Drop, Zone-icon',
+    h(
+      Zone,
+      { mod: 'icon' },
+      h(Drop.File, { type: 'file', accept: 'image/*', 'aria-label': 'Icon' }),
+      h(Logo.Mark, { src: PICTURE, className: 'Drop_Icon' }),
+    ),
+  ],
   [
     'Drop-gather',
     h(
