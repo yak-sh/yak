@@ -31,7 +31,7 @@ import { CallError } from '@yaks/tools/errors'
 import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { refusal } from './account-browser.ts'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
-import { pageGraph } from './page-graph.ts'
+import { drawn, pageGraph } from './page-graph.ts'
 import { leaveTo, paymentWords } from './payment-rows.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
@@ -143,7 +143,9 @@ export let bindConnections = (
   // one thing the dialog opened that the row was not read for.
   let base = view.ask
   let ask = ''
-  let held: Connections | undefined
+  let held: Connections | undefined = pageOf(
+    drawn(view.person, root)?.rows ?? [],
+  )
   let watch: ReturnType<typeof graph.watch> | undefined
   let off = () => {}
   let icons = new Map<HTMLElement, () => void>()

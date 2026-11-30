@@ -4,7 +4,6 @@ import puppeteer, {
   type CDPSession,
   type Dialog,
   type HTTPRequest,
-  type HTTPResponse,
   type KeyInput,
   type Page,
 } from '@cloudflare/puppeteer'
@@ -578,22 +577,34 @@ let from = async (
         }
         let status: number | undefined
         let failure: string | undefined
-        let endpoint = (url: string) =>
-          url == site.login.endpoint || url == site.login.follow?.url
-        let answered = (response: HTTPResponse) => {
+        let tracked = new Map<string, string>()
+        let net = await page.createCDPSession()
+        net.on('Network.requestWillBeSent', ({ requestId, request }) => {
           if (
-            endpoint(response.url()) && response.request().method() != 'OPTIONS'
+            request.url == site.login.endpoint ||
+            request.url == site.login.follow?.url
           ) {
-            status = response.status()
+            tracked.set(requestId, request.method)
           }
-        }
-        let missed = (request: HTTPRequest) => {
-          if (!endpoint(request.url())) return
-          let why = request.failure()?.errorText
-          if (why && /^net::ERR_[A-Z0-9_]+$/.test(why)) failure = why
-        }
-        page.on('response', answered)
-        page.on('requestfailed', missed)
+        })
+        net.on('Network.responseReceived', ({ requestId, response }) => {
+          let method = tracked.get(requestId)
+          if (method && method != 'OPTIONS') status = response.status
+        })
+        net.on(
+          'Network.loadingFailed',
+          ({ requestId, errorText, corsErrorStatus, blockedReason }) => {
+            let method = tracked.get(requestId)
+            if (!method) return
+            let reason: string | undefined = corsErrorStatus?.corsError ??
+              blockedReason
+            if (!reason && /^net::ERR_[A-Z0-9_]+$/.test(errorText)) {
+              reason = errorText
+            }
+            if (reason) failure = `${method} ${reason}`
+          },
+        )
+        await net.send('Network.enable', { maxPostDataSize: 0 })
         submitting = true
         try {
           await page.click(field(site.login.button))
@@ -620,8 +631,7 @@ let from = async (
           }
         } finally {
           submitting = false
-          page.off('response', answered)
-          page.off('requestfailed', missed)
+          await net.detach()
         }
       }
       await Promise.all([

@@ -1,3 +1,4 @@
+import { drawnRows } from './page-graph.ts'
 import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
@@ -61,12 +62,13 @@ let windowAt = (at: string) => {
 // The page bound to a page graph holding `c` on its line, each press
 // answered by `answer`, its address `at`.
 let bound = (
-  { c = connections(), answer = ok, at = '', places = [] }: {
+  { c = connections(), answer = ok, at = '', places = [], seeded = false }: {
     c?: Connections
     answer?: (b: Bundle[]) => Promise<Bundle[]>
     at?: string
     /** the ids of the page's places beside the view: its side, its body */
     places?: string[]
+    seeded?: boolean
   } = {},
 ) => {
   let root = page(connectionsViewOf(), c)
@@ -83,7 +85,14 @@ let bound = (
   let g = graph(answer)
   let held = (ask: string, next: Connections) =>
     g.set(connectionsPage(SPACE, ask), [pageRow(SPACE, ask, next)])
-  held('', c)
+  if (seeded) {
+    let seed = root.ownerDocument.createElement('script')
+    seed.setAttribute('data-page-graph', '')
+    seed.textContent = drawnRows(connectionsViewOf().person, [
+      pageRow(SPACE, '', c),
+    ])
+    root.append(seed)
+  } else held('', c)
   let { win, went } = windowAt(`https://yaks.test/manage/ada/connections${at}`)
   let asked: string[] = []
   let watch = g.watch
@@ -242,7 +251,7 @@ test('New connection opens search and the custom form in the same dialog', () =>
 })
 
 test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {
-  let { win, root, held, click, asked } = bound()
+  let { win, root, held, click, asked } = bound({ seeded: true })
   let toggle = () => root.querySelector('[aria-controls="credential-trash"]')!
   let fromFrame = (path: string) => {
     let detail: Drawing = { to: new URL(path, win.location.href) }
