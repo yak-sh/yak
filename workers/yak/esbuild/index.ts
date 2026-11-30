@@ -6,7 +6,7 @@
 // what this answers.
 //
 // The runtime keeps the container warm while the Durable Object sleeps. A
-// compile cut short by a container replacement is sent again (./forward.ts).
+// compile cut short by an interrupted container is sent again.
 //
 // It also strips TypeScript and JSX to JavaScript for the kernel, here in the
 // Worker with no container woken: the kernel's module walk and code mode
@@ -15,7 +15,7 @@
 // `stripping`, T-133988).
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { strip } from '@yaks/esbuild/strip'
-import { forwarded } from './forward.ts'
+import { forwarded } from '../../../packages/esbuild/forward.ts'
 import { compiler } from '../../../packages/esbuild/container.ts'
 
 type Env = { COMPILER: DurableObjectNamespace<Compiler> }

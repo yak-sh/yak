@@ -1,11 +1,13 @@
 import { equal, test } from '@yaks/testing'
-import { forwarded, REPLACED } from './forward.ts'
+import { serving, Stopped } from './compile.ts'
+import { KILLED, REPLACED } from './container.ts'
+import { forwarded } from './forward.ts'
 
-test('compiler jobs carry the kernel catalog and preserve container refusals', async () => {
+test('compiler jobs carry the kernel catalog and preserve container answers', async () => {
   let catalog = '{"toolkit":"this kernel"}'
   let ask = '{"pages":["main.ts"]}'
   let job = `{"ask":${ask},"catalog":${catalog}}`
-  let response = new Response('compiler outgrew memory', { status: 507 })
+  let response = Response.json({ errors: ['main.ts: unexpected token'] })
   let send = async (req: Request) => {
     equal(req.url, 'http://compiler/')
     equal(req.headers.get('content-type'), 'application/json')
@@ -86,12 +88,37 @@ test('a compile the compiler restarted under is sent once more, whole', async ()
   equal(jobs.length, 2)
 })
 
-test('a compile that outgrew memory or failed otherwise is not sent again', async () => {
-  for (let status of [507, 500]) {
-    let { jobs, send } = compiler(status, 200)
-    equal((await forwarded(job(), send)).status, status)
-    equal(jobs.length, 1)
-  }
+test('a killed container sends the job to a replacement once', async () => {
+  let recovered = compiler(KILLED, 200)
+  equal((await forwarded(job(), recovered.send)).status, 200)
+  equal(recovered.jobs, ['{"ask":{}}', '{"ask":{}}'])
+  equal(recovered.retries, [false, true])
+
+  let exhausted = compiler(KILLED, KILLED, 200)
+  equal((await forwarded(job(), exhausted.send)).status, KILLED)
+  equal(exhausted.retries, [false, true])
+})
+
+test('a lost esbuild subprocess retries without diagnosing a memory limit', async () => {
+  let stopped = serving(() =>
+    Promise.reject(
+      new Stopped("esbuild's process ended while building __pack.js"),
+    )
+  )
+  let tries: boolean[] = []
+  let answer = await forwarded(job(), (req, retry) => {
+    tries.push(retry)
+    return stopped(req)
+  })
+  equal(tries, [false, true])
+  equal(answer.status, REPLACED)
+  equal(await answer.text(), "esbuild's process ended while building __pack.js")
+})
+
+test('unrelated compiler failures are returned without replaying the job', async () => {
+  let failed = compiler(500, 200)
+  equal((await forwarded(job(), failed.send)).status, 500)
+  equal(failed.retries, [false])
   let broke = compiler(() => {
     throw new Error('broke')
   }, 200)

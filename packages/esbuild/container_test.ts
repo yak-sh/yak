@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { compiler, type Container, REPLACED } from './container.ts'
+import { compiler, type Container, KILLED, REPLACED } from './container.ts'
 
 let host = (fetch: (req: Request) => Promise<Response>, running = false) => {
   let starts = 0, limits: number[] = [], monitored = 0
@@ -71,12 +71,12 @@ test('concurrent compiler jobs share startup and reuse a warm container', async 
   })
 })
 
-test('the compiler preserves its HTTP errors and distinguishes a stopped container from a killed one', async () => {
+test('the compiler distinguishes a stopped subprocess or container from a killed container', async () => {
   let machine = host((req) => {
     if (req.method == 'HEAD') return Promise.resolve(new Response(null))
     return req.text().then((mode) => {
       if (mode == 'refusal') {
-        return new Response('esbuild killed', { status: 507 })
+        return new Response('esbuild subprocess stopped', { status: KILLED })
       }
       if (mode == 'killed') machine.stop({ exitCode: 137 })
       if (mode == 'replaced') machine.stop()
@@ -86,13 +86,13 @@ test('the compiler preserves its HTTP errors and distinguishes a stopped contain
   let compile = compiler(machine.container)
   let refusal = await compile(job('refusal'))
   equal([refusal.status, await refusal.text(), machine.seen().monitored], [
-    507,
-    'esbuild killed',
+    REPLACED,
+    'esbuild subprocess stopped',
     0,
   ])
   equal((await compile(job('connection'))).status, REPLACED)
   equal(machine.seen().monitored, 0)
   equal((await compile(job('replaced'))).status, REPLACED)
-  equal((await compile(job('killed'))).status, 507)
+  equal((await compile(job('killed'))).status, KILLED)
   equal(machine.seen().monitored, 2)
 })

@@ -28,6 +28,7 @@ import { call, type Ctx } from './tools.ts'
 import { handler } from './kernel.ts'
 import { KERNEL, meta } from './meta.ts'
 import { ask, remade, type Remake } from './remake.ts'
+import { backoff, reporting } from './wake.ts'
 import { drawn, fenced, unfenced } from './versions.ts'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
@@ -470,6 +471,66 @@ let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
     s.env.ASSETS = assets
   }
 }
+
+test('a stopped compiler leaves the remake queued with the live release and draft intact', async () => {
+  let fail = false
+  await using s = await scenario((ask) =>
+    fail
+      ? new Response("esbuild's process ended while building __pack.js", {
+        status: 503,
+      })
+      : compiles(ask)
+  )
+  await s.write({
+    'index.html': PAGE,
+    'main.ts': 'let n: number = 1',
+    'package.json': '{"dependencies":{"@yaks/client":"platform"}}',
+  })
+  await s.tool('app_deploy')
+  let live = await s.release()
+  let paid = await s.seconds()
+  await s.write({ 'main.ts': 'let n: number = 2' })
+  let space = (await s.dir.space('ada'))!
+  let app = (await s.dir.app(space, 'cookbook'))!
+  let job = { app: app.eid, source: app.source! }
+  let graph = meta(s.env)
+  let rows = () => graph.query('.release_remake&?wake&?sweep')
+  let restore = later(s)
+  try {
+    await ask(s.env, job)
+    let [row] = await rows()
+    fail = true
+    let now = Date.now()
+    await reporting(s.env, row, () => remade(s.env, job), () => now)
+    let [queued] = await rows()
+    let { at } = queued.wake as { at: string }
+    assertEquals(at, new Date(now + backoff(0)).toISOString())
+    assertEquals(await s.release(), live)
+    assertEquals((await s.dir.app(space, 'cookbook'))!.fence, null)
+
+    fail = false
+    await reporting(
+      s.env,
+      queued,
+      () => remade(s.env, job),
+      () => now + backoff(0),
+    )
+    assert(await s.release() != live)
+    assertEquals((await s.dir.app(space, 'cookbook'))!.version, app.version)
+    assertEquals(await s.seconds(), paid)
+    assertEquals(s.asks.map((a) => a.files['main.ts']), [
+      'let n: number = 1',
+      'let n: number = 1',
+      'let n: number = 1',
+    ])
+    assertStringIncludes(
+      await s.tool('app_files', { op: 'read', path: 'main.ts' }),
+      'let n: number = 2',
+    )
+  } finally {
+    restore()
+  }
+})
 
 // A page served by a kernel whose toolkit moved on asks for a remake, and the
 // directory whose alarm makes it can still be on the deploy before. A remake
@@ -972,7 +1033,7 @@ test('a spent compute allowance still lets the app release plain files', async (
   assertEquals(s.asks, [])
 })
 
-test('a compile too big for the compiler says so, and the last release serves', async () => {
+test('a killed compiler is reported and the last release serves', async () => {
   let fails: (() => Response) | null = null
   await using s = await scenario((ask) => fails ? fails() : compiles(ask))
   await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
@@ -982,7 +1043,7 @@ test('a compile too big for the compiler says so, and the last release serves', 
     let [failure, said] of [
       [
         () => new Response('killed', { status: 507 }),
-        "out of the compiler's memory",
+        "compiler's container was killed while compiling main.ts",
       ],
       [
         () => new Response('Failed to start container', { status: 500 }),

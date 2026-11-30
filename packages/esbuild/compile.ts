@@ -17,6 +17,7 @@ import { parse } from 'es-module-lexer/js'
 import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, Stopped } from './bundle.ts'
+import { REPLACED } from './container.ts'
 import { packageOf, relative, resolved, twins } from './graph.ts'
 import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
@@ -417,17 +418,16 @@ export let compile = async (
   return done(answer)
 }
 
-/** The compiler's server: a {@link Job} in, its {@link Answer} out, and 507
- * when esbuild's process ended under the build, killed for memory or stopped
- * with its host. */
-export default {
-  fetch: async (req: Request): Promise<Response> => {
+/** The compiler's server. Losing the esbuild subprocess interrupts the job.
+ * esbuild's API reports a closed service channel without an exit reason. */
+export let serving =
+  (build = compile) => async (req: Request): Promise<Response> => {
     if (req.method != 'POST') return new Response('POST a job', { status: 405 })
     let began = performance.now()
     let { ask, catalog, origin, shared } = await req.json() as Job
     let parsed = performance.now() - began
     try {
-      let answer = await compile(ask, catalog, origin, {
+      let answer = await build(ask, catalog, origin, {
         shared: shared === true,
         timing: true,
       })
@@ -446,8 +446,11 @@ export default {
         },
       })
     } catch (e) {
-      if (e instanceof Stopped) return new Response(e.message, { status: 507 })
+      if (e instanceof Stopped) {
+        return new Response(e.message, { status: REPLACED })
+      }
       throw e
     }
-  },
-}
+  }
+
+export default { fetch: serving() }

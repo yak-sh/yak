@@ -1,12 +1,9 @@
 // The service binding carries a complete compiler job from the kernel, and
-// the container's answer goes back as it came, its out-of-memory refusal
-// included. A compile is a pure function of its job, so one the compiler's
-// own restart cut short is sent once more, to the compiler that replaced it:
-// its container stopped under the compile, its connection was lost before an
-// exit was recorded, or the runtime marked its Durable Object reset retryable.
-import { timed } from '../../../packages/esbuild/timing.ts'
-import { REPLACED } from '../../../packages/esbuild/container.ts'
-export { REPLACED }
+// its answer goes back as it came. If the compiler stopped or was killed,
+// replay the same job on another container before returning a failure. This
+// gives the compile a fresh process and memory without publishing twice.
+import { timed } from './timing.ts'
+import { KILLED, REPLACED } from './container.ts'
 
 let retryable = (e: unknown) => (e as { retryable?: boolean })?.retryable
 
@@ -39,7 +36,10 @@ export let forwarded = async (
   let began = Date.now()
   try {
     let answer = await sent(false)
-    if (answer.status != REPLACED && !await disconnected(answer)) return answer
+    if (
+      answer.status != REPLACED && answer.status != KILLED &&
+      !await disconnected(answer)
+    ) return answer
     await answer.body?.cancel()
   } catch (e) {
     if (!retryable(e)) throw e

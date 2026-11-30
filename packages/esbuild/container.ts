@@ -2,7 +2,8 @@ import { timed } from './timing.ts'
 
 /** The job can be retried on a different container. */
 export let REPLACED = 503
-let OUTGREW = 507
+/** The runtime observed the container exit after a SIGKILL. */
+export let KILLED = 507
 let WARM = 120_000
 let PORT = 8080
 let READY = 20_000
@@ -37,7 +38,7 @@ let failure = async (container: Container, error: unknown) => {
     return new Response(
       `the compiler's container was killed: ${message(error)}`,
       {
-        status: OUTGREW,
+        status: KILLED,
       },
     )
   }
@@ -100,6 +101,14 @@ export let compiler = (container: Container, now = Date.now, wait = pause) => {
       prepared = false
       if (request.signal.aborted) throw error
       return await failure(container, error)
+    }
+    // A previous compiler image used 507 for a subprocess exit too. A
+    // container that returned an HTTP response survived the interruption.
+    if (answer.status == KILLED) {
+      answer = new Response(answer.body, {
+        status: REPLACED,
+        headers: answer.headers,
+      })
     }
     return timed(answer, {
       container: now() - began,

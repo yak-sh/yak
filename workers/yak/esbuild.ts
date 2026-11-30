@@ -27,6 +27,7 @@
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
 import { plan, Unplanned } from '@yaks/esbuild'
+import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
 import type { Module } from './dispatch.ts'
 import type { Env } from './env.ts'
@@ -181,23 +182,13 @@ let named = (ask: Ask) =>
     ...ask.pages,
   ].join(', ')
 
-// What yak-esbuild answers when a compile ran out of the compiler's memory
-// (esbuild/index.ts): its container, or esbuild's process in it, was killed.
-let OUTGREW = 507
-// What it answers when no container is free for the compile: the one it runs
-// is still starting, or Cloudflare had none to place for now.
-let NO_CONTAINER = 503
-
 let UNREACHED = "app_deploy could not reach the compiler for this app's " +
   'TypeScript and npm imports; the draft remains private and the last ' +
   'release still serves — app_deploy again'
 
-/** The compiler, over the binding. A compiler that did not answer for now (no
- * container free, or the binding cut) is `Unsent`: expected while its
- * container starts, so it is answered as `unavailable` and a remake's alarm
- * tries again (wake.ts `reporting`), reported only once that has gone on for
- * minutes. A failure of the compiler itself is ours, reported and refused in
- * a sentence: a compile too big for the compiler, or any other answer. */
+/** The compiler, over the binding. An interrupted or unreachable compiler
+ * is `Unsent`, so a remake's alarm tries again (wake.ts `reporting`).
+ * A container killed on the retry and other compiler failures are reported. */
 let asked = async (
   env: Env,
   ask: Ask,
@@ -224,20 +215,20 @@ let asked = async (
   clock?.include(r.headers.get('server-timing'))
   if (r.ok) return await r.json()
   let said = (await r.text()).slice(0, 400)
-  if (r.status == NO_CONTAINER) {
+  if (r.status == REPLACED) {
     throw new Unsent(`${UNREACHED} (yak-esbuild ${r.status}: ${said})`)
   }
   caught(new Error(`yak-esbuild ${r.status}: ${said}`), {
     request: 'esbuild',
     app: app.slug,
   })
-  if (r.status != OUTGREW) throw refuse('unavailable', UNREACHED)
+  if (r.status != KILLED) throw refuse('unavailable', UNREACHED)
   throw refuse(
     'limit',
-    `compiling ${named(ask)} ran out of the compiler's memory: it bundles ` +
-      'more code at once than one compile can hold. A compile fits when its ' +
-      'page scripts and worker import less, or fewer packages. The draft ' +
-      'remains private and the last release still serves.',
+    `the compiler's container was killed while compiling ${named(ask)}. ` +
+      'The draft remains private and the last release still serves. ' +
+      'Try app_deploy again. If it keeps running out of memory, import less ' +
+      'code in the page scripts or worker.',
   )
 }
 
