@@ -2,7 +2,13 @@ import * as fs from '@yaks/file/io'
 import { isAbsolute, posix, relative, resolve, sep } from 'node:path'
 import type { Ran, Run } from '@yaks/git/land'
 import type { Need } from './landing.ts'
-import { type Carried, type File, fileOf, type Target } from './push.ts'
+import {
+  type Carried,
+  type File,
+  fileOf,
+  type Saved,
+  type Target,
+} from './push.ts'
 import { output } from './subprocess.ts'
 
 let text = new TextDecoder()
@@ -97,7 +103,7 @@ export let fileHistory = async function* (
   }
 }
 
-/** The Git source of each file in a working directory, including file links. */
+/** The Git source of each eligible file, following file links and Git ignores. */
 export let workingSource = async (dir: string, run: Run) => {
   let repo = await run(['rev-parse', '--show-toplevel'], dir)
   if (!repo.ok) return
@@ -116,6 +122,13 @@ export let workingSource = async (dir: string, run: Run) => {
       ) {
         throw new Error(`${path} links outside the Git checkout`)
       }
+      // check-ignore consults the index, so a tracked file still has a Git
+      // source even when an ignore rule would hide a new file at that path.
+      let ignored = await run(['check-ignore', '-q', '--', `./${source}`], root)
+      if (ignored.ok) return
+      if (ignored.code != 1) {
+        throw new Error(`git check-ignore for ${source}: ${ignored.err.trim()}`)
+      }
       return source
     },
   }
@@ -130,10 +143,29 @@ export let saveCarried = async (
   run: Run,
   writer: string,
   source: Awaited<ReturnType<typeof workingSource>>,
-) => {
-  if (!source) return await writeCarried(dir, files)
-  let { root } = source
-  let paths = await Promise.all(files.map(({ path }) => source.path(path)))
+): Promise<Saved[]> => {
+  let sources = await Promise.all(files.map(({ path }) => source?.path(path)))
+  let gitFiles = files.flatMap((file, i) => {
+    let path = sources[i]
+    return path == null ? [] : [{ file, path }]
+  })
+  if (source && gitFiles.length) {
+    await saveInGit(dir, source.root, to, gitFiles, run, writer)
+  }
+  let disk = files.filter((_, i) => sources[i] == null)
+  await writeCarried(dir, disk)
+  return files.map((file, i) => ({ ...file, inGit: sources[i] != null }))
+}
+
+let saveInGit = async (
+  dir: string,
+  root: string,
+  to: Target,
+  files: { file: Carried; path: string }[],
+  run: Run,
+  writer: string,
+): Promise<void> => {
+  let paths = files.map(({ path }) => path)
   let git = async (...args: string[]) => {
     let r = await run(['--literal-pathspecs', ...args], root)
     if (!r.ok) {
@@ -194,10 +226,14 @@ export let saveCarried = async (
   }
   await writeCarried(
     root,
-    files.map((file, i) => ({ ...file, path: paths[i] })),
+    files.map(({ file, path }) => ({ ...file, path })),
   )
   await git('add', '--intent-to-add', '--', ...paths)
-  await commit(carrying(to, files, writer), paths, '--allow-empty')
+  await commit(
+    carrying(to, files.map(({ file }) => file), writer),
+    paths,
+    '--allow-empty',
+  )
 }
 
 /** Git's NUL-delimited batch replies. Blob lengths frame the raw bytes, so

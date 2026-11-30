@@ -92,13 +92,14 @@ export type PushProgress =
 /** A text merged into Git, with the hash of the platform text it carried. */
 export type Carried = { path: string; content: string; from?: string }
 
+export type Saved = Carried & { inGit?: boolean }
+
 /** The checkout a push reads from, its earlier file contents and the
  * platform hashes it already merged, newest first. */
 export type Checkout = {
   earlier: (path: string) => AsyncIterable<string | { sha: string }>
-  /** Save the merge, returning the bytes the checkout committed if it
-   * transformed the files before committing. */
-  write?: (files: Carried[]) => Promise<Carried[] | void>
+  /** Save the merge and optionally report the saved bytes and Git status. */
+  write?: (files: Carried[]) => Promise<Saved[] | void>
 }
 
 /** A push's base version, confirmation and progress, its bounded wait for
@@ -494,7 +495,8 @@ let pushing = async (
     ? await changes(ask, at, local, hashes, held.held, checkout, opts)
     : { carry: [], relock: false }
   if (carry.length) {
-    let saved = (await checkout?.write?.(carry) ?? carry)
+    let written = await checkout?.write?.(carry)
+    let saved = (written ?? carry)
       .map(({ path, content }) => ({ path, content }))
     let by = new Map(saved.map((f) => [f.path, f]))
     let had = new Set(local.map((f) => f.path))
@@ -503,10 +505,13 @@ let pushing = async (
       ...saved.filter((f) => !had.has(f.path)),
     ]
     hashes = await Promise.all(local.map(shaOf))
+    let onDisk = new Set(
+      written?.filter((f) => f.inGit === false).map((f) => f.path),
+    )
     said.push(
       ...carry.map((f) =>
         `${f.path}: kept the change made on the platform` +
-        (checkout?.write ? ', in git too' : '')
+        (checkout?.write && !onDisk.has(f.path) ? ', in git too' : '')
       ),
     )
   }

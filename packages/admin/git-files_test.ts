@@ -1,3 +1,5 @@
+import * as fs from '@yaks/file/io'
+import type { Run } from '@yaks/git/land'
 import { equal, test } from '@yaks/testing'
 import {
   carrying,
@@ -6,6 +8,8 @@ import {
   filesAt,
   objects,
   releaseMessage,
+  saveCarried,
+  workingSource,
 } from './git-files.ts'
 import { fileOf } from './push.ts'
 
@@ -133,4 +137,61 @@ test('carrying a file that leaves the index clean needs no commit', async () => 
     'Carry platform edit',
   )
   equal(committed, false)
+})
+
+test('a manual push saves ignored files on disk and commits Git files alone', async () => {
+  let root = await fs.makeTempDir()
+  try {
+    let dir = root + '/app'
+    let commits: string[][] = []
+    let run: Run = (args, cwd) => {
+      let out = ''
+      let code = 0
+      switch (args[0]) {
+        case 'rev-parse':
+          out = args[1] == '--show-toplevel' ? root : 'head'
+          break
+        case 'check-ignore':
+          code = args.at(-1) == './app/draft/index.html' ? 0 : 1
+          break
+        case '--literal-pathspecs': {
+          equal(cwd, root)
+          let paths = args.slice(args.indexOf('--') + 1)
+          equal(paths, ['app/index.html'])
+          if (args[1] == 'diff') out = 'app/index.html\0'
+          if (args[1] == 'commit') commits.push(args)
+          break
+        }
+        default:
+          throw new Error(`unexpected Git command ${args.join(' ')}`)
+      }
+      return Promise.resolve({ ok: code == 0, code, out, err: '' })
+    }
+    await fs.mkdir(dir)
+    await fs.writeTextFile(dir + '/index.html', 'local edit')
+    let files = [
+      { path: 'draft/index.html', content: 'platform draft' },
+      { path: 'index.html', content: 'merged edit' },
+    ]
+    let source = await workingSource(dir, run)
+    let saved = await saveCarried(
+      dir,
+      { app: 'demo' },
+      files,
+      run,
+      'test',
+      source,
+    )
+    equal(saved.map((file) => file.inGit), [false, true])
+    equal(await fs.readTextFile(dir + '/draft/index.html'), 'platform draft')
+    equal(await fs.readTextFile(dir + '/index.html'), 'merged edit')
+    equal(commits.map((args) => args[args.indexOf('-m') + 1]?.split('\n')[0]), [
+      'demo: save local edits before carrying platform changes',
+      'demo: carry index.html into git',
+    ])
+    await saveCarried(dir, { app: 'demo' }, [files[0]], run, 'test', source)
+    equal(commits.length, 2)
+  } finally {
+    await fs.remove(root, { recursive: true })
+  }
 })

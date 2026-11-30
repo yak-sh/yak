@@ -1057,10 +1057,12 @@ export let runs = (
         checkout: {
           earlier: async function* (path) {
             if (source) {
+              let file = await source.path(path)
+              if (file == null) return
               yield* fileHistory(
                 (args) => run(args, source.root),
                 path,
-                await source.path(path),
+                file,
               )
             }
           },
