@@ -397,20 +397,25 @@ export let pageAt = (
   session?: string,
   // An app's worker can vary its response by any part of the query string.
   search = '',
-  // A query from an older release may speak its own vocabulary.
+  // A page from an older release can read its own vocabulary and query in it.
   pageVersion: string | null = null,
-): string =>
-  `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
+): string => {
+  let read = publicRead(path)
+  let version = (read == 'query' || read == 'vocab') && pageVersion != null
+    ? `&pv=${encodeURIComponent(pageVersion)}`
+    : ''
+  return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
   }${session ? `&who=${heldBy(session)}` : ''}${
-    publicRead(path) == 'query'
-      ? `&q=${encodeURIComponent(search)}${
-        pageVersion == null ? '' : `&pv=${encodeURIComponent(pageVersion)}`
-      }`
-      : search && publicRead(path) != 'who' && !fixed(path) && !uploaded(path)
+    read == 'query'
+      ? `&q=${encodeURIComponent(search)}${version}`
+      : read == 'vocab'
+      ? version
+      : search && read != 'who' && !fixed(path) && !uploaded(path)
       ? `&search=${encodeURIComponent(search)}`
       : named(search, '&')
   }`
+}
 
 // What the platform names an address by in its query.
 let NAMED = ['display', 'v']
@@ -436,9 +441,11 @@ export let visitor = (url: string, asking?: Request): Request | null => {
   if (host == null) return null
   let mount = searchParams.get('mount')
   let path = pathname.slice(at)
-  let query = publicRead(path) == 'query'
+  let read = publicRead(path)
   let headers = new Headers(mount ? { [MOUNT]: mount } : {})
-  let pageVersion = query ? searchParams.get('pv') : null
+  let pageVersion = read == 'query' || read == 'vocab'
+    ? searchParams.get('pv')
+    : null
   if (pageVersion != null) headers.set('x-yak-version', pageVersion)
   let session = asking && cookieValue(asking.headers.get('cookie'))
   if (session && searchParams.get('who') == heldBy(session)) {
@@ -449,8 +456,10 @@ export let visitor = (url: string, asking?: Request): Request | null => {
   // freshness bounds a removed upload.
   return new Request(
     `https://${host}${path}${
-      query ? searchParams.get('q') ?? '' : searchParams.get('search') ??
-        named(search, '?')
+      read == 'query'
+        ? searchParams.get('q') ?? ''
+        : searchParams.get('search') ??
+          named(search, '?')
     }`,
     { headers },
   )
@@ -511,7 +520,7 @@ export let uploaded = (path: string): boolean => {
 }
 
 /** The read-only app doors whose public answer can be shared. */
-export type PublicRead = 'query' | 'who'
+export type PublicRead = 'query' | 'who' | 'vocab'
 
 export let publicRead = (path: string): PublicRead | null => {
   let api = appApiPath(path)
@@ -519,6 +528,8 @@ export let publicRead = (path: string): PublicRead | null => {
     ? 'query'
     : api == '/who' || api == '/me'
     ? 'who'
+    : api == '/vocab.json'
+    ? 'vocab'
     : null
 }
 

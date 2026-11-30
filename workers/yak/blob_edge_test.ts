@@ -1,7 +1,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { stored } from '@yaks/workerd/cache'
-import { pageAt, UNKEPT } from '@yaks/platform/kept'
+import { pageAt, UNKEPT, visitor } from '@yaks/platform/kept'
 import { appStore, fetch as directoryFetch, storeAt } from './directory.ts'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from './meta.ts'
@@ -70,13 +70,21 @@ let cache = (draw: (req: Request) => Promise<Response>, now: () => number) => {
 
 let reads = await (async () => {
   let time = clock(Date.now())
-  let { env } = platform({ CLOCK: time })
+  let evict: (tags: string[]) => Promise<void>
+  let { env } = platform({
+    CLOCK: time,
+    PURGER: {
+      idFromName: (name) => name,
+      get: () => ({ purge: (tags) => evict(tags) }),
+    },
+  })
+  let edge = cache((req) => site.fetch(req, env), time.now)
+  evict = edge.evict
   let { dir, space, app } = await seeded(env)
   await metaOf(appStore(env.STORE, space, app, env)).apply([{
     entity: { eid: crypto.randomUUID() },
     doc: { title: 'A public answer' },
   }], KERNEL)
-  let edge = cache((req) => site.fetch(req, env), time.now)
   let forwarded = 0
   env.SITE = edge
   let front = {
@@ -103,7 +111,7 @@ let reads = await (async () => {
   }
 })()
 
-test('public query and who reuse Site without sharing browser identity or query parameters', async () => {
+test('public reads reuse Site with their own keys and anonymous standing', async () => {
   let first = await reads.get('who')
   let cookie = first.headers.get('set-cookie')!.split(';')[0]
   let stranger = await first.json()
@@ -124,6 +132,15 @@ test('public query and who reuse Site without sharing browser identity or query 
   let cold = await reads.get(query, { cookie })
   let data = await cold.json()
   assertEquals(data[0].doc.title, 'A public answer')
+  let page = (version: string) => ({ cookie, 'x-yak-version': version })
+  let words = await (await reads.get('vocab.json', page('1'))).json()
+  let kept = reads.edge.misses()
+  let reused = await reads.get('vocab.json', page('1'))
+  assertStringIncludes(reused.headers.get('server-timing')!, 'edge;desc="HIT"')
+  assertEquals(await reused.json(), words)
+  assertEquals(reads.edge.misses(), kept)
+  assertEquals(await (await reads.get('vocab.json', page('2'))).json(), words)
+  assertEquals(reads.edge.misses(), kept + 1)
   await reads.time.advance(9_000)
   let warm = await reads.get(query, noCache)
   assertEquals(await warm.json(), data)
@@ -137,17 +154,33 @@ test('public query and who reuse Site without sharing browser identity or query 
   assertEquals((await owner.json()).person, ADA)
   let ownerQuery = await reads.get(query, { cookie: ownerCookie })
   assertEquals(await ownerQuery.json(), data)
+  let ownerVocab = await reads.get('vocab.json', { cookie: ownerCookie })
+  assertEquals(await ownerVocab.json(), words)
   let fresh = await reads.get(`${query}&live=1`, { cookie })
   assertEquals(await fresh.json(), data)
   let unstored = await reads.get(query, { cookie, 'cache-control': 'no-store' })
   assertEquals(await unstored.json(), data)
-  assertEquals(reads.forwarded(), before + 4)
+  assertEquals(reads.forwarded(), before + 5)
 
   await reads.private()
-  await reads.time.advance(1_000)
   let privateApp = await reads.get(query, noCache)
   assertEquals(privateApp.status, 401)
   await privateApp.body?.cancel()
+  let privateVocab = await reads.get('vocab.json', page('1'))
+  assertEquals(privateVocab.status, 401)
+  await privateVocab.body?.cancel()
+})
+
+test('Site restores the requested vocabulary projection on a cache miss', () => {
+  let key = pageAt(
+    'ada.yaks.app',
+    '/cookbook/api/vocab.json',
+    null,
+    undefined,
+    '',
+    '7',
+  )
+  assertEquals(visitor(key)?.headers.get('x-yak-version'), '7')
 })
 
 let fixture = async (access = 'public', published = false, purged = false) => {

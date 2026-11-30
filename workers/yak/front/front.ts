@@ -272,6 +272,7 @@ export let kept = (
   ) return null
   if (spaceDoor(path)) return null
   let person = session(req, env)
+  let read = publicRead(path)
   return asked(
     req,
     env.SITE,
@@ -295,7 +296,7 @@ export let kept = (
         env.VIEWS.writeDataPoint(pointOf(req as Visited, answer, at))
       }
       if (
-        answer.status < 400 && publicRead(path) != 'who' &&
+        answer.status < 400 && (!read || read == 'query') &&
         recordsUse(req) && !remembered(at.app)
       ) {
         ctx.waitUntil(
@@ -307,7 +308,7 @@ export let kept = (
     },
     person,
     signal,
-    publicRead(path) == 'query' && browser(req, env) ? {} : undefined,
+    (read == 'query' || read == 'vocab') && browser(req, env) ? {} : undefined,
   )
 }
 
@@ -441,7 +442,7 @@ let serving = async (
   let appLoad = appAddress && !uploaded(path) &&
     (documentPath(path) || fixed(path))
   let appFile = appAddress && !appLoad && settled(req, at, env)
-  let publicData = host != apex(env) && read == 'query' &&
+  let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
   let refused: number | null = null
