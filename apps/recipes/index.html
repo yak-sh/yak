@@ -399,7 +399,13 @@
     </div>
 
     <script type="module">
-    import { apply, me, subscribe } from './api/client.js'
+    import { apply, me, subscribe, router } from './api/client.js'
+let routes = router({
+  legacy: (fragment) => {
+    let path = fragment.replace(/^\//, '')
+    if (!path || /^(?:card|tab)\//.test(path)) return path
+  },
+})
     import { renderPhotos, wirePhotos } from './photos.js'
     import { cookingHTML, watchCooking, wireCooking } from './cooking.js'
     let cookingRows = []
@@ -441,14 +447,11 @@
     let search = '', editing = null, armedDelete = null
     let busy = false
 
-    // ---- routing: the hash is the source of truth for tab + open card ----
-    // #/            → list, All tab
-    // #/tab/Baking  → list, one tab
-    // #/card/12     → one card (entity num, falls back to eid)
+    // The path names the selected tab or recipe card.
     let route = { tab: 'All', card: null }
 
-    function parseHash() {
-      const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''))
+    function parsePath(path) {
+      const h = decodeURIComponent(path)
       let m
       if ((m = h.match(/^card\/(.+)$/))) return { tab: 'All', card: m[1] }
       if ((m = h.match(/^tab\/(.+)$/))) {
@@ -456,19 +459,19 @@
       }
       return { tab: 'All', card: null }
     }
-    function tabHash(t) {
-      return t === 'All' ? '#/' : '#/tab/' + encodeURIComponent(t)
+    function tabPath(t) {
+      return t === 'All' ? '' : 'tab/' + encodeURIComponent(t)
     }
-    function cardHash(r) {
-      return '#/card/' + encodeURIComponent(r.num != null ? String(r.num) : r.eid)
+    function cardPath(r) {
+      return 'card/' + encodeURIComponent(r.num != null ? String(r.num) : r.eid)
     }
-    function nav(hash) {
-      if (location.hash === hash || (hash === '#/' && location.hash === '')) {
-        onRoute()
-      } else location.hash = hash
+    function nav(path) {
+      if (!routes.go(path)) onRoute({ path })
     }
-    function onRoute() {
-      const next = parseHash()
+    let returning = false
+    function onRoute({ path }) {
+      if (returning) return
+      const next = parsePath(path)
       if (
         photos && findCard(next.card)?.eid !== photos.eid && photos.api.hasUnsaved()
       ) {
@@ -477,7 +480,12 @@
             'Photos are still uploading or a caption has not saved. Leave anyway?',
           )
         ) {
-          history.replaceState(null, '', cardHash(findCard(route.card)))
+          returning = true
+          try {
+            routes.go(cardPath(findCard(route.card)), { replace: true })
+          } finally {
+            returning = false
+          }
           return
         }
       }
@@ -486,7 +494,7 @@
       armedDelete = null
       render()
     }
-    window.addEventListener('hashchange', onRoute)
+
 
     function findCard(token) {
       if (token == null) return null
@@ -623,7 +631,7 @@
         busy = false
         // Route to the card; the subscribe snapshot fills in its num shortly.
         const existing = recipes.find((r) => r.eid === eid)
-        nav(existing ? cardHash(existing) : '#/card/' + encodeURIComponent(eid))
+        nav(existing ? cardPath(existing) : 'card/' + encodeURIComponent(eid))
         return
       } catch (e) {
         fail(e)
@@ -642,7 +650,7 @@
         armedDelete = null
         warn(null)
         busy = false
-        nav(tabHash(gone && CATS.includes(gone.category) ? gone.category : 'All'))
+        nav(tabPath(gone && CATS.includes(gone.category) ? gone.category : 'All'))
         return
       } catch (e) {
         fail(e)
@@ -780,7 +788,7 @@
         </div>`
       } else {
         inner = `<div class="cardlist">` + vis.map((r) => `
-          <button class="card cardbtn" data-open="${esc(cardHash(r))}">
+          <button class="card cardbtn" data-open="${esc(cardPath(r))}">
             <span class="t">${esc(r.title)}</span>
             <span class="r"></span>
             <span class="m">${
@@ -808,7 +816,7 @@
         }</p>
           <p class="empty_Hint">${
           synced
-            ? `<a href="#/" style="color:var(--rule-red)">Back to the box</a>`
+            ? `<a data-route href="./" style="color:var(--rule-red)">Back to the box</a>`
             : ''
         }</p>
         </div>`
@@ -916,7 +924,7 @@
 
     function wire() {
       document.querySelectorAll('[data-tab]').forEach((b) =>
-        b.onclick = () => nav(tabHash(b.dataset.tab))
+        b.onclick = () => nav(tabPath(b.dataset.tab))
       )
       document.querySelectorAll('[data-open]').forEach((b) =>
         b.onclick = () => nav(b.dataset.open)
@@ -941,7 +949,7 @@
         }
       }
       const back = $('back')
-      if (back) back.onclick = () => nav(tabHash(route.tab))
+      if (back) back.onclick = () => nav(tabPath(route.tab))
       const edit = $('edit')
       if (edit) {
         edit.onclick = () => {
@@ -973,7 +981,7 @@
       if (il) il.onclick = importLocal
     }
 
-    onRoute()
+    routes.start(onRoute)
     </script>
   </body>
 </html>
