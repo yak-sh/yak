@@ -75,6 +75,16 @@ export let creditPools = (subscription?: SubscriptionCredits): CreditPool[] => [
     ends: '2027-11-09',
     note: 'The $10,000 grant amount is unconfirmed.',
   },
+  {
+    name: 'Stripe Startups Credit',
+    unit: 'dollars',
+    amount: 5_000,
+    issuedOn: '2026-11-24',
+    ends: '2027-11-24',
+    left: 5_000,
+    readOn: '2026-11-30',
+    note: 'Applies to eligible Stripe fees charged to yaks.app.',
+  },
   { name: 'Cloudflare', unit: 'dollars', amount: 350_000 },
   {
     name: 'Google Cloud',
