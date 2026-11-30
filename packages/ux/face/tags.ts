@@ -1,5 +1,11 @@
 import { resolvers } from '@yaks/fp'
-import { type Bundle, derivedEid, identityEid, mint } from '@yaks/graph'
+import {
+  type Bundle,
+  derivedEid,
+  type Eid,
+  identityEid,
+  mint,
+} from '@yaks/graph'
 import { line } from '@yaks/query'
 
 export type Watch = {
@@ -78,8 +84,8 @@ let calls = async (
   store: TagStore,
   name: string,
   args: Record<string, unknown>[],
-  ids = args.map(() => mint()),
-) => {
+  ids: Eid[] = args.map(() => mint()),
+): Promise<void> => {
   let to = identityEid('tool', [name])
   let rows = args.map((args, i) => ({
     entity: { eid: ids[i] },
@@ -141,7 +147,10 @@ export let removeTag = async (store: TagStore, face: string): Promise<void> =>
   await calls(store, 'face_unidentify', [{ face }])
 
 /** Confirm the selected faces as one unnamed person, in one write. */
-export let confirmGroup = async (store: TagStore, faces: string[]) => {
+export let confirmGroup = async (
+  store: TagStore,
+  faces: string[],
+): Promise<Eid> => {
   let call = mint()
   await calls(store, 'face_confirm_group', [{ faces }], [call])
   return derivedEid('face-group|' + call)
@@ -153,7 +162,7 @@ export let mergeGroup = async (
   group: string,
   person: string,
   create?: Record<string, unknown>,
-) =>
+): Promise<void> =>
   await calls(store, 'face_merge_group', [{
     group,
     person,
