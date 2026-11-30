@@ -111,7 +111,10 @@ export let receipting = (
   results: RunResults<Receipt>,
   report: (error: unknown) => void,
   now = Date.now,
-) => {
+): {
+  ask(key: string, work: (attempt: Attempt) => Promise<Heard>): Promise<Heard>
+  effect(attempt: string): Promise<void>
+} => {
   let pending = new Map<string, Promise<Heard>>()
   let effects = new Map<string, () => Promise<void>>()
   let run = async (
@@ -161,7 +164,7 @@ export let receipting = (
     return heard
   }
   return {
-    ask(key: string, work: Parameters<typeof run>[1]): Promise<Heard> {
+    ask(key, work) {
       let id = derivedEid('outlast-receipt:' + key)
       let active = pending.get(id)
       if (active) return active
@@ -169,7 +172,7 @@ export let receipting = (
       pending.set(id, active)
       return active
     },
-    async effect(attempt: string): Promise<void> {
+    async effect(attempt) {
       let before = effects.get(attempt)
       if (!before) throw Error('The tool attempt is no longer running.')
       await before()
