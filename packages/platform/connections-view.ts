@@ -599,7 +599,7 @@ let connection = (
             }),
             'Written for whoever connects it and the agent helping them, in Markdown.',
           ),
-          h(Save.Slot),
+          h(Save.Slot, {}),
         ),
       ),
     )
@@ -672,7 +672,7 @@ let connection = (
             ),
             `How many calls each installed copy may make each month. A copy can connect with its own ${credential} instead.`,
           ),
-          a.lends == null ? null : h(Save.Slot),
+          a.lends == null ? null : h(Save.Slot, {}),
         ],
         a.lends == null ? {} : { 'data-save': field },
       ),
