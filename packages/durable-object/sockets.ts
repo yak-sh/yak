@@ -31,10 +31,13 @@ import {
   receive,
   type RecoverableListening,
   refusal,
+  type Revision,
   type Sink,
 } from '@yaks/api'
 import type { ReadOpts } from '@yaks/graph'
+import { sha256 } from '@yaks/graph/sha256'
 import { after, isPromise, over } from '@yaks/fp'
+import { stringify } from '@yaks/vocab/wire'
 import type { DurableStorage } from './sql.ts'
 import { holds, MissingSubscriptions } from './holds.ts'
 import { type Delta, pack, unpack } from './watches.ts'
@@ -180,7 +183,9 @@ type Held = {
   frames?: boolean
   owed?: string
   seen?: string[]
+  snapshots?: (Snapshot | null)[]
 }
+type Snapshot = { print: string; revision?: Revision }
 let CAP = 2048
 /** How long a burst of watch changes may take before its map is stored, ms. */
 export let SETTLE = 1000
@@ -238,29 +243,45 @@ let fits = (held: Held, subs = held.subs ?? {}) =>
   (!held.acks ||
     within({ ...held, owed: '0'.repeat(36), seen: owing(held, subs) }))
 
+// Snapshot proofs only avoid redundant transfers. Keep the watches even
+// when there is room for their queries and ACKs alone.
+let fitted = (held: Held, subs?: Record<string, Ask>): Held | undefined => {
+  if (fits(held, subs)) return held
+  if (!held.snapshots) return
+  let short = { ...held, snapshots: undefined }
+  if (fits(short, subs)) return short
+}
+
 let delivery = (
   ws: Wire,
   owed?: string,
-  seen: string[] = [],
+  seen = new Map<string, Snapshot | undefined>(),
   subs?: Record<string, Ask>,
 ) => {
   let held = ws.deserializeAttachment()
   let was = held && typeof held == 'object' ? held as Held : {}
-  let next = { ...was, owed, seen: seen.length ? seen : undefined }
-  if (!fits(next, subs)) {
+  let next: Held = {
+    ...was,
+    owed,
+    seen: seen.size ? [...seen.keys()] : undefined,
+    snapshots: seen.size ? [...seen.values()].map((s) => s ?? null) : undefined,
+  }
+  let attached = fitted(next, subs)
+  if (!attached) {
     throw new RangeError('socket delivery exceeds attachment')
   }
-  ws.serializeAttachment(next)
+  ws.serializeAttachment(attached)
 }
 
-let snapshots = (
-  frames: Frame[],
-) => [
-  ...new Set(
-    frames.filter((frame) => frame.transientReset !== undefined || frame.reset)
-      .map((frame) => frame.id),
-  ),
-]
+let snapshot = (frame: Frame) =>
+  !frame.refused && (frame.transientReset !== undefined || frame.reset)
+
+// Compare the answer itself. A new registry's revision can differ without a
+// change, and rows behind an outstanding ACK can change before it wakes.
+let checkpoint = (frame: Frame): Snapshot => {
+  let { revision, since: _, reset: _reset, ...answer } = frame
+  return { print: sha256(stringify(answer)).slice(0, 32), revision }
+}
 
 let relayOf = (ws: Wire): string[] => {
   let held = ws.deserializeAttachment() as Held | null
@@ -459,7 +480,7 @@ export let sockets = (
   ) => {
     let held = ws.deserializeAttachment() as Held | null
     let was = held && typeof held == 'object' ? held : {}
-    let next = {
+    let next: Held = {
       ...was,
       subs: nextSubs,
       subref: undefined,
@@ -467,9 +488,14 @@ export let sockets = (
       ...(acks ? { acks: true } : {}),
       ...(frames ? { frames: true } : {}),
       seen: was.seen?.filter((id) => id in nextSubs),
+      snapshots: was.snapshots?.filter((_, i) => {
+        let id = was.seen?.[i]
+        return id !== undefined && id in nextSubs
+      }),
     }
-    if (fits(next)) {
-      ws.serializeAttachment(next)
+    let inline = fitted(next)
+    if (inline) {
+      ws.serializeAttachment(inline)
       if (was.subref) release(was.subref)
       baselines.delete(ws)
     } else {
@@ -489,28 +515,30 @@ export let sockets = (
           if (!Object.hasOwn(nextSubs, id)) delta[id] = null
         }
       }
-      let overlay: Held = { ...short, subdelta: delta }
-      if (baseline && !fits(overlay, nextSubs)) overlay.subdelta = pack(delta)
-      if (baseline && fits(overlay, nextSubs)) {
+      let overlay = baseline &&
+        (fitted({ ...short, subdelta: delta }, nextSubs) ??
+          fitted({ ...short, subdelta: pack(delta) }, nextSubs))
+      if (overlay) {
         ws.serializeAttachment(overlay)
       } else {
         // Repeated query paths often compress the complete watch map below
         // the attachment limit. Its existing delta format carries the map
         // over an empty base, preserving ACK room before anything spills.
-        let packed: Held = {
+        let packed = fitted({
           ...next,
           subs: undefined,
           subdelta: pack(nextSubs),
-        }
-        if (fits(packed, nextSubs)) {
+        }, nextSubs)
+        if (packed) {
           ws.serializeAttachment(packed)
           if (was.subref) release(was.subref)
           baselines.delete(ws)
         } else {
-          if (!fits(short, nextSubs)) return false
+          let attached = fitted(short, nextSubs)
+          if (!attached) return false
           baselines.set(ws, nextSubs)
           owe(ref, nextSubs)
-          ws.serializeAttachment(short)
+          ws.serializeAttachment(attached)
         }
       }
     }
@@ -608,9 +636,14 @@ export let sockets = (
     let to = sinks.get(ws)?.send
     if (to) return after(recovered.get(ws), () => to!)
     let held = ws.deserializeAttachment() as Held | null
-    let seen = new Set(held?.owed ? held.seen ?? [] : [])
+    let seen = new Map<string, Snapshot | undefined>(
+      (held?.owed ? held.seen ?? [] : []).map((id, i) => [
+        id,
+        held?.snapshots?.[i] ?? undefined,
+      ]),
+    )
     if (!held?.owed && held?.seen?.length) {
-      delivery(ws, undefined, [], asks(ws))
+      delivery(ws, undefined, undefined, asks(ws))
     }
     // Gate the transport, not just the registry sink: ACKs and timer flushes
     // can release frames long after the subscription's last read.
@@ -644,32 +677,60 @@ export let sockets = (
       fits: (frames) => {
         let held = ws.deserializeAttachment() as Held | null
         return fits(
-          { ...held, owed: '0'.repeat(36), seen: snapshots(frames) },
+          {
+            ...held,
+            owed: '0'.repeat(36),
+            seen: [
+              ...new Set(frames.filter(snapshot).map((frame) => frame.id)),
+            ],
+            snapshots: undefined,
+          },
           asks(ws),
         )
       },
       sent: (frames, token) => {
         if ((ws.deserializeAttachment() as Held | null)?.frames) seen.clear()
-        for (let id of snapshots(frames)) seen.add(id)
-        delivery(ws, token, [...seen], asks(ws))
+        for (let f of frames) {
+          if (snapshot(f)) seen.set(f.id, checkpoint(f))
+          else if (f.revision !== undefined || f.refused) seen.delete(f.id)
+        }
+        delivery(ws, token, seen, asks(ws))
       },
       // An ACK that let the next frame out was recorded by `sent` already.
       acked: (owed) => {
         if (owed) return
         seen.clear()
-        delivery(ws, undefined, [], asks(ws))
+        delivery(ws, undefined, seen, asks(ws))
       },
     })
-    // A snapshot already on the wire before eviction needs its ACK, not a
-    // second copy. The remaining subscriptions still get their snapshots.
-    let skip = new Set(seen)
+    let skip = new Map(seen)
+    let previous = new Map<string, Revision | undefined>()
     let reopening = new Map(Object.entries(asks(ws)))
     let send: Sink = (frame) => {
       if (frame.refused) opts.refused?.(frame.refused)
-      let snapshot = reopening.has(frame.id) && reopening.get(frame.id) !== true
-      if (snapshot) reopening.delete(frame.id)
-      if (snapshot && skip.delete(frame.id) && !frame.reset) return
-      fresh.send(snapshot ? { ...frame, reset: true } : frame)
+      let id = frame.id
+      if (reopening.has(id) && reopening.get(id) !== true) {
+        reopening.delete(id)
+        let sent = skip.get(id)
+        skip.delete(id)
+        // A proof from the old attachment lets an identical snapshot keep
+        // its predecessor on the wire. A changed answer needs a full reset.
+        if (
+          sent && snapshot(frame) && !frame.reset &&
+          sent.print === checkpoint(frame).print
+        ) {
+          previous.set(id, sent.revision)
+          return
+        }
+        frame = { ...frame, reset: true }
+      }
+      if (frame.revision !== undefined && previous.has(id)) {
+        if (frame.since !== undefined) {
+          frame = { ...frame, since: previous.get(id) }
+        }
+        previous.delete(id)
+      }
+      fresh.send(frame)
     }
     sinks.set(ws, {
       ...fresh,
@@ -677,8 +738,9 @@ export let sockets = (
       forget: (id) => {
         seen.delete(id)
         skip.delete(id)
+        previous.delete(id)
         let held = ws.deserializeAttachment() as Held | null
-        delivery(ws, held?.owed, [...seen], asks(ws))
+        delivery(ws, held?.owed, seen, asks(ws))
       },
     })
     if (held?.acks) fresh.enable(held.frames)

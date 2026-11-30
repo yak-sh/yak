@@ -97,6 +97,7 @@ let instance = (
   ctx: ReturnType<typeof hibernation>,
   vocab: Vocab = shop,
   report?: (error: Error) => void,
+  at?: number,
 ): [Graph, Sockets] => {
   // An object hibernates only once its timers have run, so the incarnation
   // before this one has written what it put off.
@@ -104,9 +105,14 @@ let instance = (
   let g = graph({ storage, vocab })
   return [
     g,
-    sockets(subscriptions(g), ctx, report, {
-      defer: (write) => void ctx.owed.push(write),
-    }),
+    sockets(
+      subscribed(g, { timer: soon, now: at == null ? undefined : () => at }),
+      ctx,
+      report,
+      {
+        defer: (write) => void ctx.owed.push(write),
+      },
+    ),
   ]
 }
 
@@ -433,7 +439,7 @@ test('shared cold snapshots keep separate ACKs and live membership', () => {
 test('acknowledgement survives hibernation and gates later pushes', () => {
   let storage = store()
   let ctx = hibernation()
-  let [, first] = instance(storage, ctx)
+  let [, first] = instance(storage, ctx, shop, undefined, 100)
   let ws = wire()
   ctx.live.push(ws)
   first.message(
@@ -446,14 +452,18 @@ test('acknowledgement survives hibernation and gates later pushes', () => {
   )
   let initial = ws.sent.at(-1)!
   assert(typeof initial.ack == 'string')
-  assertEquals(ws.deserializeAttachment(), {
+  let { snapshots: _, ...attachment } = ws.deserializeAttachment() as Record<
+    string,
+    unknown
+  >
+  assertEquals(attachment, {
     subs: { p: '.kind=product' },
     acks: true,
     owed: initial.ack,
     seen: ['p'],
   })
 
-  let [g, woken] = instance(storage, ctx)
+  let [g, woken] = instance(storage, ctx, shop, undefined, 200)
   ws.sent.length = 0
   woken.wake()
   assertEquals(ws.sent, [])
@@ -462,10 +472,35 @@ test('acknowledgement survives hibernation and gates later pushes', () => {
   woken.message(ws, JSON.stringify({ ack: initial.ack }))
   assertEquals((ws.sent.at(-1)!.bundles as Bundle[])[0].entity.eid, 'p1')
   let change = ws.sent.at(-1)!
+  assertEquals(change.since, initial.revision)
   send(woken, ws, { ack: change.ack })
   let [, later] = instance(storage, ctx)
   later.wake()
   assertEquals(ws.sent.at(-1)?.reset, true)
+})
+
+test('a cold socket sends a fresh snapshot if updates waiting for its ACK were lost', () => {
+  let storage = store(), ctx = hibernation(), ws = wire()
+  ctx.live.push(ws)
+  let [g, first] = instance(storage, ctx, shop, undefined, 100)
+  send(first, ws, {
+    subscribe: '.kind=product',
+    id: 'p',
+    acks: true,
+    frames: true,
+  })
+  let initial = ws.sent[0]
+  g.apply([{ entity: { eid: 'p1' }, product: { price: 3 } }])
+  assertEquals(ws.sent.length, 1)
+
+  let [, woken] = instance(storage, ctx, shop, undefined, 200)
+  woken.wake()
+  assertEquals(ws.sent.length, 1)
+  send(woken, ws, { ack: initial.ack })
+  let reset = ws.sent[1]?.frames?.[0]
+  assertEquals(reset?.reset, true)
+  assertEquals(reset?.since, undefined)
+  assertEquals(reset?.bundles?.map((b) => b.entity.eid), ['p1'])
 })
 
 test('an idle socket advances past snapshots across repeated hibernation', () => {
