@@ -203,8 +203,8 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
   equal(away.went, ['https://service.test/authorize'])
 })
 
-test('choosing a kind of service asks the row again', () => {
-  let { asked, click, root } = bound({
+test('New connection opens search and the custom form in the same dialog', () => {
+  let { asked, click, root, shownBody, win } = bound({
     c: connections({
       catalog: {
         q: '',
@@ -216,8 +216,28 @@ test('choosing a kind of service asks the row again', () => {
       },
     }),
   })
+  click(root.querySelector('.Toolbar a')!)
+  equal(shownBody(), 'New connection')
+  let dialog = root.querySelector('dialog')!
+  equal(dialog.querySelector<HTMLInputElement>('[name=q]')?.value, '')
   click(root.querySelector('.Chip[href*="q=crm"]')!)
   equal(asked.at(-1), connectionsPage(SPACE, 'q=crm'))
+  equal(shownBody(), 'New connection')
+  click(dialog.querySelector('a[href$="#new%3Acustom"]')!)
+  equal(root.querySelector('dialog'), dialog)
+  equal(shownBody(), 'Add an API key')
+  equal(
+    dialog.querySelector(
+      '.Modal_Body:not([hidden]) form[data-save-reset] [name=key]',
+    )?.getAttribute(
+      'type',
+    ),
+    'password',
+  )
+  win.history.back()
+  equal(shownBody(), 'New connection')
+  click(dialog.querySelector('.Modal_Body:not([hidden]) [data-modal-close]')!)
+  equal([shownBody(), win.location.search], [null, ''])
 })
 
 test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {

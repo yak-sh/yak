@@ -48,6 +48,7 @@ import {
   type ConnectionsView,
   connectionsView,
   holds,
+  NEW_CONNECTION,
 } from './connections-view.ts'
 
 /** The Connections view. */
@@ -65,7 +66,7 @@ let KEPT = {
     name == 'open' && e.hasAttribute('data-save-fold'),
 }
 
-/** What the address's hash opens, if anything: `#find` is the search, and
+/** What the address's hash opens, if anything: `#find` opens the catalog, and
  * a place on the page (`placed`: the frame's `#menu`, a skip link's
  * `#main`, a contents link to a heading) opens nothing. */
 export let openedIn = (
@@ -74,7 +75,9 @@ export let openedIn = (
 ): string | undefined => {
   try {
     let key = decodeURIComponent(hash.slice(1))
-    return key && key != 'find' && !placed(key) ? key : undefined
+    return key && !placed(key)
+      ? key == 'find' ? NEW_CONNECTION : key
+      : undefined
   } catch {
     return undefined
   }
@@ -229,6 +232,7 @@ export let bindConnections = (
     let now = here()
     now.hash = ''
     now.searchParams.delete('detail')
+    now.searchParams.delete('q')
     go(now)
   }
   // The plan offered at the space's connections leaves for its checkout.
@@ -278,7 +282,7 @@ export let bindConnections = (
   let searching = (form: HTMLFormElement) => {
     let to = new URL(form.action, win.location.href)
     for (let [k, v] of new FormData(form)) to.searchParams.set(k, String(v))
-    to.hash = 'find'
+    to.hash = encodeURIComponent(NEW_CONNECTION)
     go(to, false)
   }
   let typed = (e: Event) => {

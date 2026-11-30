@@ -18,7 +18,7 @@ let dialog = (root: HTMLElement) => {
 test('the dialog shows what the page was opened on, keeping every other body hidden in it', () => {
   let shut = page()
   equal(dialog(shut), { open: false, key: null, title: null, said: null })
-  equal(shut.querySelectorAll('dialog .Modal_Body[hidden]').length, 2)
+  equal(shut.querySelectorAll('dialog .Modal_Body[hidden]').length, 4)
   equal(
     dialog(page(undefined, connections({ open: 'c-weather' }))).title,
     'weather',

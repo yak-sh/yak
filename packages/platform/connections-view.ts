@@ -35,10 +35,10 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
-import { Section, Stack } from '@yaks/ui/parts'
+import { Section, Stack, Toolbar } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
-import { type Host, spaceHost, url } from './host.ts'
+import { type Host, spaceHost } from './host.ts'
 import { FRIENDS_ACCESS } from './app-friends.ts'
 import { enabling, integrationLogo, managePath } from './routes.ts'
 import { aiUse, connectionsFull, count } from './standing.ts'
@@ -1362,10 +1362,13 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
   ]
 }
 
+export let NEW_CONNECTION = 'new:connection'
+let CUSTOM_CONNECTION = 'new:custom'
+
 /** Whether `c` holds what `opened` names, or was read for it: a dialog the
  * page draws without asking the server again. */
 export let holds = (c: Connections, opened: string): boolean =>
-  c.open == opened ||
+  opened == NEW_CONNECTION || opened == CUSTOM_CONNECTION || c.open == opened ||
   c.list.some((one) => one.eid == opened || one.integration == opened) ||
   c.borrowed.some((b) => b.eid == opened) ||
   !!c.mcp?.servers.some((s) => `mcp:${s.id}` == opened) ||
@@ -1389,17 +1392,22 @@ export let connectionsView = (
     enabling(managePath('connections', at.space), c.enable),
     'https://page.invalid',
   )
-  if (c.catalog?.q) context.searchParams.set('q', c.catalog.q)
-  let trashOpen = new URLSearchParams(view.ask).has('trash')
+  let asked = new URLSearchParams(view.ask)
+  let q = asked.get('q') ?? ''
+  if (q) context.searchParams.set('q', q)
+  let trashOpen = asked.has('trash')
   let pathOf = (to: URL) => `${to.pathname}${to.search}`
   let ordinary = pathOf(context)
   context.searchParams.set('trash', '1')
   let withTrash = pathOf(context)
   let action = trashOpen ? withTrash : ordinary
+  if (!trashOpen) context.searchParams.delete('trash')
+  context.searchParams.delete('q')
+  let base = pathOf(context)
   // The service the page was opened to add: a key to paste, or a sign-in to
   // start, and which space it goes to.
   let close = h(Modal.Close, {
-    href: `${action}#`,
+    href: `${base}#`,
     mod: 'quiet',
     'data-modal-close': '',
     'data-tip': 'Close',
@@ -1425,17 +1433,20 @@ export let connectionsView = (
         ]
         : h(
           Form,
-          { className: 'Page_Form', method: 'post', action },
+          {
+            className: 'Page_Form',
+            method: 'post',
+            action,
+            ...i.keyed && {
+              'data-key': `add-${i.name}`,
+              'data-save': `add-${i.name}`,
+              'data-save-reset': '',
+            },
+          },
           held('integration', i.name),
           howTo(i.face, true),
           i.keyed
-            ? keyBox(
-              `add-${i.name}`,
-              'API key',
-              press('add', 'Connect', false),
-              '',
-              i.face.fields,
-            )
+            ? [held('do', 'add'), credentialFields(i.face, `add-${i.name}`)]
             : h(Form.Actions, null, signingIn(i.face, 'Connect', 'add')),
         ),
       // A service with its own MCP server is signed in to there, as a server
@@ -1459,15 +1470,16 @@ export let connectionsView = (
         : null,
     ])
   let add = h(
-    Card,
-    { as: 'form', method: 'post', action },
-    h(
-      Card.Sub,
-      null,
-      'Add an API key for a website or API. Browse more in the ',
-      h('a', { href: url(env, DIRECTORY) }, 'public directory'),
-      '.',
-    ),
+    Form,
+    {
+      className: 'Page_Form',
+      method: 'post',
+      action,
+      'data-key': 'new-api-key',
+      'data-save': 'new-api-key',
+      'data-save-reset': '',
+    },
+    held('do', 'add'),
     fieldsOf(
       labeled(
         'new-name',
@@ -1482,7 +1494,7 @@ export let connectionsView = (
       ),
       labeled(
         'new-hosts',
-        'Where it may be sent',
+        'Allowed hosts',
         h(Field, {
           id: 'new-hosts',
           name: 'hosts',
@@ -1516,7 +1528,7 @@ export let connectionsView = (
           placeholder: 'Where to find the API key',
         }),
       ),
-      h(Form.Actions, null, press('add', 'Connect', false)),
+      h(Save.Slot, { label: 'Save' }),
     ),
   )
   // What the space holds already that could replace a loan: a connected
@@ -1614,40 +1626,43 @@ export let connectionsView = (
       i.face.tagline,
       openedOn(action, i.name),
     )
-  let finding = cat
-    ? h(
-      Form,
-      {
-        className: 'Page_Form',
-        method: 'get',
-        action: managePath('connections', at.space),
-        role: 'search',
-        'data-find': '',
-      },
-      c.enable?.length ? held('enable', c.enable.join(',')) : null,
-      h(
-        Form.Line,
-        null,
-        h(Field, {
-          type: 'search',
-          name: 'q',
-          value: cat.q,
-          placeholder: `Search ${count(cat.total)} connections`,
-          'aria-label': 'Search connections',
-          autocomplete: 'off',
-        }),
-        h(Button, { type: 'submit' }, 'Search'),
-      ),
-    )
-    : null
-  let browse = (k: { name: string; label: string }) =>
-    h(Chip, {
+  let finding = h(
+    Form,
+    {
+      className: 'Page_Form',
+      method: 'get',
+      action: managePath('connections', at.space),
+      role: 'search',
+      'data-find': '',
+    },
+    c.enable?.length ? held('enable', c.enable.join(',')) : null,
+    trashOpen ? held('trash', '1') : null,
+    h(
+      Form.Line,
+      null,
+      h(Field, {
+        type: 'search',
+        name: 'q',
+        value: q,
+        placeholder: 'Search connections',
+        'aria-label': 'Search connections',
+        autofocus: true,
+        autocomplete: 'off',
+      }),
+      h(Button, { type: 'submit' }, 'Search'),
+    ),
+  )
+  let browse = (k: { name: string; label: string }) => {
+    let query = new URLSearchParams(context.search)
+    query.set('q', k.name)
+    return h(Chip, {
       as: 'a',
-      href: `${managePath('connections', at.space)}?q=${
-        encodeURIComponent(k.name)
-      }#find`,
+      href: openedOn(`${context.pathname}?${query}`, NEW_CONNECTION),
     }, k.label)
-  let found = cat?.q
+  }
+  let found = cat && cat.q != q
+    ? h(Loading, { as: 'p', state: 'connection-search' }, 'Searching…')
+    : cat?.q
     ? [
       h(
         Card.Sub,
@@ -1726,6 +1741,55 @@ export let connectionsView = (
   // hold is said as not here, or loading while the page asks for it.
   let showing = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ??
     (server && `mcp:${server.id}`) ?? opened
+  let additions: [string, ReactElement<Record<string, unknown>>][] = [
+    [
+      NEW_CONNECTION,
+      h(
+        Modal.Body,
+        null,
+        heading('New connection', {
+          actions: cloneElement(close, { autofocus: undefined }),
+        }),
+        h(
+          Modal.Main,
+          null,
+          finding,
+          found,
+          c.on
+            ? h(
+              Form.Actions,
+              null,
+              h(
+                Button,
+                { href: openedOn(action, CUSTOM_CONNECTION) },
+                'Add an API key',
+              ),
+            )
+            : null,
+        ),
+      ),
+    ],
+    ...(c.on
+      ? [[
+        CUSTOM_CONNECTION,
+        h(
+          Modal.Body,
+          null,
+          heading('Add an API key', { actions: close }),
+          h(
+            Modal.Main,
+            null,
+            h(
+              Button,
+              { mod: 'quiet', href: openedOn(action, NEW_CONNECTION) },
+              'Back',
+            ),
+            add,
+          ),
+        ),
+      ]] satisfies [string, ReactElement<Record<string, unknown>>][]
+      : []),
+  ]
   let bodies: [string, ReactElement<Record<string, unknown>>][] = [
     ...offers.map((
       i,
@@ -1746,6 +1810,7 @@ export let connectionsView = (
       `mcp:${s.id}`,
       serving(s),
     ]),
+    ...additions,
   ]
   if (showing && !bodies.some(([k]) => k == showing)) {
     bodies.push([
@@ -1773,10 +1838,14 @@ export let connectionsView = (
       'data-modal-key': showing,
       'aria-label': offered
         ? `Connect ${offered.face.title}`
+        : showing == NEW_CONNECTION
+        ? 'New connection'
+        : showing == CUSTOM_CONNECTION
+        ? 'Add an API key'
         : 'Manage connection',
     },
     h(Modal.Backdrop, {
-      href: `${action}#`,
+      href: `${base}#`,
       'data-modal-close': '',
       tabIndex: -1,
       'aria-label': 'Close connection details',
@@ -1799,6 +1868,15 @@ export let connectionsView = (
       'data-bind-save': '',
     }, [
       told(),
+      h(
+        Toolbar,
+        { as: 'div', mod: 'plain', 'aria-label': 'Connection actions' },
+        h(
+          Button,
+          { mod: 'go', href: openedOn(base, NEW_CONNECTION) },
+          'New connection',
+        ),
+      ),
       c.plan ? full(view.space.slug, c.plan) : null,
       c.mcp?.ask ? sourceAsk(c.mcp.ask, action, env) : null,
       c.mcp?.friends?.length ? friendsAccess(c.mcp.friends, action) : null,
@@ -1823,18 +1901,9 @@ export let connectionsView = (
           h(
             'p',
             null,
-            'Add a connection below. Connections requested by your apps also appear here.',
+            'Connections requested by your apps appear here.',
           ),
         ),
-      h(Stack, null, h(Group, { id: 'find' }, 'Find a connection'), finding, found),
-      c.on
-        ? h(
-          More,
-          null,
-          h(More.Summary, null, 'Add an API key'),
-          h(More.Body, null, add),
-        )
-        : null,
       c.on || trashOpen
         ? credentialTrash(
           at.space,

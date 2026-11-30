@@ -291,7 +291,6 @@ test('connections: first a grid of cards, theirs on their own space and then the
     'Requested by agents',
     'Yours',
     'Connected for ada.yaks.fyi',
-    'Find a connection',
   ])
   // Each group's cards, and the one link each card's button follows.
   let under = (g: Element) =>
@@ -317,19 +316,19 @@ test('connections: first a grid of cards, theirs on their own space and then the
   for (let card of document.querySelectorAll('.Card-button')) {
     assert(card.firstElementChild?.matches('.Card_Mark.Logo_Mark-none'))
   }
-  // Nothing on the first visit asks for a key but the fold for a service
-  // nobody lists.
+  // Adding a connection starts with search, and the page opens no key fields
+  // until a connection or the custom option is selected.
   assertEquals(
     [...document.querySelectorAll('input[type="password"]')]
       .filter((input) => !input.closest('[hidden]'))
       .map((i) => i.closest('details')?.querySelector('summary')?.textContent),
-    ['Add an API key'],
+    [],
   )
   // Elsewhere the page is the space's alone.
   let other = parseHTML(await drawn(undefined, false)).document
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
-    ['Requested by agents', 'Connected', 'Find a connection'],
+    ['Requested by agents', 'Connected'],
   )
   // Opened on one, it is drawn whole at the top, saying which space it is
   // connected for, and every form there posts to the page it is on.
@@ -522,8 +521,9 @@ test('connections: a page opened to add one from the directory offers it first, 
     'ESV',
   )
   assertEquals(
-    card.querySelector('button[value=add]')!.textContent,
-    'Connect',
+    card.querySelector('form[data-save-reset] [data-save-label]')
+      ?.getAttribute('data-save-label'),
+    'Save',
   )
 })
 
@@ -762,8 +762,8 @@ test('connection dialogs have one card with the title and close in its head', as
     }, env).text()
     let { document } = parseHTML(html)
     let modal = document.querySelector('dialog[open]')!
-    assertEquals(modal.querySelectorAll('.Card').length, 1)
-    let body = modal.querySelector('.Modal_Body.Card')!
+    let body = modal.querySelector('.Modal_Body.Card:not([hidden])')!
+    assertEquals(body.querySelectorAll('.Card').length, 0)
     let head = body.firstElementChild!
     assert(head.matches('.Card_Head'))
     assertEquals(
@@ -990,7 +990,10 @@ test('connections: a service with its own MCP server offers signing in there bes
       .getAttribute('value'),
     'https://cal.test/mcp',
   )
-  assert(card.querySelector('button[value="add"]'), 'its key box stays')
+  assert(
+    card.querySelector('[data-save-reset] input[name="key"]'),
+    'its key box stays',
+  )
 })
 
 test('a service detail URL is a server-open modal with its pitch, access, provider, space and Connect form', async () => {
@@ -1056,15 +1059,30 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
       form.querySelector('input[name=integration]')?.getAttribute('value'),
       'cal',
     )
-    assertEquals(form.querySelector('button[name=do]')?.textContent, 'Connect')
+    if (keyed) {
+      assert(form.hasAttribute('data-save-reset'))
+      assertEquals(
+        form.querySelector('input[name=do]')?.getAttribute('value'),
+        'add',
+      )
+      assertEquals(
+        form.lastElementChild?.getAttribute('data-save-label'),
+        'Save',
+      )
+    } else {
+      assertEquals(
+        form.querySelector('button[name=do]')?.textContent,
+        'Connect',
+      )
+    }
     // A sign-in through the broker opens its page in a new tab.
     assertEquals(
       form.querySelector('button[name=do]')?.getAttribute('formtarget'),
       keyed ? null : '_blank',
     )
     assertEquals(!!form.querySelector('input[type=password]'), keyed)
-    let back = '/manage/ada/connections?enable=cal&q=calendar'
-    assertEquals(form.getAttribute('action'), back)
+    let back = '/manage/ada/connections?enable=cal'
+    assertEquals(form.getAttribute('action'), `${back}&q=calendar`)
     assertEquals(
       modal.querySelector('[data-modal-close]')?.getAttribute('href'),
       `${back}#`,
@@ -1108,5 +1126,5 @@ test('a catalog service without a connectable host still opens its details', asy
   assertStringIncludes(modal.textContent!, 'does not expose an API host')
   assert(modal.querySelector('a[href="https://cal.test/docs"]'))
   assertEquals(modal.querySelector('button[disabled]')?.textContent, 'Connect')
-  assertEquals(modal.querySelector('form'), null)
+  assertEquals(modal.querySelector('.Modal_Body:not([hidden]) form'), null)
 })

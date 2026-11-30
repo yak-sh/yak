@@ -54,10 +54,10 @@ and its send button on one line is `Say`, a set of choices is `Choices`. When a
 screen needs a part the kit lacks, the part goes into a kit, where every screen
 and both hosts get it, rather than into markup styled where it's used.
 
-For uploads, `@yaks/ui` has `Drop`. In a browser,
-`bindUploads` from `@yaks/ux/upload` draws it over the
-`@yaks/client/uploads` queue. Pass its `image` option for an icon or photo
-that the person clicks, drops onto or pastes to replace.
+For uploads, `@yaks/ui` has `Drop`. In a browser, `bindUploads` from
+`@yaks/ux/upload` draws it over the `@yaks/client/uploads` queue. Pass its
+`image` option for an icon or photo that the person clicks, drops onto or pastes
+to replace.
 
 The pull the other way comes from packages/browse. The browsing app has parts
 from before the kits: `block` parts in its components, styled in
@@ -84,7 +84,8 @@ A part lives in its author's kit as two files and a `Piece`
   packages/ui/Tabs.ts is a small one to read first.
 - `Name.css`: its look, reading only theme tokens.
 
-Put page sections in a `Stack` or grid and space siblings with the parent’s `gap`. Keep components free of outer margins.
+Put page sections in a `Stack` or grid and space siblings with the parent’s
+`gap`. Keep components free of outer margins.
 
 A part is paint. It holds no state, reads no graph, imports no app, sets no
 outer layout (margins, widths), and leaves the parts nested in it to style
