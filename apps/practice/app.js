@@ -2,7 +2,7 @@
 // minute, and the drill library. Everything it draws comes from one
 // subscription, and every change is one `apply`. Only the owner and editors
 // see the controls; anyone else with the link sees the plan.
-import { apply, drafts, me, subscribe, router } from './api/client.js'
+import { apply, drafts, me, router, subscribe } from './api/client.js'
 import * as plan from './plan.js'
 import { esc, footer, forms, need, toaster } from './ui.js'
 
