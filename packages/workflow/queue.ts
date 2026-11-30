@@ -41,6 +41,7 @@ import {
   sourceLink as linkToSource,
   sourceName,
 } from './queue-lookup.ts'
+import { LookupSubmit, type RecordUpload } from './queue-submit.ts'
 import { line } from '@yaks/query'
 import {
   attempt,
@@ -77,6 +78,8 @@ export type WorkQueueProps = {
   /** Open only this task when the app links directly to one. */
   taskId?: string
   lookupDetails?: LookupDetails
+  upload?: RecordUpload
+  fileLink?: (blob: string) => string
   clock?: Clock
 }
 
@@ -114,6 +117,7 @@ let fold = (form: QueueFormProps): JSX.Element =>
 let status = (row: Task, now: number): string => {
   if (row.cancelled || row.task.status == 'cancelled') return 'Cancelled'
   if (finished(row)) return 'Done'
+  if (row.work_review) return 'Awaiting review'
   let held = holder(row.claim, now)
   return held ? `Claimed by ${nameOf(held)}` : 'Available'
 }
@@ -139,6 +143,7 @@ type DetailProps = WorkQueueProps & {
   row: Task
   now: number
   sources: WorkSource[]
+  worklist?: boolean
 }
 
 let Detail = (
@@ -154,6 +159,9 @@ let Detail = (
     now,
     sources,
     lookupDetails,
+    upload,
+    fileLink,
+    worklist,
   }: DetailProps,
 ): JSX.Element => {
   let id = row.entity.eid
@@ -162,7 +170,7 @@ let Detail = (
   let [busy, setBusy] = useState(false)
   let held = holder(row.claim, now)
   let mine = !row.claim?.session && !!actor && eidOf(held) == actor
-  let claimable = !!actor && !finished(row)
+  let claimable = !!actor && !finished(row) && !row.work_review && !worklist
   let actions: Action[] = !claimable
     ? []
     : mine
@@ -233,10 +241,12 @@ let Detail = (
         )
         : null,
       message ? h(Notice, { mod: 'negative', role: 'alert' }, message) : null,
-      lookup && row.work_lookup
+      lookup && !upload && row.work_lookup
         ? h(LookupReport, { ...lookup, key: lookup.at + ':result' })
         : null,
-      lookup ? h(LookupPlan, { ...lookup, key: lookup.at + ':plan' }) : null,
+      lookup && (!worklist || !upload)
+        ? h(LookupPlan, { ...lookup, key: lookup.at + ':plan' })
+        : null,
       row.doc?.body && row.work_lookup
         ? h(
           'details',
@@ -252,7 +262,8 @@ let Detail = (
         task: id,
         place,
         sourceLink,
-        form: actor ? { drafts, apply } : undefined,
+        fileLink,
+        form: actor && !worklist ? { drafts, apply } : undefined,
       }),
       claimable && mine
         ? form('handoff', {
@@ -264,7 +275,7 @@ let Detail = (
             }),
         })
         : null,
-      actor
+      actor && !worklist
         ? h(
           'div',
           {},
@@ -326,7 +337,19 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
   let byId = new Map(sources.map((s) => [s.entity.eid, s]))
   let active = props.taskId ? '' : filter
   let current = byId.get(active)
-  let open = rows.filter((row) => !finished(row))
+  let requests = useRows(
+    props.app,
+    '.work_question.label&!completed&.comment&?doc',
+  ) as Entry[]
+  let byTask = new Map<string, Entry[]>()
+  for (let request of requests) {
+    let task = eidOf(request.comment?.target)
+    if (task) byTask.set(task, [...byTask.get(task) ?? [], request])
+  }
+  let open = rows.filter((row) =>
+    !finished(row) &&
+    (!row.work_review || byTask.has(row.entity.eid))
+  )
   let counts = new Map<string, number>()
   let needsPerson = 0
   for (let row of open) {
@@ -348,7 +371,9 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
       String(a.doc?.title ?? '').localeCompare(String(b.doc?.title ?? ''))
     )
   let item = ordered.find((r) => r.entity.eid == selected) ??
-    ((active && selected !== null) || props.taskId ? ordered[0] : undefined)
+    (props.taskId || (!props.upload && active && selected !== null)
+      ? ordered[0]
+      : undefined)
   let sourceLink: SourceLink = (id) => {
     let source = byId.get(id)
     return source ? linkToSource(source) : props.sourceLink?.(id)
@@ -469,8 +494,15 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
         ? h(
           Rows,
           { mod: 'ruled' },
-          ordered.map((row) =>
-            h(
+          ordered.map((row) => {
+            let id = row.entity.eid
+            let source = byId.get(eidOf(row.work_lookup?.source) ?? '')
+            let requests = byTask.get(id)
+            let lookup = props.upload && (active || row == item) &&
+              props.actor && source &&
+              row.work_lookup &&
+              mayRecord(row, props.actor, now)
+            return h(
               Rows.Item,
               { key: row.entity.eid },
               h(
@@ -488,25 +520,50 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                 ),
                 h(Rows.Meta, {}, h(State, {}, status(row, now))),
               ),
-              h(LookupBrief, {
-                row,
-                details: props.lookupDetails,
-                source: current
-                  ? undefined
-                  : byId.get(eidOf(row.work_lookup?.source) ?? ''),
-              }),
-              row == item
-                ? h(Detail, {
-                  ...props,
-                  key: row.entity.eid,
-                  row,
-                  now,
-                  sources,
-                  sourceLink,
-                })
-                : null,
+              h(
+                'div',
+                { style: { flexBasis: '100%', minWidth: 0 } },
+                h(LookupBrief, { row, details: props.lookupDetails, source }),
+                lookup && props.actor && source
+                  ? h(LookupSubmit, {
+                    key: token(row.work_lookup) ?? id,
+                    row,
+                    source,
+                    details: props.lookupDetails,
+                    actor: props.actor,
+                    now: (props.clock ?? system).now,
+                    at: `${props.place}:${id}:${token(row.work_lookup)}`,
+                    apply: props.apply,
+                    drafts: props.drafts,
+                    upload: props.upload,
+                  })
+                  : null,
+                active && requests
+                  ? h(History, {
+                    app: props.app,
+                    rows: requests,
+                    task: id,
+                    place: props.place,
+                    form: props.actor
+                      ? { drafts: props.drafts, apply: props.apply }
+                      : undefined,
+                  })
+                  : null,
+                row == item
+                  ? h(Detail, {
+                    ...props,
+                    key: row.entity.eid,
+                    row,
+                    now,
+                    sources,
+                    sourceLink,
+                    worklist: !!props.upload &&
+                      (!!active || source?.work_source.agents === false),
+                  })
+                  : null,
+              ),
             )
-          ),
+          }),
         )
         : h(Empty, {}, active ? 'No open lookups.' : 'No tasks yet.'),
     ),

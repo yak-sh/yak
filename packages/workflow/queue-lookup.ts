@@ -1,6 +1,6 @@
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { Body, Form } from '@yaks/ui/parts'
+import { Body } from '@yaks/ui/parts'
 import type { FieldSpec, Values } from '@yaks/ux'
 import { createElement as h, type JSX } from 'react'
 import { input, QueueForm, type QueueFormProps, text } from './queue-form.ts'
@@ -51,13 +51,14 @@ export let lookupFields = (
     options: [...sourceChoices(sources).keys()],
   },
   input('query', 'What to find', 'lines'),
+  { ...input('url', 'Direct lookup link', 'text', false), type: 'url' },
   ...details?.fields ?? [],
 ]
 
 export let lookupFrom = (v: Values, sources: WorkSource[]): Lookup => {
   let source = sourceChoices(sources).get(text(v, 'source'))
   if (!source) throw new Error('Choose a source.')
-  return { source, query: text(v, 'query') }
+  return { source, query: text(v, 'query'), url: text(v, 'url') || undefined }
 }
 
 export let lookupDetails = (row: Task, details?: LookupDetails): Values => {
@@ -69,7 +70,7 @@ export let detailsPatch = (
   v: Values,
   details?: LookupDetails,
   row?: Task,
-): Record<string, unknown> => {
+): Record<string, unknown> & Pick<Bundle, '$was'> => {
   if (!details) return {}
   let current = row && lookupDetails(row, details)
   let keys = details.fields.map((f) => String(f.path[0]))
@@ -107,7 +108,7 @@ export let describeLookup = (row: Task, details?: LookupDetails): string[] => {
   let v = lookupDetails(row, details)
   return details?.fields.flatMap((f) => {
     let value = text(v, String(f.path[0]))
-    return value ? [`${f.label} ${value}`] : []
+    return value ? [`${f.label}: ${value}`] : []
   }) ?? []
 }
 
@@ -166,6 +167,7 @@ export let LookupPlan = ({
         ...lookupDetails(row, details),
         source: sourceValue(sources, eidOf(row.work_lookup?.source)),
         query: row.work_lookup?.query,
+        url: row.work_lookup?.url,
       },
       write: (v) => [
         withDetails(
@@ -225,6 +227,17 @@ export let LookupReport = ({
     }),
   )
 
+export let lookupSearch = (
+  row: Task,
+  details?: LookupDetails,
+  source?: WorkSource,
+): string =>
+  [
+    source && 'Database: ' + sourceName(source),
+    ...describeLookup(row, details),
+    row.work_lookup?.query,
+  ].filter(Boolean).join('\n')
+
 export let LookupBrief = (
   { row, details, source }: {
     row: Task
@@ -233,12 +246,23 @@ export let LookupBrief = (
   },
 ): JSX.Element | null => {
   if (!row.work_lookup) return null
-  let facts = describeLookup(row, details)
-  if (source) facts.unshift(sourceName(source))
+  let search = lookupSearch(row, details, source)
+  let direct = webLink(row.work_lookup.url)
+  let url = direct || webLink(source?.work_source.url)
   return h(
     Body,
     {},
-    h('p', {}, row.work_lookup.query),
-    facts.length ? h(Form.Hint, {}, facts.join(' · ')) : null,
+    h(
+      'p',
+      { style: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' } },
+      search,
+    ),
+    url
+      ? h('a', {
+        href: url,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, direct ? 'Open this lookup' : 'Open ' + sourceName(source!))
+      : null,
   )
 }

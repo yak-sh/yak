@@ -25,18 +25,22 @@ deno add jsr:@yaks/workflow
 
 ## Lookups by source
 
-Add `work_lookup{source, query}` to a queue task to name its next lookup. The
-source carries `doc{title}` and `work_source{url, agents}`. The queue lists open
-lookups by source and collects sources with `agents: false` under **Needs a
+Add `work_lookup{source, query, url}` to a queue task to name its next lookup.
+The source carries `doc{title}` and `work_source{url, agents}`. The queue lists
+open lookups by source and collects sources with `agents: false` under **Needs a
 person**. Agents can take work from a source with `agents: true` through that
 source's permitted access. Apps can supply additional lookup fields, such as
 dates or a collection number, through `WorkQueue`’s `lookupDetails`.
 
-Saving a result records
-`work_attempt{task, source, scope, query, outcome, next}` and, for a finding,
-`work_evidence{task, source, locator, url}` with the transcription in
-`doc{body}`. It completes the task or leaves the same task available with its
-next lookup and history.
+Pass the app client’s `upload` to let a person drop a PDF or image onto the
+lookup. The result saves `work_attempt{task, source, scope, query, outcome}`,
+links the original in `work_evidence{task, source, attachment, locator, url}`,
+and marks the task `work_review{attempt, evidence}` in the same write. **Not
+found** keeps the displayed search scope and the optional note. The reviewer
+reads the marked attempt, cites the original, and uses `reviewLookup` to open
+the next lookup or complete the lead. A `work_question{label}` on a task comment
+offers one labeled field for a specific missing answer. `recordLookup` still
+lets an agent save completed research directly.
 
 ## A step
 

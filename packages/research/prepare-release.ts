@@ -7,6 +7,7 @@ import {
 } from './ancestry-workspace.ts'
 import { personProfileApp, personProfilePage } from './ancestry-profile.ts'
 import { manifest } from './manifest.ts'
+import { reviewWords } from './ancestry-review-vocab.ts'
 
 type File = { path: string; content: string }
 let here = new URL('./', import.meta.url)
@@ -68,22 +69,22 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
 
 let lookupNotes = `### Collaborative research
 
-Research → Work queue lists open work by source. A task's work_lookup{source,
-query} points to work_source{url, agents}. Its research_lookup{person, parish,
-years, volume} narrows the search. Read the existing task and its attempts
-before searching. Agents work through permitted routes with agents=true.
-For ArkivDigital and other sources requiring a person, set the next lookup
-and release your claim so it is available in Needs a person or that source's
-list. Log a blocked or unsuccessful search with its exact scope and query.
+Research → Work queue → Needs a person shows the exact search and accepts the
+original PDF or image, or Not found with an optional note. Set
+work_lookup{source, query, url} and research_lookup{archive, parish, volume,
+years, page, person} before handing off. Include record links where available.
+Search only permitted routes with work_source{url, agents} set to agents=true.
 
-Use the native claim lease and token with $was. Use work_attempt for every
-meaningful search, work_evidence for findings, and work_question/work_handoff
-comments for questions or handoffs. Record result saves the search, and
-for a find, its transcription, page or image, and direct link when available.
-Set another lookup to keep the lead open. Otherwise saving closes the task.
-Shared task marks own status. Keep genealogy_lead and research_log history
-and person links. General journal entries can stand alone. See
-https://yaks.app/docs/store.md#shared-work-queues.
+Read the attempt and evidence named by work_review{attempt, evidence}. Read
+PDF text or OCR from document_page{document, page, location, text} on the
+attachment, or read the image. Keep the transcription and page-specific facts
+with work_evidence{task, source, attachment, locator}, and cite the original.
+The app reviews new submissions. If extraction or review needs recovery, keep
+the original, check the attempt and run the review again or finish it yourself.
+In the same guarded write, clear the review and either set the next concrete
+lookup and its details or complete the lead. Ask only a specific missing
+question using work_question{label} with comment{target} and doc{body}.
+Keep previous attempts, negative scope, source access and lead IDs.
 
 Keep distinct candidate identities and relationships. Use relationship_case
 with one kinship per option and work with kinship_evidence and the original
@@ -98,7 +99,8 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
   return await Promise.all([
     patchFile(read, 'NOTES.md', (notes) => {
       if (notes.includes(lookupNotes)) return notes
-      let protocol = /^Collaborative research protocol: .+$/m
+      let protocol =
+        /^### Collaborative research\n[\s\S]*?(?=\n\nWhen a source|(?![\s\S]))|^Collaborative research protocol: .+$/m
       if (!protocol.test(notes)) {
         throw Error('Ancestry’s research notes changed.')
       }
@@ -107,8 +109,29 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
     patchFile(read, 'vocab.json', (vocab) => {
       let live = JSON.parse(vocab)
       live.$defs.research_lookup = manifest().$defs!.research_lookup
+      Object.assign(live.$defs, reviewWords)
       return JSON.stringify(live, null, 2) + '\n'
     }),
+    patchFile(read, 'package.json', (content) => {
+      let pkg = JSON.parse(content)
+      for (let name of ['@yaks/platform', '@yaks/query']) {
+        pkg.dependencies[name] = 'platform'
+      }
+      return JSON.stringify(pkg, null, 2) + '\n'
+    }),
+    {
+      path: 'wrangler.jsonc',
+      content: JSON.stringify({
+        compatibility_date: '2026-11-28',
+        ai: { binding: 'AI' },
+      }),
+    },
+    ...['ancestry-review-worker.ts', 'ancestry-review.ts'].map(async (
+      path,
+    ) => ({
+      path: path.endsWith('-worker.ts') ? 'worker.ts' : path,
+      content: await Deno.readTextFile(new URL(path, here)),
+    })),
     Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(
       (content) => ({ path: 'research-queue.js', content }),
     ),

@@ -43,9 +43,18 @@
           "$id": "urn:uuid:01844f36-91f8-4658-b7c1-4937511cad5b",
           "type": "string",
           "description": "The record or answer to find at this source."
+        },
+        "url": {
+          "$id": "urn:uuid:a852e7a5-1a6f-4488-b028-3cf712096ccf",
+          "type": "string",
+          "format": "uri",
+          "description": "Direct link to the collection, volume or page to search."
         }
       },
-      "required": ["source", "query"]
+      "required": [
+        "source",
+        "query"
+      ]
     },
     "work_attempt": {
       "$id": "urn:uuid:3127cd42-fba6-447b-b7e3-e70e37071cc1",
@@ -131,6 +140,13 @@
           "type": "string",
           "format": "uri",
           "description": "A direct link to the finding or its citation."
+        },
+        "attachment": {
+          "$id": "urn:uuid:f823b4a4-4b13-4675-9585-4e41063d99fe",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "The app attachment holding the original record returned for this lookup."
         }
       },
       "required": [
@@ -138,12 +154,41 @@
         "source"
       ]
     },
+    "work_review": {
+      "$id": "urn:uuid:1ca8f0d4-f9b6-46fe-b4c8-b73afa2733d8",
+      "component": true,
+      "type": "object",
+      "description": "A lookup result awaiting review. This mark stays on the task until the reviewer records a next lookup or closes the lead.",
+      "properties": {
+        "attempt": {
+          "$id": "urn:uuid:fba6fa89-8f34-4a43-ba46-51aedbd33a3e",
+          "type": "string",
+          "ref": "work_attempt",
+          "death": "keep"
+        },
+        "evidence": {
+          "$id": "urn:uuid:4154d00e-64b4-43bc-b413-317012533f40",
+          "type": "string",
+          "ref": "work_evidence",
+          "death": "keep"
+        }
+      },
+      "required": [
+        "attempt"
+      ]
+    },
     "work_question": {
       "$id": "urn:uuid:9e89ff81-2f39-4d56-b000-1018f55ab55b",
       "component": true,
       "type": "object",
       "description": "a question on a comment thread; completed marks that it has an answer",
-      "properties": {}
+      "properties": {
+        "label": {
+          "$id": "urn:uuid:ed3788ff-4039-49fc-896b-6134cc9458af",
+          "type": "string",
+          "description": "Label of the single answer field requested from the person."
+        }
+      }
     },
     "work_handoff": {
       "$id": "urn:uuid:6a1f6dc4-f60b-472c-a2f6-bb0f8dbf2302",

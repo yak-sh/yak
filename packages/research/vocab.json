@@ -30,6 +30,16 @@
           "$id": "urn:uuid:3e138d7b-f3a5-4636-a574-a30cd6551567",
           "type": "string",
           "description": "The volume, series or catalogue reference to look in."
+        },
+        "archive": {
+          "$id": "urn:uuid:8546fdd8-b837-4f7a-93ae-2707f38ec4c0",
+          "type": "string",
+          "description": "The collection, archive, or index as named in the database."
+        },
+        "page": {
+          "$id": "urn:uuid:14354d8a-539b-48b7-9308-8d70d3fcdf86",
+          "type": "string",
+          "description": "Known page, image, sheet or entry to open."
         }
       }
     },
@@ -45,7 +55,9 @@
           "format": "uri"
         }
       },
-      "required": ["url"]
+      "required": [
+        "url"
+      ]
     },
     "ancestor_person": {
       "$id": "urn:uuid:37933e5d-6a49-467f-bfde-8da70be403c2",

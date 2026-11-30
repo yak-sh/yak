@@ -6,10 +6,12 @@ import { WorkQueue } from '@yaks/workflow/queue'
 const lookupDetails = {
   component: 'research_lookup',
   fields: [
-    ['person', 'Person'],
+    ['archive', 'Archive or collection'],
+    ['person', 'Names and spellings'],
     ['parish', 'Parish or place'],
     ['years', 'Years'],
     ['volume', 'Volume'],
+    ['page', 'Page or image'],
   ].map(([name, label]) => ({ path: [name], label, kind: 'text' })),
 }
 
@@ -44,6 +46,8 @@ export function showWorkQueue(root, { account, taskId, sourceLink }) {
       h(WorkQueue, {
         app: client.default,
         apply: client.apply,
+        upload: client.upload,
+        fileLink: (blob) => new URL('api/blob/' + blob, document.baseURI).href,
         drafts: desk,
         place: 'ancestry:research:queue',
         actor,

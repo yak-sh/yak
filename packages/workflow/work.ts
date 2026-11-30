@@ -15,11 +15,12 @@ export type Task = Bundle & {
   claim?: Claim | null
   doc?: Doc | null
   filed?: { priority?: number } | null
-  work_lookup?: { source: Ref; query: string } | null
+  work_lookup?: { source: Ref; query: string; url?: string } | null
+  work_review?: { attempt: Ref; evidence?: Ref } | null
 }
 
 export type Doc = { title?: string; body?: string }
-export type Lookup = { source: string; query: string }
+export type Lookup = { source: string; query: string; url?: string }
 export type WorkSource = Bundle & {
   doc?: Doc | null
   work_source: { agents: boolean; url?: string }
@@ -36,7 +37,7 @@ export type Attempt = {
 
 /** Tasks and the marks required for guarded writes. */
 export let tasksQuery: string =
-  '.task&?doc&?filed&?claim&?completed&?cancelled&?work_lookup'
+  '.task&?doc&?filed&?claim&?completed&?cancelled&?work_lookup&?work_review'
 
 export let sourcesQuery: string = '.work_source&?doc .order=doc.title'
 
@@ -161,7 +162,7 @@ export let workSource = (
 
 export let mayRecord = (row: Task, by: string, now: number): boolean => {
   let held = holder(row.claim, now)
-  return !!by && !finished(row) &&
+  return !!by && !finished(row) && !row.work_review &&
     (!held || (!row.claim?.session && eidOf(held) == by))
 }
 
@@ -170,8 +171,21 @@ let lookupGuard = (row: Task): NonNullable<Bundle['$was']> => ({
   work_lookup: {
     source: token(eidOf(row.work_lookup?.source)),
     query: token(row.work_lookup?.query),
+    url: token(row.work_lookup?.url),
+  },
+  work_review: {
+    attempt: token(eidOf(row.work_review?.attempt)),
+    evidence: token(eidOf(row.work_review?.evidence)),
   },
 })
+
+let lookupPatch = (lookup: Lookup) => {
+  if (!lookup.source || !lookup.query.trim()) {
+    throw new Error('Choose a source and describe what to find.')
+  }
+  if (lookup.url && !webLink(lookup.url)) throw new Error('Enter a lookup URL.')
+  return { ...lookup, url: lookup.url || null }
+}
 
 export let planLookup = (
   row: Task,
@@ -182,13 +196,10 @@ export let planLookup = (
   if (!mayRecord(row, by, now)) {
     throw new Error('This task is closed or claimed by someone else.')
   }
-  if (!lookup.source || !lookup.query.trim()) {
-    throw new Error('Choose a source and describe what to find.')
-  }
   return {
     entity: { eid: row.entity.eid },
     $was: lookupGuard(row),
-    work_lookup: lookup,
+    work_lookup: lookupPatch(lookup),
   }
 }
 
@@ -221,7 +232,7 @@ export let recordLookup = (
     throw new Error('Describe a different lookup if there is more to do.')
   }
   let patch: Bundle = result.next ? planLookup(row, by, now, result.next) : {
-    ...planLookup(row, by, now, { source, query: current.query }),
+    ...planLookup(row, by, now, { ...current, source }),
     completed: {},
   }
   patch.claim = null
@@ -262,6 +273,92 @@ export let recordLookup = (
       result.url,
     ),
   ]
+}
+
+export type LookupSubmission =
+  | { attachment: string; name: string }
+  | { note?: string }
+
+/** Keep the person's result and the handoff together. Review owns what
+ * happens to the lead next. */
+export let submitLookup = (
+  row: Task,
+  by: string,
+  now: number,
+  scope: string,
+  result: LookupSubmission,
+): Bundle[] => {
+  let current = row.work_lookup
+  let source = eidOf(current?.source)
+  if (!current || !source) throw new Error('This task needs a source.')
+  let found = 'attachment' in result ? result : undefined
+  let tried = attempt(
+    row.entity.eid,
+    found ? 'Record found' : 'Not found',
+    found?.name || ('note' in result && result.note?.trim()) ||
+      'No matching record.',
+    {
+      source,
+      scope,
+      query: current.query,
+      outcome: found ? 'found' : 'negative',
+    },
+  )
+  let patch = {
+    ...planLookup(row, by, now, { ...current, source }),
+    claim: null,
+    work_review: {
+      attempt: '$attempt',
+      ...(found ? { evidence: '$evidence' } : {}),
+    },
+  }
+  if (!found) return [patch, tried]
+  let original = evidence(
+    row.entity.eid,
+    source,
+    found.name,
+    '',
+    undefined,
+    current.url,
+  )
+  return [
+    patch,
+    tried,
+    {
+      ...original,
+      work_evidence: {
+        ...original.work_evidence as object,
+        attachment: found.attachment,
+      },
+    },
+  ]
+}
+
+/** Close a reviewed lead or return it to the source worklist with a next lookup. */
+export let reviewLookup = (
+  row: Task,
+  attempt: string,
+  next?: Lookup,
+): Bundle => {
+  if (
+    !row.work_review || eidOf(row.work_review.attempt) != attempt ||
+    finished(row)
+  ) {
+    throw new Error('This lookup is no longer awaiting this review.')
+  }
+  if (
+    next?.source == eidOf(row.work_lookup?.source) &&
+    next?.query.trim() == row.work_lookup?.query.trim()
+  ) {
+    throw new Error('Describe a different lookup if there is more to do.')
+  }
+  return {
+    entity: { eid: row.entity.eid },
+    $was: lookupGuard(row),
+    claim: null,
+    work_review: null,
+    ...next ? { work_lookup: lookupPatch(next) } : { completed: {} },
+  }
 }
 
 export let note = (

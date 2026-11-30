@@ -175,7 +175,7 @@ let FindRecord = (props) => {
     : h('p', {}, 'This record is unavailable.')
 }
 
-let Queue = ({ app, who, drafts, eid }) => {
+let Queue = ({ app, who, drafts, eid, files }) => {
   let selected = useMemo(
     () =>
       eid && eidPattern.test(eid)
@@ -188,6 +188,8 @@ let Queue = ({ app, who, drafts, eid }) => {
     apply: app.apply,
     drafts,
     place: 'history:research:queue',
+    upload: app.upload,
+    fileLink: (blob) => new URL(blob, files).href,
     actor: who.writes ? eidOf(who.person) : undefined,
     sourceLink: (id) => ({ label: 'Open source', href: href('record', id) }),
   })
@@ -207,7 +209,7 @@ export let Page = (props) => {
 
   let page
   if (section === 'research') {
-    page = h(Queue, { app, who, drafts, eid: name, key: name })
+    page = h(Queue, { app, who, drafts, files, eid: name, key: name })
   } else if (section === 'archive') {
     page = name === 'record' && eid && eidPattern.test(eid)
       ? h(FindRecord, { ...props, all, eid, go, key: eid })

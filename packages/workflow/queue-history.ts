@@ -35,8 +35,14 @@ export type Entry = Bundle & {
     source?: Ref
     next?: string
   } | null
-  work_evidence?: { source?: Ref; locator?: string; url?: string } | null
-  comment?: { reply_to?: Ref } | null
+  work_evidence?: {
+    source?: Ref
+    locator?: string
+    url?: string
+    attachment?: Ref
+  } | null
+  comment?: { target?: Ref; reply_to?: Ref } | null
+  work_question?: { label?: string } | null
   commit?: { message?: string } | null
 }
 
@@ -77,6 +83,7 @@ let linkTo = (
 }
 
 export type HistoryProps = {
+  fileLink?: (blob: string) => string
   app: Pick<Front, 'watch'>
   rows: Entry[]
   task: string
@@ -88,11 +95,15 @@ export type HistoryProps = {
 let WithSources = (
   { ids, ...props }: HistoryProps & { ids: string[] },
 ): JSX.Element => {
-  let rows = useRows(props.app, line`.eid=${ids}&?doc`) as Entry[]
+  let rows = useRows(props.app, line`.eid=${ids}&?doc&?attachment`) as Entry[]
   let docs = new Map(
     rows.flatMap((row) => row.doc ? [[row.entity.eid, row.doc] as const] : []),
   )
-  return h(Entries, { ...props, docs })
+  let uploads = new Map(rows.map((row) => [
+    row.entity.eid,
+    eidOf((row.attachment as { blob?: Ref } | undefined)?.blob),
+  ]))
+  return h(Entries, { ...props, docs, uploads })
 }
 
 export let History = (props: HistoryProps): JSX.Element => {
@@ -103,8 +114,14 @@ export let History = (props: HistoryProps): JSX.Element => {
       ),
     ),
   ].sort()
-  return ids.some((id) => !props.sourceLink?.(id))
-    ? h(WithSources, { ...props, ids })
+  let uploads = props.fileLink
+    ? props.rows.flatMap((row) => eidOf(row.work_evidence?.attachment) ?? [])
+    : []
+  let missing = [
+    ...new Set([...ids.filter((id) => !props.sourceLink?.(id)), ...uploads]),
+  ].sort()
+  return missing.length
+    ? h(WithSources, { ...props, ids: missing })
     : h(Entries, props)
 }
 
@@ -115,7 +132,12 @@ let Entries = ({
   form,
   sourceLink,
   docs,
-}: HistoryProps & { docs?: ReadonlyMap<string, Doc> }): JSX.Element => {
+  fileLink,
+  uploads,
+}: HistoryProps & {
+  docs?: ReadonlyMap<string, Doc>
+  uploads?: Map<string, string | undefined>
+}): JSX.Element => {
   let replies = new Map<string, Entry[]>()
   for (let row of rows) {
     let parent = eidOf(row.comment?.reply_to)
@@ -135,6 +157,8 @@ let Entries = ({
     let author = nameOf(b.created?.by)
     let attempt = b.work_attempt
     let url = webLink(b.work_evidence?.url)
+    let attachment = eidOf(b.work_evidence?.attachment)
+    let blob = attachment && uploads?.get(attachment)
     let source = sourceOf(b)
     let message = b.commit?.message
     let title = b.doc?.title
@@ -173,6 +197,17 @@ let Entries = ({
             ),
           )
           : null,
+        blob && fileLink
+          ? h(
+            'p',
+            {},
+            h('a', {
+              href: fileLink(blob),
+              target: '_blank',
+              rel: 'noopener noreferrer',
+            }, 'Open uploaded file'),
+          )
+          : null,
         b.commit ? h('p', {}, h('code', {}, id)) : null,
         message ? h(Body.Source, {}, message) : null,
         thread?.length
@@ -185,13 +220,19 @@ let Entries = ({
         form && b.work_question && !b.completed
           ? h(
             'details',
-            {},
+            { open: !!b.work_question.label },
             h('summary', {}, 'Answer question'),
             h(QueueForm, {
               ...form,
               at: `${place}:answer:${id}`,
               label: 'Save answer',
-              fields: [input('body', 'Answer', 'lines')],
+              fields: [
+                input(
+                  'body',
+                  b.work_question.label || 'Answer',
+                  b.work_question.label ? 'text' : 'lines',
+                ),
+              ],
               write: (values) => answer(task, id, text(values, 'body')),
             }),
           )

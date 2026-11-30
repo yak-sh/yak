@@ -5473,7 +5473,11 @@
       "packages/research": {
         "packageJson": {
           "dependencies": [
-            "npm:@yaks/vocab@0.2.32"
+            "npm:@yaks/graph@0.2.33",
+            "npm:@yaks/platform@0.2.30",
+            "npm:@yaks/query@0.2.32",
+            "npm:@yaks/vocab@0.2.32",
+            "npm:@yaks/workflow@0.2.0"
           ]
         }
       },
