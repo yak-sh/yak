@@ -150,17 +150,39 @@ let filed = async (
   return rows.flat()
 }
 
-test('a browser request id carries from a timeout report into the tracker', async () => {
+test('an Operator timeout keeps correlation and timing in the tracker', async () => {
   let id = crypto.randomUUID()
   let [row] = await filed(
     new Blob([JSON.stringify({
       message: '/manage/ada/operator: signal timed out',
       url: at,
       mechanism: 'wrapper',
-      tags: { page_request: id },
+      tags: {
+        page_request: id,
+        page_retry: `${id}:1:0`,
+        page_operation: 'GET refresh',
+        page_headers_ms: '300',
+        page_body_ms: '9700',
+        page_wait_ms: 'untrusted text',
+        page_ray: 'a624bb476affdacc-IAD',
+        page_server_timing: 'operator_wait;dur=100, gateway;dur=250',
+      },
     })]),
   )
-  equal(((row.error as Comp).tags as Comp).page_request, id)
+  let tags = (row.error as Comp).tags as Comp
+  equal({
+    ...Object.fromEntries(
+      Object.entries(tags).filter(([key]) => key.startsWith('page_')),
+    ),
+  }, {
+    page_request: id,
+    page_retry: `${id}:1:0`,
+    page_operation: 'GET refresh',
+    page_headers_ms: '300',
+    page_body_ms: '9700',
+    page_ray: 'a624bb476affdacc-IAD',
+    page_server_timing: 'operator_wait;dur=100, gateway;dur=250',
+  })
 })
 
 test('a stuck kit page reports reads and the client error through the platform door and retries in place', async () => {

@@ -52,6 +52,8 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
   let pending = slot.querySelector('[data-operator-loading]')
   let answer: Document | undefined
   let attempt: AbortController | undefined
+  let first: string | undefined
+  let tries = 0
   let show = () => {
     if (!answer) return
     if (!visible()) return stage('answered, out of sight')
@@ -89,8 +91,12 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
       if (text == null) {
         if (!visible()) return
         stage('fetching')
+        let id = crypto.randomUUID()
         let res = await fetch(url, {
-          headers: { 'x-yak-page-request': crypto.randomUUID() },
+          headers: {
+            'x-yak-page-request': id,
+            'x-yak-page-retry': `${first ??= id}:${++tries}:0`,
+          },
           signal: AbortSignal.any([until, AbortSignal.timeout(10_000)]),
         })
         if (!res.ok) {

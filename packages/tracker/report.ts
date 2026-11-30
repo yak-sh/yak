@@ -7,6 +7,19 @@ import { comp, type Crumb, type Level, str } from './model.ts'
 import { faultOf, rerunOf } from './fault.ts'
 export { faultOf, normalize } from './fault.ts'
 
+let PAGE_ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+let PAGE_REQUEST = new RegExp(`^${PAGE_ID}$`)
+let PAGE_RETRY = new RegExp(`^${PAGE_ID}:[1-9]\\d{0,2}:\\d{1,5}$`)
+
+/** Browser request correlation, with only the shapes the page emits. */
+export let pageAttempt = (id?: string | null, retry?: string | null) =>
+  id && PAGE_REQUEST.test(id)
+    ? {
+      page_request: id,
+      ...retry && PAGE_RETRY.test(retry) ? { page_retry: retry } : {},
+    }
+    : undefined
+
 export type Sink = (rows: Bundle[]) => void | Promise<void>
 export type Context = {
   sink: Sink

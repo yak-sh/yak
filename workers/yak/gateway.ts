@@ -13,7 +13,7 @@ import {
   route,
   unmounted,
 } from '@yaks/platform/routes'
-import { origin } from '@yaks/tracker/report'
+import { origin, pageAttempt } from '@yaks/tracker/report'
 import { waited } from './apps.ts'
 import { protectedCookie } from './browser-cookie.ts'
 import { defect, filing, within } from './defects.ts'
@@ -186,14 +186,24 @@ export let gateway = (
         'strict-transport-security',
         'max-age=31536000; includeSubDomains',
       )
-      headers.set(
-        'server-timing',
-        [
-          headers.get('server-timing'),
-          `gateway;dur=${Date.now() - started}`,
-          cold ? 'cold;dur=1' : null,
-        ].filter(Boolean).join(', '),
+      let timing = [
+        headers.get('server-timing'),
+        `gateway;dur=${Date.now() - started}`,
+        cold ? 'cold;dur=1' : null,
+      ].filter(Boolean).join(', ')
+      headers.set('server-timing', timing)
+      let attempt = pageAttempt(
+        req.headers.get('x-yak-page-request'),
+        req.headers.get('x-yak-page-retry'),
       )
+      if (attempt && host == apex(env)) {
+        console.log({
+          message: 'Browser request answered',
+          ...attempt,
+          status: res.status,
+          timing,
+        })
+      }
       return new Response(res.body, {
         status: res.status,
         statusText: res.statusText,

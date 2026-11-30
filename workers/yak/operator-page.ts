@@ -2896,17 +2896,23 @@ document.addEventListener('submit', async (event) => {
 // again after a second, then two, four and eight. The tracker records the
 // failed attempts while the chat gives the read time to recover.
 let ask = async (url, reading = signal) => {
+  let first = crypto.randomUUID()
+  let tries = 0, waited = 0
   for (let pause of [1000, 2000, 4000, 8000, null]) {
     reading.throwIfAborted()
     try {
       let response = await fetch(url, {
-        headers: { 'x-yak-page-request': crypto.randomUUID() },
+        headers: {
+          'x-yak-page-request': tries == 0 ? first : crypto.randomUUID(),
+          'x-yak-page-retry': first + ':' + ++tries + ':' + waited,
+        },
         signal: AbortSignal.any([reading, AbortSignal.timeout(WAIT)]),
       })
       if (response.status < 500 || pause == null) return response
       response.body?.cancel()
     } catch (e) { if (reading.aborted || pause == null) throw e }
     await sleep(pause, reading)
+    waited = pause
   }
 }
 // The box is ready to type in.

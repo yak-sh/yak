@@ -539,11 +539,9 @@ export let manage = async (
         ? openingChat(canWarm ? warmRoster : undefined, ...args)
         : ready(chatPage(...args))
     }
-    return await operatorAnswer(
-      req,
-      env,
-      space,
-      conversationRead ? chatter : who,
+    return await c.time(
+      'operator_answer',
+      () => operatorAnswer(req, env, space, conversationRead ? chatter : who),
     ) ??
       desk(req, env, dir, space, who, view)
   }

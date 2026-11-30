@@ -406,7 +406,14 @@
     reads.set(key, { name, phase })
     return () => reads.delete(key)
   }
-  let reading = (response, name) => {
+  let timedOut = (error, signal) =>
+    error?.name == 'TimeoutError'
+      ? error
+      : error?.name == 'AbortError' && signal?.reason?.name == 'TimeoutError'
+      ? signal.reason
+      : null
+
+  let reading = (response, name, failed) => {
     for (
       let method of ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text']
     ) {
@@ -414,8 +421,12 @@
       if (!consume) continue
       response[method] = async function () {
         let done = read(name, 'reading response')
+        let began = failed ? performance.now() : 0
         try {
           return await consume.call(this)
+        } catch (e) {
+          failed?.(e, began)
+          throw e
         } finally {
           done()
         }
@@ -423,9 +434,39 @@
     }
   }
 
-  let attemptOf = (headers) => {
-    let attempt = new Headers(headers).get('x-yak-page-request')
-    return attempt ? { page_request: attempt } : undefined
+  let attemptOf = (headers, method, where) => {
+    if (!headers) return
+    let sent = new Headers(headers)
+    let id = sent.get('x-yak-page-request')
+    if (!id) return
+    let query = where.searchParams
+    let operation = query.has('line')
+      ? 'line'
+      : query.has('talk')
+      ? 'refresh'
+      : query.has('counts')
+      ? 'counts'
+      : 'open'
+    return {
+      page_request: id,
+      page_operation: `${method.toUpperCase()} ${operation}`,
+      page_retry: sent.get('x-yak-page-retry') ?? undefined,
+    }
+  }
+
+  let elapsed = (began) => String(Math.round(performance.now() - began))
+  let server = (r) => {
+    let timing = ''
+    for (
+      let [, metric] of (r.headers.get('server-timing') ?? '').matchAll(
+        /(?:^|,\s*)([\w-]+;dur=\d+(?:\.\d+)?)(?=;|,|$)/g,
+      )
+    ) {
+      let next = timing ? `${timing}, ${metric}` : metric
+      if (next.length > 500) break
+      timing = next
+    }
+    return timing
   }
 
   globalThis.fetch = async (input, init) => {
@@ -441,8 +482,31 @@
     let name = local && /^(GET|HEAD)$/i.test(method) &&
       `${method.toUpperCase()} ${asked(where)}`
     let done = name && read(name, 'waiting for headers')
+    let attempt = local &&
+      attemptOf(init?.headers ?? input?.headers, method, where)
+    let began = attempt ? performance.now() : 0
+    let signal = init?.signal ?? input?.signal
+    let timeout = (e, late, tags) => {
+      if (judged.has(e)) return
+      judged.add(e)
+      let body = {
+        message: `${asked(where)}: ${said(late)}`,
+        url: location.href,
+        mechanism: 'wrapper',
+        tags,
+      }
+      remember(body)
+      if (tags) send(body)
+      else hold(key, body)
+    }
     try {
       let r = await plain(input, init)
+      let answered = attempt && {
+        ...attempt,
+        page_headers_ms: elapsed(began),
+        page_ray: r.headers.get('cf-ray') ?? undefined,
+        page_server_timing: server(r),
+      }
       done && done()
       // This browser's store for the app moved at this answer: a stranger's
       // first write, the page's own or one the app's worker made for them, gave
@@ -460,7 +524,7 @@
       }
       if (!r.ok && local) {
         let why = await r.clone().text().catch(() => '')
-        let tags = attemptOf(init?.headers ?? input?.headers)
+        let tags = answered || undefined
         let body = {
           message: `${r.status} ${asked(where)}: ${why}`.slice(0, 2000),
           url: location.href,
@@ -483,7 +547,20 @@
         if (r.status >= 500 && !tags) hold(key, body)
         else send(body)
       }
-      if (name) reading(r, name)
+      if (name) {
+        reading(
+          r,
+          name,
+          answered
+            ? (e, began) => {
+              let late = timedOut(e, signal)
+              if (late) {
+                timeout(e, late, { ...answered, page_body_ms: elapsed(began) })
+              }
+            }
+            : undefined,
+        )
+      }
       return r
     } catch (e) {
       // A fetch that rejects never had an answer. One the page gave up waiting
@@ -494,19 +571,15 @@
       // this way is still being asked. The caller hears it either way, and
       // one it leaves uncaught is let go at `unhandledrejection` above, since
       // it is decided here.
-      if (local && e && typeof e == 'object') judged.add(e)
-      if (local && e?.name == 'TimeoutError') {
-        let tags = attemptOf(init?.headers ?? input?.headers)
-        let body = {
-          message: `${asked(where)}: ${said(e)}`,
-          url: location.href,
-          mechanism: 'wrapper',
-          tags,
-        }
-        remember(body)
-        if (tags) send(body)
-        else hold(key, body)
+      let late = local && timedOut(e, signal)
+      if (late) {
+        timeout(
+          e,
+          late,
+          attempt ? { ...attempt, page_wait_ms: elapsed(began) } : undefined,
+        )
       } else if (local) {
+        if (e && typeof e == 'object') judged.add(e)
         crumb('fetch', `${where.pathname}: ${said(e)}`)
       }
       throw e

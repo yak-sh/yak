@@ -16,7 +16,7 @@
 // reports here from no page: its report names it (`type` shell, `tags` its
 // variant), is tagged as it says, and names the commit it was published from. A repeat of a break is one more occurrence of its bug
 // in the tracker, which groups it (@yaks/tracker `faultKey`) and notifies once.
-import { type Break, door, flood } from '@yaks/tracker/report'
+import { type Break, door, flood, pageAttempt } from '@yaks/tracker/report'
 import { caught, defect } from './defects.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { refusal } from './unseen.ts'
@@ -66,6 +66,30 @@ export let fromOurs = (req: Request, env: Host) => {
 let shell = ({ request, tags }: Break) =>
   request.startsWith('shell ') && tags?.variant ? tags : null
 
+let pageTimings = {
+  page_operation: /^(?:GET|HEAD) (?:open|refresh|line|counts)$/,
+  page_headers_ms: /^\d{1,9}$/,
+  page_wait_ms: /^\d{1,9}$/,
+  page_body_ms: /^\d{1,9}$/,
+  page_ray: /^[0-9a-f]{16}(?:-[A-Z]{3})?$/,
+  page_server_timing:
+    /^[\w-]+;dur=\d+(?:\.\d+)?(?:, [\w-]+;dur=\d+(?:\.\d+)?)*$/,
+}
+
+let timingOf = ({ mechanism, tags }: Break) => {
+  if (mechanism != 'wrapper' || !tags) return
+  let attempt = pageAttempt(tags.page_request, tags.page_retry)
+  if (!attempt) return
+  return {
+    ...attempt,
+    ...Object.fromEntries(
+      Object.entries(pageTimings).flatMap(([key, shape]) =>
+        tags[key] && shape.test(tags[key]) ? [[key, tags[key]]] : []
+      ),
+    ),
+  }
+}
+
 /** File what a platform page, or the iOS shell, says broke, by the rules
  * every page's report door keeps (@yaks/tracker/report `door`), a no one of
  * our doors meant being no break (unseen.ts `refusal`). What no page of ours
@@ -80,13 +104,9 @@ export let answer = (req: Request, env: Host): Promise<Response> => {
       let { request, message, stack, cause, mechanism, breadcrumbs, agent } =
         broke
       let { commit, ...tags } = said ?? {}
-      let attempt = broke.tags?.page_request
       defect(Object.assign(Error(message), { stack, cause }), {
         ...tags,
-        ...broke.mechanism == 'wrapper' && attempt &&
-            /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(attempt)
-          ? { page_request: attempt }
-          : {},
+        ...timingOf(broke),
         request,
         page: request.slice(request.indexOf(' ') + 1),
         agent,

@@ -22,6 +22,7 @@ let globals = [
   'removeEventListener',
   'setTimeout',
   'clearTimeout',
+  'performance',
   'Array',
 ] as const
 let reporter = new Function(...globals, code)
@@ -104,6 +105,7 @@ let page = (
     // advance: the soft state's wait is left undrawn.
     setTimeout: (f: () => void, ms = 0) => time.after(ms, f),
     clearTimeout: (cancel?: () => void) => cancel?.(),
+    performance: { now: time.now },
     ...builtins,
   }
   reporter(...globals.map((name) => scope[name]))
@@ -344,24 +346,84 @@ test('a wait given up on that the page asks past is not reported', async () =>
 
 test('a conversation timeout is filed with its attempt id before a retry', async () => {
   let url = new URL('/manage/ada/operator?talk=chat&from=578', at).href
-  let answer = Promise.withResolvers<Response>()
-  let p = page({ [url]: answer.promise })
   let late = new DOMException('signal timed out', 'TimeoutError')
   let id = crypto.randomUUID()
-  await p.win.fetch(url, {
-    headers: { 'x-yak-page-request': id },
-    signal: AbortSignal.abort(late),
+  let first = crypto.randomUUID()
+  let wait = Promise.withResolvers<Response>()
+  let files = { [url]: wait.promise }
+  let reading = page(files)
+  let attempt = reading.win.fetch(url, {
+    headers: {
+      'x-yak-page-request': id,
+      'x-yak-page-retry': `${first}:2:1000`,
+    },
   }).catch(() => {})
-  let [{ message, tags }] = await p.bodies()
+  await reading.time.advance(10_000)
+  wait.reject(late)
+  await attempt
+  let [{ message, tags }] = await reading.bodies()
   equal(message, '/manage/ada/operator: signal timed out')
-  equal(tags, { page_request: id })
-  await p.time.advance(8_000)
-  let retry = p.win.fetch(url)
-  await p.time.advance(3_000)
+  equal(tags, {
+    page_request: id,
+    page_operation: 'GET refresh',
+    page_retry: `${first}:2:1000`,
+    page_wait_ms: '10000',
+  })
+  await reading.time.advance(2_000)
+  let answer = Promise.withResolvers<Response>()
+  files[url] = answer.promise
+  let retry = reading.win.fetch(url)
+  await reading.time.advance(3_000)
   answer.resolve(new Response('conversation'))
   equal(await (await retry).text(), 'conversation')
-  await p.time.advance(60_000)
-  equal(await p.said(), [message])
+  await reading.time.advance(60_000)
+  equal(await reading.said(), [message])
+})
+
+test('a timeout reading an Operator body includes headers and server timings', async () => {
+  let url = new URL('/manage/ada/operator?talk=chat&line=private', at).href
+  let id = crypto.randomUUID()
+  let headers = Promise.withResolvers<Response>()
+  let p = page({ [url]: headers.promise })
+  let stop = new AbortController()
+  let attempt = p.win.fetch(url, {
+    headers: { 'x-yak-page-request': id },
+    signal: stop.signal,
+  })
+  await p.time.advance(300)
+  let stream: ReadableStreamDefaultController
+  headers.resolve(
+    new Response(
+      new ReadableStream({
+        start: (controller) => stream = controller,
+      }),
+      {
+        headers: {
+          'cf-ray': 'a624bb476affdacc-IAD',
+          'server-timing':
+            'operator_wait;dur=100;desc="secret", gateway;dur=250',
+        },
+      },
+    ),
+  )
+  let body = (await attempt).json().catch(() => {})
+  await p.time.advance(9_700)
+  stop.abort(new DOMException('signal timed out', 'TimeoutError'))
+  let error = new DOMException('The operation was aborted', 'AbortError')
+  stream!.error(error)
+  await body
+  await p.heard.get('unhandledrejection')!({ reason: error })
+  equal((await p.bodies()).length, 1)
+  let [{ message, tags }] = await p.bodies()
+  equal(message, '/manage/ada/operator: signal timed out')
+  equal(tags, {
+    page_request: id,
+    page_operation: 'GET line',
+    page_headers_ms: '300',
+    page_ray: 'a624bb476affdacc-IAD',
+    page_server_timing: 'operator_wait;dur=100, gateway;dur=250',
+    page_body_ms: '9700',
+  })
 })
 
 test('the report still goes out within a minute when a retry never answers', async () => {
