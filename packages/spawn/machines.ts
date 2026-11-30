@@ -437,15 +437,17 @@ export let runs = (): Runs => ({
       )
     }
     await graph.apply(signed(rows, actor))
-    return [said(
-      call,
-      JSON.stringify({
-        machine: rows[0].entity.eid,
-        providers: Object.fromEntries(
-          clis.map((c, i) => [c, rows[i + 1].entity.eid]),
-        ),
-      }),
-    )]
+    let registration = {
+      machine: rows[0].entity.eid,
+      providers: Object.fromEntries(
+        clis.map((c, i) => [c, rows[i + 1].entity.eid]),
+      ),
+    }
+    let answer = said(call, JSON.stringify(registration))
+    return [{
+      ...answer,
+      output: { ...answer.output as Comp, value: registration },
+    }]
   }),
 
   machine_remove: changing(async (call, graph, name, actor) => {

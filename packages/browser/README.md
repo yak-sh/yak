@@ -16,8 +16,9 @@ The space owner registers the machine with `machine_register`. Generate a
 machine-only credential with `openssl rand -hex 32` and keep it in a private
 file on the machine. Pass the SHA-256 of the credential text, without the
 trailing newline, as `browser_key_hash`. Pass `clis=[]` for a browser-only
-machine. The returned `machine` is its ID. An empty `browser_key_hash` detaches
-the browser. Register a fresh hash to rotate the credential.
+machine. Use the full `machine` ID from the tool's structured result. An empty
+`browser_key_hash` detaches the browser. Register a fresh hash to rotate the
+credential.
 
 The connector needs Deno and a sandboxed Chromium executable. Copy
 `machine-connector.ts` and `machine-wire.ts` into `/opt/yak-browser`. The

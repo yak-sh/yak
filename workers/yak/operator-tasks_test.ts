@@ -114,14 +114,16 @@ test('a browser-only registration keeps its machine ID when it detaches', async 
   let reader = { person, member: true }
   let name = 'browser'
   let key_hash = 'c'.repeat(64)
-  let register = async (key?: string) =>
-    JSON.parse(body(
-      await working(store, reader, 'machine_register', {
-        machine: name,
-        clis: [],
-        browser_key_hash: key,
-      }),
-    )).machine
+  let register = async (key?: string) => {
+    let rows = await working(store, reader, 'machine_register', {
+      machine: name,
+      clis: [],
+      browser_key_hash: key,
+    })
+    let id = JSON.parse(body(rows)).machine
+    equal((rows[0].output as Comp).value, { machine: id, providers: {} })
+    return id
+  }
   equal(await registeredMachines(store.g), [])
   let id = await register(key_hash)
   equal(await register(), id)
