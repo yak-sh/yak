@@ -244,6 +244,76 @@ test('a run holds the alarm a minute out while it is in flight', async () => {
   }
 })
 
+test('selecting a release does not wait for an in-flight effect', async () => {
+  let held = Promise.withResolvers<void>()
+  let started = Promise.withResolvers<void>()
+  let controlled = uploadEffect(async () => {
+    started.resolve()
+    await held.promise
+  })
+  await using p = platform('release-effect-alarm')
+  let ctx = state()
+  let store = p.register(
+    'ada/idle',
+    ctx,
+    () => new Store(ctx, {}, [], undefined, controlled),
+  )
+  let request = (
+    path: string,
+    release: string,
+    body?: unknown,
+    base?: string,
+  ) =>
+    new Request(`http://store${path}`, {
+      headers: {
+        ...headers,
+        'x-yak-kernel': '1',
+        'x-yak-release': release,
+        ...base ? { 'x-yak-base-release': base } : {},
+      },
+      method: body === undefined ? 'GET' : 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  assertEquals((await store.fetch(request('/vocab', '1', {}))).status, 200)
+  let tools = { current: { description: 'Current release' } }
+  assertEquals(
+    (await store.fetch(request('/tools', '2', tools, '1'))).status,
+    200,
+  )
+  assertEquals(
+    (await kernel(store, [{
+      entity: { eid: crypto.randomUUID() },
+      effect: {
+        handler: 'delete_upload',
+        kind: 'removed',
+        comp: 'blob',
+        state: 'pending',
+        at: new Date().toISOString(),
+      },
+    }])).status,
+    200,
+  )
+  let notice: Promise<void> | undefined
+  try {
+    await alarm(store)
+    await started.promise
+    let received: Response | undefined
+    notice = store.fetch(request('/released', '2', { version: 2 })).then(
+      (res) => void (received = res),
+    )
+    let answer = await until(() => received, { label: 'release notice' })
+    assertEquals(answer.status, 200)
+    assertEquals(await answer.json(), { version: 2 })
+    assertEquals(
+      await (await store.fetch(request('/tools', '2'))).json(),
+      tools,
+    )
+  } finally {
+    held.resolve()
+    await notice
+  }
+})
+
 test('a failed effect run the kernel retries is worked again', async () => {
   await using p = platform('retry-effect-alarm')
   let ctx = state()

@@ -4024,15 +4024,17 @@ export class Store extends Durable {
   // What the pass leaves, rows a rule still owes (mover.ts) and planner
   // statistics, is the alarm's, never the request's that ran it; an alarm
   // that runs the pass goes on to both itself.
-  #deployed = async (): Promise<void> => {
-    await this.#maintenance(() => this.#installDeployment())
+  #deployed = async (startup: 'run' | 'queue'): Promise<void> => {
+    await this.#maintenance(() => this.#installDeployment(startup))
     if (this.#owing().length) await this.#arm(this.#soon(), 'mover')
     if (this.#credentialDraftsOwed()) await this.#arm(this.#soon())
     if (this.#unread()) await this.#arm(this.#soon(), 'lexicon')
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
 
-  #installDeployment = async (): Promise<void> => {
+  #installDeployment = async (
+    startup: 'run' | 'queue' = 'run',
+  ): Promise<void> => {
     // A deploy's schema is the store's to take whatever it costs: its index
     // builds and a spine's move write a row per entity, once, so it never
     // stops the writes of the people the store serves and is never told as a
@@ -4089,22 +4091,20 @@ export class Store extends Durable {
         ], null)
       }
     }
-    // A release reaching this store owes its declared start-up effects once.
-    // Cold reads and pool drains never owe them again.
-    await this.#effects.idle()
+    // Ordinary requests record startup runs for the alarm. An explicit
+    // installation and the platform's own deploy pass finish their batch.
+    if (startup == 'run') await this.#effects.idle()
     await this.#effects.work(this.#stored(this.#graph).graph, undefined, {
-      passes: 1,
+      passes: startup == 'queue' ? 0 : 1,
       startup: true,
     })
-    await this.#effects.idle()
+    if (startup == 'run') await this.#effects.idle()
     // A deployment stands up command identities. Recovery drains recorded
     // call_ready/call_woken effects, not a second derivation over all calls.
     if (storeKind(this.#get('name') ?? '') == 'app') {
       await this.#host.runner.ensure()
     }
     this.#effectsReady = true
-    // The pass starts as many start-up runs as the pool has slots; the rest
-    // are pending, and run when due rather than at the next write.
     await this.#armPending()
     this.#vectors.run()
     this.#put(
@@ -5604,7 +5604,7 @@ export class Store extends Durable {
     await this.#live.wake()
     // A read does not owe deployment work. App declarations, descriptions and
     // shipped rows are installed by deployment POSTs, never by an eviction.
-    if (selected.deploymentMoved) await this.#deployed()
+    if (selected.deploymentMoved) await this.#deployed('queue')
     // A platform store's deploy is every commit on main, and the request that
     // first finds one is somebody's: it arms the alarm for the pass and is
     // served at an ordinary wake's cost.
@@ -7161,7 +7161,7 @@ export class Store extends Durable {
             }
           })
           if (this.#refused) return this.#stalled()
-          await this.#deployed()
+          await this.#deployed('run')
         }
         return Response.json({
           ok: true,

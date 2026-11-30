@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects } from '@std/assert'
 import { test, until } from '@yaks/testing'
 import { appStore, type Directory, storeName } from './directory.ts'
-import { type Door, type Namespace } from '@yaks/durable-object/door'
+import { type Door, doorOf, type Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { ran, workerBreak } from './dispatch.ts'
 import { declared, owned } from './directory-fixture.ts'
@@ -177,7 +177,7 @@ for (let mode of ['network', 'non-ok']) {
           if (new URL(req.url).pathname == '/released') {
             notices++
             if (mode == 'network') throw new Error('offline')
-            return Promise.resolve(new Response('unavailable', { status: 503 }))
+            return Promise.resolve(new Response('unavailable', { status: 500 }))
           }
           return store.get(id).fetch(req)
         },
@@ -205,6 +205,28 @@ test('even a throwing release-notice reporter cannot fail the release', async ()
     throw new Error('the tracker unavailable')
   })
   assertEquals(reported, 1)
+})
+
+test('a release notice reaches the store after a timeout', async () => {
+  let asked: { version: number }[] = []
+  let reports: unknown[] = []
+  let waits: number[] = []
+  let store = doorOf(async (request) => {
+    asked.push(await request.json())
+    return asked.length == 1
+      ? new Response(null, { status: 504 })
+      : Response.json({ version: 7 })
+  })
+  await releaseNotice(
+    store,
+    7,
+    {},
+    (error) => void reports.push(error),
+    (ms) => Promise.resolve(void waits.push(ms)),
+  )
+  assertEquals(asked, [{ version: 7 }, { version: 7 }])
+  assertEquals(waits.length, 1)
+  assertEquals(reports, [])
 })
 
 // Capture every intermediate update before later releases move its pointer.

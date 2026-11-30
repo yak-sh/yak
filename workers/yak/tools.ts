@@ -9,6 +9,7 @@ import { base64 } from './bytes.ts'
 import { appTest } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, size } from '@yaks/fp'
+import { retried } from '@yaks/durable-object/resets'
 import { tell } from './operator-updates.ts'
 import { operatorTools } from './operator-tools.ts'
 import { leftWith } from './operator-reach.ts'
@@ -1557,16 +1558,30 @@ export let releaseNotice = async (
   version: number,
   tags: Record<string, string>,
   report = caught,
+  wait?: (ms: number) => Promise<void>,
 ) => {
   try {
-    await store.consume('/released', async (res) => {
-      if (!res.ok) throw new Error(`release notice: ${res.status}`)
-      await res.arrayBuffer()
-    }, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ version }),
-    }, { 'x-yak-kernel': '1' })
+    await retried(
+      () =>
+        store.consume('/released', async (res) => {
+          if (!res.ok) {
+            throw Object.assign(new Error(`release notice: ${res.status}`), {
+              status: res.status,
+            })
+          }
+          await res.arrayBuffer()
+        }, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ version }),
+        }, { 'x-yak-kernel': '1' }),
+      true,
+      (e) =>
+        [502, 503, 504].includes(
+          (e as { status?: number } | null)?.status ?? 0,
+        ),
+      wait,
+    )
   } catch (e) {
     try {
       report(e, tags)
