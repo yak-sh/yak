@@ -1,0 +1,22 @@
+{
+  "name": "@yaks/browser",
+  "version": "0.2.24",
+  "type": "module",
+  "description": "Managed browser sessions with site policies and private handoff.",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./mod.ts",
+    "./site": "./site.ts",
+    "./cloudflare": "./cloudflare.ts",
+    "./script": "./script.ts",
+    "./session": "./session.ts",
+    "./time": "./time.ts"
+  },
+  "dependencies": {
+    "@cloudflare/puppeteer": "1.4.0",
+    "@yaks/fp": "0.2.23"
+  },
+  "devDependencies": {
+    "@yaks/testing": "0.2.30"
+  }
+}

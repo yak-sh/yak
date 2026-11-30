@@ -1,0 +1,259 @@
+import { type Clock, locks, system } from '@yaks/fp'
+import type { Cookie, Credential } from './site.ts'
+
+export type Mode = 'agent' | 'signing-in' | 'challenge' | 'person' | 'closed'
+export type Status = { mode: Mode; yours: boolean }
+
+export type Pointer =
+  | { kind: 'move' | 'down' | 'up'; x: number; y: number }
+  | { kind: 'wheel'; x: number; y: number; dx: number; dy: number }
+
+export type Input =
+  | Pointer
+  | { kind: 'text'; text: string }
+  | { kind: 'key'; key: string }
+
+export type Action =
+  | { kind: 'observe' }
+  | { kind: 'navigate'; path: string }
+  | { kind: 'click' | 'hover'; target: number }
+  | { kind: 'type'; target: number; text: string }
+  | { kind: 'key'; key: string }
+  | { kind: 'wheel'; dx: number; dy: number }
+  | { kind: 'tab'; tab?: number }
+  | { kind: 'closeTab' }
+  | { kind: 'dialog'; accept: boolean }
+  | { kind: 'wait'; target: number }
+
+export type Observation = {
+  text: string
+  targets: { id: number; text: string }[]
+  tabs: { id: number; active: boolean }[]
+  dialog: boolean
+  image?: string
+}
+
+export type SignIn = 'signed-in' | 'challenge' | 'failed'
+export type Frame = { jpeg: Uint8Array; width: number; height: number }
+
+export type Driver = {
+  act(action: Action): Promise<Observation>
+  signIn(find: () => Promise<Credential | undefined>): Promise<SignIn>
+  restore(cookies: Cookie[]): Promise<boolean>
+  clean(): Promise<Cookie[] | undefined>
+  input(input: Input): Promise<void>
+  watch(frame: (frame: Frame) => void): Promise<() => Promise<void>>
+  close(): Promise<void>
+}
+
+export type Viewer = {
+  status(status: Status): void
+  frame(frame: Frame): void
+}
+
+export type Run = {
+  get mode(): Mode
+  act(action: Action): Promise<Observation>
+  signIn(): Promise<Mode>
+  restore(cookies: Cookie[]): Promise<boolean>
+  join(id: string, viewer: Viewer): Promise<boolean>
+  leave(id: string): Promise<void>
+  take(id: string): Promise<boolean>
+  handBack(id: string): Promise<boolean>
+  input(id: string, input: Input): Promise<boolean>
+  close(): Promise<void>
+}
+
+export class BrowserActionError extends Error {}
+
+export class BrowserPaused extends BrowserActionError {
+  constructor() {
+    super('The browser is paused for sign-in or human control.')
+  }
+}
+
+/** One input lane per run. Ownership is checked in the lane immediately
+ * before an input goes to the driver. Each viewer may have one pending input. */
+export let browserRun = (
+  driver: Driver,
+  {
+    credential,
+    remember,
+    report,
+    time = system,
+    reconnect = 20_000,
+  }: {
+    credential: () => Promise<Credential | undefined>
+    remember?: (cookies: Cookie[]) => Promise<void>
+    report: (stage: string) => void
+    time?: Clock
+    reconnect?: number
+  },
+): Run => {
+  let lane = locks()
+  let run = <T>(work: () => Promise<T>) => lane('browser', work)
+  let viewers = new Map<string, Viewer>()
+  let pending = new Set<string>()
+  let mode: Mode = 'agent'
+  let owner: string | undefined
+  let privateControl = false
+  let stop: (() => Promise<void>) | undefined
+  let cancel = () => {}
+  let needed = () =>
+    mode == 'agent' ? viewers.size > 0 : mode == 'person' &&
+      !!owner && viewers.has(owner)
+
+  let sync = async () => {
+    if (!needed() && stop) {
+      let end = stop
+      stop = undefined
+      await end()
+    }
+    if (needed() && !stop) {
+      stop = await driver.watch((frame) => {
+        if (mode == 'agent') {
+          for (let view of viewers.values()) view.frame(frame)
+        } else if (mode == 'person' && owner) {
+          viewers.get(owner)?.frame(frame)
+        }
+      })
+    }
+  }
+  let change = async (next: Mode, controlling?: string) => {
+    mode = next
+    owner = controlling
+    for (let [id, view] of viewers) view.status({ mode, yours: owner == id })
+    await sync()
+  }
+  let close = async () => {
+    if (mode == 'closed') return
+    cancel()
+    try {
+      await change('closed')
+    } finally {
+      viewers.clear()
+      await driver.close()
+    }
+  }
+  let guarded = async <T>(stage: string, work: () => Promise<T>) => {
+    try {
+      return await work()
+    } catch (error) {
+      if (error instanceof BrowserActionError) throw error
+      report(stage)
+      await close().catch(() => report('closing the browser'))
+      throw new Error('The managed browser closed after an operation failed.')
+    }
+  }
+  let ready = () => {
+    if (mode != 'agent') throw new BrowserPaused()
+  }
+  let clean = async () => {
+    let cookies = await driver.clean()
+    if (!cookies) return false
+    await remember?.(cookies)
+    privateControl = false
+    return true
+  }
+  let detached = () => {
+    cancel()
+    cancel = time.after(reconnect, () => {
+      void run(async () => {
+        if (mode == 'person' && !owner) await close()
+      }).catch(() => report('closing a disconnected browser'))
+    })
+  }
+
+  return {
+    get mode() {
+      return mode
+    },
+    act: (action) =>
+      run(async () => {
+        ready()
+        return await guarded('acting on the browser', () => driver.act(action))
+      }),
+    signIn: () =>
+      run(async () => {
+        ready()
+        return await guarded('signing in', async () => {
+          await change('signing-in')
+          let result = await driver.signIn(credential)
+          if (result == 'signed-in' && await clean()) await change('agent')
+          else if (result == 'challenge') await change('challenge')
+          else await close()
+          return mode
+        })
+      }),
+    restore: (cookies) =>
+      run(async () => {
+        ready()
+        return await guarded('restoring sign-in', async () => {
+          await change('signing-in')
+          let signedIn = await driver.restore(cookies)
+          await change('agent')
+          return signedIn
+        })
+      }),
+    join: (id, view) =>
+      run(async () => {
+        if (mode == 'closed') return false
+        viewers.set(id, view)
+        view.status({ mode, yours: owner == id })
+        await guarded('starting the viewer', sync)
+        return true
+      }),
+    leave: (id) =>
+      run(async () => {
+        viewers.delete(id)
+        if (owner == id) {
+          owner = undefined
+          detached()
+        }
+        await guarded('stopping the viewer', sync)
+      }),
+    take: (id) =>
+      run(async () => {
+        if (owner || !viewers.has(id)) return false
+        if (mode != 'agent' && mode != 'challenge' && mode != 'person') {
+          return false
+        }
+        privateControl ||= mode == 'challenge'
+        cancel()
+        await guarded(
+          'transferring browser control',
+          () => change('person', id),
+        )
+        return true
+      }),
+    handBack: (id) =>
+      run(async () => {
+        if (mode != 'person' || owner != id) return false
+        return await guarded('returning browser control', async () => {
+          if (privateControl) {
+            await change('signing-in')
+            if (!await clean()) {
+              await change('person', id)
+              return false
+            }
+          }
+          await change('agent')
+          return true
+        })
+      }),
+    input: async (id, input) => {
+      if (pending.has(id) || owner != id || mode != 'person') return false
+      pending.add(id)
+      try {
+        return await run(async () => {
+          if (owner != id || mode != 'person') return false
+          await guarded('sending browser input', () => driver.input(input))
+          return true
+        })
+      } finally {
+        pending.delete(id)
+      }
+    },
+    close: () => run(close),
+  }
+}

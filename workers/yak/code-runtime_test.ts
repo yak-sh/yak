@@ -132,7 +132,7 @@ test('evaluator lends the browser only to a script that brings puppeteer, holdin
   }
   let bill = { space: {} as never, person: 'a person', call: 'a call' }
   let run = evaluator(loader, (b) => b, {
-    lend: { browser: session },
+    lend: { browser: () => session },
     permit: () => Promise.resolve(() => Promise.resolve(true)),
     browse: (bill, work) => (held.push(bill.call), work()),
   })

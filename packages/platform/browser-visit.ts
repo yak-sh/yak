@@ -9,7 +9,7 @@ import { type Clock, type Hold, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
-import { bounded, BrowserTimeout } from './browser-time.ts'
+import { bounded, BrowserTimeout } from '@yaks/browser/time'
 import { tracing } from './browser-trace.ts'
 import { recording } from './browser-record.ts'
 import {
@@ -36,10 +36,10 @@ import {
   type SessionOptions,
   type Sessions,
   withSession,
-} from './browser-session.ts'
+} from '@yaks/browser/session'
 
-export { CONNECT, OPEN, RELEASE } from './browser-session.ts'
-export { bounded, BrowserTimeout } from './browser-time.ts'
+export { CONNECT, OPEN, RELEASE } from '@yaks/browser/session'
+export { bounded, BrowserTimeout } from '@yaks/browser/time'
 export { frameAt, frameName, type Recorded } from './browser-record.ts'
 
 /** A window: its size, how long to wait after loading, whether it is a

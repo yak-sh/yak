@@ -9,6 +9,7 @@
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
+import { scriptBrowser } from '@yaks/browser/script'
 import { incoming } from '@yaks/platform/app-outbound'
 import {
   DurableObject,
@@ -57,7 +58,18 @@ let lending = (env: Env): import('../code-runtime.ts').Lend => {
     outbound: (caller) =>
       services.ScriptOutbound({ props: caller ? { caller } : {} }),
     tail: (call) => services.ScriptTail({ props: { call } }),
-    ...env.BROWSER_SESSION ? { browser: env.BROWSER_SESSION } : {},
+    ...env.BROWSER_SESSION
+      ? {
+        browser: () =>
+          new class extends RpcTarget {
+            #fetch = scriptBrowser((req) => env.BROWSER_SESSION!.fetch(req))
+
+            fetch(req: Request): Promise<Response> {
+              return this.#fetch(req)
+            }
+          }(),
+      }
+      : {},
   }
 }
 

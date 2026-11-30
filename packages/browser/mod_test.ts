@@ -1,0 +1,167 @@
+import { clock, equal, test, throws } from '@yaks/testing'
+import { browserRun, type Driver, type Frame, type Viewer } from './mod.ts'
+import { requestAllowed, type Site } from './site.ts'
+
+let site: Site = {
+  origin: 'https://test.example',
+  dependencies: ['https://assets.example'],
+  pages: ['/'],
+  login: {
+    path: '/login',
+    submit: '/login',
+    form: '#login',
+    username: '#username',
+    password: '#password',
+    button: '#submit',
+  },
+  challenge: { path: '/challenge', submit: '/challenge' },
+  signedIn: { path: '/inside', marker: 'h1', cookies: ['session'] },
+}
+
+test('site policy limits top-level form submissions and isolates dependencies', () => {
+  let ask = (url: string, method = 'POST', top = true, navigation = true) =>
+    requestAllowed(site, url, method, top, navigation)
+  equal([
+    ask('https://test.example/login'),
+    ask('http://test.example/login'),
+    ask('https://test.example:444/login'),
+    ask('https://user@test.example/login'),
+    ask('https://test.example/login?unexpected'),
+    ask('https://test.example/different'),
+    ask('https://test.example.evil/login'),
+    ask('https://test.example/login', 'POST', false, true),
+    ask('https://assets.example/script.js', 'GET', false, false),
+    ask('https://assets.example/login'),
+  ], [true, false, false, false, false, false, false, false, true, false])
+})
+
+let observed = { text: 'Welcome back', targets: [], tabs: [], dialog: false }
+
+let fixture = () => {
+  let subscribers = new Set<(frame: Frame) => void>()
+  let time = clock()
+  let verified = false
+  let driver: Driver = {
+    act: () => Promise.resolve(observed),
+    signIn: async (find) => {
+      await find()
+      return 'challenge'
+    },
+    clean: () => Promise.resolve(verified ? [] : undefined),
+    restore: () => Promise.resolve(false),
+    input: () => {
+      verified = true
+      return Promise.resolve()
+    },
+    watch: (frame) => {
+      subscribers.add(frame)
+      return Promise.resolve(() => {
+        subscribers.delete(frame)
+        return Promise.resolve()
+      })
+    },
+    close: () => Promise.resolve(),
+  }
+  let frame = () =>
+    subscribers.forEach((send) =>
+      send({ jpeg: new Uint8Array(1), width: 1, height: 1 })
+    )
+  let watch = () => {
+    let seen = 0
+    let view: Viewer = {
+      status: () => {},
+      frame: () => {
+        seen++
+      },
+    }
+    return { view, seen: () => seen }
+  }
+  let open = () =>
+    browserRun(driver, {
+      credential: () =>
+        Promise.resolve({ username: 'user', password: 'secret' }),
+      report: (stage) => {
+        throw new Error(stage)
+      },
+      time,
+    })
+  return { open, driver, frame, watch, time }
+}
+
+test('only the controller sees a challenge and the agent resumes on a fresh safe page', async () => {
+  let { open, frame, watch } = fixture()
+  let run = open()
+  let one = watch()
+  let two = watch()
+  await run.join('one', one.view)
+  await run.join('two', two.view)
+  frame()
+  equal([one.seen(), two.seen()], [1, 1])
+  equal(await run.signIn(), 'challenge')
+  frame()
+  equal([one.seen(), two.seen()], [1, 1])
+  await throws(() => run.act({ kind: 'observe' }), 'paused')
+  equal(await run.take('one'), true)
+  equal(await run.take('two'), false)
+  frame()
+  equal([one.seen(), two.seen()], [2, 1])
+  equal(await run.handBack('one'), false)
+  equal(await run.input('two', { kind: 'text', text: '123456' }), false)
+  equal(await run.input('one', { kind: 'text', text: '123456' }), true)
+  equal(await run.handBack('one'), true)
+  equal(await run.act({ kind: 'observe' }), observed)
+  equal(await run.input('one', { kind: 'key', key: 'Enter' }), false)
+  await run.close()
+})
+
+test('takeover waits for the already running action and blocks later ones', async () => {
+  let { open, driver, watch } = fixture()
+  let entered = Promise.withResolvers<void>()
+  let result = Promise.withResolvers<typeof observed>()
+  driver.act = () => {
+    entered.resolve()
+    return result.promise
+  }
+  let run = open()
+  await run.join('viewer', watch().view)
+  let earlier = run.act({ kind: 'observe' })
+  await entered.promise
+  let take = run.take('viewer')
+  let later = throws(() => run.act({ kind: 'observe' }), 'paused')
+  result.resolve(observed)
+  equal(await earlier, observed)
+  equal(await take, true)
+  await later
+  await run.close()
+})
+
+test('a control disconnect closes after the reconnect window', async () => {
+  let { open, time, watch } = fixture()
+  let run = open()
+  await run.join('viewer', watch().view)
+  await run.take('viewer')
+  await run.leave('viewer')
+  await time.advance(19_999)
+  equal(run.mode, 'person')
+  await time.advance(1)
+  equal(run.mode, 'closed')
+})
+
+test('code can attach only to a session it acquired', async () => {
+  let { scriptBrowser } = await import('./script.ts')
+  let fetch = () => Promise.resolve(Response.json({ sessionId: 'own' }))
+  let script = scriptBrowser(fetch)
+  let other = scriptBrowser(fetch)
+  let base = 'https://fake.host/v1/devtools/browser'
+  let connect = (id: string) =>
+    new Request(base + '/' + id, { headers: { upgrade: 'websocket' } })
+  equal((await script(connect('own'))).status, 404)
+  equal((await script(new Request(base, { method: 'POST' }))).status, 200)
+  equal((await script(connect('own'))).status, 200)
+  equal((await other(connect('own'))).status, 404)
+  equal((await script(connect('managed'))).status, 404)
+  equal(
+    (await script(new Request('https://fake.host/v1/sessions'))).status,
+    404,
+  )
+})

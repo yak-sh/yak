@@ -269,6 +269,7 @@
     "@yaks/api": "0.2.29",
     "@yaks/archetype": "0.2.24",
     "@yaks/blob": "0.2.30",
+    "@yaks/browser": "0.2.24",
     "@yaks/builders": "0.2.23",
     "@yaks/cli": "0.2.33",
     "@yaks/client": "0.2.24",

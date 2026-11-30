@@ -53,6 +53,7 @@
     "npm:@types/semver@^7.8.0": "7.8.0",
     "npm:@types/three@0.186": "0.186.0",
     "npm:@types/ua-parser-js@0.7.39": "0.7.39",
+    "npm:@xmldom/xmldom@0.9.12": "0.9.12",
     "npm:ajv@^8.17.1": "8.20.0",
     "npm:automerge@0.9.2": "0.9.2",
     "npm:blakejs@1.2.1": "1.2.1",
@@ -63,6 +64,7 @@
     "npm:entities@6.0.1": "6.0.1",
     "npm:es-module-lexer@2.3.2": "2.3.2",
     "npm:esbuild@0.28.1": "0.28.1",
+    "npm:exifreader@4.56.0": "4.56.0",
     "npm:fake-indexeddb@6": "6.2.5",
     "npm:fake-indexeddb@^6.2.2": "6.2.5",
     "npm:fast-png@8.0.0": "8.0.0",
@@ -1586,6 +1588,9 @@
       "os": ["win32"],
       "cpu": ["x64"]
     },
+    "@xmldom/xmldom@0.9.12": {
+      "integrity": "sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A=="
+    },
     "accepts@2.0.0": {
       "integrity": "sha512-5cvg6CtKwfgdmVqY1WIiXKc3Q1bkRqGLi+2W/6ao+6Y7gu/RCwRuAhGEzh5B4KlszSuTLgZYuqFqo5bImjNKng==",
       "dependencies": [
@@ -2115,6 +2120,14 @@
       "dependencies": [
         "eventsource-parser"
       ]
+    },
+    "exifreader@4.56.0": {
+      "integrity": "sha512-RRj73ODOn9GnJmE0DSU0kYE+7IfInS+fMFlh9GDN8Zs5DXBaR7XE6ShG1ItM6XtaiWZI5MvEAHZPRFEvDUMo7A==",
+      "optionalDependencies": [
+        "@xmldom/xmldom"
+      ],
+      "scripts": true,
+      "bin": true
     },
     "express-rate-limit@8.7.2_express@5.3.0": {
       "integrity": "sha512-U1ScocxDD9WI09LaBVypvNkOtNR5yWAmZLkuKJdAzIchA4YKFYF6GT5IKER7epG58oXtjvGlV0/6ii0F83EyZg==",
@@ -3736,6 +3749,15 @@
           ]
         }
       },
+      "packages/browser": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@cloudflare/puppeteer@1.4.0",
+            "npm:@yaks/fp@0.2.23",
+            "npm:@yaks/testing@0.2.30"
+          ]
+        }
+      },
       "packages/builders": {
         "packageJson": {
           "dependencies": [
@@ -5229,6 +5251,7 @@
             "npm:@yaks/api@0.2.29",
             "npm:@yaks/archetype@0.2.24",
             "npm:@yaks/blob@0.2.30",
+            "npm:@yaks/browser@0.2.24",
             "npm:@yaks/builders@0.2.23",
             "npm:@yaks/cli@0.2.33",
             "npm:@yaks/client@0.2.24",
@@ -6297,6 +6320,7 @@
             "npm:@yaks/api@0.2.29",
             "npm:@yaks/archetype@0.2.24",
             "npm:@yaks/blob@0.2.30",
+            "npm:@yaks/browser@0.2.24",
             "npm:@yaks/builders@0.2.23",
             "npm:@yaks/canva@0.2.0",
             "npm:@yaks/canvas@0.2.24",

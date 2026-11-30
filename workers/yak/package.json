@@ -17,6 +17,7 @@
     "@yaks/api": "0.2.29",
     "@yaks/archetype": "0.2.24",
     "@yaks/blob": "0.2.30",
+    "@yaks/browser": "0.2.24",
     "@yaks/builders": "0.2.23",
     "@yaks/canva": "0.2.0",
     "@yaks/canvas": "0.2.24",

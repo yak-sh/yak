@@ -1,6 +1,6 @@
 // A browser session belongs to the visit from allocation through release.
 import { type Clock, type Hold, sleep } from '@yaks/fp'
-import { bounded, BrowserTimeout } from './browser-time.ts'
+import { bounded, BrowserTimeout } from './time.ts'
 
 export type Sessions<B> = {
   acquire(signal: AbortSignal): Promise<string>
@@ -94,13 +94,14 @@ let acquired = (
     },
   )
 
-export let withSession = async <B, T>(
+export type OpenSession<B> = { browser: B; close(): Promise<void> }
+
+export let openSession = async <B>(
   sessions: Sessions<B>,
   openBy: number,
   time: Clock,
   { hold, report, progress }: SessionOptions,
-  run: (browser: B) => Promise<T>,
-): Promise<T> => {
+): Promise<OpenSession<B>> => {
   let left = () => openBy - time.now()
   let release = (id: string) => {
     progress?.('releasing the browser session')
@@ -144,9 +145,20 @@ export let withSession = async <B, T>(
     }
   }
   let { id, browser } = await open(true)
+  return { browser, close: () => release(id) }
+}
+
+export let withSession = async <B, T>(
+  sessions: Sessions<B>,
+  openBy: number,
+  time: Clock,
+  options: SessionOptions,
+  run: (browser: B) => Promise<T>,
+): Promise<T> => {
+  let opened = await openSession(sessions, openBy, time, options)
   try {
-    return await run(browser)
+    return await run(opened.browser)
   } finally {
-    await release(id)
+    await opened.close()
   }
 }
