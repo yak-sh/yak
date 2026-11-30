@@ -216,6 +216,13 @@ test('a code_mode result handle waits for the original invocation', async () => 
     ])
     await time.advance(PATIENCE)
     let pending = (await result).structuredContent.result_handle
+    let missing = await assertRejects(
+      () => agent.answer('result_wait', { result_handle: 'unknown' }),
+      Error,
+      'No pending tool result with that handle.',
+    )
+    assertStringIncludes(missing.message, 'client tool history')
+    assertStringIncludes(missing.message, 'full result_handle')
     ready.resolve()
     let answer = await agent.answer('result_wait', { result_handle: pending })
     assertEquals(answer.value?.value, 42)

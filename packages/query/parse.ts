@@ -322,6 +322,32 @@ let cap = (word: string, quals: Qual[]): number => {
 
 let path = (raw: string): string[] => raw.split('.')
 
+let STRAY_NAMES: Record<string, string> = {
+  "'": 'apostrophe',
+  '"': 'double quote',
+  '\\': 'backslash',
+}
+
+let strayName = (name: string, offset = 0) => {
+  let stray = /['"\\]/g
+  let first = stray.exec(name)
+  if (!first) return
+  let clean = name.replace(stray, '')
+  if (!PATH.test(clean)) return
+  let start = offset + first.index
+  let character = STRAY_NAMES[first[0]]
+  throw new SyntaxEdit(
+    `Unexpected ${character} ${
+      JSON.stringify(first[0])
+    } in ${name}. Use ${clean}.`,
+    start,
+    start + 1,
+    '',
+    start,
+    `Unexpected ${character} in a query name`,
+  )
+}
+
 // A property path written as a directive's value names each step: a stray dot
 // (`.order=.num`, `.tally=filed.`) leaves an empty one, which no vocabulary
 // can read, so the directive refuses it with what it takes.
@@ -329,12 +355,19 @@ let whole = (raw: string): boolean => path(raw).every(Boolean)
 let ORDER = '.order takes a property as comp.prop with no leading dot, ' +
   '- first for descending (.order=-created.at, .order=entity.num), ' +
   'or a ranking (hot; search with words; similar with .near)'
-let oneField = (directive: string, value: string) => {
+let oneField = (directive: string, value: string, offset: number) => {
   if (!value.includes(',')) return
   let fields = value.replace(/^-/, '')
-  throw new SyntaxIssue(
-    `.${directive} takes one property. To return several, write ` +
+  let at = value.indexOf(',')
+  throw new SyntaxEdit(
+    `Unexpected comma "," after ${value.slice(0, at)}. ` +
+      `.${directive} takes one property. To return several, write ` +
       `.fields=${fields}. Every projected row already includes entity.eid.`,
+    offset + at,
+    offset + value.length,
+    '',
+    offset + at,
+    `Unexpected comma in .${directive}, which takes one property`,
   )
 }
 let ORDER_SUFFIX = /^(.*):(asc|desc)$/i
@@ -543,6 +576,12 @@ export let parseDot = (
   // query string's filters apart from its `page` and `per` parameters, and a
   // rule that never appears in a URL can leave it off.
   let h = token.match(HEAD)
+  if (token.startsWith('.') || h) {
+    let name = token.match(/^[^=<>!~?\[{}]+/)?.[0]
+    if (name && (token.startsWith('.') || name.length < token.length)) {
+      strayName(name.replace(/-$/, ''))
+    }
+  }
   if (!h) return null
   let [head, pathStr, bracket] = h
   let rest = token.slice(head.length)
@@ -606,6 +645,7 @@ export let parseDot = (
     rawValue = `-${rawValue}`
   }
   let val = stripQuotes(rawValue)
+  let start = head.length + o[1].length + Number(isQuoted(rawValue))
 
   // The walk: `.requires[<=3]->T-42` selects what reaches T-42 through at most
   // three `requires`; `<-` walks the other way. One entity, by any id.
@@ -626,7 +666,8 @@ export let parseDot = (
   }
   // Rankings and the reverse-union: a value or presence, never a filter.
   if (pathStr == 'order' && op == '=') {
-    oneField(pathStr, val)
+    oneField(pathStr, val, start)
+    strayName(val.replace(/^-/, ''), start + Number(val.startsWith('-')))
     orderSpelling(token, val)
     if (!whole(val.replace(/^-/, ''))) {
       throw new SyntaxIssue(`${token}: ${ORDER}`, ORDER)
@@ -652,7 +693,10 @@ export let parseDot = (
   // property stays raw segments; whether it is a single property or an invalid
   // path is schema.
   if (pathStr == 'distinct' || pathStr == 'tally') {
-    if (op == '=') oneField(pathStr, val)
+    if (op == '=') {
+      oneField(pathStr, val, start)
+      strayName(val, start)
+    }
     if (op != '=' || !whole(val)) {
       throw new SyntaxIssue(
         `.${pathStr} names a property as comp.prop, with no leading dot: ` +
@@ -669,7 +713,10 @@ export let parseDot = (
     if (op == '=' && val.split(',').includes('*')) return [{ kind: 'every' }]
     let fields = val.split(',').map((seg) => {
       let wake = !seg.endsWith('~')
-      return { path: path(wake ? seg : seg.slice(0, -1)), wake }
+      let name = wake ? seg : seg.slice(0, -1)
+      strayName(name, start)
+      start += seg.length + 1
+      return { path: path(name), wake }
     })
     if (op != '=' || fields.some((f) => !f.path.every(Boolean))) {
       throw new SyntaxIssue(
@@ -761,16 +808,21 @@ let SHORT_CONTAINS = new RegExp(
 // A `(` opening a token starts a group: everything to its matching `)` is one
 // token, parsed on its own (parse below), so `|` and `&` inside it bind there.
 // A `|` outside quotes, brackets and groups is its own token, the OR separator.
-/** A query’s tokens, with quoted values, path brackets and groups kept whole.
- * `|` is its own token; whitespace and `&` separate tokens. */
-export let lex = (q: string): string[] => {
-  let out: string[] = []
+type Token = { text: string; at: number }
+
+let lexed = (q: string, commas = false): Token[] => {
+  let out: Token[] = []
   let cur = ''
   let quote = ''
   let bracket = false
   let depth = 0
+  let emit = (end: number) => {
+    if (cur) out.push({ text: cur, at: end - cur.length })
+    cur = ''
+  }
   for (let i = 0; i < q.length; i++) {
     let c = q[i]
+    if (commas && !quote && !bracket && c == '，') c = ','
     if (quote) {
       cur += c
       if (c == '\\' && i + 1 < q.length) cur += q[++i]
@@ -799,12 +851,10 @@ export let lex = (q: string): string[] => {
       bracket = true
       cur += c
     } else if (c == '|') {
-      if (cur) out.push(cur)
-      out.push('|')
-      cur = ''
+      emit(i)
+      out.push({ text: c, at: i })
     } else if (c == '&' || /\s/.test(c)) {
-      if (cur) out.push(cur)
-      cur = ''
+      emit(i)
     } else cur += c
   }
   if (quote || bracket || depth) {
@@ -816,9 +866,13 @@ export let lex = (q: string): string[] => {
       quote || (bracket ? ']' : ')'.repeat(depth)),
     )
   }
-  if (cur) out.push(cur)
+  emit(q.length)
   return out
 }
+
+/** A query’s tokens, with quoted values, path brackets and groups kept whole.
+ * `|` is its own token; whitespace and `&` separate tokens. */
+export let lex = (q: string): string[] => lexed(q).map((part) => part.text)
 
 export let tokens = (q: string): string[] => {
   try {
@@ -960,8 +1014,6 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
   }
   return [text(stripQuotes(tok))]
 }
-
-type Token = { text: string; at: number }
 
 let clauses = (
   partsOfLine: Token[],
@@ -1137,16 +1189,14 @@ let fresh = (q: string, opts: ParseOpts): And => {
   // is a and (b or c). An empty alternative is refused rather than read as
   // "nothing", which would quietly select nothing.
   let alts: Token[][] = [[]]
-  let end = 0
   let separator = -1
-  for (let tok of lex(q)) {
-    let at = q.indexOf(tok, end)
-    end = at + tok.length
+  for (let part of lexed(q, true)) {
+    let { text: tok, at } = part
     if (tok == '|') {
       if (!alts.at(-1)!.length) throw emptyAlternative(at)
       separator = at
       alts.push([])
-    } else alts.at(-1)!.push({ text: tok, at })
+    } else alts.at(-1)!.push(part)
   }
   let old: string[] = []
   let groups = alts.map((toks) => clauses(toks, opts, old))
@@ -1198,8 +1248,14 @@ let described = (
   let source = q.slice(start, end < 0 ? undefined : end)
   let indent = source.slice(0, first.at - start).replace(/[^\t]/g, ' ')
   let position = `(character ${first.at + 1})`
+  let message = q[first.at] == '，'
+    ? first.message.replace(
+      'Unexpected comma ","',
+      'Unexpected full-width comma "，"',
+    )
+    : first.message
   return new QuerySyntax(
-    `${first.message} ${position}\n${source}\n${indent}^${suggestion}`,
+    `${message} ${position}\n${source}\n${indent}^${suggestion}`,
     `${first.summary} ${position}`,
   )
 }

@@ -5,6 +5,8 @@ import { type Row, worded } from './tool-words.ts'
 import {
   FIND,
   MOST,
+  PREVIEW_STEPS,
+  PREVIEW_STEPS_HELP,
   PREVIEW_VIEW,
   PREVIEW_WAIT,
   PREVIEW_WAIT_EXAMPLE,
@@ -55,7 +57,8 @@ export let tools = [worded(
           description:
             `milliseconds to capture logs and render after DOMContentLoaded, ${
               range(wait)
-            }, default ${wait.default}`,
+            }, default ${wait.default}. For example, use ${PREVIEW_WAIT_EXAMPLE} to capture for half a second.`,
+          examples: [PREVIEW_WAIT_EXAMPLE],
         },
         screenshot: {
           type: 'boolean',
@@ -64,7 +67,8 @@ export let tools = [worded(
         },
         steps: {
           type: 'array',
-          maxItems: 6,
+          maxItems: PREVIEW_STEPS,
+          examples: [[{ wait: PREVIEW_WAIT_EXAMPLE }]],
           items: {
             type: 'object',
             properties: {
@@ -87,8 +91,8 @@ export let tools = [worded(
               },
             },
           },
-          description:
-            'Use up to six steps with tap, type (optionally with into), press, history, or wait. ' +
+          description: PREVIEW_STEPS_HELP +
+            ' Use tap, type (optionally with into), press, history, or wait. ' +
             PREVIEW_WAIT_HELP + ' ' +
             "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },

@@ -1,5 +1,5 @@
 import { test } from '@yaks/testing'
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import {
   type Catalog,
   located,
@@ -251,6 +251,47 @@ test('compile without entries records toolkit provenance without npm I/O', async
     resolved: 'platform',
   })
   assertEquals((await compile({ files: {}, pages: [] })).errors, [])
+})
+
+test('compile names the importing file and where to add a missing export', async () => {
+  let answer = await compile(
+    {
+      files: {
+        'ancestry-review.ts':
+          "import { reviewLookup } from './lookup.ts'\nconsole.log(reviewLookup())",
+        'lookup.ts': 'export let lookup = 1',
+      },
+      pages: ['ancestry-review.ts'],
+    },
+    {},
+    undefined,
+    { shared: false },
+  )
+  let error = answer.errors.join('\n')
+  assertStringIncludes(error, 'ancestry-review.ts:1:')
+  assertStringIncludes(error, 'Export reviewLookup from lookup.ts')
+})
+
+test('compile distinguishes an undeclared platform dependency from an unavailable module', async () => {
+  for (
+    let [spec, fix] of [
+      [
+        '@yaks/client',
+        'Add "@yaks/client": "platform" to package.json dependencies',
+      ],
+      ['@yaks/client/private', 'unavailable to apps'],
+      ['@yaks/platform/document-ocr', 'unavailable to apps'],
+    ]
+  ) {
+    let answer = await compile({
+      files: { 'worker.ts': `export { n } from '${spec}'` },
+      worker: { entry: 'worker.ts', flags: [], carry: [] },
+      pages: [],
+    }, { '@yaks/client': pkg() })
+    let error = answer.errors.join('\n')
+    assertStringIncludes(error, `worker.ts imports ${spec}`)
+    assertStringIncludes(error, fix)
+  }
 })
 
 test('package URLs boot in server modules and follow browser release URLs', async () => {

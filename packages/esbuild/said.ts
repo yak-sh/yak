@@ -19,6 +19,8 @@ export type Message = {
  * rest are usually the same mistake again. */
 export let SHOWN = 10
 
+let missingExport = /^No matching export in "([^"]+)" for import "([^"]+)"$/
+
 /** One message as the agent reads it; the column counts from 1, as an editor
  * does.
  *
@@ -31,11 +33,20 @@ export let SHOWN = 10
  * )
  * ```
  */
-export let line = ({ text, location: at }: Message) =>
-  at
+export let line = ({ text, location: at }: Message) => {
+  let missing = missingExport.exec(text)
+  if (missing) {
+    let [, file, name] = missing
+    file = file.replace(/^virtual:/, '')
+    text =
+      `No matching export in "${file}" for import "${name}". Export ${name} from ` +
+      `${file}, or change the import to use a name that file exports.`
+  }
+  return at
     ? `${at.file.replace(/^[a-z-]+:/, '')}:${at.line}:${at.column + 1}: ` +
       text + (at.lineText ? `\n  ${at.lineText}` : '')
     : text
+}
 
 /** What a thrown build error says: esbuild's messages when it carries them,
  * else its own message. */

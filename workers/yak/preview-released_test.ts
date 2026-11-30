@@ -197,6 +197,17 @@ test('a refused preview step names the input and explains how to write a wait', 
     assertStringIncludes(refusal.message, sent)
     assertStringIncludes(refusal.message, example)
   }
+  let refusal = await assertRejects(
+    () =>
+      agent.answer('app_preview', {
+        space,
+        app: 'shut',
+        steps: Array.from({ length: 7 }, () => ({ wait: 0 })),
+      }),
+    Error,
+  )
+  assertStringIncludes(refusal.message, '0 to 6 actions')
+  assertStringIncludes(refusal.message, '500')
 })
 
 test('an expired preview step shows what was on the page and stops later steps', async () => {

@@ -16,7 +16,7 @@
 import { parse } from 'es-module-lexer/js'
 import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
-import { bundle, type Options, Stopped } from './bundle.ts'
+import { bundle, type Options, packaged, Stopped } from './bundle.ts'
 import { packageOf, relative, resolved, twins } from './graph.ts'
 import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
@@ -131,11 +131,25 @@ let twin = (ask: Ask, at: string, spec: string) => {
 }
 
 // Why a worker's leftover import will not link, or null when it will.
-let unlinked = (ask: Ask, main: string) => (spec: string) => {
+let unlinked = (ask: Ask, main: string, catalog: Catalog) => (spec: string) => {
   let { flags, carry } = ask.worker!
   if (spec.startsWith('cloudflare:') || spec.startsWith('node:')) return null
   if (flags.includes('nodejs_compat') && isBuiltin(spec)) return null
   let name = packageOf(spec)
+  if (name?.startsWith('@yaks/')) {
+    let pkg = catalog[name]
+    let hit = pkg && packaged(
+      {
+        read: (path) =>
+          pkg.files[path.slice(`node_modules/${name}/`.length)] ?? null,
+      },
+      spec,
+      { node: flags.includes('nodejs_compat') },
+    )
+    return hit
+      ? `imports ${spec}. Add "${name}": "platform" to package.json dependencies and keep the @yaks/ import. A page's import map only applies to page scripts.`
+      : `imports ${spec}, which is unavailable to apps. Use an @yaks/ module exposed to apps or replace this import. A page's import map only applies to page scripts.`
+  }
   if (name) {
     return `imports ${spec}, which is not installed: name ${name} in ` +
       'package.json dependencies'
@@ -339,7 +353,7 @@ export let compile = async (
             return relative(moved) ? moved : './' + moved
           },
         },
-        unlinked(ask, main),
+        unlinked(ask, main, catalog),
       )
       if (code != null) answer.worker = { main, code }
     } finally {

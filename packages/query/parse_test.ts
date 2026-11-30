@@ -250,6 +250,14 @@ let refused = (rows: [string, string][]) => {
 }
 
 refused([
+  [".'face", `Unexpected apostrophe "'" in .'face. Use .face. (character 2)`],
+  ['.order=face.photo\\', 'Use face.photo. (character 18)'],
+  ['.fields=face.photo\\,entity.eid', 'Try q: ".fields=face.photo,entity.eid"'],
+  ['.order=face.photo,entity', 'Unexpected comma "," after face.photo'],
+  [
+    '.order=face.photo，entity',
+    'Unexpected full-width comma "，" after face.photo',
+  ],
   ['.entity.eid=', 'needs an entity id, for example .entity.eid=#3b5bc70420'],
   ['.eid!=', 'needs an entity id, for example .entity.eid!=#3b5bc70420'],
   ['.doc.title=', 'is written !doc.title'],
@@ -291,6 +299,14 @@ refused([
   ['= open', '(.doc.title=cake)'],
   ['.requires ->', '(.requires->T-42)'],
 ])
+
+test('a full-width comma separates clauses, fields and list members', () => {
+  assertEquals(
+    parse('.face，.face.photo=a，b&.fields=face.photo，entity.eid'),
+    parse('.face,.face.photo=a,b&.fields=face.photo,entity.eid'),
+  )
+  assertEquals(parse('.doc.title="a，b"'), and(eq('doc.title', 'a，b')))
+})
 
 test('a directive shapes the whole query, wherever it is written', () => {
   let a = present('a')

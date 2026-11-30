@@ -133,6 +133,7 @@ export type Step =
   | { offline: boolean }
   | { eval: string }
 
+export let PREVIEW_STEPS = 6
 export let PREVIEW_WAIT = {
   minimum: 0,
   maximum: 3000,
@@ -143,6 +144,9 @@ export let PREVIEW_WAIT_RANGE =
   `${PREVIEW_WAIT.maximum} milliseconds.`
 export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
   ` For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+export let PREVIEW_STEPS_HELP =
+  `Use steps with 0 to ${PREVIEW_STEPS} actions. ` +
+  `For example, "steps": [{"wait": ${PREVIEW_WAIT_EXAMPLE}}].`
 
 /** The interaction steps accepted by an app preview. */
 export let previewSteps = (value: unknown): Step[] => {
@@ -150,13 +154,21 @@ export let previewSteps = (value: unknown): Step[] => {
   let refused = (sent: unknown, at = 'steps') =>
     new CallError(
       'arguments',
-      'Use up to six steps. Each takes {tap: selector}, ' +
+      PREVIEW_STEPS_HELP + ' Each step takes {tap: selector}, ' +
         '{type: text, into?: selector}, {press: key}, ' +
         '{history: "back" | "forward"}, or {wait: milliseconds}. ' +
         PREVIEW_WAIT_HELP,
       `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}.`,
     )
-  if (!Array.isArray(value) || value.length > 6) throw refused(value)
+  if (!Array.isArray(value)) throw refused(value)
+  if (value.length > PREVIEW_STEPS) {
+    throw new CallError(
+      'arguments',
+      PREVIEW_STEPS_HELP +
+        ` Keep the first ${PREVIEW_STEPS} actions you want to run.`,
+      `Received ${value.length} actions for steps.`,
+    )
+  }
   let word = (v: unknown) => typeof v == 'string' && v.length > 0
   return value.map((step, i) => {
     let invalid = () => refused(step, `steps[${i}]`)
@@ -174,10 +186,17 @@ export let previewSteps = (value: unknown): Step[] => {
     if (key == 'history' && ['back', 'forward'].includes(step.history)) {
       return step
     }
-    if (
-      key == 'wait' && Number.isInteger(step.wait) &&
-      step.wait >= PREVIEW_WAIT.minimum && step.wait <= PREVIEW_WAIT.maximum
-    ) return step
+    if (key == 'wait') {
+      if (
+        Number.isInteger(step.wait) && step.wait >= PREVIEW_WAIT.minimum &&
+        step.wait <= PREVIEW_WAIT.maximum
+      ) return step
+      throw new CallError(
+        'arguments',
+        PREVIEW_WAIT_HELP,
+        `Received ${JSON.stringify(step.wait)} for steps[${i}].wait.`,
+      )
+    }
     throw invalid()
   })
 }

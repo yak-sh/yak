@@ -18,7 +18,7 @@ import type { Bundle } from '@yaks/graph'
 import { mint } from '@yaks/graph'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
-import { type Heard, PATIENCE } from '@yaks/tools/outlast'
+import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
 import type { Caller } from './session.ts'
 import { opened, seal } from './lib/token.ts'
@@ -197,7 +197,14 @@ export let resultOf = async (
     !objects || !result || result.person != person ||
     result.scope != scopeOf(who)
   ) {
-    throw new CallError('missing', 'No pending tool result with that handle.')
+    throw new CallError(
+      'missing',
+      'No pending tool result with that handle.',
+      'To list recent handles, search your current conversation or client tool history ' +
+        'for result_handle in replies that say a tool is still running. Copy the ' +
+        'full result_handle from the original reply and use the same sign-in and ' +
+        `space scope. Completed answers are kept for ${KEPT / 60_000} minutes.`,
+    )
   }
   return outlasted(
     objects,

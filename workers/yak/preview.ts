@@ -133,6 +133,7 @@ import type { Objects } from '@yaks/blob'
 import {
   type Cookie,
   PREVIEW_VIEW,
+  PREVIEW_WAIT_EXAMPLE,
   previewSteps,
   previewTime,
   type Step,
@@ -165,7 +166,10 @@ export let viewport = (args: Args) => {
     if (!integerIn(value, PREVIEW_VIEW[name])) {
       throw refuse(
         'arguments',
-        `${name}: an integer from ${minimum} to ${maximum}`,
+        `${name}: an integer from ${minimum} to ${maximum}` +
+          (name == 'wait'
+            ? ` milliseconds. For example, use ${PREVIEW_WAIT_EXAMPLE}.`
+            : ''),
       )
     }
     return value
