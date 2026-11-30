@@ -2940,8 +2940,9 @@ let routeApp = (
   let url = new URL(req.url)
   let direct = bound(env.DIRECTORY, dirPart.fetch, env)
   let serving = copyOf(env)
+  let upload = uploaded(url.pathname)
   let nearby = region && edge && anonymousPage(req) &&
-      !req.headers.has(MOUNT) && !fixed(url.pathname) && !uploaded(url.pathname)
+      !req.headers.has(MOUNT) && !fixed(url.pathname) && !upload
     ? regionalOf(env.SERVING_COPY, region)
     : undefined
   let dir = view ?? directory(direct, {
@@ -2949,7 +2950,7 @@ let routeApp = (
     time: env.CLOCK,
     memory: env.STORE,
     public: edge,
-    copyFirst: edge && (fixed(url.pathname) || uploaded(url.pathname) ||
+    copyFirst: edge && (fixed(url.pathname) || upload ||
       dataAtEdge(req, url.pathname)),
     used: copied,
     regional: region && nearby
@@ -3000,7 +3001,7 @@ let routeApp = (
       let { person } = await identity()
       let reading = req.method == 'GET' || req.method == 'HEAD'
       let route = reading &&
-          (uploaded(url.pathname) || !person && !edge)
+          (upload || !person && !edge)
         ? directory(direct, {
           copy: serving,
           time: env.CLOCK,
@@ -3008,7 +3009,9 @@ let routeApp = (
           memory: env.STORE,
         })
         : dir
-      let views = edge && fence.page(url.pathname)
+      // Addressed uploads use their own Store policy and bytes. A release view
+      // would also make the read queue behind the route a page render asks for.
+      let views = edge && !upload && fence.page(url.pathname)
       let data = !edge && appApi(url.pathname) &&
         (path.startsWith('/api/') || url.pathname.startsWith('/api/'))
       let remember = data && !checking(url.pathname) &&

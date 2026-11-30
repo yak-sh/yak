@@ -1,7 +1,7 @@
 import { clock, equal, test, throws } from '@yaks/testing'
 import { coalesced, doorOf, IDEMPOTENCY, resending } from './door.ts'
 
-let fixture = (beat?: number) => {
+let fixture = (beat?: number, headStart?: number) => {
   let calls: Request[] = [], held: Promise<void>[] = []
   let answers: ((r: Response) => void)[] = []
   let queued: (() => void)[] = []
@@ -17,6 +17,7 @@ let fixture = (beat?: number) => {
       turn: (send) => queued.push(send),
       clock: time,
       beat,
+      headStart,
     },
   )
   let answer = (n: number, body: string) =>
@@ -177,6 +178,22 @@ test('a read that fails still sends the one waiting behind it', async () => {
   f.answer(1, 'again')
   await f.look()
   equal(await (await later).text(), 'again')
+})
+
+test('a slow trip cannot hold the next batch past its head start', async () => {
+  let f = fixture(undefined, 250)
+  let first = f.door.consume('/query', (r) => r.text())
+  f.flush()
+  let later = f.door.consume('/query', (r) => r.text())
+  f.flush()
+  equal(f.calls.length, 1)
+  await f.time.advance(250)
+  f.flush()
+  equal(f.calls.length, 2)
+  f.answer(1, 'new snapshot')
+  equal(await later, 'new snapshot')
+  f.answer(0, 'earlier snapshot')
+  equal(await first, 'earlier snapshot')
 })
 
 test('socket upgrades leave reads queued behind a read in flight', async () => {

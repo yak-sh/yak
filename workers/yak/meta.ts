@@ -297,6 +297,9 @@ export let meta = (
         // Let the store retry within each trip. Two lost trips still fit
         // within the kernel's response deadline.
         patience: 24_000,
+        // Batch behind a healthy directory trip. A trip retrying a busy
+        // directory can outlive Site's whole response.
+        headStart: 250,
         wait: (seated) => waiting('directory_wait', seated),
       },
     ),

@@ -2,7 +2,7 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { stored } from '@yaks/workerd/cache'
 import { pageAt, UNKEPT } from '@yaks/platform/kept'
-import { appStore, storeAt } from './directory.ts'
+import { appStore, fetch as directoryFetch, storeAt } from './directory.ts'
 import type { Env } from './env.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { filed } from './uploads.ts'
@@ -329,6 +329,25 @@ test('an upload removed after an edge fill stops serving at expiry and a missing
   let back = await expiring.ask()
   assertEquals(back.status, 200)
   assertEquals(await back.text(), firstText)
+})
+
+let addressed = await fixture()
+test('a cold addressed upload read leaves the release view to page requests', async () => {
+  let { env } = addressed
+  let releaseViews = 0
+  env.DIRECTORY = {
+    fetch: (req) => {
+      let reads = new URL(req.url).searchParams.getAll('q')
+      if (reads.some((q) => q.includes('?release_view'))) releaseViews++
+      return directoryFetch(req, env)
+    },
+  }
+  let answer = await addressed.origin()
+  assertEquals([answer.status, await answer.text(), releaseViews], [
+    200,
+    firstText,
+    0,
+  ])
 })
 
 let stacked = await fixture()

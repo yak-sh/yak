@@ -195,7 +195,9 @@ let landed = (batch: Batch) =>
  * lands, as passengers board the next lift rather than the one already
  * moving. However many callers ask one read together, the object answers it
  * once a round trip. A write or an excluded read separates batches. `hold`
- * keeps the opener's trip alive past its own request.
+ * keeps the opener's trip alive past its own request. With `headStart`, a batch
+ * can send after that much time behind a slow trip. Both batches still receive
+ * their own snapshots.
  *
  * Callers are often different requests, and a Worker settles a promise only
  * in the request that made it: one request's wake to another is dropped once
@@ -219,6 +221,7 @@ export let coalesced = (
     hold,
     turn = queueMicrotask,
     patience = PATIENCE,
+    headStart = patience,
     clock = system,
     beat = BEAT,
     wait = (seated) => seated(),
@@ -226,6 +229,7 @@ export let coalesced = (
     hold?: Hold
     turn?: (send: () => void) => void
     patience?: number
+    headStart?: number
     clock?: Clock
     beat?: number
     wait?: <T>(seated: () => Promise<T>) => Promise<T>
@@ -284,8 +288,8 @@ export let coalesced = (
     if (!ahead) turn(go)
     else {
       let gone = () => moving.get(key) != ahead || landed(ahead)
-      void waitFor(() => gone() || null, patience, looking).then((went) => {
-        if (!went) lost(key, ahead)
+      void waitFor(() => gone() || null, headStart, looking).then((went) => {
+        if (!went && headStart >= patience) lost(key, ahead)
         turn(go)
       })
     }
