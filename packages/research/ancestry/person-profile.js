@@ -163,18 +163,20 @@ let fields = ({ escape: E, writable }) => (key, title, value, event) => {
 let concise = (value) => {
   let text = value.trim()
   let first = text.split(/\n\s*\n/, 1)[0]
-  if (first.length < 245) return first
-  let clip = first.slice(0, 245)
+  let sentence = first.match(/^.{30,165}?[.!?](?=\s|$)/s)?.[0]
+  if (sentence || first.length <= 165) return sentence ?? first
+  let clip = first.slice(0, 165)
   let space = clip.lastIndexOf(' ')
-  return clip.slice(0, space > 100 ? space : clip.length).trimEnd()
+  return clip.slice(0, space > 85 ? space : clip.length).trimEnd()
 }
 
 let biography = (text, value, E) => {
   if (!text?.trim()) return ''
   let summary = concise(text)
   let truncated = summary !== text.trim()
+  let suffix = truncated && !/[.!?]$/.test(summary) ? '…' : ''
   return '<div class="Profile_Biography Profile_Fact">' +
-    value('body', 'biography', summary + (truncated ? '…' : '')) +
+    value('body', 'biography', summary + suffix) +
     (truncated
       ? '<details class="Profile_More"><summary>Read biography</summary><p class="Profile_BioText">' +
         E(text.trim()) + '</p></details>'

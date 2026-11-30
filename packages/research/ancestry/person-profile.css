@@ -1,5 +1,5 @@
 .Ancestry #tree-inspector.ProfileDrawer-research {
-  inset: 8px max(8px, (100% - 960px) / 2);
+  inset: 58px max(8px, (100% - 960px) / 2) 8px;
   width: auto;
   max-height: none;
   transform: none;
@@ -145,6 +145,9 @@
 .Profile_Heading {
   margin: 0;
   font: 600 20px / 1.2 Georgia, serif;
+  color: var(--profile-ink);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .Profile_FamilyGroup {
@@ -353,11 +356,11 @@
 
 @media (max-width: 740px) {
   .Ancestry #tree-inspector:not(.ProfileDrawer-research) {
-    max-height: min(65%, 540px);
+    max-height: min(76%, 630px);
   }
 
   .Ancestry #tree-inspector.ProfileDrawer-research {
-    inset: 4px;
+    inset: 58px 4px 4px;
   }
 
   .Profile_Card {
