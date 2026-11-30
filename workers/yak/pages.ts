@@ -54,6 +54,7 @@ import {
   Field,
   Notice,
   Rows,
+  Stack,
 } from '@yaks/ui/parts'
 
 import { createElement as h, type ReactNode } from 'react'
@@ -568,34 +569,38 @@ export let dropped = (at: {
       status: at.status ?? 200,
     },
     at.url ? address(at.url) : null,
-    at.files?.length
-      ? h(
+    h(
+      Stack,
+      null,
+      at.files?.length
+        ? h(
+          Card,
+          null,
+          heading(
+            `${at.files.length} ${at.files.length == 1 ? 'file' : 'files'}`,
+          ),
+          h(
+            'ol',
+            { className: 'Files Card_List' },
+            at.files.map((f) => h('li', { className: 'Files_Item' }, f)),
+          ),
+        )
+        : null,
+      h(
         Card,
         null,
-        heading(
-          `${at.files.length} ${at.files.length == 1 ? 'file' : 'files'}`,
-        ),
+        heading(at.slug ? 'Update app files' : 'Try again'),
         h(
-          'ol',
-          { className: 'Files Card_List' },
-          at.files.map((f) => h('li', { className: 'Files_Item' }, f)),
+          Card.Sub,
+          null,
+          at.slug
+            ? `Drop another zip — or one index.html — and ${at.slug} becomes it.`
+            : 'A .zip of the files, or a single index.html.',
         ),
-      )
-      : null,
-    h(
-      Card,
-      null,
-      heading(at.slug ? 'Update app files' : 'Try again'),
-      h(
-        Card.Sub,
-        null,
-        at.slug
-          ? `Drop another zip — or one index.html — and ${at.slug} becomes it.`
-          : 'A .zip of the files, or a single index.html.',
+        dropZone(at.slug),
       ),
-      dropZone(at.slug),
+      back(env, at.space),
     ),
-    back(env, at.space),
     dropping(),
   )
 

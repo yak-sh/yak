@@ -22,6 +22,7 @@ import { Empty } from '@yaks/ui/Empty'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Preview } from '@yaks/ui/Preview'
+import { Stack } from '@yaks/ui/Stack'
 import { markdown } from '@yaks/session/prose'
 import { talkPath } from './routes.ts'
 import { bySha, draftAt } from './updates-view.ts'
@@ -208,7 +209,7 @@ export let matchesView = (view: MatchesView, read: Matches) => {
     )
   }
   return h(
-    'div',
+    Stack,
     null,
     h('p', { className: 'Note Update_About' }, read.title),
     read.card ? pairCard(space, read) : h(

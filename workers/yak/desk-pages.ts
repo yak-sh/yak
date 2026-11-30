@@ -73,6 +73,15 @@ let picked = (at: DeskPage) =>
     { slug: at.space, title: '', owner: !at.member, own: false }
 let named = (s: Pick<Picked, 'slug' | 'title'>) => s.title || s.slug
 
+// Each page graph view keeps its sections in a stack through redraws.
+let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
+  h(
+    Stack,
+    { 'data-view': name, [`data-${name}-view`]: JSON.stringify(view) },
+    content,
+    drawing(at),
+  )
+
 // A dashboard page in the frame (frame.ts), as every one is drawn (`desk`,
 // and the platform's admin directory, admin.ts `desk`): a sheet under the
 // head that names it, the side beside it, and on a phone the frame's bar
@@ -148,11 +157,11 @@ export let deskFrame = (
 // for its first paint (`data-view`).
 let sharedPage = (at: DeskPage, env: Host) => {
   let view: SharedView = { person: at.person ?? '', apex: apex(env) }
-  return h(
-    'div',
-    { 'data-view': 'shared', 'data-shared-view': JSON.stringify(view) },
+  return deskView(
+    'shared',
+    view,
+    at,
     sharedView(view, sharedOf(at.drawn ?? [])),
-    drawing(at),
   )
 }
 
@@ -164,12 +173,7 @@ let invitePage = (at: DeskPage, env: Host) => {
   let invite = inviteOf(rows)
   if (!invite) return null
   let view: InviteView = { person: at.person ?? '', apex: apex(env) }
-  return h(
-    'div',
-    { 'data-view': 'invite', 'data-invite-view': JSON.stringify(view) },
-    inviteView(view, invite, pickedOf(rows)),
-    drawing(at),
-  )
+  return deskView('invite', view, at, inviteView(view, invite, pickedOf(rows)))
 }
 
 // Apps, drawn from the space's rows as the browser draws it again
@@ -184,14 +188,14 @@ export let library = (at: DeskPage, env: Host) => {
     sift: at.sift ?? { q: '', sort: '' },
   }
   let rows = at.drawn ?? []
-  return h(
-    Stack,
-    { 'data-view': 'apps', 'data-apps-view': JSON.stringify(view) },
+  return deskView(
+    'apps',
+    view,
+    at,
     appsView(view, {
       apps: listedOf(rows, view.space.eid, rows),
       agents: agentsOf(rows)?.length,
     }),
-    drawing(at),
   )
 }
 
@@ -207,11 +211,11 @@ let agentsPage = (at: DeskPage, env: Host, page: 'agents' | 'new') => {
     agent: url(env, AGENT.path),
     ...page == 'new' ? { space: at.space } : {},
   }
-  return h(
-    'div',
-    { 'data-view': 'agents', 'data-agents-view': JSON.stringify(view) },
+  return deskView(
+    'agents',
+    view,
+    at,
     agentsView(view, agentsOf(at.drawn ?? [])),
-    drawing(at),
   )
 }
 
@@ -225,9 +229,10 @@ let profile = (at: DeskPage, env: Host) => {
     session: at.session,
   }
   let rows = at.drawn ?? []
-  return h(
-    'div',
-    { 'data-view': 'profile', 'data-profile-view': JSON.stringify(view) },
+  return deskView(
+    'profile',
+    view,
+    at,
     profileView(
       view,
       accountOf(rows) ?? { name: '', email: '', hidden: false },
@@ -235,7 +240,6 @@ let profile = (at: DeskPage, env: Host) => {
       signedInOf(rows),
       chatLinksOf(rows),
     ),
-    drawing(at),
   )
 }
 
@@ -267,15 +271,7 @@ let connectionsPage = (at: DeskPage, env: Host) => {
     spaces: at.spaces ?? [],
     ask: row.ask,
   }
-  return h(
-    'div',
-    {
-      'data-view': 'connections',
-      'data-connections-view': JSON.stringify(view),
-    },
-    connectionsView(view, c),
-    drawing(at),
-  )
+  return deskView('connections', view, at, connectionsView(view, c))
 }
 
 // Friends (Your account): what the person sets about friends, drawn from
@@ -284,11 +280,11 @@ let connectionsPage = (at: DeskPage, env: Host) => {
 // (`data-view`). Friends themselves are over every page (frame.ts).
 let friendsPage = (at: DeskPage) => {
   let view: FriendsView = { person: at.person ?? '' }
-  return h(
-    'div',
-    { 'data-view': 'friends', 'data-friends-view': JSON.stringify(view) },
+  return deskView(
+    'friends',
+    view,
+    at,
     friendsView(view, { hidden: !!at.presenceHidden }),
-    drawing(at),
   )
 }
 
@@ -303,15 +299,15 @@ let visitsPage = (at: DeskPage, site: string) => {
     bots: !!at.bots,
   }
   let rows = at.drawn ?? []
-  return h(
-    'div',
-    { 'data-view': 'visits', 'data-visits-view': JSON.stringify(view) },
+  return deskView(
+    'visits',
+    view,
+    at,
     visitsView(
       view,
       appsOf(rows, view.space),
       countsOf(rows, view.space, view.bots),
     ),
-    drawing(at),
   )
 }
 
@@ -387,11 +383,11 @@ let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
     loading: markup(h(Yak, { pose: 'calculating' })),
   }
   let drawn = paymentOf(shown.space.eid, rows)
-  return h(
-    'div',
-    { 'data-view': 'payment', 'data-payment-view': JSON.stringify(shown) },
+  return deskView(
+    'payment',
+    shown,
+    at,
     drawn ? paymentView(shown, drawn) : null,
-    drawing(at),
   )
 }
 
@@ -406,9 +402,10 @@ let peoplePage = (at: DeskPage) => {
     invite: at.peopleInvite,
   }
   let rows = at.drawn
-  return h(
-    Stack,
-    { 'data-view': 'people', 'data-people-view': JSON.stringify(view) },
+  return deskView(
+    'people',
+    view,
+    at,
     peopleContent(
       view,
       peopleRows(view, {
@@ -419,7 +416,6 @@ let peoplePage = (at: DeskPage) => {
         friends: rows,
       }),
     ),
-    drawing(at),
   )
 }
 

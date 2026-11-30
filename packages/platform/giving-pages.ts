@@ -1,5 +1,5 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Card, Notice } from '@yaks/ui/parts'
+import { Card, Notice, Stack } from '@yaks/ui/parts'
 import { bodyOf, holding } from '@yaks/blob'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
@@ -199,11 +199,15 @@ export let donationSettings = async (
       },
       h('p', null, h('a', { href: manage }, 'Back to Selling')),
       say ? h(Notice, { role: 'status' }, say) : null,
-      configured.map(({ fund, eid }) =>
-        fundForm(fund, eid, path, `${at.link}?fund=${eid}`, canLive)
+      h(
+        Stack,
+        null,
+        configured.map(({ fund, eid }) =>
+          fundForm(fund, eid, path, `${at.link}?fund=${eid}`, canLive)
+        ),
+        fundForm(null, '', path, at.link, canLive),
+        configured.length ? totalsView(path, year, today, live, test) : null,
       ),
-      fundForm(null, '', path, at.link, canLive),
-      configured.length ? totalsView(path, year, today, live, test) : null,
     )
   }
   if (request.method != 'POST') {

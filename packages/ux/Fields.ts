@@ -1,7 +1,7 @@
 /** Controlled fields and repeat groups, composed from the UI kit's controls.
  * The caller supplies visible fields, values and validation feedback. @module */
 import { createElement as h, type JSX, type ReactNode } from 'react'
-import { Button, Card, Check, Field, Form, Notice } from '@yaks/ui/parts'
+import { Button, Card, Check, Field, Form, Notice, Stack } from '@yaks/ui/parts'
 import { named, type Path, valueAt, type Values } from './field-values.ts'
 
 /** One visible input, or a repeat group containing visible inputs per entry. */
@@ -69,45 +69,46 @@ export let Fields = (
       case 'repeat': {
         let entries = a.entries ?? []
         let least = q.required ? 1 : 0
+        let cards = entries.map((asked, i) =>
+          h(
+            Card,
+            {
+              key: `${name}.${i}`,
+              role: 'group',
+              'aria-label': `${q.label} ${i + 1}`,
+            },
+            h(
+              Card.Head,
+              {},
+              h(Card.Title, { as: 'h3' }, `${q.label} ${i + 1}`),
+              entries.length > least
+                ? h(
+                  Card.Actions,
+                  {},
+                  h(Button, {
+                    type: 'button',
+                    disabled,
+                    mod: 'quiet',
+                    onClick: () =>
+                      set(
+                        path,
+                        (valueAt(values, path) as Values[]).filter((
+                          _,
+                          j,
+                        ) => j != i),
+                      ),
+                  }, 'Remove'),
+                )
+                : null,
+            ),
+            asked.map(draw),
+          )
+        )
         return h(
           Form.Field,
           { key: name, role: 'group', 'aria-labelledby': `${id}-label` },
           label(a, 'span'),
-          entries.map((asked, i) =>
-            h(
-              Card,
-              {
-                key: `${name}.${i}`,
-                role: 'group',
-                'aria-label': `${q.label} ${i + 1}`,
-              },
-              h(
-                Card.Head,
-                {},
-                h(Card.Title, { as: 'h3' }, `${q.label} ${i + 1}`),
-                entries.length > least
-                  ? h(
-                    Card.Actions,
-                    {},
-                    h(Button, {
-                      type: 'button',
-                      disabled,
-                      mod: 'quiet',
-                      onClick: () =>
-                        set(
-                          path,
-                          (valueAt(values, path) as Values[]).filter((
-                            _,
-                            j,
-                          ) => j != i),
-                        ),
-                    }, 'Remove'),
-                  )
-                  : null,
-              ),
-              asked.map(draw),
-            )
-          ),
+          cards.length ? h(Stack, null, cards) : null,
           h(
             Form.Actions,
             {},

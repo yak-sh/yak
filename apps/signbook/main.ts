@@ -9,7 +9,7 @@
  */
 import { h, render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
+import { Button, Card, Empty, Form, Notice, Rows, Stack, Stamp } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import { kits, themes } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
@@ -166,6 +166,6 @@ let Book = () => {
 }
 
 render(
-  h('div', {}, h(Card, {}, h(Sign, {})), h(Book, {})),
+  h(Stack, {}, h(Card, {}, h(Sign, {})), h(Book, {})),
   document.getElementById('app')!,
 )

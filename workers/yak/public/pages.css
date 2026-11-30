@@ -91,6 +91,9 @@
   main > .Card,
   main > .More {
     margin: 0 0 1rem;
+  }
+  main > :is(.Card, .More),
+  main > .Stack > .Card {
     text-align: left;
   }
   .Card .Card_Title,
@@ -211,7 +214,6 @@
     display: grid;
     gap: .75rem;
     justify-items: start;
-    margin-bottom: 1.5rem;
   }
   .Invite_Link .Copy {
     max-width: 100%;

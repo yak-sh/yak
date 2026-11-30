@@ -1,5 +1,7 @@
-/* One column of page sections or other siblings. */
-.Stack {
+/* A plain parent of sibling cards gets the same gap. A named layout can
+   still arrange its own children, such as Cards putting them in columns. */
+.Stack:not(:where([hidden])),
+:where(:not([hidden]):has(> .Card ~ .Card)) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
