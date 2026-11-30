@@ -77,7 +77,7 @@ export let historyMap = (data, files) => {
     overlays: scans.filter((row) =>
       topics(row.entity.eid).length || !familyScans.has(row.entity.eid)
     ).flatMap((row) => overlayOf(row, files) ?? []),
-    people: indexById(people),
+    people: indexById(people.filter((row) => row.ancestor_person)),
   }
 }
 

@@ -130,7 +130,9 @@ test('family layers preserve events, sources and old places without a history cl
 })
 
 test('history topics keep unlocated sites and show a shared person through a historical claim', () => {
-  let map = historyMap(records, files)
+  let people = [...records.people, { entity: { eid: 'association' } }]
+  let map = historyMap({ ...records, people }, files)
+  equal([...map.people.keys()], ['person'])
   let church = shownIn(map.groups, 1852, 'church', 2026)
   equal(church.map(({ id, at }) => [id, at]), [
     ['office', undefined],
