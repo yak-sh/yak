@@ -10,9 +10,9 @@ guide:
     ./api/pay/checkout endpoint a page posts a cart to and what it returns, why
     a page never posts a price, the order row and the buyer's confirmation
     email written when the payment completes, refunds and disputes, who can
-    read an order, donations to a fund (one-time or monthly, cover-the-fee,
-    receipts, year-end statements, cancelling), test mode, and why a card
-    number never reaches your app.
+    read an order, monthly and yearly subscriptions, donations to a fund
+    (one-time or monthly, cover-the-fee, receipts, year-end statements,
+    cancelling), test mode, and why a card number never reaches your app.
 ---
 
 # Payments
@@ -96,7 +96,7 @@ declares it. It is the platform's because the checkout endpoint reads
 `price_cents` from this row, and the platform defines every component it charges
 money against.
 
-    product { price_cents, sizes, stock, image }
+    product { price_cents, interval, sizes, stock, image }
 
 `sizes` lists the variants you offer, comma separated; a page turns one of them
 into the `options` of a cart line. `stock` is a count the app keeps itself:
@@ -334,6 +334,33 @@ Refunds made in the seller's provider dashboard also update the order and
 reconcile that fee. A provider failure remains recorded and is reported to the
 platform tracker.
 
+## Subscriptions
+
+Set `product{price_cents, interval: "month"}` to sell a monthly plan. Use
+`"year"` to bill yearly. Post the product eid to `./api/pay/checkout` just as
+for a one-time product. Stripe Checkout takes the first payment on the maker's
+connected account and charges the same price at each renewal. A subscription
+cart may contain products with the same billing interval. Put one-time products
+and other billing intervals in separate checkouts.
+
+After payment, Stripe's webhook writes `order{subscription, until}` alongside
+the ordinary order fields. `until` is the end of the paid period. A paid renewal
+moves it forward. A failed renewal leaves access through the time the buyer had
+already paid for.
+
+Read `GET ./api/pay/subscription?product=<product-eid>` as the current buyer.
+The response is `{active, until, order}`, where `order` is the order eid. The
+app can use `active` in its page or worker to decide what the buyer may access.
+After checkout, the webhook can arrive after the redirect, so check again if
+payment has just completed. A seller app or editor can pass `buyer=<person-eid>`
+to check a specific person. Sign-in lets a buyer use their subscription on
+another device.
+
+For a **Manage subscription** button, post to
+`./api/pay/subscriptions/<order-eid>/portal` and send the buyer to the returned
+`{url}`. Only the buyer can open the portal. Stripe lets them update their
+payment method, view invoices and cancel at the end of the paid period.
+
 ## Donations
 
 A space that sells can also take gifts, through the same connected Stripe
@@ -440,6 +467,5 @@ reference.
 
 ## Not supported
 
-Subscriptions and recurring charges other than monthly gifts, discount codes,
-and automatic shipping rate or tax calculation. Physical services supply
-provider-confirmed shipping and tax in their immutable quote.
+Discount codes and automatic shipping rate or tax calculation. Physical services
+supply provider-confirmed shipping and tax in their immutable quote.

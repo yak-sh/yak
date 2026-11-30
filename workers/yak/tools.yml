@@ -148,10 +148,11 @@ space_sell:
     calling again returns a fresh link to the same Stripe account, never a
     second account. If setup is already complete, it returns the payment
     readiness and platform fee instead of a link. Once they are done, every
-    app in the space can take payments through POST /api/pay/checkout. Pass
-    disconnect: true to stop selling through this space; their Stripe
-    account and everything in it stays theirs, this space just stops
-    charging on it. Disconnecting returns a confirmation that this space can
+    app in the space can take payments through POST /api/pay/checkout. A
+    product with price_cents and interval: month or year is a subscription.
+    Use the same checkout and read guide page selling for the buyer's active
+    term and Stripe portal. Pass disconnect: true to stop selling through
+    this space. Their Stripe account and everything in it stays theirs. Disconnecting returns a confirmation that this space can
     no longer charge through the account. Documentation:
     https://yaks.app/docs/selling.
 app_new:
@@ -536,6 +537,9 @@ app_deploy:
   description: >-
     Release one draft of the app as a version: files, vocabulary and
     worker begin serving together, and error reports name this version.
+    To sell a monthly plan from a connected Stripe account, seed a product
+    with price_cents and interval: month and post it to ./api/pay/checkout.
+    See guide page selling for the subscription status and portal.
     Keep the yaks app standard in view (guide, page: culture).
     Its edits are laid over the live files, so paths it did not change stay
     as live has them, and the app's other drafts stay open. A release closes

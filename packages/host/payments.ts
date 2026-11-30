@@ -363,6 +363,8 @@ export type Paid = {
   payment: string
   /** the subscription it started, where it sold one ({@link Term}) */
   subscription?: string
+  /** customer on the seller’s account */
+  payer?: string
   /** what was paid, in the currency's smallest unit */
   total: number
   /** the address the buyer gave, else the one the checkout started with */
@@ -419,10 +421,7 @@ export type Settled =
  * nothing about it is a status to keep. */
 export type Term = {
   id: string
-  /** when what was paid for runs out: the period's end while it renews or
-   * its charge is being retried, the start of the period it failed to pay
-   * once it lapsed, when it stopped once it ended, and null where nothing was
-   * ever paid */
+  /** when the term paid for ends; null where nothing was paid */
   until: string | null
   /** set only when it will not renew: when it stops, or stopped */
   ending: string | null
@@ -468,6 +467,8 @@ export type Shopped =
     }
     | {
       about: 'term'
+      subscription: string
+      tags: Tags
       /** the subscription as it stands now, read on asking, so events
        * delivered out of order still leave the latest word; null where the
        * event names none, or the provider holds none by that name */
@@ -594,6 +595,7 @@ export type Shops = {
     payer: string,
     subscription: string,
     back: string,
+    purpose?: 'subscription',
   ) => Promise<string>
   /** Reconcile a dashboard refund's cumulative application-fee reversal. */
   refundFee: (fee: string, refunded: number, total: number) => Promise<void>

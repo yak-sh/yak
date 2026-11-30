@@ -51,19 +51,11 @@ import type {
   Shopped,
   Shops,
   Tags,
-  Term,
 } from '@yaks/host/payments'
 import { ask, found, idOf, type Keyed, minimum } from './mod.ts'
 import { refund, refundedOf } from './refunds.ts'
-import { giftPortal } from './gift-portal.ts'
-import {
-  ending,
-  periodEnd,
-  periodStart,
-  standing,
-  type Sub,
-  when,
-} from './plans.ts'
+import { shopPortal } from './shop-portal.ts'
+import { cancelTerm, termAt } from './shop-term.ts'
 
 /** The slice of a Stripe account read here. Optional throughout: the shape is
  * Stripe's to move, and a field that went missing must leave a readable row
@@ -108,6 +100,7 @@ export type Session = {
   payment_status?: string
   amount_total?: number
   currency?: string
+  customer?: string | { id?: string } | null
   customer_email?: string | null
   customer_details?: { email?: string | null; name?: string | null }
   metadata?: Record<string, string>
@@ -387,35 +380,13 @@ export let paidOf = (o: Session): Paid => ({
   checkout: String(o.id ?? ''),
   payment: idOf(o.payment_intent),
   ...(idOf(o.subscription) ? { subscription: idOf(o.subscription) } : {}),
+  ...(idOf(o.subscription) && idOf(o.customer)
+    ? { payer: idOf(o.customer) }
+    : {}),
   total: Math.max(0, Math.floor(Number(o.amount_total ?? 0))),
   email: String(o.customer_details?.email || o.customer_email || ''),
   ...(o.customer_details?.name ? { name: o.customer_details.name } : {}),
   tags: { ...o.metadata },
-})
-
-/** When what a subscription was paid for runs out, in Stripe's seconds.
- * While it renews, or while Stripe retries a failed charge (`past_due`, which
- * keeps it as ./plans.ts keeps a plan), that is the period's end. One that
- * never paid has none. One that lapsed unpaid was paid up to the period it
- * failed to pay, and one that ended stopped when it ended, which for one
- * cancelled at its period's end is that end. */
-export let paidThrough = (sub: Sub): number | null => {
-  let status = sub.status ?? ''
-  if (status == 'incomplete' || status == 'incomplete_expired') return null
-  let stands = standing(status)
-  return stands == 'paying' || stands == 'owing'
-    ? periodEnd(sub)
-    : stands == 'ended'
-    ? sub.ended_at ?? sub.canceled_at ?? periodEnd(sub)
-    : periodStart(sub)
-}
-
-/** A subscription on a seller's account as the term it is paid for. */
-export let termOf = (sub: Sub): Term => ({
-  id: String(sub.id ?? ''),
-  until: when(paidThrough(sub)),
-  ending: ending(sub, sub.status ?? ''),
-  tags: { ...sub.metadata },
 })
 
 // Where an event moves a payment. A refund is whole only once the whole charge
@@ -438,14 +409,6 @@ type Event = {
   livemode?: boolean
   account?: string
   data?: { object?: Record<string, unknown> }
-}
-
-let subscription = (id: string) => `/v1/subscriptions/${encodeURIComponent(id)}`
-
-// A subscription on a seller's account as it stands.
-let termAt = async (options: Keyed, on: string, id: string) => {
-  let sub = await found(options, subscription(id), on) as Sub | null
-  return sub && termOf(sub)
 }
 
 /** Stripe's shops, every call made with `options` as they read at the
@@ -536,18 +499,10 @@ export let shops = (options: Options): Shops => {
     // for, and Stripe ends it when the period does. Setting it twice is one
     // setting, so no request key holds it: one would replay a stale answer
     // to a cancel asked again after the seller undid the first.
-    cancel: async (on, id) =>
-      termOf(
-        await ask(
-          options,
-          subscription(id),
-          { cancel_at_period_end: true },
-          on,
-        ) as Sub,
-      ),
+    cancel: (on, id) => cancelTerm(options, on, id),
     refund: (on, request) => refund(options, on, request),
-    portal: (on, payer, subscription, back) =>
-      giftPortal(options, on, payer, subscription, back),
+    portal: (on, payer, subscription, back, purpose) =>
+      shopPortal(options, on, payer, subscription, back, purpose),
     refundFee: async (id, refunded, total) => {
       if (!total || !refunded) return
       let fee = await ask(
@@ -598,7 +553,7 @@ let subscribedBy = (type: string, o: Record<string, unknown>) => {
   if (type.startsWith('customer.subscription.')) {
     return idOf(o.id as string | undefined)
   }
-  if (type != 'invoice.paid') return null
+  if (type != 'invoice.paid' && type != 'invoice.payment_failed') return null
   let parent = o.parent as
     | { subscription_details?: { subscription?: string | { id?: string } } }
     | undefined
@@ -621,6 +576,10 @@ export type Invoice = {
   subscription_details?: { metadata?: Tags | null }
 }
 
+let invoiceTags = (o: Invoice): Tags =>
+  o.parent?.subscription_details?.metadata ??
+    o.subscription_details?.metadata ?? {}
+
 /// billedOf({ id: 'in_1', customer: 'cus_1', amount_paid: 2500, created: 0, parent: { subscription_details: { metadata: { a: 'b' } } } }, 'sub_1') -> { id: 'in_1', subscription: 'sub_1', payer: 'cus_1', total: 2500, at: '1970-01-01T00:00:00.000Z', email: '', tags: { a: 'b' } }
 /** A paid invoice as the period it paid. The subscription's metadata rides
  * the invoice under `parent` since API 2025-03-31.basil, and at its top
@@ -635,10 +594,7 @@ export let billedOf = (o: Invoice, subscription: string): Billed => ({
   ).toISOString(),
   email: o.customer_email ?? '',
   ...(o.customer_name ? { name: o.customer_name } : {}),
-  tags: {
-    ...(o.parent?.subscription_details?.metadata ??
-      o.subscription_details?.metadata ?? {}),
-  },
+  tags: { ...invoiceTags(o) },
 })
 
 /** Whether a verified event Stripe posted about the platform's own account is
@@ -689,6 +645,10 @@ export let shopped = (options: Keyed) => (event: unknown): Shopped => {
     return {
       account,
       about: 'term',
+      subscription: renewed,
+      tags: type.startsWith('customer.subscription.')
+        ? (o.metadata as Tags | undefined) ?? {}
+        : invoiceTags(o as Invoice),
       term: async () =>
         renewed ? await termAt(options, account, renewed) : null,
       ...(invoice ? { invoice } : {}),

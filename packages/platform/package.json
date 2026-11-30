@@ -213,6 +213,7 @@
     "./trial": "./trial.ts",
     "./price": "./price.ts",
     "./fee": "./fee.ts",
+    "./sales": "./sales.ts",
     "./giving": "./giving.ts",
     "./giving-browser": "./giving-browser.ts",
     "./giving-view": "./giving-view.ts",

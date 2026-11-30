@@ -94,8 +94,10 @@ import {
   quotedOrder,
   readQuote,
 } from './service-quotes.ts'
-import { type Item, packed, type Quote, unpacked } from '@yaks/host/payments'
+import { type Item, type Per, type Quote, unpacked } from '@yaks/host/payments'
 import { fee, rate } from '@yaks/platform/fee'
+import { priced, type Product, syncTerm } from '@yaks/platform/sales'
+import { Stale } from '@yaks/graph/errors'
 import { protectedSale } from './sale-private.ts'
 import {
   recordRefund,
@@ -434,55 +436,6 @@ export let cart = (body: unknown): Item[] => {
   })
 }
 
-/** A product row, as the store answers it. */
-export type Product = {
-  entity: { eid: string }
-  doc?: { title?: string | null }
-  product?: { price_cents?: number | null }
-}
-
-/**
- * The cart priced against the store's own rows: the sale's lines, the total
- * in cents, and the items packed for one tag, which takes `tag` characters at
- * most (the lent shops' `tag`).
- *
- * Every refusal here happens before the provider is asked, and each says which line
- * is wrong: a product this store does not have (an eid off another app, or one
- * somebody made up), a product with no price, which is a seller's row that
- * is not finished rather than a free shirt, and a cart too big for its tag,
- * refused by name rather than sent for the provider to cut short.
- */
-export let priced = (rows: Product[], items: Item[], tag: number) => {
-  let by = new Map(rows.map((r) => [r.entity.eid, r]))
-  let total = 0
-  let lines = items.map((one): Line => {
-    let row = by.get(one.product)
-    if (!row?.product) {
-      throw refuse('missing', `no product ${one.product} in this app`)
-    }
-    let cents = Math.floor(Number(row.product.price_cents ?? 0))
-    if (!(cents > 0)) {
-      throw refuse('conflict', `${row.doc?.title || one.product} has no price`)
-    }
-    let name = row.doc?.title || 'Item'
-    total += cents * one.qty
-    return {
-      name: one.options ? `${name} (${one.options})` : name,
-      cents,
-      qty: one.qty,
-    }
-  })
-  let meta = packed(items)
-  if (meta.length > tag) {
-    throw refuse(
-      'limit',
-      `that is too many different things in one order — about ` +
-        `${Math.floor(items.length * tag / meta.length)} lines fit`,
-    )
-  }
-  return { lines, total, packed: meta }
-}
-
 /**
  * Where the provider sends the buyer, from what the caller asked for.
  * Relative to the app's own root, always — so nothing in a page writes the
@@ -536,6 +489,7 @@ export let sale = (at: {
   space: string
   app: string
   lines: Line[]
+  recurring?: { per: Per; app: string }
   packed: string
   bps: number
   email?: string
@@ -547,6 +501,7 @@ export let sale = (at: {
 }): Sale => ({
   lines: at.lines,
   currency: 'usd',
+  ...(at.recurring ? { per: at.recurring.per, cardOnly: true } : {}),
   bps: at.bps,
   ...(at.email ? { email: at.email } : {}),
   done: at.success,
@@ -555,6 +510,7 @@ export let sale = (at: {
     space: at.space,
     app: at.app,
     items: at.packed,
+    ...(at.recurring ? { app_subscription: at.recurring.app } : {}),
     ...(at.buyer ? { buyer: at.buyer } : {}),
     ...(at.via ? { via: at.via } : {}),
     ...(at.source ? { source: at.source } : {}),
@@ -619,6 +575,7 @@ export let buying = async (
   let lent = await shops(env)
   let items: Item[]
   let quote: Quote | undefined
+  let recurring: { per: Per; app: string } | undefined
   let store: ReturnType<typeof asApp> | undefined
   let priceless: ReturnType<typeof priced> | undefined
   let success: string
@@ -659,6 +616,15 @@ export let buying = async (
         items,
         lent.tag,
       )
+      if (priceless.per) {
+        if (!at.space.seller!.account) {
+          throw refuse(
+            'conflict',
+            'Subscriptions need a connected seller account.',
+          )
+        }
+        recurring = { per: priceless.per, app: app.eid }
+      }
     }
     let asked = body as {
       success?: unknown
@@ -694,6 +660,7 @@ export let buying = async (
         space: at.space.eid,
         app: at.app,
         lines: priceless!.lines,
+        recurring,
         packed: priceless!.packed,
         bps,
         ...(email ? { email } : {}),
@@ -855,6 +822,8 @@ export let orderOf = (o: Paid, account: string) => ({
   fee_cents: fee(o.total, Math.max(0, Number(o.tags.fee ?? 0) || 0)),
   email: o.email,
   status: 'paid',
+  ...(o.subscription ? { subscription: o.subscription } : {}),
+  ...(o.subscription && o.payer ? { payer: o.payer } : {}),
 })
 
 /** What the buyer is told, in the app's own voice. Markdown, because that is
@@ -934,8 +903,21 @@ export let apply = async (env: Env, heard: Shopped): Promise<string> => {
     return `${space.slug} disconnected`
   }
   if (heard.about == 'sale') return await sold(env, space, on, heard.sale)
-  if (heard.about == 'term' && heard.invoice?.tags.fund) {
-    return await giftInvoice(env, space, on, heard.invoice)
+  if (heard.about == 'term') {
+    if (heard.invoice?.tags.fund) {
+      return await giftInvoice(env, space, on, heard.invoice)
+    }
+    let app = heard.tags.app_subscription &&
+      await dir.appId(heard.tags.app_subscription, space)
+    if (!app || app.trashed || !heard.subscription) {
+      return 'not an app subscription'
+    }
+    return await syncTerm(
+      asApp(env, space, app),
+      on,
+      heard.subscription,
+      heard.term,
+    )
   }
   if (heard.about == 'refund') {
     let refund = heard.refund
@@ -1066,9 +1048,22 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
       })
   }
   let slug = String(o.tags.app ?? '')
-  let app = await inApp(env, space, slug)
-  if (!app) return `no app ${slug || '?'} in ${space.slug}`
+  let app = o.tags.app_subscription
+    ? await dirOf(env).appId(o.tags.app_subscription, space)
+    : await inApp(env, space, slug)
+  if (!app || app.trashed) return `no app ${slug || '?'} in ${space.slug}`
   let store = asApp(env, space, app)
+  let subscription = o.subscription
+  let term = async () => {
+    if (!subscription) return
+    let lent = await shops(env)
+    await syncTerm(
+      store,
+      account,
+      subscription,
+      () => lent.term(account, subscription),
+    )
+  }
   let quote = o.tags.quote ? await readQuote(store, o.tags.quote) : undefined
   if (quote && quote.seller != app.eid) {
     throw new Error('quote names another seller')
@@ -1093,7 +1088,10 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
   }
   let eid = orderEid(order.session)
   let [existing] = await store.query(line`.entity.eid=${eid}`)
-  if (existing?.order) return 'unchanged'
+  if (existing?.order) {
+    await term()
+    return 'unchanged'
+  }
   let letter = quote
     ? {
       title: `Your order from ${app.title || app.slug}`,
@@ -1131,7 +1129,10 @@ let sold = async (env: Env, space: Space, account: string, o: Paid) => {
         },
       ]
       : []),
-  ], { buyer: o.tags.buyer, via: o.tags.via }))
+  ], { buyer: o.tags.buyer, via: o.tags.via })).catch((e) => {
+    if (!(e instanceof Stale)) throw e
+  })
+  await term()
   return `${app.slug}: paid ${order.total_cents}`
 }
 

@@ -3,6 +3,8 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import type { ReactNode } from 'react'
 import { type Built, joined, type Line, line, sub } from '@yaks/query'
+import { orderSubscription, subscriptionStatus } from '@yaks/platform/sales'
+import { mode, reads } from '@yaks/member'
 import type { Answer, Asked } from './apps.ts'
 import { appStore, url as appUrl } from './directory.ts'
 import { KERNEL, metaOf } from './meta.ts'
@@ -21,7 +23,7 @@ import {
   statements,
 } from './sell.ts'
 import { donationSettings, givingPage } from '@yaks/platform/giving-pages'
-import { donationAccount, payments } from './payments.ts'
+import { donationAccount, payments, shops } from './payments.ts'
 import { page } from './pages.ts'
 import { asset } from './sheets.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
@@ -86,6 +88,7 @@ export let customerReceipt = (row: Bundle) => {
     'refunded_cents',
     'source',
     'status',
+    'until',
     'quote',
     'document',
     'revision',
@@ -198,15 +201,66 @@ let artifactSubject = (at: Asked): Buyer | Response | undefined => {
 }
 
 let accessFilter = (who: Buyer): Built | null => {
+  let instruments = who.person && who.browsers !== undefined
+    ? who.browsers
+    : who.via
+    ? [instrumentEid(who.via)]
+    : []
   let clauses = [
     ...who.person ? [line`.sale_access.buyer=${who.person}`] : [],
-    ...who.via
+    ...instruments.length
       ? [
-        line`(!sale_access.buyer .sale_access.via=${instrumentEid(who.via)})`,
+        line`(!sale_access.buyer .sale_access.via=${instruments})`,
       ]
       : [],
   ]
   return clauses.length ? line`(${sub(joined(clauses, '|'))})` : null
+}
+
+let subscription = async (at: Asked) => {
+  if (at.req.method != 'GET') return at.json(405, 'method_not_allowed')
+  if (!reads(mode(at.app.access), at.who.role)) return at.refuse('not_a_reader')
+  let params = new URL(at.req.url).searchParams
+  let buyer = params.get('buyer')
+  if (params.has('buyer') && !editor(at)) {
+    return at.json(403, 'not_an_editor')
+  }
+  if (params.has('buyer') && !buyer) return at.json(400, 'missing_customer')
+  let who = customer(at, buyer ? { person: buyer } : undefined)
+  let filter = accessFilter(who)
+  let rows = filter
+    ? await storeOf(at).query(
+      line`.order.subscription ${sub(filter)} ?sale_access .order=-created.at`,
+    )
+    : []
+  return privateJson(subscriptionStatus(
+    rows.filter((row) => mayReceive(accessOf(row) ?? {}, who)),
+    params.get('product'),
+    at.env.CLOCK?.now() ?? Date.now(),
+  ))
+}
+
+let subscriptionPortal = async (at: Asked, id: string) => {
+  if (at.req.method != 'POST') return at.json(405, 'method_not_allowed')
+  let [row] = await storeOf(at).query(
+    line`.entity.eid=${id} .order.subscription ?sale_access`,
+  )
+  let order = orderSubscription(row)
+  if (
+    !order?.payer || !order.account ||
+    !mayReceive(accessOf(row) ?? {}, customer(at))
+  ) {
+    return missing()
+  }
+  let provider = await shops(at.env)
+  let url = await provider.portal(
+    order.account,
+    order.payer,
+    order.subscription,
+    appUrl(at.space, at.app, at.env),
+    'subscription',
+  )
+  return privateJson({ url })
 }
 
 // One returned value per selected address, even if many customers or browser
@@ -393,6 +447,9 @@ export let saleDoor: Answer = async (at) => {
       (year) => statements(at.env, at, { year }),
     )
   }
+  if (at.path == '/pay/subscription') return subscription(at)
+  let portal = /^\/pay\/subscriptions\/([0-9a-f-]{36})\/portal$/.exec(at.path)
+  if (portal) return subscriptionPortal(at, portal[1])
   if (at.path == '/pay/artifacts/links') return artifactLinks(at)
   let quote = /^\/pay\/quotes(?:\/([0-9a-f-]{36,64}))?$/.exec(at.path)
   if (quote) {

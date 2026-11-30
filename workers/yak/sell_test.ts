@@ -1,3 +1,4 @@
+import { priced, type Product } from '@yaks/platform/sales'
 // Selling, at its seams (sell.ts, T-34523): the fee arithmetic, the seller
 // row a provider's account makes, the one word the page, the tool and the
 // checkout door all read, and the cart priced and filed as an order. What the
@@ -18,8 +19,6 @@ import {
   feeOf,
   orderEid,
   orderOf,
-  priced,
-  type Product,
   quoted,
   receipt,
   sale,

@@ -991,3 +991,175 @@ test('a page reads what covering the fee adds before the donor chooses', async (
     },
   })
 })
+
+test('a buyer subscribes, renews and manages their paid term', async () => {
+  await using k = await shopping()
+  await k.deploy()
+  let [plan, shirt] = await k.shirts()
+  let product = plan.entity.eid
+  let account = 'acct_subscriber_shop'
+  await stamp(k.env, {
+    entities: [{
+      entity: { eid: k.space.eid },
+      plan: { tier: 'plus' },
+      seller: { via: 'stripe', account, ready: true },
+    }],
+  })
+  let store = metaOf(appStore(k.env.STORE, k.space, k.app, k.env), {
+    ...KERNEL,
+    'x-yak-person': ADA,
+    'x-yak-role': 'owner',
+  })
+  await store.apply([{
+    entity: { eid: product },
+    product: { interval: 'month' },
+  }])
+
+  let buyer = crypto.randomUUID()
+  await stamp(k.env, { entities: [{ entity: { eid: buyer }, person: {} }] })
+  let [cookie, owner] = await Promise.all([as(buyer), as(ADA)])
+  let env = {
+    ...k.env,
+    STRIPE_KEY: 'sk_test_probe',
+    STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+  }
+  let event = (type: string, object: Record<string, unknown>) =>
+    connected(env)(type, object, account)
+  let send = (path: string, init: RequestInit = {}, as = cookie) =>
+    apps.fetch(
+      visit('/shop/api/pay/' + path, {
+        ...init,
+        headers: { cookie: as, ...init.headers },
+      }),
+      env,
+    )
+  let checkout = (...products: string[]) =>
+    send('checkout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items: products.map((product) => ({ product })) }),
+    })
+  let status = async (what = product, as = cookie, suffix = '') => {
+    let answer = await send('subscription?product=' + what + suffix, {}, as)
+    assertEquals(answer.status, 200, await answer.clone().text())
+    return await answer.json()
+  }
+  let empty = { active: false, until: null, order: null }
+  assertEquals(await status(), empty)
+  let end = Math.floor(Date.now() / 1000) + 30 * 86400
+  let renewed = end + 30 * 86400
+  let iso = (unix: number) => new Date(unix * 1000).toISOString()
+  let bill = (unix: number) => ({
+    status: 'paid',
+    lines: { data: [{ type: 'subscription', period: { end: unix } }] },
+  })
+  let subscription: Record<string, unknown> = {
+    id: 'sub_shop',
+    status: 'active',
+    latest_invoice: bill(end),
+  }
+  let prior = bill(renewed)
+  let calls: { path: string; body: Record<string, string> }[] = []
+  let real = globalThis.fetch
+  using _ = stub(globalThis, 'fetch', (url, init) => {
+    let at = new URL(String(url))
+    if (at.hostname != 'api.stripe.com') return real(url, init)
+    assertEquals(new Headers(init?.headers).get('stripe-account'), account)
+    let path = at.pathname
+    let body = Object.fromEntries(new URLSearchParams(String(init?.body ?? '')))
+    calls.push({ path, body })
+    return Promise.resolve(Response.json(
+      path == '/v1/checkout/sessions'
+        ? { url: 'https://checkout.stripe.com/c' }
+        : path == '/v1/subscriptions/sub_shop'
+        ? subscription
+        : path == '/v1/invoices'
+        ? { data: [prior] }
+        : path == '/v1/billing_portal/configurations'
+        ? init?.method == 'GET' ? { data: [] } : { id: 'bpc_shop' }
+        : path == '/v1/billing_portal/sessions'
+        ? { url: 'https://billing.stripe.com/p/session/shop' }
+        : null,
+    ))
+  })
+  assertEquals((await checkout(product, shirt.entity.eid)).status, 400)
+  assertEquals(calls.length, 0)
+  assertEquals((await checkout(shirt.entity.eid)).status, 200)
+  assertEquals(calls.at(-1)?.body.mode, 'payment')
+  let started = await checkout(product)
+  assertEquals(started.status, 200, await started.clone().text())
+  assertEquals(await started.json(), { url: 'https://checkout.stripe.com/c' })
+  let made = calls.at(-1)!.body
+  assertEquals(made.mode, 'subscription')
+  assertEquals(made['line_items[0][price_data][recurring][interval]'], 'month')
+  assertEquals(
+    made['line_items[0][price_data][unit_amount]'],
+    String(plan.product.price_cents),
+  )
+  assertEquals(made['subscription_data[metadata][app_subscription]'], k.app.eid)
+  let metadata = Object.fromEntries(
+    Object.entries(made).flatMap(([key, value]) => {
+      let name = /^metadata\[(.+)\]$/.exec(key)?.[1]
+      return name ? [[name, value]] : []
+    }),
+  )
+  let invoice = {
+    parent: { subscription_details: { subscription: 'sub_shop', metadata } },
+  }
+  // A paid invoice can arrive ahead of its Checkout Session.
+  assertEquals(
+    await event('invoice.paid', invoice),
+    'no order for that subscription',
+  )
+  let session = {
+    id: 'cs_subscriber_shop',
+    customer: 'cus_shop',
+    subscription: 'sub_shop',
+    payment_status: 'paid',
+    amount_total: plan.product.price_cents,
+    metadata,
+  }
+  await event('checkout.session.completed', session)
+  let order = sell.orderEid(session.id)
+  assertEquals(await status(), { active: true, until: iso(end), order })
+  assertEquals(await status(shirt.entity.eid), empty)
+  assertEquals(await status(product, owner, '&buyer=' + buyer), {
+    active: true,
+    until: iso(end),
+    order,
+  })
+  assertEquals(await status(product, owner), empty)
+  assertEquals((await send('subscription?buyer=' + ADA)).status, 403)
+  let portal = 'subscriptions/' + order + '/portal'
+  assertEquals((await send(portal, { method: 'POST' }, owner)).status, 404)
+  let manage = await send(portal, { method: 'POST' })
+  assertEquals(manage.status, 200, await manage.clone().text())
+  assertEquals(await manage.json(), {
+    url: 'https://billing.stripe.com/p/session/shop',
+  })
+  assertEquals(calls.at(-1)?.body.customer, 'cus_shop')
+  assertEquals(
+    calls.at(-2)?.body['features[subscription_cancel][mode]'],
+    'at_period_end',
+  )
+
+  subscription.latest_invoice = bill(renewed)
+  await event('invoice.paid', invoice)
+  assertEquals(await status(), { active: true, until: iso(renewed), order })
+  subscription.status = 'past_due'
+  subscription.latest_invoice = { status: 'open' }
+  await event('invoice.payment_failed', invoice)
+  assertEquals(await status(), { active: true, until: iso(renewed), order })
+
+  let stopped = end - 31 * 86400
+  subscription.status = 'canceled'
+  subscription.ended_at = stopped
+  await event('customer.subscription.deleted', { id: 'sub_shop', metadata })
+  // An older delivery rereads the same current provider term.
+  await event('checkout.session.completed', session)
+  await event('invoice.paid', invoice)
+  assertEquals(await status(), { active: false, until: iso(stopped), order })
+  let rows = await store.query(line`.order.subscription=${'sub_shop'}`)
+  assertEquals(rows.length, 1)
+  assertEquals((rows[0].order as { until: string }).until, iso(stopped))
+})

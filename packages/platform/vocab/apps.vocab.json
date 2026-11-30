@@ -19,6 +19,12 @@
           "$id": "urn:uuid:fb670fcb-00d3-4e7e-b710-e1eaac87764e",
           "type": "number"
         },
+        "interval": {
+          "$id": "urn:uuid:bd8d906e-9d7d-4779-8046-802fb74ee375",
+          "type": "string",
+          "enum": ["month", "year"],
+          "description": "How often this product is charged. Omit for a one-time payment."
+        },
         "sizes": {
           "$id": "urn:uuid:34836b98-13b9-4b9c-ae20-e49153c7f8ea",
           "type": "string",
@@ -338,6 +344,26 @@
           "type": "string",
           "description": "Whose books at the provider the payment landed on.",
           "stamped": true
+        },
+        "subscription": {
+          "$id": "urn:uuid:b29cb371-2a3f-4f6e-b22d-627ad1cf95e8",
+          "type": "string",
+          "index": true,
+          "stamped": true,
+          "description": "The connected payment provider subscription started by this order."
+        },
+        "until": {
+          "$id": "urn:uuid:3e6ca807-cd4b-495c-be0d-f8cb51717e33",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "End of the paid subscription term, as confirmed by the payment provider."
+        },
+        "payer": {
+          "$id": "urn:uuid:d7b8940c-fc97-4573-aba6-4ab5367f4b17",
+          "type": "string",
+          "stamped": true,
+          "description": "The subscription customer on the connected account, used to open their billing portal."
         },
         "items": {
           "$id": "urn:uuid:c967ed38-6797-4279-9bb2-a26f164d11fc",

@@ -478,8 +478,15 @@ email, status} row lands in that app's store — order is a component the platfo
 declares, so no vocab.json declares it — and the buyer gets a confirmation from
 the app's own address. The charge is on the seller's account and the money is
 theirs, less a small platform fee; no card number ever reaches this platform or
-your app, and refunds are made in their own dashboard at the provider. Call guide with
-page selling for the whole thing (${url(env, '/docs/selling.md')}).
+your app, and refunds are made in their own dashboard at the provider. To sell
+a monthly plan, seed or write product {price_cents, interval: "month"} and use
+that product in the same checkout. Use "year" for annual billing. The webhook
+keeps order {subscription, until} current. GET ./api/pay/subscription?product=<eid>
+returns {active, until, order} for the current buyer. The buyer can manage or
+cancel in Stripe through POST ./api/pay/subscriptions/<order-eid>/portal, which
+returns {url}. Call guide with page selling for the whole thing (${
+    url(env, '/docs/selling.md')
+  }).
 
 An app is a plugin. app_publish offers one to every other space here by
 name, and app_published lists what is on offer; app_install copies one into

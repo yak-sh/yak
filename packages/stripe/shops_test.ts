@@ -270,9 +270,20 @@ let iso = (unix: number) => new Date(unix * 1000).toISOString()
 
 // A subscription on the seller's account, as Stripe holds it: renewing,
 // paid through a month from now, unless `over` says otherwise.
+let invoice = (end: number) => ({
+  status: 'paid',
+  lines: {
+    data: [{
+      parent: { subscription_item_details: { proration: false } },
+      period: { end },
+    }],
+  },
+})
+
 let sub = (over: Record<string, unknown> = {}) => ({
   id: 'sub_1',
   status: 'active',
+  latest_invoice: invoice(NOW + 30 * 86400),
   metadata: { app: 'coach' },
   items: {
     data: [{ current_period_start: NOW, current_period_end: NOW + 30 * 86400 }],
@@ -280,23 +291,37 @@ let sub = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-test('a term is paid through its period, the period it failed, or when it ended', async () => {
-  let until = async (over: Record<string, unknown>) => {
-    using _ = stripe(() => sub(over))
+test('a term advances only through paid invoice lines and ends on cancellation', async () => {
+  let until = async (over: Record<string, unknown>, prior = invoice(NOW)) => {
+    using _ = stripe((path) =>
+      path == '/v1/invoices' ? { data: [prior] } : sub(over)
+    )
     return (await lent.term('acct_1', 'sub_1'))!.until
   }
-  let end = iso(NOW + 30 * 86400)
-  equal(await until({}), end)
-  // Stripe is still retrying the card: the period holds meanwhile.
-  equal(await until({ status: 'past_due' }), end)
-  // It gave up: paid up to the period that went unpaid.
-  equal(await until({ status: 'unpaid' }), iso(NOW))
-  // Ended, at its period's end or before it.
+  equal(await until({}), iso(NOW + 30 * 86400))
+  equal(
+    await until({ status: 'past_due', latest_invoice: { status: 'open' } }),
+    iso(NOW),
+  )
+  equal(
+    await until({
+      status: 'unpaid',
+      latest_invoice: { status: 'uncollectible' },
+    }),
+    iso(NOW),
+  )
   equal(
     await until({ status: 'canceled', ended_at: NOW + 86400 }),
     iso(NOW + 86400),
   )
-  // The first payment never came.
+  equal(
+    await until({
+      status: 'canceled',
+      ended_at: NOW + 86400,
+      latest_invoice: { status: 'void' },
+    }),
+    iso(NOW),
+  )
   equal(await until({ status: 'incomplete' }), null)
   equal(await until({ status: 'incomplete_expired' }), null)
 })
@@ -329,7 +354,7 @@ test('a cancelled term ends with the period it paid for', async () => {
   equal([s.asked[0].path, s.asked[0].on, s.asked[0].body], [
     '/v1/subscriptions/sub_1',
     'acct_1',
-    { cancel_at_period_end: 'true' },
+    { cancel_at_period_end: 'true', 'expand[0]': 'latest_invoice' },
   ])
   equal([term.until, term.ending], Array(2).fill(iso(NOW + 30 * 86400)))
 })
@@ -509,7 +534,7 @@ test('a subscription’s events and its paid invoices move its term', async () =
   // An invoice for no subscription is no term, and nothing is asked.
   equal(await term('invoice.paid', {}), undefined)
   equal(s.asked.length, 5)
-  equal(await term('invoice.payment_failed', { parent }), 'other')
+  equal(await term('invoice.payment_failed', { parent }), 'sub_1')
 })
 
 test('a physical checkout fixes its shipping address and charge, with retry identity', async () => {
