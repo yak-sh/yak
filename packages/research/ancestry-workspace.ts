@@ -256,3 +256,78 @@ export let workspaceTree = (tree: string) => {
 
 ` + tree.slice(end)
 }
+
+export let personMenuPage = (page: string) =>
+  page.includes('href="./menu.css"') ? page : at(
+    page,
+    '</head>',
+    '<link rel="stylesheet" href="./menu.css"></head>',
+  )
+
+export let personMenuApp = (app: string) => {
+  if (app.includes('import {personActions}')) return app
+  app = "import {personActions} from './person-actions.js';\n" + app
+  app = at(
+    app,
+    'function drawDetail(){if(!inspectorOpen)return;',
+    [
+      'const profileActions=personActions();',
+      'function drawDetail(){if(!inspectorOpen)return;profileActions.clear();',
+    ].join('\n'),
+  )
+  app = at(
+    app,
+    /out\+='<div class="actions profile-actions">'[^\n]+?\+'<\/div>'\+(?=(?:historyProfile\(p\.research_person_link\)\+)?factEvidence\.section\(p\))/,
+    'out+=\'<div class="actions profile-actions" id="profile-actions"></div>\'+',
+  )
+  app = at(
+    app,
+    "$('#detail').innerHTML=out;}",
+    `$('#detail').innerHTML=out;
+  const self=myId();
+  profileActions.show($('#profile-actions'),{
+    id:p.eid,self,mine:self===p.eid,writable:!!account?.writes,
+    permalink:personHref(p.eid),ancestors:personHref(p.eid,'anc'),
+  });
+}`,
+  )
+  app = at(app, /^function personPermalink.*\n/m, '')
+  app = at(
+    app,
+    'inspectorOpen=open;',
+    'inspectorOpen=open;\n  if(!open)profileActions.clear();',
+  )
+  app = at(
+    app,
+    "e.key==='Escape'&&isWorkspace(tab)",
+    "e.key==='Escape'&&isWorkspace(tab)&&!e.target.closest('#person-actions-menu')",
+  )
+  app = at(
+    app,
+    "type==='rel'||type==='reledit'",
+    "['rel','reledit','addparent','addspouse'].includes(type)",
+  )
+  app = at(
+    app,
+    "const r=db.relations.find(r=>r.eid===id);dialog(r?'Edit relationship':'Add relationship',",
+    `const r=db.relations.find(r=>r.eid===id);
+const parent=type==='addparent',spouse=type==='addspouse';
+const links=opts(), choose=[['','Choose a person'],...links];
+dialog(r?'Edit relationship':parent?'Add parent':spouse?'Add spouse':'Add relationship',`,
+  )
+  app = at(
+    app,
+    "['from','Person',opts(),r?.from||id||focus]",
+    "['from',parent?'Parent':'Person',parent?choose:links,r?.from||(parent?'':id||focus)]",
+  )
+  app = at(
+    app,
+    "r?.kind||'parent'],['to','Other person',opts(),r?.to||db.people.find(p=>p.eid!==id)?.eid]",
+    "r?.kind||(spouse?'spouse':'parent')],['to',parent?'Child':spouse?'Spouse':'Other person',spouse?choose:links,r?.to||(parent?id:spouse?'':db.people.find(p=>p.eid!==id)?.eid)]",
+  )
+  return at(
+    app,
+    "if(v.from===v.to)throw Error('Choose two different people.');",
+    "if(!v.from||!v.to||v.from===v.to)throw Error('Choose two different people.');",
+  )
+}

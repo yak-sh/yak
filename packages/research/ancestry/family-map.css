@@ -157,3 +157,19 @@ body.Ancestry {
     flex: 1;
   }
 }
+
+.profile-actions .Menu_Trigger {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 11px;
+}
+
+.person-action-menu {
+  --card: var(--archive-panel, #fffdf8);
+  --radius: 8px;
+  --half-gap: 6px;
+  --hover: var(--archive-hover, #edf2eb);
+  --tap: 36px;
+  --raised-shadow: 0 3px 14px #152d2252;
+  border-color: var(--line);
+}

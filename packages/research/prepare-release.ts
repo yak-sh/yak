@@ -1,4 +1,6 @@
 import {
+  personMenuApp,
+  personMenuPage,
   workspaceApp,
   workspacePage,
   workspaceTree,
@@ -81,6 +83,10 @@ export let workspaceFiles = async (shell: string): Promise<File[]> => {
   ]
   return [
     ...await filesFrom(new URL('ancestry/', here)),
+    {
+      path: 'menu.css',
+      content: await Deno.readTextFile(new URL('../ui/Menu.css', here)),
+    },
     ...await Promise.all(map.map(async (name) => ({
       path: 'map/' + name,
       content: await Deno.readTextFile(new URL('map/' + name, here)),
@@ -90,8 +96,8 @@ export let workspaceFiles = async (shell: string): Promise<File[]> => {
       content: await Deno.readTextFile(new URL('../maps/' + name, here)),
     }))),
     ...await Promise.all([
-      patch('index.html', workspacePage),
-      patch('app.js', workspaceApp),
+      patch('index.html', (page) => personMenuPage(workspacePage(page))),
+      patch('app.js', (app) => personMenuApp(workspaceApp(app))),
       patch('tree.js', workspaceTree),
     ]),
   ]
@@ -145,7 +151,7 @@ export let releaseFiles = async (
     personLink,
     ...profiles(live).map((file) =>
       file.path === 'app.js'
-        ? { ...file, content: workspaceApp(file.content) }
+        ? { ...file, content: personMenuApp(workspaceApp(file.content)) }
         : file
     ),
     { path: 'package.json', content: JSON.stringify(pkg, null, 2) + '\n' },
