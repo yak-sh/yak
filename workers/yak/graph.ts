@@ -194,7 +194,6 @@ import {
   json,
   type PeerWriter,
   poured,
-  pricedBody,
   readBody,
   refuse,
   served,
@@ -203,9 +202,7 @@ import {
   subscriptions,
   type Tags,
   type Timer,
-  writeBytes,
   writeOptions,
-  writeSize,
 } from '@yaks/api'
 import { blobRead, sqliteBlobs } from '@yaks/blob'
 import { photos } from '@yaks/face/client'
@@ -264,7 +261,6 @@ import {
   queryMemory,
   type Sockets,
   sockets,
-  SqlMemory,
   type Wire,
 } from '@yaks/durable-object'
 import type { Work } from '@yaks/durable-object/alarm'
@@ -1154,9 +1150,8 @@ export class Store extends Durable {
             throw error
           }
         }
-        return store.#writeMemory(() =>
-          store.#routeStanding(request, () => store.#apply.apply(request, mark))
-        )
+        return store.#routeStanding(request, () =>
+          store.#apply.apply(request, mark))
       },
       authorize: async (request) => {
         if (request.headers.has(ROUTE_MEMORY)) {
@@ -1164,7 +1159,8 @@ export class Store extends Durable {
         }
         await store.#routeStanding(
           request,
-          () => store.#apply.authorize(request),
+          () =>
+            store.#apply.authorize(request),
         )
       },
       keeps: (told) => !keyed(told),
@@ -1191,13 +1187,6 @@ export class Store extends Durable {
     authenticate: (request) => store.#auth(request),
     read: (request) => store.#callerRead(request),
     write: (request, rows) => store.#spokenWrites(request, rows),
-    chunk: async (size, work) => {
-      await store.#writeMemory(async (spend) => {
-        spend(3 * size)
-        await work()
-        return new Response(null, { status: 204 })
-      })
-    },
     trust: (request) =>
       request.headers.get('x-yak-kernel') == '1'
         ? {
@@ -5579,11 +5568,9 @@ export class Store extends Durable {
         let answer: Response
         try {
           if (writing) {
-            answer = await elapsed('apply_wait', () =>
-              this.#boundedWrite(request, this.#log.write))
+            answer = await elapsed('apply_wait', () => this.#log.write(request))
           } else {
-            let no = await elapsed('ready_wait', () =>
-              this.#ready(request))
+            let no = await elapsed('ready_wait', () => this.#ready(request))
             if (no) answer = no
             else {
               // Writes kept during an outage land before a read is answered.
@@ -5598,10 +5585,7 @@ export class Store extends Durable {
                 )
               }
               answer = await elapsed('serve_wait', () =>
-                path == '/apply' && request.method == 'POST'
-                  ? this.#boundedWrite(request, (r) =>
-                    this.#serve(r, notice))
-                  : this.#serve(request, notice))
+                this.#serve(request, notice))
             }
           }
         } finally {
@@ -5787,21 +5771,19 @@ export class Store extends Durable {
           )
         }
         if (url.pathname == '/apply') {
-          return await this.#boundedWrite(request, async (request) => {
-            let said = (name: string) => {
-              let value = request.headers.get(name)
-              return value == null ? {} : { [name]: value }
-            }
-            let out = await written(
-              env,
-              reach,
-              reach[0],
-              JSON.parse(new TextDecoder().decode(await writeBytes(request))),
-              { ...said('x-yak-title'), ...said(IDEMPOTENCY) },
-              url.searchParams.has('check'),
-            )
-            return Response.json(out.bundles)
-          })
+          let said = (name: string) => {
+            let value = request.headers.get(name)
+            return value == null ? {} : { [name]: value }
+          }
+          let out = await written(
+            env,
+            reach,
+            reach[0],
+            JSON.parse(await readBody(request)),
+            { ...said('x-yak-title'), ...said(IDEMPOTENCY) },
+            url.searchParams.has('check'),
+          )
+          return Response.json(out.bundles)
         }
         // The words a page loads: this store's, as it answers them alone,
         // and the borrowed ones, from their homes' declarations.
@@ -6837,21 +6819,6 @@ export class Store extends Durable {
   )
 
   #queryMemory = queryMemory(() => this.#ctx.storage, onceRead)
-
-  #writeMemory = queryMemory(
-    () => this.#ctx.storage,
-    onceRead,
-    24 * 1024 * 1024,
-    36 * 1024 * 1024,
-    () => new SqlMemory(writeSize().message),
-  )
-
-  #boundedWrite = (request: Request, apply: Handler): Promise<Response> =>
-    poured(request)
-      ? Promise.resolve(apply(request))
-      : this.#writeMemory((spend) =>
-        apply(pricedBody(request, (size) => spend(3 * size)))
-      )
 
   #directoryAsked = (
     request: Request,

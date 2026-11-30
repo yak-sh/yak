@@ -80,20 +80,3 @@ export let writeBytes = async (
   }
   return out
 }
-
-/** Account for a body as it is received, leaving it lazy until it is read. */
-export let pricedBody = (
-  request: Request,
-  spend: (bytes: number) => void,
-): Request => {
-  if (!request.body) return request
-  let body = request.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(bytes, out) {
-        spend(bytes.byteLength)
-        out.enqueue(bytes)
-      },
-    }),
-  )
-  return new Request(request, { body })
-}

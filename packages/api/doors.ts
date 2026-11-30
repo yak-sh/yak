@@ -49,8 +49,6 @@ export type WriteContext = (
   bundles: Bundle[],
 ) => Bundle[] | Promise<Bundle[]>
 
-type WriteChunk = (size: number, work: () => Promise<void>) => Promise<void>
-
 /**
  * How many bundles go into one transaction when an import arrives one bundle
  * per line. It is the width the D1 adapter's round-trip limit counts — 50
@@ -174,7 +172,6 @@ export let pour = (
   opts?: ReadOpts,
   params: string[] = [],
   tags?: Tags,
-  chunk: WriteChunk = (_size, work) => work(),
 ): Response => {
   let body = request.body
   if (!body) throw new Refused('/apply takes one bundle per line')
@@ -206,31 +203,30 @@ export let pour = (
     // The line number a refusal belongs to: the line being read, until a
     // chunk is refused and one of its own lines is identified.
     let blame = 0
-    let flush = () =>
-      chunk(size, async () => {
-        let batch = signed(context ? await context(request, held) : held, who)
-        let applied: Bundle[]
-        try {
-          applied = await graph.apply(batch, {
-            check,
-            ...(cause && { parent: cause }),
-          })
-        } catch (err) {
-          blame = at[await culprit(graph, batch, cause)]
-          throw err
-        }
-        let reply = opts
-          ? await graph.answer(published(graph.vocab, applied), {
-            ...opts,
-            patch: true,
-          })
-          : applied
-        for (let b of published(graph.vocab, asked(held, reply))) await say(b)
-        committed += held.length
-        held = []
-        at = []
-        size = 0
-      })
+    let flush = async () => {
+      let batch = signed(context ? await context(request, held) : held, who)
+      let applied: Bundle[]
+      try {
+        applied = await graph.apply(batch, {
+          check,
+          ...(cause && { parent: cause }),
+        })
+      } catch (err) {
+        blame = at[await culprit(graph, batch, cause)]
+        throw err
+      }
+      let reply = opts
+        ? await graph.answer(published(graph.vocab, applied), {
+          ...opts,
+          patch: true,
+        })
+        : applied
+      for (let b of published(graph.vocab, asked(held, reply))) await say(b)
+      committed += held.length
+      held = []
+      at = []
+      size = 0
+    }
     try {
       for await (let [n, line] of lines(request)) {
         if (!line.trim()) continue
@@ -302,8 +298,6 @@ export type Applying = {
   write?: WriteContext
   /** Additional apply query parameters interpreted by this host. */
   writeParams?: string[]
-  /** A streaming import's working allowance, released after each chunk. */
-  chunk?: WriteChunk
   /** Which requests the host trusts, and how ({@link Trusted}); `undefined`
    * for every other, which `authenticate` signs. */
   trust?: (request: Request) => Trusted | undefined
@@ -416,7 +410,6 @@ export let applier = (o: Applying): Applier => {
           await view(request, who),
           params,
           o.tags?.(),
-          o.chunk,
         )
       }
       let { body: text } = await taken(request)

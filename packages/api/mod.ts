@@ -86,7 +86,7 @@ export {
   writeOptions,
 } from './doors.ts'
 export { published } from './publish.ts'
-export { pricedBody, readBody, writeBytes, writeSize } from './body.ts'
+export { readBody, writeBytes, writeSize } from './body.ts'
 export { cutOf, reads } from './requests.ts'
 export {
   fault,
