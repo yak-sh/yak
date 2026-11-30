@@ -142,6 +142,18 @@ export let missingOf = (assets: Assets | undefined): NotFound | undefined =>
 export let rootOf = (prefix: string, config: Serving): string =>
   config.assets?.directory ? `${prefix}/${config.assets.directory}` : prefix
 
+/** The front page's source path or, when it is absent, the top-level pages
+ * the current file tree can serve. */
+export let entryPages = (config: Serving, paths: string[]): string[] => {
+  let index = rootOf('', config).slice(1)
+  index = index ? `${index}/index.html` : 'index.html'
+  if (paths.includes(index)) return [index]
+  return paths.filter((path) => {
+    let at = servedAt(config, path)
+    return at != null && /^[^/]+\.html$/.test(at) && at != '404.html'
+  }).sort()
+}
+
 /**
  * The address under the app a file answers at, or null when it is source only
  * (outside the served folder). A folder's index.html answers at the folder.

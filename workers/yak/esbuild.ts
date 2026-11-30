@@ -494,7 +494,12 @@ export let compiled = async (
     }
     let paying = payer == 'space'
     let no = paying && refusedSpend(space, 'seconds', ctx.env)
-    if (no) throw refuse('limit', no)
+    if (no) {
+      throw refuse(
+        'limit',
+        `This release needs to compile ${named(pending)}. ${no}`,
+      )
+    }
     meanwhile()
     let began = Date.now()
     try {

@@ -134,7 +134,7 @@ import {
   warm,
   whereIn,
 } from './files.ts'
-import { NOTES_LIMIT, seedy } from '@yaks/platform/files'
+import { entryPages, NOTES_LIMIT, seedy } from '@yaks/platform/files'
 import { linkFor } from '@yaks/platform/preview'
 import { glance, perusal, peruse } from './files_read.ts'
 import { drawn, ICON_SVG } from './raster.ts'
@@ -5169,6 +5169,18 @@ let OURS: Row[] = [
         let bytes = binary ? null : await d.view.read(at(d, path))
         if (!bytes && !opened) {
           let draft = selectedDraft(d)
+          let paths = own(Object.keys(d.files))
+          let pages = path == 'index.html' && paths.length
+            ? entryPages(
+              (await configured((p) => d.view.read(at(d, p)))).config,
+              paths,
+            )
+            : []
+          let next = pages.length
+            ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.\n`
+            : draft == NEW && !paths.length
+            ? 'A write opens the new draft and saves its first file.\n'
+            : ''
           let create = {
             space: space.slug,
             app: app.slug,
@@ -5179,7 +5191,7 @@ let OURS: Row[] = [
           }
           throw refuse(
             'missing',
-            `${missing(d, path)}\nTo create it, call app_files with ${
+            `${next}${missing(d, path)}\nTo create it, call app_files with ${
               JSON.stringify(create)
             }.`,
           )

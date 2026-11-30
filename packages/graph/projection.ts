@@ -96,6 +96,11 @@ let put = (b: Bundle, s: Hop, value: unknown) => {
 // `.fields=review.book.doc`) asks for every property it has, each its own
 // path; one with no properties stays, read as its presence.
 let whole = (vocab: Vocab) => (f: FieldSel): FieldSel[] => {
+  if (
+    f.path.length % 2 == 1 && f.path.at(-1) == 'entity' && !vocab.comp('entity')
+  ) {
+    return [{ ...f, path: [...f.path, 'eid'] }]
+  }
   let leaf = vocab.aim(f.path.join('.')).at(-1)
   let props = leaf && !leaf.prop ? vocab.props(leaf.comp) : []
   return props.length ? props.map((p) => ({ ...f, path: [...f.path, p] })) : [f]

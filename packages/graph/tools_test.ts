@@ -321,6 +321,16 @@ test('the search tool answers each row as its entity and hit alone', async () =>
 test('fields says what each row carries, as .fields= does', async () => {
   let rows = await found({ q: 'dragon 7', limit: 1, fields: 'entity.eid' })
   assertEquals(rows, [{ entity: { eid: 'book-7' } }])
+  for (
+    let args of [
+      { q: '.book.title="Dragon 7" .fields=book.title,entity' },
+      { q: '.book.title="Dragon 7"', fields: 'book.title,entity' },
+    ]
+  ) {
+    let [row] = await found({ ...args, limit: 1 })
+    assertEquals(row.entity.eid, 'book-7')
+    assertEquals(row.book, { title: 'Dragon 7' })
+  }
 })
 
 test('a search that names a component answers what it names', async () => {

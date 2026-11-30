@@ -501,13 +501,17 @@ export let atCeiling = (
       `${space.slug} has reached its limit of ${
         count(allowance('seconds', space.tier))
       } compute seconds per month on ${planName(space.tier)}. ` +
-      `That covers sandbox time and compiling TypeScript and npm packages. ` +
-      `The allowance resets on the 1st. You can still use your apps and ` +
-      `deploy plain HTML, CSS and JavaScript`,
+      `You can still use your apps and deploy plain HTML, CSS and JavaScript ` +
+      `that need no compilation`,
   }[what]()
-  return `${said}. ${
-    what == 'seconds' ? computePlans(space, env) : plans(space, env)
-  }`
+  if (what == 'seconds') {
+    let comp = space.tier == 'pro'
+      ? ''
+      : 'A platform admin can grant a comp for a higher plan. '
+    return `${said}. ${comp}${computePlans(space, env)}. ` +
+      'The allowance covers sandbox time and compilation. It resets on the 1st.'
+  }
+  return `${said}. ${plans(space, env)}`
 }
 
 let computePlans = (space: Pick<Metered, 'slug' | 'tier'>, env: Host) => {

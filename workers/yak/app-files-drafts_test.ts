@@ -505,6 +505,33 @@ test('missing reads and patches point to the files in the tree they searched', a
   }
 })
 
+test('a new draft points to an existing page or explains the first write', async () => {
+  let app = await made('draft-entry')
+  let args = { app, draft: 'new', op: 'read', path: 'index.html' }
+  let { message } = await throws(
+    () => run('app_files', args),
+    'A write opens the new draft and saves its first file.',
+  ) as Error
+  let create = JSON.parse(
+    message.match(/To create it, call app_files with (\{.*\})/)![1],
+  )
+  let written = await run('app_files', {
+    ...create,
+    path: 'studio.html',
+    content: '<p>Studio</p>',
+  })
+  ok(written.value?.draft)
+  await run('app_deploy', { app, draft: written.value?.draft })
+  await throws(
+    () => run('app_files', args),
+    'Read studio.html for an existing page.',
+  )
+  equal(
+    (await run('app_files', { ...args, path: 'studio.html' })).value?.content,
+    '<p>Studio</p>',
+  )
+})
+
 let crowded = await made('many-file-names')
 let assets = Object.fromEntries(
   Array.from({ length: 46 }, (_, i) => [`assets/image-${i}.txt`, 'x']),

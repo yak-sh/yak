@@ -265,6 +265,12 @@ refused([
   ['?app .order=.num', '.order=.num: .order takes a property as comp.prop'],
   ['.order=-.num', '(.order=-created.at, .order=entity.num)'],
   ['.order=', 'or a ranking (hot; search with words; similar with .near)'],
+  [
+    '.order=face.photo,entity',
+    '.order takes one property. To return several, write .fields=face.photo,entity. Every projected row already includes entity.eid.',
+  ],
+  ['.distinct=face.photo,entity', 'write .fields=face.photo,entity'],
+  ['.tally=face.photo,entity', 'write .fields=face.photo,entity'],
   ['.tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
   ['.order=tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
   ['.tally=.filed.project', 'with no leading dot: .tally=filed.project'],

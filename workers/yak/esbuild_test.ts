@@ -31,6 +31,8 @@ import { ask, remade, type Remake } from './remake.ts'
 import { drawn, fenced, unfenced } from './versions.ts'
 import { addressed, SHA } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
+import { SECONDS } from '@yaks/platform/plans'
+import { stamp } from './directory.ts'
 
 let OWNER = { person: null, role: 'owner', administrative: true } as const
 
@@ -939,6 +941,35 @@ test('an app with nothing to compile never calls the compiler', async () => {
     await (s.uploads.at(-1)!.get('worker.js') as File).text(),
     WORKER,
   )
+})
+
+test('a spent compute allowance still lets the app release plain files', async () => {
+  await using s = await scenario(compiles)
+  let space = (await s.dir.space('ada'))!
+  await stamp(s.env, {
+    entities: [{
+      entity: { eid: space.eid },
+      meter: {
+        month: new Date().toISOString().slice(0, 7),
+        seconds: SECONDS.free,
+      },
+    }],
+  })
+  let plain =
+    '<h1>Plain release</h1><script type="module" src="app.js"></script>'
+  await s.write({ 'index.html': plain, 'app.js': 'console.log(1)' })
+  await s.tool('app_deploy')
+  await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
+  let no = await assertRejects(
+    () => s.tool('app_deploy'),
+    Error,
+    'This release needs to compile main.ts.',
+  )
+  assertStringIncludes(no.message, 'deploy plain HTML, CSS and JavaScript')
+  assertStringIncludes(no.message, 'A platform admin can grant a comp')
+  assertStringIncludes(no.message, 'the Plus plan in Settings')
+  assertStringIncludes((await s.served('')).body, '<h1>Plain release</h1>')
+  assertEquals(s.asks, [])
 })
 
 test('a compile too big for the compiler says so, and the last release serves', async () => {

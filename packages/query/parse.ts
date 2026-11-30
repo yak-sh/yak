@@ -329,6 +329,14 @@ let whole = (raw: string): boolean => path(raw).every(Boolean)
 let ORDER = '.order takes a property as comp.prop with no leading dot, ' +
   '- first for descending (.order=-created.at, .order=entity.num), ' +
   'or a ranking (hot; search with words; similar with .near)'
+let oneField = (directive: string, value: string) => {
+  if (!value.includes(',')) return
+  let fields = value.replace(/^-/, '')
+  throw new SyntaxIssue(
+    `.${directive} takes one property. To return several, write ` +
+      `.fields=${fields}. Every projected row already includes entity.eid.`,
+  )
+}
 let ORDER_SUFFIX = /^(.*):(asc|desc)$/i
 let orderSpelling = (token: string, field: string) => {
   let suffix = ORDER_SUFFIX.exec(field)
@@ -618,6 +626,7 @@ export let parseDot = (
   }
   // Rankings and the reverse-union: a value or presence, never a filter.
   if (pathStr == 'order' && op == '=') {
+    oneField(pathStr, val)
     orderSpelling(token, val)
     if (!whole(val.replace(/^-/, ''))) {
       throw new SyntaxIssue(`${token}: ${ORDER}`, ORDER)
@@ -643,6 +652,7 @@ export let parseDot = (
   // property stays raw segments; whether it is a single property or an invalid
   // path is schema.
   if (pathStr == 'distinct' || pathStr == 'tally') {
+    if (op == '=') oneField(pathStr, val)
     if (op != '=' || !whole(val)) {
       throw new SyntaxIssue(
         `.${pathStr} names a property as comp.prop, with no leading dot: ` +
