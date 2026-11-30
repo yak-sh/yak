@@ -65,8 +65,10 @@ import {
   KEEP,
   noFile,
   own,
+  owned,
   same,
   SHA,
+  withBuild,
 } from '@yaks/platform/versions'
 import { linkFor } from '@yaks/platform/preview'
 import {
@@ -506,19 +508,28 @@ export let overlaid = (base: Files, rows: Written[]): Files => {
  * with a dot. */
 export let draftRoot = (app: Pick<App, 'eid'>) => `.drafts/${app.eid}`
 
-/** The files the serving release names, path to sha; none for an app never
- * released. A release's index never changes, so this is read once per
- * isolate (release.ts `filesAt`). */
+let servingFiles = async (
+  raw: Objects,
+  app: App,
+  git?: Bound,
+) => {
+  let snapshot = app.source ? filesAt(raw, app.source) : Promise.resolve({})
+  let [built, source] = await Promise.all([
+    snapshot,
+    app.commit && git ? atCommit(git, app.commit) : null,
+  ])
+  return {
+    files: source ? withBuild(source, built) : built,
+    source: source ?? built,
+  }
+}
+
+/** The files the serving release names, path to sha. */
 export let served = async (
   raw: Objects,
   app: App,
   git?: Bound,
-): Promise<Files> =>
-  app.commit && git
-    ? await atCommit(git, app.commit)
-    : app.source
-    ? await filesAt(raw, app.source)
-    : {}
+): Promise<Files> => (await servingFiles(raw, app, git)).files
 
 /** What a draft holds, as a write or a read finds it; with no draft
  * (`of` none), the live files. */
@@ -545,18 +556,17 @@ export let drafting = async (
   app: App,
   of: AppDraft | null,
 ): Promise<Draft> => {
-  let { files, rows, base, committed } = await over(
-    dir,
-    app,
-    of,
-    served(raw, app, dir.git),
-  )
+  let live = servingFiles(raw, app, dir.git)
+  let [{ files, rows, base, committed }, { source }] = await Promise.all([
+    over(dir, app, of, live.then(({ files }) => files)),
+    live,
+  ])
   let root = draftRoot(app)
   return {
     of,
     root,
     files,
-    committed: committed ?? base,
+    committed: committed ?? source,
     rows,
     unreleased: !same(base, files),
     view: viewOf(raw, root, files),
@@ -595,7 +605,9 @@ let over = async (
     of?.commit && dir.git ? atCommit(dir.git, of.commit) : null,
   ])
   let changes = committed
-    ? rows.map((row) => ({ ...row, sha: committed[row.path] ?? null }))
+    ? rows.map((row) =>
+      owned(row.path) ? { ...row, sha: committed[row.path] ?? null } : row
+    )
     : rows
   return { files: overlaid(files, changes), rows, base: files, committed }
 }
@@ -622,8 +634,8 @@ export let importDrafts = async (raw: Objects, git: Bound, dir: Held) => {
       let [row] = await read(line`.app&.entity.eid=${eid}`)
       if (!row?.app) continue
       let app = appAbout(row) as App
-      let [base, wrote] = await Promise.all([
-        served(raw, app, git),
+      let [{ files: base, source }, wrote] = await Promise.all([
+        servingFiles(raw, app, git),
         directoryPages(
           read,
           line`.written.draft=${draft.eid}&.written.app=${app.eid}`,
@@ -638,7 +650,7 @@ export let importDrafts = async (raw: Objects, git: Bound, dir: Held) => {
         overlaid(base, wrote),
         at,
         app.commit ?? null,
-        base,
+        source,
       )
       let openingRow = opening(app, draft, false)
       let pointer = unpointed(draft)

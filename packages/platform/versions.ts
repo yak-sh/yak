@@ -80,6 +80,7 @@ export let RECENT = 3
 /** Where a compiled page script is kept, by its source's path: served at the
  * source's address, and made again by every deploy. */
 export let BUILT = 'esbuild/'
+export let LOCK = 'package-lock.json'
 
 // What the platform keeps beside an app's files, under the app's own prefix:
 // the bytes a page uploaded and the page scripts a deploy compiled (`BUILT`).
@@ -87,11 +88,24 @@ export let BUILT = 'esbuild/'
 // install.
 let KEPT = ['blobs/', BUILT]
 
+/** Whether a path belongs to the app's source tree. */
+export let owned = (path: string): boolean =>
+  !KEPT.some((prefix) => path.startsWith(prefix))
+
 /** The app's own files among its keys: what a person wrote and what the app
  * serves. */
 /// own(['index.html', 'blobs/ab', 'esbuild/app.js', 'app.ts']) -> ['index.html', 'app.ts']
-export let own = (paths: string[]) =>
-  paths.filter((p) => !KEPT.some((k) => p.startsWith(k)))
+export let own = (paths: string[]) => paths.filter(owned)
+
+/** Source from Git together with the selected build. A platform remake may
+ * refresh the lock without changing the app's release commit. */
+export let withBuild = (source: Files, snapshot: Files): Files => ({
+  ...source,
+  ...Object.fromEntries(
+    Object.entries(snapshot).filter(([path]) => path.startsWith(BUILT)),
+  ),
+  ...snapshot[LOCK] ? { [LOCK]: snapshot[LOCK] } : {},
+})
 
 let basename = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 let nearestPaths = (path: string, names: string[]) =>

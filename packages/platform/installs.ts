@@ -36,14 +36,14 @@
  * @module
  */
 import type { Reload } from './release.ts'
-import { BUILT, type Files, own, type Version } from './versions.ts'
+import { BUILT, type Files, own, owned, type Version } from './versions.ts'
 
 // ── What an install takes ────────────────────────────────────────────────
 
 /** Whether a published version's path travels with an install: a file
  * somebody wrote, or the build made from them. */
 export let transferable = (path: string) =>
-  !!own([path]).length || path.startsWith(BUILT)
+  owned(path) || path.startsWith(BUILT)
 
 /** What of a published version's files an install takes. */
 export let taken = (files: Files): Files =>

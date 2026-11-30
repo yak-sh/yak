@@ -1,6 +1,6 @@
 // App release notices reach the space's people through the Updates page.
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { bearerFor, connector, kernel, seed, signIn, unique } from './probe.ts'
 import { ADMIN as ADMIN_ACCOUNT } from '@yaks/platform/bots'
@@ -49,7 +49,7 @@ let said = async (as: string) => {
 let deploy = async (
   caller: ReturnType<typeof connector>,
   title: string,
-  message?: string,
+  message: string,
 ) => {
   let app = { space: slug, app: 'notes' }
   await caller.tool('app_files', {
@@ -70,7 +70,17 @@ let byBot = await deploy(
   'Add a bot notes page.',
 )
 let hand = connector(k, cookie)
-let unsummarized = await deploy(hand, 'Notes')
+await hand.tool('app_files', {
+  space: slug,
+  app: 'notes',
+  path: 'index.html',
+  content: '<h1>Notes without a release message</h1>',
+})
+let unsummarized = await hand.call('tools/call', {
+  name: 'app_deploy',
+  arguments: { space: slug, app: 'notes' },
+})
+let afterRefusal = await said(other.cookie)
 let summary = 'Add the meeting notes.'
 let described = await deploy(
   hand,
@@ -83,8 +93,13 @@ test('releases by an agent and by the fleet admin make no Update', () => {
   assertEquals(byBot, [])
 })
 
-test('a person’s release tells the other members what changed when it has a description', async () => {
-  assertEquals(unsummarized, [])
+test('a person’s release requires a description and tells the other members what changed', async () => {
+  assert(unsummarized.isError)
+  assertStringIncludes(
+    unsummarized.content[0].text,
+    'Write what changed and why',
+  )
+  assertEquals(afterRefusal, [])
   assertEquals(described, [summary])
   assertEquals(await said(cookie), [])
 })

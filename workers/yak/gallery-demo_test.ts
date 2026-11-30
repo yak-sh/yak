@@ -34,6 +34,8 @@ let agent = connector(k, k.owner.cookie)
 await owned(k, k.owner.person, 'yourname', 'Demos')
 await owned(k, k.owner.person, 'home', 'Private home')
 let cases = ['skip', 'tool', 'web', 'resume']
+let releaseNote = (app: string) =>
+  `Publish the ${app} demo's home and sample notes.`
 for (let app of cases) {
   await agent.tool('app_new', {
     space: 'home',
@@ -55,7 +57,11 @@ for (let app of cases) {
       },
     ],
   })
-  await agent.tool('app_deploy', { space: 'home', app })
+  await agent.tool('app_deploy', {
+    space: 'home',
+    app,
+    message: releaseNote(app),
+  })
   await agent.tool('graph_apply', {
     app: `home/${app}`,
     entities: [{
@@ -135,6 +141,10 @@ for (let app of cases) {
     let rows = await k.at('yourname.yaks.app', `/${app}/api/query?q=.note`)
     assertEquals(rows.status, 200)
     assertEquals(await rows.json(), [])
+    assertStringIncludes(
+      await agent.tool('app_versions', { space: 'yourname', app }),
+      releaseNote(app),
+    )
     await agent.tool('app_set', {
       space: 'home',
       app,

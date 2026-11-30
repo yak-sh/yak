@@ -19,7 +19,8 @@ import {
   unique,
   vocabFile,
 } from './probe.ts'
-import { deployedOver, type Version } from '@yaks/platform/versions'
+import { addressed, deployedOver, type Version } from '@yaks/platform/versions'
+import type { Env } from './env.ts'
 import { digest } from '@yaks/graph/sha256'
 
 test('deploying a closed draft names its replacement and keeps it open for retry', async () => {
@@ -520,10 +521,11 @@ test('a deploy is a version, and one word puts it back', async () => {
 })
 
 test('a failed rollback leaves the served files and deploy unchanged', async () => {
-  let k = await kernel()
+  let bucket!: Env['BLOBS']
+  let k = await fresh({}, (env) => bucket = env.BLOBS)
   try {
     let space = unique('partialrollback')
-    let { cookie, eids } = await seed(k, [{
+    let { cookie } = await seed(k, [{
       slug: space,
       apps: ['page'],
     }])
@@ -542,23 +544,13 @@ test('a failed rollback leaves the served files and deploy unchanged', async () 
     await put('second')
     await agent.tool('app_deploy', app)
 
-    let dir = meta(k)
-    let [first] = await dir.query(
-      `.deploy.app=${eids[`${space}/page`]}&.deploy.version=1`,
+    let sha = await digest('body{color:first}')
+    await bucket.delete(addressed(sha))
+    await assertRejects(
+      () => agent.tool('app_rollback', app),
+      Error,
+      `no blob for ${sha}`,
     )
-    let deploy = first.deploy
-    if (
-      !deploy || typeof deploy != 'object' || !('files' in deploy) ||
-      typeof deploy.files != 'string'
-    ) throw new Error('missing first deploy')
-    let files = JSON.parse(deploy.files)
-    files['style.css'] = 'missing-pin'
-    await dir.apply([{
-      entity: { eid: first.entity.eid },
-      deploy: { files: JSON.stringify(files) },
-    }])
-
-    await assertRejects(() => agent.tool('app_rollback', app))
     assertStringIncludes(await agent.tool('app_versions', app), 'v2 (live)')
     assertEquals(
       await agent.tool('app_files', { ...app, op: 'read', path: 'index.html' }),

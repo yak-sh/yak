@@ -462,14 +462,21 @@ let idlePreview = await (async () => {
   }], KERNEL)
   // Selection must never enter an app Store, including a dormant one.
   let ns = p.env.STORE
-  p.env.STORE = {
-    idFromName: (name) => {
-      assertEquals(name, PLATFORM_OBJECT)
-      return ns.idFromName(name)
-    },
-    get: (id) => ns.get(id),
+  let select = async (at: Date) => {
+    p.env.STORE = {
+      idFromName: (name) => {
+        assertEquals(name, PLATFORM_OBJECT)
+        return ns.idFromName(name)
+      },
+      get: (id) => ns.get(id),
+    }
+    try {
+      return await abandoned(p.env, at)
+    } finally {
+      p.env.STORE = ns
+    }
   }
-  let before = await abandoned(p.env, now)
+  let before = await select(now)
   let dir = directory({ fetch: (r) => dirPart.fetch(r, p.env) })
   await call({ env: p.env, dir, person }, 'app_files', {
     space: 'used',
@@ -479,7 +486,7 @@ let idlePreview = await (async () => {
   })
   // A later platform write must preserve the independent evidence of use.
   await g.apply(touches, KERNEL)
-  return { before, after: await abandoned(p.env, new Date()) }
+  return { before, after: await select(new Date()) }
 })()
 
 test('the idle preview ignores platform touches but keeps a space somebody used', () => {

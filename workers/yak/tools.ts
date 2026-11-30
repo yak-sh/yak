@@ -397,7 +397,6 @@ import {
 import {
   addressed,
   backTo,
-  BUILT,
   crossed,
   deployedOver,
   type Files,
@@ -412,6 +411,7 @@ import {
   SHA,
   type Version,
   whatChanged,
+  withBuild,
 } from '@yaks/platform/versions'
 import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
 import { digest } from '@yaks/graph/sha256'
@@ -1720,7 +1720,7 @@ let published = async (
   let kept = !recompile && target?.source && target.script
     ? {
       ...target,
-      files: await versionFiles(ctx, target),
+      files: await releaseFiles(ctx, target),
     }
     : undefined
   let held = pins(r2Objects(ctx.env.BLOBS))
@@ -2628,7 +2628,7 @@ export let released = async (
       : staged(
         blobs,
         target
-          ? await versionFiles(ctx, target)
+          ? await releaseFiles(ctx, target)
           : over
           ? await over(await served(blobs, standing, ctx.env))
           : (await c.time(
@@ -2828,8 +2828,17 @@ let releaseAt = <V extends Version>(theirs: V[], number: number) => {
   return version
 }
 
-let versionFiles = (ctx: Ctx, version: Version) =>
+let versionSource = (ctx: Ctx, version: Version) =>
   version.tree ? atTree(ctx.env, version.tree) : Promise.resolve(version.files)
+
+let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
+  if (!version.tree) return version.files
+  let [source, built] = await Promise.all([
+    versionSource(ctx, version),
+    version.source ? filesAt(r2RawObjects(ctx.env.BLOBS), version.source) : {},
+  ])
+  return withBuild(source, built)
+}
 
 let copyMessage = async (
   ctx: Ctx,
@@ -2853,17 +2862,7 @@ let copyMessage = async (
 let offered = async (ctx: Ctx, version: Version) =>
   taken(
     version.tree
-      ? {
-        ...version.source
-          ? Object.fromEntries(
-            Object.entries(
-              await filesAt(r2RawObjects(ctx.env.BLOBS), version.source),
-            )
-              .filter(([path]) => path.startsWith(BUILT)),
-          )
-          : {},
-        ...await versionFiles(ctx, version),
-      }
+      ? await releaseFiles(ctx, version)
       : version.source
       ? await filesAt(r2RawObjects(ctx.env.BLOBS), version.source)
       : version.files,
@@ -6066,7 +6065,7 @@ let OURS: Row[] = [
             ),
           ]
             .filter((v): v is typeof all[number] => !!v)
-            .map(async (v) => [v.eid, await versionFiles(ctx, v)] as const),
+            .map(async (v) => [v.eid, await versionSource(ctx, v)] as const),
         ),
       )
       let numbers = new Map(all.map((v) => [v.eid, v.version]))
@@ -6170,7 +6169,7 @@ let OURS: Row[] = [
       // What serves now is the live version's manifest, already in hand; only
       // an app whose live version is not on record reads its release's index.
       let now = live
-        ? await versionFiles(ctx, live)
+        ? await versionSource(ctx, live)
         : await served(r2RawObjects(ctx.env.BLOBS), app, ctx.env)
       let { version, said } = await released(
         ctx,
@@ -6190,7 +6189,7 @@ let OURS: Row[] = [
       return {
         text: `put ${space.slug}/${app.slug} back to v${version}, live ` +
           `now: ${url(space, app, ctx.env)} — ${
-            whatChanged(now, await versionFiles(ctx, want))
+            whatChanged(now, await versionSource(ctx, want))
           }` +
           left + said,
         space,
@@ -8435,7 +8434,7 @@ let OURS: Row[] = [
         ctx,
         from.app,
         theirs,
-        was,
+        app.version ? was : to - 1,
         to,
         args.message,
       )

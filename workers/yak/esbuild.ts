@@ -37,7 +37,7 @@ import { refusedSpend } from '@yaks/platform/standing'
 import { caught } from './defects.ts'
 import { Unsent } from '@yaks/host/senders'
 import { type Ctx, refuse } from './tool.ts'
-import { BUILT, type Files, own } from '@yaks/platform/versions'
+import { BUILT, type Files, LOCK, own } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './wrangler_app.ts'
 import { url } from '@yaks/platform/host'
@@ -45,8 +45,6 @@ import { fillable, noted, valid as sharedPath } from './shared.ts'
 import { RECORD, used } from './toolkit.ts'
 import { keepShared } from './shared-files.ts'
 import { sharing } from './lib/shared.ts'
-
-export let LOCK = 'package-lock.json'
 
 /** Who a compile's seconds are spent from: the space, for its own deploy, or
  * yaks.app, for a release it makes again to carry a fix of its own. */
