@@ -528,6 +528,67 @@ test('a peek shows the last lines, and refuses what is not a session', async () 
   )
 })
 
+let peekGraph = host().g
+let [holder, sender, task, knock, notice, unclaimed] = Array.from(
+  { length: 6 },
+  mint,
+)
+await peekGraph.apply([
+  { entity: { eid: holder }, session: { id: 'task-holder' } },
+  { entity: { eid: sender }, session: {} },
+  {
+    entity: { eid: task },
+    task: {},
+    doc: { title: 'Claimed work' },
+    claim: { session: holder },
+  },
+  { entity: { eid: knock }, knock: { target: task, from: sender } },
+  {
+    entity: { eid: notice },
+    entry: { session: holder },
+    content: { body: 'go' },
+  },
+  { entity: { eid: unclaimed }, task: {}, doc: { title: 'Unclaimed work' } },
+])
+let [holderId, senderId, taskId, knockId, noticeId, unclaimedId] =
+  (await peekGraph.get([holder, sender, task, knock, notice, unclaimed])).map(
+    human(peekGraph.vocab),
+  )
+let peek = (session: string) => through(peekGraph, 'session_peek', { session })
+
+test('a peek accepts the human id, eid and runner name of a session', async () => {
+  for (let id of [holderId, holder, 'task-holder']) {
+    assertStringIncludes(body(await peek(id)), holderId)
+  }
+})
+
+test('a peek names a task and its claiming session', async () => {
+  let error = await assertRejects(
+    () => peek(taskId),
+    Error,
+    `${taskId} is a task`,
+  )
+  assertStringIncludes(error.message, `Related sessions: ${holderId}.`)
+  await assertRejects(() => peek(unclaimedId), Error, 'Pass an S- session id.')
+})
+
+test('a peek names both sessions related to a knock and the session of an entry', async () => {
+  let error = await assertRejects(
+    () => peek(knock),
+    Error,
+    `${knockId} is a knock`,
+  )
+  assertStringIncludes(
+    error.message,
+    `Related sessions: ${holderId}, ${senderId}.`,
+  )
+  await assertRejects(
+    () => peek(notice),
+    Error,
+    `${noticeId} is an entry. Related sessions: ${holderId}.`,
+  )
+})
+
 test('a peek keeps the entire last multiline output within its entry limit', async () => {
   let { g } = host()
   let final =

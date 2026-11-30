@@ -21,6 +21,7 @@
 // as still going and left alone; killing it is what `stop` is for.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { addressed, alive } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
 import { Stale } from '@yaks/graph/errors'
@@ -138,6 +139,51 @@ let sessionAt = async (call: Bundle, graph: Graph): Promise<Bundle> => {
   let row = await sessionFor(graph, said)
   if (!row) throw new CallError('session', `not a session: ${said}`)
   return row
+}
+
+let knockTargets = (row: Bundle): string[] => {
+  let knock = comp(row, 'knock')
+  return [knock?.target, knock?.about].filter((v) => typeof v == 'string')
+}
+
+let relatedSessions = async (graph: Graph, row: Bundle): Promise<string[]> => {
+  let { vocab } = graph
+  let targets = knockTargets(row)
+  let tasks = targets.length
+    ? await graph.read(line`.eid=${targets} .task ?claim ?created`)
+    : []
+  let ids = [
+    ...new Set(
+      [row, ...tasks].flatMap((b) =>
+        vocab.refProps().map(([c, p]) => comp(b, c)?.[p])
+      ).filter((v) => typeof v == 'string'),
+    ),
+  ]
+  if (!ids.length) return []
+  let sessions = await graph.read(line`.eid=${ids} .session .fields=entity`)
+  return sessions.map(human(vocab)).sort()
+}
+
+let peekAt = async (call: Bundle, graph: Graph): Promise<Bundle> => {
+  let id = str(argsOf(call).session)
+  let session = await sessionFor(graph, id)
+  if (session) return session
+  let [eid] = await addressed(graph, [id])
+  let row = await one(graph, eid)
+  let hint = 'Pass an S- session id.'
+  if (!alive(row)) {
+    throw new CallError('session', `not a session: ${id}. ${hint}`)
+  }
+  let name = human(graph.vocab)(row)
+  let kind = row.knock ? 'knock' : graph.vocab.kindOf(row)
+  let article = /^[aeiou]/.test(kind) ? 'an' : 'a'
+  let related = await relatedSessions(graph, row)
+  throw new CallError(
+    'session',
+    `not a session: ${name} is ${article} ${kind}. ` +
+      (related.length ? `Related sessions: ${related.join(', ')}. ` : '') +
+      hint,
+  )
 }
 
 // A tool's text answer, as a row: its own entity, recording which call it came
@@ -439,7 +485,7 @@ export let runs = (
 
     session_peek: async (call, graph): Promise<Bundle[]> => {
       let args = argsOf(call)
-      let row = await sessionAt(call, graph)
+      let row = await peekAt(call, graph)
       let shown = await recent(graph, row.entity.eid, lines(args.lines))
       let status = await parkedLine(graph, row.entity.eid, row) ??
         (str(comp(row, SESSION)?.status) ||
