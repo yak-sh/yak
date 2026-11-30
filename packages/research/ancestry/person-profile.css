@@ -1,0 +1,367 @@
+.Ancestry #tree-inspector.ProfileDrawer-research {
+  inset: 8px max(8px, (100% - 960px) / 2);
+  width: auto;
+  max-height: none;
+  transform: none;
+  z-index: 6;
+}
+
+.Profile {
+  --profile-rule: var(--border, var(--line));
+  --profile-ink: var(--text);
+  --profile-accent: var(--accent, var(--green));
+  --profile-paper: var(--surface, #fffdf8);
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  color: var(--profile-ink);
+}
+
+.Profile-research {
+  gap: 12px;
+  padding: 4px clamp(4px, 2.5vw, 24px) 20px;
+}
+
+.Profile_Hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.Profile_Portrait.av,
+.Profile_CardPortrait.av {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.Profile_Portrait.av {
+  flex: 0 0 70px;
+  width: 70px;
+  height: 80px;
+  font-size: 22px;
+}
+
+.Profile_Identity,
+.Profile_Fact {
+  min-width: 0;
+}
+
+.Profile_Title {
+  font: 500 clamp(23px, 2.15vw, 30px) / 1.1 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.Profile_Relationship {
+  margin: 0 0 4px;
+  color: var(--profile-accent);
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.Profile_Vitals {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.Profile_Vital {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
+}
+
+.Profile_VitalData {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+}
+
+.Profile_Biography {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.Profile_BioText {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
+
+.Profile_More {
+  margin-block-start: 7px;
+  font-size: 13px;
+}
+
+.Profile_More,
+.Profile_History {
+  color: var(--profile-accent);
+}
+
+.Profile_History {
+  width: fit-content;
+  font-size: 13px;
+}
+
+.Profile_Tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block-end: 14px;
+  border-bottom: 1px solid var(--profile-rule);
+}
+
+.Profile_Switch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--profile-rule);
+  border-radius: 8px;
+  color: var(--profile-accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.Profile_Actions.actions {
+  flex: 1;
+  margin: 0;
+}
+
+.Profile_Section {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+
+.Profile_Heading {
+  margin: 0;
+  font: 600 20px / 1.2 Georgia, serif;
+}
+
+.Profile_FamilyGroup {
+  display: grid;
+  gap: 5px;
+  margin-block-end: 3px;
+}
+
+.Profile_GroupLabel {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.Profile_FamilyList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Profile_FamilyItem {
+  display: flex;
+  min-width: 0;
+}
+
+.Profile_Card {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 53px;
+  padding: 6px 8px;
+  border: 1px solid var(--profile-rule);
+  border-radius: 9px;
+  background: var(--profile-paper);
+  color: var(--profile-ink);
+  text-decoration: none;
+}
+
+.Profile_Card:hover,
+.Profile_Switch:hover {
+  border-color: var(--profile-accent);
+}
+
+.Profile_CardPortrait.av {
+  flex: 0 0 35px;
+  width: 35px;
+  height: 38px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.Profile_CardText {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.Profile_CardName,
+.Profile_EventName {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.Profile_CardDates,
+.Profile_CardMeta,
+.Profile_CardKin,
+.Profile_Provisional,
+.Profile_Empty,
+.Profile_EventPlace,
+.Profile_EventDate {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.Profile_CardMeta,
+.Profile_Provisional {
+  font-size: 12px;
+}
+
+.Profile_Provisional {
+  font-style: italic;
+}
+
+.Profile_CardKin,
+.Profile_CardArrow {
+  color: var(--profile-accent);
+}
+
+.Profile_Timeline {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0 0 0 4px;
+  list-style: none;
+}
+
+.Profile_Event {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(57px, 0.34fr) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 1px 0 11px 14px;
+  border-inline-start: 1px solid var(--profile-rule);
+  overflow-wrap: anywhere;
+}
+
+.Profile_Event::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto auto -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--profile-accent);
+}
+
+.Profile_EventPlace {
+  grid-column: 2;
+  margin-block-start: 2px;
+}
+
+.Profile_Value[data-profile-field] {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.Profile_Value[data-profile-field]:is(:hover, :focus-visible) {
+  color: var(--profile-accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.ProfileEditor {
+  display: grid;
+  gap: 6px;
+  min-width: min(212px, 100%);
+  margin-block: 4px;
+}
+
+.ProfileEditor_Label {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  font: 500 13px / 1.3 system-ui, sans-serif;
+}
+
+.ProfileEditor_Input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.ProfileEditor_Input:where(textarea) {
+  field-sizing: content;
+  min-height: 70px;
+  max-height: 38dvh;
+}
+
+.ProfileEditor_Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.ProfileEditor_Error {
+  color: var(--negative, #a3312b);
+  font-size: 13px;
+}
+
+.ProfileEditor_Error:empty {
+  display: none;
+}
+
+.Profile_Event:has(.ProfileEditor) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.Profile_Event:has(.ProfileEditor) .Profile_EventPlace {
+  grid-column: 1;
+}
+
+.Profile_ResearchSection {
+  min-width: 0;
+  padding-block: 4px 12px;
+}
+
+@media (max-width: 740px) {
+  .Ancestry #tree-inspector:not(.ProfileDrawer-research) {
+    max-height: min(65%, 540px);
+  }
+
+  .Ancestry #tree-inspector.ProfileDrawer-research {
+    inset: 4px;
+  }
+
+  .Profile_Card {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+}

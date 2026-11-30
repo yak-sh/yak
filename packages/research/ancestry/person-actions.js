@@ -3,7 +3,9 @@ import { Fragment, h, render } from 'preact'
 
 let menuId = 'person-actions-menu'
 
-let PersonActions = ({ id, self, mine, writable, permalink, ancestors }) => {
+let PersonActions = (
+  { id, self, mine, writable, permalink, ancestors, research = true },
+) => {
   let action = (idOfAction, label) =>
     h(Menu.Item, {
       type: 'button',
@@ -21,7 +23,7 @@ let PersonActions = ({ id, self, mine, writable, permalink, ancestors }) => {
       { type: 'button', className: 'primary', 'data-focus': id },
       'Their tree',
     ),
-    writable &&
+    writable && research &&
       h(
         'button',
         { type: 'button', 'data-action': 'edit', 'data-id': id },
@@ -35,7 +37,6 @@ let PersonActions = ({ id, self, mine, writable, permalink, ancestors }) => {
       'aria-expanded': 'false',
       'data-menu-trigger': menuId,
     }, 'More'),
-    mine && h('span', { className: 'tag ok' }, 'Your profile'),
     h(
       Menu,
       {
@@ -49,7 +50,7 @@ let PersonActions = ({ id, self, mine, writable, permalink, ancestors }) => {
       link(ancestors, 'Ancestors'),
       self && !mine && action('pathme', 'How are we related?'),
       link(permalink, 'Permalink'),
-      writable && h(
+      writable && research && h(
         Fragment,
         null,
         h(Menu.Rule, { role: 'separator' }),
@@ -59,8 +60,8 @@ let PersonActions = ({ id, self, mine, writable, permalink, ancestors }) => {
         action('addchildlink', 'Link existing child'),
         action('rel', 'Add relationship'),
         action('event', 'Add life event'),
-        !mine && action('self', 'This is me'),
       ),
+      writable && !mine && action('self', 'This is me'),
     ),
   )
 }
