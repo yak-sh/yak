@@ -83,11 +83,14 @@ export let mountBrowserViewer = (
     socket.send(JSON.stringify(data))
     return true
   }
+  let release = () => {
+    if (shot) URL.revokeObjectURL(shot)
+    shot = undefined
+  }
   let clear = () => {
     image.hidden = true
     image.removeAttribute('src')
-    if (shot) URL.revokeObjectURL(shot)
-    shot = undefined
+    release()
   }
   let shown = () => state?.mode == 'agent' || state?.yours === true
   let draw = (status?: Status) => {
@@ -140,7 +143,8 @@ export let mountBrowserViewer = (
         }
       } else {
         if (shown()) {
-          clear()
+          // Hiding a focused image blurs it and interrupts keyboard input.
+          release()
           shot = URL.createObjectURL(new Blob([data], { type: 'image/jpeg' }))
           image.src = shot
           image.hidden = false
