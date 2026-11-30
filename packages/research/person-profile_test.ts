@@ -1,5 +1,7 @@
+import { parseHTML } from 'linkedom'
 import { equal, ok, test } from '@yaks/testing'
 import {
+  bindPersonView,
   personDetailsHref,
   personHistory,
   renderPersonProfile,
@@ -59,6 +61,19 @@ test('person reading shows family navigation and keeps research tools in Researc
   ok(research.includes('Add evidence') && research.includes('+ Annotation'))
   ok(research.includes('id="profile-actions"'))
   ok(!research.includes('data-profile-field='))
+})
+
+test('an unchanged profile keeps its family links mounted during refresh', () => {
+  let { document } = parseHTML('<main></main>')
+  let host = document.querySelector('main')!
+  let mount = bindPersonView(host, { clear() {}, show() {} })
+  let markup = renderPersonProfile(figure, options)
+  mount.show(markup, { id: figure.eid }, true)
+  let card = host.querySelector('.Profile_Card')!
+  mount.show(markup, { id: figure.eid }, false)
+  ok(host.querySelector('.Profile_Card') === card)
+  mount.show(renderPersonProfile(child, options), { id: child.eid }, true)
+  ok(host.querySelector('.Profile_Card') !== card)
 })
 
 test('profile links preserve workspace context and open the requested person', () => {

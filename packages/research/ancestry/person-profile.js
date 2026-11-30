@@ -338,3 +338,38 @@ export let renderPersonProfile = (p, options) => {
         family(relatives, options) + lifeEvents(timeline, value, E)) +
     '</article>'
 }
+
+export let bindPersonView = (host, menu) => {
+  let shown
+  let clear = () => {
+    shown = undefined
+    menu.clear()
+  }
+  let show = (markup, actions, moved) => {
+    let actionKey = JSON.stringify(actions)
+    if (!moved && markup === shown?.markup && actionKey === shown?.actionKey) {
+      return
+    }
+    let focused = host.contains(host.ownerDocument.activeElement)
+    let expanded = moved
+      ? []
+      : [...host.querySelectorAll('.Profile_More')].map((item) => item.open)
+    clear()
+    shown = { markup, actionKey }
+    host.innerHTML = markup
+    if (actions) menu.show(host.querySelector('#profile-actions'), actions)
+    if (moved) {
+      let scroll = host.closest('.drawer-scroll')
+      if (scroll) scroll.scrollTop = 0
+      host.scrollTop = 0
+      if (focused) {
+        host.querySelector('.Profile_Title')?.focus({ preventScroll: true })
+      }
+    } else {
+      host.querySelectorAll('.Profile_More').forEach((item, index) => {
+        item.open = !!expanded[index]
+      })
+    }
+  }
+  return { clear, show }
+}

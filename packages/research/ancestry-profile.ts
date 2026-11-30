@@ -17,7 +17,8 @@ export let personProfilePage = (page: string) =>
     '<link rel="stylesheet" href="./person-profile.css"></head>',
   )
 
-let profile = `const profileEditor=bindPersonFields($('#detail'),{
+let profile = `const profileView=bindPersonView($('#detail'),profileActions);
+const profileEditor=bindPersonFields($('#detail'),{
   read:(key,id)=>account?.writes?fieldSpec(person(selected||focus),db.events,key,id):null,
   save:async (spec,values)=>{
     const patch=await fieldPatch(spec,values,was);
@@ -47,48 +48,71 @@ function profileResearch(p,events){
 }
 function drawDetail(){
   if(!inspectorOpen)return;
-  const host=$('#detail'), drawer=$('#tree-inspector');
+  const drawer=$('#tree-inspector');
   const p=person(selected||focus), research=!!p&&personResearch===p.eid;
   const moved=p?.eid!==renderedPerson||research!==renderedResearch;
   if(!moved&&profileEditor.editing())return;
-  const focused=host.contains(document.activeElement);
-  const expanded=moved?[]:[...host.querySelectorAll('.Profile_More')].map(el=>el.open);
-  if(moved)profileEditor.clear();
-  renderedPerson=p?.eid;renderedResearch=research;
-  drawer.classList.toggle('ProfileDrawer-research',research);
-  drawer.setAttribute('aria-label',research?'Person research':'Person details');
-  drawer.querySelector('.drawer-head strong').textContent=research?'Person research':'Person details';
-  profileActions.clear();
-  if(!p){host.textContent='Choose a person.';return;}
+  if(moved){
+    profileEditor.clear();
+    renderedPerson=p?.eid;renderedResearch=research;
+    drawer.classList.toggle('ProfileDrawer-research',research);
+    drawer.setAttribute('aria-label',research?'Person research':'Person details');
+    drawer.querySelector('.drawer-head strong').textContent=research?'Person research':'Person details';
+  }
+  if(!p){profileView.show('Choose a person.',null,moved);return;}
   const self=myId(), writable=!!account?.writes;
-  host.innerHTML=renderPersonProfile(p,{
+  const markup=renderPersonProfile(p,{
     name,avatar,people:person,parentsOf,childrenOf,partnersOf,parentAssertion,marriageOf,decisionOf,
     relationshipPath,events:db.events,viewer:self,writable,research,escape:E,
     href:id=>profileHref(id,false,true),switchHref:profileHref(p.eid,!research),
     historyHref:personLink(p.research_person_link),researchContent:profileResearch,
   });
-  profileActions.show($('#profile-actions'),{
+  profileView.show(markup,{
     id:p.eid,self,mine:self===p.eid,writable,research,
     permalink:profileHref(p.eid,research),ancestors:personHref(p.eid,'anc'),
-  });
-  if(moved){
-    drawer.querySelector('.drawer-scroll').scrollTop=0;
-    host.scrollTop=0;
-    if(focused)host.querySelector('.Profile_Title').focus({preventScroll:true});
-  }else{
-    host.querySelectorAll('.Profile_More').forEach((el,i)=>{el.open=!!expanded[i];});
-  }
+  },moved);
 }
 `
 
+let viewImport =
+  "import {bindPersonView,personDetailsHref,renderPersonProfile} from './person-profile.js';"
+
+let viewLifecycle = (app: string) =>
+  app
+    .replace(
+      'if(!isWorkspace(tab))profileActions.clear();',
+      'if(!isWorkspace(tab))profileView.clear();',
+    )
+    .replace(
+      'if(!open){profileActions.clear();profileEditor.clear();personResearch=null;}',
+      'if(!open){profileView.clear();profileEditor.clear();personResearch=null;}',
+    )
+
+let replaceProfile = (app: string, anchor: string) => {
+  let start = app.indexOf(anchor)
+  let end = app.indexOf('function openRelationshipReview', start)
+  if (start < 0 || end < 0) throw Error('The Ancestry profile has changed.')
+  return app.slice(0, start) + profile + '\n' + app.slice(end)
+}
+
 export let personProfileApp = (app: string) => {
-  if (app.includes('const profileEditor=bindPersonFields(')) return app
+  if (app.includes('const profileEditor=bindPersonFields(')) {
+    let anchor = app.includes('const profileView=bindPersonView(')
+      ? 'const profileView=bindPersonView('
+      : 'const profileEditor=bindPersonFields('
+    return viewLifecycle(replaceProfile(
+      app.replace(
+        /^import \{personDetailsHref,renderPersonProfile\} from '\.\/person-profile\.js';$/m,
+        viewImport,
+      ),
+      anchor,
+    ))
+  }
   app = app.replace(/function historyProfile\(link\) \{\n[\s\S]*?\n\}\n/, '')
   if (!/import\s*\{\s*personLink\s*\}/.test(app)) {
     app = "import {personLink} from './person-link.js';\n" + app
   }
-  app =
-    "import {personDetailsHref,renderPersonProfile} from './person-profile.js';\n" +
+  app = viewImport + '\n' +
     "import {bindPersonFields,fieldSpec,fieldPatch} from './person-fields.js';\n" +
     app
   app = replace(
@@ -101,11 +125,7 @@ export let personProfileApp = (app: string) => {
     'const profileActions=personActions();',
     'let personResearch=null;\nconst profileActions=personActions();',
   )
-  app = replace(
-    app,
-    /function drawDetail\(\)\{[\s\S]*?\n\}(?=\n+function openRelationshipReview)/,
-    profile.trimEnd(),
-  )
+  app = replaceProfile(app, 'function drawDetail(){')
   app = replace(
     app,
     "if(inspectorOpen)q.set('details','1');",
@@ -136,5 +156,5 @@ export let personProfileApp = (app: string) => {
     "focus=selected=id;mode='path';",
     "focus=selected=id;personResearch=null;mode='path';",
   )
-  return app
+  return viewLifecycle(app)
 }
