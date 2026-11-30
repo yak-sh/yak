@@ -15,7 +15,13 @@ import { Interrupted } from '@yaks/tools/errors'
 import { BOUND, type Build, firstShown, LATE, SLOW, WINDOW } from './catchup.ts'
 import { GitFailure } from './deploys.ts'
 import { adminDoc } from './vocab.ts'
-import { type Doors, pass, releases, service } from './service.ts'
+import {
+  type Doors,
+  pass,
+  releases,
+  ReleaseSourceMoved,
+  service,
+} from './service.ts'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { PENDING } from '@yaks/cloudflare/hook'
 import { versionMessage } from '@yaks/cloudflare/wrangler'
@@ -625,6 +631,32 @@ test('each destination releases changed source and retries a failed release inde
     'd:first',
   ])
   equal(reports, ['release:first/demo: Error: 503'])
+})
+
+test('a carry superseded by Git waits for a newer release source', async () => {
+  let attempted: string[] = []
+  let reported: unknown[] = []
+  let release = releases(
+    {
+      tree: (sha) => Promise.resolve(sha),
+      release: (sha, { app }) => {
+        attempted.push(`${sha}:${app}`)
+        return sha == 'stale' && app == 'vale'
+          ? Promise.reject(
+            new ReleaseSourceMoved('apps/vale/package-lock.json'),
+          )
+          : Promise.resolve([])
+      },
+    },
+    (error) => void reported.push(error),
+    [
+      { space: 'yourname', app: 'vale', dir: 'apps/vale' },
+      { space: 'yourname', app: 'recipes', dir: 'apps/recipes' },
+    ],
+  )
+  for (let sha of ['stale', 'stale', 'new', 'new']) await release(sha)
+  equal(attempted, ['stale:vale', 'stale:recipes', 'new:vale', 'new:recipes'])
+  equal(reported, [])
 })
 
 // T-4251: Voiced Video's page imported `morph` from a client the Worker did

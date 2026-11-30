@@ -151,6 +151,9 @@ export type Release = {
   access?: Target['access']
 }
 
+/** A carry was prepared from files main has since changed. */
+export class ReleaseSourceMoved extends Error {}
+
 let repoApps = (space: string, apps: string[], as?: string): Release[] =>
   apps.map((app) => ({ dir: `apps/${app}`, app, space, as }))
 
@@ -502,7 +505,7 @@ export let box = (
                 ...inputs,
               ])
               if (changed) {
-                throw new Error(
+                throw new ReleaseSourceMoved(
                   `${writer}: Git moved while merging these files:\n${changed}`,
                 )
               }
@@ -749,18 +752,20 @@ let catchUp = async (
 }
 
 /** Releases each target from the given commit when its source changes.
- * A failed release is retried at the next look and reported once per source. */
+ * A superseded release waits for a newer eligible commit. Other failures
+ * are retried at the next look and reported once per source. */
 export let releases = (
   doors: Pick<Doors, 'tree' | 'release'>,
   report: Report,
   targets: Release[],
 ) => {
   let done = new Map<Release, { sha: string; tree?: string }>()
+  let superseded = new Map<Release, string>()
   let told = new Map<Release, string>()
   return async (sha: string) => {
     for (let to of targets) {
       let last = done.get(to)
-      if (last?.sha == sha) continue
+      if (last?.sha == sha || superseded.get(to) == sha) continue
       let tree: string | undefined
       try {
         tree = await doors.tree(sha, to)
@@ -773,9 +778,14 @@ export let releases = (
           )
         }
         done.set(to, { sha, tree })
+        superseded.delete(to)
         told.delete(to)
       } catch (error) {
         if (error instanceof Interrupted) throw error
+        if (error instanceof ReleaseSourceMoved) {
+          superseded.set(to, sha)
+          continue
+        }
         let source = tree ?? sha
         if (told.get(to) == source) continue
         told.set(to, source)
