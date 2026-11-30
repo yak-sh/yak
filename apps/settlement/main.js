@@ -1,3 +1,4 @@
+import { router } from './api/client.js'
 import { createWorld, project, runTicks, setPolicy } from './sim.js'
 
 let canvas = document.querySelector('#map')
@@ -16,7 +17,10 @@ let citizenList = document.querySelector('#citizens')
 let selection = document.querySelector('#selection')
 
 let speeds = [0, 2, 4, 8, 16, 32]
-let world = createWorld(location.hash.slice(1) || 'market')
+let seed = 'market', world = createWorld(seed)
+let worlds = new Map()
+let worldPath = (name) => 'world?' + new URLSearchParams({ seed: name })
+let routes = router({ legacy: (fragment) => worldPath(fragment) })
 let view = project(world)
 let paused = false
 let selected = null
@@ -160,11 +164,10 @@ industry.addEventListener('change', () => {
 subsidy.addEventListener('input', updatePolicy)
 
 seedButton.addEventListener('click', () => {
-  let seed = `market-${++seedCount}`
-  history.replaceState(null, '', `#${seed}`)
-  selected = null
-  simBudget = 0
-  setWorld(createWorld(seed), { forceHud: true })
+  let name
+  do name = 'market-' + ++seedCount
+  while (name === seed || worlds.has(name))
+  routes.go(worldPath(name))
 })
 
 addEventListener('resize', resize)
@@ -521,6 +524,15 @@ let selectedItem = () =>
     ? view.buildings.find((item) => item.id == selected.id)
     : view.citizens.find((item) => item.id == selected.id)
 
+routes.start(({ path, search }) => {
+  let name = path === 'world' ? search.get('seed') || 'market' : 'market'
+  if (name === seed) return
+  worlds.set(seed, world)
+  seed = name
+  selected = null
+  simBudget = 0
+  setWorld(worlds.get(seed) ?? createWorld(seed), { forceHud: true })
+})
 resize()
 renderHud()
 tick()
