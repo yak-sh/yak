@@ -195,19 +195,23 @@ export function syncPhotoRoute(id) {
   const address = file(row)
   const eid = sha.test(address ?? '') ? address : undefined
   const original = row.image
-  const url =
+  const originalUrl =
     original && (/^https:\/\//i.test(original) || sha.test(original) ||
         legacyImage.test(original) && !original.includes('..'))
       ? photoUrl(original)
-      : eid
-      ? blobUrl(eid)
       : undefined
+  const url = eid ? blobUrl(eid) : originalUrl
   const source = db.sources.find((source) => source.eid === row.source)
   show(h(FaceWorkspace, {
     key: id,
     options,
     back: close,
-    photo: { eid, url, alt: row.doc.title },
+    photo: {
+      eid,
+      url,
+      fallback: original !== eid ? originalUrl : undefined,
+      alt: row.doc.title,
+    },
     archive: {
       record: row,
       source: source &&

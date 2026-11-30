@@ -35,6 +35,7 @@ export function PhotoDetails({ archive, options, faces, photo, close }) {
     photo.eid ? `.entity.eid=${photo.eid} ?metadata` : '',
   )
   const metadata = held?.metadata ?? {}
+  const original = photo.fallback ?? photo.url
   const people = [
     ...new Set([
       ...faces.flatMap((row) =>
@@ -90,10 +91,10 @@ export function PhotoDetails({ archive, options, faces, photo, close }) {
     h(
       'div',
       { className: 'FaceReview_PhotoLinks' },
-      photo.url &&
+      original &&
         h(
           'a',
-          { href: photo.url, target: '_blank', rel: 'noopener' },
+          { href: original, target: '_blank', rel: 'noopener' },
           'Open original image',
         ),
       /^https:\/\//i.test(record.original_url ?? '') &&

@@ -107,6 +107,8 @@ export function FaceWorkspace(
   const [selected, select] = useState(firstFace)
   const [busy, setBusy] = useState(false)
   const [status, say] = useState('')
+  const [imageUrl, setImageUrl] = useState(photo.url)
+  const [aspect, setAspect] = useState()
   const [missing, setMissing] = useState(false)
   const [details, setDetails] = useState(() =>
     !!archive && matchMedia('(min-width: 840px)').matches
@@ -122,7 +124,7 @@ export function FaceWorkspace(
     photo.eid ? `.entity.eid=${photo.eid} ?photo_scanned ?face_import` : '',
   )
   const active = options.writable &&
-    rows.find((row) => row.entity.eid === selected)
+    aspect && rows.find((row) => row.entity.eid === selected)
   const person = active?.identified?.person
   const [held] = useRows(
     options.store,
@@ -276,7 +278,7 @@ export function FaceWorkspace(
         h(
           'small',
           { className: 'FaceReview_Meta' },
-          scan?.photo_scanned
+          rows.length || scan?.photo_scanned
             ? rows.length + (rows.length === 1 ? ' face' : ' faces')
             : scan?.face_import
             ? 'Finding faces…'
@@ -335,7 +337,7 @@ export function FaceWorkspace(
             swipe.current = null
           },
         },
-        missing || !photo.url
+        missing || !imageUrl
           ? h(
             'p',
             { className: 'FaceReview_Status', role: 'status' },
@@ -345,14 +347,25 @@ export function FaceWorkspace(
           )
           : h(
             'div',
-            { className: 'FaceReview_Image', ref: image },
+            {
+              className: 'FaceReview_Image',
+              ref: image,
+              style: aspect && { '--face-aspect': aspect },
+            },
             h('img', {
-              src: photo.url,
+              src: imageUrl,
               alt: photo.alt ?? '',
               className: 'FaceReview_Photo',
-              onError: () => setMissing(true),
+              onLoad: ({ currentTarget: img }) => {
+                setAspect(img.naturalWidth / img.naturalHeight)
+              },
+              onError: () => {
+                if (photo.fallback && imageUrl !== photo.fallback) {
+                  setImageUrl(photo.fallback)
+                } else setMissing(true)
+              },
             }),
-            ...rows.map((row, i) =>
+            aspect && rows.map((row, i) =>
               h(
                 'button',
                 {

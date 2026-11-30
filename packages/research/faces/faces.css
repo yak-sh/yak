@@ -131,14 +131,15 @@
 }
 .FaceReview_Image {
   position: relative;
+  width: min(100cqw, calc(100cqh * var(--face-aspect)));
   line-height: 0;
 }
 .FaceReview_Photo {
   display: block;
-  width: auto;
+  width: 100%;
   height: auto;
   max-width: 100cqw;
-  max-height: calc(100cqh - 10px);
+  max-height: 100cqh;
   object-fit: contain;
   image-orientation: from-image;
 }
@@ -336,12 +337,14 @@
   gap: .45rem;
   text-align: start;
   white-space: normal;
+  height: auto;
   min-height: 36px;
   padding: .3rem;
   border: 1px solid transparent;
   border-radius: 6px;
   color: var(--face-ink);
   background: transparent;
+  line-height: 1.25;
 }
 .FaceReview .FaceReview_Option:is(:hover, [aria-selected=true]) {
   background: #dcebdd;
