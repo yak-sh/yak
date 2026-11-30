@@ -89,3 +89,65 @@ export let commitBody = (c: Commit): Uint8Array<ArrayBuffer> => {
   ]
   return concat(lines.map((l) => utf8.encode(l)))
 }
+
+/** Read the tree, ordered parents and complete message of a pushed commit. */
+export let commitParts = (bytes: Uint8Array) => {
+  let body = new TextDecoder().decode(bytes)
+  let end = body.indexOf('\n\n')
+  let [tree, ...lines] = body.slice(0, end).split('\n')
+  let parents = lines.filter((line) => line.startsWith('parent ')).map((line) =>
+    line.slice(7)
+  )
+  let sha = /^[0-9a-f]{40}$/
+  if (
+    end < 0 || !tree.startsWith('tree ') ||
+    ![tree.slice(5), ...parents].every((v) => sha.test(v))
+  ) {
+    throw new Error('git: invalid commit body')
+  }
+  return { tree: tree.slice(5), parents, message: body.slice(end + 2) }
+}
+
+/** Translate only the object IDs in the header. The message can contain arbitrary bytes. */
+export let compatibleCommit = (
+  bytes: Uint8Array,
+  named: (id: string) => string,
+) => {
+  let end = bytes.findIndex((byte, i) => byte == 10 && bytes[i + 1] == 10)
+  let header = new TextDecoder().decode(bytes.subarray(0, end))
+  return concat([
+    utf8.encode(
+      header.replace(
+        /^(tree|parent) ([0-9a-f]{40})$/gm,
+        (_, key, oid) => `${key} ${named(oid)}`,
+      ),
+    ),
+    bytes.subarray(end),
+  ])
+}
+
+/** Keep the author's bytes and message when projecting a commit onto an app. */
+export let projectedCommit = (
+  bytes: Uint8Array,
+  tree: string,
+  parent: string | null,
+  repository: string,
+): Uint8Array<ArrayBuffer> => {
+  let end = bytes.findIndex((byte, i) => byte == 10 && bytes[i + 1] == 10)
+  let headers = new TextDecoder().decode(bytes.subarray(0, end))
+    .split(/\n(?! )/)
+    .filter((line) =>
+      !/^(tree|parent|gpgsig(?:-sha256)?|mergetag|yak-app) /.test(line)
+    )
+  return concat([
+    utf8.encode(
+      [
+        `tree ${tree}`,
+        ...parent ? [`parent ${parent}`] : [],
+        `yak-app ${repository}`,
+        ...headers,
+      ].join('\n'),
+    ),
+    bytes.subarray(end),
+  ])
+}

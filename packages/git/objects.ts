@@ -43,6 +43,8 @@ export type Objects = {
   /** every object these commits need, each once: commits, then trees, then
    * blobs — minus whatever the client already has */
   reach: (wants: string[], haves?: string[]) => Promise<string[]>
+  /** objects in the ref tips' snapshots, without walking prior commits */
+  snapshots?: (tips: string[]) => Promise<string[]>
   /** those objects' bytes, one at a time, in the order given */
   read: (oids: string[]) => AsyncIterable<Obj>
   /** both at once: the packfile that a clone of these commits consists of */
@@ -131,7 +133,11 @@ export let objects = (g: Reads, store: Blobs): Objects => {
 
   // The walk itself. `seen` comes in holding what the client has and goes out
   // holding that plus every object this answer lists.
-  let walk = async (roots: string[], seen: Set<string>): Promise<string[]> => {
+  let walk = async (
+    roots: string[],
+    seen: Set<string>,
+    history = true,
+  ): Promise<string[]> => {
     let fresh = (oids: string[]) =>
       oids.filter((o) => !seen.has(o) && (seen.add(o), true))
     let kind = await kinds(roots)
@@ -139,7 +145,9 @@ export let objects = (g: Reads, store: Blobs): Objects => {
     if (missing) throw new Error(`git: no object ${missing}`)
 
     let found = fresh(roots.filter((o) => kind.get(o) == 'commit'))
-    for (let tip of [...found]) found.push(...fresh(await ancestors(tip)))
+    if (history) {
+      for (let tip of [...found]) found.push(...fresh(await ancestors(tip)))
+    }
 
     // A commit's tree is in its body; a `want` that is a tree is its own root.
     let tops = roots.filter((o) => kind.get(o) == 'tree')
@@ -175,6 +183,7 @@ export let objects = (g: Reads, store: Blobs): Objects => {
 
   return {
     reach,
+    snapshots: (tips) => walk(tips, new Set(), false),
     read,
     pack: async (wants, haves) => {
       let oids = await reach(wants, haves)

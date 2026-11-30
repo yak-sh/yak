@@ -9,6 +9,8 @@ import { releasesPrefix } from '@yaks/platform/file-root'
 // a deploy or a write a path's history keeps, and the sweep (written.ts
 // `pruned`) recomputes that set from the referrers every time. The edits
 // between deploys, and each path's history, are written.ts's.
+import type { Bundle } from '@yaks/graph'
+import { advancing, DRAFT, MAIN } from '@yaks/git'
 import { mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
@@ -25,6 +27,7 @@ import {
   held,
   importReleases,
   prepared,
+  refAt,
   spaceCommit,
   spaceMoved,
 } from './gitobj.ts'
@@ -227,7 +230,7 @@ export let versions = (dir: Directory, app: App) => dir.deploys(app)
 //
 // The row says what the release's pages speak (lenses.ts `ownSpeaks`), so a
 // page's request reads that and never the release's vocabulary file.
-export let record = async (
+export let releaseRecord = async (
   dir: Directory,
   who: Who,
   app: App,
@@ -250,6 +253,7 @@ export let record = async (
     head,
     accessWas,
     view = null,
+    sourceCommit,
   }: {
     homes?: { app: App; release: string }[]
     sourceWas?: string | null
@@ -267,6 +271,7 @@ export let record = async (
     /** Everything the release changed and why, as its deployer wrote it. */
     message?: string
     git?: Bound
+    sourceCommit?: string
     head?: Awaited<ReturnType<Directory['deployHead']>>
     /** A release without a fence commits only while the app stays private. */
     accessWas?: App['access']
@@ -317,11 +322,126 @@ export let record = async (
         },
         previous.commit,
         previous.files,
+        sourceCommit ??
+          (taken?.commit && await refAt(history, app.eid, DRAFT) == taken.commit
+            ? taken.commit
+            : undefined),
+        sourceCommit != null,
       )
       appCommit = split.sha
     }
   }
   let switchEid = mint()
+  let active: Bundle[] = [
+    {
+      entity: { eid: app.eid },
+      app: {
+        version,
+        ...appCommit ? { commit: appCommit } : {},
+        ...split ? { git_slug: split.at.slug } : {},
+        declaration,
+        source: app.source,
+        ...taken?.legacy ? { draft: null } : {},
+        fence: null,
+        script: app.script,
+        worker,
+        ...(app.lenses ? { lenses: app.lenses } : {}),
+      },
+      last_deploy: moved,
+      release_view: view,
+      ...join === undefined ? {} : { join: { declared: join } },
+      ...seeded ? { seeded: { at, version } } : {},
+      $was: {
+        app: {
+          version: token(app.version),
+          declaration: token(app.declaration),
+          source: token(sourceWas),
+          ...accessWas !== undefined
+            ? { access: token(accessWas), space: token(app.space) }
+            : {},
+          ...taken?.legacy ? { draft: token(taken.eid) } : {},
+          fence: token(fenceWas),
+        },
+      },
+    },
+    ...homes.map(({ app, release }) => ({
+      entity: { eid: app.eid },
+      app: { declaration: release },
+      $was: { app: { declaration: token(app.declaration) } },
+    })),
+    {
+      entity: { eid: switchEid },
+      switched: {
+        app: app.eid,
+        from: head.live,
+        to: eid,
+        source: app.source,
+        ...moved,
+      },
+    },
+  ]
+  let historyRows = (canonical?: string): Bundle[] => [
+    ...rows,
+    ...taken && !taken.legacy
+      ? [{
+        entity: { eid: taken.eid },
+        $delete: true,
+        ...sourceCommit
+          ? {
+            $was: {
+              app_draft: {
+                app: token(app.eid),
+                commit: token(taken.commit ?? null),
+              },
+            },
+          }
+          : {},
+      }]
+      : [],
+    ...target ? [] : [{
+      entity: { eid },
+      deploy: {
+        ...speaks ? { speaks } : { lenses: app.lenses },
+        app: app.eid,
+        version,
+        ...canonical && split
+          ? {
+            commit: canonical,
+            app_commit: split.sha,
+            tree: split.tree.oid,
+          }
+          : {},
+        ...taken ? { draft: taken.eid } : {},
+        files: JSON.stringify(files),
+        worker,
+        script: app.script ?? '',
+        source: app.source,
+        // Optional is derived; the stored mark can only raise severity.
+        ...reload == 'required' ? { reload } : {},
+        ...!canonical && message ? { message } : {},
+      },
+    }],
+  ]
+  return {
+    split,
+    history,
+    git,
+    actor,
+    active,
+    historyRows,
+    previous: head.commit,
+    next: { ...head, newest: version, commit: appCommit, files },
+  }
+}
+
+export type ReleaseRecord = Awaited<ReturnType<typeof releaseRecord>>
+
+/** Publish one release and its generated space commit. */
+export let record = async (...args: Parameters<typeof releaseRecord>) => {
+  let [dir] = args
+  let { split, history, git, actor, active, historyRows } = await releaseRecord(
+    ...args,
+  )
   for (;;) {
     let canonical = git && history && split
       ? await spaceCommit(git, history, split)
@@ -329,80 +449,9 @@ export let record = async (
     try {
       return await dir.stamp({
         entities: [
-          ...rows,
           ...canonical?.rows ?? [],
-          {
-            entity: { eid: app.eid },
-            app: {
-              version,
-              ...appCommit ? { commit: appCommit } : {},
-              ...split ? { git_slug: split.at.slug } : {},
-              declaration,
-              source: app.source,
-              ...taken?.legacy ? { draft: null } : {},
-              fence: null,
-              script: app.script,
-              worker,
-              ...(app.lenses ? { lenses: app.lenses } : {}),
-            },
-            last_deploy: moved,
-            release_view: view,
-            ...join === undefined ? {} : { join: { declared: join } },
-            ...seeded ? { seeded: { at, version } } : {},
-            $was: {
-              app: {
-                version: token(app.version),
-                declaration: token(app.declaration),
-                source: token(sourceWas),
-                ...accessWas !== undefined
-                  ? { access: token(accessWas), space: token(app.space) }
-                  : {},
-                ...taken?.legacy ? { draft: token(taken.eid) } : {},
-                fence: token(fenceWas),
-              },
-            },
-          },
-          ...taken && !taken.legacy
-            ? [{ entity: { eid: taken.eid }, $delete: true }]
-            : [],
-          ...homes.map(({ app, release }) => ({
-            entity: { eid: app.eid },
-            app: { declaration: release },
-            $was: { app: { declaration: token(app.declaration) } },
-          })),
-          ...target ? [] : [{
-            entity: { eid },
-            deploy: {
-              ...speaks ? { speaks } : { lenses: app.lenses },
-              app: app.eid,
-              version,
-              ...canonical && split
-                ? {
-                  commit: canonical.sha,
-                  app_commit: split.sha,
-                  tree: split.tree.oid,
-                }
-                : {},
-              ...taken ? { draft: taken.eid } : {},
-              files: JSON.stringify(files),
-              worker,
-              script: app.script ?? '',
-              source: app.source,
-              // Optional is derived; the stored mark can only raise severity.
-              ...reload == 'required' ? { reload } : {},
-              ...!canonical && message ? { message } : {},
-            },
-          }],
-          {
-            entity: { eid: switchEid },
-            switched: {
-              app: app.eid,
-              from: head.live,
-              to: eid,
-              source: app.source,
-              ...moved,
-            },
-          },
+          ...historyRows(canonical?.sha),
+          ...active,
         ],
       }, vouched(actor))
     } catch (error) {
@@ -411,3 +460,33 @@ export let record = async (
     }
   }
 }
+
+/** Publish the app releases and the incoming space ref in one directory write. */
+export let recordPush = (
+  dir: Directory,
+  who: Who,
+  rows: Bundle[],
+  releases: { canonical: string; release: ReleaseRecord }[][],
+) =>
+  dir.stamp({
+    entities: [
+      ...rows,
+      ...releases.flatMap((plans) => {
+        let first = plans[0].release
+        let last = plans.at(-1)!.release
+        let split = last.split!
+        return [
+          split.repo,
+          ...plans.flatMap(({ canonical, release }) => [
+            {
+              ...release.split!.row,
+              commit: { ...release.split!.row.commit, origin: canonical },
+            },
+            ...release.historyRows(canonical),
+          ]),
+          advancing(split.app, MAIN, first.previous, split.sha),
+          ...last.active,
+        ]
+      }),
+    ],
+  }, vouched(who))

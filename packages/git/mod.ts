@@ -50,9 +50,9 @@
  *   a `Response` out, over a {@link Refs} and an {@link Objects} that the
  *   caller mounting them supplies.
  *
- * The only platform APIs it uses are `crypto.subtle`, `CompressionStream` and
+ * Object storage and clone use `crypto.subtle`, `CompressionStream` and
  * `Request`/`Response`, so the same code runs on a server, in a worker and in
- * a browser tab. Its door (`@yaks/git/door`) answers a repository's addresses;
+ * a browser tab. Receive-pack uses `node:zlib` to unpack pushes. Its door (`@yaks/git/door`) answers a repository's addresses;
  * which repository a name is, and who may read it, are its host's.
  *
  * @module

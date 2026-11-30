@@ -81,7 +81,7 @@ import {
   TIMEOUT,
 } from '@yaks/sandbox/cloudflare'
 import { granted, Refused } from '@yaks/egress'
-import { DOORS } from '@yaks/git/door'
+import { DOORS } from '@yaks/git/address'
 import { sentinel } from '@yaks/secrets'
 import { directory, type Space, stamp } from './directory.ts'
 import * as dirPart from './directory.ts'

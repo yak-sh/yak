@@ -6,6 +6,8 @@
     ".": "./mod.ts",
     "./cites": "./cites.ts",
     "./door": "./door.ts",
+    "./address": "./address.ts",
+    "./push": "./push.ts",
     "./host": "./host.ts",
     "./land": "./land.ts",
     "./hold": "./hold.ts",
@@ -16,7 +18,7 @@
     "./workspace": "./workspace.ts"
   },
   "license": "Apache-2.0",
-  "description": "Builds Git trees and commits from a file manifest, stores the objects as graph entities, and serves clones over Git's read-only smart HTTP protocol.",
+  "description": "Builds Git trees and commits from a file manifest, stores the objects as graph entities, and serves clones and pushes over Git smart HTTP.",
   "dependencies": {
     "@yaks/blob": "0.2.30",
     "@yaks/edge": "0.2.24",

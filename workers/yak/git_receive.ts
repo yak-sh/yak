@@ -1,0 +1,239 @@
+import { advancing, DRAFT, MAIN } from '@yaks/git'
+import {
+  BadPush,
+  importPush,
+  projectCommit,
+  type Push,
+  pushChanges,
+} from '@yaks/git/push'
+import { Stale } from '@yaks/graph/errors'
+import { type Bundle } from '@yaks/graph'
+import { spaceHost } from '@yaks/platform/host'
+import { owned } from '@yaks/platform/versions'
+import { CallError } from '@yaks/tools/errors'
+import type { App, Space } from './directory.ts'
+import {
+  atCommit,
+  atTree,
+  held,
+  objectsOf,
+  refAt,
+  repository,
+} from './gitobj.ts'
+import { meta } from './meta.ts'
+import { type Ctx, reacquire } from './tool.ts'
+import {
+  type DeferredRelease,
+  paused,
+  released,
+  wroteGitDraft,
+} from './tools.ts'
+import { recordPush } from './versions.ts'
+import { ownBy } from './written.ts'
+import { caught } from './defects.ts'
+
+let refusing = async <T>(app: string, work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof CallError || error instanceof BadPush) {
+      throw new BadPush(`${app}: ${error.message}`)
+    }
+    throw error
+  }
+}
+
+let filesOf = async (
+  read: () => Promise<Record<string, string>>,
+) => {
+  let files = await read()
+  for (let path of Object.keys(files)) {
+    if (!owned(path) || path.split('/').includes('__proto__')) {
+      throw new BadPush(`reserved app path ${path}`)
+    }
+  }
+  return files
+}
+
+let stageApp = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  { update }: Push,
+) => {
+  let { app: standing, who } = await reacquire(ctx, space, app)
+  let { bytes } = objectsOf(ctx.env)
+  await refusing(app.slug, async () => {
+    let files = await filesOf(() => atCommit(ctx.env, update.after))
+    await wroteGitDraft(
+      ctx,
+      space,
+      standing!,
+      who,
+      files,
+      bytes.get,
+      {
+        commit: update.after,
+        ref: advancing(app.eid, DRAFT, update.before, update.after),
+      },
+      (_dir, _app, drafts) =>
+        Promise.resolve(
+          drafts
+            .find((d) =>
+              update.before && d.commit == update.before && ownBy(who)(d)
+            ) ?? null,
+        ),
+    )
+  })
+}
+
+let releaseSpace = async (
+  ctx: Ctx,
+  space: Space,
+  { update, read }: Push,
+) => {
+  await reacquire(ctx, space)
+  paused(ctx, space)
+  let { commits, changes } = await pushChanges(
+    update.before,
+    update.after,
+    read,
+    'apps',
+  )
+  let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
+  let rows: Bundle[] = [
+    origin,
+    ...commits.map(({ oid, message, tree, parents }) => ({
+      entity: { eid: oid },
+      commit: {
+        target: space.eid,
+        repo: origin.entity.eid,
+        message,
+        tree,
+        parent: parents[0] ?? null,
+      },
+    })),
+    advancing(space.eid, MAIN, update.before, update.after),
+  ]
+  let storage = objectsOf(ctx.env)
+  let clean: (() => Promise<unknown>)[] = []
+  let finish: (() => Promise<unknown>)[] = []
+  let releases: Parameters<typeof recordPush>[3] = []
+  let lookup = await ctx.dir.apps(space)
+  let bySlug = new Map(lookup.filter((a) => !a.trashed).map((a) => [a.slug, a]))
+  let targets = [...changes].map(([slug, revisions]) => {
+    let app = bySlug.get(slug)
+    if (!app) {
+      throw new BadPush(`${slug}: no app at apps/${slug}; create the app first`)
+    }
+    let versions = revisions.map(({ tree, commit }) => {
+      if (!tree) {
+        throw new BadPush(
+          `${slug}: removing an app's directory requires app_delete`,
+        )
+      }
+      return { tree, commit }
+    })
+    return { app, versions }
+  })
+  try {
+    for (let { app, versions } of targets) {
+      await refusing(app.slug, async () => {
+        let at = await reacquire(ctx, space, app)
+        let standing = at.app!
+        let parent = await refAt(held(meta(ctx.env)), app.eid)
+        let staged = []
+        for (let { tree, commit } of versions) {
+          let split = await projectCommit(
+            storage,
+            commit.bytes,
+            tree,
+            parent,
+            app.eid,
+          )
+          parent = split.oid
+          let files = await filesOf(() => atTree(ctx.env, tree))
+          let draft = await wroteGitDraft(
+            ctx,
+            space,
+            standing,
+            at.who,
+            files,
+            storage.bytes.get,
+            { commit: split.oid },
+            { opens: commit.oid },
+          )
+          staged.push({
+            commit,
+            sourceCommit: split.oid,
+            draft: draft.drafts.find((d) => d.eid == draft.draft)!,
+          })
+        }
+        let fence: string | undefined
+        let plans: typeof releases[number] = []
+        for (let [i, { commit, sourceCommit, draft }] of staged.entries()) {
+          let final = i == staged.length - 1
+          let deferred: DeferredRelease = {
+            sourceCommit,
+            fence,
+            final,
+            previous: plans.at(-1)?.release,
+            cleanup: (held, unfence) => {
+              if (!fence) clean.push(unfence)
+              fence = held
+            },
+            collect: (release, after) => {
+              plans.push({ canonical: commit.oid, release })
+              if (final) finish.push(after)
+            },
+          }
+          await released(ctx, space, standing, at.who, at.store!, {
+            draft,
+            message: commit.message,
+            expectedVersion: standing.version ?? 0,
+            purgeInBackground: true,
+            deferred,
+          })
+        }
+        releases.push(plans)
+      })
+    }
+    let current = await reacquire(ctx, space)
+    await recordPush(ctx.dir, current.who, rows, releases)
+  } catch (error) {
+    await Promise.all(clean.map((unfence) => unfence()))
+    throw error
+  }
+  for (let after of finish) {
+    try {
+      await after()
+    } catch (error) {
+      caught(error, { request: 'git push release', space: space.slug })
+    }
+  }
+}
+
+/** Apply an authenticated push to the app draft or the space release branch. */
+export let received = async (
+  ctx: Ctx,
+  space: Space,
+  app: App | null,
+  push: Push,
+) => {
+  try {
+    await importPush(
+      objectsOf(ctx.env),
+      push.update.after,
+      push.objects,
+      push.read,
+    )
+    if (app) await stageApp(ctx, space, app, push)
+    else await releaseSpace(ctx, space, push)
+  } catch (error) {
+    if (error instanceof Stale) {
+      throw new BadPush('a release or branch moved; pull before pushing again')
+    }
+    if (error instanceof CallError) throw new BadPush(error.message)
+    throw error
+  }
+}

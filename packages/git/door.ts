@@ -23,21 +23,11 @@
 // the host does not find is 404 to everyone, credential or not.
 import { advertise, type Refs, SERVICE, uploadPack } from './http.ts'
 import type { Objects } from './objects.ts'
+import { RECEIVE } from './http.ts'
+import { BARE, DOORS } from './address.ts'
+import type { Receiver } from './push.ts'
 
-/** The two addresses smart HTTP knocks on, under a name wearing `.git`. */
-export let DOORS: RegExp = /^\/([^/.]*)\.git\/(info\/refs|git-upload-pack)$/
-
-/** The advertisement asked for at the name's own address, where a clone of
- * the browser's URL begins. */
-export let BARE: RegExp = /^\/([^/.]+)\/info\/refs$/
-
-/// knocks('/recipes.git/info/refs') -> true
-/// knocks('/recipes/info/refs') -> true
-/// knocks('/recipes/') -> false
-/** Whether a path is one a clone knocks on, which a host answers with
- * {@link door} ahead of whatever else it serves there. */
-export let knocks = (path: string): boolean =>
-  DOORS.test(path) || BARE.test(path)
+export { BARE, DOORS, knocks } from './address.ts'
 
 /** A repository a request may be answered from: its refs and its objects. */
 export type Repository = { refs: Refs; objects: Objects }
@@ -48,6 +38,7 @@ export type Found = Repository & {
   reads: boolean
   /** whether the request proved who sent it, which makes a refusal final */
   proven: boolean
+  receive?: Receiver
 }
 
 /** What a door is given by its host. */
@@ -113,12 +104,29 @@ export let door =
     let [, name, at] = asked
     let found = await host.find(name, req, password(req))
     if (!found) return refusal(404, 'no such repository')
+    let pushing = at == RECEIVE || at == 'info/refs' &&
+        new URL(req.url).searchParams.get('service') == RECEIVE
     if (!found.reads) {
-      return found.proven
-        ? refusal(403, 'not your repository')
-        : refusal(401, 'sign in to clone this repository', {
+      return found.proven ? refusal(403, 'not your repository') : refusal(
+        401,
+        pushing
+          ? 'sign in to push to this repository'
+          : 'sign in to clone this repository',
+        {
           'www-authenticate': `Basic realm="${host.realm}"`,
-        })
+        },
+      )
+    }
+    if (pushing && found.receive) {
+      let { advertiseReceive, receivePack } = await import('./push.ts')
+      return at == 'info/refs'
+        ? req.method == 'GET'
+          ? advertiseReceive(found.refs)
+          : refusal(405, 'use GET')
+        : receivePack(req, found.refs, found.objects, found.receive)
+    }
+    if (at == RECEIVE) {
+      return refusal(403, 'push is unavailable for this repository')
     }
     return at == 'info/refs'
       ? advertise(req)

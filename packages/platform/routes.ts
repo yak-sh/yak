@@ -18,7 +18,7 @@
  *
  * @module
  */
-import { knocks } from '@yaks/git/door'
+import { knocks } from '@yaks/git/address'
 import { upgrading } from './app-outbound.ts'
 import { apex, type Host, spaceHost, url } from './host.ts'
 import { letter, monogram } from './monogram.ts'

@@ -53,6 +53,7 @@ export type Refs = {
 
 /** What HEAD points at when a repository does not say otherwise. */
 export let MAIN = 'refs/heads/main'
+export let DRAFT = 'refs/heads/draft'
 
 /**
  * What this server supports, in the order Git writes it. `agent` is a courtesy
@@ -69,6 +70,8 @@ export let CAPS: string[] = [
 
 /** The one service served: a clone's and a fetch's. */
 export let SERVICE = 'git-upload-pack'
+
+export let RECEIVE = 'git-receive-pack'
 
 let plain = (status: number, says: string) =>
   new Response(says, {

@@ -38,10 +38,18 @@ import { derivedEid } from '@yaks/graph/identity'
 import { keyed, valueOf } from '@yaks/key'
 import { line } from '@yaks/query'
 import { lanes } from '@yaks/fp'
-import { type Commit, commitBody, treeOf } from './commit.ts'
+import {
+  type Commit,
+  commitBody,
+  commitParts,
+  compatibleCommit,
+  treeOf,
+} from './commit.ts'
 import { sha1 } from './sha1.ts'
+import type { Obj } from './pack.ts'
 import { BLOB, COMPAT, GITOBJ, PARENT, TREE_ENTRY } from './comp.ts'
 import {
+  concat,
   framed,
   header,
   hex,
@@ -83,6 +91,8 @@ export type Writes = Pick<Graph, 'read' | 'apply'>
 
 /** Writing objects into one graph and one byte store. */
 export type Index = {
+  /** Keep a received object with its exact SHA-1 body and translated links. */
+  receive: (object: Obj, children: Map<string, Oids>) => Promise<Oids>
   /** the git blob object over bytes the store already holds */
   blob: (sha: string) => Promise<Oids>
   /** a tree over children already written */
@@ -343,6 +353,42 @@ export let index = (g: Writes, store: Blobs): Index => {
     )
   }
 
+  let receive: Index['receive'] = async ({ type, bytes }, children) => {
+    let body = concat([bytes])
+    let named = (id: string) => {
+      let child = children.get(id)
+      if (!child) throw new Error(`git: missing compatibility ID for ${id}`)
+      return child.oid256
+    }
+    if (type == 'tree') {
+      let translated = treeBody(
+        treeEntries(body).map((e) => ({
+          ...e,
+          oid: named(e.oid),
+        })),
+      )
+      return write(
+        await ids(type, body, translated),
+        type,
+        body,
+        [],
+        translated,
+      )
+    }
+    if (type == 'commit') {
+      let { parents } = commitParts(body)
+      let translated = compatibleCommit(body, named)
+      let oids = await ids(type, body, translated)
+      return write(
+        oids,
+        type,
+        body,
+        parents.map((p, i) => link(oids.oid, PARENT, p, i)),
+      )
+    }
+    return write(await ids(type, body), type, body)
+  }
+
   // Both native Git tree bodies carry the same names in the same order, with
   // child ids in their own format. Read one object row, then bytes, regardless
   // of how many unchanged entries the directory contains.
@@ -412,6 +458,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   }
 
   return {
+    receive,
     blob,
     tree,
     children: readChildren,

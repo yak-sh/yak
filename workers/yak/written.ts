@@ -31,6 +31,7 @@ import { releasesPrefix } from '@yaks/platform/file-root'
 // draft a release closed back to choose again.
 import { type Objects, STAGING } from '@yaks/blob'
 import { type Clock, groupBy, lanes, system } from '@yaks/fp'
+import type { Bundle } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { derivedEid, mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
@@ -802,6 +803,8 @@ export let applied = (files: Files, changes: Change[]) => {
  * the draft has a preview link. `now` is the writer's clock; persisted draft
  * stamps order edits even when that clock stops or moves backwards.
  */
+export type GitEdit = { commit?: string; ref?: Bundle }
+
 export let modifying = async <T>(
   raw: Objects,
   dir: Directory,
@@ -816,6 +819,7 @@ export let modifying = async <T>(
   tell: Tell,
   asked?: DraftTarget,
   now = () => new Date().toISOString(),
+  git?: GitEdit,
 ): Promise<{
   value: T
   wrote: string[]
@@ -872,7 +876,7 @@ export let modifying = async <T>(
           },
         ),
       )
-      if (!todo.length) {
+      if (!todo.length && !git?.commit) {
         return { value, wrote: [], already, draft: into?.eid ?? null, drafts }
       }
       let fresh = !into
@@ -917,16 +921,19 @@ export let modifying = async <T>(
       }
       let pointer = unpointed(d)
       let openingRow = opening(row, d, fresh)
-      let commit = dir.git && await draftCommit(
-        dir.git,
-        id,
-        applied(draft.files, todo),
-        at,
-        d.commit ?? row.commit ?? null,
-        draft.committed ?? draft.files,
-      )
+      let commit = git?.commit
+        ? { sha: git.commit }
+        : dir.git && await draftCommit(
+          dir.git,
+          id,
+          applied(draft.files, todo),
+          at,
+          d.commit ?? row.commit ?? null,
+          draft.committed ?? draft.files,
+        )
       await dir.stamp({
         entities: [
+          ...git?.ref ? [git.ref] : [],
           {
             entity: { eid: row.eid },
             ...pointer.app ? { app: pointer.app } : {},
@@ -999,7 +1006,7 @@ export let modifying = async <T>(
         ],
       }
     } catch (e) {
-      if (!(e instanceof Stale)) throw e
+      if (!(e instanceof Stale) || e.eid == git?.ref?.entity.eid) throw e
     }
   }
   throw refuse('conflict', `app ${app.slug} changed during edit; retry`)

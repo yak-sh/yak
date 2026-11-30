@@ -442,6 +442,24 @@ Replace `jeff` with your space slug. Each app is under `apps/<slug>/`. For one
 app's history, use the same command with `https://<space>.yaks.app/<slug>.git`.
 The helper hands Git a short-lived grant for the space.
 
+Owner and editor seats can push from either clone. Save the credential helper
+for the clone, then push a space change to `main`.
+
+```sh
+git config --local credential.useHttpPath true
+git config --local --add credential.helper ''
+git config --local --add credential.helper '!yak git credential'
+git push origin HEAD:main
+```
+
+Each space commit releases the apps whose files it changes and uses its full
+commit message as their release note. If an app fails to release, Git reports
+the app and cause. Pull before retrying a non-fast-forward push.
+
+In an individual app clone, use `git push origin HEAD:draft`. This stages the
+commit for `app_deploy`, which releases the draft and advances the app’s `main`
+branch.
+
     app_deploy(app: 'church', base: 19, message: `Adds a Christmas services
     page and links it from the home page's menu.
 

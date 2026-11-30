@@ -1,9 +1,9 @@
 # @yaks/git
 
 Builds Git objects out of a file manifest, stores them as graph entities, and
-serves `git clone` over Git's read-only smart HTTP protocol. A second entry
-point, `@yaks/git/host`, tracks the Git checkouts on the machine it runs on, and
-a third, `@yaks/git/land`, merges a branch in one of them.
+serves clones and receives pushes over Git smart HTTP. A second entry point,
+`@yaks/git/host`, tracks the Git checkouts on the machine it runs on, and a
+third, `@yaks/git/land`, merges a branch in one of them.
 
 The package separates Git object bytes from the graph data used to find and walk
 them. File, tree, and commit bodies live in an `@yaks/blob` store. Graph
@@ -529,19 +529,19 @@ its own absolute checkout path, including a sub-agent sharing a connection. A
 session’s recorded directory never selects the checkout. A diverged base comes
 back as a refusal, so the exit code tells you whether anything landed.
 
-## What is not implemented
+## Receiving pushes
 
-There is no `git-receive-pack` service, so nothing can be pushed to this server;
-there is also no delta compression, no shallow clone and no negotiation — a
-`have` is subtraction, so a client that is still negotiating is answered `NAK`
-and gets its pack once it sends `done`. There is one branch per `ref` row, and
-nothing here walks a reflog. And nothing here writes a row joining a commit to
-the thing it was built from: those rows are the application's, written through
-`beside` alongside the moved ref.
+The HTTP door advertises receive-pack when the host supplies a receiver.
+Receive-pack accepts an update to the receiver’s branch, checks its old tip and
+ancestry, and unpacks whole objects, offset deltas and thin reference deltas.
+Existing objects used by a push must be reachable from the repository’s refs.
+The host can keep the original objects with `importPush` and update its ref with
+`advancing` in the same directory transaction as its own changes.
 
-`crypto.subtle` and `CompressionStream` are the only platform APIs used, so the
-same code runs on a server, in a worker and in a browser tab — and because both
-are async, writing an object is async too.
+The receive endpoint accepts requests up to 24 MiB and bounds expanded pack data
+to 48 MiB. It uses `node:zlib` to decode Git’s zlib streams. Clone and the
+object formats use web APIs. Upload-pack sends whole objects and supports full
+clones and incremental fetches.
 
 ## Checkouts on one machine
 

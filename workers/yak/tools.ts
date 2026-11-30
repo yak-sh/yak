@@ -389,6 +389,8 @@ import {
   record,
   releaseMessage,
   releaseOf,
+  type ReleaseRecord,
+  releaseRecord,
   TURN,
   unfenced,
   versions,
@@ -1680,6 +1682,22 @@ let releaseRefusal = async (
   return unfoundSaid(missing, app.version, live, other, closing?.eid)
 }
 
+type Released = {
+  version: number
+  said: string
+  serves?: string
+  review?: DeployReview
+}
+
+export type DeferredRelease = {
+  sourceCommit: string
+  previous?: ReleaseRecord
+  fence?: string
+  final?: boolean
+  collect: (release: ReleaseRecord, finish: () => Promise<Released>) => void
+  cleanup: (fence: string, unfence: () => Promise<unknown>) => void
+}
+
 let published = async (
   ctx: Ctx,
   space: Space,
@@ -1699,7 +1717,8 @@ let published = async (
   closing: AppDraft | null = null,
   rows: Rows = 'none',
   repair = false,
-) => {
+  deferred?: DeferredRelease,
+): Promise<Released> => {
   let c = ctx.clock ?? clock()
   let blobs = files.files
   let app: App = { ...standing, source: release }
@@ -1725,7 +1744,7 @@ let published = async (
     : undefined
   let held = pins(r2Objects(ctx.env.BLOBS))
   let early = Promise.all([
-    ctx.dir.deployHead(standing),
+    deferred?.previous?.next ?? ctx.dir.deployHead(standing),
     declaring(blobs, space, app),
     ...Object.values(kept?.files ?? {}).map(async (sha) => {
       if (!await held.has(sha)) throw refuse('missing', `no blob for ${sha}`)
@@ -1833,7 +1852,9 @@ let published = async (
   // so it declares under a name of its own: a declaration once written is
   // never written again, which is what lets discovery keep one
   // (declaration.ts).
-  let pointer = target ? `${version}-${crypto.randomUUID()}` : String(version)
+  let pointer = target || deferred
+    ? `${version}-${crypto.randomUUID()}`
+    : String(version)
   let draft = draftStore(ctx.env.STORE, space, app, pointer)
   // The file the app declares its words in — and its name, for every sentence
   // below that tells somebody to go and edit it — with the packages whose
@@ -1958,7 +1979,8 @@ let published = async (
       }
     }
   }
-  let willSeed = !repair && !app.seeded && keys.some(seedy)
+  let willSeed = !repair && deferred?.final !== false && !app.seeded &&
+    keys.some(seedy)
   // Stage the home's table before recording the consumer release. Its whole
   // manifest is written back, so it stays the document the home declared —
   // projected to types, a sibling's deploy would silently unsearch the
@@ -2190,197 +2212,202 @@ let published = async (
   let view = index && stagedApp.access != 'private'
     ? await releaseView(release, index, parsed.config)
     : null
-  await c.time(
-    'record',
-    () =>
-      record(
-        ctx.dir,
-        who,
-        stagedApp,
-        version,
-        pinned,
-        worker,
-        {
-          homes: staged,
-          sourceWas: standing.source,
-          taken: closing,
-          fenceWas: fence,
-          seeded: sowed.length > 0,
-          reload,
-          target,
-          declaration: pointer,
-          join: app.installed ? undefined : (join as Join | undefined) ?? {},
-          speaks: ownSpeaks(
-            dirPart.storeName(space, app),
-            appDoc(source ?? {}, vocabFile),
-          ),
-          message,
-          git: ctx.env,
-          head,
-          view,
-        },
+  let recording: Parameters<typeof releaseRecord> = [
+    ctx.dir,
+    who,
+    stagedApp,
+    version,
+    pinned,
+    worker,
+    {
+      homes: staged,
+      sourceWas: standing.source,
+      taken: closing,
+      fenceWas: fence,
+      seeded: sowed.length > 0,
+      reload,
+      target,
+      declaration: pointer,
+      join: app.installed ? undefined : (join as Join | undefined) ?? {},
+      speaks: ownSpeaks(
+        dirPart.storeName(space, app),
+        appDoc(source ?? {}, vocabFile),
       ),
-  )
-  // Recording the release changed the directory epoch. Replace the app,
-  // caller and Store door together before any protected follow-up work.
-  if (ctx.reopen) {
-    let current = await reacquire(ctx, space, app, true, !!who.administrative)
-    if (
-      current.app!.source != release || current.app!.declaration != pointer ||
-      current.app!.version != version
-    ) {
-      throw refuse('conflict', 'release changed before its follow-up work')
+      message,
+      git: ctx.env,
+      head,
+      view,
+      sourceCommit: deferred?.sourceCommit,
+    },
+  ]
+  let finish = async (): Promise<Released> => {
+    // Recording the release changed the directory epoch. Replace the app,
+    // caller and Store door together before any protected follow-up work.
+    if (ctx.reopen) {
+      let current = await reacquire(ctx, space, app, true, !!who.administrative)
+      if (
+        current.app!.source != release || current.app!.declaration != pointer ||
+        current.app!.version != version
+      ) {
+        throw refuse('conflict', 'release changed before its follow-up work')
+      }
+      space = current.space
+      app = current.app!
+      who = current.who
+      store = current.store!
     }
-    space = current.space
-    app = current.app!
-    who = current.who
-    store = current.store!
-  }
-  // What follows a live release asks three different doors and none waits on
-  // another: the store hears its release, connected agents hear a moved view
-  // list, and the tracker closes what earlier versions broke.
-  let after = <T>(work: () => Promise<T>) =>
-    work().catch((e): undefined => {
-      // The release is out; an open break is the softer wrong, and the tracker hears.
-      try {
-        caught(e, { tool: 'app_deploy', space: space.slug, app: app.slug })
-      } catch { /* the release is already live */ }
-    })
-  if ('retirement' in deployed && deployed.retirement) {
-    let letter = await after(() =>
-      retirementLetter(ctx.env, ctx.dir, space, deployed.retirement!)
-    )
-    ran += `\n${
-      letter ??
-        'The retired storage is kept. Its confirmation letter could not be sent yet.'
-    }`
-  }
-  // The view that follows a release is the person opening what they changed:
-  // its files are asked for once now, so that view finds them cached
-  // (files.ts `warm`). And the store tells the pages open on it that a
-  // release went out; the answer says nothing that depends on either, so
-  // nobody waits on them (T-124005).
-  background(
-    after(() => warm(ctx.env, app.eid, release, Object.keys(pinned)))
-      .then(() => {}),
-  )
-  background(
-    releaseNotice(store, version, {
-      tool: 'app_deploy',
-      space: space.slug,
-      app: app.slug,
-    }),
-  )
-  // One Update per app, person and hour, with the release's own description.
-  if (!target && !recompile && !repair) {
-    background(after(() => releaseUpdate(ctx, space, app, who, message)))
-  }
-  // A preview link open on the draft this released goes on showing it: its
-  // pages show what was released.
-  if (closing && (closing.previewed || (!closing.by && app.followed))) {
+    // What follows a live release asks three different doors and none waits on
+    // another: the store hears its release, connected agents hear a moved view
+    // list, and the tracker closes what earlier versions broke.
+    let after = <T>(work: () => Promise<T>) =>
+      work().catch((e): undefined => {
+        // The release is out; an open break is the softer wrong, and the tracker hears.
+        try {
+          caught(e, { tool: 'app_deploy', space: space.slug, app: app.slug })
+        } catch { /* the release is already live */ }
+      })
+    if ('retirement' in deployed && deployed.retirement) {
+      let letter = await after(() =>
+        retirementLetter(ctx.env, ctx.dir, space, deployed.retirement!)
+      )
+      ran += `\n${
+        letter ??
+          'The retired storage is kept. Its confirmation letter could not be sent yet.'
+      }`
+    }
+    // The view that follows a release is the person opening what they changed:
+    // its files are asked for once now, so that view finds them cached
+    // (files.ts `warm`). And the store tells the pages open on it that a
+    // release went out; the answer says nothing that depends on either, so
+    // nobody waits on them (T-124005).
     background(
-      watching(ctx.env, space, app)({
-        app: app.eid,
-        link: linkFor(app, closing),
-        draft: null,
-        branch: closing.branch,
-        files: [],
-        at: new Date().toISOString(),
+      after(() => warm(ctx.env, app.eid, release, Object.keys(pinned)))
+        .then(() => {}),
+    )
+    background(
+      releaseNotice(store, version, {
+        tool: 'app_deploy',
+        space: space.slug,
+        app: app.slug,
       }),
     )
-  }
-  // What the draft's preview wrote on its branch merges into the live rows
-  // now that the release is live where the release asked for them (rows:
-  // all), written as this caller's act, a property both changed waiting for
-  // the person's pick; otherwise they stay on the branch until merged or
-  // discarded (draft-merge.ts).
-  let branched = closing?.branch != null
-    ? { ...closing, branch: closing.branch }
-    : null
-  let live = { ...app, version, declaration: pointer }
-  let merging = branched && rows == 'all'
-    ? await after(async () => {
-      let { draftReleased } = await import('./draft-merge.ts')
-      return await draftReleased(ctx.env, space, live, branched, who)
-    })
-    : undefined
-  let left = branched && rows != 'all'
-    ? await after(async () => {
-      let { draftKept } = await import('./draft-merge.ts')
-      return await draftKept(
-        ctx.env,
-        ctx.dir,
-        space,
-        live,
-        branched,
-        version,
-        who,
+    // One Update per app, person and hour, with the release's own description.
+    if (!target && !recompile && !repair) {
+      background(after(() => releaseUpdate(ctx, space, app, who, message)))
+    }
+    // A preview link open on the draft this released goes on showing it: its
+    // pages show what was released.
+    if (closing && (closing.previewed || (!closing.by && app.followed))) {
+      background(
+        watching(ctx.env, space, app)({
+          app: app.eid,
+          link: linkFor(app, closing),
+          draft: null,
+          branch: closing.branch,
+          files: [],
+          at: new Date().toISOString(),
+        }),
       )
-    })
-    : undefined
-  if (tooled.views) await after(() => viewsMoved(ctx, space))
-  // A published app's offer does not move with a deploy: publishing is the
-  // owner's deliberate act and pins the version strangers install, so an
-  // editor's deploy must not change what the whole platform gets. Silence
-  // was the bug (T-33146) — installers kept taking v1 while v2 served and
-  // nothing said so — and the fix is that the deploy door says it.
-  let offer = app.published
-  let trailing = offer && offer.version != version
-    ? `\noffered as ${offer.name} is still v${offer.version}, so anyone ` +
-      'installing it gets that code — app_publish again to offer this one'
-    : ''
-  let serves = parsed.config.assets?.directory
-  return {
-    version,
-    serves,
-    said: ran +
-      trailing +
-      mergedSaid(merging) +
-      keptSaid(left, closing, space, standing) +
-      servesSaid(serves) +
-      // What this app can now be asked to do, as `command` takes them: bare
-      // names, because a command is said with its app beside it rather than
-      // spliced into it (declared.ts, T-34541).
-      (declared.length ? `\ncommands: ${declared.join(', ')}` : '') +
-      (planted.length ? `\ncomponents: ${planted.join(', ')}` : '') +
-      // The documentation an agent will not find: each component says what
-      // it is and where a person sees it, or only its name (D-162751). A word
-      // another app homes is documented there, so only this app's own count.
-      unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
-      // The data the app came with, said once — the deploy after this one
-      // finds the mark and seeds nothing.
-      (sowed.length
-        ? `\nseeded ${sowed.length} ${
-          sowed.length == 1 ? 'entity' : 'entities'
-        } from ${[...new Set(sowed.map((s) => s.file))].join(', ')}`
-        : '') +
-      // A word another app in the space already homes: this app writes it,
-      // and the answer says where its rows land (T-32728).
-      livesIn(uses).map((one) => `\n${one}`).join('') +
-      apart.map((word) =>
-        `\n${word} differs from @yaks/people's ${word}, so a sign-up here ` +
-        'never matches or adds people in it: declare it as @yaks/people ' +
-        'does, or name the package in package.json and drop it from ' +
-        `${vocabFile}, or give this word another name`
-      ).join('') +
-      (added.length ? `\nadded: ${added.join(', ')}` : '') +
-      // What to DO about a property the manifest stopped naming, which the bare
-      // list never said: the board that read "5.2 mi in null min" was a
-      // rename nobody was told to finish (C-32730 item 4).
-      // …named in the file the app actually wrote, since either format of
-      // it is a manifest (`spelled` above, M-34605).
-      (retained.length
-        ? `\nkept, not in ${vocabFile} (the rows are there): ${
-          retained.join(', ')
-        } — name it in ${vocabFile} again to keep writing it, or move its ` +
-          'rows to the new word yourself, a row at a time with graph_query ' +
-          'then graph_apply. Nothing is migrated behind you; once no row ' +
-          'holds a value under it, the next deploy drops it.'
-        : '') +
-      (dropped.length
-        ? `\ndropped (nothing stored in it): ${dropped.join(', ')}`
-        : ''),
+    }
+    // What the draft's preview wrote on its branch merges into the live rows
+    // now that the release is live where the release asked for them (rows:
+    // all), written as this caller's act, a property both changed waiting for
+    // the person's pick; otherwise they stay on the branch until merged or
+    // discarded (draft-merge.ts).
+    let branched = closing?.branch != null
+      ? { ...closing, branch: closing.branch }
+      : null
+    let live = { ...app, version, declaration: pointer }
+    let merging = branched && rows == 'all'
+      ? await after(async () => {
+        let { draftReleased } = await import('./draft-merge.ts')
+        return await draftReleased(ctx.env, space, live, branched, who)
+      })
+      : undefined
+    let left = branched && rows != 'all'
+      ? await after(async () => {
+        let { draftKept } = await import('./draft-merge.ts')
+        return await draftKept(
+          ctx.env,
+          ctx.dir,
+          space,
+          live,
+          branched,
+          version,
+          who,
+        )
+      })
+      : undefined
+    if (tooled.views) await after(() => viewsMoved(ctx, space))
+    // A published app's offer does not move with a deploy: publishing is the
+    // owner's deliberate act and pins the version strangers install, so an
+    // editor's deploy must not change what the whole platform gets. Silence
+    // was the bug (T-33146) — installers kept taking v1 while v2 served and
+    // nothing said so — and the fix is that the deploy door says it.
+    let offer = app.published
+    let trailing = offer && offer.version != version
+      ? `\noffered as ${offer.name} is still v${offer.version}, so anyone ` +
+        'installing it gets that code — app_publish again to offer this one'
+      : ''
+    let serves = parsed.config.assets?.directory
+    return {
+      version,
+      serves,
+      said: ran +
+        trailing +
+        mergedSaid(merging) +
+        keptSaid(left, closing, space, standing) +
+        servesSaid(serves) +
+        // What this app can now be asked to do, as `command` takes them: bare
+        // names, because a command is said with its app beside it rather than
+        // spliced into it (declared.ts, T-34541).
+        (declared.length ? `\ncommands: ${declared.join(', ')}` : '') +
+        (planted.length ? `\ncomponents: ${planted.join(', ')}` : '') +
+        // The documentation an agent will not find: each component says what
+        // it is and where a person sees it, or only its name (D-162751). A word
+        // another app homes is documented there, so only this app's own count.
+        unwritten(split.mine, vocabFile).map((one) => `\n${one}`).join('') +
+        // The data the app came with, said once — the deploy after this one
+        // finds the mark and seeds nothing.
+        (sowed.length
+          ? `\nseeded ${sowed.length} ${
+            sowed.length == 1 ? 'entity' : 'entities'
+          } from ${[...new Set(sowed.map((s) => s.file))].join(', ')}`
+          : '') +
+        // A word another app in the space already homes: this app writes it,
+        // and the answer says where its rows land (T-32728).
+        livesIn(uses).map((one) => `\n${one}`).join('') +
+        apart.map((word) =>
+          `\n${word} differs from @yaks/people's ${word}, so a sign-up here ` +
+          'never matches or adds people in it: declare it as @yaks/people ' +
+          'does, or name the package in package.json and drop it from ' +
+          `${vocabFile}, or give this word another name`
+        ).join('') +
+        (added.length ? `\nadded: ${added.join(', ')}` : '') +
+        // What to DO about a property the manifest stopped naming, which the bare
+        // list never said: the board that read "5.2 mi in null min" was a
+        // rename nobody was told to finish (C-32730 item 4).
+        // …named in the file the app actually wrote, since either format of
+        // it is a manifest (`spelled` above, M-34605).
+        (retained.length
+          ? `\nkept, not in ${vocabFile} (the rows are there): ${
+            retained.join(', ')
+          } — name it in ${vocabFile} again to keep writing it, or move its ` +
+            'rows to the new word yourself, a row at a time with graph_query ' +
+            'then graph_apply. Nothing is migrated behind you; once no row ' +
+            'holds a value under it, the next deploy drops it.'
+          : '') +
+        (dropped.length
+          ? `\ndropped (nothing stored in it): ${dropped.join(', ')}`
+          : ''),
+    }
   }
+  if (deferred) {
+    deferred.collect(await releaseRecord(...recording), finish)
+    return { version, said: '' }
+  }
+  await c.time('record', () => record(...recording))
+  return await finish()
 }
 
 // What a release said of the rows its draft's preview left on its branch
@@ -2465,6 +2492,7 @@ export let released = async (
     patience,
     repair = false,
     purgeInBackground = false,
+    deferred,
   }: {
     target?: Version
     reload?: Reload
@@ -2502,10 +2530,9 @@ export let released = async (
     repair?: boolean
     /** Confirm an editor save at commit and purge its pages after it. */
     purgeInBackground?: boolean
+    deferred?: DeferredRelease
   } = {},
-): Promise<
-  { version: number; said: string; serves?: string; review?: DeployReview }
-> => {
+): Promise<Released> => {
   if (!target) message = releaseMessage(message)
   let c = ctx.clock ?? clock()
   if (ctx.reopen) {
@@ -2520,49 +2547,55 @@ export let released = async (
   // one that took the fence or committed between this read and the take
   // moves the row, so the take reads it again and waits behind it.
   let standing: App, fence: string
-  for (;;) {
-    standing = await waiting(ctx.dir, space, app, who, undefined, patience)
-    if (expectedVersion != null && standing.version != expectedVersion) {
-      throw refuse('stale', `v${expectedVersion} is no longer live`)
+  if (deferred?.fence) {
+    standing = app
+    fence = deferred.fence
+    if (standing.fence != fence) {
+      throw refuse('conflict', 'the release hold moved; retry')
     }
-    if (base != null && base > (standing.version ?? 0)) {
-      throw refuse(
-        'invalid',
-        `base v${base} is ahead of live v${standing.version ?? 0}`,
-      )
-    }
-    try {
-      fence = await c.time(
-        'fence',
-        () => fenced(ctx.dir, standing, taken, who, drew),
-      )
-      break
-    } catch (error) {
-      // Another release took this one's draft (a legacy draft is the app
-      // row's own `draft`), so there is nothing left to release.
-      if (
-        taken && error instanceof Stale && (
-          error.eid == taken.eid ||
-          error.eid == standing.eid && error.prop == 'draft'
-        )
-      ) {
-        ctx.dir.reread()
-        let app = await latest(ctx.dir, space, standing)
-        let [drafts, version] = await Promise.all([
-          draftsOf(ctx.dir, app),
-          ctx.dir.draftRelease(app, taken.eid),
-        ])
-        throw deployDraftRefusal(
-          app,
-          taken.eid,
-          drafts,
-          version,
+  } else {for (;;) {
+      standing = await waiting(ctx.dir, space, app, who, undefined, patience)
+      if (expectedVersion != null && standing.version != expectedVersion) {
+        throw refuse('stale', `v${expectedVersion} is no longer live`)
+      }
+      if (base != null && base > (standing.version ?? 0)) {
+        throw refuse(
+          'invalid',
+          `base v${base} is ahead of live v${standing.version ?? 0}`,
         )
       }
-      if (!overtaken(error, standing)) throw error
-      ctx.dir.reread()
-    }
-  }
+      try {
+        fence = await c.time(
+          'fence',
+          () => fenced(ctx.dir, standing, deferred ? null : taken, who, drew),
+        )
+        break
+      } catch (error) {
+        // Another release took this one's draft (a legacy draft is the app
+        // row's own `draft`), so there is nothing left to release.
+        if (
+          taken && error instanceof Stale && (
+            error.eid == taken.eid ||
+            error.eid == standing.eid && error.prop == 'draft'
+          )
+        ) {
+          ctx.dir.reread()
+          let app = await latest(ctx.dir, space, standing)
+          let [drafts, version] = await Promise.all([
+            draftsOf(ctx.dir, app),
+            ctx.dir.draftRelease(app, taken.eid),
+          ])
+          throw deployDraftRefusal(
+            app,
+            taken.eid,
+            drafts,
+            version,
+          )
+        }
+        if (!overtaken(error, standing)) throw error
+        ctx.dir.reread()
+      }
+    }}
   let blobs = r2RawObjects(ctx.env.BLOBS)
   let kept = !recompile && target?.source && target.script ? target : undefined
   let release = kept?.source ?? releaseOf(space, standing)
@@ -2602,6 +2635,9 @@ export let released = async (
     // A draft discarded just before the fence was acquired may already
     // have a tombstone. Check it is open while this release holds it.
     if (taken) taken = await openDraft(ctx.dir, standing, taken.eid)
+    if (deferred && taken?.commit != deferred.sourceCommit) {
+      throw refuse('conflict', 'the pushed draft changed; retry')
+    }
     // A deploy names the shas its draft holds, and a version put back that
     // kept no release names the shas its manifest does: neither reads or
     // copies a byte to make the release. The fence above holds edits off, so
@@ -2679,9 +2715,19 @@ export let released = async (
       taken,
       rows,
       repair,
+      deferred && {
+        ...deferred,
+        collect: (release, finish) =>
+          deferred.collect(release, async () => {
+            background(purgePages(false))
+            return await finish()
+          }),
+      },
     )
     released = true
-    if (purged) await c.time('purge', () => purged)
+    if (deferred) {
+      deferred.cleanup(fence, () => unfenced(ctx.dir, standing, fence, who))
+    } else if (purged) await c.time('purge', () => purged)
     else background(purgePages(false))
     return out
   } finally {
@@ -3306,6 +3352,56 @@ let admitted = async (
   await c.time('icon', () => iconed(env, app, sent))
   let stopped = await c.time('quota', () => fullAt(env, space, sent))
   if (stopped) throw refuse('limit', stopped)
+}
+
+/** Stage a Git snapshot through the same write admission and draft transaction
+ * as app_files. The incoming commit and its ref move with the draft. */
+export let wroteGitDraft = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  files: Files,
+  read: NonNullable<import('@yaks/blob').Blobs['get']>,
+  git: import('./written.ts').GitEdit,
+  target: DraftTarget,
+) => {
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let c = ctx.clock ?? clock()
+  let get = new Map<string, Promise<Uint8Array | undefined>>()
+  return await modifying(
+    raw,
+    ctx.dir,
+    space,
+    app,
+    who,
+    async (draft, standing) => {
+      if (standing.version != app.version) {
+        throw refuse('stale', 'the live app changed; pull before pushing again')
+      }
+      let changes = await Promise.all(
+        Object.entries(files)
+          .filter(([path, sha]) => draft.files[path] != sha)
+          .map(async ([path, sha]) => {
+            let bytes = get.get(sha) ?? Promise.resolve(read(sha))
+            get.set(sha, bytes)
+            let body = await bytes
+            if (!body) throw new Error(`git: no bytes stored under ${sha}`)
+            return { path, sha, bytes: body, size: body.length }
+          }),
+      )
+      await pictured(changes)
+      let gone = own(Object.keys(draft.files))
+        .filter((path) => !Object.hasOwn(files, path)).map((path) => ({ path }))
+      let sent = [...changes, ...gone]
+      await admitted(ctx.env, space, app, sent, c)
+      return { changes: sent, value: null }
+    },
+    watching(ctx.env, space, app),
+    target,
+    undefined,
+    git,
+  )
 }
 
 /**

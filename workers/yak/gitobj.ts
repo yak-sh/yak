@@ -4,12 +4,14 @@
 import type { Blobs as Bytes, Objects } from '@yaks/blob'
 import { groupBy, lanes } from '@yaks/fp'
 import {
+  commitParts,
   commitTree,
   DIR,
   listFiles,
   MAIN,
   moved,
   names,
+  objects as objectReader,
   prepareCommit,
   preparing,
   refAt as branchAt,
@@ -30,7 +32,7 @@ import { GIT_STORE, storeOf } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 import { spaceHost } from '@yaks/platform/host'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
-import { changeNote, own, pins } from '@yaks/platform/versions'
+import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
 
@@ -216,7 +218,7 @@ export let refAt = (dir: Held, app: Eid, name = MAIN): Promise<string | null> =>
 let code = (files: Record<string, string>) =>
   Object.fromEntries(own(Object.keys(files)).map((path) => [path, files[path]]))
 
-let objectsOf = (env: Bound) => {
+export let objectsOf = (env: Bound) => {
   if (!env.BLOBS || !env.STORE) {
     throw new Error('app Git storage is unavailable')
   }
@@ -253,6 +255,33 @@ export let atCommit = async (env: Bound, commit: string) => {
   )
 }
 
+let receivedCommit = async (
+  storage: ReturnType<typeof objectsOf>,
+  oid: string,
+) => {
+  let [obj] = await Array.fromAsync(
+    objectReader(storage.objects, storage.bytes).read([oid]),
+  )
+  let { tree, parents } = commitParts(obj.bytes)
+  let compat = await names(storage.objects, [oid, tree])
+  return {
+    commit: { oid, oid256: compat.get(oid)! },
+    tree: { oid: tree, oid256: compat.get(tree)! },
+    parent: parents[0] ?? null,
+  }
+}
+
+let descends = async (
+  storage: ReturnType<typeof objectsOf>,
+  tip: string,
+  parent: string | null,
+) =>
+  !parent || tip == parent ||
+  (await receivedCommit(storage, tip)).parent == parent ||
+  (await objectReader(storage.objects, storage.bytes).reach([tip])).includes(
+    parent,
+  )
+
 /** Write the objects and return the directory rows for the release's batch. */
 export let prepared = async (
   env: Bound,
@@ -260,13 +289,22 @@ export let prepared = async (
   deploy: Omit<Deploy, 'commit' | 'appCommit'>,
   parent: string | null,
   previous?: Record<string, string>,
+  source?: string,
+  exact = false,
 ) => {
   let at = await placed(dir, env, deploy.app)
   if (!at) throw new Error(`git: cannot locate app ${deploy.app}`)
   let repo = repository(at.repo)
   let files = code(deploy.files)
   let writtenBy = await author(dir, deploy)
-  let { commit, tree } = await prepareCommit(objectsOf(env), {
+  let storage = objectsOf(env)
+  let candidate = source ? await receivedCommit(storage, source) : null
+  let received = candidate && (exact ||
+      same(files, await atTree(env, candidate.tree.oid)) &&
+        await descends(storage, source!, parent))
+    ? candidate
+    : null
+  let { commit, tree } = received ?? await prepareCommit(storage, {
     files,
     author: writtenBy,
     committer: { ...COMMITTER, at: deploy.at },
@@ -274,8 +312,11 @@ export let prepared = async (
     headers: { 'yak-release': deploy.eid },
     was: previous ? () => code(previous) : undefined,
   }, parent)
-  remember(env, commit.oid, files)
-  remember(env, tree.oid, files)
+  let firstParent = received ? received.parent : parent
+  if (!received) {
+    remember(env, commit.oid, files)
+    remember(env, tree.oid, files)
+  }
   return {
     at,
     app: deploy.app,
@@ -292,7 +333,7 @@ export let prepared = async (
         message: deploy.message,
         target: deploy.eid,
         tree: tree.oid,
-        parent,
+        parent: firstParent,
       },
     },
   }

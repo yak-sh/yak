@@ -13,7 +13,8 @@
   "nodeModules": [
     "node:async_hooks",
     "node:process",
-    "node:timers"
+    "node:timers",
+    "node:zlib"
   ],
   "hostOnly": [
     "../../packages/mcp/skills-host.ts"

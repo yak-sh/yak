@@ -26,7 +26,8 @@
 // the digest of its own bytes and the same file deployed twice is one row
 // (gitobj.ts). So this reads a branch from the directory and hands @yaks/git a
 // reader over the other store.
-import { objects } from '@yaks/git'
+import { DRAFT, objects } from '@yaks/git'
+import { RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
 import { bound as bindReport, caught } from './defects.ts'
@@ -85,7 +86,9 @@ async (
   said: string | null,
 ): Promise<Found | null> => {
   if (!env.BLOBS || !env.STORE) return null
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let reopen = () =>
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), { git: env })
+  let dir = reopen()
   // A clone made before the space or the app moved keeps its remote, so an
   // old address is served where it lands (directory.ts `answering`,
   // D-131924); a fetch from it is the same repository, named by eid.
@@ -95,17 +98,44 @@ async (
   if (slug && (!app || app.trashed)) return null
   let repository = app?.eid ?? space.eid
   let who = await cloner(env, req, said, dir, space)
+  let pushing = new URL(req.url).pathname.endsWith('/' + RECEIVE) ||
+    new URL(req.url).searchParams.get('service') == RECEIVE
+  let writesHere = writes(who.role) && !space.trashed
+  let draft = app && who.person
+    ? async () => await refAt(held(meta(env)), repository, DRAFT)
+    : null
   return {
-    reads: writes(who.role),
+    reads: pushing ? writesHere : writes(who.role),
     proven: !!who.person,
-    // One branch, and none before the first deploy — an app that has never
-    // been released clones as an empty repository rather than a refusal.
     refs: {
       list: async () => {
-        let commit = await refAt(held(meta(env)), repository)
-        return commit ? [{ name: MAIN, oid: commit }] : []
+        let [commit, pending] = await Promise.all([
+          refAt(held(meta(env)), repository),
+          draft?.(),
+        ])
+        return [
+          ...commit ? [{ name: MAIN, oid: commit }] : [],
+          ...pending ? [{ name: DRAFT, oid: pending }] : [],
+        ]
       },
     },
+    ...pushing && writesHere && who.person
+      ? {
+        receive: {
+          branch: app ? DRAFT : MAIN,
+          base: app ? MAIN : undefined,
+          accept: async (push) => {
+            let { received } = await import('./git_receive.ts')
+            await received(
+              { env, dir, reopen, person: who.person! },
+              space,
+              app,
+              push,
+            )
+          },
+        },
+      }
+      : {},
     objects: objects(
       graphOf(env.STORE),
       bodies(r2Objects(env.BLOBS)),

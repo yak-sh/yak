@@ -23,6 +23,7 @@
 
 import type { Blobs } from '@yaks/blob'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { treeOf, type Who } from './commit.ts'
 import { BLOB, REF, refEid } from './comp.ts'
@@ -131,6 +132,17 @@ let based = async (
 export let moved = (app: Eid, name: string, commit: string): Bundle => ({
   entity: { eid: refEid(app, name) },
   [REF]: { app, name, commit },
+})
+
+/** Advance a ref only from the tip its writer read. */
+export let advancing = (
+  repo: Eid,
+  name: string,
+  before: string | null,
+  after: string,
+): Bundle => ({
+  ...moved(repo, name, after),
+  $was: { ref: { commit: token(before) } },
 })
 
 /**
