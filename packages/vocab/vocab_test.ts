@@ -123,7 +123,7 @@ test('a property named alone is refused with the forms that name it', () => {
   let e = assertThrows(() => v.aim('title'), Unknown)
   assertEquals(
     e.message,
-    '.title is a property, not a component — name it .doc.title ' +
+    '.title is a property, not a component — try `.doc.title` ' +
       '(The written face of an entity)',
   )
   assertEquals((e as Unknown).prop, 'title')
@@ -141,8 +141,8 @@ test('a property named alone is refused with the forms that name it', () => {
   assertThrows(
     () => w.aim('status'),
     Unknown,
-    '.status is a property, not a component — name it .session.status, ' +
-      '.task.status or ._rung.status',
+    '.status is a property, not a component — try `.session.status`, ' +
+      '`.task.status` or `._rung.status`',
   )
   // past a reference too
   assertThrows(() => v.aim('comment.target.title'), Unknown, '.doc.title')
@@ -164,8 +164,8 @@ test('a property named alone is refused with the forms that name it', () => {
   assertThrows(
     () => d.aim('version'),
     Unknown,
-    '.version is a property, not a component — name it ' +
-      '.app.version (one app in a space) or .deploy.version (one release of an app)',
+    '.version is a property, not a component — try ' +
+      '`.app.version` (one app in a space) or `.deploy.version` (one release of an app)',
   )
 })
 
@@ -1351,7 +1351,7 @@ test('an unknown property is refused with what its component holds', () => {
       '.alias&.book.title=…. alias is a marker with no properties. Use ' +
       '.alias to test for presence or !alias to test for absence',
   )
-  assertThrows(() => w.aim('alias.title'), Unknown, 'title is book.title')
+  assertThrows(() => w.aim('alias.title'), Unknown, 'Try `.alias&.book.title`')
   let voice = assertThrows(() => w.aim('alias.voice'), Unknown, '.speech.voice')
   assertStringIncludes(voice.message, 'alias: a stable name for an entity')
   assertThrows(() => w.aim('alias.loan.title'), Unknown, '.alias&.loan.title')

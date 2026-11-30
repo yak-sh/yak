@@ -748,8 +748,8 @@ test('a property named alone is refused with the forms that name it', () => {
     assertThrows(
       () => compile(parse(line), shared),
       Unknown,
-      '.client is a property, not a component — name it .camera.client or ' +
-        '.cursor.client',
+      '.client is a property, not a component — try `.camera.client` or ' +
+        '`.cursor.client`',
     )
   }
   // the eid alone is the spine's, the one every entity has

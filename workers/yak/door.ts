@@ -18,12 +18,13 @@ import { apart, elapsed, heard, hop, WAITS, writing } from './lib/hops.ts'
 import { background, caught, defect } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
+import { borrows } from '@yaks/reach'
 import { type Refusal, refuse } from '@yaks/api'
 import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
-import { objectOf, placed } from '@yaks/platform/store-wake'
+import { KERNEL, objectOf, placed } from '@yaks/platform/store-wake'
 import { retried, unserved, untouched } from '@yaks/durable-object/resets'
 import {
   type Call,
@@ -357,6 +358,7 @@ let storeAnswer = async (
   req: Request,
   answer: Response,
   appVocab?: QueryVocab,
+  uses?: () => Promise<Record<string, string> | undefined>,
 ): Promise<Response> => {
   if (answer.status != 503) return answer
   let url = new URL(req.url)
@@ -378,18 +380,16 @@ let storeAnswer = async (
   if (old?.error != 'Unknown' && old?.error != 'Unsupported') return answer
   let vocab = await queryVocab(name, req, appVocab)
   if (!vocab) return answer
-  // A query across homes can name borrowed components. The local declaration
-  // can confirm the refusal of a direct property on a component it speaks.
+  let line = url.searchParams.get('q') ?? ''
+  let current = confirmedRefusal(line, vocab, old)
+  if (!current) return answer
+  // Use the same release's routing as the Store. An across query that
+  // names only local words is compiled by the store's own vocabulary.
   if (name != PLATFORM_STORE && req.headers.get(ACROSS) == '1') {
-    let path = typeof old.prop == 'string' ? old.prop.split('.') : []
-    if (path.length != 2 || !vocab.comp(path[0])) return answer
+    let routes = await uses?.()
+    if (!routes || borrows(line, routes)) return answer
   }
-  let current = confirmedRefusal(
-    url.searchParams.get('q') ?? '',
-    vocab,
-    old,
-  )
-  return current ? refuse(current) : answer
+  return refuse(current)
 }
 
 /** The kernel's door to one store, sent again when the runtime resets it or
@@ -410,6 +410,20 @@ export let storeOf = (
   wait?: (ms: number) => Promise<void>,
   appVocab?: QueryVocab,
 ): Door => {
+  let send = (req: Request) => placed(ns, name).fetch(req)
+  let uses = () =>
+    doorOf(send, name, app).consume<Record<string, string> | undefined>(
+      '/uses',
+      async (answer) => {
+        if (answer.ok) return await answer.json()
+        await answer.body?.cancel()
+      },
+      {},
+      KERNEL,
+    ).catch((e) => {
+      caught(e, { request: 'store query routing', store: name })
+      return undefined
+    })
   // A write to the directory moves routes this isolate remembers (apps.ts
   // `page`), whoever sent it: an app's access set through graph_apply is
   // heard on the next request, not up to 30 s later.
@@ -418,7 +432,7 @@ export let storeOf = (
       ? routedWrite(ns, req, () => reached(req))
       : reached(req)
   let reached = async (req: Request) =>
-    storeAnswer(name, req, await placed(ns, name).fetch(req), appVocab)
+    storeAnswer(name, req, await send(req), appVocab, uses)
   return resending(doorOf(open, name, app), {
     report: (e, path) =>
       defect(e, { request: `store ${path.split('?')[0]}`, store: name }),

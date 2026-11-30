@@ -207,6 +207,7 @@ let braced = (token: string, comp: string, rest: string): string => {
   }
   let [, prop, value] =
     rest.match(/^\{\s*([\w$]+)(?:\s*[:=]\s*(.+?))?\s*\}$/s) ??
+      rest.match(/^\{\s*([\w$]+)\s*$/) ??
       []
   if (!prop) {
     throw new SyntaxError(

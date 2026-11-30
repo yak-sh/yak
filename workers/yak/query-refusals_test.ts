@@ -32,7 +32,17 @@ test('graph_query refusals in a checks app speak its words', async () => {
     )
     await refused(
       '.note',
-      '.note is a property, not a component — name it .check.note',
+      '.note is a property, not a component — try `.check.note`',
+    )
+    await refused('.check{note', '.check{note is written .check.note')
+    assertEquals(
+      JSON.parse(
+        await agent.tool('graph_query', {
+          app: 'checks',
+          query: '.check.note&.count',
+        }),
+      ),
+      { count: 0 },
     )
     let conflict = await refused(
       '.draft_conflict',

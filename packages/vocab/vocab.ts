@@ -54,13 +54,13 @@ export { Ambiguous, Unknown } from './names.ts'
  * import { unqualified } from '@yaks/vocab'
  * assertEquals(
  *   unqualified('status', ['session', 'task']),
- *   '.status is a property, not a component — name it .session.status or .task.status',
+ *   '.status is a property, not a component — try `.session.status` or `.task.status`',
  * )
  * assertEquals(
  *   unqualified('version', ['app', 'deploy'], (c) =>
  *     ({ app: 'one app in a space: its slug', deploy: 'one release of an app' })[c]),
- *   '.version is a property, not a component — name it .app.version (one app in a space) ' +
- *     'or .deploy.version (one release of an app)',
+ *   '.version is a property, not a component — try `.app.version` (one app in a space) ' +
+ *     'or `.deploy.version` (one release of an app)',
  * )
  * ```
  */
@@ -71,10 +71,10 @@ export let unqualified = (
 ): string => {
   let forms = comps.map((c) => {
     let is = gist(about(c))
-    return `.${c}.${prop}${is ? ` (${is})` : ''}`
+    return `\`.${c}.${prop}\`${is ? ` (${is})` : ''}`
   })
   let last = forms.pop()
-  return `.${prop} is a property, not a component — name it ${
+  return `.${prop} is a property, not a component — try ${
     forms.length ? `${forms.join(', ')} or ` : ''
   }${last}`
 }
@@ -965,7 +965,11 @@ export let unknownProps = (
     : []
   let named = props.flatMap((p) => {
     let paths = companions.filter((c) => v.prop(c, p)).map((c) => `${c}.${p}`)
-    if (paths.length) return [`${p} is ${paths.join(' or ')}`]
+    if (paths.length) {
+      return tail
+        ? [`Try ${paths.map((path) => `\`.${comp}&.${path}\``).join(' or ')}`]
+        : [`${p} is ${paths.join(' or ')}`]
+    }
     // What an entity is called is its title (`person.name` is .doc.title).
     let titled = NAMES.has(p) && companions.find((c) => v.prop(c, TITLE))
     if (!titled) return []
@@ -986,14 +990,17 @@ export let unknownProps = (
   // many components declare (`name`) says nothing about this one, so only a
   // rare one is offered.
   let elsewhere = !tail || named.length ? [] : props.flatMap((p) => {
+    if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
+      return ['To read document titles, try `.doc.title`']
+    }
     let paths = v.all.flatMap((c) => {
       let prop = v.prop(c, p)
       if (c == comp || !prop) return []
       let about = gist(prop.description)
-      return [`.${c}.${p}${about ? ` (${about})` : ''}`]
+      return [`\`.${c}.${p}\`${about ? ` (${about})` : ''}`]
     })
     return paths.length && paths.length <= RARE
-      ? [`Components declaring ${p} include ${paths.join(' or ')}`]
+      ? [`Try ${paths.join(' or ')}`]
       : []
   })
   // An operator word put after a component (`.task.in=a,b`).

@@ -174,12 +174,12 @@ test('presence reads plugin components without a declared schema', () => {
 
 test('a property named alone is refused with the forms that name it', () => {
   for (let q of ['.price>=12', '.title', '!released', '.order=price']) {
-    assertThrows(() => matcher(q, shop), Unknown, 'name it .', q)
+    assertThrows(() => matcher(q, shop), Unknown, 'try `.', q)
   }
   assertThrows(
     () => matcher('.price>=12', shop),
     Unknown,
-    '.price is a property, not a component — name it .book.price',
+    '.price is a property, not a component — try `.book.price`',
   )
   // the eid alone is the spine's, the one every entity has
   assertEquals(sel('.eid=b1'), ['b1'])

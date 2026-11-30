@@ -393,11 +393,16 @@ let ancestry = appFixture({ eid: mint(), slug: 'ancestry', space: archive.eid })
 let facts = (properties: Record<string, { type: 'string' }>) => ({
   $defs: { ancestor_fact: { component: true as const, properties } },
 })
-let oldFacts = appVocab(facts({}))
-let currentFacts = facts({ subject: { type: 'string' } })
+let oldFacts = appVocab(facts({ document: { type: 'string' } }))
+let currentFacts = facts({
+  document: { type: 'string' },
+  subject: { type: 'string' },
+})
+let uses = { borrowed_notes: 'notes' }
 let borrowedFacts = appVocab({
   $defs: {
     ...currentFacts.$defs,
+    document: { component: true, properties: {} },
     borrowed_notes: {
       component: true,
       properties: { title: { type: 'string' } },
@@ -410,17 +415,19 @@ await keepDeclaration(releases, archive, ancestry, releaseOf(ancestry), {
   tools: {},
 })
 
-let appBehind = async (q: string) => {
+let appBehind = async (q: string, routes: Record<string, string> = uses) => {
   learn(B)
   let sent = 0, time = clock(), reports: unknown[] = []
   let ns = {
     idFromName: (name: string) => name,
     get: () => ({
       fetch: async (req: Request) => {
+        let url = new URL(req.url)
+        if (url.pathname == '/uses') return Response.json(routes)
         let version = sent++ ? B : A
         try {
           compile(
-            parse(new URL(req.url).searchParams.get('q')!),
+            parse(url.searchParams.get('q')!),
             version == A ? oldFacts : borrowedFacts,
           )
         } catch (e) {
@@ -465,6 +472,18 @@ test('an app query the current release also refuses returns a plain 400 without 
   ])
 })
 
+test('an unqualified property stays a caller refusal on an across query with local words', async () => {
+  let { sent, status, body, reports } = await appBehind('.document')
+  assertEquals([sent, status, body.error, body.prop, reports], [
+    1,
+    400,
+    'Unknown',
+    'document',
+    [],
+  ])
+  assert(body.message.includes('`.ancestor_fact.document`'), body.message)
+})
+
 test('an app query accepted by the current release retries the older store', async () => {
   let { sent, status, body, reports } = await appBehind(
     '.ancestor_fact.subject=someone',
@@ -473,10 +492,15 @@ test('an app query accepted by the current release retries the older store', asy
 })
 
 test('a query across homes can still retry a refusal of a borrowed component', async () => {
-  let { sent, status, body, reports } = await appBehind(
-    '.borrowed_notes.title=x',
-  )
-  assertEquals([sent, status, body, reports], [2, 200, [], []])
+  for (
+    let [query, routes] of [
+      ['.borrowed_notes.title=x', uses],
+      ['.document', { document: 'notes' }],
+    ] as const
+  ) {
+    let { sent, status, body, reports } = await appBehind(query, routes)
+    assertEquals([sent, status, body, reports], [2, 200, [], []])
+  }
 })
 
 let space = mint(), app = mint(), hostname = mint(), contract = mint()

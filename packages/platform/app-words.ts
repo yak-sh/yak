@@ -32,7 +32,7 @@ export let ELSEWHERE: Record<string, string> = {
  * let props = (c: string) => c == 'check' ? ['note', 'done'] : []
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .provisional.note or .wake.note', ['check'], props),
- *   '.note is a property, not a component — name it .check.note',
+ *   '.note is a property, not a component — try `.check.note`',
  * )
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .wake.note', ['item'], props),
