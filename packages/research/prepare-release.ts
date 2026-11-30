@@ -22,16 +22,17 @@ export let releaseFiles = async (
   app: 'ancestry' | 'history',
   shell?: string,
 ): Promise<File[]> => {
-  let common = (await filesFrom(new URL('history/map/', here))).map((file) => ({
-    ...file,
-    path: 'map/' + file.path,
-  }))
+  let map = (await filesFrom(new URL('map/', here)))
+    .filter(({ path }) =>
+      path !== (app === 'ancestry' ? 'history.js' : 'ancestry.js')
+    )
+    .map((file) => ({ ...file, path: 'map/' + file.path }))
   let vocab = {
     path: 'vocab.json',
     content: JSON.stringify(manifest(app === 'ancestry'), null, 2) + '\n',
   }
   if (app === 'history') {
-    return [...await filesFrom(new URL('history/', here)), ...common, vocab]
+    return [...await filesFrom(new URL('history/', here)), ...map, vocab]
   }
   if (!shell) throw Error('Supply the live Ancestry shell directory.')
   let live = new Map(
@@ -41,22 +42,24 @@ export let releaseFiles = async (
   let index = live.get('index.html') ?? ''
   let docs = '<button data-tab="documents">Documents</button>'
   if (!index.includes(docs)) throw Error('The Ancestry navigation has changed.')
-  let map = '<a class="Ancestry_MapLink" href="./map.html">Map</a>'
+  let mapLink = '<a class="Ancestry_MapLink" href="./map.html">Map</a>'
   let style = live.get('style.css') ?? ''
   let navStyle =
     '\n.Ancestry_MapLink{align-self:center;padding:7px 9px;font-size:12px;color:var(--green)}\n'
   let pkg = JSON.parse(live.get('package.json') ?? '')
   pkg.dependencies['@yaks/maps'] = 'platform'
-  let guidance = (await Deno.readTextFile(new URL('history/NOTES.md', here)))
-    .split('\n\n').at(-1)
+  let guidance =
+    'The Family map shows family events and place records. Link a georeferenced scan to a person with document_subject{document, subject, role, note} to offer it as a historical overlay on this map.'
   let notes = live.get('NOTES.md')?.trimEnd() ?? ''
   return [
     ...await filesFrom(new URL('ancestry/', here)),
-    ...common,
+    ...map,
     vocab,
     {
       path: 'index.html',
-      content: index.includes(map) ? index : index.replace(docs, docs + map),
+      content: index.includes(mapLink)
+        ? index
+        : index.replace(docs, docs + mapLink),
     },
     {
       path: 'style.css',
@@ -65,9 +68,9 @@ export let releaseFiles = async (
     { path: 'package.json', content: JSON.stringify(pkg, null, 2) + '\n' },
     {
       path: 'NOTES.md',
-      content: notes.includes(guidance?.trim() ?? '')
+      content: notes.includes(guidance)
         ? notes + '\n'
-        : notes + '\n\n' + guidance,
+        : notes + '\n\n' + guidance + '\n',
     },
   ]
 }

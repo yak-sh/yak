@@ -22,9 +22,11 @@ installations take the published files.
 Keep originals in the archive's uploads and cite their source records. Legacy
 Ancestry originals stay at their private archive paths.
 
-## Archive map
+## Family and History maps
 
-The two Map views read the same places, events, and uploaded maps. A place uses
+The Family map shows births, marriages, homes, burials and other family events.
+The History map shows historical events, organizations and topic sites. Both
+read the research archive and use `@yaks/maps/MapExplorer`. A place uses
 `research_place{longitude, latitude, precision, recorded_as, parent}` with
 `doc{title, body}`. Preserve recorded place text. Use `recorded_as` for exact
 spellings that the evidence identifies with this place. The map lists records
@@ -44,3 +46,13 @@ top left, with longitude first.
 
 In History Research, open **Archive → Documents** to upload the scan and enter
 its corners in the document form.
+
+Link a place or a research place record to a History topic with
+`history_topic_subject{topic, subject}`. Link the assertion itself for a
+person's historical role, such as a law practice. Family assertions for the same
+person can appear separately on the Family map.
+
+A historical scan linked to a person through
+`document_subject{document, subject, role, note}` appears on the Family map.
+History offers scans linked to a topic and scans without person links. A scan
+with both links is available in both apps.

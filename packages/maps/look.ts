@@ -41,6 +41,126 @@ export let LOOK: string = `
 .MapPin path{fill:var(--accent,#c2562f)}
 .MapPin circle{fill:var(--bg,#fff)}
 .MapPin_Label{order:-1;margin-bottom:2px;padding:1px 6px;border-radius:4px;background:var(--bg,#fff);color:var(--text,#2b2620);font-family:var(--font,inherit);font-size:var(--small,13px);font-weight:600;white-space:nowrap;box-shadow:0 1px 2px rgb(0 0 0/.2)}
+.MapExplorer {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.MapExplorer_Controls,
+.MapExplorer_Content {
+  display: grid;
+  gap: 1rem;
+}
+
+.MapExplorer_Controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+}
+
+.MapExplorer_Content {
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 32%);
+  align-items: start;
+}
+
+.MapExplorer_Surface {
+  position: relative;
+  --map-ratio: 4/3;
+}
+
+.MapExplorer_Zoom {
+  position: absolute;
+  inset: auto auto 0.5rem 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.MapExplorer_ZoomButton {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.MapExplorer_Control,
+.MapExplorer_Overlay,
+.MapExplorer_Panel,
+.MapExplorer_Details {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.MapExplorer_Control {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.MapExplorer_Layer {
+  width: 100%;
+  min-width: 0;
+}
+
+.MapExplorer_Links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.MapExplorer_Range {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.MapExplorer_Details {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.MapExplorer_List {
+  padding: 0.25rem 0;
+}
+
+.MapExplorer_List {
+  background: var(--bg);
+}
+
+.MapExplorer_Places {
+  display: grid;
+  gap: 0.25rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+
+.MapExplorer_Place {
+  appearance: none;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  text-align: start;
+  font: inherit;
+  color: var(--text);
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.MapExplorer_Place:hover,
+.MapExplorer_Place[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+@media (max-width: 44rem) {
+  .MapExplorer_Content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 `
 
 /** Install the map controls' stylesheet in this page. */

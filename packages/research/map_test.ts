@@ -1,24 +1,65 @@
+import { shownIn, span } from '../maps/timeline.ts'
 import { equal, test } from '@yaks/testing'
-import { groupsOf, inYear, overlayOf, span } from './history/map/model.js'
+import { familyMap } from './map/ancestry.js'
+import { historyMap } from './map/history.js'
+import { overlayOf } from './map/model.js'
 
-test('the archive map groups sourced records at mapped and unresolved places', () => {
-  let places = [
-    {
-      entity: { eid: 'town' },
-      doc: { title: 'Centreville, Michigan' },
-      research_place: {
-        longitude: -85.529,
-        latitude: 41.923,
-        recorded_as: ['Centerville'],
-      },
-    },
-    {
-      entity: { eid: 'house' },
-      doc: { title: 'Smith’s house' },
-      research_place: { parent: 'town' },
-    },
-  ]
-  let people = [{
+let place = (
+  eid: string,
+  title: string,
+  point?: number[],
+  names?: string[],
+) => ({
+  entity: { eid },
+  doc: { title },
+  research_place: {
+    longitude: point?.[0],
+    latitude: point?.[1],
+    recorded_as: names,
+  },
+})
+
+let topic = (topic: string, subject: string) => ({
+  history_topic_subject: { topic, subject },
+})
+
+let claim = (eid: string, title: string, place: string, subject: string) => ({
+  entity: { eid },
+  doc: { title },
+  research_place_record: { place, subject, from: '1850', to: '1859' },
+})
+
+let event = (eid: string, kind: string, place: string) => ({
+  entity: { eid },
+  genealogy_event: {
+    kind,
+    place,
+    date: '1852',
+    subject: 'person',
+    source: 'schedule',
+  },
+})
+
+let files = 'https://archive.example/ancestry/api/blob/'
+let corners = [[-85.53, 41.93], [-85.52, 41.93], [-85.52, 41.92], [
+  -85.53,
+  41.92,
+]]
+let scan = (eid: string) => ({
+  entity: { eid },
+  genealogy_document: { date: '1858', file: 'a'.repeat(64) },
+  historical_map: { corners },
+})
+
+let records = {
+  places: [
+    place('town', 'Centreville, Michigan', [-85.529, 41.923], ['Centerville']),
+    place('house', 'Smith’s house'),
+    place('office', 'Law office'),
+    place('county', 'St. Joseph County', [-85.523, 41.911]),
+    place('orphan', 'Recorded place', [-85.1, 41.1]),
+  ],
+  people: [{
     entity: { eid: 'person' },
     ancestor_person: {
       first: 'Perrin',
@@ -26,86 +67,113 @@ test('the archive map groups sourced records at mapped and unresolved places', (
       birthplace: 'Centerville',
       born: '1805',
     },
-  }]
-  let facts = [{
+  }],
+  facts: [{
     entity: { eid: 'birth' },
     ancestor_fact: {
       subject: 'person',
       field: 'birthplace',
       value: 'CENTERVILLE',
     },
-  }]
-  let mentions = [{
-    entity: { eid: 'residence' },
-    research_place_record: {
-      place: 'town',
-      subject: 'person',
-      from: '1850',
-      to: '1859',
-    },
-  }]
-  let history = [
+  }],
+  mentions: [
+    claim('residence', 'Residence', 'town', 'person'),
+    claim('practice', 'Law practice', 'office', 'person'),
+  ],
+  history: [
     {
       entity: { eid: 'founding' },
       history_event: { place: 'house', from: '1852-08-28' },
     },
     { entity: { eid: 'unknown' }, history_event: { from: '1852' } },
-  ]
-  let events = [{
-    entity: { eid: 'census' },
-    genealogy_event: {
-      place: 'Centerville',
-      date: '1850',
-      subject: 'person',
-      source: 'schedule',
-    },
-  }]
+  ],
+  organizations: [],
+  topics: [
+    { entity: { eid: 'church' }, doc: { title: 'Church' } },
+    { entity: { eid: 'fur' }, doc: { title: 'Fur trade' } },
+  ],
+  links: [
+    topic('church', 'person'),
+    topic('church', 'founding'),
+    topic('church', 'practice'),
+    topic('fur', 'county'),
+    topic('church', 'history-scan'),
+  ],
+  events: [
+    event('marriage', 'Marriage', 'Centerville'),
+    event('burial', 'Burial', 'Centerville'),
+  ],
+  scans: [scan('family-scan'), scan('history-scan'), scan('unlinked-scan')],
+  familyScans: new Set(['family-scan']),
+}
 
-  let groups: {
-    id: string
-    label: string
-    at?: number[]
-    entries: { id: string; source?: string }[]
-  }[] = groupsOf({ places, mentions, history, events, people, facts })
-  equal(groups.find(({ id }) => id === 'town')?.entries.map(({ id }) => id), [
-    'residence',
-    'birth',
-    'census',
-  ])
+let ids = (rows: { id: string }[]) => rows.map(({ id }) => id)
+
+let entries = (groups: { entries: { id: string }[] }[]) =>
+  groups.flatMap((group) => group.entries.map(({ id }) => id))
+
+test('family layers preserve events, sources and old places without a history claim', () => {
+  let map = familyMap(records, files)
+  equal(ids(map.groups), ['town', 'orphan'])
+  equal(entries(shownIn(map.groups, 1805, 'birth', 2026)), ['birth'])
+  equal(entries(shownIn(map.groups, 1852, 'marriage', 2026)), ['marriage'])
+  equal(entries(shownIn(map.groups, 1859, 'home', 2026)), ['residence'])
+  equal(entries(shownIn(map.groups, 1852, 'burial', 2026)), ['burial'])
   equal(
-    groups.find(({ id }) => id === 'town')?.entries.at(-1)?.source,
+    map.groups[0].entries.find(({ id }: { id: string }) => id === 'marriage')
+      ?.source,
     'schedule',
-  )
-  let filtered: typeof groups = inYear(groups, 1852, 2026)
-  equal(
-    filtered.map((
-      { label, at, entries },
-    ) => [label, at ?? null, entries.map(({ id }) => id)]),
-    [
-      ['Centreville, Michigan', [-85.529, 41.923], ['residence']],
-      ['Place not recorded', null, ['unknown']],
-      ['Smith’s house', null, ['founding']],
-    ],
   )
 })
 
-test('the map preserves uncertain dates and uses the archive upload door', () => {
+test('history topics keep unlocated sites and show a shared person through a historical claim', () => {
+  let map = historyMap(records, files)
+  let church = shownIn(map.groups, 1852, 'church', 2026)
+  equal(church.map(({ id, at }) => [id, at]), [
+    ['office', undefined],
+    ['house', undefined],
+  ])
+  equal(
+    church[0].entries.map((
+      { id, subject }: { id: string; subject?: string },
+    ) => [id, subject]),
+    [[
+      'practice',
+      'person',
+    ]],
+  )
+  equal(entries(church), ['practice', 'founding'])
+  equal(shownIn(map.groups, null, 'fur', 2026).map(({ id }) => id), ['county'])
+  equal(entries(shownIn(map.groups, 1852, '', 2026)), [
+    'practice',
+    'unknown',
+    'founding',
+  ])
+})
+
+test('the maps select overlays independently and can use a scan with both kinds of links', () => {
+  equal(ids(familyMap(records, files).overlays), ['family-scan'])
+  equal(ids(historyMap(records, files).overlays), [
+    'history-scan',
+    'unlinked-scan',
+  ])
+  let both = {
+    ...records,
+    links: [...records.links, topic('church', 'family-scan')],
+  }
+  equal(ids(historyMap(both, files).overlays), [
+    'family-scan',
+    'history-scan',
+    'unlinked-scan',
+  ])
+})
+
+test('the maps preserve uncertain dates and use the archive upload door', () => {
   equal(span('1852-08-28', undefined, 2026), [1852, 1852])
   equal(span('c. 1852–1856', undefined, 2026), [1852, 1856])
   equal(span('1853', 'present', 2026), [1853, 2026])
   equal(span('before 1852', undefined, 2026), undefined)
-  let corners = [[-85.53, 41.93], [-85.52, 41.93], [-85.52, 41.92], [
-    -85.53,
-    41.92,
-  ]]
-  let overlay = overlayOf({
-    entity: { eid: 'inset' },
-    genealogy_document: { date: '1858', file: 'a'.repeat(64) },
-    historical_map: { corners },
-  }, 'https://archive.example/ancestry/api/blob/')
-  equal(
-    overlay?.url,
-    'https://archive.example/ancestry/api/blob/' + 'a'.repeat(64),
-  )
+  let overlay = overlayOf(scan('inset'), files)
+  equal(overlay?.url, files + 'a'.repeat(64))
   equal(overlay?.corners, corners)
 })

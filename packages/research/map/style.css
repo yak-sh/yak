@@ -1,0 +1,21 @@
+.ArchiveMap_Evidence {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ArchiveMap_Links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ArchiveMap_Note {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.ArchiveMap_Record {
+  padding: 0.25rem 0;
+}

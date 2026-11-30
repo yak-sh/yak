@@ -111,3 +111,8 @@ proceeding clockwise. Opacity runs from zero to one.
 `<YearSlider range year initial onYear>` from `@yaks/maps/YearSlider` lets a
 person scrub across an inclusive year range, enter a year directly, or choose
 all years. The app applies the selected year to its own records.
+
+`@yaks/maps/MapExplorer` combines clickable pins, named place layers, the year
+slider, a place list and registered image overlays. Give it dated place groups,
+the available layers and images, the initial map settings, and a renderer for
+the selected place's details.

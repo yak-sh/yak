@@ -2,6 +2,7 @@ import { Notice } from '@yaks/ui/parts'
 import { kits, themes } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { h, render } from 'preact'
+import { readFamilyMap } from './map/ancestry.js'
 import { ArchiveMap } from './map/view.js'
 
 let root = document.querySelector('#archive-map')
@@ -25,6 +26,7 @@ let open = async () => {
   ])
   return h(ArchiveMap, {
     app: client.default,
+    read: readFamilyMap,
     files: new URL('blob/', base).href,
     href,
   })

@@ -4,6 +4,7 @@ import { WorkQueue } from '@yaks/workflow/queue'
 import { tasksQuery } from '@yaks/workflow/work'
 import { h } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
+import { readHistoryMap } from './map/history.js'
 import { ArchiveMap } from './map/view.js'
 import {
   dated,
@@ -211,10 +212,11 @@ export let Page = (props) => {
     page = h(Timeline, { app, who })
   } else if (section === 'map') {
     page = card(
-      'Archive map',
+      'History map',
       null,
       h(ArchiveMap, {
         app,
+        read: readHistoryMap,
         files: props.files,
         href: (row) => href('record', row.entity.eid),
       }),

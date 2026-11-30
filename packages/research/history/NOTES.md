@@ -17,3 +17,9 @@ an event's existing place reference when there is one, or add
 research_place_record{place, subject, from, to} for each dated location. Attach
 research_citation{subject, record, locator, stance, note} to the assertion or
 event. Use only a date or range supported by the source.
+
+Link a site or a place assertion to its History topic with
+history_topic_subject{topic, subject}. A person linked to a topic can have a
+historical assertion there and family events on the Family map. Place a
+historical scan by entering historical_map{corners} in its Document form. Link
+it to a topic to include it even if it is also a family source.
