@@ -1,7 +1,7 @@
 // A release is a store-wide notice, not a graph subscription or an ack.
 import { assertEquals } from '@std/assert'
-import { test } from '@yaks/testing'
-import { durable } from './testing.ts'
+import { cleanup, test } from '@yaks/testing'
+import { durable, state } from './testing.ts'
 import { Store } from './graph.ts'
 import type { Wire } from '@yaks/durable-object'
 
@@ -46,4 +46,33 @@ test('only kernel POST /released tells every held socket, without subscriptions'
   assertEquals(two.sent, one.sent)
   assertEquals((await store.fetch(released(3))).status, 200)
   assertEquals(one.sent.at(-1), { release: { version: 3 } })
+})
+
+test('a release notice consumes the body before the Store can wait for readiness', async () => {
+  let ctx = state()
+  let { storage } = ctx
+  cleanup(async () => {
+    await ctx.settled()
+    storage[Symbol.dispose]()
+  })
+  let read = false
+  let get = storage.get.bind(storage)
+  storage.get = <T>(key: string) => {
+    if (key == 'dormant') assertEquals(read, true)
+    return get<T>(key)
+  }
+  let store = new Store(ctx)
+  let notice = released(2)
+  let answer = await store.fetch(
+    new Request(notice, {
+      body: new ReadableStream({
+        pull(body) {
+          body.enqueue(new TextEncoder().encode('{"version":2}'))
+          body.close()
+          read = true
+        },
+      }, { highWaterMark: 0 }),
+    }),
+  )
+  assertEquals(await answer.json(), { version: 2 })
 })

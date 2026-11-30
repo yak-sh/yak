@@ -39,11 +39,10 @@ export let drafted = async (
   return Response.json({ ok: true })
 }
 
-/** The kernel's release notice, sent even before a page subscribes. */
-export let released = async (
+/** Read the notice before opening the Store, while the request body is live. */
+export let releaseVersion = async (
   request: Request,
-  send: (packet: string) => void,
-) => {
+): Promise<number | Response> => {
   if (request.headers.get('x-yak-kernel') != '1' || request.method != 'POST') {
     return json({ error: 'NotFound', message: 'no route' }, 404)
   }
@@ -57,6 +56,14 @@ export let released = async (
   } catch (error) {
     return refuse(error, request)
   }
+  return version
+}
+
+/** The kernel's release notice, sent even before a page subscribes. */
+export let announceRelease = (
+  version: number,
+  send: (packet: string) => void,
+): Response => {
   send(JSON.stringify({ release: { version } }))
   return Response.json({ version })
 }

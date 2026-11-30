@@ -300,7 +300,12 @@ import {
   retained as inspectRetained,
 } from './store-inspect.ts'
 import { MOURN, MOURNED, mourned } from './deaths.ts'
-import { broadcast, drafted, released as releaseNotice } from './page-notice.ts'
+import {
+  announceRelease,
+  broadcast,
+  drafted,
+  releaseVersion,
+} from './page-notice.ts'
 import { kinded, naming } from '@yaks/platform/app-subs'
 import type {
   Actor,
@@ -5369,6 +5374,8 @@ export class Store extends Durable {
   ): Promise<Response> {
     let url = new URL(request.url), path = url.pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
+    let notice = path == '/released' ? await releaseVersion(request) : null
+    if (notice instanceof Response) return notice
     if (path == '/apply' && request.method == 'POST') {
       try {
         writeOptions(request, ['stamp'])
@@ -5515,7 +5522,8 @@ export class Store extends Durable {
                   async () => await this.#log.settle(),
                 )
               }
-              answer = await elapsed('serve_wait', () => this.#serve(request))
+              answer = await elapsed('serve_wait', () =>
+                this.#serve(request, notice))
             }
           }
         } finally {
@@ -5534,7 +5542,9 @@ export class Store extends Durable {
                   headers: { 'x-yak-release': base },
                 }),
               )
-              if (refused && !this.#refused) this.#boot()
+              if (refused && !this.#refused) {
+                this.#boot()
+              }
             }
           } finally {
             this.#profile?.flush()
@@ -5546,7 +5556,9 @@ export class Store extends Durable {
           ['/query', '/apply', '/call', '/storage', '/ws'].includes(path) &&
           (request.headers.has('x-yak-person') ||
             request.headers.has('x-yak-via'))
-        ) this.#used()
+        ) {
+          this.#used()
+        }
         return countedAnswer(answer, tally)
       })
     try {
@@ -5959,11 +5971,11 @@ export class Store extends Durable {
   }
 
   /** Every door but the write log's, for an object that is ready. */
-  #serve(request: Request): Promise<Response> {
-    return this.#routeStanding(request, () => this.#answer(request))
+  #serve(request: Request, notice: number | null = null): Promise<Response> {
+    return this.#routeStanding(request, () => this.#answer(request, notice))
   }
 
-  async #answer(request: Request): Promise<Response> {
+  async #answer(request: Request, notice: number | null): Promise<Response> {
     let path = new URL(request.url).pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
     // Brought up for the request behind it (door.ts `WAKE`), and nothing more.
@@ -6153,14 +6165,11 @@ export class Store extends Durable {
       let g = this.#kernelGraph(this.#graph)
       return Response.json(await attributed(g, via, by))
     }
-    if (path == '/released') {
-      if (!kernel || request.method != 'POST') {
-        return json({ error: 'NotFound', message: 'no route' }, 404)
-      }
+    if (notice != null) {
       let space = request.headers.get('x-yak-space')
       if (space && this.#get('space') != space) this.#put('space', space)
-      return releaseNotice(
-        request,
+      return announceRelease(
+        notice,
         (packet) => this.#broadcast(packet, 'POST /released'),
       )
     }

@@ -24,7 +24,12 @@ import {
   unseeded,
 } from './app-declarations.ts'
 import { appWire, beside, wireVocab } from './app-store-probe.ts'
-import { broadcast, drafted, released } from './page-notice.ts'
+import {
+  announceRelease,
+  broadcast,
+  drafted,
+  releaseVersion,
+} from './page-notice.ts'
 import { expiring } from './expires.ts'
 import { storageDoor } from './page-storage.ts'
 import { appDoc, appVocab, grew } from './vocab.ts'
@@ -383,7 +388,12 @@ export let lifecycleStores = (
           return await erase()
         }
         if (path == '/drafted') return drafted(request, send)
-        if (path == '/released') return released(request, send)
+        if (path == '/released') {
+          let version = await releaseVersion(request)
+          return version instanceof Response
+            ? version
+            : announceRelease(version, send)
+        }
         if (path == '/expires') {
           if (
             !name.startsWith('preview/') ||
