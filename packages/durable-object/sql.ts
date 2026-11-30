@@ -192,7 +192,7 @@ export let driver = (
     let matched = 0
     try {
       cursor = durable.sql.exec(sql, ...params.map(bind))
-      let rows = (queryRows(cursor) ?? cursor.toArray()).map(unbind)
+      let rows = (queryRows(cursor, durable) ?? cursor.toArray()).map(unbind)
       returned = rows.length
       matched = cardinality(s, rows, cursor.rowsRead ?? 0)
       if (observe && cursor.rowsRead != null && cursor.rowsWritten != null) {

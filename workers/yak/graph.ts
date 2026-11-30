@@ -4328,7 +4328,9 @@ export class Store extends Durable {
       return on.route(new Request(new URL('/vocab', request.url), request))
     }
     if (path == '/vocab.json') return Response.json(on.graph.vocab.docs)
-    if (path == '/query') return await on.reading(request)
+    if (path == '/query') {
+      return await this.#queryMemory(() => on.reading(request))
+    }
     if (path == '/ws') {
       let actor
       try {
@@ -5671,14 +5673,15 @@ export class Store extends Durable {
       let url = new URL(request.url)
       try {
         if (url.pathname == '/query') {
-          return Response.json(
-            await read(
-              env,
-              reach,
-              // A borrowed read's line, relayed whole as its asker wrote it.
-              wholeLine(url.searchParams.get('q') ?? ''),
-              url.searchParams.get('live') == '1',
-            ),
+          return await this.#queryMemory(async () =>
+            Response.json(
+              await read(
+                env,
+                reach,
+                wholeLine(url.searchParams.get('q') ?? ''),
+                url.searchParams.get('live') == '1',
+              ),
+            )
           )
         }
         if (url.pathname == '/apply') {
@@ -6773,7 +6776,7 @@ export class Store extends Durable {
     { route: () => '/query', tags: () => this.#tags() },
   )
 
-  #queryMemory = queryMemory(onceRead)
+  #queryMemory = queryMemory(() => this.#ctx.storage, onceRead)
 
   #directoryAsked = (
     request: Request,

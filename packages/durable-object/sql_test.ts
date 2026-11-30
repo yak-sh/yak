@@ -49,7 +49,7 @@ let stmt = select({ from: table('book') })
 
 test('query pages stop draining the cursor and share the allowance until sent', async () => {
   let yielded = 0
-  let db = driver({
+  let storage: DurableStorage = {
     sql: {
       exec: (statement, ...params) => ({
         toArray: () => [],
@@ -65,9 +65,11 @@ test('query pages stop draining the cursor and share the allowance until sent', 
       }),
     },
     transactionSync: (run) => run(),
-  })
+  }
+  let db = driver(storage)
   let sent: () => void = () => {}
   let guard = queryMemory(
+    () => storage,
     (answer, release) => {
       sent = release
       return answer

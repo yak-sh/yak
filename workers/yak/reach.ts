@@ -12,6 +12,7 @@ import { type Trash, trashOrder, type TrashPage } from '@yaks/graph/trash'
 import { requested } from '@yaks/graph/bundle'
 import { sha256 } from '@yaks/graph'
 import { type Door, IDEMPOTENCY } from '@yaks/durable-object/door'
+import { queryJson } from '@yaks/durable-object'
 import { durable, INTENT } from '@yaks/api/log'
 import { misfit, Refused, status } from '@yaks/graph/errors'
 import {
@@ -212,7 +213,7 @@ let memberOf = (
         // Said with the store's address, as a write's refusal is: in a read of
         // several, it says whose words the sentence speaks of.
         if (!res.ok) throw rejected(res.status, `${at(r)}: ${await told(res)}`)
-        return await res.json()
+        return await queryJson(res)
       },
       {},
       { ...vouched(r.who), ...r.headers },

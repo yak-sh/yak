@@ -2,13 +2,20 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { Refused } from '@yaks/graph/errors'
 import type { Row } from '@yaks/sql'
 
-let spending = new AsyncLocalStorage<(bytes: number) => void>()
+let spending = new AsyncLocalStorage<{
+  connection: object
+  spend: (bytes: number) => void
+  active: boolean
+}>()
 
 // Charge the cursor as it yields, before SQLite rows become decoded graph
 // bundles and a response. Include room for copies, objects and JSON escaping.
-export let queryRows = (cursor: Iterable<Row>): Row[] | undefined => {
-  let spend = spending.getStore()
-  if (!spend) return
+export let queryRows = (
+  cursor: Iterable<Row>,
+  connection: object,
+): Row[] | undefined => {
+  let page = spending.getStore()
+  if (!page?.active || page.connection !== connection) return
   let rows: Row[] = []
   for (let row of cursor) {
     let bytes = 160
@@ -21,10 +28,32 @@ export let queryRows = (cursor: Iterable<Row>): Row[] | undefined => {
           ? 4 * value.byteLength
           : 8)
     }
-    spend(bytes)
+    page.spend(bytes)
     rows.push(row)
   }
   return rows
+}
+
+/** Read a member's response under the enclosing Store's query allowance. */
+export let queryJson = async (answer: Response): Promise<unknown> => {
+  let page = spending.getStore()
+  if (!page || !answer.body) return await answer.json()
+  let reader = answer.body.getReader()
+  let decode = new TextDecoder()
+  let text = ''
+  try {
+    while (true) {
+      let { done, value } = await reader.read()
+      if (done || !value) return JSON.parse(text + decode.decode())
+      page.spend(8 * value.byteLength)
+      text += decode.decode(value, { stream: true })
+    }
+  } catch (error) {
+    await reader.cancel()
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
 }
 
 export class QueryPage extends Refused {
@@ -38,23 +67,34 @@ export class QueryPage extends Refused {
 /** The shared memory allowance for one Store's query pages, including pages
  * still being sent. `hold` releases a page when its body ends or is cancelled. */
 export let queryMemory = (
+  connection: () => object,
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
 ) => {
   let used = 0
-  return async (read: () => Promise<Response>): Promise<Response> => {
+  return async (
+    read: () => Response | Promise<Response>,
+  ): Promise<Response> => {
     let bytes = 0
+    let reservation = {
+      connection: connection(),
+      active: true,
+      spend: (size: number) => {
+        if (!reservation.active || bytes + size > page || used + size > store) {
+          throw new QueryPage()
+        }
+        used += size
+        bytes += size
+      },
+    }
     let release = () => {
+      reservation.active = false
       used -= bytes
       bytes = 0
     }
     try {
-      let answer = await spending.run((size) => {
-        if (bytes + size > page || used + size > store) throw new QueryPage()
-        used += size
-        bytes += size
-      }, read)
+      let answer = await spending.run(reservation, read)
       return answer.ok && bytes ? hold(answer, release) : (release(), answer)
     } catch (error) {
       release()
