@@ -225,6 +225,7 @@ let bindForms = (
         count: count(),
         busy: waiting > 0,
         inline,
+        label: surface.dataset.saveLabel,
         message,
         done,
         onSave: save,
@@ -232,7 +233,10 @@ let bindForms = (
       }),
     )
   }
+  let privateForm = (form: HTMLFormElement) =>
+    form.hasAttribute('data-save-reset')
   let keep = (g: Group) => {
+    if (privateForm(g.form)) return
     let text = unconfirmed(g)
       ? JSON.stringify({ before: g.before, value: read(g.controls) })
       : ''
@@ -290,7 +294,7 @@ let bindForms = (
         }
         keeping(() => {
           for (let { g, value } of fields) {
-            if (form.hasAttribute('data-save-reset')) {
+            if (privateForm(form)) {
               if (same(read(g.controls), value)) put(g.controls, g.before)
             } else g.before = value
             if (g.sent && same(g.sent, value)) g.sent = undefined
@@ -309,7 +313,9 @@ let bindForms = (
     }
     try {
       let cleared = await Promise.all(confirmed.map(async (g) => {
-        if (unconfirmed(g) || !opts.drafts.text(g.place)) return true
+        if (
+          privateForm(g.form) || unconfirmed(g) || !opts.drafts.text(g.place)
+        ) return true
         if (opts.drafts.spend) return await opts.drafts.spend(g.place)
         opts.drafts.type(g.place, '')
         return true
@@ -405,9 +411,12 @@ let bindForms = (
     form.addEventListener(DEFAULT, rebase)
   }
   let stop = opts.drafts.follow(() => {
-    let texts = groups.map((g) => opts.drafts.text(g.place))
+    let texts = groups.map((g) =>
+      privateForm(g.form) ? '' : opts.drafts.text(g.place)
+    )
     if (own) return
     for (let [i, g] of groups.entries()) {
+      if (privateForm(g.form)) continue
       try {
         let draft = draftOf(texts[i])
         put(g.controls, draft?.value ?? shown(g))

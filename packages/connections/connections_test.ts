@@ -520,10 +520,17 @@ test('a copy asks for each separately bound connection once', async () => {
 })
 
 test(
-  'need: a key for an unbuilt service names its hosts, which no later need may change',
+  'the owner can correct custom hosts until a credential has been saved',
   async () => {
-    let { g, needs } = await setup()
-    await needs({ integration: 'weather', hosts: ['api.weather.example'] })
+    let { g, needs, c } = await setup()
+    let eid = await needs({
+      integration: 'weather',
+      hosts: ['old.weather.example'],
+    })
+    assertEquals(
+      await needs({ integration: 'weather', hosts: ['api.weather.example'] }),
+      eid,
+    )
     assertEquals(of(await at(g, integrationEid('weather')), 'integration'), {
       name: 'weather',
       hosts: ['api.weather.example'],
@@ -534,6 +541,14 @@ test(
       integration: 'weather',
       hosts: ['api.weather.example'],
     })
+    await assertRejects(() =>
+      need(g.read, {
+        owner: 'ann',
+        integration: 'weather',
+        hosts: ['elsewhere.example'],
+      })
+    )
+    await connect(c, eid, { key: 'kept' })
     for (
       let asked of [
         { app: 'other', integration: 'weather', hosts: ['evil.example'] },
@@ -1471,6 +1486,22 @@ test(
       ]],
     )
     assertEquals(await run.connection_list(asked({ owner: 'app' }), g), [])
+    let fields = [
+      { name: 'username', label: 'Username or email', shown: true },
+      { name: 'password', label: 'Password' },
+    ]
+    await g.apply(
+      await run.connection_need(
+        asked({
+          owner: 'space',
+          integration: 'website',
+          hosts: ['website.example'],
+          fields,
+        }),
+        g,
+      ),
+    )
+    assertEquals((await known(g.read, 'website'))?.fields, fields)
   },
 )
 

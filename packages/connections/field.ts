@@ -15,6 +15,11 @@ export type Field = {
 /** The one field of an integration that declares none: its key. */
 export let KEY: Field = { name: 'key', label: 'Key' }
 
+/** The field names shared by site sign-ins and their vault credentials. */
+export let loginFields = (fields: Field[]): boolean =>
+  fields.length == 2 && fields.some((f) => f.name == 'username') &&
+  fields.some((f) => f.name == 'password')
+
 /** What a person gives to connect a pasted-key integration, in the order the
  * page asks for it: the fields it declares, or its one key, shaped as the
  * integration says. */

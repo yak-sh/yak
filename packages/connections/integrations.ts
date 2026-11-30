@@ -122,6 +122,8 @@ export type Integration = {
   broker?: { name: string; integration: string }
   /** the API hosts its credential may be sent to, and no others */
   hosts: string[]
+  /** A credential was saved through this custom integration. */
+  credentialed?: boolean
   /** its API: the address its paths are under, its reference, and the calls
    * that only read though their method is not GET (`POST /freeBusy`, `*` for
    * one segment); none is reached at its first host */
@@ -262,54 +264,26 @@ let marked = (b: Bundle): Marked => ({
  * one a page opens, read by name (`known`), and for those built here. */
 export type Prose = 'description' | 'details' | 'docs' | 'instructions'
 
-// Every property but its prose, which a catalog's card, search and offer
-// read: a new property of an integration is a type error here until it is
-// named, so a catalog never silently goes without one.
-let CARRIED = {
-  name: 1,
-  service: 1,
-  title: 1,
-  tagline: 1,
-  site: 1,
-  connects: 1,
-  categories: 1,
-  image: 1,
-  logo: 1,
-  authorize: 1,
-  token: 1,
-  userinfo: 1,
-  account: 1,
-  account_title: 1,
-  links: 1,
-  personal: 1,
-  chat: 1,
-  chat_grant: 1,
-  scopes: 1,
-  scope_separator: 1,
-  pkce: 1,
-  params: 1,
-  auth: 1,
-  refresh_encoding: 1,
-  answers: 1,
-  resource: 1,
-  issuer: 1,
-  client: 1,
-  client_id: 1,
-  broker: 1,
-  hosts: 1,
-  api: 1,
-  methods: 1,
-  fields: 1,
-  example: 1,
-  mcp: 1,
-  check: 1,
-  signature: 1,
-  testing: 1,
-  built: 1,
-  owner: 1,
-} satisfies Record<Exclude<keyof Integration, Prose>, 1>
+// Only fields that describe an offer. A connection reads the full integration.
+let CARRIED = [
+  'name',
+  'title',
+  'tagline',
+  'site',
+  'connects',
+  'categories',
+  'image',
+  'logo',
+  'token',
+  'broker',
+  'hosts',
+  'fields',
+  'example',
+  'mcp',
+  'testing',
+] satisfies (keyof Integration)[]
 let CATALOGUED = [
-  ...Object.keys(CARRIED).map((p) => `${INTEGRATION}.${p}`),
+  ...CARRIED.map((p) => `${INTEGRATION}.${p}`),
   FEATURED,
 ]
 
@@ -319,7 +293,9 @@ let CATALOGUED = [
 export let catalogued = async (read: Read): Promise<Marked[]> => {
   let [whole, rest] = await Promise.all([
     read(line`.${INTEGRATION}.built=true&?${FEATURED}`),
-    read(line`.${INTEGRATION}&!${INTEGRATION}.owner&.fields=${CATALOGUED}`),
+    read(
+      line`.${INTEGRATION}.categories&!${INTEGRATION}.built&!${INTEGRATION}.owner&.fields=${CATALOGUED}`,
+    ),
   ])
   let built = new Map(whole.map((b) => [b.entity.eid, b]))
   return [...whole, ...rest.filter((b) => !built.has(b.entity.eid))]

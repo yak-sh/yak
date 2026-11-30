@@ -10,17 +10,18 @@ export type SaveProps = {
   /** what the last save said, such as "Saved", shown while it fades */
   done?: string
   inline?: boolean
+  label?: string
   mod?: Props['mod']
   onSave: () => unknown
   onDiscard: () => unknown
 }
 
 /** The place beside a field where bindSave draws the form's actions. */
-let Slot = (): JSX.Element =>
+let Slot = ({ label = 'Save' }: { label?: string }): JSX.Element =>
   h(
     'div',
-    { 'data-save-slot': '' },
-    h('noscript', null, h(Button, { type: 'submit', mod: 'go' }, 'Save')),
+    { 'data-save-slot': '', 'data-save-label': label },
+    h('noscript', null, h(Button, { type: 'submit', mod: 'go' }, label)),
   )
 
 export type SaveFieldProps = Props & {
@@ -47,7 +48,19 @@ export let Save: ((props: SaveProps) => JSX.Element | null) & {
   Field: typeof Field
   Slot: typeof Slot
 } = Object.assign(
-  ({ count, busy, message, done, inline, mod, onSave, onDiscard }: SaveProps) =>
+  (
+    {
+      count,
+      busy,
+      message,
+      done,
+      inline,
+      label = 'Save',
+      mod,
+      onSave,
+      onDiscard,
+    }: SaveProps,
+  ) =>
     inline || count || busy || message || done
       ? h(
         Paint,
@@ -89,7 +102,7 @@ export let Save: ((props: SaveProps) => JSX.Element | null) & {
               'aria-busy': busy || undefined,
               disabled: busy,
               onClick: inline ? undefined : onSave,
-            }, 'Save'),
+            }, label),
           )
           : null,
         message && h(Paint.Notice, { role: 'alert' }, message),

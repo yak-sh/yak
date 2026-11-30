@@ -17,6 +17,17 @@ import { More } from '@yaks/ui/More'
 import type { Host } from './host.ts'
 import { integrationLogo } from './routes.ts'
 import type { Face } from './connections-page.ts'
+import { loginFields } from '@yaks/connections/form'
+
+export let siteLogin = (face: Face): boolean =>
+  face.theirs && loginFields(face.fields)
+
+export let credentialLabel = (face: Face): string =>
+  siteLogin(face)
+    ? 'sign-in details'
+    : face.fields.length > 1
+    ? 'credentials'
+    : 'key'
 
 /** The box a key is pasted in: @yaks/connections' own, wherever a person is
  * asked for a key. */
@@ -55,6 +66,7 @@ export let about = (face: Face) =>
 /** How it connects: by signing in or with a key, directly or through a
  * broker. */
 export let connects = (face: Face, keyed: boolean) => {
+  if (siteLogin(face)) return 'Connects with a username and password.'
   let provider = face.broker
     ? face.broker.charAt(0).toUpperCase() + face.broker.slice(1)
     : null
@@ -98,7 +110,15 @@ export let howTo = (f: Face, open: boolean) =>
     ? h(
       More,
       { open },
-      h(More.Summary, null, 'How to get the key'),
+      h(
+        More.Summary,
+        null,
+        siteLogin(f)
+          ? 'Sign-in instructions'
+          : f.fields.length > 1
+          ? 'Credential instructions'
+          : 'How to get the key',
+      ),
       h(More.Body, null, raw(f.instructions)),
     )
     : null

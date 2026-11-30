@@ -335,6 +335,7 @@ let fielded = (fields: Field[]): Field[] => {
     name: String(f.name ?? ''),
     label: String(f.label ?? '').trim(),
     ...f.shown ? { shown: true } : {},
+    ...f.example ? { example: f.example } : {},
   }))
   for (let f of out) {
     if (!FIELD.test(f.name)) {
@@ -520,18 +521,23 @@ let asked = async (read: Read, a: Need): Promise<Bundle[]> => {
       `${name} is built, and sends its credential to its own hosts`,
     )
   }
-  // Hosts not yet named are its owner's to name, once.
-  let naming = !!i && !i.hosts?.length && hosts.length > 0
-  if (naming && i!.owner != a.owner) {
+  let naming = i && a.hosts != null && !same(i.hosts, hosts) ? i : undefined
+  if (naming && naming.owner != a.owner) {
     throw new CallError(
       'hosts',
       `only the space or person that made ${name} names its hosts`,
     )
   }
-  if (i && hosts.length && !naming && !same(i.hosts, hosts)) {
+  if (
+    naming && naming.hosts.length && (
+      naming.credentialed || (await read(
+        line`.${CONNECTION}.integration=${name}&.secret.value&.limit=1&.fields=entity.eid`,
+      )).length
+    )
+  ) {
     throw new CallError(
       'hosts',
-      `${name} already sends its key to ${i.hosts.join(', ')}`,
+      `${name} already sends its key to ${naming.hosts.join(', ')}`,
     )
   }
   let binding = a.binding ?? bindingOf(name)
@@ -570,7 +576,12 @@ let asked = async (read: Read, a: Need): Promise<Bundle[]> => {
         entity: { eid: integrationEid(name) },
         [INTEGRATION]: { hosts },
         // Refused, rather than written over, where they were named meanwhile.
-        $was: { [INTEGRATION]: { hosts: token(i!.hosts) } },
+        $was: {
+          [INTEGRATION]: {
+            hosts: token(naming.hosts),
+            credentialed: token(naming.credentialed ?? null),
+          },
+        },
       }]
       : [],
   ]
@@ -1634,11 +1645,21 @@ export let connect = async (
     let held = stillHeld(b)
     let expect = 'key' in given ? given.expect : undefined
     if (expect) held.$was![CONNECTION] = { status: token(expect) }
-    return c.graph.apply([{
-      ...pasted(b, name, fieldsOf(i), given),
-      ...held,
-      [CONNECTION]: now,
-    }, ...await answered(c.graph.read, b, connection)])
+    return c.graph.apply([
+      {
+        ...pasted(b, name, fieldsOf(i), given),
+        ...held,
+        [CONNECTION]: now,
+      },
+      ...i.owner && !i.credentialed
+        ? [{
+          entity: { eid: integrationEid(name) },
+          [INTEGRATION]: { credentialed: true },
+          $was: { [INTEGRATION]: { hosts: token(i.hosts) } },
+        }]
+        : [],
+      ...await answered(c.graph.read, b, connection),
+    ])
   }
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
   let tokens: Tokens & Kept = {}

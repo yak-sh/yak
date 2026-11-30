@@ -148,6 +148,11 @@
           },
           "description": "the API hosts a connection's credential may be sent to, and no others. None is sent nowhere: a custom key kept before anyone uses it, whose owner names its hosts once"
         },
+        "credentialed": {
+          "$id": "urn:uuid:5cc98aec-1856-4438-8c22-c2082a79327d",
+          "type": "boolean",
+          "description": "a credential was saved through this integration"
+        },
         "api": {
           "$id": "urn:uuid:208e7558-aa4a-4473-a6c8-5792dd31a02c",
           "type": "object",
@@ -553,7 +558,7 @@
       "noun": "connection",
       "verb": "need",
       "title": "Say an app needs a connection",
-      "description": "Say that an app or a task needs an outside service: an integration by name, and the scopes it asks for. It makes a connection with no credential, owned by a space or a person, which shows them what to connect; no key or token ever passes through this tool. For a service with no built integration, name it and give the hosts its key may be sent to, and a custom integration is made for it, owned by the asking space; give it instructions too, markdown for a person and their agent saying how to get the key (where to sign up, which page issues it, what to paste), and a title, tagline and site. Its owner asking again with any of those changes them. A key kept before it is used may have no hosts yet, and is sent nowhere until its owner asks again with them; once named, its hosts never change. With each, every person who uses the app connects their own instead, and the owner connects nothing. An app that already uses a connection through that integration is answered with it. With separate: true, the binding identifies a separate shared connection through that integration. Returns the applied bundles: JSON objects with entity ids and the components written, followed by the integration the connection goes through, its instructions among it, to walk the person through getting the key. Asked for a task, the task shows the person the box the key is pasted in, and is completed once the key is given, kept where keep says and checked.",
+      "description": "Say that an app or a task needs an outside service: an integration by name, and the scopes it asks for. It makes a connection with no credential, owned by a space or a person, which shows them what to connect; no key or token ever passes through this tool. For a service with no built integration, name it and give the hosts its key may be sent to, and a custom integration is made for it, owned by the asking space; give it instructions too, markdown for a person and their agent saying how to get the key (where to sign up, which page issues it, what to paste), and a title, tagline and site. Its owner asking again with any of those changes them. The owner may correct its hosts until a credential has been saved. If the hosts were left empty, the owner may still name them once afterward. Give fields when more than one value is required, such as a username and password. With each, every person who uses the app connects their own instead, and the owner connects nothing. An app that already uses a connection through that integration is answered with it. With separate: true, the binding identifies a separate shared connection through that integration. Returns the applied bundles: JSON objects with entity ids and the components written, followed by the integration the connection goes through, its instructions among it, to walk the person through getting the key. Asked for a task, the task shows the person the box the key is pasted in, and is completed once the key is given, kept where keep says and checked.",
       "input": {
         "app": {
           "type": "string",
@@ -581,7 +586,7 @@
           "items": {
             "type": "string"
           },
-          "description": "for a custom key only: the hosts it may be sent to, named once, by its owner"
+          "description": "for a custom connection, the hosts that may receive its credential. The owner may correct them until a credential is saved; hosts left empty may still be named once afterward"
         },
         "fields": {
           "type": "array",

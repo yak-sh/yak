@@ -15,11 +15,11 @@ import {
   useState,
 } from 'react'
 import { Button, Field as Box, Form, Section } from '@yaks/ui'
-import { type Field, fieldsOf, KEY } from './field.ts'
+import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 import type { Pasted } from './paste.ts'
 
 export { type Pasted, pasted } from './paste.ts'
-export { type Field, fieldsOf, KEY }
+export { type Field, fieldsOf, KEY, loginFields }
 
 let labeled = (id: string, label: Kids, control: Kids, hint: Kids = '') =>
   h(
@@ -47,7 +47,8 @@ export let keyBox = (
       id: at,
       name,
       type: f.shown ? 'text' : 'password',
-      placeholder: f.example || '••••••••',
+      placeholder: f.example ||
+        (f.shown && f.name == 'username' ? f.label : '••••••••'),
       autocomplete: 'off',
       spellcheck: 'false',
       required: true,

@@ -64,6 +64,7 @@ import {
 import {
   about,
   connects,
+  credentialLabel,
   detail,
   howTo,
   keyBox,
@@ -71,6 +72,7 @@ import {
   logo,
   raw,
   signingIn,
+  siteLogin,
 } from './connect-parts.ts'
 import type {
   Borrowed,
@@ -288,6 +290,8 @@ let connection = (
   let open = c.status != 'connected' || !!c.failed
   // A key is pasted here for a keyed connection this deploy can keep one for.
   let keying = !ask && on && c.keyed
+  let login = siteLogin(c.face)
+  let credential = credentialLabel(c.face)
   // A connection an app shares and is waiting on is connected, not removed:
   // removing it would only leave the app a new one waiting. A person's own,
   // for an app that asks each person, is theirs to remove.
@@ -304,7 +308,13 @@ let connection = (
     ...links(c.face),
   )
   let stands = ask ? status('Each person connects their own') : status(
-    STATUS[c.status],
+    login
+      ? c.status == 'needed'
+        ? 'Needs sign-in details'
+        : c.status == 'connected'
+        ? 'Sign-in details saved'
+        : 'Needs new sign-in details'
+      : STATUS[c.status],
     c.status == 'connected' ? 'positive' : 'negative',
   )
   let notice = c.failed
@@ -318,7 +328,15 @@ let connection = (
     ? h(
       More,
       { open, 'data-save-fold': '' },
-      h(More.Summary, null, open ? 'Paste the key' : 'Replace the key'),
+      h(
+        More.Summary,
+        null,
+        login
+          ? open ? `Sign in to ${c.face.title}` : 'Replace sign-in'
+          : open
+          ? credential == 'key' ? 'Paste the key' : 'Enter credentials'
+          : `Replace ${credential == 'key' ? 'the key' : credential}`,
+      ),
       h(
         More.Body,
         null,
@@ -328,7 +346,7 @@ let connection = (
             keyBox(
               id('key'),
               'Key',
-              h(Save.Slot, {}),
+              h(Save.Slot, { label: `Save ${credential}` }),
               reach(c.hosts),
               c.face.fields,
             ),
@@ -418,7 +436,10 @@ let connection = (
           ),
           press('attach', 'Attach', false),
         ),
-        'Only its members can call out through it, and its code is handed a sentinel, never the key.',
+        'Only its members can call out through it.' +
+          (credential == 'key'
+            ? ' Its code is handed a sentinel, never the key.'
+            : ''),
       ),
       { id: id('attaching') },
     )
@@ -445,7 +466,13 @@ let connection = (
     : null
   // Where a key nobody pastes here goes, and what a sign-in granted.
   let reached = !keying && c.hosts.length
-    ? h(Form.Hint, null, 'Its key is only ever sent to ', codes(c.hosts), '.')
+    ? h(
+      Form.Hint,
+      null,
+      `Its ${credential} can only go to `,
+      codes(c.hosts),
+      '.',
+    )
     : null
   // Whether a service this space added is in the integration directory, for
   // anyone to add with their own key: its owner lists it or takes it out.
@@ -463,9 +490,9 @@ let connection = (
             h('a', {
               href: `${DIRECTORY}#${encodeURIComponent(c.integration)}`,
             }, 'integration directory'),
-            ', for anyone to add with their own key.',
+            `, for anyone to connect with their own ${credential}.`,
           ]
-          : 'Once listed, anyone could add it to a space of theirs, with their own key.',
+          : `Once listed, anyone could connect it with their own ${credential}.`,
       ),
       form(
         h(
@@ -494,7 +521,15 @@ let connection = (
               ['title', 'Its name', 'What people call it'],
               ['tagline', 'One line about it', 'What it is, in a line'],
               ['site', 'Its site', 'https://…'],
-              ['example', 'What its key looks like', 'rk_live_••••••••'],
+              ...credential == 'key'
+                ? [
+                  [
+                    'example',
+                    'What its key looks like',
+                    'rk_live_••••••••',
+                  ] as const,
+                ]
+                : [],
             ] as const
           ).map(([k, label, hint]) =>
             labeled(
@@ -511,17 +546,18 @@ let connection = (
           ),
           labeled(
             id('instructions'),
-            'How to get the key',
+            login ? 'Sign-in instructions' : `How to get the ${credential}`,
             h(Field, {
               lines: true,
               id: id('instructions'),
               name: 'instructions',
               rows: 6,
-              placeholder:
-                'Where to sign up, which page gives the key, and what to paste',
+              placeholder: login
+                ? 'Where to sign in and which account to use'
+                : `Where to find the ${credential}`,
               value: c.about.instructions ?? '',
             }),
-            'Written for whoever connects it and the agent helping them, in markdown. Where its key may be sent stays as it is.',
+            'Written for whoever connects it and the agent helping them, in Markdown.',
           ),
         ),
       ),
@@ -564,7 +600,7 @@ let connection = (
                 'Stop lending',
               ),
             ),
-            'The calls a month each copy someone installs may make through it. A copy keeps its own data, never sees the key, and can connect its own instead.',
+            `How many calls each installed copy may make each month. A copy can connect with its own ${credential} instead.`,
           ),
         ],
         a.lends == null ? {} : { 'data-save': field },

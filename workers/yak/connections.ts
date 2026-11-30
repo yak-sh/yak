@@ -114,7 +114,7 @@ import { capOf, monthOf, spent } from '@yaks/egress'
 import type { Bundle, Comp, Taken } from '@yaks/graph'
 import { hooked, refusal } from '@yaks/hook'
 import { mode, reads } from '@yaks/member'
-import { givenOf } from '@yaks/connections/form'
+import { givenOf, loginFields } from '@yaks/connections/form'
 import { reveal, SECRET } from '@yaks/secrets'
 import {
   type App,
@@ -598,7 +598,7 @@ let ownedBy = (dir: ReturnType<typeof dirOf>, owner: string | Path) =>
 
 // The host catalog this isolate holds, by the directory it was read from,
 // read again only once it changed (@yaks/connections `catalogHeld`). A fresh
-// isolate takes the one its place's cache keeps for this deploy where the
+// isolate takes the one its place's cache keeps where the
 // catalog has not moved since: reading the whole is a thousand integrations,
 // which held a cold Connections page 650 ms (T-3901).
 let catalogs = new WeakMap<object, ReturnType<typeof catalogHeld>>()
@@ -614,13 +614,13 @@ let catalogOf = (env: Env) => {
 // one for seconds (@yaks/workerd/cache `stored`).
 let GLANCE = 500
 
-// The catalog kept in this place's cache for the deploy running, each wait on
+// The catalog kept in this place's cache, each wait on
 // it a `catalog_wait` (timing.ts). None where no deploy is named, as in a test
 // kernel, or no cache is.
 let keptCatalog = (): CatalogKept | undefined => {
   let deploy = running()?.id
   if (!deploy || typeof caches == 'undefined') return
-  let key = new Request(`https://yaks.app/_catalog/${deploy}`)
+  let key = new Request('https://yaks.app/_catalog/2')
   let shelf = () => caches.open('Catalog')
   return {
     get: () =>
@@ -728,13 +728,11 @@ export let connectionsOf = async (
       : await ownedBy(dir, here.eid)
   let roster = apps.filter((app) => app.space == here.eid)
   let ours = new Set(roster.map((app) => app.eid))
-  let loans = reached(
-    'connections_loans',
-    await borrowed(
-      read,
-      out.filter((l) => ours.has(String(comp(l, 'edge').from))),
-    ),
-  )
+  let loansRead = borrowed(
+    read,
+    out.filter((l) => ours.has(String(comp(l, 'edge').from))),
+  ).then((loans) => reached('connections_loans', loans))
+  loansRead.catch(() => {})
   // The live apps of this space, which a connection of its own may be given.
   let available = roster.filter((app) => !app.trashed)
     .map((app) => ({ app: app.eid, title: app.title || app.slug }))
@@ -834,6 +832,7 @@ export let connectionsOf = async (
     }, can]
   })()
   catalog.catch(() => {})
+  let loans = await loansRead
   let links = all.filter((b) => b[USES])
   // Each app's space and name: this space's from its roster, and an app
   // elsewhere borrowing from it, or lending to it, from the directory.
@@ -888,12 +887,13 @@ export let connectionsOf = async (
       let c = comp(b, CONNECTION)
       let i = knownIn(all, String(c.integration))
       let instructions = await instructionsOf(env, i)
+      let face = await faceOf(String(c.integration), i, instructions)
       let failed = !b[PROVISIONAL] && (b.failed || b.exception)
       let to = links.filter((l) => comp(l, 'edge').to == b.entity.eid)
       return {
         eid: b.entity.eid,
         integration: String(c.integration),
-        face: await faceOf(String(c.integration), i, instructions),
+        face,
         own: c.owner == person,
         each: to.some((l) => comp(l, USES).each),
         status: (c.status ?? 'needed') as Status,
@@ -917,7 +917,9 @@ export let connectionsOf = async (
         failed: failed
           ? String(
             comp(b, 'failed').reason ?? comp(b, 'content').body ??
-              'the key could not be saved',
+              (face.fields.length > 1
+                ? 'the credentials could not be saved'
+                : 'the key could not be saved'),
           )
           : '',
       }
@@ -1542,7 +1544,7 @@ export let connecting = async (
         await need(c.graph.read, {
           owner,
           integration: name,
-          hosts,
+          hosts: hosts.length ? hosts : undefined,
           // Said only by whoever makes it; adding a key says nothing of it.
           ...field('instructions')
             ? { instructions: field('instructions') }
@@ -1717,7 +1719,8 @@ export let connecting = async (
     }
     let integration = integrationOf(b)
     let i = await known(c.graph.read, integration)
-    let given = givenOf(form, fieldsOf(i))
+    let fields = fieldsOf(i)
+    let given = givenOf(form, fields)
     if (typeof given == 'string') return no(given)
     await timing.time('connection_write', () => connect(c, eid, given))
     await timing.time('connection_ready', () => ready(env, eid))
@@ -1733,7 +1736,11 @@ export let connecting = async (
     ])
     if (number) return number
     return {
-      say: 'Saved. The key is kept safe and never shown again.',
+      say: i?.owner && loginFields(fields)
+        ? 'Sign-in details saved.'
+        : fields.length > 1
+        ? 'Credentials saved.'
+        : 'Saved. The key is kept safe and never shown again.',
       no: false,
     }
   } catch (e) {
