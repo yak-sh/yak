@@ -4,6 +4,8 @@ import { equal, ok, test } from '@yaks/testing'
 import { connector, fresh, letter, meta, seed, unique } from './probe.ts'
 import { INTERNAL } from './mail-config.ts'
 import { countedIn, KEPT } from './refusals.ts'
+import { Wire } from './stream.ts'
+import { state } from './testing.ts'
 
 // The hourly job reads refusals across the entire platform.
 let k = await fresh()
@@ -67,6 +69,40 @@ test('a refusal inside a space keeps the space and never reaches the tracker', a
     k.reported.filter((r) => JSON.stringify(r).includes('app_files')).length,
     0,
   )
+})
+
+test('the connector warns inside a repeated refusal and resets after a successful call', async () => {
+  let wires = new Map<unknown, Wire>()
+  let k = await fresh({}, (env) => {
+    env.WIRE = {
+      idFromName: (name) => name,
+      get: (id) => {
+        let wire = wires.get(id)
+        if (!wire) wires.set(id, wire = new Wire(state('', false), {}))
+        return wire
+      },
+    } as typeof env.WIRE
+  })
+  let space = unique('repeat')
+  let { cookie } = await seed(k, [{ slug: space, apps: ['notes'] }])
+  let agent = connector(k, cookie)
+  let call = (name: string, args: Record<string, unknown>) =>
+    agent.call('tools/call', { name, arguments: { space, ...args } })
+  let warn = (out: unknown) => JSON.stringify(out).includes('Stop retrying')
+  let missed = () => call('app_files', { app: 'gone', op: 'list' })
+  for (let n = 0; n < 3; n++) {
+    let result = await missed()
+    ok(result.isError)
+    equal(warn(result), n == 2)
+    let conflict = await call('app_new', { slug: 'notes', title: 'Again' })
+    ok(conflict.isError)
+    equal(warn(conflict), n == 2)
+    ok(JSON.stringify(conflict).includes('notes-2'))
+    ok(JSON.stringify(conflict).includes('app_deploy'))
+  }
+  await agent.tool('app_files', { space, app: 'notes', op: 'list' })
+  await k.settled()
+  equal(warn(await missed()), false)
 })
 
 test('patch context reaches its caller and is absent from refusal reports', async () => {

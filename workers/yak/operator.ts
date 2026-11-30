@@ -2,6 +2,7 @@ import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { planned } from '@yaks/platform/standing'
+import { operatorRefusal } from '@yaks/platform/refusal-loop'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
 import { inputBody } from '@yaks/platform/operator-source'
@@ -16,6 +17,7 @@ import {
   type NamedTool,
   namedTool,
 } from '@yaks/graph'
+import { Refused } from '@yaks/graph/errors'
 import { begin, lend, seed } from '@yaks/harness'
 import type { Conversing } from '@yaks/harness/conversations'
 import { skillItems, skillRead } from '@yaks/harness/skills'
@@ -3094,7 +3096,17 @@ export let operating = (
     },
     // The skills the space keeps, by title and description, for a session
     // offered skill_read: the same rule as the box's (@yaks/harness).
-    requestItems: async (_, __, current) => {
+    requestItems: async (_, entries, current) => {
+      let turn = entries.slice(-100)
+      let input = turn.findLastIndex((row) =>
+        kindOf(row) == 'input' && !row.notice
+      )
+      let repeated = operatorRefusal(turn.slice(input + 1))
+      if (repeated) {
+        throw new Refused(
+          `I stopped after the same tool call was refused repeatedly. ${repeated}`,
+        )
+      }
       let [skills, served, conversation] = await Promise.all([
         skillItems(g, current),
         servedIn(g, current.session),

@@ -2,6 +2,7 @@
 // exactly the directory's files and has been released once.
 import { equal, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
+import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import {
   type Ask,
   type Carried,
@@ -552,6 +553,28 @@ test('an interrupted push can be run again before deletion or deploy', async () 
   await push(p.ask, files, { app: 'mail' })
   assertEquals(p.held('mail'), files.map((f) => f.path).sort())
   assertEquals(p.deployed, ['mail'])
+})
+
+test('push surfaces a file list refusal without attempting to create an app', async () => {
+  let calls: unknown[] = []
+  let ask: Ask = (_method, params) => {
+    calls.push(params)
+    return Promise.resolve({
+      isError: true,
+      _meta: { [REFUSAL_CODE]: 'Refused' },
+      content: [{
+        type: 'text',
+        text: 'Query page exceeds the Store read budget.',
+      }],
+    })
+  }
+  let error = await assertRejects(
+    () => push(ask, [file('index.html')], { app: 'vale' }),
+    CallError,
+    'Query page exceeds the Store read budget',
+  )
+  equal(error.code, 'Refused')
+  equal(calls, [{ name: 'app_files', arguments: { app: 'vale', op: 'list' } }])
 })
 
 test('a list whose words carry more than the files still yields the files', async () => {

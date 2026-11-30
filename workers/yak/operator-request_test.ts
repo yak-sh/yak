@@ -5,6 +5,7 @@
 // schema. The ceiling is the estimate compaction uses: four characters a
 // token.
 import { equal, ok, test } from '@yaks/testing'
+import { line } from '@yaks/query'
 import type { Item, Request as Ask } from '@yaks/model'
 import { platform } from './directory-rows-probe.ts'
 import { owned } from './directory-fixture.ts'
@@ -79,6 +80,33 @@ test('the Operator is sent tools it loads with the next ask, and lists the rest'
     names(next).filter((n) => !names(first).includes(n)),
     ['app_files', 'number_find'],
   )
+})
+
+test('an Operator ends a turn that keeps repeating the same refused tool call', async () => {
+  let store = operatorMemory()
+  let requests = 0
+  let operator = operating(
+    store,
+    env,
+    operatorModel((req) =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: ++requests < 8
+          ? call('graph_query', { self: true, q: 42 })
+          : [{ kind: 'assistant', text: 'Model fallback.' }],
+        cost: 0.001,
+      })
+    ),
+  )
+  let home = (await ctx.dir.at(space))!
+  let { session } = await operator.ask({ person }, home, { say: 'Look it up.' })
+  await drain(store)
+  let rows = await store.g.read(
+    line`.entry.session=${session} * .order=entry.seq`,
+  )
+  equal(requests, 5)
+  ok(rows.some((row) => JSON.stringify(row).includes('I stopped after')))
 })
 
 test('a new turn gets the person’s latest browser clock and relevant-zone guidance', async () => {

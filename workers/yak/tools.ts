@@ -2957,7 +2957,14 @@ let occupied = (ctx: Ctx, space: Space, app: App, free: string) =>
   `app ${app.slug} exists in ${space.slug}: ${app.title} (${app.eid}), ` +
   `${url(space, app, ctx.env)}. Nothing was made or changed. Build at ` +
   `${free}, which is free; an app is never deleted, moved or replaced to ` +
-  'take its slug'
+  `take its slug. To change ${app.slug}, ` +
+  (app.installed
+    ? `use app_update(app: '${app.slug}') to take its publisher's release, `
+    : '') +
+  `write files with app_files and release them with app_deploy(app: '${app.slug}').`
+
+let occupiedAt = async (ctx: Ctx, space: Space, app: App, slug: string) =>
+  refuse('conflict', occupied(ctx, space, app, await vacancy(ctx, space, slug)))
 
 // Taking an address supersedes redirects and any legacy trash reservation.
 let taking = async (
@@ -2970,10 +2977,7 @@ let taking = async (
   let taken = await ctx.dir.app(space, slug)
   if (taken && taken.eid != by) {
     if (!taken.trashed) {
-      throw refuse(
-        'conflict',
-        occupied(ctx, space, taken, await vacancy(ctx, space, slug)),
-      )
+      throw await occupiedAt(ctx, space, taken, slug)
     }
     await trash(ctx.env, ctx.dir, space, taken, who)
   }
@@ -4465,13 +4469,11 @@ let OURS: Row[] = [
       paused(ctx, space)
       let s = fresh(args.slug, 'slug')
       let previews = previewing(space)
-      // Its object starts first, beside every read and write below.
       let row = born(space, s, {
         title: titled(args.title),
         access: args.access == null ? 'public' : access(args.access),
         previews,
       })
-      warmed(ctx.env, row)
       // The plan's app ceiling (T-32758), at the one door that adds one.
       // An app costs money to keep, so this is a refusal and not a warning —
       // the warning came at 80%, on the unseen channel (unseen.ts `ceiling`).
@@ -4492,12 +4494,15 @@ let OURS: Row[] = [
         maker.rows.length && ctx.dir.stamp({ entities: maker.rows }),
       ])
       let apps = had.filter((a) => !a.trashed)
+      let existing = apps.find((a) => a.slug == s)
+      if (existing) throw await occupiedAt(ctx, space, existing, s)
       // The app in the trash this address last served, said in the answer:
       // taking its slug is never silent.
       let gone = had.find((a) => a.trashed && a.slugs.includes(s))
       if (free?.apps != null && apps.length >= free.apps) {
         throw refuse('limit', atCeiling(space, 'apps', ctx.env))
       }
+      warmed(ctx.env, row)
       let claims = await taking(ctx, space, s, who)
       let entities: Bundle[] = [...claims, row]
       let applied = await ctx.dir.apply({ entities }, vouched(maker.who))
@@ -4693,12 +4698,13 @@ let OURS: Row[] = [
       }
       if (op == 'list') {
         around().catch(() => {})
-        let [d, all, rows] = await Promise.all([
+        let [d, notes, head, rows] = await Promise.all([
           draft(),
-          versions(ctx.dir, app),
+          ctx.dir.deployNotes(app),
+          ctx.dir.deployHead(app),
           writes(),
         ])
-        let live = all.find((v) => v.version == app.version)
+        let live = head.live
         let files: Files = Object.fromEntries(
           Object.entries(d.files).filter(([path]) => own([path]).length),
         )
@@ -4712,7 +4718,7 @@ let OURS: Row[] = [
           p in files ? d.view.read(at(d, p)) : Promise.resolve(null)
         )
         let { dir, source } = sourceOnly(config, paths)
-        let said = noted(all)
+        let said = noted(notes)
         // Each open draft as who holds it, which paths it changed and since
         // when: the presence of everyone else editing the app (D-414), which
         // nobody locks.
@@ -4734,7 +4740,18 @@ let OURS: Row[] = [
         let base = of?.base ?? version
         // A release since the draft opened that touched a path it changed
         // too: what the draft would put back over, said before it does.
-        let crossed = of ? crossedPaths(ours, of.base, app.version, all) : []
+        let crossed = of && ours.length && app.version &&
+            (of.base ?? 0) < app.version
+          ? crossedPaths(
+            ours,
+            of.base,
+            app.version,
+            (await Promise.all([
+              of.base ? ctx.dir.deployAt(app, of.base) : null,
+              ctx.dir.deployAt(app, app.version),
+            ])).filter((v) => v != null),
+          )
+          : []
         // Every fact in the value said in the words too: claude.ai's model
         // reads only the words, and app_deploy's base is the draft's.
         return {

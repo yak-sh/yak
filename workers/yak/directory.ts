@@ -3,6 +3,8 @@ import type {
   Offer as TransferOffer,
 } from '@yaks/platform/app-transfer'
 import { appStanding } from '@yaks/platform/app-authority'
+import { directoryPages } from '@yaks/platform/directory-pages'
+import { RECENT } from '@yaks/platform/versions'
 import { CLEAR_FACE_TEMPLATES } from '@yaks/platform/space-pages'
 import type { ByDay } from '@yaks/ui/chart'
 import {
@@ -4169,18 +4171,22 @@ export let directoryRows = (rows: {
     // What was written into an app's files (drafts.ts): every row it keeps,
     // or one draft's alone. Never cached: a write reads its own draft back.
     written: async (app: App, draft?: string) =>
-      (await query(
+      (await directoryPages(
+        query,
         line`.written.app=${app.eid}${
           sub(draft ? line`&.written.draft=${draft}` : NONE)
-        }`,
+        }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by`,
+        512,
       )).map(writtenOf),
     // What every row an app's history keeps names, and no more: each write's
     // path, the shas it left and replaced, when, and in which draft. The
     // daily sweep marks from every app's whole history (written.ts
     // `pruned`), and the rest of a row is most of its weight.
     marks: async (app: Pick<App, 'eid'>) =>
-      (await query(
+      (await directoryPages(
+        query,
         line`.written.app=${app.eid}&.fields=written.path,written.sha,written.was,written.at,written.draft`,
+        512,
       )).map(writtenOf),
     // An app's open drafts (written.ts `draftsOf`), each its `app_draft`
     // row. Never cached: a write chooses among them.
@@ -4251,6 +4257,12 @@ export let directoryRows = (rows: {
     // the moment it writes one.
     deploys: async (app: Pick<App, 'eid'>, through?: number) =>
       (await self.deploysOf([app], through)).get(app.eid) ?? [],
+    // The list reads the newest messages even when the live pointer rolled
+    // back, and reads manifests only when comparing a draft with live.
+    deployNotes: async (app: Pick<App, 'eid'>) =>
+      (await query(
+        line`.deploy.app=${app.eid}&?created&.fields=deploy.version,deploy.message,created.at&.order=-deploy.version&.limit=${RECENT}`,
+      )).map(deployOf),
     // What the next release needs from history, without any file manifests.
     deployHead: async (app: Pick<App, 'eid' | 'version'>) => {
       let releases =
@@ -4288,11 +4300,15 @@ export let directoryRows = (rows: {
     deploysOf: async (apps: Pick<App, 'eid'>[], through?: number) => {
       let range = through == null ? NONE : line`&.deploy.version<=${through}`
       let all = byApp(
-        await many(
-          apps,
-          (eids) =>
-            line`.deploy.app=${eids}${sub(range)}&?created&?code_review`,
-        ),
+        apps.length
+          ? await directoryPages(
+            query,
+            line`.deploy.app=${apps.map((app) => app.eid)}${
+              sub(range)
+            }&?created&?code_review`,
+            32,
+          )
+          : [],
         (row) => row.deploy?.app,
         deployOf,
       )

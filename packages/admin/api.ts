@@ -24,7 +24,7 @@ import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { timed } from '@yaks/api/timing'
 import { brokerKey, type Registered, registration } from '@yaks/connections'
 
-import { CallError } from '@yaks/tools/errors'
+import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
 import { valueIn } from '@yaks/tools/value'
 import { claimed } from '@yaks/secrets/signed'
 import {
@@ -970,6 +970,7 @@ export type Reply = {
   content?: Content[]
   structuredContent?: unknown
   isError?: boolean
+  _meta?: Record<string, unknown>
 }
 
 // What a tool SAID, not the envelope it said it in. An erring tool throws
@@ -980,8 +981,9 @@ export let saidBy = (out: Reply) => {
     .map((c) => c.text ?? `[${c.type}]`)
     .join('\n')
   if (out.isError) {
+    let code = out._meta?.[REFUSAL_CODE]
     throw new CallError(
-      'mcp_tool',
+      typeof code == 'string' ? code : 'mcp_tool',
       text || 'the tool erred and said nothing',
     )
   }

@@ -1,4 +1,7 @@
-import { CallError } from '@yaks/tools/errors'
+import { CallError, REFUSAL_CODE } from '@yaks/tools/errors'
+import { type Refusal } from '@yaks/tools'
+import { digest } from '@yaks/graph/sha256'
+import { refusalSignature, STOP_RETRY } from '@yaks/platform/refusal-loop'
 import { copyOf } from './directory-copy.ts'
 // The connector (D-32318 §The agent door): `POST /mcp` at the apex, an MCP
 // server over Streamable HTTP — one JSON-RPC request in, one JSON reply out,
@@ -96,7 +99,7 @@ import {
   refusedActivity,
   withOperator,
 } from '@yaks/platform/connected-activity'
-import { mint } from '@yaks/graph'
+import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, asset, docs, SIGNIN } from './preauth.ts'
 import type { Reach } from './reach.ts'
@@ -112,6 +115,7 @@ import {
   activityFinished,
   type Asked,
   listen,
+  repeatedRefusal,
   rostered,
   said,
 } from './stream.ts'
@@ -515,6 +519,30 @@ let ahead = async (
   }
 }
 
+let retryAdvice =
+  (ctx: Ctx) => async (call: Bundle, tool: string, refusal?: Refusal) => {
+    let { env, person, who } = ctx
+    let instrument = who?.instrument
+    if (!env.WIRE || !env.SESSION_SECRET || !instrument) return
+    let lane = await digest(JSON.stringify([instrument, tool]))
+    if (!refusal) {
+      background(
+        repeatedRefusal(env, person, { lane }).then(
+          () => {},
+          (error) => caught(error, { request: 'mcp refusal tracking', tool }),
+        ),
+      )
+      return
+    }
+    let signature = await digest(JSON.stringify([
+      env.SESSION_SECRET,
+      refusalSignature(argsOf(call), refusal.code, refusal.said),
+    ]))
+    return await repeatedRefusal(env, person, { lane, signature })
+      ? STOP_RETRY
+      : undefined
+  }
+
 let door = async (
   ctx: Ctx,
   session: string,
@@ -622,6 +650,7 @@ let door = async (
     handle: mcp({
       ...shared,
       settled: observation?.settled,
+      advise: retryAdvice(ctx),
       roster: (_names, invocation) =>
         noticed(ctx, {
           session,
@@ -678,6 +707,9 @@ let erred = (id: unknown, err: unknown) =>
       text: err instanceof Error ? err.message : String(err),
     }],
     isError: true,
+    ...(err instanceof CallError
+      ? { _meta: { [REFUSAL_CODE]: err.code } }
+      : {}),
   })
 
 // The server for a caller who has not signed in (anon.ts, T-34467). It is the

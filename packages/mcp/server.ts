@@ -41,6 +41,7 @@ import {
   runner,
 } from '@yaks/tools'
 import { answerSchema, saying } from '@yaks/tools/schema'
+import { REFUSAL_CODE } from '@yaks/tools/errors'
 import { imagesIn } from '@yaks/tools/value'
 import {
   core,
@@ -62,6 +63,7 @@ export type CallToolResult = {
   )[]
   structuredContent?: unknown
   isError?: boolean
+  _meta?: Record<string, unknown>
 }
 
 /**
@@ -234,6 +236,12 @@ export type Options = {
   ) => Notice | undefined | Promise<Notice | undefined>
   /** Observe one outcome at the protocol boundary, including early refusals. */
   settled?: (invocation: Invocation, outcome: Outcome) => void
+  /** Advice the host adds to a refusal based on this call's outcome. */
+  advise?: (
+    call: Bundle,
+    tool: string,
+    refusal?: Refusal,
+  ) => string | undefined | Promise<string | undefined>
   /** where this request's time has gone so far, as `Server-Timing` entries:
    * the host's own stopwatch (yaks.app's `door;dur=12, hops;dur=3, …`). A
    * call whose arguments ask `timing: true` is answered with it as a line
@@ -534,6 +542,13 @@ export let server = (
   // because a question was asked). The tools still read and write `graph`.
   let calls = opts.calls ?? graph
   let report = opts.report ?? logged
+  let advice = async (call: Bundle, tool: string, refusal?: Refusal) => {
+    try {
+      return await opts.advise?.(call, tool, refusal)
+    } catch (error) {
+      await report(error, call, tool)
+    }
+  }
   let settled = (invocation: Invocation, outcome: Outcome) => {
     try {
       opts.settled?.(invocation, outcome)
@@ -648,8 +663,12 @@ export let server = (
     if (!admitted || !t || t.name != name || !listed(t)) {
       settled({ call: asked, started }, { state: 'refused', code: 'tool' })
       let err = new ProtocolError(-32602, `Tool ${name} not found`)
-      await hear(err, { code: 'tool', said: err.message }, asked, name)
-      throw err
+      let refusal = { code: 'tool', said: err.message }
+      await hear(err, refusal, asked, name)
+      let warned = await advice(asked, name, refusal)
+      throw warned
+        ? new ProtocolError(-32602, `${err.message}\n${warned}`)
+        : err
     }
     // The news is asked for beside the tool, not after it, and the answer
     // never waits for it (Options.roster). A refusal carries it too: an agent
@@ -662,6 +681,7 @@ export let server = (
       notice = await opts.roster?.(names, invocation)
     })().catch((err) => report(err, asked, t.name))
     let outcome: Outcome
+    let refusal: Refusal | undefined
     try {
       if (t.readOnly) opts.reading?.()
       else await admitted.ensure()
@@ -684,7 +704,9 @@ export let server = (
           }],
         }
       }
-      let code = (faultOf(landed, id)?.refusal as { code?: string })?.code
+      let fault = faultOf(landed, id)
+      let code = (fault?.refusal as { code?: string })?.code
+      if (code) refusal = { code, said: worded(fault ? [fault] : [], Infinity) }
       outcome = code
         ? { state: 'refused', code }
         : pending(landed, id)
@@ -696,7 +718,7 @@ export let server = (
       // The runner answers a tool's own throw as a fault above; a throw that
       // reaches here is the runner's (a call it could not record), reported
       // the same way unless it was the caller's refusal.
-      let refusal = refusalOf(err)
+      refusal = refusalOf(err)
       if (refusal) await hear(err, refusal, asked, t.name)
       else await report(err, asked, t.name)
       out = failed(err)
@@ -707,6 +729,8 @@ export let server = (
     let unfit = misfit(t, out)
     if (unfit) await report(unfit, asked, t.name)
     settled(invocation, unfit ? { state: 'failed' } : outcome)
+    if (refusal) out._meta = { ...out._meta, [REFUSAL_CODE]: refusal.code }
+    out = noting(out, await advice(asked, name, refusal))
     if (input.timing === true) {
       out = noting(
         out,

@@ -410,10 +410,8 @@ let keepLock = async (
 /**
  * Make the app hold exactly `local`, released as a version, along with each
  * picture, PDF, font or sound it holds that `local` lacks. An app
- * that does not exist yet is created first: its file list is asked for, and a
- * list the platform refuses is answered by `app_new`, whose own refusal says
- * why when that fails too. A list that answers without its files is a broken
- * platform, and says so rather than trying to make the app again.
+ * that does not exist yet is created first. A refusal of its file list is
+ * passed through unless the platform says the app is missing.
  */
 export let push = (
   ask: Ask,
@@ -425,6 +423,13 @@ export let push = (
 /** How many times a release from the source pushes again when another
  * release went live while it wrote its files. */
 let RACES = 3
+
+// Older Workers give the same missing-app sentence without refusal metadata.
+let missingApp = (error: unknown, app: string) =>
+  error instanceof CallError &&
+  (error.code == 'missing' || error.code == 'mcp_tool') &&
+  (error.message.startsWith(`no app ${app} in `) ||
+    error.message == `no app ${app}`)
 
 let pushing = async (
   ask: Ask,
@@ -443,7 +448,7 @@ let pushing = async (
   try {
     held = await listed(ask, at, opts)
   } catch (e) {
-    if (!(e instanceof CallError)) throw e
+    if (!missingApp(e, to.app)) throw e
     created = true
     opts.progress?.({ phase: 'create', state: 'start' })
     said.push(

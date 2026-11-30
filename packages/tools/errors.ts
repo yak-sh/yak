@@ -3,6 +3,9 @@
 import type { Eid } from '@yaks/graph/bundle'
 import { status, unheard } from '@yaks/graph/errors'
 
+/** The refusal code on a tool result's transport metadata. */
+export let REFUSAL_CODE: string = 'yak.sh/refusalCode'
+
 export class CallError extends Error {
   constructor(
     public code: string,

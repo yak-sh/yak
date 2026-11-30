@@ -52,6 +52,7 @@ import {
   type OperatorLink,
 } from '@yaks/platform/connected-activity'
 import { activityWire } from '@yaks/platform/connected-activity-wire'
+import { type Attempt, refusalWire } from '@yaks/platform/refusal-loop'
 import { watched } from '@yaks/api/reached'
 import { VERSION } from './running.ts'
 import type { Env } from './env.ts'
@@ -197,6 +198,7 @@ export class Wire extends Durable {
   // The log, read from storage once and held while the object lives.
   news: News | undefined
   #activity?: ReturnType<typeof activityWire>
+  #refusals?: ReturnType<typeof refusalWire>
 
   get activity() {
     return this.#activity ??= activityWire(this.keys, this.clock)
@@ -463,6 +465,10 @@ export class Wire extends Durable {
       await this.activity.finish(await req.json() as Activity)
       return new Response(null, { status: 204 })
     }
+    if (path == '/refusal') {
+      this.#refusals ??= refusalWire(this.keys, Date.now)
+      return Response.json(await this.#refusals(await req.json() as Attempt))
+    }
     if (path == '/activity/erase') {
       await this.activity.erase()
       return new Response(null, { status: 204 })
@@ -567,6 +573,21 @@ let posted = (
 let sent = async (env: Env, person: string, door: string, body: unknown) => {
   let r = await posted(env, person, door, body)
   await r.body?.cancel()
+}
+
+export let repeatedRefusal = async (
+  env: Env,
+  person: string,
+  attempt: Attempt,
+): Promise<boolean> => {
+  let r = await posted(env, person, 'refusal', attempt)
+  if (!r.ok) {
+    await r.body?.cancel()
+    // A Wire still on the previous release has no refusal endpoint yet.
+    if (r.status == 404) return false
+    throw new Error(`Wire refusal tracking returned ${r.status}`)
+  }
+  return await r.json()
 }
 
 // The roster a session is holding, against the one this door lists now, and
