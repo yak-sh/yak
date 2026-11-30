@@ -1,3 +1,4 @@
+import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
@@ -243,6 +244,14 @@ test('New connection opens search and the custom form in the same dialog', () =>
 test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {
   let { win, root, held, click, asked } = bound()
   let toggle = () => root.querySelector('[aria-controls="credential-trash"]')!
+  let fromFrame = (path: string) => {
+    let detail: Drawing = { to: new URL(path, win.location.href) }
+    let doc = root.ownerDocument
+    doc.dispatchEvent(new doc.defaultView!.CustomEvent(DRAW, { detail }))
+    return detail.draw
+  }
+  equal(typeof fromFrame('?trash=1'), 'function')
+  equal(fromFrame('/manage/ada/apps'), undefined)
   let states = () => [
     win.location.search,
     toggle().getAttribute('aria-expanded'),

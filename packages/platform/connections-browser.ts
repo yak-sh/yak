@@ -28,7 +28,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
-import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { refusal } from './account-browser.ts'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { pageGraph } from './page-graph.ts'
@@ -137,6 +137,8 @@ export let bindConnections = (
   let view = JSON.parse(root.dataset.connectionsView!) as ConnectionsView
   let placed = (id: string) => !!root.ownerDocument.getElementById(id)
   let space = view.space.eid
+  let path = win.location.pathname
+  let origin = new URL(win.location.href).origin
   // What the address asks, and what the watch asks: the same, or with the
   // one thing the dialog opened that the row was not read for.
   let base = view.ask
@@ -321,7 +323,18 @@ export let bindConnections = (
       by?.removeAttribute('aria-busy')
     }
   }
-  let moved = () => go(here(), false)
+  let within = (to: URL) => to.origin == origin && to.pathname == path
+  let moved = () => {
+    let to = here()
+    if (within(to)) go(to, false)
+  }
+  // Back and Forward inside Connections are driven by its page graph.
+  // Claim them before the frame navigator swaps in a loading page.
+  let drawing = (event: Event) => {
+    let asked = (event as CustomEvent<Drawing>).detail
+    if (within(asked.to)) asked.draw = () => go(asked.to, false)
+  }
+  root.ownerDocument.addEventListener(DRAW, drawing)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
   root.addEventListener('input', typed)
@@ -339,6 +352,7 @@ export let bindConnections = (
     root.removeEventListener('toggle', icon, true)
     for (let close of icons.values()) close()
     win.removeEventListener?.('popstate', moved)
+    root.ownerDocument.removeEventListener(DRAW, drawing)
     off()
     watch?.close()
   }

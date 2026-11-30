@@ -115,7 +115,7 @@ let intercept = (
       navigation,
       submitting() && !navigation &&
         (request.method() === 'OPTIONS' ||
-          request.frame() === page.mainFrame()),
+          !request.frame() || request.frame() === page.mainFrame()),
     )
   let work = allow ? request.continue() : request.abort('blockedbyclient')
   void work.catch(() => report('applying a site request policy'))
@@ -163,9 +163,14 @@ let formOn = (page: Page, site: Site) =>
 let signedIn = async (page: Page, site: Site) =>
   at(page, site, site.signedIn.path) && !!await page.$(site.signedIn.marker)
 
-let present = async (page: Page, selector: string, visible = false) => {
+let present = async (
+  page: Page,
+  selector: string,
+  visible = false,
+  timeout = WAIT,
+) => {
   try {
-    return !!await page.waitForSelector(selector, { visible, timeout: WAIT })
+    return !!await page.waitForSelector(selector, { visible, timeout })
   } catch (error) {
     if (error instanceof Error && error.name == 'TimeoutError') return false
     throw error
@@ -560,20 +565,40 @@ let from = async (
       await page.type(field(site.login.password), credential.password)
       if (!await formOn(page, site)) return 'failed'
       if (site.login.endpoint) {
+        if (
+          !await page.$eval(
+            site.login.form,
+            (form) => (form as HTMLFormElement).checkValidity(),
+          )
+        ) {
+          return {
+            failed:
+              'The website did not accept the sign-in format. Check the saved username and password in Connections.',
+          }
+        }
         let status: number | undefined
+        let failure: string | undefined
+        let endpoint = (url: string) =>
+          url == site.login.endpoint || url == site.login.follow?.url
         let answered = (response: HTTPResponse) => {
-          let url = response.url()
           if (
-            (url == site.login.endpoint || url == site.login.follow?.url) &&
-            response.request().method() != 'OPTIONS'
-          ) status = response.status()
+            endpoint(response.url()) && response.request().method() != 'OPTIONS'
+          ) {
+            status = response.status()
+          }
+        }
+        let missed = (request: HTTPRequest) => {
+          if (!endpoint(request.url())) return
+          let why = request.failure()?.errorText
+          if (why && /^net::ERR_[A-Z0-9_]+$/.test(why)) failure = why
         }
         page.on('response', answered)
+        page.on('requestfailed', missed)
         submitting = true
         try {
           await page.click(field(site.login.button))
           if (
-            await present(page, site.signedIn.marker) &&
+            await present(page, site.signedIn.marker, false, 2 * WAIT) &&
             await signedIn(page, site)
           ) return 'signed-in'
           if (status == 400 || status == 401 || status == 403) {
@@ -583,7 +608,9 @@ let from = async (
             }
           }
           report(
-            status == null
+            failure
+              ? `posting the website sign-in form: ${failure}`
+              : status == null
               ? 'submitting the website sign-in form'
               : `waiting for the website to finish signing in after HTTP ${status}`,
           )
@@ -594,6 +621,7 @@ let from = async (
         } finally {
           submitting = false
           page.off('response', answered)
+          page.off('requestfailed', missed)
         }
       }
       await Promise.all([
