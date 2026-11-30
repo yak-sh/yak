@@ -70,20 +70,18 @@ test('Discord is offered once yaks.app keeps its bot, with the account a person 
   assertEquals(kept, [['discord', 'discord', 'discord-account', []]])
 })
 
-test('each button posts to the connections page, naming the integration still in testing', () => {
+test('before adding the bot, the only action posts the bot integration to Connections', () => {
   let { document } = parseHTML(card)
   assertEquals(
     [...document.querySelectorAll('form[method=post]')].map((form) =>
       form.getAttribute('action')
     ),
-    ['discord', 'discord-account'].map((name) =>
-      `/manage/ana/connections?enable=${name}`
-    ),
+    ['/manage/ana/connections?enable=discord'],
   )
   assertStringIncludes(card, 'name="integration" value="discord"')
   assertStringIncludes(card, 'Add Kit to a Discord server you manage.')
   assertStringIncludes(card, 'Add to Discord')
-  assertStringIncludes(card, 'Connect my Discord account')
+  assertEquals(card.includes('Connect my Discord account'), false)
   assertStringIncludes(card, `name="back" value="${AT}"`)
   assertEquals(card.includes('?chat=1'), false)
 })
@@ -111,6 +109,12 @@ test("each server's channels are offered to hear in full, the chosen one picked"
   let { document } = parseHTML(card)
   let form = document.querySelector(`form[method=post][action="${AT}?chat=1"]`)
   assertEquals(
+    document.querySelector(
+      'form[action="/manage/ana/connections?enable=discord-account"] button',
+    )?.textContent,
+    'Connect my Discord account',
+  )
+  assertEquals(
     form?.querySelector('input[name=connection]')?.getAttribute('value'),
     'c1',
   )
@@ -137,6 +141,7 @@ test('a server the bot is no longer in says so, with a button that adds it again
   assertStringIncludes(away, 'Kit is no longer in this Discord server.')
   assertStringIncludes(away, 'Add to Discord again')
   assertEquals(away.includes('?chat=1'), false)
+  assertEquals(away.includes('Connect my Discord account'), false)
   assertStringIncludes(
     await drawn({ ...server(null), away: true, own: true }),
     'Your own Discord bot is no longer in this server.',

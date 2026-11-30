@@ -27,6 +27,7 @@
     "./Time": "./Time.ts",
     "./Card": "./Card.ts",
     "./Cards": "./Cards.ts",
+    "./Stack": "./Stack.ts",
     "./Chip": "./Chip.ts",
     "./Chips": "./Chips.ts",
     "./Group": "./Group.ts",

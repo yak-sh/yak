@@ -10,6 +10,7 @@ import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { Card } from './Card.ts'
 import { el, type Part } from './el.ts'
+import { Stack } from './Stack.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A heading over cards. */
@@ -29,7 +30,7 @@ export let specimens = (): Specimen[] => [
   [
     'Group',
     h(
-      'div',
+      Stack,
       null,
       h(Group, {}, 'yourname.yaks.app'),
       card('Recipe Box'),

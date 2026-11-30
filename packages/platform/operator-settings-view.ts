@@ -12,11 +12,20 @@
  * @module
  */
 import { createElement as h, Fragment, type ReactNode as Kids } from 'react'
+// @ts-types="@yaks/ui/lucide"
+import CheckMark from 'lucide/dist/esm/icons/check.mjs'
+// @ts-types="@yaks/ui/lucide"
+import MessageSquareOff from 'lucide/dist/esm/icons/message-square-off.mjs'
+// @ts-types="@yaks/ui/lucide"
+import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
+// @ts-types="@yaks/ui/lucide"
+import Plug from 'lucide/dist/esm/icons/plug.mjs'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Check } from '@yaks/ui/Check'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { discord, Icon } from '@yaks/ui/Icon'
 import { Time } from '@yaks/ui/Time'
 import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
@@ -44,7 +53,12 @@ export type ChatServer = {
 
 /** A chat platform the space's owner adds the Operator to. */
 export type ChatOffer = {
-  platform: { title: string; place?: string; followsReplies?: boolean }
+  platform: {
+    name: string
+    title: string
+    place?: string
+    followsReplies?: boolean
+  }
   bot: Adding
   user?: Adding
   kept: boolean
@@ -86,11 +100,9 @@ let LIST = new Intl.ListFormat('en', { type: 'conjunction' })
 let shown = (number: string) =>
   number.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
 
-// One of the Operator's settings, the way the dashboard draws one: a form
-// around its card, and under the card its actions, with what pressing one
-// said beside them. `id` names the form, the post it falls back to, and the
-// card's anchor. Changed fields join the page's Save bar.
-let setting = (at: string, id: string, card: Kids, actions: Kids = null) =>
+// The form's id names the setting, its fallback post and the card's anchor.
+// Changed fields join the page's Save bar.
+let setting = (at: string, id: string, card: Kids, status: Kids = null) =>
   h(
     Form,
     {
@@ -101,13 +113,16 @@ let setting = (at: string, id: string, card: Kids, actions: Kids = null) =>
       'data-save': id,
     },
     card,
-    h(
-      Form.Actions,
-      null,
-      actions,
-      h('p', { role: 'status', 'data-status': '' }),
-    ),
+    status,
   )
+
+let settingStatus = () =>
+  h(Form.Hint, {
+    as: 'p',
+    className: 'Operator_SettingStatus',
+    role: 'status',
+    'data-status': '',
+  })
 
 // A card of this page's own, its head naming it.
 let titled = (title: string, ...inside: Kids[]) =>
@@ -207,20 +222,6 @@ let about = (view: OperatorView, operator: string) =>
         ? ` (or any other name at ${view.sub} that is not an app's, such as clerk@${view.sub})`
         : '',
       ` with what you want changed, and attach a PDF or a photo if you have one. Send it from the email address you sign in with; ${operator} answers by email.`,
-    ),
-  )
-
-/** Where the person's conversations with the Operator are. */
-export let talks = (space: string) =>
-  h(
-    Card,
-    null,
-    heading('Conversations'),
-    h(
-      'p',
-      null,
-      'Your conversations with the Operator are in its chat. ',
-      h(Button, { mod: 'go', href: chatPath(space) }, 'Open the chat'),
     ),
   )
 
@@ -345,17 +346,29 @@ let agreeing = (label: string) => [
   ),
 ]
 
-// A number already agreed to changes behind a button, which shows the field
-// in its place. Its edits join the page's Save bar.
-let changing = (fields: Kids) => [
-  h(Button, {
-    type: 'button',
-    'aria-expanded': 'false',
-    'aria-controls': 'texts-change',
-    'data-reveal': '',
-  }, 'Change number'),
-  h('div', { id: 'texts-change', hidden: true }, fields),
-]
+// These actions share one row that wraps on a narrow card.
+let textsActions = () =>
+  h(
+    Card.Actions,
+    null,
+    h(
+      Button,
+      {
+        type: 'button',
+        'aria-expanded': 'false',
+        'aria-controls': 'texts-change',
+        'data-reveal': '',
+      },
+      h(Icon, { of: Pencil }),
+      'Change number',
+    ),
+    h(
+      Button,
+      { type: 'button', 'data-stop-texts': '' },
+      h(Icon, { of: MessageSquareOff }),
+      'Stop texts',
+    ),
+  )
 
 /** Where a person agrees to texts from the Operator, or stops them, and finds
  * the numbers to text and call it at: `from`, the number it texts from, and
@@ -407,12 +420,15 @@ export let textsCard = (
         )
         : null,
       texting
-        ? changing(agreeing('Change your mobile number'))
+        ? h(
+          Form,
+          { as: 'div', id: 'texts-change', hidden: true },
+          agreeing('Change your mobile number'),
+        )
         : agreeing('Mobile number'),
+      texting ? textsActions() : null,
+      settingStatus(),
     ),
-    texting
-      ? h(Button, { type: 'button', 'data-stop-texts': '' }, 'Stop texts')
-      : null,
   )
 
 /** Where the space's owner adds the Operator to a chat platform: yaks.app's
@@ -429,9 +445,11 @@ export let chatCard = (
 ) =>
   offers.map(({ platform, bot, user, kept, servers }) => {
     let place = platform.place ?? 'server'
+    let mark = platform.name == 'discord' ? discord : Plug
+    let connected = servers.some((s) => !s.away)
     let adding = (i: Adding, label: string) =>
       h(
-        'form',
+        Form,
         {
           method: 'post',
           action: enabling(connections, i.testing ? [i.name] : []),
@@ -439,7 +457,7 @@ export let chatCard = (
         h(Form.Hidden, { name: 'do', value: 'add' }),
         h(Form.Hidden, { name: 'integration', value: i.name }),
         h(Form.Hidden, { name: 'back', value: at }),
-        h(Button, { type: 'submit' }, label),
+        h(Button, { type: 'submit' }, h(Icon, { of: mark }), label),
       )
     let hearing = (s: ChatServer, i: number) => {
       if (s.rooms === undefined) {
@@ -450,8 +468,8 @@ export let chatCard = (
       // again, which keeps this connection.
       if (s.away) {
         return h(
-          'div',
-          null,
+          Form,
+          { as: 'div' },
           h(
             'p',
             null,
@@ -459,11 +477,17 @@ export let chatCard = (
               ? `Your own ${platform.title} bot is no longer in this server. Add it again from the ${platform.title} Developer Portal.`
               : `${operator} is no longer in this ${platform.title} server. Add it again to choose its channel.`,
           ),
-          !s.own && kept ? adding(bot, `Add to ${platform.title} again`) : null,
+          !s.own && kept
+            ? h(
+              Card.Actions,
+              null,
+              adding(bot, `Add to ${platform.title} again`),
+            )
+            : null,
         )
       }
       return h(
-        'form',
+        Form,
         { method: 'post', action: `${at}?chat=1` },
         h(Form.Hidden, { name: 'connection', value: s.connection }),
         s.rooms
@@ -490,7 +514,13 @@ export let chatCard = (
             null,
             `${platform.title} did not list this server's channels just now. Reload to try again.`,
           ),
-        s.rooms ? h(Button, { type: 'submit' }, 'Save') : null,
+        s.rooms
+          ? h(
+            Card.Actions,
+            null,
+            h(Button, { type: 'submit' }, h(Icon, { of: CheckMark }), 'Save'),
+          )
+          : null,
       )
     }
     return titled(
@@ -502,8 +532,7 @@ export let chatCard = (
           platform.followsReplies ? 'reply to it, ' : ''
         }or message it directly, and it answers in the same place.`,
       ),
-      kept ? adding(bot, `Add to ${platform.title}`) : null,
-      servers.some((s) => s.rooms !== undefined)
+      servers.some((s) => s.rooms != null && !s.away)
         ? h(
           'p',
           null,
@@ -511,14 +540,23 @@ export let chatCard = (
         )
         : null,
       servers.map(hearing),
-      user
+      user && connected
         ? h(
           'p',
           null,
           `Connect your own ${platform.title} account so ${operator} knows it is you. Anyone else who talks to it there is a guest, who can do only what anyone can in this space.`,
         )
         : null,
-      user ? adding(user, `Connect my ${platform.title} account`) : null,
+      kept || (user && connected)
+        ? h(
+          Card.Actions,
+          null,
+          kept ? adding(bot, `Add to ${platform.title}`) : null,
+          user && connected
+            ? adding(user, `Connect my ${platform.title} account`)
+            : null,
+        )
+        : null,
     )
   })
 
@@ -530,7 +568,6 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
     Fragment,
     null,
     about(view, operator),
-    talks(view.space.slug),
     setting(at, 'name', h(NameCard, { name: operator })),
     setting(
       at,
@@ -540,6 +577,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
         offer: voiceOffer(view, rows.settings),
         sample: (id) => `${at}?sample=${id}`,
       }),
+      settingStatus(),
     ),
     alertsCard(at, rows.alerting, rows.texting, rows.email, view.key),
     textsCard(at, rows.texting, view.from, view.call),

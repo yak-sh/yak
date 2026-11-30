@@ -35,7 +35,7 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
-import { Section } from '@yaks/ui/parts'
+import { Section, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
 import { type Host, spaceHost, url } from './host.ts'
@@ -1598,7 +1598,7 @@ export let connectionsView = (
     cards.length ? h(Cards, props, cards) : null
   let finds = { 'data-found': '' }
   let group = (title: Kids, ...kids: Kids[]) =>
-    kids.some(Boolean) ? [h(Group, null, title), kids] : null
+    kids.some(Boolean) ? h(Stack, null, h(Group, null, title), kids) : null
   let yours = [
     ...rest.filter((one) => one.own).map(shown),
     ...c.services.map((s) =>
@@ -1816,8 +1816,7 @@ export let connectionsView = (
   )
   let setup = showing
   return [
-    h('div', {
-      className: 'Desk_Connections',
+    h(Stack, {
       inert: setup ? true : undefined,
       'data-connections': '',
       'data-bind-save': '',
@@ -1838,7 +1837,7 @@ export let connectionsView = (
       ),
       group('Requested by agents', grid(asks.map(shown))),
       group('Yours', grid(yours)),
-      c.mcp ? mcpServers(c.mcp, c.on, action) : null,
+      c.mcp ? h(Stack, null, mcpServers(c.mcp, c.on, action)) : null,
       group(yours.length ? `Connected for ${host}` : 'Connected', grid(here)),
       asks.length || rest.length || c.services.length || c.borrowed.length
         ? null
@@ -1850,9 +1849,7 @@ export let connectionsView = (
             'Connect a service below, or ask an agent to build an app that uses one: what it asks for shows up here.',
           ),
         ),
-      h(Group, { id: 'find' }, 'All services'),
-      finding,
-      found,
+      h(Stack, null, h(Group, { id: 'find' }, 'All services'), finding, found),
       c.on
         ? h(
           More,

@@ -13,6 +13,7 @@
   border-radius: var(--radius);
   padding: 2px var(--half-gap);
   cursor: pointer;
+  justify-self: start;
   min-height: var(--tap);
   white-space: nowrap;
 }

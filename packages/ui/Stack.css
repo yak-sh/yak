@@ -1,0 +1,11 @@
+/* One column of page sections or other siblings. */
+.Stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap);
+  min-width: 0;
+}
+.Stack > :where(*) {
+  margin: 0;
+}

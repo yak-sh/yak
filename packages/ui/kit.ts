@@ -74,6 +74,7 @@ import * as rows from './Rows.ts'
 import * as say from './Say.ts'
 import * as save from './Save.ts'
 import * as section from './Section.ts'
+import * as stack from './Stack.ts'
 import * as shell from './Shell.ts'
 import * as sideNav from './SideNav.ts'
 import * as contents from './Contents.ts'
@@ -189,6 +190,7 @@ let modules = {
     Head: head,
     Metrics: metrics,
     Section: section,
+    Stack: stack,
     More: more,
     Card: card,
     Modal: modal,

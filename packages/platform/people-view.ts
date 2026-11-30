@@ -22,7 +22,7 @@ import {
 } from 'react'
 import { sendable } from '@yaks/mail'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
-import { Section } from '@yaks/ui/parts'
+import { Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -485,7 +485,8 @@ export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
     'data-people-status': '',
     hidden: true,
   }),
-  h(Section, {
+  h(Stack, {
+    as: 'section',
     key: 'content',
     'data-people-content': '',
     'aria-label': 'People in this space',

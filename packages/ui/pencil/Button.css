@@ -23,6 +23,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  justify-self: start;
   gap: .35rem;
   border: 1px solid transparent;
   border-radius: var(--radius);

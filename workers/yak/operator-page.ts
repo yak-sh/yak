@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Stage } from '@yaks/web/stage'
-import { Button, Card, Empty, Field, Form, Icon } from '@yaks/ui/parts'
+import { Button, Card, Empty, Field, Form, Icon, Stack } from '@yaks/ui/parts'
 import type { Env } from './env.ts'
 import {
   type Directory,
@@ -1240,20 +1240,25 @@ export let operatorBody = async (
     offer: offered(keys, space),
     key: pushKey(env),
     chats: chats.map(({ platform, bot, user, kept, servers }) => ({
-      platform: { title: platform.title },
+      platform: {
+        name: platform.name,
+        title: platform.title,
+        place: platform.place,
+        followsReplies: platform.followsReplies,
+      },
       bot: { name: bot.name, testing: bot.testing },
       ...user ? { user: { name: user.name, testing: user.testing } } : {},
       kept,
       servers: servers.map((s) => ({
         ...s,
         rooms: s.rooms?.map(({ id, eid, name }) => ({ id, eid, name })) ??
-          null,
+          s.rooms,
       })),
     })),
   }
   return html(
     h(
-      'div',
+      Stack,
       {
         'data-view': 'operator-settings',
         'data-operator-view': JSON.stringify(view),

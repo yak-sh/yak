@@ -26,7 +26,6 @@ export let pencil: Skin = {
   Copy: { css: at('./pencil/Copy.css') },
   Card: { css: at('./pencil/Card.css') },
   Report: { over: at('./pencil/Report.css') },
-  Group: { over: at('./pencil/Group.css') },
   Empty: { css: at('./pencil/Empty.css') },
   Rows: { over: at('./pencil/Rows.css') },
   State: { over: at('./pencil/State.css') },

@@ -46,6 +46,11 @@ test('a number agreed to changes behind a button, beside Stop texts; without one
   equal(on.querySelector('[data-reveal]')?.textContent, 'Change number')
   equal(shown(on), false)
   equal(on.querySelector('[data-stop-texts]')?.textContent, 'Stop texts')
+  equal(
+    on.querySelector('[data-stop-texts]')?.parentElement ===
+      on.querySelector('#texts .Card [data-reveal]')?.parentElement,
+    true,
+  )
   equal(on.querySelector('#texts')?.getAttribute('data-save'), 'texts')
   let fresh = texts(null)
   equal(fresh.querySelector('[data-reveal]'), null)

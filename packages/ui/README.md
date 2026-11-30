@@ -353,6 +353,9 @@ uses `--size` and `--small`, defaulting to 14px and 12px; spacing uses `--gap`,
 `--radius` and `--measure`; raised boxes use `--shadow`. The base CSS derives
 `--half-gap`, `--soft` and the touch target floor `--tap`.
 
+Put page sections in a `Stack` or grid and space siblings with the parent’s
+`gap`. Keep components free of outer margins.
+
 A **skin** supplies CSS by piece name and optional terminal sheet and native
 replacements (`Skin`). An entry's `css` replaces the piece's own; its `over` is
 laid on top of whichever the piece wears, so a skin adds to a piece without

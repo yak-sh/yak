@@ -79,6 +79,8 @@ A part lives in its author's kit as two files and a `Piece`
   packages/ui/Tabs.ts is a small one to read first.
 - `Name.css`: its look, reading only theme tokens.
 
+Put page sections in a `Stack` or grid and space siblings with the parent’s `gap`. Keep components free of outer margins.
+
 A part is paint. It holds no state, reads no graph, imports no app, sets no
 outer layout (margins, widths), and leaves the parts nested in it to style
 themselves. That's what lets it sit anywhere and look the same. Nor does it

@@ -1,4 +1,4 @@
-import { contents, Shell } from '@yaks/ui/parts'
+import { contents, Shell, Stack } from '@yaks/ui/parts'
 import { browserLoginView } from '@yaks/platform/browser-login-view'
 import { pilotIn } from '@yaks/platform/managed-browser-pilot'
 import {
@@ -11,7 +11,8 @@ import { Head } from '@yaks/ui/parts'
 import { deskSide } from './desk-sidebar.ts'
 import { frame, FRAMED } from './frame.ts'
 import { AGENT } from './docs.ts'
-import { Button, Card, Field } from '@yaks/ui/parts'
+import { Button, Card, Field, Icon } from '@yaks/ui/parts'
+import { icons } from './icons.ts'
 import { createElement as h } from 'react'
 import { LONGEST } from '@yaks/persona/name'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
@@ -38,6 +39,7 @@ import {
 } from '@yaks/platform/people-view'
 import {
   accountView,
+  chatPath,
   MANAGE,
   managePath,
   type Setting,
@@ -115,7 +117,7 @@ export let deskFrame = (
     headed: true,
     sheet: true,
     content: h(
-      'div',
+      Stack,
       { className: 'Desk_Body', 'data-contents-root': '' },
       at.framed
         ? h(
@@ -132,6 +134,7 @@ export let deskFrame = (
             ),
           ),
           h(Shell.Content, {
+            as: Stack,
             className: ['Desk_Content', at.class].filter(Boolean).join(' '),
           }),
         )
@@ -139,6 +142,7 @@ export let deskFrame = (
       h('header', { className: 'Desk_Head' }, at.head),
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {
+        as: Stack,
         className: ['Desk_Content', at.class].filter(Boolean).join(' '),
         'data-save-person': at.person,
       }, at.content),
@@ -187,7 +191,7 @@ export let library = (at: DeskPage, env: Host) => {
   }
   let rows = at.drawn ?? []
   return h(
-    'div',
+    Stack,
     { 'data-view': 'apps', 'data-apps-view': JSON.stringify(view) },
     appsView(view, {
       apps: listedOf(rows, view.space.eid, rows),
@@ -270,7 +274,7 @@ let connectionsPage = (at: DeskPage, env: Host) => {
     ask: row.ask,
   }
   return h(
-    'div',
+    Stack,
     null,
     h(
       'div',
@@ -389,7 +393,7 @@ let spacePage = (at: DeskPage) => {
   let view = at.spaceView!
   let rows = heldRows(view, at.held ?? { settings: [], apps: [] })
   return h(
-    'div',
+    Stack,
     { 'data-view': 'space-page', 'data-space-view': JSON.stringify(view) },
     rows ? spacePageView(view, rows) : null,
     drawing(at),
@@ -429,7 +433,7 @@ let peoplePage = (at: DeskPage) => {
   }
   let rows = at.drawn
   return h(
-    'div',
+    Stack,
     { 'data-view': 'people', 'data-people-view': JSON.stringify(view) },
     peopleContent(
       view,
@@ -537,6 +541,14 @@ export let desk = (at: DeskPage, env: Host = {}) => {
             Button,
             { mod: 'go', href: managePath('new', at.space) },
             '+ New app',
+          )
+          : null,
+        view == 'operator'
+          ? h(
+            Button,
+            { mod: 'go', href: chatPath(at.space) },
+            h(Icon, { of: icons['message-circle'] }),
+            'Open chat',
           )
           : null,
       ],

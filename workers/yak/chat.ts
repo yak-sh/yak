@@ -895,16 +895,17 @@ let servers = async (
           }
         }
         let token = await botFrom(ctx, c, integration)
+        let ids = serves(c)
         // A server the bot is not in lists nothing: it was removed there,
         // and is added again from here.
-        let each = token
-          ? await Promise.all(serves(c).map((id) => rooms(token, id)))
+        let each = token && ids.length
+          ? await Promise.all(ids.map((id) => rooms(token, id)))
             .catch((e) => {
               caught(e, { request: `${platform.name} rooms` })
               return null
             })
           : null
-        let away = !!each?.length && each.every((r) => r == null)
+        let away = !ids.length || !!each?.every((r) => r == null)
         let listed = each && !away ? each.flatMap((r) => r ?? []) : null
         let hears = comp(c, HEARS).room
         return {

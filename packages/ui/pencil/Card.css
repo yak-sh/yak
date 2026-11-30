@@ -83,12 +83,14 @@
   object-fit: contain;
 }
 .Card_Actions {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
   gap: 0.5rem;
-  margin: 0 0 0 auto;
+  min-width: 0;
 }
 .Card_Form {
   display: contents;

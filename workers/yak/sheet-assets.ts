@@ -23,7 +23,7 @@ export let UI = '_ui.css'
 /** The kit's parts yaks.app's pages wear, in the order their sheets go,
  * which settles a tie, the order controls.css had them in: rows before the
  * card holding them (a card's child shrinks), a card before what rides one
- * or sits in one (a report's gap, a group's margin). The style guide wears
+ * or sits in one (a report's gap). The style guide wears
  * the catalog and the gallery the kit shows its parts in. */
 export let WORN = [
   'base',
@@ -83,6 +83,7 @@ export let WORN = [
   'AppShell',
   'IconButton',
   'Pairs',
+  'Stack',
 ]
 
 /** What yaks.app wears of the kit. */

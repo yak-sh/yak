@@ -741,17 +741,28 @@ test("the chat app says whose Operator it is, and opens another space's", () => 
   }
 })
 
-let settings = parseHTML(await operatorBody(p.env, space, who)).document
-test("the settings page lists no conversations, only one link to the Operator's chat", () => {
-  assertEquals(settings.body.textContent?.includes(CONVERSATION), false)
-  let hrefs = [...settings.querySelectorAll('a')].map((a) =>
+let settings = parseHTML(
+  await desk({
+    space: space.slug,
+    apps: [],
+    operator: await operatorBody(p.env, space, who),
+    view: 'operator',
+  }, p.env).text(),
+).document
+test("the settings heading opens the Operator's chat without listing conversations", () => {
+  let content = settings.querySelector('.Desk_Content')!
+  assertEquals(content.textContent?.includes(CONVERSATION), false)
+  let hrefs = [...content.querySelectorAll('a')].map((a) =>
     a.getAttribute('href')
   )
-  assertEquals(hrefs.filter((h) => h == chatPath('clerk')).length, 1)
+  let action = settings.querySelector('.Desk_Head a.Button-go')
+  assertEquals(action?.getAttribute('href'), chatPath('clerk'))
+  assertEquals(action?.textContent, 'Open chat')
+  assertEquals(hrefs.includes(chatPath('clerk')), false)
   assertEquals(hrefs.includes(chatPath('clerk', task)), false)
-  assertEquals(settings.querySelector('.Rows_Name'), null)
-  assertEquals(settings.querySelector('[data-task]'), null)
-  assertEquals(settings.querySelector('[name=say]'), null)
+  assertEquals(content.querySelector('.Rows_Name'), null)
+  assertEquals(content.querySelector('[data-task]'), null)
+  assertEquals(content.querySelector('[name=say]'), null)
 })
 
 let answer = (path: string, init?: RequestInit) =>

@@ -473,15 +473,11 @@
      body has room, a column beside it that stays in sight as it scrolls. */
   .Desk_Body {
     flex: 1 0 auto;
-    min-width: 0;
-    display: grid;
     grid-template-columns: minmax(0, 52rem);
-    align-content: start;
     padding: 2rem clamp(1.25rem, 4vw, 3rem) 3rem;
   }
   .Desk_Contents {
     position: static;
-    margin-bottom: var(--gap);
   }
   .Frame_Body:has(> .Desk_Body) {
     container-type: inline-size;
@@ -499,7 +495,6 @@
       position: sticky;
       grid-column: 2;
       grid-row: 2;
-      margin: 0;
     }
   }
   .Desk_Head {
@@ -509,23 +504,15 @@
     justify-content: space-between;
     gap: 1rem;
     max-width: 52rem;
-    margin-bottom: 1.5rem;
   }
   .Desk_Head .Button {
     flex: none;
   }
   .Desk_Content {
-    display: grid;
-    gap: var(--gap);
     max-width: 52rem;
   }
-  .Desk_Content > * {
-    margin: 0;
-  }
-  .Desk_Connections {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: .75rem;
+  .Operator_SettingStatus:empty {
+    position: absolute;
   }
   .Connection_Section {
     clear: both;
@@ -631,9 +618,6 @@
   @media (max-width: 700px) {
     .Desk_Body {
       padding: 1.5rem 1rem 2.5rem;
-    }
-    .Desk_Head {
-      margin-bottom: 1.25rem;
     }
   }
 
@@ -773,17 +757,11 @@
     font-weight: 700;
     color: var(--muted);
   }
-  .Directory_Content .Group {
-    margin-top: 2rem;
-  }
   /* The Spending page's notes on what its rows record. */
   .Spending_Note {
     margin: 0.5rem 0 0;
     font-size: var(--small);
     color: var(--muted);
-  }
-  .Directory_Content .Card + .Card {
-    margin-top: 0.75rem;
   }
   @media (max-width: 700px) {
     .Directory_Row {
