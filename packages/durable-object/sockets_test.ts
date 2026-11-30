@@ -1468,14 +1468,25 @@ let authorizedFixture = () => {
 let authorizedFixtures = await (async () => {
   let delivery = authorizedFixture(), ack = authorizedFixture()
   let restore = authorizedFixture(), failure = authorizedFixture()
-  for (let f of [delivery, failure]) {
+  let warm = authorizedFixture()
+  for (let f of [delivery, failure, warm]) {
     await f.live.message(f.ws, ask('p', '.product'))
     await until(() => f.ws.sent.length == 1)
   }
   await send(ack.live, ack.ws, { subscribe: '.product', id: 'p', acks: true })
   await until(() => ack.ws.sent.length == 1)
-  return { delivery, ack, restore, failure }
+  return { delivery, ack, restore, failure, warm }
 })()
+
+test('a warm wake leaves an open watch ready without another authority read', async () => {
+  let f = authorizedFixtures.warm
+  let checks = f.checks()
+  await f.live.wake()
+  assertEquals(f.checks(), checks)
+  await f.g.apply([{ entity: { eid: 'p1' }, product: { price: 3 } }])
+  await until(() => f.ws.sent.length == 2)
+  assertEquals(f.checks(), checks + 1)
+})
 
 test('socket delivery reauthorizes an existing subscription after revocation', async () => {
   let f = authorizedFixtures.delivery

@@ -871,6 +871,9 @@ export let sockets = (
       let out = after(
         over(ctx.getWebSockets(), (ws) => {
           if (closed.has(ws) || !open(ws)) return
+          // An open sink already has its watches. Messages and delivery
+          // check its standing when it next uses them.
+          if (sinks.has(ws)) return recovered.get(ws)
           try {
             let restored = after(
               authorize(ws),
