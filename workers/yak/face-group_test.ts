@@ -1,5 +1,6 @@
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { faceNameRecipe } from '@yaks/face/recipe'
+import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { equal, ok, test, until } from '@yaks/testing'
 import * as apps from './apps.ts'
@@ -72,6 +73,61 @@ test('confirming and merging unnamed groups keeps every prior face confirmation'
   let rows = await result.json() as Bundle[]
   equal(rows.map((row) => row.entity.eid).sort(), faces.sort())
   equal(rows.map((row) => (row.identified as Comp).by), [ADA, ADA, ADA])
+})
+
+test('one graph write merges an unnamed person and keeps each reviewer', async () => {
+  await using p = platform()
+  let { app, space } = await seeded(p.env, 'private')
+  let store = appStore(p.env.STORE, space, app)
+  let photo = await photoFile(p.env, 'cookbook')
+  let [sample, other, group, name] = [mint(), mint(), mint(), mint()]
+  let apply = async (rows: Bundle[]) => {
+    let answer = await store('/apply', {
+      method: 'POST',
+      body: JSON.stringify(rows),
+    }, ADA_OWNS)
+    equal(answer.status, 200, await answer.clone().text())
+    return await answer.json() as Bundle[]
+  }
+  let confirmed = await apply([
+    ...faceRows(photo, [sample, other]),
+    { entity: { eid: group }, face_group: { sample } },
+    ...[sample, other].map((eid) => ({
+      entity: { eid },
+      identified: { person: group, by: name, score: 0.9 },
+    })),
+  ])
+  let tags = confirmed.flatMap((row) => row.identified ? [row] : [])
+  equal(tags.length, 2)
+  equal(tags.map((row) => (row.identified as Comp).by), [ADA, ADA])
+  ok(tags.every((row) => (row.identified as Comp).score == null))
+  let merged = await apply([
+    { entity: { eid: group }, face_merged: { person: name } },
+    { entity: { eid: name }, doc: { title: 'Nora' } },
+    {
+      entity: { eid: sample },
+      identified: { person: name, score: null },
+      $was: { identified: { person: token(group) } },
+    },
+  ])
+  equal(
+    merged.filter((row) => row.identified).map((row) => row.entity.eid)
+      .sort(),
+    [other, sample].sort(),
+  )
+  let answer = await store(
+    '/query?' + new URLSearchParams({
+      q: line`.face .identified.person=${name}`,
+    }),
+    {},
+    ADA_OWNS,
+  )
+  let members = await answer.json() as Bundle[]
+  let confirmedBy = (row: Bundle) => {
+    let { by, at } = row.identified as Comp
+    return { by, at }
+  }
+  equal(members.map(confirmedBy), tags.map(confirmedBy))
 })
 
 let nora = JSON.stringify({

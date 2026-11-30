@@ -7173,6 +7173,9 @@ importers:
       '@yaks/embedding':
         specifier: 0.2.30
         version: link:../embedding
+      '@yaks/fp':
+        specifier: 0.2.23
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.33
         version: link:../graph

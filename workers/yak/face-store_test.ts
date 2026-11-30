@@ -479,7 +479,11 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   >
   ok(typeof at == 'string')
   equal(identification, { person, by: app.eid, score: 1 })
-  await match('face_unidentify')
+  let correction = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{ entity: automatic.entity, identified: null }]),
+  }, ADA_OWNS)
+  equal(correction.status, 200, await correction.text())
   await match('face_match')
   equal(await query('.face .identified.score'), [])
   equal(await suggestions('person=' + person), [])

@@ -2,33 +2,24 @@ import { equal, test } from '@yaks/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import { confirmTags, fillPortrait, rankPeople, type TagStore } from './tags.ts'
 
-test('confirmed faces are submitted in one batch and wait for recorded results', async () => {
+test('confirmed faces are submitted as tags in one batch', async () => {
   let writes: Bundle[][] = []
-  let changed!: (rows: Bundle[]) => void
   let store: TagStore = {
-    watch: () => ({
-      value: [],
-      subscribe: (fn) => {
-        changed = fn
-        return () => {}
-      },
-    }),
+    watch: () => {
+      throw new Error('Tag writes do not open a result watch')
+    },
     query: () => Promise.resolve([]),
     apply: (rows) => {
       writes.push(rows)
-      changed(
-        rows.map((row) => ({
-          entity: { eid: mint() },
-          result: { call: row.entity.eid },
-        })),
-      )
     },
   }
   let person = mint()
   let tags = [mint(), mint()].map((face) => ({ face, person }))
   await confirmTags(store, tags)
-  equal(writes.length, 1)
-  equal(writes[0].map((row) => (row.call as { args: unknown }).args), tags)
+  equal(writes, [tags.map(({ face, person }) => ({
+    entity: { eid: face },
+    identified: { person, score: null },
+  }))])
 })
 
 test('portrait filling uses the best confirmed crop and preserves another writer’s portrait', async () => {

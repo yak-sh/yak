@@ -224,6 +224,7 @@
     "identified": {
       "$id": "urn:uuid:2bd643f8-5c65-4d47-b122-a6cf63de4356",
       "component": true,
+      "floor": "editor",
       "type": "object",
       "description": "The person identified in a detected face, by a reviewer or automatic matching.",
       "required": [
@@ -440,6 +441,7 @@
       "$id": "urn:uuid:026283e8-3b46-47de-835d-3b93e675d6c3",
       "type": "object",
       "component": true,
+      "floor": "editor",
       "description": "A person confirmed to appear in one or more faces, whose name is unknown.",
       "properties": {
         "sample": {
@@ -459,6 +461,7 @@
       "$id": "urn:uuid:ed7ec94e-efc0-4c2b-8720-0839e4c98d2e",
       "type": "object",
       "component": true,
+      "floor": "editor",
       "description": "The person or unnamed group that received this group’s faces.",
       "properties": {
         "person": {

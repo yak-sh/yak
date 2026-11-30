@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Button, Field, IconButton, Tile } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import { faceSuggestions, lookup } from '@yaks/ux/face-tagger'
@@ -147,22 +147,23 @@ export function FaceEditor({
   useEffect(() => {
     if (!active.face_embedded || automatic) return
     const abort = new AbortController()
-    const read = async () => {
-      const [people, peers] = await Promise.all([
-        faceSuggestions(options.api, { face: eid }, abort.signal),
-        group
-          ? faceSuggestions(options.api, { person: group }, abort.signal)
-          : active.identified
-          ? []
-          : lookup(options.api, eid, true, abort.signal),
-      ])
-      if (!abort.signal.aborted) setAnswers({ people, peers })
+    const signal = abort.signal
+    const put = (part) => {
+      if (!signal.aborted) setAnswers((held) => ({ ...held, ...part }))
     }
-    void read().catch((error) => {
-      if (!abort.signal.aborted) {
-        setAnswers({ people: [], peers: [], error: error.message })
-      }
-    })
+    const read = (key, request) =>
+      request.then((rows) => put({ [key]: rows }))
+        .catch((error) => put({ error: error.message }))
+    setAnswers({ people: [], peers: [] })
+    void read('people', faceSuggestions(options.api, { face: eid }, signal))
+    if (group) {
+      void read(
+        'peers',
+        faceSuggestions(options.api, { person: group }, signal),
+      )
+    } else if (!active.identified) {
+      void read('peers', lookup(options.api, eid, true, signal))
+    }
     return () => abort.abort()
   }, [
     eid,
@@ -201,21 +202,26 @@ export function FaceEditor({
     options.store,
     examples.length ? `.entity.eid=${examples.join(',')} .face ?portrait` : '',
   )
-  const hits = text.trim()
-    ? rankFaceNames(options.people(), text, 8)
-      .map((row) => ({ person: row.eid, row }))
-    : suggested
+  const people = options.people()
+  const matches = useMemo(
+    () =>
+      rankFaceNames(people, text, 8).map((row) => ({ person: row.eid, row })),
+    [people, text],
+  )
+  const hits = text.trim() ? matches : suggested
   const index = Math.min(cursor, Math.max(0, hits.length - 1))
   const input = (value) => {
     setText(value)
     setCursor(0)
   }
-  const dismissMatch = (target) =>
-    run(async () => {
-      await reject(eid, target)
-      dismiss([...dismissed, target])
-      setCursor(0)
+  const dismissMatch = (target) => {
+    dismiss((held) => [...held, target])
+    setCursor(0)
+    return reject(eid, target).catch((error) => {
+      dismiss((held) => held.filter((person) => person !== target))
+      setAnswers((held) => ({ ...held, error: error.message }))
     })
+  }
   const keys = (event) => {
     if (event.isComposing) return
     if (event.key === 'Escape') {

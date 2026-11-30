@@ -374,37 +374,59 @@ export let FaceTagger = (
       })
     }
   }
-  let save = (selected: string[]) => (person: string) =>
-    job(async () => {
-      await confirmTags(store, selected.map((face) => ({ face, person })))
-      if (
-        portrait && !options.find((row) =>
-          row.entity.eid == person
-        )?.face_group && person != group
-      ) {
-        await fillPortrait(store, person, portrait)
-      }
+  let write = async (act: () => Promise<void>, after?: () => Promise<void>) => {
+    void patch({ say: 'Saving…' })
+    try {
+      await act()
+    } catch (error) {
+      void patch({ say: String((error as Error)?.message ?? error) })
+      return
+    }
+    void patch({ say: 'Saved.' })
+    try {
+      await after?.()
+    } catch (error) {
       void patch({
-        person,
-        rejected: assigned ? review.map((row) => row.face) : [],
+        say: 'Tag saved. ' + String((error as Error)?.message ?? error),
       })
-    })
+    }
+  }
+  let save = (selected: string[]) => (person: string) =>
+    write(
+      () => confirmTags(store, selected.map((face) => ({ face, person }))),
+      async () => {
+        if (
+          portrait &&
+          !options.find((row) => row.entity.eid == person)?.face_group &&
+          person != group
+        ) {
+          await fillPortrait(store, person, portrait)
+        }
+      },
+    )
   let startGroup = (selected: string[]) =>
-    job(async () => {
-      let person = await confirmGroup(store, selected)
-      void patch({ person, rejected: [] })
+    write(async () => {
+      await confirmGroup(store, selected)
     })
-  let move = (target: string, create?: Record<string, unknown>) =>
-    job(async () => {
-      if (!group) return
-      await mergeGroup(store, group, target, create)
+  let move = (target: string, create?: Record<string, unknown>) => {
+    if (!group) return
+    void patch({ naming: null, text: '', rejected: [] })
+    return write(() =>
+      mergeGroup(
+        store,
+        group,
+        target,
+        create,
+        rows.filter((row) => row.identified?.person == group)
+          .map((row) => row.entity.eid),
+      ), async () => {
       if (
         portrait && !options.find((row) => row.entity.eid == target)?.face_group
       ) {
         await fillPortrait(store, target, portrait)
       }
-      void patch({ person: target, naming: null, text: '', rejected: [] })
     })
+  }
   return h(
     'section',
     { className: 'FaceTagger', 'aria-label': 'Tag faces' },
@@ -481,7 +503,7 @@ export let FaceTagger = (
       type: 'button',
       disabled: !!s.busy,
       onClick: () =>
-        void job(async () => {
+        void write(async () => {
           await removeTag(store, active.entity.eid)
           void patch({ person: null, rejected: [] })
         }),

@@ -126,9 +126,10 @@ export function FaceWorkspace(
   const active = options.writable &&
     aspect && rows.find((row) => row.entity.eid === selected)
   const person = active?.identified?.person
+  const unknown = person && !options.person(person)
   const [held] = useRows(
     options.store,
-    person ? `.entity.eid=${person} ?face_group` : '',
+    unknown ? `.entity.eid=${person} ?face_group` : '',
   )
   const group = held?.face_group && person
   const label = (row) => {
@@ -176,47 +177,61 @@ export function FaceWorkspace(
       setBusy(false)
     }
   }
-  const save = (target, newName) =>
-    run(async () => {
-      if (group) {
-        await mergeGroup(
+  const changed = async (write, saved, after) => {
+    say('')
+    try {
+      await write()
+    } catch (error) {
+      say(message(error))
+      return
+    }
+    say(saved)
+    try {
+      await after?.()
+    } catch (error) {
+      say('Tag saved. ' + message(error))
+    }
+  }
+  const save = (target, newName) => {
+    if (busy || unknown && !held) return
+    const write = () =>
+      group
+        ? mergeGroup(
           options.store,
           group,
           target,
           newName && options.createPerson(newName),
+          rows.filter((row) => row.identified?.person === group)
+            .map((row) => row.entity.eid),
         )
-      } else {
-        await confirmTags(options.store, [{ face: selected, person: target }])
-      }
-      if (newName || options.person(target)) {
-        await fillPortrait(options.store, target, options.portrait)
-      }
+        : confirmTags(options.store, [{ face: selected, person: target }])
+    const saving = changed(write, 'Tag saved', () => {
       if (anchorPerson) afterReview(selected)
-      else select(next(1, true))
-      say('Tag saved')
+      if (newName || options.person(target)) {
+        return fillPortrait(options.store, target, options.portrait)
+      }
     })
+    if (!anchorPerson) select(next(1, true))
+    return saving
+  }
   const reject = async (face, target) => {
     await rejectTag(options.store, { face, person: target })
     if (target === anchorPerson) afterReview(face)
     say('Suggestion dismissed')
   }
   const groupFaces = (similar) =>
-    run(async () => {
-      if (group) {
-        await confirmTags(
-          options.store,
-          similar.map((face) => ({ face, person: group })),
-        )
-      } else {
-        await confirmGroup(options.store, [selected, ...similar])
-      }
-      say('Unnamed person saved')
-    })
+    changed(
+      () =>
+        group
+          ? confirmTags(
+            options.store,
+            similar.map((face) => ({ face, person: group })),
+          )
+          : confirmGroup(options.store, [selected, ...similar]),
+      'Unnamed person saved',
+    )
   const untag = () =>
-    run(async () => {
-      await removeTag(options.store, selected)
-      say('Tag removed')
-    })
+    changed(() => removeTag(options.store, selected), 'Tag removed')
   const keys = (event) => {
     if (event.defaultPrevented) return
     if (event.key === 'Escape' && selected && !busy) {
@@ -429,7 +444,6 @@ export function PersonSuggestions({ options, person, open, close }) {
   const [result, setResult] = useState(null)
   const [handled, setHandled] = useState([])
   const [status, say] = useState('')
-  const [busy, setBusy] = useState(undefined)
   useEffect(() => {
     const abort = new AbortController()
     faceSuggestions(options.api, { person }, abort.signal).then((found) => {
@@ -452,19 +466,20 @@ export function PersonSuggestions({ options, person, open, close }) {
     rows.filter((row) => row.entity.eid === id)
   )
   const review = async (face, accept) => {
-    if (busy) return
-    setBusy(face)
+    setHandled((rows) => [...rows, face])
+    say('')
     try {
-      if (accept) {
-        await confirmTags(options.store, [{ face, person }])
-        await fillPortrait(options.store, person, options.portrait)
-      } else await rejectTag(options.store, { face, person })
-      setHandled([...handled, face])
+      if (accept) await confirmTags(options.store, [{ face, person }])
+      else await rejectTag(options.store, { face, person })
       say(accept ? 'Tag saved' : 'Suggestion dismissed')
     } catch (error) {
+      setHandled((rows) => rows.filter((id) => id !== face))
       say(message(error))
-    } finally {
-      setBusy(undefined)
+      return
+    }
+    if (accept) {
+      await fillPortrait(options.store, person, options.portrait)
+        .catch((error) => say('Tag saved. ' + message(error)))
     }
   }
   return h(
@@ -504,13 +519,11 @@ export function PersonSuggestions({ options, person, open, close }) {
             h(FaceAction, {
               icon: 'check',
               label: 'Confirm match',
-              disabled: !!busy,
               onClick: () => review(row.entity.eid, true),
             }),
             h(FaceAction, {
               icon: 'cross',
               label: 'Reject match',
-              disabled: !!busy,
               onClick: () => review(row.entity.eid, false),
             }),
           ),

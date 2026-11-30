@@ -7,6 +7,7 @@ import {
   mint,
 } from '@yaks/graph'
 import { line } from '@yaks/query'
+import { token } from '@yaks/graph/sha256'
 
 export type Watch = {
   readonly value: Bundle[]
@@ -124,12 +125,17 @@ let calls = async (
   }
 }
 
-/** Confirm one or more tags with a call row for each face. */
+let identify = ({ face, person }: Tag): Bundle => ({
+  entity: { eid: face },
+  identified: { person, score: null },
+})
+
+/** Write one or more tags in one batch. The store supplies attribution. */
 export let confirmTags = async (
   store: TagStore,
   tags: Tag[],
 ): Promise<void> => {
-  if (tags.length) await calls(store, 'face_identify', tags)
+  if (tags.length) await store.apply(tags.map(identify))
 }
 
 /** Dismiss one suggestion wherever the app presents it. */
@@ -143,17 +149,26 @@ export let rejectTag = async (store: TagStore, tag: Tag): Promise<void> => {
 }
 
 /** Remove the identified person from a face. */
-export let removeTag = async (store: TagStore, face: string): Promise<void> =>
-  await calls(store, 'face_unidentify', [{ face }])
+export let removeTag = async (store: TagStore, face: string): Promise<void> => {
+  await store.apply([{ entity: { eid: face }, identified: null }])
+}
 
 /** Confirm the selected faces as one unnamed person, in one write. */
 export let confirmGroup = async (
   store: TagStore,
   faces: string[],
 ): Promise<Eid> => {
-  let call = mint()
-  await calls(store, 'face_confirm_group', [{ faces }], [call])
-  return derivedEid('face-group|' + call)
+  let person = mint()
+  let unique = [...new Set(faces)]
+  if (!unique.length) throw new Error('Choose faces to confirm')
+  await store.apply([
+    { entity: { eid: person }, face_group: { sample: unique[0] } },
+    ...unique.map((face) => ({
+      ...identify({ face, person }),
+      $was: { identified: { person: null } },
+    })),
+  ])
+  return person
 }
 
 /** Transfer a group to a person, creating that person when supplied. */
@@ -162,12 +177,17 @@ export let mergeGroup = async (
   group: string,
   person: string,
   create?: Record<string, unknown>,
-): Promise<void> =>
-  await calls(store, 'face_merge_group', [{
-    group,
-    person,
-    ...create ? { create } : {},
-  }])
+  visible: string[] = [],
+): Promise<void> => {
+  await store.apply([
+    { entity: { eid: group }, face_merged: { person } },
+    ...create ? [{ ...create, entity: { eid: person } }] : [],
+    ...visible.map((face) => ({
+      ...identify({ face, person }),
+      $was: { identified: { person: token(group) } },
+    })),
+  ])
+}
 
 let set = (row: Bundle | undefined, { component, property }: Portrait) =>
   (row?.[component] as Record<string, unknown> | undefined)?.[property]

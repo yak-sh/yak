@@ -7,6 +7,7 @@
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
+    "./graph": "./graph.ts",
     "./tools": "./tools.ts",
     "./service": "./service.ts",
     "./admit": "./admit.ts",
@@ -18,6 +19,7 @@
   },
   "dependencies": {
     "@yaks/blob": "0.2.30",
+    "@yaks/fp": "0.2.23",
     "@yaks/graph": "0.2.33",
     "@yaks/onnx": "0.2.0",
     "@yaks/tools": "0.2.30",

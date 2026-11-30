@@ -24,6 +24,7 @@ import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
 import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
 import { confident, knownMatches, rejectedPeople } from './matches.ts'
+import { rejectAutomatic } from './identification.ts'
 import weights from './yunet.json' with { type: 'json' }
 
 /** The app host lends its scoped blob store, reader and paid inference. */
@@ -327,22 +328,6 @@ let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
       identified: { person: null },
       face_embedded: { model: token(model) },
     },
-  }]
-}
-
-let rejectAutomatic = (face: Bundle, replacement?: string): Bundle[] => {
-  let identified = face.identified as Comp | undefined
-  let person = identified?.person
-  if (
-    identified?.score == null || typeof person != 'string' ||
-    person == replacement
-  ) {
-    return []
-  }
-  let eid = face.entity.eid
-  return [{
-    entity: { eid: derivedEid('face-rejection|' + eid + '|' + person) },
-    face_rejection: { face: eid, person },
   }]
 }
 
