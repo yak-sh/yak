@@ -189,7 +189,7 @@ export let prepareCommit = (
     'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
   >,
   at: string | null,
-) =>
+): Promise<{ commit: Oids; tree: Oids }> =>
   preparing(repo, async (git) => {
     let parent = at ? await named(repo.objects, at) : null
     if (at && !parent) throw new Error(`git: missing parent ${at}`)
