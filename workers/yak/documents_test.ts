@@ -265,10 +265,15 @@ test('a dense PDF scan starts with smaller regions', async () => {
     'scan',
     'image/png',
     {
-      text: 'A paragraph from the native text. '.repeat(400),
-      split: () => Promise.resolve(['upper', 'lower']),
+      text: 'A paragraph from the native text. '.repeat(600),
+      split: (part) => Promise.resolve([part + ' top', part + ' bottom']),
     },
   )
-  assertEquals(images, ['upper', 'lower'])
-  assertEquals(text, 'upper\n\nlower')
+  assertEquals(images, [
+    'scan top top',
+    'scan top bottom',
+    'scan bottom top',
+    'scan bottom bottom',
+  ])
+  assertEquals(text, images.join('\n\n'))
 })

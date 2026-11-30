@@ -73,30 +73,40 @@ let DENSE = 8192
 
 /** Read a scan, subdividing cut-off PDF regions in page order. A result is
  * complete only once each region finishes. */
-export let transcribe = async (
+export let transcribe = (
   run: (input: Transcription) => Promise<unknown>,
   image: string,
   mime = 'image/png',
   scan?: Scan,
 ): Promise<string> => {
-  let readParts = async ([top, bottom]: [string, string], depth: number) =>
-    [await read(top, depth), await read(bottom, depth)].filter(Boolean).join(
-      '\n\n',
-    )
-  let read = async (part: string, depth: number): Promise<string> => {
+  let readParts = async (
+    [top, bottom]: [string, string],
+    depth: number,
+    chars: number,
+  ) =>
+    [await read(top, depth, chars), await read(bottom, depth, chars)]
+      .filter(Boolean).join('\n\n')
+  let read = async (
+    part: string,
+    depth: number,
+    chars: number,
+  ): Promise<string> => {
+    let split = depth < DIVISIONS ? scan?.split : undefined
+    if (split && chars >= DENSE) {
+      let halves = await split(part)
+      if (halves) return readParts(halves, depth + 1, chars / 2)
+      split = undefined
+    }
     let answer = await run(transcription(part, mime))
     if (!cut(answer)) return speech(answer)
-    if (depth == 0 || depth == DIVISIONS || !scan) {
+    if (depth == 0 || !split) {
       answer = await run(transcription(part, mime, LOOPING))
       if (!cut(answer)) return speech(answer)
     }
-    let halves = depth < DIVISIONS ? await scan?.split(part) : undefined
-    return halves ? readParts(halves, depth + 1) : speech(answer)
+    let halves = await split?.(part)
+    return halves ? readParts(halves, depth + 1, chars / 2) : speech(answer)
   }
-  let halves = scan && scan.text.length >= DENSE
-    ? await scan.split(image)
-    : undefined
-  return halves ? readParts(halves, 1) : read(image, 0)
+  return read(image, 0, scan?.text.length ?? 0)
 }
 
 /** Maximum PNG bytes kept for one rendered scan. */
