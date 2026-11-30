@@ -613,7 +613,12 @@ let over = async (
 }
 
 /** Import open drafts during the same sweep that imports their releases. */
-export let importDrafts = async (raw: Objects, git: Bound, dir: Held) => {
+export let importDrafts = async (
+  raw: Objects,
+  git: Bound,
+  dir: Held,
+  spent = () => false,
+) => {
   let read = async (q: Line) => await dir.read(q) as Row[]
   let [old, drafts] = await Promise.all([
     directoryPages(read, line`.app&.app.draft`, 32),
@@ -630,6 +635,7 @@ export let importDrafts = async (raw: Objects, git: Bound, dir: Held) => {
     for (let draft of withLegacy(app, [])) pending.push({ app: app.eid, draft })
   }
   for (let { app: eid, draft } of pending) {
+    if (spent()) break
     try {
       let [row] = await read(line`.app&.entity.eid=${eid}`)
       if (!row?.app) continue

@@ -2,6 +2,7 @@
 // keeps app and space refs, release metadata and the links between them.
 // Git bodies and file bytes are content addressed in R2.
 import type { Blobs as Bytes, Objects } from '@yaks/blob'
+import { groupBy, lanes } from '@yaks/fp'
 import {
   commitTree,
   DIR,
@@ -492,7 +493,12 @@ export let releases = (env: Bound, dir: Held): Releases => ({
  * Import an app's old deploys in order. Every deploy pointer is guarded, so
  * an interrupted or concurrent pass resumes from the commits already kept.
  */
-export let importReleases = async (env: Bound, dir: Held, app: Eid) => {
+export let importReleases = async (
+  env: Bound,
+  dir: Held,
+  app: Eid,
+  spent = () => false,
+) => {
   let deploys = (await directoryPages(
     dir.read,
     line`.deploy.app=${app}&?created`,
@@ -504,6 +510,7 @@ export let importReleases = async (env: Bound, dir: Held, app: Eid) => {
   let made = 0
   for (let d of deploys) {
     if (!d.commit) {
+      if (spent()) return { deploys, made, more: true }
       if (!d.message.trim()) {
         d.message = '[Generated from historical file changes]\n\n' +
           changeNote(previous?.files ?? null, d.files)
@@ -550,36 +557,61 @@ export let importReleases = async (env: Bound, dir: Held, app: Eid) => {
     }
     previous = d
   }
-  return { deploys, made }
+  return { deploys, made, more: false }
+}
+
+let importApp = async (
+  env: Bound,
+  dir: Held,
+  row: Bundle,
+  spent: () => boolean,
+) => {
+  let app = row.entity.eid
+  let version = Number((row.app as Record<string, unknown>).version)
+  let made = 0
+  try {
+    let imported = await importReleases(env, dir, app, spent)
+    made = imported.made
+    if (imported.more) return made
+    let live = imported.deploys.find((d) => d.version == version)
+    let newest = imported.deploys.at(-1)
+    if (!live?.appCommit || !newest?.appCommit) return made
+    await dir.write([{
+      entity: { eid: app },
+      app: { commit: live.appCommit },
+      $was: { app: { version: token(version), commit: token(null) } },
+    }, moved(app, MAIN, newest.appCommit)])
+  } catch (e) {
+    if (!(e instanceof Stale)) caught(e, { request: 'git backfill', app })
+  }
+  return made
 }
 
 /** Each pass imports legacy releases and advances their refs, keeping the
  * app's serving commit at the version it last released or selected. */
-export let backfilled = async (env: Bound, dir: Held): Promise<number> => {
+export let backfilled = async (
+  env: Bound,
+  dir: Held,
+  spent = () => false,
+): Promise<number> => {
   if (!env.BLOBS || !env.STORE) return 0
   let apps = await directoryPages(
     dir.read,
-    line`.app&.app.version>0&!app.commit`,
+    line`.app&.app.version>0&!app.commit&.fields=app.space,app.version`,
     32,
   )
+  let spaces = groupBy(
+    apps,
+    (row) => id((row.app as Record<string, unknown>).space),
+  )
   let made = 0
-  for (let row of apps) {
-    let app = row.entity.eid
-    let version = Number((row.app as Record<string, unknown>).version)
-    try {
-      let imported = await importReleases(env, dir, app)
-      made += imported.made
-      let live = imported.deploys.find((d) => d.version == version)
-      let newest = imported.deploys.at(-1)
-      if (!live?.appCommit || !newest?.appCommit) continue
-      await dir.write([{
-        entity: { eid: app },
-        app: { commit: live.appCommit },
-        $was: { app: { version: token(version), commit: token(null) } },
-      }, moved(app, MAIN, newest.appCommit)])
-    } catch (e) {
-      if (!(e instanceof Stale)) caught(e, { request: 'git backfill', app })
+  // Keep one writer per space ref. Unrelated histories can import together.
+  await lanes(4)([...spaces.values()], async (members) => {
+    for (let row of members) {
+      if (spent()) break
+      let added = await importApp(env, dir, row, spent)
+      made += added
     }
-  }
+  })
   return made
 }

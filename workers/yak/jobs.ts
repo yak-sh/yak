@@ -23,14 +23,16 @@ let props = (c: unknown): Record<string, unknown> =>
 /** Import Git history from the directory's durable effect pool. */
 export let gitSweep = async (
   env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'APEX' | 'CLOCK'>,
-): Promise<void> => {
+  spent: () => boolean,
+): Promise<boolean> => {
   let { backfilled, held } = await import('./gitobj.ts')
   let { importDrafts } = await import('./written.ts')
   let { r2RawObjects } = await import('./lib/objects.ts')
   let dir = held(meta(env))
-  let made = await backfilled(env, dir)
-  await importDrafts(r2RawObjects(env.BLOBS), env, dir)
+  let made = await backfilled(env, dir, spent)
   if (made) console.log(`yak-git: ${made} deploys committed`)
+  if (!spent()) await importDrafts(r2RawObjects(env.BLOBS), env, dir, spent)
+  return spent()
 }
 
 export let jobs: Record<string, Job> = {

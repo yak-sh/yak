@@ -5,14 +5,22 @@ import type { Bundle } from '@yaks/graph'
 import type { Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
+import { STEP } from '../wake.ts'
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store
   if (!at.meta) return {}
   return {
-    git_backfill: async () => {
+    git_backfill: async (_event, _tx, _write, attempt) => {
       let { STORE, BLOBS, META, APEX, CLOCK } = at.env
-      if (STORE && BLOBS) await gitSweep({ STORE, BLOBS, META, APEX, CLOCK })
+      if (!STORE || !BLOBS) return
+      let now = () => CLOCK?.now() ?? Date.now()
+      let until = now() + STEP
+      let more = await gitSweep(
+        { STORE, BLOBS, META, APEX, CLOCK },
+        () => !!attempt?.defer && now() >= until,
+      )
+      if (more) await attempt?.defer?.(1, 'Continue importing app Git history')
     },
     git_mint: async (event, tx, write) => {
       let [row] = await tx.get([event.entity.eid])

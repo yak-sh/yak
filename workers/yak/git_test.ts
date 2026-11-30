@@ -28,6 +28,7 @@ import { GIT_STORE, storeOf } from './door.ts'
 import type { Env } from './env.ts'
 import {
   atCommit,
+  backfilled,
   BODY,
   held,
   MAIN,
@@ -370,6 +371,20 @@ test('the Git wake answers before importing retained releases, once', async () =
     { entity: { eid: app.eid }, app: { slug: null } },
   ])
   assertEquals((await chain(env, git, app)).length, 0)
+
+  let committed = false
+  let firstPass = {
+    ...dir,
+    write: async (rows: Parameters<typeof dir.write>[0]) => {
+      let result = await dir.write(rows)
+      if (rows.some((row) => (row.deploy as Comp | undefined)?.commit)) {
+        committed = true
+      }
+      return result
+    },
+  }
+  assertEquals(await backfilled(env, firstPass, () => committed), 1)
+  assertEquals((await chain(env, git, app)).length, 1)
 
   let queued = () => dir.read(line`.effect.handler=git_backfill`)
   let fire = async (at: number) => {
