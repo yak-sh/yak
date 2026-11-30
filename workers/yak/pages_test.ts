@@ -1019,7 +1019,7 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     let html = await desk({
       ...page,
       view: 'connections',
-      drawn: [pageRow('space', '', {
+      drawn: [pageRow('space', 'q=calendar&detail=cal&enable=cal', {
         on: true,
         list: [],
         services: [],
