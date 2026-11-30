@@ -120,8 +120,9 @@ SIGTERM beside a native session already working it. Give a running session’s
 task to that session; `session spawn` takes the claim atomically, so an occupied
 task refuses before a second run starts.
 
-**What comes back**: "report in a few lines", plus whatever you need for the
-owner: numbers, decisions only he can make, follow-ups it filed.
+**What comes back.** Ask for a few lines on what changed, checks and
+measurements, relevant operating costs, decisions only he can make, and
+follow-ups the agent filed.
 
 **Money.** A run that spends money or a subscription starts as a pilot small
 enough for the owner to look at, with a stated cap, and stops there until he has
@@ -156,9 +157,9 @@ task_update({task: "T-123", body: "<revised brief>"})
 session_spawn({task: "T-123", provider: "codex", model: "gpt-6.2-sol", effort: "high"})
 ```
 
-The edit is optional. `provider: "claude"` selects Claude Code; `model` and
-`effort` select how it runs. The CLI equivalents are `yak task new`,
-`yak task update` and `yak session spawn T-123 --provider codex`. `session_peek`
+The edit is optional. `provider: "claude"` selects Claude Code. Set `model`
+for the model and `effort` for its reasoning setting. The CLI equivalents are
+`yak task new`, `yak task update` and `yak session spawn T-123 --provider codex`. `session_peek`
 reads progress and `session_wait` reads its ending; no reply file, shell
 background job or manual checkout is needed. The brief belongs on the task even
 when supplied from a file.

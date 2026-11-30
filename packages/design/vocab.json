@@ -36,7 +36,7 @@
         },
         "body": {
           "type": "string",
-          "description": "Proposal as Markdown: steps a numbered list, several items a bulleted list.",
+          "description": "Markdown proposal covering the problem, current behavior, proposed changes, and relevant operating costs. Use numbered lists for steps and bullets for grouped items.",
           "short": "b"
         },
         "project": {

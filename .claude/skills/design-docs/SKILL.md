@@ -93,9 +93,9 @@ So every body, in a page or less, goes in this order:
 1. The problem being solved, and why it matters.
 2. How things work now, marked as today, so a reader never has to guess
    whether a sentence describes what exists or what is proposed.
-3. The new design: what changes, including what a person sees or does
-   differently, then the open questions only he can answer, each with a
-   recommendation.
+3. Describe the new design, what a person sees or does differently, and what
+   it costs to run where relevant. End with the open questions only he can
+   answer, each with a recommendation.
 
 The doc uses idiomatic terms: the codebase's own names and the platform's own
 words, never coined ones.
