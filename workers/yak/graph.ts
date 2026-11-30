@@ -1620,7 +1620,10 @@ export class Store extends Durable {
     // declared.
     let name = this.#get('name') ?? ''
     let declaration = meant(this.#get('vocab'))
-    if (name == 'yourname/vale.f52dc2' && !this.#profile) {
+    if (
+      (name == 'yourname/vale.f52dc2' || name == PLATFORM_STORE) &&
+      !this.#profile
+    ) {
       this.#profile = profile(
         (summary) =>
           console.log(
