@@ -110,6 +110,19 @@ export let remoteImage = (url: URL, width: number, send: ImageFetch = fetch) =>
     },
   })
 
+export let remoteBlobImage = async (
+  url: URL,
+  app: string,
+  sha: string,
+  mime: string,
+  secret: string,
+  width: number,
+  send?: ImageFetch,
+) => {
+  url.searchParams.set(sourceParam, await sourceToken(app, sha, mime, secret))
+  return await remoteImage(url, width, send)
+}
+
 export let imageReply = async (
   request: Request,
   width: number,
@@ -120,7 +133,8 @@ export let imageReply = async (
     ? `W/"${tag.replaceAll('"', '')}-webp-${width}-${quality}"`
     : null
   let headers = new Headers({
-    'cache-control': 'private, no-cache',
+    'cache-control': 'private, max-age=31536000, immutable',
+    'vary': 'Cookie, Authorization',
     'content-type': format,
     'content-security-policy': "sandbox; script-src 'none'",
     'x-content-type-options': 'nosniff',
@@ -188,11 +202,7 @@ async (request, sha, meta, read) => {
     return await resizeImage(source, width, images, async () => {
       if (!secret) throw new Error('No signing key for image transformations')
       let url = new URL(at + sha, request.url)
-      url.searchParams.set(
-        sourceParam,
-        await sourceToken(app, sha, mime, secret),
-      )
-      return await remoteImage(url, width, send)
+      return await remoteBlobImage(url, app, sha, mime, secret, width, send)
     })
   })
 }

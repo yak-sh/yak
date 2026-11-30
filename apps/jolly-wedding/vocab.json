@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "invitation": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        }
+      }
+    },
+    "guest": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "first_name": {
+          "type": "string"
+        },
+        "last_name": {
+          "type": "string"
+        },
+        "party": {
+          "type": "string"
+        },
+        "child": {
+          "type": "boolean"
+        },
+        "order": {
+          "type": "integer"
+        }
+      }
+    },
+    "rsvp": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "before": [
+        "doc"
+      ],
+      "properties": {
+        "attending": {
+          "type": "boolean"
+        },
+        "dietary": {
+          "type": "string"
+        },
+        "kids_meal": {
+          "type": "string"
+        },
+        "responded": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "rsvps": {
+      "tool": true,
+      "description": "Read wedding guests and their attendance, dietary restrictions and children\u2019s meal choices.",
+      "query": ".guest&?rsvp"
+    },
+    "attending": {
+      "tool": true,
+      "description": "List wedding guests who have replied that they are attending.",
+      "query": ".rsvp.attending=1&?guest"
+    },
+    "legacy": {
+      "component": true,
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string",
+          "description": "AES-256-GCM encrypted original Railway record; key kept in the protected local backup."
+        }
+      }
+    },
+    "wedding_photo": {
+      "component": true,
+      "type": "object",
+      "kind": true,
+      "description": "An original wedding photo in the album.",
+      "required": [
+        "path",
+        "blob",
+        "representation",
+        "order",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "identity": true
+        },
+        "blob": {
+          "type": "string",
+          "ref": "entity",
+          "index": true,
+          "death": "cascade"
+        },
+        "representation": {
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        },
+        "order": {
+          "type": "integer",
+          "index": true
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        }
+      }
+    },
+    "photo_guest": {
+      "component": true,
+      "type": "object",
+      "description": "The wedding guest a signed-in account selects from their invitation.",
+      "required": [
+        "account",
+        "guest"
+      ],
+      "properties": {
+        "account": {
+          "type": "string",
+          "identity": true,
+          "index": true
+        },
+        "guest": {
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        }
+      }
+    }
+  }
+}

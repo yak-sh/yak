@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#F0DEB1">
+    <meta name="robots" content="noindex">
+    <title>Wedding Photos · Jeff &amp; Molly</title>
+    <link rel="icon" href="../favicon.ico">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="stylesheet" href="../gallery.css">
+    <script type="module" src="../gallery.js"></script>
+  </head>
+  <body class="Album">
+    <header class="Album_Header">
+      <div class="Album_Bar">
+        <a href="../">← Wedding details</a>
+        <time datetime="2023-06-25">June 25, 2023</time>
+      </div>
+      <div class="Album_Title">
+        <img src="../assets/jeff-and-molly.svg" width="300" height="78"
+          alt="Jeff &amp; Molly">
+        <h1>Wedding Photos</h1>
+      </div>
+    </header>
+    <main class="Album_Main">
+      <div class="Album_Access" id="access" hidden>
+        <p id="access-message"></p>
+        <a class="button" id="sign-in" hidden>Sign in</a>
+      </div>
+      <div class="Album_Controls" id="controls" hidden>
+        <nav class="Album_Filters" aria-label="Filter photos">
+          <button type="button" data-filter="all"
+            aria-pressed="true">All photos</button>
+          <button type="button" data-filter="mine"
+            aria-pressed="false">Your photos</button>
+        </nav>
+        <form class="Album_Profile" id="profile" hidden>
+          <label for="guest">Find your photos</label>
+          <select name="guest" id="guest" required>
+            <option value="">Choose your name</option>
+          </select>
+          <button type="submit">Link</button>
+        </form>
+      </div>
+      <p class="Album_Status" id="album-status"
+        role="status">Opening the album…</p>
+      <div id="photos" class="Album_Grid"></div>
+      <button type="button" id="more" class="Album_More"
+        hidden>Load more photos</button>
+    </main>
+    <footer class="Album_Footer">Love, Jeff &amp; Molly.</footer>
+
+    <dialog class="Photo" id="photo" aria-labelledby="photo-title">
+      <header class="Photo_Header">
+        <h2 id="photo-title">Wedding photo</h2>
+        <button class="Photo_Close" type="button" autofocus>Close</button>
+      </header>
+      <div class="Photo_Body">
+        <div
+          class="Photo_Stage"><img id="photo-image" class="Photo_Image" alt=""></div>
+        <div id="tagger" class="Photo_Tagger" hidden></div>
+      </div>
+      <footer class="Photo_Actions">
+        <div class="Photo_Navigation">
+          <button type="button" id="previous"
+          >Previous</button>
+          <button type="button" id="next">Next</button>
+        </div>
+        <button type="button" id="tag" hidden
+          aria-expanded="false">Tag faces</button>
+        <a id="full" class="Photo_Link" target="_blank"
+          rel="noopener">Full size</a>
+        <a id="download" class="button" download>Download original</a>
+      </footer>
+    </dialog>
+    <template id="tag-entry">
+      <script type="module" src="../gallery-tags.js"></script>
+    </template>
+  </body>
+</html>

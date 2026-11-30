@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#F0DEB1">
+    <meta name="description"
+      content="Join Jeff and Molly for their wedding on June 25th, 2023, at The Outdoor Art Club in Mill Valley, California.">
+    <title>Jolly Wedding</title>
+    <link rel="icon" href="./favicon.ico">
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./hero.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#rsvp">Skip to wedding details</a>
+    <main>
+      <section id="hero" aria-label="Jeff and Molly's wedding">
+        <header class="header">
+          <img id="title-paint" src="./assets/title-paint.svg" alt=""
+            aria-hidden="true">
+          <h1
+            class="couple"><img id="jeff-and-molly" src="./assets/jeff-and-molly.svg" alt="Jeff &amp; Molly"></h1>
+          <h3 id="getting-married">are getting married</h3>
+          <time datetime="2023-06-25">June 25th, 2023</time>
+        </header>
+        <nav class="figs" aria-label="Wedding details">
+          <a class="registry" href="#registry"
+            aria-label="Registry"><span class="sr-only">Registry</span></a>
+          <a class="rsvp" href="#rsvp"
+            aria-label="RSVP"><span class="sr-only">RSVP</span></a>
+          <a class="lodging" href="#lodging"
+            aria-label="Lodging"><span class="sr-only">Lodging</span></a>
+          <a class="venue" href="#venue"
+            aria-label="Venue"><span class="sr-only">Venue</span></a>
+          <a class="food" href="#food"
+            aria-label="Food"><span class="sr-only">Food</span></a>
+        </nav>
+      </section>
+      <div
+        class="photo-link"><a class="button" href="./photos/">Wedding Photos</a></div>
+
+      <section id="content" aria-label="Wedding details">
+        <h1 id="rsvp" tabindex="-1">RSVP</h1>
+        <div id="rsvp-panel">
+          <div id="rsvp-status" role="status" aria-live="polite"
+            aria-atomic="true"></div>
+          <div id="rsvp-content">
+            <p>Please RSVP by June 1st.</p>
+            <p>Find your invitation by clicking the link in your <em>Save the Date</em> email or by entering your email below:</p>
+            <form id="lookup-form" class="col">
+              <label class="field">
+                <input type="email" name="email" size="30" autocomplete="email"
+                  maxlength="254" required>
+                <span>Email</span>
+              </label>
+              <button type="submit">Find Invitation</button>
+            </form>
+          </div>
+          <noscript><p class="hint">Please enable JavaScript to find your invitation and save your RSVP.</p></noscript>
+        </div>
+
+        <h1 id="venue" tabindex="-1">The Outdoor Art Club</h1>
+        <div class="col">
+          <div>
+            <p>Please arrive at 3:30 for a 4pm outdoor ceremony. Cocktail hour, dinner, and dancing to follow at the same location.</p>
+            <p>Come dressed in your favorite semi-formal wear, capes, fancy western getups, or anything floral.</p>
+            <p>Parking is available across the street at Our Lady—Mt Carmel at <em>17 Buena Vista Ave</em>.</p>
+          </div>
+          <address>
+            <a href="https://goo.gl/maps/7ESzRKPTuXqHYR4h6" target="_blank" rel="noopener noreferrer">The Outdoor Art Club</a><br>
+            1 W Blithedale Ave<br>
+            Mill Valley, CA 94941
+          </address>
+          <iframe id="map" title="Map of The Outdoor Art Club in Mill Valley"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d208026.2188510656!2d-122.61964763465384!3d37.84618468614407!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x808590725c5bdd9f%3A0xa6e8bfa5465877b3!2sThe%20Outdoor%20Art%20Club!5e0!3m2!1sen!2sus!4v1673211660999!5m2!1sen!2sus"
+            loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+
+        <h1 id="food" tabindex="-1">Food</h1>
+        <div>
+          <p>Expect appetizers and a tasty family-style dinner with vegetarian options available. If you have any dietary restrictions, please let us know in advance in your RSVP. Beer, wine, and N/A beverages will be provided.</p>
+        </div>
+
+        <h1 id="lodging" tabindex="-1">Lodging</h1>
+        <div>
+          <p>A block of discounted rooms are available at the <a href="https://www.bestwestern.com/en_US/book/hotel-rooms.05259.html?groupId=8I9YE1J3" target="_blank" rel="noopener noreferrer">Best Western Corte Madera Inn</a>. The discount is available for any nights between <em>Friday, June 23rd</em> through <em>Tuesday, June 27th</em>.</p>
+          <p>The discount must be applied by <em>May 24th</em>.</p>
+          <p>Book using the link above, or call and mention the <em>Moritzburke-Peterson Wedding</em>. The rates vary based on your check-in/out dates.</p>
+        </div>
+
+        <h1 id="registry" tabindex="-1">
+          <del>Registry</del>
+        </h1>
+        <div>
+          <p>We wanted an alternative to a gift registry. We considered a honeymoon fund, but we're having fun with yard projects and not yet ready for a vacation. Your presence is the perfect gift, but if you feel compelled to get us something, send us a copy of your favorite book.</p>
+        </div>
+      </section>
+      <footer>Love, Jeff &amp; Molly.</footer>
+    </main>
+
+    <template id="guest-fields">
+      <fieldset class="guest col">
+        <legend class="sr-only">Guest RSVP</legend>
+        <div class="row names">
+          <label class="field">
+            <input type="text" name="first_name" size="10"
+              autocomplete="given-name" maxlength="100" required>
+            <span>First</span>
+          </label>
+          <label class="field">
+            <input type="text" name="last_name" size="15"
+              autocomplete="family-name" maxlength="100">
+            <span>Last</span>
+          </label>
+        </div>
+        <div class="attendance">
+          <label><input type="radio" name="attending" value="true"> Attending!</label>
+          <label><input type="radio" name="attending" value="false"> Regretfully, cannot attend.</label>
+        </div>
+        <label class="field stretched">
+          <textarea name="dietary_restrictions" rows="2" maxlength="2000"
+            placeholder="Gluten free, allergies, etc."></textarea>
+          <span>Dietary restrictions</span>
+        </label>
+        <label class="field child-meal">
+          <select name="kids_meal">
+            <option>Normal menu is fine</option>
+            <option>Chicken tenders and veggie sticks</option>
+            <option>Pasta</option>
+          </select>
+          <span>Kids meal?</span>
+        </label>
+      </fieldset>
+    </template>
+  </body>
+</html>
