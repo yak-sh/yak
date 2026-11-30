@@ -794,12 +794,51 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   let settings = '/shop/api/pay/donations'
   assertEquals((await apps.fetch(visit(settings), env)).status, 403)
   let owner = await as(ADA)
-  let ready = await apps.fetch(
+  let moved = await apps.fetch(
     visit(settings, { headers: { cookie: owner } }),
     env,
   )
+  let selling = 'https://yaks.app/manage/ada/selling?donations=shop'
+  assertEquals(moved.status, 303)
+  assertEquals(moved.headers.get('location'), selling + '#donation-funds')
+  let settingsPage = (init: RequestInit = {}, query = '') =>
+    apps.fetch(
+      new Request(selling + query, { headers: { cookie: owner }, ...init }),
+      env,
+    )
+  let ready = await settingsPage({}, '&year=2020')
   assertEquals(ready.status, 200, await ready.clone().text())
-  assertStringIncludes(await ready.text(), 'Giving totals')
+  let funds = await ready.text()
+  assertStringIncludes(funds, 'id="donation-funds"')
+  assertStringIncludes(funds, 'The Roof')
+  assertStringIncludes(funds, 'Giving totals')
+  assertStringIncludes(funds, 'name="donations" value="shop"')
+  assertStringIncludes(funds, 'Email year-end statements')
+  let changed = await settingsPage({
+    method: 'POST',
+    body: new URLSearchParams({
+      act: 'save',
+      fund: FUND,
+      title: 'The Roof',
+      holder: 'Grace Hall Inc.',
+      amounts: '25, 75',
+      mode: 'test',
+    }),
+  })
+  assertEquals(changed.status, 303, await changed.clone().text())
+  assertEquals(
+    changed.headers.get('location'),
+    '/manage/ada/selling?donations=shop&saved=1#donation-funds',
+  )
+  let afterSave = await (await settingsPage({}, '&saved=1')).text()
+  assertStringIncludes(afterSave, 'Fund saved.')
+  assertStringIncludes(afterSave, 'value="25, 75"')
+  let statements = await settingsPage({
+    method: 'POST',
+    body: new URLSearchParams({ act: 'statements', year: '2020' }),
+  })
+  assertEquals(statements.status, 200)
+  assertStringIncludes(await statements.text(), 'No new statements to send.')
 
   let blocked = await sell.giving(live, {
     space,

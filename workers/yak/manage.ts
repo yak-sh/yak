@@ -35,7 +35,6 @@ import { monogram } from '@yaks/platform/monogram'
 import type { LogoSize } from '@yaks/platform/space-logo'
 import {
   peopleAct,
-  type PeopleFields,
   peopleFields,
   peopleWrite,
 } from '@yaks/platform/people-rows'
@@ -46,6 +45,7 @@ import {
   accountView,
   backTo,
   chatPath,
+  donationPath,
   landing,
   logoPath,
   MANAGE,
@@ -605,6 +605,28 @@ export let manage = async (
     let { numberLogin } = await import('./number-login.ts')
     return numberLogin(req, env, dir, space, person, softphone)
   }
+  let donations = url.searchParams.get('donations')
+  if (view == 'selling' && donations != null) {
+    if (
+      role != 'owner' || (!reading && req.method != 'POST') ||
+      !SLUG.test(donations)
+    ) {
+      return nothingHere(env)
+    }
+    let app = await dir.app(space, donations)
+    if (!app || !shelf([app], space, who).all.length) return nothingHere(env)
+    let { fundSettings } = await import('./sale-door.ts')
+    let action = new URL(donationPath(space.slug, app.slug), url)
+    return fundSettings(
+      { req, env, space, app, who },
+      action,
+      (status, parts) =>
+        desk(req, env, dir, space, who, view, {
+          status,
+          donation: { app: app.slug, title: app.title || app.slug, parts },
+        }),
+    )
+  }
   if (req.method == 'POST') return saved(req, env, dir, space, who, view, c)
   if (req.method != 'GET' && req.method != 'HEAD') return nothingHere(env)
   if (view == 'billing' && url.searchParams.has('domain')) {
@@ -926,9 +948,11 @@ let desk = async (
   space: Space,
   who: Owner,
   view: Exclude<SpaceView, Talk | 'versions'>,
-  said?: Said,
-  peopleInvite?: PeopleFields,
+  options: Pick<DeskPage, 'donation' | 'peopleInvite' | 'status'> & {
+    said?: Said
+  } = {},
 ): Promise<Response> => {
+  let { said, ...shown } = options
   reached('desk', null)
   let owner = who.person
   let q = new URL(req.url).searchParams
@@ -1046,7 +1070,7 @@ let desk = async (
   reached('desk_read', null)
   let page = deskPage({
     person: who.person,
-    peopleInvite,
+    ...shown,
     // Apps' and New app's rows carry the agents connected, where in hand; a
     // space's Settings, Domains and Trash carry each of their lines'.
     drawn: drawn ? [...drawn, ...connected ?? []] : held &&
@@ -1354,7 +1378,7 @@ let saved = async (
   c: Clock,
 ): Promise<Response> => {
   let refused = (view: Exclude<SpaceView, Talk | 'versions'>, said: Said) =>
-    refusal(req, said, () => desk(req, env, dir, space, who, view, said))
+    refusal(req, said, () => desk(req, env, dir, space, who, view, { said }))
   // The Logo form streams its picture to its own address (`logoUpload`):
   // Settings' Save posts a multipart form here too, and is read whole below.
   if (view == 'settings' && new URL(req.url).searchParams.has('logo')) {
@@ -1396,7 +1420,8 @@ let saved = async (
       return refusal(
         req,
         said,
-        () => desk(req, env, dir, space, who, view, said, draft),
+        () =>
+          desk(req, env, dir, space, who, view, { said, peopleInvite: draft }),
       )
     }
   }

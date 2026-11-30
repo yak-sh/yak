@@ -1,5 +1,5 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Card, Notice, Stack } from '@yaks/ui/parts'
+import { Card, Form, Notice } from '@yaks/ui/parts'
 import { bodyOf, holding } from '@yaks/blob'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
@@ -34,7 +34,6 @@ type Giving = {
   mode: 'test' | 'live' | undefined
   connected: (test: boolean) => Promise<boolean>
   rates: Rates
-  page: (page: Page, ...parts: ReactNode[]) => Response
 }
 
 let form = async (request: Request) => {
@@ -78,7 +77,7 @@ let chosen = (fund: Fund, body: URLSearchParams | null): Choice => ({
 })
 
 export let givingPage = async (
-  at: Giving,
+  at: Giving & { page: (page: Page, ...parts: ReactNode[]) => Response },
   checkout: (body: Record<string, unknown>) => Promise<Response>,
 ) => {
   let { request, store, rates, mode, provider } = at
@@ -179,42 +178,42 @@ let totals = async (store: Store, year: number) => {
 
 export let donationSettings = async (
   at: Giving,
-  manage: string,
+  action: URL,
   now: number,
   letters: (year: number) => Promise<Response>,
+  draw: (status: number, parts: ReactNode[]) => Response | Promise<Response>,
 ) => {
   let { request, store, rates } = at
-  let path = new URL(request.url).pathname
+  let search = new URL(request.url).searchParams
+  let manage = action.pathname + action.search + action.hash
   let configured = await funds(store)
   let today = new Date(now).getUTCFullYear()
-  let year = yearOf(new URL(request.url).searchParams.get('year'), today)
+  let year = yearOf(search.get('year'), today)
   let canLive = at.mode == 'live' && await at.connected(false)
   let view = async (say?: string, status = 200) => {
-    let { live, test } = await totals(store, year)
-    return at.page(
-      {
-        title: 'Donations',
-        lead: 'Set up a fund and see what it received.',
-        status,
-      },
-      h('p', null, h('a', { href: manage }, 'Back to Selling')),
-      say ? h(Notice, { role: 'status' }, say) : null,
-      h(
-        Stack,
+    let tally = configured.length ? await totals(store, year) : null
+    return draw(status, [
+      say
+        ? h(Notice, {
+          role: status >= 400 ? 'alert' : 'status',
+          mod: status >= 400 ? 'negative' : undefined,
+        }, say)
+        : null,
+      canLive ? null : h(
+        Form.Hint,
         null,
-        configured.map(({ fund, eid }) =>
-          fundForm(fund, eid, path, `${at.link}?fund=${eid}`, canLive)
-        ),
-        fundForm(null, '', path, at.link, canLive),
-        configured.length ? totalsView(path, year, today, live, test) : null,
+        `You can set up test funds here. Live gifts require a paid plan and your own live ${at.provider} account.`,
       ),
-    )
+      ...configured.map(({ fund, eid }) =>
+        fundForm(fund, eid, manage, `${at.link}?fund=${eid}`, canLive)
+      ),
+      fundForm(null, '', manage, at.link, canLive),
+      tally ? totalsView(action, year, today, tally.live, tally.test) : null,
+    ])
   }
   if (request.method != 'POST') {
     return view(
-      new URL(request.url).searchParams.has('saved')
-        ? 'Fund saved.'
-        : undefined,
+      search.has('saved') ? 'Fund saved.' : undefined,
     )
   }
   let body = await form(request)
@@ -270,5 +269,7 @@ export let donationSettings = async (
     },
     fund_receipt: { holder, statement },
   }])
-  return move(`${path}?saved=1`)
+  let saved = new URL(action)
+  saved.searchParams.set('saved', '1')
+  return move(saved.pathname + saved.search + saved.hash)
 }

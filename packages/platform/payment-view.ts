@@ -23,6 +23,7 @@ import {
   More,
   Notice,
   Rows,
+  Select,
   Table,
 } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
@@ -59,7 +60,7 @@ import type {
   Selling,
   Want,
 } from './payment-rows.ts'
-import type { MarkedApp } from './routes.ts'
+import { donationPath, managePath, type MarkedApp } from './routes.ts'
 import type { Bundle } from '@yaks/graph'
 import { allowancesOf, payerOf, planOf, sellingOf } from './payment-rows.ts'
 import { appsOf } from './side-rows.ts'
@@ -72,6 +73,7 @@ export type PaymentView = {
   view: 'selling' | 'billing'
   space: { eid: string; slug: string; title: string }
   apex: string
+  donationApp?: string
   loading?: string
 }
 
@@ -438,130 +440,85 @@ let allowances = (view: PaymentView, month: Allowances) => {
   )
 }
 
-// Selling (T-34524): a space starts taking payments in its apps here, so the
-// page says what selling is and what every part of it costs before the
-// button is pressed.
+// Selling reads from the same rows on first paint and after a change to
+// the space's plan, connected account, or apps.
 let sellingPage = (view: PaymentView, rows: PaymentRows) => {
   let at = rows.selling
   if (!at) return h('p', null, 'Selling is not available here yet.')
-  let by = at.provider
-  let paying = paid(rows.plan.tier)
-  let ready = at.state == 'ready'
-  let connected = at.state != 'none'
-  let stop = ready || (!paying && connected)
-  let account = stop
-    ? h(
-      Button,
-      { type: 'button', 'data-sell-stop': '' },
-      `Disconnect ${by}`,
-    )
-    : leaving(
-      'start',
-      at.state == 'setup' ? 'Continue setup' : `Create a ${by} account`,
-    )
-  // A new account is the way most people take; one they already have is
-  // offered under it.
-  let existing = paying && at.linkable
-    ? h(
-      Form.Hint,
-      null,
-      `Already have a ${by} account? `,
-      leaving(
-        'link',
-        at.state == 'setup' ? 'Connect it instead' : 'Connect it',
-        undefined,
-        true,
-      ),
-    )
-    : null
-  // The card that starts selling, with the lead under the first one only.
-  let start = (title: string, lead?: Kids) =>
-    h(
-      Card,
-      { className: 'Bill' },
-      heading(title, {
-        status: ready
-          ? status('Connected', 'positive')
-          : at.state == 'setup'
-          ? status('Setup unfinished', 'negative')
-          : null,
-        actions: paying ? account : leaving(
-          'checkout',
-          `Subscribe — ${planPrice('plus')}`,
-          { tier: 'plus', per: 'month' },
-        ),
-      }),
-      lead,
-      existing,
-      saying(),
-    )
   return [
-    start(
-      ready ? 'Payments are connected' : 'Sell from your apps',
-      [leadOf(at, paying), !paying ? h(Form.Hint, null, plusOffer()) : null],
-    ),
-    h(
-      Card,
-      null,
-      heading('Donations'),
-      h(
-        Card.Sub,
-        null,
-        'Set up one-time and monthly gifts through your connected account.',
-      ),
-      rows.apps.length
-        ? h(
-          'ul',
-          null,
-          rows.apps.map((app) =>
-            h(
-              'li',
-              null,
-              h('a', {
-                href: `https://${
-                  spaceHost({ APEX: view.apex }, view.space.slug)
-                }/${app.slug}/api/pay/donations`,
-              }, `Donations for ${app.title || app.slug}`),
-            )
-          ),
-        )
-        : h('p', null, 'Create an app to add a donation fund.'),
-    ),
-    offered(by, rows.apps),
-    at.costs ? costing(view, at, paying, at.costs) : null,
-    // Once the costs are read, the button is at hand again rather than a
-    // scroll back up.
-    ready ? null : start(
-      !paying
-        ? 'Start selling on the Plus plan'
-        : at.state == 'setup'
-        ? `Finish setting up ${by}`
-        : 'Start selling',
-    ),
+    paymentAccount(view, at, rows.plan),
+    offered(view, at.provider, rows.apps),
+    at.costs ? costing(view, at, at.costs) : null,
   ]
 }
 
-// What the first card says under its title, for where the space stands.
-let leadOf = (at: Selling, paying: boolean) => {
+let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
   let by = at.provider
+  let paying = paid(plan.tier)
+  let ready = at.state == 'ready'
+  let connected = at.state != 'none'
+  let monthly: Want = { tier: 'plus', per: 'month' }
+  let actions = [
+    !paying && plan.sold.plus.includes(monthly.per) && !plan.awaiting
+      ? leaving('checkout', `Subscribe — ${planPrice('plus')}`, monthly)
+      : null,
+    paying && !ready
+      ? leaving(
+        'start',
+        at.state == 'setup' ? 'Continue setup' : `Create a ${by} account`,
+      )
+      : null,
+    ready || !paying && connected
+      ? h(Button, { type: 'button', 'data-sell-stop': '' }, `Disconnect ${by}`)
+      : null,
+  ].filter(Boolean)
   return h(
-    'p',
-    null,
-    at.house
-      ? `This space sells on yaks.app’s own ${by} account, as the house, so no yaks.app fee is taken.`
-      : at.state == 'ready'
-      ? `Payments go to your ${by} account, and ${by} pays them into your bank. You manage refunds and disputes in your ${by} dashboard.`
-      : !paying && at.state != 'none'
-      ? `Your ${by} account is connected. Upgrade to the Plus plan to take new payments.`
-      : at.state == 'setup'
-      ? `Finish connecting your ${by} account to start taking payments.`
-      : `Your apps can take card payments, and ${by} pays the money into your bank account.${
-        paying ? '' : ` Selling comes with the Plus plan, ${planPrice('plus')}.`
-      }`,
+    Card,
+    { className: 'Bill' },
+    heading(by, {
+      status: ready
+        ? status('Connected', 'positive')
+        : at.state == 'setup'
+        ? status('Setup unfinished', 'negative')
+        : status('Not connected'),
+      actions: actions.length ? actions : null,
+    }),
+    h(
+      'p',
+      null,
+      at.house
+        ? `This space uses yaks.app’s ${by} account as the house.`
+        : ready
+        ? `Payments go to your ${by} account, and ${by} pays you into your bank account.`
+        : `Connect ${by} to accept card payments and receive payouts in your bank account.`,
+    ),
+    h(
+      'p',
+      null,
+      paying
+        ? `Selling is included in ${planName(plan.tier)}. `
+        : `Selling requires the Plus plan (${
+          planPrice('plus')
+        }) or the Pro plan. `,
+      h('a', { href: managePath('billing', view.space.slug) }, 'View billing'),
+    ),
+    paying && at.linkable
+      ? h(
+        Form.Hint,
+        null,
+        `Already have a ${by} account? `,
+        leaving(
+          'link',
+          at.state == 'setup' ? 'Connect it instead' : 'Connect it',
+          undefined,
+          true,
+        ),
+      )
+      : null,
+    saying(),
   )
 }
 
-// A row of facts: what it is, and a line that says more.
 let fact = (name: Kids, meta: Kids) =>
   h(
     Rows.Item,
@@ -574,71 +531,82 @@ let fact = (name: Kids, meta: Kids) =>
     ),
   )
 
-// The space's apps by name, as one phrase: a few, and how many more.
-let appsNamed = (apps: MarkedApp[]) => {
-  let names = apps.map((a) => a.title || a.slug)
-  let shown = names.length > 4
-    ? [...names.slice(0, 3), `${names.length - 3} more`]
-    : names
-  return new Intl.ListFormat('en', { type: 'conjunction' }).format(shown)
+let donationPicker = (view: PaymentView, apps: MarkedApp[]) => {
+  if (!apps.length) {
+    return h(Form.Hint, null, 'Create an app to add a donation fund.')
+  }
+  let id = 'donation-app'
+  return h(
+    Form,
+    { method: 'get', action: donationPath(view.space.slug) },
+    labeled(
+      id,
+      'App for donation funds',
+      h(
+        Form.Line,
+        null,
+        h(
+          Select,
+          {
+            id,
+            name: 'donations',
+            required: true,
+            defaultValue: view.donationApp ?? '',
+          },
+          h('option', { value: '', disabled: true }, 'Choose an app'),
+          apps.map((app) =>
+            h(
+              'option',
+              { key: app.eid, value: app.slug },
+              app.title || app.slug,
+            )
+          ),
+        ),
+        h(Button, { type: 'submit' }, 'Manage funds'),
+      ),
+    ),
+  )
 }
 
-// What a space can sell, and how a sale reaches the seller.
-let offered = (by: string, apps: MarkedApp[]) => [
+let offered = (view: PaymentView, by: string, apps: MarkedApp[]) =>
   h(
     Card,
     null,
     heading('What you can sell'),
     h(
-      Card.Sub,
+      Rows,
+      { as: 'ul' },
+      fact(
+        'One-time products',
+        'Sell products at a set price or quote each order. Carts can include multiple items and shipping.',
+      ),
+      fact(
+        'Subscriptions',
+        `Charge customers monthly or yearly. Customers can manage or cancel their subscription in ${by}.`,
+      ),
+      fact('Donations', 'Take donations in an app: one-time or monthly gifts.'),
+    ),
+    donationPicker(view, apps),
+    h(
+      More,
       null,
-      apps.length
-        ? `Every app in this space can take payments: ${appsNamed(apps)}.`
-        : 'Every app you make in this space can take payments.',
-    ),
-    h(
-      Rows,
-      { as: 'ul' },
-      fact(
-        'Things with a price',
-        'An app lists what it sells, each with a price, and with sizes or stock where it has them. A buyer can put several in one cart, with a flat shipping rate.',
-      ),
-      fact(
-        'Work priced per order',
-        'An app can price each order on its own, with its shipping and tax, the way a book printed to order is priced.',
-      ),
-      fact(
-        'Paid once',
-        'Each sale is one payment. Subscriptions aren’t offered yet.',
+      h(More.Summary, null, 'How payments work'),
+      h(
+        More.Body,
+        null,
+        h(
+          'p',
+          null,
+          `Customers pay on ${by}’s checkout page. Orders and receipts are handled in your app.`,
+        ),
+        h(
+          'p',
+          null,
+          `You deliver orders and help your customers. Manage refunds and disputes in ${by}. Only ${by} receives your ID and bank details.`,
+        ),
       ),
     ),
-  ),
-  h(
-    Card,
-    null,
-    heading('How a sale reaches you'),
-    h(
-      Rows,
-      { as: 'ul' },
-      fact(
-        `The buyer pays on ${by}’s page`,
-        `Your app sends them to a ${by} checkout page to pay by card. Their card number never reaches your app or yaks.app.`,
-      ),
-      fact(
-        'You get the order',
-        'The order shows up in your app, and the buyer gets a receipt by email from it.',
-      ),
-      fact(
-        `${by} pays you`,
-        'The money, less the fees below, goes into your bank account.',
-      ),
-      fact(
-        'You look after your buyers',
-        `You deliver what you sold and answer your buyers. Refunds and disputes are in your ${by} dashboard. Your bank details and ID go to ${by}, and yaks.app never sees them.`,
-      ),
-    ),
-  ),
-]
+  )
 
 // Cents as a person reads a fee: `30¢`, `$15`, or `$0.88` in a sum.
 let small = (cents: number) => cents < 100 ? `${cents}¢` : amount(cents)
@@ -651,7 +619,6 @@ let EXAMPLE = 2000
 let costing = (
   view: PaymentView,
   at: Selling,
-  paying: boolean,
   costs: Costs,
 ) => {
   let by = at.provider
@@ -674,10 +641,6 @@ let costing = (
     h(
       Rows,
       { as: 'ul' },
-      paying ? null : fact(
-        `The Plus plan: ${planPrice('plus')}`,
-        `Selling comes with the ${NAMES.plus} and ${NAMES.pro} plans.`,
-      ),
       fact(`${by}: ${perUnit(card, 'payment')}`, [
         `On a card from the ${costs.country}. A card from another country adds ${
           rate(costs.abroad)
@@ -689,13 +652,21 @@ let costing = (
         ),
         '.',
       ]),
+      costs.recurring
+        ? fact(
+          `${by} Billing: ${
+            perUnit(rate(costs.recurring), 'recurring payment')
+          }`,
+          'Added to processing fees on subscriptions and monthly donations.',
+        )
+        : null,
       fact(
         bps
-          ? `yaks.app: ${perUnit(rate(bps), 'sale')}`
-          : 'yaks.app: nothing per sale',
-        bps
-          ? 'Taken from the same payment. Nothing else is charged per sale.'
-          : 'yaks.app takes no cut of your sales.',
+          ? `yaks.app: ${
+            perUnit(rate(bps), 'product sale or subscription payment')
+          }`
+          : 'yaks.app: no fee per payment',
+        'yaks.app takes no fee on donations.',
       ),
       fact(
         'Payouts',
@@ -719,7 +690,7 @@ let costing = (
         'Checkout adds no sales tax: the buyer pays the price your app shows. Any sales tax you owe is yours to pay.',
       ),
     ),
-    h(Card.Title, { as: 'h3' }, `A ${amount(EXAMPLE)} sale`),
+    h(Card.Title, { as: 'h3' }, `A ${amount(EXAMPLE)} one-time product sale`),
     h(
       Table,
       { cols: [null, 'num'] },

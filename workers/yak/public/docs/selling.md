@@ -368,10 +368,10 @@ account. yaks.app takes no fee on a gift: the donor's money goes to the space's
 own Stripe balance less Stripe's processing fee, which the donor may choose to
 cover.
 
-Open **Selling**, then select the app under **Donations**. Save the fund's name,
-legal recipient and suggested amounts, then open its giving page. The same
-settings page shows calendar-year totals and queues year-end statements after
-the year ends. It shows test and live totals separately.
+In **Selling**, choose an app under **What you can sell** and select **Manage
+funds**. Save the fund's name, legal recipient and suggested amounts, then open
+its giving page. The **Donation funds** section shows test and live totals
+separately and can send statements for a completed calendar year.
 
 Choose **Test** to open a fund without taking live payments. A test fund can
 open Checkout only when the deployment and the space both use Stripe's sandbox.

@@ -183,6 +183,11 @@ export let managePath = (
     ? `${MANAGE}/${encodeURIComponent(space)}/${view}`
     : `${MANAGE}/${view}`
 
+/** The fund settings section of a space's Selling page. */
+export let donationPath = (space: string, app?: string): string =>
+  managePath('selling', space) +
+  (app ? `?donations=${encodeURIComponent(app)}` : '') + '#donation-funds'
+
 /** Open a chat account's OAuth confirmation from Profile. */
 export let accountLink = (
   home: string,

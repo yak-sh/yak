@@ -260,7 +260,7 @@ export let fundForm = (
 }
 
 export let totalsView = (
-  manage: string,
+  action: URL,
   year: number,
   today: number,
   live: Tally,
@@ -272,7 +272,10 @@ export let totalsView = (
     h('h2', null, 'Giving totals'),
     h(
       Form,
-      { method: 'get', action: manage },
+      { method: 'get', action: action.pathname + action.hash },
+      [...action.searchParams].map(([name, value]) =>
+        h(Form.Hidden, { key: name, name, value })
+      ),
       labeled(
         'giving-year',
         'Calendar year (UTC)',
@@ -294,7 +297,10 @@ export let totalsView = (
     year < today
       ? h(
         Form,
-        { method: 'post', action: manage },
+        {
+          method: 'post',
+          action: action.pathname + action.search + action.hash,
+        },
         h(Form.Hidden, { name: 'year', value: year }),
         h(
           Button,

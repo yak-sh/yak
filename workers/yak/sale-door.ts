@@ -1,7 +1,8 @@
 // The customer door returns one checked receipt or artifact. The seller's
 // graph remains behind its existing editor authority.
 import type { Bundle, Comp } from '@yaks/graph'
-import type { ReactNode } from 'react'
+import { createElement as h, type ReactNode } from 'react'
+import { Stack } from '@yaks/ui/parts'
 import { type Built, joined, type Line, line, sub } from '@yaks/query'
 import { orderSubscription, subscriptionStatus } from '@yaks/platform/sales'
 import { mode, reads } from '@yaks/member'
@@ -23,6 +24,8 @@ import {
   statements,
 } from './sell.ts'
 import { donationSettings, givingPage } from '@yaks/platform/giving-pages'
+import { url as hostUrl } from '@yaks/platform/host'
+import { donationPath } from '@yaks/platform/routes'
 import { donationAccount, payments, shops } from './payments.ts'
 import { page } from './pages.ts'
 import { asset } from './sheets.ts'
@@ -45,7 +48,7 @@ let privateJson = (body: unknown, status = 200) =>
 let missing = () => privateJson({ error: { code: 'not_found' } }, 404)
 let editor = ({ who }: Asked) =>
   who.role == 'owner' || String(who.role) == 'editor'
-let storeOf = ({ env, space, app }: Asked) =>
+let storeOf = ({ env, space, app }: Pick<Asked, 'env' | 'space' | 'app'>) =>
   metaOf(appStore(env.STORE, space, app, env), {
     ...KERNEL,
     'x-yak-person': app.eid,
@@ -377,7 +380,11 @@ let artifacts = async (at: Asked, sha: string, link: boolean) => {
   return new Response(body.body, { status: body.status, headers })
 }
 
-let pagesOf = async (at: Asked) => {
+type GivingAt = Pick<Asked, 'req' | 'env' | 'space' | 'app'> & {
+  who: Pick<Asked['who'], 'person'>
+}
+
+let givingOf = async (at: GivingAt) => {
   let { req, env, space, app, who } = at
   let { name: provider, shops } = await payments(env)
   let root = appUrl(space, app, env)
@@ -400,39 +407,57 @@ let pagesOf = async (at: Asked) => {
       write: (rows: Parameters<typeof store.apply>[0]) =>
         store.apply(rows, { 'x-yak-person': who.person ?? app.eid }),
     },
-    page: (
-      { controls, ...params }: {
-        title: string
-        lead?: string
-        status?: number
-        controls?: boolean
-      },
-      ...parts: ReactNode[]
-    ) =>
-      page(env, {
-        ...params,
-        headers: {
-          'cache-control': 'private, no-store',
-          'referrer-policy': 'no-referrer',
-        },
-        head: controls
-          ? `<script type="module" src="${
-            asset(env, '_giving.js')
-          }" crossorigin></script>`
-          : '',
-      }, ...parts),
   }
 }
 
+let givingFrame = (env: Asked['env']) =>
+(
+  { controls, ...params }: {
+    title: string
+    lead?: string
+    status?: number
+    controls?: boolean
+  },
+  ...parts: ReactNode[]
+) =>
+  page(env, {
+    ...params,
+    headers: {
+      'cache-control': 'private, no-store',
+      'referrer-policy': 'no-referrer',
+    },
+    head: controls
+      ? `<script type="module" src="${
+        asset(env, '_giving.js')
+      }" crossorigin></script>`
+      : '',
+  }, ...parts)
+
 export let showGiving = async (at: Asked) =>
-  givingPage(await pagesOf(at), (body) =>
-    giving(at.env, {
-      space: at.space,
-      app: at.app.slug,
-      root: appUrl(at.space, at.app, at.env),
-      buyer: at.who.service?.person ?? at.who.person,
-      via: at.who.via,
-    }, body))
+  givingPage(
+    { ...await givingOf(at), page: givingFrame(at.env) },
+    (body) =>
+      giving(at.env, {
+        space: at.space,
+        app: at.app.slug,
+        root: appUrl(at.space, at.app, at.env),
+        buyer: at.who.service?.person ?? at.who.person,
+        via: at.who.via,
+      }, body),
+  )
+
+export let fundSettings = async (
+  at: GivingAt,
+  action: URL,
+  draw: (status: number, parts: ReactNode[]) => Response | Promise<Response>,
+) =>
+  donationSettings(
+    await givingOf(at),
+    action,
+    at.env.CLOCK?.now() ?? Date.now(),
+    (year) => statements(at.env, at, { year }),
+    draw,
+  )
 
 export let saleDoor: Answer = async (at) => {
   if (at.path == '/pay/donations') {
@@ -440,11 +465,37 @@ export let saleDoor: Answer = async (at) => {
     if (!['GET', 'HEAD', 'POST'].includes(at.req.method)) {
       return at.json(405, 'method_not_allowed')
     }
-    return donationSettings(
-      await pagesOf(at),
-      backTo(at.space, at.env),
-      at.env.CLOCK?.now() ?? Date.now(),
-      (year) => statements(at.env, at, { year }),
+    let requested = new URL(at.req.url)
+    if (at.req.method != 'POST') {
+      let to = new URL(
+        hostUrl(at.env, donationPath(at.space.slug, at.app.slug)),
+      )
+      for (let name of ['year', 'saved']) {
+        let value = requested.searchParams.get(name)
+        if (value != null) to.searchParams.set(name, value)
+      }
+      return new Response(null, {
+        status: 303,
+        headers: { location: to.href, 'cache-control': 'private, no-store' },
+      })
+    }
+    return fundSettings(
+      at,
+      new URL(requested.pathname, requested),
+      (status, parts) =>
+        givingFrame(at.env)(
+          {
+            title: 'Donations',
+            lead: 'Set up a fund and see what it received.',
+            status,
+          },
+          h(
+            'p',
+            null,
+            h('a', { href: backTo(at.space, at.env) }, 'Back to Selling'),
+          ),
+          h(Stack, null, ...parts),
+        ),
     )
   }
   if (at.path == '/pay/subscription') return subscription(at)

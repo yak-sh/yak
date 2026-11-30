@@ -184,12 +184,13 @@ let selling = (sell?: Selling, tier: PlanCard['tier'] = 'plus') =>
 
 test('selling names the provider it sells through, and its buttons say what they do', () => {
   let none = selling(shop())
-  has(none.textContent!, 'Create a Paybox account')
+  has(none.textContent!, 'Paybox', 'Not connected')
   equal(
     none.querySelector('[data-door="start"]')?.textContent,
     'Create a Paybox account',
   )
   let ready = selling(shop({ state: 'ready', linkable: true }))
+  has(ready.textContent!, 'Paybox', 'Connected')
   equal(
     ready.querySelector('[data-sell-stop]')?.textContent,
     'Disconnect Paybox',
@@ -208,24 +209,36 @@ test('selling names the provider it sells through, and its buttons say what they
   has(selling().textContent!, 'Selling is not available here yet.')
 })
 
-test('selling names the apps that may sell, a few and how many more', () => {
-  let apps = ['Shop', 'Books', 'Cards', 'Prints', 'Pins'].map((title, n) => ({
+test('selling opens fund management for the selected app', () => {
+  let apps = ['Shop', 'Books'].map((title, n) => ({
     eid: `a${n}`,
     slug: title.toLowerCase(),
     title,
   }))
-  has(
-    page(
-      paymentShown({ view: 'selling' }),
-      paymentRows({ plan: plan({ tier: 'plus' }), selling: shop(), apps }),
-    ).textContent!,
-    'Every app in this space can take payments: Shop, Books, Cards, and 2 more.',
+  let selling = page(
+    paymentShown({ view: 'selling', donationApp: 'books' }),
+    paymentRows({ plan: plan({ tier: 'plus' }), selling: shop(), apps }),
+  )
+  let picker = selling.querySelector('select[name="donations"]')!
+  equal(
+    picker.closest('form')?.getAttribute('action'),
+    '/manage/ada/selling#donation-funds',
+  )
+  equal(
+    picker.querySelector('option[selected]')?.getAttribute('value'),
+    'books',
+  )
+  equal(
+    [...picker.querySelectorAll('option[value]:not([disabled])')]
+      .map((option) => option.getAttribute('value')),
+    ['shop', 'books'],
   )
 })
 
 test('selling spells out every cost and works a $20 sale through them', () => {
   let costs = {
     card: { bps: 290, cents: 30 },
+    recurring: 70,
     abroad: 150,
     dispute: 1500,
     refunded: false,
@@ -239,7 +252,9 @@ test('selling spells out every cost and works a $20 sale through them', () => {
     text({ fee: 100 }),
     'Paybox: 2.9% + 30¢ per payment',
     'adds 1.5%',
-    'yaks.app: 1% per sale',
+    'Paybox Billing: 0.7% per recurring payment',
+    'yaks.app: 1% per product sale or subscription payment',
+    'yaks.app takes no fee on donations.',
     'about 2 days after each sale',
     'about 7 days after your first sale',
     'Paybox keeps its fee on a refunded payment. yaks.app gives its fee back.',
@@ -249,11 +264,11 @@ test('selling spells out every cost and works a $20 sale through them', () => {
     '−$0.20',
     '$18.92',
   )
-  has(text({ fee: 0 }), 'yaks.app: nothing per sale', '$19.12')
-  has(text({ fee: 100 }, 'free'), 'The Plus plan: $12 per month')
+  has(text({ fee: 0 }), 'yaks.app: no fee per payment', '$19.12')
+  has(text({ fee: 100 }, 'free'), 'the Plus plan ($12 per month)')
   has(
     text({ state: 'ready', house: true, fee: 100 }),
     'as the house',
-    'yaks.app: nothing per sale',
+    'yaks.app: no fee per payment',
   )
 })

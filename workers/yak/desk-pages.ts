@@ -380,6 +380,7 @@ let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
     view,
     space: { eid: at.spaceEid ?? '', slug: at.space, title: named(picked(at)) },
     apex: apex(env),
+    donationApp: at.donation?.app,
     loading: markup(h(Yak, { pose: 'calculating' })),
   }
   let drawn = paymentOf(shown.space.eid, rows)
@@ -457,7 +458,27 @@ export let desk = (at: DeskPage, env: Host = {}) => {
   if (view == 'apps') body = library(at, env)
   if (view == 'agents' || view == 'new') body = agentsPage(at, env, view)
   if (view == 'visits') body = visitsPage(at, site)
-  if (view == 'selling') body = payment(at, env, 'selling')
+  if (view == 'selling') {
+    body = [
+      payment(at, env, 'selling'),
+      at.donation
+        ? h(
+          Stack,
+          {
+            as: 'section',
+            id: 'donation-funds',
+            'aria-labelledby': 'funds-title',
+          },
+          h(
+            'h2',
+            { id: 'funds-title' },
+            `Donation funds for ${at.donation.title}`,
+          ),
+          at.donation.parts,
+        )
+        : null,
+    ]
+  }
   if (view == 'settings' || view == 'domains' || view == 'trash') {
     body = spacePage(at)
   }
@@ -479,7 +500,7 @@ export let desk = (at: DeskPage, env: Host = {}) => {
       head: space?.logo
         ? markup(h('link', { rel: 'icon', href: space.logo }))
         : undefined,
-      status: at.no ? 400 : 200,
+      status: at.status ?? (at.no ? 400 : 200),
       headers: {
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex',
