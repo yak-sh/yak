@@ -181,6 +181,12 @@ export let SOURCE = 'protomaps'
  * let s = style(TILES.protomaps, PLAIN, 'https://yaks.app/maps')
  * if (typeof s == 'string') throw new Error('an archive makes a style')
  * assertEquals(s.glyphs, 'https://yaks.app/maps/fonts/{fontstack}/{range}.pbf')
+ * assertEquals(s.sources.protomaps, {
+ *   type: 'vector',
+ *   tiles: ['https://yaks.app/maps/{z}/{x}/{y}.mvt'],
+ *   maxzoom: 15,
+ *   attribution: TILES.protomaps.attribution,
+ * })
  * assertEquals(JSON.stringify(s.layers).includes('icon-image'), false)
  * assertEquals(
  *   style(TILES.openfreemap, PLAIN, 'https://yaks.app/maps'),
@@ -206,7 +212,11 @@ export let style = (
     sources: {
       [SOURCE]: {
         type: 'vector',
-        url: `${base}/tiles.json`,
+        // The provider already gives the hosted archive's zoom limit. The
+        // basemap and app layers can open without fetching source metadata.
+        ...provider.max_zoom === undefined
+          ? { url: `${base}/tiles.json` }
+          : { tiles: [`${base}/{z}/{x}/{y}.mvt`], maxzoom: provider.max_zoom },
         attribution: provider.attribution,
       },
     },
