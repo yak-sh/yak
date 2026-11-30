@@ -66,7 +66,7 @@ let waits = (e, r) => {
 let door = (base, fetch) => {
   let flying = new Map()
   let send = async (path, init) => {
-    let version = pageVersion()
+    let version = pageVersion(base)
     if (version != null) {
       let headers = new Headers(init?.headers)
       headers.set('x-yak-version', version)
@@ -122,13 +122,19 @@ let answered = (path, { r, body }) => {
   return receipt
 }
 
-// The release the platform's tags in this page name (page-script.ts) is the
-// page that is still running, even after the app's serving pointer has moved.
-let pageVersion = () => {
-  let value = globalThis.document?.querySelector(
-    'script[data-yak-version]',
-  )?.dataset.yakVersion
-  return value != null && /^[0-9]+$/.test(value) ? value : null
+// The page's kept release applies to its own store. A sibling store opens
+// with the vocabulary it currently serves.
+let pageVersion = (base) => {
+  let doc = globalThis.document
+  let tag = doc?.querySelector('script[data-yak-api][data-yak-version]') ??
+    doc?.querySelector('script[data-yak-at][data-yak-version]')
+  let { yakApi, yakAt, yakVersion } = tag?.dataset ?? {}
+  if (yakVersion == null || !/^[0-9]+$/.test(yakVersion)) return null
+  let mount = new URL(yakApi || yakAt, globalThis.location?.href ?? doc.baseURI)
+  let own = new URL('api/', mount)
+  return own.origin == base.origin && own.pathname == base.pathname
+    ? yakVersion
+    : null
 }
 
 // The address a store's doors hang off. Every app in a space shares one
@@ -396,7 +402,7 @@ export let store = (base, {
     clock: clock === system ? undefined : clock,
     connect: (address) => {
       let url = new URL(address)
-      let version = pageVersion()
+      let version = pageVersion(base)
       if (version != null) url.searchParams.set('version', version)
       return connect(url)
     },

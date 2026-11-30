@@ -7,6 +7,58 @@ import { loadVocab } from '@yaks/vocab'
 import { parseHTML } from 'linkedom'
 import { morph, store } from './client.js'
 
+test('a page uses its kept vocabulary only at its own store', async () => {
+  let { document } = parseHTML(
+    '<html><head><base href="https://history.test/history/~token/">' +
+      '<script data-yak-at="/history/~token/" data-yak-version="2"></script>' +
+      '</head><body></body></html>',
+  )
+  let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: document,
+  })
+  let seen: [string, string | null][] = []
+  let options = {
+    events: new EventTarget(),
+    fetch: (url: URL, init?: RequestInit) => {
+      seen.push([url.pathname, new Headers(init?.headers).get('x-yak-version')])
+      return Promise.resolve(Response.json([]))
+    },
+    connect: (url: URL) => {
+      seen.push([url.pathname, url.searchParams.get('version')])
+      return Object.assign(new EventTarget(), {
+        readyState: 0,
+        close() {},
+      }) as unknown as WebSocket
+    },
+  }
+  let history = store(new URL('api/', document.baseURI), options)
+  let archive = store(
+    new URL('/archive/~token/api/', document.baseURI),
+    options,
+  )
+  try {
+    await history.words()
+    await archive.words()
+    history.subscribe('.doc', () => {})
+    archive.subscribe('.doc', () => {})
+    equal(seen, [
+      ['/history/~token/api/vocab.json', '2'],
+      ['/archive/~token/api/vocab.json', null],
+      ['/history/~token/api/ws', '2'],
+      ['/history/~token/api/query', '2'],
+      ['/archive/~token/api/ws', null],
+      ['/archive/~token/api/query', null],
+    ])
+  } finally {
+    history.close()
+    archive.close()
+    if (prior) Object.defineProperty(globalThis, 'document', prior)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
 test('public apply retains and retries a preview edit when IndexedDB is denied', async () => {
   let time = clock()
   let bundle = { entity: { eid: '$note' }, doc: { body: 'Draft edit' } }

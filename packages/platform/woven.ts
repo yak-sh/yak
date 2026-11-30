@@ -409,7 +409,7 @@ export let pinnedPage = (
 //
 // Each tag says where its app is mounted for this browser (`data-yak-at`) and
 // which release the page is (`data-yak-version`): the scripts read their doors
-// off the first, and the client sends the second with every request.
+// off the first, and the client sends the second to the page's own store.
 // Attributes are not hashed, so a script's text and a policy's hash of it are
 // the same on every page.
 
