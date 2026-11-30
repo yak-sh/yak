@@ -130,7 +130,10 @@ let located = async (
       ? 'Some requested references name nothing in this store selection. Use search or graph_query in the store that owns them, then copy its returned references.'
       : '',
   ].filter(Boolean).join(' ')
-  if (!rows.length) throw new Refused(notes)
+  if (!rows.length) {
+    if (held == missing.length) throw new Refused(notes)
+    throw new ShowMissing(notes)
+  }
   return rows.map((b) =>
     b.entity.eid == '$said' ? { ...b, content: { body: notes } } : b
   )

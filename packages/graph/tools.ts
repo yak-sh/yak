@@ -61,7 +61,7 @@ import { minted } from './mint.ts'
 import { declared, graphDoc, MOST, queryPages } from './vocab.ts'
 import { formed } from './admit.ts'
 import { deriving } from './identity.ts'
-import { Refused } from './errors.ts'
+import { Refused, SHOW_MISSING } from './errors.ts'
 import { type Guide, proseOf, related, schemaOf } from './schema.ts'
 import { type Edit, edited } from './changes.ts'
 import { type Link, linked } from './links.ts'
@@ -296,7 +296,9 @@ export let answers = (id: string) => (b: Bundle): boolean => {
 }
 
 /** A graph_show read in which none of the requested references were found. */
-export class ShowMissing extends Refused {}
+export class ShowMissing extends Refused {
+  override name: string = SHOW_MISSING
+}
 
 type Shown = { rows: Bundle[]; missing: string[] }
 

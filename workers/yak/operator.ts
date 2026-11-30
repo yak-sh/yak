@@ -17,7 +17,7 @@ import {
   type NamedTool,
   namedTool,
 } from '@yaks/graph'
-import { Refused } from '@yaks/graph/errors'
+import { Refused, SHOW_MISSING } from '@yaks/graph/errors'
 import { begin, lend, seed } from '@yaks/harness'
 import type { Conversing } from '@yaks/harness/conversations'
 import { skillItems, skillRead } from '@yaks/harness/skills'
@@ -84,7 +84,7 @@ import {
   watched,
 } from '@yaks/tools'
 import { seatsAs } from './people.ts'
-import { loadTools, textSearch } from '@yaks/graph/tools'
+import { asked as showArgs, loadTools, textSearch } from '@yaks/graph/tools'
 import { memoryDoc } from '@yaks/memory/vocab'
 import { trialDoc } from '@yaks/trial/vocab'
 import { type Options as Trials, runs as trialRuns } from '@yaks/trial/tools'
@@ -482,9 +482,11 @@ let SELF = {
 let IN_OWN = 'With self: true it reads your own store, where your ' +
   'conversations and their entries, your helpers, memories and tasks are'
 let IN_APPS = "Without self it reads the apps' and the space's own store"
-// Whether a read was refused for an id that names nothing in its store.
-let nowhere = (error: unknown) =>
-  error instanceof CallError && error.message.includes(' names nothing')
+// graph_show signals an empty selection separately from its recovery prose.
+// Other tools still report unresolved reference arguments in their refusal text.
+let nowhere = (tool: string, error: unknown): error is CallError =>
+  error instanceof CallError && (error.code == SHOW_MISSING ||
+    tool != 'graph_show' && error.message.includes(' names nothing'))
 let OWN_ONLY = 'This reads your own store: your conversations and their ' +
   "entries, memories and tasks; an app's rows are read with graph_show"
 // Its memories, and the skills the space keeps beside them, are its own
@@ -963,11 +965,17 @@ export let operatorRoster = async (
   let reads = namedTool(readOpen(wear))
   // An id given to a tool that names nothing there may be a Read's: its
   // refusal says to open it with read_open.
-  let aRead = async (args: Record<string, unknown>, session?: string) => {
-    let ids = Object.values(args).filter((v) => typeof v == 'string')
+  let aRead = async (
+    tool: string,
+    args: Record<string, unknown>,
+    session?: string,
+  ) => {
+    let ids = tool == 'graph_show'
+      ? showArgs(args).ids
+      : Object.values(args).filter((v) => typeof v == 'string')
     if (!session || !ids.length) return
     let names = await readsOf(work.g, session, wear)
-    let id = ids.find((v) => readAt(work.g, names, v as string, false))
+    let id = ids.find((id) => readAt(work.g, names, id, false))
     return id && `${id} is one of your Reads: open it with read_open`
   }
   // What the model reads of an answer from the Operator's own store is drawn
@@ -996,10 +1004,10 @@ export let operatorRoster = async (
     try {
       return await ran(t, host, target, from)(args, context)
     } catch (error) {
-      if (!nowhere(error)) throw error
-      let more = (await aRead(args, context?.session)) ?? elsewhere
+      if (!nowhere(t.name, error)) throw error
+      let more = (await aRead(t.name, args, context?.session)) ?? elsewhere
       if (!more) throw error
-      let { code, message } = error as CallError
+      let { code, message } = error
       throw new CallError(code, `${message}. ${more}`)
     }
   }
@@ -1192,7 +1200,7 @@ export let operatorRoster = async (
           try {
             return await there(args, context)
           } catch (error) {
-            if (!nowhere(error)) throw error
+            if (!nowhere(t.name, error)) throw error
             return await Promise.resolve(here(own, context)).catch(() => {
               throw error
             })

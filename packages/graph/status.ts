@@ -6,11 +6,15 @@
 // door that has to decide (an HTTP answer, a tool call's recorded fault, what
 // reaches an error tracker) reads the same table.
 
+/** A graph_show call found none of its references. */
+export let SHOW_MISSING: string = 'ShowMissing'
+
 /** The HTTP status each error name answers with. Anything unlisted is a 500:
  * an error no package named is a bug in the server, not a fault of the
  * request. */
 export let STATUS: Record<string, number> = {
   Refused: 400,
+  [SHOW_MISSING]: 400,
   Unsupported: 400,
   SyntaxError: 400,
   // @yaks/vocab's `Unknown`: a component or property name the vocabulary does

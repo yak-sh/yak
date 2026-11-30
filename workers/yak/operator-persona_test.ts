@@ -273,7 +273,7 @@ test("a stranger's helper opens its Reads, graph_show on one points to read_open
   let read = short(derivedEid('operator-persona|work'))
   let steps = [
     { name: 'tool_load', args: { names: ['chat_send'] } },
-    { name: 'graph_show', args: { id: read } },
+    { name: 'graph_show', args: { ids: [read] } },
     { name: 'read_open', args: { read } },
   ]
   let seen: Request[] = []
