@@ -7,6 +7,7 @@ import { type Bundle, sha256 } from '@yaks/graph'
 import { parse, whole } from '@yaks/query'
 import { doorOf, storeOf } from './door.ts'
 import { IDEMPOTENCY, type Namespace } from '@yaks/durable-object/door'
+import { queryMemory } from '@yaks/durable-object'
 import { Store, type Time } from './graph.ts'
 import { by, lit, scan, tally } from '@yaks/sql'
 import { db, keep, named, state, titling } from './testing.ts'
@@ -772,7 +773,7 @@ test('an ordinary receipt expires with its parts once its window has passed', as
     }, () =>
       answer, time.now)
   receipt('large', [titled('n', '🦊'.repeat(2_000_000))])
-  receipt('small', [titled('s', 'small')])
+  receipt('small', [titled('s', 'x'.repeat(ROOM / 2))])
   receipt('Outbox:ordinary', [])
   let large = [titled('durable-large', 'x'.repeat(ROOM))]
   receipt('outbox:large', large)
@@ -794,7 +795,15 @@ test('an ordinary receipt expires with its parts once its window has passed', as
   receipt('later', [titled('l', 'later')])
   assert(first(d, 'large') && first(d, 'small'))
   await time.advance(6 * 60_000)
-  receipt('last', [titled('z', 'last')])
+  let sweep = queryMemory(
+    () => o.ctx.storage,
+    (answer, release) => (release(), answer),
+    16_000,
+  )
+  await sweep(() => {
+    receipt('last', [titled('z', 'last')])
+    return new Response(null, { status: 204 })
+  })
   // Further writes pay down the backlog without another clock advance.
   // None of the recent receipts or held input expires with it.
   for (let i = 0; i < 4; i++) receipt(`drain-${i}`, [])

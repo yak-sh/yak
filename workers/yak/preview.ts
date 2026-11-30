@@ -60,6 +60,7 @@ import { ours } from './asking.ts'
 import { compiled, pageInputs } from './esbuild.ts'
 import { configured } from './deploy_worker.ts'
 import { baseOf } from '@yaks/platform/woven'
+import { page as pagePath } from '@yaks/platform/files'
 import { fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
@@ -369,10 +370,8 @@ let fingerprint = async (modules: Module[], config: unknown) =>
 
 /**
  * Build one state of a draft for its link: stage its files, compile what the
- * state before it did not, upload its worker if that changed, give the
- * link's store the vocabulary, tools and seed rows that changed, and only
- * then write the index that makes the state found. A state with nothing
- * before it (the link's first) sets up everything.
+ * state before it did not, upload its worker if that changed, and publish
+ * the file index independently of the graph branch.
  */
 let built = async (
   ctx: Ctx,
@@ -383,11 +382,10 @@ let built = async (
   d: Pick<Draft, 'files' | 'rows'>,
   source: string,
   mount: string,
-  who: Who,
-) => {
+): Promise<Built> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
   let had = await recorded(raw, source)
-  if (had) return { worker: !!had.worker }
+  if (had) return had
   let last = newest(d.rows)[0]?.at
   let before = stateOf(
     space.store,
@@ -425,8 +423,6 @@ let built = async (
     (keys.includes(main) ? await carried(read, main) : null)
   let config = { ...parsed.config, main: made.worker?.main ?? main }
   let worker = modules && await fingerprint(modules, config)
-  let candidate = previewing(app, link, source, mount, branch, !!worker)
-  let store = appStore(ctx.env.STORE, space, candidate, ctx.env)
   if (modules && worker != was?.worker) {
     if (!ctx.env.CF_WORKERS_TOKEN) {
       throw refuse(
@@ -434,18 +430,53 @@ let built = async (
         'This platform has no app worker upload credential',
       )
     }
-    let send = () => upload(ctx.env, candidate.script!, modules, config)
+    let send = () => upload(ctx.env, scriptOf(app.eid, link), modules, config)
     await (ctx.clock ? ctx.clock.time('worker_upload', send) : send())
   }
-  // Only a branch is set up: a link with none shows what was released, whose
-  // words and rows are the live app's own.
-  if (branch != null && resets(d.files, prev)) {
-    await branchWords(ctx.env, space, app, store, who, keys, read)
+  let record: Built = { worker, previous: before == source ? null : before }
+  await files.files.put(`${source}/${RECORD}`, encode(JSON.stringify(record)))
+  await files.finish()
+  return record
+}
+
+let readyAt = (source: string, branch: number) =>
+  `${source}/.preview-branch-${branch}`
+
+let stood = async (raw: Objects, source: string, branch: number) => {
+  let record = await recorded(raw, source)
+  return record && (record.previous === undefined ||
+    !!await raw.read(readyAt(source, branch)))
+}
+
+// The preview branch takes the words and seed rows of the file state before
+// running a page. A failed setup leaves the state available to static reads
+// and is retried by the next page.
+let standing = async (
+  env: Env,
+  space: Space,
+  app: App,
+  candidate: App,
+  link: string,
+  files: Draft['files'],
+  record: Built,
+  branch: number,
+  who: Who,
+) => {
+  let raw = r2RawObjects(env.BLOBS)
+  let source = candidate.source!
+  if (await raw.read(readyAt(source, branch))) return
+  let before = record.previous
+  let prev = before && await stood(raw, before, branch)
+    ? await filesIn(raw, before)
+    : null
+  let read = (path: string) =>
+    files[path] ? raw.read(addressed(files[path])) : Promise.resolve(null)
+  let store = appStore(env.STORE, space, candidate, env)
+  if (resets(files, prev)) {
+    await branchWords(env, space, app, store, who, Object.keys(files), read)
   }
-  // The rows a release would seed: only an app no release has seeded yet
-  // takes its seed files (tools.ts `willSeed`), and its draft's branch with it.
-  let seeds = seeding(d.files, prev)
-  if (branch != null && !app.seeded && seeds.length) {
+  let seeds = app.seeded ? [] : seeding(files, prev)
+  if (seeds.length) {
     let seed = loaded(
       await Promise.all(seeds.map(async (path) => ({
         path,
@@ -456,16 +487,12 @@ let built = async (
       await post(store, '/apply', seeds.join(', '), pinned(seed, link), who)
     }
   }
-  await files.files.put(
-    `${source}/${RECORD}`,
-    encode(JSON.stringify({ worker } satisfies Built)),
-  )
-  await files.finish()
-  return { worker: !!worker }
+  await raw.put(readyAt(source, branch), encode('1'))
 }
 
 // The states this isolate has found or built, so a page's assets ask once.
-let states = new Map<string, { worker: boolean }>()
+let states = new Map<string, Built>()
+let branchesReady = new Map<string, void>()
 let HELD = 256
 
 /** The app as a draft stands now, built for the link where no isolate has
@@ -480,6 +507,7 @@ let following = async (
   mount: string,
   who: Who,
   release: Version | null = null,
+  staticFile = false,
 ) => {
   if (!of && release && release.version != app.version) {
     let { files } = release
@@ -497,11 +525,10 @@ let following = async (
           { files, rows: [] },
           source,
           mount,
-          who,
         ),
       HELD,
     )
-    return previewing(app, link, source, mount, null, (await state).worker)
+    return previewing(app, link, source, mount, null, !!(await state).worker)
   }
   // A closed draft's link shows what was released, which the app already
   // serves built: its release's files and its own worker. Building that
@@ -518,13 +545,36 @@ let following = async (
   let d = await drafting(r2RawObjects(ctx.env.BLOBS), ctx.dir, app, of)
   let branch = of.branch
   let source = stateOf(space.store, app.eid, link, d.files)
-  let state = sharing(
+  let state = await sharing(
     states,
     source,
-    () => built(ctx, space, app, link, branch, d, source, mount, who),
+    () => built(ctx, space, app, link, branch, d, source, mount),
     HELD,
   )
-  return previewing(app, link, source, mount, branch, (await state).worker)
+  let candidate = previewing(app, link, source, mount, branch, !!state.worker)
+  if (
+    branch != null && state.previous !== undefined &&
+    (!staticFile || state.worker)
+  ) {
+    await sharing(
+      branchesReady,
+      readyAt(source, branch),
+      () =>
+        standing(
+          ctx.env,
+          space,
+          app,
+          candidate,
+          link,
+          d.files,
+          state,
+          branch,
+          who,
+        ),
+      HELD,
+    )
+  }
+  return candidate
 }
 
 // The last plan a page could have loaded. Writes can arrive before a page
@@ -977,10 +1027,12 @@ let target = async (req: Request, env: Env) => {
   let of = release ? null : shows(ticket, withLegacy(held, rows))
   let link = of ? linkFor(held, of) : release?.eid ?? ticket.of
   let { mount } = aim
+  let staticFile = ['GET', 'HEAD'].includes(req.method) &&
+    !aim.path.startsWith('/api/') && !pagePath(aim.path)
   // An open draft previewed before drafts had branches takes one now, as the
   // person whose link it is. One its store cannot make yet is made later, and
   // its pages' doors wait for it (`fetch`).
-  if (of && of.branch == null) {
+  if (of && of.branch == null && !staticFile) {
     of = await previewed(
       dir,
       space,
@@ -1017,6 +1069,7 @@ let target = async (req: Request, env: Env) => {
     reads: reading(ticket, !!of),
     path: aim.path,
     mount,
+    staticFile,
   }
 }
 
@@ -1062,6 +1115,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       mount,
       who,
       found.release,
+      found.staticFile,
     )
   } catch (e) {
     // What stops a state being built is the draft's to fix, said where the

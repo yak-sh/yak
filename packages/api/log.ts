@@ -48,6 +48,7 @@ import { fromBase64, toBase64 } from '@yaks/fp'
 import {
   among,
   and,
+  as,
   col,
   type CreateTable,
   desc,
@@ -69,7 +70,7 @@ import {
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
 import { BINARY, decode, stringify, unpack } from '@yaks/vocab/wire'
-import { readBody, receiveBody } from './body.ts'
+import { poured, writeBytes } from './body.ts'
 import { IDEMPOTENCY } from './headers.ts'
 
 export { IDEMPOTENCY }
@@ -107,13 +108,11 @@ export let binaryHeaders = (headers: Headers): boolean =>
 export let taken = async (
   request: Request,
 ): Promise<{ body: string; told: string }> => {
+  let raw = await writeBytes(request)
   if (!binaryHeaders(request.headers)) {
-    let body = await readBody(request)
+    let body = new TextDecoder().decode(raw)
     return { body, told: body }
   }
-  let raw = new Uint8Array(
-    await receiveBody(request, () => request.arrayBuffer()),
-  )
   return { body: toBase64(raw), told: JSON.stringify(unpack(raw).value) }
 }
 
@@ -440,7 +439,7 @@ export let kept = (db: Driver, seq: number): Kept | undefined => {
 export let logged = (req: Request): boolean => {
   let url = new URL(req.url)
   return req.method == 'POST' && url.pathname == '/apply' &&
-    !url.searchParams.has('check')
+    !url.searchParams.has('check') && !poured(req)
 }
 
 // A Durable Object's SQLite holds at most 2 MB in one row. A bigger body —
@@ -477,10 +476,12 @@ let expire = (db: Driver, now: () => number) => {
         limit: lit(BATCH),
       }),
     ),
-    returning: [col('seq'), col('answer')],
+    // SQLite materializes RETURNING before yielding its first row. The
+    // inline receipt can occupy nearly a whole SQLite row.
+    returning: [col('seq'), as(isNull(col('answer')), 'chunked')],
   })
   for (let row of rows) {
-    if (row.answer == null) {
+    if (row.chunked) {
       db.query({ t: 'delete', from: ANSWERS, where: at(Number(row.seq)) })
     }
   }

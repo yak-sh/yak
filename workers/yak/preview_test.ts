@@ -658,3 +658,66 @@ test('preview viewport uses CSS pixels at phone and desktop widths', async () =>
   await throws(() => viewport({ width: 0 }))
   await throws(() => viewport({ height: 3000 }))
 })
+
+test('a stylesheet from a new draft state answers while its branch cannot take new words', async () => {
+  await run('app_new', {
+    slug: 'preview-css',
+    title: 'Styles',
+    access: 'public',
+  })
+  await run('app_files', {
+    app: 'preview-css',
+    files: [{
+      path: 'index.html',
+      content: '<html><body>Styles</body></html>',
+    }],
+  })
+  let link = (await tools[0].run(ctx, {
+    app: 'preview-css',
+    screenshot: false,
+  })).value!.url as string
+  await run('app_files', {
+    app: 'preview-css',
+    files: [
+      { path: 'style.css', content: 'body { color: teal }' },
+      {
+        path: 'vocab.json',
+        content:
+          '{"$defs":{"draft_style":{"properties":{"tone":{"type":"string"}}}}}',
+      },
+    ],
+  })
+  let namespace = env.STORE!
+  let attempted = 0
+  let failing = {
+    ...env,
+    STORE: {
+      ...namespace,
+      get(id: Parameters<typeof namespace.get>[0]) {
+        let base = namespace.get(id)
+        return {
+          fetch(request: Request) {
+            if (new URL(request.url).pathname == '/vocab') {
+              attempted++
+              return Promise.resolve(
+                new Response('Store offline', { status: 500 }),
+              )
+            }
+            return base.fetch(request)
+          },
+        }
+      },
+    },
+  }
+  let ask = (path: string, bind = failing) =>
+    preview(new Request(new URL(path, link)), bind)
+  let css = await ask('style.css')
+  equal([css.status, await css.text(), attempted], [
+    200,
+    'body { color: teal }',
+    0,
+  ])
+  await throws(() => ask(''), 'Store offline')
+  equal(attempted, 1)
+  equal((await preview(new Request(link), env)).status, 200)
+})

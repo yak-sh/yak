@@ -339,9 +339,9 @@ export let stateOf = (
 export let scriptOf = (app: string, link: string): string =>
   `app-${app}-preview-${link}`
 
-/** What a built state says of itself, at {@link RECORD} beside its index:
- * the digest of the worker it uploaded, null where it has none. */
-export type Built = { worker: string | null }
+/** What a built state says of itself beside its index. A missing previous
+ * source identifies an older build whose branch was prepared with its files. */
+export type Built = { worker: string | null; previous?: string | null }
 export let RECORD = `${BUILT}.preview.json`
 
 /** The files a state is built from: the draft's, with what the state before

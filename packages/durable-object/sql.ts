@@ -37,7 +37,7 @@ import {
 } from '@yaks/sql'
 import { during, measure as traced, peek } from '@yaks/trace'
 import { bounded } from './ceiling.ts'
-import { QueryPage, queryRows } from './query-memory.ts'
+import { queryRows, SqlMemory } from './query-memory.ts'
 import type { Vocab } from '@yaks/vocab'
 
 /** A value the engine will bind: everything else is converted first. */
@@ -214,7 +214,7 @@ export let driver = (
       }
       return rows
     } catch (e) {
-      if (e instanceof QueryPage) throw e
+      if (e instanceof SqlMemory) throw e
       throw refused(e, rendered)
     } finally {
       // A statement that failed still cost a call to the engine.

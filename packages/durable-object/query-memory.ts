@@ -6,6 +6,7 @@ let spending = new AsyncLocalStorage<{
   connection: object
   spend: (bytes: number) => void
   active: boolean
+  owner: object
 }>()
 
 // Charge the cursor as it yields, before SQLite rows become decoded graph
@@ -37,7 +38,7 @@ export let queryRows = (
 /** Read a member's response under the enclosing Store's query allowance. */
 export let queryJson = async (answer: Response): Promise<unknown> => {
   let page = spending.getStore()
-  if (!page || !answer.body) return await answer.json()
+  if (!page?.active || !answer.body) return await answer.json()
   let reader = answer.body.getReader()
   let decode = new TextDecoder()
   let text = ''
@@ -56,7 +57,9 @@ export let queryJson = async (answer: Response): Promise<unknown> => {
   }
 }
 
-export class QueryPage extends Refused {
+export class SqlMemory extends Refused {}
+
+class QueryPage extends SqlMemory {
   constructor() {
     super(
       'Query page exceeds the Store read budget. Use .limit and .after to page, or .fields to read smaller rows.',
@@ -71,18 +74,27 @@ export let queryMemory = (
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
-): (read: () => Response | Promise<Response>) => Promise<Response> => {
+  exhausted: () => SqlMemory = () => new QueryPage(),
+): (
+  read: (spend: (bytes: number) => void) => Response | Promise<Response>,
+) => Promise<Response> => {
   let used = 0
+  let owner = {}
   return async (
-    read: () => Response | Promise<Response>,
+    read: (spend: (bytes: number) => void) => Response | Promise<Response>,
   ): Promise<Response> => {
+    let current = spending.getStore()
+    if (current?.active && current.owner === owner) {
+      return await read(current.spend)
+    }
     let bytes = 0
     let reservation = {
       connection: connection(),
+      owner,
       active: true,
       spend: (size: number) => {
         if (!reservation.active || bytes + size > page || used + size > store) {
-          throw new QueryPage()
+          throw exhausted()
         }
         used += size
         bytes += size
@@ -94,7 +106,10 @@ export let queryMemory = (
       bytes = 0
     }
     try {
-      let answer = await spending.run(reservation, read)
+      let answer = await spending.run(
+        reservation,
+        () => read(reservation.spend),
+      )
       return answer.ok && bytes ? hold(answer, release) : (release(), answer)
     } catch (error) {
       release()

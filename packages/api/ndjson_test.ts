@@ -73,6 +73,30 @@ test('an interrupted import keeps committed chunks and refuses its unfinished ch
   assertEquals(logged.calls, [])
 })
 
+test('a streaming import commits large lines in separate batches', async () => {
+  let { handler, widths } = shop()
+  let bundle = (n: number) =>
+    JSON.stringify({
+      entity: { eid: derivedEid(`large-book:${n}`) },
+      book: { price: n },
+      doc: { body: 'a'.repeat(300_000) },
+    })
+  let answer = await rows(
+    await handler(ndjson(
+      '/apply',
+      [
+        bundle(1),
+        bundle(2),
+        'invalid JSON',
+      ].join('\n'),
+    )),
+  )
+  assertEquals(answer.length, 2)
+  assertEquals(answer.at(-1).line, 3)
+  assertEquals(answer.at(-1).committed, 1)
+  assertEquals(widths, [1])
+})
+
 // The answer as it arrives: `take(n)` reads until n lines are in, and no
 // further — which is what makes "the body started before the load finished"
 // something a test can wait on.

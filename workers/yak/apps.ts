@@ -1,9 +1,11 @@
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { browsersOf } from './attribution.ts'
 import {
+  poured,
   refuse as refusedOptions,
   waits,
   whoDoor,
+  writeBytes,
   writeOptions,
 } from '@yaks/api'
 import { decodedPath } from './request-path.ts'
@@ -2419,35 +2421,36 @@ export let storeApi = async (
     }
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     if (!mayPost && (!mayRead || !who.person || !friendPage)) return refused()
-    if (req.headers.get('content-type')?.split(';')[0].trim() == BINARY) {
+    let type = req.headers.get('content-type')?.split(';')[0].trim()
+    if (poured(req)) {
       if (!mayPost) return refused()
-      let body = await req.arrayBuffer()
-      let stopped = await full(env, space, body.byteLength)
+      let length = Number(req.headers.get('content-length'))
+      let stopped = await full(
+        env,
+        space,
+        Number.isSafeInteger(length) && length > 0 ? length : 0,
+      )
       if (stopped) return json(413, 'space_full', stopped)
       return store(`/apply${check ? '?check=1' : ''}`, {
         method: 'POST',
-        body,
-        headers: { 'content-type': BINARY },
-      }, { ...headers, ...resend(req), ...(await named(env, who, app)) })
-    }
-    let body = await req.text()
-    // The free tier's byte ceiling (T-32758). Data costs money to hold, so
-    // this is a refusal — one the page shows in the platform's own sentence,
-    // the way it shows every other.
-    let stopped = await full(env, space, body.length)
-    if (stopped) return json(413, 'space_full', stopped)
-    // A bulk load says so in its content-type: one bundle per line, applied in
-    // chunks of 50 and answered a line at a time (@yaks/api `pour`). It is
-    // handed to the store as it came and its answer handed back the same way —
-    // the page's envelope is a shape for one batch, and this is a file. So this
-    // door only counts the bytes, which is the one thing the store cannot.
-    if ((req.headers.get('content-type') ?? '').includes('ndjson')) {
-      if (!mayPost) return refused()
-      return store(`/apply${check ? '?check=1' : ''}`, {
-        method: 'POST',
-        body,
+        body: req.body,
         headers: { 'content-type': 'application/x-ndjson' },
       }, { ...headers, ...(await named(env, who, app)) })
+    }
+    if (!mayPost && type == BINARY) return refused()
+    let bytes = await writeBytes(req).catch((error) => {
+      if (error instanceof Refused) return refusedOptions(error)
+      throw error
+    })
+    if (bytes instanceof Response) return bytes
+    let stopped = await full(env, space, bytes.byteLength)
+    if (stopped) return json(413, 'space_full', stopped)
+    if (type == BINARY) {
+      return store(`/apply${check ? '?check=1' : ''}`, {
+        method: 'POST',
+        body: bytes,
+        headers: { 'content-type': BINARY },
+      }, { ...headers, ...resend(req), ...(await named(env, who, app)) })
     }
     // A page that sends the write again after a 202 names it, and the store
     // answers the resend as it answered the first (@yaks/api/log `first`) rather
@@ -2460,7 +2463,7 @@ export let storeApi = async (
     try {
       let bundles
       try {
-        sent = JSON.parse(body)
+        sent = JSON.parse(new TextDecoder().decode(bytes))
         bundles = batched(sent)
       } catch (e) {
         if (!mayPost) return refused()

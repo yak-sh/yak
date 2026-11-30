@@ -17,7 +17,7 @@ import { knownOptions, Refused } from '@yaks/graph/errors'
 import { parse } from '@yaks/query'
 import { during, parent, peek, scope } from '@yaks/trace'
 import { type Authenticate, signed } from './actor.ts'
-import { readBody, receiveBody } from './body.ts'
+import { bodyChunks, poured, readBody, WRITE_BYTES, writeSize } from './body.ts'
 import { fault, json, refusal, refuse, type Tags } from './refuse.ts'
 import { published } from './publish.ts'
 import {
@@ -49,6 +49,8 @@ export type WriteContext = (
   bundles: Bundle[],
 ) => Bundle[] | Promise<Bundle[]>
 
+type WriteChunk = (size: number, work: () => Promise<void>) => Promise<void>
+
 /**
  * How many bundles go into one transaction when an import arrives one bundle
  * per line. It is the width the D1 adapter's round-trip limit counts — 50
@@ -57,35 +59,47 @@ export type WriteContext = (
  */
 export let CHUNK = 50
 
-// Whether this request body is NDJSON. `application/x-ndjson` is the media
-// type the guide shows; `application/ndjson` is the same one without the
-// historical `x`, and both are used in practice.
-/** Whether a request's body is NDJSON, the import {@link pour} answers. */
-export let poured = (request: Request): boolean =>
-  (request.headers.get('content-type') ?? '').toLowerCase().includes('ndjson')
+export { poured }
+
+let CHUNK_BYTES = 1024 * 1024
 
 // The body's lines as they arrive, each with the 1-based number it was on.
 // Nothing is held but the line being read and the tail of the last read, so a
 // 10 MB import is never a 10 MB string and never one `JSON.parse`.
 let lines = async function* (
-  body: ReadableStream<Uint8Array>,
   request: Request,
 ): AsyncGenerator<[number, string]> {
-  let reader = body.getReader()
   let decoder = new TextDecoder()
-  let held = ''
+  let held: string[] = []
+  let length = 0
   let at = 0
-  for (;;) {
-    let { done, value } = await receiveBody(request, () => reader.read())
-    let text = done ? decoder.decode() : decoder.decode(value, { stream: true })
-    if (text) {
-      let parts = (held + text).split('\n')
-      held = parts.pop()!
-      for (let p of parts) yield [++at, p]
+  let parts = function* (text: string): Generator<[number, string]> {
+    let from = 0
+    while (from < text.length) {
+      let end = text.indexOf('\n', from)
+      let part = text.slice(from, end < 0 ? undefined : end)
+      length += part.length
+      if (2 * length > WRITE_BYTES) {
+        throw Object.assign(writeSize(), { line: at + 1 })
+      }
+      if (part) held.push(part)
+      if (end < 0) break
+      let line: [number, string] = [++at, held.join('')]
+      held = []
+      length = 0
+      yield line
+      from = end + 1
     }
-    if (done) break
   }
-  if (held) yield [++at, held]
+  for await (let bytes of bodyChunks(request)) {
+    for (let i = 0; i < bytes.length; i += 64 * 1024) {
+      yield* parts(decoder.decode(bytes.subarray(i, i + 64 * 1024), {
+        stream: true,
+      }))
+    }
+  }
+  yield* parts(decoder.decode())
+  if (length) yield [++at, held.join('')]
 }
 
 // Which bundle of a refused chunk caused the refusal. A chunk is one
@@ -124,10 +138,9 @@ let asked = (held: Bundle[], applied: Bundle[]): Bundle[] => {
 
 /**
  * `POST /apply` with `content-type: application/x-ndjson` — one bundle per
- * line, applied {@link CHUNK} at a time, and responded to the same way: the
- * composed bundles, one JSON object per line, written as each chunk commits.
- * Blank lines are skipped. Neither body is ever whole in memory, so an import
- * is bounded by the file rather than by the parser or the transaction.
+ * line, applied in chunks of up to {@link CHUNK} bundles and answered as
+ * each chunk commits. Large lines fill a chunk sooner. Blank lines are
+ * skipped, and a single line that exceeds the batch size is refused.
  *
  * The response is line for line: a bundle a plugin adds alongside the ones
  * sent (an archetype descriptor, an entity deleted by a cascade) is the
@@ -150,8 +163,7 @@ let asked = (held: Bundle[], applied: Bundle[]): Bundle[] => {
  *
  * **An alias resolves within its own chunk and nowhere else.** A bundle
  * naming `$x` and the bundle minting it have to fall in the same run of
- * {@link CHUNK} lines, because that run is the whole array the graph is ever
- * shown.
+ * {@link CHUNK} lines and the same byte window.
  */
 export let pour = (
   graph: Graph,
@@ -162,6 +174,7 @@ export let pour = (
   opts?: ReadOpts,
   params: string[] = [],
   tags?: Tags,
+  chunk: WriteChunk = (_size, work) => work(),
 ): Response => {
   let body = request.body
   if (!body) throw new Refused('/apply takes one bundle per line')
@@ -189,44 +202,50 @@ export let pour = (
     let held: Bundle[] = []
     let at: number[] = []
     let committed = 0
+    let size = 0
     // The line number a refusal belongs to: the line being read, until a
     // chunk is refused and one of its own lines is identified.
     let blame = 0
-    let flush = async () => {
-      let batch = signed(context ? await context(request, held) : held, who)
-      let applied: Bundle[]
-      try {
-        applied = await graph.apply(batch, {
-          check,
-          ...(cause && { parent: cause }),
-        })
-      } catch (err) {
-        blame = at[await culprit(graph, batch, cause)]
-        throw err
-      }
-      let reply = opts
-        ? await graph.answer(published(graph.vocab, applied), {
-          ...opts,
-          patch: true,
-        })
-        : applied
-      for (let b of published(graph.vocab, asked(held, reply))) await say(b)
-      committed += held.length
-      held = []
-      at = []
-    }
+    let flush = () =>
+      chunk(size, async () => {
+        let batch = signed(context ? await context(request, held) : held, who)
+        let applied: Bundle[]
+        try {
+          applied = await graph.apply(batch, {
+            check,
+            ...(cause && { parent: cause }),
+          })
+        } catch (err) {
+          blame = at[await culprit(graph, batch, cause)]
+          throw err
+        }
+        let reply = opts
+          ? await graph.answer(published(graph.vocab, applied), {
+            ...opts,
+            patch: true,
+          })
+          : applied
+        for (let b of published(graph.vocab, asked(held, reply))) await say(b)
+        committed += held.length
+        held = []
+        at = []
+        size = 0
+      })
     try {
-      for await (let [n, line] of lines(body, request)) {
+      for await (let [n, line] of lines(request)) {
         if (!line.trim()) continue
+        if (held.length && size + 2 * line.length > CHUNK_BYTES) await flush()
         blame = n
         held.push(decode(graph.vocab, JSON.parse(line)) as Bundle)
         at.push(n)
-        if (held.length == CHUNK) await flush()
+        size += 2 * line.length
+        if (held.length == CHUNK || size >= CHUNK_BYTES) await flush()
       }
       if (held.length) await flush()
     } catch (err) {
       fault(err, `${request.method} ${new URL(request.url).pathname}`, tags)
-      await say({ ...refusal(err), line: blame, committed })
+      let line = (err as { line?: number } | null)?.line ?? blame
+      await say({ ...refusal(err), line, committed })
     }
   }
   let c = peek(activity)
@@ -283,6 +302,8 @@ export type Applying = {
   write?: WriteContext
   /** Additional apply query parameters interpreted by this host. */
   writeParams?: string[]
+  /** A streaming import's working allowance, released after each chunk. */
+  chunk?: WriteChunk
   /** Which requests the host trusts, and how ({@link Trusted}); `undefined`
    * for every other, which `authenticate` signs. */
   trust?: (request: Request) => Trusted | undefined
@@ -395,6 +416,7 @@ export let applier = (o: Applying): Applier => {
           await view(request, who),
           params,
           o.tags?.(),
+          o.chunk,
         )
       }
       let { body: text } = await taken(request)
