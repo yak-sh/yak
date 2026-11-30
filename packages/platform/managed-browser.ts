@@ -325,6 +325,7 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       credential: () => deps.credential(record),
       remember: (cookies) => remember(record, cookies),
       time,
+      resumed: resuming,
       report: (stage) => fault(record, stage),
     })
   }

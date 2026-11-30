@@ -97,12 +97,14 @@ export let browserRun = (
     report,
     time = system,
     reconnect = 20_000,
+    resumed = false,
   }: {
     credential: () => Promise<Credential | undefined>
     remember?: (cookies: Cookie[]) => Promise<void>
     report: (stage: string) => void
     time?: Clock
     reconnect?: number
+    resumed?: boolean
   },
 ): Run => {
   let lane = locks()
@@ -112,6 +114,7 @@ export let browserRun = (
   let mode: Mode = 'agent'
   let owner: string | undefined
   let privateControl = false
+  let needsObservation = resumed
   let stop: (() => Promise<void>) | undefined
   let cancel = () => {}
   let needed = () =>
@@ -152,22 +155,30 @@ export let browserRun = (
   }
   let recover = async (heartbeat = false) => {
     if (!await driver.maintain?.(heartbeat)) return false
+    needsObservation = true
     if (privateControl || mode == 'challenge' || mode == 'signing-in') {
       privateControl = false
       await change('agent')
     }
     return true
   }
-  let guarded = async <T>(stage: string, work: () => Promise<T>) => {
+  let reconnected = () =>
+    new BrowserActionError(
+      'The browser reconnected. Observe the page before repeating an action.',
+    )
+  let guarded = async <T>(
+    stage: string,
+    work: () => Promise<T>,
+    read = false,
+  ): Promise<T> => {
     try {
       return await work()
     } catch (error) {
       if (error instanceof BrowserActionError) throw error
       report(stage)
       if (await recover().catch(() => false)) {
-        throw new BrowserActionError(
-          'The browser reconnected. Observe the page before repeating an action.',
-        )
+        if (read) return await guarded(stage, work)
+        throw reconnected()
       }
       await close().catch(() => report('closing the browser'))
       throw new Error('The managed browser closed after an operation failed.')
@@ -198,15 +209,19 @@ export let browserRun = (
     },
     act: (action) =>
       run(async () => {
-        return await guarded('acting on the browser', async () => {
-          if (await recover() && action.kind != 'observe') {
-            throw new BrowserActionError(
-              'The browser reconnected. Observe the page before repeating an action.',
-            )
-          }
-          ready()
-          return await driver.act(action)
-        })
+        let read = action.kind == 'observe'
+        return await guarded(
+          'acting on the browser',
+          async () => {
+            await recover()
+            ready()
+            if (needsObservation && !read) throw reconnected()
+            let observed = await driver.act(action)
+            needsObservation = false
+            return observed
+          },
+          read,
+        )
       }),
     signIn: () =>
       run(async () => {

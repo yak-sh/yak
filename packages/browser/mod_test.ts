@@ -88,6 +88,21 @@ let fixture = () => {
   return { open, driver, frame, watch, time }
 }
 
+test('a replaced session asks the agent to observe before taking another action', async () => {
+  let { open, driver } = fixture()
+  let replace = true
+  driver.maintain = () => {
+    let replaced = replace
+    replace = false
+    return Promise.resolve(replaced)
+  }
+  let run = open()
+  await run.maintain()
+  await throws(() => run.act({ kind: 'click', target: 1 }), 'Observe the page')
+  equal(await run.act({ kind: 'observe' }), observed)
+  equal(await run.act({ kind: 'click', target: 1 }), observed)
+})
+
 test('only the controller sees a challenge and the agent resumes on a fresh safe page', async () => {
   let { open, frame, watch } = fixture()
   let run = open()
