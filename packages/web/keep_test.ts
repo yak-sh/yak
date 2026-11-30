@@ -64,6 +64,10 @@ let tab = (html: string, controlled = true, pending?: string) => {
     shown = 'hidden'
     document.dispatchEvent(new window.Event('visibilitychange'))
   }
+  let show = () => {
+    shown = 'visible'
+    document.dispatchEvent(new window.Event('visibilitychange'))
+  }
   let leave = () => document.dispatchEvent(new window.Event(LEAVE))
   let load = () => window.dispatchEvent(new window.Event('load'))
   let unload = () => window.dispatchEvent(new window.Event('pagehide'))
@@ -84,6 +88,7 @@ let tab = (html: string, controlled = true, pending?: string) => {
     sent,
     registered,
     hide,
+    show,
     leave,
     load,
     unload,
@@ -110,7 +115,7 @@ test('a live view registers the worker and sends nothing as Back changes its add
   assertEquals(t.sent.map(({ html }) => html.includes('Ordinary page')), [true])
 })
 
-test('a page registers its worker once loaded, and sends it what it shows as it is hidden or left in place, without what it does not, and only once unchanged', () => {
+test('a page registers its worker once loaded and sends visible changes when left in place', () => {
   let t = tab(
     '<html><body><p>Seen last</p><section hidden><p>Not shown</p></section><script>go()</script></body></html>',
   )
@@ -218,14 +223,18 @@ test('hiding or scrolling inside an inactive view leaves the kept page current',
   assertEquals(t.sent.length, 4)
 })
 
-test('a page going away is taken once as it is unloaded and hidden', () => {
+test('a dirty page reuses its picture on full navigation and refreshes it if shown again', async () => {
   let t = tab('<html><body><p>Seen</p></body></html>')
   t.load()
   let p = t.document.querySelector('p')!
   p.textContent = 'Seen, changed'
-  t.unload()
-  p.textContent = 'Seen, changed again'
+  await Promise.resolve()
   t.hide()
+  t.unload()
+  await t.wait()
+  assertEquals(t.sent.length, 1)
+  t.show()
+  await t.wait()
   assertEquals(t.sent.map((s) => /<p>(.*?)<\/p>/.exec(s.html)?.[1]), [
     'Seen',
     'Seen, changed',
@@ -266,7 +275,7 @@ test('a page with parts of its own sends its shell beside it, those parts empty'
   let t = tab(
     `<html><body><nav>Side</nav><h1 ${OWN}>Chat</h1><main ${OWN}><p>Hi</p></main></body></html>`,
   )
-  t.hide()
+  t.load()
   assertEquals(
     t.sent[0].shell,
     `<!doctype html><html><body><nav>Side</nav><h1 ${OWN}=""></h1><main ${OWN}=""></main></body></html>`,
@@ -301,7 +310,7 @@ test('the kept picture of a scrolled conversation restores the saved pane positi
   let t = tab(transcript)
   let pane = t.document.querySelector('main')!
   Object.assign(pane, { scrollTop: 150, scrollHeight: 900, clientHeight: 400 })
-  t.hide()
+  t.load()
   assertEquals(scrolls(t.sent[0].html), 150)
 })
 
@@ -322,7 +331,7 @@ let trimmed = (at: string, rows: string, extra = '') => {
     clientHeight: 700,
     scrollTop: at == 'end' ? 8300 : Number(at),
   })
-  t.hide()
+  t.load()
   let { document } = parseHTML(t.sent[0].html)
   return [
     document.querySelector('main')!.getAttribute(SCROLL),
@@ -334,7 +343,7 @@ let row = (id: string, top: number, css = '') =>
     css ? ` data-css="${css}"` : ''
   }>${id}</p>`
 
-test('leaving keeps the latest visible content and pane position without changing the live page', () => {
+test('leaving in place keeps the latest visible content and pane position without changing the live page', () => {
   let rows = [-1900, -1400, -400, 100, 1400, 2400]
     .map((top, i) => row(`r${i}`, top)).join('')
   let t = tab(
@@ -349,7 +358,7 @@ test('leaving keeps the latest visible content and pane position without changin
     clientHeight: 700,
     scrollTop: 3000,
   })
-  t.unload()
+  t.leave()
   assertEquals(t.sent.length, 2)
 
   let kept = parseHTML(t.sent[1].html).document
@@ -394,7 +403,7 @@ test('rows far off stay where taking them out would move what shows, and the lin
     }${row('near', 100)}</main></body></html>`,
   )
   t.href = 'https://yaks.app/checks#row-a'
-  t.hide()
+  t.load()
   assertEquals(t.sent[0].html.includes('id="row-a"'), true)
 })
 
@@ -444,7 +453,7 @@ test('a picture carries only the rules of its sheets that may match something in
       },
     },
   })
-  t.hide()
+  t.load()
   let red = (s: string) => `${s} { color: red; }`
   assertEquals(
     t.sent[0].html,

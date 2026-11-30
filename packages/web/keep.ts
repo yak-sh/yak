@@ -1,9 +1,8 @@
 /**
  * A page's part in being kept (./worker.ts): it registers its site's worker
  * once it has loaded. It sends a snapshot when the loaded page is first
- * controlled, again once it has stood unchanged for a moment (`QUIET`), and
- * when it is left (hidden or unloaded, once for both) or left in place
- * (`yak-leave`), if it changed since. A part that moves by itself (`MOVES`)
+ * controlled, in idle time after a visible change, and when a view is left
+ * in place (`yak-leave`). A part that moves by itself (`MOVES`)
  * or that nobody sees, an inert one of two that take turns (`TURNS`) among
  * them, changes nothing. A page with parts of its own (`OWN`) sends its shell beside it:
  * the same document with those parts empty. The fresh page that replaces
@@ -358,10 +357,8 @@ export let snapshot = (win: Window): Snapshot => {
   }
 }
 
-/** How long a page stands unchanged before it is kept. A snapshot taken as
- * a page is left runs after the next page's answer arrives and before that
- * page can paint, so it is taken while the page is quiet, and leaving finds
- * nothing changed. */
+/** How long changes accumulate before the page asks for idle time to keep
+ * its picture. Further changes join the pending snapshot. */
 export let QUIET = 1_000
 
 /** Register `worker` for the page in `win`, and keep the page with it.
@@ -371,23 +368,28 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   let workers = win.navigator.serviceWorker
   if (!workers || win.document.documentElement.hasAttribute(KEPT)) return
   let loaded = false, seeded = false
-  // A page going away is left, hidden and unloaded in turn. Its snapshot is
-  // taken again only when what it shows changed since the last.
   let changed = true
-  let quiet: number | undefined
+  let scheduled = false
+  let visible = () => win.document.visibilityState != 'hidden'
   let changes = new win.MutationObserver((records) => {
     if (records.some(changing)) change()
   })
   let change = () => {
     changed = true
-    win.clearTimeout(quiet)
-    quiet = win.setTimeout(settled, QUIET)
+    schedule()
   }
-  let settled = () => {
-    if (!loaded || win.document.visibilityState == 'hidden') return
-    if (win.requestIdleCallback) {
-      win.requestIdleCallback(send, { timeout: QUIET })
-    } else send()
+  let capture = () => {
+    scheduled = false
+    if (visible()) send()
+  }
+  let schedule = () => {
+    if (scheduled || !loaded || !visible() || !changed) return
+    scheduled = true
+    win.setTimeout(() => {
+      if (visible() && win.requestIdleCallback) {
+        win.requestIdleCallback(capture, { timeout: QUIET })
+      } else capture()
+    }, QUIET)
   }
   changes.observe(win.document.documentElement, {
     subtree: true,
@@ -450,20 +452,8 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
       }),
     )
   })
-  // Taken and sent at once: a page being hidden may not run again. A page
-  // going away is hidden and unloaded in turn, while the next page waits to
-  // parse: it is taken once for both, until it shows again.
-  let left = false
-  let leave = () => {
-    if (left) return
-    left = true
-    send()
-  }
-  win.document.addEventListener('visibilitychange', () => {
-    if (win.document.visibilityState == 'hidden') leave()
-    else left = false
-  })
+  // A full navigation can be ready to draw while the old page is being
+  // hidden. Reuse its last picture instead of laying it out on that path.
+  win.document.addEventListener('visibilitychange', schedule)
   win.document.addEventListener(LEAVE, send)
-  win.addEventListener('pagehide', leave)
-  win.addEventListener('pageshow', () => left = false)
 }

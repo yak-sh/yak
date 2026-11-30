@@ -7,9 +7,9 @@
  *   the picture's bootstrap to take (`FRESH`).
  * - A page opened with no picture of its own, at an address the site's
  *   shell stands for (`shelled`), is answered with the shell the same way:
- *   the newest one a page sent as it was left.
- * - A page sends its snapshot as it is left or hidden (./keep.ts), and the
- *   picture of it is kept under its address, the newest `pages` of them.
+ *   the newest one a page sent.
+ * - A page sends snapshots while open (./keep.ts), and its picture is kept
+ *   under its address, the newest `pages` of them.
  * - A file named by its bytes (`named`, a path prefix) never changes, so it
  *   is answered from what was kept, and kept as it first passes; the newest
  *   `files` of them stay, counted as a page is left rather than on each
@@ -78,7 +78,7 @@ export type Keeping = {
   drew?: (html: string) => boolean
 }
 
-/** What a page sends its worker as it is left (./keep.ts): its address, its
+/** What a page sends its worker (./keep.ts): its address, its
  * whole document, its shell where it has one, when the snapshot was taken
  * and when the page was loaded, in milliseconds since the epoch. */
 export type Snapshot = {
