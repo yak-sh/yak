@@ -1,0 +1,517 @@
+import { h } from 'preact'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { AppShell, Button } from '@yaks/ui/parts'
+import { useRows } from '@yaks/ux'
+import {
+  confirmGroup,
+  confirmTags,
+  faces,
+  faceSuggestions,
+  fillPortrait,
+  mergeGroup,
+  rejectTag,
+  removeTag,
+} from '@yaks/ux/face-tagger'
+import { Avatar, crop, FaceAction, FaceEditor } from './face-editor.js'
+import { PhotoDetails } from './photo-details.js'
+
+const message = (err) => err instanceof Error ? err.message : String(err)
+
+const boxStyle = ({ x, y, w, h }) => ({
+  left: x * 100 + '%',
+  top: y * 100 + '%',
+  width: w * 100 + '%',
+  height: h * 100 + '%',
+})
+
+function position(canvas, image, panel, box) {
+  const area = canvas.getBoundingClientRect()
+  const photo = image.getBoundingClientRect()
+  const center = photo.left - area.left + (box.x + box.w / 2) * photo.width
+  const top = photo.top - area.top + box.y * photo.height
+  const bottom = top + box.h * photo.height
+  const width = panel.offsetWidth
+  const height = panel.offsetHeight
+  const gutter = 12
+  const edge = center - width / 2
+  const below = bottom + gutter
+  const above = top - height - gutter
+  const y = below + height < area.height
+    ? below
+    : above >= gutter
+    ? above
+    : area.height - bottom > top
+    ? below
+    : above
+  panel.style.left =
+    Math.max(gutter, Math.min(edge, area.width - width - gutter)) + 'px'
+  panel.style.top =
+    Math.max(gutter, Math.min(y, area.height - height - gutter)) + 'px'
+  panel.style.visibility = 'visible'
+}
+
+function usePosition(canvas, image, panel, active) {
+  useLayoutEffect(() => {
+    if (!active || !panel.current || !image.current || !canvas.current) return
+    const rect = active.face.box
+    const sync = () =>
+      position(canvas.current, image.current, panel.current, rect)
+    const observer = new ResizeObserver(sync)
+    for (const element of [canvas.current, image.current, panel.current]) {
+      observer.observe(element)
+    }
+    sync()
+    return () => observer.disconnect()
+  }, [active?.entity.eid])
+}
+
+function FaceStrip({ rows, api, pick, selected, label, title }) {
+  const strip = useRef(null)
+  useEffect(() => {
+    const chosen = strip.current?.querySelector('[aria-current=true]')
+    chosen?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [selected])
+  return h(
+    'div',
+    {
+      className: 'FaceReview_Strip',
+      role: 'group',
+      'aria-label': title,
+      ref: strip,
+    },
+    rows.map((row, i) =>
+      h(
+        Button,
+        {
+          type: 'button',
+          className: 'FaceReview_Tile',
+          key: row.entity.eid,
+          'aria-current': row.entity.eid === selected ? 'true' : undefined,
+          'aria-label': title === 'People in this photo'
+            ? 'Face ' + (i + 1) + ' · ' + label(row)
+            : label(row),
+          onClick: () => pick(row.entity.eid),
+          title: label(row),
+          'data-tip': label(row),
+        },
+        h(Avatar, { src: crop(api, row) }),
+        h('span', { className: 'FaceReview_TileName' }, label(row)),
+      )
+    ),
+  )
+}
+
+export function FaceWorkspace(
+  { options, photo, firstFace, anchorPerson, afterReview, back, archive },
+) {
+  const [selected, select] = useState(firstFace)
+  const [busy, setBusy] = useState(false)
+  const [status, say] = useState('')
+  const [missing, setMissing] = useState(false)
+  const [details, setDetails] = useState(() =>
+    !!archive && matchMedia('(min-width: 840px)').matches
+  )
+  const canvas = useRef(null)
+  const image = useRef(null)
+  const panel = useRef(null)
+  const trigger = useRef(null)
+  const swipe = useRef(null)
+  const rows = useRows(options.store, photo.eid ? faces(photo.eid) : '')
+  const [scan] = useRows(
+    options.store,
+    photo.eid ? `.entity.eid=${photo.eid} ?photo_scanned ?face_import` : '',
+  )
+  const active = options.writable &&
+    rows.find((row) => row.entity.eid === selected)
+  const person = active?.identified?.person
+  const [held] = useRows(
+    options.store,
+    person ? `.entity.eid=${person} ?face_group` : '',
+  )
+  const group = held?.face_group && person
+  const label = (row) => {
+    const named = options.person(row.identified?.person)
+    return named
+      ? options.name(named)
+      : row.identified
+      ? 'Unnamed person'
+      : 'Unnamed'
+  }
+  usePosition(canvas, image, panel, active)
+  const pick = (eid) => {
+    if (busy) return
+    select(eid)
+    say('')
+  }
+  const close = () => {
+    pick(undefined)
+    trigger.current?.focus({ preventScroll: true })
+  }
+  const next = (direction, unnamed) => {
+    const index = rows.findIndex((row) => row.entity.eid === selected)
+    const start = index < 0 ? direction > 0 ? -1 : 0 : index
+    for (let i = 1; i <= rows.length; i++) {
+      const row = rows[(start + rows.length + direction * i) % rows.length]
+      if (row.entity.eid !== selected && (!unnamed || !row.identified)) {
+        return row.entity.eid
+      }
+    }
+  }
+  const navigate = (direction, unnamed) => {
+    const target = next(direction, unnamed)
+    if (target) pick(target)
+    return !!target
+  }
+  const run = async (act) => {
+    if (busy) return
+    setBusy(true)
+    say('')
+    try {
+      await act()
+    } catch (error) {
+      say(message(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const save = (target, newName) =>
+    run(async () => {
+      if (group) {
+        await mergeGroup(
+          options.store,
+          group,
+          target,
+          newName && options.createPerson(newName),
+        )
+      } else {
+        await confirmTags(options.store, [{ face: selected, person: target }])
+      }
+      if (newName || options.person(target)) {
+        await fillPortrait(options.store, target, options.portrait)
+      }
+      if (anchorPerson) afterReview(selected)
+      else select(next(1, true))
+      say('Tag saved')
+    })
+  const reject = async (face, target) => {
+    await rejectTag(options.store, { face, person: target })
+    if (target === anchorPerson) afterReview(face)
+    say('Suggestion dismissed')
+  }
+  const groupFaces = (similar) =>
+    run(async () => {
+      if (group) {
+        await confirmTags(
+          options.store,
+          similar.map((face) => ({ face, person: group })),
+        )
+      } else {
+        await confirmGroup(options.store, [selected, ...similar])
+      }
+      say('Unnamed person saved')
+    })
+  const untag = () =>
+    run(async () => {
+      await removeTag(options.store, selected)
+      say('Tag removed')
+    })
+  const keys = (event) => {
+    if (event.defaultPrevented) return
+    if (event.key === 'Escape' && selected && !busy) {
+      event.preventDefault()
+      close()
+    } else if (['ArrowLeft', 'ArrowRight'].includes(event.key) && !busy) {
+      const direction = event.key === 'ArrowLeft' ? -1 : 1
+      if (
+        selected || !archive
+          ? navigate(direction, true)
+          : archive.move(direction)
+      ) event.preventDefault()
+    }
+  }
+  const turn = (direction) =>
+    archive ? archive.move(direction) : navigate(direction, false)
+  const copy = () =>
+    run(async () => {
+      await navigator.clipboard.writeText(location.href)
+      say('Photo link copied')
+    })
+  const swipeStart = (event) => {
+    if (
+      archive && event.pointerType === 'touch' &&
+      !event.target.closest('button, input, a, .FaceReview_Popover')
+    ) {
+      swipe.current = { x: event.clientX, y: event.clientY }
+    }
+  }
+  const swipeEnd = (event) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start || busy) return
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      archive.move(dx > 0 ? -1 : 1)
+    }
+  }
+  return h(
+    AppShell,
+    { mod: 'fill', className: 'FaceReview_Workspace', onKeyDown: keys },
+    h(
+      AppShell.Bar,
+      {
+        as: 'div',
+        className: 'FaceReview_Bar',
+        'data-archive': archive ? '' : undefined,
+      },
+      h(FaceAction, {
+        icon: 'back',
+        label: anchorPerson ? 'Back to person suggestions' : 'Back to archive',
+        onClick: back,
+      }),
+      h(
+        'div',
+        { className: 'FaceReview_Title' },
+        h('strong', null, photo.alt || 'Photo'),
+        h(
+          'small',
+          { className: 'FaceReview_Meta' },
+          scan?.photo_scanned
+            ? rows.length + (rows.length === 1 ? ' face' : ' faces')
+            : scan?.face_import
+            ? 'Finding faces…'
+            : photo.eid
+            ? 'Waiting for photo scan'
+            : '',
+        ),
+      ),
+      h(FaceAction, {
+        icon: 'left',
+        label: archive ? 'Previous photo' : 'Previous face',
+        disabled: busy || (archive ? !archive.previous : !next(-1, false)),
+        onClick: () => turn(-1),
+      }),
+      h(FaceAction, {
+        icon: 'right',
+        label: archive ? 'Next photo' : 'Next face',
+        disabled: busy || (archive ? !archive.next : !next(1, false)),
+        onClick: () => turn(1),
+      }),
+      archive && h(FaceAction, {
+        icon: 'info',
+        label: details ? 'Hide photo details' : 'Show photo details',
+        'aria-pressed': details,
+        onClick: () => setDetails(!details),
+      }),
+      archive && options.writable && h(FaceAction, {
+        icon: 'edit',
+        label: 'Edit photo',
+        onClick: () => archive.act('photoedit'),
+      }),
+      archive && options.writable && h(FaceAction, {
+        icon: 'link',
+        label: 'Link a person to the photo',
+        onClick: () => archive.act('photolink'),
+      }),
+      archive &&
+        h(FaceAction, {
+          icon: 'share',
+          label: 'Copy photo link',
+          onClick: copy,
+        }),
+    ),
+    h(
+      AppShell.Body,
+      { className: 'FaceReview_Body' },
+      h(
+        AppShell.Canvas,
+        {
+          className: 'FaceReview_Canvas',
+          elRef: canvas,
+          'aria-label': 'Photo canvas',
+          onPointerDown: swipeStart,
+          onPointerUp: swipeEnd,
+          onPointerCancel: () => {
+            swipe.current = null
+          },
+        },
+        missing || !photo.url
+          ? h(
+            'p',
+            { className: 'FaceReview_Status', role: 'status' },
+            missing
+              ? 'This image could not be displayed.'
+              : 'This record has no image.',
+          )
+          : h(
+            'div',
+            { className: 'FaceReview_Image', ref: image },
+            h('img', {
+              src: photo.url,
+              alt: photo.alt ?? '',
+              className: 'FaceReview_Photo',
+              onError: () => setMissing(true),
+            }),
+            ...rows.map((row, i) =>
+              h(
+                'button',
+                {
+                  key: row.entity.eid,
+                  type: 'button',
+                  className: 'FaceReview_Box',
+                  style: boxStyle(row.face.box),
+                  title: label(row),
+                  'data-tip': label(row),
+                  'aria-label': 'Face ' + (i + 1) + ' · ' + label(row),
+                  'aria-pressed': selected === row.entity.eid,
+                  'data-named': row.identified ? '' : undefined,
+                  ref: selected === row.entity.eid ? trigger : undefined,
+                  onClick: () => pick(row.entity.eid),
+                },
+                h(
+                  'span',
+                  { className: 'FaceReview_BoxLabel' },
+                  row.identified ? label(row) : '?',
+                ),
+              )
+            ),
+          ),
+        active && !missing && h(FaceEditor, {
+          key: active.entity.eid,
+          options,
+          active,
+          photo,
+          group,
+          anchor: anchorPerson,
+          panel,
+          person: active.identified && label(active),
+          run,
+          busy,
+          save,
+          reject,
+          navigate,
+          close,
+          untag,
+          groupFaces,
+        }),
+        status &&
+          h('p', { className: 'FaceReview_Status', role: 'status' }, status),
+      ),
+      archive && details &&
+        h(PhotoDetails, { archive, options, faces: rows, photo, close: back }),
+    ),
+    rows.length > 0 &&
+      h(FaceStrip, {
+        rows,
+        api: options.api,
+        selected,
+        pick,
+        label,
+        title: 'People in this photo',
+      }),
+  )
+}
+
+export function PersonSuggestions({ options, person, open, close }) {
+  const [result, setResult] = useState(null)
+  const [handled, setHandled] = useState([])
+  const [status, say] = useState('')
+  const [busy, setBusy] = useState(undefined)
+  useEffect(() => {
+    const abort = new AbortController()
+    faceSuggestions(options.api, { person }, abort.signal).then((found) => {
+      if (!abort.signal.aborted) setResult({ found })
+    }).catch((error) => {
+      if (!abort.signal.aborted) setResult({ error: message(error) })
+    })
+    return () => abort.abort()
+  }, [person, options])
+  const ids = (result?.found ?? []).map(({ face }) => face).filter((face) =>
+    !handled.includes(face)
+  )
+  const rows = useRows(
+    options.store,
+    ids.length
+      ? `.entity.eid=${ids.join(',')} .face ?portrait !identified`
+      : '',
+  )
+  const ranked = ids.flatMap((id) =>
+    rows.filter((row) => row.entity.eid === id)
+  )
+  const review = async (face, accept) => {
+    if (busy) return
+    setBusy(face)
+    try {
+      if (accept) {
+        await confirmTags(options.store, [{ face, person }])
+        await fillPortrait(options.store, person, options.portrait)
+      } else await rejectTag(options.store, { face, person })
+      setHandled([...handled, face])
+      say(accept ? 'Tag saved' : 'Suggestion dismissed')
+    } catch (error) {
+      say(message(error))
+    } finally {
+      setBusy(undefined)
+    }
+  }
+  return h(
+    AppShell,
+    { mod: 'fill', className: 'FaceReview_Workspace' },
+    h(
+      AppShell.Bar,
+      { as: 'div', className: 'FaceReview_Bar' },
+      h(FaceAction, { icon: 'back', label: 'Back to archive', onClick: close }),
+      h(
+        'div',
+        { className: 'FaceReview_Title' },
+        h('strong', null, options.name(options.person(person))),
+        h('small', { className: 'FaceReview_Meta' }, 'Suggested photos'),
+      ),
+    ),
+    h(
+      'div',
+      { className: 'FaceReview_Collection' },
+      ranked.map((row) =>
+        h(
+          'div',
+          { key: row.entity.eid, className: 'FaceReview_Card' },
+          h(
+            Button,
+            {
+              type: 'button',
+              className: 'FaceReview_Candidate',
+              onClick: () => open(row),
+            },
+            h(Avatar, { src: crop(options.api, row) }),
+            options.title(row.face.photo),
+          ),
+          h(
+            'div',
+            { className: 'FaceReview_CardActions' },
+            h(FaceAction, {
+              icon: 'check',
+              label: 'Confirm match',
+              disabled: !!busy,
+              onClick: () => review(row.entity.eid, true),
+            }),
+            h(FaceAction, {
+              icon: 'cross',
+              label: 'Reject match',
+              disabled: !!busy,
+              onClick: () => review(row.entity.eid, false),
+            }),
+          ),
+        )
+      ),
+      !ranked.length && h(
+        'p',
+        { role: 'status' },
+        result
+          ? result.error ?? 'No suggested photos.'
+          : 'Looking for matching photos…',
+      ),
+    ),
+    status &&
+      h('p', { className: 'FaceReview_Status', role: 'status' }, status),
+  )
+}

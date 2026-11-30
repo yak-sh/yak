@@ -1,0 +1,450 @@
+.FaceReview {
+  --face-canvas: #202624;
+  --face-panel: #f8f6ee;
+  --face-ink: #202a25;
+  --face-muted: #506257;
+  --face-line: #d8dfd6;
+  --face-accent: #a5ebc4;
+  box-sizing: border-box;
+  inset: var(--face-top, 0) 0 auto;
+  position: fixed;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--face-height, 100dvh);
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--face-canvas);
+  color: #f9f8f1;
+  overflow: hidden;
+}
+.FaceReview::backdrop {
+  background: #19201d;
+}
+.FaceReview_Root {
+  height: 100%;
+}
+.FaceReview .FaceReview_Workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-width: 0;
+  background: var(--face-canvas);
+  color: #f9f8f1;
+}
+.FaceReview .FaceReview_Bar {
+  display: flex;
+  gap: .45rem;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: max(.55rem, env(safe-area-inset-top)) .85rem .55rem;
+  border-bottom: 1px solid #394740;
+  background: #292f2b;
+}
+.FaceReview_Title {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: .12rem;
+  align-content: center;
+  line-height: 1.2;
+  font-size: .95rem;
+  text-wrap: pretty;
+}
+.FaceReview_Meta {
+  color: #c0cbc3;
+}
+.FaceReview_Canvas {
+  display: grid;
+  place-items: center;
+  position: relative;
+  container-type: size;
+  min-height: 0;
+  min-width: 0;
+  padding: 10px;
+  touch-action: pan-y;
+}
+.FaceReview .FaceReview_Body {
+  min-height: 0;
+}
+.FaceReview .FaceReview_DetailsPanel {
+  --app-panel-width: min(25vw, 20rem);
+  color: var(--face-ink);
+  background: var(--face-panel);
+  border-color: var(--face-line);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.FaceReview_Caption {
+  white-space: pre-wrap;
+}
+.FaceReview_Metadata {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .45rem .65rem;
+  margin-block: 0 .85rem;
+}
+.FaceReview_MetadataValue {
+  margin: 0;
+}
+.FaceReview_PersonLinks,
+.FaceReview_PhotoLinks {
+  display: grid;
+  gap: .35rem;
+  margin-block: .85rem;
+}
+.FaceReview_GridPhoto {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 9px;
+  background: var(--soft, #edf0e9);
+}
+.FaceReview_GridImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.FaceReview_GridEmpty {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+}
+.FaceReview_GridLabel {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1rem .65rem .55rem;
+  color: white;
+  background: linear-gradient(transparent, #142017dd);
+  opacity: 0;
+  font-size: .82rem;
+  transition: opacity .15s ease;
+}
+.FaceReview_GridPhoto:is(:hover, :focus-visible) .FaceReview_GridLabel {
+  opacity: 1;
+}
+.FaceReview_Image {
+  position: relative;
+  line-height: 0;
+}
+.FaceReview_Photo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100cqw;
+  max-height: calc(100cqh - 10px);
+  object-fit: contain;
+  image-orientation: from-image;
+}
+.FaceReview .FaceReview_Box {
+  position: absolute;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid white;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #151c17;
+  background: transparent;
+  color: white;
+  text-align: start;
+}
+.FaceReview .FaceReview_Box:is(:hover, :focus-visible, [aria-pressed=true]) {
+  background: #a5ebc41a;
+  border-color: var(--face-accent);
+  box-shadow: 0 0 0 2px var(--face-accent), 0 0 0 3px #151c17;
+  z-index: 1;
+}
+.FaceReview_BoxLabel {
+  position: absolute;
+  inset: 100% auto auto -1px;
+  width: max-content;
+  max-width: min(40cqw, 13rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 4px;
+  background: #202624;
+  color: white;
+  border-radius: 0 0 3px 3px;
+  font: 600 11px/1.2 system-ui, sans-serif;
+}
+.FaceReview_Strip,
+.FaceReview_QueueStrip {
+  display: flex;
+  align-items: stretch;
+  gap: .45rem;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+}
+.FaceReview_Strip {
+  padding: .65rem .85rem max(.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #394740;
+  background: #292f2b;
+}
+.FaceReview .FaceReview_Tile,
+.FaceReview_Queues .FaceReview_Tile {
+  flex: none;
+  display: grid;
+  min-width: 4rem;
+  padding: .3rem .4rem;
+  gap: .25rem;
+  justify-items: center;
+  line-height: 1.1;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: inherit;
+  background: transparent;
+}
+.FaceReview .FaceReview_Tile:is(:hover, :focus-visible, [aria-current=true]) {
+  border-color: var(--face-accent);
+  background: #a5ebc41a;
+}
+.FaceReview_TileName {
+  display: block;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: .72rem;
+}
+.FaceReview_Avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #dce5dc;
+  color: #2e5141;
+}
+.FaceReview_Popover {
+  visibility: hidden;
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  width: min(19rem, calc(100% - 24px));
+  max-height: max(88px, calc(100% - 24px));
+  overflow: auto;
+  display: grid;
+  gap: .4rem;
+  padding: .6rem;
+  color: var(--face-ink);
+  background: var(--face-panel);
+  border: 1px solid var(--face-line);
+  border-radius: 13px;
+  box-shadow: 0 12px 34px #03080678, 0 3px 7px #03080650;
+  font-size: .85rem;
+}
+.FaceReview_PopHead,
+.FaceReview_PopActions,
+.FaceReview_Clues,
+.FaceReview_Suggestion {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.FaceReview_PopHead {
+  justify-content: space-between;
+}
+.FaceReview_Suggestions {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.FaceReview .FaceReview_Icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-height: 36px;
+  width: 36px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  padding: 6px;
+  background: transparent;
+  color: inherit;
+}
+.FaceReview .FaceReview_Icon:is(:hover, :focus-visible) {
+  background: #5f8c6c33;
+  border-color: #759982;
+}
+.FaceReview .FaceReview_Icon:disabled {
+  opacity: .38;
+}
+.FaceReview_Icon .Icon {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.FaceReview .FaceReview_Field {
+  box-sizing: border-box;
+  font: 1rem/1.3 system-ui, sans-serif;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: .48rem .56rem;
+  border: 1px solid #9bab9c;
+  border-radius: 7px;
+  background: var(--face-panel);
+  color: var(--face-ink);
+}
+.FaceReview .FaceReview_Field:focus-visible {
+  outline: 2px solid #387953;
+  outline-offset: 1px;
+}
+.FaceReview .FaceReview_Chip,
+.FaceReview .FaceReview_Clue {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .28rem .47rem;
+  border: 1px solid #a6bcab;
+  border-radius: 8px;
+  background: #e7efe1;
+  color: #243b2f;
+  font: 600 .77rem/1.3 system-ui, sans-serif;
+  min-height: 34px;
+  text-align: start;
+  white-space: normal;
+}
+.FaceReview_Chip .FaceReview_Avatar {
+  width: 24px;
+  height: 24px;
+}
+.FaceReview_Options {
+  min-height: 0;
+  max-height: min(10rem, 33cqh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 2px;
+}
+.FaceReview .FaceReview_Option {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  text-align: start;
+  white-space: normal;
+  min-height: 36px;
+  padding: .3rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--face-ink);
+  background: transparent;
+}
+.FaceReview .FaceReview_Option:is(:hover, [aria-selected=true]) {
+  background: #dcebdd;
+  border-color: #a6bcab;
+}
+.FaceReview_Option .FaceReview_Avatar {
+  width: 28px;
+  height: 28px;
+}
+.FaceReview_Details {
+  display: block;
+  color: var(--face-muted);
+  font-weight: 400;
+}
+.FaceReview_Empty {
+  color: var(--face-muted);
+  padding: .3rem;
+}
+.FaceReview_Status {
+  position: absolute;
+  inset: auto .75rem .6rem;
+  width: fit-content;
+  margin: 0 auto;
+  padding: .4rem .7rem;
+  border-radius: 6px;
+  background: #18201b;
+  color: white;
+  font-size: .8rem;
+}
+.FaceReview_Collection {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  align-content: start;
+  gap: .65rem;
+  padding: 1rem;
+  overflow: auto;
+}
+.FaceReview .FaceReview_Candidate {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .6rem;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  border: 0;
+  background: #292f2b;
+}
+.FaceReview_Card {
+  display: grid;
+  border: 1px solid #84988a;
+  border-radius: 9px;
+  background: #292f2b;
+}
+.FaceReview_CardActions {
+  display: flex;
+  justify-content: flex-end;
+  padding: .2rem .4rem;
+}
+.FaceReview_Queues {
+  display: grid;
+  gap: .8rem;
+  margin-top: .8rem;
+}
+.FaceReview_Queue {
+  display: grid;
+  gap: .3rem;
+}
+.FaceReview_Queues .FaceReview_Tile {
+  border-color: var(--line);
+}
+.FaceReview_Import {
+  margin-top: .8rem;
+}
+@media (max-width: 560px) {
+  .FaceReview_Bar {
+    padding-inline: .4rem;
+  }
+  .FaceReview .FaceReview_Bar[data-archive] {
+    flex-wrap: wrap;
+    gap: .25rem;
+  }
+  .FaceReview_Bar[data-archive] .FaceReview_Title {
+    order: 1;
+    flex: 1 0 100%;
+    padding-inline: .4rem;
+  }
+  .FaceReview_Strip {
+    padding-block: .35rem max(.35rem, env(safe-area-inset-bottom));
+  }
+  .FaceReview_Title {
+    font-size: .87rem;
+  }
+  .FaceReview_Tile > .FaceReview_Avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 839px) {
+  .FaceReview .FaceReview_DetailsPanel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 4;
+    width: min(19rem, calc(100% - 32px));
+  }
+}
