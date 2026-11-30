@@ -608,7 +608,10 @@ export let parseDot = (
       )
     }
     if (!rawValue) {
-      throw spelled(token, op == '=' ? `!${pathStr}` : `.${pathStr}`)
+      if (op == '=') throw spelled(token, `!${pathStr}`)
+      throw new SyntaxError(
+        `${token} is written .${pathStr} for presence. != needs a value.`,
+      )
     }
   }
 

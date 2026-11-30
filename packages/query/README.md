@@ -256,9 +256,10 @@ rider those releases send (`.edges`, `.edges[type,via]`, `.edges.peers=`,
 `.edges.limit=`) asked for each row's edges, which no server fetches, so it
 reads as no clause at all; an edge is an entity, read as a row
 (`.cites&.edge.from=T-1`). `retired(parse(q))` lists the retired spellings a
-query was written in, so a door can note who still sends them. `.p!=`, `.p=`,
-and `!.p` throw with the accepted form. An empty query has a `never` clause,
-which selects nothing.
+query was written in, so a door can note who still sends them. `!=` requires a
+value. If you write `.comp.prop!=`, the refusal suggests `.comp.prop` to test
+presence. The forms `.p=` and `!.p` throw with the accepted spelling. An empty
+query has a `never` clause, which selects nothing.
 
 Parsed ASTs are frozen throughout and cached by query string and strictness.
 Treat them as immutable; construct a different AST with builders or `map()`.

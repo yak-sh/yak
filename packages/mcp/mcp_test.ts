@@ -201,6 +201,18 @@ test('a client listed before an argument was renamed is still answered', async (
   }
 })
 
+test('graph_query explains a missing not-equal operand', async () => {
+  let refused = await called(oldClient, 'graph_query', { q: '.book.price!=' })
+  assert(refused.isError)
+  assertStringIncludes(text(refused), '!= needs a value')
+  assertStringIncludes(text(refused), '.book.price for presence')
+
+  let found = bundles(result(
+    await called(oldClient, 'graph_query', { q: '.book.price' }),
+  ))
+  assertEquals(found.map((b) => b.entity.eid), ['b1'])
+})
+
 test('query patches and bundles both pass the published write schema', () => {
   let apply = core({ vocab: shop }).find((t) => t.name == 'graph_apply')!
   let check = toolCheck(inputSchemaOf(apply))

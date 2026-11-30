@@ -180,7 +180,7 @@ replace one call with the other and change nothing else.
     .recipe.minutes=20..35        a range, both ends included
     .recipe.minutes=20...35       a range, the end excluded
     !recipe.cuisine              the property is empty or absent
-    .recipe.cuisine~=             the property is there at all
+    .recipe.cuisine               the property has a value
 
 A number property compares numerically and every other property as text, which
 is why an ISO stamp compares correctly as text. A comparison a property's type
@@ -189,11 +189,14 @@ cannot make, such as `.recipe.serves>many`, is refused rather than guessed.
 A list and a range are values, not extra syntax: `.recipe.cuisine!=thai,indian`
 is "neither", and `.recipe.minutes!=20..35` is "outside that range".
 
-**`!=` also matches a row that lacks the property entirely**, since a missing
-value is not `thai`. When you mean "has a cuisine, and it is not thai", write
-both:
+`!=` requires a value after it. To find recipes with a cuisine, write
+`.recipe.cuisine` by itself. A query ending in `.recipe.cuisine!=` is refused
+with that spelling.
 
-    await readOnce('.recipe&.recipe.cuisine!=thai&?doc')
+`.recipe.cuisine!=thai` also matches rows that lack a cuisine. Combine presence
+and inequality to find recipes whose cuisine has a value other than `thai`.
+
+    await readOnce('.recipe.cuisine&.recipe.cuisine!=thai&?doc')
 
 `~=` is a plain substring test on the stored text, not full-text search: it
 finds `drizzle` inside `Lemon drizzle`, and it will not stem, rank, or match
