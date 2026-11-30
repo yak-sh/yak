@@ -1,10 +1,20 @@
 // The post-commit scan belongs to the content address, shared by every attachment.
-import type { Blobs, Opened } from '@yaks/blob'
+import { type Blobs, holding, type Opened } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import type { Lent } from './lent.ts'
+
+let prefix = async (source: Opened | Uint8Array, size: number) => {
+  if (source instanceof Uint8Array) return source.subarray(0, size)
+  let bytes = await holding({
+    stream: await source.read({ from: 0, to: size - 1 }),
+  }, size)
+  if (bytes instanceof Uint8Array) return bytes
+  await bytes.stream.cancel()
+  throw new Error('Upload metadata read exceeded its requested range')
+}
 
 let scan = async (source: Opened | Uint8Array, pdf?: Lent['pdfMetadata']) => {
   let bytes = source instanceof Uint8Array ? source.byteLength : source.size
@@ -12,12 +22,7 @@ let scan = async (source: Opened | Uint8Array, pdf?: Lent['pdfMetadata']) => {
   let { fileMetadata } = await import('./file-metadata.ts')
   let fields = await fileMetadata(
     bytes,
-    async (to) =>
-      source instanceof Uint8Array ? source.subarray(0, to) : new Uint8Array(
-        await new Response(
-          await source.read({ from: 0, to }),
-        ).arrayBuffer(),
-      ),
+    (size) => prefix(source, size),
     pdf && !(source instanceof Uint8Array)
       ? async () => await pdf(await source.read())
       : undefined,

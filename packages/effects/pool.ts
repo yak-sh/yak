@@ -265,6 +265,8 @@ export type PoolOpts = {
   /** Maximum handlers this worker runs together (default: no bound but its
    * event loop, {@link LATE}). */
   max?: number
+  /** Ask the host to wake after a commit owes work or a full pool frees a slot. */
+  nudge?: () => void
   /** Positive integer maximum candidates examined per pass, including fresh
    * start-up admission (default: 32). */
   page?: number
@@ -754,9 +756,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         })
       })
       .finally(() => {
+        let saturated = running.size + admitting >= max
         running.delete(eid)
         ran++
         ends.count(clock())
+        if (saturated && member && opts.defer) opts.nudge?.()
         if (full || s?.effect?.fifo) nap?.abort()
       })
     running.set(eid, held)
@@ -1271,6 +1275,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // the first run it finds. Only when none is due is each handler's soonest
   // `next` read, along the index that holds its runs in that order.
   let soonest = async (g: Access, now = clock()): Promise<number | null> => {
+    if (running.size + admitting >= max) return null
     let names = [
       ...new Set(
         ctx.slots().filter((s) => s.effect && s.run && !disabled.has(s.id))

@@ -10,6 +10,10 @@ minify = true
 enabled = true
 invocation_logs = true
 
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs"
+
 [[durable_objects.bindings]]
 name = "INFERENCE"
 class_name = "Inference"
@@ -33,6 +37,10 @@ preview_urls = false
 [env.staging.observability.logs]
 enabled = true
 invocation_logs = true
+
+[[env.staging.r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs-staging"
 
 [[env.staging.durable_objects.bindings]]
 name = "INFERENCE"

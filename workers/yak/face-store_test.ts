@@ -1,5 +1,5 @@
 import { automaticPhotoRecipe, photoWorkflow } from '@yaks/face/recipe'
-import { FACE_MODEL, INDEX_RECORD } from '@yaks/face/protocol'
+import { FACE_MODEL, INDEX_RECORD, withPhoto } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
 import { type Bundle, mint } from '@yaks/graph'
 import { clock, equal, ok, test, until } from '@yaks/testing'
@@ -25,11 +25,14 @@ test('a photo workflow finds a face and its portrait is served by the app', asyn
   await using p = platform({
     ONNX: {
       fetch: async (req: Request) => {
-        paths.push(new URL(req.url).pathname)
-        equal(new Uint8Array(await req.arrayBuffer()), original)
-        return paths.at(-1) == '/scan'
-          ? new Response(JSON.stringify({ detection }) + '\n')
-          : new Response(portrait)
+        equal(req.body, null)
+        return await withPhoto((key) => p.env.BLOBS.get(key), async (req) => {
+          paths.push(new URL(req.url).pathname)
+          equal(new Uint8Array(await req.arrayBuffer()), original)
+          return paths.at(-1) == '/scan'
+            ? new Response(JSON.stringify({ detection }) + '\n')
+            : new Response(portrait)
+        })(req)
       },
     } as Env['ONNX'],
   })

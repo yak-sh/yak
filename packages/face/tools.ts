@@ -28,6 +28,7 @@ import weights from './yunet.json' with { type: 'json' }
 export type FaceStore = {
   photos: Photos
   read: ReadOpts
+  photo: (eid: string) => Promise<Photo | null>
   open: (eid: string) => Promise<Opened | null>
   /** A bounded display copy for an original too large to send to inference. */
   prepare?: (
@@ -59,32 +60,32 @@ type Portrait =
 
 let source = async (
   graph: Graph,
-  { read, open, prepare }: FaceStore,
+  at: FaceStore,
   eid: string,
 ): Promise<Photo> => {
-  let [row] = await graph.get([eid], ['artifact', 'blob', 'image'], read)
+  let [row] = await graph.get([eid], ['artifact', 'blob', 'image'], at.read)
   if (!row?.blob && !row?.artifact) {
     throw new CallError(
       'photo',
       'No uploaded photo at that address in this app',
     )
   }
-  let object = await open(eid)
-  if (!object) throw new CallError('photo', 'This photo has no uploaded bytes')
+  let photo = await at.photo(eid)
+  if (!photo) throw new CallError('photo', 'This photo has no uploaded bytes')
   let image = row.image as { w: number; h: number } | undefined
-  if (object.size > PHOTO_LIMIT || image && image.w * image.h > 12_000_000) {
+  if (photo.size > PHOTO_LIMIT || image && image.w * image.h > 12_000_000) {
     let mime = (row.artifact as Comp | undefined)?.media_type
-    let copy = await prepare?.(
+    let copy = await at.prepare?.(
       eid,
-      object.size,
+      photo.size,
       typeof mime == 'string' ? mime : undefined,
     )
     if (copy) return copy
   }
-  if (object.size < 1 || object.size > PHOTO_LIMIT) {
+  if (photo.size < 1 || photo.size > PHOTO_LIMIT) {
     throw new CallError('photo', 'Photos must be between 1 byte and 32 MiB')
   }
-  return { size: object.size, bytes: await object.read() }
+  return photo
 }
 
 let faceEid = (photo: string, { x, y, w, h }: Detection['box']) =>

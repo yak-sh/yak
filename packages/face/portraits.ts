@@ -1,4 +1,5 @@
-import { addressOf, PIECE } from '@yaks/blob'
+import { addressOf } from '@yaks/blob'
+import { CROP_LIMIT } from './protocol.ts'
 
 type Crop = { eid: string; jpeg: Uint8Array }
 type Place = { artifact: string; batch: string; offset: number; bytes: number }
@@ -37,7 +38,7 @@ export let portraits = async (
     size = 0
   }
   for await (let crop of crops) {
-    if (group.length && size + crop.jpeg.length > PIECE) await flush()
+    if (group.length && size + crop.jpeg.length > CROP_LIMIT) await flush()
     group.push(crop)
     size += crop.jpeg.length
   }

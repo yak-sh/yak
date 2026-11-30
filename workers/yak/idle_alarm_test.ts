@@ -297,6 +297,46 @@ test('a later alarm runs available work while a document is still extracting', a
   }
 })
 
+test('an app alarm leaves excess work queued until an effect frees a slot', async () => {
+  let runs: ReturnType<typeof Promise.withResolvers<void>>[] = []
+  let controlled = uploadEffect(async () => {
+    let run = Promise.withResolvers<void>()
+    runs.push(run)
+    await run.promise
+  })
+  await using p = platform('bounded-effect-alarms')
+  let ctx = state()
+  let store = p.register(
+    'ada/idle',
+    ctx,
+    () => new Store(ctx, {}, [], undefined, controlled),
+  )
+  assertEquals((await kernel(store, [])).status, 200)
+  await p.settled()
+  let deletes = Array.from({ length: 5 }, () => ({
+    entity: { eid: crypto.randomUUID() },
+    effect: {
+      handler: 'delete_upload',
+      kind: 'removed',
+      comp: 'blob',
+      state: 'pending',
+      at: new Date().toISOString(),
+    },
+  }))
+  assertEquals((await kernel(store, deletes)).status, 200)
+  try {
+    await alarm(store)
+    await until(() => runs.length >= 4)
+    await alarm(store)
+    assertEquals(runs.length, 4)
+    runs[0].resolve()
+    await until(() => runs.length == 5)
+  } finally {
+    for (let run of runs) run.resolve()
+  }
+  await p.settled()
+})
+
 test('selecting a release does not wait for an in-flight effect', async () => {
   let held = Promise.withResolvers<void>()
   let started = Promise.withResolvers<void>()

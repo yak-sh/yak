@@ -6,6 +6,7 @@ import {
   type Found,
   INDEX_RECORD,
   type Photo,
+  photoInput,
   type Photos,
   VECTOR_BYTES,
 } from './protocol.ts'
@@ -13,14 +14,14 @@ import {
 export type Fetch = (request: Request) => Promise<Response>
 
 let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
+  let { headers, body } = photoInput(photo)
   let req = new Request('http://onnx' + path, {
     method: 'POST',
     headers: {
-      'content-type': 'application/octet-stream',
-      'x-yak-photo-bytes': String(photo.size),
+      ...headers,
       ...box ? { 'x-yak-face-box': box } : {},
     },
-    body: photo.bytes,
+    body,
     signal: AbortSignal.timeout(60_000),
   })
   let res = await fetch(req)

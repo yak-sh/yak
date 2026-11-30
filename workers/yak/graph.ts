@@ -218,7 +218,7 @@ import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
 import { CallError } from '@yaks/tools/errors'
 import { ModelError } from '@yaks/model'
-import { keptAt } from './uploads.ts'
+import { blobKey, keptAt } from './uploads.ts'
 import { tabbed } from './model-spend.ts'
 import {
   col,
@@ -1700,6 +1700,9 @@ export class Store extends Durable {
       write: (b) => this.#asIs(b),
       clock: clockOf(this.#time),
       singleOwner: true,
+      // App effects can hold R2 ranges, parsed documents and model replies
+      // across I/O. Bound them across alarm passes, including bulk imports.
+      max: name && storeKind(name) == 'app' ? 4 : undefined,
       startup: 'manual',
       // How a run ended is written while this object is stopped too, so a
       // run that finished never runs again (`#ceiling`).
@@ -3250,6 +3253,11 @@ export class Store extends Durable {
         }
       },
       read: graph.scope({ person, level }),
+      photo: async (eid) => {
+        let key = blobKey(space, app, eid)
+        let photo = await env.BLOBS.head(key)
+        return photo && { key, size: photo.size }
+      },
       open: (eid) => upload.store.open!(eid),
       prepare: async (sha, size, mime) => {
         let [use] = mime

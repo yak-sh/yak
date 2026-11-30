@@ -168,10 +168,6 @@ export type Opts = Partial<PoolOpts> & {
    * `apply()`, trusted (see {@link Write}). Without it a handler that tries to
    * write is reported rather than quietly writing past the pipeline. */
   write?: Write
-  /** Called once after a commit owes declared work, including runs claimed
-   * here. The host can keep those runs alive and wake a worker to drain what
-   * remains, rather than waiting for its next pass. */
-  nudge?: () => void
   /** which declared effects a commit owes runs for: only those this process
    * handles (`handled`, the default: a process that runs every effect itself,
    * as a yaks.app store does), or every declared one (`declared`: a process
