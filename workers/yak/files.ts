@@ -191,18 +191,21 @@ export let servesSaid = (dir?: string) =>
 
 // Each read is counted as `files` and timed as `files_wait`. A cache hit
 // never reaches the bucket.
-export let door = (env: Env): Fetcher => ({
+type FileRoutes = Pick<Env, 'FILE_CACHE' | 'RELEASE_VIEWS' | 'FILES' | 'CLOCK'>
+
+let fileDoor = (env: FileRoutes, draw: Fetcher['fetch']): Fetcher => ({
   fetch: (req) => {
     hop('files')
-    return elapsed('files_wait', () => trip(env, req))
+    return elapsed('files_wait', () => trip(env, req, draw))
   },
 })
+
+export let door = (env: Env): Fetcher => fileDoor(env, (req) => fetch(req, env))
 
 // Bound the lookup itself. If the cache is slow, draw once from the origin
 // in this invocation. A second deadline on the whole answer used to abandon
 // an R2 read already in flight and start it again (T-1112).
-let trip = async (env: Env, req: Request) => {
-  let draw = (asked: Request) => fetch(asked, env)
+let trip = async (env: FileRoutes, req: Request, draw: Fetcher['fetch']) => {
   if (env.FILE_CACHE) {
     return relayed(
       await stored(env.FILE_CACHE, req, draw, {
@@ -375,12 +378,15 @@ export let blobBytes = (
  * once (@yaks/platform/kept `keptAt`), through the cache, or null where
  * nothing is. */
 export let keptBytes = async (
-  env: Env,
+  env: FileRoutes & Pick<Env, 'BLOBS'>,
   app: { eid: string },
   prefix: string,
   name: string,
 ): Promise<Uint8Array | null> => {
-  let r = await door(env).fetch(
+  let r = await fileDoor(
+    env,
+    (req) => fileResponse(() => kept(req, env, new URL(req.url).pathname)),
+  ).fetch(
     new Request(keptAt(app.eid, name), { headers: { [PREFIX]: prefix } }),
   )
   if (r.ok) return new Uint8Array(await r.arrayBuffer())
@@ -491,6 +497,7 @@ let askedServable = async (
   let r = await trip(
     env,
     new Request(url, { cache, headers: { [STORE]: JSON.stringify(store) } }),
+    (req) => fetch(req, env),
   )
   if (r.ok) return await r.json() as Representation
   if (r.status == 404) {
@@ -569,14 +576,18 @@ let told = (said: string | null): StoreAt | null => {
 // The inner door. The gateway has already decided this request may be served;
 // everything here is about which bytes.
 //
-export let fetch = (req: Request, env: Env): Promise<Response> => {
+let fileResponse = (
+  run: (c: Clock) => Promise<Response>,
+): Promise<Response> => {
   let c = clock()
   return responding(
-    () =>
-      c.counting(async () => timed(await fileFetch(req, env, c), c, 'file_')),
+    () => c.counting(async () => timed(await run(c), c, 'file_')),
     { request: 'Files fetch' },
   )
 }
+
+export let fetch = (req: Request, env: Env): Promise<Response> =>
+  fileResponse((c) => fileFetch(req, env, c))
 
 let fileFetch = async (req: Request, env: Env, c: Clock): Promise<Response> => {
   let url = new URL(req.url)
@@ -717,7 +728,7 @@ let blob = async (req: Request, env: Env, path: string) => {
 // `/kept/<app eid>/<name>` (@yaks/platform/kept `keptAt`): the object at the
 // told prefix and the name, kept whole. Nothing kept is not kept either, so the object
 // written moments later is found.
-let kept = async (req: Request, env: Env, path: string) => {
+let kept = async (req: Request, env: Pick<Env, 'BLOBS'>, path: string) => {
   let match = /^\/kept\/[^/]+\/(.+)$/.exec(path)
   let prefix = req.headers.get(PREFIX)
   if (req.method != 'GET') return no(405)

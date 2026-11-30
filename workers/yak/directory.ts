@@ -25,6 +25,8 @@ import type { Row as WhereaboutsRow } from '@yaks/notify/whereabouts'
 import { christened, named, pick } from '@yaks/persona/name'
 import { calledOf } from './operator-name.ts'
 import type { Door as Entry } from './arrival.ts'
+import type { DeclarationStorage } from './declaration.ts'
+import { jittered } from '@yaks/durable-object/resets'
 import {
   EPOCH,
   MEND,
@@ -2252,10 +2254,20 @@ export let appStore = (
   ns: Namespace,
   space: Space,
   app: App,
-  env: HostEnv = {},
+  env?: HostEnv & Partial<DeclarationStorage>,
 ): Door => {
   let at = storeAt(space, app, env)
-  return storeOf(ns, at.name, at.app)
+  let blobs = env?.BLOBS
+  let vocab = blobs && (async () => {
+    let [{ declarationOf }, { appVocab }] = await Promise.all([
+      import('./declaration.ts'),
+      import('./vocab.ts'),
+    ])
+    return appVocab(
+      (await declarationOf({ ...env, BLOBS: blobs }, space, app)).vocab,
+    )
+  })
+  return storeOf(ns, at.name, at.app, jittered(env?.CLOCK), vocab)
 }
 
 /** Prepare a declaration without selecting it for ordinary Store requests.

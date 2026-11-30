@@ -19,6 +19,7 @@ import { background, caught, defect } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
 import { type Refusal, refuse } from '@yaks/api'
+import type { Vocab } from '@yaks/vocab'
 import { FILED } from '@yaks/api/refuse'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY, routedWrite } from '@yaks/platform/route-memory'
@@ -337,10 +338,28 @@ export let ahead = (
 
 let stamped = (req: Request) => (stamp(req.headers), req)
 
-let storeAnswer = async (name: string, req: Request, answer: Response) => {
+type QueryVocab = () => Promise<Vocab>
+
+let queryVocab = async (name: string, req: Request, load?: QueryVocab) => {
+  if (name == PLATFORM_STORE) {
+    return (await import('./vocab.ts')).platformVocab()
+  }
+  if (req.headers.has(BRANCH) || req.headers.has('x-yak-speaks')) return
+  try {
+    return await load?.()
+  } catch (e) {
+    caught(e, { request: 'store query vocabulary', store: name })
+  }
+}
+
+let storeAnswer = async (
+  name: string,
+  req: Request,
+  answer: Response,
+  appVocab?: QueryVocab,
+): Promise<Response> => {
   if (answer.status != 503) return answer
   let url = new URL(req.url)
-  let directoryQuery = name == PLATFORM_STORE && url.pathname == '/query'
   let said = await answer.clone().json().catch(() => null) as {
     error?: string
     refusal?: { status?: number; body?: Partial<Refusal> }
@@ -355,14 +374,19 @@ let storeAnswer = async (name: string, req: Request, answer: Response) => {
   ) {
     return Response.json(old, { status })
   }
-  // A directory query can be checked against this deploy's vocabulary without
-  // reaching storage. The older store's refusal may still apply on new code.
-  if (!directoryQuery || status != 400) return answer
+  if (url.pathname != '/query' || status != 400) return answer
   if (old?.error != 'Unknown' && old?.error != 'Unsupported') return answer
-  let { platformVocab } = await import('./vocab.ts')
+  let vocab = await queryVocab(name, req, appVocab)
+  if (!vocab) return answer
+  // A query across homes can name borrowed components. The local declaration
+  // can confirm the refusal of a direct property on a component it speaks.
+  if (name != PLATFORM_STORE && req.headers.get(ACROSS) == '1') {
+    let path = typeof old.prop == 'string' ? old.prop.split('.') : []
+    if (path.length != 2 || !vocab.comp(path[0])) return answer
+  }
   let current = confirmedRefusal(
     url.searchParams.get('q') ?? '',
-    platformVocab(),
+    vocab,
     old,
   )
   return current ? refuse(current) : answer
@@ -384,6 +408,7 @@ export let storeOf = (
   name: string,
   app?: Served,
   wait?: (ms: number) => Promise<void>,
+  appVocab?: QueryVocab,
 ): Door => {
   // A write to the directory moves routes this isolate remembers (apps.ts
   // `page`), whoever sent it: an app's access set through graph_apply is
@@ -393,7 +418,7 @@ export let storeOf = (
       ? routedWrite(ns, req, () => reached(req))
       : reached(req)
   let reached = async (req: Request) =>
-    storeAnswer(name, req, await placed(ns, name).fetch(req))
+    storeAnswer(name, req, await placed(ns, name).fetch(req), appVocab)
   return resending(doorOf(open, name, app), {
     report: (e, path) =>
       defect(e, { request: `store ${path.split('?')[0]}`, store: name }),

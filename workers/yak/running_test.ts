@@ -7,10 +7,10 @@
 import { clock, equal, test, until } from '@yaks/testing'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { assert, assertEquals, assertMatch } from '@std/assert'
-import { doorOf, fetchOf, storeOf } from './door.ts'
+import { ACROSS, doorOf, fetchOf, storeOf } from './door.ts'
 import { backoff } from '@yaks/durable-object/resets'
 import { sleep } from '@yaks/fp'
-import { refuse } from '@yaks/api'
+import { refusal, refuse } from '@yaks/api'
 import { compile } from '@yaks/sql'
 import { loadVocab, Unknown } from '@yaks/vocab'
 import { parse } from '@yaks/query'
@@ -19,7 +19,13 @@ import { Wire } from './stream.ts'
 import { Builder } from './build.ts'
 import type { Env } from './env.ts'
 import { learn, skewed, WORKER_VERSION, WORKER_VERSION_AT } from './running.ts'
-import { kvStorage, state } from './testing.ts'
+import {
+  app as appFixture,
+  bucket,
+  kvStorage,
+  space as spaceFixture,
+  state,
+} from './testing.ts'
 import { within } from './defects.ts'
 import { answered, KERNEL, metaOf } from './meta.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -30,9 +36,10 @@ import {
   readsAnswer,
   servingDirectory,
 } from './directory-copy.ts'
-import { platformVocab } from './vocab.ts'
+import { appVocab, platformVocab } from './vocab.ts'
 import { oneContract } from '@yaks/platform/support-contract-service'
-import { walkTo } from './directory.ts'
+import { appStore, releaseOf, walkTo } from './directory.ts'
+import { keepDeclaration } from './declaration.ts'
 
 let A = { id: 'a', timestamp: '2026-10-12T16:00:00Z' }
 let B = { id: 'b', timestamp: '2026-10-12T16:30:00Z' }
@@ -379,6 +386,97 @@ test('a projection fixed in the newer query compiler still retries across deploy
   assertEquals([sends, status, body, reports], [2, 200, [{
     comped: { until: '2026-12-01' },
   }], []])
+})
+
+let archive = spaceFixture({ eid: mint(), slug: 'archive' })
+let ancestry = appFixture({ eid: mint(), slug: 'ancestry', space: archive.eid })
+let facts = (properties: Record<string, { type: 'string' }>) => ({
+  $defs: { ancestor_fact: { component: true as const, properties } },
+})
+let oldFacts = appVocab(facts({}))
+let currentFacts = facts({ subject: { type: 'string' } })
+let borrowedFacts = appVocab({
+  $defs: {
+    ...currentFacts.$defs,
+    borrowed_notes: {
+      component: true,
+      properties: { title: { type: 'string' } },
+    },
+  },
+})
+let releases = { BLOBS: bucket().r2 }
+await keepDeclaration(releases, archive, ancestry, releaseOf(ancestry), {
+  vocab: currentFacts,
+  tools: {},
+})
+
+let appBehind = async (q: string) => {
+  learn(B)
+  let sent = 0, time = clock(), reports: unknown[] = []
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: async (req: Request) => {
+        let version = sent++ ? B : A
+        try {
+          compile(
+            parse(new URL(req.url).searchParams.get('q')!),
+            version == A ? oldFacts : borrowedFacts,
+          )
+        } catch (e) {
+          let answer = refuse(e)
+          let lag = await skewed(req.headers, version, answer)
+          return lag ? Response.json(refusal(lag), { status: 503 }) : answer
+        }
+        return Response.json([])
+      },
+    }),
+  }
+  let env = { ...releases, CLOCK: time }
+  let pending = within(
+    {
+      ERRORS: {
+        send: (rows: unknown[]) => (reports.push(...rows), Promise.resolve()),
+      },
+    } as never,
+    {},
+    () =>
+      appStore(ns, archive, ancestry, env)(
+        `/query?q=${encodeURIComponent(q)}`,
+        {},
+        { ...KERNEL, [ACROSS]: '1' },
+      ),
+  )
+  await time.advance(backoff.pauses[0])
+  let answer = await pending
+  return { sent, status: answer.status, body: await answer.json(), reports }
+}
+
+test('an app query the current release also refuses returns a plain 400 without retry or defect', async () => {
+  let { sent, status, body, reports } = await appBehind(
+    '.ancestor_fact.person=someone',
+  )
+  assertEquals([sent, status, body.error, body.prop, reports], [
+    1,
+    400,
+    'Unknown',
+    'ancestor_fact.person',
+    [],
+  ])
+})
+
+test('an app query accepted by the current release retries the older store', async () => {
+  let { sent, status, body, reports } = await appBehind(
+    '.ancestor_fact.subject=someone',
+  )
+  assertEquals([sent, status, body, reports], [2, 200, [], []])
+})
+
+test('a query across homes can still retry a refusal of a borrowed component', async () => {
+  let { sent, status, body, reports } = await appBehind(
+    '.borrowed_notes.title=x',
+  )
+  assertEquals([sent, status, body, reports], [2, 200, [], []])
 })
 
 let space = mint(), app = mint(), hostname = mint(), contract = mint()

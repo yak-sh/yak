@@ -9,7 +9,6 @@ import { pins } from '@yaks/platform/versions'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Tools } from '@yaks/tools/declared'
 import { type App, type Directory, releaseOf, type Space } from './directory.ts'
-import type { Env } from './env.ts'
 import { background, caught } from './defects.ts'
 import { sharing } from './lib/shared.ts'
 import { refuse } from './tool.ts'
@@ -22,6 +21,7 @@ let prefix = declarationsPrefix
 // neither.
 let keptBytes: typeof import('./files.ts').keptBytes = (...args) =>
   import('./files.ts').then((files) => files.keptBytes(...args))
+export type DeclarationStorage = Parameters<typeof keptBytes>[0]
 let name = (app: App, release: string) =>
   `${app.source?.split('/').pop() ?? 'legacy'}/${release}.json`
 
@@ -47,7 +47,7 @@ let hold = (at: string, text: string) => {
 }
 
 export let keepDeclaration = async (
-  env: Env,
+  env: DeclarationStorage,
   space: Space,
   app: App,
   release: string,
@@ -73,7 +73,7 @@ export let keepDeclaration = async (
 }
 
 export let declarationOf = (
-  env: Env,
+  env: DeclarationStorage,
   space: Space,
   app: App,
 ): Promise<Declaration> => {
@@ -117,7 +117,7 @@ export let releasedDoc = async (
 }
 
 export let toolsOf = async (
-  env: Env,
+  env: DeclarationStorage,
   space: Space,
   app: App,
 ): Promise<Tools> => {
