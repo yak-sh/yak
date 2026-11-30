@@ -1257,10 +1257,8 @@ export let operatorRoster = async (
 // What the Operator does when yaks.app, not the app, is at fault: it tells
 // the platform's tracker (M-37965), where its people fix it, and changes
 // nothing in the app to get around it. A report about a break the tracker
-// already has files under that break's fault, so it joins the break's bug
-// as its newest occurrence; only a failure no break records is a bug of its
-// own. The report is the Operator's words, never a stack of its own: where it
-// was written says nothing of where the fault is.
+// already has files under that break's fault, at the time and release where
+// it happened. The Operator's report adds its words to the bug's history.
 export let platformBug = (ctx: Ctx, space: Space): Tool => ({
   name: 'platform_bug',
   title: 'Report a yaks.app fault',
@@ -1306,7 +1304,7 @@ export let platformBug = (ctx: Ctx, space: Space): Tool => ({
       space: space.slug,
       ...typeof args.app == 'string' ? { app: args.app } : {},
       ...about ? { scope: space.eid, occurrence: about.occurrence } : {},
-    }, about ? { fault: about.fault } : {})
+    }, about ? { fault: about.fault, at: about.at, commit: about.commit } : {})
     return 'Reported to the people who run yaks.app.'
   },
 })

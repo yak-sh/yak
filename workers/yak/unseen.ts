@@ -217,15 +217,28 @@ export let platformFault = async (
   space: Space,
   who: Who,
   word: string,
-): Promise<{ occurrence: string; fault: string } | undefined> => {
+): Promise<
+  {
+    occurrence: string
+    fault: string
+    at?: string
+    commit: string | null
+  } | undefined
+> => {
   let rows = await errorsIn(env, space, who).read(true)
   let row = rows.find((r) => names(word, trackedHit(r)))
   if (!row) return undefined
-  let tags = (row.error as { tags?: Record<string, string> }).tags ?? {}
+  let { tags = {}, at, commit } = row.error as {
+    tags?: Record<string, string>
+    at?: string
+    commit?: string
+  }
   let { message } = broke(trackedHit(row))
   return {
     occurrence: row.entity.eid,
     fault: missFault(message ?? '', tags) ?? faultOf(row),
+    at,
+    commit: commit ?? null,
   }
 }
 

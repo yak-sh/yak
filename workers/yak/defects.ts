@@ -262,7 +262,9 @@ export let filing = (error: unknown): boolean => {
 type Details = {
   hit?: Hit
   fault?: string
-  commit?: string
+  /** A report about a recorded occurrence keeps that occurrence's time. */
+  at?: string
+  commit?: string | null
   // How a page's reporter met it and what the page did before.
   page?: Pick<Break, 'mechanism' | 'breadcrumbs'> & { version?: number }
 }
@@ -278,9 +280,12 @@ let captured = (
   capture(error, {
     ...invocation.origin,
     ...details.page,
+    ...details.at ? { at: details.at } : {},
     eid,
     sink,
-    commit: details.commit ?? invocation.env.CF_VERSION_METADATA?.id,
+    commit: details.commit === undefined
+      ? invocation.env.CF_VERSION_METADATA?.id
+      : details.commit ?? undefined,
     fault: details.fault ??
       (moved(error)
         ? `reset:${normalize((error as Error).message)}`

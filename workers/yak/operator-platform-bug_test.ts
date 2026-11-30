@@ -28,16 +28,18 @@ test('platform_bug joins the bug of the break it is about', async () => {
     version: 41,
   }, { env, space, app })
   let copy = sent.find((r) => tags(r).source == 'app')!
+  let source = sent.find((r) => r.entity.eid == tags(copy).occurrence)!
   let ctx = { env, dir, person: ADA }
   let listed = await call(ctx, 'app_errors', { space: 'ada', app: 'cookbook' })
   let id = listed.text.split(' ')[1]
 
   // No window ever closes: each report is sent as it is made.
   let clock = { now: Date.now, after: () => () => {} }
+  let reporter = { ...env, CF_VERSION_METADATA: { id: crypto.randomUUID() } }
   let report = async (args: Record<string, unknown>) => {
     sent.length = 0
     await within(
-      env,
+      reporter,
       {},
       () => platformBug(ctx, space).run(args, {} as never),
       clock,
@@ -51,9 +53,21 @@ test('platform_bug joins the bug of the break it is about', async () => {
   assertEquals(known.exception, undefined)
   assertEquals((known.error as { message: string }).message, text)
   assertEquals(tags(known).occurrence, tags(copy).occurrence)
+  assertEquals(
+    (known.error as { at: string }).at,
+    (source.error as { at: string }).at,
+  )
+  assertEquals(
+    (known.error as { commit?: string }).commit,
+    (source.error as { commit?: string }).commit,
+  )
 
   let fresh = await report({ text: 'app_deploy lost a file' })
   assertEquals((fresh.error as { fault?: string }).fault, undefined)
+  assertEquals(
+    (fresh.error as { commit?: string }).commit,
+    reporter.CF_VERSION_METADATA.id,
+  )
   assertEquals(
     (fresh.error as { message: string }).message,
     'app_deploy lost a file',
