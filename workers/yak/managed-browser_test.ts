@@ -38,7 +38,9 @@ let { env } = platform('managed browser probe', {
             refusal: null,
           })
         },
-      }) as ReturnType<NonNullable<Env['MANAGED_BROWSER']>['getByName']>,
+      }) as unknown as ReturnType<
+        NonNullable<Env['MANAGED_BROWSER']>['getByName']
+      >,
   },
 })
 let dir = directoryOf(env.STORE)
