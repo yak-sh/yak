@@ -199,15 +199,13 @@ million or 500,000 in an hour. A stopped object takes no statement until the
 window ends (past its written rows only, it still reads), and a stop is no
 failure: nothing reports it, and nothing spends an attempt on it.
 
-- Intake and the alarm's drain each spend a share of every row window of their
-  own (the ceiling's `lane`): intake pauses once its deliveries have written a
-  quarter of a window, grouping once its drain has written half, and the rest is
-  foreground work. One lane's backlog never spends the other's share, so a
-  grouping backlog cannot hold new reports, a deploy's canary among them, on the
-  queue until the window ends. A paused delivery preserves grouping's earlier
-  alarm.
-- Intake that meets a stop is put back on `yak-errors` as a new message, delayed
-  until the window ends (queue.ts `consume`, `later`), and the message is
+- Intake and the alarm's drain have separate shares of each row window. Intake
+  gets a quarter, the drain gets half, and the rest is for foreground work. Each
+  can spend a minute of its hourly share up front. The remaining share becomes
+  available over the hour, so a burst pauses until it earns enough capacity for
+  more work. A paused delivery preserves grouping's earlier alarm.
+- Intake that must wait is put back on `yak-errors` as a new message, delayed
+  until capacity returns (queue.ts `consume`, `later`), and the message is
   acknowledged. So a stop spends none of a message's hundred deliveries, never
   lengthens its next failure's wait, and never makes it a dead letter. The rest
   of a batch for that object waits as long without asking it. A message the
@@ -373,8 +371,8 @@ deploy's ten-minute deadline reports it missing. A probe moves no bug, so a
 reader polling the bugs is told nothing moved, and each probe's grouping deletes
 the probes grouped over an hour before.
 
-`POST /canary/missing?scope=platform&hash=<bundle-hash>&nonce=<uuid>` needs no
-ticket. Unless that canary arrived (409), it reports the deploy unconfirmed,
-with why as the Worker reads it, on a `tracker-deploy|<hash>` bug, which
-notifies like any other. One nonce is one occurrence however often it is sent.
-Graph reads and other tracker operations require scope tickets.
+`POST /canary/missing?scope=platform&hash=<bundle-hash>&nonce=<uuid>` requires
+the same build ticket. Unless that canary arrived (409), it reports the deploy
+unconfirmed, with why as the Worker reads it, on a `tracker-deploy|<hash>` bug,
+which notifies like any other. One nonce is one occurrence however often it is
+sent. Graph reads and other tracker operations require scope tickets.

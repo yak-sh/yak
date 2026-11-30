@@ -161,6 +161,9 @@ export let rerunning =
 // The ceiling's lanes (@yaks/durable-object `lane`): intake's deliveries and
 // the alarm's drain each spend a share of every window of their own.
 export let INTAKE = 'intake', DRAIN = 'drain'
+// Let each lane spend a minute of its share up front. A burst of queue
+// deliveries or effects can then pause for more capacity within the hour.
+let BURST = 60_000
 
 export class Tracker extends Durable {
   declare ctx: State
@@ -261,8 +264,7 @@ export class Tracker extends Durable {
             this.#upkeep?.()
             return this.#upkept()
           },
-          // Grouping and the pool, in half of every window of their own:
-          // past it, the drain waits for the window's end.
+          // Grouping and the pool pace their own half of every window.
           drain: async () => {
             await this.ceiling.lane(
               DRAIN,
@@ -293,7 +295,7 @@ export class Tracker extends Durable {
     around: this.#run,
     version: this.env.CF_VERSION_METADATA?.id,
   })
-  #paced = () => this.ceiling.under(0.5, 0, DRAIN)
+  #paced = () => this.ceiling.under(0.5, 0, DRAIN, BURST)
   // When the schema's upkeep is next owed, at most once a second.
   #upkept = () => {
     let wait = this.#upkeep?.(false)
@@ -438,13 +440,9 @@ export class Tracker extends Durable {
     if (batch(rows).scope != this.scope) {
       throw Error('tracker intake scope mismatch')
     }
-    // Intake spends a quarter of each window, of its own: grouping's backlog
-    // spends its own half (`#alarm`), so neither waits out the window behind
-    // the other's rows. On 2026-11-12 the drain passed a quarter of the whole
-    // within minutes of each window, and a deploy's canary waited behind it
-    // for two windows. A paused delivery keeps grouping's earlier alarm; only
-    // a hard stop moves it to the window's end.
-    let wait = this.ceiling.under(0.25, 0, INTAKE)
+    // Intake paces its own quarter of each window. A paused delivery keeps
+    // grouping's earlier alarm; a hard stop moves it to the window's end.
+    let wait = this.ceiling.under(0.25, 0, INTAKE, BURST)
     if (wait) {
       let hard = this.ceiling.refusal(true)
       if (hard) await this.#soon()

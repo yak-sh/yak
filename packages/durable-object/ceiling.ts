@@ -203,8 +203,15 @@ export type Ceiling = {
    * window to the object's requests. `written` reserves a prospective unit;
    * Infinity means it cannot fit even in an empty window at that share. With
    * a `lane`, the share is of what that lane's own work spent ({@link lane}),
-   * so one lane's backlog never spends another's allowance. */
-  under: (share: number, written?: number, lane?: string) => number
+   * so one lane's backlog never spends another's allowance. `burst` is how
+   * many milliseconds of a window's share are available in advance. With a
+   * burst shorter than the window, its share becomes available over time. */
+  under: (
+    share: number,
+    written?: number,
+    lane?: string,
+    burst?: number,
+  ) => number
   /** Run `body` as a lane's work, across awaits until it settles. The lane
    * counts ordinary and free statements and keeps its spend when it ends. */
   lane: <T>(name: string, body: () => T) => T
@@ -404,21 +411,23 @@ export let ceiling = (
     }
     return { wait: until - at, kind, window }
   }
-  let under = (share: number, written = 0, lane?: string) => {
+  let under = (share: number, written = 0, lane?: string, burst = Infinity) => {
     let at = now(), until = at
     for (let s of live()) {
       if (written > share * s.written) return Infinity
       if (at - s.since >= s.ms) continue
       let of = (k: Kind) =>
         lane == null ? spent(s, k) : s.lanes.get(lane)?.[k] ?? 0
-      if (
-        KINDS.some((k) =>
-          k == 'written' && written
-            ? of(k) + written > share * s[k]
-            : of(k) >= share * s[k]
-        )
-      ) {
-        until = Math.max(until, s.since + s.ms)
+      for (let k of KINDS) {
+        let allowance = share * s[k]
+        let reserved = k == 'written' ? written : 0
+        let used = of(k) + reserved
+        if (reserved ? used > allowance : used >= allowance) {
+          until = Math.max(until, s.since + s.ms)
+        } else if (burst < s.ms && used > 0) {
+          let earned = Math.ceil(s.ms * used / allowance)
+          until = Math.max(until, s.since + earned - burst)
+        }
       }
     }
     return until - at

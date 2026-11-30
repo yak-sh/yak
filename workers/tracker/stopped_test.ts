@@ -6,7 +6,7 @@
 // own clock, reached by the Worker through stubs that hand its failures over
 // as a Durable Object's RPC does (`crossed`).
 import { equal, ok, test } from '@yaks/testing'
-import { bounded } from '@yaks/durable-object/ceiling'
+import { bounded, type Window, WINDOWS } from '@yaks/durable-object/ceiling'
 import type { Bundle } from '@yaks/graph'
 import { capture } from '@yaks/tracker/report'
 import { type Clock, system } from '@yaks/fp'
@@ -16,9 +16,11 @@ import { type Stub, worker } from './worker.ts'
 import type { Message } from './queue.ts'
 import { platform } from './core.ts'
 import { sign } from './auth.ts'
+import { canary as deployCanary } from './deploy.ts'
 
 let MINUTE = 60_000
 let SECRET = 'scratch'
+let HASH = 'c'.repeat(64)
 let instant: Clock = {
   ...system,
   after: (_ms, go) => (queueMicrotask(go), () => {}),
@@ -33,8 +35,11 @@ let across = <T>(work: () => Promise<T>) =>
 // The platform tracker, stopping past a thousand rows written in a minute,
 // the Worker in front of it, and what each put on the queue. A space's
 // tracker named `down` fails every intake.
-let held = async () => {
-  let at = { t: 0 }
+let held = async (
+  windows: Window[] = [{ ms: MINUTE, read: 1e9, written: 1_000 }],
+  now = 0,
+) => {
+  let at = { t: now }
   let queued: { body: Bundle[]; delaySeconds?: number }[] = []
   let ERRORS = {
     send: (body: Bundle[], options?: { delaySeconds?: number }) =>
@@ -47,12 +52,13 @@ let held = async () => {
     getWebSockets: () => [],
     acceptWebSocket: () => {},
   }
-  let object = new Tracker(
-    ctx,
-    { ERRORS, TRACKER_SECRET: SECRET },
-    () => at.t,
-    [{ ms: MINUTE, read: 1e9, written: 1_000 }],
-  )
+  let env = {
+    ERRORS,
+    TRACKER_SECRET: SECRET,
+    CANARY_SECRET: SECRET,
+    BUNDLE_HASH: HASH,
+  }
+  let object = new Tracker(ctx, env, () => at.t, windows)
   let asked = 0
   let stub = {
     fetch: (r: Request) => across(() => object.fetch(r)),
@@ -67,12 +73,11 @@ let held = async () => {
   } as unknown as Stub
   let w = worker(
     {
-      ERRORS,
-      TRACKER_SECRET: SECRET,
+      ...env,
       TRACKERS: { getByName: (s) => s == platform ? stub : down },
     },
     sign,
-    instant,
+    { ...instant, now: () => at.t },
   )
   await object.boot()
   // Past the minute's rows written (or read): stopped until it ends.
@@ -256,7 +261,7 @@ let spent = (db: object, lane: string, rowsWritten: number) => {
 
 let paced = await held()
 let { canary } = await import('./worker.ts')
-let queuedProbe = canary('c'.repeat(64))
+let queuedProbe = canary(HASH)
 await paced.object.ingest(queuedProbe)
 spent(paced.db, DRAIN, 750)
 await paced.db.setAlarm(paced.at.t + 1000)
@@ -374,4 +379,50 @@ let behindDrain = await backlog.deliver(report())
 test('a grouping backlog past a quarter of the window leaves intake its own share', () => {
   equal(behindDrain, ['ack'])
   equal(backlog.queued, [])
+})
+
+test('a burst of intake leaves capacity within the hour for errors and a deploy canary', async () => {
+  let start = Date.now(), storm = await held(WINDOWS, start)
+  let backlog = report()
+  // Production's replay delivered batches costing about 2,350 writes each.
+  // Charge that spend on admission, without building the backlog in SQLite.
+  for (let minute = 0; minute < 12; minute++) {
+    storm.at.t = start + minute * MINUTE
+    for (let i = 0; i < 6; i++) {
+      await storm.deliver(backlog)
+      if (!storm.queued.splice(0).length) spent(storm.db, INTAKE, 2_350)
+    }
+  }
+
+  let probe = deployCanary(
+    'https://tracker.test',
+    HASH,
+    SECRET,
+    (input, init) => storm.w.fetch(new Request(input, init)),
+    () => new AbortController().signal,
+    () => storm.at.t,
+  )
+  equal(await probe.arrived(), false)
+  let [published] = storm.queued.splice(0)
+  let ordinary = capture(Error('a fresh failure during queue replay'), {
+    sink: () => {},
+  })
+  equal(await storm.deliver(published.body, ordinary), ['ack', 'ack'])
+  let deferred = storm.queued.splice(0)
+  let delay = Math.max(0, ...deferred.map((q) => q.delaySeconds ?? 0))
+  ok(delay < 600, `intake deferred both reports for ${delay} seconds`)
+  if (delay) {
+    storm.at.t += delay * 1000
+    await storm.deliver(...deferred.map((q) => q.body))
+  }
+  equal(await probe.arrived(), false)
+  await storm.db.deleteAlarm()
+  await storm.object.alarm()
+  equal(await probe.arrived(), true)
+  let [filed] = await storm.object.tracker!.graph.get([ordinary[0].entity.eid])
+  ok((filed.error as { bug?: string }).bug)
+  let [receipt] = await storm.object.tracker!.graph.get([
+    published.body[0].entity.eid,
+  ])
+  equal((receipt.error as { bug?: string }).bug, undefined)
 })

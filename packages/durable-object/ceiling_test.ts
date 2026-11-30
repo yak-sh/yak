@@ -391,6 +391,24 @@ test('work that can wait is told how long until every window is under its share'
   equal(c.under(0.5), 3_480_000)
 })
 
+test('paced work regains capacity within its window and keeps the full window limit', () => {
+  let { c, clock, ran } = bound({
+    windows: [{ ms: 3_600_000, read: 6_000_000, written: 12_000 }],
+  })
+  let wait = (written = 0) => c.under(0.5, written, 'intake', 60_000)
+  equal(wait(), 0)
+  c.lane('intake', () => ran(0, 0, 200))
+  equal(wait(), 60_000)
+  equal(wait(100), 120_000)
+  equal(c.under(0.5, 0, 'drain', 60_000), 0)
+  clock.at = 60_000
+  equal(wait(), 0)
+  c.lane('intake', () => ran(0, 0, 5_800))
+  equal(wait(), 3_540_000)
+  clock.at = 3_600_000
+  equal(wait(), 0)
+})
+
 test('a written runaway names what wrote, never statements that only read', () => {
   let told: Record<string, string>[] = []
   let c = ceiling({
