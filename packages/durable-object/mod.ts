@@ -63,6 +63,7 @@ export {
   type SqlCursor,
   type SqlValue,
 } from './sql.ts'
+export { queryMemory } from './query-memory.ts'
 export {
   align,
   arrived,

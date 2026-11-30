@@ -7,20 +7,28 @@ import { draw } from './draw.ts'
 import { PDFiumLibrary } from '@hyzyla/pdfium'
 import pdfWasm from '@hyzyla/pdfium/pdfium.wasm'
 import { pdf } from './pdf.ts'
+import { pdfMetadata } from '@yaks/platform/documents'
 
 let ready: Promise<void> | undefined
 let pdfReady: Promise<PDFiumLibrary> | undefined
-let library = () => pdfReady ??= PDFiumLibrary.init({
-  instantiateWasm: (imports, success) => {
-    let instance = new WebAssembly.Instance(pdfWasm, imports)
-    success(instance, pdfWasm)
-    return instance.exports
-  },
-})
+let library = () =>
+  pdfReady ??= PDFiumLibrary.init({
+    instantiateWasm: (imports, success) => {
+      let instance = new WebAssembly.Instance(pdfWasm, imports)
+      success(instance, pdfWasm)
+      return instance.exports
+    },
+  })
 
 export default {
   fetch: async (req: Request): Promise<Response> => {
-    if (new URL(req.url).pathname == '/pdf') return pdf(req, await library())
+    let path = new URL(req.url).pathname
+    if (path == '/pdf') return pdf(req, await library())
+    if (path == '/pdf-metadata' && req.method == 'POST') {
+      return Response.json(
+        await pdfMetadata(new Uint8Array(await req.arrayBuffer())),
+      )
+    }
     await (ready ??= initWasm(wasm))
     return draw(req)
   },

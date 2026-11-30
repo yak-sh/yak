@@ -37,6 +37,7 @@ import {
 } from '@yaks/sql'
 import { during, measure as traced, peek } from '@yaks/trace'
 import { bounded } from './ceiling.ts'
+import { QueryPage, queryRows } from './query-memory.ts'
 import type { Vocab } from '@yaks/vocab'
 
 /** A value the engine will bind: everything else is converted first. */
@@ -191,7 +192,7 @@ export let driver = (
     let matched = 0
     try {
       cursor = durable.sql.exec(sql, ...params.map(bind))
-      let rows = cursor.toArray().map(unbind)
+      let rows = (queryRows(cursor) ?? cursor.toArray()).map(unbind)
       returned = rows.length
       matched = cardinality(s, rows, cursor.rowsRead ?? 0)
       if (observe && cursor.rowsRead != null && cursor.rowsWritten != null) {
@@ -213,6 +214,7 @@ export let driver = (
       }
       return rows
     } catch (e) {
+      if (e instanceof QueryPage) throw e
       throw refused(e, rendered)
     } finally {
       // A statement that failed still cost a call to the engine.

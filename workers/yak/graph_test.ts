@@ -171,7 +171,13 @@ test('a Store row profile attributes SQL to the HTTP route', async () => {
         drained = true
         return rows
       },
-      [Symbol.iterator]: () => cursor[Symbol.iterator](),
+      *[Symbol.iterator]() {
+        try {
+          yield* cursor
+        } finally {
+          drained = true
+        }
+      },
       get rowsRead() {
         return drained ? 1 : 0
       },

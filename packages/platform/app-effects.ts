@@ -19,8 +19,9 @@ export let effects = (host: Host, { store }: Options): Handlers => ({
   ...((store.graph ?? host.graph).vocab.def('metadata')?.$id == metadataId)
     ? {
       metadata_extract: maintenance(
-        extractMetadata(() =>
-          store.uploadBlobs ? store.uploadBlobs() : host.artifacts
+        extractMetadata(
+          () => store.uploadBlobs ? store.uploadBlobs() : host.artifacts,
+          store.pdfMetadata,
         ),
       ),
     }

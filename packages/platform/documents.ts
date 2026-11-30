@@ -28,3 +28,37 @@ export let plain = (mime = ''): boolean =>
   /^text\/(plain|markdown)\b/.test(mime)
 export let isPdf = (name: string, mime: string): boolean =>
   mime == 'application/pdf' || /\.pdf$/i.test(name)
+
+export type PdfMetadata = {
+  author?: string
+  created_at?: string
+  modified_at?: string
+}
+
+/** Read the PDF info dictionary. Invalid and encrypted PDFs remain uploads. */
+export let pdfMetadata = async (data: Uint8Array): Promise<PdfMetadata> => {
+  let { PDFDocument } = await import('pdf-lib')
+  let doc: Awaited<ReturnType<typeof PDFDocument.load>>
+  try {
+    doc = await PDFDocument.load(data, {
+      updateMetadata: false,
+      throwOnInvalidObject: true,
+    })
+  } catch {
+    return {}
+  }
+  let field = (get: () => string | undefined) => {
+    try {
+      return get()
+    } catch {
+      // A bad info entry leaves the remaining entries readable.
+    }
+  }
+  return {
+    author: field(() =>
+      doc.getAuthor()?.replaceAll('\0', '').trim().slice(0, 800) || undefined
+    ),
+    created_at: field(() => doc.getCreationDate()?.toISOString()),
+    modified_at: field(() => doc.getModificationDate()?.toISOString()),
+  }
+}

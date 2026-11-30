@@ -4,8 +4,9 @@ import type { Handler } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import type { Lent } from './lent.ts'
 
-let scan = async (source: Opened | Uint8Array) => {
+let scan = async (source: Opened | Uint8Array, pdf?: Lent['pdfMetadata']) => {
   let bytes = source instanceof Uint8Array ? source.byteLength : source.size
   if (!bytes) return {}
   let { fileMetadata } = await import('./file-metadata.ts')
@@ -17,6 +18,9 @@ let scan = async (source: Opened | Uint8Array) => {
           await source.read({ from: 0, to }),
         ).arrayBuffer(),
       ),
+    pdf && !(source instanceof Uint8Array)
+      ? async () => await pdf(await source.read())
+      : undefined,
   )
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
@@ -25,6 +29,7 @@ let scan = async (source: Opened | Uint8Array) => {
 
 export let extractMetadata = (
   store: () => Blobs | Promise<Blobs>,
+  pdf?: Lent['pdfMetadata'],
 ): Handler =>
 async (event, tx, write) => {
   let { eid } = event.entity
@@ -36,7 +41,7 @@ async (event, tx, write) => {
   let source = blobs.open ? await blobs.open(eid) : await blobs.get(eid)
   // Historical graph rows can outlive their objects. A missing object has
   // no metadata. A storage failure still propagates to the effect pool.
-  let metadata = source ? await scan(source) : {}
+  let metadata = source ? await scan(source, pdf) : {}
   try {
     await write([{
       entity: { eid },

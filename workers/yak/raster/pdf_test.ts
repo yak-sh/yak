@@ -85,6 +85,18 @@ test('a requested PDF page must exist', async () => {
   assertEquals((await posted('?page=3')).status, 422)
 })
 
+test('a corrupt upload has a terminal parser reason', async () => {
+  let answer = await pdf(
+    new Request('https://raster/pdf', {
+      method: 'POST',
+      body: '%PDF-1.4\nbroken PDF',
+    }),
+    library,
+  )
+  assertEquals(answer.status, 422)
+  assertStringIncludes(await answer.text(), 'corrupted')
+})
+
 test('an explicit page preview renders native text without changing OCR extraction', async () => {
   let shown = await (await posted('?page=1&render=1')).json()
   let image = decode(

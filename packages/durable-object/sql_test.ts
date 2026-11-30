@@ -1,6 +1,6 @@
 // Cursor metrics are charged once to the statement and its enclosing spans.
 import { equal, ok, test } from '@yaks/testing'
-import { assertThrows } from '@std/assert'
+import { assertRejects, assertThrows } from '@std/assert'
 import { during, peek, record } from '@yaks/trace'
 import {
   and,
@@ -17,6 +17,7 @@ import {
   val,
 } from '@yaks/sql'
 import { driver, type DurableStorage } from './sql.ts'
+import { queryMemory } from './query-memory.ts'
 import { durable } from './testing.ts'
 
 let calls = 0
@@ -45,6 +46,51 @@ let d = driver(
   (read, written) => measured.push([read, written]),
 )
 let stmt = select({ from: table('book') })
+
+test('query pages stop draining the cursor and share the allowance until sent', async () => {
+  let yielded = 0
+  let db = driver({
+    sql: {
+      exec: (statement, ...params) => ({
+        toArray: () => [],
+        *[Symbol.iterator]() {
+          let count = /\blimit\b/i.test(statement)
+            ? Number(params.at(-1) ?? statement.match(/\blimit (\d+)/i)?.[1])
+            : 10
+          for (let i = 0; i < count; i++) {
+            yielded++
+            yield { body: 'x'.repeat(100) }
+          }
+        },
+      }),
+    },
+    transactionSync: (run) => run(),
+  })
+  let sent: () => void = () => {}
+  let guard = queryMemory(
+    (answer, release) => {
+      sent = release
+      return answer
+    },
+    2_000,
+    2_600,
+  )
+  let read = (limit?: number) =>
+    guard(() =>
+      Promise.resolve(Response.json(db.query(select({
+        from: table('book'),
+        limit: limit == null ? undefined : lit(limit),
+      }))))
+    )
+
+  await assertRejects(() => read(), Error, 'Use .limit and .after')
+  equal(yielded, 3)
+  equal((await (await read(2)).json()).length, 2)
+  await assertRejects(() => read(2), Error, 'Use .limit and .after')
+  sent()
+  equal((await (await read(2)).json()).length, 2)
+  sent()
+})
 
 let commandStorage = durable()
 let commands = 0

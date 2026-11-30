@@ -5,6 +5,7 @@ import type { Blobs, Loaded } from '@yaks/blob'
 import type { Handler } from '@yaks/effects'
 import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
+import type { PdfMetadata } from './documents.ts'
 
 export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
@@ -37,6 +38,8 @@ export type Lent = {
   graph?: Graph
   /** The bytes behind this app’s upload door, if separate from host artifacts. */
   uploadBlobs?: () => Blobs | Promise<Blobs>
+  /** Parse PDF metadata outside the process that owns the graph. */
+  pdfMetadata?: (body: ReadableStream<Uint8Array>) => Promise<PdfMetadata>
 }
 
 /** The options each of these facets is bound with. */

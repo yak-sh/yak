@@ -253,6 +253,7 @@ import {
   type Hibernation,
   opaque,
   profile,
+  queryMemory,
   type Sockets,
   sockets,
   type Wire,
@@ -5306,6 +5307,7 @@ export class Store extends Durable {
     // A full request could have taken over while authorization or reading
     // yielded. It may have selected different words or replayed a write.
     if (this.#started.ran || this.#dormant) {
+      await answer.body?.cancel()
       if (this.#unwritten.size) this.#behind(this.#writeHeld)
       return null
     }
@@ -6771,24 +6773,27 @@ export class Store extends Durable {
     { route: () => '/query', tags: () => this.#tags() },
   )
 
-  #directoryAsked = async (
+  #queryMemory = queryMemory(onceRead)
+
+  #directoryAsked = (
     request: Request,
     reading = this.#reading,
-  ): Promise<Response> => {
-    let url = new URL(request.url)
-    let line = url.searchParams.get('q') ?? ''
-    let text = formatted(line)
-    if (text) {
-      let e = new TypeError(`a query was sent as ${text}`)
-      defect(e, { request: 'query', store: this.#get('name') })
-      throw e
-    }
-    return await this.#recalled(
-      [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
-      line,
-      () => reading(request),
-    )
-  }
+  ): Promise<Response> =>
+    this.#queryMemory(async () => {
+      let url = new URL(request.url)
+      let line = url.searchParams.get('q') ?? ''
+      let text = formatted(line)
+      if (text) {
+        let e = new TypeError(`a query was sent as ${text}`)
+        defect(e, { request: 'query', store: this.#get('name') })
+        throw e
+      }
+      return await this.#recalled(
+        [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
+        line,
+        () => reading(request),
+      )
+    })
 
   // A refusal of a line this door answered under the same words is the
   // deploy's, not the caller's (answered.ts), and is reported here. A new

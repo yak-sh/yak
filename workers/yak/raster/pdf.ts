@@ -19,17 +19,23 @@ export let tinted = (rgba: Uint8Array) => {
 
 // The drawn page, and whether it carries colored ink: the pixels are here, so
 // a caller never decodes the PNG again to ask.
-let png = async (page: PDFiumPage) => {
+let png = async (page: PDFiumPage, preview: boolean) => {
   let { originalWidth, originalHeight } = page.getOriginalSize()
-  let scale = Math.min(2, 2400 / Math.max(originalWidth, originalHeight))
   let color = false
-  let image = await page.render({
-    scale,
-    render: ({ data, width, height }) => {
-      color = tinted(data)
-      return Promise.resolve(encode({ data, width, height, channels: 4 }))
-    },
-  })
+  let draw = (size: number) =>
+    page.render({
+      scale: Math.min(2, size / Math.max(originalWidth, originalHeight)),
+      render: ({ data, width, height }) => {
+        color = tinted(data)
+        return Promise.resolve(encode({ data, width, height, channels: 4 }))
+      },
+    })
+  let image = await draw(2400)
+  // A dense scan can yield a large PNG even at the usual dimensions. Keep
+  // the OCR request bounded while leaving page previews at full resolution.
+  if (!preview && image.data.byteLength > 4 * 1024 * 1024) {
+    image = await draw(960)
+  }
   return { image: base64(image.data), color }
 }
 
@@ -49,7 +55,21 @@ export let pdf = async (
       { status: 400 },
     )
   }
-  let doc = await library.loadDocument(new Uint8Array(await req.arrayBuffer()))
+  let bytes = new Uint8Array(await req.arrayBuffer())
+  if (!bytes.length) return new Response('empty PDF', { status: 422 })
+  let doc
+  try {
+    doc = await library.loadDocument(bytes)
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /^(File not |Password required|Unsupported security scheme|Page not found)/
+        .test(
+          error.message,
+        )
+    ) return new Response(error.message, { status: 422 })
+    throw error
+  }
   try {
     let pages = doc.getPageCount()
     if (asked == null) return Response.json({ pages })
@@ -62,7 +82,7 @@ export let pdf = async (
       pages,
       text,
       ...(params.get('render') == '1' || picture(page, text))
-        ? await png(page)
+        ? await png(page, params.get('render') == '1')
         : {},
     })
   } finally {

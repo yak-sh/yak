@@ -4,7 +4,7 @@
 // served, a death told to the space, a refund and a notice.
 import { directoryOf } from '../directory.ts'
 import { uploadBlobs } from '../uploads.ts'
-import { extraction } from '../documents.ts'
+import { extraction, rasterMetadata } from '../documents.ts'
 import { effects as everywhere } from '@yaks/platform/app-effects'
 import type { Host } from '@yaks/host'
 import type { Handlers } from '@yaks/effects'
@@ -22,6 +22,7 @@ export let effects = (host: Host, options: Options): Handlers => {
     ...everywhere(host, {
       store: {
         ...at,
+        pdfMetadata: at.env.RASTER && rasterMetadata(at.env.RASTER),
         uploadBlobs: async () => {
           let { env, app } = at
           let { STORE, BLOBS } = env

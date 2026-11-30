@@ -1,6 +1,7 @@
 // Read selected embedded fields without decoding pixels or changing the file.
 import { DOMParser, onErrorStopParsing } from '@xmldom/xmldom'
 import ExifReader, { type ExpandedTags } from 'exifreader'
+import { type PdfMetadata, pdfMetadata } from './documents.ts'
 
 let xml = new DOMParser({ onError: onErrorStopParsing })
 let domParser = {
@@ -96,33 +97,6 @@ let photo = ({ exif, iptc, xmp, gps }: ExpandedTags) => {
   }
 }
 
-let pdf = async (data: Uint8Array) => {
-  let { PDFDocument } = await import('pdf-lib')
-  let doc: Awaited<ReturnType<typeof PDFDocument.load>>
-  try {
-    doc = await PDFDocument.load(data, {
-      updateMetadata: false,
-      throwOnInvalidObject: true,
-    })
-  } catch {
-    // Invalid and encrypted PDFs are accepted uploads. The parser has no
-    // document info to return for either.
-    return {}
-  }
-  let field = <T>(get: () => T) => {
-    try {
-      return get()
-    } catch {
-      // One invalid info entry need not hide the remaining entries.
-    }
-  }
-  return {
-    author: text(field(() => doc.getAuthor())),
-    created_at: field(() => doc.getCreationDate()?.toISOString()),
-    modified_at: field(() => doc.getModificationDate()?.toISOString()),
-  }
-}
-
 let begins = (data: Uint8Array, signature: string, from = 0) =>
   [...signature].every((char, i) => data[from + i] == char.charCodeAt(0))
 
@@ -153,11 +127,14 @@ let MAX = 16 * 1024 * 1024
 export let fileMetadata = async (
   size: number,
   read: (to: number) => Promise<Uint8Array>,
+  remotePdf?: () => Promise<PdfMetadata>,
 ) => {
   let head = await read(Math.min(size, HEAD))
   if (begins(head, '%PDF-')) {
     if (size > MAX) return {}
-    return pdf(size > HEAD ? await read(size) : head)
+    return remotePdf
+      ? await remotePdf()
+      : await pdfMetadata(size > HEAD ? await read(size) : head)
   }
   if (!jpeg(head) && (!image(head) || size > MAX)) return {}
   let data = !jpeg(head) && size > HEAD ? await read(size) : head

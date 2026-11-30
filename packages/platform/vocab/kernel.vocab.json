@@ -141,6 +141,7 @@
     },
     "metadata_extract": {
       "effect": true,
+      "fifo": true,
       "created": [
         "blob"
       ],
@@ -267,6 +268,7 @@
     },
     "document_extract": {
       "effect": true,
+      "fifo": true,
       "created": [
         "attachment"
       ],
