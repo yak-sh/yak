@@ -1,10 +1,16 @@
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import {
+  assertEquals,
+  assertInstanceOf,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import type { Clock } from '@yaks/fp'
 import {
   answer,
   BROWSE_REPLY,
   type Browser,
+  BrowserTimeout,
   type Browsing,
   capture,
   CHECK,
@@ -1179,20 +1185,27 @@ test('an acquisition that answers after the timeout releases its session without
 test('a stalled connection releases by session ID even when release stalls', async () => {
   let p = page()
   let time = clock()
+  let acquiring = 100
+  let next = 0
+  let connections: [string, AbortSignal][] = []
   let released: string[] = []
   let errors: string[] = []
-  let signal: AbortSignal | undefined
-  let releaseStarted = Promise.withResolvers<void>()
-  p.browsing.connect = (_, stop) => {
-    signal = stop
+  p.browsing.acquire = () => {
+    let id = `session ${++next}`
+    return next == 1
+      ? new Promise((resolve) => time.after(acquiring, () => resolve(id)))
+      : Promise.resolve(id)
+  }
+  p.browsing.connect = (id, stop) => {
+    connections.push([id, stop])
     return new Promise(() => {})
   }
   p.browsing.release = (id) => {
     released.push(id)
-    releaseStarted.resolve()
-    return new Promise(() => {})
+    return id == 'session 1' ? new Promise(() => {}) : Promise.resolve()
   }
-  let running = capture(
+  let failure: unknown
+  void capture(
     p.browsing,
     { url: 'https://x.invalid/', view },
     undefined,
@@ -1200,18 +1213,25 @@ test('a stalled connection releases by session ID even when release stalls', asy
     {
       report: (error) => errors.push((error as Error).message),
     },
-  )
-  let failed = assertRejects(
-    () => running,
-    Error,
+  ).catch((error) => {
+    failure = error
+  })
+  await time.advance(acquiring)
+  await time.advance(CONNECT)
+  await time.advance(RELEASE)
+  await time.advance(OPEN - acquiring - CONNECT - RELEASE)
+  await time.advance(0)
+  assertEquals(connections.map(([id, stop]) => [id, stop.aborted]), [
+    ['session 1', true],
+    ['session 2', true],
+  ])
+  assertEquals(released, ['session 1', 'session 2'])
+  assertInstanceOf(failure, BrowserTimeout)
+  assertStringIncludes(
+    failure.message,
     'Connecting to the browser session timed out',
   )
-  await time.advance(CONNECT)
-  await releaseStarted.promise
-  assertEquals(signal?.aborted, true)
-  assertEquals(released, ['session'])
-  await time.advance(RELEASE)
-  await failed
+  assertEquals(errors.length, 1)
   assertStringIncludes(errors[0], 'Releasing the browser session timed out')
   assertEquals(time.pending(), 0)
 })
