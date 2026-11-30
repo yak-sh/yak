@@ -1,6 +1,7 @@
 import { carried } from '@yaks/platform/installs'
-import { kits, skins, stylesheet, themes } from '@yaks/ui'
 import { Notice } from '@yaks/ui/parts'
+import { kits, themes } from '@yaks/ui/ui'
+import { wear } from '@yaks/ui/wear'
 import { h, render } from 'preact'
 import { Page } from './page.js'
 
@@ -8,17 +9,16 @@ let root = document.querySelector('#history')
 let base = new URL('./api/', document.baseURI)
 
 let open = async () => {
-  let [client, env, css] = await Promise.all([
+  let [client, env] = await Promise.all([
     import(new URL('client.js', base).href),
     fetch(new URL('env', base)).then((res) => {
+      // Draft previews expose only their isolated store.
+      if (res.status == 404) return {}
       if (!res.ok) throw Error('The archive settings are unavailable.')
       return res.json()
     }),
-    stylesheet({ kits, theme: themes.linen, skin: skins.pencil }),
+    wear({ kits, theme: themes.linen }),
   ])
-  let style = document.createElement('style')
-  style.textContent = css
-  document.head.append(style)
 
   let app = env.RESEARCH ? client.store(env.RESEARCH) : client.default
   let at = new URL(env.RESEARCH ?? base.href, base)
