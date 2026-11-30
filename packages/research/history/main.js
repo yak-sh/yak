@@ -27,21 +27,23 @@ let open = async () => {
   let [who, defs] = await Promise.all([app.me(), app.words()])
   let linked = !!env.RESEARCH
   let archive = new URL('../', at)
-  render(
-    h(Page, {
-      app: { ...app, draftEid: client.draftEid },
-      who,
-      defs,
-      drafts: app.drafts(who.person ? { by: who.person } : undefined),
-      files: files.href,
-      archive,
-      linked,
-    }),
-    root,
-  )
+  return h(Page, {
+    app: { ...app, draftEid: client.draftEid },
+    who,
+    defs,
+    drafts: app.drafts(who.person ? { by: who.person } : undefined),
+    files: files.href,
+    archive,
+    linked,
+  })
 }
 
-open().catch((e) => {
-  render(h(Notice, { mod: 'negative', role: 'alert' }, e.message), root)
-  if (e.status == null) globalThis.reportError(e)
-})
+open()
+  .catch((e) => {
+    if (e.status == null) globalThis.reportError(e)
+    return h(Notice, { mod: 'negative', role: 'alert' }, e.message)
+  })
+  .then((view) => {
+    root.replaceChildren()
+    render(view, root)
+  })
