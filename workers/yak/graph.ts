@@ -1620,10 +1620,7 @@ export class Store extends Durable {
     // declared.
     let name = this.#get('name') ?? ''
     let declaration = meant(this.#get('vocab'))
-    if (
-      (name == 'yourname/vale.f52dc2' || name == PLATFORM_STORE) &&
-      !this.#profile
-    ) {
+    if (name == 'yourname/vale.f52dc2' && !this.#profile) {
       this.#profile = profile(
         (summary) =>
           console.log(
@@ -2370,14 +2367,29 @@ export class Store extends Durable {
           let apps = changes.scopedApps.length
             ? g.get(changes.scopedApps, ['app'])
             : []
+          let credentials = changes.credentials.length
+            ? g.get(changes.credentials, ['connection'])
+            : []
           return after(
-            together([apps, presenceWatches(g.read, changes.presence)]),
-            ([rows, friends]) => {
+            together([
+              apps,
+              credentials,
+              presenceWatches(g.read, changes.presence),
+            ]),
+            ([rows, credentials, friends]) => {
               let spaces = new Set(
                 rows.map((b) => refOf((b.app as Comp)?.space)),
               )
+              let owners = new Set(
+                credentials.map((b) => refOf((b.connection as Comp)?.owner))
+                  .filter((owner) => owner != null),
+              )
               return (line, read) =>
-                changes.affects(line, spaces) || friends(line, read)
+                changes.affects(line, spaces, {
+                  owners,
+                  person: read?.person,
+                }) ||
+                friends(line, read)
             },
           )
         },

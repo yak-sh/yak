@@ -18,7 +18,7 @@
 import { type Bundle, dead, type ReadOpts, type ReadTx } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { appsSpace, sideLine } from './side-rows.ts'
-import { accountLine, FRIENDS } from './account-rows.ts'
+import { accountLine, CHAT_LINKS, FRIENDS } from './account-rows.ts'
 import { UPDATE_WAITING } from './update-waiting.ts'
 import { offersSpace } from './update-rows.ts'
 import { reachedLine } from './operator-settings.ts'
@@ -106,8 +106,6 @@ let DIRECTORY_VIEWS = [
   'cancelled',
   // A suggestion dismissed on a space's Dashboard (./dashboard.ts).
   'dismissed_suggestions',
-  // A chat account they linked (account-rows `chatLink`).
-  'connection',
   // An agent connected or disconnected (agents).
   'oauth_grant',
   // A friend's message, and its reading (update-rows).
@@ -181,6 +179,12 @@ export let personChanges = (bundles: Bundle[]) => {
     : bundles
   let other = reachability ||
     relevant.some((b) => DIRECTORY_VIEWS.some((key) => key in b))
+  let linked = relevant.filter((b) => 'connection' in b)
+  // An owner change can move an account away as well as adding it elsewhere.
+  // The committed row can only name its current owner.
+  let movedOwner = linked.some((b) =>
+    !b.connection || 'owner' in (b.connection as object)
+  )
   let connections = reachability ||
     relevant.some((b) =>
       ['$delete', 'connection', 'uses', 'mcp_server', 'app_permission'].some(
@@ -209,12 +213,31 @@ export let personChanges = (bundles: Bundle[]) => {
       ? []
       : [...new Set([...releases, ...homed])],
     presence: other ? [] : presence,
-    affects: (line: string, spaces: ReadonlySet<string | null>) => {
+    credentials: other && connections ? [] : [
+      ...new Set(
+        relevant.filter((b) =>
+          'connection' in b || 'secret' in b || 'provisional' in b ||
+          'failed' in b
+        ).map((b) => b.entity.eid),
+      ),
+    ],
+    affects: (
+      line: string,
+      spaces: ReadonlySet<string | null>,
+      scope?: { owners: ReadonlySet<string>; person?: string | null },
+    ) => {
       let draft = draftedApp(line)
       if (draft != undefined) return relevant.some((b) => draftMoved(b, draft))
       let space = releaseSpace(line)
       if (space && spaces.has(space)) return true
-      if (movedSpace(line) != undefined) return connections
+      if (movedSpace(line) != undefined) {
+        // A borrowing space can draw credentials held by another space.
+        return connections || !!scope?.owners.size
+      }
+      if (
+        line == CHAT_LINKS && linked.length &&
+        (movedOwner || scope?.person && scope.owners.has(scope.person))
+      ) return true
       let payment = paymentPart(line)
       return other || !!payment && spending.has(payment.space)
     },

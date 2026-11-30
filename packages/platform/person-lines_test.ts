@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { ACCOUNT, FRIENDS } from './account-rows.ts'
+import { ACCOUNT, CHAT_LINKS, FRIENDS } from './account-rows.ts'
 import { appDrafted } from './app-canvas.ts'
 import { connectionsMoved } from './connections-page.ts'
 import { friendSide } from './friends.ts'
@@ -106,6 +106,38 @@ test("model spending refreshes only the paying space's payment views", () => {
     allowances,
     plan,
   ])
+})
+
+test('credential changes refresh Connections and the linked account views', () => {
+  let changes = personChanges([
+    { entity: { eid: 'key' }, connection: { status: 'connected' } },
+  ])
+  let scope = { owners: new Set(['ada']), person: 'ada' }
+  equal(
+    [...lines, CHAT_LINKS].filter((line) =>
+      changes.affects(line, new Set(), scope)
+    ),
+    [connectionsMoved('one'), connectionsMoved('two'), CHAT_LINKS],
+  )
+  equal(changes.credentials, ['key'])
+  equal(
+    changes.affects(CHAT_LINKS, new Set(), { ...scope, person: 'bea' }),
+    false,
+  )
+})
+
+test('a vault seal settling refreshes Connections for connection rows', () => {
+  let changes = personChanges([
+    { entity: { eid: 'key' }, provisional: null },
+  ])
+  equal(changes.credentials, ['key'])
+  equal(changes.affects(connectionsMoved('one'), new Set()), false)
+  equal(
+    changes.affects(connectionsMoved('one'), new Set(), {
+      owners: new Set(['one']),
+    }),
+    true,
+  )
 })
 
 test('a presence update refreshes the Friends watches of confirmed friends', async () => {
