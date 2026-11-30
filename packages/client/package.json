@@ -8,7 +8,8 @@
     "./remote": "./remote.ts",
     "./remote/browser": "./remote-browser.ts",
     "./edit-query": "./edit-query.ts",
-    "./uploads": "./uploads.ts"
+    "./uploads": "./uploads.ts",
+    "./router": "./router.ts"
   },
   "license": "Apache-2.0",
   "description": "Assembles a browser graph with server synchronization, reactive queries, and IndexedDB persistence for local components and retained server data.",

@@ -1,0 +1,197 @@
+/** Browser navigation for views under one app's mount. */
+export type Route = {
+  /** Encoded path relative to the app's root, which is the empty string. */
+  path: string
+  search: URLSearchParams
+  hash: string
+}
+
+type Point = [x: number, y: number]
+type Entry = { key: string; scroll: Point }
+type Scroll = Pick<HTMLElement, 'scrollLeft' | 'scrollTop'> & {
+  scrollTo(options: ScrollToOptions): void
+}
+
+export type RouterOptions = {
+  base?: string | URL
+  /** Translate a recognized legacy fragment, without its leading #. */
+  legacy?: (fragment: string) => string | undefined
+  /** Use the app's scroll container when the document itself does not scroll. */
+  scroll?: () => Scroll | null
+  window?: Window
+}
+
+type Move = { replace?: boolean; keepScroll?: boolean }
+type Draw = (route: Route) => void | Promise<void>
+let KEY = 'yaks.route'
+let top: Point = [0, 0]
+
+let inside = (url: URL, base: URL) =>
+  url.origin == base.origin && url.pathname.startsWith(base.pathname)
+
+let address = (base: URL, path: string) => {
+  let to = URL.parse(path.replace(/^\/(?!\/)/, ''), base)
+  if (!to || !inside(to, base)) {
+    throw new TypeError(`Route is outside the app: ${path}`)
+  }
+  return to
+}
+
+let relative = (url: URL) => url.pathname + url.search + url.hash
+
+let entryOf = (state: unknown): Entry | undefined =>
+  (state as Record<string, Entry> | null)?.[KEY]
+
+/** An app-relative URL for links, a navigation method for controls, and a
+ * subscription that renders the initial address and subsequent entries.
+ * Mark view links with `data-route` to keep navigation in the same document.
+ */
+export let router = (options: RouterOptions = {}) => {
+  let win = options.window ?? window
+  let doc = win.document, history = win.history
+  let base = new URL(options.base ?? doc.baseURI, win.location.href)
+  if (!base.pathname.endsWith('/')) base.pathname += '/'
+  base.search = base.hash = ''
+  let here = () => new URL(win.location.href)
+  let href = (path = '') => relative(address(base, path))
+  let active: ((to: URL, move: Move) => boolean) | undefined
+
+  let go = (path = '', move: Move = {}) => {
+    let to = address(base, path)
+    if (active) return active(to, move)
+    win.location.assign(to.href)
+    return true
+  }
+
+  let start = (draw: Draw) => {
+    let positions = new Map<string, Point>()
+    let seen: URL | undefined, current: Entry | undefined
+    let restoration = history.scrollRestoration
+    let gone = new AbortController()
+    let listening = { signal: gone.signal }
+    let scroll = () => options.scroll?.()
+    let where = (): Point => {
+      let el = scroll()
+      return el ? [el.scrollLeft, el.scrollTop] : [win.scrollX, win.scrollY]
+    }
+    let remember = () => {
+      if (current) positions.set(current.key, where())
+    }
+    let write = (to: URL, entry: Entry, replace: boolean) => {
+      let state = replace ? history.state : null
+      history[replace ? 'replaceState' : 'pushState'](
+        {
+          ...state,
+          [KEY]: entry,
+        },
+        '',
+        to.href,
+      )
+    }
+    let render = (to: URL, position?: Point) => {
+      seen = to
+      let result = draw({
+        path: to.pathname.slice(base.pathname.length),
+        search: to.searchParams,
+        hash: to.hash,
+      })
+      let restored = () => {
+        if (seen != to || gone.signal.aborted) return
+        if (position) {
+          let surface = scroll() ?? win
+          surface.scrollTo({
+            left: position[0],
+            top: position[1],
+            behavior: 'instant',
+          })
+        } else if (to.hash) {
+          let id = to.hash.slice(1)
+          try {
+            id = decodeURIComponent(id)
+          } catch { /* An invalid escape can be part of an HTML id. */ }
+          doc.getElementById(id)?.scrollIntoView()
+        }
+      }
+      if (result) void result.then(restored)
+      else restored()
+    }
+    let show = () => {
+      let to = here()
+      if (!inside(to, base)) return
+      let entry = entryOf(history.state)
+      if (seen?.href == to.href && current?.key == entry?.key) return
+      remember()
+      let legacy = to.hash ? options.legacy?.(to.hash.slice(1)) : undefined
+      if (legacy != null) {
+        let route = address(base, legacy)
+        let supplied = new Set(route.searchParams.keys())
+        for (let [key, value] of to.searchParams) {
+          if (!supplied.has(key)) route.searchParams.append(key, value)
+        }
+        to = route
+      }
+      let saved = entry && (positions.get(entry.key) ?? entry.scroll)
+      current = entry ?? { key: crypto.randomUUID(), scroll: top }
+      if (!entry || legacy != null) write(to, current, true)
+      history.scrollRestoration = 'manual'
+      let sameView = seen?.pathname == to.pathname &&
+        seen.search == to.search && legacy == null
+      if (sameView && to.hash && !saved) {
+        // The browser follows ordinary document fragments itself.
+        seen = to
+        return
+      }
+      render(to, saved ?? (to.hash ? undefined : top))
+    }
+    let save = () => {
+      if (!current || !seen || entryOf(history.state)?.key != current.key) {
+        return
+      }
+      let point = where()
+      if (point[0] == current.scroll[0] && point[1] == current.scroll[1]) return
+      current = { key: current.key, scroll: point }
+      write(here(), current, true)
+    }
+    let move = (to: URL, { replace = false, keepScroll = replace }: Move) => {
+      if (to.href == here().href) return false
+      remember()
+      let position = keepScroll ? where() : top
+      if (!replace) save()
+      current = { key: crypto.randomUUID(), scroll: position }
+      write(to, current, replace)
+      render(to, to.hash && !keepScroll ? undefined : position)
+      return true
+    }
+    let follow = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented || event.button || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey
+      ) return
+      let link = (event.target as Element | null)?.closest?.(
+        'a[data-route][href]',
+      ) as HTMLAnchorElement | null | undefined
+      if (
+        !link || link.hasAttribute('download') ||
+        (link.target && link.target != '_self')
+      ) return
+      let to = URL.parse(link.href)
+      if (!to || !inside(to, base)) return
+      event.preventDefault()
+      move(to, {})
+    }
+
+    active = move
+    win.addEventListener('popstate', show, listening)
+    win.addEventListener('hashchange', show, listening)
+    win.addEventListener('pagehide', save, listening)
+    doc.addEventListener('click', follow, listening)
+    show()
+    return () => {
+      gone.abort()
+      active = undefined
+      history.scrollRestoration = restoration
+    }
+  }
+
+  return { href, go, start }
+}

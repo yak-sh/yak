@@ -1,6 +1,7 @@
 // Bind @yaks/client to the app's API and expose the platform's app services.
 import { uploading } from '@yaks/blob/browser'
 import { metadata as readMetadata, remote } from '@yaks/client/remote/browser'
+import { router as routes } from '@yaks/client/router'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { paced } from '@yaks/vocab'
@@ -604,6 +605,21 @@ export let store = (base, {
 
 let app = store(new URL('.', import.meta.url))
 export default app
+
+/** View URLs are relative to the app's visible mount, including its preview.
+ * @param {import('@yaks/client/router').RouterOptions} options
+ */
+export let router = (options = {}) => {
+  let win = options.window ?? window
+  let served = win.document.querySelector('script[data-yak-at]')?.dataset.yakAt
+  let base = new URL(served ?? '../', import.meta.url)
+  // Sandboxed installs authenticate subresources with a token in their base.
+  // The browser navigates at the app's public address, without that token.
+  if (!win.location.pathname.startsWith(base.pathname)) {
+    base.pathname = base.pathname.replace(/~[^/]+\/$/, '')
+  }
+  return routes({ base, ...options })
+}
 
 export let {
   apply,

@@ -74,6 +74,11 @@ export let tools = [worded(
                 'with type, focus the visible element matching this selector',
               ),
               press: word('press a key, such as Enter or PageDown'),
+              history: {
+                type: 'string',
+                enum: ['back', 'forward'],
+                description: 'traverse the browser history',
+              },
               wait: {
                 type: 'integer',
                 ...PREVIEW_WAIT,
@@ -83,7 +88,7 @@ export let tools = [worded(
             },
           },
           description:
-            'Use up to six steps with tap, type (optionally with into), press, or wait. ' +
+            'Use up to six steps with tap, type (optionally with into), press, history, or wait. ' +
             PREVIEW_WAIT_HELP + ' ' +
             "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },

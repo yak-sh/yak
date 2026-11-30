@@ -3,6 +3,7 @@ import {
   drafts,
   me,
   query,
+  router,
   subscribe,
   upload,
   was,
@@ -51,26 +52,46 @@ let refresh = async () => {
   data = byKind(await query(everything))
   draw()
 }
+let nav = [
+  ['overview', '⌂', 'Overview'],
+  ['manual', '▤', 'House manual'],
+  ['logbook', '≡', 'Logbook'],
+  ['care', '◷', 'Care & maintenance'],
+  ['documents', '▧', 'Documents'],
+  ['photos', '▣', 'Photos'],
+  ['electrical', 'ϟ', 'Electrical directory'],
+  ['contacts', '♧', 'Contacts'],
+  ['handover', '↗', 'Handover'],
+]
+let pagePath = (page, detail = '') =>
+  page === 'overview'
+    ? ''
+    : detail
+    ? `${page}/${encodeURIComponent(detail)}`
+    : page
+let routes = router({
+  legacy: (fragment) => {
+    let [page] = fragment.split('/')
+    if (page === 'overview') return ''
+    if (page === 'item' || nav.some(([name]) => name === page)) return fragment
+  },
+})
 let navigate = (page, category = '') => {
-  state.page = page
-  state.category = category
-  state.item = null
-  state.term = ''
-  if (search) search.value = ''
-  history.replaceState(
-    null,
-    '',
-    `#${page}${category ? '/' + encodeURIComponent(category) : ''}`,
-  )
-  draw()
-  globalThis.scrollTo?.({ top: 0, behavior: 'instant' })
+  state.term = search.value = ''
+  if (!routes.go(pagePath(page, category))) draw()
 }
-let open = (eid) => {
-  state.page = 'item'
-  state.item = eid
-  history.replaceState(null, '', '#item/' + eid)
+let open = (eid) => routes.go(pagePath('item', eid))
+let show = ({ path }) => {
+  let [page, detail] = path.split('/')
+  state.page = page || 'overview'
+  state.item = page === 'item' ? detail : null
+  state.category = ''
+  if (page === 'manual' && detail) {
+    try {
+      state.category = decodeURIComponent(detail)
+    } catch { /* An invalid category shows the whole manual. */ }
+  }
   draw()
-  globalThis.scrollTo?.({ top: 0, behavior: 'instant' })
 }
 let guards = async (kind, row, values) => {
   if (!row) return {}
@@ -260,17 +281,6 @@ let draw = () => {
   })[state.page] || 'Find something in your house…'
 }
 let shell = () => {
-  let nav = [
-    ['overview', '⌂', 'Overview'],
-    ['manual', '▤', 'House manual'],
-    ['logbook', '≡', 'Logbook'],
-    ['care', '◷', 'Care & maintenance'],
-    ['documents', '▧', 'Documents'],
-    ['photos', '▣', 'Photos'],
-    ['electrical', 'ϟ', 'Electrical directory'],
-    ['contacts', '♧', 'Contacts'],
-    ['handover', '↗', 'Handover'],
-  ]
   content = el('main', { id: 'content', tabindex: '-1' })
   search = el('input', {
     class: 'search_Input',
@@ -280,9 +290,8 @@ let shell = () => {
     onInput: (event) => {
       state.term = event.target.value
       if (['overview', 'item', 'handover'].includes(state.page)) {
-        state.page = 'manual'
-      }
-      draw()
+        routes.go('manual')
+      } else draw()
     },
   })
   document.getElementById('app').replaceChildren(
@@ -293,11 +302,8 @@ let shell = () => {
         'a',
         {
           class: 'brand',
-          href: '#overview',
-          onClick: (event) => {
-            event.preventDefault()
-            navigate('overview')
-          },
+          href: routes.href(),
+          'data-route': '',
         },
         el('img', {
           class: 'brand_Icon',
@@ -400,28 +406,12 @@ let start = async () => {
     save,
     fail,
   })
-  let [page, detail] = location.hash.slice(1).split('/')
-  if (page) {
-    state.page = page
-    state.category = page === 'manual' && detail
-      ? decodeURIComponent(detail)
-      : ''
-    state.item = page === 'item' ? detail : null
-  }
   shell()
-  draw()
-  addEventListener('beforeunload', () => {
+  routes.start(show)
+  addEventListener('pagehide', (event) => {
+    if (event.persisted) return
     stop.forEach((fn) => fn())
     desk.close()
-  })
-  addEventListener('hashchange', () => {
-    let [page, detail] = location.hash.slice(1).split('/')
-    state.page = page || 'overview'
-    state.item = page === 'item' ? detail : null
-    state.category = page === 'manual' && detail
-      ? decodeURIComponent(detail)
-      : ''
-    draw()
   })
 }
 start().catch((error) => {

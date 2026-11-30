@@ -91,6 +91,10 @@ it in the sandbox, ship the output into a folder, and name that folder in a
 wrangler.jsonc, {"assets": {"directory": "dist"}}
 (${url(env, '/docs/code.md')}).
 
+Use router() from ./api/client.js for an app's views. The starter uses it so
+each view has a path, opens from a direct link, and works with Back and Forward.
+See ${url(env, '/docs/files.md#app-navigation')}.
+
 For a game, call guide with page games before writing its files. Build it
 from the toolkit's game components, imported, never copied: @yaks/stage/scene
 for a lit Three.js scene with a camera that follows the player, @yaks/game/page

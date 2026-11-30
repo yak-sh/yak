@@ -122,6 +122,7 @@ export type Step =
   | { type: string; into?: string }
   | { clear: string }
   | { press: string }
+  | { history: 'back' | 'forward' }
   | { hover: string }
   | { swipe: [number, number, number, number] }
   | { keyboard: number }
@@ -150,7 +151,8 @@ export let previewSteps = (value: unknown): Step[] => {
     new CallError(
       'arguments',
       'Use up to six steps. Each takes {tap: selector}, ' +
-        '{type: text, into?: selector}, {press: key}, or {wait: milliseconds}. ' +
+        '{type: text, into?: selector}, {press: key}, ' +
+        '{history: "back" | "forward"}, or {wait: milliseconds}. ' +
         PREVIEW_WAIT_HELP,
       `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}.`,
     )
@@ -169,6 +171,9 @@ export let previewSteps = (value: unknown): Step[] => {
     if (keys.length != 1) throw invalid()
     let [key] = keys
     if ((key == 'tap' || key == 'press') && word(step[key])) return step
+    if (key == 'history' && ['back', 'forward'].includes(step.history)) {
+      return step
+    }
     if (
       key == 'wait' && Number.isInteger(step.wait) &&
       step.wait >= PREVIEW_WAIT.minimum && step.wait <= PREVIEW_WAIT.maximum
@@ -259,6 +264,14 @@ export type Page = {
     waitUntil: 'domcontentloaded'
     timeout: number
   }): Promise<{ status(): number } | null>
+  goBack(options: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<
+    { status(): number } | null
+  >
+  goForward(
+    options: { waitUntil: 'domcontentloaded'; timeout: number },
+  ): Promise<
+    { status(): number } | null
+  >
   createCDPSession(): Promise<Session>
   browser(): {
     targets(): { type(): string; createCDPSession(): Promise<Session> }[]
@@ -728,6 +741,13 @@ let taken = async (
     return page.keyboard.press('Backspace')
   }
   if ('press' in step) return page.keyboard.press(step.press)
+  if ('history' in step) {
+    let move: 'goBack' | 'goForward' = step.history == 'back'
+      ? 'goBack'
+      : 'goForward'
+    await page[move]({ waitUntil: 'domcontentloaded', timeout: LOAD })
+    return
+  }
   if ('swipe' in step) {
     let [x1, y1, x2, y2] = step.swipe
     await page.touchscreen.touchStart(x1, y1)

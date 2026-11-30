@@ -14,6 +14,8 @@ export type Actions = Pick<
   | 'browser'
   | 'mainFrame'
   | 'setRequestInterception'
+  | 'goBack'
+  | 'goForward'
 >
 
 export let actions = (did: (line: string) => void = () => {}): Actions => {
@@ -24,6 +26,8 @@ export let actions = (did: (line: string) => void = () => {}): Actions => {
     browser: () => ({ targets: () => [] }),
     mainFrame: () => frame,
     setRequestInterception: (on) => done(`intercept ${on}`),
+    goBack: async () => (await done('back'), null),
+    goForward: async () => (await done('forward'), null),
     waitForSelector: async (s) => (await done(`find ${s}`), {
       tap: () => done(`tap ${s}`),
       hover: () => done(`hover ${s}`),

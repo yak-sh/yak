@@ -15,6 +15,10 @@ serves as built from a folder of the app
 graph of entities, and a small client for reading and writing it from the page.
 Apps in the same space can work with one entity across those stores.
 
+Give each app view a URL with `router()` from `./api/client.js`. The starter
+uses it for in-app links, Back and Forward, scroll restoration and direct links.
+See [App navigation](https://yaks.app/docs/files.md#app-navigation).
+
 Follow
 [Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
 when making a new app.

@@ -20,9 +20,21 @@ export let appStarter = (title: string, host: Host): string =>
         <!-- Add the app's most-used controls here. -->
       </header>
       <main class="AppShell_Main">
-        <!-- Start with what the person came here to do. -->
+        <section data-view="">
+          <!-- Start with what the person came here to do. -->
+        </section>
       </main>
     </div>
+    <script type="module">
+      import { router } from './api/client.js'
+
+      // Link to views with <a data-route href="view"> and give each a path.
+      router().start(({ path }) => {
+        for (let view of document.querySelectorAll('[data-view]')) {
+          view.hidden = view.dataset.view !== path
+        }
+      })
+    </script>
   </body>
 </html>
 `
