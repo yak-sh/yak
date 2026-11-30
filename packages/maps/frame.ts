@@ -54,7 +54,13 @@ export let Frame = (p: Framed): ReactElement => {
   let provider = p.provider ?? TILES_DEFAULT
   return h(
     'figure',
-    { className: p.fill ? 'MapFrame MapFrame-fill' : 'MapFrame' },
+    {
+      className: [
+        'MapFrame',
+        p.fill && 'MapFrame-fill',
+        p.cooperative === false && 'MapFrame-direct',
+      ].filter(Boolean).join(' '),
+    },
     h(
       'div',
       { className: 'MapBox' },

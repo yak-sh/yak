@@ -26,7 +26,8 @@ export let LOOK: string = `
 .MapFrame{display:grid;gap:calc(var(--gap,16px)/2);margin:0}
 .MapView{aspect-ratio:var(--map-ratio,16/10);width:100%;border:1px solid var(--border,#cfc5b3);border-radius:var(--radius,8px);background:var(--bg,#f6f1e7);overflow:hidden}
 .MapFrame-fill,.MapFrame-fill .MapBox,.MapFrame-fill .MapView{height:100%}
-.MapFrame-fill .MapView{aspect-ratio:auto;border:0;border-radius:0;touch-action:none}
+.MapFrame-fill .MapView{aspect-ratio:auto;border:0;border-radius:0}
+.MapFrame-direct .MapView{touch-action:none}
 .MapBox{position:relative}
 .MapCredit{position:absolute;right:6px;bottom:6px;z-index:2;display:flex;flex-direction:row-reverse;align-items:center;max-width:calc(100% - 12px);border-radius:12px;background:var(--bg,#fff);color:var(--muted,#6f665a);font-family:var(--font,inherit);font-size:var(--small,13px);line-height:1.3;box-shadow:0 1px 2px rgb(0 0 0/.2)}
 .MapCredit summary{display:grid;place-items:center;flex:none;box-sizing:border-box;width:24px;height:24px;padding:0;border-radius:50%;list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;color:var(--text,#2b2620);line-height:0}
@@ -45,6 +46,12 @@ export let LOOK: string = `
 .MapPin_Label{order:-1;margin-bottom:2px;padding:1px 6px;border-radius:4px;background:var(--bg,#fff);color:var(--text,#2b2620);font-family:var(--font,inherit);font-size:var(--small,13px);font-weight:600;white-space:nowrap;box-shadow:0 1px 2px rgb(0 0 0/.2)}
 .MapExplorer {
   overflow-wrap: anywhere;
+}
+
+.MapExplorer-embedded {
+  height: auto;
+  min-height: 24rem;
+  aspect-ratio: 16 / 10;
 }
 
 .MapExplorer_Tools {

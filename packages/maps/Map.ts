@@ -40,8 +40,10 @@ export type MapProps = {
   lang?: string
   base?: string
   provider?: Tiles
-  /** Fill a workspace and allow direct pan and zoom gestures. */
+  /** Fill the available space. */
   fill?: boolean
+  /** Keep page scrolling available over the map. Defaults to false when it fills a workspace. */
+  cooperative?: boolean
   onMap?: (map: MapLibre) => void
 }
 
@@ -69,7 +71,7 @@ export let Map = (p: MapProps): ReactElement => {
     pins: p.pins,
     interactive: true,
     fill: p.fill,
-    cooperative: p.fill ? false : undefined,
+    cooperative: p.cooperative ?? !p.fill,
     lang: p.lang,
     base: p.base,
     provider: p.provider,

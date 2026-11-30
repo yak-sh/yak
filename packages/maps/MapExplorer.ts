@@ -39,6 +39,7 @@ export type MapSettings = {
 
 type Props<Group extends MapGroup, Image extends MapImage> = {
   title: string
+  fill?: boolean
   groups: Group[]
   layers: Choice[]
   allLayers: string
@@ -118,16 +119,18 @@ let Images = (
   )
 
 let Surface = (
-  { title, settings, groups, overlay, opacity, choose, focus, children }: {
-    title: string
-    settings: MapSettings
-    groups: MapGroup[]
-    overlay?: MapImage
-    opacity: number
-    choose: (id: string) => void
-    focus?: { at: LngLat }
-    children: ReactNode
-  },
+  { title, settings, groups, overlay, opacity, choose, focus, children, fill }:
+    {
+      title: string
+      settings: MapSettings
+      groups: MapGroup[]
+      overlay?: MapImage
+      opacity: number
+      choose: (id: string) => void
+      focus?: { at: LngLat }
+      children: ReactNode
+      fill: boolean
+    },
 ) => {
   let [map, ready] = useState<MapLibre>()
   let points = useMemo(
@@ -147,6 +150,7 @@ let Surface = (
     h(Map, {
       title,
       fill: true,
+      cooperative: !fill,
       center: settings.center,
       zoom: settings.zoom,
       points,
@@ -218,8 +222,17 @@ let PlaceList = (
     : null
 
 export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
-  { title, groups, layers, allLayers, overlays, settings, details, source }:
-    Props<Group, Image>,
+  {
+    title,
+    groups,
+    layers,
+    allLayers,
+    overlays,
+    settings,
+    details,
+    source,
+    fill = false,
+  }: Props<Group, Image>,
 ): ReactElement => {
   let [year, setYear] = useState<number | null>(null)
   let [layer, selectLayer] = useState('')
@@ -258,12 +271,16 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
   let count = shown.filter(({ at }) => at).length
   return h(
     AppShell,
-    { mod: 'fill', className: 'MapExplorer' },
+    {
+      mod: 'fill',
+      className: fill ? 'MapExplorer' : 'MapExplorer MapExplorer-embedded',
+    },
     h(
       AppShell.Body,
       {},
       h(Surface, {
         title,
+        fill,
         settings,
         groups: shown,
         overlay,

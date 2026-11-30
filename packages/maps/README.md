@@ -113,7 +113,8 @@ person scrub across an inclusive year range, enter a year directly, or choose
 all years. The app applies the selected year to its own records.
 
 `@yaks/maps/MapExplorer` combines clickable pins, named place layers, the year
-slider, a place list and registered image overlays. Mount it in a pane with a
-height, such as `AppShell.Main` with `mod="canvas"`. The map fills the pane and
-its controls float over it. Give it dated place groups, the available layers and
+slider, a place list and registered image overlays. Pass `fill: true` in a sized
+pane such as `AppShell.Main` with `mod="canvas"`. The map fills the pane and its
+controls float over it. Embedded maps have their own height and allow the page
+to scroll over them. Give it dated place groups, the available layers and
 images, the initial settings, and a renderer for the selected place.

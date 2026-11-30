@@ -10,6 +10,7 @@ export let ArchiveMap = ({ app, files, href, read }) => {
   let { people, ...map } = value
   return h(MapExplorer, {
     ...map,
+    fill: true,
     details: (group) => h(PlaceDetails, { app, group, people, href, files }),
     source: overlaySource(href),
   })
