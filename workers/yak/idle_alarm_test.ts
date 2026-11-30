@@ -244,6 +244,59 @@ test('a run holds the alarm a minute out while it is in flight', async () => {
   }
 })
 
+test('a later alarm runs available work while a document is still extracting', async () => {
+  let held = Promise.withResolvers<void>()
+  let began = false
+  let deleted = false
+  let controlled: Load = async (plugin, facet) =>
+    plugin == 'yak/app' && facet == 'effects'
+      ? {
+        effects: () => ({
+          document_extract: async () => {
+            began = true
+            await held.promise
+          },
+          delete_upload: () => void (deleted = true),
+        }),
+      }
+      : await load(plugin, facet)
+  await using p = platform('overlapping-effect-alarms')
+  let ctx = state()
+  let store = p.register(
+    'ada/idle',
+    ctx,
+    () => new Store(ctx, {}, [], undefined, controlled),
+  )
+  assertEquals((await kernel(store, [])).status, 200)
+  await p.settled()
+  let pending = (handler: string, comp: string) => ({
+    entity: { eid: crypto.randomUUID() },
+    effect: {
+      handler,
+      kind: 'created',
+      comp,
+      state: 'pending',
+      at: new Date().toISOString(),
+    },
+  })
+  try {
+    assertEquals(
+      (await kernel(store, [pending('document_extract', 'attachment')])).status,
+      200,
+    )
+    await alarm(store)
+    await until(() => began)
+    assertEquals(
+      (await kernel(store, [pending('delete_upload', 'blob')])).status,
+      200,
+    )
+    await alarm(store)
+    await until(() => deleted)
+  } finally {
+    held.resolve()
+  }
+})
+
 test('selecting a release does not wait for an in-flight effect', async () => {
   let held = Promise.withResolvers<void>()
   let started = Promise.withResolvers<void>()

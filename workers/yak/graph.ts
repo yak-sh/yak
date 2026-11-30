@@ -1084,8 +1084,8 @@ export class Store extends Durable {
   #unselectable = new Set<string>()
   #effects!: Effects
   #effectsReady = false
-  #effectWork: Promise<void> | null = null
-  #effectAgain = false
+  #effectWork = new Set<Promise<void>>()
+  #workingPool?: Effects
   // The text this object embeds, over the storage it was built on, how the
   // store narrows a search by a filter line, and the drains of its queue
   // (`#vectors`).
@@ -4000,9 +4000,13 @@ export class Store extends Durable {
     }),
     effects: this.#own(async () => {
       let now = this.#now()
-      if (this.#effectWork) return now + Store.RETRY
+      if (this.#workingPool && this.#workingPool !== this.#effects) {
+        return now + Store.RETRY
+      }
       let next = await this.#nextEffect(now)
-      if (next == null || next > now) return next
+      if (next == null || next > now) {
+        return earliest(next, this.#effectWork.size ? now + Store.RETRY : null)
+      }
       this.#workingEffects()
       return now + Store.RETRY
     }),
@@ -4038,7 +4042,7 @@ export class Store extends Durable {
   // try again, still asleep.
   async #expiring(expires: Expiry) {
     await this.#sleep()
-    await Promise.all([this.#effectWork, this.#vectors.work()])
+    await Promise.all([...this.#effectWork, this.#vectors.work()])
     let leave = await this.#enter(true)
     try {
       await expired(this.#ctx.storage, expires)
@@ -4869,9 +4873,7 @@ export class Store extends Durable {
   // until the runtime refuses ("Subrequest depth limit exceeded"). The
   // alarm's event is the store's own, at depth zero, whoever asked.
   #owedEffects = () => {
-    if (this.#dormant || !this.#vocab.comp('effect')) return
-    if (!this.#effectsReady || this.#effectWork) {
-      this.#effectAgain = true
+    if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
       return
     }
     this.#ctx.waitUntil?.(
@@ -4887,27 +4889,22 @@ export class Store extends Durable {
 
   // The pool at work, started only from the alarm (`#owedEffects`).
   #workingEffects = () => {
-    if (this.#dormant) return
-    if (!this.#vocab.comp('effect')) return
-    if (!this.#effectsReady) {
-      this.#effectAgain = true
+    if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
       return
     }
-    if (this.#effectWork) return
+    let pool = this.#effects
+    if (this.#workingPool && this.#workingPool !== pool) return
+    this.#workingPool = pool
     // One admitted batch per platform event. Refilling slots here would run
-    // a whole continuation chain inside one alarm's I/O lineage. Persisted
-    // work left by this batch is admitted only after the next alarm starts.
-    this.#effectWork = apart(async () =>
+    // a continuation chain inside one alarm's I/O lineage. A later alarm can
+    // fill free slots while the same pool is waiting on a slow run.
+    let work = apart(async () =>
       await this.#alarmJob('effects', async () => {
-        this.#effectAgain = false
-        let worked = await this.#effects.work(
+        let worked = await pool.work(
           this.#stored(this.#graph).graph,
           undefined,
           { passes: 1 },
         )
-        // Writes made up to this point are visible to the next lookup. Only
-        // a write racing that lookup needs to arm the alarm independently.
-        this.#effectAgain = false
         if (this.#dormant) return
         let now = this.#now(), next = await this.#nextEffect(now)
         await this.#arm(
@@ -4916,7 +4913,6 @@ export class Store extends Durable {
         )
       })
     ).catch(async (error) => {
-      this.#effectAgain = false
       defect(error, { request: 'effect pool', store: this.#name() })
       await this.#arm(
         this.#now() + resting(error, Store.RETRY),
@@ -4926,10 +4922,14 @@ export class Store extends Durable {
           defect(e, { request: 'effect retry', store: this.#name() })
         )
     }).finally(() => {
-      this.#effectWork = null
-      if (this.#effectAgain) this.#owedEffects()
+      this.#effectWork.delete(work)
+      if (!this.#effectWork.size) {
+        this.#workingPool = undefined
+        if (pool !== this.#effects) this.#owedEffects()
+      }
     })
-    this.#ctx.waitUntil?.(this.#effectWork)
+    this.#effectWork.add(work)
+    this.#ctx.waitUntil?.(work)
   }
 
   // The store lends its embedder its `AI` binding held to its space's budget.
