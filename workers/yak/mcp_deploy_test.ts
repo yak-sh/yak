@@ -375,15 +375,24 @@ test('a deploy is a version, and one word puts it back', async () => {
       { path: 'broken.js', sha: await digest('throw new Error("no")') },
       { path: 'index.html', sha: await digest('<h1>OOPS</h1>') },
     ]
-    assertEquals(listing.value, {
+    let { releases, ...listed } = listing.value!
+    assertEquals(listed, {
       files,
-      releases: [],
       unreleased: false,
       version: 2,
       draft: null,
       drafts: [],
     })
-    // Every fact of the value is in the words a model reads.
+    // Rolling back and forward keeps the release notes with their versions.
+    let notes = (releases as Version[]).map(({ version, at, message }) => {
+      assertMatch(at!, /^20\d\d-\d\d-\d\dT/)
+      assertStringIncludes(listing.text, `v${version} ${at}:\n${message}`)
+      return { version, message }
+    })
+    assertEquals(notes, [
+      { version: 2, message: 'Added broken.js. Changed index.html.' },
+      { version: 1, message: 'First release with index.html.' },
+    ])
     for (let { path, sha } of files) {
       assertStringIncludes(listing.text, `${path} — sha256 ${sha}`)
     }
