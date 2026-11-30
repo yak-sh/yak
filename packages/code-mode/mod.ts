@@ -129,6 +129,8 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   /** the runner each nested call reaches, asked anew for every call
    * (default: the execution's `run`) */
   current?: () => Promise<Pick<Runner, 'admit'>>
+  /** Record a nested call's possible effects before dispatching it. */
+  beforeCall?: (set: string, tool: Tool) => Promise<void> | undefined
   /** the results the host's harness kept, read by `results.read` */
   kept?: Kept
   /** whether the caller hears in a nested call's answer words it cannot
@@ -277,6 +279,7 @@ export let execute = async (
           throw new CallError('tool', `tool ${path} is no longer available`)
         }
         await admitted.ensure()
+        await opts.beforeCall?.(set, admitted.tool)
         if (!active) throw new CallError('expired', 'execution has ended')
         let landed = await admitted.call()
         let answer = answerOf(landed, id)

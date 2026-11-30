@@ -25,7 +25,7 @@ import {
 } from './tool.ts'
 import { type ResultHost, resultStore, resultTools } from './result-tools.ts'
 import type { Graph, NamedTool, Tool } from '@yaks/graph'
-import { outlasted } from './outlast.ts'
+import { outlasted, type ScriptRun } from './outlast.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
 import { reporter } from './defects.ts'
@@ -59,6 +59,7 @@ export let coded = <T extends Options>(
     own?: { tools: NamedTool[]; graph: Graph; calls: Graph }
     /** The tools a script may not call, though a direct call may. */
     unscripted?: Set<string>
+    scriptRun?: ScriptRun
   },
   ctx: Ctx,
   local?: ResultHost,
@@ -118,18 +119,26 @@ export let coded = <T extends Options>(
       : undefined
     let evaluate = ctx.env.CODE_MODE ?? unavailable
     let spaced = async () => at?.space ?? (await inSpace(runCtx, args)).space
+    let retry = opts.scriptRun
+    if (args.repl != null) await retry?.before()
     let repl = await replOf(args, spaced, at?.app.eid)
     let tool = codeMode(
       scripts(),
       scriptRunner(),
       async (modules, bridge, signal) => {
         let paying = ctx.env.LOADER ? await spaced() : undefined
+        if ('puppeteer.js' in modules) await retry?.before()
         return await evaluate(modules, bridge, signal, {
           caller,
           bill: paying
-            ? { space: paying, person: ctx.person, call }
+            ? {
+              space: paying,
+              person: ctx.person,
+              call: retry?.attempt.id ?? call,
+            }
             : undefined,
           ...repl ? { repl: repl.eid } : {},
+          ...retry && !repl ? { attempt: retry.attempt } : {},
         })
       },
       ctx.env.ESBUILD ? stripping(ctx.env) : unavailable,
@@ -140,6 +149,11 @@ export let coded = <T extends Options>(
         clock: ctx.env.CLOCK,
         report: opts.report,
         refused: opts.refused,
+        beforeCall: (set, tool) => {
+          if (set != 'yaks' || !tool.readOnly || tool.openWorld) {
+            return retry?.before()
+          }
+        },
         current: async () => {
           let now = { ...ctx, dir: ctx.reopen?.(true) ?? ctx.dir }
           let reach = await inReach(now)
@@ -258,6 +272,7 @@ export let coded = <T extends Options>(
           'The script is still running.',
           ctx.env.SESSION_SECRET,
           ctx.clock?.include,
+          ctx.env.CLOCK,
         )
       }
       if (typeof remote == 'function') {
@@ -288,7 +303,11 @@ export let coded = <T extends Options>(
 }
 
 /** Reopen an outlasting connector script with the same actor and tool scope. */
-export let scripted = async (ctx: Ctx, call: Bundle) => {
+export let scripted = async (
+  ctx: Ctx,
+  call: Bundle,
+  scriptRun?: ScriptRun,
+) => {
   let reach = await inReach(ctx)
   let graph = await reaching(ctx, reach)
   let { registry } = coded(
@@ -297,6 +316,7 @@ export let scripted = async (ctx: Ctx, call: Bundle) => {
       calls: ledger(graph),
       report: reporter(ctx),
       refused: hearing(ctx.env, admitted(ctx)),
+      scriptRun,
     },
     ctx,
     undefined,

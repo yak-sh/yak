@@ -12,11 +12,16 @@ import type { Env } from './env.ts'
 import { strip } from '@yaks/esbuild/strip'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from './testing.ts'
+import { crossed } from '../../packages/durable-object/testing.ts'
 
 let outlasts = (
   env: Env,
   named?: (key: string) => void,
   time?: Env['CLOCK'],
+  invoke?: (
+    send: () => ReturnType<Outlast['invoke']>,
+    key: string,
+  ) => ReturnType<Outlast['invoke']>,
 ) => {
   let objects = new Map<string, Outlast>()
   let stores = new Map<string, ReturnType<typeof durable>>()
@@ -34,10 +39,153 @@ let outlasts = (
         }
         objects.set(name, new Outlast(ctx, env, time))
       }
-      return objects.get(name)!
+      let object = objects.get(name)!
+      return {
+        call: (asked) => object.call(asked),
+        effect: (attempt) => object.effect(attempt),
+        invoke: (target, key, asked) => {
+          let send = () => object.invoke(target, key, asked)
+          return invoke ? invoke(send, key) : send()
+        },
+      }
     },
   } satisfies Outlasts
-  return () => objects.clear()
+  return () => {
+    for (let [name, storage] of stores) {
+      stores.set(name, storage.checkpoint()())
+    }
+    objects.clear()
+  }
+}
+
+let reset = () =>
+  crossed(Object.assign(
+    Error('Durable Object reset because its code was updated.'),
+    { remote: true, retryable: true },
+  ))
+
+let scriptOf =
+  (agent: ReturnType<typeof connector>) => async (script: string) => {
+    let out = await agent.call('tools/call', {
+      name: 'code_mode',
+      arguments: { script },
+    })
+    if (out.isError) throw Error(out.content[0].text)
+    return out.structuredContent
+  }
+
+test('the gateway sends an interrupted code_mode call to the replacement object', async () => {
+  let time = clock(Date.now())
+  let running = Promise.withResolvers<void>()
+  let dropped = Promise.withResolvers<never>()
+  let finished = Promise.withResolvers<void>()
+  let keys: string[] = []
+  let runs = 0
+  let restart = () => {}
+  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+    restart = outlasts(env, undefined, time, (send, key) => {
+      keys.push(key)
+      return keys.length == 1 ? Promise.race([send(), dropped.promise]) : send()
+    })
+    env.CODE_MODE = async (...args) => {
+      if (++runs == 1) {
+        running.resolve()
+        await finished.promise
+      }
+      return await evaluate(args[0], args[1], args[2])
+    }
+  })
+  try {
+    let agent = connector(k, k.owner.cookie)
+    let answer = scriptOf(agent)('return 42')
+    await Promise.race([
+      running.promise,
+      answer.then((r) => {
+        throw Error(JSON.stringify(r))
+      }),
+    ])
+    restart()
+    dropped.reject(reset())
+    assertEquals((await answer).value, 42)
+    assertEquals(runs, 2)
+    assertEquals(keys, [keys[0], keys[0]])
+  } finally {
+    finished.resolve()
+    await k.stop()
+  }
+})
+
+for (let lost of ['reply', 'run']) {
+  test(`the gateway does not repeat a code_mode write after losing its ${lost}`, async () => {
+    let time = clock(Date.now())
+    let committed = Promise.withResolvers<void>()
+    let dropped = Promise.withResolvers<never>()
+    let finished = Promise.withResolvers<void>()
+    let keys: string[] = []
+    let runs = 0
+    let restart = () => {}
+    let k = await fresh({ ESBUILD: compiler() }, (env) => {
+      restart = outlasts(env, undefined, time, (send, key) => {
+        keys.push(key)
+        let reply = send()
+        if (keys.length != 1) return reply
+        if (lost == 'run') return Promise.race([reply, dropped.promise])
+        return reply.then(() => {
+          restart()
+          committed.resolve()
+          throw reset()
+        })
+      })
+      env.CODE_MODE = async (...args) => {
+        runs++
+        let answer = await evaluate(args[0], args[1], args[2])
+        if (lost == 'run') {
+          committed.resolve()
+          await finished.promise
+        }
+        return answer
+      }
+    })
+    try {
+      let space = unique('outlast')
+      let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+      let agent = connector(k, cookie)
+      let answer = scriptOf(agent)(
+        `let result = await tools.yaks.app_new({
+          space: ${JSON.stringify(space)}, slug: 'kept', title: 'Kept'
+        })
+        if (result.isError) throw Error(JSON.stringify(result));
+        return 'created'`,
+      )
+      let checked = lost == 'run'
+        ? assertRejects(
+          () => answer,
+          Error,
+          'Check what changed before asking again',
+        )
+        : answer.then((r) => assertEquals(r.value, 'created'))
+      await Promise.race([
+        committed.promise,
+        checked.then(() => {
+          throw Error('The gateway answered before the reset')
+        }),
+      ])
+      if (lost == 'run') {
+        restart()
+        dropped.reject(reset())
+      }
+      await checked
+      assertEquals(runs, 1)
+      assertEquals(keys, [keys[0], keys[0]])
+      assertStringIncludes(
+        (await agent.answer('app_list', { space })).text,
+        'kept',
+      )
+    } finally {
+      finished.resolve()
+      await k.stop()
+    }
+  })
 }
 
 test('a code_mode result handle waits for the original invocation', async () => {

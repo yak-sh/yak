@@ -5,6 +5,8 @@ import {
   KEPT,
   type KeptRun,
   outlasting,
+  type Receipt,
+  receipting,
 } from './outlast.ts'
 
 let memory = (): Keep & { held: Map<string, unknown> } => {
@@ -52,6 +54,45 @@ let calls = (keep: Keep, patience: number) => {
 }
 
 let zero = '1970-01-01T00:00:00.000Z'
+
+test('an effect after a pending reply keeps its handle and belongs to its running attempt', async () => {
+  let held = new Map<string, Receipt>()
+  let reopen = () =>
+    receipting({
+      get: (key) => Promise.resolve(held.get(key)),
+      put: (key, record) => Promise.resolve(void held.set(key, record)),
+    }, () => {})
+  let first = reopen()
+  let end = Promise.withResolvers<void>()
+  let attempt = ''
+  let active: Promise<void> | undefined
+  let running = { running: zero, run: 'handle' }
+  try {
+    await first.ask('key', ({ within }) => {
+      active = within((id) => {
+        attempt = id
+        return end.promise
+      })
+      return Promise.resolve(running)
+    })
+    await first.effect(attempt)
+    let replacement = reopen()
+    equal(
+      await replacement.ask('key', () => {
+        throw Error('The invocation ran twice')
+      }),
+      running,
+    )
+    let refused = await replacement.effect(attempt).then(
+      () => false,
+      () => true,
+    )
+    equal(refused, true)
+  } finally {
+    end.resolve()
+    await active
+  }
+})
 
 test('a call within patience is answered with its own answer', async () => {
   let { call } = calls(memory(), 50)

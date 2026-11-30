@@ -1,14 +1,81 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test, throws } from '@yaks/testing'
+import { crossed } from '../../packages/durable-object/testing.ts'
 import { outlasted } from './outlast.ts'
 
 let body = (text: string) => ({
   said: [{ entity: { eid: '$said' }, content: { body: text } }],
 })
 
+test('the previous release can answer on its legacy RPC', async () => {
+  let sends = 0
+  let missing = crossed(
+    new TypeError('The RPC receiver does not implement the method "invoke".'),
+  )
+  let objects = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      call: () => {
+        sends++
+        return Promise.resolve({ ...body('deployed'), asked: 'T' })
+      },
+      invoke: () => Promise.reject(missing),
+      effect: () => Promise.resolve(),
+    }),
+  }
+  let asked = { tool: 'app_deploy', args: {}, person: 'p' }
+  equal(await outlasted(objects, 'k', asked), body('deployed').said)
+  equal(sends, 1)
+  await throws(
+    () =>
+      outlasted(
+        {
+          ...objects,
+          get: () => ({
+            ...objects.get(),
+            invoke: () => Promise.reject(Error('other fault')),
+          }),
+        },
+        'k',
+        asked,
+      ),
+    'other fault',
+  )
+  let time = clock()
+  let attempts = 0
+  let retried = outlasted(
+    {
+      ...objects,
+      get: () => ({
+        ...objects.get(),
+        invoke: () =>
+          Promise.reject(
+            ++attempts == 1
+              ? Error('Durable Object reset because its code was updated.')
+              : missing,
+          ),
+      }),
+    },
+    'k',
+    asked,
+    undefined,
+    undefined,
+    undefined,
+    time,
+  )
+  let refused = throws(() => retried, missing.message)
+  await time.advance(100)
+  await refused
+  equal(sends, 1)
+})
+
 test('the door says a late answer was asked earlier, and a refusal stays one', async () => {
   let objects = (heard: unknown) => ({
     idFromName: (name: string) => name,
-    get: () => ({ call: () => Promise.resolve(heard as never) }),
+    get: () => ({
+      call: () => Promise.resolve(heard as never),
+      invoke: () => Promise.resolve(heard as never),
+      effect: () => Promise.resolve(),
+    }),
   })
   let asked = { tool: 'app_deploy', args: { app: 'yak-sh' }, person: 'p' }
   let [late] = await outlasted(

@@ -6,6 +6,7 @@ import type { Caller } from '@yaks/egress'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from './defects.ts'
 import type { ScriptBill, ScriptTrace } from './script-spend.ts'
+import type { ScriptAttempt } from './outlast.ts'
 
 export type Outbound = { fetch(req: Request): Promise<Response> }
 /** How a script is run: for whom, billed to whom, and in which REPL. */
@@ -14,6 +15,7 @@ export type Running = {
   bill?: ScriptBill
   isolated?: boolean
   repl?: string
+  attempt?: ScriptAttempt
 }
 export type CodeEvaluate = (
   ...args: [...Parameters<Evaluate>, options?: Running]
@@ -44,7 +46,7 @@ export type Loader = {
 /** What a script's Worker is lent: egress for its caller, the tail that
  * settles its bill, and the browser it may launch. */
 export type Lend = {
-  outbound?: (caller?: Caller) => Outbound
+  outbound?: (caller?: Caller, attempt?: ScriptAttempt) => Outbound
   tail?: (call: string) => Tail
   browser?: () => Outbound
 }
@@ -53,7 +55,7 @@ export type Lend = {
 export let workerCode = (
   modules: Record<string, string>,
   lend: Lend,
-  { caller, bill, isolated }: Running = {},
+  { caller, bill, isolated, attempt }: Running = {},
 ): Code => ({
   compatibilityDate: '2026-11-01',
   compatibilityFlags: ['nodejs_compat'],
@@ -62,7 +64,7 @@ export let workerCode = (
   env: 'puppeteer.js' in modules && lend.browser
     ? { BROWSER: lend.browser() }
     : {},
-  globalOutbound: isolated ? null : lend.outbound?.(caller) ?? null,
+  globalOutbound: isolated ? null : lend.outbound?.(caller, attempt) ?? null,
   limits: { cpuMs: HOSTED_LIMITS.cpuMs, subRequests: 128 },
   ...bill && lend.tail ? { tails: [lend.tail(bill.call)] } : {},
 })

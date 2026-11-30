@@ -15,6 +15,9 @@
 // call with the same key joins a run still going, or is handed the answer of
 // one nobody heard, once, in place of running again.
 import type { Bundle } from '@yaks/graph'
+import { mint } from '@yaks/graph'
+import { evicted, jittered, retried } from '@yaks/durable-object/resets'
+import { type Clock, system } from '@yaks/fp'
 import { type Heard, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
 import type { Caller } from './session.ts'
@@ -37,7 +40,52 @@ export type Asked = {
 /** The objects calls outlast their callers in (index.ts `Outlast`). */
 export type Outlasts = {
   idFromName(name: string): unknown
-  get(id: unknown): { call(asked: Asked): Promise<Heard> }
+  get(id: unknown): {
+    call(asked: Asked): Promise<Heard>
+    invoke(object: string, key: string, asked: Asked): Promise<Heard>
+    effect(attempt: string): Promise<void>
+  }
+}
+
+/** Where an outlasting script records that it is about to change state. */
+export type ScriptAttempt = { object: string; id: string }
+export type ScriptRun = { attempt: ScriptAttempt; before(): Promise<void> }
+
+let heardFrom = async (
+  objects: Outlasts,
+  object: string,
+  asked: Asked,
+  time: Clock,
+): Promise<Heard> => {
+  let id = objects.idFromName(object)
+  let start = time.now()
+  let patience = asked.patience ?? PATIENCE
+  let next = () => ({
+    ...asked,
+    patience: Math.max(0, patience - (time.now() - start)),
+  })
+  let sends = 0
+  let send = () => (sends++, objects.get(id))
+  let key = mint()
+  try {
+    return await retried(
+      () =>
+        asked.pickup ? send().call(next()) : send().invoke(object, key, next()),
+      true,
+      evicted,
+      jittered(time),
+    )
+  } catch (error) {
+    // The previous deploy's object still accepts the legacy call. Workerd
+    // rejects the missing method before running any of the object's code.
+    if (
+      sends != 1 || asked.pickup || !(error instanceof Error) ||
+      error.name != 'TypeError' ||
+      error.message !=
+        'The RPC receiver does not implement the method "invoke".'
+    ) throw error
+    return await send().call(next())
+  }
 }
 
 let said = (body: string, value?: Record<string, unknown>, call?: string) => [{
@@ -74,9 +122,10 @@ export let outlasted = async (
   progress?: string,
   secret?: string,
   include?: (header: string) => void,
+  time: Clock = system,
 ): Promise<Bundle[]> => {
   let name = asked.tool
-  let heard = await objects.get(objects.idFromName(key)).call(asked)
+  let heard = await heardFrom(objects, key, asked, time)
   if ('running' in heard) {
     let { running, doing } = heard
     let handle = secret && await seal(
@@ -140,6 +189,7 @@ export let resultOf = async (
   who?: Caller,
   call?: string,
   include?: (header: string) => void,
+  time?: Clock,
 ): Promise<Bundle[]> => {
   let result = secret && person &&
     await opened<Result>('tool-result', handle, secret)
@@ -164,5 +214,6 @@ export let resultOf = async (
     undefined,
     secret,
     include,
+    time,
   )
 }

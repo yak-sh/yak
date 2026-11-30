@@ -45,20 +45,20 @@ export type KeptRun =
   & ({ ended: number; out: Ended } | { ended?: undefined; out?: undefined })
 
 /** The durable record of each invocation for which a handle was issued. */
-export type RunResults = {
-  get(run: string): Promise<KeptRun | undefined>
-  put(run: string, record: KeptRun): Promise<void>
+export type RunResults<T = KeptRun> = {
+  get(run: string): Promise<T | undefined>
+  put(run: string, record: T): Promise<void>
 }
 
 /** Store issued handles in the graph owned by the invocation host. */
-export let runResults = (
+export let runResults = <T = KeptRun>(
   g: Graph,
   arm: (at: number) => Promise<void>,
   time: Clock = system,
-): RunResults & { sweep(): Promise<number | null> } => ({
+): RunResults<T> & { sweep(): Promise<number | null> } => ({
   get: async (id) => {
     let [row] = await g.get([id], ['result'])
-    return (row?.result as { value: KeptRun } | undefined)?.value
+    return (row?.result as { value: T } | undefined)?.value
   },
   put: async (id, record) => {
     let at = time.now()
@@ -96,6 +96,86 @@ export let runResults = (
       : null
   },
 })
+
+export type Receipt = { started: string } | { heard: Heard }
+
+export type Attempt = {
+  before(): Promise<void>
+  within<T>(work: (attempt: string) => Promise<T>): Promise<T>
+}
+
+/** A resend shares the original attempt or its stored reply. An attempt
+ * can start over after an interruption until it has recorded that it may
+ * change state. The reservation and reply expire with other tool results. */
+export let receipting = (
+  results: RunResults<Receipt>,
+  report: (error: unknown) => void,
+  now = Date.now,
+) => {
+  let pending = new Map<string, Promise<Heard>>()
+  let effects = new Map<string, () => Promise<void>>()
+  let run = async (
+    key: string,
+    work: (attempt: Attempt) => Promise<Heard>,
+  ): Promise<Heard> => {
+    let record = await results.get(key)
+    if (record && 'heard' in record) return record.heard
+    if (record) {
+      let error = Error(
+        'A tool run was interrupted after beginning work that may have changed state.',
+      )
+      report(error)
+      let heard: Heard = {
+        asked: record.started,
+        refused: {
+          code: 'unavailable',
+          text: error.message + ' Check what changed before asking again.',
+        },
+      }
+      await results.put(key, { heard })
+      return heard
+    }
+    let started = new Date(now()).toISOString()
+    let marked: Promise<void> | undefined
+    let saved: Promise<void> | undefined
+    let mark = () => results.put(key, { started })
+    let before = () => marked ??= saved ? saved.catch(mark) : mark()
+    let within: Attempt['within'] = async (work) => {
+      let attempt = mint()
+      effects.set(attempt, before)
+      try {
+        return await work(attempt)
+      } finally {
+        effects.delete(attempt)
+      }
+    }
+    let heard = await work({ before, within })
+    saved = Promise.resolve(marked).then(() => results.put(key, { heard }))
+    try {
+      await saved
+    } catch (error) {
+      // A reply too large for storage can still reach the original caller.
+      // If it doesn't, the start record still protects an effectful run.
+      report(error)
+    }
+    return heard
+  }
+  return {
+    ask(key: string, work: Parameters<typeof run>[1]): Promise<Heard> {
+      let id = derivedEid('outlast-receipt:' + key)
+      let active = pending.get(id)
+      if (active) return active
+      active = run(id, work).finally(() => pending.delete(id))
+      pending.set(id, active)
+      return active
+    },
+    async effect(attempt: string): Promise<void> {
+      let before = effects.get(attempt)
+      if (!before) throw Error('The tool attempt is no longer running.')
+      await before()
+    },
+  }
+}
 
 type Unread = { run: string } | { asked: string; ended: number; out: Ended }
 type Job = {

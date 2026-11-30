@@ -183,5 +183,6 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
       ctx.who,
       call.entity.eid,
       ctx.clock?.include,
+      ctx.env.CLOCK,
     ),
 }]

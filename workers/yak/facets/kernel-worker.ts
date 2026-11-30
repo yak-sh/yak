@@ -27,6 +27,7 @@ import type { EntryCache } from '@yaks/workerd/cache'
 import type { Conversion } from '../arrival.ts'
 import type { builds } from '../builds.ts'
 import type { Explanation } from '@yaks/tracker/resolution'
+import type { ScriptAttempt } from '../outlast.ts'
 
 let openFiles = () => caches.open('Files')
 let filed = (env: Env): Env =>
@@ -48,7 +49,7 @@ let shelved = (env: Env): Env => ({
 let lending = (env: Env): import('../code-runtime.ts').Lend => {
   let services = loopback as {
     ScriptOutbound(
-      opts: { props: { caller?: Caller } },
+      opts: { props: { caller?: Caller; attempt?: ScriptAttempt } },
     ): import('../code-runtime.ts').Outbound
     ScriptTail(
       opts: { props: { call: string } },
@@ -58,8 +59,10 @@ let lending = (env: Env): import('../code-runtime.ts').Lend => {
     ): import('../code-runtime.ts').Outbound
   }
   return {
-    outbound: (caller) =>
-      services.ScriptOutbound({ props: caller ? { caller } : {} }),
+    outbound: (caller, attempt) =>
+      services.ScriptOutbound({
+        props: { ...caller ? { caller } : {}, ...attempt ? { attempt } : {} },
+      }),
     tail: (call) => services.ScriptTail({ props: { call } }),
     ...hasScriptBrowser(env)
       ? { browser: () => services.ScriptBrowser({ props: { scope: mint() } }) }
@@ -192,7 +195,7 @@ export let PUBLIC_DIRECTORY = [
   ...DURABLE,
 ] as const
 export let PURGER = ['purge', ...DURABLE] as const
-export let OUTLAST = ['call', ...DURABLE] as const
+export let OUTLAST = ['call', 'invoke', 'effect', ...DURABLE] as const
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const
 export let CHATS = ['listen', 'stop', 'alarm', 'voice', 'voiced'] as const
 export let REPL = ['run', 'alarm'] as const
@@ -434,8 +437,19 @@ export let classes: Record<string, Deferred> = {
   }),
   ScriptOutbound: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
     let { scriptOutbound } = await import('../outbound.ts')
-    let { caller } = (ctx as { props: { caller?: Caller } }).props
-    return { fetch: (req: Request) => scriptOutbound(req, env, caller) }
+    let { caller, attempt } =
+      (ctx as { props: { caller?: Caller; attempt?: ScriptAttempt } }).props
+    return {
+      fetch: async (req: Request) => {
+        if (attempt) {
+          let objects = env.OUTLAST!
+          await objects.get(objects.idFromName(attempt.object)).effect(
+            attempt.id,
+          )
+        }
+        return scriptOutbound(req, env, caller)
+      },
+    }
   }),
   ScriptBrowser: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
     let { scriptBrowserDoor } = await import('../script-browser.ts')

@@ -18,13 +18,16 @@ import { directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { narrowed } from './grants.ts'
 import {
+  type Attempt,
   type Ended,
   type Heard,
   outlasting,
+  type Receipt,
+  receipting,
   runResults,
 } from '@yaks/tools/outlast'
 import { clock } from './timing.ts'
-import type { Asked } from './outlast.ts'
+import type { Asked, ScriptRun } from './outlast.ts'
 import { PUBLISHED } from './published.ts'
 import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
@@ -33,6 +36,7 @@ let ran = async (
   env: Env,
   asked: Asked,
   doing: (step: string) => void,
+  script?: ScriptRun,
 ): Promise<Ended> => {
   let named = (tool: { name: string }) => tool.name == asked.tool
   let t = TOOLS.find(named) ?? PUBLISHED.find(named)
@@ -68,7 +72,7 @@ let ran = async (
           by: asked.person,
           ...asked.who?.instrument ? { via: asked.who.instrument } : {},
         },
-      })
+      }, script)
     })
     return { said, timing: c.header('tool_') }
   } catch (e) {
@@ -103,6 +107,7 @@ let vocab = loadVocab([
 /** The invocation host keeps issued handles in a private graph. */
 export class Outlast extends Durable {
   #once: ReturnType<typeof outlasting>
+  #receipts: ReturnType<typeof receipting>
   #env: Env
   constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
     super(ctx, {
@@ -118,8 +123,48 @@ export class Outlast extends Durable {
       ...time,
       report: (e) => caught(e, { request: 'keep tool result' }),
     })
+    this.#receipts = receipting(
+      runResults<Receipt>(g, (at) => this.clock.arm(at), time),
+      (e) => caught(e, { request: 'keep outlast receipt' }),
+      time?.now,
+    )
     this.#env = env
   }
+
+  invoke(object: string, key: string, asked: Asked): Promise<Heard> {
+    return this.enter(
+      'invoke',
+      () =>
+        this.#receipts.ask(
+          key,
+          (attempt) => this.#invoke(object, asked, attempt),
+        ),
+    )
+  }
+
+  effect(attempt: string): Promise<void> {
+    return this.enter('effect', () => this.#receipts.effect(attempt))
+  }
+
+  async #invoke(object: string, asked: Asked, { before, within }: Attempt) {
+    if (asked.tool == 'code_mode') {
+      return this.#once(
+        (doing) =>
+          within((attempt) =>
+            ran(this.#env, asked, doing, {
+              attempt: { object, id: attempt },
+              before,
+            })
+          ),
+        asked.patience,
+      )
+    }
+    // Identical arguments can join an older run. Reserve this request
+    // before joining, so a lost reply cannot turn it into a fresh action.
+    await before()
+    return this.#once((doing) => ran(this.#env, asked, doing), asked.patience)
+  }
+
   call(asked: Asked): Promise<Heard> {
     return this.enter(
       'call',
