@@ -9,6 +9,12 @@ let base = 'https://reads-client.test/house/api/'
 let houseWords = [{
   $defs: { house_item: { component: true, properties: {} } },
 }]
+// A client keeps its reconnect timers after its last subscription stops.
+let pageAt = (...args: Parameters<typeof store>) => {
+  let page = store(...args)
+  return Object.assign(page, { [Symbol.dispose]: page.close })
+}
+
 let asked = (
   answer: (path: string) => unknown,
   status = 200,
@@ -31,7 +37,7 @@ let asked = (
   return {
     paths,
     events,
-    client: (clock?: Clock) => store(base, { clock, fetch, events, connect }),
+    client: (clock?: Clock) => pageAt(base, { clock, fetch, events, connect }),
   }
 }
 
@@ -39,7 +45,7 @@ test('reads asked together are one request, each caller its own rows', async () 
   let wire = asked((path) =>
     path == 'who' ? { person: 'jo' } : [{ entity: { eid: path } }]
   )
-  let client = wire.client()
+  using client = wire.client()
   let [one, two] = await Promise.all([client.me(), client.me()])
   let [rows, same, other] = await Promise.all([
     client.query('.house_item'),
@@ -56,7 +62,7 @@ test('reads asked together are one request, each caller its own rows', async () 
 
 test('a read asked again after its answer is asked again', async () => {
   let wire = asked(() => ({ person: 'jo' }))
-  let client = wire.client()
+  using client = wire.client()
   await client.me()
   await client.me()
   assertEquals(wire.paths, ['who', 'who'])
@@ -69,7 +75,7 @@ test('a read on its way when a write lands answers nobody who asks after', async
     if (path == 'query?.house_item' && wire.paths.length == 1) await gate
     return path == 'query?.house_item' ? [] : { path }
   })
-  let client = wire.client()
+  using client = wire.client()
   let early = client.query('.house_item')
   await client.publish(new Blob(['<p>hi']), 'hi.html')
   let late = client.query('.house_item')
@@ -86,7 +92,8 @@ test("a subscription's ready is the first rows its callback is handed", async ()
   let answer = [{ entity: { eid: 'a' }, house_item: {} }]
   let wire = asked((path) => path == 'vocab.json' ? houseWords : answer)
   let heard: unknown[] = []
-  let live = wire.client().subscribe(
+  using client = wire.client()
+  let live = client.subscribe(
     '.house_item',
     (rows: unknown) => heard.push(rows),
   )
@@ -99,7 +106,8 @@ test("a subscription's ready is the first rows its callback is handed", async ()
 
 test("a subscription's ready rejects with the store's refusal", async () => {
   let wire = asked(() => ({ error: { message: 'no component house' } }), 400)
-  let live = wire.client().subscribe('.house', () => {})
+  using client = wire.client()
+  let live = client.subscribe('.house', () => {})
   await assertRejects(() => live.ready, Error, 'no component house')
   live()
 })
@@ -131,8 +139,10 @@ test('a read with no answer is asked again, and the page hears it reconnect', as
   let wire = dropping(2, () => [{ entity: { eid: 'a' } }])
   let other = dropping(1, () => ({ person: 'jo' }))
   let time = clock()
-  let rows = wire.client(time).query('.house_item')
-  let person = other.client(time).me()
+  using client = wire.client(time)
+  using otherClient = other.client(time)
+  let rows = client.query('.house_item')
+  let person = otherClient.me()
   await time.advance(1000)
   assertEquals(await person, { person: 'jo' })
   assertEquals(other.heard, [true, false])
@@ -145,8 +155,9 @@ test('a read with no answer is asked again, and the page hears it reconnect', as
 
 test('a read the store refuses is not asked again', async () => {
   let wire = asked(() => ({ error: { message: 'no component house' } }), 400)
+  using client = wire.client()
   await assertRejects(
-    () => wire.client().query('.house'),
+    () => client.query('.house'),
     Error,
     'no component',
   )
@@ -163,7 +174,8 @@ test('a write made while the connection is away waits for who is writing', async
     },
   )
   let time = clock()
-  let receipt = wire.client(time).apply({ entity: { eid: 'a' } })
+  using client = wire.client(time)
+  let receipt = client.apply({ entity: { eid: 'a' } })
   await pass(time, 120_000)
   assertEquals((await receipt).ok, true)
   assertEquals(wire.paths.filter((p) => p == 'who').length > 8, true)
@@ -180,7 +192,7 @@ test('a watch a stopped store refused is declared again after the wait it asked'
       close() {},
     }) as unknown as WebSocket
   let time = clock()
-  let page = store(base, {
+  using page = pageAt(base, {
     clock: time,
     connect,
     fetch: (url) =>
@@ -222,7 +234,7 @@ test('a store that moved is watched from a new socket at once, and only its own'
     return s as unknown as WebSocket
   }
   let events = new EventTarget()
-  let page = store('https://moved-client.test/house/api/', {
+  using page = pageAt('https://moved-client.test/house/api/', {
     connect,
     fetch: (url) =>
       url.pathname.endsWith('/vocab.json')
