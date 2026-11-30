@@ -27,6 +27,7 @@ import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/platform/refused'
 import { finishUpload, portraitSlice, uploads } from '@yaks/platform/uploads'
+import { imageSource, imageVariant } from '@yaks/platform/blob-images'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
@@ -237,6 +238,23 @@ let enveloped = async (answer: Response) => {
   return out
 }
 
+export let blobImageSource = (
+  req: Request,
+  env: Env,
+  space: Space,
+  app: App,
+  path: string,
+  token: string,
+) =>
+  imageSource(
+    req,
+    path,
+    token,
+    app.eid,
+    env.SESSION_SECRET,
+    (sha) => files.blobBytes(env, app, blobPrefix(space, app), sha),
+  )
+
 /**
  * A page's file door, `./api/blob` (@yaks/blob/routes), once the gateway has
  * asked who may read and write: its rows read as `reader` and written as
@@ -301,6 +319,7 @@ export let blobDoor = async (
         seek.method,
       ),
     slice: portraitSlice,
+    variant: imageVariant(app.eid, at, env.IMAGES, env.SESSION_SECRET),
     tags: { space: space.slug, app: app.slug },
   })
   let route = door.find((r) => routed(r, req.method, url.pathname))

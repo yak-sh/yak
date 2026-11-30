@@ -125,6 +125,13 @@ export type Options = Omit<Upload, 'store'> & {
   bytes?: (seek: Request, sha: string) => Promise<Response>
   /** A named byte range in an object shared by several immutable files. */
   slice?: (read: Read, sha: string) => Promise<Slice | null>
+  /** A host's alternate representation, served after the original is authorized. */
+  variant?: (
+    request: Request,
+    sha: string,
+    source: Served,
+    read: (request: Request) => Promise<Response | null>,
+  ) => Promise<Response | null>
   /** what the host adds to the failures this door reports */
   tags?: Record<string, string>
 }
@@ -477,12 +484,17 @@ export let routes = (
       if (!rep) {
         return missing()
       }
-      let answered = await bytesOf(request, sha, {
+      let meta: Served = {
         mime: rep.media_type,
         name: rep.name,
         etag: `"${eid}"`,
         cache: 'browser',
-      })
+        download: new URL(request.url).searchParams.has('download'),
+      }
+      let load = (request: Request) =>
+        bytesOf(request, sha, meta)
+      let answered = await options.variant?.(request, sha, meta, load) ??
+        await load(request)
       if (answered) {
         return answered
       }

@@ -227,6 +227,7 @@
     "./asset-response": "./asset-response.ts",
     "./fingerprint": "./fingerprint.ts",
     "./files-routes": "./files-routes.ts",
+    "./blob-images": "./blob-images.ts",
     "./blob-routes": "./blob-routes.ts",
     "./write-owner": "./write-owner.ts",
     "./uploads": "./uploads.ts",

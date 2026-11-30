@@ -116,7 +116,8 @@ import {
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { Pending } from '@yaks/api/log'
-import { belowFloor, blobDoor } from './uploads.ts'
+import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
+import { sourceParam } from '@yaks/platform/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
 import { uploadRefusal } from '@yaks/platform/uploads'
 import {
@@ -2588,6 +2589,10 @@ export let storeApi = async (
       : null
   }
   if (path == '/blob' || path.startsWith('/blob/')) {
+    let source = new URL(req.url).searchParams.get(sourceParam)
+    if (source != null) {
+      return blobImageSource(req, env, space, app, path, source)
+    }
     let writes = req.method == 'POST' || req.method == 'PUT'
     let looks = req.method == 'GET' || req.method == 'HEAD'
     if (path == '/blob' ? req.method != 'POST' : !writes && !looks) {

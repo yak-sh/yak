@@ -18,6 +18,7 @@ export type Served = {
   name?: string | null
   etag?: string | null
   cache?: 'immutable' | 'browser'
+  download?: boolean
 }
 
 // A server may ignore malformed or multiple ranges and answer the whole file.
@@ -140,7 +141,7 @@ export let validator = async (
   return `"${sha}-${tag}"`
 }
 
-let disposition = (name: string) => {
+let disposition = (name: string, download = false) => {
   // deno-lint-ignore no-control-regex
   let clean = name.replace(/[\x00-\x1f\x7f"\\]/g, '')
   let ascii = clean.replace(/[^\x20-\x7e]/g, '_')
@@ -149,7 +150,9 @@ let disposition = (name: string) => {
       /[!'()*]/g,
       (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
     )
-  return `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`
+  return `${
+    download ? 'attachment' : 'inline'
+  }; filename="${ascii}"; filename*=UTF-8''${encoded}`
 }
 
 /** The bytes as a fenced HTTP response. */
@@ -168,9 +171,11 @@ let headersOf = (meta: Served): HeadersInit => ({
     : "sandbox; script-src 'none'",
   'x-content-type-options': 'nosniff',
   ...(meta.etag ? { etag: meta.etag } : {}),
-  ...meta.name
+  ...meta.name || meta.download
     ? {
-      'content-disposition': disposition(meta.name),
+      'content-disposition': meta.name
+        ? disposition(meta.name, meta.download)
+        : 'attachment',
     }
     : {},
 })
