@@ -52,40 +52,6 @@ import {
 // need and list; published.ts translates their former connector arguments.
 let CONNECTIONS: Row[] = [
   {
-    name: 'platform_integration_icon_fill',
-    destructive: false,
-    idempotent: true,
-    openWorld: true,
-    input: {
-      type: 'object',
-      properties: { integration: str('the custom integration by name') },
-      required: ['integration'],
-    },
-    run: async (ctx, args) => {
-      let { who, env } = ctx
-      if (
-        !who || who.via == 'grant' || who.space || who.spaceEid ||
-        !await admin(ctx)
-      ) {
-        throw refuse('access', 'Platform admin sign-in required')
-      }
-      let name = text(args.integration, 'integration')
-      let i = await known(ctxOf(env).graph.read, name)
-      if (!i || i.built || i.categories && !i.owner || !i.site) {
-        throw refuse('integration', 'Choose a custom integration with a site.')
-      }
-      if (i.image || i.logo) return { text: `${name} already has an icon.` }
-      let image = await discoverIcon(env, i)
-      return {
-        text: image
-          ? `Saved the icon for ${name}.`
-          : `No icon was saved for ${name}.`,
-        value: { image: image ?? null },
-      }
-    },
-  },
-
-  {
     name: 'platform_connection_import',
     role: 'owner',
     destructive: false,

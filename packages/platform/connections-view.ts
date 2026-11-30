@@ -588,7 +588,7 @@ let connection = (
       ],
       {
         action: iconAt.pathname + iconAt.search,
-        enctype: 'multipart/form-data',
+        encType: 'multipart/form-data',
       },
     )
     : null
