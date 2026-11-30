@@ -121,7 +121,12 @@ let page = (
       return { ...el, tap }
     },
     on: (event: string, fn: (value: never) => void) => {
-      hear.set(event, fn as (value: unknown) => void)
+      let previous = hear.get(event)
+      let listener = fn as (value: unknown) => void
+      hear.set(event, (value) => {
+        previous?.(value)
+        listener(value)
+      })
     },
     setViewport: (v) => {
       viewport = v
@@ -139,14 +144,16 @@ let page = (
     goto: () => {
       // The page's own load, then a sheet it asks for.
       for (let navigation of [true, false]) {
-        hear.get('request')?.({
+        let request = {
           isNavigationRequest: () => navigation,
           frame: () => p.mainFrame(),
           respond: (
             { body }: { body: string },
           ) => (log.push(`answer ${body}`), Promise.resolve()),
           continue: () => (log.push('continue'), Promise.resolve()),
-        })
+        }
+        hear.get('request')?.(request)
+        if (navigation && options.loading) hear.get('requestfailed')?.(request)
       }
       opened = [...cookies]
       hear.get('console')?.(
@@ -160,6 +167,7 @@ let page = (
         } satisfies Message,
       )
       hear.get('pageerror')?.(new Error('page exception'))
+      if (!options.loading) hear.get('domcontentloaded')?.(undefined)
       return options.loading
         ? Promise.reject(options.loading)
         : Promise.resolve({ status: () => 200 })
@@ -672,6 +680,101 @@ let protocol = (detail: string, originalMessage = detail) =>
     stack: 'Error: ProtocolError\n    at CallbackRegistry.create',
     originalMessage,
   })
+
+let navigating = (p: ReturnType<typeof page>) =>
+  p.hear.get('request')?.({
+    isNavigationRequest: () => true,
+    frame: p.p.mainFrame,
+  })
+
+test('a visit without steps waits for a redirect already in progress after goto', async () => {
+  let p = page()
+  let time = clock()
+  let goto = p.p.goto
+  p.p.goto = async (...args) => {
+    let response = await goto(...args)
+    navigating(p)
+    return response
+  }
+  let arrived = false
+  p.p.screenshot = () => Promise.resolve(arrived ? 'destination' : 'loading')
+  let visit = capture(
+    p.browsing,
+    {
+      url: 'https://checks.yaks.app/',
+      view,
+      audit: false,
+    },
+    undefined,
+    time,
+  )
+  await time.advance(0)
+  arrived = true
+  p.hear.get('domcontentloaded')?.(undefined)
+  assertEquals((await visit).image, 'destination')
+})
+
+test('interrupted named and final screenshots retry after a reload without repeating steps', async () => {
+  let p = page()
+  let time = clock()
+  let attempts = 0
+  p.p.screenshot = () => {
+    if (++attempts % 2) {
+      navigating(p)
+      return Promise.reject(protocol('Inspected target navigated or closed'))
+    }
+    return Promise.resolve(`destination ${attempts}`)
+  }
+  let visit = capture(
+    p.browsing,
+    {
+      url: 'https://checks.yaks.app/',
+      view,
+      steps: [{ press: 'Enter' }, { shot: 'after-enter' }],
+      audit: false,
+    },
+    undefined,
+    time,
+  )
+  visit.catch(() => {})
+  for (let pending of [1, 3]) {
+    await time.advance(0)
+    assertEquals(attempts, pending)
+    p.hear.get('domcontentloaded')?.(undefined)
+  }
+  let result = await visit
+  assertEquals(result.shots, [{ name: 'after-enter', image: 'destination 2' }])
+  assertEquals(result.image, 'destination 4')
+  assertEquals(p.log.filter((line) => line == 'press Enter'), ['press Enter'])
+  assertEquals(p.released, ['session'])
+})
+
+test('navigation during eval leaves its diagnostic and still captures the destination', async () => {
+  let p = page()
+  let cdp = await p.p.createCDPSession()
+  let send = cdp.send
+  let times = 0
+  cdp.send = (method, params) => {
+    if (method != 'Runtime.evaluate' || params?.expression != 'reload()') {
+      return send(method, params)
+    }
+    times++
+    navigating(p)
+    p.hear.get('domcontentloaded')?.(undefined)
+    return Promise.reject(protocol('Inspected target navigated or closed'))
+  }
+  let result = await capture(p.browsing, {
+    url: 'https://checks.yaks.app/',
+    view,
+    steps: [{ eval: 'reload()' }],
+    audit: false,
+  })
+  assertEquals(times, 1)
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(result.evaluated, [
+    'error: Protocol error (Runtime.evaluate): Inspected target navigated or closed',
+  ])
+})
 
 for (
   let [error, interrupted, explanation] of [

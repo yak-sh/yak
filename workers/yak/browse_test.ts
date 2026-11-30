@@ -43,7 +43,8 @@ let browsing: Browsing = {
   connect: () =>
     Promise.resolve({
       newPage: () => {
-        let route: ((asked: PageRequest) => void) | undefined
+        let routes: ((asked: PageRequest) => void)[] = []
+        let loaded: (() => void) | undefined
         return Promise.resolve({
           ...controls,
           waitForSelector: async (selector, options) => {
@@ -59,7 +60,12 @@ let browsing: Browsing = {
               : el
           },
           on: (event, hear) => {
-            if (event == 'request') route = hear as (asked: PageRequest) => void
+            if (event == 'request') {
+              routes.push(hear as (asked: PageRequest) => void)
+            }
+            if (event == 'domcontentloaded') {
+              loaded = () => hear(undefined as never)
+            }
           },
           setViewport: () => Promise.resolve(),
           emulateMediaFeatures: () => Promise.resolve(),
@@ -78,11 +84,11 @@ let browsing: Browsing = {
                 ]
               ) {
                 let address = new URL(path, url).href
-                route!({
+                let request = {
                   url: () => address,
                   isNavigationRequest: () => path == url,
                   frame: controls.mainFrame,
-                  respond: (answer) => {
+                  respond: (answer: Parameters<PageRequest['respond']>[0]) => {
                     openedFiles.push([path, answer])
                     return Promise.resolve()
                   },
@@ -90,9 +96,11 @@ let browsing: Browsing = {
                     openedFiles.push([path, 'network'])
                     return Promise.resolve()
                   },
-                })
+                }
+                for (let route of routes) route(request)
               }
             }
+            loaded?.()
             return { status: () => 200 }
           },
           createCDPSession: () =>

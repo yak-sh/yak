@@ -1080,6 +1080,7 @@ let loaded = async (
       if (files) await serveMockup(page, files, error)
       else if (html != null) await answered(page, html, error)
       signal.throwIfAborted()
+      let navigation = navigating(page)
       waitingFor('waiting for the page to reach DOMContentLoaded')
       let status = 0
       try {
@@ -1102,12 +1103,12 @@ let loaded = async (
         error(e)
       }
       signal.throwIfAborted()
-      let navigation: ReturnType<typeof navigating> | undefined
       let ready = async () => {
-        let loading = navigation?.()
-        if (!loading) return
-        waitingFor('waiting for DOMContentLoaded after navigation')
-        await loading
+        for (let loading = navigation(); loading; loading = navigation()) {
+          waitingFor('waiting for DOMContentLoaded after navigation')
+          await loading
+          signal.throwIfAborted()
+        }
         signal.throwIfAborted()
       }
       if (view.wait) {
@@ -1122,12 +1123,26 @@ let loaded = async (
       }
       let shots: Rendered['shots'] = []
       let evaluated: string[] = []
-      let shoot = () =>
+      let photograph = () =>
         page.screenshot({
           type: 'png',
           encoding: 'base64',
           optimizeForSpeed: audit === false,
         })
+      let shoot = async (stage: string) => {
+        let take = async () => {
+          await ready()
+          signal.throwIfAborted()
+          waitingFor(stage)
+          return await photograph()
+        }
+        try {
+          return await take()
+        } catch (e) {
+          if (interruption(e) != 'document') throw e
+          return await take()
+        }
+      }
       let traced = view.trace
         ? await tracing(await page.createCDPSession())
         : undefined
@@ -1163,19 +1178,22 @@ let loaded = async (
         }
         if ('eval' in step) {
           waitingFor(`taking step ${i + 1} (evaluating)`)
-          evaluated.push(await evaluate(page, step.eval))
+          try {
+            evaluated.push(await evaluate(page, step.eval))
+          } catch (e) {
+            if (interruption(e) != 'document') throw e
+            evaluated.push(`error: ${(e as Error).message}`)
+          }
           continue
         }
         if ('shot' in step) {
-          waitingFor(`${stage} (taking a screenshot)`)
-          let image = await shoot()
+          let image = await shoot(`${stage} (taking a screenshot)`)
           signal.throwIfAborted()
           waitingFor(`sending the screenshot for step ${i + 1}`)
           if (screens) await screens.shot(step.shot, image)
           else shots.push({ name: step.shot, image })
           continue
         }
-        navigation ??= navigating(page)
         try {
           await taken(page, view, step, async (selector, action) => {
             waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
@@ -1209,8 +1227,7 @@ let loaded = async (
         if (screens) await screens.shot(frame.name, frame.image)
         else shots.push(frame)
       }
-      waitingFor('taking the final screenshot')
-      let image = await shoot()
+      let image = await shoot('taking the final screenshot')
       signal.throwIfAborted()
       waitingFor('sending the final screenshot')
       if (screens) await screens.shot('end', image)
