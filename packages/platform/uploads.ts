@@ -7,8 +7,15 @@
 // instead.
 import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
-import { line } from '@yaks/query'
-import { type File, type Naming, type Read, Untaken } from '@yaks/blob/upload'
+import { line, sub } from '@yaks/query'
+import type { Representation } from '@yaks/blob'
+import {
+  type File,
+  type Naming,
+  type Read,
+  servedRepresentation,
+  Untaken,
+} from '@yaks/blob/upload'
 import type { Slice } from '@yaks/blob/routes'
 import { json } from './refused.ts'
 import { UPLOAD_OWNER, UPLOAD_ROW } from './upload-client-path.ts'
@@ -97,6 +104,10 @@ export let finishUpload =
     }
   }
 
+// The content row and any attachment naming it, for one address or a set.
+let names = (sha: string | string[]) =>
+  line`.entity.eid=${sha} .blob|.entity.eid=${sha} .artifact|.attachment.blob=${sha}|.attachment.artifact=${sha}`
+
 /** The rows naming an app's uploads, and what they say. Bytes none of
  * `names` answers for are served no more, and retained for recovery from trash. */
 export let uploads: Naming = {
@@ -144,10 +155,86 @@ export let uploads: Naming = {
     let use = rows[0]?.entity.eid
     return use ? uploads.said(rows, { sha, use }) : null
   },
-  // The content row while it carries the bytes (an upload's `blob`, a
-  // model's `artifact`), and any attachment pointing at them.
-  names: (sha) =>
-    line`.entity.eid=${sha} .blob|.entity.eid=${sha} .artifact|.attachment.blob=${sha}|.attachment.artifact=${sha}`,
+  names,
+}
+
+/** An internal store read for the immutable representations of uploads. */
+export let SERVABLE = '/uploads/servable'
+
+export type UploadAddress = { sha: string; eid: string }
+
+/** The same question as @yaks/blob/upload's `servable`, for several
+ * addresses in one graph read under the same reader's standing. */
+export let servableUploads = async (
+  read: Read,
+  scope: string,
+  asks: UploadAddress[],
+): Promise<(Representation | null)[]> => {
+  if (!asks.length) return []
+  let shas = [...new Set(asks.map(({ sha }) => sha))]
+  let eids = [...new Set(asks.map(({ eid }) => eid))]
+  let rows = await read(
+    line`(.entity.eid=${eids} .representation|${
+      sub(names(shas))
+    })&.fields=representation,blob,artifact,attachment.blob,attachment.artifact`,
+  )
+  let reps = new Map<string, Representation>()
+  let named = new Map<string, Set<string>>()
+  for (let row of rows) {
+    let eid = row.entity.eid
+    if (row.representation) {
+      reps.set(eid, row.representation as Representation)
+    }
+    let attachment = row.attachment as Comp | undefined
+    for (
+      let sha of [
+        row.blob || row.artifact ? eid : null,
+        attachment?.blob,
+        attachment?.artifact,
+      ]
+    ) {
+      if (typeof sha != 'string') continue
+      let at = named.get(sha)
+      if (!at) named.set(sha, at = new Set())
+      at.add(eid)
+    }
+  }
+  return asks.map(({ sha, eid }) => {
+    let rows = named.get(sha)
+    return rows && rows.size > Number(rows.has(eid))
+      ? servedRepresentation(scope, sha, eid, reps.get(eid))
+      : null
+  })
+}
+
+/** Gather nearby anonymous reads at the app's store. The queue belongs to
+ * one store, so it joins requests even when their gateway isolates differ. */
+export let uploadReads = (
+  read: (asks: UploadAddress[]) => Promise<(Representation | null)[]>,
+) => {
+  type Ask =
+    & { address: UploadAddress }
+    & PromiseWithResolvers<Representation | null>
+  let pending: Ask[] = []
+  let timer: ReturnType<typeof setTimeout>
+  let flush = async () => {
+    clearTimeout(timer)
+    let asks = pending
+    pending = []
+    try {
+      let answers = await read(asks.map((ask) => ask.address))
+      asks.forEach((ask, i) => ask.resolve(answers[i]))
+    } catch (error) {
+      asks.forEach((ask) => ask.reject(error))
+    }
+  }
+  return (address: UploadAddress) => {
+    let ask = { address, ...Promise.withResolvers<Representation | null>() }
+    if (!pending.length) timer = setTimeout(() => void flush(), 4)
+    pending.push(ask)
+    if (pending.length == 64) void flush()
+    return ask.promise
+  }
 }
 
 /** The JPEG at a portrait's address, held within its photo's crop batch. */

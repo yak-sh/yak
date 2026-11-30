@@ -6135,6 +6135,39 @@ export class Store extends Durable {
     return this.#routeStanding(request, () => this.#answer(request, notice))
   }
 
+  #uploadReads?: {
+    app: string
+    read: ReturnType<typeof import('@yaks/platform/uploads').uploadReads>
+  }
+  async #uploadServable(request: Request): Promise<Response> {
+    let app = this.#get('app')
+    let query = new URL(request.url).searchParams
+    let sha = query.get('sha') ?? '', eid = query.get('rep') ?? ''
+    let address = /^[0-9a-f]{64}$/
+    if (!app || !address.test(sha) || !address.test(eid)) {
+      return json({ error: 'NotFound', message: 'no route' }, 404)
+    }
+    await this.#auth(request)
+    let { servableUploads, uploadReads } = await import(
+      '@yaks/platform/uploads'
+    )
+    if (this.#uploadReads?.app != app) {
+      this.#uploadReads = {
+        app,
+        read: uploadReads((asks) => {
+          return servableUploads(
+            (line) =>
+              this.#graph.read(line as Line, { person: null, level: null }),
+            app,
+            asks,
+          )
+        }),
+      }
+    }
+    let found = await this.#uploadReads.read({ sha, eid })
+    return json(found)
+  }
+
   async #answer(request: Request, notice: number | null): Promise<Response> {
     let path = new URL(request.url).pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
@@ -6144,6 +6177,9 @@ export class Store extends Durable {
     if (branch != null && !path.startsWith('/branches')) {
       if (!/^\d+$/.test(branch)) throw new Refused(`no branch ${branch}`)
       return await this.#onBranch(request, path, Number(branch))
+    }
+    if (path == '/uploads/servable' && kernel && request.method == 'GET') {
+      return await this.#uploadServable(request)
     }
     if (
       ['/trash', '/trash/restore', '/trash/purge', '/trash/purge-entities']

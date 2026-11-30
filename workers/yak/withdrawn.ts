@@ -8,13 +8,11 @@
 // costs the store nothing until one of them is withdrawn (T-1600).
 import { mint } from '@yaks/graph/identity'
 import type { Namespace } from '@yaks/durable-object/door'
-import { uploadTag } from '@yaks/platform/kept'
-import { purge, type Purgers } from '@yaks/workerd/purge'
 import { stamp } from './directory.ts'
 
-/** Move the app's upload mark, then evict its addressed uploads from Site. */
+/** Move the app's upload mark. The directory write owes the Site purge. */
 export let withdrew = async (
-  env: { STORE: Namespace; PURGER?: Purgers },
+  env: { STORE: Namespace },
   app: string,
   now = new Date(),
 ) => {
@@ -24,5 +22,4 @@ export let withdrew = async (
       withdrawn: { at: now.toISOString(), mark: mint() },
     }],
   })
-  await purge(env.PURGER, [uploadTag(app)])
 }

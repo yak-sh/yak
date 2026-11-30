@@ -199,12 +199,17 @@ export let servableAt = (
   sha: string,
   rep: string,
   withdrawn?: string | null,
-): string =>
-  generation(
-    `https://files.invalid/servable/${eid}/${sha}/${rep}${
-      withdrawn ? `?withdrawn=${encodeURIComponent(withdrawn)}` : ''
-    }`,
+  view?: string,
+): string => {
+  let scope = new URLSearchParams({
+    ...withdrawn ? { withdrawn } : {},
+    ...view ? { view } : {},
+  })
+  let query = scope.size ? `?${scope}` : ''
+  return generation(
+    `https://files.invalid/servable/${eid}/${sha}/${rep}${query}`,
   )
+}
 
 /** Where Files keeps a compiler-owned package file, the same for every app. */
 /// packageAt('/__packages/d/mod.js') -> 'https://files.invalid/__packages/d/mod.js?g=4'
@@ -302,6 +307,10 @@ export let publicPage = async (
  * purge not yet landed can leave of an app made private, unpublished or
  * trashed. Purges keep what is kept right; this keeps a missed one brief. */
 export let SHORT = 30
+
+/** A Files permission can feed a Site fill until this age. Including
+ * Site's own freshness, an old answer has at most five minutes to live. */
+export let SERVABILITY_AGE = 300 - SHORT
 
 /** How long Site holds a page before asking again. */
 export let KEPT = `public, max-age=${SHORT}, must-revalidate`

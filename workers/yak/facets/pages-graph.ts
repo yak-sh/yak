@@ -71,6 +71,7 @@ import {
   hostTag,
   SITE_TAG,
   spaceTag,
+  uploadTag,
 } from '@yaks/platform/kept'
 
 // What a row is made of (directory.ts) is what its pages can show, except
@@ -263,7 +264,8 @@ export let owed = (
   )
   let touched = applied.filter((b) =>
     !b.tombstone &&
-    (shows(b) || has(b, ['gallery', 'member', 'public_file', ...DOMAIN]))
+    (shows(b) ||
+      has(b, ['gallery', 'member', 'public_file', 'withdrawn', ...DOMAIN]))
   )
   let eids = [...new Set([...transfers, ...touched].map((b) => b.entity.eid))]
   return after(eids.length ? rows(eids) : [], (found) => {
@@ -294,6 +296,7 @@ export let owed = (
       if (seat && 'member' in b) tags.add(spaceTag(idOf(seat.space)))
       if (row?.hostname && has(b, DOMAIN)) tags.add(hostTag(b.entity.eid))
       if (row?.app) {
+        if ('withdrawn' in b) tags.add(uploadTag(b.entity.eid))
         if ((row.published || 'published' in b) && lists(b)) tags.add(SITE_TAG)
         // A card with no screenshot points where its files say (gallery.ts
         // `CARD`), so a release of a published app moves it.
@@ -352,6 +355,7 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       ...LISTED,
       'member',
       'public_file',
+      'withdrawn',
       ...DOMAIN,
       TOMBSTONE,
     ]),

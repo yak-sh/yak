@@ -1,7 +1,8 @@
 // The files door (files.ts `door`) over a FILES binding the runtime cuts off.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { door, servableOf } from './files.ts'
+import { door, servableOf, servedAs } from './files.ts'
+import { SERVABILITY_AGE } from '@yaks/platform/kept'
 import type { Env } from './env.ts'
 import { within } from './defects.ts'
 
@@ -71,14 +72,21 @@ let asking = () => {
     media_type: 'image/png',
   }
   let upload = () => String(++uploads)
-  let read = (sha: string) =>
-    servableOf(env, { eid: 'app' }, { name: 's', app: {} } as never, sha, 'r')
+  let read = (sha: string, withdrawn?: string) =>
+    servableOf(
+      env,
+      { eid: 'app', withdrawn },
+      { name: 's', app: {} } as never,
+      sha,
+      'r',
+    )
   // The ask on its way to the store, once it gets there.
   let asked = async () => {
     for (let n = 0; !asks.length && n < 100; n++) await Promise.resolve()
     return asks.shift()!
   }
-  let yes = async () => (await asked())(Response.json(rep))
+  let yes = async () =>
+    (await asked())(await servedAs(() => Promise.resolve(rep), time.now()))
   let fail = async () =>
     (await asked())(Response.json({ message: 'overloaded' }, { status: 503 }))
   return { time, asks, rep, upload, read, asked, yes, fail }
@@ -96,19 +104,22 @@ test('reads of one upload in a request ask its store once', async () => {
   assertEquals([await reads, asks.length], [[rep, rep, rep], 0])
 })
 
-test('a store that fails or holds back answers with the yes last heard', async () => {
-  let { time, rep, upload, read, asked, yes, fail } = asking()
+test('a kept yes bypasses Files until its origin deadline or withdrawal', async () => {
+  let { time, asks, rep, upload, read, yes, fail } = asking()
   let sha = upload()
   let first = read(sha)
   await yes()
   assertEquals(await first, rep)
-  let failing = read(sha)
+  await time.advance(SERVABILITY_AGE * 1000 - 1)
+  assertEquals(await read(sha), rep)
+  assertEquals(asks.length, 0)
+  let changed = assertRejects(() => read(sha, 'next'), Error, 'overloaded')
   await fail()
-  assertEquals(await failing, rep)
-  let held = read(sha)
-  await asked()
-  await time.advance(1_000)
-  assertEquals(await held, rep)
+  await changed
+  await time.advance(1)
+  let expired = assertRejects(() => read(sha), Error, 'overloaded')
+  await fail()
+  await expired
 })
 
 test('with no yes heard, a store that fails fails the read, and one that holds back fails it at 5 s, asked once', async () => {

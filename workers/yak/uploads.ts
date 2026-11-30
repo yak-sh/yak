@@ -205,7 +205,7 @@ export let servedTo = async (
       env,
       servable(reading(graph), { scope: app.eid, naming: uploads }, sha, eid),
     )
-  return !sandboxed(app) && mode(app.access) != 'private'
+  return app.branch == null && !sandboxed(app) && mode(app.access) != 'private'
     ? await files.servableOf(
       env,
       app,

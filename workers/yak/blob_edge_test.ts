@@ -207,7 +207,7 @@ let fixture = async (access = 'public', published = false, purged = false) => {
       return {
         ...store,
         fetch: (req: Request) => {
-          if (req.url.includes('representation')) asked++
+          if (new URL(req.url).pathname == '/uploads/servable') asked++
           return store.fetch(req)
         },
       }
@@ -238,6 +238,10 @@ let fixture = async (access = 'public', published = false, purged = false) => {
       serve(visit(file.url, init), front, { waitUntil: () => {} }),
     origin: () =>
       site.fetch(new Request(pageAt('ada.yaks.app', file.url, null)), env),
+    private: () =>
+      dir.apply({
+        entities: [{ entity: { eid: app.eid }, app: { access: 'private' } }],
+      }, KERNEL),
     // Deleted, and the store's work after the write done, which runs in its
     // next alarm: until its app's mark moved (withdrawn.ts).
     drop: async () => {
@@ -385,4 +389,18 @@ test('withdrawing an upload evicts a still-fresh edge response', async () => {
   let gone = await purged.ask()
   assertEquals(gone.status, 404)
   await gone.body?.cancel()
+})
+
+test('making an app private evicts the public upload and skips its cached permission', async () => {
+  let blob = await fixture('public', true, true)
+  assertEquals(await (await blob.ask()).text(), firstText)
+  let asked = blob.asked()
+  await blob.private()
+  let stranger = await blob.ask()
+  assertEquals(stranger.status, 401)
+  assertEquals(blob.asked(), asked)
+  await stranger.body?.cancel()
+  let reader = await blob.ask({ headers: { cookie: await as(ADA) } })
+  assertEquals(await reader.text(), firstText)
+  assertEquals(blob.asked(), asked)
 })

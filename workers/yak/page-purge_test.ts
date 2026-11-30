@@ -109,6 +109,27 @@ let changes: [string, Bundle][] = [
   ['trashed', { entity: { eid: 'a' }, trashed: {} }],
 ]
 
+test('an upload withdrawal commits its Site purge before the purge runs', async () => {
+  let p = fixture()
+  let one = p.boot(true)
+  await one.write(space)
+  await one.write(app)
+  await one.write({
+    entity: app.entity,
+    withdrawn: { at: new Date(0).toISOString(), mark: 'next' },
+  })
+  equal((await one.owed()).some((row) => row.tags == 'uploads:a'), true)
+  equal(p.purged, [])
+  await one.stop()
+
+  let next = p.boot()
+  p.advance(PURGING + 1)
+  await next.drain()
+  equal(p.purged.includes('uploads:a'), true)
+  equal(await next.owed(), [])
+  await next.stop()
+})
+
 test('a directory access change and its queued purge share the Durable Object transaction', async () => {
   using db = durable()
   let p = fixture(db)

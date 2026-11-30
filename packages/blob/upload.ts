@@ -387,8 +387,18 @@ export let servable = async (
   let rep = rows.find((r) => r.entity.eid == eid)?.representation as
     | Representation
     | undefined
-  return rep && rep.scope == (at.scope ?? SCOPE) && rep.address == sha &&
-      represents(eid, rep) && rows.some((r) => r.entity.eid != eid)
-    ? rep
+  return rows.some((r) => r.entity.eid != eid)
+    ? servedRepresentation(at.scope ?? SCOPE, sha, eid, rep)
     : null
 }
+
+/** Check a representation already read from the upload's store. */
+export let servedRepresentation = (
+  scope: string,
+  sha: string,
+  eid: string,
+  rep: Representation | undefined,
+): Representation | null =>
+  rep && rep.scope == scope && rep.address == sha && represents(eid, rep)
+    ? rep
+    : null

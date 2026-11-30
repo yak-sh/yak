@@ -23,7 +23,7 @@ import {
   type Representation,
 } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
-import { uploads } from '@yaks/platform/uploads'
+import { SERVABLE, uploads } from '@yaks/platform/uploads'
 import {
   inside,
   missingOf,
@@ -39,12 +39,13 @@ import {
   fileAt,
   immutable,
   keptAt,
+  SERVABILITY_AGE,
   servableAt,
 } from '@yaks/platform/kept'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from './lib/hops.ts'
 import { type Served, storeOf } from './door.ts'
-import { answered, metaOf } from './meta.ts'
+import { answered, KERNEL, metaOf } from './meta.ts'
 import { background, caught, failing, relayed, responding } from './defects.ts'
 import type { Env, Fetcher } from './env.ts'
 import { BUILT } from '@yaks/platform/versions'
@@ -397,40 +398,18 @@ export let keptBytes = async (
   throw await answered(r)
 }
 
-// A page of three hundred images asks its app's store three hundred times
-// whether each is served (`serves`) wherever Files' cache holds no yes: in a
-// location that never asked, and for every one at once once the app's mark
-// moves. Each invocation shares one ask per upload and the isolate remembers
-// the last yes it heard. When the store fails, or has not
-// said within `GLANCE`, that yes answers: a store overloaded by the burst
-// neither takes every image down with it nor is asked a second time.
-// With no yes heard, a read waits `PATIENCE` for the store, then fails.
-// A yes heard is kept under the mark it
-// was heard under, so it never answers for an upload withdrawn since (T-1112).
+// Files' last positive answer can satisfy the same scoped read directly,
+// including when the regional cache is slow. Keep its origin deadline:
+// reading it out of the cache never renews the Store's permission.
 let asking = {}
-let heard = new Map<string, { rep: Representation; at: number }>()
-let reported = new WeakSet<object>()
+let heard = new Map<string, { rep: Representation; until: number }>()
 let HEARD = 4096
-let STANDS = 10 * 60_000
-let GLANCE = 1_000
 let PATIENCE = 5_000
+let UNTIL = 'x-yak-servable-until'
+let nowOf = (env: Pick<Env, 'CLOCK'>) => (env.CLOCK ?? system).now()
 
-let remember = (url: string, rep: Representation | null, at: number) => {
-  heard.delete(url)
-  if (!rep) return
-  heard.set(url, { rep, at })
-  for (let old of heard.keys()) {
-    if (heard.size <= HEARD) break
-    heard.delete(old)
-  }
-}
-
-/** The representation `rep` of the bytes at `sha` that an app anyone may
- * read still serves, as this part keeps it under the app's `withdrawn` mark,
- * or none known (@yaks/blob/upload `servable`). A store that could not say
- * throws what it said, unless this isolate heard a yes for it under the same
- * mark in the last ten minutes, which answers instead; a fresh read (`cache`
- * no-store) is answered only by the store. */
+/** An anonymous upload's representation under this app's withdrawal mark
+ * and served declaration. Explicit fresh reads bypass both caches. */
 export let servableOf = async (
   env: Env,
   app: { eid: string; withdrawn?: string | null },
@@ -439,34 +418,25 @@ export let servableOf = async (
   rep: string,
   cache?: RequestInit['cache'],
 ): Promise<Representation | null> => {
-  let url = servableAt(app.eid, sha, rep, app.withdrawn)
-  let now = () => (env.CLOCK ?? system).now()
-  let last = cache == 'no-store' ? undefined : heard.get(url)
-  let stale = last && now() - last.at < STANDS ? last.rep : null
-  // Shared while it travels; the next read after it lands asks again.
-  let key = `${cache ?? ''} ${url}`
-  let ask = inFlight(asking, key, async () => {
+  let view = JSON.stringify([store.name, store.app.access, store.app.release])
+  let url = servableAt(app.eid, sha, rep, app.withdrawn, view)
+  let fresh = cache == 'no-store'
+  let last = fresh ? undefined : heard.get(url)
+  if (last && nowOf(env) < last.until) return last.rep
+  if (!fresh) heard.delete(url)
+  let ask = inFlight(asking, `${cache ?? ''} ${url}`, async () => {
     let said = await askedServable(env, url, store, cache)
-    remember(url, said, now())
-    return said
+    if (!fresh && said && nowOf(env) < said.until) {
+      heard.set(url, said)
+      for (let old of heard.keys()) {
+        if (heard.size <= HEARD) break
+        heard.delete(old)
+      }
+    }
+    return said?.rep ?? null
   })
-  // The store's failure, met once per ask however many reads it answers.
-  let tell = (error: unknown) => {
-    if (reported.has(ask)) return
-    reported.add(ask)
-    caught(error, { request: 'GET servable', cache_url: url })
-  }
   hop('files')
-  try {
-    return await elapsed(
-      'files_wait',
-      () => patiently(env, ask, stale ? GLANCE : PATIENCE),
-    )
-  } catch (e) {
-    if (!stale) throw e
-    tell(e)
-    return stale
-  }
+  return await elapsed('files_wait', () => patiently(env, ask))
 }
 
 /** A store's answer to whether an upload is served, waited `ms` at most
@@ -493,13 +463,25 @@ let askedServable = async (
   url: string,
   store: StoreAt,
   cache?: RequestInit['cache'],
-): Promise<Representation | null> => {
+): Promise<{ rep: Representation; until: number } | null> => {
   let r = await trip(
     env,
     new Request(url, { cache, headers: { [STORE]: JSON.stringify(store) } }),
     (req) => fetch(req, env),
   )
-  if (r.ok) return await r.json() as Representation
+  if (r.ok) {
+    let until = Number(r.headers.get(UNTIL))
+    // A fill may have waited on the store before it entered the Cache API.
+    // Use the original deadline even if the cache still holds its response.
+    if (until && until <= nowOf(env) && cache != 'no-store') {
+      await r.body?.cancel()
+      return await askedServable(env, url, store, 'no-store')
+    }
+    return {
+      rep: await r.json() as Representation,
+      until,
+    }
+  }
   if (r.status == 404) {
     await r.body?.cancel()
     return null
@@ -507,36 +489,37 @@ let askedServable = async (
   throw await answered(r)
 }
 
-// What a cache may do with a yes: keep it as long as it likes. It is kept
-// under the app's mark (@yaks/platform/kept `servableAt`), which moves when
-// the app's rows stop naming an upload, so a yes is never asked again while
-// it holds.
-let SERVED = immutable['cache-control']
+// Only a positive proof may be reused across callers. An anonymous miss
+// still lets the gateway ask as its reader, whose standing may show more.
+let SERVED = `public, max-age=${SERVABILITY_AGE}, must-revalidate`
 
-// Whether an app's rows still name an upload's bytes, asked before a frozen
-// blob address of an app anyone may read is served (uploads.ts `blobDoor`). The
-// store is asked what it would tell a stranger, which is the same for
-// everyone the gateway lets in, so a yes is kept: a page loading a hundred
-// images, or a hundred visitors loading one, costs the store one read per
-// address per location until one of the app's uploads is withdrawn
-// (./withdrawn.ts), not one per request (T-124546) nor one every half minute
-// (T-1600). A no is not kept, and the gateway asks for itself as before. A
-// store that fails is answered with what it threw, never kept, and the
-// gateway reports it.
 let serves = (req: Request, env: Env, path: string) => {
-  let match = /^\/servable\/([^/]+)\/([0-9a-f]{64})\/([0-9a-f-]+)$/.exec(path)
+  let match = /^\/servable\/([^/]+)\/([0-9a-f]{64})\/([0-9a-f]{64})$/.exec(path)
   let store = told(req.headers.get(STORE))
   if (!match || !store) return Promise.resolve(no(400))
   let [, app, sha, rep] = match
-  let graph = metaOf(storeOf(env.STORE, store.name, store.app))
+  if (app != store.app.eid) return Promise.resolve(no(400))
+  let door = storeOf(env.STORE, store.name, store.app)
   return servedAs(() =>
-    servable(
-      (q) => graph.query(q as Line),
-      { scope: app, naming: uploads },
-      sha,
-      rep,
-    )
-  )
+    door.consume(
+      SERVABLE + '?' + new URLSearchParams({ sha, rep }),
+      async (answer) => {
+        // A Store still on the preceding deployment has no batch door.
+        if (answer.status == 404) {
+          await answer.body?.cancel()
+          return await servable(
+            (q) => metaOf(door).query(q as Line),
+            { scope: app, naming: uploads },
+            sha,
+            rep,
+          )
+        }
+        if (!answer.ok) throw await answered(answer)
+        return await answer.json() as Representation | null
+      },
+      {},
+      KERNEL,
+    ), nowOf(env))
 }
 
 let no = (status: number, body: unknown = null) =>
@@ -549,6 +532,7 @@ let no = (status: number, body: unknown = null) =>
  * cache may keep, a no or a failure it may not. */
 export let servedAs = async (
   ask: () => Promise<Representation | null>,
+  at = Date.now(),
 ): Promise<Response> => {
   let found
   try {
@@ -558,7 +542,12 @@ export let servedAs = async (
     return no(503, { error: name, message })
   }
   return found
-    ? Response.json(found, { headers: { 'cache-control': SERVED } })
+    ? Response.json(found, {
+      headers: {
+        'cache-control': SERVED,
+        [UNTIL]: String(at + SERVABILITY_AGE * 1000),
+      },
+    })
     : no(404)
 }
 

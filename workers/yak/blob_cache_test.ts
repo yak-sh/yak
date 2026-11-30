@@ -245,19 +245,32 @@ test('the gateway asks Files about an app anyone may read, and the store when Fi
       ])
     },
   }
-  let gateway = (said: keyof typeof answers, access = 'public') =>
+  let gateway = (
+    said: keyof typeof answers,
+    access = 'public',
+    withdrawn?: string,
+  ) =>
     servedTo(
       { FILES: { fetch: () => files.servedAs(answers[said]) } } as never,
       { eid: 'space', slug: 'ada' } as Space,
-      { eid: 'app', slug: 'cookbook', space: 'space', access } as App,
+      {
+        eid: 'app',
+        slug: 'cookbook',
+        space: 'space',
+        access,
+        withdrawn,
+      } as App,
       graph,
       sha,
       eid,
     )
   assertEquals([(await gateway('yes'))?.address, asked], [sha, 0])
-  // A store that fails is answered with the yes heard a moment ago.
+  // A subsequent read uses the same positive proof without asking Files.
   assertEquals([(await gateway('failed'))?.address, asked], [sha, 0])
-  assertEquals([(await gateway('no'))?.address, asked], [sha, 1])
+  assertEquals([(await gateway('no', 'public', 'next'))?.address, asked], [
+    sha,
+    1,
+  ])
   assertEquals([(await gateway('failed', 'private'))?.address, asked], [
     sha,
     2,
