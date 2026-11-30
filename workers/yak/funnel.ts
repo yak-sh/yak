@@ -6,7 +6,7 @@
 // keeps (where the request came from, its country, browser or bot) and no
 // more: no person, no cookie, no IP, and nothing that joins a step to whoever
 // took it. Three months, as for a view.
-import type { Funnel, FunnelSplit } from '@yaks/platform/funnel'
+import type { Funnel, FunnelFollowed, FunnelSplit } from '@yaks/platform/funnel'
 import type { Env } from './env.ts'
 import { caught } from './defects.ts'
 import type { Host } from '@yaks/platform/host'
@@ -14,8 +14,9 @@ import { fromOurs } from './page-report.ts'
 import { isPerson } from '@yaks/platform/visitor'
 import { CHECK, isFleetAddress } from '@yaks/platform/bots'
 import { FUNNEL, stepOf, type Visited } from './view-point.ts'
-import { arrival, checked } from './arrival.ts'
+import { arrival, cameFrom, checked } from './arrival.ts'
 import { VARIANTS } from './variant.ts'
+import { PAGE } from '@yaks/platform/routes'
 import {
   BUTTON,
   CAMPAIGN,
@@ -65,6 +66,14 @@ export let STEPS = [
   // space's line "Website by yaks.app" (view-point.ts `badgeFollowed`), which
   // names the app; `badges` reads it by space.
   { name: 'badge', say: 'Badges and "Website by yaks.app" lines followed' },
+  // The same follow, counted once its landing's script ran (`loaded`), so a
+  // crawler or a script that only fetched the link is not counted.
+  {
+    name: 'badge_loaded',
+    say:
+      'Badges and "Website by yaks.app" lines followed, counted by the landing\'s script',
+    of: 'badge',
+  },
   // A person's invite link opened (referral.ts `linkOf`, identity.ts), for a
   // code somebody holds; a crawler's or an agent's opening is counted apart.
   { name: 'invite', say: 'Invite links opened' },
@@ -259,15 +268,31 @@ export let clicked = async (
   return new Response(null, { status: 204 })
 }
 
-/** Where a home page's script (public/cta.js) posts the page it runs on. */
+/** Where a page's script (public/cta.js) posts the page it runs on: a home
+ * page, or an app's own page (app-page.ts). */
 export let LOADED = '/api/loaded'
 
+// Whether a path is an app's own page, `/apps/<name>`, as app-page.ts reads it.
+let listing = (path: string) =>
+  path.startsWith(PAGE) && /^[^/]+$/.test(path.slice(PAGE.length))
+
+// The app whose badge or line a page's post was sent from: the one the page's
+// address names (`?app=`, arrival.ts `cameFrom`), as the browser gives that
+// address in the post's referer, when it is the page the post names.
+let badgeOf = (req: Request, path: string) => {
+  let from = URL.parse(req.headers.get('referer') ?? '')
+  return from?.pathname == path ? cameFrom(from)?.app : undefined
+}
+
 /**
- * Count a visit to a home page from the page's own script, beside the visit
- * its request counted (`home`): a browser's post, from a page of ours, of a
- * home page's path (variant.ts). A fetch that never runs the page never posts,
- * so a scanner with a browser's user agent, which `home` counts, adds nothing
- * here. The variant is the path's, the campaign the arrival's, as a click's.
+ * Count a visit from the page's own script, beside the step its request
+ * counted: a browser's post, from a page of ours, of its own path. A home
+ * page's (variant.ts) is `home_loaded` beside `home`, under the path's variant
+ * and the arrival's campaign, as a click's; a home page's or an app's own
+ * page's that an app's badge or line opened is `badge_loaded` beside `badge`,
+ * naming that app. A fetch that never runs the page never posts, so a scanner
+ * with a browser's user agent, which the request's step counts, adds nothing
+ * here. The script sends only the path; the browser's referer says the rest.
  * Any other post is answered alike and counts nothing.
  */
 export let loaded = async (
@@ -277,10 +302,12 @@ export let loaded = async (
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
-  let path = (await req.text()).slice(0, 64)
+  let path = (await req.text()).slice(0, 80)
   let page = VARIANTS.find((v) => v.path == path)
-  if (page && fromOurs(req, env)) {
-    step(env, 'home_loaded', req, { page: page.name })
+  if ((page || listing(path)) && fromOurs(req, env)) {
+    if (page) step(env, 'home_loaded', req, { page: page.name })
+    let app = badgeOf(req, path)
+    if (app) step(env, 'badge_loaded', req, { button: app })
   }
   return new Response(null, { status: 204 })
 }
@@ -462,15 +489,25 @@ export let buttons = (since: Date, dataset = DATASET) =>
     order: busiest,
   })
 
+// A badge's or a line's follow, by its request and by its landing's script.
+let FOLLOWS = ['badge', 'badge_loaded'] as const
+
 /** How many times people followed each app's badge or line, busiest first,
- * by the app it names (view-point.ts `badgeFollowed`). */
+ * by the app it names (view-point.ts `badgeFollowed`), each by its request
+ * (`badge`) and by its landing's script (`badge_loaded`). */
 export let badges = (since: Date, dataset = DATASET) =>
   select({
-    cols: [as(col(BUTTON), 'app'), N],
-    ...stepped(since, dataset, 'badge', BUTTON),
-    group: [col('app')],
+    cols: [as(col(BUTTON), 'app'), as(STEP, 'step'), N],
+    ...over(
+      since,
+      dataset,
+      PEOPLE,
+      among(STEP, FOLLOWS.map(lit)),
+      said(BUTTON),
+    ),
+    group: [col('app'), col('step')],
     order: busiest,
-    limit: lit(TOP),
+    limit: lit(TOP * FOLLOWS.length),
   })
 
 /** The space an app lives in, by its slug, or null for an app the directory
@@ -479,33 +516,59 @@ export type SpaceOfApp = (app: string) => Promise<string | null>
 
 /**
  * The follows of each space's badges and lines, busiest first: each app's
- * count, added up under its space. An app the directory no longer has, or
- * with no way to ask, is counted under its eid.
+ * count by its request (`n`) and by its landing's script (`loaded`), added up
+ * under its space. An app the directory no longer has, or with no way to ask,
+ * is counted under its eid.
  *
  * @example
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let spaces: Record<string, string> = { a: 'church', b: 'church', c: 'garden' }
- * let rows = [{ app: 'a', n: 2 }, { app: 'c', n: 4 }, { app: 'b', n: 3 }, { app: 'd', n: 1 }]
+ * let rows = [
+ *   { app: 'a', step: 'badge', n: 2 },
+ *   { app: 'c', step: 'badge', n: 4 },
+ *   { app: 'b', step: 'badge', n: 3 },
+ *   { app: 'b', step: 'badge_loaded', n: 1 },
+ *   { app: 'd', step: 'badge', n: 1 },
+ * ]
  * assertEquals(await bySpace(rows, (app) => Promise.resolve(spaces[app] ?? null)), [
- *   { space: 'church', n: 5 },
- *   { space: 'garden', n: 4 },
- *   { space: 'app d', n: 1 },
+ *   { space: 'church', n: 5, loaded: 1 },
+ *   { space: 'garden', n: 4, loaded: 0 },
+ *   { space: 'app d', n: 1, loaded: 0 },
  * ])
  * ```
  */
 export let bySpace = async (
   rows: Record<string, unknown>[],
   spaceOf?: SpaceOfApp,
-): Promise<{ space: string; n: number }[]> => {
-  let named = await Promise.all(rows.map(async (r) => {
-    let app = String(r.app ?? '')
-    let space = app && spaceOf ? await spaceOf(app) : null
-    return { space: space ?? `app ${app}`, n: Number(r.n) || 0 }
-  }))
-  return [...Map.groupBy(named.filter((r) => r.n), (r) => r.space)]
-    .map(([space, all]) => ({ space, n: all.reduce((t, r) => t + r.n, 0) }))
-    .sort((a, b) => b.n - a.n)
+): Promise<FunnelFollowed[]> => {
+  let apps = [...new Set(rows.map((r) => String(r.app ?? '')))]
+  let spaces = new Map(
+    await Promise.all(
+      apps.map(async (app) =>
+        [app, app && spaceOf ? await spaceOf(app) : null] as const
+      ),
+    ),
+  )
+  let named = rows.map((r) => {
+    let app = String(r.app ?? ''), n = Number(r.n) || 0
+    let script = r.step == 'badge_loaded'
+    return {
+      space: spaces.get(app) ?? `app ${app}`,
+      n: script ? 0 : n,
+      loaded: script ? n : 0,
+    }
+  })
+  let sum = (all: typeof named, k: 'n' | 'loaded') =>
+    all.reduce((t, r) => t + r[k], 0)
+  return [...Map.groupBy(named, (r) => r.space)]
+    .map(([space, all]) => ({
+      space,
+      n: sum(all, 'n'),
+      loaded: sum(all, 'loaded'),
+    }))
+    .filter((r) => r.n || r.loaded)
+    .sort((a, b) => b.n - a.n || b.loaded - a.loaded)
 }
 
 let split = (rows: Record<string, unknown>[]): FunnelSplit[] =>
@@ -530,7 +593,7 @@ export let shaped = (
   pressed: Record<string, unknown>[] = [],
   shown: Record<string, unknown>[] = [],
   others: Record<string, unknown>[] = [],
-  followed: { space: string; n: number }[] = [],
+  followed: FunnelFollowed[] = [],
 ): Funnel => {
   let had = new Map(rows.map((r) => [String(r.step), Number(r.n) || 0]))
   let n = (name: string) => had.get(name) ?? 0

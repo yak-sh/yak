@@ -26,6 +26,7 @@ import { type Host, spaceHost } from '@yaks/platform/host'
 import { at as installAt } from './install.ts'
 import { lost } from './pages.ts'
 import { drawn, head } from './shell.ts'
+import { asset } from './sheets.ts'
 
 export let page = (a: Shown, env: Host = {}) => {
   // A stranger who cannot open it is offered the copy and nothing to open.
@@ -42,7 +43,9 @@ export let page = (a: Shown, env: Host = {}) => {
       pageAt(a.name, env),
       listed,
       shot,
-    ),
+    ) +
+      // Its visit, counted by its own script (funnel.ts `loaded`).
+      `\n<script src="${asset(env, 'cta.js')}" defer></script>`,
     h(
       'main',
       { className: 'Page' },

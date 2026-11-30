@@ -119,6 +119,7 @@ import { arrivals } from './arrivals.ts'
 import {
   badgeReferralCounts,
   badgeReferralSays,
+  followedSays,
   splitSays,
   stopped,
 } from '@yaks/platform/funnel'
@@ -1925,7 +1926,7 @@ let funnelPage = (
           Fragment,
           null,
           h(Group, null, 'Badges and lines followed, by space'),
-          facts(f.badges.map((r) => [r.space, String(r.n)])),
+          facts(f.badges.map((r) => [r.space, followedSays(r)])),
         )
         : null,
       f.badgeReferrals?.length

@@ -27,6 +27,24 @@ export type FunnelSplit = {
   checkout: number
 }
 
+/** A space's badges and lines "Website by yaks.app" followed: by the
+ * request that opened their landing (`n`), and by the landing's own script
+ * (`loaded`), which a crawler or a script that only fetched the link never
+ * runs. A Worker older than the script's count has no `loaded`. */
+export type FunnelFollowed = { space: string; n: number; loaded?: number }
+
+/**
+ * A space's follows, in a line's words.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(followedSays({ space: 'church', n: 5, loaded: 2 }), "5 (2 by the landing's script)")
+ * assertEquals(followedSays({ space: 'church', n: 5 }), '5')
+ * ```
+ */
+export let followedSays = ({ n, loaded }: FunnelFollowed) =>
+  loaded == null ? String(n) : `${n} (${loaded} by the landing's script)`
+
 /** Steps taken by somebody other than a person, by which: `bot`, `agent` or
  * `test`, a test account. */
 export type FunnelApart = { client: string; step: string; n: number }
@@ -128,7 +146,7 @@ export type Funnel = {
   /** How many times people followed a free space's badge or a paid space's
    * line "Website by yaks.app", by the space it was on, busiest first. A
    * Worker older than these has none. */
-  badges?: { space: string; n: number }[]
+  badges?: FunnelFollowed[]
   badgeReferrals?: BadgeReferralCount[]
   /** Every trial of the Plus plan (./trial.ts `tally`), read from the
    * spaces' own rows. A Worker older than these has none. */
@@ -246,7 +264,7 @@ export let funnelLines = (f: Funnel): string[] => {
     ...group(
       'Badges and lines followed, by space:',
       f.badges ?? [],
-      (r) => `  ${r.space}: ${r.n}`,
+      (r) => `  ${r.space}: ${followedSays(r)}`,
     ),
     ...group(
       'Badge referrals, by app:',

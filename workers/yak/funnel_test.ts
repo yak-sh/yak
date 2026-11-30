@@ -184,7 +184,12 @@ test("a visit marked as an agent's check counts as a test's, whatever browser to
 test('the funnel reads each step, a share of the one it follows, and where visitors came from', async () => {
   let sql = analytics((q) =>
     q.includes("'badge'")
-      ? [{ app: 'a', n: 3 }, { app: 'c', n: 4 }, { app: 'b', n: '2' }]
+      ? [
+        { app: 'a', step: 'badge', n: 3 },
+        { app: 'c', step: 'badge', n: 4 },
+        { app: 'b', step: 'badge', n: '2' },
+        { app: 'b', step: 'badge_loaded', n: 1 },
+      ]
       : q.includes('AS site')
       ? [{ site: 'news.example.com', n: 3 }]
       : q.includes('blob7 AS key')
@@ -229,10 +234,11 @@ test('the funnel reads each step, a share of the one it follows, and where visit
     let spaces: Record<string, string> = { a: 'church', b: 'church' }
     let f = (await funnel(env, since, (app) =>
       Promise.resolve(spaces[app] ?? null)))!
-    // A badge's follows are added up by the space its app is in.
+    // A badge's follows are added up by the space its app is in, by their
+    // requests and by their landings' scripts.
     assertEquals(f.badges, [
-      { space: 'church', n: 5 },
-      { space: 'app c', n: 4 },
+      { space: 'church', n: 5, loaded: 1 },
+      { space: 'app c', n: 4, loaded: 0 },
     ])
     assertEquals(f.since, since.toISOString())
     // A stage counts its step, and is a share of the stage it follows: a
@@ -430,6 +436,54 @@ test("a home page's visit is counted by its own script, by the page it names and
   )
 })
 
+test("a badge's or a line's follow is counted by its landing's script, on a home page or an app's own page, naming the app its address does", async () => {
+  let views = dataset()
+  let env = { VIEWS: views } as never
+  let app = crypto.randomUUID()
+  let post = (path: string, referer: string, ua = BROWSER, cookie?: string) =>
+    loaded(
+      new Request(
+        `https://yaks.app${LOADED}`,
+        beacon(path, { referer, 'user-agent': ua, ...cookie && { cookie } }),
+      ),
+      env,
+    )
+  let steps = () =>
+    views.points.splice(0).map((p) => [p.blobs![1], p.blobs![7]])
+  await post('/organizations', `https://yaks.app/organizations?app=${app}`)
+  assertEquals(steps(), [['home_loaded', ''], ['badge_loaded', app]])
+  await post('/apps/recipes', `https://yaks.app/apps/recipes?app=${app}`)
+  assertEquals(steps(), [['badge_loaded', app]])
+  // An app's page no badge led to, a referer that is another page or names
+  // no app, a path that is no page of ours, a crawler: no follow.
+  for (
+    let [path, referer, ua] of [
+      ['/apps/recipes', 'https://yaks.app/apps/recipes'],
+      ['/apps/recipes', `https://yaks.app/apps/other?app=${app}`],
+      ['/apps/recipes', 'https://yaks.app/apps/recipes?app=recipes'],
+      ['/pricing', `https://yaks.app/pricing?app=${app}`],
+      ['/apps/a/b', `https://yaks.app/apps/a/b?app=${app}`],
+      [
+        '/apps/recipes',
+        `https://yaks.app/apps/recipes?app=${app}`,
+        'Googlebot/2.1',
+      ],
+    ]
+  ) await post(path, referer, ua)
+  assertEquals(steps(), [])
+  // Marked as an agent's check, as its landing kept it, it counts as a
+  // test's, whatever browser took it.
+  await post(
+    '/apps/recipes',
+    `https://yaks.app/apps/recipes?app=${app}&utm_source=agent-check`,
+    HEADLESS,
+    `yak_came=utm_source=agent-check&app=${app}&at=5`,
+  )
+  assertEquals(views.points.map((p) => [p.blobs![1], p.blobs![5]]), [
+    ['badge_loaded', 'test'],
+  ])
+})
+
 test('every home page, opened and run in a browser, counts its visit twice, by its request and by its script; a fetch that never runs it, once', async () => {
   let k = await kernel()
   let code = await Deno.readTextFile(
@@ -478,6 +532,74 @@ test('every home page, opened and run in a browser, counts its visit twice, by i
   let scanned = await k.at(k.host, '/', { headers: { 'user-agent': BROWSER } })
   await scanned.body?.cancel()
   assertEquals(funnelled(before), [['home', 'ask']])
+})
+
+test("a badge's link, opened and run in a browser on a home page or an app's own page, counts its follow by its request and by its landing's script; a fetch that never runs it, by its request alone", async () => {
+  let k = await kernel()
+  let code = await Deno.readTextFile(
+    new URL('./public/cta.js', import.meta.url),
+  )
+  let jeff = await signIn(k)
+  let space = jeff.email.split('@')[0], name = unique('badged')
+  let agent = connector(k, jeff.cookie)
+  await agent.tool('app_new', { space, slug: name, title: name })
+  await agent.tool('app_files', {
+    space,
+    app: name,
+    op: 'write',
+    path: 'index.html',
+    content: `<h1>${name}</h1>`,
+  })
+  await agent.tool('app_deploy', { space, app: name })
+  await agent.tool('app_publish', { space, app: name })
+  let app = crypto.randomUUID()
+  let follows = (before: number) =>
+    k.views.points.slice(before)
+      .filter((p) => p.indexes?.[0] == FUNNEL && p.blobs![7] == app)
+      .map((p) => p.blobs![1])
+  for (let path of ['/', `/apps/${name}`]) {
+    let landing = `${path}?app=${app}`
+    let before = k.views.points.length
+    let opened = await k.at(k.host, landing, {
+      headers: { 'user-agent': BROWSER },
+    })
+    assertEquals([path, opened.status], [path, 200])
+    let { document } = parseHTML(await opened.text())
+    let src = document.querySelector('script[src$="cta.js"]')
+      ?.getAttribute('src')
+    assertEquals([path, !!src], [path, true])
+    let cookie = opened.headers.get('set-cookie')!.split(';')[0]
+    let sent: [string, string][] = []
+    new Function('addEventListener', 'navigator', 'fetch', 'location', code)(
+      () => {},
+      {
+        sendBeacon: (to: string, body: string) => (sent.push([to, body]), true),
+      },
+      () => Promise.resolve(),
+      { pathname: path },
+    )
+    // Sent as a browser sends it, with the landing's address as its referer.
+    for (let [to, body] of sent) {
+      let r = await k.at(k.host, to, {
+        method: 'POST',
+        body,
+        headers: {
+          'user-agent': BROWSER,
+          'sec-fetch-site': 'same-origin',
+          referer: `https://${k.host}${landing}`,
+          cookie,
+        },
+      })
+      assertEquals(r.status, 204)
+    }
+    assertEquals([path, follows(before)], [path, ['badge', 'badge_loaded']])
+    before = k.views.points.length
+    let fetched = await k.at(k.host, landing, {
+      headers: { 'user-agent': BROWSER },
+    })
+    await fetched.body?.cancel()
+    assertEquals([path, follows(before)], [path, ['badge']])
+  }
 })
 
 test("each of the home page's calls to action sends its name when clicked", async () => {

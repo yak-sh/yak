@@ -1,6 +1,7 @@
-// The home page's own steps, counted from the page (funnel.ts): its visit,
-// once the page runs, posts its path to /api/loaded (`loaded`), so a fetch
-// that never runs the page is no visitor; and a click on an element carrying
+// A page's own steps, counted from the page (funnel.ts): its visit, once the
+// page runs, posts its path to /api/loaded (`loaded`), so a fetch that never
+// runs the page is no visitor, on a home page and on an app's own page, where
+// an app's badge or line may have led; and a click on an element carrying
 // `data-cta` posts that name to /api/click (`clicked`). Nothing else is sent.
 // A beacon outlives the page it leaves, so a click that opens /login is
 // counted too; where there is no beacon, or the browser will not queue one,
