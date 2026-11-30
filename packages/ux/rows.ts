@@ -53,7 +53,10 @@ export let useStoreEdit = (
     outbox: { onPending: (changed: () => void) => () => void }
   },
   eid: string,
-) => {
+): {
+  issue: string | undefined
+  edit: (components: Omit<Bundle, 'entity'>) => unknown
+} => {
   useEffect(() => {
     void app.prepareEdits?.()
   }, [app])
