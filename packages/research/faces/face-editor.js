@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Button, Field, IconButton } from '@yaks/ui/parts'
+import { Button, Field, IconButton, Tile } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import { faceSuggestions, lookup } from '@yaks/ux/face-tagger'
 import { rankFaceNames } from './face-picker.js'
@@ -140,11 +140,12 @@ export function FaceEditor({
   const field = useRef(null)
   const results = useRef(null)
   const id = 'FaceReview_Options'
+  const automatic = active.identified?.score != null
   useEffect(() => {
     field.current?.focus({ preventScroll: true })
   }, [])
   useEffect(() => {
-    if (!active.face_embedded) return
+    if (!active.face_embedded || automatic) return
     const abort = new AbortController()
     const read = async () => {
       const [people, peers] = await Promise.all([
@@ -163,7 +164,13 @@ export function FaceEditor({
       }
     })
     return () => abort.abort()
-  }, [eid, active.face_embedded?.model, active.identified?.person, group])
+  }, [
+    eid,
+    active.face_embedded?.model,
+    active.identified?.person,
+    group,
+    automatic,
+  ])
 
   const candidates = [
     ...anchor ? [{ person: anchor }] : [],
@@ -172,7 +179,7 @@ export function FaceEditor({
     person !== active.identified?.person && !dismissed.includes(person) &&
     all.findIndex((match) => match.person === person) === i
   )
-  const suggested = candidates.slice(0, 4).map((m) => ({
+  const suggested = (automatic ? [] : candidates.slice(0, 4)).map((m) => ({
     ...m,
     row: options.person(m.person),
   }))
@@ -265,7 +272,17 @@ export function FaceEditor({
     h(
       'div',
       { className: 'FaceReview_PopHead' },
-      h('strong', null, person ?? 'Identify face'),
+      h(
+        'div',
+        { className: 'FaceReview_Person' },
+        h('strong', null, person ?? 'Identify face'),
+        automatic &&
+          h(
+            'span',
+            { className: 'FaceReview_Details' },
+            'Matched automatically',
+          ),
+      ),
       h(
         'div',
         { className: 'FaceReview_PopActions' },
@@ -277,7 +294,7 @@ export function FaceEditor({
         }),
         active.identified && h(FaceAction, {
           icon: 'unlink',
-          label: 'Remove tag',
+          label: automatic ? 'Remove automatic tag' : 'Remove tag',
           disabled: busy,
           onClick: untag,
         }),
@@ -368,26 +385,26 @@ export function FaceEditor({
       hits.length
         ? hits.map(({ person, row }, i) =>
           h(
-            Button,
+            Tile,
             {
               id: id + '-' + i,
               key: person,
               role: 'option',
               'aria-selected': i === index,
-              type: 'button',
               className: 'FaceReview_Option',
+              mod: i === index ? 'on' : undefined,
               tabIndex: -1,
               disabled: busy,
               onPointerDown: (event) => event.preventDefault(),
               onClick: () => save(person),
             },
-            h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
             h(
-              'span',
-              null,
-              options.name(row),
-              h('small', { className: 'FaceReview_Details' }, details(row)),
+              Tile.Icon,
+              {},
+              h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
             ),
+            h(Tile.Title, { mod: 'wrap' }, options.name(row)),
+            details(row) && h(Tile.Sub, { mod: 'wrap' }, details(row)),
           )
         )
         : h('span', { className: 'FaceReview_Empty' }, 'No matching people'),

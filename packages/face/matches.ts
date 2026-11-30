@@ -1,5 +1,5 @@
 import { cosine } from '@yaks/embedding'
-import type { Bundle, Graph, ReadOpts } from '@yaks/graph'
+import type { Bundle, Comp, Graph, ReadOpts } from '@yaks/graph'
 import { line } from '@yaks/query'
 
 export type Match = { face: string; person?: string; score: number }
@@ -12,12 +12,15 @@ export let matches = async (
   vectorOf: VectorOf,
   read: ReadOpts,
   untagged: boolean,
+  confirmed = false,
 ): Promise<Match[]> => {
   let [visible] = await graph.get([anchor], ['face'], read)
   let query = visible?.face ? vectorOf(anchor) : null
   if (!query) return []
   let q = untagged
     ? line`.near=${anchor} .order=similar .face !identified`
+    : confirmed
+    ? line`.near=${anchor} .order=similar .face .identified !identified.score`
     : line`.near=${anchor} .order=similar .face .identified`
   let rows = await graph.read(q, read)
   return rows.flatMap((row) => {
@@ -32,7 +35,67 @@ export let matches = async (
 
 // A review suggestion leaves the decision to the editor. On the archive's
 // labeled pairs, correct neighbors at 0.46 and 0.52 were hidden by the old 0.55 cutoff.
-let SUGGEST = 0.4
+export let SUGGEST = 0.4
+export let AUTOMATIC = 0.65
+export let LEAD = 0.1
+
+/** Pick a clear winner among distinct people. A rejection cannot promote the
+ * next candidate into an automatic tag. */
+export let confident = (
+  found: Match[],
+  rejected: ReadonlySet<string>,
+): Match | undefined => {
+  let ranked = found.filter(({ person }) => person).sort((a, b) =>
+    b.score - a.score
+  )
+  let best = ranked[0]
+  if (!best?.person || best.score < AUTOMATIC || rejected.has(best.person)) {
+    return
+  }
+  let next = ranked.find(({ person }) => person != best.person)
+  if (!next || best.score - next.score >= LEAD) return best
+}
+
+/** Scores against human-confirmed, named examples in the same app. */
+export let knownMatches = async (
+  graph: Graph,
+  face: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+): Promise<Match[]> => {
+  let query = vectorOf(face)
+  if (!query) return []
+  let tagged = await graph.read(
+    '.face .face_embedded .identified !identified.score .fields=identified.person',
+    read,
+  )
+  let ids = [
+    ...new Set(tagged.map((row) => (row.identified as Comp).person as string)),
+  ]
+  let people = new Set(
+    (await graph.get(ids, ['face_group', 'face_merged'], read))
+      .filter((row) => !row.face_group && !row.face_merged)
+      .map(({ entity }) => entity.eid),
+  )
+  return tagged.flatMap((row) => {
+    let example = row.entity.eid
+    let person = (row.identified as Comp).person as string
+    let vector = people.has(person) && example != face && vectorOf(example)
+    return vector
+      ? [{ face: example, person, score: cosine(query, vector) }]
+      : []
+  })
+}
+
+export let rejectedPeople = async (
+  graph: Graph,
+  face: string,
+  read: ReadOpts,
+) =>
+  new Set(
+    (await graph.read(line`.face_rejection.face=${face}`, read))
+      .map((row) => (row.face_rejection as { person: string }).person),
+  )
 
 export let suggestions = async (
   graph: Graph,
@@ -40,13 +103,10 @@ export let suggestions = async (
   vectorOf: VectorOf,
   read: ReadOpts,
 ): Promise<Match[]> => {
-  let [found, rejected] = await Promise.all([
-    matches(graph, face, vectorOf, read, false),
-    graph.read(line`.face_rejection.face=${face}`, read),
+  let [found, seen] = await Promise.all([
+    matches(graph, face, vectorOf, read, false, true),
+    rejectedPeople(graph, face, read),
   ])
-  let seen = new Set(
-    rejected.map((row) => (row.face_rejection as { person: string }).person),
-  )
   return found.filter(({ person, score }) => {
     if (!person || score < SUGGEST || seen.has(person)) return false
     seen.add(person)
@@ -63,7 +123,7 @@ export let personSuggestions = async (
 ): Promise<Match[]> => {
   let [references, rejected] = await Promise.all([
     graph.read(
-      line`.identified.person=${person} .face .face_embedded .order=-face.score .limit=8`,
+      line`.identified.person=${person} !identified.score .face .face_embedded .order=-face.score .limit=8`,
       read,
     ),
     graph.read(line`.face_rejection.person=${person}`, read),

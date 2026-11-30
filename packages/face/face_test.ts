@@ -2,6 +2,22 @@ import type { Tensors } from '@yaks/onnx'
 import { equal, ok, test } from '@yaks/testing'
 import { align, detect, portrait, template } from './mod.ts'
 import { clampBox } from './geometry.ts'
+import { confident } from './matches.ts'
+
+test('automatic face matching needs both a strong score and a clear lead', () => {
+  let [person, other, first, second, third] = Array.from(
+    { length: 5 },
+    () => crypto.randomUUID(),
+  )
+  let best = { face: first, person, score: 0.72 }
+  let samePerson = { face: second, person, score: 0.71 }
+  let alternative = { face: third, person: other, score: 0.61 }
+  let rejected = new Set<string>()
+  equal(confident([samePerson, alternative, best], rejected), best)
+  equal(confident([{ ...best, score: 0.64 }], rejected), undefined)
+  equal(confident([best, { ...alternative, score: 0.66 }], rejected), undefined)
+  equal(confident([best, alternative], new Set([person])), undefined)
+})
 
 test('YuNet suppresses duplicate boxes in an oriented photo', async () => {
   let image = { w: 32, h: 32, rgb: new Uint8Array(32 * 32 * 3) }

@@ -254,6 +254,10 @@
 .FaceReview_PopHead {
   justify-content: space-between;
 }
+.FaceReview_Person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .FaceReview_Suggestions {
   display: flex;
   align-items: center;
@@ -328,16 +332,16 @@
   max-height: min(10rem, 33cqh);
   overflow: auto;
   overscroll-behavior: contain;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--half-gap, .5rem);
 }
 .FaceReview .FaceReview_Option {
-  display: flex;
+  flex: none;
   align-items: center;
   gap: .45rem;
   text-align: start;
-  white-space: normal;
-  height: auto;
+  overflow-wrap: anywhere;
   min-height: 36px;
   padding: .3rem;
   border: 1px solid transparent;

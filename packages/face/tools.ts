@@ -9,6 +9,7 @@ import {
 import { type Bundle, type Comp, type Graph, type ReadOpts } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid } from '@yaks/graph/identity'
+import { token } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
 import type { Detection, Rect } from './geometry.ts'
@@ -22,6 +23,7 @@ import {
 import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
 import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
+import { confident, knownMatches, rejectedPeople } from './matches.ts'
 import weights from './yunet.json' with { type: 'json' }
 
 /** The app host lends its scoped blob store, reader and paid inference. */
@@ -39,6 +41,7 @@ export type FaceStore = {
   keep: (address: string, bytes: Uint8Array) => Promise<void>
   /** An authenticated human, distinct from an app's own workflow actor. */
   person?: string
+  app?: string
   recognition?: () => Promise<
     {
       get: (eid: string) => Float32Array | null
@@ -294,6 +297,55 @@ let embedding = async (call: Bundle, graph: Graph, access: Access) => {
   return [{ entity: { eid }, face_embedded: { model: FACE_MODEL } }]
 }
 
+let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
+  let at = await access(call, graph)
+  let index = await at.recognition?.()
+  if (!index || !at.app) return []
+  let eid = String(argsOf(call).face)
+  let [row] = await graph.get(
+    [eid],
+    ['face', 'face_embedded', 'identified'],
+    at.read,
+  )
+  let model = (row?.face_embedded as Comp | undefined)?.model
+  if (!row?.face || row.identified || model != FACE_MODEL) return []
+  let [found, rejected] = await Promise.all([
+    knownMatches(graph, eid, index.get, at.read),
+    rejectedPeople(graph, eid, at.read),
+  ])
+  let best = confident(found, rejected)
+  if (!best?.person) return []
+  return [{
+    entity: { eid },
+    identified: {
+      person: best.person,
+      by: at.app,
+      at: new Date().toISOString(),
+      score: Math.min(best.score, 1),
+    },
+    $was: {
+      identified: { person: null },
+      face_embedded: { model: token(model) },
+    },
+  }]
+}
+
+let rejectAutomatic = (face: Bundle, replacement?: string): Bundle[] => {
+  let identified = face.identified as Comp | undefined
+  let person = identified?.person
+  if (
+    identified?.score == null || typeof person != 'string' ||
+    person == replacement
+  ) {
+    return []
+  }
+  let eid = face.entity.eid
+  return [{
+    entity: { eid: derivedEid('face-rejection|' + eid + '|' + person) },
+    face_rejection: { face: eid, person },
+  }]
+}
+
 let sign = async (
   call: Bundle,
   graph: Graph,
@@ -317,6 +369,7 @@ let sign = async (
       : []
     return [
       { entity: { eid: id }, identified: null },
+      ...rejectAutomatic(face),
       ...typeof previous == 'string'
         ? await removeSample(graph, at, previous, id, call.entity.eid)
         : [],
@@ -328,10 +381,19 @@ let sign = async (
   if (!held || held.face_merged) {
     throw new CallError('person', 'No such active person in this app')
   }
-  return [{
-    entity: { eid: id },
-    identified: { person, by: at.person, at: new Date().toISOString() },
-  }, ...held.face_group ? [touched(held, call.entity.eid)] : []]
+  return [
+    {
+      entity: { eid: id },
+      identified: {
+        person,
+        by: at.person,
+        at: new Date().toISOString(),
+        score: null,
+      },
+    },
+    ...rejectAutomatic(face, person),
+    ...held.face_group ? [touched(held, call.entity.eid)] : [],
+  ]
 }
 
 let forget = async (
@@ -369,6 +431,7 @@ export let runs = (
     face_detect: (call, graph) => scan(call, graph, available),
     face_scan_photo: (call, graph) => scanPhoto(call, graph, available),
     face_index_photo: (call, graph) => indexPhoto(call, graph, available),
+    face_match: (call, graph) => matchFace(call, graph, available),
     face_crop: (call, graph) => crop(call, graph, available),
     face_embed: (call, graph) => embedding(call, graph, available),
     face_identify: (call, graph) => sign(call, graph, available, false),

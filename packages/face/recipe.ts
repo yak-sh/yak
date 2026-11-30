@@ -130,6 +130,12 @@ export let automaticPhotoRecipe = (): Bundle[] =>
       write: [call('face_index_photo', { photo: '$photo' })],
       after: ['scan'],
     },
+    {
+      name: 'automatic-match',
+      title: 'Apply confident matches',
+      match: '$face .face .face_embedded !identified',
+      write: [call('face_match', { face: '$face' })],
+    },
   ], ['index'])
 
 let namingWorkflow = derivedEid('workflow|face-names')

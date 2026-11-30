@@ -225,7 +225,7 @@
       "$id": "urn:uuid:2bd643f8-5c65-4d47-b122-a6cf63de4356",
       "component": true,
       "type": "object",
-      "description": "A person’s confirmation of who a face shows.",
+      "description": "The person identified in a detected face, by a reviewer or automatic matching.",
       "required": [
         "person",
         "by",
@@ -243,18 +243,38 @@
         "by": {
           "$id": "urn:uuid:9073f544-4539-4bcb-a7f2-9c3215028a4d",
           "type": "string",
-          "description": "The signed-in person who confirmed the tag.",
+          "description": "The person who confirmed the tag or the app that matched it automatically.",
           "ref": "entity",
           "death": "keep"
         },
         "at": {
           "$id": "urn:uuid:3c761bb4-7e3d-4c83-9f25-c7576340b270",
           "type": "string",
-          "description": "When the person confirmed the tag.",
+          "description": "When the tag was applied.",
           "format": "date-time"
+        },
+        "score": {
+          "$id": "urn:uuid:4b4086ff-6646-4664-af4c-0706afb8319e",
+          "type": "number",
+          "description": "Cosine similarity to a human-confirmed example when the app applied the tag."
         }
       },
       "additionalProperties": false
+    },
+    "face_match": {
+      "tool": true,
+      "title": "Apply a confident face match",
+      "description": "Name an indexed, unnamed face when its best human-confirmed match is clear. Leave uncertain faces for review.",
+      "destructive": false,
+      "idempotent": true,
+      "required": ["face"],
+      "input": {
+        "face": {
+          "type": "string",
+          "description": "The detected face to match.",
+          "ref": "face"
+        }
+      }
     },
     "face_embedded": {
       "$id": "urn:uuid:b50f9860-9969-4105-b728-2b7fff24d93f",

@@ -397,7 +397,7 @@ test('a photo upload is scanned and indexed without approval and suggestions can
     workflow: photoWorkflow,
     for: photo,
   })
-  equal((await query('.call .made')).length, 2)
+  equal((await query('.call .made')).length, 4)
   let tag = async (name: string) => {
     let r = await store('/call', {
       method: 'POST',
@@ -463,11 +463,25 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   equal(previewAfter.status, 200)
   equal((await previewAfter.json()).matches, [])
   equal((await suggestions('person=' + person)).length, 1)
-  let reject = await store('/apply', {
-    method: 'POST',
-    body: JSON.stringify([dismissal]),
-  }, ADA_OWNS)
-  equal(reject.status, 200, await reject.text())
+  let match = async (name: string) => {
+    let r = await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name, args: { face: otherFace.entity.eid } }),
+    }, { ...ADA_OWNS, ...KERNEL })
+    equal(r.status, 200, await r.text())
+  }
+  await match('face_match')
+  let [automatic] = await query('.face .identified.score')
+  equal(automatic.entity.eid, otherFace.entity.eid)
+  let { at, ...identification } = automatic.identified as Record<
+    string,
+    unknown
+  >
+  ok(typeof at == 'string')
+  equal(identification, { person, by: app.eid, score: 1 })
+  await match('face_unidentify')
+  await match('face_match')
+  equal(await query('.face .identified.score'), [])
   equal(await suggestions('person=' + person), [])
   equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [])
   await tag('face_unidentify')

@@ -3267,6 +3267,7 @@ export class Store extends Durable {
       }
     }
     return {
+      app: eid,
       person: person && person != eid ? person : undefined,
       recognition: async () => {
         let accepted = await activation()
