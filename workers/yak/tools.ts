@@ -2695,7 +2695,7 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!integerIn(base, SAFE_POSITIVE)) {
     throw refuse('arguments', 'base is the live version to repair')
   }
-  let message = releaseMessage(args.message)
+  let message = releaseMessage(args.message, 'message')
   let source = repairManifest(text(args.repair_vocab, 'repair_vocab'))
   let { space, app, who, store } = await inApp(ctx, args, true, true)
   let raw = r2RawObjects(ctx.env.BLOBS)
@@ -4734,7 +4734,7 @@ let OURS: Row[] = [
       let write = writesFiles(op)
       let { space, app, who } = await c.time(
         'inApp',
-        () => inApp(ctx, args, write, !write),
+        () => inApp(ctx, args, write, !write, 'first-deploy'),
       )
       let blobs = r2RawObjects(ctx.env.BLOBS)
       // `draft: 'new'` opens the draft named for this call, so the call run
@@ -5767,9 +5767,8 @@ let OURS: Row[] = [
         message: {
           type: 'string',
           description:
-            'Write release notes in the person’s terms. Describe everything ' +
-            'that changed and why, including what they can now do or see. ' +
-            'Send this with every release. The next agent reads it before editing.',
+            'The full Git commit message, required and nonblank for a release. ' +
+            'Describe what changed and why in the person’s terms.',
         },
         draft: str(
           'the id of the draft to release, from app_files. Left out, this ' +
@@ -5795,7 +5794,7 @@ let OURS: Row[] = [
       let c = ctx.clock ?? clock()
       let { space, app, who, store } = await c.time(
         'inApp',
-        () => inApp(ctx, args, true),
+        () => inApp(ctx, args, true, false, 'first-deploy'),
       )
       let reload = args.reload as Reload | undefined
       if (reload != null && reload != 'optional' && reload != 'required') {
@@ -5844,7 +5843,7 @@ let OURS: Row[] = [
           },
         }
       }
-      let message = releaseMessage(args.message)
+      let message = releaseMessage(args.message, 'message')
       paused(ctx, space)
       let drafts = await draftsOf(ctx.dir, app)
       if (

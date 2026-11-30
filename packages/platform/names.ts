@@ -25,6 +25,13 @@ let appSlug = (name: string) =>
 export let appList = (space?: string): string =>
   space ? `app_list(space: '${space}')` : 'app_list()'
 
+/** The calls for a new app, starting with a staged index.html. */
+export let firstDeploy = (space: string, slug: string): string =>
+  `For a first deploy in ${space}, create the app and its starter file with app_new ` +
+  JSON.stringify({ space, slug, title: slug }) +
+  '. Use app_files to write your files, then release them with app_deploy ' +
+  JSON.stringify({ space, app: slug, message: 'First release' }) + '.'
+
 /** A few retryable app names, using the slug even if the caller sent a handle. */
 export let closestApps = (asked: string, names: string[]): string => {
   let slug = appSlug(asked)

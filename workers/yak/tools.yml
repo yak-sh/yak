@@ -545,7 +545,7 @@ app_deploy:
     op: discard drops them.
     Options wait for the person to choose one (decision_new); release only
     the one they chose.
-    A nonblank Git commit message is required for every release. Describe what changed and why in the
+    Pass a nonblank Git commit message in message for every release. Describe what changed and why in the
     person's terms, including what they can now do or see. The person and
     the next agent see the full note in version history. Before releasing,
     check the private draft with app_preview at

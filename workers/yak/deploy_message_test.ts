@@ -36,7 +36,11 @@ let blank = await agent.call('tools/call', {
   name: 'app_deploy',
   arguments: { ...app, message: ' \n ' },
 })
-let third = 'Restore the homepage heading while Christmas details are reviewed.'
+let guessed = await agent.call('tools/call', {
+  name: 'app_deploy',
+  arguments: { ...app, note: 'Adds the Christmas services page.' },
+})
+let third = '!'
 await deploy('<h1>Locust Grove</h1>', third)
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_update', { space, app: 'copy' })
@@ -66,8 +70,12 @@ await guests.body?.cancel()
 await k.stop()
 
 test('missing and blank release messages are refused with guidance', () => {
-  for (let reply of [absent, blank]) {
+  for (let reply of [absent, blank, guessed]) {
     assert(reply.isError)
+    assertStringIncludes(
+      reply.content[0].text,
+      'Pass a nonblank string in message.',
+    )
     assertStringIncludes(reply.content[0].text, 'Write what changed and why')
   }
 })

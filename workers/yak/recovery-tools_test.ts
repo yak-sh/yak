@@ -445,7 +445,32 @@ test('app_files supplies a qualified name when the app is in another space', asy
     `no app shelf in ${space}`,
   ) as Error
   ok(message.includes(`${other}/shelf`), message)
+  ok(message.includes(JSON.stringify({ space: other, app: 'shelf' })), message)
   await owner.tool('app_files', { app: `${other}/shelf`, op: 'list' })
+})
+
+test('app_deploy names the space that holds the requested slug', async () => {
+  let { message } = await throws(
+    () => owner.tool('app_deploy', { space, app: 'shelf' }),
+    `The app is in ${other}/shelf.`,
+  ) as Error
+  ok(message.includes(JSON.stringify({ space: other, app: 'shelf' })), message)
+})
+
+test('first-deploy advice contains callable arguments and respects space access', async () => {
+  let app = 'shelf'
+  let refusal = await throws(
+    () => editor.tool('app_files', { space, app, op: 'list' }),
+    'No other space you can use for this call has that slug.',
+  ) as Error
+  ok(!refusal.message.includes(other), refusal.message)
+  let [, create, release] = refusal.message.match(
+    /app_new (\{[^\n]+?\}).*app_deploy (\{[^\n]+?\})/,
+  ) ?? []
+  ok(create && release, refusal.message)
+  await editor.tool('app_new', JSON.parse(create))
+  let deployed = await editor.answer('app_deploy', JSON.parse(release))
+  equal(deployed.value?.version, 1)
 })
 
 test('app_files gives the current address for a renamed app', async () => {

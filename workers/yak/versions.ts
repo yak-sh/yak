@@ -31,9 +31,12 @@ import {
 import { meta } from './meta.ts'
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
-export let releaseMessage = (message: unknown): string => {
+export let releaseMessage = (message: unknown, field?: string): string => {
   if (typeof message != 'string' || !message.trim()) {
-    throw refuse('arguments', RELEASE_MESSAGE)
+    throw refuse(
+      'arguments',
+      (field ? `Pass a nonblank string in ${field}. ` : '') + RELEASE_MESSAGE,
+    )
   }
   return message
 }

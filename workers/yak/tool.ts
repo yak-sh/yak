@@ -20,7 +20,13 @@ import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
-import { appList, closestApps, SLUG } from '@yaks/platform/names'
+import {
+  appList,
+  closestApps,
+  firstDeploy,
+  RESERVED,
+  SLUG,
+} from '@yaks/platform/names'
 import type { Steps } from '@yaks/tools/title'
 import type { Image } from '@yaks/tools/value'
 import {
@@ -318,11 +324,12 @@ let ownStore = (space: Space) =>
  * only to a member: the caller's seat is admitted first. `apps` is the
  * space's apps where the caller read them already. */
 export let noApp = async (
-  ctx: Pick<Ctx, 'dir' | 'person'>,
+  ctx: Pick<Ctx, 'dir' | 'person' | 'who'>,
   space: Space,
   slug: unknown,
   apps?: App[],
   retained = false,
+  build?: { write: boolean; create: boolean },
 ) => {
   let here = (apps ?? await ctx.dir.apps(space))
     .filter((a) => a.space == space.eid)
@@ -345,21 +352,52 @@ export let noApp = async (
     ? ` The app at this space’s root URL is ${space.slug}/${home.slug}.`
     : closestApps(String(slug), held) ||
       (held.length ? ` Active apps here: ${listed(held.slice(0, 5))}.` : '')
-  let elsewhere = retained || renamed || home ? '' : closestApps(
-    String(slug),
-    (await ctx.dir.reachable(ctx.person))
-      .filter((candidate) => candidate.space.eid != space.eid)
-      .map(({ space, app }) => `${space.slug}/${app.slug}`),
-  )
+  let other = retained || !build && (renamed || home) ||
+      ctx.who?.space || ctx.who?.spaceEid
+    ? []
+    : (await ctx.dir.reachable(ctx.person)).filter((s) =>
+      s.space.eid != space.eid
+    )
+  let exact = build ? other.filter(({ app }) => app.slug == slug) : []
+  let retry = exact.filter(({ role }) => !build?.write || writes(role))
+    .map(({ space }) => JSON.stringify({ space: space.slug, app: slug }))
+    .sort().join(' or ')
+  let elsewhere = exact.length
+    ? ` The app is in ${
+      listed(exact.map(({ space, app }) => `${space.slug}/${app.slug}`))
+    }.` +
+      (retry
+        ? ` Retry your call with ${retry} as its target.`
+        : ' Ask an owner for write access there to make this call.')
+    : closestApps(
+      String(slug),
+      other.map(({ space, app }) => `${space.slug}/${app.slug}`),
+    )
+  let first = build && typeof slug == 'string' && SLUG.test(slug)
+    ? (exact.length
+      ? ''
+      : ' No other space you can use for this call has that slug.') +
+      (build.create && !renamed && !home && !space.trashed &&
+          !RESERVED.has(slug)
+        ? ` ${firstDeploy(space.slug, slug)}`
+        : '')
+    : ''
   return new CallError(
     'missing',
     'App not found in the selected space. Call app_list with that space to find its active app slugs.',
     `no app ${slug} in ${space.slug}. ` +
       `${appList(space.slug)} lists active app slugs and trash eids.` +
       local +
-      (elsewhere ? ` In your other spaces:${elsewhere}` : '') +
-      (held.length
+      (exact.length
+        ? elsewhere
+        : elsewhere
+        ? ` In your other spaces:${elsewhere}`
+        : '') +
+      first +
+      (held.length || build && !build.create
         ? ''
+        : build
+        ? ' This space has no active apps.'
         : ' This space has no active apps. app_new makes one.') +
       (slug == 'operator' ? ` ${ownStore(space).trimEnd()}` : '') +
       (retained
@@ -918,8 +956,13 @@ export let seatIn = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
 // them, so they go together; a refusal of the caller still comes first, and
 // the trash next: an app in it, or in a space in it, is refused at every door
 // but its own (`awake`).
-export let inApp = (ctx: Ctx, args: Args, write = false, over = false) =>
-  reached(ctx, args, write, over, false)
+export let inApp = (
+  ctx: Ctx,
+  args: Args,
+  write = false,
+  over = false,
+  advice?: 'first-deploy',
+) => reached(ctx, args, write, over, false, false, advice)
 
 /** The app's data is open to its guests too. */
 export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
@@ -943,6 +986,7 @@ let reached = async (
   over: boolean,
   trash: boolean,
   rows = false,
+  advice?: 'first-deploy',
 ) => {
   let selectedSpace: Space | undefined
   let selectedApp: App | undefined
@@ -989,7 +1033,21 @@ let reached = async (
       )
       if (refused) throw refused
       if (!app || app.space != space.eid) {
-        throw await noApp(scope, space, slug, page?.roster ?? undefined, trash)
+        throw await noApp(
+          scope,
+          space,
+          slug,
+          page?.roster ?? undefined,
+          trash,
+          advice && {
+            write,
+            create: writes(
+              who.administrative
+                ? page?.role ?? await scope.dir.role(space, ctx.person)
+                : who.role,
+            ),
+          },
+        )
       }
       await awake(scope, space, who, trash ? undefined : app)
       admitted(ctx, space, who, who.guest ? [app] : page?.roster)
