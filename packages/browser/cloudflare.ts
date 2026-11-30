@@ -4,6 +4,7 @@ import puppeteer, {
   type CDPSession,
   type Dialog,
   type HTTPRequest,
+  type HTTPResponse,
   type KeyInput,
   type Page,
 } from '@cloudflare/puppeteer'
@@ -538,27 +539,61 @@ let from = async (
         !await present(page, site.login.form, true) ||
         !at(page, site, site.login.path) || !await formOn(page, site)
       ) {
-        return 'failed'
+        report('finding the website sign-in form')
+        return { failed: 'The website did not show the expected sign-in form.' }
       }
       let credential = await find()
-      if (
-        !credential || !at(page, site, site.login.path) ||
-        !await formOn(page, site)
-      ) return 'failed'
+      if (!credential) {
+        return {
+          failed:
+            'Save a username and password in Connections before opening this browser.',
+        }
+      }
+      if (!at(page, site, site.login.path) || !await formOn(page, site)) {
+        return {
+          failed:
+            'The website changed its sign-in form. Try again from Connections.',
+        }
+      }
       let field = (selector: string) => `${site.login.form} ${selector}`
       await page.type(field(site.login.username), credential.username)
       await page.type(field(site.login.password), credential.password)
       if (!await formOn(page, site)) return 'failed'
       if (site.login.endpoint) {
+        let status: number | undefined
+        let answered = (response: HTTPResponse) => {
+          let url = response.url()
+          if (
+            (url == site.login.endpoint || url == site.login.follow?.url) &&
+            response.request().method() != 'OPTIONS'
+          ) status = response.status()
+        }
+        page.on('response', answered)
         submitting = true
         try {
           await page.click(field(site.login.button))
-          return await present(page, site.signedIn.marker) &&
-              await signedIn(page, site)
-            ? 'signed-in'
-            : 'failed'
+          if (
+            await present(page, site.signedIn.marker) &&
+            await signedIn(page, site)
+          ) return 'signed-in'
+          if (status == 400 || status == 401 || status == 403) {
+            return {
+              failed:
+                'The website refused the sign-in. Check the saved username and password in Connections.',
+            }
+          }
+          report(
+            status == null
+              ? 'submitting the website sign-in form'
+              : `waiting for the website to finish signing in after HTTP ${status}`,
+          )
+          return {
+            failed:
+              'The website did not finish signing in. Try again from Connections.',
+          }
         } finally {
           submitting = false
+          page.off('response', answered)
         }
       }
       await Promise.all([

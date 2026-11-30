@@ -35,9 +35,17 @@ test('site policy limits top-level form submissions and isolates dependencies', 
   ], [true, false, false, false, false, false, false, false, true, false])
 })
 
-test('a scripted sign-in can post only to its enrolled endpoint while filling', () => {
+test('a scripted sign-in can submit only to its enrolled endpoints while filling', () => {
   let endpoint = 'https://assets.example/oauth/token'
-  let enrolled = { ...site, login: { ...site.login, endpoint } }
+  let url = endpoint + '/activate'
+  let enrolled = {
+    ...site,
+    login: {
+      ...site.login,
+      endpoint,
+      follow: { url, method: 'PATCH' as const },
+    },
+  }
   equal([
     requestAllowed(enrolled, endpoint, 'POST', false, false),
     requestAllowed(enrolled, endpoint, 'POST', false, false, true),
@@ -66,7 +74,32 @@ test('a scripted sign-in can post only to its enrolled endpoint while filling', 
       true,
       true,
     ),
-  ], [false, true, false, true, false, false, true])
+    requestAllowed(enrolled, url, 'PATCH', false, false, true),
+    requestAllowed(enrolled, url, 'OPTIONS', false, false, true),
+    requestAllowed(enrolled, url, 'PATCH', false, false),
+    requestAllowed(enrolled, url, 'POST', false, false, true),
+    requestAllowed(
+      enrolled,
+      url + '?next=elsewhere',
+      'PATCH',
+      false,
+      false,
+      true,
+    ),
+  ], [
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+  ])
 })
 
 let observed = { text: 'Welcome back', targets: [], tabs: [], dialog: false }

@@ -15,6 +15,8 @@ export type Site = {
     /** Exact HTTPS endpoint a scripted form posts to. Native forms stay on
      * the page's origin and POST to submit. */
     endpoint?: string
+    /** An enrolled follow-up request made only during a scripted sign-in. */
+    follow?: { method: 'POST' | 'PATCH'; url: string }
   }
   challenge?: { path: string; submit: string }
   signedIn: {
@@ -82,8 +84,16 @@ export let requestAllowed = (
         path == site.challenge?.path || path == site.signedIn.path)
   }
   if (navigation) return false
-  if (method == 'POST' || method == 'OPTIONS') {
-    return submitting && url == site.login.endpoint
+  if (submitting) {
+    let { endpoint, follow } = site.login
+    if (url == endpoint && (method == 'POST' || method == 'OPTIONS')) {
+      return true
+    }
+    if (
+      url == follow?.url && (method == follow.method || method == 'OPTIONS')
+    ) {
+      return true
+    }
   }
   if (method != 'GET' && method != 'HEAD') return false
   try {

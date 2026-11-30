@@ -33,7 +33,7 @@ export type Observation = {
   image?: string
 }
 
-export type SignIn = 'signed-in' | 'challenge' | 'failed'
+export type SignIn = 'signed-in' | 'challenge' | 'failed' | { failed: string }
 export type Frame = { jpeg: Uint8Array; width: number; height: number }
 
 export type Driver = {
@@ -229,6 +229,10 @@ export let browserRun = (
         return await guarded('signing in', async () => {
           await change('signing-in')
           let result = await driver.signIn(credential)
+          if (typeof result == 'object') {
+            await close()
+            throw new BrowserActionError(result.failed)
+          }
           if (result == 'signed-in' && await clean()) await change('agent')
           else if (result == 'challenge') await change('challenge')
           else await close()

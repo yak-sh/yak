@@ -10,6 +10,11 @@ let ARKIVDIGITAL: Site = {
     form: 'form:has(#email):has(#password)',
     submit: '/login',
     endpoint: 'https://api.production.arkivdigital.se/api/v1/tokens',
+    follow: {
+      method: 'PATCH',
+      url:
+        'https://api.production.arkivdigital.se/api/v1/tokens/activate_pending',
+    },
     username: '#email',
     password: '#password',
     button: 'button.login-button',
