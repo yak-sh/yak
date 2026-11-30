@@ -573,7 +573,9 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     let hold = await whose(call)
     if (hold == 'theirs' || hold == 'mine') return []
     let redrive = o.redrive || hold == 'lapsed'
-    if (call.execution && !redrive) {
+    // A durable run may have put its claim down while waiting. The empty
+    // execution record keeps call_ready from creating a second effect.
+    if (call.execution && !redrive && !o.defer) {
       if (o.due) return []
       throw new UnfinishedCall(id)
     }
@@ -687,7 +689,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       if (!defer || !(error instanceof Busy)) throw error
       await g.apply([{
         entity: { eid: id },
-        execution: null,
+        execution: { by: null },
         $was: { execution: { by: token(owner) } },
       }])
       await defer(error.after, error.message)
