@@ -59,6 +59,18 @@ type Watch = {
   revision?: number
 }
 
+type Read = (
+  line: string,
+  opts?: ReadOpts,
+  writer?: PeerWriter,
+) => Promise<Bundle[] | Reduced>
+
+type Reader = { read: Read; readBatch?: never } | {
+  read?: never
+  /** Open a reader for one set of watches, so their reads can share work. */
+  readBatch: () => Read
+}
+
 /**
  * Subscriptions answered by `read`, the reach's one answer to a line, and
  * asked again on each {@link Reached.hear}. A refusal is sent under its id
@@ -79,41 +91,41 @@ type Watch = {
  * equal(frames[1], { id: 'all', bundles: books, reset: true })
  * ```
  */
-export let reached = (opts: {
-  /** the reach's answer to a line, asked as the watch's opener (the read it
-   * asks as, and its writer, whom a host vouches to the members): its
-   * bundles, or a reduction */
-  read: (
-    line: string,
-    opts?: ReadOpts,
-    writer?: PeerWriter,
-  ) => Promise<Bundle[] | Reduced>
-  /** told of every answer refused, with its line, for a host that knows
-   * whose line it was */
-  refused?: (error: unknown, line: string) => void
-  /** what a failure reported here is tagged with (./refuse.ts `fault`) */
-  tags?: Tags
-  /** When a time-dependent answer next changes without a write. */
-  renew?: (answer: Bundle[] | Reduced) => number | undefined
-  /** Schedule a renewal at an absolute time. Defaults to the clock's timer. */
-  renewAt?: (at: number, read: () => Promise<void>) => () => void
-  clock?: Clock
-  /** The local revision at which a derived read starts. */
-  revision?: () => number
-  /** Watches whose rows signal an upstream change on every refresh. */
-  signals?: (line: string) => boolean
-}): Reached => {
+export let reached = (
+  opts: Reader & {
+    /** told of every answer refused, with its line, for a host that knows
+     * whose line it was */
+    refused?: (error: unknown, line: string) => void
+    /** what a failure reported here is tagged with (./refuse.ts `fault`) */
+    tags?: Tags
+    /** When a time-dependent answer next changes without a write. */
+    renew?: (answer: Bundle[] | Reduced) => number | undefined
+    /** Schedule a renewal at an absolute time. Defaults to the clock's timer. */
+    renewAt?: (at: number, read: () => Promise<void>) => () => void
+    clock?: Clock
+    /** The local revision at which a derived read starts. */
+    revision?: () => number
+    /** Watches whose rows signal an upstream change on every refresh. */
+    signals?: (line: string) => boolean
+  },
+): Reached => {
   let held = new Map<Sink, Map<string, Watch>>()
   let clock = opts.clock ?? system
+  let reader = opts.readBatch ?? (() => opts.read!)
   // A newer ask, a replacement or a close makes an answer still on its way
   // nobody's.
-  let ask = (sink: Sink, id: string, watch: Watch): Promise<void> => {
+  let ask = (
+    sink: Sink,
+    id: string,
+    watch: Watch,
+    read = reader(),
+  ): Promise<void> => {
     watch.cancel?.()
     let asked = ++watch.asked
     let revision = opts.revision?.()
     let current = () =>
       held.get(sink)?.get(id) === watch && watch.asked == asked
-    return opts.read(watch.line, watch.opts, watch.writer).then((answer) => {
+    return read(watch.line, watch.opts, watch.writer).then((answer) => {
       if (!current()) return
       let next = opts.renew?.(answer)
       if (next !== undefined) {
@@ -151,6 +163,7 @@ export let reached = (opts: {
     read?: ReadOpts,
     writer?: PeerWriter,
     quiet = false,
+    batch?: Read,
   ) => {
     let mine = held.get(sink) ?? new Map<string, Watch>()
     held.set(sink, mine)
@@ -158,7 +171,7 @@ export let reached = (opts: {
     let watch: Watch = { line, asked: 0, opts: read, writer }
     mine.set(id, watch)
     if (!quiet) {
-      let asked = ask(sink, id, watch)
+      let asked = ask(sink, id, watch, batch)
       if (opts.renewAt) return asked
     }
   }
@@ -171,20 +184,22 @@ export let reached = (opts: {
       void open(sink, id, line, read, writer)
     },
     restore: (openings, quiet) => {
+      let batch = quiet ? undefined : reader()
       let work: Promise<void>[] = []
       for (let { sink, id, query, opts: read, writer } of openings) {
         if (query === true) continue
-        let asked = open(sink, id, query, read, writer, quiet)
+        let asked = open(sink, id, query, read, writer, quiet, batch)
         if (asked) work.push(asked)
       }
       return joined(work)
     },
     resume: () => {
+      let batch = reader()
       let work: Promise<void>[] = []
       for (let [sink, mine] of held) {
         for (let [id, watch] of mine) {
           if (watch.asked) continue
-          let asked = ask(sink, id, watch)
+          let asked = ask(sink, id, watch, batch)
           if (opts.renewAt) work.push(asked)
         }
       }
@@ -202,11 +217,12 @@ export let reached = (opts: {
       held.delete(sink)
     },
     hear: async (only) => {
+      let batch = reader()
       let asked: Promise<void>[] = []
       for (let [sink, mine] of held) {
         for (let [id, watch] of mine) {
           if (!only || only(watch.line, watch.opts)) {
-            asked.push(ask(sink, id, watch))
+            asked.push(ask(sink, id, watch, batch))
           }
         }
       }

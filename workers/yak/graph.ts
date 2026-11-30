@@ -2395,34 +2395,49 @@ export class Store extends Durable {
         },
         clock: clockOf(this.#time),
         hold: (work) => this.#ctx.waitUntil?.(work),
-        read: async (line, read) => {
-          if (!read?.person) return []
+        readBatch: () => {
+          // Several tabs and views can ask for the same seats during a
+          // refresh. Share their snapshot within this batch and read again
+          // if a write lands while the views are being composed.
+          let rowsFor = async (q: Line) => {
+            let at = this.#committed()
+            let rows = await g.read(q) as DirectoryRow[]
+            return rows.map((row) => ({ ...row, policy: { revision: at } }))
+          }
+          let version: number | undefined
+          let answers = new Map<Line, ReturnType<typeof rowsFor>>()
           let dir = directoryRows({
-            query: async (q) => {
-              let rows = await g.read(q) as DirectoryRow[]
-              let revision = this.#committed()
-              return rows.map((row) => ({ ...row, policy: { revision } }))
+            query: (q) => {
+              let current = revision(this.#sql, 'data')
+              if (version !== current) {
+                version = current
+                answers.clear()
+              }
+              let answer = answers.get(q)
+              if (!answer) {
+                answer = rowsFor(q)
+                answers.set(q, answer)
+              }
+              return answer
             },
             apply: async (rows) => await g.apply(rows, { trusted: true }),
             whereabouts: (people) => this.#pageWhereabouts(g, people),
           })
-          if (spaceLine(line)) {
-            let { spaceRows } = await import('./space-pages.ts')
-            return await spaceRows(this.#bind as Env, dir, read.person, line)
-          }
-          if (line != UPDATE_WAITING) {
-            let { personRows } = await import('./side.ts')
-            return await personRows(
-              dir,
-              read.person,
-              line,
-              this.#bind as Env,
+          return async (line, read) => {
+            if (!read?.person) return []
+            if (spaceLine(line)) {
+              let { spaceRows } = await import('./space-pages.ts')
+              return await spaceRows(this.#bind as Env, dir, read.person, line)
+            }
+            if (line != UPDATE_WAITING) {
+              let { personRows } = await import('./side.ts')
+              return await personRows(dir, read.person, line, this.#bind as Env)
+            }
+            let { waitingSeats } = await import('./updates.ts')
+            return (await waitingSeats(dir, read.person)).map(({ bundle }) =>
+              bundle
             )
           }
-          let { waitingSeats } = await import('./updates.ts')
-          return (await waitingSeats(dir, read.person)).map(({ bundle }) =>
-            bundle
-          )
         },
         tags: { request: 'directory read of a person' },
       })
