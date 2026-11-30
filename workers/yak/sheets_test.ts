@@ -270,12 +270,12 @@ test('sheets: a HEAD names the etag of the bytes a GET answers with', async () =
 test('sheets: every environment serves the shared chunk namespace and current named files directly', () => {
   let config = direct(
     { assets: {}, env: { staging: { assets: {} }, bare: {} } },
-    ['_yak/style.0123456789.css'],
+    ['_yak/chunk.RU7X3MKX.js', '_yak/style.0123456789.css'],
   ) as { assets: unknown; env: { staging: { assets: unknown } } }
   let first = {
     run_worker_first: [
       '/*',
-      '!/_yak/chunk.*.js',
+      '!/_yak/chunk.RU7X3MKX.js',
       '!/_yak/style.0123456789.css',
     ],
   }

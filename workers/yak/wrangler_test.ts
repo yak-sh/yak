@@ -1844,10 +1844,12 @@ let kernelRoot = Deno.makeTempDirSync()
 Deno.mkdirSync(join(kernelRoot, 'public'))
 // Every file named by its bytes, in the order they are named.
 let NAMED = ASSETS.filter((a) => a.named).map((a) => a.name)
-// And the split bundles, which share no chunk here.
+// And the split bundles, with one shared chunk in this release.
 for (let { name } of ASSETS.filter((a) => a.named || a.split)) {
   Deno.writeTextFileSync(join(kernelRoot, 'public', name), 'a{}')
 }
+Deno.mkdirSync(join(kernelRoot, 'public/_yak'))
+Deno.writeTextFileSync(join(kernelRoot, 'public/_yak/chunk.RU7X3MKX.js'), 'a{}')
 Deno.writeTextFileSync(
   join(kernelRoot, 'wrangler.toml'),
   'main="index.ts"\ntsconfig="tsconfig.json"\ncompatibility_flags=["nodejs_compat"]\nupload_source_maps=true\n[assets]\ndirectory="public"',
@@ -1892,7 +1894,7 @@ test('a kernel upload uses its prepared bundle and retains source maps and modul
       directory: 'public',
       run_worker_first: [
         '/*',
-        '!/_yak/chunk.*.js',
+        '!/_yak/chunk.RU7X3MKX.js',
         ...NAMED.map((file) =>
           `!/_yak/${file.replace(/(\.\w+)$/, '.5f546eb460$1')}`
         ),

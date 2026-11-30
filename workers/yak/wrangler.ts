@@ -24,7 +24,6 @@ import { imaged } from './sandbox/base.ts'
 import { installed } from '@yaks/cli/dependencies'
 import { planned } from './assets.ts'
 import { releaseAssetKey, releaseScript } from '@yaks/web/release-assets'
-import { CHUNK } from '@yaks/cli/page'
 import { once, sleep } from '@yaks/fp'
 import {
   command,
@@ -67,6 +66,11 @@ let cloudflare = reads(dir, deployHeaders)
 
 type R2Config = { r2_buckets?: { binding: string; bucket_name: string }[] }
 
+let browserModules = (folder: string) =>
+  [...io.readDirSync(folder)].filter(({ isFile, name }) =>
+    isFile && releaseScript.test('/_yak/' + name)
+  ).map(({ name }) => name).sort()
+
 /** Publish the files a release's pages may still need after it leaves.
  * The same public bytes can also seed the archive from a past build. */
 export let archiveScripts = async (
@@ -81,9 +85,7 @@ export let archiveScripts = async (
   let { account } = script(toml, env)
   if (!bucket || !account) throw new Error('Release archive has no bucket')
   let headers = await deployHeaders()
-  let files = [...io.readDirSync(folder)].filter(({ isFile, name }) =>
-    isFile && releaseScript.test('/_yak/' + name)
-  ).map(({ name }) => name)
+  let files = browserModules(folder)
   let retain = async (name: string) => {
     let key = releaseAssetKey('/_yak/' + name)
     let url = accountUrl(
@@ -913,14 +915,17 @@ let bundleEntry = (output: string, meta: string, base: string): Bundle => {
   return { entry, output }
 }
 
-/** Serve named files and shared chunks straight from assets. Named files
- * need exact rules so an older address can fall back to its source. Shared
- * chunks have no source at a stable address and share a single rule. */
+/** Serve this upload's named files straight from assets. Use exact paths
+ * so an older module reaches the archive. Wrangler allows 100 rules,
+ * including the catch-all. Files beyond that still serve via ASSETS. */
 export let direct = (
   config: Record<string, unknown>,
   names: string[],
 ) => {
-  let first = ['/*', `!/${CHUNK}.*.js`, ...names.map((name) => `!/${name}`)]
+  let first = [
+    '/*',
+    ...[...new Set(names)].slice(0, 99).map((name) => `!/${name}`),
+  ]
   let environments = Object.values(config.env ?? {}) as typeof config[]
   for (let { assets } of [config, ...environments]) {
     if (assets) Object.assign(assets, { run_worker_first: first })
@@ -1011,12 +1016,16 @@ export let bundled = async (
     let upload = args.filter((_, i) =>
       metaAt < 0 || i != metaAt && (!next || i != metaAt + 1)
     )
+    let publicDir = join(root, 'public')
+    let names = [
+      ...browserModules(join(publicDir, '_yak')).map((file) => '_yak/' + file),
+      ...Object.values(planned(publicDir).names),
+    ]
     config = await unbundled(
       'wrangler.toml',
       { entry: join(output, 'index.js'), output },
       root,
-      (parsed) =>
-        direct(parsed, Object.values(planned(join(root, 'public')).names)),
+      (parsed) => direct(parsed, names),
     )
     return { args: [...upload, '-c', config], output, meta, remove }
   } catch (error) {
