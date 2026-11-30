@@ -232,6 +232,13 @@
   min-height: 37px;
   padding: 7px 10px;
 }
+.Photo_Actions :is(button, .button) {
+  color: var(--paper);
+  background: #7b2c35;
+}
+.Photo_Actions :is(button, .button):hover {
+  background: #62222a;
+}
 .Photo_Navigation {
   margin-right: auto;
 }
