@@ -1,3 +1,4 @@
+import { MANAGED_BROWSER } from '@yaks/platform/managed-browser-wire'
 import { CONTRACTS } from '@yaks/platform/support-contract'
 import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 // The apex's own pages and doors (kernel.ts routes here): the home page and
@@ -64,6 +65,9 @@ let mcp: Handler = async (req, env) =>
 
 // The apex: the platform's own pages and doors.
 let atApex = async (req: Request, env: Env, path: string) => {
+  if (path == MANAGED_BROWSER || path.startsWith(MANAGED_BROWSER + '/')) {
+    return (await import('./managed-browser.ts')).managedDoor(req, env)
+  }
   let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)
   if (noticed) {
     return (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])

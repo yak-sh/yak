@@ -1,0 +1,124 @@
+import { clock, equal, test, throws } from '@yaks/testing'
+import type { Driver } from '@yaks/browser'
+import { managedBrowser, managedBrowserDollars } from './managed-browser.ts'
+import { pilotSite } from './managed-browser-pilot.ts'
+import type { Lease, Usage } from './managed-browser-wire.ts'
+
+let fixture = () => {
+  let time = clock()
+  let runs = new Map<string, unknown>()
+  let spent: Usage[] = []
+  let releases: string[] = []
+  let alarms: number[] = []
+  let lease: Lease = {
+    id: 'run',
+    connection: 'connection',
+    revision: 'revision',
+    call: 'call',
+    person: 'person',
+    space: 'space',
+    agent: 'agent',
+    conversation: 'conversation',
+    until: time.now() + 70_000,
+  }
+  let driver: Driver = {
+    act: () =>
+      Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
+    signIn: () => Promise.resolve('challenge'),
+    restore: () => Promise.resolve(false),
+    clean: () => Promise.resolve(undefined),
+    input: () => Promise.resolve(),
+    watch: () => {
+      throw new Error('unexpected watch')
+    },
+    close: () => Promise.resolve(),
+  }
+  let fresh = () =>
+    managedBrowser({
+      time,
+      hold: () => {},
+      storage: {
+        get: <T>(k: string) => Promise.resolve(runs.get(k) as T | undefined),
+        put: (k, v) => {
+          runs.set(k, structuredClone(v))
+          return Promise.resolve()
+        },
+        delete: (k) => Promise.resolve(runs.delete(k)),
+        setAlarm: (at) => {
+          alarms.push(at)
+          return Promise.resolve()
+        },
+        deleteAlarm: () => Promise.resolve(),
+      },
+      allows: () => Promise.resolve(true),
+      credential: () => Promise.resolve(undefined),
+      remembered: () => Promise.resolve(undefined),
+      remember: () => Promise.resolve(),
+      forget: () => Promise.resolve(),
+      reserve: () => Promise.resolve(),
+      settle: (_, usage) => {
+        spent.push(usage)
+        return Promise.resolve()
+      },
+      open: async (_, __, opened) => {
+        await opened('provider', time.now())
+        return driver
+      },
+      release: (id) => {
+        releases.push(id)
+        return Promise.resolve()
+      },
+      viewer: () => {
+        throw new Error('unexpected viewer')
+      },
+      report: (_, stage) => {
+        throw new Error(stage)
+      },
+    })
+  let run = fresh()
+  let start = () => run.start(lease, pilotSite('test.example'), false)
+  return { time, spent, releases, alarms, lease, run, fresh, start }
+}
+
+test('browser access binds account, space, agent and conversation and charges once', async () => {
+  let { run, lease, start, time, spent, releases } = fixture()
+  await start()
+  equal(
+    (await run.watch({ ...lease, person: 'another member' }, lease.id)).status,
+    404,
+  )
+  await throws(
+    () =>
+      run.act({ ...lease, conversation: 'another conversation' }, lease.id, {
+        kind: 'observe',
+      }),
+    'unavailable',
+  )
+  await time.advance(15_000)
+  equal((await run.act(lease, lease.id, { kind: 'observe' })).text, 'Ready')
+  await run.act(lease, lease.id, { kind: 'close' })
+  await run.alarm()
+  equal(releases, ['provider'])
+  equal(spent, [{
+    browserMs: 15_000,
+    relayMs: 15_000,
+    requests: 3,
+    frames: 0,
+    bytes: 0,
+    dollars: managedBrowserDollars(15_000, 15_000, 3),
+    outcome: 'closed',
+  }])
+})
+
+test('the alarm closes and reconciles a browser after its object restarted', async () => {
+  let { fresh, start, lease, time, releases, spent, alarms } = fixture()
+  await start()
+  equal(alarms, [lease.until])
+  await time.advance(70_000)
+  await fresh().alarm()
+  equal(releases, ['provider'])
+  equal(spent.map((line) => [line.outcome, line.browserMs]), [[
+    'expired',
+    70_000,
+  ]])
+})

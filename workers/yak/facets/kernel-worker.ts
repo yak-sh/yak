@@ -18,7 +18,7 @@ import {
   waitUntil,
   WorkerEntrypoint,
 } from 'cloudflare:workers'
-import type { Deferred, WorkerFacet } from '@yaks/workerd'
+import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
 import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
 import type { Env, Inbound } from '../env.ts'
@@ -222,6 +222,16 @@ let entered = (
 let hosting = async (env: Env) => (await import('../inference.ts')).hosting(env)
 
 export let classes: Record<string, Deferred> = {
+  ManagedBrowser: entered(
+    DurableObject,
+    ['start', 'act', 'fetch', 'revoke', 'forget', 'alarm'],
+    async (ctx, env) =>
+      (await import('../managed-browser.ts')).browserObject(
+        ctx,
+        env,
+        workerUpgrade,
+      ),
+  ),
   // The Store, at every address the binding names — the directory at
   // `yak/platform` and every app's own beside it (T-33815). It carries the
   // DO's own name, so wrangler's migration list never moves (T-33807). Each

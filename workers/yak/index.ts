@@ -28,4 +28,5 @@ export let {
   SandboxOutbound,
   Reruns,
   ModelHost,
+  ManagedBrowser,
 } = yak.classes

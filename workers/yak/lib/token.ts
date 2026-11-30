@@ -65,6 +65,9 @@ export type Use =
   | 'feedback' // a private receipt for one signed-out support thread
   | 'tracker' // short-lived authorization for one independent tracker store
   | 'session' // the platform cookie (`sign`, `verify` below)
+  | 'managed-browser'
+  | 'browser-pilot-challenge'
+  | 'browser-pilot-account'
   | 'admin-browse' // one browser visit to the platform's admin pages
   | 'browser' // a signed-out browser's instrument, never a person
   | 'press' // a stranger's press of "Make your own copy" (install.ts)

@@ -23,6 +23,7 @@
  *
  * @module
  */
+import { bindBrowserLogin } from './browser-login-browser.ts'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -327,9 +328,14 @@ let start = (doc: Document = document) => {
         root,
         pageGraph([connectionsWords, paymentWords], person),
       )
+      let login = root.parentElement?.querySelector<HTMLElement>(
+        '[data-browser-login]',
+      )
+      let closeLogin = login ? bindBrowserLogin(login) : undefined
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)
         stop()
+        closeLogin?.()
       }, { once: true })
     }
   }

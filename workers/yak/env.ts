@@ -340,6 +340,12 @@ export type Env = {
   // yak-browser's `Session`: Cloudflare's browser as it is, lent to a script
   // as its `env.BROWSER` (code-runtime.ts), which drives it with puppeteer.
   BROWSER_SESSION?: Fetcher
+  MANAGED_BROWSER?: {
+    getByName(
+      id: string,
+    ): ReturnType<typeof import('./managed-browser.ts').browserObject>
+  }
+  MANAGED_BROWSER_RENDER?: import('@yaks/browser/cloudflare').Binding
   // The single static token OpenAI's apps directory fetches to verify the
   // domain (apex.ts serves it at /.well-known/openai-apps-challenge). A
   // secret so the open-source repo carries no token; unset, that path 404s.

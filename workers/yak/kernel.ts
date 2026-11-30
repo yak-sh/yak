@@ -83,6 +83,7 @@
 //     anything else           the front page's own file, page or api door at
 //                             that path: the space's apps own the first path
 //                             segment, the front page answers what is left
+import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { caught, defect } from './defects.ts'
 import { gateway, type HostRoute } from './gateway.ts'
@@ -132,6 +133,12 @@ export let atSpace = (req: Request, env: Env) => {
 // A space's hostname: its previews, its drops, its hooks and its apps.
 let inSpace = async (req: Request, env: Env, space: string) => {
   let asked = new URL(req.url).pathname
+  if (
+    space == 'checks' &&
+    (asked == PILOT_ROOT || asked.startsWith(PILOT_ROOT + '/'))
+  ) {
+    return (await import('./managed-browser.ts')).pilotDoor(req, env)
+  }
   if (previews(asked)) {
     return (await import('./preview.ts')).fetch(req, env)
   }

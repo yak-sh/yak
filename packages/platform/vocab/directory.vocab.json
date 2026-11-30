@@ -6,6 +6,113 @@
   },
   "title": "directory",
   "$defs": {
+    "browser_run": {
+      "$id": "urn:uuid:cb574823-d8cf-46f5-8eb8-91a1e82399c4",
+      "component": true,
+      "description": "A managed browser run and its usage. Provider sessions, inputs and frames are private to the running service.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:739e1f54-6bff-4885-9251-e658a3177139",
+          "type": "string",
+          "stamped": true,
+          "ref": "person",
+          "death": "cascade"
+        },
+        "space": {
+          "$id": "urn:uuid:52a47e5b-de67-43ea-9397-13a712a44c85",
+          "type": "string",
+          "stamped": true,
+          "ref": "space",
+          "death": "cascade"
+        },
+        "agent": {
+          "$id": "urn:uuid:0199b98a-7610-4d8b-9f03-916c4faad79b",
+          "type": "string",
+          "stamped": true
+        },
+        "site": {
+          "$id": "urn:uuid:cecef733-2000-4b64-8e34-6760703d2d37",
+          "type": "string",
+          "stamped": true
+        },
+        "outcome": {
+          "$id": "urn:uuid:ddf7a6db-8575-4b1d-8712-b47c022c087f",
+          "type": "string",
+          "stamped": true
+        },
+        "browser_ms": {
+          "$id": "urn:uuid:ff0d3288-641f-49a9-a5f9-60675648845b",
+          "type": "integer",
+          "stamped": true
+        },
+        "relay_ms": {
+          "$id": "urn:uuid:b47e4eee-1fc7-4714-a9ae-94897564b06c",
+          "type": "integer",
+          "stamped": true
+        },
+        "requests": {
+          "$id": "urn:uuid:5f845080-7f17-4532-8e1a-2b754165d029",
+          "type": "integer",
+          "stamped": true
+        },
+        "frames": {
+          "$id": "urn:uuid:628e25a7-a2f4-4fa4-a101-a688f80f433f",
+          "type": "integer",
+          "stamped": true
+        },
+        "bytes": {
+          "$id": "urn:uuid:e7ebd7a0-7a1b-4ab4-9d5d-24b42eab1365",
+          "type": "integer",
+          "stamped": true
+        },
+        "dollars": {
+          "$id": "urn:uuid:7976952e-9b89-47ca-9b70-31fc366e3c8c",
+          "type": "number",
+          "stamped": true
+        }
+      }
+    },
+    "browser_login": {
+      "$id": "urn:uuid:51121a17-b4ee-4e7a-b449-0b13d87dcaf0",
+      "component": true,
+      "description": "A person’s permission for one connected agent to sign in at an enrolled browser site. Its credential is kept under the revision in the vault.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:54f63054-2b48-4f7d-b5d8-367180d4de79",
+          "type": "string",
+          "stamped": true,
+          "ref": "person",
+          "death": "cascade"
+        },
+        "space": {
+          "$id": "urn:uuid:13b6ba91-64e2-4751-ad42-2945441061a9",
+          "type": "string",
+          "stamped": true,
+          "ref": "space",
+          "death": "cascade"
+        },
+        "agent": {
+          "$id": "urn:uuid:5e43bb49-792e-4504-9391-1d2cc2070c31",
+          "type": "string",
+          "stamped": true
+        },
+        "site": {
+          "$id": "urn:uuid:de7ef25d-b4b2-49f6-a16e-5179c5c8715f",
+          "type": "string",
+          "stamped": true
+        },
+        "revision": {
+          "$id": "urn:uuid:4a2bc0ff-83b1-4470-b71f-5bb3f319b811",
+          "type": "string",
+          "stamped": true
+        },
+        "remember": {
+          "$id": "urn:uuid:b0258884-1ca3-4427-99fb-63b4f14461b0",
+          "type": "boolean",
+          "stamped": true
+        }
+      }
+    },
     "support_contract": {
       "$id": "urn:uuid:7e5acbbf-1630-47b2-8a01-fbc036d8e435",
       "component": true,

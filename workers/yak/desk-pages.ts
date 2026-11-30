@@ -1,4 +1,5 @@
 import { contents, Shell } from '@yaks/ui/parts'
+import { browserLoginView } from '@yaks/platform/browser-login-view'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -265,12 +266,19 @@ let connectionsPage = (at: DeskPage, env: Host) => {
   }
   return h(
     'div',
-    {
-      'data-view': 'connections',
-      'data-connections-view': JSON.stringify(view),
-    },
-    connectionsView(view, c),
-    drawing(at),
+    null,
+    h(
+      'div',
+      {
+        'data-view': 'connections',
+        'data-connections-view': JSON.stringify(view),
+      },
+      connectionsView(view, c),
+      drawing(at),
+    ),
+    at.space == 'checks' && at.person && c.on
+      ? browserLoginView(at.space)
+      : null,
   )
 }
 

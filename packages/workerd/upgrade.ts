@@ -12,7 +12,9 @@ import type { Socket, Upgrade } from '@yaks/api'
 
 /** A Workers socket: the half a Worker keeps has to be accepted before it
  * carries frames. */
-export type Accepting = Socket & {
+type Frame = string | Uint8Array
+
+export type Accepting = Socket<Frame> & {
   /** start handling frames on this half of the pair */
   accept: () => void
 }
@@ -53,7 +55,7 @@ let handing = (client: unknown): ResponseInit =>
  *
  * It throws outside the Workers runtime, where `WebSocketPair` does not exist.
  */
-export let workerUpgrade: Upgrade = (_request) => {
+export let workerUpgrade: Upgrade<Frame> = (_request) => {
   let Pair = found()
   if (!Pair) {
     throw new Error(

@@ -141,6 +141,7 @@ export let asking = async (
         ? await person({
           person: id,
           via: 'oauth',
+          grant,
           until,
           connection: instrumentEid(`oauth-grant:${grant}`),
           instrument: instrumentEid(`oauth:${sha256(token)}`),

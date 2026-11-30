@@ -91,8 +91,7 @@ export type Caller = {
   // cookie's `exp`. `about` says it out loud (tools.ts), which is how a CLI
   // asks how long it has left.
   until?: number
-  // A grant, and only a grant: which one it is, so it can be revoked by name,
-  // and the one space it may reach when it was narrowed to one.
+  // A credential's grant id for OAuth or CLI. A CLI grant may name one space.
   grant?: string
   space?: string | null
   /** Stable identity for a session's space, including across a rename. */

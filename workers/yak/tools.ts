@@ -1,4 +1,5 @@
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
+import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
 import { FRIEND, friendTools, recipientOf } from './friends.ts'
 import { binnedDomain, trashedDomain } from './domain-trash.ts'
@@ -8977,6 +8978,7 @@ let appBuildTools = new Set([
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
+  ...managedBrowserTools.map(worded),
   ...previewTools,
   worded(appTest),
   worded(transferTool),

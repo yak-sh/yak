@@ -300,6 +300,13 @@ class_name = "Repl"
 # Idle objects still take the new version when they next wake (T-2212). A
 # deploy that changes the graph read interface or finds the production probe
 # failing uses immediate updates (wrangler.ts, T-3741 and T-2954).
+[[durable_objects.bindings]]
+name = "MANAGED_BROWSER"
+class_name = "ManagedBrowser"
+
+[browser]
+binding = "MANAGED_BROWSER_RENDER"
+
 [durable_objects.code_update_strategy]
 mode = "deferred"
 max_delay = 1800
@@ -361,6 +368,10 @@ new_sqlite_classes = ["Chats"]
 [[migrations]]
 tag = "v13"
 new_sqlite_classes = ["Repl"]
+
+[[migrations]]
+tag = "v14"
+new_sqlite_classes = ["ManagedBrowser"]
 
 # Outbound mail as a binding rather than the REST API (T-33684): Cloudflare
 # Email Sending, authorized by this deploy instead of by a token, so nothing
@@ -779,6 +790,13 @@ name = "REPLS"
 class_name = "Repl"
 
 # As above: a busy object finishes on its code for up to 30 minutes.
+[[env.staging.durable_objects.bindings]]
+name = "MANAGED_BROWSER"
+class_name = "ManagedBrowser"
+
+[env.staging.browser]
+binding = "MANAGED_BROWSER_RENDER"
+
 [env.staging.durable_objects.code_update_strategy]
 mode = "deferred"
 max_delay = 1800
@@ -834,6 +852,10 @@ new_sqlite_classes = ["Chats"]
 [[env.staging.migrations]]
 tag = "v13"
 new_sqlite_classes = ["Repl"]
+
+[[env.staging.migrations]]
+tag = "v14"
+new_sqlite_classes = ["ManagedBrowser"]
 
 [[env.staging.send_email]]
 name = "MAIL"

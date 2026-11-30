@@ -23,13 +23,13 @@ import type { PeerWriter } from './save.ts'
 
 /** The part of a WebSocket this package uses: the standard `WebSocket`
  * satisfies it, and so does a Cloudflare Worker's server-side half. */
-export type Socket = {
+export type Socket<Frame = string> = {
   /** `0` connecting, `1` open — frames sent before it opens are queued */
   readyState: number
   /** bytes waiting inside the WebSocket transport */
   bufferedAmount?: number
   /** send one frame, already serialized */
-  send(data: string): void
+  send(data: Frame): void
   /** stop a peer that keeps sending beyond its relay allowance */
   close?(code?: number, reason?: string): void
   /** listen for `open`, `message` and `close` */
@@ -46,9 +46,9 @@ export type Socket = {
  * {@link https://jsr.io/@yaks/api/doc/~/denoUpgrade | denoUpgrade}, and on
  * Cloudflare Workers you build one from `WebSocketPair` (see the README).
  */
-export type Upgrade = (
+export type Upgrade<Frame = string> = (
   request: Request,
-) => { socket: Socket; response: Response }
+) => { socket: Socket<Frame>; response: Response }
 
 let OPEN = 1
 let BUFFER = 8 * 1024

@@ -454,8 +454,11 @@ let from = async (
       return await signedIn(page, site) ? 'signed-in' : 'failed'
     },
     restore: async (cookies) => {
-      let page = await fresh(cookies, site.signedIn.path)
-      if (await signedIn(page, site)) return true
+      let page = await fresh(cookies, site.signedIn.path, true)
+      if (await signedIn(page, site)) {
+        credentialsPresent = false
+        return true
+      }
       await fresh([], site.pages[0])
       return false
     },

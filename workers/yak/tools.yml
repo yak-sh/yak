@@ -2057,3 +2057,27 @@ operator_retry:
     are dropped, its files are read again, and the operator takes it up in the
     person's conversation. The space's people who write may retry their own
     requests; the platform admin may retry anyone's.
+
+browser_connections:
+  title: Browser connections
+  description: |
+    List the managed browser sign-in this agent can use. The connection reference is safe to pass to browser_start.
+  step:
+    doing: Find browser sign-in
+    done: Listed browser sign-in
+
+browser_start:
+  title: Start a managed browser
+  description: |
+    Open an isolated browser for a permitted connection. Use browser_act to sign in from the vault and to work in the open tab. The person can watch the browser from Connected agents in the Operator.
+  step:
+    doing: Open a managed browser
+    done: Opened a managed browser
+
+browser_act:
+  title: Use a managed browser
+  description: |
+    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), signIn, status or close. After signIn asks for a two-step code, let the person take over in the Operator and hand the browser back. Observe again before continuing.
+  step:
+    doing: Use the managed browser
+    done: Used the managed browser
