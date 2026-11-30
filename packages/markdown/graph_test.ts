@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { type Bundle, graph, type Plugin } from '@yaks/graph'
-import { edited } from '@yaks/graph/tools'
+import { edited, runs } from '@yaks/graph/tools'
 import { ram } from '@yaks/ram'
 import { idDoc, idKeywords } from '@yaks/id'
 import { ids } from '@yaks/id/graph'
@@ -100,6 +100,31 @@ test('an edit finds the id it types in the eid stored', async () => {
   )
   assertEquals(await body(g, 'n'), `See ${TASK}. ${PROJECT}`)
   assertEquals(await g.prose(['P-1, not K-1']), [`${PROJECT}, not K-1`])
+})
+
+let literal = store()
+await literal.apply([{
+  entity: { eid: 'n' },
+  doc: { body: 'Find `fold (T-2)` in the panel.' },
+}])
+test('graph_apply finds task numbers stored as literal text', async () => {
+  let patch = await runs().graph_apply({
+    entity: { eid: 'call' },
+    call: {
+      args: {
+        edits: [{
+          id: 'n',
+          text: [{
+            path: 'doc.body',
+            find: 'fold (T-2)',
+            replace: 'fold for T-2',
+          }],
+        }],
+      },
+    },
+  }, literal)
+  await literal.apply(patch)
+  assertEquals(await body(literal, 'n'), 'Find `fold for T-2` in the panel.')
 })
 
 test('a search for an id finds it as stored and as typed', async () => {

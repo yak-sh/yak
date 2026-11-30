@@ -435,9 +435,9 @@ export type Graph = {
   /** these texts as a write stores prose (@yaks/vocab `prose`), through the
    * composed plugins' {@link Plugin.prose}: each id typed in them that names
    * an entity replaced by its eid. With no plugin, the texts as they are. A
-   * caller matching text against stored prose (an edit's `find`, a search's
-   * words) asks this first, so the id it types matches the eid stored. Given
-   * the text each replaces (`was`), only the ids it adds are swapped. */
+   * caller matching text against stored prose can use this to match a typed
+   * id to its stored eid. Given the text each replaces (`was`), only the ids
+   * it adds are swapped. */
   prose: (
     texts: string[],
     was?: (string | undefined)[],

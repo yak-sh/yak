@@ -57,12 +57,6 @@ let pathOf = (path: string): string[] => {
   return parts
 }
 
-// Whether a text change's path is prose on the entity as stored.
-let proseAt = (graph: Graph, b: Bundle | undefined, path: string): boolean => {
-  let [comp, prop] = path.split('.')
-  return !!prop && isProse(graph.vocab, comp, prop, b)
-}
-
 let valueAt = (b: Bundle | undefined, comp: string, prop: string): unknown =>
   (b?.[comp] as Comp | undefined)?.[prop]
 
@@ -94,18 +88,6 @@ export let edited = async (graph: Graph, edits: Edit[]): Promise<Bundle[]> => {
       b,
     ) => [b.entity.eid, b]),
   )
-  // A find in prose is matched against the text as stored, which holds the
-  // eid where the caller typed `T-12` or was shown `#a3f19c024b`: the find is
-  // stored the same way first (Graph.prose).
-  let finds = edits.flatMap((edit) =>
-    (edit.text ?? []).filter((change) =>
-      change.find && proseAt(graph, stored.get(idOf(edit.id)), change.path)
-    )
-  )
-  let swapped = finds.length
-    ? await graph.prose(finds.map((change) => change.find!))
-    : []
-  let found = new Map(finds.map((change, i) => [change, swapped[i]]))
   let patches: Bundle[] = []
   let pending = new Map<string, Bundle>()
   let explicit = new Map<string, string | null>()
@@ -152,13 +134,18 @@ export let edited = async (graph: Graph, edits: Edit[]): Promise<Bundle[]> => {
       if (patch[comp] === null) {
         patches.push({ entity: { eid: id }, [comp]: null })
       }
+      let find = change.find
+      // Prose can hold literal ids in code and in text kept as typed.
+      if (
+        find && !current?.includes(find) &&
+        isProse(graph.vocab, comp, prop, state)
+      ) {
+        find = (await graph.prose([find]))[0]
+      }
       patch = put(
         patch,
         change.path,
-        textEdited(String(current ?? ''), {
-          ...change,
-          find: found.get(change) ?? change.find,
-        }),
+        textEdited(current ?? '', { ...change, find }),
       )
       let guards = patch.$was?.[comp] ?? {}
       if (change.was !== undefined) guard(id, change.path, change.was)

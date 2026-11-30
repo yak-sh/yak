@@ -727,9 +727,8 @@ and swaps those it is sure of for their eids, and `g.prose(texts)` runs it. A
 write runs it over every property declaring `prose`
 ([@yaks/vocab](../vocab/README.md)) on an entity it is prose for, except a
 replica's copy, and swaps only the ids the write adds to the text it replaces:
-words left as they were stay as typed. An edit's `find` is swapped first, so
-`find: 'T-12'` matches the eid stored, and a search's words that type an id find
-it either way, as stored and as typed.
+words left as they were stay as typed. A search's words that type an id match
+both the typed id and the stored eid.
 
 ```ts
 import { graph } from '@yaks/graph'
@@ -1125,8 +1124,10 @@ shape edits tasks, comments, memories, topics and decisions:
 ```
 
 A text change operates on the current stored value, automatically guarded
-against a concurrent edit. `find` matches literal text once; `all: true`
-replaces every match. `replace` without `find` replaces the whole value.
+against a concurrent edit. `find` tries the literal text first. If it has no
+match in a prose field, `find` tries again with typed ids resolved to eids.
+Replacement requires a unique match by default. `all: true` replaces every match
+of the selected text. `replace` without `find` replaces the whole value.
 `prepend` and `append` add text before and after the result. Multiple text
 changes run in order. Pass `was` on a text change to require the read token from
 an earlier read. The `path` can name any text property, including a topic's
