@@ -511,13 +511,24 @@ test('first-deploy advice contains callable arguments and respects space access'
   equal(deployed.value?.version, 1)
 })
 
-test('app_files gives the current address for a renamed app', async () => {
+test('app_files accepts a renamed app’s former slug', async () => {
   await owner.tool('app_set', { space: other, app: 'shell', slug: 'cabinet' })
-  let { message } = await throws(
-    () => owner.tool('app_files', { space: other, app: 'shell', op: 'list' }),
-    `no app shell in ${other}`,
-  ) as Error
-  ok(message.includes(`The app now uses ${other}/cabinet.`), message)
+  let path = 'renamed.txt'
+  let content = 'Written through the former slug'
+  let wrote = await owner.answer('app_files', {
+    space: other,
+    app: 'shell',
+    path,
+    content,
+  })
+  let current = await owner.answer('app_files', {
+    space: other,
+    app: 'cabinet',
+    op: 'read',
+    path,
+    draft: wrote.value?.draft,
+  })
+  equal(current.value?.content, content)
 })
 
 test('app_files names the home app when a caller guesses site from its root URL', async () => {

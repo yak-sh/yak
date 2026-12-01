@@ -55,9 +55,16 @@ export let knownOptions = (value: object, names: readonly string[]): void => {
  * value a schema bounds). It is still a `Refused`, answered as one. */
 export class Misfit extends Refused {
   misfit = true
+  #summary: string
 
-  constructor(public summary: string, at: Where = {}, detail?: string) {
+  constructor(summary: string, at: Where = {}, detail?: string) {
     super(detail ? `${summary}\n${detail}` : summary, at)
+    this.#summary = summary
+  }
+
+  /** The refusal report groups by this message without the caller's data. */
+  get summary(): string {
+    return this.#summary
   }
 }
 
