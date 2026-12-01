@@ -942,6 +942,18 @@ export let opOf = (args: Record<string, unknown>): string => {
 let list = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
 
+let errorsToArchive = (
+  args: Args,
+) => [...list(args.fixed, 'fixed'), ...list(args.seen, 'seen')]
+
+/** The app reads that can use platform-admin standing. The connector's
+ * early lookup must ask with the same standing as the tool. */
+export let appAdminRead = (name: string, args: Args): boolean => {
+  if (name == 'app_files') return !writesFiles(opOf(args))
+  if (name == 'app_errors') return !errorsToArchive(args).length
+  return name == 'app_versions'
+}
+
 let decoder = new TextDecoder()
 let decoded = (bytes?: Uint8Array) => decoder.decode(bytes)
 
@@ -4891,7 +4903,14 @@ let OURS: Row[] = [
       let write = writesFiles(op)
       let { space, app, who } = await c.time(
         'inApp',
-        () => inApp(ctx, args, write, !write, 'first-deploy'),
+        () =>
+          inApp(
+            ctx,
+            args,
+            write,
+            appAdminRead('app_files', args),
+            'first-deploy',
+          ),
       )
       let blobs = r2RawObjects(ctx.env.BLOBS)
       // `draft: 'new'` opens the draft named for this call, so the call run
@@ -6212,7 +6231,12 @@ let OURS: Row[] = [
       required: ['app'],
     },
     run: async (ctx, args) => {
-      let { space, app } = await inApp(ctx, args, false, true)
+      let { space, app } = await inApp(
+        ctx,
+        args,
+        false,
+        appAdminRead('app_versions', args),
+      )
       let all = await versions(ctx.dir, app)
       if (!all.length) {
         return {
@@ -7089,11 +7113,16 @@ let OURS: Row[] = [
       // "these are behind me", which is how a page's six breaks from before
       // its file existed are answered without typing six ids (T-34338). Both
       // archive, so both go through one door.
-      let done = [...list(args.fixed, 'fixed'), ...list(args.seen, 'seen')]
+      let done = errorsToArchive(args)
       // Archiving is a write, so it wants a writer; reading the list does
       // not, and a viewer of the space still gets to see what is broken.
       let write = !!done.length
-      let { space, app, who } = await inApp(ctx, args, write, !write)
+      let { space, app, who } = await inApp(
+        ctx,
+        args,
+        write,
+        appAdminRead('app_errors', args),
+      )
       let gone = done.length ? await archive(ctx.env, space, app, who, done) : 0
       let [seen, words] = await Promise.all([
         serve(ctx.env, space, who, app, true),

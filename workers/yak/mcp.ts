@@ -112,7 +112,7 @@ import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from './running.ts'
 import { prompted, type Standing, standing } from './standing.ts'
-import { type Ctx, opOf, TOOLS, writesFiles } from './tools.ts'
+import { appAdminRead, type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
@@ -127,7 +127,7 @@ import { type Clock, clock, timed } from './timing.ts'
 import { background, caught, failing, reporter } from './defects.ts'
 import { admitted, hearing } from './refusals.ts'
 import { isTestAddress } from '@yaks/platform/bots'
-import { refuse } from './tool.ts'
+import { apart, refuse } from './tool.ts'
 import { inApp } from './attachment-core.ts'
 import { url as hostUrl } from '@yaks/platform/host'
 import { QUERY_GUIDE } from '@yaks/platform/query-refusal'
@@ -557,10 +557,13 @@ let ahead = async (
   } else if (name == 'app_list') {
     await dir.listing(who.person)
   } else if (typeof input.app == 'string') {
-    let over = name == 'app_files' && !writesFiles(opOf(input))
-    await (typeof input.space == 'string'
-      ? dir.page(input.space, input.app, who.person, over, true)
-      : dir.holding(input.app, who.person, over, true))
+    let target = { ...input }
+    apart(target)
+    let app = String(target.app)
+    let over = appAdminRead(name, target)
+    await (typeof target.space == 'string'
+      ? dir.page(target.space, app, who.person, over, true)
+      : dir.holding(app, who.person, over, true))
   }
 }
 

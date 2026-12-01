@@ -207,10 +207,13 @@ test('a tool that names one app reads the directory once', async () => {
       [
         await hops('app_files', { space, op: 'list' }),
         await hops('app_errors', { space }),
+        await hops('app_versions', { space }),
         await hops('app_files', { op: 'list' }),
         await hops('app_errors', {}),
+        await hops('app_versions', {}),
+        await hops('app_errors', { app: `${space}/once` }),
       ],
-      ['2', '3', '2', '3'],
+      ['2', '3', '2', '2', '3', '2', '3'],
     )
   } finally {
     await k.stop()
