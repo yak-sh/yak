@@ -128,7 +128,7 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   limits?: typeof LIMITS
   /** the runner each nested call reaches, asked anew for every call
    * (default: the execution's `run`) */
-  current?: () => Promise<Pick<Runner, 'admit'>>
+  current?: (fileApp?: string) => Promise<Pick<Runner, 'admit'>>
   /** Record a nested call's possible effects before dispatching it. */
   beforeCall?: (set: string, tool: Tool) => Promise<void> | undefined
   /** the results the host's harness kept, read by `results.read` */
@@ -272,7 +272,7 @@ export let execute = async (
       receipt = made
       calls.push(made)
       work = (async (): Promise<Result> => {
-        let live = await current()
+        let live = await current(app)
         if (!active) throw new CallError('expired', 'execution has ended')
         let admitted = live.admit(nested(id, name, input))
         if (!admitted || admitted.tool.name != name) {

@@ -23,7 +23,7 @@
           }
         }
       },
-      "description": "Combine bundles, q, edits, id with text, and links in one atomic write, in that order. Use bundles for structured patches, q for a one-entity patch in query syntax, edits to set fields, edit text or trash by id, id with text to replace a whole text property, and links to add or remove relations. A $name alias is shared across the call. In bundles, $was guards stored values and $delete moves entities to recoverable trash. Use check to preview the whole batch. Returns applied bundles with resolved ids, $alias and stamps. https://yaks.app/docs/store",
+      "description": "Combine bundles, q, edits, id with text, and links in one atomic write, in that order. Send structured patches as bundles: [{\"entity\":{\"eid\":\"$new\"},\"doc\":{\"title\":\"Example\"}}]. Each entity bundle has entity.eid beside its components. Use an existing id to patch a row or choose a distinct $name to create one. Use q for a one-entity patch in query syntax, edits to set fields, edit text or trash by id, id with text to replace a whole text property, and links to add or remove relations. A $name alias is shared across the call. In bundles, $was guards stored values and $delete moves entities to recoverable trash. Use check to preview the whole batch. Returns applied bundles with resolved ids, $alias and stamps. https://yaks.app/docs/store",
       "input": {
         "q": {
           "type": "string",

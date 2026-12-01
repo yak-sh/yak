@@ -23,6 +23,7 @@ import { restoreDrafts } from '@yaks/platform/draft-choice'
 import {
   appList,
   closestApps,
+  fileAppMatches,
   firstDeploy,
   rankedApps,
   RESERVED,
@@ -68,6 +69,8 @@ export type Ctx = {
   app?: { space: Space; app: App; level?: Level | null }
   /** The invocation whose work a forwarded store call records as its source. */
   call?: string
+  /** The script invocation whose file mount opens one draft across its calls. */
+  fileDraftCall?: string
   /** The external connector conversation, when the call came through MCP. */
   activity?: Binding
   /** Route an Operator conversation returned by this call into its activity. */
@@ -652,6 +655,7 @@ let entered = async (
   args: Args,
   over: boolean,
   app?: string,
+  fileAliases = false,
 ): Promise<{ space: Space; page?: Partial<Page> }> => {
   if (args.space == null && app) {
     let found = await ctx.dir.holding(app, ctx.person, over, true)
@@ -669,6 +673,36 @@ let entered = async (
       let target = page.roster?.find((a) => a.eid == identified.eid)
       if (page.space && target && (page.role || page.administrative)) {
         return { space: page.space, page: { ...page, app: target } }
+      }
+    }
+    if (fileAliases) {
+      let reachable = (await ctx.dir.reachable(ctx.person)).filter((row) =>
+        !row.space.trashed
+      )
+      let matches = new Set(
+        fileAppMatches(reachable.map((row) => row.app), app),
+      )
+      let at = reachable.filter((row) => matches.has(row.app))
+      if (at.length == 1) {
+        let page = await ctx.dir.page(
+          at[0].space.slug,
+          at[0].app.slug,
+          ctx.person,
+          over,
+          true,
+        )
+        if (page.space && page.app?.eid == at[0].app.eid) {
+          return { space: page.space, page }
+        }
+      }
+      if (at.length > 1) {
+        throw refuse(
+          'arguments',
+          `Several apps match ${JSON.stringify(app)}. Pass one of: ` +
+            at.map((row) => `${row.space.slug}/${row.app.slug}`).sort().join(
+              ', ',
+            ),
+        )
       }
     }
     if (found) return { space: await ownSpace(ctx, app, found.holding) }
@@ -969,6 +1003,18 @@ export let inApp = (
   advice?: 'first-deploy',
 ) => reached(ctx, args, write, over, false, false, advice)
 
+/** File operations can use an app's former address or exact title. An
+ * existence probe for a first push uses only the requested slug. */
+export let inAppFiles = (
+  ctx: Ctx,
+  args: Args,
+  write: boolean,
+  allowMissing: boolean,
+) =>
+  reached(ctx, args, write, !write, false, false, 'first-deploy', {
+    allowMissing,
+  })
+
 /** The app's data is open to its guests too. */
 export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
   reached(ctx, args, write, true, false, true)
@@ -984,7 +1030,33 @@ export let retainedApp = (ctx: Ctx, args: Args, over = false) =>
 export let inBin = (ctx: Ctx, args: Args, over = false) =>
   reached(ctx, args, true, over, true)
 
-let reached = async (
+type AppTarget = {
+  space: Space
+  app: App
+  who: Who
+  store: ReturnType<typeof appStore>
+}
+
+function reached(
+  ctx: Ctx,
+  args: Args,
+  write: boolean,
+  over: boolean,
+  trash: boolean,
+  rows?: boolean,
+  advice?: 'first-deploy',
+): Promise<AppTarget>
+function reached(
+  ctx: Ctx,
+  args: Args,
+  write: boolean,
+  over: boolean,
+  trash: boolean,
+  rows: boolean,
+  advice: 'first-deploy',
+  files: { allowMissing: boolean },
+): Promise<AppTarget | { space: Space; app: null; who: Who; store: undefined }>
+async function reached(
   ctx: Ctx,
   args: Args,
   write: boolean,
@@ -992,7 +1064,8 @@ let reached = async (
   trash: boolean,
   rows = false,
   advice?: 'first-deploy',
-) => {
+  files?: { allowMissing: boolean },
+) {
   let selectedSpace: Space | undefined
   let selectedApp: App | undefined
   apart(args)
@@ -1004,7 +1077,7 @@ let reached = async (
     try {
       let { space, page } = selectedSpace
         ? { space: await scope.dir.at(selectedSpace.eid), page: undefined }
-        : await entered(scope, args, over, slug)
+        : await entered(scope, args, over, slug, files && !files.allowMissing)
       if (!space) throw refuse('missing', 'the selected space no longer exists')
       selectedSpace = space
       // Bind identities as soon as a target has been observed. A failed
@@ -1018,6 +1091,17 @@ let reached = async (
             refused = e
             return null
           })
+      if (!app && !refused && files && !files.allowMissing) {
+        let roster = page?.roster ?? await scope.dir.apps(space)
+        let matches = fileAppMatches(roster, slug)
+        if (matches.length == 1) app = matches[0]
+        if (matches.length > 1) {
+          refused = new Refused(
+            `Several apps match ${JSON.stringify(slug)}. Pass one of: ` +
+              matches.map((a) => `${space.slug}/${a.slug}`).sort().join(', '),
+          )
+        }
+      }
       if (app) selectedApp = app
       let target = app?.space == space.eid ? app : null
       // A stranger learns no target existence from a failed admission.
@@ -1038,7 +1122,8 @@ let reached = async (
       )
       if (refused) throw refused
       if (!app || app.space != space.eid) {
-        throw await noApp(
+        if (files?.allowMissing) await awake(scope, space, who)
+        let missing = await noApp(
           scope,
           space,
           slug,
@@ -1053,6 +1138,10 @@ let reached = async (
             ),
           },
         )
+        if (files?.allowMissing && missing.code == 'missing') {
+          return { space, app: null, who, store: undefined }
+        }
+        throw missing
       }
       await awake(scope, space, who, trash ? undefined : app)
       admitted(ctx, space, who, who.guest ? [app] : page?.roster)

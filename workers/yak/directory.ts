@@ -2728,10 +2728,7 @@ let listed = (rows: ReadRow[], person: string): Listing => {
     freeMonthly: freeBudgetOf(platform),
     seats,
     apps,
-    drafts: openDraftIds(
-      apps.filter((app) => !app.version),
-      draftRowsByApp(rows),
-    ),
+    drafts: openDraftIds(apps, draftRowsByApp(rows)),
     bound: rows.map(({ policy: _, ...row }) => row as Bundle)
       .filter((row) => {
         let app = (row.binding as { app?: Id } | undefined)?.app
@@ -2751,14 +2748,11 @@ export let listingOf = async (
   let seats = await dir.seats(person)
   let apps = await dir.apps(seats.map((s) => s.space))
   let owned = seats.filter((s) => s.role == 'owner').map((s) => s.space.eid)
-  let unreleased = apps.filter((app) => !app.version)
   let [details, { held, persons }, freeMonthly] = await Promise.all([
     apps.length
       ? dir.read(chain([
         line`.binding.app=${apps.map((a) => a.eid)}`,
-        ...unreleased.length
-          ? [line`.app_draft.app=${unreleased.map((a) => a.eid)}`]
-          : [],
+        line`.app_draft.app=${apps.map((a) => a.eid)}`,
       ], '|'))
       : [],
     dir.people(owned),
@@ -2768,7 +2762,7 @@ export let listingOf = async (
     freeMonthly,
     seats,
     apps,
-    drafts: openDraftIds(unreleased, draftRowsByApp(details as Row[])),
+    drafts: openDraftIds(apps, draftRowsByApp(details as Row[])),
     bound: details.filter((row) => row.binding),
     held,
     persons,

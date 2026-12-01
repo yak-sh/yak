@@ -55,6 +55,9 @@ let platform = (
       made.push(a)
       return ok(`${apps[app] = new Map()}`)
     }
+    if (!files && name == 'app_files' && a.op == 'list' && a.allow_missing) {
+      return ok(`No app at ${app}.`, { missing: true })
+    }
     if (!files) return no(`no app ${app}`)
     if (name == 'app_deploy') {
       bases.push(a.base)
@@ -584,7 +587,10 @@ test('push surfaces a file list refusal without attempting to create an app', as
     'Query page exceeds the Store read budget',
   )
   equal(error.code, 'Refused')
-  equal(calls, [{ name: 'app_files', arguments: { app: 'vale', op: 'list' } }])
+  equal(calls, [{
+    name: 'app_files',
+    arguments: { app: 'vale', op: 'list', allow_missing: true },
+  }])
 })
 
 test('a list whose words carry more than the files still yields the files', async () => {
@@ -654,7 +660,14 @@ test('malformed list data is a defect immediately', async () => {
   assertEquals(calls, 1)
 })
 
-test('a push to an app that does not exist creates it first', async () => {
+test('a first push accepts an empty app lookup and creates the app', async () => {
+  let p = platform()
+  await push(p.ask, [file('index.html')], { app: 'mail' })
+  assertEquals(p.held('mail'), ['index.html'])
+  assertEquals(p.deployed, ['mail'])
+})
+
+test('a first push can still create an app on an older connector', async () => {
   let p = platform()
   let ask: Ask = (method, params) => {
     let { name } = params as { name: string }

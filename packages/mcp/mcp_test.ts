@@ -508,6 +508,13 @@ test('a refusal is the tool error the agent reads, not a broken call', async () 
   }
   let nobody = await said([{ book: {} }])
   assert(nobody.includes('bundle 1 of 1 has no entity'), nobody)
+  assertStringIncludes(nobody, '{"book":{},"entity":{"eid":"$new1"}}')
+  let batch = [{ entity: { eid: '$book' }, book: { price: 12 } }]
+  let wrapped = await said([{ entities: batch }])
+  assertStringIncludes(
+    wrapped,
+    `without the entities wrapper: ${JSON.stringify(batch)}`,
+  )
   // A property nobody declared names the properties that do exist, and where
   // to read them (T-34277).
   let colour = await said([{ entity: { eid: 'b1' }, book: { colour: 'red' } }])

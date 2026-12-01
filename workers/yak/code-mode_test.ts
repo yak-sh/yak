@@ -507,6 +507,22 @@ test('script files are temporary or belong to the selected app draft', async () 
     (await run("return fs.readFile('/tmp/work/source.txt', 'utf8')")).error
       ?.includes('ENOENT'),
   )
+  let freshDraft = (await agent.call('tools/call', {
+    name: 'code_mode',
+    arguments: {
+      app: `${space}/${app}`,
+      draft: 'new',
+      script: `
+      let root = '/apps/script-files/';
+      let before = await fs.readdir(root);
+      await fs.writeFile(root + 'a.txt', 'a');
+      await fs.writeFile(root + 'b.txt', 'b');
+      return {before, after: await fs.readdir(root)};
+    `,
+    },
+  })).structuredContent
+  equal(freshDraft.error, undefined)
+  equal(freshDraft.value, { before: [], after: ['a.txt', 'b.txt'] })
 })
 
 test('script file writes stay within the caller’s app permissions', async () => {

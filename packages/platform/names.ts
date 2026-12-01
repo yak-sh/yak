@@ -18,6 +18,19 @@ export let REPO = 'https://github.com/yak-sh/yak'
 /** A space's or an app's slug. */
 export let SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
 
+/** A former slug or exact title can identify a live app after a current slug
+ * or id lookup misses. Leave ambiguous names for the caller to choose. */
+export let fileAppMatches = <
+  A extends { title: string; slugs: string[]; trashed?: unknown },
+>(apps: A[], name: string): A[] => {
+  let title = name.trim().toLowerCase()
+  let live = apps.filter((app) => !app.trashed)
+  let former = live.filter((app) => app.slugs.includes(name))
+  return former.length
+    ? former
+    : live.filter((app) => app.title.trim().toLowerCase() == title)
+}
+
 let appSlug = (name: string) =>
   name.slice(name.lastIndexOf('/') + 1).replace(/\.[0-9a-f]{6}$/i, '')
 

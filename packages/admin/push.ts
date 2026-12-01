@@ -289,14 +289,20 @@ let listed = async (
   ask: Ask,
   at: Record<string, string>,
   opts: PushOptions,
+  allowMissing = false,
 ) => {
   let wait = opts.wait ?? 120_000
   let deadline = Date.now() + wait
   for (;;) {
     let value = valueOf(
-      await reply(ask, 'app_files', { ...at, op: 'list' }),
+      await reply(ask, 'app_files', {
+        ...at,
+        op: 'list',
+        ...(allowMissing ? { allow_missing: true } : {}),
+      }),
     )
     if (value) {
+      if (allowMissing && value.missing === true) return null
       let files = filesIn(value)
       if (files) return files
     }
@@ -399,8 +405,8 @@ let keepLock = async (
   let write = opts.checkout?.write
   if (!write) return
   let fresh = await listed(ask, at, opts)
-  let sha = fresh.held.get(LOCK)
-  if (fresh.version != version || !sha) return
+  let sha = fresh?.held.get(LOCK)
+  if (!sha || fresh?.version != version) return
   let lock = valueOf(
     await reply(ask, 'app_files', { ...at, op: 'read', path: LOCK }),
   )
@@ -427,8 +433,7 @@ export let push = (
  * release went live while it wrote its files. */
 let RACES = 3
 
-// The connector may put a report summary before the missing-app detail.
-// Older Workers give just the detail and may omit refusal metadata.
+// Older Workers can still return a missing-app refusal during rollout.
 let missingApp = (error: unknown, app: string) =>
   error instanceof CallError &&
   (error.code == 'missing' || error.code == 'mcp_tool') &&
@@ -447,14 +452,12 @@ let pushing = async (
   if (!local.length) throw new CallError('dir', 'no files to push')
   let at = { app: to.app, ...to.space ? { space: to.space } : {} }
   let said: string[] = []
-  let held: Awaited<ReturnType<typeof listed>>
-  let created = false
   opts.progress?.({ phase: 'list', state: 'start' })
-  try {
-    held = await listed(ask, at, opts)
-  } catch (e) {
+  let held = await listed(ask, at, opts, true).catch((e) => {
     if (!missingApp(e, to.app)) throw e
-    created = true
+    return null
+  })
+  if (!held) {
     opts.progress?.({ phase: 'create', state: 'start' })
     said.push(
       await call(ask, 'app_new', {
@@ -467,8 +470,7 @@ let pushing = async (
     )
     opts.progress?.({ phase: 'create', state: 'done' })
     held = { held: new Map(), unreleased: true, version: 0, lockRemoved: false }
-  }
-  if (!created) {
+  } else {
     opts.progress?.({ phase: 'list', state: 'done', count: held.held.size })
   }
   // A remembered base past live means live went back (a rollback through

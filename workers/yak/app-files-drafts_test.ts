@@ -43,6 +43,27 @@ let made = async (slug: string) => {
   return slug
 }
 
+test('files resolve a former slug and an exact title, and report a free slug to first deploys', async () => {
+  let app = 'files-former'
+  let title = 'Filing cabinet'
+  let open = await run('app_new', { slug: app, title })
+  await run('app_set', { app, slug: 'files-current' })
+  for (let name of [app, title]) {
+    let listed = await run('app_files', { space: space.slug, app: name })
+    equal(listed.value?.draft, open.value?.draft)
+  }
+  let probe = await run('app_files', {
+    space: space.slug,
+    app,
+    allow_missing: true,
+  })
+  equal(probe.value, { missing: true })
+  equal(
+    (await run('app_files', { app: title })).value?.draft,
+    open.value?.draft,
+  )
+})
+
 test('a new app has an editable workspace waiting in its first draft', async () => {
   let app = 'starter-workspace'
   let title = 'Plans <&> work'
@@ -280,6 +301,10 @@ test('drafts with draft new start every draft from the live files, beside the on
   await run('app_deploy', { app })
   let mine = (await run('app_files', { app, files: sent({ 'a.txt': 'a' }) }))
     .value!.draft as string
+  let listing = await run('app_list', { space: space.slug, app })
+  let listed = (listing.value!.spaces as Listed[])[0].apps[0]
+  equal([listed.version, listed.drafts], [1, [mine]])
+  ok(listing.text.includes(mine))
   let ids = (await fanned(app, { draft: 'new' })).value!.drafts as string[]
   equal(ids.length, 3)
   equal(await open(app), [mine, ...ids].sort())

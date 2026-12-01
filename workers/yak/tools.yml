@@ -231,8 +231,8 @@ app_files:
     Use app_upload for a ChatGPT attachment or app_upload_link for local bytes.
     Store structured records as app rows and refer to uploads by blob eid.
     JS and TS scripts can access the
-    same draft through code_mode's fs under /apps/<app>. Every call requires app, usually
-    the app slug shown by app_list. Omit op to list files, or supply file
+    same draft through code_mode's fs under /apps/<app>. Every call requires app.
+    Use its slug, id, former slug or exact title. Omit op to list files, or supply file
     data to write with op omitted. Use op: read to read file contents.
     Before editing an existing app, read the recent commit messages returned
     by either operation. Use app_versions when you need older messages.
@@ -241,7 +241,7 @@ app_files:
     base64 (bytes) for one file, or files: [{path, content}, …] for several.
     For separate drafts, pass drafts: [{files: [{path, content}, …]}, …];
     list: requires only app. An optional draft chooses which files to list.
-    The answer gives each path and
+    The answer gives the selected draft id for code_mode, each path and
     its SHA-256, the live version, which paths the selected draft changed
     and every other open draft;
     read: path returns one file whole (its text, a picture as an image,
@@ -1115,7 +1115,7 @@ app_list:
     with the day its latest letter went, so "my friend can't get in" starts
     here (member_add sends another letter, member_remove withdraws one), and
     counts everyone else; people: true names them. Name an app to list it
-    alone and in full: its email address, version, bindings, month's usage
+    alone and in full: its email address, version, open draft ids, bindings, month's usage
     and everyone who can open it. Deleted apps are listed with what they still
     hold until app_restore brings them back or the owner confirms permanent
     erasure.

@@ -910,7 +910,7 @@
           "items": {
             "type": "object"
           },
-          "description": "the bundles, as JSON: inline, @file, or - for stdin"
+          "description": "the bundle array itself, e.g. [{\"entity\":{\"eid\":\"$new\"},\"doc\":{\"title\":\"Example\"}}], as JSON inline, @file, or - for stdin"
         },
         "check": {
           "type": "boolean",

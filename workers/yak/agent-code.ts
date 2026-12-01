@@ -104,12 +104,6 @@ export let coded = <T extends Options>(
     if (draft != null && !files.app) {
       throw refuse('arguments', 'Choose an app to open a specific draft.')
     }
-    if (draft == 'new') {
-      throw refuse(
-        'arguments',
-        'Open a new draft with app_files and pass its draft id.',
-      )
-    }
     let runCtx = { ...ctx }
     let at = args.script !== undefined && app != null
       ? await inApp(runCtx, args)
@@ -154,8 +148,14 @@ export let coded = <T extends Options>(
             return retry?.before()
           }
         },
-        current: async () => {
-          let now = { ...ctx, dir: ctx.reopen?.(true) ?? ctx.dir }
+        current: async (fileApp) => {
+          let now = {
+            ...ctx,
+            dir: ctx.reopen?.(true) ?? ctx.dir,
+            ...(files.draft == 'new' && fileApp && fileApp == files.app
+              ? { fileDraftCall: call }
+              : {}),
+          }
           let reach = await inReach(now)
           let graph = await reaching(now, reach)
           let current = Array.isArray(opts.core)
@@ -242,7 +242,9 @@ export let coded = <T extends Options>(
             'An app slug to use for connection sentinels and the optional draft.',
         },
         draft: str(
-          'An open draft id for this app. Omit to use app_files draft selection.',
+          'An open draft id from app_files or app_list. Omit to use this ' +
+            'conversation’s draft, or live files if it has none. Use "new" ' +
+            'to start from live and open a separate draft on the first file write.',
         ),
         ...ctx.env.REPLS
           ? {

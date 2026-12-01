@@ -55,6 +55,10 @@ export let knownOptions = (value: object, names: readonly string[]): void => {
  * value a schema bounds). It is still a `Refused`, answered as one. */
 export class Misfit extends Refused {
   misfit = true
+
+  constructor(public summary: string, at: Where = {}, detail?: string) {
+    super(detail ? `${summary}\n${detail}` : summary, at)
+  }
 }
 
 /** Whether a refusal says the write did not fit the graph ({@link Misfit}),

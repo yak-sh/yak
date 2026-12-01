@@ -468,6 +468,7 @@ import {
   type Ctx,
   flag,
   inApp,
+  inAppFiles,
   inBin,
   inSpace,
   integerIn,
@@ -627,14 +628,19 @@ let TAKES: Record<string, string> = {
 let OPS = Object.keys(TAKES)
 let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
   'Omit op with file data to write.'
-let LIST_ARGS = new Set(['space', 'app', 'draft', 'op'])
+let LIST_ARGS = new Set(['space', 'app', 'draft', 'op', 'allow_missing'])
 
 // app_files' arguments.
 let FILES_INPUT: Shape = {
   type: 'object',
   properties: {
     space: SPACE,
-    app: APP,
+    app: str(APP.description + ' A former slug or exact title also works.'),
+    allow_missing: {
+      type: 'boolean',
+      description:
+        'For a file list before a first deploy, return missing: true if the app slug is free in the selected space.',
+    },
     op: {
       type: 'string',
       enum: OPS,
@@ -4878,6 +4884,10 @@ let OURS: Row[] = [
       let fan = entries(args.drafts)
       let op = opOf(args)
       if (!OPS.includes(op)) throw refuse('arguments', opless(args))
+      let allowMissing = args.allow_missing === true
+      if (allowMissing && op != 'list') {
+        throw refuse('arguments', 'allow_missing requires a file list')
+      }
       if (fan.length && op != 'write') {
         throw refuse('arguments', `drafts: for a write, not op: ${op}`)
       }
@@ -4903,15 +4913,15 @@ let OURS: Row[] = [
       let write = writesFiles(op)
       let { space, app, who } = await c.time(
         'inApp',
-        () =>
-          inApp(
-            ctx,
-            args,
-            write,
-            appAdminRead('app_files', args),
-            'first-deploy',
-          ),
+        () => inAppFiles(ctx, args, write, allowMissing),
       )
+      if (!app) {
+        return {
+          text: `No app at ${space.slug}/${args.app}.`,
+          space,
+          value: { missing: true },
+        }
+      }
       let blobs = r2RawObjects(ctx.env.BLOBS)
       // `draft: 'new'` opens the draft named for this call, so the call run
       // again after it was cut off lands in it (written.ts `anew`).
@@ -4942,7 +4952,9 @@ let OURS: Row[] = [
             ? 'Inspect a draft with the call below, then set draft to that id in your original call.'
             : undefined,
         )
-      let asked = id == NEW ? anew(NEW, ctx.call) : choose(id)
+      let asked = id == NEW
+        ? anew(NEW, ctx.fileDraftCall ?? ctx.call)
+        : choose(id)
       let heldBy = (d: AppDraft | null) => d ? choose(d.eid) : asked
       // A path as the app names it: written.ts keys the draft by app-relative
       // paths, and a leading slash names the same file.

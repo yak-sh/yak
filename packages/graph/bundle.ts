@@ -397,6 +397,24 @@ export let formed = (
       ? Object.keys(first).filter((k) => k != 'entity')
       : []
     let many = missing.length > 1
+    let wrapper = !many && holds.length == 1 &&
+        (holds[0] == 'entities' || holds[0] == 'bundles')
+      ? first[holds[0]]
+      : null
+    let wrapped = Array.isArray(wrapper)
+    let sample = { entity: { eid: '$new' }, doc: { title: 'Example' } }
+    let repaired: unknown = wrapped
+      ? named.flatMap((bundle, i) => i + 1 == missing[0] ? wrapper : [bundle])
+      : first && typeof first == 'object' && !Array.isArray(first)
+      ? { ...first, entity: { ...first.entity, eid: `$new${missing[0]}` } }
+      : sample
+    let example = wrapped ? JSON.stringify([sample]) : JSON.stringify(sample)
+    try {
+      let json = JSON.stringify(repaired)
+      if (json.length <= 4_000) example = json
+    } catch {
+      // A direct JS caller can supply a non-JSON value.
+    }
     throw new Misfit(
       `${many ? 'bundles' : 'bundle'} ${places(missing)} of ${named.length} ` +
         `${many ? 'have' : 'has'} no entity` +
@@ -408,6 +426,12 @@ export let formed = (
         `: a new entity is {entity: {eid: '$name'}}, a name you choose, one ` +
         `per entity, whose eid the graph makes and the answer gives beside ` +
         `its $alias; an existing one is its eid or name`,
+      {},
+      wrapped
+        ? `Send this array as bundles, without the ${
+          holds[0]
+        } wrapper: ${example}`
+        : `Corrected bundle ${missing[0]}: ${example}`,
     )
   }
   return named
