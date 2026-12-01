@@ -298,17 +298,23 @@ test('recognition checks consent, uses the private index and clears it when disa
   equal(await rows.json(), [])
 })
 
-test('a photo upload is scanned and indexed without approval and suggestions can be dismissed', async () => {
+test('a confirmed tag matches earlier indexed faces and leaves uncertain suggestions for review', async () => {
   let paths: string[] = []
   let vec = new Float32Array(512)
   let other = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 3)
+  let third = Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 4)
   let second = { ...detection, box: { ...detection.box, x: 0.5 } }
+  let weak = { ...detection, box: { ...detection.box, y: 0.6 } }
   vec[0] = 1
-  let indexed = new Uint8Array(INDEX_RECORD * 2)
+  let indexed = new Uint8Array(INDEX_RECORD * 3)
   for (let offset of [0, INDEX_RECORD]) {
     indexed[offset] = 1
     indexed.set(new Uint8Array(vec.buffer), offset + 1)
   }
+  vec[0] = 0.5
+  vec[1] = Math.sqrt(0.75)
+  indexed[2 * INDEX_RECORD] = 1
+  indexed.set(new Uint8Array(vec.buffer), 2 * INDEX_RECORD + 1)
   await using p = platform({
     ONNX: {
       fetch: (req: Request) => {
@@ -320,6 +326,7 @@ test('a photo upload is scanned and indexed without approval and suggestions can
               [
                 { detection, jpeg: portrait.toBase64() },
                 { detection: second, jpeg: other.toBase64() },
+                { detection: weak, jpeg: third.toBase64() },
               ].map((row) => JSON.stringify(row) + '\n').join(''),
             )
             : new Response(indexed),
@@ -401,7 +408,7 @@ test('a photo upload is scanned and indexed without approval and suggestions can
       await p.settled()
       return (await query(q))[0]
     }, { label: q })
-  let face = await ready('.face_embedded').catch(async (error) => {
+  await ready('.face_embedded').catch(async (error) => {
     throw new Error(
       JSON.stringify({
         paths,
@@ -420,11 +427,15 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   equal(imported.face_import, {})
 
   let found = await query('.face .portrait !identified')
-  equal(found.length, 2)
+  equal(found.length, 3)
+  let face = found.find((row) =>
+    (row.face as { box: { x: number; y: number } }).box.x == detection.box.x &&
+    (row.face as { box: { x: number; y: number } }).box.y == detection.box.y
+  )!
   equal((await query('.artifact')).length, 0)
   equal((await query('.face_review')).length, 0)
-  let batch = await addressOf(Uint8Array.of(...portrait, ...other))
-  let crops = [portrait, other]
+  let batch = await addressOf(Uint8Array.of(...portrait, ...other, ...third))
+  let crops = [portrait, other, third]
   for (let [index, jpeg] of crops.entries()) {
     let artifact = await addressOf(jpeg)
     let expected = {
@@ -460,24 +471,28 @@ test('a photo upload is scanned and indexed without approval and suggestions can
     workflow: photoWorkflow,
     for: photo,
   })
-  equal((await query('.call .made')).length, 4)
+  equal((await query('.call .made')).length, 5)
   let tag = async (name: string) => {
     let r = await store('/call', {
       method: 'POST',
       body: JSON.stringify({
         name,
-        args: {
-          face: face.entity.eid,
-          ...(name == 'face_identify' ? { person } : {}),
-        },
+        args: { face: face.entity.eid },
       }),
     }, { ...ADA_OWNS, ...KERNEL })
     equal(r.status, 200, await r.text())
   }
-  await tag('face_identify')
-  equal((await ready('.face .identified')).entity.eid, face.entity.eid)
+  let tagged = await store('/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: face.entity.eid },
+      identified: { person },
+    }]),
+  }, ADA_OWNS)
+  equal(tagged.status, 200, await tagged.text())
+  let automatic = await ready('.face .identified.score')
   equal((await query('.face .portrait !identified')).length, 1)
-  let otherFace = found.find((row) => row.entity.eid != face.entity.eid)!
+  let [otherFace] = await query('.face !identified')
   let suggestions = async (q: string) => {
     let response = await apps.fetch(
       visit('/cookbook/api/face/matches?' + q, { headers: { cookie } }),
@@ -486,16 +501,19 @@ test('a photo upload is scanned and indexed without approval and suggestions can
     equal(response.status, 200)
     return (await response.json()).matches
   }
-  equal(await suggestions('person=' + person), [{
+  let withoutScore = (rows: { face: string; person: string }[]) =>
+    rows.map(({ face, person }) => ({ face, person }))
+  equal(withoutScore(await suggestions('person=' + person)), [{
     face: otherFace.entity.eid,
     person,
-    score: 1,
   }])
-  equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [{
-    face: face.entity.eid,
-    person,
-    score: 1,
-  }])
+  equal(
+    withoutScore(await suggestions('suggest=1&face=' + otherFace.entity.eid)),
+    [{
+      face: face.entity.eid,
+      person,
+    }],
+  )
   let draft = await store('/branches', { method: 'POST' }, KERNEL)
   equal(draft.status, 201)
   let branch = Number((await draft.json()).branch.id)
@@ -505,10 +523,9 @@ test('a photo upload is scanned and indexed without approval and suggestions can
     ...KERNEL,
   })
   equal(preview.status, 200)
-  equal((await preview.json()).matches, [{
+  equal(withoutScore((await preview.json()).matches), [{
     face: otherFace.entity.eid,
     person,
-    score: 1,
   }])
   let dismissal = {
     entity: { eid: mint() },
@@ -529,13 +546,11 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   let match = async (name: string) => {
     let r = await store('/call', {
       method: 'POST',
-      body: JSON.stringify({ name, args: { face: otherFace.entity.eid } }),
+      body: JSON.stringify({ name, args: { face: automatic.entity.eid } }),
     }, { ...ADA_OWNS, ...KERNEL })
     equal(r.status, 200, await r.text())
   }
-  await match('face_match')
-  let [automatic] = await query('.face .identified.score')
-  equal(automatic.entity.eid, otherFace.entity.eid)
+  ok(automatic.entity.eid != face.entity.eid)
   let { at, ...identification } = automatic.identified as Record<
     string,
     unknown
@@ -549,10 +564,13 @@ test('a photo upload is scanned and indexed without approval and suggestions can
   equal(correction.status, 200, await correction.text())
   await match('face_match')
   equal(await query('.face .identified.score'), [])
-  equal(await suggestions('person=' + person), [])
-  equal(await suggestions('suggest=1&face=' + otherFace.entity.eid), [])
+  equal(withoutScore(await suggestions('person=' + person)), [{
+    face: otherFace.entity.eid,
+    person,
+  }])
+  equal(await suggestions('suggest=1&face=' + automatic.entity.eid), [])
   await tag('face_unidentify')
-  equal((await query('.face .portrait !identified')).length, 2)
+  equal((await query('.face .portrait !identified')).length, 3)
   await tag('face_forget')
   equal((await ready('.face !face_embedded')).entity.eid, face.entity.eid)
   equal(paths, ['/scan', '/index'])

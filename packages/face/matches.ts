@@ -147,6 +147,39 @@ export let knownMatches = async (
   })
 }
 
+let MATCH_PAGE = 64
+
+/** Find untagged candidates that can match this confirmed example. The
+ * individual match decides between this and every other named person. */
+export let candidates = async (
+  graph: Graph,
+  anchor: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+  after?: string,
+): Promise<{ faces: string[]; next?: string }> => {
+  let [reference] = await graph.read(
+    line`.entity.eid=${anchor} .face .face_embedded .identified !identified.score !face.photo.faces_set_aside.at !identified.person.face_group.sample`,
+    read,
+  )
+  let vector = reference && vectorOf(anchor)
+  if (!vector) return { faces: [] }
+  let query =
+    line`.face .face_embedded !identified !face.photo.faces_set_aside.at .order=entity.eid .limit=${MATCH_PAGE}`
+  let rows = await graph.read(
+    after ? line`${sub(query)} .entity.eid>${after}` : query,
+    read,
+  )
+  let faces = rows.flatMap(({ entity: { eid } }) => {
+    let candidate = vectorOf(eid)
+    return candidate && cosine(vector, candidate) >= AUTOMATIC ? [eid] : []
+  })
+  return {
+    faces,
+    ...rows.length == MATCH_PAGE ? { next: rows.at(-1)!.entity.eid } : {},
+  }
+}
+
 export let rejectedPeople = async (
   graph: Graph,
   face: string,

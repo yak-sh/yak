@@ -8,7 +8,7 @@ import {
 } from '@yaks/blob'
 import { type Bundle, type Comp, type Graph, type ReadOpts } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
-import { derivedEid } from '@yaks/graph/identity'
+import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
@@ -23,7 +23,12 @@ import {
 import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
 import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
-import { confident, knownMatches, rejectedPeople } from './matches.ts'
+import {
+  candidates,
+  confident,
+  knownMatches,
+  rejectedPeople,
+} from './matches.ts'
 import { rejectAutomatic } from './identification.ts'
 import weights from './yunet.json' with { type: 'json' }
 
@@ -298,11 +303,47 @@ let embedding = async (call: Bundle, graph: Graph, access: Access) => {
   return [{ entity: { eid }, face_embedded: { model: FACE_MODEL } }]
 }
 
+let matchFaces = async (
+  call: Bundle,
+  graph: Graph,
+  store: FaceStore,
+  vectorOf: (eid: string) => Float32Array | null,
+  face: string,
+  after?: string,
+): Promise<Bundle[]> => {
+  let { faces, next } = await candidates(
+    graph,
+    face,
+    vectorOf,
+    store.read,
+    after,
+  )
+  let ask = (key: string, args: Comp): Bundle => ({
+    entity: { eid: derivedEid(`face-match|${call.entity.eid}|${key}`) },
+    call: { to: identityEid('tool', ['face_match']), args },
+  })
+  return [
+    ...faces.map((face) => ask(face, { face })),
+    ...next ? [ask('next', { face, from_tag: true, after: next })] : [],
+  ]
+}
+
 let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
   let at = await access(call, graph)
   let index = await at.recognition?.()
   if (!index || !at.app) return []
-  let eid = String(argsOf(call).face)
+  let { face, from_tag, after } = argsOf(call)
+  let eid = String(face)
+  if (from_tag === true) {
+    return await matchFaces(
+      call,
+      graph,
+      at,
+      index.get,
+      eid,
+      typeof after == 'string' ? after : undefined,
+    )
+  }
   let [row] = await graph.read(
     line`.entity.eid=${eid} .face .face_embedded !identified !face.photo.faces_set_aside.at`,
     at.read,

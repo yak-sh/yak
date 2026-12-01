@@ -137,6 +137,13 @@ export let automaticPhotoRecipe = (): Bundle[] =>
         '$face .face .face_embedded !identified .face.photo=$photo; $photo !faces_set_aside',
       write: [call('face_match', { face: '$face' })],
     },
+    {
+      name: 'match-confirmed-tag',
+      title: 'Match a confirmed tag to earlier photos',
+      match:
+        '$face .face .face_embedded .identified.at=$tagged !identified.score !identified.person.face_group.sample !face.photo.faces_set_aside.at',
+      write: [call('face_match', { face: '$face', from_tag: true })],
+    },
   ], ['index'])
 
 let namingWorkflow = derivedEid('workflow|face-names')

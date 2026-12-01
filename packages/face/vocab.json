@@ -294,7 +294,7 @@
     "face_match": {
       "tool": true,
       "title": "Apply a confident face match",
-      "description": "Name an indexed, unnamed face when its best human-confirmed match is clear. Leave uncertain faces for review.",
+      "description": "Name an indexed, unnamed face when its best human-confirmed match is clear. With from_tag, find earlier faces that can match a confirmed tag. Leave uncertain faces for review.",
       "destructive": false,
       "idempotent": true,
       "required": ["face"],
@@ -303,6 +303,15 @@
           "type": "string",
           "description": "The detected face to match.",
           "ref": "face"
+        },
+        "from_tag": {
+          "type": "boolean",
+          "description": "Match earlier faces against this human-confirmed tag."
+        },
+        "after": {
+          "type": "string",
+          "ref": "face",
+          "description": "Continue matching a tag past this face."
         }
       }
     },

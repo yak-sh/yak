@@ -164,7 +164,7 @@ test('forwarding preserves the platform free-space allowance door', async () => 
 })
 
 test('forwarding preserves built-in store calls without returning the bearer', async () => {
-  for (let door of ['query?q=.doc', 'vocab']) {
+  for (let door of ['query?q=.doc', 'vocab', 'face/matches?untagged=1']) {
     let response = await handler(
       request(`https://ann.yaks.app/notes/api/${door}`),
     )
