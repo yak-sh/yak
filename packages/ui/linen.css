@@ -12,7 +12,7 @@
    text: yellow a pip at work and someone away, grey someone gone. A theme
    has more roles than a palette has hues, so roles share them: meadow is
    what is lit, what went well and who; red a fault and the language's
-   words; orange what is under way, said in words, and a number; blue
+   words; orange what is under way, a caution and a number; blue
    something to know and a moment; raspberry what is set apart. yaks.app's
    own pages wear this theme (workers/yak/public). */
 :root {
@@ -45,7 +45,7 @@
   --active: light-dark(#b84a00, #ffa057); /* orange */
   --positive: light-dark(#4c773e, #a7c080); /* meadow; moss */
   --negative: light-dark(#c4231c, #ff6b5e); /* red */
-  --caution: light-dark(#c4231c, #ff6b5e); /* red */
+  --caution: light-dark(#b84a00, #ffa057); /* orange */
   --dot-active: light-dark(#f5b800, #ffcc33); /* yellow: a pip at work */
   --presence-away: light-dark(#f5b800, #ffcc33); /* yellow */
   --presence-offline: light-dark(#747170, #a4a09e); /* grey */

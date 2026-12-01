@@ -13,7 +13,8 @@
   border: 0;
 }
 .State-positive,
-.State-accent {
+.State-accent,
+.State-active {
   --state: var(--accent);
 }
 .State-negative {
@@ -21,9 +22,6 @@
 }
 .State-info {
   --state: var(--info);
-}
-.State-active {
-  --state: var(--active);
 }
 .State-caution {
   --state: var(--caution);

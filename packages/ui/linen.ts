@@ -36,7 +36,7 @@ export let linen: Theme = {
     active: orange,
     positive: moss,
     negative: coral,
-    caution: coral,
+    caution: orange,
     special: raspberry,
     number: orange,
     literal: coral,
