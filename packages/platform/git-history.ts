@@ -53,11 +53,11 @@ let placements = (
  * later snapshots inherit from their parents. The archived name already
  * carries the app's identity. Where merged parents disagree, `prefer`'s claim
  * wins, and a path no release accounts for is `prefer`'s when it held that
- * slug. A path nobody holds is absent from the answer. */
+ * slug. A snapshot the space never recorded, such as a pushed merge's side
+ * branch, holds a path no release accounts for in the name of the app with
+ * that slug. A path nobody holds is absent from the answer. */
 let owners = (
-  slugs: Map<string, Set<string>>,
-  releases: Release[],
-  originals: Map<string, string>,
+  { slugs, releases, originals, recorded }: Ledger,
   prefer?: string,
 ): (snapshot: Snapshot) => Map<string, Placement> => {
   let atCommit = groupBy(releases, (release) => release.commit)
@@ -66,6 +66,8 @@ let owners = (
       [tree, rows],
     ) => [tree, one([...new Set(rows.map((row) => row.app))])]))
   let history = new Map<string, Map<string, Placement>>()
+  let holder = (name: string) =>
+    [...slugs].find(([, held]) => held.has(name))?.[0]
 
   return ({ oid, parents, entries }) => {
     let current = new Map<string, Placement>()
@@ -76,9 +78,10 @@ let owners = (
         return held ? [held] : []
       }),
     ]))
+    let original = originals.get(oid) ?? oid
     let placed = placements(
       entries,
-      atCommit.get(originals.get(oid) ?? oid) ?? [],
+      atCommit.get(original) ?? [],
       previous,
       slugs,
     )
@@ -90,7 +93,8 @@ let owners = (
         : placed.get(name) ?? same?.app ??
           former.find((held) => held.app == prefer)?.app ?? former[0]?.app ??
           treeOwner.get(tree) ??
-          (prefer && slugs.get(prefer)?.has(name) ? prefer : undefined)
+          (prefer && slugs.get(prefer)?.has(name) ? prefer : undefined) ??
+          (recorded.has(original) ? undefined : holder(name))
       if (app) current.set(name, { app, tree })
     }
     history.set(oid, current)
@@ -105,7 +109,7 @@ let named = (
 
 /** The paths of one app, while its release rows still stand. */
 let erasedPaths = (erased: string, ledger: Ledger) => {
-  let owned = owners(ledger.slugs, ledger.releases, ledger.originals, erased)
+  let owned = owners(ledger, erased)
   return (snapshot: Snapshot) => {
     let held = owned(snapshot)
     return named(snapshot.entries, (name) => held.get(name)?.app == erased)
@@ -115,7 +119,7 @@ let erasedPaths = (erased: string, ledger: Ledger) => {
 /** The paths no standing app holds: what an app erased before its history
  * was rewritten with it left behind, its release rows gone with its row. */
 let unheldPaths = (ledger: Ledger) => {
-  let owned = owners(ledger.slugs, ledger.releases, ledger.originals)
+  let owned = owners(ledger)
   return (snapshot: Snapshot) => {
     let held = owned(snapshot)
     return named(
@@ -129,6 +133,7 @@ type Ledger = {
   slugs: Map<string, Set<string>>
   releases: Release[]
   originals: Map<string, string>
+  recorded: Set<string>
   standing: Set<string>
 }
 
@@ -136,12 +141,12 @@ let deployFields =
   line`.deploy.commit&.deploy.tree&.fields=deploy.app,deploy.commit,deploy.tree`
 
 /** What the directory says about a space's history: its apps and their
- * slugs, the releases that placed their paths, and the snapshots rewritten
- * before. An app given to another space keeps its paths here: its releases
+ * slugs, the releases that placed their paths, the snapshots its releases
+ * and pushes recorded, and those rewritten before. An app given to another space keeps its paths here: its releases
  * still name this space's commits. */
 let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
   let read = async (query: Built) => await repo.refs.read(query)
-  let [apps, deploys, origins, given] = await Promise.all([
+  let [apps, deploys, commits, given] = await Promise.all([
     directoryPages(
       read,
       line`.app.space=${space}&?former&.fields=app.slug,app.git_slug,former.slug,former.slugs`,
@@ -154,7 +159,7 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
     ),
     directoryPages(
       read,
-      line`.commit.target=${space}&.commit.origin&.fields=commit.origin`,
+      line`.commit.target=${space}&.fields=commit.target,commit.origin`,
       100,
     ),
     directoryPages(
@@ -194,14 +199,17 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
     let d = row.deploy as { app: unknown; commit: string; tree: string }
     return { app: idOf(d.app), commit: d.commit, tree: d.tree }
   })
-  let originals = new Map(origins.map((row) => [
-    row.entity.eid,
-    (row.commit as { origin: string }).origin,
-  ]))
+  let originals = new Map(commits.flatMap((row) => {
+    let { origin } = row.commit as { origin?: string }
+    return origin ? [[row.entity.eid, origin]] : []
+  }))
   return {
     slugs,
     releases,
     originals,
+    recorded: new Set(
+      commits.map(({ entity: { eid } }) => originals.get(eid) ?? eid),
+    ),
     standing: new Set([...slugs.keys(), ...releases.map(({ app }) => app)]),
   }
 }

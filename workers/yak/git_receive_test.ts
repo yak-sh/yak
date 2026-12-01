@@ -20,7 +20,11 @@ import type { Comp } from '@yaks/graph'
 
 let k = await kernel()
 let space = unique('git-push')
-let { cookie, eids } = await seed(k, [{ slug: space, apps: ['east', 'west'] }])
+let merged = unique('git-merge')
+let { cookie, eids } = await seed(k, [
+  { slug: space, apps: ['east', 'west'] },
+  { slug: merged, apps: ['north'] },
+])
 let agent = connector(k, cookie)
 let at = (app: string) => ({ space, app })
 let host = `${space}.yaks.app`
@@ -29,8 +33,8 @@ let author = { name: 'Editor', email: 'editor@example.test', at: 0 }
 let ZERO = '0'.repeat(40)
 let message = 'Update both apps\n\nKeep the release note whole.\n'
 
-let tip = async (app: string | null, branch = MAIN) => {
-  let target = eids[app ? `${space}/${app}` : space]
+let tip = async (app: string | null, branch = MAIN, at = space) => {
+  let target = eids[app ? `${at}/${app}` : at]
   let [row] = await meta(k).query(line`.ref.app=${target}&.ref.name=${branch}`)
   return (row?.ref as Comp | undefined)?.commit as string | undefined
 }
@@ -41,6 +45,7 @@ let send = async (
   after: string,
   objects: Obj[],
   authenticated = true,
+  to = host,
 ) => {
   let packet = concat([
     pkt(`${before ?? ZERO} ${after} ${branch}\0report-status\n`),
@@ -50,7 +55,7 @@ let send = async (
     ),
   ])
   let url = `/${app ?? ''}.git/git-receive-pack`
-  let response = await k.at(host, url, {
+  let response = await k.at(to, url, {
     method: 'POST',
     body: packet,
     headers: {
@@ -82,7 +87,7 @@ let make = () => {
       dir({ apps: await dir(apps) }),
     commit: (
       tree: string,
-      previous: string | undefined,
+      previous: string | string[] | undefined,
       note = message,
     ) =>
       add(
@@ -91,7 +96,7 @@ let make = () => {
           tree,
           author,
           committer: author,
-          parents: previous ? [previous] : [],
+          parents: [previous ?? []].flat(),
           message: note,
         }),
       ),
@@ -169,6 +174,28 @@ let invalid = await refused.commit(
 )
 let failedPush = await send(null, MAIN, batchTip, invalid, refused.objects)
 let afterFailure = await tip(null)
+// A writer's first push to a space is a merge whose side branch began the
+// app's folder; only the merge releases it, at another tree.
+let branch = make()
+let base = await branch.commit(await branch.root({}), undefined)
+let begun = await branch.commit(
+  await branch.root({ north: await branch.app('<h1>north begun</h1>') }),
+  base,
+)
+let north = await branch.root({ north: await branch.app('<h1>north one</h1>') })
+let finished = await branch.commit(north, begun)
+let mergeTip = await branch.commit(north, [base, finished], 'Merge north\n')
+let mergePush = await send(
+  null,
+  MAIN,
+  undefined,
+  mergeTip,
+  branch.objects,
+  true,
+  `${merged}.yaks.app`,
+)
+await k.settled()
+let afterMerge = await tip(null, MAIN, merged)
 let pages = await Promise.all(
   ['east', 'west'].map(async (app) => (await k.at(host, `/${app}/`)).text()),
 )
@@ -204,4 +231,9 @@ test('a refused space push keeps the branch and both serving versions', () => {
   assertEquals(afterFailure, batchTip)
   assertStringIncludes(pages[0], '<h1>east three</h1>')
   assertStringIncludes(pages[1], '<h1>west two</h1>')
+})
+
+test("a pushed merge keeps the side branch's folder of an app that stands", () => {
+  assertStringIncludes(mergePush.text, `ok ${MAIN}`)
+  assertEquals(afterMerge, mergeTip)
 })
