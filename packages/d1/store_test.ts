@@ -6,7 +6,7 @@ import memberDoc from '../member/vocab.json' with { type: 'json' }
 // D1's grain — one atomic write batch, reads that see the transaction's own
 // pending writes, and nothing sent at all when a transaction throws.
 
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { graph } from '@yaks/graph'
 import type { Bundle } from '@yaks/graph'
@@ -31,27 +31,71 @@ test('a graph read retries both its query and its D1 gather', async () => {
   let single = 0
   let batches = 0
   let armed = false
+  let time = clock()
   let db = d1()
   let lost = Error('D1_ERROR: Network connection lost.')
   let s = storage(
     interceptAll({
       ...db,
       batch: (statements) => {
-        if (armed && ++batches == 1) throw lost
+        if (armed && ++batches <= 2) throw lost
         return db.batch(statements)
       },
     }, () => {
-      if (armed && ++single == 1) throw lost
+      if (armed && ++single <= 2) throw lost
     }),
     shop,
+    { clock: time },
   )
   await s.install()
   await s.tx((tx) =>
     tx.patch([{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }])
   )
   armed = true
-  assertEquals(titles(await s.read('.kind=doc')), ['Dune'])
-  assertEquals([single, batches], [2, 2])
+  let answer = s.read('.kind=doc')
+  for (let i = 0; i < 4; i++) await time.advance(200)
+  assertEquals(titles(await answer), ['Dune'])
+  assertEquals([single, batches], [3, 3])
+})
+
+test('a lost graph write reply recovers the mint without replaying over a later write', async () => {
+  let time = clock()
+  let db = d1()
+  let other = storage(db, shop, { clock: time })
+  let lose = false
+  let attempts = 0
+  let lost = Error('D1_ERROR: Network connection lost.')
+  let patch = (title: string) => [{ entity: { eid: 'b1' }, doc: { title } }]
+  let s = storage(
+    {
+      ...db,
+      batch: async (statements) => {
+        if (!lose || !statements.some((s) => s.params.includes('Dune'))) {
+          return db.batch(statements)
+        }
+        if (++attempts == 1) throw lost
+        let answer = await db.batch(statements)
+        if (attempts == 2) {
+          await other.tx((tx) => tx.patch(patch('Emma')))
+          throw lost
+        }
+        return answer
+      },
+    },
+    shop,
+    { clock: time },
+  )
+  await s.install()
+  lose = true
+  let patches = 0
+  let result = Promise.resolve(s.tx((tx) => {
+    patches++
+    return tx.patch(patch('Dune'))
+  })).catch((e) => e)
+  for (let i = 0; i < 2; i++) await time.advance(200)
+  assertEquals([patches, attempts], [1, 3])
+  assertEquals(await result, [{ eid: 'b1', num: null }])
+  assertEquals(await other.get(['b1']).then(titles), ['Emma'])
 })
 
 test('a batch delete clears its components and keeps tombstones', async () => {

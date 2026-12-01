@@ -17,8 +17,9 @@
 //   code decides what to write next. ./store.ts is built around that.
 
 import type { Vocab } from '@yaks/vocab'
+import type { Clock } from '@yaks/fp'
 import { DEPTH, render, type Stmt, VARIABLES } from '@yaks/sql'
-import { retryFor, retryOnce } from './retry.ts'
+import { retry } from './retry.ts'
 
 /** A value D1 binds: its documented type table, and nothing else. A boolean is
  * bound as the 0/1 an integer column holds; bytes are bound as an
@@ -111,27 +112,24 @@ export let prepare = <S extends Prepared<S>>(
   return db.prepare(r.sql).bind(...r.params.map(bind))
 }
 
-/** Execute a statement or batch, with replay enabled by the caller that owns
- * the statement semantics. Keep bound values identical across both attempts. */
+/** Send replayable statements, with identical bindings on every attempt. */
 export let access = <S extends Prepared<S>>(
   db: D1Like<S>,
   vocab?: () => Vocab,
+  clock?: Clock,
 ) => {
   let prep = (s: Stmt) => prepare(db, s, vocab?.())
   return {
-    all: <T = Row>(s: Stmt, replay: boolean, until = Date.now() + retryFor) => {
+    all: <T = Row>(s: Stmt, until?: number) => {
       let stmt = prep(s)
-      let send = () => stmt.all<T>()
-      return replay ? retryOnce(send, until) : send()
+      return retry(() => stmt.all<T>(), until, clock)
     },
     batch: (
       stmts: readonly Stmt[],
-      replay: boolean,
-      until = Date.now() + retryFor,
+      until?: number,
     ) => {
       let bound = stmts.map(prep)
-      let send = () => db.batch(bound)
-      return replay ? retryOnce(send, until) : send()
+      return retry(() => db.batch(bound), until, clock)
     },
   }
 }

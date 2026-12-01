@@ -1,7 +1,7 @@
 // The D1 vault, handed to @yaks/secrets the way yaks.app hands it: the plugin
 // seals into it, the value reads back, and the rows hold only ciphertext.
 
-import { test, until } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -134,7 +134,8 @@ let lost = () =>
     { retryable: true },
   )
 
-test('a D1 read retries an outage once and surfaces only the last failure', async () => {
+test('a D1 read recovers from lost and internal errors, then surfaces only an exhausted failure', async () => {
+  let time = clock()
   let db = d1()
   let errors: Error[] = []
   let attempts = 0
@@ -145,25 +146,35 @@ test('a D1 read retries an outage once and surfaces only the last failure', asyn
       if (e) throw e
     }),
     key(),
+    time,
   )
   let eid = secretEid('read retry')
   let kept = { handle: 'first', value: 'kept' }
   await vault.seal(eid, kept)
 
-  errors = [lost()]
-  assertEquals(await vault.read(eid), kept)
-  assertEquals(attempts, 2)
+  errors = [
+    lost(),
+    Error(
+      'D1_ERROR: internal error; reference = e_fPYqxG_4ba84904ef5a4221881e819cae58a493',
+    ),
+  ]
+  let read = vault.read(eid)
+  for (let i = 0; i < 2; i++) await time.advance(200)
+  assertEquals(await read, kept)
+  assertEquals(attempts, 3)
 
   let last = lost()
-  errors = [lost(), last]
-  assert(await vault.read(eid).catch((e) => e) === last)
+  errors = [lost(), lost(), lost(), last]
+  let failure = vault.read(eid).catch((e) => e)
+  for (let span of [50, 200, 800]) await time.advance(span)
+  assert(await failure === last)
   assert(!retryable(last))
-  assertEquals(attempts, 4)
+  assertEquals(attempts, 7)
 
   let typo = Error('D1_ERROR: no such table: yak_vault')
   errors = [typo, lost()]
   assert(await vault.read(eid).catch((e) => e) === typo)
-  assertEquals(attempts, 5)
+  assertEquals(attempts, 8)
 })
 
 test('a lost reply to a vault write keeps one archive and preserves a later rotation', async () => {

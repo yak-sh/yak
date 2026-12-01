@@ -37,7 +37,7 @@ import {
   table,
   val,
 } from '@yaks/sql'
-import { locks } from '@yaks/fp'
+import { type Clock, locks, system } from '@yaks/fp'
 import { access, type D1Like, type Prepared } from './d1.ts'
 import { retryFor } from './retry.ts'
 
@@ -229,28 +229,29 @@ let utf8 = new TextEncoder()
 export let d1Vault = <S extends Prepared<S>>(
   db: D1Like<S>,
   key: CryptoKey | Promise<CryptoKey>,
+  clock: Clock = system,
 ): D1Vault => {
   // Keep only completed setup. An invocation cancelled during D1's batch
   // can leave its promise pending forever; another invocation must not wait
   // on that work. Concurrent setup is safe: both tables use ifNot.
   let ready = false
-  let io = access(db)
+  let io = access(db, undefined, clock)
   let run = async (
     s: Stmt | Stmt[],
-    until = Date.now() + retryFor,
+    until?: number,
   ): Promise<Record<string, string>[]> => {
     try {
       if (!ready) {
-        await io.batch(SCHEMA, true, until)
+        await io.batch(SCHEMA, until)
         ready = true
       }
       if (Array.isArray(s)) {
-        await io.batch(s, true, until)
+        await io.batch(s, until)
         return []
       }
-      return (await io.all<Record<string, string>>(s, true, until)).results
+      return (await io.all<Record<string, string>>(s, until)).results
     } catch (e) {
-      // The D1 operation has already spent its retry. Generating a new write
+      // The D1 operation has already spent its retries. Generating a new write
       // in @yaks/secrets would also generate a different receipt.
       if (e instanceof Error && 'retryable' in e && e.retryable === true) {
         Object.assign(e, { retryable: false })
@@ -408,9 +409,9 @@ export let d1Vault = <S extends Prepared<S>>(
     lock: (eid, fn) =>
       held(eid, async () => {
         let me = crypto.randomUUID()
-        let until = Date.now() + LEASE
+        let until = clock.now() + LEASE
         for (let wait = 5;; wait = Math.min(wait * 2, 500)) {
-          let now = Date.now()
+          let now = clock.now()
           if (now >= until) throw new Error(`${eid} is locked elsewhere`)
           if (
             (await run(

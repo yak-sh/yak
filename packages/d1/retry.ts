@@ -7,13 +7,13 @@ import { type Clock, sleep, system } from '@yaks/fp'
 // size limits, a missing column — are a query or a quota to fix, not a moment
 // to wait out.
 let TRANSIENT = [
-  'D1 DB reset because its code was updated',
-  'Internal error while starting up D1 DB storage caused object to be reset',
-  'Network connection lost',
-  'Replica disconnected from primary',
-  'Internal error in D1 DB storage caused object to be reset',
-  'Cannot resolve D1 DB due to transient issue on remote node',
-  "Can't read from request stream because client disconnected",
+  'd1 db reset because its code was updated',
+  'internal error while starting up d1 db storage caused object to be reset',
+  'network connection lost',
+  'replica disconnected from primary',
+  'internal error in d1 db storage caused object to be reset',
+  'cannot resolve d1 db due to transient issue on remote node',
+  "can't read from request stream because client disconnected",
 ]
 
 // The runtime failing inside itself, naming only a reference for Cloudflare
@@ -21,41 +21,57 @@ let TRANSIENT = [
 // name it, and nothing in the query can be fixed for it; the statements here
 // are safe to run twice, so it is tried again like the ones the list names,
 // and one that persists through every try is still reported.
-let OPAQUE = /\binternal error; reference = [a-z0-9]+$/i
+let OPAQUE = /(?:^|: )internal error(?:; reference = [\w-]+)?\.?$/
 
 /** Whether this failure is one to try again: one D1 says to retry, or the
  * runtime's own internal error. */
-export let transient = (e: unknown): boolean =>
-  TRANSIENT.some((said) => String(e).includes(said)) ||
-  (e instanceof Error && OPAQUE.test(e.message))
+export let transient = (e: unknown): boolean => {
+  let message = String(e).toLowerCase()
+  return TRANSIENT.some((said) => message.includes(said)) ||
+    OPAQUE.test(message)
+}
 
-// Keep replay inside the original call's window. D1's binding has no
-// cancellation API. If the retry is still in flight at the deadline, its
-// answer is ignored, so this is only safe for replayable work.
+// D1 cannot cancel an in-flight call, so every send here must be replayable.
+// A caller's deadline bounds all attempts. Otherwise D1 sets the first
+// attempt's timeout and recovery gets its own short window once D1 fails.
 export let retryFor = 2_000
+let BACKOFF = [25, 100, 400]
 
-export let retryOnce = async <T extends object>(
+let before = async <T>(
   send: () => Promise<T>,
   until: number,
+  clock: Clock,
+  expired: unknown,
+): Promise<T> => {
+  let left = until - clock.now()
+  if (left <= 0) throw expired
+  let timeout = Promise.withResolvers<never>()
+  let cancel = clock.after(left, () => timeout.reject(expired))
+  try {
+    let answer = await Promise.race([send(), timeout.promise])
+    if (clock.now() >= until) throw expired
+    return answer
+  } finally {
+    cancel()
+  }
+}
+
+export let retry = async <T>(
+  send: () => Promise<T>,
+  until?: number,
   clock: Clock = system,
 ): Promise<T> => {
-  try {
-    return await send()
-  } catch (e) {
-    if (!transient(e)) throw e
-    let pause = 25 + Math.random() * 25
-    if (clock.now() + pause >= until) throw e
-    await sleep(pause, undefined, clock)
-    let left = until - clock.now()
-    if (left <= 0) throw e
-    let timeout = Promise.withResolvers<never>()
-    let cancel = clock.after(left, () => timeout.reject(e))
+  let last: unknown = new Error('D1 operation exceeded its deadline')
+  for (let attempt = 0;; attempt++) {
     try {
-      let answer = await Promise.race([send(), timeout.promise])
-      if (clock.now() >= until) throw e
-      return answer
-    } finally {
-      cancel()
+      return await (until == null ? send() : before(send, until, clock, last))
+    } catch (e) {
+      if (attempt == BACKOFF.length || !transient(e)) throw e
+      last = e
     }
+    until ??= clock.now() + retryFor
+    let pause = BACKOFF[attempt] * (1 + Math.random())
+    if (clock.now() + pause >= until) throw last
+    await sleep(pause, undefined, clock)
   }
 }

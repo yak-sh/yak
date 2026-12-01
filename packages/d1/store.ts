@@ -70,6 +70,7 @@ import type {
 } from '@yaks/graph'
 import { comps, tombstoned } from '@yaks/graph/bundle'
 import { only } from '@yaks/graph/read'
+import { type Clock, system } from '@yaks/fp'
 import { matcher } from '@yaks/match'
 import {
   and,
@@ -100,7 +101,6 @@ import {
   indexed,
   layoutOf,
   logged,
-  minted,
   mintSql,
   type Orphan,
   orphaned,
@@ -118,7 +118,15 @@ import {
   unresolved,
 } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
-import { access, type D1Like, type Prepared, type Row, unbind } from './d1.ts'
+import {
+  access,
+  type D1Like,
+  prepare,
+  type Prepared,
+  type Row,
+  unbind,
+} from './d1.ts'
+import { writer } from './receipt.ts'
 import {
   ast,
   bundles,
@@ -216,6 +224,8 @@ export type Opts = BindOpts & {
   /** Where a failure the store outlives is told, as @yaks/sqlite's `report`:
    * one line on the console, by default. */
   report?: (error: Error) => void
+  /** Time used for D1 recovery and write receipts. */
+  clock?: Clock
 }
 
 export let storage = <S extends Prepared<S>>(
@@ -228,28 +238,36 @@ export let storage = <S extends Prepared<S>>(
   }
   let bears = deadly(vocab)
   let report = base.report ?? logged
-  let io = access(db, () => vocab)
+  let clock = base.clock ?? system
+  let io = access(db, () => vocab, clock)
+  let commit = writer(db, (s) => prepare(db, s, vocab), clock)
 
   // One statement, one round trip. A refusal is told under the names the
   // statement wrote (@yaks/sql `faultAsWritten`), as its rows are.
   let one = async (s: Stmt): Promise<Row[]> =>
     asWritten(
       s,
-      (await io.all(s, true).catch(said)).results.map(unbind),
+      (await io.all(s).catch(said)).results.map(unbind),
       vocab,
     )
   let said = (e: unknown): never => {
     throw faultAsWritten(e, vocab)
   }
 
-  // Many statements, still one round trip — and, when they are writes, one
-  // transaction. The answers come back per statement, in order.
-  let send = async (stmts: readonly Stmt[], read = false): Promise<Row[][]> =>
+  // Many reads, still one round trip. Answers come back in statement order.
+  let send = async (stmts: readonly Stmt[]): Promise<Row[][]> =>
     stmts.length
-      ? (await io.batch(stmts, read).catch(said)).map((r, i) =>
+      ? (await io.batch(stmts).catch(said)).map((r, i) =>
         asWritten(stmts[i], r.results.map(unbind), vocab)
       )
       : []
+  let write = (
+    stmts: readonly Stmt[],
+    births?: ReadonlyMap<number, string>,
+  ) =>
+    stmts.length
+      ? commit(stmts, births).catch(said)
+      : Promise.resolve(undefined)
 
   let layout: Promise<void> | undefined
   let ready = () =>
@@ -300,12 +318,11 @@ export let storage = <S extends Prepared<S>>(
           ),
         })
       ),
-      true,
     )
     parts.forEach((rows, i) => {
       for (let r of rows) owners.get(Number(r.entity))?.tables.push(names[i])
     })
-    await send(pointSql([...owners.values()], vocab))
+    await write(pointSql([...owners.values()], vocab))
   }
 
   let rows = async (query: Query, opts: BindOpts = {}): Promise<Row[]> => {
@@ -326,7 +343,7 @@ export let storage = <S extends Prepared<S>>(
       ? bundles(
         vocab,
         eids,
-        await send(eids.flatMap((e) => gatherSql(vocab, e, opts, names)), true),
+        await send(eids.flatMap((e) => gatherSql(vocab, e, opts, names))),
         names,
       )
       : []
@@ -353,7 +370,7 @@ export let storage = <S extends Prepared<S>>(
     let o = { ...base, ...opts }
     return whole(
       vocab,
-      await send(wholeSql(vocab, sql(vocab, query, o), o), true),
+      await send(wholeSql(vocab, sql(vocab, query, o), o)),
     )
   }
 
@@ -422,10 +439,13 @@ export let storage = <S extends Prepared<S>>(
     // the batch and fill in the number it handed out.
     let flush = async (): Promise<void> => {
       pending.push(...pointSql(shapes([...dirty.values()]), vocab))
-      let out = await send(pending)
+      let out = await write(
+        pending,
+        new Map(births.map(({ at, entity }) => [at, entity.eid])),
+      )
       for (let b of births) {
-        let e = minted(out[b.at] ?? [])
-        if (e) b.entity.num = e.num
+        let num = out?.get(b.at)
+        if (num !== undefined) b.entity.num = num
       }
     }
 
@@ -642,8 +662,8 @@ export let storage = <S extends Prepared<S>>(
         name: tableAsWritten(vocab, String(d.name)),
       }))
       let names = defs.map((d) => d.name).filter(fitting(vocab))
-      let before = heard(defs, names, await send(asked(names), true))
-      await send([...tabled(vocab), ...grown(vocab, before)])
+      let before = heard(defs, names, await send(asked(names)))
+      await write([...tabled(vocab), ...grown(vocab, before)])
       // A rebuild to a batch, which is D1's only transaction: a table whose
       // rows the new shape refuses stays as it stood, and is told.
       let missing = Object.fromEntries(
@@ -663,10 +683,10 @@ export let storage = <S extends Prepared<S>>(
           report(orphaned(comp, orphan as Orphan))
           continue
         }
-        await send(stmts).catch((e) => report(unfit(comp, e)))
+        await write(stmts).catch((e) => report(unfit(comp, e)))
       }
       // The indexes last: one may stand on a table just rebuilt.
-      await send(indexed(vocab, true))
+      await write(indexed(vocab, true))
       await backfill()
     },
     read: async (...args) => {
@@ -682,7 +702,7 @@ export let storage = <S extends Prepared<S>>(
       return gather(eids, base, names)
     },
     purgeTrash: async (id) => {
-      await io.all(purgeTrashSql(id), typeof id == 'string').catch(said)
+      await write([purgeTrashSql(id)])
     },
     trash: async (eids, page) =>
       eids?.length === 0
