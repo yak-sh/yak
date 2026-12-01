@@ -14,7 +14,9 @@ import { doorOf } from './door.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { appVocab } from './vocab.ts'
 import { type App, appStore, type Space } from './directory.ts'
-import { representation } from '@yaks/blob'
+import { address, representation } from '@yaks/blob'
+import type { Bundle, Comp } from '@yaks/graph'
+import { within } from './defects.ts'
 import { ADA, ADA_OWNS, as, platform, seeded, visit } from './serving-probe.ts'
 
 test('private app blobs keep the cache behind authorization', async () => {
@@ -329,4 +331,56 @@ test('a bare address whose store holds back answers 503 at 5 s', async () => {
     held.resolve(Response.json([]))
   }
   assertEquals(await answer, 503)
+})
+
+test('a missing authorized image shows a placeholder and reports its blob', async () => {
+  let reports: Bundle[] = []
+  let time = clock()
+  await using scenario = platform({
+    ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
+  })
+  let { env } = scenario
+  let { space, app } = await seeded(env, 'private')
+  let cookie = await as(ADA)
+  let sha = address('the unavailable image')
+  let rep = representation(app.eid, sha, 'image/jpeg')
+  let graph = metaOf(appStore(env.STORE, space, app, env))
+  await graph.apply([
+    {
+      entity: { eid: sha },
+      artifact: { address: sha, size: 4, media_type: 'image/jpeg' },
+    },
+    { entity: { eid: rep.eid }, representation: rep.row },
+  ], KERNEL)
+  let get = (path: string, headers: Record<string, string> = {}) =>
+    within(
+      env,
+      {},
+      () => apps.fetch(visit('/cookbook/api/blob/' + path, { headers }), env),
+      time,
+    )
+  let image = await get(rep.path, { cookie, 'sec-fetch-dest': 'image' })
+  assertEquals(image.status, 200)
+  assertEquals(image.headers.get('content-type'), 'image/svg+xml')
+  assertEquals(image.headers.get('cache-control'), 'private, no-store')
+  assertEquals((await image.text()).includes('Image unavailable'), true)
+  let errors = reports.filter((row) => row.exception)
+  assertEquals(errors.map((row) => (row.error as Comp).fault), [
+    `blob:missing:${app.eid}:${sha}`,
+  ])
+  let api = await get(rep.path, { cookie })
+  assertEquals(api.status, 404)
+  assertEquals(api.headers.get('x-yak-filed'), '1')
+  assertEquals(api.headers.get('cache-control'), 'private, no-store')
+  await api.body?.cancel()
+  let stranger = await get(rep.path, { 'sec-fetch-dest': 'image' })
+  assertEquals(stranger.status, 401)
+  await stranger.body?.cancel()
+  await time.advance(10_000)
+  assertEquals(
+    reports.filter((row) => row.exception).map((row) =>
+      (row.error as Comp).fault
+    ),
+    Array(2).fill(`blob:missing:${app.eid}:${sha}`),
+  )
 })

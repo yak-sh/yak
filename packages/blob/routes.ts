@@ -56,6 +56,7 @@ import {
   addressed,
   type Representation,
   representation,
+  represents,
 } from './representation.ts'
 import { type Served, served, servedOpen, servedVia } from './serve.ts'
 import type { Blobs } from './store.ts'
@@ -132,6 +133,8 @@ export type Options = Omit<Upload, 'store'> & {
     source: Served,
     read: (request: Request) => Promise<Response | null>,
   ) => Promise<Response | null>
+  /** Let a host report and render a file whose rows exist but whose bytes do not. */
+  missing?: (request: Request, error: MissingBlob, answer: Response) => Response
   /** what the host adds to the failures this door reports */
   tags?: Record<string, string>
 }
@@ -154,6 +157,12 @@ let no = (
 
 let missing = () =>
   no('NotFound', 'no object at that address', 404, 'no_such_file')
+
+export class MissingBlob extends Error {
+  constructor(public sha: string, public mime: string | null | undefined) {
+    super(`missing blob ${sha}`)
+  }
+}
 
 let UNKNOWN = 'application/octet-stream'
 
@@ -361,8 +370,17 @@ export let routes = (
 
   // The first bytes at `sha`, all a type is read off: only those are read
   // from a store that streams.
+  let packed = async (sha: string) => {
+    let slice = await options.slice?.(read, sha)
+    if (!slice) return null
+    let { object, offset, size, mime } = slice
+    let part = sliceOf(await store.open?.(object), offset, size, sha)
+    if (!part) throw new MissingBlob(sha, mime)
+    return { part, mime }
+  }
+
   let headOf = async (sha: string) => {
-    let object = await store.open?.(sha)
+    let object = await store.open?.(sha) ?? (await packed(sha))?.part
     if (store.open && !object) return null
     if (!object) {
       let bytes = await store.get(sha)
@@ -376,7 +394,7 @@ export let routes = (
   }
 
   // The representation the rows at `sha` say now, fixed once and kept.
-  let current = async (sha: string) => {
+  let current = async (sha: string, eid?: string | null) => {
     let use = await useOf(sha)
     let said = naming.said(await read(line`.entity.eid=${[use, sha]}&*`), {
       sha,
@@ -384,11 +402,19 @@ export let routes = (
     }) ?? await naming.current?.(read, sha)
     if (!said) return null
     let rep = representation(scope, sha, said.mime, said.name)
-    if ((await read(line`.entity.eid=${rep.eid}`)).length) return rep
+    if (eid && rep.eid != eid) return null
+    if (!eid) {
+      let [row] = await read(line`.entity.eid=${rep.eid} .representation`)
+      if (
+        row?.representation &&
+        represents(rep.eid, row.representation as Representation)
+      ) return rep
+    }
     let head = await headOf(sha)
-    if (!head) return null
+    if (!head) throw new MissingBlob(sha, said.mime)
     let fixed = await contentType(head.bytes, said.mime, head.whole)
     rep = representation(scope, sha, fixed, said.name)
+    if (eid && rep.eid != eid) return null
     let applied = await host.graph.apply([
       { entity: { eid: rep.eid }, representation: rep.row },
       ...fixed != said.mime ? said.fix(fixed) : [],
@@ -398,6 +424,15 @@ export let routes = (
       throw new Error(`the representation ${rep.eid} was not written`)
     }
     return rep
+  }
+
+  let recovered = async (sha: string, eid?: string | null) => {
+    try {
+      return await current(sha, eid)
+    } catch (e) {
+      if (!(e instanceof Stale)) throw e
+      return await current(sha, eid)
+    }
   }
 
   // The bytes of a served representation, as a fenced answer.
@@ -447,14 +482,14 @@ export let routes = (
   let REDIRECT = 'private, max-age=604800'
 
   let sliced = async (request: Request, sha: string) => {
-    let slice = await options.slice?.(read, sha)
-    if (!slice) return missing()
-    let { object, offset, size, mime } = slice
-    let part = sliceOf(await store.open?.(object), offset, size, sha)
-    if (!part) {
-      throw new Error(`the object slice at ${sha} is missing`)
-    }
-    return await servedOpen(part, { mime, etag: `"${sha}"` }, request)
+    let slice = await packed(sha)
+    return slice
+      ? await servedOpen(
+        slice.part,
+        { mime: slice.mime, etag: `"${sha}"` },
+        request,
+      )
+      : missing()
   }
 
   let get = async (request: Request) => {
@@ -463,13 +498,7 @@ export let routes = (
     let { sha, eid } = address
     try {
       if (!eid) {
-        let rep
-        try {
-          rep = await current(sha)
-        } catch (e) {
-          if (!(e instanceof Stale)) throw e
-          rep = await current(sha)
-        }
+        let rep = await recovered(sha)
         if (!rep) return await sliced(request, sha)
         let to = new URL(request.url)
         to.pathname += `/${rep.eid}`
@@ -480,7 +509,8 @@ export let routes = (
       }
       let rep = await (options.served
         ? options.served(sha, eid)
-        : servable(read, { scope, naming }, sha, eid))
+        : servable(read, { scope, naming }, sha, eid)) ??
+        (await recovered(sha, eid))?.row
       if (!rep) {
         return missing()
       }
@@ -491,17 +521,26 @@ export let routes = (
         cache: 'browser',
         download: new URL(request.url).searchParams.has('download'),
       }
-      let load = (request: Request) =>
-        bytesOf(request, sha, meta)
-      let answered = await options.variant?.(request, sha, meta, load) ??
-        await load(request)
-      if (answered) {
-        return answered
+      let load = async (request: Request) => {
+        let answer = await bytesOf(request, sha, meta)
+        if (answer) {
+          return answer
+        }
+        let slice = await packed(sha)
+        if (!slice) {
+          throw new MissingBlob(sha, meta.mime)
+        }
+        return await servedOpen(slice.part, meta, request)
       }
-      // A row names bytes the store does not hold.
-      fault(new Error(`missing blob ${sha}`), where(request), options.tags)
-      return missing()
+      return await options.variant?.(request, sha, meta, load) ??
+        await load(request)
     } catch (e) {
+      if (e instanceof MissingBlob) {
+        let answer = missing()
+        if (options.missing) return options.missing(request, e, answer)
+        fault(e, where(request), options.tags)
+        return answer
+      }
       return unavailable(e, request)
     }
   }

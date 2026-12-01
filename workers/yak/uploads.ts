@@ -19,7 +19,7 @@ import {
   type UploadName,
 } from '@yaks/blob/upload'
 import { routes } from '@yaks/blob/routes'
-import type { Refusal } from '@yaks/api'
+import { FILED, type Refusal } from '@yaks/api/refuse'
 import { routed } from '@yaks/api/routed'
 import type { Door } from '@yaks/durable-object/door'
 import { Denied, mode, stands } from '@yaks/member'
@@ -27,7 +27,11 @@ import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/platform/refused'
 import { finishUpload, portraitSlice, uploads } from '@yaks/platform/uploads'
-import { imageSource, imageVariant } from '@yaks/platform/blob-images'
+import {
+  imagePlaceholder,
+  imageSource,
+  imageVariant,
+} from '@yaks/platform/blob-images'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
@@ -38,6 +42,7 @@ import { KERNEL, type Meta, metaOf } from './meta.ts'
 import type { Who } from './session.ts'
 import { fullFiles } from './usage.ts'
 import { Pending } from '@yaks/api/log'
+import { filed as reportFault } from './defects.ts'
 
 // Where an app's uploaded bytes live: the prefix its row was born with
 // (blob-key.ts `blobPrefix`), which no rename moves and erasing the app
@@ -233,8 +238,10 @@ let enveloped = async (answer: Response) => {
       ...said.error ? { name: said.error } : {},
     },
   }, { status: answer.status })
-  let wait = answer.headers.get('retry-after')
-  if (wait) out.headers.set('retry-after', wait)
+  for (let name of ['retry-after', 'cache-control', 'vary', FILED]) {
+    let value = answer.headers.get(name)
+    if (value) out.headers.set(name, value)
+  }
   return out
 }
 
@@ -320,6 +327,17 @@ export let blobDoor = async (
       ),
     slice: portraitSlice,
     variant: imageVariant(app.eid, at, env.IMAGES, env.SESSION_SECRET),
+    missing: (request, error, answer) => {
+      let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }
+      let filed = reportFault(error, tags, {
+        fault: `blob:missing:${app.eid}:${error.sha}`,
+      })
+      let reply = imagePlaceholder(request, error.mime) ?? answer
+      reply.headers.set('cache-control', 'private, no-store')
+      reply.headers.set('vary', 'sec-fetch-dest')
+      if (filed) reply.headers.set(FILED, '1')
+      return reply
+    },
     tags: { space: space.slug, app: app.slug },
   })
   let route = door.find((r) => routed(r, req.method, url.pathname))

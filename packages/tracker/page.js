@@ -166,7 +166,7 @@
   let answers = (url) =>
     plain(url, { cache: 'no-store' }).then((r) => {
       r.body?.cancel()
-      return r.ok
+      return r.ok || r.headers.has('x-yak-filed')
     })
 
   // A load can fail with the file in place: Safari stops every load of a page

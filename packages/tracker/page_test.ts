@@ -244,6 +244,20 @@ test('a stylesheet the server refuses is reported', async () =>
     said: [`failed to load link ${file}`],
   }))
 
+test('a resource failure already filed by the server is reported once', async () => {
+  let src = `${at}api/blob/${'a'.repeat(64)}`
+  let response = new Response(null, {
+    status: 404,
+    headers: { 'x-yak-filed': '1' },
+  })
+  equal(
+    await load({ tagName: 'IMG', src }, {
+      [src]: Promise.resolve(response),
+    }),
+    { asked: [src], said: [] },
+  )
+})
+
 test('a miss that cannot be asked about is not reported', async () =>
   equal(await load(link, {}), { asked: [file], said: [] }))
 

@@ -727,7 +727,8 @@ export let kept = async (
   let alone = JSON.parse(answer.headers.get(SEEN) ?? '{}') as Said
   if (
     !tags || personal && !alone.outsider ||
-    (upload || read) && answer.status != 200 || read && alone.read != read
+    (upload || read) && answer.status != 200 || read && alone.read != read ||
+    upload && answer.headers.get('cache-control') == UNKEPT
   ) {
     await answer.body?.cancel()
     return new Response(null, {

@@ -72,6 +72,27 @@ let quality = 82
 let format = 'image/webp'
 export const IMAGE_INPUT_LIMIT: number = 20_000_000
 
+let placeholder =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+  '<title>Image unavailable</title>' +
+  '<rect width="64" height="64" fill="#e7e7e7"/>' +
+  '<path d="M14 46l12-14 7 8 7-11 10 17z" fill="#9c9c9c"/>' +
+  '<circle cx="23" cy="23" r="4" fill="#9c9c9c"/></svg>'
+
+/** A missing image can recover at its original address on the next load. */
+export let imagePlaceholder = (request: Request, mime?: string | null) =>
+  mime?.startsWith('image/') &&
+    request.headers.get('sec-fetch-dest') == 'image' &&
+    !new URL(request.url).searchParams.has('download')
+    ? new Response(request.method == 'HEAD' ? null : placeholder, {
+      headers: {
+        'content-type': 'image/svg+xml',
+        'content-security-policy': "sandbox; script-src 'none'",
+        'x-content-type-options': 'nosniff',
+      },
+    })
+    : null
+
 export let transformImage = async (
   source: ReadableStream<Uint8Array>,
   width: number,

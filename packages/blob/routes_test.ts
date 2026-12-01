@@ -14,9 +14,10 @@ import { bucketObjects, objectBlobs } from './object.ts'
 import { memoryMultipart } from './parts.ts'
 import { fold, START } from './sha256.ts'
 import { type Options, PREFIX, routes } from './routes.ts'
-import { useOf } from './upload.ts'
+import { SCOPE, useOf } from './upload.ts'
 import { blobSchema, sqliteBlobs } from './sqlite.ts'
 import { representations } from './representation_rules.ts'
+import { representation } from './representation.ts'
 
 let ANA = derivedEid('fixture:ana')
 
@@ -63,6 +64,7 @@ let host = () => {
   for (let stmt of [...db.ddl(), ...blobSchema()]) sql.query(stmt)
   return {
     driver: sql,
+    storage: db,
     blobs: sqliteBlobs(db.statements),
     graph: graph({ storage: db, vocab, plugins: [representations()] }),
   }
@@ -186,6 +188,33 @@ test('the default backend serves supplied blobs without a SQL host', async () =>
   let got = await suppliedDoor(new Request(suppliedLocation))
   assertEquals(new Uint8Array(await got.arrayBuffer()), png)
 })
+
+for (let first of ['bare', 'versioned']) {
+  test(`a ${first} URL repairs an empty representation entity`, async () => {
+    let h = host(), ask = door(h)
+    let sha = await addressOf(text)
+    let rep = representation(SCOPE, sha, 'text/plain')
+    await h.blobs.put(sha, text)
+    await h.graph.apply([{
+      entity: { eid: sha },
+      artifact: { address: sha, size: text.length, media_type: 'text/plain' },
+    }], { trusted: true })
+    await h.storage.tx((tx) => tx.patch([{ entity: { eid: rep.eid } }]))
+    let versioned = at(rep.path)
+    if (first == 'bare') {
+      let alias = await ask(new Request(at(sha)))
+      assertEquals(alias.headers.get('location'), versioned)
+      assertEquals((await h.graph.read('.representation')).length, 1)
+    }
+    let answer = await ask(new Request(versioned))
+    assertEquals(answer.status, 200)
+    assertEquals(new Uint8Array(await answer.arrayBuffer()), text)
+    assertEquals(
+      (await h.graph.read('.representation'))[0].representation,
+      rep.row,
+    )
+  })
+}
 
 test('the same upload twice is one object and one row', async () => {
   let h = host(), ask = door(h)
