@@ -422,29 +422,23 @@ let ne = (
     { sql: `(coalesce(${inner.sql}, 0) = 0)`, params: inner.params }
 }
 
-// ~= is a literal substring test. Use Unicode lowering for a non-ASCII
-// needle because SQLite's built-in case conversions cover ASCII. LIKE folds
-// ASCII case as it reads the text in place: lower() copied every text first, 7.8 s over
-// the box's 2.2 GB of contents where LIKE takes 2.8. Its wildcards in the
-// needle are escaped, and a needle past LIKE's longest pattern (50,000 bytes)
-// is found with instr() over the lowered text.
-let LIKE_MAX = 50_000
+// ~= is a literal substring test. LIKE folds ASCII case while scanning the
+// text in place. Use it when the escaped pattern fits the 50-byte limit of
+// Durable Object SQLite. instr() handles longer needles using the same fold.
+let LIKE_MAX = 50
+let utf8 = new TextEncoder()
 let contains = (c: string, value: string): Frag | null => {
   if (value == '') return { sql: `${c} is not null`, params: [] }
   let text = `coalesce(${asText(c)}, '')`
-  let needle = value
-  let folded: Frag = { sql: text, params: [] }
-  if (/\P{ASCII}/u.test(value)) {
-    needle = value.toLowerCase()
-    folded = unicode(text, needle)
+  let needle = value.toLowerCase()
+  let { sql, params } = /\P{ASCII}/u.test(value) ? unicode(text, needle) : {
+    sql: text,
+    params: [],
   }
-  let { sql, params } = folded
   let pattern = `%${needle.replace(/[\\%_]/g, '\\$&')}%`
-  return pattern.length < LIKE_MAX / 4 ||
-      pattern.length < LIKE_MAX &&
-        new TextEncoder().encode(pattern).length < LIKE_MAX
+  return pattern.length <= LIKE_MAX && utf8.encode(pattern).length <= LIKE_MAX
     ? { sql: `${sql} like ? escape '\\'`, params: [...params, pattern] }
-    : { sql: `instr(lower(${sql}), lower(?)) > 0`, params: [...params, needle] }
+    : { sql: `instr(lower(${sql}), ?) > 0`, params: [...params, needle] }
 }
 
 // ---- time phrases (@yaks/query resolves the edges; this lowers them) ----
