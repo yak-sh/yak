@@ -126,7 +126,7 @@ let waiting = (
   still = false,
   decoding = () => Promise.resolve(),
   loads = (_url: string) => true,
-  net = (_file: string) => true,
+  net: (_file: string) => boolean | number = () => true,
 ) => {
   let { window } = new JSDOM(
     `<main>${markup(h(Idle, { className: 'Composer_Figure' }))}</main>`,
@@ -138,6 +138,7 @@ let waiting = (
   let timers = new Map<number, [() => void | Promise<void>, number]>()
   let ids = 0
   let fetched: string[] = []
+  let reports: string[] = []
   new Function(
     'document',
     'matchMedia',
@@ -148,16 +149,20 @@ let waiting = (
     'clearTimeout',
     'MutationObserver',
     'addEventListener',
+    'globalThis',
     code,
   )(
     document,
     () => ({ matches: still }),
-    (
-      file: string,
-    ) => (fetched.push(file),
-      net(file)
+    (file: string) => {
+      fetched.push(file)
+      let reply = net(file)
+      return reply === true
         ? Promise.resolve({ ok: true, blob: () => Promise.resolve(file) })
-        : Promise.reject(new TypeError('Failed to fetch'))),
+        : reply === false
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve({ ok: false, status: reply })
+    },
     {
       createObjectURL: (file: string) => `blob:${file}`,
       revokeObjectURL: () => {},
@@ -177,6 +182,10 @@ let waiting = (
     (id: number) => timers.delete(id),
     MutationObserver,
     window.addEventListener.bind(window),
+    {
+      [Symbol.for('yaks.report-caught')]: (error: Error) =>
+        reports.push(error.message),
+    },
   )
   img.dispatchEvent(new Event('load'))
   let step = async () => {
@@ -194,7 +203,7 @@ let waiting = (
     // The mutation queues its observer before the awaiting test continues.
     return Promise.resolve()
   }
-  return { step, shown, fetched, ask, posing, timers, rest: shown() }
+  return { step, shown, fetched, reports, ask, posing, timers, rest: shown() }
 }
 
 let code = await Deno.readTextFile(
@@ -312,6 +321,25 @@ test('a loop the network drops, he rests through and fetches again when it next 
   await yak.step()
   assertEquals(yak.shown(), ['blob:/mascot/idle-tail-128.webp', null])
   assertEquals(yak.fetched.filter((f) => f.includes('-tail-')).length, 2)
+})
+
+test('a missing loop is reported once and the other loops keep playing', async () => {
+  let yak = waiting(
+    false,
+    undefined,
+    undefined,
+    (file) => file.includes('-tail-') ? 404 : true,
+  )
+  yak.ask('tail')
+  await yak.step()
+  assertEquals(yak.shown(), yak.rest)
+  yak.ask('tail')
+  yak.ask('lick')
+  await yak.step()
+  assertEquals(yak.shown(), ['blob:/mascot/idle-lick-128.webp', null])
+  for (let i = 0; i < 20; i++) await yak.step()
+  assertEquals(yak.fetched.filter((f) => f.includes('-tail-')).length, 1)
+  assertEquals(yak.reports, ["The waiting yak's tail loop answered 404"])
 })
 
 test('with less motion asked for, he stays at rest', async () => {

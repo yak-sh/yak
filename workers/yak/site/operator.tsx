@@ -12,9 +12,8 @@
 // home page's.
 import { Button, Card, Field, Form } from '@yaks/ui'
 import { attr, type Slots, text } from './copy.ts'
-import { Page, Yours } from './frame.tsx'
+import { Page, SiteYak, Yours } from './frame.tsx'
 import { Examples } from './home.tsx'
-import { Idle } from '../mascot.ts'
 import { Sky, Walk } from '@yaks/platform/home/sky'
 import type { ReactElement } from 'react'
 
@@ -76,7 +75,7 @@ export let Operator = ({ by }: { by: By }) => {
       <section className='Hello' aria-labelledby='hello'>
         <div className='Hello_Copy'>
           <div className='Hello_Yak' data-wander=''>
-            <Idle className='Wander_Image' base='.' />
+            <SiteYak className='Wander_Image' />
           </div>
           <p className='Hello_Kicker' {...text('operator.hello.kicker')} />
           <h1 className='Title Title-hero' id='hello'>

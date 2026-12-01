@@ -12,15 +12,17 @@
 //
 // Each loop is fetched once, just before it first plays, at the density the
 // browser chose for the rest frame, and shown through its own object URL each
-// time so it starts from its first frame. A loop yaks.app does not serve
-// rejects, which the page's reporter files (report.js), and he goes on
-// waiting; one the network dropped is fetched again when it next comes. A browser may refuse to decode ahead a loop that loads fine
+// time so it starts from its first frame. A missing file is reported once
+// and left out. A loop the network dropped is fetched again when it next
+// comes. A browser may refuse to decode ahead a loop that loads fine
 // (Safari's "Loading error." on an animated picture), so only the load
 // counts; and a loop he was served that the browser will not load (some
 // Safaris, from its object URL) is the browser's, not ours: he leaves that
 // one out from then on and rests, still and quiet, where he would play it.
 {
   let still = matchMedia('(prefers-reduced-motion: reduce)')
+  let reported = new Set()
+  let missing = new Set()
   // `names` in a random order that does not begin with `last`
   let shuffled = (names, last) => {
     let a = [...names]
@@ -62,23 +64,40 @@
         return last = order.shift()
       }
       let blobs = new Map()
+      let selected = rest.src
       // a loop's bytes; none when the network dropped them, so it is
       // fetched again when it next comes
       let fetched = (name) => {
-        let file = (img.currentSrc || rest.src).replace(
-          '/idle-rest-',
-          `/idle-${name}-`,
-        )
+        if (img.currentSrc?.includes('/idle-rest-128')) {
+          selected = img.currentSrc
+        }
+        let file = selected.replace('/idle-rest-', `/idle-${name}-`)
+        let absent = () => {
+          gone.add(name)
+          if (coming == name) coming = next()
+        }
+        if (missing.has(file)) {
+          absent()
+          return Promise.resolve()
+        }
         if (!blobs.has(name)) {
           blobs.set(
             name,
             fetch(file).then((r) => {
-              if (!r.ok) {
-                throw new Error(
-                  `The waiting yak's ${name} loop answered ${r.status}`,
-                )
+              if (r.ok) return r.blob().catch(() => undefined)
+              if (r.status == 404 || r.status == 410) {
+                missing.add(file)
+                absent()
               }
-              return r.blob().catch(() => undefined)
+              if (reported.has(file)) return
+              reported.add(file)
+              globalThis[Symbol.for('yaks.report-caught')]?.(
+                new Error(
+                  `The waiting yak's ${name} loop answered ${r.status}`,
+                ),
+                'idle mascot',
+                { asset: file },
+              )
             }, () => undefined),
           )
         }
@@ -114,10 +133,7 @@
         if (pose()) return
         timer = setTimeout(play, soon ? 0 : 5000 + Math.random() * 4000)
         let name = asked ?? coming
-        // fetched ahead; a failure is fetched and reported again when it plays
-        if (!still.matches && name && !gone.has(name)) {
-          fetched(name).catch(() => blobs.delete(name))
-        }
+        if (!still.matches && name && !gone.has(name)) fetched(name)
       }
       let play = async () => {
         if (!img.isConnected || pose()) return
@@ -163,7 +179,7 @@
       // a page asks for one of his loops, as wander.js does on a click: it
       // plays now, or as the one playing ends
       img.addEventListener('idle', (e) => {
-        if (!loops.has(e.detail)) return
+        if (!loops.has(e.detail) || gone.has(e.detail)) return
         asked = e.detail
         if (!playing) wait()
       })

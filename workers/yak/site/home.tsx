@@ -11,9 +11,8 @@ import {
   StoryFooter,
 } from '@yaks/platform/home'
 import { START } from '../newcomer.ts'
-import { Data, Page, Yours } from './frame.tsx'
+import { Data, Page, SiteYak, Yours } from './frame.tsx'
 import { attr, COPY, said, type Slots, text, voiced } from './copy.ts'
-import { Idle } from '../mascot.ts'
 import { Sky, Walk } from '@yaks/platform/home/sky'
 import { BUILD, DEMO_AT, type Example, HOME } from '../demos.ts'
 
@@ -380,7 +379,7 @@ let MADE = ['us', 'fixed', 'yours']
 
 let yak = () => (
   <div className='Hello_Yak' data-wander=''>
-    <Idle className='Wander_Image' base='.' />
+    <SiteYak className='Wander_Image' />
   </div>
 )
 
@@ -426,7 +425,7 @@ export let Told = (
         <StoryFooter
           copy={words}
           action={START}
-          yak={<Idle className='Yak Yak-small' base='.' />}
+          yak={<SiteYak className='Yak Yak-small' />}
         />
       }
     >

@@ -11,6 +11,7 @@
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactNode } from 'react'
 import { Address } from '@yaks/ui'
+import { url } from '@yaks/platform/host'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
@@ -19,7 +20,12 @@ import { Idle } from '../mascot.ts'
 import { fields } from '../link-preview.ts'
 import { attr, said, text } from './copy.ts'
 
-let SITE = 'https://yaks.app'
+let SITE = url({})
+
+// Home stays mounted when the Operator takes over the document's address.
+export let SiteYak = ({ className }: { className: string }) => (
+  <Idle className={className} base={SITE} />
+)
 
 /** A space's address, the name in it a person's own:
  * <Yours /> is yourname.yaks.app. */
@@ -137,7 +143,7 @@ let Top = ({ path, sections }: { path: string; sections?: string[] }) => {
         aria-current={home ? 'page' : undefined}
         {...attr('aria-label', 'frame.top.home')}
       >
-        {!home && <Idle className='Yak Yak-small' base='.' />}
+        {!home && <SiteYak className='Yak Yak-small' />}
         <span {...text('frame.top.name')} />
       </a>
       <nav className='Nav' {...attr('aria-label', 'frame.nav.label')}>
@@ -171,7 +177,7 @@ let FOOT = [
 
 let Foot = () => (
   <footer className='Foot'>
-    <Idle className='Yak Yak-small' base='.' />
+    <SiteYak className='Yak Yak-small' />
     <p {...text('frame.foot.by')} />
     <ul className='Foot_Links'>
       {FOOT.map((name) => (

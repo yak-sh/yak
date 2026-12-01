@@ -12,7 +12,12 @@
 // help.html's JSON-LD is the first paragraph of the section it names, verbatim,
 // with the list that paragraph opens.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { REPLY_TO } from './mail.ts'
 import {
@@ -154,16 +159,41 @@ test('every page wears the raster yak', () => {
       '.Top_Name img[data-idle], .Hello_Yak img[data-idle], .Foot img[data-idle]',
     )
     assertEquals(marks.length, 2, `${page} wears ${marks.length} idling marks`)
-    for (let img of marks) {
-      assertStringIncludes(
-        img.getAttribute('src')!,
-        'mascot/idle-rest-128.webp',
-      )
-    }
     assert(
       document.querySelector('script[src="idle.js"]'),
       `${page} has no idle.js`,
     )
+  }
+})
+
+test('the retained site mascots keep their asset origin when the Operator takes the address', () => {
+  let at = new URL('/ada/operator', SITE_URL)
+  for (
+    let page of [
+      ...branded,
+      'build.html',
+      'games.html',
+      'operator.html',
+      'operator-email.html',
+    ]
+  ) {
+    let marks = parsed(page).querySelectorAll('img[data-idle]')
+    assert(marks.length, page)
+    for (let img of marks) {
+      let src = img.getAttribute('src')!
+      let set = img.getAttribute('srcset') ?? img.getAttribute('srcSet')
+      assert(set, page)
+      let candidates = set.split(', ')
+      for (let file of [src, ...candidates.map((s) => s.split(' ')[0])]) {
+        let address = new URL(file, at)
+        assertEquals(address.origin, at.origin, page)
+        assertMatch(
+          address.pathname,
+          /^\/mascot\/idle-rest-128(?:-[13]x)?\.webp$/,
+          page,
+        )
+      }
+    }
   }
 })
 
