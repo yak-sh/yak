@@ -144,10 +144,11 @@ let SAID = JSON.stringify({
     message: 'Internal authentication error: internal server error',
   }],
 })
-let after = async (statuses: number[]) => {
+let after = async (first: number, later: number) => {
   let fetch = globalThis.fetch
   globalThis.fetch = () => {
-    let status = statuses.shift() ?? 200
+    let status = first
+    first = later
     return Promise.resolve(
       status == 200
         ? Response.json({ data: { viewer: { accounts: [{}] } } })
@@ -164,9 +165,7 @@ let after = async (statuses: number[]) => {
 }
 
 test('a query Cloudflare fails on its own side is sent again, and one it fails throughout is Unavailable', async () => {
-  let got = []
-  for (let statuses of [[500], [500, 500, 500, 500], [403]]) {
-    got.push(await after(statuses))
-  }
-  equal(got, [iso('04:55'), 'Unavailable', 'Error'])
+  equal(await after(500, 200), iso('04:55'))
+  equal(await after(500, 500), 'Unavailable')
+  equal(await after(403, 200), 'Error')
 })
