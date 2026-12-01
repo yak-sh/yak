@@ -411,7 +411,7 @@
       "title": "Compute a face's recognition vector",
       "destructive": false,
       "idempotent": true,
-      "description": "Compute the face’s recognition vector in a space that enabled recognition.",
+      "description": "Compute the face’s recognition vector in a space that enabled recognition. If inference is occupied, returns a job to watch for completed or failed.",
       "required": [
         "face",
         "authorized"
@@ -429,6 +429,33 @@
           "description": "True only after establishing a lawful basis and documenting every required notice, consent or release for this face."
         }
       }
+    },
+    "face_embed_request": {
+      "$id": "urn:uuid:7c0f169d-63c2-403c-b56c-22f4e7fce1da",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "required": ["face", "authorized"],
+      "description": "A durable request to compute a selected face’s recognition vector.",
+      "properties": {
+        "face": {
+          "$id": "urn:uuid:ed487f03-8dae-482b-beb4-339b6ece6223",
+          "type": "string",
+          "ref": "face",
+          "death": "keep"
+        },
+        "authorized": {
+          "$id": "urn:uuid:b4e3082e-1275-4f5e-a844-d4642975c051",
+          "type": "boolean",
+          "description": "The caller confirmed a lawful basis and documented any required releases."
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_embed_work": {
+      "effect": true,
+      "created": ["face_embed_request"],
+      "description": "Compute a selected face’s recognition vector when inference has capacity."
     },
     "face_identify": {
       "$id": "urn:uuid:4ee4335e-133e-40e7-9b66-6b113b5e4177",

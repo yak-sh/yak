@@ -1,6 +1,7 @@
 import { holding } from '@yaks/blob/stream'
 import { Busy, CallError } from '@yaks/tools/errors'
 import {
+  ALIGNMENT_FAILURE,
   CROP_LIMIT,
   FACE_LIMIT,
   type Found,
@@ -42,6 +43,17 @@ let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
   }
   if (res.status == 422) {
     let why = (await res.text()).slice(0, 200)
+    if (
+      path == '/embed' && (why == ALIGNMENT_FAILURE ||
+        why ==
+          'Could not align the selected face. Try a clearer photo of the face.')
+    ) {
+      throw new CallError(
+        'alignment',
+        ALIGNMENT_FAILURE,
+        'This can happen when the face is too small, side-on or blurred. Skip this face, or set the photo aside from review with faces_set_aside{}.',
+      )
+    }
     throw new CallError('photo', why)
   }
   if (!res.ok || !res.body) {

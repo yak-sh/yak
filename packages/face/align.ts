@@ -14,6 +14,8 @@ let center = (points: readonly Point[]) => ({
   y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
 })
 
+export class InvalidLandmarks extends RangeError {}
+
 /** Least-squares similarity transform from the aligned template to the
  * original pixels. Use this direction when sampling an aligned image. */
 export let align = (
@@ -33,7 +35,7 @@ export let align = (
   }
   let a = dot / square, b = cross / square
   if (!Number.isFinite(a + b) || Math.hypot(a, b) < 1e-8) {
-    throw new RangeError('Landmarks do not describe a face')
+    throw new InvalidLandmarks('Landmarks do not describe a face')
   }
   return ({ x, y }) => ({
     x: to.x + a * (x - from.x) - b * (y - from.y),

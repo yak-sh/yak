@@ -642,6 +642,13 @@ export let parseDot = (
   if (aliases && dotted && op == '=') {
     if (pathStr == 'sort') pathStr = 'order'
     if (pathStr == 'take') pathStr = 'limit'
+    if (pathStr == 'with') pathStr = 'fields'
+    if (pathStr == 'group') {
+      throw new SyntaxIssue(
+        'Use .tally=component.property for counts grouped by a property. ' +
+          'Leave out .group= and .count. For example .attachment.group .tally=attachment.group.',
+      )
+    }
     if (pathStr == 'where') {
       throw new SyntaxIssue(
         'Drop .where= and write the filter directly, for example .task.status=open.',

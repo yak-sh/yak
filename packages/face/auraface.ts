@@ -1,8 +1,8 @@
 import type { Embedder, ImageInput } from '@yaks/embedding'
 import type { Model, Pixels, Run } from '@yaks/onnx'
 import { pixels } from '@yaks/onnx/image'
-import { FACE_MODEL, PHOTO_SIDE } from './protocol.ts'
-import { align } from './align.ts'
+import { ALIGNMENT_FAILURE, FACE_MODEL, PHOTO_SIDE } from './protocol.ts'
+import { align, InvalidLandmarks } from './align.ts'
 import { type Point, portrait, type Rect } from './geometry.ts'
 import { detectGeometry, type Geometry } from './yunet.ts'
 
@@ -80,8 +80,14 @@ let embed = async (
   image: Pixels,
   points: Point[],
   run: Run,
-): Promise<Float32Array> => {
-  let data = aligned(image, points)
+): Promise<Float32Array | null> => {
+  let data: Float32Array
+  try {
+    data = aligned(image, points)
+  } catch (error) {
+    if (error instanceof InvalidLandmarks) return null
+    throw error
+  }
   let out = await run(aura, {
     data: { type: 'float32', dims: [1, 3, 112, 112], data },
   })
@@ -108,7 +114,10 @@ export let representations = (image: Pixels, run: Run) => {
       h: face.h * image.h / r.h,
     }
     let chosen = nearest(target, await detectGeometry(crop, run))
-    if (chosen) return await embed(crop, chosen.landmarks, run)
+    if (chosen) {
+      let vector = await embed(crop, chosen.landmarks, run)
+      if (vector) return vector
+    }
     let original = nearest(
       face,
       await (geometry ??= detectGeometry(image, run)),
@@ -127,7 +136,7 @@ export let recognizer = (face: Rect, run: Run): Embedder<ImageInput> => ({
   model: FACE_MODEL,
   embed: async ({ bytes }) => {
     let vector = await represent(await pixels(bytes, PHOTO_SIDE), face, run)
-    if (!vector) throw new InvalidAlignment('Could not align the selected face')
+    if (!vector) throw new InvalidAlignment(ALIGNMENT_FAILURE)
     return vector
   },
 })

@@ -341,8 +341,9 @@ for a particular reference.
 | `.limit=200`             | at most 200 entities; `0` requests none                                         |
 | `.after=13882`           | continue past one entity, by number, human id, or eid                           |
 
-`.sort=` is an alias for `.order=`, including the `[last]` qualifier. `.take=`
-is an alias for `.limit=`. Write filters directly, as in `.task.status=open`.
+`.with=` is an alias for `.fields=`. `.sort=` is an alias for `.order=`,
+including the `[last]` qualifier. `.take=` is an alias for `.limit=`. Write
+filters directly, as in `.task.status=open`.
 
 A property path through a reference in `.fields` requests what it reaches as its
 own bundle. See [graph projections](../graph/README.md#projections). The parser

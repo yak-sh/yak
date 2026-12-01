@@ -8,6 +8,8 @@ export const FACE_LIMIT: number = 100
 export const VECTOR_BYTES: number = 512 * Float32Array.BYTES_PER_ELEMENT
 /** One vector slot and one presence byte per requested box. */
 export const INDEX_RECORD: number = VECTOR_BYTES + 1
+export const ALIGNMENT_FAILURE: string =
+  'The detector could not recover usable facial landmarks for the selected face in the crop or the full photo.'
 
 export type Found = { detection: Detection; jpeg?: string }
 export type Photo =

@@ -44,6 +44,22 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (
+    at == PLATFORM_STORE && /unknown property: space\.owner\b/.test(message)
+  ) {
+    return explain(
+      'Space owners are member rows with role=owner. Query the platform directory with ' +
+        'q: ".member.space=<space-eid> .member.role=owner .fields=member.person" ' +
+        'or filter by slug with .member.space.space.slug=<space-slug>.',
+    )
+  }
+  if (word == 'face_index_batch') {
+    return explain(
+      'Read .face_index_batch in the same app where face_index_photos queued the batch. ' +
+        'Use graph_show with the batch eid from that call to see scheduling progress. ' +
+        'Query .face_index_request.batch=<batch-eid> ?completed ?failed to see individual photo jobs.',
+    )
+  }
   if (word == 'select') {
     return explain(
       'Use .fields=component.property to select returned fields, or ' +

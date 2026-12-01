@@ -5,11 +5,13 @@ import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
-import { CallError } from '@yaks/tools/errors'
+import { said } from '@yaks/tools'
+import { Busy, CallError } from '@yaks/tools/errors'
 import type { Detection } from './geometry.ts'
 import { CROP_LIMIT, FACE_MODEL } from './protocol.ts'
 import { type Access, type Face, type FaceStore, source } from './photo.ts'
 import { queueIndex, queueIndexes } from './index.ts'
+import { embedFace } from './embed.ts'
 export type { Access, FaceStore } from './photo.ts'
 import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
@@ -145,31 +147,20 @@ let crop = async (call: Bundle, graph: Graph, access: Access) => {
 
 let embedding = async (call: Bundle, graph: Graph, access: Access) => {
   let { face: id, authorized } = argsOf(call)
-  if (authorized !== true) {
-    throw new CallError(
-      'consent',
-      'Confirm a lawful basis and any required documented releases before processing a face',
-    )
+  let face = String(id)
+  try {
+    return await embedFace(graph, () => access(call, graph), face, authorized)
+  } catch (error) {
+    if (!(error instanceof Busy)) throw error
+    let eid = derivedEid(`face-embed|${call.entity.eid}|${face}`)
+    return [
+      { entity: { eid }, face_embed_request: { face, authorized } },
+      said(
+        call,
+        `Queued the selected face. Use graph_show with id ${eid} in this app to watch for completed or failed.`,
+      ),
+    ]
   }
-  let at = await access(call, graph)
-  let index = await at.recognition?.()
-  if (!index) {
-    throw new CallError('disabled', 'Face recognition is off for this space')
-  }
-  let eid = String(id)
-  let [row] = await graph.get([eid], ['face'], at.read)
-  let face = row?.face as Face | undefined
-  if (!face) throw new CallError('face', 'No detected face at that address')
-  if (!index.get(eid)) {
-    let vector = await at.photos.embed(
-      await source(graph, at, face.photo),
-      face.box,
-    )
-    if (!(await index.keep(new Map([[eid, vector]]))).has(eid)) {
-      throw new CallError('face', 'The face no longer exists')
-    }
-  }
-  return [{ entity: { eid }, face_embedded: { model: FACE_MODEL } }]
 }
 
 let matchFaces = async (

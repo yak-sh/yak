@@ -88,6 +88,15 @@ test('graph_query refusals in a checks app speak its words', async () => {
         message.indexOf('space has'),
       true,
     )
+    await assertRejects(
+      () =>
+        admin.tool('graph_query', {
+          app: 'yak/platform',
+          q: '.space.slug=yak .fields=face_recognition.by,face_recognition.at,space.owner',
+        }),
+      Error,
+      '.member.space=<space-eid> .member.role=owner .fields=member.person',
+    )
     assertEquals(
       JSON.parse(
         await agent.tool('graph_query', {

@@ -142,6 +142,7 @@ let cases: [string, ReturnType<typeof and>][] = [
   ['.order=hot', and(order('hot'))],
   ['.order[last]=-doc.title', and(order('-doc.title', true))],
   ['.sort=hot', and(order('hot'))],
+  ['.with=created,execution', and(fields('created', 'execution'))],
   ['.sort[last]=-doc.title', and(order('-doc.title', true))],
   ['.sort.direction=asc', and(eq('sort.direction', 'asc'))],
   [
@@ -283,6 +284,10 @@ refused([
   ['.order=', 'or a ranking (hot; search with words; similar with .near)'],
   ['.sort=created.at:desc', 'is written .order=-created.at'],
   ['.take=all', '.limit takes a whole number: .limit=200'],
+  [
+    '.attachment.group .group=attachment.group .count',
+    '.attachment.group .tally=attachment.group',
+  ],
   [
     '.where=.task.status=open',
     'write the filter directly, for example .task.status=open',

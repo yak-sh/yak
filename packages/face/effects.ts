@@ -2,6 +2,7 @@ import type { Handler, Handlers } from '@yaks/effects'
 import { type Clock, system, turns } from '@yaks/fp'
 import { type Graph, signed } from '@yaks/graph'
 import { Busy, CallError } from '@yaks/tools/errors'
+import { embedFace } from './embed.ts'
 import {
   imported,
   indexing,
@@ -29,7 +30,9 @@ let reported = (run: Handler): Handler => async (event, tx, write, attempt) => {
     if (attempt?.last()) {
       await write([{
         entity,
-        failed: { reason: 'Face indexing failed. Queue it again to retry.' },
+        failed: {
+          reason: 'Face inference failed. Submit the job again to retry.',
+        },
       }])
     }
     throw error
@@ -46,9 +49,8 @@ export let effects = (
   // timer. A photo's bounded inference rounds can together take over 60 s.
   let take = turns(clock, 1000, 8 * 60_000)
   let ready = 0
-  return {
-    face_index_work: reported(async (event, _tx, write, attempt) => {
-      let { entity, comp, actor } = event
+  let paced = (run: Handler): Handler =>
+    reported(async (event, tx, write, attempt) => {
       let turn = take()
       try {
         await turn.ready
@@ -57,12 +59,7 @@ export let effects = (
           await attempt.defer(wait)
           return
         }
-        let at = await access({ entity, $actor: actor }, graph)
-        let photo = String(comp!.photo)
-        let rows = await imported(graph, at, photo, comp!.authorized)
-          ? []
-          : await indexPhoto(graph, at, photo, await indexing(at))
-        await write(signed([...rows, { entity, completed: {} }], actor ?? null))
+        await run(event, tx, write, attempt)
       } catch (error) {
         if (!(error instanceof Busy) || !attempt?.defer) throw error
         ready = clock.now() + error.after
@@ -70,6 +67,24 @@ export let effects = (
       } finally {
         turn.end()
       }
+    })
+  return {
+    face_embed_work: paced(async ({ entity, comp, actor }, _tx, write) => {
+      let rows = await embedFace(
+        graph,
+        () => access({ entity, $actor: actor }, graph),
+        String(comp!.face),
+        comp!.authorized,
+      )
+      await write(signed([...rows, { entity, completed: {} }], actor ?? null))
+    }),
+    face_index_work: paced(async ({ entity, comp, actor }, _tx, write) => {
+      let at = await access({ entity, $actor: actor }, graph)
+      let photo = String(comp!.photo)
+      let rows = await imported(graph, at, photo, comp!.authorized)
+        ? []
+        : await indexPhoto(graph, at, photo, await indexing(at))
+      await write(signed([...rows, { entity, completed: {} }], actor ?? null))
     }),
     face_index_expand: reported(async (event, _tx, write, attempt) => {
       if (!attempt?.defer) {

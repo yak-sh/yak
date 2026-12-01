@@ -150,16 +150,8 @@ export let service =
         headers: { 'content-type': 'application/x-ndjson' },
       })
     } catch (error) {
-      if (error instanceof PhotoRefusal) {
+      if (error instanceof PhotoRefusal || error instanceof InvalidAlignment) {
         return new Response(error.message, { status: 422 })
-      }
-      if (error instanceof InvalidAlignment) {
-        return new Response(
-          `${error.message}. Try a clearer photo of the face.`,
-          {
-            status: 422,
-          },
-        )
       }
       if (error instanceof InvalidImage) {
         return new Response(
