@@ -11,6 +11,17 @@
       "changed": ["ref.commit"],
       "target": ".ref.name=\"refs/heads/main\" .ref.app.space",
       "description": "Refresh the stored clone pack when the space's main branch advances."
+    },
+    "git_prunes": {
+      "effect": true,
+      "start": true,
+      "description": "whenever a process starts working the effects, owe git_prune for each space's main branch not yet marked history_pruned"
+    },
+    "git_prune": {
+      "effect": true,
+      "created": ["ref"],
+      "target": ".ref.name=\"refs/heads/main\" .ref.app.space",
+      "description": "Once for each space's main branch, when it is made or owed by git_prunes: remove from a space's Git history every path under apps/ that no standing app holds, as an app erased before erasure rewrote history left behind; rebuild its clone pack and mark its main branch history_pruned."
     }
   }
 }

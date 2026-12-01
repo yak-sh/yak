@@ -6,6 +6,13 @@
   },
   "title": "directory",
   "$defs": {
+    "history_pruned": {
+      "$id": "urn:uuid:6a1d6da5-0be7-42fd-a0c1-d3953ebb3741",
+      "component": true,
+      "type": "object",
+      "properties": {},
+      "description": "On a space's main branch: its history was walked and holds only paths of apps whose rows stand. A later erasure rewrites the history itself."
+    },
     "browser_run": {
       "$id": "urn:uuid:cb574823-d8cf-46f5-8eb8-91a1e82399c4",
       "component": true,

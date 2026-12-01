@@ -2,7 +2,7 @@
 import { type Line } from '@yaks/query'
 import { MAIN, minting } from '@yaks/git'
 import type { Bundle } from '@yaks/graph'
-import type { Handlers } from '@yaks/effects'
+import { effectInvocation, type Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
@@ -47,6 +47,35 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { spacePacks } = await import('../gitobj.ts')
       await spacePacks({ STORE, BLOBS, META, CLOCK }, spaceOf(space as Row))
         .refresh(ref.commit)
+    },
+    git_prunes: async (_event, tx, write) => {
+      let { unpruned } = await import('../gitobj.ts')
+      let refs = await tx.read(unpruned)
+      if (refs.length) {
+        await write(
+          refs.map((r) => effectInvocation('git_prune', r.entity.eid)),
+        )
+      }
+    },
+    git_prune: async (event, tx) => {
+      let { STORE, BLOBS, META, APEX, CLOCK } = at.env
+      if (!STORE || !BLOBS) return
+      let [row] = await tx.get([event.entity.eid])
+      let ref = row?.ref as { app?: string; name?: string } | undefined
+      if (ref?.name != MAIN || !ref.app || row?.history_pruned) return
+      let [space] = await tx.get([ref.app])
+      if (!space?.space || space.tombstone) return
+      let { spaceOf } = await import('../directory.ts')
+      let { pruneGit } = await import('../gitobj.ts')
+      let held = spaceOf(space as Row)
+      let pruned = await pruneGit({ STORE, BLOBS, META, APEX, CLOCK }, held)
+      // The report the production count is read from.
+      if (pruned.paths) {
+        console.log(
+          `yak-git: ${held.slug}: ${pruned.paths} paths no standing app holds ` +
+            `left its history, ${pruned.snapshots} snapshots rewritten`,
+        )
+      }
     },
   }
 }

@@ -453,6 +453,15 @@ Each space commit releases the apps whose files it changes and uses its full
 commit message as their release note. If an app fails to release, Git reports
 the app and cause. Pull before retrying a non-fast-forward push.
 
+Erasing an app for good from the trash rewrites the space's history without it,
+from the first commit that held it. In a clone made before, the next `git fetch`
+reports `main` as a forced update, and `git pull` reports that the branches have
+diverged. Keep any commits of your own on another branch, then run
+`git reset --hard origin/main` to take the rewritten history. A clone made
+before the erasure keeps everything it had already fetched, the erased app's
+files included, and the platform cannot remove them from it. An app in the trash
+keeps its history until it is erased.
+
 In an individual app clone, use `git push origin HEAD:draft`. This stages the
 commit for `app_deploy`, which releases the draft and advances the app’s `main`
 branch.

@@ -870,13 +870,13 @@ The complete list of reserved names:
     feed feedback file file_retirement filed finding fired form form_guest
     form_mail form_phone form_post former free_ai_budget free_spaces
     friend_invite fund fund_receipt gallery geocode gift git_backfill gitobj
-    grant grants_listed handoff_spent heard heard_turn hearing held holds
-    home hook hostname identified image inference install installed
-    integration integration_install interrupted invite inviting key
-    keyword_replies knock last_deploy lease lent lines located made mail
-    mail_answered mail_dismissed mail_domain mail_post mail_task mcp_list
-    mcp_server member memory mentions metadata metadata_extract meter miss
-    model model_estimate model_reservation model_result newcomer
+    grant grants_listed handoff_spent heard heard_turn hearing held
+    history_pruned holds home hook hostname identified image inference
+    install installed integration integration_install interrupted invite
+    inviting key keyword_replies knock last_deploy lease lent lines located
+    made mail mail_answered mail_dismissed mail_domain mail_post mail_task
+    mcp_list mcp_server member memory mentions metadata metadata_extract
+    meter miss model model_estimate model_reservation model_result newcomer
     newcomer_builds notice notice_confirmed notice_letter notice_posted
     notice_subscription notified notify_deaths notify_trash oauth_grant
     occupancy occurrence offer openai opened openrouter operator

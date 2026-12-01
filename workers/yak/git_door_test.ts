@@ -17,7 +17,15 @@ import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { concat, DELIM, FLUSH, mark, oid, pkt } from '@yaks/git'
-import { held, importReleases, refAt } from './gitobj.ts'
+import {
+  held,
+  importReleases,
+  MAIN,
+  pruneGit,
+  refAt,
+  refEid,
+  unpruned,
+} from './gitobj.ts'
 import { KERNEL, meta } from './meta.ts'
 import { unpack } from '../../packages/git/unpack.ts'
 
@@ -419,4 +427,73 @@ test('a fresh space clone after app erasure contains only the surviving apps’ 
     (await Promise.all(kept.map((body) => oid('blob', utf8.encode(body)))))
       .sort(),
   )
+})
+
+test('a history still holding an app erased before erasure rewrote it is pruned once', async () => {
+  let p = platform(SECRET)
+  let { env } = p
+  let { dir, space, app } = await standing(env, 'private')
+  let add = async (slug: string) => {
+    await dir.apply({
+      entities: [{
+        entity: { eid: '$app' },
+        app: { slug, space: space.eid, version: 0, access: 'private' },
+      }],
+    }, by)
+    return (await dir.app(space, slug))!
+  }
+  let tip = () => refAt(held(meta(env), true), space.eid)
+  let kept = ['Notes stay here.', 'Trashed, not erased.', 'The new recipes.']
+  let gone = ['First erased.', 'Second erased.']
+  let notes = await add('notes')
+  await deploy(p, notes, 1, { 'index.html': kept[0] }, true)
+  let binned = await add('drafts')
+  await deploy(p, binned, 1, { 'index.html': kept[1] }, true)
+  await deploy(p, app, 1, { 'index.html': gone[0] }, true)
+  await deploy(p, app, 2, { 'index.html': gone[1] }, true)
+  await trash(env, dir, space, binned, WHO)
+  // Erased as it was before its erasure rewrote the space's history: the row
+  // and its releases gone, its paths left behind.
+  await dir.apply(
+    { entities: [{ entity: { eid: app.eid }, tombstone: {} }] },
+    by,
+  )
+  let replacement = await add('recipes')
+  await deploy(p, replacement, 1, { 'index.html': kept[2] }, true)
+  await p.settled()
+
+  await dir.apply({
+    entities: [{
+      entity: { eid: '$seat' },
+      member: { space: space.eid, person: BEN, role: 'editor' },
+    }],
+  }, by)
+  let token = await tokenFor(env, BEN)
+  let blobs = async () => {
+    let head = (await tip())!
+    assertEquals(await packHead(env, space), head)
+    let clone = await loadPack(env, token, head)
+    return [...clone].filter(([, object]) => object.type == 'blob')
+      .map(([id]) => id).sort()
+  }
+  let ids = (bodies: string[]) =>
+    Promise.all(bodies.map((body) => oid('blob', utf8.encode(body))))
+  let unwalked = async () =>
+    (await meta(env).query(unpruned)).map((r) => r.entity.eid)
+  assertEquals(await blobs(), (await ids([...kept, ...gone])).sort())
+  // A ref is walked once, when it is made. One made before is owed the walk.
+  let ref = refEid(space.eid, MAIN)
+  assertEquals(await unwalked(), [])
+  await meta(env).apply(
+    [{ entity: { eid: ref }, history_pruned: null }],
+    KERNEL,
+  )
+  assertEquals(await unwalked(), [ref])
+
+  assertEquals(await pruneGit(env, space), { paths: 1, snapshots: 2 })
+  assertEquals(await blobs(), (await ids(kept)).sort())
+  assertEquals(await unwalked(), [])
+  let pruned = await tip()
+  assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
+  assertEquals(await tip(), pruned)
 })
