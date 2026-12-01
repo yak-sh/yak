@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { gather } from './model.js'
+import { gather, NUMBERS } from './model.js'
 import { screen } from './views.js'
 
 let rows = [
@@ -129,19 +129,39 @@ let drawn = (more: object[], path: string, ui = {}) =>
   ).document
 
 test('sending says how long the text is, and refuses one the line cannot carry', () => {
-  let ui = { group: 'prayer', confirm: 'prayer' }
-  let long = (n: number) => drawn([], 'send', { ...ui, body: 'a'.repeat(n) })
-  assertStringIncludes(text(long(100), '.hint')[0], 'one text')
-  assertStringIncludes(text(long(200), '.hint')[0], 'MMS')
-  assertEquals(
-    long(200).querySelector('[data-act=send]')?.hasAttribute('disabled'),
-    false,
-  )
-  assertStringIncludes(text(long(2100), '.confirm')[0], 'too long')
-  assertEquals(
-    long(2100).querySelector('[data-act=send]')?.hasAttribute('disabled'),
-    true,
-  )
+  for (let group of ['prayer', NUMBERS]) {
+    let draft = (length: number) =>
+      at('send', office, {
+        group,
+        confirm: group,
+        numbers: '(269) 555-0142',
+        body: 'a'.repeat(length),
+      })
+    let hint = (d: Document) => {
+      let id = d.getElementById('broadcast-text')!.getAttribute(
+        'aria-describedby',
+      )!
+      return d.getElementById(id)!.textContent!
+    }
+    let disabled = (d: Document) =>
+      d.querySelector('[data-act=send]')!.hasAttribute('disabled')
+
+    let sms = draft(160),
+      mms = draft(161),
+      max = draft(2048),
+      long = draft(2049)
+    assertStringIncludes(hint(sms), '160 characters · one text')
+    assertStringIncludes(hint(mms), '161 characters')
+    assertStringIncludes(hint(mms), 'MMS')
+    assertEquals([disabled(sms), disabled(mms), disabled(max)], [
+      false,
+      false,
+      false,
+    ])
+    assertStringIncludes(hint(long), '2049 characters · too long')
+    assertStringIncludes(text(long, '.confirm')[0], 'too long to send')
+    assertEquals(disabled(long), true)
+  }
 })
 
 test('sending past the day’s limit says how many can go and that the rest can go tomorrow', () => {

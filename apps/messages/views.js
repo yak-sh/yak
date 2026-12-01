@@ -214,7 +214,7 @@ export let send = (m, who, ui) => {
           </div>
       </fieldset>
       <label for="broadcast-text" class="label">Message</label>
-      <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" required ${
+      <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" aria-describedby="broadcast-count" required ${
       ui.confirm ? 'readonly' : ''
     }></textarea>
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
