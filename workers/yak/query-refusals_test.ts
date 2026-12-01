@@ -100,6 +100,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       Error,
       '.effect.handler',
     )
+    assertEquals(handler.message.includes('.order=-created.at'), false)
     let corrected = /Try q: ("[^"]+")/.exec(handler.message)?.[1]
     assertEquals(typeof corrected, 'string')
     assertEquals(

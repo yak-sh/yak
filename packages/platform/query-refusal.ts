@@ -1,5 +1,5 @@
 // Platform-specific advice for refused queries from app pages and agents.
-import { map, parse, tokens } from '@yaks/query/core'
+import { type Clause, map, parse, tokens } from '@yaks/query/core'
 import { appList, PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
@@ -19,16 +19,26 @@ export let TRASH_QUERY: string =
   `with '${trashQuery} .in=${PLATFORM_STORE}'. Apps in the trash carry ` +
   'trashed{at, by} alongside app.'
 
+let namesPresence = (c: Clause, name: string): boolean =>
+  c.kind == 'pred' && c.path.length == 1 && c.path[0] == name &&
+  c.op == '!' && !c.value && !c.not && !c.where
+
 let testsPresence = (line: string, name: string): boolean => {
   let found = false
   map(parse(line), (c) => {
-    if (
-      c.kind == 'pred' && c.path.length == 1 && c.path[0] == name &&
-      c.op == '!' && !c.value && !c.not && !c.where
-    ) found = true
+    found ||= namesPresence(c, name)
     return c
   })
   return found
+}
+
+let orderingGuess = (line: string, name: string, at?: string): boolean => {
+  let { clauses } = parse(line)
+  if (clauses.some((c) => c.kind == 'order')) return true
+  // In directory lists, a bare name alongside a filter can be a sort guess.
+  return at == PLATFORM_STORE &&
+    clauses.some((c) => namesPresence(c, name)) &&
+    clauses.some((c) => c.kind == 'pred' && !namesPresence(c, name))
 }
 
 /** Add platform-specific guidance to an unknown-name refusal. The Operator
@@ -136,10 +146,9 @@ export let queryRefusal = async (
         `components and properties. ${message}`,
     )
   }
-  if (
-    (word || /^\.\w+ is a property, not a component/.test(message)) &&
-    tokens(line).some((token) => token.startsWith('.order'))
-  ) {
+  let name = word ??
+    /^\.(\w+) is a property, not a component/.exec(message)?.[1]
+  if (name && orderingGuess(line, name, at)) {
     return explain(
       `${message}\nTo sort by a property, give its full component.property ` +
         'name, for example .order=-created.at for newest first.',
