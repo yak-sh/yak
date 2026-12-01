@@ -36,6 +36,12 @@ export let effects = (host: Host, options: Options): Handlers => {
     }),
     refund_sale: refundSale(at),
     ...(noticeEnabled(at.graph.vocab) ? { notice_post: noticePost(at) } : {}),
+    ...(at.graph.vocab.comp('work_review_handoff')
+      ? {
+        work_review_send: async (...args: Parameters<Handlers[string]>) =>
+          (await import('../app-operator.ts')).reviewHandoff(at)(...args),
+      }
+      : {}),
     // An app decision in its person's Updates (app-decisions.ts).
     decision_ask: async (event) =>
       await (await import('../app-decisions.ts')).syncing(at, event.entity.eid),

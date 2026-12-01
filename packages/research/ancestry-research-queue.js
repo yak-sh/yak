@@ -2,8 +2,6 @@ import { h, render } from 'preact'
 import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
-import { eidOf, originalsOf, originalsQuery } from '@yaks/workflow/work'
-import { reviewInstructions } from './ancestry-review.ts'
 import { recordHref } from './navigation.js'
 
 const lookupDetails = {
@@ -29,14 +27,7 @@ function leadLink(row) {
 function conversations(client) {
   return {
     read: client.operatorRecords,
-    handoff: 'research_review_lookup',
-    retry(row, standing) {
-      if (standing) return client.retryOperatorRecord(standing.request)
-      return client.apply([{
-        entity: { eid: '$retry' },
-        research_review_retry: { attempt: eidOf(row.work_review?.attempt) },
-      }])
-    },
+    retry: (standing) => client.retryOperatorRecord(standing.request),
     changeLink(row, suggested) {
       const target = suggested && URL.parse(suggested)
       if (
@@ -51,37 +42,12 @@ function conversations(client) {
     },
     async open(row) {
       const id = row.entity.eid
-      const attempt = eidOf(row.work_review?.attempt)
-      const evidence = eidOf(row.work_review?.evidence)
-      const [seen, originals] = await Promise.all([
-        client.operatorRecords([id]),
-        evidence ? client.query(originalsQuery(evidence)) : [],
-      ])
-      if (seen[id] && (!attempt || seen[id].event === attempt)) {
-        return seen[id].conversation
-      }
-      const attachments = originalsOf(originals).map(({ attachment }) =>
-        attachment
-      )
-      if (evidence && !attachments.length) {
-        throw new Error('The lookup no longer names its saved originals.')
-      }
-      const say = attachments.length
-        ? 'Read the uploaded files together as one record for this Ancestry lead.'
-        : attempt
-        ? 'Review the submitted search for this Ancestry lead.'
-        : 'Open this Ancestry lead for discussion. Read the lead and its evidence, and tell me briefly where the research stands.'
+      const seen = await client.operatorRecords([id])
+      if (seen[id]) return seen[id].conversation
       const { conversation } = await client.operatorRecord(
         id,
-        say,
-        {
-          lead: row.doc?.title,
-          attempt,
-          evidence,
-          leadUrl: leadLink(row),
-          review: attempt ? reviewInstructions : undefined,
-        },
-        { event: attempt, attachments },
+        'Open this Ancestry lead for discussion. Read the lead and its evidence, and tell me briefly where the research stands.',
+        { lead: row.doc?.title, leadUrl: leadLink(row) },
       )
       return conversation
     },

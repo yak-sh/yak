@@ -48,6 +48,17 @@ A `work_question{label}` on a task comment offers one labeled field for a
 specific missing answer. `recordLookup` still lets an agent save completed
 research directly.
 
+### Operator review
+
+`reviewStep(prompt, path)` builds a step for a workflow that reviews submitted
+lookups. Add the step to a `workflow{}` with a `contains` edge. The step writes
+one `work_review_handoff{attempt, prompt, path}` per submission, and the host's
+`work_review_send` effect sends it to the submitter's Operator conversation for
+that item. The prompt receives the attempt and evidence IDs, the files in their
+saved order, and `recordUrl` with the item's ID on the app-relative `path`. A
+failed handoff shows a retry on the item. Retrying uses the same attempt and
+conversation.
+
 ## A step
 
 ```json

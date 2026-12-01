@@ -7,5 +7,7 @@ import type { Vocab } from '@yaks/vocab'
 import type { Handlers } from '@yaks/effects'
 import { handlers } from './run.ts'
 
+export { type ReviewDelivery, sendReview } from './review.ts'
+
 /** `step_run` and `step_fire`, asking matches in the host's vocabulary. */
 export let effects = (host: { vocab: Vocab }): Handlers => handlers(host.vocab)

@@ -234,6 +234,7 @@ export let appConfig: Config = {
         'step_due',
         'step_run',
         'step_fire',
+        'work_review_send',
       ],
     },
     { use: '@yaks/effects', words: ['provisional', 'effect', 'lease'] },

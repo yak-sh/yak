@@ -1,10 +1,13 @@
 import { graph, signed } from '@yaks/graph'
+import { effects } from '@yaks/effects'
 import { mint } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { line, whole } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { assertRejects } from '@std/assert'
-import { equal, match, test } from '@yaks/testing'
+import { clock, equal, match, test } from '@yaks/testing'
+import { workflows } from '@yaks/workflow'
+import { type ReviewDelivery, sendReview } from '@yaks/workflow/effects'
 import {
   answer,
   attempt,
@@ -24,10 +27,8 @@ import {
   tasksQuery,
   workSource,
 } from '@yaks/workflow/work'
-import { reviewWords } from '../../packages/research/ancestry-review-vocab.ts'
+import { ancestryReview } from '../../packages/research/ancestry-review.ts'
 import { manifest } from '../../packages/research/manifest.ts'
-import researchWorker from '../../packages/research/ancestry-review-worker.ts'
-import { toolEid } from '@yaks/tools'
 import { appVocab } from './vocab.ts'
 
 let vocab = appVocab({ packages: ['@yaks/workflow'] })
@@ -208,25 +209,46 @@ test('results advance a lookup or complete its task with evidence and history', 
 
 let ancestry = appVocab({
   packages: ['@yaks/workflow'],
-  $defs: { ...manifest().$defs, ...reviewWords },
+  $defs: manifest().$defs,
 })
 
-let research = async () => {
-  let g = graph({ vocab: ancestry, storage: ram(ancestry), actor: { by: ada } })
+let research = async (deliver?: (review: ReviewDelivery) => Promise<void>) => {
+  let time = clock(now)
+  let sent: ReviewDelivery[] = []
+  let fx = effects(ancestry, {
+    clock: time,
+    singleOwner: true,
+    defer: true,
+    report: () => {},
+    write: (bundles) => g.apply(bundles, { trusted: true }),
+  }).handle({
+    work_review_send: sendReview(
+      deliver ?? ((review) => {
+        sent.push(review)
+        return Promise.resolve()
+      }),
+    ),
+  })
+  let g = graph({
+    vocab: ancestry,
+    storage: ram(ancestry),
+    actor: { by: ada },
+    plugins: [workflows(), fx],
+  })
   let id = mint()
   let source = mint()
   let upload = mint()
   let blob = 'f'.repeat(64)
-  let tool = toolEid('research_review_lookup')
   await g.apply([
+    ...ancestryReview,
     { entity: { eid: ada }, person: {} },
+    { entity: { eid: bea }, person: {} },
     { ...workSource('Archive register', false), entity: { eid: source } },
     {
       entity: { eid: id },
       task: {},
       work_lookup: { source, query: 'Find Ada' },
     },
-    { entity: { eid: tool }, tool: { name: 'research_review_lookup' } },
     { entity: { eid: blob }, blob: {} },
     {
       entity: { eid: upload },
@@ -237,19 +259,31 @@ let research = async () => {
     (await g.read(
       line`.eid=${id}&.task&?work_lookup&?work_review&?completed&?claim`,
     ))[0] as Task
-  let calls = () => g.read('.call')
+  let handoffs = () => g.read('.work_review_handoff&?made&?failed')
   let add = async () =>
     g.apply(submitLookup(await task(), ada, now, 'Register, 1910', {
       attachment: upload,
       name: 'Ada.pdf',
     }))
-  return { g, id, source, blob, upload, task, calls, add }
+  return {
+    g,
+    id,
+    source,
+    blob,
+    upload,
+    task,
+    handoffs,
+    add,
+    sent,
+    time,
+    work: () => fx.work(g, undefined, 1),
+  }
 }
 
 for (let multiple of [false, true]) {
   let printed = await research()
   test(`${multiple ? 'A multi-file' : 'A PDF'} submission links its originals before one Operator handoff`, async () => {
-    let { g, id, source, upload, task, calls, add } = printed
+    let { g, id, source, upload, task, handoffs, add, sent, work } = printed
     let stale = await task()
     let back = mint()
     if (multiple) {
@@ -280,63 +314,32 @@ for (let multiple of [false, true]) {
       async () => await g.apply(submitLookup(stale, ada, now, 'Register', {})),
       Stale,
     )
-    let queued = await calls()
-    equal(queued.length, 1)
-    let [call] = queued
-    match(call, { call: { source: attempt } })
-
-    let request = new Request('https://app.test/research/review-lookup', {
-      headers: {
-        'x-yak-command-call': call.entity.eid,
-        'x-yak-command-source': attempt,
-      },
-      method: 'POST',
+    let [handoff] = await handoffs()
+    match(handoff, {
+      work_review_handoff: { attempt },
+      made: { step: ancestryReview[1].entity.eid },
     })
-    let sent: unknown
-    let response = await researchWorker.fetch(request, {
-      STORE: {
-        fetch: async (path) =>
-          Response.json(await g.read(whole(path.slice(6)))),
-      },
-      APP: {
-        fetch: (path, options) => {
-          equal(path, 'operator/record')
-          sent = JSON.parse(String(options?.body))
-          return Promise.resolve(
-            Response.json({ request: mint() }, { status: 202 }),
-          )
-        },
-      },
-    })
-    equal(response.status, 202)
-    match(sent, {
+    await g.apply([{ entity: { eid: id }, doc: { title: 'Updated title' } }])
+    equal((await handoffs()).length, 1)
+    await work()
+    await work()
+    equal(sent.length, 1)
+    match(sent[0], {
       item: id,
-      event: attempt,
+      by: ada,
+      attempt,
+      evidence,
       attachments: multiple ? [back, upload] : [upload],
-      context: {
-        attempt,
-        evidence,
-        leadUrl: `https://app.test/research?id=${id}`,
-      },
+      path: 'research',
+      title: 'Updated title',
     })
     equal((await task()).work_review, pending.work_review)
-    if (multiple) {
-      await g.apply([{
-        entity: { eid: '$retry' },
-        research_review_retry: { attempt },
-      }])
-      let retried = await calls()
-      equal(retried.length, 2)
-      let retry = retried.find((row) => row.entity.eid != call.entity.eid)
-      match(retry, { call: { source: attempt } })
-      equal((await task()).work_review, pending.work_review)
-    }
   })
 }
 
 let missed = await research()
 test('one negative result keeps the optional note and can close the same lead', async () => {
-  let { g, id, task, calls } = missed
+  let { g, id, task, sent, work } = missed
   await g.apply(submitLookup(await task(), ada, now, 'Register, 1909–1911', {
     note: ' Checked the index too. ',
   }))
@@ -345,20 +348,52 @@ test('one negative result keeps the optional note and can close the same lead', 
     work_attempt: { scope: 'Register, 1909–1911', outcome: 'negative' },
     doc: { body: 'Checked the index too.' },
   })
-  match((await calls())[0], { call: { source: entry.entity.eid } })
+  await work()
+  match(sent[0], { attempt: entry.entity.eid, attachments: [] })
   await g.apply([reviewLookup(await task(), entry.entity.eid)])
   match(await task(), { completed: { by: ada } })
 })
 
 let photographed = await research()
 test('image submission queues review without waiting for PDF text', async () => {
-  let { g, upload, calls, task, add } = photographed
+  let { g, upload, sent, task, add, work } = photographed
   await g.apply([{
     entity: { eid: upload },
     attachment: { mime: 'image/jpeg', name: 'Ada.jpg' },
   }], { trusted: true })
   await add()
-  match((await calls())[0], {
-    call: { source: (await task()).work_review!.attempt },
+  await work()
+  match(sent[0], {
+    attempt: (await task()).work_review!.attempt,
+    attachments: [upload],
   })
+})
+
+let retrying = true
+let deliveries: ReviewDelivery[] = []
+let broken = await research((review) => {
+  if (retrying) {
+    return Promise.reject(new Error('Attachment storage is unavailable'))
+  }
+  deliveries.push(review)
+  return Promise.resolve()
+})
+test('retrying a failed handoff sends the saved attempt as its original submitter', async () => {
+  let { add, g, handoffs, task, time, work } = broken
+  await add()
+  for (let wait of [1000, 2000, 4000]) {
+    await work()
+    await time.advance(wait)
+  }
+  let [failed] = await handoffs()
+  equal(!!failed.failed, true)
+  retrying = false
+  await g.apply(signed([{ entity: failed.entity, failed: null }], { by: bea }))
+  await work()
+  equal(deliveries.length, 1)
+  match(deliveries[0], {
+    by: ada,
+    attempt: (await task()).work_review!.attempt,
+  })
+  equal((await handoffs()).length, 1)
 })

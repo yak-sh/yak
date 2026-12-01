@@ -567,6 +567,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                     api: props.conversations,
                     actor: props.actor,
                     app: props.app,
+                    apply: props.apply,
                     row,
                     standing: standing[id],
                   }),

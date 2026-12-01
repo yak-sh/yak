@@ -7,12 +7,11 @@ import {
 } from './ancestry-workspace.ts'
 import { personProfileApp, personProfilePage } from './ancestry-profile.ts'
 import { manifest } from './manifest.ts'
-import { reviewWords } from './ancestry-review-vocab.ts'
+import { ancestryReview } from './ancestry-review.ts'
 import { researchApp, researchPage } from './ancestry-research-page.ts'
 
 type File = { path: string; content: string }
 let here = new URL('./', import.meta.url)
-let sourceFile = (path: string) => Deno.readTextFile(new URL(path, here))
 
 let replace = (content: string, from: string, to: string) => {
   if (content.includes(to)) return content
@@ -102,10 +101,33 @@ while adjusting alternatives together. The tree shows accepted and, when
 enabled, unique provisional links. Save originals lawfully, with provenance.
 Use stable aliases for imports.`
 
+/** Update the review workflow and worklist in a released Ancestry shell. */
+export let researchReviewFiles = async (shell: string): Promise<File[]> => {
+  let read = fromRelease(shell)
+  return await Promise.all([
+    patchFile(read, 'vocab.json', (vocab) => {
+      let live = JSON.parse(vocab)
+      live.$defs.research_lookup = manifest().$defs!.research_lookup
+      for (let name of Object.keys(live.$defs)) {
+        if (name.startsWith('research_review_')) delete live.$defs[name]
+      }
+      return JSON.stringify(live, null, 2) + '\n'
+    }),
+    {
+      path: 'seed/research-review.json',
+      content: JSON.stringify(ancestryReview, null, 2) + '\n',
+    },
+    Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(
+      (content) => ({ path: 'research-queue.js', content }),
+    ),
+  ])
+}
+
 /** Extend the current Ancestry release's research files. */
 export let researchFiles = async (shell: string): Promise<File[]> => {
   let read = fromRelease(shell)
   return await Promise.all([
+    ...await researchReviewFiles(shell),
     patchFile(read, 'index.html', researchPage),
     patchFile(read, 'app.js', researchApp),
     patchFile(read, 'NOTES.md', (notes) => {
@@ -117,37 +139,6 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
       }
       return notes.replace(protocol, () => lookupNotes)
     }),
-    patchFile(read, 'vocab.json', (vocab) => {
-      let live = JSON.parse(vocab)
-      live.$defs.research_lookup = manifest().$defs!.research_lookup
-      delete live.$defs.research_review_pdf
-      delete live.$defs.research_review_image
-      delete live.$defs.research_review_answer
-      Object.assign(live.$defs, reviewWords)
-      return JSON.stringify(live, null, 2) + '\n'
-    }),
-    patchFile(read, 'package.json', (content) => {
-      let pkg = JSON.parse(content)
-      pkg.dependencies['@yaks/query'] = 'platform'
-      return JSON.stringify(pkg, null, 2) + '\n'
-    }),
-    {
-      path: 'wrangler.jsonc',
-      content: JSON.stringify({
-        compatibility_date: '2026-11-28',
-      }),
-    },
-    sourceFile('ancestry-review-worker.ts').then((content) => ({
-      path: 'worker.ts',
-      content,
-    })),
-    sourceFile('ancestry-review.ts').then((content) => ({
-      path: 'ancestry-review.ts',
-      content,
-    })),
-    Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(
-      (content) => ({ path: 'research-queue.js', content }),
-    ),
   ])
 }
 
@@ -264,8 +255,14 @@ if (import.meta.main) {
     console.log(JSON.stringify(await researchFiles(shell)))
     Deno.exit()
   }
+  if (app === 'research-review' && shell) {
+    console.log(JSON.stringify(await researchReviewFiles(shell)))
+    Deno.exit()
+  }
   if (app !== 'ancestry' && app !== 'history') {
-    throw Error('Choose ancestry, history, person, research or workspace.')
+    throw Error(
+      'Choose ancestry, history, person, research, research-review or workspace.',
+    )
   }
   console.log(JSON.stringify(await releaseFiles(app, shell)))
 }

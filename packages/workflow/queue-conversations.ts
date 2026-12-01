@@ -2,7 +2,7 @@ import { line } from '@yaks/query'
 import { Button, Notice } from '@yaks/ui/parts'
 import { type Front, useRows } from '@yaks/ux'
 import { createElement as h, type JSX, useEffect, useState } from 'react'
-import { error } from './queue-form.ts'
+import { type Apply, error } from './queue-form.ts'
 import { eidOf, type Task } from './work.ts'
 
 export type Conversation = {
@@ -17,8 +17,7 @@ export type Conversation = {
 export type ItemConversations = {
   read: (items: string[]) => Promise<Record<string, Conversation>>
   open: (row: Task) => Promise<string>
-  retry?: (row: Task, standing?: Conversation) => Promise<unknown>
-  handoff: string
+  retry?: (standing: Conversation) => Promise<unknown>
   changeLink?: (row: Task, suggested?: string) => string | undefined
 }
 
@@ -73,23 +72,20 @@ export let useConversations = (
   return rows
 }
 
-let Reading = ({ app, attempt, handoff, retry }: {
+let Reading = ({ app, attempt, apply }: {
   app: Pick<Front, 'watch'>
   attempt: string
-  handoff: string
-  retry?: () => Promise<unknown>
+  apply?: Apply
 }): JSX.Element => {
   let [row] = useRows(app, line`.eid=${attempt}&.work_attempt&?doc`) as Array<{
     work_attempt?: { outcome?: string }
     doc?: { body?: string }
   }>
-  let [call] = useRows(
+  let [handoff] = useRows(
     app,
-    line`.call.source=${attempt}&.call.to.tool.name=${handoff}&?execution .order=-created.at .limit=1`,
-  ) as Array<
-    { execution?: { state?: string } }
-  >
-  let failed = ['failed', 'interrupted'].includes(call?.execution?.state || '')
+    line`.work_review_handoff.attempt=${attempt}&?failed .order=-created.at .limit=1`,
+  )
+  let failed = handoff?.failed
   let found = row?.work_attempt?.outcome == 'found'
   return h(
     'p',
@@ -100,7 +96,14 @@ let Reading = ({ app, attempt, handoff, retry }: {
       : found
       ? 'Uploaded, reading…'
       : 'Reviewing search…',
-    failed && retry ? [' ', h(Retry, { retry })] : null,
+    failed && apply
+      ? [
+        ' ',
+        h(Retry, {
+          retry: () => apply([{ entity: handoff.entity, failed: null }]),
+        }),
+      ]
+      : null,
   )
 }
 
@@ -132,12 +135,13 @@ let Retry = ({ retry }: { retry: () => Promise<unknown> }): JSX.Element => {
 }
 
 /** The Operator thread is the source of the latest result and its follow-up. */
-export let ConversationLine = ({ api, app, row, standing, actor }: {
+export let ConversationLine = ({ api, app, row, standing, actor, apply }: {
   api: ItemConversations
   app: Pick<Front, 'watch'>
   row: Task
   standing?: Conversation
   actor?: string | null
+  apply: Apply
 }): JSX.Element => {
   let [opening, open] = useState(false)
   let [message, report] = useState<string>()
@@ -169,8 +173,7 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
       ? h(Reading, {
         app,
         attempt: waiting,
-        handoff: api.handoff,
-        retry: retry && (() => retry(row)),
+        apply: actor ? apply : undefined,
       })
       : standing
       ? h(
@@ -192,13 +195,13 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
           ? [' ', h('a', { href: changed }, 'See what changed')]
           : null,
         standing.state == 'failed' && retry
-          ? [' ', h(Retry, { retry: () => retry(row, standing) })]
+          ? [' ', h(Retry, { retry: () => retry(standing) })]
           : null,
       )
       : null,
-    actor && standing && !waiting
+    actor && standing
       ? h('a', { href: standing.conversation }, 'Ask the Operator')
-      : actor
+      : actor && !waiting
       ? h(Button, {
         type: 'button',
         mod: 'quiet',

@@ -18,21 +18,23 @@ test('a lead offers retry for a failed handoff and a failed Operator turn', asyn
   let { document, Event } = parseHTML('<main></main>')
   let back = lend('document', document)
   let root = document.querySelector('main')!
-  let attempt = mint(), request = mint()
+  let attempt = mint(), request = mint(), handoff = { eid: mint() }
   let row = {
     entity: { eid: mint() },
     task: {},
     work_review: { attempt },
   }
-  let retries: (string | undefined)[] = []
+  let retries: string[] = []
+  let patches: Bundle[][] = []
   let app = {
     watch: (query: string) => ({
-      value: [{
-        entity: { eid: mint() },
-        ...query.includes('.call.source')
-          ? { execution: { state: 'failed' } }
-          : { doc: { body: 'Record.pdf' }, work_attempt: { outcome: 'found' } },
-      }],
+      value: query.includes('.work_review_handoff.attempt')
+        ? [{ entity: handoff, failed: {} }]
+        : [{
+          entity: { eid: attempt },
+          doc: { body: 'Record.pdf' },
+          work_attempt: { outcome: 'found' },
+        }],
       subscribe: () => () => {},
       close: () => {},
     }),
@@ -44,14 +46,11 @@ test('a lead offers retry for a failed handoff and a failed Operator turn', asyn
         row,
         actor: mint(),
         standing,
+        apply: (bundles) => Promise.resolve(patches.push(bundles)),
         api: {
           read: () => Promise.resolve({}),
           open: () => Promise.resolve('/conversation'),
-          handoff: 'review',
-          retry: (_, failed) => {
-            retries.push(failed?.request)
-            return Promise.resolve()
-          },
+          retry: (failed) => Promise.resolve(retries.push(failed.request)),
         },
       }),
       root,
@@ -80,7 +79,8 @@ test('a lead offers retry for a failed handoff and a failed Operator turn', asyn
       'Review failed. Retry review',
     )
     await act(() => void retry())
-    equal(retries, [undefined, request])
+    equal(patches, [[{ entity: handoff, failed: null }]])
+    equal(retries, [request])
   } finally {
     render(null, root)
     back()

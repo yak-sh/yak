@@ -353,6 +353,40 @@
         }
       }
     },
+    "work_review_handoff": {
+      "$id": "urn:uuid:1f3b007d-9eed-430a-a5ad-93a4a2b0a10f",
+      "component": true,
+      "type": "object",
+      "description": "Send one saved lookup to the submitter’s Operator conversation for its queue item.",
+      "properties": {
+        "attempt": {
+          "$id": "urn:uuid:c966dbfd-1c5f-4b66-93d6-5bc15870b494",
+          "type": "string",
+          "ref": "work_attempt",
+          "death": "cascade",
+          "index": true
+        },
+        "prompt": {
+          "$id": "urn:uuid:77de6e7a-e547-474b-8ab7-ebeae8a29772",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "path": {
+          "$id": "urn:uuid:62174f01-0a02-4f42-8fe7-22992eb680c2",
+          "type": "string",
+          "description": "The app-relative item page. The handoff adds the item’s id query parameter."
+        }
+      },
+      "required": ["attempt", "prompt"]
+    },
+    "work_review_send": {
+      "effect": true,
+      "created": ["work_review_handoff"],
+      "removed": ["failed"],
+      "target": ".work_review_handoff",
+      "description": "Deliver a saved lookup to its item’s Operator conversation and retry when the failed mark is cleared."
+    },
     "step_run": {
       "effect": true,
       "created": ["step_due"],

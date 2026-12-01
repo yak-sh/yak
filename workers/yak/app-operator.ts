@@ -25,12 +25,15 @@
 import { derivedEid } from '@yaks/graph/identity'
 import { wholeObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
+import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
+import { type ReviewDelivery, sendReview } from '@yaks/workflow/effects'
 import type { Answer } from './apps.ts'
 import {
   type App,
   appStore,
   directory,
+  directoryOf,
   type Space,
   walkTo,
 } from './directory.ts'
@@ -52,7 +55,8 @@ import {
 import { aboutPath } from '@yaks/platform/space-switch'
 import { KERNEL, metaOf } from './meta.ts'
 import { blobKey } from './uploads.ts'
-import { vouched } from './session.ts'
+import { vouched, type Who } from './session.ts'
+import type { Stored } from './graph.ts'
 
 /** App words reach the owner as information, without starting a model turn.
  * This also handles requests queued before the app stopped asking as owner. */
@@ -110,6 +114,12 @@ let EID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 let SHA = /^[0-9a-f]{64}$/
 let eid = (value: unknown): value is string =>
   typeof value == 'string' && EID.test(value)
+
+let recordActor = async (env: Env, space: Space, person: string) => {
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let role = (await dir.seat(space.eid, person)).role ?? null
+  return writes(role) ? { person, role } : undefined
+}
 
 /** A private Operator conversation about one record in the calling app. */
 export let record: Answer = async (
@@ -186,7 +196,6 @@ export let record: Answer = async (
     ...KERNEL,
     ...vouched(who),
   })
-  let files = []
   let actor = who
   if (cameFromApp && eid(event)) {
     let [origin] = await graph.query(line`.eid=${event}&.fields=created.by`)
@@ -194,14 +203,49 @@ export let record: Answer = async (
     if (!eid(person)) {
       return json(404, 'event_missing', 'No signed app event was found.')
     }
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-    let role = (await dir.seat(space.eid, person)).role ?? null
-    if (!writes(role)) return await refuse('not_a_writer')
-    actor = { person, role }
+    let author = await recordActor(env, space, person)
+    if (!author) return await refuse('not_a_writer')
+    actor = author
   }
-  let originals = ids.length
-    ? await graph.query(line`.eid=${ids}&.attachment`)
-    : []
+  let request = await deliverRecord({
+    env,
+    space,
+    app,
+    actor,
+    page: req.headers.get('referer') || req.url,
+    read: (ids) => graph.query(line`.eid=${ids}&.attachment`),
+  }, {
+    item,
+    event: eid(event) ? event : undefined,
+    attachments: ids,
+    say,
+    context,
+  })
+  return request
+    ? Response.json({ request, conversation: address(request) }, {
+      status: 202,
+    })
+    : json(404, 'missing_file', 'The app attachment could not be found.')
+}
+
+let deliverRecord = async (
+  { env, space, app, actor, page, read }: {
+    env: Env
+    space: Space
+    app: App
+    actor: Who
+    page: string
+    read: (ids: string[]) => Promise<Bundle[]>
+  },
+  { item, event, attachments, say, context }: {
+    item: string
+    event?: string
+    attachments: string[]
+    say: string
+    context: object
+  },
+): Promise<string | undefined> => {
+  let originals = attachments.length ? await read(attachments) : []
   let byId = new Map(originals.map((row) => [
     row.entity.eid,
     row.attachment as {
@@ -210,12 +254,11 @@ export let record: Answer = async (
       mime?: string
     },
   ]))
-  for (let id of ids) {
+  let files = []
+  for (let id of attachments) {
     let file = byId.get(id)
     let blob = file?.blob
-    if (!blob || !SHA.test(blob)) {
-      return json(404, 'missing_file', 'The app attachment could not be found.')
-    }
+    if (!blob || !SHA.test(blob)) return
     let kept = await wholeObject(
       env.BLOBS,
       blobKey(space, app, blob),
@@ -233,7 +276,8 @@ export let record: Answer = async (
     )
   }
   let thread = recordThread(space.eid, app.eid, actor.person!, item)
-  let request = recordInput(thread, eid(event) ? event : item)
+  let request = recordInput(thread, event ?? item)
+  let { operatorDoor } = await import('./build-door.ts')
   await operatorDoor(env, space, actor, 'receive', {
     say,
     request: {
@@ -241,15 +285,51 @@ export let record: Answer = async (
       resume: thread,
       files,
       app: app.slug,
-      page: req.headers.get('referer') || req.url,
+      page,
       context: { ...context, record: item, event },
     },
     options: { id: request },
   })
-  return Response.json({ request, conversation: address(request) }, {
-    status: 202,
-  })
+  return request
 }
+
+/** Deliver a workflow review as the person who saved the submission. */
+export let reviewHandoff = (at: Stored): ReturnType<typeof sendReview> =>
+  sendReview(async (review: ReviewDelivery) => {
+    if (at.context || !at.app || !at.env.STORE) return
+    let env = at.env as Env
+    let found = await directoryOf(env.STORE).appAt(at.app)
+    if (!found) throw new Error('The lookup’s app could not be found.')
+    let { space, app } = found
+    let actor = await recordActor(env, space, review.by)
+    if (!actor) {
+      throw new Error('The lookup submitter no longer has a writing seat.')
+    }
+    let page = new URL(review.path ?? '', dirPart.url(space, app, env))
+    page.searchParams.set('id', review.item)
+    let request = await deliverRecord({
+      env,
+      space,
+      app,
+      actor,
+      page: page.href,
+      read: async (ids) => await at.graph.get(ids, ['attachment']),
+    }, {
+      item: review.item,
+      event: review.attempt,
+      attachments: review.attachments,
+      say: review.prompt,
+      context: {
+        title: review.title,
+        attempt: review.attempt,
+        evidence: review.evidence,
+        recordUrl: page.href,
+      },
+    })
+    if (!request) {
+      throw new Error('A saved lookup attachment could not be found.')
+    }
+  })
 
 export let send: Answer = async (
   { env, req, path, space, app, who, json, refuse },
