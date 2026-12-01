@@ -8,7 +8,8 @@ import {
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import type { Item, Model, Request } from '@yaks/model'
+import { type Item, type Model, ModelError, type Request } from '@yaks/model'
+import { recordStatuses } from '@yaks/platform/operator-record'
 import { type Directory, directoryOf, type Role } from './directory.ts'
 import { declared } from './directory-fixture.ts'
 import { modelPage } from '../../packages/workers-ai/testing.ts'
@@ -1064,6 +1065,59 @@ test('a request that could not finish is retried as itself once its cause is fix
     'Built the church app.',
   )
   assertEquals(twice!.status, 409)
+})
+
+test('a failed record answer can be retried in the same conversation', async () => {
+  let store = operatorMemory()
+  let failed = true
+  let model = (req: Request) =>
+    failed
+      ? Promise.reject(new ModelError('no_credential', 'Provider unavailable'))
+      : Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant' as const, text: 'Reviewed both pages.' }],
+        cost: 0,
+      })
+  let operator = operatorOf(store, f.env, model, f.dir)
+  handleChannels(operator, f.env)
+  let thread = crypto.randomUUID()
+  let request = await receive(store, {
+    space: f.space.eid,
+    person: f.person,
+    channel: 'page',
+    app: 'register',
+    resume: thread,
+  }, 'Review the submitted record.')
+  let status = async () => (await recordStatuses(store.g, [thread])).get(thread)
+  let retry = () =>
+    operatorRequest(operator, f.held, '/operator/retry', {
+      request,
+      recordApp: 'register',
+    }, () => undefined)
+  await drain(store)
+  assertEquals((await status())?.state, 'failed')
+  await store.g.apply([{
+    entity: { eid: thread },
+    stalled: { fault: 'Temporary provider error' },
+  }], { trusted: true })
+  failed = false
+  assertEquals((await retry())?.status, 200)
+  assertEquals((await status())?.state, 'working')
+  assertEquals((await retry())?.status, 409)
+  await drain(store)
+  let standing = await status()
+  assertEquals(standing?.request, request)
+  assertEquals(standing?.state, 'answered')
+  assertEquals(standing?.summary, 'Reviewed both pages.')
+  assertEquals(
+    (await store.g.get([thread], ['stalled']))[0]?.stalled,
+    undefined,
+  )
+  let inputs = await store.g.read(
+    ql`.entry.session=${thread}&.intake.item=${request}`,
+  )
+  assertEquals(inputs.length, 2)
 })
 
 // The same Operator conversation over Pinnacle's documented webhook and HTTP

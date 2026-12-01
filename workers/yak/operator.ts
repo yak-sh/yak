@@ -2448,7 +2448,7 @@ export let operating = (
   // `carrying`: a reply said while newer words wait, whose turn goes on to
   // them; only the words it answers hear from it now.
   let answered = async (session: string, carrying = false) => {
-    let [row] = await g.get([session], ['spawned', 'occurrence'])
+    let [row] = await g.get([session], ['spawned', 'occurrence', 'stalled'])
     if (carrying && row?.occurrence) return
     let reply = await answerOf(g, session, NAMING, carrying)
     if (row?.occurrence) {
@@ -2468,9 +2468,12 @@ export let operating = (
     let task = await taskOf(store, session)
     let space = (await workingOf(store, session))?.space
     let given = new Set(reply.given.map((b) => b.entity.eid))
+    let givenRequests = new Set(reply.given.map((b) => comp(b, 'intake')?.item))
     let requests = (await g.read(
       q`.operator_request.session=${session} .order=created.at`,
-    )).filter((r) => given.has(inputOf(r.entity.eid)))
+    )).filter((r) =>
+      givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
+    )
     let comment = task
       ? derivedEid('operator-answer|' + mark.entity.eid)
       : undefined
@@ -2586,8 +2589,11 @@ export let operating = (
         reply.text,
       )
       : []
+    let recovered = row?.stalled && !reply.broke && !reply.fault &&
+      requests.some((r) => comp(r, 'operator_request')?.retry)
     await g.apply([
       ...left,
+      ...recovered ? [{ entity: { eid: session }, stalled: null }] : [],
       ...await Promise.all(handoffs.map(async (r) => {
         let request = comp(r, 'operator_request')!
         let root = await rootAt(store, space!, String(request.person))
@@ -3658,7 +3664,7 @@ export let operating = (
       throw refuse('arguments', 'say what you want done')
     }
     let by = o.by ?? held.person
-    let id = o.request ?? crypto.randomUUID()
+    let id = o.input ?? o.request ?? crypto.randomUUID()
     let input = inputOf(id)
     // A person's words with no task are the next input of their one
     // conversation with the Operator.
@@ -4059,6 +4065,8 @@ export type Asking = {
   by?: string
   // The request the words came in, which makes giving them again a no-op.
   request?: string
+  // A retry has fresh input in the same request and conversation.
+  input?: string
   // The task the words carry on; without one they go to the person's
   // conversation with the Operator (`rootAt`).
   task?: string

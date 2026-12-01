@@ -16,6 +16,7 @@ export let recordInput = (thread: string, event: string) =>
 type RecordTurn = Bundle & {
   operator_request?: {
     resume?: string
+    retry?: string
     files?: { name: string }[]
     context?: { event?: string }
   }
@@ -63,7 +64,10 @@ export let recordStatuses = async (
     if (!byRequest.has(id)) byRequest.set(id, answer)
   }
   return new Map([...latest].map(([thread, turn]) => {
-    let answer = byRequest.get(turn.entity.eid)
+    let last = byRequest.get(turn.entity.eid)
+    let answer = last?.entity.eid == turn.operator_request?.retry
+      ? undefined
+      : last
     let summary = answer?.operator_answer?.text.split('\n').find((s) =>
       s.trim()
     )

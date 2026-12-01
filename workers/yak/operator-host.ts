@@ -31,10 +31,10 @@ import { refuse } from './tool.ts'
 import { remove } from './operator-remove.ts'
 import { draftEid } from '@yaks/draft'
 import type { Carried } from './support-reply.ts'
-import { enqueue } from '@yaks/effects'
+import { effectInvocation } from '@yaks/effects'
 import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
-import { sha256 } from '@yaks/graph/sha256'
+import { sha256, token } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
 import { writes } from '@yaks/member'
 import { eids } from '@yaks/markdown/structural'
@@ -2447,17 +2447,42 @@ export let operatorRequest = async (
         status: 404,
       })
     }
-    if (!row.failed) {
+    let [last] = requested.resume && requested.app
+      ? await store.g.read(
+        q`.operator_answer.request=${id}&?failed .order=-created.at .limit=1`,
+      )
+      : []
+    let retry = last?.failed && last.entity.eid != requested.retry
+      ? last.entity.eid
+      : undefined
+    if (!row.failed && !retry) {
       return Response.json({ message: 'That request did not fail.' }, {
         status: 409,
       })
     }
     let [told] = await store.g.get([derivedEid('operator-answer|' + id)])
-    await store.g.apply([
-      { entity: row.entity, failed: null, content: null },
-      ...told ? [{ entity: told.entity, $delete: true as const }] : [],
-    ], { trusted: true })
-    await enqueue(store.g, 'operator_receive', id)
+    try {
+      await store.g.apply([
+        {
+          entity: row.entity,
+          failed: null,
+          content: null,
+          ...(retry
+            ? {
+              operator_request: { retry },
+              $was: { operator_request: { retry: token(requested.retry) } },
+            }
+            : {}),
+        },
+        ...told ? [{ entity: told.entity, $delete: true as const }] : [],
+        effectInvocation('operator_receive', id),
+      ], { trusted: true })
+    } catch (error) {
+      if (!(error instanceof Stale) || error.eid != id) throw error
+      return Response.json({ message: 'That request is already retrying.' }, {
+        status: 409,
+      })
+    }
     await armed()
     return Response.json({ request: id, text: `retrying request ${id}` })
   }

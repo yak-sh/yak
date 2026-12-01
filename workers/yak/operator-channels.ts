@@ -93,6 +93,7 @@ export type Request = {
   person: string
   channel: string
   resume?: string
+  retry?: string
   address?: string
   reply_to?: string
   via?: string
@@ -1833,6 +1834,7 @@ export let handleChannels = (
           },
           {
             request: row.entity.eid,
+            input: request.retry,
             task,
             session: derivedEid('operator-session|' + row.entity.eid),
             ...request.resume &&

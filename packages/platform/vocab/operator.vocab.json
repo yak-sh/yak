@@ -318,6 +318,13 @@
           "description": "The conversation a watch, machine or app record was set to wake.",
           "index": true
         },
+        "retry": {
+          "$id": "urn:uuid:03b3d7ae-19f6-4466-943b-c5fe984d148b",
+          "type": "string",
+          "ref": "operator_answer",
+          "death": "keep",
+          "description": "The failed answer whose saved request is being taken up again."
+        },
         "channel": {
           "$id": "urn:uuid:d41daeba-a434-4cea-8a51-ee8dbcaecae8",
           "type": "string"
