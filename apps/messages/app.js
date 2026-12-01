@@ -11,6 +11,7 @@ import {
   gather,
   helpBundles,
   joinBundles,
+  NUMBERS,
   replyBundles,
   resendBundles,
   saveGroup,
@@ -76,10 +77,6 @@ let draw = (moved = false) => {
   morph(document.getElementById('top'), top)
   morph(document.getElementById('bottom'), bottom)
   morph(main, String(body))
-  // The selected recipient is controlled by the composer. Morphing updates
-  // the radio's default but the browser also keeps its live checked value.
-  let pick = main.querySelector('input[data-act=pick][checked]')
-  if (pick) pick.checked = true
   document.title = `${tab[0].toUpperCase()}${tab.slice(1)} · ${
     m.church?.name || 'Messages'
   }`
@@ -157,8 +154,6 @@ let acts = {
   }),
   pick: (_, el) => {
     ui.group = el.value
-    draw()
-    document.querySelector('input[data-act=pick]:checked')?.focus()
   },
   send,
   cancel: () => {
@@ -202,6 +197,10 @@ let forms = {
   broadcast: (form) => {
     let { body, group, numbers } = form.elements
     if (ui.confirm || !body.value.trim() || !group.value) return
+    if (group.value == NUMBERS && !numbers.value.trim()) {
+      numbers.focus()
+      return toast('Paste or type at least one phone number.')
+    }
     ui = {
       ...ui,
       body: body.value,

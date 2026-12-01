@@ -178,7 +178,9 @@ export let send = (m, who, ui) => {
   let compose = !who.writes
     ? readOnly
     : html`<form class="compose" data-form="broadcast">
-      <fieldset ${ui.confirm ? 'disabled' : ''}><legend>Send to</legend>
+      <fieldset class="recipient-choices" ${
+      ui.confirm ? 'disabled' : ''
+    }><legend>Send to</legend>
         ${
       groups.map((g) => {
         let n = recipientCount(m, g.eid)
@@ -197,26 +199,20 @@ export let send = (m, who, ui) => {
         `
       })
     }
-        <label class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-numbers"
+        <label class="choice"><input class="choice_Input choice_Numbers" type="radio" name="group" id="recipient-numbers"
           value="${NUMBERS}" ${
       pick == NUMBERS ? 'checked' : ''
     } data-act="pick">
           <span class="choice_Text"><b>Phone numbers</b></span></label>
-        ${
-      pick == NUMBERS
-        ? html`
           <div class="number-field">
             <label for="broadcast-numbers"
               class="label">Paste or type phone numbers</label>
-            <textarea id="broadcast-numbers" name="numbers" rows="3" required
+            <textarea id="broadcast-numbers" name="numbers" rows="3"
               placeholder="(269) 555-0142, 269-555-0143"
               aria-describedby="numbers-hint"></textarea>
             <p class="hint"
               id="numbers-hint">Separate numbers with a new line, comma or space.</p>
           </div>
-        `
-        : ''
-    }
       </fieldset>
       <label for="broadcast-text" class="label">Message</label>
       <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" required ${

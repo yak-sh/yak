@@ -329,6 +329,10 @@ fieldset {
 }
 .number-field {
   min-width: 0;
+  display: none;
+}
+.recipient-choices:has(.choice_Numbers:checked) .number-field {
+  display: block;
 }
 legend {
   font-weight: 600;
