@@ -38,6 +38,7 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   storage: Committed
   statements: { query: (stmt: Stmt) => Promise<Row[]> }
   tool: (name: string, call: Bundle) => Promise<Bundle[]>
+  readable: (answer: Bundle[]) => Promise<Bundle[]>
 }
 
 type Call =
@@ -50,6 +51,7 @@ type Call =
   | { op: 'bindings'; args: Parameters<NonNullable<Tx['bindings']>> }
   | { op: 'statement'; stmt: Stmt }
   | { op: 'tool'; name: string; call: Bundle }
+  | { op: 'readable'; answer: Bundle[] }
   | { op: 'read' | 'rows'; query: Taken; opts?: ReadOpts }
   | { op: 'get'; eids: Eid[]; comps?: string[]; opts?: ReadOpts }
   | {
@@ -406,6 +408,8 @@ export let readThread = (
     },
     tool: (name, call) =>
       ask({ op: 'tool', name, call }).then((value) => value as Bundle[]),
+    readable: (answer) =>
+      ask({ op: 'readable', answer }).then((value) => value as Bundle[]),
     read: (query, opts) =>
       ask({ op: 'read', query: query as Taken, opts }).then((value) =>
         value as Bundle[]

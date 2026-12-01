@@ -154,6 +154,8 @@ export interface Host {
     statements?: { query: (statement: Stmt) => Row[] | Promise<Row[]> }
     /** Run an admitted read-only tool on the reader's graph. */
     tool?: (name: string, call: Bundle) => Promise<Bundle[]>
+    /** Draw a large reply's prose using the reader's graph. */
+    readable?: (answer: Bundle[]) => Promise<Bundle[]>
     search?: Search
     meaning?: Meaning
   }

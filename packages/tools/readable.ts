@@ -10,6 +10,9 @@ import type { Vocab } from '@yaks/vocab'
 
 export type { Ids }
 
+// Above this much prose, keep the Markdown passes off the serving thread.
+let DELEGATE = 64 * 1024
+
 /**
  * The answer with every prose property (@yaks/vocab `prose`) drawn
  * (@yaks/markdown `drawn`): an eid it holds reads as the id the answer itself
@@ -81,9 +84,20 @@ export let readable = (
 export let drawing = (
   vocab: Vocab,
   held: Held,
+  offThread?: (answer: Bundle[]) => Promise<Bundle[]>,
 ): (answer: Bundle[]) => Promise<Bundle[]> => {
   let each = rewriting(vocab)
   return async (answer: Bundle[]): Promise<Bundle[]> => {
+    if (offThread) {
+      let remaining = DELEGATE
+      for (let bundle of answer) {
+        each(bundle, (v) => {
+          remaining -= v.length
+          return v
+        })
+        if (remaining <= 0) return offThread(answer)
+      }
+    }
     let own = new Set(
       answer.filter((b) => b.entity.num).map((b) => b.entity.eid),
     )

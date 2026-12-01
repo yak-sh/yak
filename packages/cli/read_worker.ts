@@ -110,6 +110,8 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
               }
               return tool.run(call.call, graph)
             }
+            case 'readable':
+              return served.readable?.(call.answer) ?? call.answer
 
             case 'get':
               return graph.get(call.eids, call.comps, call.opts)

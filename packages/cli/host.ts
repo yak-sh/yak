@@ -65,7 +65,6 @@ import type {
   Comp,
   Eid,
   Graph,
-  Lent,
   NamedTool,
   Storage,
 } from '@yaks/graph'
@@ -83,7 +82,6 @@ import { requirements, requires } from '@yaks/sqlite/meta'
 import { filler, SCHEMA_DUTY, tend } from '@yaks/sqlite/owe'
 import { survey } from '@yaks/sqlite/survey'
 import type { Opened } from '@yaks/sqlite/db'
-import type { Search } from '@yaks/graph/tools'
 import { type Found, searching } from './searching.ts'
 import { peopleSearch } from './people-search.ts'
 import {
@@ -124,7 +122,6 @@ import {
   type Binding,
   type Facets,
   type Load,
-  type Meaning,
   type MeaningHit,
 } from '@yaks/host'
 export { every } from '@yaks/host/roles'
@@ -314,10 +311,7 @@ export type ComposeOpts = {
   thread?: Thread
   /** The read door of a web or worker; this host closes an owned reader
    * before telemetry. */
-  reader?: Lent & {
-    statements?: NonNullable<Host['reader']>['statements']
-    search?: Search
-    meaning?: Meaning
+  reader?: NonNullable<Host['reader']> & {
     close?: () => void | Promise<void>
     /** where the reader tells of a read that runs on, and who asked it */
     overrun?: (tell: (error: Error, asker?: Asker) => void) => void
@@ -1072,11 +1066,15 @@ let composed = async (
             import('@yaks/tools/readable'),
           ])
           let small = held(vocab, host.graph)
-          draw = drawing(vocab, (eids) =>
-            small(eids).catch((error) => {
-              report(error)
-              return () => undefined
-            }))
+          draw = drawing(
+            vocab,
+            (eids) =>
+              small(eids).catch((error) => {
+                report(error)
+                return () => undefined
+              }),
+            opts.reader?.readable,
+          )
         }
         return draw(answer)
       }
