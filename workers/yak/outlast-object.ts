@@ -19,11 +19,14 @@ import { bound, type Env } from './env.ts'
 import { narrowed } from './grants.ts'
 import {
   type Attempt,
+  type Calls,
   type Ended,
   type Heard,
+  type KeptRun,
   outlasting,
   type Receipt,
   receipting,
+  type Run,
   runResults,
 } from '@yaks/tools/outlast'
 import { clock } from './timing.ts'
@@ -32,14 +35,17 @@ import { PUBLISHED } from './published.ts'
 import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
 
+let toolNamed = (name: string) =>
+  TOOLS.find((tool) => tool.name == name) ??
+    PUBLISHED.find((tool) => tool.name == name)
+
 let ran = async (
   env: Env,
   asked: Asked,
   doing: (step: string) => void,
   script?: ScriptRun,
 ): Promise<Ended> => {
-  let named = (tool: { name: string }) => tool.name == asked.tool
-  let t = TOOLS.find(named) ?? PUBLISHED.find(named)
+  let t = toolNamed(asked.tool)
   if (!t && asked.tool != 'code_mode') {
     return { refused: { code: 'missing', text: `no tool ${asked.tool}` } }
   }
@@ -104,9 +110,11 @@ let vocab = loadVocab([
   pick(provenanceDoc, ['updated']),
 ])
 
+type Replay = { object: string; asked: Asked }
+
 /** The invocation host keeps issued handles in a private graph. */
 export class Outlast extends Durable {
-  #once: ReturnType<typeof outlasting>
+  #once: Calls<Replay>
   #receipts: ReturnType<typeof receipting>
   #env: Env
   constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
@@ -118,7 +126,11 @@ export class Outlast extends Durable {
     })
     let store = storage(ctx.storage, vocab)
     let g = graph({ storage: store, vocab, provenance: false, clock: time })
-    let results = runResults(g, (at) => this.clock.arm(at), time)
+    let results = runResults<KeptRun<Replay>>(
+      g,
+      (at) => this.clock.arm(at),
+      time,
+    )
     this.#once = outlasting(this.keys, results, {
       ...time,
       report: (e) => caught(e, { request: 'keep tool result' }),
@@ -146,23 +158,47 @@ export class Outlast extends Durable {
     return this.enter('effect', () => this.#receipts.effect(attempt))
   }
 
-  async #invoke(object: string, asked: Asked, { before, within }: Attempt) {
-    if (asked.tool == 'code_mode') {
-      return this.#once(
-        (doing) =>
-          within((attempt) =>
-            ran(this.#env, asked, doing, {
-              attempt: { object, id: attempt },
-              before,
-            })
-          ),
-        asked.patience,
+  #script({ object, asked }: Replay, reserve?: Attempt['before']): Run {
+    return (doing, mark) => {
+      let before = async () => {
+        await mark()
+        await reserve?.()
+      }
+      return this.#receipts.within(
+        before,
+        (id) =>
+          ran(this.#env, asked, doing, {
+            attempt: { object, id },
+            before,
+          }),
       )
+    }
+  }
+
+  async #invoke(object: string, asked: Asked, { before }: Attempt) {
+    let replay = { object, asked }
+    if (asked.tool == 'code_mode') {
+      return this.#once(this.#script(replay, before), asked.patience, replay)
+    }
+    let tool = toolNamed(asked.tool)
+    let run: Run = (doing) => ran(this.#env, asked, doing)
+    if (tool?.readOnly && !tool.openWorld) {
+      return this.#once(run, asked.patience, replay)
     }
     // Identical arguments can join an older run. Reserve this request
     // before joining, so a lost reply cannot turn it into a fresh action.
     await before()
-    return this.#once((doing) => ran(this.#env, asked, doing), asked.patience)
+    return this.#once(run, asked.patience)
+  }
+
+  #resume(replay: Replay, who: Asked['who']): Run | undefined {
+    // Admit the replay through the credential verified on this pickup.
+    let asked = { ...replay.asked, who }
+    if (asked.tool == 'code_mode') return this.#script({ ...replay, asked })
+    let tool = toolNamed(asked.tool)
+    if (tool?.readOnly && !tool.openWorld) {
+      return (doing) => ran(this.#env, asked, doing)
+    }
   }
 
   call(asked: Asked): Promise<Heard> {
@@ -170,7 +206,12 @@ export class Outlast extends Durable {
       'call',
       () =>
         asked.pickup
-          ? this.#once.read(asked.pickup, asked.patience, asked.run)
+          ? this.#once.read(
+            asked.pickup,
+            asked.patience,
+            asked.run,
+            (replay) => this.#resume(replay, asked.who),
+          )
           : this.#once((doing) => ran(this.#env, asked, doing), asked.patience),
     )
   }

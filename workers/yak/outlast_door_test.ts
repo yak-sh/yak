@@ -233,6 +233,130 @@ test('a code_mode result handle waits for the original invocation', async () => 
   }
 })
 
+test('concurrent result_wait calls share a read restarted on the same handle', async () => {
+  let time = clock(Date.now())
+  let entered = Promise.withResolvers<void>()
+  let abandoned = Promise.withResolvers<void>()
+  let resumed = Promise.withResolvers<void>()
+  let ready = Promise.withResolvers<void>()
+  let runs = 0
+  let restart = () => {}
+  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+    restart = outlasts(env, undefined, time)
+    env.CODE_MODE = async (...args) => {
+      if (++runs == 1) {
+        entered.resolve()
+        await abandoned.promise
+      } else {
+        resumed.resolve()
+        await ready.promise
+      }
+      return await evaluate(args[0], args[1], args[2])
+    }
+  })
+  try {
+    let agent = connector(k, k.owner.cookie)
+    let first = scriptOf(agent)(`
+      let reply = await tools.yaks.app_list({})
+      if (reply.isError) throw Error(JSON.stringify(reply))
+      return 42
+    `)
+    await Promise.race([
+      entered.promise,
+      first.then(() => {
+        throw Error('The script answered before going pending')
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let handle = (await first).result_handle
+    let read = () => agent.answer('result_wait', { result_handle: handle })
+
+    restart()
+    let picking = Promise.all([read(), read()])
+    await Promise.race([
+      resumed.promise,
+      picking.then(() => {
+        throw Error('The handle answered before resuming')
+      }),
+    ])
+    await time.advance(PATIENCE)
+    for (let pending of await picking) {
+      assertEquals(pending.value?.result_handle, handle)
+      assertStringIncludes(pending.text, 'recovering after a restart')
+    }
+    let picks = Promise.all([read(), read()])
+    ready.resolve()
+    assertEquals((await picks).map((pick) => pick.value?.value), [42, 42])
+    restart()
+    assertEquals((await read()).value?.value, 42)
+    assertEquals(runs, 2)
+  } finally {
+    abandoned.resolve()
+    ready.resolve()
+    await k.stop()
+  }
+})
+
+test('a write begun after the handle was issued is never replayed on pickup', async () => {
+  let time = clock(Date.now())
+  let entered = Promise.withResolvers<void>()
+  let write = Promise.withResolvers<void>()
+  let committed = Promise.withResolvers<void>()
+  let finished = Promise.withResolvers<void>()
+  let runs = 0
+  let restart = () => {}
+  let k = await fresh({ ESBUILD: compiler() }, (env) => {
+    restart = outlasts(env, undefined, time)
+    env.CODE_MODE = async (...args) => {
+      runs++
+      entered.resolve()
+      await write.promise
+      let answer = await evaluate(args[0], args[1], args[2])
+      committed.resolve()
+      await finished.promise
+      return answer
+    }
+  })
+  try {
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let agent = connector(k, cookie)
+    let first = scriptOf(agent)(`
+      let reply = await tools.yaks.app_new({
+        space: ${JSON.stringify(space)}, slug: 'kept', title: 'Kept'
+      })
+      if (reply.isError) throw Error(JSON.stringify(reply))
+      return 'created'
+    `)
+    await Promise.race([
+      entered.promise,
+      first.then(() => {
+        throw Error('The script answered before going pending')
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let handle = (await first).result_handle
+    write.resolve()
+    await committed.promise
+    assertStringIncludes(
+      (await agent.answer('app_list', { space })).text,
+      'kept',
+    )
+
+    restart()
+    let read = () => agent.answer('result_wait', { result_handle: handle })
+    let picked = assertRejects(read, Error, 'restarted before recording')
+    await time.advance(PATIENCE)
+    await picked
+    await assertRejects(read, Error, 'restarted before recording')
+    assertEquals(runs, 1)
+  } finally {
+    write.resolve()
+    finished.resolve()
+    await k.stop()
+  }
+})
+
 test('a preview refusal is readable by the same handle after the host restarts', async () => {
   let time = clock(Date.now())
   let opening = Promise.withResolvers<void>()
