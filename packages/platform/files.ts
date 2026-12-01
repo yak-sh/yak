@@ -240,6 +240,12 @@ export let looped = (path: string): boolean => {
   return false
 }
 
+/** A legacy root-relative page crawled as though its links were relative to
+ * the request. A blob belongs at the mount's API, never inside a page path. */
+export let loopedFromRoot = (path: string): boolean =>
+  page(path) && !path.startsWith('/api/') &&
+  (looped(path) || /^\/.+\/api\/blob\/[0-9a-f]{64}(?:\/|$)/i.test(path))
+
 // Cloudflare's `404-page`: the 404.html nearest the path, walking up from
 // its folder to the root.
 ///

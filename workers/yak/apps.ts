@@ -3659,6 +3659,17 @@ let served = async (
     shown(env, req, page, seen(space, app), !!person)
     return page
   }
+  // The legacy root base applies to worker-backed apps too. A crawler can
+  // otherwise receive the same shell at each nested address and load its
+  // uploads and data again from every one.
+  if (
+    app.rooted && !walls && !person && !bearing(req) &&
+    (req.method == 'GET' || req.method == 'HEAD') &&
+    fence.loopedFromRoot(path)
+  ) {
+    let none = new Response(null, { status: 404 })
+    return edge ? marked(keep(none, space, app, [404])) : none
+  }
   // Nor does the gateway ask Site about the addresses of an app it keeps
   // nothing of for a while. An app with a worker may declare the paths it is
   // asked about (its release's `assets`), and every other path is its files'.

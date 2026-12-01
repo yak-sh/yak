@@ -127,6 +127,11 @@ await release('routed', [
     content: '{"assets": {"run_worker_first": ["/p/*", "!/p/a.css"]}}',
   },
 ])
+let rooted = (await k.dir.page('owner', 'routed')).app!
+await dirPart.stamp(env, {
+  entities: [{ entity: { eid: rooted.eid }, rooted: {} }],
+})
+await k.settled()
 
 test("a stranger's file reads ask the directory once, until a write's fence", async () => {
   routes.length = 0
@@ -166,6 +171,22 @@ test("an app that declares its worker's routes leaves every other path to its fi
   assertEquals(asked.map((p) => p.replace(/^.*\/routed/, '')), ['/p/1'])
   assert(await keeps('/routed/data.json'))
   assert(!await keeps('/routed/p/1'))
+})
+
+test('a rooted app stops recursive page addresses before dispatch', async () => {
+  let sha = 'a'.repeat(64)
+  let paths = [
+    '/routed/p/admin/submit/videos/admin/submit/',
+    `/routed/p/admin/submit/problems/p/api/blob/${sha}/admin/problems/submit/`,
+  ]
+  asked.length = 0
+  for (let path of paths) {
+    let site = await edged(new Request(`https://${host}${path}`), env)
+    assertEquals(site.status, 404)
+    assert(site.headers.has(KEEP))
+    assertEquals(await text(path), [404, ''])
+  }
+  assertEquals(asked, [])
 })
 
 test('Site resends a shared page read whose app dispatch stalls', async () => {
