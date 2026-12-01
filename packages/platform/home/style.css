@@ -5,8 +5,8 @@
   --small: clamp(1rem, .875rem + .25vw, 1.125rem);
   --fine: clamp(.9375rem, .8125rem + .25vw, 1.0625rem);
   --measure: 45rem;
-  --phone-width: 22rem;
-  --phone-height: clamp(6rem, 18dvh, 8.5rem);
+  --phone-ratio: 9 / 16;
+  --phone-width: min(11rem, calc(40dvh * (var(--phone-ratio))));
   --story-gap: clamp(2rem, 5vw, 7rem);
   --sky-ink: light-dark(#374450, #e0e6f2);
   --sky-accent: light-dark(#315342, #b8dbad);
@@ -447,7 +447,6 @@
 .Story_Page .Home_Demo {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--phone-height) auto auto;
   align-content: start;
   gap: .65rem;
   width: min(100%, var(--phone-width));
@@ -466,7 +465,7 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: .8rem;
-  height: var(--phone-height);
+  aspect-ratio: var(--phone-ratio);
   padding: 1.15rem .9rem 1rem;
   border-radius: var(--radius);
   background: light-dark(#f9f9ff, #262b37);
@@ -482,16 +481,21 @@
 }
 
 .Home_Log {
+  --log-fade: 4rem;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   contain: layout paint;
-  mask-image: linear-gradient(transparent, #000 4rem);
+  mask-image: linear-gradient(transparent, #000 var(--log-fade));
 }
 
 .Home_Track {
+  /* Start at the latest message and let readers scroll back. */
+  display: flex;
+  flex-direction: column-reverse;
   height: 100%;
-  overflow: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .Home_Jumps {
@@ -504,11 +508,12 @@
 
 .Home_Messages {
   display: flex;
+  flex: none;
   flex-direction: column;
   justify-content: end;
-  height: 100%;
+  min-height: 100%;
   margin: 0;
-  padding: .3rem .25rem .55rem;
+  padding: var(--log-fade) .25rem .55rem;
   list-style: none;
 }
 
@@ -1155,8 +1160,10 @@
 @media (width >= 64rem) {
   .Story_Page {
     --measure: min(100rem, 100% - 2 * max(7rem, 9vw));
-    --phone-width: clamp(18rem, 25vw, 26rem);
-    --phone-height: clamp(10rem, calc(100dvh - 16rem), 45rem);
+    --phone-width: min(
+      clamp(18rem, 25vw, 26rem),
+      max(8rem, calc((100dvh - 14rem) * (var(--phone-ratio))))
+    );
   }
 
   .Home_Desk {
@@ -1237,7 +1244,6 @@
 @media (width < 64rem) {
   .Story_Page .Home_Demo {
     grid-area: features;
-    grid-template-rows: var(--phone-height);
     align-self: end;
     position: sticky;
     z-index: 2;
@@ -1269,7 +1275,7 @@
   }
 
   .Home_Log {
-    mask-image: linear-gradient(transparent, #000 2rem);
+    --log-fade: 2rem;
   }
 
   .Home_Message .Chat_Bubble {

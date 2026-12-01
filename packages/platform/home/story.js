@@ -58,6 +58,7 @@ let swipe = (old, log, backwards) => {
   let x = backwards ? '-100%' : '100%'
   let timing = { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' }
   log.parentElement.append(ghost)
+  ghost.scrollTop = old.scrollTop
   ghost.animate([{ translate: '0' }, { translate: `calc(-1 * ${x})` }], timing)
     .finished.finally(() => ghost.remove())
   log.animate([{ translate: x }, { translate: '0' }], timing)
