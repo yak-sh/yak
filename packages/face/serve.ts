@@ -15,7 +15,7 @@ let request = (req: IncomingMessage): Request => {
   })
 }
 
-createServer(async (req, res) => {
+let server = createServer(async (req, res) => {
   try {
     let response = await handle(request(req))
     res.writeHead(response.status, Object.fromEntries(response.headers))
@@ -35,3 +35,7 @@ createServer(async (req, res) => {
     res.writeHead(500).end('Inference failed')
   }
 }).listen(8080, '0.0.0.0')
+
+// The container runs Node as PID 1. Handle Cloudflare's idle stop signal
+// explicitly so the server drains its responses and the container exits.
+process.once('SIGTERM', () => server.close(() => process.exit(0)))
