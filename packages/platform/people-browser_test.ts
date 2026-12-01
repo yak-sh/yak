@@ -161,7 +161,7 @@ test('a named recipient and an email are invited together with the chosen role',
     await flush()
   }
   await type('fa')
-  let option = form.querySelector<HTMLElement>('[role=option]')!
+  let option = form.querySelector<HTMLElement>('.Choices_Item')!
   equal(option.textContent, 'fay')
   option.dispatchEvent(new at.window.Event('click', { bubbles: true }))
   await flush()

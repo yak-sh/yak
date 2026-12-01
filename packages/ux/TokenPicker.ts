@@ -114,17 +114,18 @@ export let TokenPicker = (
           h(
             Choices.Item,
             {
+              as: 'button',
               key: token.value,
               mod: i == active ? 'on' : undefined,
-            },
-            h(Button, {
               type: 'button',
               role: 'option',
+              tabIndex: -1,
               id: id + '-choice-' + i,
               'aria-selected': i == active,
               onPointerDown: (e: PointerEvent) => e.preventDefault(),
               onClick: () => pick(token),
-            }, token.label),
+            },
+            token.label,
           )
         ),
       )
