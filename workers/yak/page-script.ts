@@ -28,6 +28,7 @@ import { sharing } from './lib/shared.ts'
 import { inline, type Script, tagged } from '@yaks/platform/woven'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/platform/open-script'
+import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
 import { SEEN } from '@yaks/platform/ladder'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
@@ -62,6 +63,8 @@ export type Scripts = {
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
    * the pencil's doors. */
   api?: string | null
+  /** A same-origin reporter asset for the platform's own apex pages. */
+  reporter?: string
   bar?: Bar | null
 }
 
@@ -79,6 +82,7 @@ let read = (assets: Assets) =>
 // under it. A failed read is not kept, so the next page asks again.
 let held = new WeakMap<Assets, Script[]>()
 let scripts = (assets: Assets) => sharing(held, assets, () => read(assets))
+let early: Promise<Script> | undefined
 
 /** The tags for a page mounted at `at`, of release `version`, wearing
  * `worn`, and the hashes a policy needs to admit them. A page of a draft's
@@ -90,7 +94,7 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, note, api }: Scripts,
+  { badge, draft, bar, preview, byline, edit, note, api, reporter }: Scripts,
 ) => {
   try {
     let [report, release, badged, barred, location, pencil, install, ran] =
@@ -107,7 +111,6 @@ export let pageScript = async (
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
     let worn: [Script, Record<string, string>][] = [
-      [report, { 'data-yak-open': `${timings}?open=1` }],
       [release, doors],
       [location, {}],
       [install, {}],
@@ -140,7 +143,19 @@ export let pageScript = async (
         'data-yak-keep-says': bar.says,
       }])
     }
-    return tagged(at, version, worn)
+    let first = reporter
+      ? await (early ??= inline(`${EARLY_REPORT}\n;${openScript()}`))
+      : report
+    let opening = tagged(at, version, [
+      [first, { 'data-yak-open': `${timings}?open=1` }],
+    ])
+    let rest = tagged(at, version, worn)
+    return {
+      tags: opening.tags +
+        (reporter ? reportTag(reporter, at, undefined, version) : '') +
+        rest.tags,
+      hashes: [...opening.hashes, ...rest.hashes],
+    }
   } catch (e) {
     caught(e, { request: 'page script' })
     return { tags: '', hashes: [] }

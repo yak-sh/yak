@@ -81,7 +81,7 @@ import {
 
 import { versionOf } from './running.ts'
 
-import { asset, links, preloads } from './sheets.ts'
+import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { type Preview, tags as previewTags } from './link-preview.ts'
 
@@ -154,6 +154,7 @@ let documented = (
   later?: Stage,
   assets?: string,
   preview?: Preview,
+  dates = true,
 ) => {
   let file = (name: string) => asset(env, name, undefined, assets)
   // The page's module scripts, whose chunks it preloads.
@@ -204,9 +205,9 @@ ${
 <body${layout ? ` class="${layout}"` : ''}><main class="${
     layouts.map((name) => name + '_Main').join(' ')
   }">${main}`
-  let close = `</main><script type="module" src="${
-    module('_dates.js')
-  }"></script>${
+  let close = `</main>${
+    dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
+  }${
     main.includes('data-sort=')
       ? `<script type="module" src="${module('_sort.js')}"></script>`
       : ''
@@ -345,9 +346,14 @@ ${
     preloads(scripts)
   }</body>
 </html>`
+  let responseHeaders = new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    ...headers,
+  })
+  responseHeaders.append('link', styleHint(file('pages.css')))
   return new Response(staged(open, close, later), {
     status,
-    headers: { 'content-type': 'text/html; charset=utf-8', ...headers },
+    headers: responseHeaders,
   })
 }
 
@@ -365,6 +371,8 @@ export type Said = {
   head?: string
   /** Same-origin mount for the sheet and its SVG filters, fonts and scripts. */
   assets?: string
+  /** Whether the page uses the date and tooltip enhancer. */
+  dates?: boolean
   /** what the page says once it knows: drawn after its parts when it
    * settles, and everything before it shown meanwhile, so nothing a person
    * can already read or press waits on it */
@@ -400,6 +408,7 @@ export let page = (env: Host, at: Said, ...parts: Kids[]) =>
       title: `${at.title} · yaks.app`,
       description: typeof at.lead == 'string' ? at.lead : undefined,
     },
+    at.dates,
   )
 
 /** The same page written as markup, for the pages that still are (admin.ts,

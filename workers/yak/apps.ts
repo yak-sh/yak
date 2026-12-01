@@ -60,7 +60,7 @@ import { generatedIconKey } from '@yaks/platform/app-icon'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
-import { client } from './sheets.ts'
+import { asset as siteAsset, client } from './sheets.ts'
 import {
   apiOut,
   assetMaps,
@@ -599,14 +599,17 @@ export let reported = async (
   address = hostUrl(env, at),
 ) => {
   page = previewed(env, page, address, preview)
-  let { tags, hashes } = await pageScript(env.ASSETS, at, version, scripts)
+  let policy = page.headers.get('content-security-policy')
+  let { tags, hashes } = await pageScript(env.ASSETS, at, version, {
+    ...scripts,
+    reporter: scripts.api && !policy ? siteAsset(env, 'report.js') : undefined,
+  })
   let done = false
   let once = (put: (s: string, o: { html: boolean }) => void) => {
     if (done) return
     done = true
     put(tags, { html: true })
   }
-  let policy = page.headers.get('content-security-policy')
   if (policy) {
     let headers = new Headers(page.headers)
     headers.set('content-security-policy', admitted(policy, hashes))

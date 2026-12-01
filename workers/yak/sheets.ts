@@ -3,11 +3,10 @@
 // states the content-made names (assets.ts `planned`); without one, in a test or
 // under `wrangler dev`, the sources answer instead.
 import { type Host, url } from '@yaks/platform/host'
-import { esc } from '@yaks/platform/escape'
 import { island, signedIn } from '@yaks/platform/site-nav'
 import { DATA_TIMING } from '@yaks/platform/ladder'
 import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
-import { EARLY_REPORT } from '@yaks/platform/early-report'
+import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
 import { openScript } from '@yaks/platform/open-script'
 import { opening } from '@yaks/platform/opening'
 import { openingHead } from '@yaks/web/opening'
@@ -77,6 +76,9 @@ export let interaction = (env: Host, names = NAMES, base?: string) =>
 // The face nearly every page's text is in, asked for before the sheet is parsed.
 let FONT = 'nunito-latin.woff2'
 
+export let styleHint = (href: string): string =>
+  `<${href}>; rel=preload; as=style`
+
 /** The head's links for one of the site's sheets, after the reporter
  * (page-report.ts), which runs before any of the page's own scripts so a
  * break in them reaches the tracker, and what the page shows while it opens
@@ -94,12 +96,11 @@ export let links = (
   favicon = true,
 ) => {
   let at = (name: string) => asset(env, name, names, base)
-  let deployment = env.CF_VERSION_METADATA?.id
-  let reporter = `<script src="${at('report.js')}" async data-yak-at="${
-    url(env, '/')
-  }"${
-    deployment ? ` data-yak-deploy="${esc(deployment)}"` : ''
-  }></script><script data-yak-early-report>${EARLY_REPORT}</script>\n`
+  let reporter = reportTag(
+    at('report.js'),
+    url(env, '/'),
+    env.CF_VERSION_METADATA?.id,
+  ) + `<script data-yak-early-report>${EARLY_REPORT}</script>\n`
   let timed = base ? base + DATA_TIMING + '?open=1' : OPEN_PATH
   let icon = favicon
     ? `<link rel="icon" href="${
@@ -135,9 +136,7 @@ let NAMING = /\b(src|href)=(["'])\/?([\w.-]+)\2/g
 export let sheeted = (html: string, env: Host, names = NAMES) => {
   let sheet = html.match(SHEET)?.[1]
   let woven = WOVEN.test(html)
-  let preload = sheet
-    ? `<${asset(env, sheet, names)}>; rel=preload; as=style`
-    : undefined
+  let preload = sheet ? styleHint(asset(env, sheet, names)) : undefined
   let body = html.replace(
     /<head>/i,
     (head) => head + importMap((name) => asset(env, name, names)),

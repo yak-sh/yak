@@ -137,6 +137,7 @@ export let askEmail = (at: {
       lead: at.why ?? invite?.lead ?? copy?.lead ??
         welcome(at.back ?? null, env),
       status: at.status ?? 200,
+      dates: false,
     },
     copy?.picture,
     h(

@@ -147,12 +147,17 @@ test("the manifest its pages link is the home app's, naming the apex's icons", (
 test("the home app's page wears the platform's reporter once, posting to the apex", () => {
   let reporters = front.text.match(/data-yak-at="[^"]*"[^>]*>/g) ?? []
   let at = reporters.map((tag) => tag.match(/data-yak-at="([^"]*)"/)![1])
-  // The woven reporter, release and address listeners, each at the app's
-  // mount, the apex's root; the site's own `<script src=report.js>` is left
-  // out (sheets.ts `links`).
+  // The error buffer and opening observer run before the deferred reporter.
   assert(at.length > 0, front.text)
   assert(at.every((a) => a == '/'), at.join(' '))
-  assert(!/<script src="[^"]*report\.js"/.test(front.text), front.text)
+  let reports = front.text.match(/<script src="[^"]*report\.js"[^>]*>/g) ?? []
+  assertEquals(reports.length, 1)
+  let [report] = reports
+  assert(report)
+  assertStringIncludes(report, ' async ')
+  assert(
+    front.text.indexOf('yaks.early-report') < front.text.indexOf(report),
+  )
   let openers = front.text.match(/<script\b[^>]*data-yak-open="[^"]+"/g)
   assertEquals(openers?.length, 1)
   assertStringIncludes(openers![0], 'data-yak-open="/api/interaction?open=1"')

@@ -362,7 +362,13 @@ test("Site keeps the stranger's sign-in card, with its validator", async () => {
     card.headers.get('cache-control'),
     'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0',
   )
-  let form = parseHTML(await card.text()).document.querySelector('form')!
+  let { document } = parseHTML(await card.text())
+  let sheet = document.querySelector('link[rel=stylesheet]')!.getAttribute(
+    'href',
+  )
+  assertEquals(card.headers.get('link'), `<${sheet}>; rel=preload; as=style`)
+  assertEquals(document.querySelector('script[src$="/_dates.js"]'), null)
+  let form = document.querySelector('form')!
   assertEquals(form.getAttribute('action'), '/login')
   assertEquals(form.querySelector('[name=return]'), null)
   let again = await ask(card.headers.get('etag')!)
