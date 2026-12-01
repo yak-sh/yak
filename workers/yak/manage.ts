@@ -707,6 +707,9 @@ let foresee = (
     ...view == 'shared' ? [dir.granted(person)] : [],
     // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS).
     ...view == 'profile' ? [dir.ownConnections(person)] : [],
+    // The invite's code is on the person row. Its referral counts need their
+    // own read, in the same trip as that row and the seats.
+    ...view == 'invite' ? [dir.referrals(person)] : [],
     // The chat draws the lists their servers offer (operator-lists.ts), once
     // it knows the conversation is their landing.
     ...view == 'operator' && chat ? [dir.listings(person)] : [],
