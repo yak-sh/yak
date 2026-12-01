@@ -1,7 +1,7 @@
 // The trial sweep (trial.ts) over a platform in memory: nothing until
 // `TRIALS` says trials began, then a space made before that moment is given
 // its trial with its notice, and an owner away for a week stops its clock.
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { line } from '@yaks/query'
 import { platform } from './testing.ts'
@@ -18,6 +18,7 @@ test('the sweep starts a trial at the moment trials began, then stops its clock 
     let p = platform(`trial sweep ${Object.keys(vars).length}`, {
       MAIL_TOKEN: 'test',
       MAIL_API: 'https://mail.invalid',
+      CLOCK: clock(Date.parse(FROM) - 11 * DAY),
       ...vars,
     })
     let dir = directory(bound(p.env.DIRECTORY, fetch, p.env))

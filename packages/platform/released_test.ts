@@ -1,20 +1,41 @@
 // A release directory opens on this machine as the store yaks.app keeps for
 // its app, answering through @yaks/api's doors in its own words and the
 // renames it declares, and running the commands it declares.
-import { equal, test, throws } from '@yaks/testing'
+import { handler, type Hosting } from '@yaks/api/routes'
+import { facet } from '@yaks/cli/host'
+import type { Load } from '@yaks/host'
+import { afterAll, cleanup, equal, test, throws } from '@yaks/testing'
 import { packageEid } from '@yaks/lens'
 import type { Comp } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { faulted, toolEid } from '@yaks/tools/result'
+import { type Fake, pair } from '../sync/testing.ts'
 import { opened } from './released.ts'
 import { digest, store } from './client.js'
 
+let sockets = new WeakMap<Request, Fake>()
+let load: Load = async (plugin, name) => {
+  let mod = await facet(plugin, name)
+  if (plugin != '@yaks/api' || name != 'routes' || !mod) return mod
+  return Object.assign({}, mod, {
+    handler: (host: Hosting, options: Parameters<typeof handler>[1]) =>
+      handler(host, {
+        ...options,
+        upgrade: (request) => ({
+          socket: sockets.get(request)!,
+          response: new Response(null, { status: 101 }),
+        }),
+      }),
+  })
+}
 let dir = new URL('./fixtures/recipes', import.meta.url).pathname
-let host = await opened(dir, ['graph', 'web'], { db: ':memory:' })
+let host = await opened(dir, ['graph', 'web'], { db: ':memory:' }, load)
+afterAll(() => host.close())
+let origin = 'http://host'
 let door = (path: string, body?: unknown) =>
   Promise.resolve(host.handler!(
     new Request(
-      `http://host${path}`,
+      origin + path,
       body ? { method: 'POST', body: JSON.stringify(body) } : undefined,
     ),
   ))
@@ -118,19 +139,44 @@ test('the store’s doors answer under /api, where a page’s client finds them'
 
 type Row = { recipe: { heading: string } }
 
+let client = () => {
+  let connected: Promise<void> | undefined
+  let page = store(origin + '/api/', {
+    fetch: (url, init) =>
+      Promise.resolve(host.handler!(new Request(url, init))),
+    connect: (url) => {
+      let { client, server } = pair()
+      let req = new Request(origin + url.pathname + url.search, {
+        headers: { upgrade: 'websocket' },
+      })
+      sockets.set(req, server)
+      connected = Promise.resolve(host.handler!(req)).then((res) => {
+        equal(res.status, 101)
+        if (client.readyState !== 0) return
+        server.emit('open')
+        client.emit('open')
+      })
+      void connected.catch(() => {})
+      return client
+    },
+  })
+  cleanup(async () => {
+    page.close()
+    await connected
+  })
+  return { page, connected: () => connected }
+}
+
 // The client a page imports, over a socket and fetches of its own: a write
 // it applies is read back by `query` and heard by `subscribe`.
 test('a page uses its store through its client at ./api/', async () => {
-  await using box = Deno.serve(
-    { port: 0, hostname: '127.0.0.1', onListen() {} },
-    host.handler!,
-  )
-  let page = store(`http://127.0.0.1:${box.addr.port}/api/`)
+  let { page, connected } = client()
   let heard = Promise.withResolvers<void>()
   let stop = page.subscribe('.recipe', (rows: Row[]) => {
-    if (rows.some((r) => r.recipe.heading == 'Tart')) heard.resolve()
+    if (rows.some((r) => r.recipe.heading == 'Lemon tart')) heard.resolve()
   })
   await stop.ready
+  await connected()
   let written = await page.apply({
     entity: { eid: '$tart' },
     recipe: { heading: 'Tart' },
@@ -144,20 +190,17 @@ test('a page uses its store through its client at ./api/', async () => {
     (await page.query(`id=${written.aliases.$tart}`)).length,
     1,
   )
+  await door('/api/apply', [{
+    entity: { eid: written.aliases.$tart },
+    recipe: { heading: 'Lemon tart' },
+  }])
   await heard.promise
-  stop()
-  page.outbox.close()
 })
 
 // A page's file goes up through its client as it does on yaks.app: an
 // address back, the app's own rows naming it, and the bytes at its url.
 test('a page uploads a file through its client at ./api/', async () => {
-  await using box = Deno.serve(
-    { port: 0, hostname: '127.0.0.1', onListen() {} },
-    host.handler!,
-  )
-  let origin = `http://127.0.0.1:${box.addr.port}`
-  let page = store(`${origin}/api/`)
+  let { page } = client()
   let bytes = new TextEncoder().encode('flour, butter, sugar\n')
   let file = await page.upload(
     new File([bytes], 'shortbread.txt', { type: 'text/plain' }),
@@ -173,9 +216,8 @@ test('a page uploads a file through its client at ./api/', async () => {
     mime: 'text/plain',
     name: 'shortbread.txt',
   })
-  let got = await fetch(`${origin}${file.url}`)
+  let got = await door(file.url)
   equal(new Uint8Array(await got.arrayBuffer()), bytes)
-  page.outbox.close()
 })
 
 test('a page’s vocab.json is its store’s documents', async () => {
