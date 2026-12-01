@@ -77,7 +77,12 @@ export type Broker = {
   enable(integration: string, connects: Listing['connects']): Promise<void>
   /** the link a person follows to sign in for connection `eid`, begun by
    * the person whose verified address is `began` */
-  begin(integration: string, eid: string, began?: string): Promise<string>
+  begin(
+    integration: string,
+    eid: string,
+    began?: string,
+    scopes?: string[],
+  ): Promise<string>
   /** the newest sign-in made for `eid`, once one finished */
   found(integration: string, eid: string): Promise<Found | undefined>
   /** the grant's current token, refreshed by the broker when it is due, or
@@ -282,12 +287,23 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
     // who began it. The session's tags name both the connection and the
     // beginner's address (Nango's `end_user_email`), and each connection made
     // through it carries them back.
-    begin: async (integration, eid, began) => {
+    begin: async (integration, eid, began, scopes) => {
       let made = await ask('/connect/sessions', {
         method: 'POST',
         body: JSON.stringify({
           tags: { end_user_id: eid, ...began ? { end_user_email: began } : {} },
           allowed_integrations: [integration],
+          ...scopes?.length
+            ? {
+              integrations_config_defaults: {
+                [integration]: {
+                  connection_config: {
+                    oauth_scopes_override: scopes.join(','),
+                  },
+                },
+              },
+            }
+            : {},
         }),
       })
       let link = ((made.data ?? made) as Record<string, unknown>).connect_link

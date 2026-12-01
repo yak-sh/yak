@@ -2064,6 +2064,64 @@ test('an app request for a catalog integration prepares its broker at sign-in', 
   ])
 })
 
+test('Facebook broker sign-in requests Page scopes and checks the approving account', async () => {
+  let { g, c, needs } = await setup()
+  await g.apply(
+    await install(
+      g.read,
+      seeds().filter((i) => i.name == 'facebook'),
+    ),
+    { trusted: true },
+  )
+  await g.apply([brokerKey('nango', 'nk')])
+  let eid = await needs({
+    integration: 'facebook',
+    scopes: ['pages_show_list', 'pages_read_engagement'],
+  })
+  let nango = nangoAt({
+    'GET /integrations/facebook': () => [404, {}],
+    'POST /integrations': () => [200, {}],
+    'POST /connect/sessions': () => [201, {
+      data: { connect_link: 'https://connect.example/start' },
+    }],
+    'GET /connections?': () => [200, {
+      connections: [{
+        connection_id: 'facebook-connection',
+        provider_config_key: 'facebook',
+        tags: { end_user_id: eid, end_user_email: 'ann@example.com' },
+      }],
+    }],
+    'GET /connections/facebook-connection': () => [200, {
+      credentials: { access_token: 'facebook-token' },
+    }],
+  })
+  c.fetch = (url, init) => {
+    let where = new URL(String(url))
+    if (where.host == 'graph.facebook.com') {
+      assertEquals(where.pathname, '/v27.0/me')
+      assertEquals(
+        new Headers(init?.headers).get('authorization'),
+        'Bearer facebook-token',
+      )
+      return Promise.resolve(Response.json({ email: 'Ann@Example.com' }))
+    }
+    if (where.pathname == '/connect/sessions') {
+      let defaults = JSON.parse(String(init?.body)).integrations_config_defaults
+      assertEquals(
+        defaults.facebook.connection_config.oauth_scopes_override,
+        'email,pages_show_list,pages_read_engagement',
+      )
+    }
+    return nango.fetch(url, init)
+  }
+  assertEquals(await begin(c, eid, false, 'ann@example.com'), {
+    url: 'https://connect.example/start',
+  })
+  await settle(c, eid)
+  let held = of(await at(g, eid), 'connection')
+  assertEquals([held.status, held.account], ['connected', 'ann@example.com'])
+})
+
 test("a chat connection's bot: the platform's, added to the server its account names, or the space's own", async () => {
   let { g, c, needs } = await setup([200, {
     access_token: 'A1',

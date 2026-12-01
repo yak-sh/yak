@@ -1455,13 +1455,23 @@ export let begin = async (
     // A broker's sign-in returns to the broker, not to us: `settle` finds
     // it there afterwards by the connection's eid.
     let broker = await brokering(c, i.broker.name)
-    if (!i.built && !i.owner && Array.isArray(i.categories)) {
+    if (
+      i.broker.managed || !i.built && !i.owner && Array.isArray(i.categories)
+    ) {
       await broker.enable(i.broker.integration, i.connects ?? 'signin')
     }
     let url = await broker.begin(
       i.broker.integration,
       connection,
       began?.toLowerCase(),
+      i.broker.managed
+        ? [
+          ...new Set([
+            ...(i.scopes ?? []),
+            ...strs(comp(b, CONNECTION).scopes),
+          ]),
+        ]
+        : undefined,
     )
     if (again) {
       await c.graph.apply([{ entity: { eid: connection }, [RECONNECTING]: {} }])

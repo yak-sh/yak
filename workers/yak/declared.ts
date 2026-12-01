@@ -28,7 +28,7 @@
 // in is reachable on the web and not here, because a call names an app by slug
 // and has no space to resolve it against — the door would have to remember
 // which apps this session has opened, and it remembers nothing (mcp.ts).
-import { type App, type Directory, type Space } from './directory.ts'
+import { type App, appStore, type Directory, type Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { type Host, spaceHost } from '@yaks/platform/host'
 import { CallError } from '@yaks/tools/errors'
@@ -55,7 +55,9 @@ import {
 } from './connected-mcp.ts'
 import { listServiceCommands, runServiceCommand } from './service-call.ts'
 import { line } from '@yaks/query'
+import { bodyOf } from '@yaks/blob'
 import type { Bundle, Comp } from '@yaks/graph'
+import { signed } from '@yaks/graph/provenance'
 import type { Tool } from '@yaks/session'
 import {
   addressed,
@@ -216,10 +218,51 @@ let canva = async (): Promise<Built> => {
       tools((req) => call(ctxOf(env), held.entity.eid, req)),
     )
 }
+let facebook = async (): Promise<Built> => {
+  let [{ syncPosts }, { filed }, { KERNEL, metaOf }] = await Promise.all([
+    import('@yaks/platform/facebook'),
+    import('./uploads.ts'),
+    import('./meta.ts'),
+  ])
+  return (env, ctx, space, held) => {
+    let app = ctx.app?.app
+    if (!app || ctx.person != app.eid) return Promise.resolve([])
+    return Promise.resolve([{
+      name: 'sync_page_posts',
+      title: 'Sync Facebook Page posts',
+      description: 'Mirror a Page’s published posts and photos to this app.',
+      parameters: {
+        type: 'object',
+        properties: { page: { type: 'string' } },
+        required: ['page'],
+      },
+      run: async ({ page }) => {
+        let graph = metaOf(appStore(env.STORE, space, app, env))
+        let c = ctxOf(env)
+        let count = await syncPosts({
+          account: (req) => call(c, held.entity.eid, req),
+          fetch: c.fetch ?? fetch,
+          read: (page) =>
+            graph.query(
+              line`(.facebook_post.page=${page}|.facebook_feed.page=${page})`,
+              {
+                trusted: true,
+              },
+            ),
+          keep: (photo, mime, name) =>
+            filed(env, space, app, graph, bodyOf(photo), mime, name),
+          apply: (rows) => graph.apply(signed(rows, { by: app.eid }), KERNEL),
+        }, String(page ?? ''))
+        return `Facebook posts in the feed: ${count}`
+      },
+    }])
+  }
+}
 let BUILT: Record<string, () => Promise<Built>> = {
   'google-calendar': google,
   gmail: google,
   canva,
+  facebook,
 }
 
 // The space a caller works in, for a built-in tool that speaks for it: the

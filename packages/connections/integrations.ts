@@ -34,6 +34,7 @@ import discordAccount from './discord-account.json' with { type: 'json' }
 import discordBot from './discord-bot.json' with { type: 'json' }
 import slack from './slack.json' with { type: 'json' }
 import elevenlabs from './elevenlabs.json' with { type: 'json' }
+import facebook from './facebook.json' with { type: 'json' }
 import googleCalendar from './google-calendar.json' with { type: 'json' }
 import googleDrive from './google-drive.json' with { type: 'json' }
 import googleSearchConsole from './google-search-console.json' with {
@@ -119,7 +120,7 @@ export type Integration = {
   client_id?: string
   /** the broker new connections through it are made through (./brokers.ts),
    * and what the broker calls it; none is direct */
-  broker?: { name: string; integration: string }
+  broker?: { name: string; integration: string; managed?: boolean }
   /** the API hosts its credential may be sent to, and no others */
   hosts: string[]
   /** A credential was saved through this custom integration. */
@@ -171,6 +172,7 @@ let SEEDS: Integration[] = [
   discordAccount,
   discordBot,
   elevenlabs,
+  { ...facebook, connects: 'signin' },
   gmail,
   googleCalendar,
   googleDrive,

@@ -1,0 +1,17 @@
+{
+  "name": "facebook",
+  "title": "Facebook",
+  "tagline": "Connect a Facebook Page you manage.",
+  "site": "https://www.facebook.com/",
+  "image": "https://app.nango.dev/images/template-logos/facebook.svg",
+  "docs": "https://developers.facebook.com/docs/graph-api/reference/page/published_posts/",
+  "broker": {
+    "name": "nango",
+    "integration": "facebook",
+    "managed": true
+  },
+  "scopes": ["email", "pages_show_list", "pages_read_engagement"],
+  "hosts": ["graph.facebook.com"],
+  "categories": ["marketing", "social"],
+  "userinfo": "https://graph.facebook.com/v27.0/me?fields=email"
+}
