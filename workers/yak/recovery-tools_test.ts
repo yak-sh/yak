@@ -313,7 +313,6 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
 
   for (
     let [guess, mentioned] of [
-      ['.slug', '.app.slug'],
       ['.order=slug', '.app.slug'],
       ['.grave', '.grave'],
       ['.order=is', '.is'],
@@ -325,6 +324,29 @@ test('graph_query gives syntax and vocabulary guidance for ordering guesses', as
     ) as Error
     ok(message.includes(mentioned), message)
   }
+})
+
+test('graph_query reads a bare slug in the selected directory kind', async () => {
+  let ask = (q: string) => admin.tool('graph_query', { app: 'yak/platform', q })
+  for (
+    let [selector, short, full] of [
+      ['.app', '.slug', '.app.slug'],
+      ['.kind=space', '.slug=yak', '.space.slug=yak'],
+    ]
+  ) {
+    let [bare, qualified] = await Promise.all(
+      [short, full].map(async (filter) =>
+        JSON.parse(await ask(`${selector}&${filter}&.limit=2&*`))
+      ),
+    )
+    ok(bare.length)
+    equal(bare, qualified)
+  }
+  let { message } = await throws(
+    () => ask('(.app|.space)&.slug=yak&.limit=2'),
+    '.app.slug',
+  ) as Error
+  ok(message.includes('.space.slug'), message)
 })
 
 for (let q of ['.app&.tombstone', '.app.trashed']) {

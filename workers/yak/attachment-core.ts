@@ -1,7 +1,13 @@
 import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { answers, asked, ShowMissing } from '@yaks/graph/tools'
-import { conjoin, whole } from '@yaks/query/core'
+import {
+  answers,
+  asked,
+  ShowMissing,
+  shownWith,
+  showReferences,
+} from '@yaks/graph/tools'
+import { conjoin, listed, whole } from '@yaks/query/core'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { core, type CoreOpts, inputSchemaOf } from '@yaks/mcp'
 import { queryGuided } from '@yaks/mcp/tools'
@@ -90,7 +96,7 @@ export let inApp = (name: string, args: Record<string, unknown>) => {
 let directoryMatches = async (graph: Graph, ids: string[]) => {
   try {
     return await graph.read(whole(conjoin(
-      `.entity.eid=${ids.join(',')}`,
+      `.entity.eid=${listed(ids)}`,
       `.in=${PLATFORM_STORE}`,
     )))
   } catch (error) {
@@ -101,22 +107,15 @@ let directoryMatches = async (graph: Graph, ids: string[]) => {
 
 let located = async (
   graph: Graph,
+  call: Bundle,
   args: Record<string, unknown>,
-  shown: Bundle[] | Promise<Bundle[]>,
 ): Promise<Bundle[]> => {
-  let { ids, clauses } = asked(args)
-  let rows: Bundle[] = []
-  try {
-    rows = await shown
-    if (!rows.some((b) => b.entity.eid == '$said')) return rows
-  } catch (error) {
-    if (!(error instanceof ShowMissing)) throw error
-  }
-  let missing = ids.filter((id) => !rows.some(answers(id)))
-  let there = clauses.length || !missing.length
-    ? []
-    : await directoryMatches(graph, missing)
-  let held = missing.filter((id) => there.some(answers(id))).length
+  let { rows, missing, clauses } = await showReferences(graph, args)
+  if (!missing.length) return rows
+  let ids = missing.map(({ id }) => id)
+  let there = clauses.length ? [] : await directoryMatches(graph, ids)
+  let absent = ids.filter((id) => !there.some(answers(id)))
+  let held = ids.length - absent.length
   let notes = [
     held
       ? `${
@@ -127,17 +126,17 @@ let located = async (
         `${PLATFORM_STORE}. Retry graph_show with app: "${PLATFORM_STORE}" or add ` +
         `"in=${PLATFORM_STORE}" to ids.`
       : '',
-    missing.length > held
-      ? 'Some requested references name nothing in this store selection. Use search or graph_query in the store that owns them, then copy its returned references.'
+    absent.length
+      ? `These references name nothing in this store selection: ${
+        absent.map((id) => JSON.stringify(id)).join(', ')
+      }. Use search or graph_query in the store that owns them, then copy its returned references.`
       : '',
   ].filter(Boolean).join(' ')
   if (!rows.length) {
-    if (held == missing.length) throw new Refused(notes)
+    if (!absent.length) throw new Refused(notes)
     throw new ShowMissing(notes)
   }
-  return rows.map((b) =>
-    b.entity.eid == '$said' ? { ...b, content: { body: notes } } : b
-  )
+  return shownWith(rows, call, notes)
 }
 
 // Attach the destination to bundles after graph_apply has built the patch.
@@ -241,11 +240,11 @@ export let attachmentCore = (
         let said = argsOf(call)
         if (!said.self) {
           let { space: _, app: __, self: ___, ...args } = inApp(name, said)
+          if (name == 'graph_show') return located(graph, call, args)
           let bundles = tool.run(
             { ...call, call: { ...call.call as object, args } },
             graph,
           )
-          if (name == 'graph_show') return located(graph, args, bundles)
           return writes ? targeted(spaceAt, said, await bundles) : bundles
         }
         let { space: _, app: __, self: ___, ...args } = said

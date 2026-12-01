@@ -46,7 +46,10 @@ written, so the parser reads them as it: `.eid=T-12` is `.entity.eid=T-12`,
 since every entity has one eid, and a component written as a bundle writes it
 with one property given one value, `.space{slug="chata"}`, is
 `.space.slug="chata"`. `kinded(vocab, query)` reads a kind's name tested for
-alone, where no component has it, as the components the kind is.
+alone, where no component has it, as the components the kind is. With an app or
+space selector, `.slug` reads the selected kind's slug, as in
+`.app .slug=recipes`. If the selector leaves the kind ambiguous, use `.app.slug`
+or `.space.slug`.
 
 A **name** in a path is a bare label (`cost`), a full label, which is a
 namespace's label, a colon and the word (`yourname/trip:cost`,

@@ -37,6 +37,7 @@ import {
   directive,
   eq,
   limit,
+  listed,
   map,
   parse,
   type Pred,
@@ -300,7 +301,8 @@ export class ShowMissing extends Refused {
   override name: string = SHOW_MISSING
 }
 
-type Shown = { rows: Bundle[]; missing: string[] }
+type Miss = { id: string; reason: string }
+type Shown = { rows: Bundle[]; missing: Miss[] }
 
 // The eids `said` names, or the refusal of the first that names nothing.
 let naming = async (graph: Graph, said: string[]) => {
@@ -332,8 +334,8 @@ let byId = async (
   let found = new Set(rows.map((b) => b.entity.eid))
   let missing = ids.flatMap((id, i) => {
     let e = eids[i]
-    if (typeof e != 'string') return [e.message]
-    return found.has(e) ? [] : [unnamed(id, graph.vocab)]
+    if (typeof e != 'string') return [{ id, reason: e.message }]
+    return found.has(e) ? [] : [{ id, reason: unnamed(id, graph.vocab) }]
   })
   return { rows, missing }
 }
@@ -347,13 +349,38 @@ let within = async (
   clauses: string[],
   args: Record<string, unknown>,
 ): Promise<Shown> => {
-  let q = conjoin(`.entity.eid=${ids.join(',')}`, ...clauses)
+  let q = conjoin(`.entity.eid=${listed(ids)}`, ...clauses)
   let rows = (await graph.read(whole(q), on(args))).filter(held)
   let where = clauses.join('&')
   let missing = ids.filter((id) => !rows.some(answers(id)))
-    .map((id) => `${id} names nothing in ${where}`)
+    .map((id) => ({ id, reason: `${id} names nothing in ${where}` }))
   return { rows, missing }
 }
+
+/** Read the refs once, retaining the input and reason for each miss. */
+export let showReferences = async (
+  graph: Graph,
+  args: Record<string, unknown>,
+): Promise<Shown & { clauses: string[] }> => {
+  let { ids, clauses } = asked(args)
+  if (!ids.length) throw new Refused('graph_show needs at least one id')
+  let shown =
+    await (clauses.length
+      ? within(graph, ids, clauses, args)
+      : byId(graph, ids, args))
+  return { ...shown, clauses }
+}
+
+/** Say what a partial graph_show missed beside the entities it found. */
+export let shownWith = (
+  rows: Bundle[],
+  call: Bundle,
+  body: string,
+): Bundle[] => [...rows, {
+  entity: { eid: '$said' },
+  content: { body },
+  output: { source: call.entity.eid },
+}]
 
 // The branch a call reads on, where it names one.
 let on = (args: Record<string, unknown>) =>
@@ -547,7 +574,6 @@ export let runs = (seams: Seams = {}): Runs => {
       }]
     },
     graph_show: async (call, graph) => {
-      let args = argsOf(call)
       // The entities asked for, each one whole and each one once, and nothing
       // else: what points at them is a query of its own (`.refs=<id>`). An id
       // that names nothing is said after the rest rather than refusing them,
@@ -555,13 +581,9 @@ export let runs = (seams: Seams = {}): Runs => {
       // at all is refused. The ids are resolved here, one by one where one
       // refuses, rather than by the runner, which would refuse the call for
       // its first unknown id.
-      let { ids, clauses } = asked(args)
-      if (!ids.length) throw new Refused('graph_show needs at least one id')
-      let { rows, missing } = clauses.length
-        ? await within(graph, ids, clauses, args)
-        : await byId(graph, ids, args)
+      let { rows, missing } = await showReferences(graph, argsOf(call))
       if (!missing.length) return rows
-      let said = missing.join('; ')
+      let said = missing.map(({ reason }) => reason).join('; ')
       // A call naming nothing at all is told where an id that exists is
       // found: by its words, or by what it holds.
       if (!rows.length) {
@@ -571,15 +593,13 @@ export let runs = (seams: Seams = {}): Runs => {
           }graph_query by what it holds`,
         )
       }
-      return [...rows, {
-        entity: { eid: '$said' },
-        content: {
-          body: `${said}; ${
-            rows.length == 1 ? 'the other is' : `the other ${rows.length} are`
-          } shown`,
-        },
-        output: { source: call.entity.eid },
-      }]
+      return shownWith(
+        rows,
+        call,
+        `${said}; ${
+          rows.length == 1 ? 'the other is' : `the other ${rows.length} are`
+        } shown`,
+      )
     },
     graph_trash: async (call, graph) => {
       let args = argsOf(call)

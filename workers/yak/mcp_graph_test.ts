@@ -597,6 +597,29 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
       ]
     ) assertEquals(await titles(args), ['A', 'B'], JSON.stringify(args))
 
+    let missing = ['T-999991', 'A name with spaces']
+    for (let scope of [{}, { app: 'notes' }]) {
+      let show = (ids: string[]) => agent.tool('graph_show', { ids, ...scope })
+      let empty = await assertRejects(
+        () => show(missing),
+        Error,
+        'references name nothing',
+      )
+      let partial = await agent.call('tools/call', {
+        name: 'graph_show',
+        arguments: { ids: [missing[0], a, missing[1]], ...scope },
+      })
+      assert(!partial.isError)
+      let [found] = JSON.parse(partial.content[0].text) as Bundle[]
+      assertEquals(found.entity.eid, a)
+      let body = partial.content.at(-1).text
+      for (let id of missing) {
+        assert(empty.message.includes(id))
+        assert(body.includes(id))
+      }
+      assert(!body.includes(a))
+    }
+
     let admin = connector(k, k.owner.cookie)
     let [dir] = JSON.parse(
       await admin.tool('graph_query', {
@@ -627,7 +650,7 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
       Error,
       'references name nothing',
     )
-    assert(!hidden.message.includes(other))
+    assert(hidden.message.includes(other))
     assert(!hidden.message.includes('yak/platform'))
   } finally {
     await k.stop()

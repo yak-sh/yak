@@ -48,6 +48,11 @@ let syntax = await agent.call('tools/call', {
   name: 'graph_query',
   arguments: { space, app: 'notes', q },
 })
+let privateRef = 'An unpublished title'
+let show = await agent.call('tools/call', {
+  name: 'graph_show',
+  arguments: { app: 'notes', ids: [privateRef] },
+})
 await k.settled()
 type Row = {
   tool_refusal: { tool: string; space?: string; session?: string }
@@ -144,6 +149,14 @@ test('query syntax reaches its caller and reports only the grammar and position'
     'SyntaxError',
     'An operator joins a property and its value with no spaces (character <n>)',
   ]])
+})
+
+test('graph_show names missing references only in the caller response', async () => {
+  equal(show.isError, true)
+  ok(show.content[0].text.includes(privateRef))
+  let [row] = await heard('graph_show')
+  equal(row.refusal.code, 'ShowMissing')
+  ok(!row.content.body.includes(privateRef))
 })
 
 test('patch context reaches its caller and is absent from refusal reports', async () => {

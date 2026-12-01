@@ -32,6 +32,7 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, derivedEid, who } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { SHOW_MISSING } from '@yaks/graph/errors'
 import type { Refused } from '@yaks/tools'
 import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
@@ -127,7 +128,11 @@ export let occurrence = (
     at,
   },
   refusal: { code: refusal.code },
-  content: { body: cause(refusal.summary ?? refusal.said) },
+  content: {
+    body: refusal.code == SHOW_MISSING
+      ? 'Some requested references name nothing in this store selection.'
+      : cause(refusal.summary ?? refusal.said),
+  },
 })
 
 /** What hears a boundary's refusals: each one written to the platform
