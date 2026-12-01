@@ -16,15 +16,20 @@ import {
   FILTERS,
   gather,
   joinBundles,
+  NUMBERS,
   reach,
+  receipt,
   recipients,
   replyBundles,
+  saveGroup,
 } from './model.js'
 
 let FILES = [
   'index.html',
   'app.js',
   'model.js',
+  'recipients.js',
+  'review.js',
   'views.js',
   'html.js',
   'theme.js',
@@ -238,6 +243,13 @@ test('Messages texts a list from the church, keeps the replies, and answers STOP
     // Bo off every broadcast after it.
     let said = replies(space)
     await textIn('in-2', BO, 'help')
+    let stale = broadcastBundles(
+      m,
+      NUMBERS,
+      'A delayed review',
+      crypto.randomUUID(),
+      BO,
+    )
     await textIn('in-3', BO, 'STOP')
     assertEquals(texted.splice(0), [
       { from: CHURCH, to: BO, text: said.help },
@@ -251,6 +263,55 @@ test('Messages texts a list from the church, keeps the replies, and answers STOP
     )
     await send('Choir practice is cancelled.')
     assertEquals(texted.splice(0).map((t) => t.to), [ANA])
+
+    // A review made before STOP cannot send after it, even if the browser
+    // has not yet heard that consent was withdrawn.
+    await office.applied({ entities: stale })
+    await k.settled()
+    assertEquals(texted.splice(0), [])
+    assertEquals(receipt(await picture(), stale[0].entity.eid).skipped, [
+      { number: BO, why: 'opted out (texted STOP)' },
+    ])
+
+    let joined = '+12695550144', stranger = '+12695550145'
+    await textIn('in-4', joined, 'JOIN')
+    assertEquals(texted.splice(0).map((t) => t.to), [joined])
+    let pasted = crypto.randomUUID()
+    await office.applied({
+      entities: broadcastBundles(
+        m,
+        NUMBERS,
+        'A pasted send.',
+        pasted,
+        `+1 269 555 0142, (269) 555-0142\n269.555.0143 ${joined} ${stranger} junk`,
+      ),
+    })
+    await k.settled()
+    m = await picture()
+    assertEquals(texted.splice(0).map((t) => t.to).sort(), [ANA, joined])
+    assertEquals(receipt(m, pasted).delivered.length, 2)
+    assertEquals(m.broadcasts.get(pasted)!.skipped, [
+      { number: BO, why: 'opted out (texted STOP)' },
+      { number: stranger, why: 'has not agreed to texts at this number' },
+    ])
+
+    let saved = saveGroup(m, pasted, 'Weekend reminders')!
+    await office.applied({ entities: [saved] })
+    await textIn('in-5', joined, 'STOP')
+    assertEquals(texted.splice(0).map((t) => t.to), [joined])
+    let savedGroup = [...m.groups.values()].find((g) =>
+      g.name == 'Weekend reminders'
+    )!
+    assertEquals(savedGroup.numbers, [ANA, joined])
+    let reuse = crypto.randomUUID()
+    await office.applied({
+      entities: broadcastBundles(m, savedGroup.eid, 'A saved group.', reuse),
+    })
+    await k.settled()
+    assertEquals(texted.splice(0).map((t) => t.to), [ANA])
+    assertEquals((await picture()).broadcasts.get(reuse)!.skipped, [
+      { number: joined, why: 'opted out (texted STOP)' },
+    ])
 
     let page = await k.at(host, '/messages/')
     assertEquals(page.status, 200)

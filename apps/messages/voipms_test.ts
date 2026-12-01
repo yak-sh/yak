@@ -34,6 +34,8 @@ let FILES = [
   'index.html',
   'app.js',
   'model.js',
+  'recipients.js',
+  'review.js',
   'views.js',
   'html.js',
   'theme.js',

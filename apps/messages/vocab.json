@@ -24,7 +24,13 @@
     },
     "group": {
       "description": "a list the church texts, named by its doc.title",
-      "properties": {}
+      "properties": {
+        "numbers": {
+          "description": "the phone numbers saved from a send to pasted numbers",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
     },
     "membership": {
       "description": "a person on a list",
@@ -44,9 +50,25 @@
       }
     },
     "broadcast": {
-      "description": "one message sent to a list; doc.body is what was sent, and each text it became carries copy{broadcast}",
+      "description": "one message sent to a group or to phone numbers; doc.body is what was sent, and each text it became carries copy{broadcast}",
       "properties": {
-        "group": { "type": "string", "ref": "entity", "death": "detach" }
+        "group": { "type": "string", "ref": "entity", "death": "detach" },
+        "numbers": {
+          "description": "the phone numbers selected by number when this message was sent",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "skipped": {
+          "description": "the selected phone numbers skipped when this message was sent, and why",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": { "type": "string" },
+              "why": { "type": "string" }
+            }
+          }
+        }
       }
     },
     "help": {

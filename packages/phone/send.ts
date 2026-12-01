@@ -11,9 +11,11 @@
 import type { Bundle, Comp, Entity, ReadTx } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
+import { line } from '@yaks/query'
 import type { Handler } from '@yaks/effects'
 import { Unsent } from '@yaks/host/senders'
-import { Blocked, consented, Denied, type Sender } from './text.ts'
+import { OPTED_OUT } from './recipients.js'
+import { Blocked, consented, Denied, type Sender, stoppedBy } from './text.ts'
 
 /** How the effect is built. */
 export type Texting = {
@@ -27,6 +29,11 @@ let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
 let get = async (tx: ReadTx, eid: string) => (await tx.get([eid]))[0]
+
+let stopped = async (tx: ReadTx, number: string) => {
+  let replies = await tx.read(line`.text.from=${number}&.order=text.at&?doc`)
+  return stoppedBy(replies.map((r) => String(comp(r, 'doc')?.body ?? '')))
+}
 
 /** Whether a text is still owed a send: it asks to go, was never handed to
  * a sender, and has no outcome. */
@@ -48,6 +55,7 @@ export let sending =
     let text = await get(tx, entity.eid)
     if (!owed(text)) return
     let deliver = comp(text, 'deliver')!
+    let said = comp(text, 'text')!
     let settle = (out: Record<string, Comp>) => write([{ entity, ...out }])
     let bounce = (reason: string) =>
       settle({ bounced: { at: now(), reason: reason.slice(0, 500) } })
@@ -55,15 +63,21 @@ export let sending =
       comp(await get(tx, String(deliver.to ?? '')), 'phone')
         ?.number ?? '',
     )
+    if (said.to && said.to != to) {
+      return await bounce('The recipient no longer has this number on file.')
+    }
     if (!to) {
       await bounce(`no phone number on file for ${deliver.to}`)
       throw new Error(`text ${entity.eid}: no number for ${deliver.to}`)
     }
     // Nobody is texted before they agree; a text to someone who has not, or
     // who replied STOP, comes to rest as a bounce, which is expected.
+    if (said.to && await stopped(tx, to)) return await bounce(OPTED_OUT)
     if (!await consented(tx, String(deliver.to))) {
       return await bounce(
-        `${deliver.to} has not agreed to texts: no sms_consent is kept for them`,
+        said.to
+          ? 'This number has not agreed to texts.'
+          : `${deliver.to} has not agreed to texts: no sms_consent is kept for them`,
       )
     }
     let stamp = now()
@@ -78,7 +92,6 @@ export let sending =
       if (error instanceof Stale && error.eid == entity.eid) return
       throw error
     }
-    let said = comp(text, 'text')!
     let receipt
     try {
       receipt = await sender.send({

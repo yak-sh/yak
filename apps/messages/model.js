@@ -3,7 +3,11 @@
 // received, and what each broadcast reached. Nothing here touches the page or
 // the store, so it is all tested in model_test.ts.
 
+import { OPTED_OUT, parseNumbers, resolveNumbers } from './recipients.js'
+
 /** @typedef {Record<string, any>} Bundle */
+
+export let NUMBERS = 'numbers'
 
 /** What the page subscribes to: the directory's people and church, and this
  * app's own rows. */
@@ -178,6 +182,7 @@ export let gather = (rows) => {
         eid,
         name: r.doc?.title || 'Untitled list',
         about: r.doc?.body || '',
+        numbers: r.group.numbers ?? null,
         members: [],
       })
     }
@@ -186,6 +191,8 @@ export let gather = (rows) => {
       m.broadcasts.set(eid, {
         eid,
         group: ref(r.broadcast.group),
+        numbers: r.broadcast.numbers ?? null,
+        skipped: r.broadcast.skipped ?? [],
         body: r.doc?.body || '',
         at: r.created?.at || '',
         by: r.created?.by?.name || null,
@@ -214,7 +221,9 @@ export let gather = (rows) => {
     t.number ??= m.numbers.get(t.to) ?? null
     let b = t.broadcast && m.broadcasts.get(t.broadcast)
     if (!b) continue
-    let i = b.copies.findIndex((c) => c.to == t.to)
+    let i = b.copies.findIndex((c) =>
+      b.numbers ? c.number == t.number : c.to == t.to
+    )
     if (i < 0) b.copies.push(t)
     else b.copies[i] = t
   }
@@ -238,10 +247,10 @@ let textOf = (r) => {
     at: (out ? r.delivered?.at : r.text.at) || r.created?.at || '',
     state: !out
       ? 'in'
-      : r.delivered
-      ? 'delivered'
       : r.bounced
       ? 'bounced'
+      : r.delivered
+      ? 'delivered'
       : 'sending',
     // Why it was not sent, or why it waits to be tried again.
     reason: r.bounced?.reason || r.deliver?.waiting || '',
@@ -278,25 +287,69 @@ export let why = (m, p) =>
 /** Who on a list a broadcast reaches, and who it does not and why. */
 export let recipients = (m, group) => {
   let to = [], left = []
-  for (let { person } of m.groups.get(group)?.members ?? []) {
+  let g = m.groups.get(group)
+  for (let { person } of g?.members ?? []) {
     let no = why(m, person)
     no ? left.push({ person, why: no }) : to.push(person)
   }
   return { to, left }
 }
 
+/** The numbers shown at review, including entries who cannot be texted. */
+export let numberReview = (m, pick, typed = '') => {
+  let { numbers, invalid } = pick == NUMBERS
+    ? parseNumbers(typed)
+    : { numbers: m.groups.get(pick)?.numbers ?? [], invalid: [] }
+  let entries = resolveNumbers(m, numbers)
+  return { numbers, invalid, entries, to: entries.filter((entry) => entry.to) }
+}
+
+export let recipientCount = (m, pick) =>
+  m.groups.get(pick)?.numbers
+    ? numberReview(m, pick).to.length
+    : recipients(m, pick).to.length
+
 /**
  * The bundles that send `body` to everyone a list reaches: the broadcast,
  * each person's number as the directory has it now, and one text each.
  */
-export let broadcastBundles = (m, group, body, eid = '$broadcast') => {
+export let broadcastBundles = (
+  m,
+  group,
+  body,
+  eid = '$broadcast',
+  typed = '',
+) => {
   let text = signed(m.church?.name, body)
+  if (group == NUMBERS || m.groups.get(group)?.numbers) {
+    let { numbers, entries, to } = numberReview(m, group, typed)
+    if (!to.length) return []
+    let skipped = entries.flatMap(({ number, why }) =>
+      why ? [{ number, why }] : []
+    )
+    return [{
+      entity: { eid },
+      broadcast: { ...(group == NUMBERS ? {} : { group }), numbers, skipped },
+      doc: { body: text },
+    }, ...numberCopies(to, text, eid)]
+  }
   return [{
     entity: { eid },
     broadcast: { group },
     doc: { body: text },
   }, ...copyBundles(m, recipients(m, group).to, text, eid)]
 }
+
+// The recorded consent holder and the exact number reviewed both travel with
+// the send. Unlike an address-book edit, a pasted send never sets either.
+let numberCopies = (entries, text, broadcast) =>
+  entries.map(({ number, to }) => ({
+    entity: { eid: `$text-${to}` },
+    text: { to: number },
+    doc: { body: text },
+    deliver: { to },
+    copy: { broadcast },
+  }))
 
 // One text of `text` to each of `people`, each a copy of the broadcast, with
 // the number the directory has for them now.
@@ -331,24 +384,74 @@ export let helpBundles = (m) => {
  * and who can be texted now. Nothing is lost when a send stops short (the
  * day's limit, a line that was down): what did not go goes when this is
  * sent. */
-export let resendBundles = (m, broadcast) => {
+export let retryRecipients = (m, broadcast) => {
   let b = m.broadcasts.get(broadcast)
-  let people = reach(m, broadcast).bounced.flatMap(({ person }) =>
+  if (b?.numbers) {
+    let { bounced } = receipt(m, broadcast)
+    return resolveNumbers(m, bounced.map(({ text }) => text.number)).filter((
+      entry,
+    ) => entry.to)
+  }
+  return reach(m, broadcast).bounced.flatMap(({ person }) =>
     person && !why(m, person) ? [person] : []
   )
-  return b ? copyBundles(m, people, b.body, broadcast) : []
+}
+
+export let resendBundles = (m, broadcast) => {
+  let b = m.broadcasts.get(broadcast)
+  if (!b) return []
+  let to = retryRecipients(m, broadcast)
+  return b.numbers
+    ? numberCopies(to, b.body, broadcast)
+    : copyBundles(m, to, b.body, broadcast)
+}
+
+/** Save the numbers that were attempted, irrespective of carrier outcome. */
+export let saveGroup = (m, broadcast, title) => {
+  let b = m.broadcasts.get(broadcast)
+  if (!b?.numbers || b.group) return null
+  let skipped = new Set(
+    receipt(m, broadcast).skipped.map((entry) => entry.number),
+  )
+  let numbers = b.numbers.filter((number) => !skipped.has(number))
+  if (!numbers.length) return null
+  return {
+    entity: { eid: '$list' },
+    group: { numbers },
+    doc: { title },
+  }
 }
 
 /** What a broadcast reached: delivered, not sent (with the reason), and still
  * sending. */
 export let reach = (m, broadcast) => {
   let b = m.broadcasts.get(broadcast)
-  /** @type {Record<string, Bundle[]>} */
+  /** @type {{delivered: Bundle[], bounced: Bundle[], sending: Bundle[]}} */
   let out = { delivered: [], bounced: [], sending: [] }
   for (let t of b?.copies ?? []) {
-    out[t.state].push({ text: t, person: m.people.get(t.to) ?? null })
+    out[t.state].push({
+      text: t,
+      person: b.numbers
+        ? m.byNumber.get(t.number) ?? null
+        : m.people.get(t.to) ?? null,
+    })
   }
   return out
+}
+
+/** A STOP received after review still appears as a skip on the receipt. */
+export let receipt = (m, broadcast) => {
+  let r = reach(m, broadcast)
+  let b = m.broadcasts.get(broadcast)
+  let skipped = [...b?.skipped ?? []]
+  if (b?.numbers) {
+    r.bounced = r.bounced.filter(({ text }) => {
+      if (text.reason != OPTED_OUT) return true
+      skipped.push({ number: text.number, why: text.reason })
+      return false
+    })
+  }
+  return { ...r, skipped }
 }
 
 /** The bundles that put people on a list: the membership, the number they

@@ -1,5 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
+import { parseNumbers } from './recipients.js'
 import {
   broadcastBundles,
   conversations,
@@ -79,6 +80,18 @@ test('a directory phone reads as E.164 or not at all', () => {
       '',
     ].map(e164),
     ['+12695550142', '+12695550142', null, null, null],
+  )
+})
+
+test('pasted numbers separate at whitespace while allowing spaces inside a number', () => {
+  assertEquals(
+    parseNumbers(
+      '+1 (269) 555-0142, 269.555.0142\n1-269-555-0143 ext. 4 269 555 0144\n+52 5512345678, 555-0100, wrong',
+    ),
+    {
+      numbers: ['+12695550142', '+12695550143', '+12695550144'],
+      invalid: ['+52 5512345678', '555-0100', 'wrong'],
+    },
   )
 })
 

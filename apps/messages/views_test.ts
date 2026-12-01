@@ -94,6 +94,26 @@ test('sending reviews who it reaches and who it skips before anything goes', () 
   ])
 })
 
+test('phone number review names known people and shows invalid and unconsented entries', () => {
+  let numbers = '+1 (269) 555-0142, junk\n269.555.0143 269 555 0144'
+  let d = at('send', office, {
+    group: 'numbers',
+    confirm: 'numbers',
+    numbers,
+    body: 'Hello',
+  })
+  assertEquals(text(d, '.confirm h3'), ['Send to 1 number?'])
+  assertEquals(text(d, '.confirm .muted')[0], '3 numbers · 3 entries skipped')
+  assertEquals(text(d, '.confirm li b'), [
+    'Ana Yoder',
+    'Bo Hertzler',
+    '(269) 555-0144',
+    'junk',
+  ])
+  assertStringIncludes(text(d, '.confirm li')[1], 'has not agreed')
+  assertStringIncludes(text(d, '.confirm li')[3], 'invalid US phone number')
+})
+
 test('a sent message says who it reached', () => {
   let d = at('sent/b1')
   assertEquals(text(d, '.tally'), ['1 sent'])

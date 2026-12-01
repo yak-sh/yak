@@ -212,6 +212,7 @@ export let RELEASED: Release[] = [
     app: 'messages',
     space: 'locustgrove',
     as: 'jeff@yak.sh',
+    links: ['packages/phone/recipients.js'],
   },
   {
     dir: 'apps/allfornothing',

@@ -163,7 +163,7 @@
         "to": {
           "$id": "urn:uuid:e414defd-678f-4d52-99e0-81f6d0036ce7",
           "type": "string",
-          "description": "the number it went to, or the RCS agent's id for an RCS text that arrived; written on one sent once it leaves",
+          "description": "the number it went to, or the RCS agent's id for an RCS text that arrived; on an outbound text this can be set before sending to require that exact number on the consenting recipient",
           "examples": [
             "+12695550100"
           ]

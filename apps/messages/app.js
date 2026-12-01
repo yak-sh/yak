@@ -1,7 +1,8 @@
 // The page: reads the store, draws the screen the address names, and turns
 // what the person does into writes.
 import { apply, drafts, me, morph, router, subscribe } from './api/client.js'
-import { count, frame, screen } from './views.js'
+import { count } from './review.js'
+import { frame, screen } from './views.js'
 import {
   broadcastBundles,
   conversations,
@@ -12,6 +13,9 @@ import {
   joinBundles,
   replyBundles,
   resendBundles,
+  saveGroup,
+  signed,
+  size,
 } from './model.js'
 import { theme } from './theme.js'
 
@@ -49,7 +53,9 @@ let go = (to) => routes.go(to)
 // put down halfway through.
 let places = {
   'broadcast-text': () => 'broadcast',
+  'broadcast-numbers': () => 'broadcast:numbers',
   'reply-text': () => `reply:${path().split('/')[1]}`,
+  'saved-group-name': () => `saved-group:${path().split('/')[1]}`,
 }
 
 let draw = (moved = false) => {
@@ -61,11 +67,19 @@ let draw = (moved = false) => {
   for (let off of bound) off()
   bound = []
   let waiting = conversations(m).reduce((n, c) => n + (c.waiting ? 1 : 0), 0)
-  let { tab, body } = screen(m, path(), who, { ...ui, now: new Date() })
+  let { tab, body } = screen(m, path(), who, {
+    ...ui,
+    body: ui.confirm ? ui.body : desk.text('broadcast'),
+    now: new Date(),
+  })
   let { top, bottom } = frame(m, tab, waiting)
   morph(document.getElementById('top'), top)
   morph(document.getElementById('bottom'), bottom)
-  main.innerHTML = body
+  morph(main, String(body))
+  // The selected recipient is controlled by the composer. Morphing updates
+  // the radio's default but the browser also keeps its live checked value.
+  let pick = main.querySelector('input[data-act=pick][checked]')
+  if (pick) pick.checked = true
   document.title = `${tab[0].toUpperCase()}${tab.slice(1)} · ${
     m.church?.name || 'Messages'
   }`
@@ -97,17 +111,26 @@ let refresh = () => {
 }
 
 let send = act(async () => {
+  if (
+    !ui.confirm || ui.sending ||
+    size(signed(m.church?.name, ui.body)).kind == 'long'
+  ) return
   let eid = crypto.randomUUID()
-  let ok = await desk.spend(
-    'broadcast',
-    broadcastBundles(m, ui.confirm, ui.body, eid),
-  )
-  if (!ok) {
-    return toast('Not sent yet: the message is kept. Try again in a moment.')
+  let bundles = broadcastBundles(m, ui.confirm, ui.body, eid, ui.numbers)
+  if (!bundles.length) return draw()
+  ui.sending = true
+  draw()
+  try {
+    if (!await desk.spend('broadcast', bundles)) {
+      return toast('Not sent yet: the message is kept. Try again in a moment.')
+    }
+    ui = { ...ui, confirm: null, body: '' }
+    toast('Sending now.')
+    go(`sent/${eid}`)
+  } finally {
+    ui.sending = false
+    draw()
   }
-  ui = { ...ui, confirm: null, body: '' }
-  toast('Sending now.')
-  go(`sent/${eid}`)
 })
 
 let reply = act(async (number, body) => {
@@ -127,16 +150,21 @@ let acts = {
     if (c) await apply(doneBundles(c))
   }),
   again: act(async (eid) => {
-    await apply(resendBundles(m, eid))
+    let bundles = resendBundles(m, eid)
+    if (!bundles.length) return
+    await apply(bundles)
     toast('Sending again.')
   }),
   pick: (_, el) => {
     ui.group = el.value
+    draw()
+    document.querySelector('input[data-act=pick]:checked')?.focus()
   },
   send,
   cancel: () => {
     ui.confirm = null
     draw()
+    document.getElementById('broadcast-text')?.focus()
   },
   join: act(async (eid) => {
     let group = path().split('/')[1]
@@ -146,6 +174,16 @@ let acts = {
     let g = m.groups.get(path().split('/')[1])
     let ms = g?.members.find((x) => x.person.eid == eid)
     if (ms) await apply({ entity: { eid: ms.eid }, tombstone: {} })
+  }),
+  'remove-number': act(async (number) => {
+    let g = m.groups.get(path().split('/')[1])
+    if (!g?.numbers?.includes(number)) return
+    await apply({
+      entity: { eid: g.eid },
+      group: {
+        numbers: g.numbers.filter((entry) => entry != number),
+      },
+    })
   }),
   drop: act(async (eid) => {
     let g = m.groups.get(eid)
@@ -162,10 +200,16 @@ let acts = {
 
 let forms = {
   broadcast: (form) => {
-    let body = form.body.value
-    if (!body.trim()) return
-    ui = { ...ui, body, confirm: form.group.value || null }
+    let { body, group, numbers } = form.elements
+    if (ui.confirm || !body.value.trim() || !group.value) return
+    ui = {
+      ...ui,
+      body: body.value,
+      confirm: group.value,
+      numbers: numbers?.value,
+    }
     draw()
+    document.getElementById('broadcast-review')?.focus()
   },
   reply: (form) => reply(form.dataset.id, form.body.value),
   group: act(async (form) => {
@@ -177,6 +221,18 @@ let forms = {
       doc: { title: name },
     })
     go(`lists/${saved.aliases.$list}`)
+  }),
+  'save-group': act(async (form) => {
+    let title = form.elements.list.value.trim()
+    if (!title) return
+    let broadcast = form.dataset.id
+    let bundle = saveGroup(m, broadcast, title)
+    if (!bundle) return
+    let eid = crypto.randomUUID()
+    bundle.entity.eid = eid
+    if (await desk.spend(`saved-group:${broadcast}`, [bundle])) {
+      go(`lists/${eid}`)
+    }
   }),
 }
 

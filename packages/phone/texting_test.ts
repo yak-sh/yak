@@ -93,6 +93,18 @@ test('a text to someone who has not agreed is bounced and never handed over', as
   )
 })
 
+test('a text addressed to an exact number is not redirected if the holder changed it', async () => {
+  let texts = stash()
+  let g = rig(texts)
+  let eid = crypto.randomUUID()
+  await g.apply([...person, { ...outbound(eid), text: { to: OURS } }])
+  assertEquals(texts.sent, [])
+  assertEquals(
+    (await one(g, eid))?.bounced?.reason,
+    'The recipient no longer has this number on file.',
+  )
+})
+
 test("a host's texter is used by name, and the number it chose is kept", async () => {
   let sent: unknown[] = []
   let texter: Sender = {

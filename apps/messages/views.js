@@ -1,18 +1,19 @@
 // The screens, as HTML from the model. A button names what it does with
 // `data-act` and the thing it does it to with `data-id`; app.js answers them.
 import { html, icon } from './html.js'
+import { confirm, count, numberRow } from './review.js'
 import {
   conversations,
   findPeople,
   initials,
+  numberReview,
+  NUMBERS,
   plural,
-  reach,
+  receipt,
+  recipientCount,
   recipients,
-  room,
+  retryRecipients,
   shown,
-  signed,
-  size,
-  unregistered,
   when,
 } from './model.js'
 
@@ -170,34 +171,57 @@ export let thread = (m, number, who, ui) => {
 
 export let send = (m, who, ui) => {
   let groups = [...m.groups.values()]
-  let pick = ui.group && m.groups.has(ui.group) ? ui.group : groups[0]?.eid
+  let pick = ui.group == NUMBERS || m.groups.has(ui.group)
+    ? ui.group
+    : groups[0]?.eid ?? NUMBERS
   let past = [...m.broadcasts.values()].sort((a, b) => b.at.localeCompare(a.at))
   let compose = !who.writes
     ? readOnly
-    : !groups.length
-    ? html`<p class="empty">Make a list first, on <a href="lists">Lists</a>.</p>`
     : html`<form class="compose" data-form="broadcast">
-      <fieldset><legend>Send to</legend>
+      <fieldset ${ui.confirm ? 'disabled' : ''}><legend>Send to</legend>
         ${
       groups.map((g) => {
-        let n = recipients(m, g.eid).to.length
+        let n = recipientCount(m, g.eid)
         return html`
           <label
-            class="choice"><input class="choice_Input" type="radio" name="group" value="${g
+            class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-${g
+              .eid}" value="${g
               .eid}" ${g.eid == pick
               ? 'checked'
               : ''} data-act="pick"><span class="choice_Text"><b>${g
               .name}</b><small class="choice_Count">${plural(
                 n,
-                'person',
-                'people',
+                g.numbers ? 'number' : 'person',
+                g.numbers ? 'numbers' : 'people',
               )}</small></span></label>
         `
       })
     }
+        <label class="choice"><input class="choice_Input" type="radio" name="group" id="recipient-numbers"
+          value="${NUMBERS}" ${
+      pick == NUMBERS ? 'checked' : ''
+    } data-act="pick">
+          <span class="choice_Text"><b>Phone numbers</b></span></label>
+        ${
+      pick == NUMBERS
+        ? html`
+          <div class="number-field">
+            <label for="broadcast-numbers"
+              class="label">Paste or type phone numbers</label>
+            <textarea id="broadcast-numbers" name="numbers" rows="3" required
+              placeholder="(269) 555-0142, 269-555-0143"
+              aria-describedby="numbers-hint"></textarea>
+            <p class="hint"
+              id="numbers-hint">Separate numbers with a new line, comma or space.</p>
+          </div>
+        `
+        : ''
+    }
       </fieldset>
       <label for="broadcast-text" class="label">Message</label>
-      <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" required></textarea>
+      <textarea id="broadcast-text" name="body" rows="6" placeholder="Write the message…" required ${
+      ui.confirm ? 'readonly' : ''
+    }></textarea>
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
       ${
       ui.confirm ? confirm(m, ui.confirm, ui.body, ui) : html`
@@ -219,97 +243,28 @@ export let send = (m, who, ui) => {
   }`
 }
 
-/** The line under the message box: what it will read as and how long it is. */
-export let count = (m, body) => {
-  if (!String(body ?? '').trim()) {
-    return 'Texts go out from the church’s own number. Up to 160 characters is one text.'
-  }
-  let s = size(signed(m.church?.name, body))
-  return `${s.chars} characters · ${
-    s.kind == 'sms'
-      ? 'one text'
-      : s.kind == 'mms'
-      ? 'over 160, so it goes as one picture message (MMS), which costs more'
-      : 'too long: the line carries at most 2,048 characters'
-  }${
-    s.plain
-      ? ''
-      : '. Emoji and curly quotes may not arrive; plain letters always do'
-  }`
-}
-
-// What a send does against the line's 100 texts a day, said before it goes.
-let limit = ({ used, go, over }, count) =>
-  over
-    ? html`
-      <p
-        class="bad">The church’s line sends 100 texts a day, and ${plural(
-          used,
-          'text',
-        )} went in the last day, so only ${go} of these ${count} can go now. The other ${over} will show as not sent, and you can send them tomorrow from the Sent page.</p>
-    `
-    : ''
-
-// What carriers do to a group text from a line not yet registered for them.
-// A warning, never a refusal: a reply to one person goes the same way.
-let carriers = (line) =>
-  unregistered(line)
-    ? html`
-      <p
-        class="bad">Phone carriers block group texts from the church’s number until its registration for them is approved, so this message may not reach anyone yet.</p>
-    `
-    : ''
-
-let confirm = (m, group, body, { now, line }) => {
-  let g = m.groups.get(group)
-  let { to, left } = recipients(m, group)
-  let reasons = Object.entries(Object.groupBy(left, (l) => l.why))
-    .map(([why, ls]) => `${ls.length} ${why}`)
-  let long = size(signed(m.church?.name, body)).kind == 'long'
-  return html`<div class="confirm" role="alertdialog" aria-labelledby="confirm-title">
-    <h3 id="confirm-title">Send to ${
-    plural(to.length, 'person', 'people')
-  } on the ${g?.name} list?</h3>
-    <blockquote>${signed(m.church?.name, body)}</blockquote>
-    ${
-    left.length
-      ? html`<p class="muted">${
-        plural(left.length, 'person', 'people')
-      } won't get it: ${reasons.join(', ')}.</p>`
-      : ''
-  }
-    ${carriers(line)}
-    ${limit(room(m, to.length, now), to.length)}
-    ${
-    long
-      ? html`<p class="bad">This message is too long to send. Shorten it.</p>`
-      : ''
-  }
-    <div class="actions">
-      <button class="btn primary big" type="button" data-act="send" ${
-    to.length && !long ? '' : 'disabled'
-  }>Send now</button>
-      <button class="btn big" type="button" data-act="cancel">Not yet</button>
-    </div>
-  </div>`
-}
-
 let summary = (r) =>
   [
     r.delivered.length && `${r.delivered.length} sent`,
     r.bounced.length && `${r.bounced.length} not sent`,
     r.sending.length && `${r.sending.length} sending`,
+    r.skipped.length && `${r.skipped.length} skipped`,
   ].filter(Boolean).join(' · ') || 'Nobody'
+
+let destination = (m, b) =>
+  m.groups.get(b.group)?.name ||
+  (b.numbers ? 'Phone numbers' : 'A list')
 
 let sentRow = (m, b, ui) =>
   html`
     <a class="row"
       href="sent/${b
-        .eid}"><span class="grow"><b class="row_Title">${m.groups.get(b.group)
-        ?.name ||
-        'A list'} · ${when(b.at, ui.now)}</b><span class="snip">${b
+        .eid}"><span class="grow"><b class="row_Title">${destination(
+          m,
+          b,
+        )} · ${when(b.at, ui.now)}</b><span class="snip">${b
         .body}</span><span class="muted small">${summary(
-          reach(m, b.eid),
+          receipt(m, b.eid),
         )}</span></span>${icon('next')}</a>
   `
 
@@ -320,69 +275,107 @@ export let sent = (m, eid, who, ui) => {
       back('send', 'Send')
     }<p class="empty">That message is not here.</p>`
   }
-  let r = reach(m, eid)
+  let r = receipt(m, eid)
+  let retry = who.writes
+    ? (b.numbers ? retryRecipients(m, eid).length : r.bounced.length)
+    : 0
   let person = (x, extra = '') =>
     html`<li class="people_Person">${
       x.person
         ? html`<a href="inbox/${x.text.number}">${x.person.name}</a>`
         : shown(x.text.number)
+    }${
+      b.numbers && x.person
+        ? html`<span class="muted small">${shown(x.text.number)}</span>`
+        : ''
     }${extra}</li>`
-  return html`${back('send', 'Send')}
-    <h1>To the ${m.groups.get(b.group)?.name || ''} list</h1>
-    <p class="muted">${when(b.at, ui.now)}${
-    b.by ? ` · sent by ${b.by}` : ''
-  }</p>
-    <blockquote>${b.body}</blockquote>
-    <p class="tally">${summary(r)}</p>
-    ${
-    r.bounced.length
-      ? html`
-        <h2>Not sent</h2>
-        <p class="muted">Nothing is lost: these can be sent again.</p>
-        <ul class="people">${r.bounced.map((x) =>
-          person(
-            x,
-            html`
-              <span class="bad">${x.text.reason}</span>
-            `,
-          )
-        )}</ul>
-        ${who.writes
-          ? html`<p><button class="btn" type="button" data-act="again" data-id="${eid}">${
-            icon('send')
-          }Send again to ${
-            plural(r.bounced.length, 'person', 'people')
-          }</button></p>`
+  let title = m.groups.has(b.group)
+    ? `To the ${destination(m, b)} list`
+    : b.numbers
+    ? 'To phone numbers'
+    : 'To a list'
+  return html`
+    ${back('send', 'Send')}
+        <h1>${title}</h1>
+        <p class="muted">${when(b.at, ui.now)}${b.by
+          ? ` · sent by ${b.by}`
+          : ''}</p>
+        <blockquote>${b.body}</blockquote>
+        <p class="tally">${summary(r)}</p>
+        ${r.bounced.length
+          ? html`
+            <h2>Not sent</h2>
+            ${retry
+              ? html`<p class="muted">You can resend to recipients who still have consent.</p>`
+              : ''}
+            <ul class="people">${r.bounced.map((x) =>
+              person(
+                x,
+                html`
+                  <span class="bad">${x.text.reason}</span>
+                `,
+              )
+            )}</ul>
+            ${retry
+              ? html`<p><button class="btn" type="button" data-act="again" data-id="${eid}">${
+                icon('send')
+              }Send again to ${
+                b.numbers
+                  ? plural(retry, 'number')
+                  : plural(retry, 'person', 'people')
+              }</button></p>`
+              : ''}
+          `
           : ''}
-      `
-      : ''
-  }
-    ${
-    r.sending.length
-      ? html`
-        <h2>Sending</h2>
-        <ul class="people">${r.sending.map((x) =>
-          person(
-            x,
-            x.text.reason
-              ? html`<span class="muted">${x.text.reason}</span>`
-              : '',
-          )
-        )}</ul>
-      `
-      : ''
-  }
-    ${
-    r.delivered.length
-      ? html`
-        <h2>Sent</h2>
-        <ul class="people">${r.delivered.map((x) => person(x))}</ul>
-      `
-      : ''
-  }`
+        ${r.sending.length
+          ? html`
+            <h2>Sending</h2>
+            <ul class="people">${r.sending.map((x) =>
+              person(
+                x,
+                x.text.reason
+                  ? html`<span class="muted">${x.text.reason}</span>`
+                  : '',
+              )
+            )}</ul>
+          `
+          : ''}
+        ${r.delivered.length
+          ? html`
+            <h2>Sent</h2>
+            <ul class="people">${r.delivered.map((x) => person(x))}</ul>
+          `
+          : ''}
+        ${r.skipped.length
+          ? html`
+            <h2>Skipped</h2>
+            <ul class="people">${r.skipped.map((entry) =>
+              numberRow({ ...entry, person: m.byNumber.get(entry.number) })
+            )}</ul>
+          `
+          : ''}
+        ${who.writes && b.numbers?.length > r.skipped.length && !b.group
+          ? html`
+            <details class="add" id="save-group">
+              <summary>Save as a group</summary>
+              <form class="inline" data-form="save-group" data-id="${eid}">
+                <label for="saved-group-name" class="label">Group name</label>
+                <div
+                  class="field"><input class="field_Input" id="saved-group-name" name="list"
+                  placeholder="Like “Youth parents”" required autocomplete="off"><button class="btn" type="submit">Save group</button></div>
+              </form>
+            </details>
+          `
+          : ''}
+  `
 }
 
 // ---------- lists ----------
+
+let groupSize = (g) =>
+  g.numbers
+    ? plural(g.numbers.length, 'number')
+    : plural(g.members.length, 'person', 'people')
 
 export let lists = (m, who) => {
   let groups = [...m.groups.values()]
@@ -392,10 +385,8 @@ export let lists = (m, who) => {
       html`
         <a class="row"
           href="lists/${g.eid}"><span class="grow"><b class="row_Title">${g
-            .name}</b><span class="muted small">${plural(
-              g.members.length,
-              'person',
-              'people',
+            .name}</b><span class="muted small">${groupSize(
+              g,
             )}</span></span>${icon('next')}</a>
       `
     )
@@ -425,28 +416,46 @@ export let list = (m, eid, who, ui) => {
       back('lists', 'Lists')
     }<p class="empty">That list is not here.</p>`
   }
-  let members = g.members.map(({ person: p }) => {
-    let no = recipients(m, eid).left.find((l) => l.person.eid == p.eid)?.why
-    return html`
-      <li
-        class="people_Person person"><span class="grow"><b>${p
-          .name}</b><span class="muted small">${shown(p.mobile) ||
-          'No mobile number'}${no
+  let left = new Map(
+    recipients(m, eid).left.map(({ person, why }) => [person.eid, why]),
+  )
+  let members = g.numbers
+    ? numberReview(m, eid).entries.map((entry) =>
+      numberRow(
+        entry,
+        who.writes
           ? html`
-            · <span class="bad">${no}</span>
+            <button class="iconbtn" type="button" data-act="remove-number"
+              data-id="${entry.number}"
+              aria-label="Take ${shown(entry.number)} off the list">${icon(
+                'x',
+              )}</button>
           `
-          : ''}</span></span>${who.writes
-          ? html`
-            <button class="iconbtn" type="button" data-act="leave" data-id="${p
-              .eid}"
-              aria-label="Take ${p.name} off the list">${icon('x')}</button>
-          `
-          : ''}</li>
-    `
-  })
+          : '',
+      )
+    )
+    : g.members.map(({ person: p }) => {
+      let no = left.get(p.eid)
+      return html`
+        <li
+          class="people_Person person"><span class="grow"><b>${p
+            .name}</b><span class="muted small">${shown(p.mobile) ||
+            'No mobile number'}${no
+            ? html`
+              · <span class="bad">${no}</span>
+            `
+            : ''}</span></span>${who.writes
+            ? html`
+              <button class="iconbtn" type="button" data-act="leave" data-id="${p
+                .eid}"
+                aria-label="Take ${p.name} off the list">${icon('x')}</button>
+            `
+            : ''}</li>
+      `
+    })
   let on = new Set(g.members.map((x) => x.person.eid))
   let found = ui.words != null ? findPeople(m, ui.words, on).slice(0, 30) : []
-  let add = !who.writes ? '' : html`
+  let add = !who.writes || g.numbers ? '' : html`
     <section class="add">
       <h2 class="add_Title">Add people</h2>
       <p
@@ -477,7 +486,7 @@ export let list = (m, eid, who, ui) => {
   `
   return html`${back('lists', 'Lists')}
     <h1>${g.name}</h1>
-    <p class="muted">${plural(g.members.length, 'person', 'people')}</p>
+    <p class="muted">${groupSize(g)}</p>
     ${add}
     <ul class="people">${members}</ul>
     ${
