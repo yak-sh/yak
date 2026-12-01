@@ -115,15 +115,29 @@ let eid = (value: unknown): value is string =>
 export let record: Answer = async (
   { env, req, path, space, app, who, json, refuse },
 ) => {
-  if (path != '/operator/record') return null
+  let retry = path == '/operator/record/retry'
+  if (!retry && path != '/operator/record') return null
   let cameFromApp = itsApp(who, app)
-  if (!cameFromApp) {
+  if (retry || !cameFromApp) {
     if (!who.person) return await refuse('sign_in')
     if (!writes(who.role) || who.guest || who.visit) {
       return await refuse('not_a_writer')
     }
   }
   let { operatorDoor } = await import('./build-door.ts')
+  if (retry) {
+    if (req.method != 'POST') return json(405, 'method_not_allowed')
+    let sent = await req.json().catch(() => null) as
+      | { request?: unknown }
+      | null
+    if (!eid(sent?.request)) return json(400, 'arguments')
+    return Response.json(
+      await operatorDoor(env, space, who, 'retry', {
+        request: sent.request,
+        recordApp: app.slug,
+      }),
+    )
+  }
   let address = (id: string) => url(env, aboutPath(space.slug, app.slug, id))
   if (req.method == 'GET' && !cameFromApp) {
     let items = new URL(req.url).searchParams.getAll('item')
@@ -214,7 +228,7 @@ export let record: Answer = async (
         space,
         file?.name || 'Record',
         file?.mime || 'application/octet-stream',
-        { stream: kept.body },
+        { stream: kept.body, size: kept.size },
       ),
     )
   }

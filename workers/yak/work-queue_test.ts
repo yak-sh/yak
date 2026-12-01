@@ -320,6 +320,17 @@ for (let multiple of [false, true]) {
       },
     })
     equal((await task()).work_review, pending.work_review)
+    if (multiple) {
+      await g.apply([{
+        entity: { eid: '$retry' },
+        research_review_retry: { attempt },
+      }])
+      let retried = await calls()
+      equal(retried.length, 2)
+      let retry = retried.find((row) => row.entity.eid != call.entity.eid)
+      match(retry, { call: { source: attempt } })
+      equal((await task()).work_review, pending.work_review)
+    }
   })
 }
 

@@ -2437,7 +2437,12 @@ export let operatorRequest = async (
   if (path == '/operator/retry') {
     let id = String(args.request ?? '')
     let [row] = await store.g.get([id])
-    if (!row?.operator_request || !(access.administrative || await own(id))) {
+    let requested = comp(row, 'operator_request')
+    let app = args.recordApp
+    let allowed = app == null
+      ? access.administrative || await own(id)
+      : requested?.app == app && !!requested.resume && await own(id)
+    if (!requested || !allowed) {
       return Response.json({ message: 'That request is missing.' }, {
         status: 404,
       })

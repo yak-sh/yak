@@ -6,12 +6,86 @@ import { type Bundle, mint } from '@yaks/graph'
 import { equal, lend, match, test } from '@yaks/testing'
 import { heldDrafts } from '@yaks/ux'
 import { LookupSubmit } from './queue-submit.ts'
+import { type Conversation, ConversationLine } from './queue-conversations.ts'
 
 let source = {
   entity: { eid: mint() },
   doc: { title: 'Church archive' },
   work_source: { agents: false },
 }
+
+test('a lead offers retry for a failed handoff and a failed Operator turn', async () => {
+  let { document, Event } = parseHTML('<main></main>')
+  let back = lend('document', document)
+  let root = document.querySelector('main')!
+  let attempt = mint(), request = mint()
+  let row = {
+    entity: { eid: mint() },
+    task: {},
+    work_review: { attempt },
+  }
+  let retries: (string | undefined)[] = []
+  let app = {
+    watch: (query: string) => ({
+      value: [{
+        entity: { eid: mint() },
+        ...query.includes('.call.source')
+          ? { execution: { state: 'failed' } }
+          : { doc: { body: 'Record.pdf' }, work_attempt: { outcome: 'found' } },
+      }],
+      subscribe: () => () => {},
+      close: () => {},
+    }),
+  }
+  let show = (standing?: Conversation) =>
+    render(
+      h(ConversationLine, {
+        app,
+        row,
+        actor: mint(),
+        standing,
+        api: {
+          read: () => Promise.resolve({}),
+          open: () => Promise.resolve('/conversation'),
+          handoff: 'review',
+          retry: (_, failed) => {
+            retries.push(failed?.request)
+            return Promise.resolve()
+          },
+        },
+      }),
+      root,
+    )
+  let retry = () =>
+    [...root.querySelectorAll('button')].find((button) =>
+      button.textContent == 'Retry review'
+    )!.dispatchEvent(new Event('click', { bubbles: true }))
+  try {
+    await act(() => show())
+    equal(
+      root.querySelector('[role=status]')?.textContent,
+      'Record.pdf · Review failed to start. Retry review',
+    )
+    await act(() => void retry())
+    await act(() =>
+      show({
+        request,
+        state: 'failed',
+        event: attempt,
+        conversation: '/conversation',
+      })
+    )
+    equal(
+      root.querySelector('[role=status]')?.textContent,
+      'Review failed. Retry review',
+    )
+    await act(() => void retry())
+    equal(retries, [undefined, request])
+  } finally {
+    render(null, root)
+    back()
+  }
+})
 
 test('dropping a file submits found evidence against the looked-up task', async () => {
   let { document, Event } = parseHTML('<main></main>')

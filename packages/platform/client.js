@@ -431,6 +431,12 @@ export let store = (base, {
         attachments,
       }),
     })
+  let retryOperatorRecord = (request) =>
+    ask('operator/record/retry', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ request }),
+    })
 
   // A file on the public web, at a path of this app's address: from then on
   // that address answers it to anyone, before the app runs and whatever its
@@ -615,6 +621,7 @@ export let store = (base, {
     operatorSend,
     operatorRecords,
     operatorRecord,
+    retryOperatorRecord,
     pay,
     words,
     query,
@@ -663,6 +670,7 @@ export let {
   operatorSend,
   operatorRecords,
   operatorRecord,
+  retryOperatorRecord,
   outbox,
   pay,
   prepareEdits,

@@ -6,6 +6,7 @@ import { error } from './queue-form.ts'
 import { eidOf, type Task } from './work.ts'
 
 export type Conversation = {
+  request: string
   state: 'working' | 'answered' | 'failed'
   conversation: string
   event?: string
@@ -16,6 +17,7 @@ export type Conversation = {
 export type ItemConversations = {
   read: (items: string[]) => Promise<Record<string, Conversation>>
   open: (row: Task) => Promise<string>
+  retry?: (row: Task, standing?: Conversation) => Promise<unknown>
   handoff: string
   changeLink?: (row: Task, suggested?: string) => string | undefined
 }
@@ -71,10 +73,11 @@ export let useConversations = (
   return rows
 }
 
-let Reading = ({ app, attempt, handoff }: {
+let Reading = ({ app, attempt, handoff, retry }: {
   app: Pick<Front, 'watch'>
   attempt: string
   handoff: string
+  retry?: () => Promise<unknown>
 }): JSX.Element => {
   let [row] = useRows(app, line`.eid=${attempt}&.work_attempt&?doc`) as Array<{
     work_attempt?: { outcome?: string }
@@ -93,10 +96,38 @@ let Reading = ({ app, attempt, handoff }: {
     { role: 'status' },
     found && row.doc?.body ? row.doc.body + ' · ' : null,
     failed
-      ? 'Review could not start.'
+      ? 'Review failed to start.'
       : found
       ? 'Uploaded, reading…'
       : 'Reviewing search…',
+    failed && retry ? [' ', h(Retry, { retry })] : null,
+  )
+}
+
+let Retry = ({ retry }: { retry: () => Promise<unknown> }): JSX.Element => {
+  let [busy, running] = useState(false)
+  let [message, report] = useState<string>()
+  let run = async () => {
+    running(true)
+    report(undefined)
+    try {
+      await retry()
+    } catch (failure) {
+      report(error(failure))
+    } finally {
+      running(false)
+    }
+  }
+  return h(
+    'span',
+    {},
+    h(Button, {
+      type: 'button',
+      mod: 'quiet',
+      disabled: busy,
+      onClick: () => void run(),
+    }, busy ? 'Retrying…' : 'Retry review'),
+    message ? h('span', { role: 'alert' }, message) : null,
   )
 }
 
@@ -112,6 +143,7 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
   let [message, report] = useState<string>()
   let attempt = eidOf(row.work_review?.attempt)
   let waiting = attempt === standing?.event ? undefined : attempt
+  let retry = actor ? api.retry : undefined
   let go = async () => {
     if (opening) return
     open(true)
@@ -134,7 +166,12 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
     'div',
     {},
     waiting
-      ? h(Reading, { app, attempt: waiting, handoff: api.handoff })
+      ? h(Reading, {
+        app,
+        attempt: waiting,
+        handoff: api.handoff,
+        retry: retry && (() => retry(row)),
+      })
       : standing
       ? h(
         'p',
@@ -153,6 +190,9 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
         ),
         standing.state == 'answered' && changed
           ? [' ', h('a', { href: changed }, 'See what changed')]
+          : null,
+        standing.state == 'failed' && retry
+          ? [' ', h(Retry, { retry: () => retry(row, standing) })]
           : null,
       )
       : null,

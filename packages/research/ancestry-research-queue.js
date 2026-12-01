@@ -30,6 +30,13 @@ function conversations(client) {
   return {
     read: client.operatorRecords,
     handoff: 'research_review_lookup',
+    retry(row, standing) {
+      if (standing) return client.retryOperatorRecord(standing.request)
+      return client.apply([{
+        entity: { eid: '$retry' },
+        research_review_retry: { attempt: eidOf(row.work_review?.attempt) },
+      }])
+    },
     changeLink(row, suggested) {
       const target = suggested && URL.parse(suggested)
       if (
