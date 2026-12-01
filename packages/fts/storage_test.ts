@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import { render } from '@yaks/sql'
-import { loadVocab } from '@yaks/vocab'
+import { labelStored, loadVocab } from '@yaks/vocab'
 import { objects, storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import { adopt, fields, find, indexed, schema, search } from './mod.ts'
@@ -195,3 +195,56 @@ test('UUID search indexes keep membership, snippets and substring matches after 
   assertEquals(next.read('copper'), [])
   assertEquals(next.read('tin').map((b) => b.entity.eid), ['b'])
 })
+
+for (let legacy of [true, false]) {
+  test(`search screens use the ${legacy ? 'label' : 'UUID'} store layout`, () => {
+    let word = () => `urn:uuid:${crypto.randomUUID()}`
+    let vocab = loadVocab({
+      $defs: {
+        doc: {
+          $id: word(),
+          component: true,
+          properties: { title: { $id: word(), type: 'string', search: true } },
+        },
+        privacy: {
+          $id: word(),
+          component: true,
+          properties: {
+            person: { $id: word(), type: 'string', ref: 'entity' },
+          },
+        },
+      },
+    })
+    let db = open(':memory:')
+    using _close = { [Symbol.dispose]: () => db.close() }
+    let text = fields(vocab)
+    let seed = storage(db, legacy ? labelStored(vocab) : vocab, {
+      over: (layout) => schema(text, {}, layout),
+    })
+    seed.tx((tx) =>
+      tx.patch([
+        { entity: { eid: 'reader' } },
+        { entity: { eid: 'owner' } },
+        { entity: { eid: 'public' }, doc: { title: 'Clay mug' } },
+        { entity: { eid: 'private' }, doc: { title: 'Copper mug' } },
+      ])
+    )
+    let store = storage(db, vocab, { extend: [search(text, db)] })
+    let check = (reader: string, expected: string[]) => {
+      let scope = {
+        visibility: { entity: `(!privacy|.privacy.person=${reader})` },
+      }
+      let matching = store.rows('mug .limit=5 .fields=doc.title', scope)
+      assertEquals(matching.map((row) => row.eid).sort(), expected)
+      let hits = find(db, text, 'mug', { vocab, scope })
+      assertEquals(hits.map((hit) => hit.entity).sort(), expected)
+      assert(hits.every((hit) => hit.snippet.includes('mug')))
+    }
+    check('reader', ['private', 'public'])
+    seed.tx((tx) =>
+      tx.patch([{ entity: { eid: 'private' }, privacy: { person: 'owner' } }])
+    )
+    check('reader', ['public'])
+    check('owner', ['private', 'public'])
+  })
+}

@@ -512,8 +512,8 @@ let exactly = (
 /** What {@link find} is asked beside its words: {@link SearchOpts} less the
  * screens and sources it reads off the file itself. */
 export type FindOpts = Omit<SearchOpts, 'screens' | 'content'> & {
-  // the reader's scope (@yaks/graph `scope`) and the vocabulary it is read
-  // in: only text that reader may see is ranked (`screens`)
+  // The reader's scope (@yaks/graph `scope`). The vocabulary supplies the
+  // layout for its screen when the connection has no fitted vocabulary.
   scope?: BindOpts
   vocab?: Vocab
 }
@@ -527,9 +527,10 @@ export let find = (
   text: string,
   { scope, vocab, ...opts }: FindOpts = {},
 ): Hit[] => {
-  if (scope && !vocab) throw new Error('a scoped search requires a vocabulary')
-  let tables = catalogue(db).filter((o) => o.type == 'table')
   let v = db.stored?.v
+  let layout = v ?? vocab
+  if (scope && !layout) throw new Error('a scoped search requires a vocabulary')
+  let tables = catalogue(db).filter((o) => o.type == 'table')
   let namesOf = new Map(
     indexes(worded(fields), v).map((ix) => [tableOf(ix), ix.name]),
   )
@@ -546,10 +547,10 @@ export let find = (
   return hits(db, live, text, {
     plan: db.file ? 'sort' : 'index',
     content,
-    ...scope && {
-      screens: screens(live, vocab!, {
+    ...scope && layout && {
+      screens: screens(live, layout, {
         ...scope,
-        absent: absentFrom(vocab!, names),
+        absent: absentFrom(layout, names),
       }),
     },
     ...opts,
