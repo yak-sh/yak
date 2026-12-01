@@ -23,6 +23,7 @@
  * @module
  */
 import { DRAW, type Drawing, rerun } from '@yaks/ui/navigate'
+import { selectSideLink } from '@yaks/ui/SideNav'
 import { actionWords } from '@yaks/inbox/actions-browser'
 import type { UpdatesView } from './updates-view.ts'
 import { pageGraph } from './page-graph.ts'
@@ -30,8 +31,6 @@ import { SIDE } from './side-browser.ts'
 import { canvasAt, canvases, chooseCanvas } from './app-canvas-browser.ts'
 import { type CanvasSlot, SLOT } from './app-canvas-view.ts'
 import { PART, type TalkView, VIEW, viewAt, VIEWED } from './talk-views.ts'
-
-let ON = 'SideNav_Link-on'
 
 /** The mark a view's script sets on itself once it started. */
 export let STARTED = 'data-started'
@@ -51,18 +50,8 @@ let title = (bar: Element, was: Element | undefined, next: Element) => {
   else bar.textContent = title
 }
 
-// The side lit for `view`: its link the page's, and every space's Updates
-// lit where it is that, which the side's redraw reads (./side-browser.ts).
-let light = (doc: Document, view: TalkView) => {
-  for (let a of doc.querySelectorAll('.SideNav_Link[href]')) {
-    if (a.getAttribute('href') == view.link) {
-      a.classList.add(ON)
-      a.setAttribute('aria-current', 'page')
-    } else if (a.getAttribute('aria-current') == 'page') {
-      a.classList.remove(ON)
-      a.removeAttribute('aria-current')
-    }
-  }
+// Keep the across-space Updates selection for the sidebar's next redraw.
+let across = (doc: Document, view: TalkView) => {
   let side = doc.querySelector<HTMLElement>(SIDE)
   let drawn = side && JSON.parse(side.dataset.sideView!)
   if (drawn?.talk) {
@@ -97,7 +86,7 @@ export let show = (
   doc: Document,
   views: HTMLElement[],
   next: HTMLElement,
-  also = () => {},
+  { link, also = () => {} }: { link?: string; also?: () => void } = {},
 ): void => {
   let view = said(next)
   let body = doc.getElementById('content')
@@ -138,7 +127,8 @@ export let show = (
       'form[data-side] input[name=back]',
     )
   ) back.value = view.here
-  light(doc, view)
+  selectSideLink(doc, link ?? view.link)
+  across(doc, view)
   also()
   if (body) {
     let kept = next.dataset.scroll ??
@@ -187,8 +177,12 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
     asked.focusAfterPaint = !!sameChat && (!!app || !at?.el.hidden)
     asked.draw = () => {
       let choose = () => slot && chooseCanvas(doc, slot, here, app, bind)
-      if (at?.el.hidden) show(doc, views, at.el, choose)
-      else choose()
+      let link = app || !at ? here : said(at.el).link
+      if (at?.el.hidden) show(doc, views, at.el, { link, also: choose })
+      else {
+        selectSideLink(doc, link)
+        choose()
+      }
     }
   })
 }

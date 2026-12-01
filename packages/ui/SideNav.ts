@@ -34,6 +34,18 @@ export let SideNav: Part & Record<'Link' | 'Label' | 'Rule' | 'Edge', Part> =
     { Link: 'a', Label: 'span', Rule: 'hr', Edge: 'aside' },
   )
 
+/** Mark the current link across the navigation groups in `side`. */
+export let selectSideLink = (side: ParentNode, href: string): void => {
+  for (let link of side.querySelectorAll('.SideNav_Link[href]')) {
+    let current = link.getAttribute('href') == href
+    link.classList.toggle('SideNav_Link-on', current)
+    if (current) link.setAttribute('aria-current', 'page')
+    else if (link.getAttribute('aria-current') == 'page') {
+      link.removeAttribute('aria-current')
+    }
+  }
+}
+
 /** What it is, in a line. */
 export let description =
   "A column of links to a place's pages, the one you are on lit."

@@ -37,7 +37,12 @@ let page = (appLinks = false) => {
 <a class="SideNav_Link" href="/club/updates">Updates</a>
 ${
     appLinks
-      ? `<a href="/club?app=recipes" data-side-app="${attr(app)}">Recipes</a>`
+      ? [app, { ...app, eid: 'app-packing', slug: 'packing', title: 'Packing' }]
+        .map((a) =>
+          `<a class="SideNav_Link" href="/club?app=${a.slug}" data-side-app="${
+            attr(a)
+          }">${a.title}</a>`
+        ).join('')
       : ''
   }
 </aside>
@@ -88,6 +93,13 @@ let shown = (doc: Document) => ({
   aside: !doc.getElementById('aside')?.hidden,
   back: (doc.querySelector('input[name=back]') as HTMLInputElement).value,
 })
+
+let selected = (doc: Document) =>
+  [...doc.querySelectorAll('.SideNav_Link-on, [aria-current]')].map((a) => [
+    a.getAttribute('href'),
+    a.getAttribute('aria-current'),
+    a.classList.contains('SideNav_Link-on'),
+  ])
 
 test('a press on another view of the page shows it in place, named, lit, and its aside put by', () => {
   let doc = page()
@@ -185,7 +197,7 @@ test('opening an app shows its shell before mounting its frame and keeps the cha
     'Recipe box',
   )
   equal(doc.querySelector('iframe'), null)
-  equal(doc.querySelector('[data-side-open]')?.textContent, 'Open')
+  equal(selected(doc), [['/club?app=recipes', 'page', true]])
   equal(doc.querySelector('.Talk_Show')?.getAttribute('href'), '#app')
   equal(doc.querySelector('[data-conversation]') === conversation, true)
   equal(doc.querySelector('textarea') === text, true)
@@ -200,12 +212,28 @@ test('opening an app shows its shell before mounting its frame and keeps the cha
     'recipes',
   ]])
   equal(press(doc, '/club/updates'), true)
-  equal(doc.querySelector('[data-app], .Talk_Show, [data-side-open]'), null)
+  equal(doc.querySelector('[data-app], .Talk_Show'), null)
+  equal(selected(doc), [['/club/updates', 'page', true]])
   equal(g.open, [])
   equal(choices.at(-1), { here: '/club', app: undefined })
   press(doc, '/club')
+  equal(selected(doc), [['/club', 'page', true]])
   equal(doc.querySelector('[data-conversation]') === conversation, true)
   equal(text.value, 'Keep my draft')
+})
+
+test('the sidebar selection follows the canvas when reselecting, switching and closing apps', () => {
+  let doc = page(true)
+  switching(doc, () => {})
+  for (let slug of ['recipes', 'recipes', 'packing', 'recipes']) {
+    let href = `/club?app=${slug}`
+    equal(press(doc, href), true)
+    equal(doc.querySelector('[data-app]')?.getAttribute('data-app'), slug)
+    equal(selected(doc), [[href, 'page', true]])
+  }
+  press(doc, '/club')
+  equal(doc.querySelector('[data-app]'), null)
+  equal(selected(doc), [['/club', 'page', true]])
 })
 
 test('a press from an app to another view lays the page out once: the app is gone before the scroll is put back', () => {

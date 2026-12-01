@@ -78,8 +78,7 @@ export let talkSide = (
             },
             {
               href: chatPath(space.slug),
-              // The conversation stays the page with an app open beside it.
-              current: !reading,
+              current: !reading && !at.app,
               icon: icons['message-circle'],
               label: space.operator,
             },

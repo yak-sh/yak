@@ -98,11 +98,13 @@ let said = (root: Element) => ({
 })
 
 test('the side draws the apps its rows hold: one made, one renamed, one gone', () => {
-  let root = drawn(talk, [ada])
+  let view = { ...talk, talk: { ...talk.talk!, app: 'notes' } }
+  let root = drawn(view, [ada])
   let link = root.querySelector('[data-side-part="side-apps"] a')
-  drawSide(root, talk, rows([ada], [app('notes', 'Notes'), app('lists')]))
+  drawSide(root, view, rows([ada], [app('notes', 'Notes'), app('lists')]))
   equal(said(root).apps, ['Notes', 'lists'])
-  equal(root.querySelector('[data-side-part="side-apps"] a'), link)
+  equal(root.querySelector('.SideNav_Link-on[aria-current="page"]'), link)
+  equal(link?.textContent, 'Notes')
   drawSide(root, talk, rows([ada], [app('lists')]))
   equal(said(root).apps, ['lists'])
   drawSide(root, talk, rows([ada], []))

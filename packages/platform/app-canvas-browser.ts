@@ -40,7 +40,7 @@ import {
   showing,
   VIEW,
 } from './app-canvas-view.ts'
-import { besideMark, type SideView } from './side-parts.ts'
+import type { SideView } from './side-parts.ts'
 import { refusal } from './account-browser.ts'
 
 // The rows the page carried for its first paint stay as they are.
@@ -280,10 +280,7 @@ export let canvases = (doc: Document) => {
 export let canvasAt = (doc: Document, here: string) => {
   let link = [...doc.querySelectorAll<HTMLElement>('[data-side-app]')]
     .find((a) => a.getAttribute('href') == here)
-  return link && {
-    link,
-    app: JSON.parse(link.dataset.sideApp!) as CanvasRoot['app'],
-  }
+  return link && JSON.parse(link.dataset.sideApp!) as CanvasRoot['app']
 }
 
 let introduce = (doc: Document, operator: string, app?: CanvasRoot['app']) => {
@@ -307,11 +304,10 @@ export let chooseCanvas = (
   doc: Document,
   slot: HTMLElement,
   at: string,
-  choice: ReturnType<typeof canvasAt>,
+  app: CanvasRoot['app'] | undefined,
   bind: ReturnType<typeof canvases>,
 ) => {
   let old = doc.querySelector<HTMLElement>(VIEW)
-  let app = choice?.app
   if (old?.dataset.app == app?.slug) return
   let { here, ...scope } = JSON.parse(slot.dataset.canvasSlot!) as CanvasSlot
   let frame = slot.parentElement!
@@ -323,16 +319,13 @@ export let chooseCanvas = (
       side.dataset.sideView = JSON.stringify(view)
     }
   }
-  let previous = side?.querySelector('[data-side-app][aria-current="true"]')
-  previous?.removeAttribute('aria-current')
-  previous?.querySelector('[data-side-open]')?.remove()
   let tool = frame.querySelector('.Talk_Show')
   tool?.remove()
   old?.remove()
   frame.classList.toggle('Talk-app', !!app)
   let root: HTMLElement | undefined
-  if (choice) {
-    let view: CanvasRoot = { ...scope, app: choice.app }
+  if (app) {
+    let view: CanvasRoot = { ...scope, app }
     root = element(
       doc,
       appCanvas(view, undefined, { ...canvasAttrs(view), [OPENING]: '' }, true),
@@ -340,11 +333,9 @@ export let chooseCanvas = (
     slot.before(root)
     let bar = frame.querySelector('.Frame_Bar')
     bar?.insertBefore(
-      element(doc, showing(choice.app)),
+      element(doc, showing(app)),
       bar.querySelector('.Frame_AsideTools, [data-dock-bar]'),
     )
-    choice.link.setAttribute('aria-current', 'true')
-    choice.link.append(element(doc, besideMark()))
   }
   bind(old, root)
   introduce(doc, scope.operator, app)

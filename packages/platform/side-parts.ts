@@ -61,9 +61,6 @@ export type Item = {
   icon: IconNode
   image?: ReturnType<typeof appMarkImage>
   current?: boolean
-  /** Open beside the current page rather than the page itself: a quiet
-   * "Open" mark, not the lit tab (an app beside the one conversation). */
-  beside?: boolean
   /** The row an Operator app link was drawn from, used to open its canvas. */
   app?: MarkedApp
   /** How many there are, a plain number. */
@@ -127,7 +124,7 @@ export let link = (at: Item) => {
       [WARM]: at.warm,
       'data-side-app': at.app ? JSON.stringify(at.app) : undefined,
       mod: at.current && 'on',
-      'aria-current': at.current ? 'page' : at.beside ? 'true' : undefined,
+      'aria-current': at.current ? 'page' : undefined,
       target: at.external ? '_blank' : undefined,
       rel: at.external ? 'noopener' : undefined,
     },
@@ -139,9 +136,7 @@ export let link = (at: Item) => {
       )
       : glyph(at.icon),
     h(SideNav.Label, null, at.label),
-    at.beside
-      ? besideMark()
-      : at.across
+    at.across
       ? acrossBadge('', 'Sidebar_Count', at.across.count)
       : at.waiting != null
       ? waitingBadge(at.waiting, 'Sidebar_Count')
@@ -160,14 +155,6 @@ export let link = (at: Item) => {
     )
     : node
 }
-
-/** The mark on an app open beside the conversation. */
-export let besideMark = () =>
-  h(
-    Badge,
-    { mod: 'quiet', className: 'Sidebar_Count', 'data-side-open': '' },
-    'Open',
-  )
 
 let more = () =>
   h(
@@ -417,7 +404,7 @@ export let sideParts = (
       fit: true,
       items: apps.map((a) => ({
         href: aboutPath(here.slug, a.slug, talk?.open),
-        beside: a.slug == talk?.app,
+        current: a.slug == talk?.app,
         app: a,
         warm: talk?.at ? appWarmAt(`${talk.at}/${a.slug}`) : undefined,
         icon: LayoutGrid,

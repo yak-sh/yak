@@ -593,16 +593,14 @@ test('an app chosen in the side opens a chat about it, with the app live beside 
     'https://clerk.yaks.app/app1/',
   )
   assertEquals(app.querySelector('.Identity_Text b')?.textContent, 'Holdfast')
-  // Every app shares the one conversation: it stays the side's current tab,
-  // and the app is only marked open beside it.
+  let current = [...document.querySelectorAll('.SideNav_Link[aria-current]')]
   assertEquals(
-    document.querySelector('.SideNav [aria-current="page"]')?.textContent,
-    space.operator,
-  )
-  assertEquals(
-    document.querySelector('.SideNav [aria-current="true"] .SideNav_Label')
-      ?.textContent,
-    'Holdfast',
+    current.map((a) => [
+      a.textContent,
+      a.getAttribute('aria-current'),
+      a.classList.contains('SideNav_Link-on'),
+    ]),
+    [['Holdfast', 'page', true]],
   )
   assertEquals(
     document.querySelector('.Talk_Hello h2')?.textContent,
