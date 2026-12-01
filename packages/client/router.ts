@@ -1,4 +1,6 @@
 /** Browser navigation for views under one app's mount. */
+import { type Clock, system } from '@yaks/fp'
+
 export type Route = {
   /** Encoded path relative to the app's root, which is the empty string. */
   path: string
@@ -19,6 +21,7 @@ export type RouterOptions = {
   /** Use the app's scroll container when the document itself does not scroll. */
   scroll?: () => Scroll | null
   window?: Window
+  clock?: Clock
 }
 
 type Move = { replace?: boolean; keepScroll?: boolean }
@@ -31,6 +34,8 @@ type Router = {
   start: (draw: Draw) => () => void
 }
 let KEY = 'yaks.route'
+// Leave room under the browser's budget of 100 history writes per 10 seconds.
+let REPLACE_INTERVAL = 200
 let top: Point = [0, 0]
 
 let inside = (url: URL, base: URL) =>
@@ -56,13 +61,15 @@ let entryOf = (state: unknown): Entry | undefined =>
 export let router = (options: RouterOptions = {}): Router => {
   let win = options.window ?? window
   let doc = win.document, history = win.history
+  let clock = options.clock ?? system
   let base = new URL(options.base ?? doc.baseURI, win.location.href)
   if (!base.pathname.endsWith('/')) base.pathname += '/'
   base.search = base.hash = ''
   let here = () => new URL(win.location.href)
+  let read = here
   let view = (to: URL): Route => ({
     path: to.pathname.slice(base.pathname.length),
-    search: to.searchParams,
+    search: new URLSearchParams(to.search),
     hash: to.hash,
   })
   let canonical = (to: URL) => {
@@ -76,7 +83,7 @@ export let router = (options: RouterOptions = {}): Router => {
     return route
   }
   let current = () => {
-    let to = here()
+    let to = read()
     if (inside(to, base)) return view(canonical(to))
   }
   let href = (path = '') => relative(address(base, path))
@@ -91,6 +98,10 @@ export let router = (options: RouterOptions = {}): Router => {
 
   let start = (draw: Draw) => {
     let positions = new Map<string, Point>()
+    // Back can leave before a write is due. Forward picks up that entry's URL.
+    let pending = new Map<string, { from: string; to: URL }>()
+    let lastReplace = -Infinity
+    let cancel: (() => void) | undefined
     let seen: URL | undefined, current: Entry | undefined
     let restoration = history.scrollRestoration
     let gone = new AbortController()
@@ -113,6 +124,37 @@ export let router = (options: RouterOptions = {}): Router => {
         '',
         to.href,
       )
+      if (replace) lastReplace = clock.now()
+    }
+    let queued = (to: URL, entry?: Entry) => {
+      let change = entry && pending.get(entry.key)
+      if (change?.from == to.href) return change.to
+    }
+    read = () => {
+      let to = here()
+      return queued(to, entryOf(history.state)) ?? to
+    }
+    let flush = (saveScroll = false) => {
+      cancel?.()
+      cancel = undefined
+      let entry = entryOf(history.state)
+      if (!current || entry?.key != current.key) return
+      let to = here(), next = queued(to, entry)
+      let point = saveScroll ? where() : current.scroll
+      if (
+        !next && point[0] == current.scroll[0] && point[1] == current.scroll[1]
+      ) {
+        return
+      }
+      current = { key: current.key, scroll: point }
+      write(next ?? to, current, true)
+      pending.delete(current.key)
+    }
+    let schedule = () => {
+      if (cancel) return
+      let delay = lastReplace + REPLACE_INTERVAL - clock.now()
+      if (delay > 0) cancel = clock.after(delay, () => flush())
+      else flush()
     }
     let render = (to: URL, position?: Point) => {
       seen = to
@@ -141,14 +183,21 @@ export let router = (options: RouterOptions = {}): Router => {
       let to = here()
       if (!inside(to, base)) return
       let entry = entryOf(history.state)
+      let next = queued(to, entry)
+      to = next ?? to
       if (seen?.href == to.href && current?.key == entry?.key) return
       remember()
+      cancel?.()
+      cancel = undefined
       let route = canonical(to)
       let legacy = route !== to
       to = route
       let saved = entry && (positions.get(entry.key) ?? entry.scroll)
       current = entry ?? { key: crypto.randomUUID(), scroll: top }
-      if (!entry || legacy) write(to, current, true)
+      if (!entry || legacy) {
+        write(to, current, true)
+        pending.delete(current.key)
+      } else if (next) schedule()
       history.scrollRestoration = 'manual'
       let sameView = seen?.pathname == to.pathname &&
         seen.search == to.search && !legacy
@@ -159,22 +208,21 @@ export let router = (options: RouterOptions = {}): Router => {
       }
       render(to, saved ?? (to.hash ? undefined : top))
     }
-    let save = () => {
-      if (!current || !seen || entryOf(history.state)?.key != current.key) {
-        return
-      }
-      let point = where()
-      if (point[0] == current.scroll[0] && point[1] == current.scroll[1]) return
-      current = { key: current.key, scroll: point }
-      write(here(), current, true)
-    }
+    let save = () => flush(true)
     let move = (to: URL, { replace = false, keepScroll = replace }: Move) => {
-      if (to.href == here().href) return false
+      let from = here(), entry = entryOf(history.state)
+      if (to.href == (queued(from, entry) ?? from).href) return false
       remember()
       let position = keepScroll ? where() : top
-      if (!replace) save()
-      current = { key: crypto.randomUUID(), scroll: position }
-      write(to, current, replace)
+      if (replace && current && entry?.key == current.key) {
+        current = { key: current.key, scroll: position }
+        pending.set(current.key, { from: from.href, to })
+        schedule()
+      } else {
+        if (!replace) save()
+        current = { key: crypto.randomUUID(), scroll: position }
+        write(to, current, replace)
+      }
       render(to, to.hash && !keepScroll ? undefined : position)
       return true
     }
@@ -203,8 +251,10 @@ export let router = (options: RouterOptions = {}): Router => {
     doc.addEventListener('click', follow, listening)
     show()
     return () => {
+      flush()
       gone.abort()
       active = undefined
+      read = here
       history.scrollRestoration = restoration
     }
   }

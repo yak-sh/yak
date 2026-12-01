@@ -1,9 +1,11 @@
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { type Route, router } from './router.ts'
 
 let browser = (path: string) => {
   let win = new EventTarget()
   let doc = new EventTarget()
+  let time = clock()
+  let writes = 0
   let entries = [{
     url: 'https://ice.yaks.test' + path,
     state: null as unknown,
@@ -28,6 +30,7 @@ let browser = (path: string) => {
     },
     scrollRestoration: 'auto',
     replaceState(state: unknown, _: string, to: string | URL) {
+      writes++
       entries[index] = entry(state, to)
     },
     pushState(state: unknown, _: string, to: string | URL) {
@@ -62,7 +65,13 @@ let browser = (path: string) => {
   }
   return {
     location,
-    options: { window: window as unknown as Window, scroll: () => surface },
+    options: {
+      window: window as unknown as Window,
+      scroll: () => surface,
+      clock: time,
+    },
+    time,
+    writes: () => writes,
     draw,
     route: () => last,
     length: () => entries.length,
@@ -153,4 +162,70 @@ test('Scroll restoration waits for an asynchronous view', async () => {
   finish?.()
   await Promise.resolve()
   equal([b.route()?.path, b.y()], ['photos', 480])
+})
+
+test('Rapid replacements draw every year and write the final year within the history budget', async () => {
+  let b = browser('/cookbook/tree?year=1700')
+  let app = router(b.options)
+  app.start(b.draw)
+  b.scroll(320)
+  for (let year = 1701; year <= 1901; year++) {
+    app.go(`tree?year=${year}`, { replace: true })
+    if (year % 50 == 0) {
+      equal([b.route()?.search.get('year'), b.y()], [String(year), 320])
+      await b.time.advance(100)
+    }
+  }
+  equal([b.route()?.search.get('year'), app.current()?.search.get('year')], [
+    '1901',
+    '1901',
+  ])
+  b.route()?.search.set('year', '0')
+  app.current()?.search.set('year', '0')
+  await b.time.advance(300)
+  equal(new URL(b.location.href).searchParams.get('year'), '1901')
+  equal([b.length(), b.writes() < 100], [1, true])
+})
+
+test('Back leaves the pending year on its own entry and Forward restores it', async () => {
+  let b = browser('/cookbook/')
+  let app = router(b.options)
+  app.start(b.draw)
+  app.go('tree?year=1900')
+  app.go('tree?year=1910', { replace: true })
+  b.scroll(320)
+  app.go('tree?year=1920', { replace: true })
+  b.traversed(-1)
+  await b.time.advance(300)
+  equal([b.route()?.path, new URL(b.location.href).pathname], [
+    '',
+    '/cookbook/',
+  ])
+  b.traversed(1)
+  await b.time.advance(300)
+  equal(
+    [b.route()?.search.get('year'), new URL(b.location.href).search, b.y()],
+    [
+      '1920',
+      '?year=1920',
+      320,
+    ],
+  )
+})
+
+test('Pushing another view and leaving the page both persist a pending address', () => {
+  let b = browser('/cookbook/tree?year=1900')
+  let app = router(b.options)
+  let stop = app.start(b.draw)
+  app.go('tree?year=1910', { replace: true })
+  app.go('photos')
+  b.traversed(-1)
+  equal(new URL(b.location.href).search, '?year=1910')
+  app.go('tree?year=1920', { replace: true })
+  b.scroll(380)
+  b.leave()
+  equal(new URL(b.location.href).search, '?year=1920')
+  stop()
+  router(b.options).start(b.draw)
+  equal([b.route()?.search.get('year'), b.y()], ['1920', 380])
 })
