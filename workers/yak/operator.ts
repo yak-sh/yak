@@ -132,6 +132,7 @@ import type { Caller } from './session.ts'
 import { adminTools } from './operator-admin.ts'
 import { platformFault } from './unseen.ts'
 import { bound, type Env } from './env.ts'
+import { meta } from './meta.ts'
 import type { Held } from './build-door.ts'
 import { HEED_OPERATOR } from './door.ts'
 import { accounted, resultOf, type Whose } from './meter.ts'
@@ -181,6 +182,7 @@ import {
   escalationAnswer,
   investigatorOf,
   oddReport,
+  reportSafety,
 } from './operator-escalate.ts'
 import { rootAt, spaceOf } from './operator-root.ts'
 import { textPerson, textSend } from './operator-texts.ts'
@@ -2831,9 +2833,15 @@ export let operating = (
     ]
     // Any turn may report an odd request for a guest-tooled helper to look
     // into, but that helper itself.
-    let odd = ctx.person == investigatorOf(space.eid)
-      ? []
-      : [oddReport(store, ctx, space, children)]
+    let odd = ctx.person == investigatorOf(space.eid) ? [] : [
+      oddReport(
+        store,
+        ctx,
+        space,
+        children,
+        reportSafety(store, meta(env), space),
+      ),
+    ]
     // Every tool beside the roster's, whose answers its own runner hears
     // (`operatorRoster`), answers as the turn hears it (`attended`).
     let ruled = new Set(roster.map((t) => t.name))

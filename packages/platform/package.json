@@ -265,6 +265,7 @@
     "./operator-docs": "./operator-docs.ts",
     "./operator-notes": "./operator-notes.ts",
     "./operator-source": "./operator-source.ts",
+    "./operator-safety": "./operator-safety.ts",
     "./operator-words": "./operator-words.ts",
     "./operator-model": "./operator-model.ts",
     "./operator-decisions": "./operator-decisions.ts",

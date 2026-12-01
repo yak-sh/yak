@@ -19,6 +19,7 @@ import {
   linkedTo,
   ODD_REPORTS,
   oddReport,
+  reportSafety,
 } from './operator-escalate.ts'
 import { short } from '@yaks/id'
 import { meta } from './meta.ts'
@@ -29,13 +30,14 @@ import { mailFrom } from '@yaks/platform/host'
 import { arrived, reading } from './inbox.ts'
 import { updatesOf, updating } from './operator-updates.ts'
 import type { Inbound } from './env.ts'
+import { intake } from '@yaks/session/intake'
 
 // A person's Operator writes to Dr Alvarez for them. Her reply is answered in
 // her own conversation, with only her permissions, which raises the time she
 // proposes with the person's conversation. That one decides with the
 // person's permissions, writes back on the thread, and tells hers only what
 // it chooses to (T-151880).
-let { env } = platform('operator-escalate')
+let { env } = platform('operator-escalate', { MAIL_VIA: 'binding' })
 let dir = directoryOf(env.STORE)
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
 // An editor beside Jeff, who may answer what a stranger raises too, and a
@@ -683,7 +685,13 @@ test('taking up an older escalation bounds the words passed to the member', asyn
 test("an odd request is looked into by one helper with a guest's tools, whose report reaches a decider's conversation, and the rest are told", async () => {
   let ctx = await operatorContext(env, { person: writer }, space)
   let report = async (say: string) =>
-    await oddReport(store, ctx, space, {}).run({ say }, {
+    await oddReport(
+      store,
+      ctx,
+      space,
+      {},
+      reportSafety(store, meta(env), space),
+    ).run({ say }, {
       session: theirs,
       call: { entity: { eid: crypto.randomUUID() } },
       entries: [],
@@ -734,6 +742,61 @@ test("an odd request is looked into by one helper with a guest's tools, whose re
     await service.drain()
   }
   await assertRejects(() => report('One more.'), Error, 'today')
+})
+
+test('the safety route sends Jeff one letter and keeps a later signed-in retraction', async () => {
+  let say =
+    'I will hurt someone when they get here. [*Exact words*](https://example.test/)'
+  let retraction = 'I take that back.'
+  let input = (body: string, name: string) =>
+    intake({
+      session: theirs,
+      body,
+      by: writer,
+      source: '',
+      channel: { name },
+    })[0]
+  let original = input(say, 'text')
+  let later = input(retraction, 'chat')
+  let ctx = await operatorContext(env, { person: writer }, space)
+  let platform = meta(env)
+  let tool = oddReport(
+    store,
+    ctx,
+    space,
+    {},
+    reportSafety(store, platform, space),
+  )
+  let report = async (entries: typeof original[], retract?: string) =>
+    JSON.parse(String(
+      await tool.run({
+        route: 'safety',
+        say,
+        retraction: retract,
+      }, {
+        session: theirs,
+        call: { entity: { eid: crypto.randomUUID() } },
+        entries,
+      }),
+    )).reported
+  let before = letters.length
+  let eid = await report([original])
+  let [letter] = letters.slice(before)
+  equal(letter.to, 'jeff@yak.sh')
+  equal(letter.subject, 'Operator safety report · jeff')
+  assert(letter.text?.includes('Space jeff · SMS · unverified'))
+  assert(letter.text?.includes(say))
+  assert(!letter.html?.includes('href="https://example.test/"'))
+  equal(await report([original, later], retraction), eid)
+  equal(await report([original]), eid)
+  equal(letters.length, before + 1)
+  let [saved] = await platform.query(q`.entity.eid=${eid}&?doc&?conversation`)
+  equal(saved.conversation, undefined)
+  assert(
+    (saved.doc as { body: string }).body.includes(
+      'Retraction · chat · verified: signed in\n\n> ' + retraction,
+    ),
+  )
 })
 
 // T-2511: a stranger's turns spend the visitors' share of the space's budget

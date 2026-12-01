@@ -157,9 +157,18 @@ let table = (lines: string[]) => {
 // Mail clients drop a stylesheet, so a table's few rules ride on its cells.
 let CELL = 'padding:2px 10px 2px 0;text-align:left;vertical-align:top'
 
+// Quoted correspondence carries the sender's text verbatim, including markup.
+let quotation = (lines: string[]) =>
+  lines.every((line) => line.startsWith('> '))
+
 // A block is a run of lines between blank ones. Its first line determines what
 // kind of block it is.
 let block = (lines: string[], names?: Names): string => {
+  if (quotation(lines)) {
+    return '<blockquote style="white-space:pre-wrap">' +
+      escape(lines.map((line) => line.slice(2)).join('\n')) +
+      '</blockquote>'
+  }
   let head = /^(#{1,6})\s+(.*)$/.exec(lines[0])
   if (head) {
     let n = head[1].length
@@ -216,6 +225,7 @@ export let html = (body: string, names?: Names): string =>
  */
 export let text = (body: string, names?: Names): string =>
   blocks(body).map((lines) => {
+    if (quotation(lines)) return lines.join('\n')
     let image = lines.length == 1 && IMAGE.exec(lines[0].trim())
     if (image) return `${image[1]} (${image[2]})`
     if (lines.every((l) => ROW.test(l))) {

@@ -56,6 +56,7 @@ import { defect } from './defects.ts'
 import { opened, seal } from './lib/token.ts'
 import { apex } from '@yaks/platform/host'
 import { clockItem, timePolicy } from '@yaks/platform/local-time'
+import { safetyStance } from '@yaks/platform/operator-safety'
 import { countedSpend } from './meter.ts'
 import { phoneAt } from './phones.ts'
 import {
@@ -829,6 +830,8 @@ export let instructed = (name: string, duplex = false, room?: string) =>
       ? `${butler(name, room)}\n\n${DUPLEX}`
       : `${butler(name, room)} ${TURNED}`,
     ...room ? [ROOM(name)] : [],
+    safetyStance +
+    ' Give a threat that needs reporting to the Operator in the caller’s own words, even when it was a statement.',
     timePolicy,
     'For a question about the current time, ask the Operator for a fresh reading.',
     LISTENING(name, duplex),
@@ -929,12 +932,13 @@ export let talking = (o: Talking): Call => {
       }
       if (name != ASK.name) {
         if (!o.tools) return `There is no tool called ${name}.`
-        return await o.tools.run(name, JSON.parse(args)).catch((error) => {
-          // A tool's refusal of what it was asked is its answer.
-          if (error instanceof CallError) return error.message
-          c.report(error)
-          return FAILED
-        })
+        return await keep().then(() => o.tools!.run(name, JSON.parse(args)))
+          .catch((error) => {
+            // A tool's refusal of what it was asked is its answer.
+            if (error instanceof CallError) return error.message
+            c.report(error)
+            return FAILED
+          })
       }
       let { request } = JSON.parse(args) as { request?: string }
       return { text: await ask(String(request ?? '')), from: 'the Operator' }
@@ -1338,7 +1342,7 @@ export let calling = async (
           model: setup.backend,
           instructions: `${
             backed(name, new Date(), await glance.zone())
-          }\n\n${FIXED}`,
+          }\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
           tools: [
             ...tools,
             ...own.tools.filter((o) => !tools.some((m) => m.name == o.name)),
