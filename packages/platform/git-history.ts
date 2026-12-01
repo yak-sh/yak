@@ -307,13 +307,13 @@ export let unpruned =
   line`.ref.name=${MAIN}&.ref.app.space&!${PRUNED}&.effects!.effect.handler=git_prune&.fields=entity.eid`
 
 /** Remove paths of formerly erased apps and refresh the pack before marking
- * the guarded ref finished. The ref always points to a complete history. */
+ * the guarded ref finished. A moved ref returns null and leaves pruning owed. */
 export let pruneHistory = async (
   repo: Repo,
   space: Eid,
   address: Bundle,
   packs: Pick<StoredPacks, 'repack'>,
-): Promise<{ paths: number; snapshots: number }> => {
+): Promise<{ paths: number; snapshots: number } | null> => {
   let eid = refEid(space, MAIN)
   let [row] = await repo.refs.read(
     line`.entity.eid=${eid}&!${PRUNED}&.fields=ref.commit`,
@@ -324,27 +324,32 @@ export let pruneHistory = async (
   let unheld = unheldPaths(ledger)
   let gone = new Set<string>()
   let snapshots = 0
-  let next = await rewritten(
-    repo,
-    space,
-    address,
-    tip,
-    ledger.originals,
-    (snapshot) => {
-      let paths = unheld(snapshot)
-      for (let path of paths) gone.add(path)
-      if (paths.size) snapshots++
-      return paths
-    },
-  )
-  // A previous attempt can already have moved the ref before its pack failed.
-  await packs.repack(next)
-  await repo.refs.apply([{
-    entity: { eid },
-    [PRUNED]: {},
-    $was: { ref: { commit: token(next) } },
-  }])
-  return { paths: gone.size, snapshots }
+  try {
+    let next = await rewritten(
+      repo,
+      space,
+      address,
+      tip,
+      ledger.originals,
+      (snapshot) => {
+        let paths = unheld(snapshot)
+        for (let path of paths) gone.add(path)
+        if (paths.size) snapshots++
+        return paths
+      },
+    )
+    // A previous attempt can already have moved the ref before its pack failed.
+    await packs.repack(next)
+    await repo.refs.apply([{
+      entity: { eid },
+      [PRUNED]: {},
+      $was: { ref: { commit: token(next) } },
+    }])
+    return { paths: gone.size, snapshots }
+  } catch (error) {
+    if (!refMoved(error, eid)) throw error
+    return null
+  }
 }
 
 /** What a push carries: the ref's tip before it, every commit in it, its

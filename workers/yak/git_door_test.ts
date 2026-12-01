@@ -1,8 +1,14 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
+import { system } from '@yaks/fp'
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertRejects } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import { effectInvocation } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
@@ -21,8 +27,24 @@ import { pins } from '@yaks/platform/versions'
 import { unpruned } from '@yaks/platform/git-history'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { digest } from '@yaks/graph/sha256'
-import { concat, DELIM, FLUSH, mark, oid, pkt } from '@yaks/git'
 import {
+  commitBody,
+  commitParts,
+  concat,
+  DELIM,
+  DIR,
+  FILE,
+  FLUSH,
+  mark,
+  type Obj,
+  oid,
+  pack,
+  pkt,
+  treeBody,
+  treeEntries,
+} from '@yaks/git'
+import {
+  BODY,
   held,
   importReleases,
   MAIN,
@@ -302,6 +324,74 @@ let packHead = async (env: Env, space: Space) => {
   return object && new TextDecoder().decode(await object.arrayBuffer())
 }
 
+let pushNotes = async (
+  env: Env,
+  token: string,
+  before: string,
+  page: string,
+) => {
+  let clone = await loadPack(env, token, before)
+  let root = treeEntries(
+    clone.get(commitParts(clone.get(before)!.bytes).tree)!.bytes,
+  )
+  let apps = treeEntries(
+    clone.get(root.find(({ name }) => name == 'apps')!.oid)!.bytes,
+  )
+  let objects: Obj[] = []
+  let add = async (type: Obj['type'], bytes: Uint8Array) => {
+    objects.push({ type, bytes })
+    return await oid(type, bytes)
+  }
+  let file = await add('blob', utf8.encode(page))
+  let notes = await add(
+    'tree',
+    treeBody([{ name: 'index.html', mode: FILE, oid: file }]),
+  )
+  let folder = await add(
+    'tree',
+    treeBody(
+      [...apps.filter(({ name }) => name != 'notes'), {
+        name: 'notes',
+        mode: DIR,
+        oid: notes,
+      }],
+    ),
+  )
+  let tree = await add(
+    'tree',
+    treeBody([{ name: 'apps', oid: folder, mode: DIR }]),
+  )
+  let author = { name: 'Ada', email: 'ada@example.test', at: 0 }
+  let after = await add(
+    'commit',
+    commitBody({
+      tree,
+      author,
+      committer: author,
+      parents: [before],
+      message: 'Edit notes\n',
+    }),
+  )
+  let chunks: Uint8Array[] = [
+    pkt(`${before} ${after} ${MAIN}\0report-status\n`),
+    mark(FLUSH),
+  ]
+  for await (let chunk of pack(objects.length, objects)) chunks.push(chunk)
+  let path = '/.git/git-receive-pack'
+  let req = new Request(`https://ada.yaks.app${path}`, {
+    method: 'POST',
+    headers: {
+      ...basic(token),
+      'content-type': 'application/x-git-receive-pack-request',
+    },
+    body: concat(chunks),
+  })
+  let response = (await answer({ env, req, path, space: 'ada' }))!
+  assertEquals(response.status, 200)
+  assertStringIncludes(await response.text(), `ok ${MAIN}`)
+  return after
+}
+
 test('space ref moves refresh the clone pack and a fetch sends only missing objects', async () => {
   let p = platform(SECRET)
   let { env } = p
@@ -540,3 +630,105 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   assertEquals((await marks()).length, 0)
   assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
 })
+
+for (let phase of ['rewrite', 'pack'] as const) {
+  test(`a push during prune's ${phase} survives and the prune finishes on retry`, async () => {
+    let now: number | undefined
+    let p = platform(SECRET, {
+      CLOCK: { ...system, now: () => now ?? system.now() },
+    })
+    let { env } = p
+    let { dir, space, app } = await standing(env, 'private')
+    await dir.apply({
+      entities: [{
+        entity: { eid: '$notes' },
+        app: {
+          slug: 'notes',
+          space: space.eid,
+          version: 0,
+          access: 'private',
+          store: 'ada/notes.aaa222',
+        },
+      }],
+    }, by)
+    let gone = 'Erased recipe'
+    let page = 'Pushed notes'
+    let token = await tokenFor(env, ADA)
+    let m = meta(env)
+    let tip = () => refAt(held(m, true), space.eid)
+    await deploy(p, app, 1, { 'index.html': gone }, true)
+    await dir.apply(
+      { entities: [{ entity: { eid: app.eid }, tombstone: {} }] },
+      by,
+    )
+    await pushNotes(env, token, (await tip())!, 'First notes')
+    await p.settled()
+
+    let ref = refEid(space.eid, MAIN)
+    let marks = () => m.query(line`.entity.eid=${ref}&.history_pruned`)
+    let runs = () =>
+      m.query(line`.effect.handler=git_prune&.effect.target=${ref}`)
+    let rewrites = (origin: string) =>
+      m.query(line`.commit.target=${space.eid}&.commit.origin=${origin}`)
+    let old = (await tip())!
+    let pushed: string | undefined
+    let put = env.BLOBS.put
+    env.BLOBS.put = async (...args) => {
+      let at = phase == 'rewrite'
+        ? args[0].startsWith(BODY)
+        : args[0] == packKey(space)
+      if (!at) return put.apply(env.BLOBS, args)
+      env.BLOBS.put = put
+      let saved = await put.apply(env.BLOBS, args)
+      let parent = (await tip())!
+      assertEquals(parent == old, phase == 'rewrite')
+      pushed = await pushNotes(env, token, parent, page)
+      now = system.now()
+      return saved
+    }
+
+    let run = effectInvocation('git_prune', ref)
+    run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
+    try {
+      await m.apply(
+        [{ entity: { eid: ref }, history_pruned: null }, run],
+        KERNEL,
+      )
+      let store = storeOf(env.STORE, PLATFORM_STORE)
+      assertEquals(await retryEffects(store, run.entity.eid), 1)
+      await p.settled()
+    } finally {
+      env.BLOBS.put = put
+    }
+    assert(pushed, JSON.stringify((await runs())[0]?.effect))
+    assertEquals(await tip(), pushed)
+    assertEquals(await marks(), [])
+    let preserved = await loadPack(env, token, pushed)
+    let erased = await oid('blob', utf8.encode(gone))
+    assertEquals(preserved.has(erased), phase == 'rewrite')
+    if (phase == 'rewrite') assertEquals(await rewrites(old), [])
+    let [pending] = await runs()
+    let effect = pending?.effect as Comp | undefined
+    assertEquals(effect?.state, 'pending')
+    assertEquals(effect?.error ?? null, null)
+    assertEquals(effect?.attempts, 0)
+
+    let next = Date.parse(String(effect?.next))
+    assert(next > now!)
+    now = next
+    await p.settled()
+    let head = (await tip())!
+    assertEquals((await marks()).length, 1)
+    assertEquals(await runs(), [])
+    assertEquals(await packHead(env, space), head)
+    if (phase == 'rewrite') {
+      assertEquals((await rewrites(pushed)).map((row) => row.entity.eid), [
+        head,
+      ])
+    } else assertEquals(head, pushed)
+    let clone = await loadPack(env, token, head)
+    assertEquals(clone.has(erased), false)
+    assert(clone.has(await oid('blob', utf8.encode(page))))
+    assertEquals(commitParts(clone.get(head)!.bytes).message, 'Edit notes\n')
+  })
+}

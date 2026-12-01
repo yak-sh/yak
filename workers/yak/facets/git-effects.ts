@@ -57,7 +57,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         )
       }
     },
-    git_prune: async (event, tx) => {
+    git_prune: async (event, tx, _write, attempt) => {
       let { STORE, BLOBS, META, APEX, CLOCK } = at.env
       if (!STORE || !BLOBS) return
       let [row] = await tx.get([event.entity.eid])
@@ -69,6 +69,13 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { pruneGit } = await import('../gitobj.ts')
       let held = spaceOf(space as Row)
       let pruned = await pruneGit({ STORE, BLOBS, META, APEX, CLOCK }, held)
+      if (!pruned) {
+        await attempt?.defer?.(
+          1_000,
+          'The space’s main ref moved during pruning',
+        )
+        return
+      }
       // The report the production count is read from.
       if (pruned.paths) {
         console.log(
