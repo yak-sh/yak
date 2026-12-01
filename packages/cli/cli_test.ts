@@ -170,20 +170,20 @@ test('trash and restore command lines use their published schemas', async () => 
 })
 
 test('a tool that refused says so, and the words are what is printed', async () => {
-  let home = Deno.makeTempDirSync()
   let graph = shopGraph()
   let door = mcp({ graph })
   let ask = rpc({ url: doorUrl('shop.test'), fetch: (req) => door(req) })
   await initialize(ask)
   let malformed = await ask('tools/call', {
     name: 'graph_apply',
-    arguments: { bundles: [{ book: {} }] },
+    arguments: { bundles: [{ entity: {}, book: {} }] },
   })
   assertEquals(malformed.isError, true)
   assert(saidBy(malformed).text.includes('bundle 1 of 1 has no entity'))
-  let said: string[] = []
+  let home = Deno.makeTempDirSync()
   try {
     for (let check of [false, true]) {
+      let said: string[] = []
       let code = await cli([], {
         ...YAK,
         argv: [
