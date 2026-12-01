@@ -7,8 +7,7 @@
 // sent or Stop is pressed; the page says where each goes (operator-page.ts
 // `chatScript`). The page's own along it: who the words go to on a helper's
 // page, the yak beside it (mascot.ts `Idle`), its file slot, the microphone
-// (public/voice.js), and over it Newest, while the reader has scrolled up
-// from the newest line. operator-box-browser.ts mounts it (`mountAsk`).
+// (public/voice.js). operator-box-browser.ts mounts it (`mountAsk`).
 //
 // The file slot is the files held to send: picked by Add files, or pasted
 // or dropped anywhere on the box (the box's `onFiles`), each joining those
@@ -21,7 +20,7 @@ import { appQuestion } from '@yaks/platform/app-canvas-view'
 import type { Bundle } from '@yaks/graph'
 import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'
-import { Attachments, Button, Composer, Drop, Form, Icon } from '@yaks/ui/parts'
+import { Attachments, Composer, Drop, Form, Icon } from '@yaks/ui/parts'
 import { Idle } from './mascot.ts'
 import { icons } from './icons.ts'
 import { Filed } from '@yaks/session/conversation'
@@ -57,8 +56,6 @@ export type Held = {
   busy?: boolean
   sending?: boolean
   said?: string
-  /** the reader has scrolled up from the newest line */
-  away?: boolean
   /** the files held to send */
   files?: Filed[]
   /** what was left out of them, past the most the box takes */
@@ -73,7 +70,6 @@ export type AskProps = Held & {
   drafts: Drafts
   onSend?: (b: Bundle) => void
   onStop?: (b: Bundle) => void
-  onNewest?: () => void
   /** files picked, pasted or dropped, to join those held */
   onFiles?: (files: File[]) => void
   /** the held file at its place, taken back */
@@ -126,13 +122,11 @@ export let Ask = (
     busy,
     sending,
     said = '',
-    away,
     files = [],
     left = '',
     request = asking.request,
     onSend = () => {},
     onStop = () => {},
-    onNewest = () => {},
     onFiles,
     onRemove = () => {},
   }: Partial<AskProps> & { asking: Asking; place: string },
@@ -217,19 +211,6 @@ export let Ask = (
         h('span', { 'data-voice-says': '' }, 'Talk'),
       ),
     },
-    // Over the middle of the box while the person has scrolled up from the
-    // newest line, taking them back to it (the conversation's `away`).
-    h(
-      Button,
-      {
-        type: 'button',
-        className: 'Talk_Jump',
-        hidden: !away,
-        onClick: onNewest,
-      },
-      h(Icon, { of: icons['arrow-down'] }),
-      'Newest',
-    ),
     h(Form.Hidden, { name: 'request', value: request }),
     h(Form.Hidden, { name: 'page', value: here }),
     thread ? h(Form.Hidden, { name: 'thread', value: thread }) : null,

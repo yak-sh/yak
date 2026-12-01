@@ -390,9 +390,10 @@ test('a note stays in what every later ask in its session was given, until a not
     note('n1', 1, 'Earlier: make it blue.'),
     entry('a1', 2, told('# Base\nBe kind.')),
     entry('c', 3, { call: { to: 'files', args: {} } }),
-    entry('a2', 4, told('# Base\nBe kind.')),
-    note('n2', 5, 'Earlier: make it green.'),
-    entry('a3', 6, told('# Base\nBe kind.')),
+    entry('r', 4, { result: { call: 'c' } }),
+    entry('a2', 5, told('# Base\nBe kind.')),
+    note('n2', 6, 'Earlier: make it green.'),
+    entry('a3', 7, told('# Base\nBe kind.')),
   ]
   let doc = parseHTML(
     `<div>${

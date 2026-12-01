@@ -16,6 +16,7 @@ import { block, type Part } from './el.ts'
 import { discord, Icon, type IconProps } from './Icon.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Time } from './Time.ts'
+import { Button } from './Button.ts'
 
 /** Messages, their replies and the marks describing each entry. */
 export let Transcript:
@@ -29,6 +30,9 @@ export let Transcript:
     | 'Meta'
     | 'When'
     | 'Reply'
+    | 'Activity'
+    | 'Jump'
+    | 'Newest'
     | 'Status'
     | 'Error',
     Part
@@ -41,6 +45,9 @@ export let Transcript:
     Meta: 'div',
     When: Time as Part,
     Reply: 'div',
+    Activity: 'div',
+    Jump: 'div',
+    Newest: Button,
     Status: 'p',
     Error: 'div',
   })
@@ -89,7 +96,11 @@ export let specimens = (): Specimen[] => [
           h(Transcript.Meta, {}, 'Yesterday'),
         ),
       ),
-      h(Transcript.Status, {}, 'Working'),
+      h(
+        Transcript.Activity,
+        {},
+        h(Transcript.Status, { role: 'status' }, 'Working'),
+      ),
     ),
   ],
   [
@@ -97,6 +108,11 @@ export let specimens = (): Specimen[] => [
     h(
       Transcript,
       {},
+      h(
+        Transcript.Jump,
+        {},
+        h(Transcript.Newest, { type: 'button', mod: 'quiet' }, 'New message'),
+      ),
       h(
         Transcript.Lines,
         {},

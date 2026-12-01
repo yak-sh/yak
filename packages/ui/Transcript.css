@@ -1,4 +1,8 @@
-.Transcript,
+.Transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
 .Transcript_Lines {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -81,6 +85,33 @@
 }
 .Transcript_Status:empty {
   display: none;
+}
+.Transcript_Activity {
+  block-size: 3.5rem;
+  contain: layout size;
+  flex: none;
+  min-inline-size: 0;
+  overflow: auto;
+  overflow-anchor: none;
+}
+.Transcript_Activity .Transcript_Status {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Transcript_Jump {
+  position: sticky;
+  inset-block-start: .5rem;
+  z-index: 1;
+  block-size: 0;
+  margin-block-end: -1rem;
+  align-self: center;
+  overflow-anchor: none;
+}
+.Transcript_Newest {
+  border-radius: 100vw;
+  background: var(--surface);
 }
 .Transcript_Error {
   display: grid;

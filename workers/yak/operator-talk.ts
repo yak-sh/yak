@@ -15,13 +15,14 @@
 //
 // `Talk`, `heard` and `reread` are pure; operator-talk-browser.ts reads what
 // the server drew (`parsed`) and mounts it (`mountTalk`).
-import { createElement as h, type ReactNode as Node } from 'react'
+import { createElement as h } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   Conversation,
   conversationAt,
   conversingOf,
+  type Line,
   TAKE,
 } from '@yaks/ux/conversation'
 import { State } from '@yaks/ui/parts'
@@ -39,6 +40,7 @@ export type Kept = {
   mine?: boolean
   /** a helper's row while the helper works (operator-draw.ts `put`) */
   live?: boolean
+  transient?: boolean
 }
 
 /** What its lines are drawn with beside their entries: a frame's `Lines`
@@ -65,7 +67,7 @@ export type Held = {
 /** What the conversation is drawn with, on the server and on the page. */
 export type TalkProps = {
   task: string
-  lines: { id: string; node?: Node; html?: string }[]
+  lines: Line[]
   now: string
   pending: boolean
   doing?: string
@@ -91,7 +93,8 @@ export let Talk = (
     TalkProps,
 ) => {
   let take = conversingOf(rest.e).take ?? TAKE
-  let before = earlier + Math.max(0, lines.length - take)
+  let before = earlier +
+    Math.max(0, lines.filter((l) => !l.transient).length - take)
   return h(Conversation, {
     ...rest,
     lines,
@@ -132,19 +135,19 @@ let kept = <K extends 'person' | 'called' | 'opens'>(
  * theirs, however it came. */
 export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
-  let theirs = new Set(
-    drawLines(sent).flatMap((l) => l.is == 'theirs' ? [l.id] : []),
-  )
+  let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
   for (let { id, uses, of, live } of sent.lines) {
-    let had = lines.find((l) => l.id == id)?.mine || theirs.has(id)
+    let theirs = drawn.get(id)?.is == 'theirs'
+    let had = lines.find((l) => l.id == id)?.mine || theirs
     let line: Kept = {
       id,
       uses,
       ...of ? { of } : {},
       ...had ? { mine: true } : {},
       ...live ? { live } : {},
+      ...drawn.get(id)?.tone == 'on' ? { transient: true } : {},
     }
-    lines = put(lines, line, theirs.has(id))
+    lines = put(lines, line, theirs)
   }
   let helpers = new Map(was.beside.helpers.map((h) => [helperKey(h), h]))
   for (let h of sent.helpers ?? []) helpers.set(helperKey(h), h)

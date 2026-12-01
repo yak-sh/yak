@@ -42,8 +42,8 @@ import {
 } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { Button, Composer, Transcript } from '@yaks/ui/parts'
-import { type Drafts, useDraft, useDrafts } from './host.ts'
+import { Button, Transcript } from '@yaks/ui/parts'
+import { Box, type BoxProps } from './ConversationBox.ts'
 import {
   type Disclosed,
   disclosed,
@@ -68,7 +68,15 @@ export let NEAR = 120
 /** A line, by the id it is put under (`#row-<id>`): drawn here (`node`), or
  * as it was drawn elsewhere, the server's page (`html`), kept as it is until
  * it is given drawn. */
-export type Line = { id: string; node?: ReactNode; html?: string }
+export type Line = {
+  id: string
+  node?: ReactNode
+  html?: string
+  /** In-progress work, drawn in the reserved activity slot. */
+  transient?: boolean
+  /** The lines grouped in this row. */
+  of?: string[]
+}
 
 /** What a conversation holds of its own. */
 export type Conversing = {
@@ -180,6 +188,7 @@ export let Fold = (
   props: Omit<DisclosureProps, keyof Disclosed>,
 ): JSX.Element => h(Disclosure, { ...props, ...useFold() })
 
+export { type BoxProps, stopped } from './ConversationBox.ts'
 export { disclosed, Disclosure, DisclosureMark, isOpen, Loading, UNFETCHED }
 
 // What scrolls the page.
@@ -194,6 +203,56 @@ let scroller = (at: HTMLElement): HTMLElement => {
     if (y == 'auto' || y == 'scroll') return p
   }
   return paged(at.ownerDocument)
+}
+
+// An address outside the conversation names a layer over it.
+let addressed = (el: HTMLElement) => {
+  let doc = el.ownerDocument
+  let id = decodeURIComponent(doc.defaultView?.location?.hash?.slice(1) ?? '')
+  return id ? doc.getElementById(id) : null
+}
+
+let scrollToBottom = (pane: HTMLElement, slide: boolean) => {
+  let smooth = slide &&
+    pane.ownerDocument.defaultView?.matchMedia?.(
+      '(prefers-reduced-motion: no-preference)',
+    ).matches
+  if (pane.scrollTo) {
+    pane.scrollTo({
+      top: pane.scrollHeight,
+      behavior: smooth ? 'smooth' : 'instant',
+    })
+  } else pane.scrollTop = pane.scrollHeight
+}
+
+let transcriptRow = (line: Line, before?: string) => {
+  let props = {
+    id: `row-${line.id}`,
+    'data-transient': line.transient ? '' : undefined,
+    'data-before': before,
+  }
+  return line.html == null
+    ? h(
+      Folds,
+      { key: line.id, line: line.id },
+      h(Transcript.Row, props, line.node),
+    )
+    : h(Transcript.Row, {
+      ...props,
+      key: line.id,
+      dangerouslySetInnerHTML: { __html: line.html },
+    })
+}
+
+let activityRows = (lines: Line[], visible: Set<string>) => {
+  let rows: ReactNode[] = []
+  let before: string | undefined
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let line = lines[i]
+    if (line.transient) rows.push(transcriptRow(line, before))
+    else if (visible.has(line.id)) before = line.id
+  }
+  return rows.reverse()
 }
 
 /** The visual viewport, as much of it as `seen` reads. */
@@ -260,173 +319,6 @@ export let fit = (doc: Document): () => void => {
   }
 }
 
-/** What a box's owner gives it. Any other prop goes on its form, which
- * posts as it is where no script runs. */
-export type BoxProps = {
-  /** where its words are typed, as a draft */
-  place: string
-  /** the drafts they are kept in; the host's without them */
-  drafts?: Drafts
-  /** the conversation they go to, which a stop is said on */
-  session?: string
-  /** the bundle the words become */
-  words: (text: string) => Bundle
-  /** the words, sent; the draft stays until its owner spends it */
-  onSend: (b: Bundle) => void
-  /** Stop, pressed: `{entity: {eid: session}, Stop: {}}` */
-  onStop: (b: Bundle) => void
-  /** the conversation is at work, so Stop shows */
-  busy?: boolean
-  /** a send is under way, so Send waits */
-  sending?: boolean
-  /** what it says under itself */
-  said?: ReactNode
-  /** the field's name, the words in a form posted without script */
-  name?: string
-  placeholder?: string
-  /** its owner's, over the field: who the words go to, files held */
-  top?: ReactNode
-  /** its owner's, along its tools before Stop */
-  tools?: ReactNode
-  /** its owner's, beside Send */
-  beside?: ReactNode
-  /** its owner's, in the form before the box */
-  children?: ReactNode
-  /** files pasted or dropped on it, which its owner holds; without it, it
-   * takes none */
-  onFiles?: (files: File[]) => void
-  [attribute: string]: unknown
-}
-
-/** The event Stop emits. */
-export let stopped = (session = ''): Bundle => ({
-  entity: { eid: session },
-  Stop: {},
-})
-
-// Whether an event carries files a person holds over the box.
-let carries = (ev: DragEvent) => !!ev.dataTransfer?.types.includes('Files')
-
-// What the box hears of files, given `onFiles`: a paste of them (pasted
-// words stay words) and a drop, anywhere on it, lit while they are held
-// over it. A drop it takes is its own, so a page's listener for one let go
-// beside it (`defaultPrevented`) leaves it be.
-let useTaking = (onFiles?: (files: File[]) => void) => {
-  let [over, setOver] = useState(false)
-  let box = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    let node = box.current
-    if (!node || !onFiles) return
-    let paste = (ev: ClipboardEvent) => {
-      let files = [...ev.clipboardData?.files ?? []]
-      if (!files.length) return
-      ev.preventDefault()
-      onFiles(files)
-    }
-    node.addEventListener('paste', paste)
-    return () => node.removeEventListener('paste', paste)
-  }, [onFiles])
-  if (!onFiles) return {}
-  let hover = (ev: DragEvent) => {
-    if (!carries(ev)) return
-    ev.preventDefault()
-    ev.dataTransfer!.dropEffect = 'copy'
-    setOver(true)
-  }
-  return {
-    over,
-    elRef: box,
-    onDragEnter: hover,
-    onDragOver: hover,
-    onDragLeave: (ev: DragEvent) => {
-      let to = ev.relatedTarget as Node | null
-      if (!(ev.currentTarget as Element).contains(to)) setOver(false)
-    },
-    onDrop: (ev: DragEvent) => {
-      if (!carries(ev)) return
-      ev.preventDefault()
-      setOver(false)
-      let files = [...ev.dataTransfer!.files]
-      if (files.length) onFiles(files)
-    },
-  }
-}
-
-// The box: a form wearing the kit's Composer. Enter submits the form, as
-// Send does, so every listener on it hears a send however it was asked for.
-let Box = (
-  {
-    place,
-    drafts: supplied,
-    session,
-    words,
-    onSend,
-    onStop,
-    busy,
-    sending,
-    said,
-    name,
-    placeholder = 'Write a message…',
-    top,
-    tools,
-    beside,
-    children,
-    onFiles,
-    ...rest
-  }: BoxProps,
-): JSX.Element => {
-  let taking = useTaking(onFiles)
-  let drafts = useDrafts(supplied)
-  let text = useDraft(place, drafts)
-  let send = () => void (!sending && onSend(words(drafts.text(place))))
-  return h(
-    Composer.Form,
-    {
-      ...rest,
-      'aria-busy': sending ? 'true' : undefined,
-      onSubmit: (ev: Event) => {
-        ev.preventDefault()
-        send()
-      },
-    },
-    children,
-    h(
-      Composer,
-      { 'data-busy': busy ? '' : undefined, ...taking },
-      top,
-      h(Composer.Field, {
-        lines: true,
-        name,
-        value: text,
-        placeholder,
-        'aria-label': placeholder,
-        onInput: (ev: Event) =>
-          drafts.type(place, (ev.currentTarget as HTMLTextAreaElement).value),
-        onKeyDown: (ev: KeyboardEvent) => {
-          if (ev.key != 'Enter' || ev.shiftKey || ev.isComposing) return
-          ev.preventDefault()
-          let form = (ev.currentTarget as HTMLTextAreaElement).form
-          if (form?.requestSubmit) form.requestSubmit()
-          else send()
-        },
-      }),
-      h(
-        Composer.Tools,
-        {},
-        tools,
-        h(
-          Composer.Stop,
-          { type: 'button', onClick: () => onStop(stopped(session)) },
-          'Stop',
-        ),
-        beside,
-        h(Composer.Send, { type: 'submit', disabled: sending }, 'Send'),
-      ),
-    ),
-    h(Composer.Status, { role: 'status' }, said),
-  )
-}
-
 /** The lines, the newest last, with what it is doing now under them;
  * `Conversation.Box` is where a person writes to it. */
 export let Conversation: ((p: ConversationProps) => JSX.Element) & {
@@ -436,11 +328,32 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     ConversationProps,
 ): JSX.Element => {
   let { take = TAKE, away = false } = conversingOf(e)
-  let drawn = shown(lines, take, earlier)
+  let previous = useRef<
+    {
+      visible: Set<string>
+      durable: Set<string>
+      activity: Set<string>
+    } | null
+  >(null)
+  let permanent = lines.filter((line) => !line.transient)
+  // The initial window limits what a fresh view draws. Keep the rows this
+  // reader has already seen as messages arrive at its other end.
+  let start = permanent.findIndex((line) =>
+    previous.current?.visible.has(line.id)
+  )
+  let drawn = shown(
+    permanent,
+    start < 0 ? take : Math.max(take, permanent.length - start),
+    earlier,
+  )
+  let visible = new Set(drawn.lines.map((line) => line.id))
+  let durable = permanent.flatMap((line) => line.of ?? [line.id])
+  let activity = lines.filter((line) => line.transient)
+  let [unread, setUnread] = useState(false)
   let kept = new Set(
-    drawn.lines.filter((line) => line.html != null).map((line) =>
-      `row-${line.id}`
-    ),
+    [...drawn.lines, ...activity].filter((line) => line.html != null).map((
+      line,
+    ) => `row-${line.id}`),
   )
   let root = useRef<HTMLElement>(null)
   // What the listeners read: the latest of what it was given, the place
@@ -453,6 +366,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     away,
     pane: null as HTMLElement | null,
     y: 0,
+    bottom: 0,
     hidden: 0,
     take,
     asked: 0,
@@ -476,10 +390,19 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   // A conversation standing hidden (another view of its page showing) moves
   // nothing: the pane it shares is that view's.
   let unseen = () => !!root.current?.closest('[hidden]')
-  let newest = () => {
+  let covered = () => {
+    let el = root.current
+    if (!el) return false
+    let address = addressed(el)
+    return address && !el.contains(address)
+  }
+  let newest = (slide = false, force = false) => {
     let p = at.current.pane
-    if (!p || unseen()) return
-    p.scrollTop = p.scrollHeight
+    if (!p || unseen() || covered()) return
+    let bottom = Math.max(0, p.scrollHeight - p.clientHeight)
+    if (!force && bottom == at.current.bottom) return
+    at.current.bottom = bottom
+    scrollToBottom(p, slide)
     at.current.y = p.scrollTop
   }
   // A line kept as the server drew it holds folds and marks no state drew:
@@ -507,7 +430,12 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       ? { distance: p.scrollHeight - p.scrollTop, first }
       : null
     at.current.away = true
-    onChange(conversed(e, { take: take + TAKE, away: true }))
+    onChange(
+      conversed(e, {
+        take: Math.max(take, drawn.lines.length) + TAKE,
+        away: true,
+      }),
+    )
   }
   at.current = {
     ...at.current,
@@ -524,27 +452,17 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     at.current.pane = p
     let unfit = p == paged(el.ownerDocument) ? () => {} : fit(el.ownerDocument)
     let near = () =>
-      !p.clientHeight || p.clientHeight + p.scrollTop >= p.scrollHeight - NEAR
-    // What the address names: a line of it, where it opens, or a place
-    // outside it, a layer over it (a menu), under which nothing the pane
-    // does is the reader's.
-    let address = () => {
-      let id = decodeURIComponent(win.location?.hash?.slice(1) ?? '')
-      let found = id ? el.ownerDocument.getElementById(id) : null
-      if (!found) return null
-      let inside = el.contains(found)
-      return { line: inside ? found : null, over: !inside }
-    }
+      !p.clientHeight || p.clientHeight + p.scrollTop >= p.scrollHeight - 2
     let opened = () => {
-      let line = address()?.line
-      if (!line) return void (newest(), say(false))
-      line.scrollIntoView({ block: 'center' })
+      let line = addressed(el)
+      if (!line || !el.contains(line)) return void newest(false, true)
+      line.scrollIntoView({ block: 'center', behavior: 'instant' })
       at.current.y = p.scrollTop
       say(true)
     }
     opened()
     let scroll = () => {
-      if (address()?.over || unseen()) return
+      if (covered() || unseen()) return
       let now = p.scrollTop
       let was = at.current.y
       at.current.y = now
@@ -557,9 +475,12 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       }
     }
     let grown = () => {
-      if (!at.current.away && !address()?.over) newest()
+      if (!at.current.away) newest()
     }
-    let hash = () => address()?.line ? opened() : grown()
+    let hash = () => {
+      if (addressed(el)) opened()
+      else if (!at.current.away) newest(false, true)
+    }
     // A fold of a line kept as the server drew it that the browser opened or
     // closed by itself (a find in the page), which the page then holds so;
     // one drawn from its state only says what it was told.
@@ -612,12 +533,29 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       unfit()
     }
   }, [])
-  // Told it is back at the newest (its owner's "Newest"), it goes there, and
-  // it stays there as lines arrive.
   useLayoutEffect(() => {
+    let was = previous.current
+    previous.current = {
+      visible,
+      durable: new Set(durable),
+      activity: new Set(activity.map((line) => line.id)),
+    }
+    // History may be prepended. It is an arrival only when a new line
+    // follows the first line we knew, or work in the slot has settled.
+    let known = durable.findIndex((id) => was?.durable.has(id))
+    let arrived = !!was &&
+      durable.some((id, i) =>
+        !was.durable.has(id) && (i > known || was.activity.has(id))
+      )
+    let returning = at.current.away && !away
     at.current.away = away
-    if (!away) newest()
-  }, [away, lines])
+    if (away) {
+      if (arrived) setUnread(true)
+    } else {
+      if (unread) setUnread(false)
+      newest(arrived, returning)
+    }
+  })
   useLayoutEffect(() => {
     let p = at.current.pane, foot = fromFoot.current
     if (!p || !foot || foot.first == first) return
@@ -631,6 +569,20 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     h(
       Transcript,
       { ...rest, elRef: root },
+      away
+        ? h(
+          Transcript.Jump,
+          {},
+          h(Transcript.Newest, {
+            type: 'button',
+            mod: 'quiet',
+            onClick: () => {
+              say(false)
+              newest(false, true)
+            },
+          }, unread ? 'New message' : 'Newest'),
+        )
+        : null,
       drawn.hidden || more
         ? h(
           Button,
@@ -641,21 +593,14 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       h(
         Transcript.Lines,
         {},
-        drawn.lines.map((line) =>
-          line.html == null
-            ? h(
-              Folds,
-              { key: line.id, line: line.id },
-              h(Transcript.Row, { id: `row-${line.id}` }, line.node),
-            )
-            : h(Transcript.Row, {
-              key: line.id,
-              id: `row-${line.id}`,
-              dangerouslySetInnerHTML: { __html: line.html },
-            })
-        ),
+        drawn.lines.map((line) => transcriptRow(line)),
       ),
-      now == null ? null : h(Transcript.Status, {}, now),
+      h(
+        Transcript.Activity,
+        {},
+        now == null ? null : h(Transcript.Status, { role: 'status' }, now),
+        activityRows(lines, visible),
+      ),
     ),
   )
 }, { Box })

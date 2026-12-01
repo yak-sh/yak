@@ -727,7 +727,7 @@ export let lines = (
 
 // The lines in runs: each run of steps together, every other line alone.
 let runs = (drawn: Line[]) => {
-  let joins = (l?: Line) => l?.is == 'step' && !l.alone
+  let joins = (l?: Line) => l?.is == 'step' && l.tone != 'on' && !l.alone
   return drawn.reduce((all: Line[][], l) => {
     let run = all.at(-1)
     if (joins(l) && joins(run?.[0])) run!.push(l)
@@ -1470,7 +1470,7 @@ export let wire = (
  * gathered again from the steps it draws. */
 export let drawLines = (
   sent: Lines,
-): (Sending & { node: Node; is?: Line['is'] })[] => {
+): (Sending & { node: Node; is?: Line['is']; tone?: Tone })[] => {
   let seen = {
     ...sent,
     offers: new Map(Object.entries(sent.offers ?? {})),
@@ -1493,12 +1493,13 @@ export let drawLines = (
     let line = drawn.find((l) => l.id == id) ??
       (of.length ? gather(drawn.filter((l) => of.includes(l.id))) : undefined)
     if (!line || line.id != id) return []
-    let { is, live } = line
+    let { is, live, tone } = line
     return [{
       id,
       uses,
       node: called(sent.ids, line.node),
       ...is ? { is } : {},
+      ...tone ? { tone } : {},
       ...line.of ? { of: line.of } : {},
       ...live ? { live } : {},
     }]

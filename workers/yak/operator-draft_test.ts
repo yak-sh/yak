@@ -1775,7 +1775,7 @@ test('a reply shows as it is written, once across a reconnect, until its step la
     'data-task',
   )!
   let last = () =>
-    page.document.querySelector('[data-conversation] .Transcript_Lines')!
+    page.document.querySelector('[data-conversation] .Transcript_Activity')!
       .lastElementChild!.textContent!
   await page.answered()
   await page.hear({ typing: 'It is the ', writing: task })

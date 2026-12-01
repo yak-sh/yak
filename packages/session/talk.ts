@@ -28,7 +28,13 @@ let Talk = ({ e, io }: Props): JSX.Element => {
   let names = namer({})
   let lines = joined(got.entries?.rows ?? []).flatMap(({ entry, result }) => {
     let said = draw(kinds, entry, { result, names })
-    return said ? [{ id: entry.entity.eid, node: said.node }] : []
+    return said
+      ? [{
+        id: entry.entity.eid,
+        node: said.node,
+        transient: said.tone == 'on',
+      }]
+      : []
   })
   let at = conversationAt('session', session)
   return h(Conversation, {

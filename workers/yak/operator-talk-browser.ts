@@ -13,7 +13,6 @@ import { replicate } from '@yaks/sync'
 import type { VocabDoc } from '@yaks/vocab'
 import { docs as uxDocs } from '@yaks/ux/vocab'
 import {
-  conversed,
   conversingOf,
   isOpen,
   Loading,
@@ -41,6 +40,14 @@ export let parsed = (at: ParentNode): Held | null => {
   if (!talk) return null
   let list = talk.querySelector('.Transcript_Lines')
   let rows = [...list?.children ?? []].filter((r) => r.id.startsWith('row-'))
+  let activity = talk.querySelector('.Transcript_Activity')
+  for (let row of activity?.children ?? []) {
+    if (!row.hasAttribute('data-transient')) continue
+    let before = rows.findIndex((r) =>
+      r.id == 'row-' + row.getAttribute('data-before')
+    )
+    rows.splice(before < 0 ? rows.length : before, 0, row)
+  }
   let d = talk.dataset
   return {
     task: d.task!,
@@ -58,6 +65,7 @@ export let parsed = (at: ParentNode): Held | null => {
       ...r.querySelector('.Transcript_Entry-helper [data-going]')
         ? { live: true }
         : {},
+      ...r.hasAttribute('data-transient') ? { transient: true } : {},
     })),
     beside: { tools: {}, helpers: [], offers: {} },
   }
@@ -77,7 +85,7 @@ export type Talking = ReturnType<typeof mountTalk>
  * the store's `words` (`_words.js`, assets.ts): a step's frame (`heard`), a
  * reply's words as written so far (`typed`), a whole read (`read`, the
  * `?talk=` answer's HTML) and
- * Stop pressed (`stopped`). Where its reader is goes to `onAway`, and
+ * Stop pressed (`stopped`).
  * `newest` takes them back; `older` is asked for a read of `take` lines when
  * the reader asks for lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
@@ -92,7 +100,6 @@ export let mountTalk = (
     person,
     mentions,
     pane,
-    onAway = () => {},
     older = () => {},
     unfold,
     onError = (e) => globalThis.reportError?.(e),
@@ -103,7 +110,6 @@ export let mountTalk = (
     person: string
     mentions?: string
     pane?: () => HTMLElement | null
-    onAway?: (away: boolean) => void
     older?: (take: number) => void
     unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
@@ -134,7 +140,6 @@ export let mountTalk = (
       Disclosure: fold.hasAttribute('open') ? { open: true } : null,
     })),
   ])
-  let away = false
   let asked = 0
   let state = (task: string) =>
     front.ent(readerAt(task)) ?? { entity: { eid: readerAt(task) } }
@@ -144,12 +149,13 @@ export let mountTalk = (
     put([b])
     if (isOpen(b)) unfolded(b.entity.eid)
     if (held && b.entity.eid == readerAt(held.task)) {
-      let { take = TAKE, away: now = false } = conversingOf(
+      let { take = TAKE } = conversingOf(
         front.ent(b.entity.eid),
       )
-      if (now != away) onAway(away = now)
       if (
-        (held.more || held.earlier) && take > held.lines.length && take > asked
+        (held.more || held.earlier) &&
+        take > held.lines.filter((l) => !l.live && !l.transient).length &&
+        take > asked
       ) {
         older(asked = take)
       }
@@ -159,13 +165,15 @@ export let mountTalk = (
   // Each line a step sent, drawn from its entries as the server draws it.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
-      if (!line.uses) return { id: line.id, html: line.html }
+      let { id, of, live, transient, html } = line
+      let props = { id, of, transient: live || transient }
+      if (!line.uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
         lines: [{ id: line.id, uses: line.uses, of: line.of }],
         entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
       })
-      return { id: line.id, node: drawn?.node ?? null }
+      return { ...props, node: drawn?.node ?? null }
     })
   // The person's words this page sent, drawn at once as the line the store
   // gives them (@yaks/session `inputOf` of the request the page chose) until
@@ -332,7 +340,7 @@ export let mountTalk = (
       typing = true
       let lines = held.lines.some((l) => l.id == eid)
         ? held.lines
-        : [...held.lines, { id: eid, uses: [eid] }]
+        : [...held.lines, { id: eid, uses: [eid], transient: true }]
       held = {
         ...held,
         lines,
@@ -402,10 +410,6 @@ export let mountTalk = (
         if (held) held = { ...held, now, pending }
         draw()
       }
-    },
-    /** back to the newest line */
-    newest: () => {
-      if (held) change(conversed(state(held.task), { away: false }))
     },
   }
 }

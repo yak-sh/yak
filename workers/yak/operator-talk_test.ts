@@ -132,7 +132,7 @@ test("a step's lines are drawn from the entries its frame sends, as the server d
   equal(p.talk.working(), false)
 })
 
-test('a step that joins the one before it is drawn with it as one line, in its place', () => {
+test('a tool in flight stays in the activity slot until its result joins the earlier step', () => {
   using p = page([asked, call, result])
   let again = entry('again', 4, {
     call: { to: 'read', args: { path: 'stew' } },
@@ -141,13 +141,21 @@ test('a step that joins the one before it is drawn with it as one line, in its p
   p.talk.heard(frame('task-1', all, names, 3).operator)
   equal(p.rows(), rowsOf(talk(task, all, names)))
   equal(p.rows().length, 2)
+  equal(p.box.querySelector('.Transcript_Activity #row-again') != null, true)
+  let finished = [
+    ...all,
+    entry('again-result', 5, { result: { call: 'again' } }),
+  ]
+  p.talk.heard(frame('task-1', finished, names, 4).operator)
+  equal(p.rows(), rowsOf(talk(task, finished, names)))
+  equal(p.box.querySelector('.Transcript_Activity #row-again'), null)
 })
 
 test('a reply as it is written is drawn as a settled reply, until its step lands', () => {
   using p = page([asked])
   p.talk.typed('It is the ')
   p.talk.typed('It is the **lentil** soup.')
-  let typed = p.box.querySelector('.Transcript_Lines > :last-child')!
+  let typed = p.box.querySelector('.Transcript_Activity .Transcript_Row')!
   equal(typed.querySelector('.Transcript_Reply strong')?.textContent, 'lentil')
   equal(typed.querySelector('time') != null, true)
   equal(p.box.querySelector('[data-now]')?.textContent, 'Typing…')

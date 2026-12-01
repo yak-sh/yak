@@ -2786,7 +2786,6 @@ boxed = given && mountAsk({
   drafts,
   onSend: (b) => send(b),
   onStop: (b) => stop(b),
-  onNewest: () => talk.newest(),
 })
 if (selection) field.setSelectionRange(...selection)
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
@@ -2800,7 +2799,6 @@ let talk = mountTalk({
   person: '${who.person}',
   mentions,
   pane: () => content,
-  onAway: (away) => boxed?.set({ away }),
   older: (take) => { taking = take; read().catch(said) },
   unfold: async (line, reading) => {
     let start = talk.from()
@@ -3254,7 +3252,7 @@ let send = async (b) => {
   let files = submission.getAll('file').filter((f) => f.name)
   let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
   let back = here && talk.sent(request, b.content.body, files.map((f) => f.name))
-  if (here) boxed.hold([]), talk.newest()
+  if (here) boxed.hold([])
   boxed.set({ sending: true, said: here ? '' : 'Sending…' })
   try {
     let saved = await drafts.spend(place, [{ entity: { eid: request } }])

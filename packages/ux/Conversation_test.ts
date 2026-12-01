@@ -45,7 +45,7 @@ let lines = (n: number, from = 0): Line[] =>
 // panned up under it, `quiet` without telling the visual viewport, as iOS
 // at times does not. `type` and `leave` move into its field and out, and
 // `lift` lifts a finger.
-let page = (hash = '') => {
+let page = (hash = '', given = lines(3), reduced = false) => {
   let { document, window, Event } = parseHTML(
     '<html><body><main id="pane"><div id="talk"></div></main>' +
       '<textarea id="field"></textarea>' +
@@ -67,6 +67,7 @@ let page = (hash = '') => {
   })
   let win = Object.assign(new EventTarget(), {
     location: { hash },
+    matchMedia: () => ({ matches: !reduced }),
     visualViewport: view,
     get scrollY() {
       return pageY
@@ -95,7 +96,8 @@ let page = (hash = '') => {
   let pane = document.getElementById('pane') as HTMLElement
   // Each line is 100px high, and what grows besides them (a picture
   // loading) adds to it.
-  let rows = () => [...pane.querySelectorAll('[id^=row-]')]
+  let rows = () => [...pane.querySelectorAll('.Transcript_Lines > [id^=row-]')]
+  let motion: ScrollBehavior[] = []
   let grown = 2700, y = 0
   let height = () => grown + rows().length * 100
   let frame = () =>
@@ -110,6 +112,11 @@ let page = (hash = '') => {
       set: (v: number) => y = Math.max(0, Math.min(v, height() - tall())),
     },
   })
+  pane.scrollTo = (options) => {
+    if (typeof options != 'object') return
+    motion.push(options.behavior!)
+    pane.scrollTop = options.top!
+  }
   let element = (window as unknown as { HTMLElement: typeof HTMLElement })
     .HTMLElement.prototype
   let into = Object.getOwnPropertyDescriptor(element, 'scrollIntoView')
@@ -117,9 +124,10 @@ let page = (hash = '') => {
   let front = client(loadVocab(docs), [], { vault: false, wireVault: false })
   let at = conversationAt('page', 'session')
   let root = document.getElementById('talk')!
-  let given = lines(3)
-  let draw = (more: Line[] = given) => {
+  let status: string | null = null
+  let draw = (more: Line[] = given, now = status) => {
     given = more
+    status = now
     render(
       h(Conversation, {
         e: front.ent(at) ?? { entity: { eid: at } },
@@ -128,7 +136,7 @@ let page = (hash = '') => {
           draw()
         },
         lines: given,
-        now: 'Working',
+        now,
         pane: () => pane,
       }),
       root,
@@ -138,6 +146,7 @@ let page = (hash = '') => {
   return {
     root,
     pane,
+    motion,
     state: () => ({ away: false, ...conversingOf(front.ent(at)) }),
     // its owner's Newest
     back: () => {
@@ -222,6 +231,51 @@ test('standing hidden, it leaves the pane it shares as another view has it', () 
   p.root.toggleAttribute('hidden', false)
   p.grow(100)
   equal(p.newest(), true, 'shown again, it is at its newest')
+})
+
+test('activity updates leave scroll alone and a settled message slides in once', () => {
+  using p = page()
+  p.motion.length = 0
+  let permanent = lines(3)
+  let step = { ...lines(1, 3)[0], transient: true }
+  let slot = p.root.querySelector('.Transcript_Activity')
+  p.draw([...permanent, step], 'Reading…')
+  p.draw(
+    [...permanent, { ...step, node: 'A long update'.repeat(20) }],
+    'Thinking…',
+  )
+  p.grow(0)
+  equal(p.root.querySelector('.Transcript_Activity'), slot)
+  equal(p.rows(), ['row-l0', 'row-l1', 'row-l2'])
+  equal(p.motion, [])
+  p.draw(lines(4), null)
+  p.grow(0)
+  equal(p.motion, ['smooth'])
+  equal(p.newest(), true)
+})
+
+test('readers keep their rows and get a new message pill beyond the history window', () => {
+  using p = page('', lines(TAKE))
+  p.scroll(p.pane.scrollTop - 60)
+  let y = p.pane.scrollTop
+  let first = p.root.querySelector('#row-l0')
+  let jump = () => p.root.querySelector('.Transcript_Newest')!
+  equal(jump().textContent, 'Newest')
+  p.draw([...lines(TAKE), { ...lines(1, TAKE)[0], transient: true }])
+  equal(jump().textContent, 'Newest')
+  p.draw(lines(TAKE + 1))
+  equal(p.pane.scrollTop, y)
+  equal(p.root.querySelector('#row-l0') === first, true)
+  equal(jump().textContent, 'New message')
+  p.press(jump())
+  equal([p.newest(), jump()], [true, null])
+})
+
+test('messages follow instantly when the reader prefers reduced motion', () => {
+  using p = page('', lines(3), true)
+  p.motion.length = 0
+  p.draw(lines(4))
+  equal(p.motion, ['instant'])
 })
 
 test('the page is held to what a person sees while they type, at its own scale, and back at its top unless pinched', () => {
@@ -311,8 +365,7 @@ test('an address naming a line opens at it, away from the newest', () => {
 })
 
 test('it draws the last TAKE lines, and earlier ones above when asked, where the reader is', () => {
-  using p = page()
-  p.draw(lines(TAKE + 5))
+  using p = page('', lines(TAKE + 5))
   equal(p.rows().length, TAKE)
   let more = p.root.querySelector('button')!
   equal(more.textContent, 'Show 5 earlier')
@@ -323,12 +376,11 @@ test('it draws the last TAKE lines, and earlier ones above when asked, where the
   equal(p.rows()[0], 'row-l0')
   equal(p.state(), { away: true, take: 2 * TAKE })
   equal(p.pane.scrollHeight - p.pane.scrollTop, below)
-  equal(p.root.querySelector('button'), null)
+  equal(p.root.querySelector('button')?.textContent, 'Newest')
 })
 
 test('scrolling up to the oldest line drawn brings the earlier ones in', () => {
-  using p = page()
-  p.draw(lines(TAKE + 5))
+  using p = page('', lines(TAKE + 5))
   p.scroll(400)
   equal(p.rows().length, TAKE)
   p.scroll(40)

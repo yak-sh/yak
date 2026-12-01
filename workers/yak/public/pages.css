@@ -1499,15 +1499,6 @@
     margin-top: 0;
     padding-block: .5rem 1rem;
   }
-  /* Back to the newest entry, over the middle of the box while the person
-     has scrolled up from it (public/follow.js). */
-  .Talk_Jump {
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    translate: -50% 0;
-  }
-
   @media (max-width: 700px) {
     .Talk_Column,
     .Talk_Box {
