@@ -459,8 +459,11 @@ reports `main` as a forced update, and `git pull` reports that the branches have
 diverged. Keep any commits of your own on another branch, then run
 `git reset --hard origin/main` to take the rewritten history. A clone made
 before the erasure keeps everything it had already fetched, the erased app's
-files included, and the platform cannot remove them from it. An app in the trash
-keeps its history until it is erased.
+files included, and the platform cannot remove them from it. A push that would
+bring any of it back, such as a merge of the old `main` or a commit holding the
+erased app's folder, is refused with the commit it names; move your own commits
+onto the rewritten history and push again. An app in the trash keeps its history
+until it is erased.
 
 In an individual app clone, use `git push origin HEAD:draft`. This stages the
 commit for `app_deploy`, which releases the draft and advances the app’s `main`

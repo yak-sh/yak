@@ -201,4 +201,9 @@ export let receivePack = async (
 
 export { BadPush } from './unpack.ts'
 export { importPush } from './import.ts'
-export { projectCommit, pushChanges, pushedCommits } from './project.ts'
+export {
+  namesAt,
+  projectCommit,
+  pushChanges,
+  pushedCommits,
+} from './project.ts'

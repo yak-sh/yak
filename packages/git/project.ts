@@ -73,6 +73,18 @@ let subtrees = async (id: string | null, read: ReadObject, folder: string) => {
   return dirs
 }
 
+/** The names a commit's snapshot holds in one root directory. */
+export let namesAt = async (
+  commit: string,
+  read: ReadObject,
+  folder: string,
+): Promise<string[]> => {
+  let object = await read(commit)
+  if (object?.type != 'commit') throw new BadPush(`missing commit ${commit}`)
+  return [...(await subtrees(commitParts(object.bytes).tree, read, folder))
+    .keys()]
+}
+
 /** Subtrees added, changed or removed from one directory between snapshots. */
 let changedDirs = async (
   before: string | null,

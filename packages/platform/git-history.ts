@@ -2,6 +2,7 @@ import { groupBy } from '@yaks/fp'
 import {
   advancing,
   MAIN,
+  objects,
   refAt,
   refEid,
   refMoved,
@@ -137,6 +138,32 @@ type Ledger = {
   standing: Set<string>
 }
 
+type Read = (query: Built) => Promise<Bundle[]>
+
+/** Every name each app of a space has held, by the app's eid. */
+let slugsOf = async (read: Read, space: Eid) => {
+  let apps = await directoryPages(
+    read,
+    // A trashed app can have neither slug. Its space keeps the app
+    // component in the projection and its identity in the ledger.
+    line`.app.space=${space}&.fields=app.space,app.slug,app.git_slug,former.slug,former.slugs`,
+    100,
+  )
+  return new Map(apps.map((row) => {
+    let a = row.app as { slug?: string; git_slug?: string }
+    let former = row.former as { slug?: string; slugs?: string } | undefined
+    return [
+      row.entity.eid,
+      new Set([
+        a.slug,
+        a.git_slug,
+        former?.slug,
+        ...former?.slugs?.split(' ') ?? [],
+      ].filter((slug): slug is string => !!slug)),
+    ]
+  }))
+}
+
 let deployFields =
   line`.deploy.commit&.deploy.tree&.fields=deploy.app,deploy.commit,deploy.tree`
 
@@ -145,15 +172,9 @@ let deployFields =
  * and pushes recorded, and those rewritten before. An app given to another space keeps its paths here: its releases
  * still name this space's commits. */
 let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
-  let read = async (query: Built) => await repo.refs.read(query)
-  let [apps, deploys, commits, given] = await Promise.all([
-    directoryPages(
-      read,
-      // A trashed app can have neither slug. Its space keeps the app
-      // component in the projection and its identity in the ledger.
-      line`.app.space=${space}&.fields=app.space,app.slug,app.git_slug,former.slug,former.slugs`,
-      100,
-    ),
+  let read: Read = async (query) => await repo.refs.read(query)
+  let [slugs, deploys, commits, given] = await Promise.all([
+    slugsOf(read, space),
     directoryPages(
       read,
       line`.deploy.app.app.space=${space}&${sub(deployFields)}`,
@@ -184,19 +205,6 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
       ),
     )
   }
-  let slugs = new Map(apps.map((row) => {
-    let a = row.app as { slug?: string; git_slug?: string }
-    let former = row.former as { slug?: string; slugs?: string } | undefined
-    return [
-      row.entity.eid,
-      new Set([
-        a.slug,
-        a.git_slug,
-        former?.slug,
-        ...former?.slugs?.split(' ') ?? [],
-      ].filter((slug): slug is string => !!slug)),
-    ]
-  }))
   let releases = deploys.map((row) => {
     let d = row.deploy as { app: unknown; commit: string; tree: string }
     return { app: idOf(d.app), commit: d.commit, tree: d.tree }
@@ -337,4 +345,88 @@ export let pruneHistory = async (
     $was: { ref: { commit: token(next) } },
   }])
   return { paths: gone.size, snapshots }
+}
+
+/** What a push carries: the ref's tip before it, every commit in it, its
+ * first-parent chain, and the names a commit's snapshot holds under apps/. */
+export type Carried = {
+  tip: string | null
+  commits: string[]
+  chain: string[]
+  names: (commit: string) => Promise<string[]>
+}
+
+let AGAIN = 'Keep your own commits on another branch (git branch mine), ' +
+  'run git fetch and git reset --hard origin/main, ' +
+  'then re-apply them (git cherry-pick).'
+
+/** Why a push would bring back what an erasure removed from a space's
+ * history, or nothing. The door reads stored objects only through what its
+ * ref reaches, so every commit the ref does not reach yet arrives in the
+ * push. One the directory recorded for the space, as a commit or as the
+ * origin of a rewritten one, that the ref no longer reaches was rewritten
+ * away. A commit off the pushed first-parent chain, such as a merge's side
+ * branch, may not hold a folder under apps/ that neither the tip nor any app
+ * of the space holds; the chain's own folders are releases, checked as
+ * such. */
+export let revivedHistory = async (
+  repo: Repo,
+  space: Eid,
+  { tip, commits, chain, names }: Carried,
+): Promise<string | undefined> => {
+  let refs: Read = async (query) => await repo.refs.read(query)
+  let recorded = new Set<string>()
+  for (let at = 0; at < commits.length; at += 100) {
+    let bite = commits.slice(at, at + 100)
+    let [rows, rewrites] = await Promise.all([
+      directoryPages(
+        refs,
+        line`.commit.target=${space}&.entity.eid=${bite}&.fields=commit.target`,
+        100,
+      ),
+      directoryPages(
+        refs,
+        line`.commit.target=${space}&.commit.origin=${bite}&.fields=commit.origin`,
+        100,
+      ),
+    ])
+    for (let row of rows) recorded.add(row.entity.eid)
+    for (let row of rewrites) {
+      recorded.add((row.commit as { origin: string }).origin)
+    }
+  }
+  if (recorded.size) {
+    let reached = new Set(
+      tip
+        ? await objects(repo.objects, repo.bytes).common!([tip], [...recorded])
+        : [],
+    )
+    let gone = [...recorded].find((oid) => !reached.has(oid))
+    if (gone) {
+      return `commit ${gone.slice(0, 7)} was erased from this space's ` +
+        `history, with an app erased for good. ${AGAIN}`
+    }
+  }
+  let onChain = new Set(chain)
+  let side = commits.filter((oid) => !onChain.has(oid))
+  if (!side.length) return
+  let tipped = new Set(tip ? await names(tip) : [])
+  let strays: { oid: string; name: string }[] = []
+  for (let oid of side) {
+    for (let name of await names(oid)) {
+      if (!tipped.has(name)) strays.push({ oid, name })
+    }
+  }
+  if (!strays.length) return
+  let slugs = await slugsOf(refs, space)
+  let holds = (name: string) =>
+    name.startsWith('~')
+      ? slugs.has(name.slice(1))
+      : [...slugs.values()].some((held) => held.has(name))
+  let stray = strays.find(({ name }) => !holds(name))
+  if (stray) {
+    return `commit ${stray.oid.slice(0, 7)} holds apps/${stray.name}, ` +
+      `which no app of this space holds; it may be an erased app's files. ` +
+      AGAIN
+  }
 }

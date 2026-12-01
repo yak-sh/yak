@@ -2,6 +2,7 @@ import { advancing, DRAFT, MAIN } from '@yaks/git'
 import {
   BadPush,
   importPush,
+  namesAt,
   projectCommit,
   type Push,
   pushChanges,
@@ -19,6 +20,7 @@ import {
   objectsOf,
   refAt,
   repository,
+  revivedGit,
 } from './gitobj.ts'
 import { meta } from './meta.ts'
 import { type Ctx, reacquire } from './tool.ts'
@@ -90,7 +92,7 @@ let stageApp = async (
 let releaseSpace = async (
   ctx: Ctx,
   space: Space,
-  { update, read }: Push,
+  { update, objects, read }: Push,
 ) => {
   await reacquire(ctx, space)
   paused(ctx, space)
@@ -100,6 +102,16 @@ let releaseSpace = async (
     read,
     'apps',
   )
+  // What an erasure removed from the space's history stays removed.
+  let revived = await revivedGit(ctx.env, space, {
+    tip: update.before,
+    commits: [...objects]
+      .filter(([, object]) => object.type == 'commit')
+      .map(([oid]) => oid),
+    chain: commits.map(({ oid }) => oid),
+    names: (commit) => namesAt(commit, read, 'apps'),
+  })
+  if (revived) throw new BadPush(revived)
   let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
   let rows: Bundle[] = [
     origin,

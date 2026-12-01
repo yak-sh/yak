@@ -1,9 +1,12 @@
 import {
   commitBody,
+  commitParts,
   concat,
+  DELIM,
   DIR,
   DRAFT,
   FILE,
+  FLUSH,
   MAIN,
   mark,
   type Obj,
@@ -11,19 +14,23 @@ import {
   pack,
   pkt,
   treeBody,
+  treeEntries,
 } from '@yaks/git'
+import { unpack } from '../../packages/git/unpack.ts'
 import { line } from '@yaks/query'
-import { assertEquals, assertStringIncludes } from '@std/assert'
-import { test } from '@yaks/testing'
-import { connector, kernel, meta, seed, unique } from './probe.ts'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { test, until } from '@yaks/testing'
+import { connector, kernel, letters, meta, seed, unique } from './probe.ts'
 import type { Comp } from '@yaks/graph'
 
 let k = await kernel()
 let space = unique('git-push')
 let merged = unique('git-merge')
-let { cookie, eids } = await seed(k, [
+let erasing = unique('git-erase')
+let { cookie, eids, email } = await seed(k, [
   { slug: space, apps: ['east', 'west'] },
   { slug: merged, apps: ['north'] },
+  { slug: erasing, apps: ['kept', 'gone'] },
 ])
 let agent = connector(k, cookie)
 let at = (app: string) => ({ space, app })
@@ -196,6 +203,175 @@ let mergePush = await send(
 )
 await k.settled()
 let afterMerge = await tip(null, MAIN, merged)
+
+// A clone of a space's main branch: every object a fresh fetch receives.
+let clone = async (at: string) => {
+  let head = (await tip(null, MAIN, at))!
+  let response = await k.at(`${at}.yaks.app`, '/.git/git-upload-pack', {
+    method: 'POST',
+    headers: {
+      cookie,
+      'git-protocol': 'version=2',
+      'content-type': 'application/x-git-upload-pack-request',
+    },
+    body: concat([
+      pkt('command=fetch\n'),
+      mark(DELIM),
+      pkt(`want ${head}\n`),
+      pkt('done\n'),
+      mark(FLUSH),
+    ]),
+  })
+  let bytes = new Uint8Array(await response.arrayBuffer())
+  let parts: Uint8Array[] = []
+  let words = new TextDecoder()
+  for (let i = '000dpackfile\n'.length; i < bytes.length;) {
+    let size = parseInt(words.decode(bytes.subarray(i, i + 4)), 16)
+    if (!size) break
+    if (bytes[i + 4] == 1) parts.push(bytes.subarray(i + 5, i + size))
+    i += size
+  }
+  return {
+    head,
+    objects: await unpack(concat(parts), () => Promise.resolve(undefined)),
+  }
+}
+let appsAt = (objects: Map<string, Obj>, commit: string) => {
+  let entries = (oid: string) => treeEntries(objects.get(oid)!.bytes)
+  let root = entries(commitParts(objects.get(commit)!.bytes).tree)
+  let apps = root.find((entry) => entry.name == 'apps')!
+  return Object.fromEntries(entries(apps.oid).map((e) => [e.name, e.oid]))
+}
+let blob = (page: string) => oid('blob', utf8.encode(page))
+let goneApp = { space: erasing, app: 'gone' }
+for (let app of ['kept', 'gone']) {
+  await agent.tool('app_files', {
+    space: erasing,
+    app,
+    path: 'index.html',
+    content: `<h1>${app} one</h1>`,
+  })
+  await agent.tool('app_deploy', { space: erasing, app, message: 'Release' })
+}
+await k.settled()
+// The writer's clone, made before the erasure.
+let writer = await clone(erasing)
+let goneEid = eids[`${erasing}/gone`]
+await agent.tool('app_delete', goneApp)
+await agent.tool('app_erase', { space: erasing, app: goneEid })
+let mail = await until(
+  () => letters(k, email).findLast((l) => l.subject.includes('Erase')),
+  { timeout: 20_000, poll: 100, label: 'the erase letter' },
+)
+let page = /https:\/\/yaks\.app(\/space\/[\w-]+\/confirm\/app\/[\w-]+)\?t=(\S+)/
+  .exec(mail!.body)!
+let pressed = await k.at('yaks.app', page[1], {
+  method: 'POST',
+  headers: {
+    cookie,
+    'content-type': 'application/x-www-form-urlencoded',
+  },
+  body: new URLSearchParams({ t: decodeURIComponent(page[2]) }).toString(),
+})
+let erasedPage = await pressed.text()
+await k.settled()
+let cleaned = await clone(erasing)
+let cleanTree = commitParts(cleaned.objects.get(cleaned.head)!.bytes).tree
+let theirs = [...writer.objects.values()]
+// Pushing the old branch back on purpose: a merge with the new tip's tree.
+let deliberate = make()
+let deliberateTip = await deliberate.commit(
+  cleanTree,
+  [cleaned.head, writer.head],
+  'Merge my old main\n',
+)
+let deliberatePush = await send(
+  null,
+  MAIN,
+  cleaned.head,
+  deliberateTip,
+  [...theirs, ...deliberate.objects],
+  true,
+  `${erasing}.yaks.app`,
+)
+// The writer's own work since the clone, then `git pull` after the forced
+// update, which merges the diverged branches and keeps the erased folder.
+let local = make()
+let edited = await local.app('<h1>kept edited</h1>')
+let work = await local.commit(
+  await local.root({ ...appsAt(writer.objects, writer.head), kept: edited }),
+  writer.head,
+  'Edit kept\n',
+)
+let pulled = await local.commit(
+  await local.root({ ...appsAt(writer.objects, writer.head), kept: edited }),
+  [work, cleaned.head],
+  "Merge branch 'main'\n",
+)
+let pulledPush = await send(
+  null,
+  MAIN,
+  cleaned.head,
+  pulled,
+  [...theirs, ...local.objects],
+  true,
+  `${erasing}.yaks.app`,
+)
+// The same pull with the erased folder removed before committing the merge.
+let resolved = await local.commit(
+  await local.root({ kept: edited }),
+  [work, cleaned.head],
+  "Merge branch 'main'\n",
+)
+let resolvedPush = await send(
+  null,
+  MAIN,
+  cleaned.head,
+  resolved,
+  [...theirs, ...local.objects],
+  true,
+  `${erasing}.yaks.app`,
+)
+// The erased app's files rebuilt on a side branch, with no erased commit.
+let rebuilt = make()
+let carried = await rebuilt.commit(
+  await rebuilt.root({
+    ...appsAt(cleaned.objects, cleaned.head),
+    gone: await rebuilt.app('<h1>gone one</h1>'),
+  }),
+  cleaned.head,
+  'Bring it back\n',
+)
+let rebuiltPush = await send(
+  null,
+  MAIN,
+  cleaned.head,
+  await rebuilt.commit(cleanTree, [cleaned.head, carried], 'Merge\n'),
+  rebuilt.objects,
+  true,
+  `${erasing}.yaks.app`,
+)
+let refusedAt = await tip(null, MAIN, erasing)
+// What the refusal says to do: reset to origin/main and re-apply the work.
+let again = make()
+let reapplied = await again.commit(
+  await again.root({ kept: await again.app('<h1>kept edited</h1>') }),
+  cleaned.head,
+  'Edit kept\n',
+)
+let reappliedPush = await send(
+  null,
+  MAIN,
+  cleaned.head,
+  reapplied,
+  again.objects,
+  true,
+  `${erasing}.yaks.app`,
+)
+await k.settled()
+// A writer seated after the erasure clones the space.
+let later = await clone(erasing)
+let keptPage = await (await k.at(`${erasing}.yaks.app`, '/kept/')).text()
 let pages = await Promise.all(
   ['east', 'west'].map(async (app) => (await k.at(host, `/${app}/`)).text()),
 )
@@ -236,4 +412,25 @@ test('a refused space push keeps the branch and both serving versions', () => {
 test("a pushed merge keeps the side branch's folder of an app that stands", () => {
   assertStringIncludes(mergePush.text, `ok ${MAIN}`)
   assertEquals(afterMerge, mergeTip)
+})
+
+test("a push can't bring an erased app's history back into a space", async () => {
+  assertStringIncludes(erasedPage, 'is erased')
+  let gone = await blob('<h1>gone one</h1>')
+  assert(writer.objects.has(gone))
+  assertEquals(cleaned.objects.has(gone), false)
+  for (let push of [deliberatePush, pulledPush, resolvedPush]) {
+    assertStringIncludes(push.text, `ng ${MAIN}`)
+    assertStringIncludes(push.text, 'erased')
+    assertStringIncludes(push.text, 'git reset --hard origin/main')
+  }
+  assertStringIncludes(rebuiltPush.text, 'holds apps/gone')
+  assertStringIncludes(rebuiltPush.text, 'git reset --hard origin/main')
+  assertEquals(refusedAt, cleaned.head)
+  assertStringIncludes(reappliedPush.text, `ok ${MAIN}`)
+  assertEquals(later.head, reapplied)
+  assertEquals(later.objects.has(gone), false)
+  assertEquals(later.objects.has(writer.head), false)
+  assert(later.objects.has(await blob('<h1>kept edited</h1>')))
+  assertStringIncludes(keptPage, '<h1>kept edited</h1>')
 })

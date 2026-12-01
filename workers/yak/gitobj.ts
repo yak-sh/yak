@@ -38,7 +38,12 @@ import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
-import { eraseAppHistory, pruneHistory } from '@yaks/platform/git-history'
+import {
+  type Carried,
+  eraseAppHistory,
+  pruneHistory,
+  revivedHistory,
+} from '@yaks/platform/git-history'
 import type { Space } from './directory.ts'
 
 export { MAIN, refEid }
@@ -274,6 +279,19 @@ export let pruneGit = (
     space.eid,
     repository(`https://${spaceHost(env, space.slug)}/.git`),
     spacePacks(env, space),
+  )
+
+/** Why a space push would bring back history an erasure removed, if it
+ * would. */
+export let revivedGit = (
+  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  space: Space,
+  carried: Carried,
+) =>
+  revivedHistory(
+    { ...objectsOf(env), refs: writes(held(meta(env), true)) },
+    space.eid,
+    carried,
   )
 
 let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()
