@@ -49,18 +49,20 @@ let FileStatus = ({ item, busy }: { item: Pending; busy: boolean }) => {
   let { file, attachment, sent, failure } = item
   return h(
     Drop.Item,
-    {},
-    h(Drop.Name, {}, file.name),
+    { mod: failure ? 'failed' : undefined },
+    h(Drop.Name, { title: file.name }, file.name),
     h(
-      Drop.Note,
+      Drop.Size,
       { role: 'status' },
-      failure ??
-        (attachment
-          ? 'Uploaded.'
-          : sent != null && busy
-          ? 'Uploading…'
-          : 'Waiting to upload.'),
+      failure
+        ? 'Upload failed.'
+        : attachment
+        ? 'Uploaded.'
+        : sent != null && busy
+        ? 'Uploading…'
+        : 'Waiting.',
     ),
+    failure ? h(Drop.Note, {}, failure) : null,
     sent != null && busy && !attachment && !failure
       ? h(Drop.Progress, {
         'aria-label': `Uploading ${file.name}`,
