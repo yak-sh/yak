@@ -1,4 +1,4 @@
-import { cosine } from '@yaks/embedding'
+import { cosine, unit } from '@yaks/embedding'
 import type { Bundle, Comp, Graph, ReadOpts } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 
@@ -236,6 +236,15 @@ export let personSuggestions = async (
 }
 
 let GROUP = 0.55
+let CLUSTER_PAGE = 256
+let CLUSTER_LIMIT = 4096
+
+let dot = (a: Float32Array, b: Float32Array) => {
+  if (a.length != b.length) return 0
+  let score = 0
+  for (let i = 0; i < a.length; i++) score += a[i] * b[i]
+  return score
+}
 
 /** Group connected untagged faces inside a bounded page. Groups and scores
  * are derived on read without creating graph rows. */
@@ -243,7 +252,7 @@ export let groups = (rows: Bundle[], vectorOf: VectorOf): string[][] => {
   let vectors = rows.flatMap((row) => {
     let eid = row.entity.eid
     let vector = vectorOf(eid)
-    return vector ? [{ eid, vector }] : []
+    return vector ? [{ eid, vector: unit(vector) }] : []
   })
   let roots = vectors.map((_, i) => i)
   let root = (i: number) => {
@@ -252,7 +261,7 @@ export let groups = (rows: Bundle[], vectorOf: VectorOf): string[][] => {
   }
   for (let [i, a] of vectors.entries()) {
     for (let j = 0; j < i; j++) {
-      if (cosine(a.vector, vectors[j].vector) >= GROUP) roots[root(j)] = root(i)
+      if (dot(a.vector, vectors[j].vector) >= GROUP) roots[root(j)] = root(i)
     }
   }
   let by = new Map<number, string[]>()
@@ -269,16 +278,19 @@ export let clusters = async (
   graph: Graph,
   vectorOf: VectorOf,
   read: ReadOpts,
-  after?: string,
+  { after, size = CLUSTER_PAGE }: { after?: string; size?: number } = {},
 ): Promise<{ clusters: string[][]; next?: string }> => {
+  let limit = Number.isSafeInteger(size) && size > 0
+    ? Math.min(size, CLUSTER_LIMIT)
+    : CLUSTER_PAGE
+  let query =
+    line`.face .face_embedded !identified !face.photo.faces_set_aside.at .fields=entity.eid .limit=${limit}`
   let rows = await graph.read(
-    after
-      ? line`.face .face_embedded !identified !face.photo.faces_set_aside.at .limit=256 .after=${after}`
-      : '.face .face_embedded !identified !face.photo.faces_set_aside.at .limit=256',
+    after ? line`${sub(query)} .after=${after}` : query,
     read,
   )
   return {
     clusters: groups(rows, vectorOf),
-    ...rows.length == 256 ? { next: rows.at(-1)!.entity.eid } : {},
+    ...rows.length == limit ? { next: rows.at(-1)!.entity.eid } : {},
   }
 }

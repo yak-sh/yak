@@ -802,6 +802,12 @@
           "type": "string",
           "description": "the next a previous page of clusters named"
         },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096,
+          "description": "how many faces to compare for clusters, 256 by default"
+        },
         "as": {
           "type": "string",
           "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"

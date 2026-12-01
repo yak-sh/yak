@@ -946,6 +946,7 @@ export let runs = (
           face: word(a, 'face'),
           untagged: a.untagged === true,
           after: word(a, 'after'),
+          limit: typeof a.limit == 'number' ? a.limit : undefined,
         }),
       })]
     }),

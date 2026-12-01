@@ -189,7 +189,10 @@ test('recognition checks consent, uses the private index and clears it when disa
     let r = await ask('face_embed', { face, authorized: true })
     equal(r.status, 200, await r.text())
   }
-  equal((await lookup()).clusters[0].sort(), [a, b].sort())
+  let firstPage = await lookup('?limit=1')
+  equal(firstPage.clusters, [])
+  ok(firstPage.next == a || firstPage.next == b)
+  equal((await lookup('?limit=2')).clusters[0].sort(), [a, b].sort())
   let tagged = await ask('face_identify', { face: b, person })
   equal(tagged.status, 200, await tagged.text())
   equal(await lookup('?face=' + a), {

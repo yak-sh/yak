@@ -451,6 +451,7 @@ test("an app's face matches are read from the door its tagger reads", async () =
       (url) => (urls.push(String(url)), Response.json({ enabled: true })),
       async () => {
         await ask('admin_faces', { where: 'jeff/family' })
+        await ask('admin_faces', { where: 'jeff/family', limit: 4096 })
         await ask('admin_faces', {
           where: 'jeff/family',
           face: 'f1',
@@ -465,6 +466,7 @@ test("an app's face matches are read from the door its tagger reads", async () =
     )
     equal(urls, [
       'https://jeff.yaks.app/family/api/face/matches',
+      'https://jeff.yaks.app/family/api/face/matches?limit=4096',
       'https://jeff.yaks.app/family/api/face/matches?face=f1&untagged=1',
     ])
   } finally {

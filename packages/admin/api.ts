@@ -1186,7 +1186,7 @@ let directorySchema = async (session: string) => {
 export let storeFaces = (
   session: string,
   at: string,
-  o: { face?: string; untagged?: boolean; after?: string } = {},
+  o: { face?: string; untagged?: boolean; after?: string; limit?: number } = {},
 ) => {
   if (where(at).length != 2) {
     throw new CallError('where', `name an app as space/app, not "${at}"`)
@@ -1195,6 +1195,7 @@ export let storeFaces = (
     ...o.face ? { face: o.face } : {},
     ...o.untagged ? { untagged: '1' } : {},
     ...o.after ? { after: o.after } : {},
+    ...o.limit ? { limit: String(o.limit) } : {},
   }).toString()
   return storeRead(
     session,
