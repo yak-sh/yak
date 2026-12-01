@@ -149,7 +149,9 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
   let [apps, deploys, commits, given] = await Promise.all([
     directoryPages(
       read,
-      line`.app.space=${space}&?former&.fields=app.slug,app.git_slug,former.slug,former.slugs`,
+      // A trashed app can have neither slug. Its space keeps the app
+      // component in the projection and its identity in the ledger.
+      line`.app.space=${space}&.fields=app.space,app.slug,app.git_slug,former.slug,former.slugs`,
       100,
     ),
     directoryPages(
@@ -214,9 +216,7 @@ let ledgerOf = async (repo: Repo, space: Eid): Promise<Ledger> => {
   }
 }
 
-/** The space's history with the selected paths removed. The rewritten
- * snapshots are recorded, then the ref is advanced, guarded on `tip`, with
- * the components of `mark` written on it whether or not it moved. */
+/** Replace the ref and record the rewritten snapshots together. */
 let rewritten = async (
   repo: Repo,
   space: Eid,
@@ -224,19 +224,9 @@ let rewritten = async (
   tip: string,
   originals: Map<string, string>,
   remove: (snapshot: Snapshot) => Set<string>,
-  mark?: Omit<Bundle, 'entity'>,
 ) => {
   let changed = await rewriteDirectory(repo, tip, 'apps', remove)
-  if (tip == changed.tip) {
-    if (mark) {
-      await repo.refs.apply([{
-        entity: { eid: refEid(space, MAIN) },
-        ...mark,
-        $was: { ref: { commit: token(tip) } },
-      }])
-    }
-    return tip
-  }
+  if (tip == changed.tip) return tip
   // Keep the release records attached to the original snapshots. The
   // directory links rewritten commits to those records for a later erasure.
   await repo.refs.apply([
@@ -252,11 +242,8 @@ let rewritten = async (
         message: commit.message,
       },
     })),
+    advancing(space, MAIN, tip, changed.tip),
   ])
-  await repo.refs.apply([{
-    ...advancing(space, MAIN, tip, changed.tip),
-    ...mark,
-  }])
   return changed.tip
 }
 
@@ -304,44 +291,50 @@ export let eraseAppHistory = async <T>(
   }
 }
 
-/** Remove every path no standing app holds from the space's history, and
- * write `mark` with the ref, so a space is walked once. An app erased before
- * erasure rewrote history left its paths there. Answers how many paths and
- * snapshots went; nothing on a second pass. */
+let PRUNED = 'history_pruned'
+
+/** Space refs that still need a prune run, including on deployment. The
+ * effect pool owns retries once a run exists, including exhausted runs. */
+export let unpruned =
+  line`.ref.name=${MAIN}&.ref.app.space&!${PRUNED}&.effects!.effect.handler=git_prune&.fields=entity.eid`
+
+/** Remove paths of formerly erased apps and refresh the pack before marking
+ * the guarded ref finished. The ref always points to a complete history. */
 export let pruneHistory = async (
   repo: Repo,
   space: Eid,
   address: Bundle,
   packs: Pick<StoredPacks, 'repack'>,
-  mark: Omit<Bundle, 'entity'>,
 ): Promise<{ paths: number; snapshots: number }> => {
   let eid = refEid(space, MAIN)
-  for (;;) {
-    try {
-      let tip = await refAt(repo.refs, space)
-      if (!tip) return { paths: 0, snapshots: 0 }
-      let ledger = await ledgerOf(repo, space)
-      let unheld = unheldPaths(ledger)
-      let gone = new Set<string>()
-      let snapshots = 0
-      let next = await rewritten(
-        repo,
-        space,
-        address,
-        tip,
-        ledger.originals,
-        (snapshot) => {
-          let paths = unheld(snapshot)
-          for (let path of paths) gone.add(path)
-          if (paths.size) snapshots++
-          return paths
-        },
-        mark,
-      )
-      if (next != tip) await packs.repack(next)
-      return { paths: gone.size, snapshots }
-    } catch (error) {
-      if (!refMoved(error, eid)) throw error
-    }
-  }
+  let [row] = await repo.refs.read(
+    line`.entity.eid=${eid}&!${PRUNED}&.fields=ref.commit`,
+  )
+  let tip = idOf((row?.ref as { commit?: unknown } | undefined)?.commit)
+  if (!tip) return { paths: 0, snapshots: 0 }
+  let ledger = await ledgerOf(repo, space)
+  let unheld = unheldPaths(ledger)
+  let gone = new Set<string>()
+  let snapshots = 0
+  let next = await rewritten(
+    repo,
+    space,
+    address,
+    tip,
+    ledger.originals,
+    (snapshot) => {
+      let paths = unheld(snapshot)
+      for (let path of paths) gone.add(path)
+      if (paths.size) snapshots++
+      return paths
+    },
+  )
+  // A previous attempt can already have moved the ref before its pack failed.
+  await packs.repack(next)
+  await repo.refs.apply([{
+    entity: { eid },
+    [PRUNED]: {},
+    $was: { ref: { commit: token(next) } },
+  }])
+  return { paths: gone.size, snapshots }
 }

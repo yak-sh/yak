@@ -263,13 +263,6 @@ export let eraseAppGit = <T>(
   )
 }
 
-/** The mark on a space's main ref once its history holds only apps whose
- * rows stand (git_prune). */
-export let PRUNED = 'history_pruned'
-
-/** Every space's main ref not yet walked. */
-export let unpruned = line`.ref.name=${MAIN}&.ref.app.space&!${PRUNED}`
-
 /** A space's history without the paths no standing app holds, its clone pack
  * rebuilt, and its ref marked so the walk is made once. */
 export let pruneGit = (
@@ -281,7 +274,6 @@ export let pruneGit = (
     space.eid,
     repository(`https://${spaceHost(env, space.slug)}/.git`),
     spacePacks(env, space),
-    { [PRUNED]: {} },
   )
 
 let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()

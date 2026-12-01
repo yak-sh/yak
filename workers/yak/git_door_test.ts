@@ -2,7 +2,10 @@
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
 import { test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
+import { effectInvocation } from '@yaks/effects'
+import type { Comp } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { r2Objects } from './lib/objects.ts'
 import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -15,6 +18,8 @@ import { platform } from './testing.ts'
 import type { Who } from './session.ts'
 import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
+import { unpruned } from '@yaks/platform/git-history'
+import { PLATFORM_STORE } from '@yaks/platform/names'
 import { digest } from '@yaks/graph/sha256'
 import { concat, DELIM, FLUSH, mark, oid, pkt } from '@yaks/git'
 import {
@@ -24,9 +29,10 @@ import {
   pruneGit,
   refAt,
   refEid,
-  unpruned,
 } from './gitobj.ts'
 import { KERNEL, meta } from './meta.ts'
+import { storeOf } from './door.ts'
+import { retryEffects } from './write-log.ts'
 import { unpack } from '../../packages/git/unpack.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
@@ -452,6 +458,8 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   await deploy(p, app, 1, { 'index.html': gone[0] }, true)
   await deploy(p, app, 2, { 'index.html': gone[1] }, true)
   await trash(env, dir, space, binned, WHO)
+  // A trashed app that has never released only has its former slug.
+  await trash(env, dir, space, await add('unpublished'), WHO)
   // Erased as it was before its erasure rewrote the space's history: the row
   // and its releases gone, its paths left behind.
   await dir.apply(
@@ -490,10 +498,45 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   )
   assertEquals(await unwalked(), [ref])
 
-  assertEquals(await pruneGit(env, space), { paths: 1, snapshots: 2 })
-  assertEquals(await blobs(), (await ids(kept)).sort())
+  let oldTip = await tip()
+  let put = env.BLOBS.put
+  let failure = new Error('could not write the clone pack')
+  env.BLOBS.put = (...args) =>
+    args[0] == packKey(space)
+      ? Promise.reject(failure)
+      : put.apply(env.BLOBS, args)
+  try {
+    await assertRejects(() => pruneGit(env, space), Error, failure.message)
+    assertEquals(await unwalked(), [ref])
+    let cleanTip = (await tip())!
+    assert(cleanTip != oldTip)
+    let clone = await loadPack(env, token, cleanTip)
+    for (let id of await ids(kept)) assert(clone.has(id))
+    for (let id of await ids(gone)) assert(!clone.has(id))
+  } finally {
+    env.BLOBS.put = put
+  }
+
+  // A deploy leaves an exhausted run parked. Retrying that run completes
+  // the pack from the rewritten ref and marks the space clean.
+  let run = effectInvocation('git_prune', ref)
+  run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
+  await meta(env).apply([run], KERNEL)
   assertEquals(await unwalked(), [])
+  let store = storeOf(env.STORE, PLATFORM_STORE)
+  assertEquals(await retryEffects(store, 'git_prune'), 1)
+  await p.settled()
+  let marks = () => meta(env).query(line`.entity.eid=${ref}&.history_pruned`)
+  assertEquals((await marks()).length, 1)
+  assertEquals(await blobs(), (await ids(kept)).sort())
   let pruned = await tip()
   assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
   assertEquals(await tip(), pruned)
+
+  await dir.apply({
+    entities: [{ entity: { eid: space.eid }, tombstone: {} }],
+  }, by)
+  assertEquals(await tip(), null)
+  assertEquals((await marks()).length, 0)
+  assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
 })

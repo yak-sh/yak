@@ -49,7 +49,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         .refresh(ref.commit)
     },
     git_prunes: async (_event, tx, write) => {
-      let { unpruned } = await import('../gitobj.ts')
+      let { unpruned } = await import('@yaks/platform/git-history')
       let refs = await tx.read(unpruned)
       if (refs.length) {
         await write(
