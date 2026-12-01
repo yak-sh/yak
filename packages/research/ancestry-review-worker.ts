@@ -1,24 +1,30 @@
 import { line } from '@yaks/query'
-import { eidOf, type Ref, type Task } from '@yaks/workflow/work'
+import {
+  eidOf,
+  originalsOf,
+  originalsQuery,
+  type Ref,
+  type Task,
+} from '@yaks/workflow/work'
 import { reviewInstructions } from './ancestry-review.ts'
 
 type Fetch = { fetch(path: string, init?: RequestInit): Promise<Response> }
 type Env = { STORE: Fetch; APP: Fetch }
 
-let get = async <T>(store: Fetch, query: string): Promise<T | undefined> => {
+let read = async <T>(store: Fetch, query: string): Promise<T[]> => {
   let res = await store.fetch('query?' + query)
   if (!res.ok) throw new Error('Lookup could not be read: ' + res.status)
-  return (await res.json())[0]
+  return await res.json()
 }
 
 let review = async (env: Env, request: Request, event: string) => {
-  let attempt = await get<{
+  let [attempt] = await read<{
     work_attempt: { task: Ref; scope: string; query: string; outcome: string }
     doc?: { body?: string }
   }>(env.STORE, line`.eid=${event}&.work_attempt&?doc`)
   let item = eidOf(attempt?.work_attempt.task)
   if (!attempt || !item) return Response.json({ skipped: true })
-  let lead = await get<Task>(
+  let [lead] = await read<Task>(
     env.STORE,
     line`.eid=${item}&.task&?doc&?work_lookup&?work_review&?research_lookup`,
   )
@@ -26,16 +32,15 @@ let review = async (env: Env, request: Request, event: string) => {
     return Response.json({ skipped: true })
   }
   let evidence = eidOf(lead?.work_review?.evidence)
-  let original = evidence && await get<{ work_evidence: { attachment?: Ref } }>(
-    env.STORE,
-    line`.eid=${evidence}&.work_evidence`,
-  )
-  let attachment = original && eidOf(original.work_evidence.attachment)
-  if (evidence && !attachment) {
-    throw new Error('The lookup no longer names its saved original.')
+  let attachments = evidence
+    ? originalsOf(await read(env.STORE, originalsQuery(evidence)))
+      .map(({ attachment }) => attachment)
+    : []
+  if (evidence && !attachments.length) {
+    throw new Error('The lookup no longer names its saved originals.')
   }
-  let say = attachment
-    ? 'Read the uploaded record for this Ancestry lead.'
+  let say = attachments.length
+    ? 'Read the uploaded files together as one record for this Ancestry lead.'
     : 'Review the reported negative search for this Ancestry lead.'
   let address = new URL(request.url)
   let mount = request.headers.get('x-yak-mount') ??
@@ -47,7 +52,7 @@ let review = async (env: Env, request: Request, event: string) => {
     body: JSON.stringify({
       item,
       event,
-      attachment: attachment || undefined,
+      attachments,
       say,
       context: {
         lead: lead?.doc?.title,

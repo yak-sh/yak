@@ -413,11 +413,23 @@ export let store = (base, {
     let query = new URLSearchParams(items.map((item) => ['item', item]))
     return ask('operator/record?' + query)
   }
-  let operatorRecord = (item, say, context = {}, { event, attachment } = {}) =>
+  let operatorRecord = (
+    item,
+    say,
+    context = {},
+    { event, attachment, attachments } = {},
+  ) =>
     ask('operator/record', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ item, say, context, event, attachment }),
+      body: JSON.stringify({
+        item,
+        say,
+        context,
+        event,
+        attachment,
+        attachments,
+      }),
     })
 
   // A file on the public web, at a path of this app's address: from then on

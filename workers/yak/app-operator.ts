@@ -149,18 +149,20 @@ export let record: Answer = async (
     item?: unknown
     event?: unknown
     attachment?: unknown
+    attachments?: unknown
     context?: unknown
     say?: unknown
   } | null
-  let { item, event, attachment, context = {} } = sent ?? {}
+  let { item, event, attachment, attachments, context = {} } = sent ?? {}
+  let ids = attachments ?? (attachment == null ? [] : [attachment])
   let say = typeof sent?.say == 'string' ? sent.say.trim() : ''
   if (
     !eid(item) || !say || say.length > SAY ||
     !context || typeof context != 'object' || Array.isArray(context) ||
     JSON.stringify(context).length > CONTEXT ||
     ((cameFromApp || event != null) && !eid(event)) ||
-    (attachment != null &&
-      (typeof attachment != 'string' || !SHA.test(attachment)))
+    !Array.isArray(ids) ||
+    !ids.every((id) => typeof id == 'string' && SHA.test(id))
   ) {
     return json(400, 'arguments', 'Name an app record and provide its context.')
   }
@@ -181,13 +183,19 @@ export let record: Answer = async (
     if (!writes(role)) return await refuse('not_a_writer')
     actor = { person, role }
   }
-  if (attachment) {
-    let [row] = await graph.query(line`.eid=${attachment}&.attachment`)
-    let file = row?.attachment as {
+  let originals = ids.length
+    ? await graph.query(line`.eid=${ids}&.attachment`)
+    : []
+  let byId = new Map(originals.map((row) => [
+    row.entity.eid,
+    row.attachment as {
       blob?: string
       name?: string
       mime?: string
-    } | undefined
+    },
+  ]))
+  for (let id of ids) {
+    let file = byId.get(id)
     let blob = file?.blob
     if (!blob || !SHA.test(blob)) {
       return json(404, 'missing_file', 'The app attachment could not be found.')

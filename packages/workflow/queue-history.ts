@@ -7,6 +7,8 @@ import {
   answer,
   type Doc,
   eidOf,
+  originalsOf,
+  originalsQuery,
   type Outcome,
   type Ref,
   webLink,
@@ -92,8 +94,13 @@ export type HistoryProps = {
   sourceLink?: SourceLink
 }
 
+type OriginalLink = ReturnType<typeof originalsOf>[number]
+
 let WithSources = (
-  { ids, ...props }: HistoryProps & { ids: string[] },
+  { ids, originals, ...props }: HistoryProps & {
+    ids: string[]
+    originals: OriginalLink[]
+  },
 ): JSX.Element => {
   let rows = useRows(props.app, line`.eid=${ids}&?doc&?attachment`) as Entry[]
   let docs = new Map(
@@ -101,12 +108,13 @@ let WithSources = (
   )
   let uploads = new Map(rows.map((row) => [
     row.entity.eid,
-    eidOf((row.attachment as { blob?: Ref } | undefined)?.blob),
+    row.attachment as { blob?: Ref; name?: string } | undefined,
   ]))
-  return h(Entries, { ...props, docs, uploads })
+  return h(Entries, { ...props, docs, uploads, originals })
 }
 
-export let History = (props: HistoryProps): JSX.Element => {
+let WithLinks = (props: HistoryProps & { originals?: OriginalLink[] }) => {
+  let originals = props.originals ?? []
   let ids = [
     ...new Set(
       props.rows.map((row) => eidOf(sourceOf(row))).filter(
@@ -114,15 +122,28 @@ export let History = (props: HistoryProps): JSX.Element => {
       ),
     ),
   ].sort()
-  let uploads = props.fileLink
-    ? props.rows.flatMap((row) => eidOf(row.work_evidence?.attachment) ?? [])
-    : []
   let missing = [
-    ...new Set([...ids.filter((id) => !props.sourceLink?.(id)), ...uploads]),
+    ...new Set([
+      ...ids.filter((id) => !props.sourceLink?.(id)),
+      ...originals.map(({ attachment }) => attachment),
+    ]),
   ].sort()
   return missing.length
-    ? h(WithSources, { ...props, ids: missing })
+    ? h(WithSources, { ...props, ids: missing, originals })
     : h(Entries, props)
+}
+
+let WithOriginals = ({ ids, ...props }: HistoryProps & { ids: string[] }) => {
+  let originals = originalsOf(useRows(props.app, originalsQuery(ids)))
+  return h(WithLinks, { ...props, originals })
+}
+
+export let History = (props: HistoryProps): JSX.Element => {
+  let ids = props.fileLink
+    ? props.rows.filter((row) => row.work_evidence).map((row) => row.entity.eid)
+      .sort()
+    : []
+  return ids.length ? h(WithOriginals, { ...props, ids }) : h(WithLinks, props)
 }
 
 let Entries = ({
@@ -134,9 +155,11 @@ let Entries = ({
   docs,
   fileLink,
   uploads,
+  originals,
 }: HistoryProps & {
   docs?: ReadonlyMap<string, Doc>
-  uploads?: Map<string, string | undefined>
+  uploads?: Map<string, { blob?: Ref; name?: string } | undefined>
+  originals?: OriginalLink[]
 }): JSX.Element => {
   let replies = new Map<string, Entry[]>()
   for (let row of rows) {
@@ -157,8 +180,7 @@ let Entries = ({
     let author = nameOf(b.created?.by)
     let attempt = b.work_attempt
     let url = webLink(b.work_evidence?.url)
-    let attachment = eidOf(b.work_evidence?.attachment)
-    let blob = attachment && uploads?.get(attachment)
+    let attachments = originals?.filter((original) => original.evidence == id)
     let source = sourceOf(b)
     let message = b.commit?.message
     let title = b.doc?.title
@@ -197,17 +219,21 @@ let Entries = ({
             ),
           )
           : null,
-        blob && fileLink
-          ? h(
-            'p',
-            {},
-            h('a', {
-              href: fileLink(blob),
-              target: '_blank',
-              rel: 'noopener noreferrer',
-            }, 'Open uploaded file'),
-          )
-          : null,
+        fileLink && attachments?.map(({ attachment, position }) => {
+          let file = uploads?.get(attachment)
+          let blob = eidOf(file?.blob)
+          return blob
+            ? h(
+              'p',
+              { key: position },
+              h('a', {
+                href: fileLink(blob),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+              }, file?.name || 'Open uploaded file'),
+            )
+            : null
+        }),
         b.commit ? h('p', {}, h('code', {}, id)) : null,
         message ? h(Body.Source, {}, message) : null,
         thread?.length

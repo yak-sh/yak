@@ -1,6 +1,7 @@
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
+import { act, actNow } from '@yaks/react/testing'
 import { type Bundle, mint } from '@yaks/graph'
 import { equal, lend, match, test } from '@yaks/testing'
 import { heldDrafts } from '@yaks/ux'
@@ -55,3 +56,105 @@ test('dropping a file submits found evidence against the looked-up task', async 
     back()
   }
 })
+
+for (let method of ['drop', 'change']) {
+  test(`${method} sends the supported files as one record`, async () => {
+    let { document, Event } = parseHTML('<main></main>')
+    let back = lend('document', document)
+    let root = document.querySelector('main')!
+    let jpeg = new File(['scan'], 'front.jpg', { type: 'image/jpeg' })
+    let pdf = new File(['print'], 'back.pdf', { type: 'application/pdf' })
+    let other = new File(['text'], 'notes.txt', { type: 'text/plain' })
+    let front = mint(), backPage = mint()
+    let uploaded = Promise.withResolvers<{ attachment: string }>()
+    let sends: string[] = []
+    let saved: Bundle[][] = []
+    let retry = method == 'drop'
+    try {
+      render(
+        h(LookupSubmit, {
+          row: {
+            entity: { eid: mint() },
+            task: {},
+            work_lookup: { source: source.entity.eid, query: 'Find Ada' },
+          },
+          source,
+          actor: mint(),
+          now: () => 0,
+          at: 'lookups',
+          drafts: heldDrafts(),
+          upload: async (file, options) => {
+            sends.push(file.name)
+            if (file === jpeg) {
+              options?.progress(2, [1])
+              return await uploaded.promise
+            }
+            if (retry && sends.length === 2) throw new Error('Connection lost.')
+            return { attachment: backPage }
+          },
+          apply: (rows) => {
+            saved.push(rows)
+            return Promise.resolve()
+          },
+        }),
+        root,
+      )
+      let chooser = root.querySelector('input[type=file]') as HTMLInputElement
+      equal(chooser.multiple || chooser.hasAttribute('multiple'), true)
+      let files = [jpeg, other, pdf]
+      let event = new Event(method, { bubbles: true, cancelable: true })
+      actNow(() => {
+        if (method == 'drop') {
+          Object.defineProperty(event, 'dataTransfer', { value: { files } })
+          root.querySelector('.Drop_Zone')!.dispatchEvent(event)
+        } else {
+          Object.defineProperty(chooser, 'files', { value: files })
+          chooser.dispatchEvent(event)
+        }
+      })
+      equal(root.querySelector('progress')?.getAttribute('value'), '2')
+      equal(root.querySelectorAll('.Drop_Name').length, 2)
+      equal(
+        root.querySelector('.Drop_Said')?.textContent?.includes(other.name),
+        true,
+      )
+      await act(async () => {
+        uploaded.resolve({ attachment: front })
+        await uploaded.promise
+      })
+      if (retry) {
+        equal(saved.length, 0)
+        equal(
+          root.querySelector('.Drop_Chosen')?.textContent?.includes(
+            'Connection lost.',
+          ),
+          true,
+        )
+        await act(async () => {
+          root.querySelector('button[type=button]')!.dispatchEvent(
+            new Event('click', { bubbles: true }),
+          )
+          await Promise.resolve()
+        })
+      }
+      equal(
+        sends,
+        retry ? [jpeg.name, pdf.name, pdf.name] : [jpeg.name, pdf.name],
+      )
+      equal(saved.length, 1)
+      let [row, tried, original, ...parts] = saved[0]
+      match(row, {
+        work_review: { attempt: '$attempt', evidence: '$evidence' },
+      })
+      match(tried, { work_attempt: { outcome: 'found' } })
+      match(original, { doc: { title: 'front.jpg, back.pdf' } })
+      equal(parts.map((part) => part.work_original), [
+        { evidence: '$evidence', attachment: front, position: 0 },
+        { evidence: '$evidence', attachment: backPage, position: 1 },
+      ])
+    } finally {
+      render(null, root)
+      back()
+    }
+  })
+}

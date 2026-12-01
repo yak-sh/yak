@@ -71,17 +71,19 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
 
 let lookupNotes = `### Collaborative research
 
-Research starts with the lookups that need a person. It accepts the original
-PDF or image, or Not found with an optional note. Each lead has an Operator
-conversation. Read and discuss the original, record findings and revise them
+Research starts with the lookups that need a person. It accepts original PDFs
+and images, or Not found with an optional note. Each lead has an Operator
+conversation. Read and discuss the originals, record findings and revise them
 after a reply in that conversation. Set
 work_lookup{source, query, url} and research_lookup{archive, parish, volume,
 years, page, person} before handing off. Include record links where available.
 Search only permitted routes with work_source{url, agents} set to agents=true.
 
 Read the attempt and evidence named by work_review{attempt, evidence}. Read
-PDF text or OCR from document_page{document, page, location, text} on the
-attachment, or read the image. Keep the transcription and page-specific facts
+the evidence's attachment or follow work_original{evidence, attachment,
+position} to read all parts of one record. Read PDF text or OCR from
+document_page{document, page, location, text}, or read the image. Keep the
+transcription and page-specific facts
 with work_evidence{task, source, attachment, locator}, and cite the original.
 The app sends new submissions to the lead's Operator conversation. Read the
 whole original and look for evidence outside the requested record type.

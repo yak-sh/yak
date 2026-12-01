@@ -45,8 +45,10 @@ export let recordStatuses = async (
     let thread = turn.operator_request?.resume
     if (!thread) continue
     if (!latest.has(thread)) latest.set(thread, turn)
-    let name = turn.operator_request?.files?.[0]?.name
-    if (name && !files.has(thread)) files.set(thread, name)
+    let names = turn.operator_request?.files?.map((file) => file.name).join(
+      ', ',
+    )
+    if (names && !files.has(thread)) files.set(thread, names)
     let event = turn.operator_request?.context?.event
     if (event && !events.has(thread)) events.set(thread, event)
   }

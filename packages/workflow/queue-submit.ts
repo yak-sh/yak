@@ -14,7 +14,17 @@ import {
   type WorkSource,
 } from './work.ts'
 
-export type RecordUpload = (file: File) => Promise<{ attachment: string }>
+export type RecordUpload = (
+  file: File,
+  options?: { progress: (part: number, sent: number[]) => void },
+) => Promise<{ attachment: string }>
+
+type Pending = {
+  file: File
+  attachment?: string
+  sent?: number
+  failure?: string
+}
 
 type Props = {
   row: Task
@@ -27,11 +37,39 @@ type Props = {
   drafts: Drafts
   upload?: RecordUpload
   compact?: boolean
+  allowed?: boolean
 }
 
 let valid = (file: File) =>
   file.type == 'application/pdf' || file.type.startsWith('image/') ||
-  /\.(pdf|png|jpe?g|webp|gif|tiff?|heic|heif|bmp)$/i.test(file.name)
+  ((!file.type || file.type == 'application/octet-stream') &&
+    /\.(pdf|png|jpe?g|webp|gif|tiff?|heic|heif|bmp)$/i.test(file.name))
+
+let FileStatus = ({ item, busy }: { item: Pending; busy: boolean }) => {
+  let { file, attachment, sent, failure } = item
+  return h(
+    Drop.Item,
+    {},
+    h(Drop.Name, {}, file.name),
+    h(
+      Drop.Note,
+      { role: 'status' },
+      failure ??
+        (attachment
+          ? 'Uploaded.'
+          : sent != null && busy
+          ? 'Uploading…'
+          : 'Waiting to upload.'),
+    ),
+    sent != null && busy && !attachment && !failure
+      ? h(Drop.Progress, {
+        'aria-label': `Uploading ${file.name}`,
+        max: file.size || 1,
+        value: sent || undefined,
+      })
+      : null,
+  )
+}
 
 export let LookupSubmit = ({
   row,
@@ -44,12 +82,14 @@ export let LookupSubmit = ({
   drafts,
   upload,
   compact,
+  allowed = true,
 }: Props): JSX.Element => {
   let [busy, setBusy] = useState(false)
   let sending = useRef(false)
   let [over, setOver] = useState(false)
   let [message, report] = useState<string>()
-  let [pending, keep] = useState<{ file: File; attachment?: string }>()
+  let [skipped, skip] = useState<string[]>([])
+  let [pending, keep] = useState<Pending[]>([])
   let key = at + ':search-note'
   let note = useDraft(key, drafts)
   let save = async (result: LookupSubmission) => {
@@ -65,7 +105,7 @@ export let LookupSubmit = ({
     drafts.spend(key)
   }
   let send = async (act: () => Promise<void>) => {
-    if (sending.current) return
+    if (sending.current || !allowed) return
     sending.current = true
     setBusy(true)
     report(undefined)
@@ -78,22 +118,51 @@ export let LookupSubmit = ({
       setBusy(false)
     }
   }
-  let attach = (item: NonNullable<typeof pending>) =>
+  let attach = (items: Pending[]) =>
     void send(async () => {
-      keep(item)
-      let attachment = item.attachment ?? (await upload!(item.file)).attachment
-      keep({ ...item, attachment })
-      await save({ attachment, name: item.file.name })
-      keep(undefined)
+      let batch: Pending[] = items.map(({ file, attachment }) => ({
+        file,
+        attachment,
+      }))
+      keep(batch)
+      for (let [index, item] of batch.entries()) {
+        if (item.attachment) continue
+        let update = (patch: Partial<Pending>) => {
+          batch = batch.map((file, i) =>
+            i === index ? { ...file, ...patch } : file
+          )
+          keep(batch)
+        }
+        update({ sent: 0 })
+        try {
+          let { attachment } = await upload!(item.file, {
+            progress: (part, sent) =>
+              update({
+                sent: sent.reduce(
+                  (bytes, n) =>
+                    bytes + Math.min(part, item.file.size - (n - 1) * part),
+                  0,
+                ),
+              }),
+          })
+          update({ attachment })
+        } catch (failure) {
+          update({ failure: error(failure) })
+        }
+      }
+      let files = batch.flatMap(({ file, attachment }) =>
+        attachment ? [{ attachment, name: file.name }] : []
+      )
+      if (files.length !== batch.length) return
+      await save({ files })
+      keep([])
     })
   let receive = (files: FileList | null | undefined) => {
-    if (!files?.length || sending.current || !upload) return
-    let file = files[0]
-    if (files.length != 1 || !valid(file)) {
-      report('Choose one PDF or image.')
-      return
-    }
-    attach({ file })
+    if (!files?.length || sending.current || !allowed || !upload) return
+    let items = Array.from(files)
+    skip(items.filter((file) => !valid(file)).map((file) => file.name))
+    let accepted = items.filter(valid)
+    if (accepted.length) attach(accepted.map((file) => ({ file })))
   }
   let noteField = h(
     Form.Label,
@@ -111,7 +180,7 @@ export let LookupSubmit = ({
   return h(
     Body,
     {},
-    upload
+    upload && allowed
       ? h(
         Drop.Zone,
         {
@@ -137,9 +206,10 @@ export let LookupSubmit = ({
         },
         h(Drop.File, {
           type: 'file',
+          multiple: true,
           accept: 'application/pdf,.pdf,image/*',
           disabled: busy,
-          'aria-label': 'Choose a record PDF or image',
+          'aria-label': 'Choose record PDFs or images',
           onChange: (ev: Event) => {
             let input = ev.currentTarget as HTMLInputElement
             receive(input.files)
@@ -149,43 +219,62 @@ export let LookupSubmit = ({
         h(
           Drop.Say,
           {},
-          busy && pending
-            ? h(
-              'span',
-              { role: 'status' },
-              pending.file.name,
-              pending.attachment ? ' · Saving to lead…' : ' · Uploading…',
-            )
+          busy
+            ? pending.length && pending.every((item) => item.attachment)
+              ? h('span', { role: 'status' }, 'Saving to lead…')
+              : 'Uploading files…'
             : compact
-            ? 'Drop a PDF or image, or '
-            : 'Drop a PDF or image here, or ',
-          !busy && h(Drop.Choose, {}, 'choose a file'),
+            ? 'Drop PDFs or images, or '
+            : 'Drop PDFs or images here, or ',
+          !busy && h(Drop.Choose, {}, 'choose files'),
         ),
       )
       : null,
-    message ? h(Notice, { mod: 'negative', role: 'alert' }, message) : null,
-    !busy && pending
-      ? h(Button, {
-        type: 'button',
-        onClick: () => attach(pending),
-      }, 'Retry saving ' + pending.file.name)
+    pending.length
+      ? h(
+        Drop.Chosen,
+        {},
+        pending.map((item, i) => h(FileStatus, { key: i, item, busy })),
+      )
       : null,
-    h(
-      Form,
-      {
-        onSubmit: (ev: Event) => {
-          ev.preventDefault()
-          void send(() => save({ note }))
-        },
-      },
-      compact
-        ? h('details', {}, h('summary', {}, 'Add search note'), noteField)
-        : noteField,
-      h(
+    skipped.length
+      ? h(
+        Drop.Said,
+        { role: 'status' },
+        `Skipped ${skipped.join(', ')}. Choose PDFs or images.`,
+      )
+      : null,
+    message ? h(Notice, { mod: 'negative', role: 'alert' }, message) : null,
+    allowed && !busy && pending.length
+      ? h(
         Button,
-        { type: 'submit', disabled: busy || !!pending },
-        busy && !pending ? 'Saving…' : 'Not found',
-      ),
-    ),
+        {
+          type: 'button',
+          onClick: () => attach(pending),
+        },
+        pending.every((item) => item.attachment)
+          ? 'Retry saving'
+          : 'Retry uploads',
+      )
+      : null,
+    allowed
+      ? h(
+        Form,
+        {
+          onSubmit: (ev: Event) => {
+            ev.preventDefault()
+            void send(() => save({ note }))
+          },
+        },
+        compact
+          ? h('details', {}, h('summary', {}, 'Add search note'), noteField)
+          : noteField,
+        h(
+          Button,
+          { type: 'submit', disabled: busy || !!pending.length },
+          busy && !pending.length ? 'Saving…' : 'Not found',
+        ),
+      )
+      : null,
   )
 }

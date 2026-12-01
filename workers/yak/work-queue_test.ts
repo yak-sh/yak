@@ -246,64 +246,82 @@ let research = async () => {
   return { g, id, source, blob, upload, task, calls, add }
 }
 
-let printed = await research()
-test('a PDF submission links the original before handing the lead to its Operator', async () => {
-  let { g, id, source, upload, task, calls, add } = printed
-  let stale = await task()
-  await add()
-  let pending = await task()
-  let attempt = pending.work_review!.attempt as string
-  let evidence = pending.work_review!.evidence as string
-  let history = await g.read(historyQuery(id))
-  match(history.find((b) => b.entity.eid == attempt), {
-    work_attempt: { outcome: 'found', source, scope: 'Register, 1910' },
-    created: { by: ada },
-  })
-  match(history.find((b) => b.entity.eid == evidence), {
-    work_evidence: { attachment: upload, source },
-  })
-  await assertRejects(
-    async () => await g.apply(submitLookup(stale, ada, now, 'Register', {})),
-    Stale,
-  )
-  let [call] = await calls()
-  match(call, { call: { source: attempt } })
+for (let multiple of [false, true]) {
+  let printed = await research()
+  test(`${multiple ? 'A multi-file' : 'A PDF'} submission links its originals before one Operator handoff`, async () => {
+    let { g, id, source, upload, task, calls, add } = printed
+    let stale = await task()
+    let back = mint()
+    if (multiple) {
+      await g.apply([{
+        entity: { eid: back },
+        attachment: { blob: printed.blob, mime: 'image/jpeg', name: 'Ada.jpg' },
+      }], { trusted: true })
+      await g.apply(submitLookup(stale, ada, now, 'Register, 1910', {
+        files: [
+          { attachment: back, name: 'Ada.jpg' },
+          { attachment: upload, name: 'Ada.pdf' },
+        ],
+      }))
+    } else await add()
+    let pending = await task()
+    let attempt = pending.work_review!.attempt as string
+    let evidence = pending.work_review!.evidence as string
+    let history = await g.read(historyQuery(id))
+    match(history.find((b) => b.entity.eid == attempt), {
+      work_attempt: { outcome: 'found', source, scope: 'Register, 1910' },
+      created: { by: ada },
+    })
+    equal(history.filter((b) => b.work_evidence).length, 1)
+    match(history.find((b) => b.entity.eid == evidence), {
+      work_evidence: multiple ? { source } : { attachment: upload, source },
+    })
+    await assertRejects(
+      async () => await g.apply(submitLookup(stale, ada, now, 'Register', {})),
+      Stale,
+    )
+    let queued = await calls()
+    equal(queued.length, 1)
+    let [call] = queued
+    match(call, { call: { source: attempt } })
 
-  let request = new Request('https://app.test/research/review-lookup', {
-    headers: {
-      'x-yak-command-call': call.entity.eid,
-      'x-yak-command-source': attempt,
-    },
-    method: 'POST',
-  })
-  let sent: unknown
-  let response = await researchWorker.fetch(request, {
-    STORE: {
-      fetch: async (path) => Response.json(await g.read(whole(path.slice(6)))),
-    },
-    APP: {
-      fetch: (path, options) => {
-        equal(path, 'operator/record')
-        sent = JSON.parse(String(options?.body))
-        return Promise.resolve(
-          Response.json({ request: mint() }, { status: 202 }),
-        )
+    let request = new Request('https://app.test/research/review-lookup', {
+      headers: {
+        'x-yak-command-call': call.entity.eid,
+        'x-yak-command-source': attempt,
       },
-    },
+      method: 'POST',
+    })
+    let sent: unknown
+    let response = await researchWorker.fetch(request, {
+      STORE: {
+        fetch: async (path) =>
+          Response.json(await g.read(whole(path.slice(6)))),
+      },
+      APP: {
+        fetch: (path, options) => {
+          equal(path, 'operator/record')
+          sent = JSON.parse(String(options?.body))
+          return Promise.resolve(
+            Response.json({ request: mint() }, { status: 202 }),
+          )
+        },
+      },
+    })
+    equal(response.status, 202)
+    match(sent, {
+      item: id,
+      event: attempt,
+      attachments: multiple ? [back, upload] : [upload],
+      context: {
+        attempt,
+        evidence,
+        leadUrl: `https://app.test/research?id=${id}`,
+      },
+    })
+    equal((await task()).work_review, pending.work_review)
   })
-  equal(response.status, 202)
-  match(sent, {
-    item: id,
-    event: attempt,
-    attachment: upload,
-    context: {
-      attempt,
-      evidence,
-      leadUrl: `https://app.test/research?id=${id}`,
-    },
-  })
-  equal((await task()).work_review, pending.work_review)
-})
+}
 
 let missed = await research()
 test('one negative result keeps the optional note and can close the same lead', async () => {

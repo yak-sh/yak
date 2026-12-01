@@ -530,8 +530,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
             let lookup =
               props.upload && (props.conversations || active || row == item) &&
                 props.actor && source &&
-                row.work_lookup &&
-                mayRecord(row, props.actor, now)
+                row.work_lookup
                 ? h(LookupSubmit, {
                   key: token(row.work_lookup) ?? id,
                   row,
@@ -544,6 +543,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                   drafts: props.drafts,
                   upload: props.upload,
                   compact: !!props.conversations,
+                  allowed: mayRecord(row, props.actor, now),
                 })
                 : null
             if (props.conversations) {

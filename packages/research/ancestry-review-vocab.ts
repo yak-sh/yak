@@ -16,13 +16,13 @@ export let reviewWords = {
     floor: 'editor',
     discoverable: false,
     description:
-      'Send a submitted lookup and its saved original to the lead’s Operator conversation.',
+      'Send a submitted lookup and its saved originals to the lead’s Operator conversation.',
     input: {},
   },
   research_review_original: {
     rule: true,
-    match: handoff + '; $task .work_review.evidence=$evidence; ' +
-      '$evidence .work_evidence.attachment=$file; $file .attachment',
+    match: handoff + '; $attempt .work_attempt.outcome=found; ' +
+      '$task .work_review.evidence=$evidence; $evidence .work_evidence',
   },
   research_review_negative: {
     rule: true,

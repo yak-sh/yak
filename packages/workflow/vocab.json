@@ -154,6 +154,32 @@
         "source"
       ]
     },
+    "work_original": {
+      "$id": "urn:uuid:0bad6702-a262-482b-87e7-c2ffe1751312",
+      "component": true,
+      "type": "object",
+      "description": "One uploaded file in a lookup record that spans several files.",
+      "properties": {
+        "evidence": {
+          "$id": "urn:uuid:7c2b2ab6-1b19-4778-b882-b07da925c48f",
+          "type": "string",
+          "ref": "work_evidence",
+          "death": "cascade"
+        },
+        "attachment": {
+          "$id": "urn:uuid:e1e000cb-7d6e-4b20-acd2-2848377c954d",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        },
+        "position": {
+          "$id": "urn:uuid:3ea5ddf7-435f-47e3-86f2-dfbcd24e5df1",
+          "type": "integer",
+          "description": "The file's position in the submitted record, starting at zero."
+        }
+      },
+      "required": ["evidence", "attachment", "position"]
+    },
     "work_review": {
       "$id": "urn:uuid:1ca8f0d4-f9b6-46fe-b4c8-b73afa2733d8",
       "component": true,

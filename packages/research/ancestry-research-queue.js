@@ -2,6 +2,7 @@ import { h, render } from 'preact'
 import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
+import { eidOf, originalsOf, originalsQuery } from '@yaks/workflow/work'
 import { reviewInstructions } from './ancestry-review.ts'
 import { recordHref } from './navigation.js'
 
@@ -43,17 +44,23 @@ function conversations(client) {
     },
     async open(row) {
       const id = row.entity.eid
-      const { attempt, evidence } = row.work_review ?? {}
+      const attempt = eidOf(row.work_review?.attempt)
+      const evidence = eidOf(row.work_review?.evidence)
       const [seen, originals] = await Promise.all([
         client.operatorRecords([id]),
-        evidence ? client.query(`.eid=${evidence}&.work_evidence`) : [],
+        evidence ? client.query(originalsQuery(evidence)) : [],
       ])
       if (seen[id] && (!attempt || seen[id].event === attempt)) {
         return seen[id].conversation
       }
-      const attachment = originals[0]?.work_evidence?.attachment
-      const say = attachment
-        ? 'Read the uploaded record for this Ancestry lead.'
+      const attachments = originalsOf(originals).map(({ attachment }) =>
+        attachment
+      )
+      if (evidence && !attachments.length) {
+        throw new Error('The lookup no longer names its saved originals.')
+      }
+      const say = attachments.length
+        ? 'Read the uploaded files together as one record for this Ancestry lead.'
         : attempt
         ? 'Review the submitted search for this Ancestry lead.'
         : 'Open this Ancestry lead for discussion. Read the lead and its evidence, and tell me briefly where the research stands.'
@@ -67,7 +74,7 @@ function conversations(client) {
           leadUrl: leadLink(row),
           review: attempt ? reviewInstructions : undefined,
         },
-        { event: attempt, attachment },
+        { event: attempt, attachments },
       )
       return conversation
     },

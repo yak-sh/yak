@@ -319,11 +319,12 @@ test('an app record has one conversation for its uploads and the person’s repl
     event: string,
     say: string,
     headers: Record<string, string> = { cookie },
+    attachments?: string[],
   ) =>
     k.at(`${slug}.yaks.app`, path, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ item, event, say }),
+      body: JSON.stringify({ item, event, say, attachments }),
     })
   let first = await appSays(crypto.randomUUID(), 'Read this record.')
   assertEquals(first.status, 202)
@@ -353,9 +354,32 @@ test('an app record has one conversation for its uploads and the person’s repl
     }]),
   })
   assertEquals(saved.status, 200, await saved.text())
-  let second = await appSays(event, 'Read the second record.', itself)
+  let attachments = []
+  for (let name of ['front.txt', 'back.txt']) {
+    let upload = await k.at(`${slug}.yaks.app`, '/township/api/blob', {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'text/plain', 'x-yak-name': name },
+      body: 'Part ' + name,
+    })
+    assertEquals(upload.status, 200, await upload.clone().text())
+    attachments.push((await upload.json()).attachment as string)
+  }
+  let second = await appSays(
+    event,
+    'Read the second record.',
+    itself,
+    attachments,
+  )
   assertEquals(second.status, 202, await second.clone().text())
   let next = (await second.json()).request
+  let repeated = await appSays(
+    event,
+    'Read the second record.',
+    { cookie },
+    attachments,
+  )
+  assertEquals(repeated.status, 202)
+  assertEquals((await repeated.json()).request, next)
   await k.settled()
   let heard = async (task: string) =>
     JSON.parse(String(
@@ -383,7 +407,9 @@ test('an app record has one conversation for its uploads and the person’s repl
     headers: { cookie },
   })
   assertEquals(status.status, 200)
-  assertEquals((await status.json())[item].request, next)
+  let standing = (await status.json())[item]
+  assertEquals(standing.request, next)
+  assertEquals(standing.file, 'front.txt, back.txt')
 })
 
 // The corner's note: yaks.app's own page, opened from the app's page, whose

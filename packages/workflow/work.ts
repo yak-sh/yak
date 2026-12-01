@@ -277,7 +277,27 @@ export let recordLookup = (
 
 export type LookupSubmission =
   | { attachment: string; name: string }
+  | { files: { attachment: string; name: string }[] }
   | { note?: string }
+
+type Original = Bundle & {
+  work_evidence?: { attachment?: Ref } | null
+  work_original?: { evidence: Ref; attachment: Ref; position: number } | null
+}
+
+/** Read the original files of one or more evidence entries, including single uploads. */
+export let originalsQuery = (ids: string | string[]): Built =>
+  line`(.eid=${ids}&.work_evidence|.work_original.evidence=${ids})`
+
+export let originalsOf = (rows: Original[]) =>
+  rows.flatMap((row) => {
+    let part = row.work_original
+    let evidence = part ? eidOf(part.evidence) : row.entity.eid
+    let attachment = eidOf(part?.attachment ?? row.work_evidence?.attachment)
+    return evidence && attachment
+      ? [{ evidence, attachment, position: part?.position ?? 0 }]
+      : []
+  }).sort((a, b) => a.position - b.position)
 
 /** Keep the person's result and the handoff together. Review owns what
  * happens to the lead next. */
@@ -291,11 +311,17 @@ export let submitLookup = (
   let current = row.work_lookup
   let source = eidOf(current?.source)
   if (!current || !source) throw new Error('This task needs a source.')
-  let found = 'attachment' in result ? result : undefined
+  let files = 'files' in result
+    ? result.files
+    : 'attachment' in result
+    ? [result]
+    : []
+  let found = files.length > 0
+  let names = files.map((file) => file.name).join(', ')
   let tried = attempt(
     row.entity.eid,
     found ? 'Record found' : 'Not found',
-    found?.name || ('note' in result && result.note?.trim()) ||
+    names || ('note' in result && result.note?.trim()) ||
       'No matching record.',
     {
       source,
@@ -316,21 +342,28 @@ export let submitLookup = (
   let original = evidence(
     row.entity.eid,
     source,
-    found.name,
+    names,
     '',
     undefined,
     current.url,
   )
-  return [
-    patch,
-    tried,
-    {
+  if (files.length == 1) {
+    return [patch, tried, {
       ...original,
       work_evidence: {
         ...original.work_evidence as object,
-        attachment: found.attachment,
+        attachment: files[0].attachment,
       },
-    },
+    }]
+  }
+  return [
+    patch,
+    tried,
+    original,
+    ...files.map(({ attachment }, position) => ({
+      entity: { eid: `$original${position}` },
+      work_original: { evidence: '$evidence', attachment, position },
+    })),
   ]
 }
 

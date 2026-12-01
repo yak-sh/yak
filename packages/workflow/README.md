@@ -32,15 +32,21 @@ person**. Agents can take work from a source with `agents: true` through that
 source's permitted access. Apps can supply additional lookup fields, such as
 dates or a collection number, through `WorkQueue`’s `lookupDetails`.
 
-Pass the app client’s `upload` to let a person drop a PDF or image onto the
-lookup. The result saves `work_attempt{task, source, scope, query, outcome}`,
-links the original in `work_evidence{task, source, attachment, locator, url}`,
-and marks the task `work_review{attempt, evidence}` in the same write. **Not
-found** keeps the displayed search scope and the optional note. The reviewer
-reads the marked attempt, cites the original, and uses `reviewLookup` to open
-the next lookup or complete the lead. A `work_question{label}` on a task comment
-offers one labeled field for a specific missing answer. `recordLookup` still
-lets an agent save completed research directly.
+Pass the app client’s `upload` to let a person drop or choose PDFs and images
+for a lookup. One submission saves a
+`work_attempt{task, source, scope, query,
+outcome}`, a
+`work_evidence{task, source, attachment, locator, url}` entry and a
+`work_review{attempt, evidence}` mark together. A single file uses `attachment`.
+A record spread across files has ordered
+`work_original{evidence, attachment,
+position}` links. Use `originalsQuery` and
+`originalsOf` to read both shapes. **Not found** keeps the displayed search
+scope and the optional note. The reviewer reads the marked attempt, cites the
+originals, and uses `reviewLookup` to open the next lookup or complete the lead.
+A `work_question{label}` on a task comment offers one labeled field for a
+specific missing answer. `recordLookup` still lets an agent save completed
+research directly.
 
 ## A step
 
