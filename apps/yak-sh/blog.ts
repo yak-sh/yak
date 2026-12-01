@@ -152,7 +152,7 @@ let day = (date: string) =>
 let nav = (base: string) =>
   `<nav class="Nav"><a class="Nav_Mark Nav_Link" href="${base}"><img class="Nav_Logo" src="${base}${painted()}" srcset="${
     LOGO.replace(/(^|, )/g, `$1${base}`)
-  }" sizes="72px" width="200" height="200" alt="">yak.sh</a>
+  }" sizes="(max-width: 480px) 72px, 15vw" width="200" height="200" alt="">yak.sh</a>
 <span class="Nav_Links"><a class="Nav_Link" href="${base}#install">Install</a>
 <a class="Nav_Link" href="${base}#yaks-app">Hosting</a>
 <a class="Nav_Link" href="https://yaks.app" target="_blank" rel="noopener">yaks.app</a>
