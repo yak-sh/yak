@@ -20,13 +20,7 @@ import { browserSite } from '@yaks/platform/managed-browser-sites'
 import { integrationEid, known, loginCredential } from '@yaks/connections'
 import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
-import {
-  jittered,
-  moved,
-  retried,
-  unserved,
-  untouched,
-} from '@yaks/durable-object/resets'
+import { jittered, moved, retried, unserved } from '@yaks/durable-object/resets'
 import type { Upgrade } from '@yaks/api'
 import { BrowserActionError } from '@yaks/browser'
 import { type Checkpoint, managedDriver } from '@yaks/browser/driver'
@@ -427,13 +421,12 @@ export let callBrowser = <T>(
     browser: ReturnType<NonNullable<Env['MANAGED_BROWSER']>['getByName']>,
   ) => Promise<T>,
   replayable = true,
-): Promise<T> =>
-  retried(
-    () => call(env.MANAGED_BROWSER!.getByName(id)),
-    true,
-    replayable ? unserved : untouched,
-    jittered(env.CLOCK),
-  )
+): Promise<T> => {
+  let send = () => call(env.MANAGED_BROWSER!.getByName(id))
+  return replayable
+    ? retried(send, true, unserved, jittered(env.CLOCK))
+    : send()
+}
 
 type ViewerReference =
   & Pick<

@@ -112,6 +112,26 @@ test('a browser start uses a fresh object stub and the same run after a deploy r
   equal(ids, [lease.id, lease.id])
 })
 
+test('a transport reset after a browser action leaves its input sent once', async () => {
+  let error = Object.assign(new Error('Network connection lost.'), {
+    retryable: true,
+  })
+  let attempts = 0
+  let env = {
+    MANAGED_BROWSER: { getByName: () => ({}) },
+  } as unknown as Env
+  let send = () => {
+    attempts++
+    return Promise.reject(error)
+  }
+  await assertRejects(
+    () => callBrowser(env, mint(), send, false),
+    Error,
+    error.message,
+  )
+  equal(attempts, 1)
+})
+
 let oauthAgent = async (person: string, id: string) => {
   await oauth.put(
     `grant:${person}:${id}`,

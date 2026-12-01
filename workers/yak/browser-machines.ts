@@ -1,10 +1,5 @@
 import type { Relay } from '@yaks/browser/machine'
-import {
-  jittered,
-  retried,
-  unserved,
-  untouched,
-} from '@yaks/durable-object/resets'
+import { jittered, retried, unserved } from '@yaks/durable-object/resets'
 import { MACHINE_BROWSER_PROTOCOL } from '@yaks/browser/machine-wire'
 import { identityEid } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
@@ -16,23 +11,20 @@ import type { Env } from './env.ts'
 
 export let browserRelayed = (env: Env, machine: BrowserMachine): Relay => ({
   fetch: (req) => {
-    let close = new URL(req.url).pathname == '/close'
-    return retried(
-      () => {
-        req.signal.throwIfAborted()
-        let relay: Relay = env.BROWSER_MACHINES!.getByName(machine.relay)
-        return relay.fetch(
-          new Request(req.url, {
-            method: req.method,
-            headers: req.headers,
-            signal: req.signal,
-          }),
-        )
-      },
-      true,
-      close ? unserved : untouched,
-      jittered(env.CLOCK),
-    )
+    let send = () => {
+      req.signal.throwIfAborted()
+      let relay: Relay = env.BROWSER_MACHINES!.getByName(machine.relay)
+      return relay.fetch(
+        new Request(req.url, {
+          method: req.method,
+          headers: req.headers,
+          signal: req.signal,
+        }),
+      )
+    }
+    return new URL(req.url).pathname == '/close'
+      ? retried(send, true, unserved, jittered(env.CLOCK))
+      : send()
   },
 })
 
