@@ -442,9 +442,8 @@ export let log = (opts: LogOpts): Log => {
     : []
   let resolved = cas ? col(cas.value, 'c') : lit(null)
 
-  // Every change matching `where`, in `order`. A change whose entity has no
-  // row in the entity table is not read — once that row is purged there is no
-  // eid left to report.
+  // Read the changes and their present fields together. An empty upsert or a
+  // removal still has a change row of its own.
   let changes = (where: Expr, order: Expr[]): Select =>
     select({
       cols: [
@@ -452,25 +451,25 @@ export let log = (opts: LogOpts): Log => {
         as(col(eidCol, 'e'), 'eid'),
         as(jc('component'), 'component'),
         as(jc('operation'), 'operation'),
-      ],
-      from: table('journal_change', 'jc'),
-      joins: [join(table(spine, 'e'), eq(col(idCol, 'e'), jc('entity')))],
-      where,
-      order,
-    })
-
-  // One change's present after-images, in the order they were written.
-  let fieldsOf = (change: unknown): Select =>
-    select({
-      cols: [
         as(jf('field'), 'field'),
         as(jf('value'), 'value'),
         as(resolved, 'text'),
       ],
-      from: table('journal_field', 'jf'),
-      joins: content,
-      where: and(eq(jf('change'), val(num(change))), eq(jf('present'), lit(1))),
-      order: [jf('ordinal')],
+      from: table('journal_change', 'jc'),
+      joins: [
+        join(table(spine, 'e'), eq(col(idCol, 'e'), jc('entity'))),
+        left(
+          table('journal_field', 'jf'),
+          and(
+            eq(jf('change'), jc('id')),
+            eq(jf('present'), lit(1)),
+            not(eq(jc('operation'), lit('remove'))),
+          ),
+        ),
+        ...content,
+      ],
+      where,
+      order: [...order, jc('id'), jf('ordinal')],
     })
 
   // A recorded value as the graph reads it: one the store keeps in another
@@ -482,18 +481,26 @@ export let log = (opts: LogOpts): Log => {
     return one(select({ cols: [as(text(val(stored)), 'v')] }))?.v ?? stored
   }
 
-  let rebuild = (found: Row[]): Patch[] =>
-    found.map((ch) => {
-      let target = String(ch.eid)
-      let comp = named.compLabel(String(ch.component))
-      if (ch.operation == 'remove') return { target, comp, value: null }
-      let value: Comp = {}
-      for (let f of rows(fieldsOf(ch.id))) {
-        let prop = named.propLabel(String(f.field))
-        value[prop] = f.text ?? read(comp, prop, dec(f.value))
+  let rebuild = (found: Row[]): Patch[] => {
+    let out: Patch[] = []
+    let id: unknown, patch: Patch | undefined
+    for (let row of found) {
+      if (!patch || row.id != id) {
+        id = row.id
+        patch = {
+          target: String(row.eid),
+          comp: named.compLabel(String(row.component)),
+          value: row.operation == 'remove' ? null : {},
+        }
+        out.push(patch)
       }
-      return { target, comp, value }
-    })
+      if (patch.value && row.field != null) {
+        let prop = named.propLabel(String(row.field))
+        patch.value[prop] = row.text ?? read(patch.comp, prop, dec(row.value))
+      }
+    }
+    return out
+  }
 
   /** One transaction's operations, whole or cut to one entity, in applied
    * order. */
@@ -676,32 +683,24 @@ export let log = (opts: LogOpts): Log => {
   // property by property, that entity's own rows in the log — bounded to one
   // entity, never a table scan — and whether it lay deleted then. This is where
   // the before-value an after-image log does not store comes from.
-  let past = (
-    target: Eid,
-    seq: number,
-  ): { state: Record<string, Comp>; dead: boolean } => {
-    let state: Record<string, Comp> = {}
-    let dead = false
-    for (
-      let p of rebuild(rows(changes(
-        and(eq(jc('entity'), idOf(target)), lt(jc('tx'), val(seq))),
-        [jc('tx'), jc('ordinal')],
-      )))
-    ) {
-      // A deletion empties the entity; a later write that gives it a
-      // component is what brought it back.
-      if (p.comp == 'entity') {
-        if (!p.value) [state, dead] = [{}, true]
-        continue
-      }
-      if (p.value == null) delete state[p.comp]
-      else {
-        state[p.comp] = { ...(state[p.comp] ?? {}), ...p.value }
-        dead = false
-      }
+  type Past = { state: Record<string, Comp>; dead: boolean }
+  let remember = (past: Past, { comp, value }: Patch): Past => {
+    // A deletion empties the entity. The next component upsert revives it.
+    if (comp == 'entity') {
+      return value == null ? { state: {}, dead: true } : past
     }
-    return { state, dead }
+    if (value == null) delete past.state[comp]
+    else {
+      past.state[comp] = { ...past.state[comp], ...value }
+      past.dead = false
+    }
+    return past
   }
+  let past = (target: Eid, seq: number): Past =>
+    rebuild(rows(changes(
+      and(eq(jc('entity'), idOf(target)), lt(jc('tx'), val(seq))),
+      [jc('tx'), jc('ordinal')],
+    ))).reduce(remember, { state: {}, dead: false })
 
   /** One entity's components as of just before `seq`, rebuilt from its own
    * rows in the log. */
@@ -716,16 +715,17 @@ export let log = (opts: LogOpts): Log => {
   // components it gives. The before-side comes from `past()`, carried forward
   // across the transaction so that a transaction touching one component twice
   // reads as two movements.
-  let deltasOf = (e: Entry): Delta[] => {
+  let deltasOf = (e: Entry, before: typeof past): Delta[] => {
     let held = new Map<Eid, Record<string, Comp>>()
     let buried = new Set<Eid>()
     let now = (eid: Eid) => {
       let s = held.get(eid)
       if (s) return s
-      let p = past(eid, e.seq)
+      let p = before(eid, e.seq)
       if (p.dead) buried.add(eid)
-      held.set(eid, p.state)
-      return p.state
+      let state = { ...p.state }
+      held.set(eid, state)
+      return state
     }
     let out: Delta[] = []
     for (let { target, comp, value } of e.patches) {
@@ -789,12 +789,12 @@ export let log = (opts: LogOpts): Log => {
     return out
   }
 
-  let batchOf = (e: Entry): Batch => ({
+  let batchOf = (e: Entry, before = past): Batch => ({
     seq: e.seq,
     at: e.at,
     by: e.by,
     via: e.via,
-    deltas: deltasOf(e),
+    deltas: deltasOf(e, before),
   })
 
   // Transactions: their seq, when, who and through what, and the note.
@@ -863,8 +863,16 @@ export let log = (opts: LogOpts): Log => {
 
   /** What happened to one entity, oldest first, as Batch values carrying only
    * the movements about that entity — what the `history` tool reports. */
-  let history = (target: Eid, n = 50): Batch[] =>
-    entries(target, n).reverse().map(batchOf)
+  let history = (target: Eid, n = 50): Batch[] => {
+    let window = entries(target, n).reverse()
+    if (!window.length) return []
+    let prior = past(target, window[0].seq)
+    return window.map((entry) => {
+      let batch = batchOf(entry, () => prior)
+      prior = entry.patches.reduce(remember, prior)
+      return batch
+    })
+  }
 
   /** The last transaction that touched one entity, or 0 — what an undo with no
    * seq reverses. */
@@ -1025,7 +1033,7 @@ export let log = (opts: LogOpts): Log => {
       where: subject,
       distinct: true,
     })).map((r) => Number(r.tx))
-    let removed = rebuild(rows(changes(subject, [jc('id')]))).flatMap((p) =>
+    let removed = rebuild(rows(changes(subject, []))).flatMap((p) =>
       p.value == null ? [] : [{ entity: { eid: p.target }, [p.comp]: p.value }]
     )
     rows({

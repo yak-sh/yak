@@ -76,10 +76,11 @@ let known = async (
 export let runs = (host: Bound): Runs => {
   let j = logFor(host)
   return {
-    history: (call): Bundle[] => {
+    history: (call): Bundle[] | Promise<Bundle[]> => {
       let args = argsOf(call)
       let asked = String(args.entity ?? '').trim()
       if (!asked) throw new Refused('history needs an entity')
+      if (host.reader?.tool) return host.reader.tool('history', call)
       let n = args.limit == null ? undefined : Number(args.limit)
       // Newest first: a history is read back from where the entity got to.
       return j.history(asked, n).reverse().flatMap(said)

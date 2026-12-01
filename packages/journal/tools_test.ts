@@ -83,6 +83,29 @@ test('a limit counts back from the newest', async () => {
   assertEquals(said.map((b) => comp(b, 'page').title), ['three', 'two'])
 })
 
+test('history uses the committed reader when the host lends one', async () => {
+  let { storage, g } = wikiGraph()
+  let local = { storage, vocab: wiki, derived }
+  await g.apply([{
+    entity: { eid: 'p1' },
+    page: { title: 'From the journal' },
+  }])
+  let reader = runs(local)
+  let invoked: string[] = []
+  let tools = runs({
+    ...local,
+    reader: {
+      tool: async (name, call) => {
+        invoked.push(name)
+        return await reader[name]!(call, g)
+      },
+    },
+  })
+  let [said] = await history(tools, { entity: 'p1', limit: 1 })
+  assertEquals(comp(said, 'page'), { title: 'From the journal' })
+  assertEquals(invoked, ['history'])
+})
+
 test('a death answers as the death it was', async () => {
   let f = fixture()
   f.apply([{ entity: { eid: 'p1' }, page: { title: 'Kickoff' } }])

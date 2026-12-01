@@ -37,6 +37,7 @@ export type Reader = Pick<Graph, 'read' | 'rows' | 'get'> & {
   meaning: Meaning
   storage: Committed
   statements: { query: (stmt: Stmt) => Promise<Row[]> }
+  tool: (name: string, call: Bundle) => Promise<Bundle[]>
 }
 
 type Call =
@@ -48,6 +49,7 @@ type Call =
   | { op: 'buried'; before: string; page: { after?: string; limit: number } }
   | { op: 'bindings'; args: Parameters<NonNullable<Tx['bindings']>> }
   | { op: 'statement'; stmt: Stmt }
+  | { op: 'tool'; name: string; call: Bundle }
   | { op: 'read' | 'rows'; query: Taken; opts?: ReadOpts }
   | { op: 'get'; eids: Eid[]; comps?: string[]; opts?: ReadOpts }
   | {
@@ -89,6 +91,8 @@ let later = (fn: () => void, ms: number) => {
 let asked = (call: Call): string =>
   call.op == 'get' || call.op == 'rawGet'
     ? `get of ${call.eids.length} entities`
+    : call.op == 'tool'
+    ? call.name
     : 'words' in call
     ? `${call.op} of ${call.words.length} characters`
     : !('query' in call)
@@ -400,6 +404,8 @@ export let readThread = (
       query: (stmt) =>
         ask({ op: 'statement', stmt }).then((value) => value as Row[]),
     },
+    tool: (name, call) =>
+      ask({ op: 'tool', name, call }).then((value) => value as Bundle[]),
     read: (query, opts) =>
       ask({ op: 'read', query: query as Taken, opts }).then((value) =>
         value as Bundle[]

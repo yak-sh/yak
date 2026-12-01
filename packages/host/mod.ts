@@ -152,6 +152,8 @@ export interface Host {
   reader?: Lent & {
     /** Committed SQL reads on the reader's connection, when it offers SQL. */
     statements?: { query: (statement: Stmt) => Row[] | Promise<Row[]> }
+    /** Run an admitted read-only tool on the reader's graph. */
+    tool?: (name: string, call: Bundle) => Promise<Bundle[]>
     search?: Search
     meaning?: Meaning
   }

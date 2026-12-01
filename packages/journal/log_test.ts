@@ -269,6 +269,43 @@ test('the before-side is derived, and the state before a batch with it', () => {
   assert(!f.j.touchedSince('p1', 2))
 })
 
+let historyWindow = (() => {
+  let { j, storage } = wikiLog()
+  let set = (comp: string, value: Record<string, unknown> | null) => ({
+    target: 'ada',
+    comp,
+    value,
+  })
+  for (let i = 0; i < 30; i++) {
+    j.write({ at: NOW }, [set('page', { title: `old ${i}` })])
+  }
+  let tail = [
+    [set('page', { title: 'first' }), set('page', { title: null })],
+    [set('page', null)],
+    [set('page', { title: 'restored' })],
+    [set('entity', null)],
+    [set('page', { title: 'revived' })],
+  ].map((patches) => j.write({ at: NOW, ...bob }, patches))
+  return { j, storage, tail }
+})()
+
+test('a history window reads its prefix once and matches individual batches', () => {
+  let { j, storage, tail } = historyWindow
+  let reads = 0, returned = 0
+  let logged = log({
+    vocab: wiki,
+    rows: (stmt) => {
+      let found = storage.statements.query(stmt)
+      reads++
+      returned += found.length
+      return found
+    },
+  })
+  assertEquals(logged.history('ada', tail.length), tail.map(j.at))
+  assert(reads <= 1 + tail.length + 1, `history asked for ${reads} reads`)
+  assert(returned <= 30 + tail.length * 3, `history read ${returned} rows`)
+})
+
 test('the changes held, per component', () => {
   let j = bareLog()
   j.write({ at: NOW }, [

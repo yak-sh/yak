@@ -103,6 +103,13 @@ self.onmessage = ({ data }: MessageEvent<Said>) => {
             }
             case 'statement':
               return statements(served.storage).query(call.stmt)
+            case 'tool': {
+              let tool = served.registry.get(call.name)
+              if (!tool?.readOnly) {
+                throw new Error(`the reader has no read-only tool ${call.name}`)
+              }
+              return tool.run(call.call, graph)
+            }
 
             case 'get':
               return graph.get(call.eids, call.comps, call.opts)

@@ -10,7 +10,7 @@
 // Both write as the same host, which is what lets the feed leave out what this
 // host wrote itself.
 
-import type { News, Plugin } from '@yaks/graph'
+import type { Bundle, News, Plugin } from '@yaks/graph'
 import {
   as,
   col,
@@ -59,6 +59,7 @@ export type Bound = {
   reader?: {
     statements?: { query: (statement: Stmt) => Row[] | Promise<Row[]> }
     storage?: { get: Read }
+    tool?: (name: string, call: Bundle) => Promise<Bundle[]>
   }
 }
 
