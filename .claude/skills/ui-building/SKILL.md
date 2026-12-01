@@ -50,10 +50,10 @@ there when a value moves fast.
 Start by looking at what's built. `yak ui` in a terminal, or `/ui` in a browser,
 shows every part in every variant; packages/ui/kit.ts lists them by group
 (Prose, Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a
-dropdown is `Select`, a box and its send button on one line is `Say`, and a
-list of pickable rows is `Choices`. When a
-screen needs a part the kit lacks, the part goes into a kit, where every screen
-and both hosts get it, rather than into markup styled where it's used.
+dropdown is `Select`, a box and its send button on one line is `Say`, and a list
+of pickable rows is `Choices`. When a screen needs a part the kit lacks, the
+part goes into a kit, where every screen and both hosts get it, rather than into
+markup styled where it's used.
 
 For uploads, `@yaks/ui` has `Drop`. In a browser, `bindUploads` from
 `@yaks/ux/upload` draws it over the `@yaks/client/uploads` queue. Pass its
@@ -75,34 +75,39 @@ the trip: its composer is a kit `Say` holding a `Field`, its words are
 
 ## Forms
 
-Build every form with `Form` from `@yaks/ui`. Put each field in
-`Form.Field`, give it a `Form.Label` associated with the control by
-`htmlFor` and `id`, and put any help in `Form.Hint` below the control.
-Connect the hint with `aria-describedby` so it is read when the field gets
-focus. The field group gives the label, control and help the same left edge
-and enough space to read at phone width.
+Build every form with `Form` from `@yaks/ui`. Put each field in `Form.Field`,
+give it a `Form.Label` associated with the control by `htmlFor` and `id`, and
+put any help in `Form.Hint` below the control. Connect the hint with
+`aria-describedby` so it is read when the field gets focus. The field group
+gives the label, control and help the same left edge and enough space to read at
+phone width.
 
 Use the kit controls wherever they exist: `Field` for text, `Select` for a
-dropdown, `Check` with `Check.Input` for checkboxes and radios,
-`Form.Hidden` for hidden values, and `Button` for submit. Use
-`Form.Field as="fieldset"` and `Form.Label as="legend"` for a named group
-of radios or checkboxes. Use `Form.Line` when controls belong on one line
-and `Form.Actions` for the submit buttons. The kit owns spacing and styling
-within the form. Use page classes to place the form in its surrounding layout.
-Add a missing treatment to the kit so every form gets it.
+dropdown, `Check` with `Check.Input` for checkboxes and radios, `Form.Hidden`
+for hidden values, and `Button` for submit. Use `Form.Field as="fieldset"` and
+`Form.Label as="legend"` for a named group of radios or checkboxes. Use
+`Form.Line` when controls belong on one line and `Form.Actions` for the submit
+buttons. The kit owns spacing and styling within the form. Use page classes to
+place the form in its surrounding layout. Add a missing treatment to the kit so
+every form gets it.
 
 ```tsx
-<Form method="post">
+<Form method='post'>
   <Form.Field>
-    <Form.Label htmlFor="mode">Payment mode</Form.Label>
-    <Select id="mode" name="mode" defaultValue="test" aria-describedby="mode-hint">
-      <option value="test">Test</option>
-      <option value="live">Live</option>
+    <Form.Label htmlFor='mode'>Payment mode</Form.Label>
+    <Select
+      id='mode'
+      name='mode'
+      defaultValue='test'
+      aria-describedby='mode-hint'
+    >
+      <option value='test'>Test</option>
+      <option value='live'>Live</option>
     </Select>
-    <Form.Hint id="mode-hint">Test payments move no money.</Form.Hint>
+    <Form.Hint id='mode-hint'>Test payments move no money.</Form.Hint>
   </Form.Field>
   <Form.Actions>
-    <Button type="submit" mod="go">Save</Button>
+    <Button type='submit' mod='go'>Save</Button>
   </Form.Actions>
 </Form>
 ```
@@ -341,6 +346,13 @@ assistant's. Jeff, 2026-10-30: "i guess we do need more UI after all. stuff like
 every app here." should be replaced with real UI".
 
 ## An app's own look
+
+Smooth-scroll to in-page links. The kit base supplies
+`html { scroll-behavior: smooth }` with `scroll-behavior: auto` under
+`@media (prefers-reduced-motion: reduce)`. Offset fixed headers with
+`scroll-padding-top`, let the app router manage view scroll, and use
+`behavior: 'instant'` for long programmatic jumps. See
+[Visual Design](../../../workers/yak/public/docs/design.md#motion).
 
 A yaks app with a design of its own (apps/crayonbloom) wears the kit the same
 way: a theme of custom properties, a skin sheet laid over each kit part it

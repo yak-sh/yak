@@ -11,6 +11,15 @@
   box-sizing: border-box;
 }
 
+:where(html) {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html) {
+    scroll-behavior: auto;
+  }
+}
+
 :where(body) {
   margin: 0;
   font: var(--size)/1.5 var(--font);

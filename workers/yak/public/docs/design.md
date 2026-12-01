@@ -150,6 +150,12 @@ lifting on hover) slows the page and says nothing. Wrap animation in
 `@media (prefers-reduced-motion: no-preference)` so a person who turned motion
 off sees none.
 
+- By default, smooth-scroll to in-page links with
+  `html { scroll-behavior: smooth }` and set `scroll-behavior: auto` under
+  `@media (prefers-reduced-motion: reduce)`. Offset fixed headers with
+  `scroll-padding-top`, let the [app router](files.md#app-navigation) manage
+  view scroll, and use `behavior: 'instant'` for long programmatic jumps.
+
 ## Accessibility
 
 Every page meets these without being asked:

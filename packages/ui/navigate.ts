@@ -769,7 +769,7 @@ export let start = (
       let main = content(doc) as HTMLElement | null
       if (target) target.scrollIntoView()
       else if (fetched) {
-        win.scrollTo(0, 0)
+        win.scrollTo({ top: 0, left: 0, behavior: 'instant' })
         if (main) main.scrollTop = 0
       }
       let view = doc.defaultView

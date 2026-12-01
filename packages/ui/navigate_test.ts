@@ -178,6 +178,7 @@ let browsing = (
   let loaded: string[] = []
   let fetched: string[] = []
   let stopped: string[] = []
+  let scrolls: ScrollToOptions[] = []
   let again = new Set<string>()
   let statuses = new Map<string, number>()
   let locations = new Map<string, string>()
@@ -243,7 +244,7 @@ let browsing = (
         })
       })
     },
-    scrollTo: () => {},
+    scrollTo: (options: ScrollToOptions) => void scrolls.push(options),
     requestIdleCallback: (fn: () => void) => setTimeout(fn, 0),
     DOMParser,
     enter,
@@ -289,6 +290,7 @@ let browsing = (
     doc,
     loaded,
     fetched,
+    scrolls,
     entries,
     swapped,
     drawn,
@@ -439,6 +441,7 @@ test('a click on a link of the site swaps its page in and keeps the shell', asyn
   assertEquals(b.entries.map((e) => e.path), ['/updates'])
   assertEquals(b.loaded, [])
   assertEquals(b.left(), 1)
+  assertEquals(b.scrolls, [{ top: 0, left: 0, behavior: 'instant' }])
   assertEquals(tally.made, 0, 'the heading is the same node, its words changed')
 })
 
