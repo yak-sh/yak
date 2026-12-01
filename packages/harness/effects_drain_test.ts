@@ -72,7 +72,8 @@ let observed = await (async () => {
       },
       {
         entity: { eid: model },
-        model: { name: 'drain-model', context: 10000 },
+        // Leave room for the tool roster so this request exercises retry.
+        model: { name: 'drain-model', context: 100_000 },
       },
       { entity: { eid: 'session' }, session: {} },
       {
