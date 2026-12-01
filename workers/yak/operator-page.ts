@@ -1774,9 +1774,30 @@ export let chatPage = async (
   return c.measure('render', () => talkPage(env, space, who, beside, chat))
 }
 
+let openingFrame = async (
+  [env, space, who, open, side, chosen, from, c]: Parameters<typeof chatPage>,
+  contents?: Promise<string>,
+) => {
+  let beside = await side ?? {}
+  return (c ?? clock()).measure('render', () =>
+    talkPage(
+      env,
+      space,
+      who,
+      beside,
+      openingParts(env, space, who, open, beside, chosen, from, !!contents),
+      [],
+      contents ? { contents } : undefined,
+    ))
+}
+
+/** The opening frame for a page fetch. Its conversation loads once drawn. */
+export let chatFrame = (...args: Parameters<typeof chatPage>) =>
+  openingFrame(args)
+
 /** The main chat's frame and conversation in one response, with the frame
  * first so the browser can draw it and start loading the chat's modules. */
-export let openingChat = async (
+export let openingChat = (
   ready: (() => void) | undefined,
   ...args: Parameters<typeof chatPage>
 ) => {
@@ -1796,29 +1817,7 @@ export let openingChat = async (
       caught(error, { request: 'Operator conversation open', space: space.eid })
       return ''
     })
-  let beside = await side ?? {}
-  return (c ?? clock()).measure(
-    'render',
-    () =>
-      talkPage(
-        env,
-        space,
-        who,
-        beside,
-        openingParts(
-          env,
-          space,
-          who,
-          open,
-          beside,
-          chosen,
-          from,
-          true,
-        ),
-        [],
-        { contents: later },
-      ),
-  )
+  return openingFrame(args, later)
 }
 
 let askingAt = (

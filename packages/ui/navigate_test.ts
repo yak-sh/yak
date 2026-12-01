@@ -19,6 +19,7 @@ import {
   leaving,
   morph,
   NAMES,
+  NAVIGATE,
   PAGE,
   READY,
   SHOWN,
@@ -179,6 +180,7 @@ let browsing = (
   let stopped: string[] = []
   let again = new Set<string>()
   let statuses = new Map<string, number>()
+  let locations = new Map<string, string>()
   let slow = false
   let waiting: (() => void)[] = []
   let entries: HistoryEntry[] = []
@@ -214,7 +216,8 @@ let browsing = (
       o?: AddEventListenerOptions,
     ) => doc.addEventListener(type, fn, o),
     fetch: (url: string, init: RequestInit = {}) => {
-      let ahead = new Headers(init.headers).get(AHEAD)
+      let headers = new Headers(init.headers)
+      let ahead = headers.get(AHEAD)
       fetched.push(ahead ? `${url} ${ahead}` : url)
       let to = new URL(url)
       let answer = () => {
@@ -224,6 +227,9 @@ let browsing = (
           headers: {
             'content-type': html ? 'text/html' : 'text/plain',
             ...again.has(to.pathname) ? { [AGAIN]: '1' } : {},
+            ...headers.has(NAVIGATE) && locations.has(to.pathname)
+              ? { 'content-location': locations.get(to.pathname)! }
+              : {},
           },
         })
       }
@@ -297,6 +303,7 @@ let browsing = (
     stopped,
     again,
     statuses,
+    locations,
     // Answers wait until `answer` sends them.
     slow: () => void (slow = true),
     answer: async () => {
@@ -433,6 +440,20 @@ test('a click on a link of the site swaps its page in and keeps the shell', asyn
   assertEquals(b.loaded, [])
   assertEquals(b.left(), 1)
   assertEquals(tally.made, 0, 'the heading is the same node, its words changed')
+})
+
+test('a fetched page can put its resolved address in history without redirecting', async () => {
+  let b = browsing({
+    ...site,
+    '/apps': framed('apps', '<a href="/switch?app=old#ask">Switch</a>'),
+    '/switch': framed('chat', '<h1>Conversation</h1>'),
+  })
+  b.locations.set('/switch', '/operator?app=copy')
+  assert(b.click('a[href^="/switch"]'))
+  assertEquals((await b.swapped).url, 'https://y.test/operator?app=copy#ask')
+  assertEquals(b.entries.map((e) => e.path), ['/operator?app=copy#ask'])
+  assertEquals(b.fetched, ['https://y.test/switch?app=old#ask'])
+  assertEquals(b.doc.querySelector('h1')?.textContent, 'Conversation')
 })
 
 test('a layer the address opened closes when its page is left', async () => {

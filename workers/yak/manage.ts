@@ -7,7 +7,7 @@ import { supportFor } from './support-contracts.ts'
 // first request to `/manage`, so an isolate that only serves pages never
 // compiles it (T-148886).
 import { copyOf } from './directory-copy.ts'
-import { AGAIN, lookingAhead } from '@yaks/ui/navigate'
+import { AGAIN, lookingAhead, NAVIGATE } from '@yaks/ui/navigate'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
@@ -400,31 +400,37 @@ export let manage = async (
     : undefined
   let chosen = view == 'operator' ? url.searchParams.get('app') : null
   let from = url.searchParams.get(SWITCH_FROM)
+  let roster: ReturnType<typeof appsFor> | undefined
+  let apps = () => roster ??= appsFor(dir, space, who)
+  let destination: string | undefined
   if (
     reading && chat == 'new' && writes(who.role) && !space.trashed &&
     from && from != space.slug && SLUG.test(from) && chosen && SLUG.test(chosen)
   ) {
-    let [old, apps] = await Promise.all([
-      dir.page(from, chosen, person),
-      appsFor(dir, space, who),
-    ])
+    let slug = chosen
+    let [old, mine] = await c.time(
+      'space_switch',
+      () => Promise.all([dir.page(from, slug, person), apps()]),
+    )
     let app = old.space && !old.space.trashed && old.role && writes(old.role) &&
         old.app
       ? shelf([old.app], old.space, { role: old.role, person }).mine[0]
       : undefined
-    let to = switchPage(
+    destination = switchPage(
       { href: aboutPath(from, chosen), app },
-      { slug: space.slug, apps },
+      { slug: space.slug, apps: mine },
     )
-    return redirect(hostUrl(env, to))
+    if (req.headers.get(NAVIGATE) != '1') {
+      return redirect(hostUrl(env, destination))
+    }
+    url = new URL(destination, url)
+    chosen = url.searchParams.get('app')
   }
   // Connections links manage credentials. Opening the page does not open
   // the Operator or any of the apps listed beside a connection.
   let canWarm = reading && view != 'connections' &&
     !conversationRead && !at.door && writes(who.role) && !administrative &&
     !space.trashed
-  let roster: ReturnType<typeof appsFor> | undefined
-  let apps = () => roster ??= appsFor(dir, space, who)
   let warm = (start: (mine: Awaited<ReturnType<typeof appsFor>>) => void) =>
     background(
       apps().then(
@@ -522,10 +528,11 @@ export let manage = async (
     ) ?? nothingHere(env)
   }
   if (view == 'operator' && writes(who.role) && !space.trashed) {
-    let { chatPage, openingChat, operatorAnswer, storeAnswer } = await c.time(
-      'page_modules',
-      () => import('./operator-page.ts'),
-    )
+    let { chatFrame, chatPage, openingChat, operatorAnswer, storeAnswer } =
+      await c.time(
+        'page_modules',
+        () => import('./operator-page.ts'),
+      )
     if (at.door) return storeAnswer(req, env, space, who, at.door)
     // Personal conversations already use the member's own access. Audit
     // reads that need the platform administrator's authority at the Builder door.
@@ -550,6 +557,11 @@ export let manage = async (
           : undefined,
         c,
       ] as const
+      if (destination) {
+        let frame = await chatFrame(...args)
+        frame.headers.set('content-location', destination)
+        return frame
+      }
       return stream
         ? openingChat(canWarm ? warmRoster : undefined, ...args)
         : ready(chatPage(...args))

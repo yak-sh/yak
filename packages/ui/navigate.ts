@@ -402,6 +402,9 @@ export type Swapped = {
  * `Sec-Purpose`, which a script cannot set. */
 export let AHEAD = 'purpose'
 
+/** A client that can put an HTML answer at its Content-Location. */
+export let NAVIGATE = 'x-yak-navigate'
+
 /** Whether a request only looks ahead at a page (`AHEAD`, or a browser's
  * own prefetch), rather than a person opening it. */
 /// lookingAhead(new Request('https://y.test/', { headers: { purpose: 'prefetch' } })) -> true
@@ -653,9 +656,11 @@ export let start = (
     denied: () => void,
   ): Promise<Answer | null> => {
     let answer = await win.fetch(to.href, {
-      headers: ahead
-        ? { accept: 'text/html', [AHEAD]: 'prefetch' }
-        : { accept: 'text/html' },
+      headers: {
+        accept: 'text/html',
+        [NAVIGATE]: '1',
+        ...ahead ? { [AHEAD]: 'prefetch' } : {},
+      },
       credentials: 'same-origin',
       signal,
     }).catch(() => null)
@@ -664,6 +669,9 @@ export let start = (
     if (!answer.headers.get('content-type')?.includes('text/html')) return null
     let url = new URL(answer.url || to.href)
     if (url.origin != to.origin) return null
+    let location = answer.ok && answer.headers.get('content-location')
+    let at = location && URL.parse(location, url)
+    if (at && at.origin == url.origin) url = at
     let text = await answer.text().catch(() => null)
     if (text == null) return null
     let received = now()

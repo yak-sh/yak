@@ -32,6 +32,7 @@ import {
 } from '@yaks/platform/routes'
 import { WAKE } from './door.ts'
 import { CHAT, WHO } from '@yaks/platform/site-nav'
+import { AHEAD, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 
@@ -626,9 +627,38 @@ test('an app chat switch follows the chosen space’s installed copy', async () 
   ) {
     let { document } = parseHTML(await (await get(`${home}?app=${app}`)).text())
     let choice = document.querySelector(`[data-space-choice="${target}"]`)
-    let response = await get(choice!.getAttribute('href')!)
+    let href = choice!.getAttribute('href')!
+    let response = await get(href)
     assertEquals(response.status, 302)
     assertEquals(response.headers.get('location'), to(destination))
+
+    let frame = await k.at('yaks.app', href, {
+      headers: { cookie: them.cookie, [NAVIGATE]: '1', [AHEAD]: 'prefetch' },
+    })
+    assertEquals(frame.status, 200)
+    assertEquals(frame.headers.get('content-location'), destination)
+    let { document: opened } = parseHTML(await frame.text())
+    let slot = opened.querySelector('[data-operator-opening]')!
+    assert(slot)
+    assert(!slot.hasAttribute('data-operator-stream'))
+    let conversation = new URL(destination, to('/'))
+    conversation.searchParams.set('conversation', '1')
+    let full = slot.getAttribute('data-operator-opening')!
+    assertEquals(new URL(full, to('/')).pathname, conversation.pathname)
+    assertEquals(
+      Object.fromEntries(new URL(full, to('/')).searchParams),
+      Object.fromEntries(conversation.searchParams),
+    )
+    let loaded = await get(full)
+    assertEquals(loaded.status, 200)
+    let { document: filled } = parseHTML(await loaded.text())
+    assert(filled.querySelector('script[data-operator-chat]'))
+    assertEquals(
+      filled.querySelector('[data-view="app-canvas"]')?.getAttribute(
+        'data-app',
+      ),
+      conversation.searchParams.get('app') ?? undefined,
+    )
   }
 })
 
