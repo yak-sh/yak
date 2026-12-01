@@ -64,29 +64,13 @@ let bound = (app: MarkedApp = RECIPES, making?: Making) => {
   }
 }
 
-test('the app page offers to set or clear this app as the front page for the owner', async () => {
+test('the Operator app view has no front-page control for the space owner', () => {
   let c = bound()
-  let button = () =>
-    c.root.querySelector<HTMLButtonElement>('[data-front-page]')
-  equal(button(), null)
+  let button = () => c.root.querySelector('[data-front-page]')
   c.settings('')
-  equal(button()?.textContent, 'Make this the front page')
-  button()!.click()
-  equal(c.wrote[0][0].appFrontPage, {
-    space: 'plum-space',
-    app: RECIPES.eid,
-    home: true,
-  })
-  await Promise.resolve()
+  equal(button(), null)
   c.settings(RECIPES.slug)
-  equal(button()?.textContent, 'Stop being the front page')
-  button()!.click()
-  equal(c.wrote[1][0].appFrontPage, {
-    space: 'plum-space',
-    app: RECIPES.eid,
-    home: false,
-  })
-  await Promise.resolve()
+  equal(button(), null)
 })
 
 test('releasing from Drafts sends the named draft and keeps the list open when it updates', async () => {

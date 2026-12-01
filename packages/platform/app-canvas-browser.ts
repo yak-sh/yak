@@ -23,7 +23,6 @@ import { mint } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from './page-graph.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
-import { settingsOf, spacePagesWords, spaceSettings } from './space-pages.ts'
 import {
   appCanvasWords,
   appMaking,
@@ -57,8 +56,6 @@ let element = (doc: Document, node: ReturnType<typeof appCanvas>) =>
 export type Held = {
   apps: Bundle[]
   making: Bundle[]
-  settings?: Bundle[]
-  frontPage?: { pending: boolean; message: string }
 }
 
 let radios = (root: Element, name: string) => [
@@ -100,15 +97,12 @@ export let drawCanvas = (root: HTMLElement, held: Held): void => {
   if (opening) app ??= view.app
   if (!app) return
   let next: CanvasRoot = { ...view, app }
-  let settings = settingsOf(held.settings ?? [])
   let drawn = element(
     root.ownerDocument,
     appCanvas(
       next,
       makingOf(held.making, app.eid),
       canvasAttrs(next),
-      false,
-      settings && { settings, ...held.frontPage },
     ),
   )
   let stage = root.dataset.stage
@@ -212,16 +206,12 @@ export let bindCanvas = (
   let watches = {
     apps: graph.watch(sideApps(view.space)),
     making: graph.watch(appMaking(view.app.eid)),
-    settings: graph.watch(spaceSettings(view.space)),
   }
-  let frontPage = { pending: false, message: '' }
   let all = Object.values(watches)
   let draw = () =>
     drawCanvas(root, {
       apps: watches.apps.value,
       making: watches.making.value,
-      settings: watches.settings.value,
-      frontPage,
     })
   let off = all.map((w) => w.subscribe(draw))
   if (root.hasAttribute(OPENING) || all.some((w) => w.value.length)) draw()
@@ -240,35 +230,9 @@ export let bindCanvas = (
   root.addEventListener('click', shows)
   let act = draftActions(root, view.app.eid, graph)
   root.addEventListener('click', act)
-  let setFrontPage = async (e: Event) => {
-    let button = (e.target as Element).closest<HTMLButtonElement>(
-      '[data-front-page]',
-    )
-    if (!button || frontPage.pending) return
-    let home = button.dataset.frontPage == 'true'
-    frontPage = { pending: true, message: 'Saving…' }
-    draw()
-    try {
-      await graph.mutate([{
-        entity: { eid: mint() },
-        appFrontPage: { space: view.space, app: view.app.eid, home },
-      }], { optimistic: false })
-      frontPage.message = 'Saved.'
-    } catch (error) {
-      frontPage.message = refusal(
-        error,
-        'Could not confirm the change. Check the front page before trying again.',
-      )
-    } finally {
-      frontPage.pending = false
-      draw()
-    }
-  }
-  root.addEventListener('click', setFrontPage)
   return () => {
     root.removeEventListener('click', shows)
     root.removeEventListener('click', act)
-    root.removeEventListener('click', setFrontPage)
     for (let stop of off) stop()
     for (let w of all) w.close()
   }
@@ -294,7 +258,7 @@ export let canvases = (doc: Document) => {
       let { person } = JSON.parse(root.dataset.canvasView!) as CanvasRoot
       stop = bindCanvas(
         root,
-        pageGraph([sideWords, appCanvasWords, spacePagesWords], person),
+        pageGraph([sideWords, appCanvasWords], person),
       )
     }
     if (win?.requestAnimationFrame) {

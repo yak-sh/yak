@@ -40,7 +40,6 @@ import { Time } from '@yaks/ui/Time'
 import { does, keeps, runs } from './app-made.ts'
 import { draftPreview, type Making, type ShownDraft } from './app-canvas.ts'
 import { appMark, type MarkedApp } from './routes.ts'
-import type { SpaceSettings } from './space-pages.ts'
 
 /** What the canvas is drawn for, beside its rows: where the space's apps
  * answer (`https://<space host>`), what its Operator is called, and the app,
@@ -243,7 +242,6 @@ export let appCanvas = (
   making?: Making,
   attrs: Record<string, string> = {},
   opening = false,
-  frontPage?: { settings: SpaceSettings; pending?: boolean; message?: string },
 ): Node => {
   let { app, operator } = view
   let title = app.title || app.slug
@@ -322,24 +320,6 @@ export let appCanvas = (
           )
           : null,
       ),
-      frontPage
-        ? h(
-          Toolbar,
-          { mod: 'compact' },
-          h(
-            Button,
-            {
-              type: 'button',
-              'data-front-page': String(frontPage.settings.home != app.slug),
-              disabled: frontPage.pending,
-            },
-            frontPage.settings.home == app.slug
-              ? 'Stop being the front page'
-              : 'Make this the front page',
-          ),
-          h('span', { role: 'status' }, frontPage.message),
-        )
-        : null,
     ),
     h(
       'div',
