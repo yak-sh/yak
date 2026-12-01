@@ -81,9 +81,16 @@ removals are recorded as the person who performed them. A
 ## Workflow and app data
 
 Both recipes use `face_import{authorized}` to start a case for an uploaded
-photo. `face_scan_photo` finds and crops faces. `face_index_photo` indexes the
-detected faces for matching. The review queue reads faces with a portrait that
-still need a confirmed person.
+photo. `face_scan_photo` finds and crops faces. `face_index_photo` queues one
+imported photo for recognition. Read the returned job with `graph_show` to watch
+for `completed{at}` or `failed{at, reason}`.
+
+Use `face_index_photos` with the app's `space` and `app` to queue every scanned
+import that still needs indexing. Recognition must be enabled for the space. The
+call returns a batch ID. When the batch has `completed{at}`, its photo jobs have
+all been scheduled. Query `.face_index_request.batch=<batch id> *` in the app to
+see each photo's outcome. The store retries when inference capacity is occupied.
+The review queue reads faces with a portrait that still need a confirmed person.
 
 `face{photo, box, score}` points at the original blob. The face's
 `portrait{artifact, batch, offset, bytes}` gives the crop's address and where

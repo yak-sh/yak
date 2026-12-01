@@ -1824,7 +1824,9 @@ export class Store extends Durable {
           return { ...options, domain: apex(this.#bind) }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
-        if (plugin == '@yaks/face') return { ...options, access: this.#faces }
+        if (plugin == '@yaks/face') {
+          return { ...options, access: this.#faces, clock: clockOf(this.#time) }
+        }
         if (plugin == '@yaks/rtc') {
           return { ...options, realtime: realtimeOf(this.#bind) }
         }

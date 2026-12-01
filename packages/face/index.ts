@@ -1,0 +1,184 @@
+import {
+  type Bundle,
+  type Comp,
+  derivedEid,
+  type Graph,
+  reduced,
+} from '@yaks/graph'
+import { argsOf } from '@yaks/graph/call'
+import {
+  absent,
+  after,
+  and,
+  count,
+  fields,
+  limit,
+  line,
+  order,
+  present,
+} from '@yaks/query'
+import { said } from '@yaks/tools'
+import { CallError } from '@yaks/tools/errors'
+import type { Rect } from './geometry.ts'
+import { type Access, type Face, type FaceStore, source } from './photo.ts'
+import { FACE_MODEL } from './protocol.ts'
+
+type Index = NonNullable<
+  Awaited<ReturnType<NonNullable<FaceStore['recognition']>>>
+>
+
+export let imported = async (
+  graph: Graph,
+  at: FaceStore,
+  photo: string,
+  authorized: unknown,
+): Promise<boolean> => {
+  let [row] = await graph.get(
+    [photo],
+    ['photo_indexed', 'face_import'],
+    at.read,
+  )
+  if (
+    authorized !== undefined && (
+      authorized !== true ||
+      (row?.face_import as Comp | undefined)?.authorized !== true
+    )
+  ) {
+    throw new CallError('consent', 'Confirm permission to recognize this photo')
+  }
+  if (!row?.face_import) {
+    throw new CallError('photo', 'Queue this photo for face import first')
+  }
+  return !!row.photo_indexed
+}
+
+export let indexing = async (at: FaceStore): Promise<Index> => {
+  let index = await at.recognition?.()
+  if (!index) {
+    throw new CallError('disabled', 'Face recognition is off for this space')
+  }
+  return index
+}
+
+export let indexRequest = (
+  origin: string,
+  photo: string,
+  options: { authorized?: true; batch?: string } = {},
+): Bundle => ({
+  entity: { eid: derivedEid(`face-index|${origin}|${photo}`) },
+  face_index_request: { photo, ...options },
+})
+
+export let queueIndex = async (
+  call: Bundle,
+  graph: Graph,
+  access: Access,
+): Promise<Bundle[]> => {
+  let { photo: eid, authorized } = argsOf(call)
+  let photo = String(eid), at = await access(call, graph)
+  if (await imported(graph, at, photo, authorized)) {
+    return [said(call, 'This photo is already indexed.')]
+  }
+  if (!await at.recognition?.()) {
+    if (authorized === undefined) return []
+    throw new CallError('disabled', 'Face recognition is off for this space')
+  }
+  let job = indexRequest(
+    call.entity.eid,
+    photo,
+    authorized === true ? { authorized } : {},
+  )
+  return [
+    job,
+    said(
+      call,
+      `Queued one photo. Use graph_show with id ${job.entity.eid} to watch for completed or failed.`,
+    ),
+  ]
+}
+
+let eligible = [
+  present('face_import'),
+  present('photo_scanned'),
+  absent('photo_indexed'),
+]
+
+export let queueIndexes = async (
+  call: Bundle,
+  graph: Graph,
+  access: Access,
+): Promise<Bundle[]> => {
+  let at = await access(call, graph)
+  await indexing(at)
+  let rows = await graph.rows(and(...eligible, count()), at.read)
+  let { count: remaining } = reduced('count', rows) as { count: number }
+  if (!remaining) {
+    return [said(call, 'Every scanned import is already indexed.')]
+  }
+  let eid = derivedEid(`face-index-batch|${call.entity.eid}`)
+  return [
+    { entity: { eid }, face_index_batch: {} },
+    said(call, [
+      `Queued the app's scanned imports for indexing (${remaining} remaining at submission).`,
+      `Use graph_show with id ${eid} to see when all photo jobs have been scheduled.`,
+      `Use graph_query with .face_index_request.batch=${eid} * to watch each photo for completed or failed.`,
+    ]),
+  ]
+}
+
+export let indexPage = (
+  graph: Graph,
+  at: FaceStore,
+  size: number,
+  cursor?: string,
+): Bundle[] | Promise<Bundle[]> =>
+  graph.read(
+    and(
+      ...eligible,
+      fields('entity.eid'),
+      order('entity.eid'),
+      limit(size),
+      ...cursor ? [after(cursor)] : [],
+    ),
+    at.read,
+  )
+
+export let indexPhoto = async (
+  graph: Graph,
+  at: FaceStore,
+  photo: string,
+  index: Index,
+): Promise<Bundle[]> => {
+  let faces = await graph.read(
+    line`.face.photo=${photo} .portrait !face_embedded`,
+    at.read,
+  )
+  let found = new Set<string>()
+  let pending: { eid: string; box: Rect }[] = []
+  for (let row of faces) {
+    let eid = row.entity.eid
+    if (index.get(eid)) found.add(eid)
+    else pending.push({ eid, box: (row.face as Face).box })
+  }
+  let vectors = new Map<string, Float32Array>()
+  // Bound each inference request, including for photos with a hundred faces.
+  for (let i = 0; i < pending.length; i += 16) {
+    let batch = pending.slice(i, i + 16)
+    let original = await source(graph, at, photo)
+    let answer = await at.photos.index(original, batch.map(({ box }) => box))
+    for (let [j, vector] of answer.entries()) {
+      if (vector) vectors.set(batch[j].eid, vector)
+    }
+  }
+  for (let eid of await index.keep(vectors)) found.add(eid)
+  return [
+    ...Array.from(found, (eid) => ({
+      entity: { eid },
+      face_embedded: { model: FACE_MODEL },
+    })),
+    {
+      entity: { eid: photo },
+      photo_indexed: { model: FACE_MODEL, skipped: faces.length - found.size },
+    },
+  ]
+}

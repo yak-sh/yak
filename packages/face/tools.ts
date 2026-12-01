@@ -1,25 +1,16 @@
 import { line } from '@yaks/query'
-import {
-  addressOf,
-  type Artifact,
-  holding,
-  type Opened,
-  sliceOf,
-} from '@yaks/blob'
-import { type Bundle, type Comp, type Graph, type ReadOpts } from '@yaks/graph'
+import { addressOf, type Artifact, holding, sliceOf } from '@yaks/blob'
+import { type Bundle, type Comp, type Graph } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
 import { CallError } from '@yaks/tools/errors'
-import type { Detection, Rect } from './geometry.ts'
-import {
-  CROP_LIMIT,
-  FACE_MODEL,
-  type Photo,
-  PHOTO_LIMIT,
-  type Photos,
-} from './protocol.ts'
+import type { Detection } from './geometry.ts'
+import { CROP_LIMIT, FACE_MODEL } from './protocol.ts'
+import { type Access, type Face, type FaceStore, source } from './photo.ts'
+import { queueIndex, queueIndexes } from './index.ts'
+export type { Access, FaceStore } from './photo.ts'
 import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
 import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
@@ -32,72 +23,9 @@ import {
 import { rejectAutomatic } from './identification.ts'
 import weights from './yunet.json' with { type: 'json' }
 
-/** The app host lends its scoped blob store, reader and paid inference. */
-export type FaceStore = {
-  photos: Photos
-  read: ReadOpts
-  photo: (eid: string) => Promise<Photo | null>
-  open: (eid: string) => Promise<Opened | null>
-  /** A signed image source when direct resizing cannot take the original. */
-  prepare?: (
-    eid: string,
-    size: number,
-    mime?: string,
-  ) => Promise<URL | undefined>
-  keep: (address: string, bytes: Uint8Array) => Promise<void>
-  /** An authenticated human, distinct from an app's own workflow actor. */
-  person?: string
-  app?: string
-  recognition?: () => Promise<
-    {
-      get: (eid: string) => Float32Array | null
-      keep: (vectors: Map<string, Float32Array>) => Promise<Set<string>>
-      drop: (eid: string) => void
-    } | undefined
-  >
-}
-
-export type Access = (
-  call: Bundle,
-  graph: Graph,
-) => Promise<FaceStore>
-
-type Face = Detection & { photo: string }
 type Portrait =
   | { artifact: string; batch?: undefined }
   | { artifact: string; batch: string; offset: number; bytes: number }
-
-let source = async (
-  graph: Graph,
-  at: FaceStore,
-  eid: string,
-): Promise<Photo> => {
-  let [row] = await graph.get([eid], ['artifact', 'blob'], at.read)
-  if (!row?.blob && !row?.artifact) {
-    throw new CallError(
-      'photo',
-      'Choose a photo already uploaded to this app or upload it again',
-    )
-  }
-  let photo = await at.photo(eid)
-  if (!photo) {
-    throw new CallError(
-      'photo',
-      'Upload the photo again to restore its missing bytes',
-    )
-  }
-  let mime = (row.artifact as Comp | undefined)?.media_type
-  let source = await at.prepare?.(
-    eid,
-    photo.size,
-    typeof mime == 'string' ? mime : undefined,
-  )
-  if (source) return { ...photo, source }
-  if (photo.size < 1 || photo.size > PHOTO_LIMIT) {
-    throw new CallError('photo', 'Upload a smaller JPEG or WebP and try again')
-  }
-  return photo
-}
 
 let faceEid = (photo: string, { x, y, w, h }: Detection['box']) =>
   derivedEid([
@@ -213,65 +141,6 @@ let crop = async (call: Bundle, graph: Graph, access: Access) => {
     ...row,
     portrait: { artifact: artifact.address },
   }]
-}
-
-let indexPhoto = async (call: Bundle, graph: Graph, access: Access) => {
-  let { photo: id, authorized } = argsOf(call)
-  let photo = String(id), at = await access(call, graph)
-  let [row] = await graph.get(
-    [photo],
-    ['photo_indexed', 'face_import'],
-    at.read,
-  )
-  if (
-    authorized !== undefined && (
-      authorized !== true ||
-      (row?.face_import as Comp | undefined)?.authorized !== true
-    )
-  ) {
-    throw new CallError('consent', 'Confirm permission to recognize this photo')
-  }
-  if (!row?.face_import) {
-    throw new CallError('photo', 'Queue this photo for face import first')
-  }
-  if (row?.photo_indexed) return []
-  let index = await at.recognition?.()
-  if (!index) {
-    if (authorized === undefined) return []
-    throw new CallError('disabled', 'Face recognition is off for this space')
-  }
-  let faces = await graph.read(
-    line`.face.photo=${photo} .portrait !face_embedded`,
-    at.read,
-  )
-  let found = new Set<string>()
-  let pending: { eid: string; box: Rect }[] = []
-  for (let row of faces) {
-    let eid = row.entity.eid
-    if (index.get(eid)) found.add(eid)
-    else pending.push({ eid, box: (row.face as Face).box })
-  }
-  let vectors = new Map<string, Float32Array>()
-  // Bound each inference request, including for photos with a hundred faces.
-  for (let i = 0; i < pending.length; i += 16) {
-    let batch = pending.slice(i, i + 16)
-    let original = await source(graph, at, photo)
-    let answer = await at.photos.index(original, batch.map(({ box }) => box))
-    for (let [j, vector] of answer.entries()) {
-      if (vector) vectors.set(batch[j].eid, vector)
-    }
-  }
-  for (let eid of await index.keep(vectors)) found.add(eid)
-  return [
-    ...Array.from(found, (eid) => ({
-      entity: { eid },
-      face_embedded: { model: FACE_MODEL },
-    })),
-    {
-      entity: { eid: photo },
-      photo_indexed: { model: FACE_MODEL, skipped: faces.length - found.size },
-    },
-  ]
 }
 
 let embedding = async (call: Bundle, graph: Graph, access: Access) => {
@@ -455,7 +324,8 @@ export let runs = (
     face_merge_group: (call, graph) => mergeGroup(call, graph, available),
     face_detect: (call, graph) => scan(call, graph, available),
     face_scan_photo: (call, graph) => scanPhoto(call, graph, available),
-    face_index_photo: (call, graph) => indexPhoto(call, graph, available),
+    face_index_photo: (call, graph) => queueIndex(call, graph, available),
+    face_index_photos: (call, graph) => queueIndexes(call, graph, available),
     face_match: (call, graph) => matchFace(call, graph, available),
     face_crop: (call, graph) => crop(call, graph, available),
     face_embed: (call, graph) => embedding(call, graph, available),

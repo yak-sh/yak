@@ -1,0 +1,167 @@
+import { INDEX_RECORD } from '@yaks/face/protocol'
+import { system } from '@yaks/fp'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { line } from '@yaks/query'
+import { clock, equal, ok, test } from '@yaks/testing'
+import * as apps from './apps.ts'
+import { appStore, storeName } from './directory.ts'
+import type { Env } from './env.ts'
+import { KERNEL } from './meta.ts'
+import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
+import { visit } from './serving-data-probe.ts'
+import { spaceApply } from './space-pages.ts'
+import { settingsRow } from '@yaks/platform/space-pages'
+
+test('direct and app-wide indexing queue durable jobs and wait for inference capacity', async () => {
+  let time = clock(Date.now())
+  let attempts = 0
+  let vector = new Uint8Array(INDEX_RECORD)
+  vector[0] = 1
+  vector.set(new Uint8Array(Float32Array.of(1).buffer), 1)
+  await using p = platform({
+    CLOCK: {
+      ...time,
+      // Event-loop yields and local turns can proceed at a fixed test time.
+      after: (ms, run) => (ms > 10 ? time : system).after(ms, run),
+    },
+    ONNX: {
+      fetch: (request: Request) => {
+        equal(new URL(request.url).pathname, '/index')
+        return Promise.resolve(
+          ++attempts <= 5
+            ? new Response(null, {
+              status: 503,
+              headers: { 'retry-after': '2' },
+            })
+            : new Response(vector),
+        )
+      },
+    } as Env['ONNX'],
+  })
+  let { app, space, dir } = await seeded(p.env, 'private')
+  let store = appStore(p.env.STORE, space, app)
+  let ask = (name: string, args = {}) =>
+    store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name, args }),
+    }, { ...ADA_OWNS, ...KERNEL })
+  let apply = async (rows: Bundle[]) => {
+    let reply = await store('/apply', {
+      method: 'POST',
+      body: JSON.stringify(rows),
+    }, ADA_OWNS)
+    equal(reply.status, 200, await reply.text())
+  }
+  let query = async (q: string): Promise<Bundle[]> => {
+    let reply = await store(
+      '/query?' + new URLSearchParams({ q }),
+      {},
+      ADA_OWNS,
+    )
+    equal(reply.status, 200, await reply.clone().text())
+    return await reply.json()
+  }
+  let set = async (faceRecognition: boolean) => {
+    await spaceApply(
+      [settingsRow(space.eid, {
+        slug: space.slug,
+        title: space.title,
+        home: '',
+        byline: false,
+        paying: false,
+        included: false,
+        faceRecognition,
+      })],
+      p.env,
+      dir,
+      { person: ADA, role: 'owner' },
+      ADA,
+      space.eid,
+    )
+  }
+  let upload = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
+      body: Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 1),
+    }),
+    p.env,
+  )
+  equal(upload.status, 200, await upload.clone().text())
+  let { eid: photo } = await upload.json()
+  let face = mint()
+  // More than one expansion page. The imported photos with no detections
+  // still get a completed recognition pass, without calling the model.
+  let empty = Array.from(
+    { length: 33 },
+    (_, i) => (i + 1).toString(16).padStart(64, '0'),
+  )
+  await apply([
+    {
+      entity: { eid: photo },
+      face_import: { authorized: true },
+      photo_scanned: { count: 1 },
+    },
+    ...empty.map((eid) => ({
+      entity: { eid },
+      face_import: {},
+      photo_scanned: { count: 0 },
+    })),
+    { entity: { eid: mint() }, face_import: {} },
+    {
+      entity: { eid: face },
+      face: { photo, box: { x: 0.1, y: 0.1, w: 0.2, h: 0.3 }, score: 1 },
+      portrait: { artifact: photo },
+    },
+  ])
+  equal(
+    (await ask('face_index_photo', { photo, authorized: true })).status,
+    400,
+  )
+  await set(true)
+  equal(
+    (await ask('face_index_photo', { photo, authorized: false })).status,
+    400,
+  )
+
+  let direct = await ask('face_index_photo', { photo, authorized: true })
+  equal(direct.status, 200, await direct.clone().text())
+  let [single] = await query('.face_index_request.photo=' + photo)
+  ok(single)
+  await p.settled()
+  for (let n = 1; n <= 5; n++) {
+    equal(attempts, n)
+    let [waiting] = await query(line`.effect.target=${single.entity.eid}`)
+    equal((waiting.effect as Comp).attempts, 0)
+    equal(await query('.photo_indexed'), [])
+    if (n == 1) p.evict(storeName(space, app))
+    await time.advance(1999)
+    equal(attempts, n)
+    await time.advance(1)
+    await p.settled()
+  }
+  equal(attempts, 6)
+  equal(
+    (await query(line`.face_index_request.photo=${photo} .completed`)).length,
+    1,
+  )
+  equal((await query('.face_embedded'))[0].entity.eid, face)
+
+  let bulk = await ask('face_index_photos')
+  equal(bulk.status, 200, await bulk.clone().text())
+  ok((await bulk.text()).includes('33 remaining at submission'))
+  let [batch] = await query('.face_index_batch')
+  ok(batch)
+  await p.settled()
+  await time.advance(1)
+  await p.settled()
+  equal(
+    (await query(
+      line`.face_index_request.batch=${batch.entity.eid} .completed`,
+    )).length,
+    33,
+  )
+  equal((await query('.face_index_batch .completed')).length, 1)
+  equal((await query('.photo_indexed')).length, 34)
+  equal(attempts, 6)
+})

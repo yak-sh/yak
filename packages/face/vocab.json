@@ -209,8 +209,8 @@
     "face_index_photo": {
       "$id": "urn:uuid:b07aa598-3e41-405a-8b75-612efd3ebec3",
       "tool": true,
-      "title": "Index the faces in an imported photo",
-      "description": "Index the cropped faces in an imported photo when its space enables recognition. An omitted authorization uses the space's instruction to process uploads automatically.",
+      "title": "Queue face indexing for a photo",
+      "description": "Queue indexing of cropped faces in an imported photo and return the job to watch. An omitted authorization uses the space's instruction to process uploads automatically.",
       "destructive": false,
       "idempotent": true,
       "required": [
@@ -227,6 +227,79 @@
           "description": "True after documenting any required notice, consent and release for the photo."
         }
       }
+    },
+    "face_index_photos": {
+      "$id": "urn:uuid:c5b15be9-7bea-413a-9149-21bc968adc6f",
+      "tool": true,
+      "title": "Queue face indexing for the app",
+      "description": "Queue all scanned photo imports in this app that still need face indexing. The space must have recognition enabled. Returns the batch to watch and a query for its photo jobs.",
+      "destructive": false,
+      "idempotent": true,
+      "input": {}
+    },
+    "face_index_request": {
+      "$id": "urn:uuid:9ed8164a-b819-47e0-a359-4991eedbc982",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "required": [
+        "photo"
+      ],
+      "description": "A durable request to index one imported photo.",
+      "properties": {
+        "photo": {
+          "$id": "urn:uuid:9e03b071-6d7c-4281-835a-f927e02e48f9",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "The photo this request indexes."
+        },
+        "batch": {
+          "$id": "urn:uuid:41fa2805-3507-4dad-a9df-7fbf1e2997d5",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "The app-wide request that scheduled this photo."
+        },
+        "authorized": {
+          "$id": "urn:uuid:6fd39a83-bbcb-4eaf-b1eb-2734efb36f81",
+          "type": "boolean",
+          "description": "Recheck the authorization recorded for this photo."
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_index_batch": {
+      "$id": "urn:uuid:127699f5-4b68-4bd6-94b4-2e8ef1f31235",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "description": "A durable request to schedule indexing of the scanned imports in this app.",
+      "properties": {
+        "after": {
+          "$id": "urn:uuid:2984b8c9-8d43-4bd5-b4b0-c36fa8827b4d",
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "The last photo address scheduled while walking scanned imports in address order."
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_index_work": {
+      "effect": true,
+      "created": [
+        "face_index_request"
+      ],
+      "description": "Index one imported photo when inference has capacity."
+    },
+    "face_index_expand": {
+      "effect": true,
+      "created": [
+        "face_index_batch"
+      ],
+      "description": "Schedule photo indexing in bounded pages."
     },
     "photo_indexed": {
       "$id": "urn:uuid:0c4f81f3-978d-4534-a192-02b18f0e1714",

@@ -4330,6 +4330,7 @@
             "npm:@yaks/blob@0.2.30",
             "npm:@yaks/client@0.2.24",
             "npm:@yaks/edge@0.2.24",
+            "npm:@yaks/effects@0.2.33",
             "npm:@yaks/embedding@0.2.30",
             "npm:@yaks/fp@0.2.23",
             "npm:@yaks/graph@0.2.33",

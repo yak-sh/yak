@@ -2201,6 +2201,9 @@ importers:
       '@yaks/edge':
         specifier: 0.2.24
         version: link:../edge
+      '@yaks/effects':
+        specifier: 0.2.33
+        version: link:../effects
       '@yaks/embedding':
         specifier: 0.2.30
         version: link:../embedding
