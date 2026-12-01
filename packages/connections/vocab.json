@@ -730,6 +730,22 @@
       ],
       "target": ".connection.status=connected",
       "description": "once a connection's new credential is sealed in the vault: hand it to each keeper its keep names, call its integration's check, and complete each task that asks for it. A keeper that fails or a check that refuses the key leaves the run failed and the task open"
+    },
+    "connection_hold_lapse": {
+      "effect": true,
+      "created": [
+        "approving"
+      ],
+      "changed": [
+        "approving.at"
+      ],
+      "tries": 24,
+      "description": "owed with every brokered grant held for the account that approved it: it waits until the hold is a day old, then forgets the grant at the broker and clears the mark, whether or not anyone read the connection. A broker that does not answer is tried again an hour later"
+    },
+    "connection_holds": {
+      "effect": true,
+      "start": true,
+      "description": "whenever a process starts working the effects, owe connection_hold_lapse for each grant held for its approver, so a hold written before that effect was declared lapses as a new one does"
     }
   },
   "kinds": {

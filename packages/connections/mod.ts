@@ -142,6 +142,7 @@ export {
   type Given,
   keysOf,
   lacking,
+  lapsedHold,
   lend,
   list,
   loginCredential,

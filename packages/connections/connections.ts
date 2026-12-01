@@ -97,6 +97,7 @@ import {
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
+  APPROVING,
   ASKS,
   CONNECTION,
   INTEGRATION,
@@ -111,7 +112,6 @@ import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
 
 let SECRET = 'secret'
 let RECONNECTING = 'reconnecting'
-let APPROVING = 'approving'
 let EDGE = 'edge'
 
 /** An explicit account name did not select one connection: a refusal of the
@@ -1504,8 +1504,10 @@ let brokering = async (c: Ctx, name: string): Promise<Broker> => {
  * nothing, and the connection is marked `approving` with the account that
  * approved, for that account to confirm (`approve`) or decline (`decline`).
  * The answer is the bundles written: the mark, when one is new, is the
- * caller's cue to ask the account. A hold unanswered for a day is forgotten
- * at the broker. */
+ * caller's cue to ask the account. A hold unanswered for a day (`HOLD`) is
+ * forgotten at the broker: by the run its write owes (`lapse`,
+ * `connection_hold_lapse`), or by a read here or a press of `approve`,
+ * whichever comes first. */
 export let settle = async (
   c: Ctx,
   connection: Eid,
@@ -1521,10 +1523,7 @@ export let settle = async (
   if (!broker) return []
   let { integration } = i.broker
   let now = (c.now ?? Date.now)()
-  if (waiting && now - Date.parse(String(waiting.at)) > DAY) {
-    await broker.forget(integration, String(waiting.id))
-    return c.graph.apply([{ entity: { eid: connection }, [APPROVING]: null }])
-  }
+  if (waiting && lapsedHold(waiting, now)) return forgetting(c, b, i)
   if (connected) return []
   let found = await broker.found(integration, connection)
   let kept = again
@@ -1559,15 +1558,19 @@ export let settle = async (
 
 /** Connect the grant held for its approver (`settle`), once the account that
  * approved confirms it: `id` is the broker's id the hold names. Nothing for a
- * hold that is gone or names another grant. */
+ * hold that is gone or names another grant. A hold past its day connects
+ * nothing, and is forgotten: the answer is empty then too. */
 export let approve = async (
   c: Ctx,
   connection: Eid,
   id: string,
 ): Promise<Bundle[]> => {
   let b = await held(c.graph.read, connection)
-  if (comp(b, APPROVING).id != id) return []
-  return adopt(c, b, id)
+  let waiting = comp(b, APPROVING)
+  if (waiting.id != id) return []
+  if (!lapsedHold(waiting, (c.now ?? Date.now)())) return adopt(c, b, id)
+  await forgetting(c, b)
+  return []
 }
 
 /** Forget the grant held for its approver at the broker, when the account
@@ -1579,10 +1582,44 @@ export let decline = async (
   id: string,
 ): Promise<Bundle[]> => {
   let b = await held(c.graph.read, connection)
-  let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
-  if (comp(b, APPROVING).id != id || !i?.broker) return []
-  await (await brokering(c, i.broker.name)).forget(i.broker.integration, id)
-  return c.graph.apply([{ entity: { eid: connection }, [APPROVING]: null }])
+  return comp(b, APPROVING).id == id ? forgetting(c, b) : []
+}
+
+/** Forget the grant held for its approver at the broker, and its mark, once
+ * the hold is a day old (`HOLD`): the run a hold's write owes
+ * (`connection_hold_lapse`, ./effects.ts). The answer is how long the hold
+ * has left, for one written since, or 0 once nothing is held: for a
+ * connection gone, or a hold already answered or forgotten. */
+export let lapse = async (c: Ctx, connection: Eid): Promise<number> => {
+  let [b] = await c.graph.read(
+    line`.entity.eid=${connection}&.${CONNECTION}&.${APPROVING}`,
+  )
+  let waiting = b && comp(b, APPROVING)
+  if (!waiting) return 0
+  let rest = left(waiting, (c.now ?? Date.now)())
+  if (rest <= 0) await forgetting(c, b)
+  return Math.max(rest, 0)
+}
+
+// How long the hold `waiting` has left at `now`, in ms.
+let left = (waiting: Comp, now: number) =>
+  Date.parse(String(waiting.at)) + HOLD - now
+
+/** Whether the hold `waiting` (a connection's `approving` mark) is a day old
+ * at `now`: one `approve` connects nothing by. */
+export let lapsedHold = (waiting: Comp, now: number): boolean =>
+  left(waiting, now) <= 0
+
+// Forget the grant `b` holds for its approver at its integration's broker
+// (`i`, read when not given), then its mark. A broker that does not answer
+// throws, and the mark stays for the next try.
+let forgetting = async (c: Ctx, b: Bundle, i?: Integration) => {
+  i ??= await known(c.graph.read, String(comp(b, CONNECTION).integration))
+  let id = String(comp(b, APPROVING).id)
+  if (i?.broker) {
+    await (await brokering(c, i.broker.name)).forget(i.broker.integration, id)
+  }
+  return c.graph.apply([{ entity: { eid: b.entity.eid }, [APPROVING]: null }])
 }
 
 // Connect the broker's grant `id` into `b`. Signing in again leaves the new
@@ -1610,8 +1647,11 @@ let grantAccount = async (c: Ctx, i: Integration, g: Grant) =>
     await accountOf(i, g, c.fetch ?? fetch).catch(() => undefined))
     ?.toLowerCase()
 
-let DAY = 86_400_000
 let HOUR = 3_600_000
+
+/** How long a grant held for the account that approved it waits for that
+ * account's answer before it is forgotten at the broker: one day, in ms. */
+export let HOLD = 86_400_000
 
 // A needed connection given its key or grant is one more its owner holds,
 // which the host may refuse (`admit`).

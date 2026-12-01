@@ -852,23 +852,24 @@ The complete list of reserved names:
     call_ready call_woken called calls cancel cancelled chat_account
     chat_hears chat_message chat_post chat_private chat_room chat_serves
     checkout chosen cites clear_face_templates cli_grant code_review comment
-    commit comp compat completed connection connection_given contains
-    content conversation cost counted created credit credit_block decided
-    decision decision_ask delegates delete_retired_files delete_upload
-    deliver delivered demo deploy desk_aside desk_sidebar directory_indexed
-    directory_order dismissed_suggestions dispatch doc document_extract
-    document_page document_text domain_choice domain_courtesy
-    domain_credit_used domain_order domain_refunded domain_refused
-    domain_registered domain_renewal domain_renewal_paid domain_renewals_due
-    domain_transfer domain_transfer_answer draft draft_rows draft_writer
-    durable_retirement edge effect email entity entry error event exception
-    execution face face_embedded face_group face_import face_index_batch
-    face_index_expand face_index_request face_index_work face_merged
-    face_name_request face_name_suggestion face_recognition face_rejection
-    face_review faces_set_aside failed favorite featured fee feed feedback
-    file file_retirement filed finding fired form form_guest form_mail
-    form_phone form_post former free_ai_budget free_spaces friend_invite
-    fund fund_receipt gallery geocode gift git_backfill gitobj grant
+    commit comp compat completed connection connection_given
+    connection_hold_lapse connection_holds contains content conversation
+    cost counted created credit credit_block decided decision decision_ask
+    delegates delete_retired_files delete_upload deliver delivered demo
+    deploy desk_aside desk_sidebar directory_indexed directory_order
+    dismissed_suggestions dispatch doc document_extract document_page
+    document_text domain_choice domain_courtesy domain_credit_used
+    domain_order domain_refunded domain_refused domain_registered
+    domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
+    domain_transfer_answer draft draft_rows draft_writer durable_retirement
+    edge effect email entity entry error event exception execution face
+    face_embedded face_group face_import face_index_batch face_index_expand
+    face_index_request face_index_work face_merged face_name_request
+    face_name_suggestion face_recognition face_rejection face_review
+    faces_set_aside failed favorite featured fee feed feedback file
+    file_retirement filed finding fired form form_guest form_mail form_phone
+    form_post former free_ai_budget free_spaces friend_invite fund
+    fund_receipt gallery geocode gift git_backfill gitobj grant
     grants_listed handoff_spent heard heard_turn hearing held holds home
     hook hostname identified image inference install installed integration
     integration_install interrupted invite inviting key keyword_replies

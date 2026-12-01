@@ -88,6 +88,7 @@ import {
   knownAll,
   knownIn,
   lacking,
+  lapsedHold,
   lend,
   list,
   namesOf,
@@ -2093,13 +2094,17 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
     )
     : []
   let held = b && comp(b, APPROVING)
-  if (!asked || !held || held.id != asked.id) {
-    return page(env, {
+  let nothing = () =>
+    page(env, {
       title: 'Nothing to confirm',
       lead: 'This link was already answered, or the access it asked about ' +
         'was forgotten. Nothing of yours is connected by it.',
       headers: PRIVATE,
     })
+  // A hold past its day is as good as forgotten: its own run forgets it, and
+  // `approve` connects nothing by it.
+  if (!asked || !held || held.id != asked.id || lapsedHold(held, Date.now())) {
+    return nothing()
   }
   let i = await known(readOf(env), integrationOf(b))
   let service = i?.title || integrationOf(b)
@@ -2119,7 +2124,7 @@ let approving = async (req: Request, env: Env): Promise<Response> => {
     })
   }
   if (chose == 'connect') {
-    await approve(c, asked.connection, asked.id)
+    if (!(await approve(c, asked.connection, asked.id)).length) return nothing()
     await ready(env, asked.connection)
     await rebound(env, await usersOf(env, asked.connection))
     return page(env, {

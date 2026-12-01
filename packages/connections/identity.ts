@@ -9,6 +9,9 @@ export let INTEGRATION = 'integration'
 export let CONNECTION = 'connection'
 export let USES = 'uses'
 export let ASKS = 'asks'
+/** The mark on a connection whose brokered grant is held for the account
+ * that approved it (@yaks/connections `settle`). */
+export let APPROVING = 'approving'
 
 /** An integration's entity: one name identifies one integration. */
 export let integrationEid = (name: string): Eid =>

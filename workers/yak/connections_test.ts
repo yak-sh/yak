@@ -1985,6 +1985,27 @@ test('a Gmail connect held for its approver connects once that account confirms'
   assertEquals(s.nango.forgot, [])
 })
 
+test('a Gmail connect held for its approver past its day connects nothing by the mailed link', async () => {
+  using s = await brokered()
+  await s.post({ do: 'add', integration: 'gmail' })
+  s.nango.approved = 'bob@example.com'
+  await s.shown()
+  let [letter] = await s.mailed()
+  let link = /https:\S+/.exec(letter)![0]
+  let eid = (await s.gmail())!.eid
+  let [b] = await s.at.query(line`.entity.eid=${eid}&.approving`)
+  await s.at.apply([{
+    entity: { eid },
+    approving: {
+      ...comp(b, 'approving'),
+      at: new Date(Date.now() - 86_400_001).toISOString(),
+    },
+  }], KERNEL)
+  assertEquals(await s.answer(link), 'Nothing to confirm')
+  assertEquals(await s.answer(link, 'connect'), 'Nothing to confirm')
+  assertEquals((await s.gmail())?.status, 'needed')
+})
+
 test("a Gmail connect approved by the beginner's own address connects at once, and asks nobody", async () => {
   using s = await brokered()
   await s.post({ do: 'add', integration: 'gmail' })

@@ -1,0 +1,185 @@
+// A brokered grant held for the account that approved it (`settle`) lapses a
+// day after it was held, whether or not anyone reads the connection again:
+// its expiry is stored work written with the hold, and a press of the mailed
+// link after the day connects nothing.
+
+import { line } from '@yaks/query'
+import { clock, test } from '@yaks/testing'
+import { assert, assertEquals } from '@std/assert'
+import { type Comp, graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { effectDoc, effects as pool } from '@yaks/effects'
+import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
+import { ramVault, secrets, secretsDoc } from '@yaks/secrets'
+import { brokerKey } from './brokers.ts'
+import {
+  approve,
+  connectionsDoc,
+  type Ctx,
+  install,
+  type Integration,
+  need,
+  settle,
+} from './mod.ts'
+import { effects } from './effects.ts'
+
+let DAY = 86_400_000
+
+let here: VocabDoc = {
+  $defs: {
+    space: { component: true, type: 'object', properties: {} },
+    app: { component: true, type: 'object', properties: {} },
+  },
+}
+let vocab = loadVocab(
+  [here, edgeDoc, secretsDoc, effectDoc, connectionsDoc],
+  [edgeKeywords],
+)
+
+let MAIL: Integration = {
+  name: 'mail',
+  authorize: 'https://auth.example/authorize',
+  token: 'https://auth.example/token',
+  client: 'example',
+  broker: { name: 'nango', integration: 'google-mail' },
+  hosts: ['mail.example'],
+}
+
+// Nango holding grant n1, approved by bob for a connect ann began, as much of
+// it as `settle` and `approve` ask; `asked` lists each request it was sent,
+// and `down` makes it answer 503 to each.
+let nango = (eid: () => string) => {
+  let asked: string[] = [], at = { down: false }
+  let routes = (): Record<string, [number, unknown]> => ({
+    'GET /connections?': [200, {
+      connections: [{
+        connection_id: 'n1',
+        provider_config_key: 'google-mail',
+        tags: { end_user_id: eid(), end_user_email: 'ann@example.com' },
+      }],
+    }],
+    'GET /connections/n1': [200, {
+      connection_config: { emailAddress: 'bob@example.com' },
+      credentials: { access_token: 'T1' },
+    }],
+    'DELETE /connections/n1': [200, {}],
+  })
+  let fetch = (url: RequestInfo | URL, init?: RequestInit) => {
+    let u = new URL(String(url))
+    let said = `${init?.method ?? 'GET'} ${u.pathname}${u.search}`
+    asked.push(said)
+    let all = routes()
+    let route = Object.keys(all).find((r) => said.startsWith(r))
+    let [status, body] = at.down ? [503, {}] : route ? all[route] : [404, {}]
+    return Promise.resolve(Response.json(body, { status }))
+  }
+  return { fetch: fetch as typeof globalThis.fetch, asked, at }
+}
+
+let FORGOT = 'DELETE /connections/n1?provider_config_key=google-mail'
+
+// A connection held for bob, in a graph that keeps a durable effect pool on
+// a clock the test moves.
+let held = async () => {
+  let time = clock(Date.parse('2026-12-01T00:00:00Z'))
+  let vault = ramVault()
+  let eid = ''
+  let broker = nango(() => eid)
+  let writer = pool(vocab, { owes: 'declared' })
+  let g = graph({
+    storage: ram(vocab),
+    vocab,
+    plugins: [
+      secrets(vault, (b) => g.apply(b, { trusted: true }), vocab),
+      edges(vocab),
+      writer,
+    ],
+  })
+  await g.apply([{ entity: { eid: 'space' }, space: {} }, {
+    entity: { eid: 'app' },
+    app: {},
+  }])
+  await g.apply([...await install(g.read, [MAIL]), brokerKey('nango', 'nk')], {
+    trusted: true,
+  })
+  let [made] = await g.apply(
+    await need(g.read, { owner: 'space', app: 'app', integration: 'mail' }),
+  )
+  eid = made.entity.eid
+  let c: Ctx = { graph: g, vault, fetch: broker.fetch, now: time.now }
+  let [hold] = await settle(c, eid)
+  assertEquals((hold.approving as Comp).id, 'n1')
+  let worker = pool(vocab, {
+    defer: true,
+    clock: { now: time.now, after: time.after },
+    write: (bs) => g.apply(bs, { trusted: true }),
+    report: () => {},
+  })
+  worker.handle(
+    effects({ graph: g, vault, fetch: broker.fetch, now: time.now }),
+  )
+  let row = async () => (await g.read(line`.entity.eid=${eid}&*`))[0]
+  let mark = async () => (await row()).approving
+  let status = async () => ((await row()).connection as Comp).status
+  let work = () => worker.work(g, undefined, 1)
+  return { g, c, eid, time, worker, work, broker, mark, status }
+}
+
+test('a held grant nobody reads is forgotten at the broker a day after it was held', async () => {
+  let { time, work, broker, mark } = await held()
+  await work()
+  await time.advance(DAY - 1)
+  await work()
+  assert(!broker.asked.includes(FORGOT))
+  await time.advance(1)
+  await work()
+  assert(broker.asked.includes(FORGOT))
+  assertEquals(await mark(), undefined)
+})
+
+test('a broker that does not answer is asked again an hour later', async () => {
+  let { time, work, broker, mark } = await held()
+  await work()
+  broker.at.down = true
+  await time.advance(DAY)
+  await work()
+  assert(broker.asked.includes(FORGOT))
+  assert(await mark())
+  broker.at.down = false
+  await time.advance(3_600_000)
+  await work()
+  assertEquals(await mark(), undefined)
+})
+
+test('a hold written before its lapse was owed lapses once a process starts', async () => {
+  let { g, time, worker, work, broker, mark } = await held()
+  let owed = await g.read('.effect')
+  await g.apply(owed.map((b) => ({ entity: b.entity, $delete: true })), {
+    trusted: true,
+  })
+  await time.advance(DAY)
+  await work()
+  assert(await mark())
+  await worker.startup(g)
+  await work()
+  await work()
+  assert(broker.asked.includes(FORGOT))
+  assertEquals(await mark(), undefined)
+})
+
+test('the mailed link pressed after the day connects nothing, and forgets the grant', async () => {
+  let { c, eid, time, broker, mark, status } = await held()
+  await time.advance(DAY)
+  assertEquals(await approve(c, eid, 'n1'), [])
+  assertEquals(await status(), 'needed')
+  assert(broker.asked.includes(FORGOT))
+  assertEquals(await mark(), undefined)
+})
+
+test('a hold answered within the day connects', async () => {
+  let { c, eid, time, status } = await held()
+  await time.advance(DAY - 1)
+  assert((await approve(c, eid, 'n1')).length)
+  assertEquals(await status(), 'connected')
+})

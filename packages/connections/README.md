@@ -412,7 +412,16 @@ broker in the background. The status updates after the broker confirms sign-in.
   needed connection, found by the connection's eid, and connects it with its
   account and granted scopes. For one marked `reconnecting` it waits for a grant
   newer than the one kept, takes it in place, and has the broker forget the old
-  one. A mark left over an hour is removed.
+  one. A mark left over an hour is removed. A grant approved by an account other
+  than the beginner's address is held, attaching nothing, under the mark
+  `approving{id, account, began, at}`, until that account confirms it
+  (`approve`) or declines (`decline`).
+- A hold lasts one day (`HOLD`). Writing it owes the effect
+  `connection_hold_lapse`, which waits until the day is out, then forgets the
+  grant at the broker and clears the mark, whether or not anyone reads the
+  connection; a broker that does not answer is asked again an hour later.
+  `approve` on a hold past its day connects nothing and forgets it. The start-up
+  effect `connection_holds` owes the same run for every hold already standing.
 - `credential` answers the kept token while it is good for a minute more, and
   otherwise the broker's. `refresh` asks the broker for a new one. A broker that
   says the grant is gone marks the connection `broken`.
