@@ -20,6 +20,7 @@ import {
   MOST,
   OPEN,
   type Page,
+  READ,
   RELEASE,
   RENDER,
   type Session,
@@ -721,6 +722,69 @@ test('a visit without steps waits for a redirect already in progress after goto'
   assertEquals((await visit).image, 'destination')
 })
 
+test('a preview captures the main response when an embedded frame holds up goto', async () => {
+  let p = page()
+  let hear = (event: string, value?: unknown) => p.hear.get(event)?.(value)
+  p.p.goto = () => {
+    let request = (frame: unknown, status: number) => {
+      let asked = { isNavigationRequest: () => true, frame: () => frame }
+      hear('request', asked)
+      return () =>
+        hear('response', {
+          request: () => asked,
+          status: () => status,
+          url: () => 'https://x.invalid/',
+        })
+    }
+    request(p.p.mainFrame(), 302)()
+    let main = request(p.p.mainFrame(), 201)
+    request({}, 200)()
+    hear('domcontentloaded')
+    main()
+    return new Promise(() => {})
+  }
+  let result = await render(bound(p.browsing), {
+    url: 'https://x.invalid/',
+    view,
+  })
+  assertEquals(result.status, 201)
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(p.released, ['session'])
+})
+
+test('a slow first navigation retries before running the requested steps', async () => {
+  let first = page()
+  let next = page()
+  let time = clock()
+  let attempts = 0
+  first.p.goto = (_, { timeout }) =>
+    new Promise((_done, reject) => {
+      time.after(timeout, () =>
+        reject(new Error(`Navigation timeout of ${timeout} ms exceeded`)))
+    })
+  let browsing = {
+    ...first.browsing,
+    connect: () => Promise.resolve(attempts++ ? next.browser : first.browser),
+  }
+  let running = reported(() =>
+    render(bound(browsing, time), {
+      url: 'https://x.invalid/',
+      view,
+      steps: [{ press: 'Enter' }],
+    })
+  )
+  await time.advance(10_000)
+  let { result, reports } = await running
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(first.log.includes('press Enter'), false)
+  assertEquals(next.log.filter((line) => line == 'press Enter'), [
+    'press Enter',
+  ])
+  assertEquals(first.released, ['session', 'session'])
+  assertEquals(reports, '[]')
+  assertEquals(time.pending(), 0)
+})
+
 test('interrupted named and final screenshots retry after a reload without repeating steps', async () => {
   let p = page()
   let time = clock()
@@ -864,23 +928,47 @@ test('the audit runs the script it is given in its own world', async () => {
   assertEquals((result.accessibility as Audit).engine, 'axe-core 9')
 })
 
-test('a check that stalls keeps the preview and fails at its own deadline', async () => {
-  let p = page()
+test('an axe run that stalls returns an incomplete check with the preview', async () => {
+  let p = page({
+    world: (expression) =>
+      expression.includes('axe.run(document')
+        ? new Promise(() => {})
+        : axe(expression),
+  })
   let time = clock()
-  p.p.createCDPSession = () => new Promise(() => {})
-  let running = capture(
-    p.browsing,
-    { url: 'https://x.invalid/', view },
-    undefined,
-    time,
+  let running = reported(() =>
+    render(bound(p.browsing, time), { url: 'https://x.invalid/', view })
   )
   await time.advance(CHECK)
-  let result = await running
+  let { result, reports } = await running
   assertEquals(result.image, 'png-bytes')
   assertStringIncludes(
     report(result.accessibility!),
-    'Accessibility check timed out after 10 seconds',
+    'the check was incomplete. Accessibility check while running axe-core',
   )
+  assertEquals(reports, '[]')
+  assertEquals(p.released, ['session'])
+  assertEquals(time.pending(), 0)
+})
+
+test('slow timing diagnostics preserve the completed accessibility check and visible text', async () => {
+  let p = page({
+    world: (expression) =>
+      expression.includes('PerformanceObserver')
+        ? new Promise(() => {})
+        : axe(expression),
+  })
+  let time = clock()
+  let running = reported(() =>
+    render(bound(p.browsing, time), { url: 'https://x.invalid/', view })
+  )
+  await time.advance(READ)
+  let { result, reports } = await running
+  assertEquals((result.accessibility as Audit).problems[0].rule, 'image-alt')
+  assertEquals(result.text, 'Meetings\nAgenda')
+  assertEquals(result.fit, WIDE)
+  assertStringIncludes(result.errors.at(-1)!, 'reading page timings')
+  assertEquals(reports, '[]')
   assertEquals(time.pending(), 0)
 })
 
@@ -1163,7 +1251,7 @@ test('an acquisition that answers after the timeout releases its session without
   }
   let running = capture(
     p.browsing,
-    { url: 'https://x.invalid/', view },
+    { url: 'https://x.invalid/', view, audit: false },
     undefined,
     time,
     {
@@ -1207,7 +1295,7 @@ test('a stalled connection releases by session ID even when release stalls', asy
   let failure: unknown
   void capture(
     p.browsing,
-    { url: 'https://x.invalid/', view },
+    { url: 'https://x.invalid/', view, audit: false },
     undefined,
     time,
     {
@@ -1233,6 +1321,32 @@ test('a stalled connection releases by session ID even when release stalls', asy
   )
   assertEquals(errors.length, 1)
   assertStringIncludes(errors[0], 'Releasing the browser session timed out')
+  assertEquals(time.pending(), 0)
+})
+
+test('a preview retries on a fresh session when acquisition consumed the first connection budget', async () => {
+  let p = page()
+  let time = clock()
+  let sessions = 0
+  let connections: string[] = []
+  p.browsing.acquire = () =>
+    ++sessions == 1
+      ? new Promise((done) => time.after(OPEN - 1_200, () => done('slow')))
+      : Promise.resolve('fresh')
+  p.browsing.connect = (id) => {
+    connections.push(id)
+    return id == 'slow' ? new Promise(() => {}) : Promise.resolve(p.browser)
+  }
+  let running = reported(() =>
+    render(bound(p.browsing, time), { url: 'https://x.invalid/', view })
+  )
+  await time.advance(OPEN - 1_200)
+  await time.advance(1_200)
+  let { result, reports } = await running
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(connections, ['slow', 'fresh'])
+  assertEquals(p.released, connections)
+  assertEquals(reports, '[]')
   assertEquals(time.pending(), 0)
 })
 

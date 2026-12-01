@@ -253,6 +253,7 @@ export type PageRequest = {
   }): Promise<void>
   continue(): Promise<void>
 }
+type PageResponse = { status(): number }
 type Events = {
   console: Message
   dialog: Dialog
@@ -261,7 +262,7 @@ type Events = {
   error: Error
   request: PageRequest
   requestfailed: PageRequest
-  response: { url(): string; status(): number }
+  response: PageResponse & { url(): string; request?(): PageRequest }
 }
 export type Page = {
   on<Event extends keyof Events>(
@@ -604,9 +605,11 @@ let evaluate = async (page: Page, expression: string) => {
 
 // The audit runs in its own JavaScript world over the page's DOM, so what a
 // page adds to its globals and prototypes never reaches axe-core.
-let isolated = async (page: Page) => {
+let isolated = async (page: Page, signal?: AbortSignal) => {
   let cdp = await page.createCDPSession()
+  signal?.throwIfAborted()
   let { frameTree } = await cdp.send('Page.getFrameTree')
+  signal?.throwIfAborted()
   let { executionContextId } = await cdp.send('Page.createIsolatedWorld', {
     frameId: frameTree.frame.id,
     worldName: 'audit',
@@ -668,7 +671,7 @@ export let visitTime = (visit: Pick<Visit, 'view' | 'steps'>): number =>
   allowed(visit) + waitRoom(visit)
 
 /** Render time reserved for a preview, including its accessibility check. */
-export let previewTime = (visit: Visit) => visitTime(visit) + CHECK
+export let previewTime = (visit: Visit) => visitTime(visit) + CHECK + READ
 
 /** Allow time for the binding, opening a browser, and cleanup too. */
 export let previewReply = (visit: Visit) =>
@@ -729,6 +732,7 @@ let taken = async (
   step: Step,
   find: (selector: string, action: string) => Promise<Element>,
   signal: AbortSignal,
+  go: ReturnType<typeof navigating>['go'],
 ) => {
   // A link can open a foreground tab. Keep acting on the visit's original
   // tab, where Puppeteer's viewport observer and input need it visible.
@@ -773,7 +777,7 @@ let taken = async (
     let move: 'goBack' | 'goForward' = step.history == 'back'
       ? 'goBack'
       : 'goForward'
-    await page[move]({ waitUntil: 'domcontentloaded', timeout: LOAD })
+    await go(() => page[move]({ waitUntil: 'domcontentloaded', timeout: LOAD }))
     return
   }
   if ('swipe' in step) {
@@ -996,52 +1000,88 @@ let missing = async (
   )
 }
 
-// The preview keeps its screenshot, console and errors if the check cannot
-// finish. Read visible text in the same isolated world as the audit; a visit
-// that asks for no audit still reads visible text and timings.
+type Reading = {
+  accessibility?: Checked
+  fit?: Fit
+  text: string
+  timings?: Timing[]
+}
+
+// The audit and page diagnostics have their own deadlines. A stalled
+// diagnostic retains the completed audit and any earlier reads.
 let checked = async (
   page: Page,
   axe: Axe | null,
   time: Clock,
   report: (error: unknown) => void,
-): Promise<
-  { accessibility?: Checked; fit?: Fit; text: string; timings?: Timing[] }
-> => {
+): Promise<Reading> => {
+  let read: Reading = { text: '' }
+  let world: Awaited<ReturnType<typeof isolated>> | undefined
+  if (axe) {
+    let stage = 'opening the audit context'
+    try {
+      read.accessibility = await bounded(
+        time,
+        CHECK,
+        () => `Accessibility check while ${stage}`,
+        async (signal) => {
+          let context = world = await isolated(page, signal)
+          return await audit(
+            {
+              evaluate: (expression) => {
+                signal.throwIfAborted()
+                return context.evaluate(expression)
+              },
+            },
+            axe,
+            (name) => stage = name,
+          )
+        },
+      )
+    } catch (e) {
+      let interrupted = interruption(e)
+      read.accessibility = e instanceof BrowserTimeout
+        ? { incomplete: e.message }
+        : interrupted
+        ? { interrupted }
+        : { failed: message(e) }
+      return read
+    }
+  }
+  let stage = 'opening the diagnostics context'
   try {
-    return await bounded(
+    await bounded(
       time,
-      axe ? CHECK : READ,
-      () => axe ? 'Accessibility check' : "Reading the page's text",
+      READ,
+      () => `Page diagnostics while ${stage}`,
       async (signal) => {
-        let world = await isolated(page)
-        signal.throwIfAborted()
-        let accessibility = axe ? await audit(world, axe) : undefined
-        signal.throwIfAborted()
-        let measured = axe
-          ? await world.evaluate(`${FIT}(document, window)`) as Fit
-          : undefined
-        signal.throwIfAborted()
-        let text = String(await world.evaluate(pageText(TEXT)))
-        let timings = await world.evaluate(TIMELINE) as Timing[]
-        return {
-          ...accessibility ? { accessibility } : {},
-          ...measured ? { fit: measured } : {},
-          text,
-          timings,
+        let context = world ?? await isolated(page, signal)
+        let evaluate = async (name: string, expression: string) => {
+          signal.throwIfAborted()
+          stage = name
+          let value = await context.evaluate(expression)
+          signal.throwIfAborted()
+          return value
         }
+        if (axe) {
+          read.fit = await evaluate(
+            'measuring the page fit',
+            `${FIT}(document, window)`,
+          ) as Fit
+        }
+        read.text = String(
+          await evaluate('reading visible text', pageText(TEXT)),
+        )
+        read.timings = await evaluate(
+          'reading page timings',
+          TIMELINE,
+        ) as Timing[]
       },
     )
   } catch (e) {
-    if (!axe) {
-      report(e)
-      return { text: '' }
-    }
-    let interrupted = interruption(e)
-    return {
-      accessibility: interrupted ? { interrupted } : { failed: message(e) },
-      text: '',
-    }
+    report(e)
   }
+  return read
 }
 
 type Loaded =
@@ -1057,29 +1097,65 @@ class BrowserClosed extends Error {
   }
 }
 
+class NavigationTimeout extends Error {}
+
 let closed = (e: unknown) => interruption(e) == 'target'
 
 // A click can return while the destination is still loading. Wait for the
 // document the browser started to load before reading or acting on it.
 let navigating = (page: Page) => {
-  let request: PageRequest | undefined
+  let main:
+    | { request: PageRequest; loaded?: boolean; status?: number }
+    | undefined
   let pending: PromiseWithResolvers<void> | undefined
+  let drawn: ((status: number) => void) | undefined
   let arrived = () => {
     pending?.resolve()
     pending = undefined
-    request = undefined
+  }
+  let ready = () => {
+    if (main?.loaded && main.status != null) drawn?.(main.status)
   }
   page.on('request', (asked) => {
     if (asked.isNavigationRequest() && asked.frame() === page.mainFrame()) {
-      request = asked
+      main = { request: asked }
       pending ??= Promise.withResolvers<void>()
     }
   })
-  page.on('domcontentloaded', arrived)
-  page.on('requestfailed', (failed) => {
-    if (failed === request) arrived()
+  page.on('response', (response) => {
+    if (main && response.request?.() === main.request) {
+      main.status = response.status()
+      ready()
+    }
   })
-  return () => pending?.promise
+  page.on('domcontentloaded', () => {
+    if (main) main.loaded = true
+    ready()
+    arrived()
+  })
+  page.on('requestfailed', (failed) => {
+    if (failed === main?.request) {
+      main = undefined
+      arrived()
+    }
+  })
+  return {
+    pending: () => pending?.promise,
+    go: async (move: () => Promise<PageResponse | null>) => {
+      // Puppeteer's navigation also waits on started child frames. The main
+      // document can be drawn as soon as its response and DOM event arrive.
+      let document = Promise.withResolvers<number>()
+      drawn = document.resolve
+      try {
+        return await Promise.race([
+          document.promise,
+          move().then((response) => response?.status() ?? 0),
+        ])
+      } finally {
+        drawn = undefined
+      }
+    },
+  }
 }
 
 // The page's first load answered with `html`, and every other request let
@@ -1123,6 +1199,7 @@ let loaded = async (
   }
   waitingFor(stage)
   let finding: Finding | undefined
+  let openingDocument = false
   let deadline = time.now() + ms
   let loading = bounded(
     time,
@@ -1200,29 +1277,37 @@ let loaded = async (
       let navigation = navigating(page)
       waitingFor('waiting for the page to reach DOMContentLoaded')
       let status = 0
+      openingDocument = true
       try {
-        status = (await page.goto(url, {
-          waitUntil: 'domcontentloaded',
-          timeout: LOAD,
-        }))?.status() ?? 0
+        status = await navigation.go(() =>
+          page.goto(url, {
+            waitUntil: 'domcontentloaded',
+            timeout: LOAD,
+          })
+        )
       } catch (e) {
         if (closed(e)) throw e
         if (
           e instanceof Error &&
           e.message === `Navigation timeout of ${LOAD} ms exceeded`
         ) {
-          if (audit !== false) report(e)
-          throw waitExpired(
-            `The page did not reach DOMContentLoaded within ${
+          throw new NavigationTimeout(
+            `The main document did not reach DOMContentLoaded within ${
               LOAD / 1000
             } seconds.`,
+            { cause: e },
           )
         }
         error(e)
       }
+      openingDocument = false
       signal.throwIfAborted()
       let ready = async () => {
-        for (let loading = navigation(); loading; loading = navigation()) {
+        for (
+          let loading = navigation.pending();
+          loading;
+          loading = navigation.pending()
+        ) {
           waitingFor('waiting for DOMContentLoaded after navigation')
           await loading
           signal.throwIfAborted()
@@ -1294,10 +1379,12 @@ let loaded = async (
         }
         if ('open' in step) {
           waitingFor(`opening ${step.open}`)
-          status = (await page.goto(new URL(step.open, url).href, {
-            waitUntil: 'domcontentloaded',
-            timeout: LOAD,
-          }))?.status() ?? 0
+          status = await navigation.go(() =>
+            page.goto(new URL(step.open, url).href, {
+              waitUntil: 'domcontentloaded',
+              timeout: LOAD,
+            })
+          )
           continue
         }
         if ('push' in step) {
@@ -1328,22 +1415,29 @@ let loaded = async (
           continue
         }
         try {
-          await taken(page, view, step, async (selector, action) => {
-            waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
-            finding = {
-              page,
-              steps,
-              at: i + 1,
-              selector,
-              since: time.now(),
-              problems,
-            }
-            let el = await shown(page, selector, signal)
-            if (!el) throw new ElementWaitExpired()
-            finding = undefined
-            waitingFor(`taking step ${i + 1} (${action} the element)`)
-            return el
-          }, signal)
+          await taken(
+            page,
+            view,
+            step,
+            async (selector, action) => {
+              waitingFor(`taking step ${i + 1} (waiting for a visible element)`)
+              finding = {
+                page,
+                steps,
+                at: i + 1,
+                selector,
+                since: time.now(),
+                problems,
+              }
+              let el = await shown(page, selector, signal)
+              if (!el) throw new ElementWaitExpired()
+              finding = undefined
+              waitingFor(`taking step ${i + 1} (${action} the element)`)
+              return el
+            },
+            signal,
+            navigation.go,
+          )
         } catch (e) {
           if (
             e instanceof CallError || e instanceof ElementWaitExpired ||
@@ -1422,6 +1516,12 @@ let loaded = async (
     ) {
       throw await missing(finding, Math.min(deadline, time.now()), time, report)
     }
+    if (openingDocument && e instanceof BrowserTimeout) {
+      throw new NavigationTimeout(
+        'The main document did not reach DOMContentLoaded before the browser visit deadline.',
+        { cause: e },
+      )
+    }
     throw closed(e) ? new BrowserClosed(stage, e) : e
   }
 }
@@ -1443,12 +1543,16 @@ export let capture = async (
   let render = visitTime(visit)
   let end = opening + render
   let left = () => end - time.now()
-  let attempt = (openBy: number) =>
-    withSession(browsing, openBy, time, {
+  let preview = visit.audit !== false
+  let opened = false
+  let attempt = (openBy: number) => {
+    opened = false
+    return withSession(browsing, openBy, time, {
       hold,
       report,
       progress: screens?.progress,
     }, async (browser) => {
+      opened = true
       await screens?.reset()
       let { page, traced = [], ...shot } = await loaded(
         browser,
@@ -1465,7 +1569,9 @@ export let capture = async (
         visit.audit === false ? null : browsing.axe,
         time,
         (e) => {
-          report(e)
+          if (!preview || !(e instanceof BrowserTimeout || interruption(e))) {
+            report(e)
+          }
           if (shot.errors.length < 100) shot.errors.push(message(e))
         },
       )
@@ -1475,19 +1581,32 @@ export let capture = async (
         ...traced.length ? { timings: [...read.timings ?? [], ...traced] } : {},
       }
     })
+  }
+  let retryable = (e: unknown) => {
+    if (e instanceof BrowserClosed) {
+      return !visit.steps?.some((step) => !('wait' in step || 'shot' in step))
+    }
+    return preview && (e instanceof NavigationTimeout ||
+      !opened && e instanceof BrowserTimeout)
+  }
   let result: Omit<Rendered, 'duration'>
   let duration: number
   try {
     try {
       result = await attempt(opening)
     } catch (e) {
-      if (
-        !(e instanceof BrowserClosed) || left() <= CONNECT ||
-        visit.steps?.some((step) => !('wait' in step || 'shot' in step))
-      ) throw e
-      report(e)
-      result = await attempt(end)
+      if (left() <= CONNECT || !retryable(e)) throw e
+      if (e instanceof BrowserClosed) report(e)
+      result = await attempt(Math.min(end, time.now() + OPEN))
     }
+  } catch (e) {
+    if (e instanceof NavigationTimeout) {
+      throw waitExpired(`${e.message} Retry the browser visit.`)
+    }
+    if (preview && !opened && e instanceof BrowserTimeout) {
+      throw new CallError('browser_timeout', `${e.message}. Retry the preview.`)
+    }
+    throw e
   } finally {
     duration = Math.max(0, time.now() - start)
     await used(duration)

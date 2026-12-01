@@ -22,7 +22,11 @@ export type Audit = {
 export type Interruption = 'target' | 'document'
 
 /** An audit, or why the check could not finish. */
-export type Checked = Audit | { interrupted: Interruption } | { failed: string }
+export type Checked =
+  | Audit
+  | { interrupted: Interruption }
+  | { incomplete: string }
+  | { failed: string }
 
 /** A closed DevTools session or a document invalidated by navigation or closure. */
 export let interruption = (error: unknown): Interruption | undefined => {
@@ -67,8 +71,11 @@ let findings = (rules: Violation[]) =>
 export let audit = async (
   page: { evaluate(expression: string): Promise<unknown> },
   axe: Axe,
+  stage: (name: string) => void = () => {},
 ): Promise<Audit> => {
+  stage('loading axe-core')
   await page.evaluate(axe.source)
+  stage('running axe-core')
   let result = await page.evaluate(`axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
     // Audit the rendered document using the assets it already has. The audit
@@ -100,6 +107,9 @@ export let report = (checked: Checked): string => {
   }
   if ('failed' in checked) {
     return `Accessibility (WCAG 2.1 AA): the check failed, so this preview has no accessibility report. ${checked.failed}`
+  }
+  if ('incomplete' in checked) {
+    return `Accessibility (WCAG 2.1 AA): the check was incomplete. ${checked.incomplete}. Retry the preview to get an accessibility report.`
   }
   let { problems, review } = checked
   return [
