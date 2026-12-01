@@ -21,11 +21,11 @@ import { caught } from './defects.ts'
 import { browserMachine } from './browser-machines.ts'
 import { activityViewer } from './stream.ts'
 import {
-  browserAt,
   browserId,
   browserLogin,
   browserLogins,
   browserRevision,
+  callBrowser,
   migrateBrowserSignIns,
   viewerRef,
 } from './managed-browser.ts'
@@ -162,7 +162,7 @@ let recovery = (
         encodeURIComponent(connection)
       }), check and save the sign-in details, then retry with ${start}.`,
     verify:
-      `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish verification on the site, and select Hand back. Then call ${status} and continue when mode is agent.`,
+      `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish signing in or verifying on the site, and select Hand back. Then call ${status} and continue when mode is agent.`,
     status: `Wait for the browser to be ready, then call ${status}.`,
     restart:
       `If you still need the browser, call ${start} and use its new run reference.`,
@@ -236,11 +236,12 @@ export let managedBrowserTools: Row[] = [
       }
       let advice = recovery(ctx, space, connection, lease.id, lease.remember)
       let run = await valid(
-        browserAt(ctx.env, connection).start(
-          lease,
-          login.site,
-          args.restore === true,
-        ),
+        callBrowser(ctx.env, connection, (browser) =>
+          browser.start(
+            lease,
+            login.site,
+            args.restore === true,
+          )),
         advice,
       )
       if (ctx.activity) {
@@ -260,7 +261,7 @@ export let managedBrowserTools: Row[] = [
       return {
         space,
         text: run.mode == 'challenge'
-          ? `Waiting for verification. ${advice.verify}`
+          ? `Waiting for sign-in or verification. ${advice.verify}`
           : 'Browser opened and signed in.',
         value: {
           run: lease.id,
@@ -300,11 +301,16 @@ export let managedBrowserTools: Row[] = [
       let run = args.run
       let advice = recovery(ctx, space, connection, run)
       let { image, ...value } = await valid(
-        browserAt(ctx.env, connection).act(principal, run, action),
+        callBrowser(
+          ctx.env,
+          connection,
+          (browser) => browser.act(principal, run, action),
+          ['status', 'observe', 'close'].includes(action.kind),
+        ),
         advice,
       )
       let text = value.mode == 'challenge'
-        ? `Waiting for verification. ${advice.verify}`
+        ? `Waiting for sign-in or verification. ${advice.verify}`
         : value.mode == 'person'
         ? `Under human control. ${advice.status}`
         : value.mode == 'signing-in'

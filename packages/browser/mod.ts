@@ -43,6 +43,7 @@ export type SignIn =
 export type Frame = { jpeg: Uint8Array; width: number; height: number }
 
 export type Driver = {
+  readonly waitingForSignIn?: boolean
   act(action: Action): Promise<Observation>
   signIn(find: () => Promise<Credential | undefined>): Promise<SignIn>
   restore(state: SignInState): Promise<boolean>
@@ -50,7 +51,7 @@ export type Driver = {
   input(input: Input): Promise<void>
   watch(frame: (frame: Frame) => void): Promise<() => Promise<void>>
   /** Check the session and return true if it was replaced. */
-  maintain?(heartbeat?: boolean): Promise<boolean>
+  maintain?(heartbeat?: boolean, failed?: unknown): Promise<boolean>
   close(): Promise<void>
 }
 
@@ -115,20 +116,22 @@ export let browserRun = (
     time = system,
     reconnect = 20_000,
     resumed = false,
+    interrupted = () => false,
   }: {
     credential: () => Promise<Credential | undefined>
     remember?: (state: SignInState) => Promise<void>
-    report: (stage: string) => void
+    report: (stage: string, error?: unknown) => void
     time?: Clock
     reconnect?: number
     resumed?: boolean
+    interrupted?: (error: unknown) => boolean
   },
 ): Run => {
   let lane = locks()
   let run = <T>(work: () => Promise<T>) => lane('browser', work)
   let viewers = new Map<string, Viewer>()
   let pending = new Set<string>()
-  let mode: Mode = 'agent'
+  let mode: Mode = driver.waitingForSignIn ? 'challenge' : 'agent'
   let owner: string | undefined
   let privateControl = false
   let needsObservation = resumed
@@ -170,12 +173,17 @@ export let browserRun = (
       await driver.close()
     }
   }
-  let recover = async (heartbeat = false) => {
-    if (!await driver.maintain?.(heartbeat)) return false
+  let recover = async (heartbeat = false, failed?: unknown) => {
+    if (!await driver.maintain?.(heartbeat, failed)) return false
     needsObservation = true
-    if (privateControl || mode == 'challenge' || mode == 'signing-in') {
+    if (
+      privateControl || mode == 'challenge' || mode == 'signing-in' ||
+      driver.waitingForSignIn
+    ) {
       privateControl = false
-      await change('agent')
+      await change(
+        mode != 'signing-in' && driver.waitingForSignIn ? 'challenge' : 'agent',
+      )
     }
     return true
   }
@@ -183,22 +191,37 @@ export let browserRun = (
     new BrowserActionError(
       'The browser reconnected. Observe the page before repeating an action.',
     )
+  let failedClose = () =>
+    close().catch((error) => {
+      if (interrupted(error)) throw error
+      report('closing the browser', error)
+    })
   let guarded = async <T>(
     stage: string,
     work: () => Promise<T>,
-    read = false,
+    replay = false,
+    onFailure?: BrowserActionError,
   ): Promise<T> => {
     try {
       return await work()
     } catch (error) {
-      if (error instanceof BrowserActionError) throw error
-      report(stage)
-      if (await recover().catch(() => false)) {
-        if (read) return await guarded(stage, work)
-        throw reconnected()
+      if (error instanceof BrowserActionError || interrupted(error)) throw error
+      let recovered = await recover(false, error).catch((error) => {
+        if (interrupted(error)) throw error
+        if (!(error instanceof BrowserActionError)) {
+          report('reconnecting the browser', error)
+        }
+        return false
+      })
+      if (recovered) {
+        if (replay) return await guarded(stage, work, false, onFailure)
+        if (!onFailure) throw reconnected()
       }
-      await close().catch(() => report('closing the browser'))
-      throw new Error('The managed browser closed after an operation failed.')
+      report(stage, error)
+      await failedClose()
+      throw onFailure ?? new Error(
+        'The managed browser closed after an operation failed.',
+      )
     }
   }
   let ready = () => {
@@ -211,12 +234,16 @@ export let browserRun = (
     privateControl = false
     return true
   }
+  let signInFailed = new BrowserActionError(
+    'The browser could not finish signing in. Open a new browser to sign in again.',
+    'restart',
+  )
   let detached = () => {
     cancel()
     cancel = time.after(reconnect, () => {
       void run(async () => {
         if (mode == 'person' && !owner) await close()
-      }).catch(() => report('closing a disconnected browser'))
+      }).catch((error) => report('closing a disconnected browser', error))
     })
   }
 
@@ -243,28 +270,38 @@ export let browserRun = (
     signIn: () =>
       run(async () => {
         ready()
-        return await guarded('signing in', async () => {
-          await change('signing-in')
-          let result = await driver.signIn(credential)
-          if (typeof result == 'object') {
-            await close()
-            throw new BrowserActionError(result.failed, result.next)
-          }
-          if (result == 'signed-in' && await clean()) await change('agent')
-          else if (result == 'challenge') await change('challenge')
-          else await close()
-          return mode
-        })
+        return await guarded(
+          'signing in',
+          async () => {
+            await change('signing-in')
+            let result = await driver.signIn(credential)
+            if (typeof result == 'object') {
+              await failedClose()
+              throw new BrowserActionError(result.failed, result.next)
+            }
+            if (result == 'signed-in' && await clean()) await change('agent')
+            else if (result == 'challenge') await change('challenge')
+            else await close()
+            return mode
+          },
+          true,
+          signInFailed,
+        )
       }),
     restore: (cookies) =>
       run(async () => {
         ready()
-        return await guarded('restoring sign-in', async () => {
-          await change('signing-in')
-          let signedIn = await driver.restore(cookies)
-          await change('agent')
-          return signedIn
-        })
+        return await guarded(
+          'restoring sign-in',
+          async () => {
+            await change('signing-in')
+            let signedIn = await driver.restore(cookies)
+            await change('agent')
+            return signedIn
+          },
+          true,
+          signInFailed,
+        )
       }),
     join: (id, view) =>
       run(async () => {

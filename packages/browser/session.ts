@@ -57,9 +57,11 @@ let released = async (
       () => 'Releasing the browser session',
       () => work,
     )
+    return true
   } catch (e) {
     report(e)
     if (e instanceof BrowserTimeout) hold(work.catch(report))
+    return false
   }
 }
 
@@ -86,7 +88,9 @@ let acquired = (
       )
       signal.addEventListener('abort', () => {
         hold(work.then(
-          (id) => released(browsing, id, time, hold, report),
+          async (id) => {
+            await released(browsing, id, time, hold, report)
+          },
           () => {},
         ))
       }, { once: true })
@@ -94,7 +98,11 @@ let acquired = (
     },
   )
 
-export type OpenSession<B> = { browser: B; close(): Promise<void> }
+export type OpenSession<B> = {
+  browser: B
+  close(): Promise<void>
+  release(): Promise<boolean>
+}
 
 export let openSession = async <B>(
   sessions: Sessions<B>,
@@ -149,7 +157,14 @@ export let openSession = async <B>(
     }
   }
   let { id, browser } = await open(true)
-  return { browser, close: () => release(id) }
+  let end = () => release(id)
+  return {
+    browser,
+    close: async () => {
+      await end()
+    },
+    release: end,
+  }
 }
 
 export let withSession = async <B, T>(

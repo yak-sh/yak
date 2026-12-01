@@ -18,7 +18,14 @@ let site: Site = {
 }
 
 let submitOf = (
-  result: 401 | 'signed-in' | 'challenge' | 'cors' | 'edge' | 'network',
+  result:
+    | 401
+    | 'signed-in'
+    | 'challenge'
+    | 'cors'
+    | 'edge'
+    | 'network'
+    | 'timeout',
   site: Site,
 ) => {
   let steps: string[] = []
@@ -51,7 +58,9 @@ let submitOf = (
             emit('responseReceivedExtraInfo', { statusCode: 403 })
           }
           emit('loadingFailed', { errorText: 'net::ERR_FAILED' })
-        } else emit('responseReceived', { response: { status: result } })
+        } else if (result != 'timeout') {
+          emit('responseReceived', { response: { status: result } })
+        }
         let expired = new Error('No completed sign-in')
         expired.name = 'TimeoutError'
         ready.reject(expired)
@@ -135,6 +144,12 @@ test('a native form rejection asks for corrected credentials without a tracker b
     true,
   )
   equal(reports, [])
+})
+
+test('a sign-in that gets no reply can be completed in private takeover', async () => {
+  let { run, reports } = submitOf('timeout', site)
+  equal(await run(), 'challenge')
+  equal(reports, ['submitting the website sign-in form'])
 })
 
 for (let block of ['cors', 'edge'] as const) {

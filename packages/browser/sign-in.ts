@@ -151,6 +151,9 @@ let failed = (
       ? 'submitting the website sign-in form'
       : `waiting for the website to finish signing in after HTTP ${reply.status}`,
   )
+  if (!reply.failure && (reply.status == null || reply.status < 400)) {
+    return 'challenge'
+  }
   return {
     failed: 'The website did not finish signing in.',
     next: 'connection',
@@ -188,7 +191,9 @@ let submit = async (
   } finally {
     stop.abort()
     submitting(false)
-    await net.detach()
+    await net.detach().catch(() =>
+      report('detaching the website sign-in observer')
+    )
   }
 }
 
@@ -215,9 +220,9 @@ export let signIn = async (
       return 'challenge'
     }
     report('finding the website sign-in form')
-    return {
-      failed:
-        'The website did not show the expected sign-in form. Ask the person to confirm they can sign in directly on the website.',
+    return page.url() == address(site, site.login.path) ? 'challenge' : {
+      failed: 'The website did not open its expected sign-in page.',
+      next: 'restart',
     }
   }
   let credential = await find()
@@ -227,21 +232,21 @@ export let signIn = async (
       next: 'connection',
     }
   }
-  if (!await approved(form, site, 'username')) {
-    return {
-      failed:
-        'The website changed its sign-in form. Ask the person to confirm they can sign in directly on the website.',
-    }
+  let changed = () => {
+    report('checking the website sign-in form')
+    return 'challenge' as const
   }
+  if (!await approved(form, site, 'username')) return changed()
   // Chromium delivers the field's text and input event in one CDP command.
   await page.keyboard.sendCharacter(credential.username)
-  if (!await approved(form, site, 'password')) return 'failed'
+  if (!await approved(form, site, 'password')) return changed()
   await page.keyboard.sendCharacter(credential.password)
   if (await page.evaluate(outcome, outcomeAt(site)) == 'challenge') {
     return 'challenge'
   }
-  if (!await approved(form, site)) return 'failed'
-  let button = (await form.$(site.login.button))!
+  if (!await approved(form, site)) return changed()
+  let button = await form.$(site.login.button)
+  if (!button) return changed()
   if (
     await button.evaluate((el) => {
       let submit = el as HTMLButtonElement | HTMLInputElement

@@ -23,10 +23,27 @@ export let machineSessions = (
         { headers: { upgrade: 'websocket' }, signal },
       ),
     )
+  let disconnect = (socket?: WebSocket) => {
+    if (socket?.readyState == WebSocket.OPEN) {
+      socket.close(1000, 'Browser closed')
+    }
+  }
   let release = async (id: string) => {
-    sockets.get(id)?.close(1000, 'Browser closed')
+    let socket = sockets.get(id)
     sockets.delete(id)
-    await call('/close', id)
+    try {
+      let response = await call('/close', id)
+      if (!response.ok) {
+        throw new Error(
+          `Machine browser release returned HTTP ${response.status}`,
+        )
+      }
+    } catch (error) {
+      // The relay owns release. Closing our socket also lets it clean up
+      // if it processed the request but the response was cut off.
+      await Promise.resolve().then(() => disconnect(socket)).catch(() => {})
+      throw error
+    }
   }
   return {
     acquire: async (signal) => {
@@ -49,7 +66,7 @@ export let machineSessions = (
       let socket = sockets.get(id)!
       let transport: ConnectionTransport = {
         send: (data) => socket.send(data),
-        close: () => socket.close(1000, 'Browser closed'),
+        close: () => disconnect(socket),
       }
       let abort = () => transport.close()
       signal.addEventListener('abort', abort, { once: true })

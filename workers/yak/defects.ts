@@ -229,7 +229,11 @@ export let relayed = async (answer: Response): Promise<Response> => {
  * no defect: the runtime moved the instance (`replaced`, absent outside a
  * Durable Object) and the failure says so. */
 export let redone = (error: unknown, replaced?: () => boolean): boolean =>
-  moved(error) && !!replaced?.()
+  moved(error) && !!replaced && (
+    error instanceof Error && 'durableObjectReset' in error &&
+      error.durableObjectReset === true &&
+      (!('remote' in error) || error.remote !== true) || replaced()
+  )
 
 /** Whether a failure is a statement its object refused for the rows it
  * already spent (@yaks/durable-object `stopped`): the `Runaway` that stopped

@@ -170,6 +170,19 @@ test('a replaced session asks the agent to observe before taking another action'
   equal(await run.act({ kind: 'click', target: 1 }), observed)
 })
 
+test('a browser replaced during sign-in signs in again before answering the caller', async () => {
+  let { open, driver } = fixture()
+  let disconnect = new Error('Target closed')
+  let submitted = 0
+  driver.signIn = () =>
+    ++submitted == 1 ? Promise.reject(disconnect) : Promise.resolve('challenge')
+  driver.maintain = (_, failed) => Promise.resolve(failed === disconnect)
+  let run = open()
+  equal(await run.signIn(), 'challenge')
+  equal(submitted, 2)
+  await throws(() => run.act({ kind: 'observe' }), 'Waiting for verification')
+})
+
 test('only the controller sees a challenge and the agent resumes on a fresh safe page', async () => {
   let { open, frame, watch } = fixture()
   let run = open()

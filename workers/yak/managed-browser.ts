@@ -20,6 +20,13 @@ import { browserSite } from '@yaks/platform/managed-browser-sites'
 import { integrationEid, known, loginCredential } from '@yaks/connections'
 import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
+import {
+  jittered,
+  moved,
+  retried,
+  unserved,
+  untouched,
+} from '@yaks/durable-object/resets'
 import type { Upgrade } from '@yaks/api'
 import { BrowserActionError } from '@yaks/browser'
 import { type Checkpoint, managedDriver } from '@yaks/browser/driver'
@@ -204,19 +211,36 @@ export let browserObject = (
   env: Env,
   upgrade: Upgrade<string | Uint8Array>,
 ) => {
-  let report = caught
+  let report = (lease: Lease, stage: string, error?: unknown) => {
+    // DevTools error messages can contain page data. Keep only the protocol
+    // command and error kind alongside the enrolled site and provider.
+    let command = error instanceof Error &&
+      /^Protocol error \(([A-Za-z]+\.[A-Za-z]+)\)/.exec(error.message)?.[1]
+    let kind = error instanceof Error &&
+      ['TimeoutError', 'BrowserTimeout', 'ProtocolError', 'TargetCloseError']
+        .find((name) => error.constructor.name == name || error.name == name)
+    caught(
+      moved(error) ? error : new Error(`Managed browser failed while ${stage}`),
+      {
+        request: 'managed browser',
+        space: lease.space,
+        run: lease.id,
+        site: lease.integration ?? PILOT_ID,
+        backend: lease.machine ? 'machine' : 'cloudflare',
+        ...lease.machine ? { machine: lease.machine.id } : {},
+        ...kind ? { browser_error: kind } : {},
+        ...command ? { browser_command: command } : {},
+        stage,
+      },
+    )
+  }
   let clock = env.CLOCK ?? system
   let browser = managedBrowser({
     time: clock,
     hold: (work) => state.waitUntil(work),
     storage: state.storage,
-    report: (lease, stage) => {
-      report(new Error(`Managed browser failed while ${stage}`), {
-        request: 'managed browser',
-        space: lease.space,
-        run: lease.id,
-      })
-    },
+    report,
+    interrupted: moved,
     allows: async (lease) => {
       if (!await authorized(env, lease)) return false
       if (!lease.machine) return true
@@ -353,12 +377,7 @@ export let browserObject = (
         ...options,
         time: clock,
         hold: (work) => state.waitUntil(work),
-        report: (stage) =>
-          report(new Error(`Managed browser: ${stage}`), {
-            request: 'managed browser',
-            space: lease.space,
-            run: lease.id,
-          }),
+        report: (stage, error) => report(lease, stage, error),
       }),
     release: async (remote, lease) =>
       (await backendOf(env, lease)).release(remote),
@@ -401,8 +420,20 @@ export let browserObject = (
   }
 }
 
-export let browserAt = (env: Env, id: string) =>
-  env.MANAGED_BROWSER!.getByName(id)
+export let callBrowser = <T>(
+  env: Env,
+  id: string,
+  call: (
+    browser: ReturnType<NonNullable<Env['MANAGED_BROWSER']>['getByName']>,
+  ) => Promise<T>,
+  replayable = true,
+): Promise<T> =>
+  retried(
+    () => call(env.MANAGED_BROWSER!.getByName(id)),
+    true,
+    replayable ? unserved : untouched,
+    jittered(env.CLOCK),
+  )
 
 type ViewerReference =
   & Pick<
@@ -453,16 +484,17 @@ let view = async (req: Request, env: Env) => {
     return no(404, 'Browser run unavailable.')
   }
   try {
-    return await browserAt(env, claim.connection).fetch(
-      new Request('https://browser.invalid/', {
-        headers: {
-          upgrade: 'websocket',
-          'x-yak-run': claim.id,
-          'x-yak-person': claim.person,
-          'x-yak-space': claim.space,
-        },
-      }),
-    )
+    return await callBrowser(env, claim.connection, (browser) =>
+      browser.fetch(
+        new Request('https://browser.invalid/', {
+          headers: {
+            upgrade: 'websocket',
+            'x-yak-run': claim.id,
+            'x-yak-person': claim.person,
+            'x-yak-space': claim.space,
+          },
+        }),
+      ))
   } catch (error) {
     if (error instanceof BrowserActionError) {
       return no(404, 'Browser run unavailable.')

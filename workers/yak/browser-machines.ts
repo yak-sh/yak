@@ -1,4 +1,10 @@
 import type { Relay } from '@yaks/browser/machine'
+import {
+  jittered,
+  retried,
+  unserved,
+  untouched,
+} from '@yaks/durable-object/resets'
 import { MACHINE_BROWSER_PROTOCOL } from '@yaks/browser/machine-wire'
 import { identityEid } from '@yaks/graph/identity'
 import { sha256 } from '@yaks/graph/sha256'
@@ -8,8 +14,27 @@ import { builderOf, SPACE } from './build-door.ts'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 
-export let browserRelayed = (env: Env, machine: BrowserMachine): Relay =>
-  env.BROWSER_MACHINES!.getByName(machine.relay)
+export let browserRelayed = (env: Env, machine: BrowserMachine): Relay => ({
+  fetch: (req) => {
+    let close = new URL(req.url).pathname == '/close'
+    return retried(
+      () => {
+        req.signal.throwIfAborted()
+        let relay: Relay = env.BROWSER_MACHINES!.getByName(machine.relay)
+        return relay.fetch(
+          new Request(req.url, {
+            method: req.method,
+            headers: req.headers,
+            signal: req.signal,
+          }),
+        )
+      },
+      true,
+      close ? unserved : untouched,
+      jittered(env.CLOCK),
+    )
+  },
+})
 
 export let spaceMachines = async (env: Env, space: string) => {
   let response = await builderOf(env, space)(() =>

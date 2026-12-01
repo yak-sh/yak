@@ -47,7 +47,8 @@ type BrowserDeps = {
   time?: Clock
   hold: Hold
   storage: Storage
-  report(lease: Lease, stage: string): void
+  report(lease: Lease, stage: string, error?: unknown): void
+  interrupted?(error: unknown): boolean
   allows(lease: Lease): Promise<boolean>
   credential(lease: Lease): Promise<Credential | undefined>
   remembered(lease: Lease): Promise<SignInState | undefined>
@@ -100,6 +101,7 @@ type Receipt = Lease & {
   outcome?: string
   refusal?: string
   next?: BrowserNext
+  opening?: { restore: boolean; restored?: boolean }
 }
 
 export type ManagedBrowser = {
@@ -124,6 +126,7 @@ type SavedSignIn = { revision: string; until: number }
 let KEY = 'run'
 let LAST = 'last-run'
 let SAVED = 'saved-sign-in'
+let CLOSE_RETRY = 30_000
 let equal = (a: Principal, b: Principal) =>
   a.person == b.person && a.space == b.space &&
   a.agent == b.agent && a.conversation == b.conversation
@@ -133,6 +136,7 @@ type EndedRun = Principal & {
   outcome: string
   refusal?: string
   next?: BrowserNext
+  usage?: Usage
 }
 
 let endedReasons: Record<string, string> = {
@@ -169,7 +173,9 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         record && (active = { record, viewers: new Set() })
       )
   let save = (record: Receipt) => storage.put(KEY, record)
-  let fault = (record: Receipt, stage: string) => deps.report(record, stage)
+  let fault = (record: Receipt, stage: string, error?: unknown) =>
+    deps.report(record, stage, error)
+  let interrupted = deps.interrupted ?? (() => false)
 
   let remembered = () => storage.get<SavedSignIn>(SAVED)
   let idleAt = ({ record, viewers, run }: Entry) =>
@@ -179,8 +185,14 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
   let rearm = async () => {
     let saved = await remembered()
     let next = Math.min(
-      active?.record.until ?? active?.record.increment?.until ?? Infinity,
-      active ? idleAt(active) : Infinity,
+      active?.record.ended != null
+        ? time.now() + CLOSE_RETRY
+        : active
+        ? Math.min(
+          active.record.until ?? active.record.increment?.until ?? Infinity,
+          idleAt(active),
+        )
+        : Infinity,
       saved?.until ?? Infinity,
     )
     if (Number.isFinite(next)) {
@@ -262,6 +274,41 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     await released(record, time.now())
   }
 
+  let closingUsage = (record: Receipt) => {
+    let usage = usageOf(record, time.now())
+    // The last charged increment may have ended before renewal was refused.
+    usage.dollars = record.increment?.total ?? record.billed ??
+      (record.increment?.held || record.until != null ? usage.dollars : 0)
+    return usage
+  }
+
+  let finalized = async (record: Receipt) => {
+    await release(record)
+    let charged = await invoice(record)
+    let usage = closingUsage(record)
+    if (charged || record.billed != null || record.machine) {
+      await deps.finish(record, usage)
+    }
+    let { id, person, space, agent, conversation } = record
+    await storage.put(
+      LAST,
+      {
+        id,
+        person,
+        space,
+        agent,
+        conversation,
+        outcome: usage.outcome,
+        refusal: record.refusal,
+        next: record.next,
+        usage,
+      } satisfies EndedRun,
+    )
+    await storage.delete(KEY)
+    active = undefined
+    await rearm()
+  }
+
   let close = async (
     entry: Entry,
     outcome: string,
@@ -275,42 +322,30 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       record.refusal = refusal
       record.next = next
       await save(record)
+      await rearm()
     }
-    await run?.close().catch(() => fault(record, 'closing the controller'))
-    await release(record)
-    let charged = await invoice(record)
-    let usage = usageOf(record, time.now())
-    // The last charged increment may have ended before renewal was refused.
-    usage.dollars = record.increment?.total ?? record.billed ??
-      (charged ? usage.dollars : 0)
-    if (charged || record.billed != null) await deps.finish(record, usage)
-    let { id, person, space, agent, conversation } = record
-    await storage.put(
-      LAST,
-      {
-        id,
-        person,
-        space,
-        agent,
-        conversation,
-        outcome: usage.outcome,
-        refusal: record.refusal,
-        next: record.next,
-      } satisfies EndedRun,
-    )
-    await storage.delete(KEY)
-    active = undefined
-    await rearm()
-    return usage
+    entry.run = undefined
+    await run?.close().catch((error) => {
+      if (interrupted(error)) throw error
+      fault(record, 'closing the controller', error)
+    })
+    try {
+      await finalized(record)
+    } catch (error) {
+      if (interrupted(error)) throw error
+      fault(record, 'reconciling a closed managed browser', error)
+      await rearm()
+    }
+    return closingUsage(record)
   }
 
-  let closing = (entry: Entry) => {
+  let closing = (entry: Entry, run: Run) => {
     if (entry.record.ended != null) return
     deps.hold(
       serial(async () => {
-        if (active === entry) await close(entry, 'closed')
-      }).catch(() =>
-        fault(entry.record, 'reconciling a closed managed browser')
+        if (active === entry && entry.run === run) await close(entry, 'closed')
+      }).catch((error) =>
+        fault(entry.record, 'reconciling a closed managed browser', error)
       ),
     )
   }
@@ -327,12 +362,14 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       if (mode == 'closed') throw endedRun('failed')
       return mode
     } catch (error) {
-      if (run.mode == 'closed') await failedSignIn(entry, error)
+      if (run.mode == 'closed' && !interrupted(error)) {
+        await failedSignIn(entry, error)
+      }
       throw error
     }
   }
 
-  let connect = async (entry: Entry, resuming: boolean) => {
+  let connect = async (entry: Entry, checkpoint?: Checkpoint) => {
     let { record } = entry
     let driver = await deps.open(record.site!, {
       opened: async (remote, at) => {
@@ -345,25 +382,65 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         await save(record)
       },
       released: (at) => released(record, at),
-      checkpoint: resuming ? await deps.checkpoint(record) : undefined,
+      checkpoint,
       save: (checkpoint) => deps.saveCheckpoint(record, checkpoint),
     }, record)
-    return entry.run = browserRun({
+    let run = browserRun({
       ...driver,
+      get waitingForSignIn() {
+        return driver.waitingForSignIn
+      },
       close: async () => {
         try {
           await driver.close()
         } finally {
-          closing(entry)
+          closing(entry, run)
         }
       },
     }, {
       credential: () => deps.credential(record),
       remember: (cookies) => remember(record, cookies),
       time,
-      resumed: resuming,
-      report: (stage) => fault(record, stage),
+      resumed: !!checkpoint,
+      interrupted,
+      report: (stage, error) => fault(record, stage, error),
     })
+    return entry.run = run
+  }
+
+  let opening = async (entry: Entry, resuming = true) => {
+    let { record } = entry
+    let prior = entry.run
+    entry.run = undefined
+    if (resuming) {
+      await prior?.close().catch((error) => {
+        if (interrupted(error)) throw error
+        fault(record, 'closing an interrupted browser', error)
+      })
+      await release(record)
+    }
+    let checkpoint = resuming ? await deps.checkpoint(record) : undefined
+    let run = await connect(entry, checkpoint)
+    if (checkpoint) {
+      if (record.opening && record.opening.restored == null) {
+        record.opening.restored = false
+        await save(record)
+      }
+      return run
+    }
+    let cookies = (record.opening?.restore ?? record.remember) &&
+      await deps.remembered(record)
+    let restored = cookies ? await run.restore(cookies) : false
+    if (cookies && !restored) {
+      await forget(record.revision)
+      await rearm()
+    }
+    if (!restored) await signIn(entry, run)
+    if (record.opening) {
+      record.opening.restored = restored
+      await save(record)
+    }
+    return run
   }
 
   let fund = async (entry: Entry) => {
@@ -420,11 +497,12 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     }
     let funded = record.until == null && await fund(entry)
     if (!entry.run) {
-      await release(record)
       try {
-        return await connect(entry, true)
+        return await opening(entry)
       } catch (error) {
-        await close(entry, 'failed')
+        if (!interrupted(error) && active === entry) {
+          await failedSignIn(entry, error)
+        }
         throw error
       }
     }
@@ -444,15 +522,38 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
     start: (lease, site, restore) =>
       serial(async () => {
         let last = await seen()
+        let same = last?.record.id == lease.id && equal(last.record, lease)
+        if (same && last?.record.ended != null) {
+          throw endedRun(
+            last.record.outcome ?? 'closed',
+            last.record.refusal,
+            last.record.next,
+          )
+        }
+        if (!last) {
+          let ended = await storage.get<EndedRun>(LAST)
+          if (ended?.id == lease.id && equal(ended, lease)) {
+            throw endedRun(ended.outcome, ended.refusal, ended.next)
+          }
+        }
         if (
-          last && last.record.ended == null && idleAt(last) > time.now() &&
+          !same && last && last.record.ended == null &&
+          idleAt(last) > time.now() &&
           (last.record.until ?? Infinity) > time.now()
         ) {
           throw new BrowserActionError(
             'Connection busy. It already has an active browser. Use status or close with your existing run reference, or wait for that run to end before starting another.',
           )
         }
-        if (last) await close(last, 'idle')
+        if (!same && last) {
+          await close(last, 'idle')
+          if (active === last) {
+            throw new BrowserActionError(
+              'The previous browser is still closing. Try opening a new browser again.',
+              'restart',
+            )
+          }
+        }
         if (!await deps.allows(lease)) {
           throw new BrowserActionError(
             'Access ended. This connection no longer grants browser access. Ask the person to check its grant in Connections.',
@@ -465,23 +566,26 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           requests: 1,
           frames: 0,
           bytes: 0,
+          opening: { restore },
         }
-        let entry: Entry = { record, viewers: new Set() }
-        await save(record)
-        active = entry
+        let entry: Entry = same && last ? last : { record, viewers: new Set() }
+        if (!same) {
+          await save(record)
+          active = entry
+        }
         try {
           await fund(entry)
-          let run = await connect(entry, false)
-          let cookies = restore ? await deps.remembered(lease) : undefined
-          let restored = cookies ? await run.restore(cookies) : false
-          if (cookies && !restored) {
-            await forget(lease.revision)
-            await rearm()
+          let run = entry.record.opening?.restored != null && entry.run
+            ? entry.run
+            : await opening(entry, same)
+          return {
+            mode: run.mode,
+            restored: entry.record.opening?.restored ?? false,
           }
-          if (!restored) await signIn(entry, run)
-          return { mode: run.mode, restored }
         } catch (error) {
-          if (active === entry) await failedSignIn(entry, error)
+          if (!interrupted(error) && active === entry) {
+            await failedSignIn(entry, error)
+          }
           throw error
         }
       }),
@@ -491,11 +595,19 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
         if (!entry || entry.record.id != id || !equal(entry.record, who)) {
           let last = await storage.get<EndedRun>(LAST)
           if (last?.id == id && equal(last, who)) {
+            if (
+              action.kind == 'close' && last.outcome == 'closed' && last.usage
+            ) {
+              return { mode: 'closed', usage: last.usage }
+            }
             throw endedRun(last.outcome, last.refusal, last.next)
           }
           throw new BrowserActionError(
             'Run unavailable. No active browser matches this reference in this space and agent conversation. Use the space and run returned by browser_start in this conversation, or start a new browser.',
           )
+        }
+        if (action.kind == 'close' && entry.record.outcome == 'closed') {
+          return { mode: 'closed', usage: await close(entry, 'closed') }
         }
         let run = await usable(entry, action.kind != 'close')
         entry.record.requests++

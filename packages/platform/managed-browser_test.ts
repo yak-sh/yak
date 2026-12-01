@@ -9,7 +9,16 @@ import {
 import { pilotSite } from './managed-browser-pilot.ts'
 import type { Lease, Usage } from './managed-browser-wire.ts'
 
-let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
+let fixture = (
+  savedFor?: number,
+  funds = Infinity,
+  challenge = false,
+  faults: {
+    interrupted?: (error: unknown) => boolean
+    release?: (id: string) => Promise<void>
+    report?: (stage: string) => void
+  } = {},
+) => {
   let time = clock()
   let runs = new Map<string, unknown>()
   let spent: Usage[] = []
@@ -18,6 +27,7 @@ let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
   let alarms: number[] = []
   let reserved = new Set<number>()
   let billed = new Map<number, number>()
+  let reservations: number[] = []
   let opens = 0
   let event = new EventTarget()
   let held: Promise<unknown> = Promise.resolve()
@@ -84,6 +94,7 @@ let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
             'Browser budget reached. Add more in Billing.',
           )
         }
+        reservations.push(number)
         reserved.add(number)
         return Promise.resolve()
       },
@@ -107,7 +118,7 @@ let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
       },
       release: (id) => {
         releases.push(id)
-        return Promise.resolve()
+        return faults.release?.(id) ?? Promise.resolve()
       },
       viewer: () => ({
         socket: {
@@ -123,7 +134,9 @@ let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
         },
         answer: new Response(null, { status: 200 }),
       }),
+      interrupted: faults.interrupted,
       report: (_, stage) => {
+        if (faults.report) return faults.report(stage)
         throw new Error(stage)
       },
     })
@@ -142,6 +155,8 @@ let fixture = (savedFor?: number, funds = Infinity, challenge = false) => {
     billed,
     emit,
     statuses,
+    driver,
+    reservations,
   }
 }
 
@@ -185,6 +200,57 @@ test('browser access binds account, space, agent and conversation and charges on
     dollars: managedBrowserDollars(15_000, 15_000, 3),
     outcome: 'closed',
   }])
+})
+
+test('a resent start completes the same run after the object was reset during sign-in', async () => {
+  let reset = new Error('Durable Object reset because its code was updated.')
+  let { driver, fresh, lease, releases, reservations, start } = fixture(
+    undefined,
+    Infinity,
+    false,
+    { interrupted: (error) => error === reset },
+  )
+  let signIns = 0
+  driver.signIn = () =>
+    ++signIns == 1 ? Promise.reject(reset) : Promise.resolve('signed-in')
+  await throws(start, reset.message)
+  let after = fresh()
+  let resend = () => after.start(lease, pilotSite('test.example'), false)
+  equal(await resend(), { mode: 'agent', restored: false })
+  equal(await resend(), { mode: 'agent', restored: false })
+  equal(signIns, 2)
+  equal(reservations, [0])
+  equal(releases, ['provider-1'])
+})
+
+test('a run closes with its usage even when its provider cleanup needs another alarm', async () => {
+  let reports: string[] = []
+  let attempts = 0
+  let { fresh, lease, run, spent, start, time, alarms } = fixture(
+    undefined,
+    Infinity,
+    false,
+    {
+      release: () =>
+        ++attempts == 1
+          ? Promise.reject(new Error('provider unavailable'))
+          : Promise.resolve(),
+      report: (stage) => reports.push(stage),
+    },
+  )
+  await start()
+  await time.advance(1000)
+  let closed = await run.act(lease, lease.id, { kind: 'close' })
+  equal(closed.mode, 'closed')
+  equal(spent.length, 0)
+  equal(alarms.at(-1), 31_000)
+  equal(reports, ['reconciling a closed managed browser'])
+  let after = fresh()
+  await time.advance(30_000)
+  await after.alarm()
+  equal(await after.act(lease, lease.id, { kind: 'close' }), closed)
+  equal(spent, [closed.usage])
+  equal(attempts, 2)
 })
 
 test('after its object restarts an active run retains the same reference', async () => {

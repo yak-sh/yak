@@ -36,7 +36,7 @@ export type ManagedOptions = {
   released?: (at: number) => Promise<void>
   checkpoint?: Checkpoint
   save?: (checkpoint: Checkpoint) => Promise<void>
-  report: (stage: string) => void
+  report: (stage: string, error?: unknown) => void
 }
 
 export type Checkpoint = SignInState & {
@@ -50,6 +50,10 @@ let WAIT = 4_000
 let TARGETS =
   'a[href], button, input:not([type=hidden]), textarea, select, [role=button]'
 let TABS = 4
+let targetClosed = (error: unknown) =>
+  error instanceof Error &&
+  /^(?:Protocol error(?: \([\w.]+\))?: )?(?:Target closed|Session closed|Connection closed|Page closed)[.!]?(?:$| )/
+    .test(error.message)
 
 type Tab = {
   page: Page
@@ -79,7 +83,7 @@ let intercept = (
           !request.frame() || request.frame() === page.mainFrame()),
     )
   let work = allow ? request.continue() : request.abort('blockedbyclient')
-  void work.catch(() => report('applying a site request policy'))
+  void work.catch((error) => report('applying a site request policy', error))
 }
 
 let pageAt = (page: Page, site: Site, path: string) =>
@@ -476,9 +480,14 @@ let from = async (
     }
     await clear?.()
     await select(checkpoint.selected)
-    credentialsPresent = false
+    verifying = at(tab().page, site, site.login.path) ||
+      !!site.challenge && at(tab().page, site, site.challenge.path)
+    credentialsPresent = verifying
   }
   return {
+    get waitingForSignIn() {
+      return verifying
+    },
     act: async (action) => {
       if (!tabs.size) await add(site.pages[0])
       await nextDocument(tab())
@@ -486,8 +495,20 @@ let from = async (
       return await observe()
     },
     signIn: async (find) => {
+      let page = await fresh({ cookies: [] }, site.login.path, true)
+        .catch((error) => {
+          let page = tab()?.page
+          if (
+            !(error instanceof Error && error.name == 'TimeoutError') ||
+            !browser.connected || !page || !at(page, site, site.login.path)
+          ) {
+            throw error
+          }
+          report('loading the website sign-in page', error)
+          return page
+        })
       let result = await signIn(
-        await fresh({ cookies: [] }, site.login.path, true),
+        page,
         site,
         find,
         (allowed) => submitting = allowed,
@@ -593,14 +614,16 @@ export let managedDriver = async (
       time,
       {
         hold,
-        report: () => report('allocating or releasing the browser session'),
+        report: (error) =>
+          report('allocating or releasing the browser session', error),
       },
     )
   let open = async () => {
-    let { browser, close } = await allocate()
+    let { browser, release } = await allocate()
     let end = async () => {
-      await close()
+      if (!await release()) return false
       await released?.(time.now())
+      return true
     }
     try {
       return {
@@ -632,9 +655,16 @@ export let managedDriver = async (
     return result
   }
   return {
+    get waitingForSignIn() {
+      return session.page.waitingForSignIn
+    },
     act: (action) => recorded(session.page.act(action)),
     signIn: (find) => session.page.signIn(find),
-    restore: (cookies) => recorded(session.page.restore(cookies)),
+    restore: async (cookies) => {
+      let restored = await session.page.restore(cookies)
+      if (restored) await capture()
+      return restored
+    },
     clean: () => recorded(session.page.clean()),
     input: (input) => session.page.input(input),
     watch: async (frame) => {
@@ -646,9 +676,9 @@ export let managedDriver = async (
         stop = undefined
       }
     },
-    maintain: async (heartbeat) => {
-      if (session.browser.connected && !heartbeat) return false
-      if (session.browser.connected) {
+    maintain: async (heartbeat, failed) => {
+      if (session.browser.connected && !targetClosed(failed)) {
+        if (!heartbeat) return false
         try {
           await bounded(
             time,
@@ -658,15 +688,19 @@ export let managedDriver = async (
           )
           await capture()
           return false
-        } catch {
-          report('checking the browser connection')
+        } catch (error) {
+          report('checking the browser connection', error)
         }
       }
-      await session.end()
+      if (!await session.end()) {
+        throw new Error('Could not release the browser before reconnecting')
+      }
       session = await open()
       stop = viewer && await session.page.watch(viewer)
       return true
     },
-    close: () => session.end(),
+    close: async () => {
+      await session.end()
+    },
   }
 }

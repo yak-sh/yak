@@ -280,6 +280,14 @@ test('the kill itself is reported by the instance it killed', () => {
   equal(redone(new Error(KILL), () => replaced(killed)), false)
 })
 
+test('a local runtime reset is retried even if the alarm’s storage still answers', () => {
+  let error = Object.assign(new Error(CODE), { durableObjectReset: true })
+  let live = () => false
+  equal(redone(error, live), true)
+  equal(redone(error, undefined), false)
+  equal(redone(Object.assign(error, { remote: true }), live), false)
+})
+
 test('parallel invocation tags remain isolated and escaping failures reach tracker', async () => {
   let { rows, time, env } = recorded()
   let resume = Promise.withResolvers<void>()

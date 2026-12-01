@@ -10,11 +10,12 @@ import type { Lease } from '@yaks/platform/managed-browser-wire'
 import type { Site } from '@yaks/browser/site'
 import type { Env } from './env.ts'
 import { call } from './tools.ts'
-import { equal, test } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import { BROWSER_VIEW } from '@yaks/platform/managed-browser-wire'
 import { directoryOf, stamp } from './directory.ts'
 import {
   browserLogin,
+  callBrowser,
   managedDoor,
   migrateBrowserSignIns,
   viewerRef,
@@ -70,6 +71,46 @@ await stamp(env, {
   ],
 })
 let memberCookie = await signedInAs(env, member)
+
+test('a browser start uses a fresh object stub and the same run after a deploy reset', async () => {
+  let time = clock()
+  let reset = Promise.withResolvers<void>()
+  let ids: string[] = []
+  let stubs = 0
+  let env = {
+    CLOCK: time,
+    MANAGED_BROWSER: {
+      getByName: () => {
+        let attempt = ++stubs
+        return {
+          start: (lease: Lease) => {
+            ids.push(lease.id)
+            if (attempt == 1) {
+              reset.resolve()
+              throw Object.assign(
+                new Error('Durable Object reset because its code was updated.'),
+                { remote: true, retryable: true },
+              )
+            }
+            return Promise.resolve({
+              value: { mode: 'agent', restored: false },
+            })
+          },
+        }
+      },
+    },
+  } as unknown as Env
+  let lease = { id: mint() } as Lease
+  let answer = callBrowser(
+    env,
+    mint(),
+    (browser) => browser.start(lease, {} as Site, false),
+  )
+  await reset.promise
+  await time.advance(100)
+  equal((await answer).value, { mode: 'agent', restored: false })
+  equal(ids, [lease.id, lease.id])
+})
 
 let oauthAgent = async (person: string, id: string) => {
   await oauth.put(
