@@ -408,6 +408,18 @@ export let store = (base, {
       body: JSON.stringify({ say, context }),
     })
 
+  // An item's own private thread, with its latest request and answer.
+  let operatorRecords = (items) => {
+    let query = new URLSearchParams(items.map((item) => ['item', item]))
+    return ask('operator/record?' + query)
+  }
+  let operatorRecord = (item, say, context = {}, { event, attachment } = {}) =>
+    ask('operator/record', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ item, say, context, event, attachment }),
+    })
+
   // A file on the public web, at a path of this app's address: from then on
   // that address answers it to anyone, before the app runs and whatever its
   // access (`PUT ./api/public/<path>`). With no path it goes to a new UUID
@@ -589,6 +601,8 @@ export let store = (base, {
     me,
     metadata: (blob) => readMetadata(query, blob),
     operatorSend,
+    operatorRecords,
+    operatorRecord,
     pay,
     words,
     query,
@@ -635,6 +649,8 @@ export let {
   issue,
   metadata,
   operatorSend,
+  operatorRecords,
+  operatorRecord,
   outbox,
   pay,
   prepareEdits,

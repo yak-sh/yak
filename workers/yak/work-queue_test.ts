@@ -1,4 +1,4 @@
-import { type Bundle, graph, signed } from '@yaks/graph'
+import { graph, signed } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { line, whole } from '@yaks/query'
@@ -247,8 +247,8 @@ let research = async () => {
 }
 
 let printed = await research()
-test('PDF submission waits for the extracted pages and advances with cited facts', async () => {
-  let { g, id, source, blob, upload, task, calls, add } = printed
+test('a PDF submission links the original before handing the lead to its Operator', async () => {
+  let { g, id, source, upload, task, calls, add } = printed
   let stale = await task()
   await add()
   let pending = await task()
@@ -257,6 +257,7 @@ test('PDF submission waits for the extracted pages and advances with cited facts
   let history = await g.read(historyQuery(id))
   match(history.find((b) => b.entity.eid == attempt), {
     work_attempt: { outcome: 'found', source, scope: 'Register, 1910' },
+    created: { by: ada },
   })
   match(history.find((b) => b.entity.eid == evidence), {
     work_evidence: { attachment: upload, source },
@@ -265,36 +266,9 @@ test('PDF submission waits for the extracted pages and advances with cited facts
     async () => await g.apply(submitLookup(stale, ada, now, 'Register', {})),
     Stale,
   )
-  equal((await calls()).length, 0)
-  await g.apply([
-    {
-      entity: { eid: mint() },
-      document_page: {
-        document: upload,
-        blob,
-        page: 1,
-        location: 'Page 1',
-        text: 'Ada was born in 1910.',
-      },
-    },
-    { entity: { eid: upload }, document_text: { blob, pages: 1 } },
-  ], { trusted: true })
   let [call] = await calls()
   match(call, { call: { source: attempt } })
 
-  let store = {
-    fetch: async (path: string, options?: RequestInit) => {
-      if (path.startsWith('query?')) {
-        return Response.json(
-          await g.read(whole(path.slice(6))),
-        )
-      }
-      let { entities } = JSON.parse(String(options?.body)) as {
-        entities: Bundle[]
-      }
-      return Response.json(await g.apply(entities, { trusted: true }))
-    },
-  }
   let request = new Request('https://app.test/research/review-lookup', {
     headers: {
       'x-yak-command-call': call.entity.eid,
@@ -302,51 +276,29 @@ test('PDF submission waits for the extracted pages and advances with cited facts
     },
     method: 'POST',
   })
+  let sent: unknown
   let response = await researchWorker.fetch(request, {
-    APP: store,
-    STORE: store,
-    AI: {
-      run: () =>
-        Promise.resolve({
-          response: JSON.stringify({
-            matches: true,
-            facts: [
-              {
-                statement: 'Ada was born in 1910',
-                quote: 'Ada was born in 1910.',
-                page: 1,
-              },
-              {
-                statement: 'Unverified birthplace',
-                quote: 'not on the page',
-                page: 1,
-              },
-            ],
-            next: {
-              source,
-              query: 'Find the baptism',
-              archive: 'Church register',
-              years: '1910',
-            },
-          }),
-        }),
+    STORE: {
+      fetch: async (path) => Response.json(await g.read(whole(path.slice(6)))),
+    },
+    APP: {
+      fetch: (path, options) => {
+        equal(path, 'operator/record')
+        sent = JSON.parse(String(options?.body))
+        return Promise.resolve(
+          Response.json({ request: mint() }, { status: 202 }),
+        )
+      },
     },
   })
-  equal(response.status, 200)
-  match(await task(), { work_lookup: { source, query: 'Find the baptism' } })
-  equal((await task()).work_review ?? null, null)
-  let [citation] = await g.read('.research_citation')
-  match(citation, {
-    research_citation: {
-      record: upload,
-      locator: 'Page 1',
-      note: 'Ada was born in 1910.',
-    },
+  equal(response.status, 202)
+  match(sent, {
+    item: id,
+    event: attempt,
+    attachment: upload,
+    context: { attempt, evidence },
   })
-  equal((await g.read('.research_citation')).length, 1)
-  match((await g.get([evidence]))[0], {
-    doc: { body: 'Page 1\nAda was born in 1910.' },
-  })
+  equal((await task()).work_review, pending.work_review)
 })
 
 let missed = await research()

@@ -1160,7 +1160,7 @@ export let openedOf = async (
   let read = async (id: string) => {
     if (brief) {
       let [session] = await store.g.read(
-        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,doc.title,created.at,stalled.fault`,
+        q`.entity.eid=${id}&.session&.fields=session.source,spawned.parent,spawned.call,spawned.quiet,operator_session.person,operator_session.space,operator_session.record_app,doc.title,created.at,stalled.fault`,
       )
       if (session) return { ...session, session: session.session ?? {} }
     }
@@ -1311,21 +1311,26 @@ let arriving = async (
 ): Promise<{ lines: Bundle[]; waiting: Bundle[] }> => {
   let own = comp(row, 'operator_session')
   let person = String(own?.person ?? '')
+  let record = !!own?.record_app
   if (
     !person ||
-    row.entity.eid != (root ??
-        await rootAt(store, String(own?.space ?? ''), person))
+    !record && row.entity.eid != (root ??
+          await rootAt(store, String(own?.space ?? ''), person))
   ) return NOTHING
   let drawn = new Set(entries.map((b) => b.entity.eid))
   let since = String(comp(entries[0], 'created')?.at ?? '')
   let requests = (await store.g.read(
     q`.operator_request.person=${person}${
+      sub(record ? q`&.operator_request.resume=${row.entity.eid}` : q``)
+    }${
       sub(since ? q`&.created.at>=${since}` : q``)
     } ?doc ?created .order=-created.at .limit=20`,
   )).filter((r) => {
     let asked = comp(r, 'operator_request')!
     return !(
       asked.session && asked.session != row.entity.eid || asked.task ||
+      !record && (asked.channel == 'page' || asked.channel == 'chat') &&
+        asked.resume ||
       NOT_SAID.has(String(asked.channel)) ||
       drawn.has(inputOf(r.entity.eid)) ||
       !String(comp(r, 'doc')?.body ?? '').trim()
@@ -1475,12 +1480,14 @@ export let conversationOf = async (
   standing: string
   aside?: Aside
   helper?: HelperPage
+  record?: boolean
 }> => {
   let found = await openedOf(store, open, true)
   if (found.session) {
     let row = found.session
     let eid = row.entity.eid
     let helper = !!row.spawned
+    let record = !!comp(row, 'operator_session')?.record_app
     let { entries, more } = await historyOf(
       store,
       eid,
@@ -1532,7 +1539,8 @@ export let conversationOf = async (
       ...page ? { helper: page } : {},
       aside: asideOf(working, seen.helpers, names, helper ? self : undefined),
       task: eid,
-      begun: open,
+      begun: record ? eid : open,
+      record,
       title: helper
         ? await titleAt(store, row)
         : comp(row, 'session')?.source
@@ -1555,6 +1563,10 @@ export let conversationOf = async (
     return {
       task: '',
       begun: open,
+      record: !!comp(found.waiting[0], 'operator_request')?.resume &&
+        ['page', 'chat'].includes(
+          String(comp(found.waiting[0], 'operator_request')?.channel),
+        ),
       title: firstLine(found.waiting[0]),
       html: '',
       lines: () => null,
@@ -2344,6 +2356,27 @@ export let operatorRequest = async (
       person,
       space: spaceId,
       administrative: access.administrative === true,
+    }
+    if (intake.channel == 'chat' && intake.resume) {
+      let open = intake.resume
+      if (!await own(open)) return missing()
+      let [thread] = await store.g.get([open], [
+        'operator_session',
+        'operator_request',
+      ])
+      let requested = comp(thread, 'operator_request')
+      let origin = comp(thread, 'operator_session')?.record_app
+        ? open
+        : requested?.resume
+      if (typeof origin != 'string') return missing()
+      let [session] = await store.g.get([origin], ['operator_session'])
+      if (
+        session &&
+        (!comp(session, 'operator_session')?.record_app || !await own(origin))
+      ) {
+        return missing()
+      }
+      intake.resume = origin
     }
     let options = args.options as Receiving
     if (Array.isArray(args.draft)) {

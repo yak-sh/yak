@@ -650,6 +650,11 @@ export class Builder extends Durable {
       }, request)
     }
     let read = await reading
+    if (new URL(request.url).pathname == '/operator/record-status') {
+      let { threads } = await request.json() as { threads: string[] }
+      let { recordStatuses } = await import('@yaks/platform/operator-record')
+      return Response.json([...await recordStatuses(read.store.g, threads)])
+    }
     if (API.test(new URL(request.url).pathname)) {
       let asker = { person, space: spaceId }
       return await read.door.answer(

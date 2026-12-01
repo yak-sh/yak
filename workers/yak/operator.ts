@@ -159,6 +159,7 @@ import {
   HEARSAY,
   mailSend,
   OWN,
+  PAGE,
   proofOf,
   RELAYED,
   replyRows,
@@ -1419,6 +1420,7 @@ type Working = {
   administrative?: boolean
   signup?: string
   channel?: string
+  record_app?: string
   conversation?: boolean
   // The number the links its privileged acts wait on are texted to
   // (operator-channels.ts `confirmOf`).
@@ -2460,7 +2462,9 @@ export let operating = (
       if (!carrier && !handoff) carriers.set(route, eid)
       return {
         entity: { eid },
-        ...reply.broke && handoff ? { failed: { reason: reply.text } } : {},
+        ...reply.broke && (handoff || comp(r, 'operator_request')?.resume)
+          ? { failed: { reason: reply.text } }
+          : {},
         operator_answer: {
           request: r.entity.eid,
           text: reply.text,
@@ -2875,6 +2879,27 @@ export let operating = (
         ))
         : tools
     if (heard) {
+      if (channel == PAGE && work?.record_app) {
+        let app = work.record_app
+        let graph = new Set([
+          'graph_query',
+          'graph_show',
+          'graph_schema',
+          'graph_apply',
+        ])
+        return kept(
+          deferred(listened(
+            roster.filter((tool) => graph.has(tool.name))
+              .map((tool) => ({
+                ...tool,
+                run: (args: Record<string, unknown>, call?: ToolContext) => {
+                  let { self: _, branch: __, ...scope } = args
+                  return tool.run({ ...scope, app, space: space.slug }, call)
+                },
+              })),
+          )),
+        )
+      }
       let why = (t: Tool) => {
         let reason = texted ? TEXTED : OUTSIDE
         if (t.name == 'app_preview') {
@@ -3380,6 +3405,7 @@ export let operating = (
         ...o.signup ? { signup: o.signup } : {},
         administrative: held.administrative ?? null,
         ...conversation ? { conversation } : {},
+        ...o.recordApp ? { record_app: o.recordApp } : {},
         ...files.length ? { files } : {},
       },
     }
@@ -3585,6 +3611,7 @@ export let operating = (
               files,
               channel,
               confirm: o.confirm,
+              recordApp: o.recordApp,
               ...o.signup ? { signup: o.signup } : {},
             },
             !o.signup && !o.resume,
@@ -4029,6 +4056,7 @@ export type Asking = {
   session?: string
   // The existing conversation whose work an answer continues.
   resume?: string
+  recordApp?: string
   files?: File[]
   // The channel the words came by, and what the model is told before them
   // of how they came (operator-channels.ts `BY`), which the conversation
@@ -4096,6 +4124,7 @@ export type Operator = {
       | 'effort'
       | 'signup'
       | 'resume'
+      | 'recordApp'
       | 'confirm'
       | 'channel'
     >,

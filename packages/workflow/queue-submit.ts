@@ -26,6 +26,7 @@ type Props = {
   apply: Apply
   drafts: Drafts
   upload?: RecordUpload
+  compact?: boolean
 }
 
 let valid = (file: File) =>
@@ -42,6 +43,7 @@ export let LookupSubmit = ({
   apply,
   drafts,
   upload,
+  compact,
 }: Props): JSX.Element => {
   let [busy, setBusy] = useState(false)
   let sending = useRef(false)
@@ -93,6 +95,19 @@ export let LookupSubmit = ({
     }
     attach({ file })
   }
+  let noteField = h(
+    Form.Label,
+    {},
+    'Search note (optional)',
+    h(Field, {
+      value: note,
+      placeholder: '',
+      maxLength: 240,
+      disabled: busy,
+      onInput: (ev: Event) =>
+        drafts.type(key, (ev.currentTarget as HTMLInputElement).value),
+    }),
+  )
   return h(
     Body,
     {},
@@ -134,7 +149,16 @@ export let LookupSubmit = ({
         h(
           Drop.Say,
           {},
-          busy ? 'Saving…' : 'Drop a PDF or image here, or ',
+          busy && pending
+            ? h(
+              'span',
+              { role: 'status' },
+              pending.file.name,
+              pending.attachment ? ' · Saving to lead…' : ' · Uploading…',
+            )
+            : compact
+            ? 'Drop a PDF or image, or '
+            : 'Drop a PDF or image here, or ',
           !busy && h(Drop.Choose, {}, 'choose a file'),
         ),
       )
@@ -154,20 +178,14 @@ export let LookupSubmit = ({
           void send(() => save({ note }))
         },
       },
+      compact
+        ? h('details', {}, h('summary', {}, 'Add search note'), noteField)
+        : noteField,
       h(
-        Form.Label,
-        {},
-        'Search note (optional)',
-        h(Field, {
-          value: note,
-          placeholder: '',
-          maxLength: 240,
-          disabled: busy,
-          onInput: (ev: Event) =>
-            drafts.type(key, (ev.currentTarget as HTMLInputElement).value),
-        }),
+        Button,
+        { type: 'submit', disabled: busy || !!pending },
+        busy && !pending ? 'Saving…' : 'Not found',
       ),
-      h(Button, { type: 'submit', disabled: busy || !!pending }, 'Not found'),
     ),
   )
 }

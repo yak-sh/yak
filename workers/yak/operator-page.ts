@@ -855,6 +855,7 @@ export let operatorAnswer = async (
     // The app open beside the chat, which the words are about, and the page
     // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
     let app = String(form.get('app') ?? '')
+    let thread = String(form.get('thread') ?? '')
     // The tab of that app in front of them (operator-view.ts `paneOf`).
     let pane = paneOf(
       String(form.get('made') ?? ''),
@@ -878,6 +879,7 @@ export let operatorAnswer = async (
         channel: 'chat',
         files,
         page: page.href,
+        ...thread ? { resume: thread } : {},
         ...SLUG.test(app) ? { app, ...pane ? { pane } : {} } : {},
         ...context ? { context } : {},
         // Sent from the New app screen (desk-pages.ts `asking`).
@@ -889,14 +891,17 @@ export let operatorAnswer = async (
         : {}),
     })
     if (form.has('draft')) return Response.json(received)
+    let to = thread && SLUG.test(app)
+      ? aboutPath(space.slug, app, request)
+      : chatPath(space.slug, request)
     // The corner's note sent by its script (`NOTE_SENDS`), which goes on to
     // the conversation once its words are in.
     if (req.headers.get('accept')?.includes('application/json')) {
-      return Response.json({ request, to: chatPath(space.slug, request) })
+      return Response.json({ request, to })
     }
     return new Response(null, {
       status: 303,
-      headers: { location: chatPath(space.slug, request) },
+      headers: { location: to },
     })
   }
   // A browser lent to the Operator (operator-browser.ts), signed in by the
@@ -1118,6 +1123,7 @@ export let conversationOf = async (
     standing,
     aside,
     helper,
+    record,
     activity: work,
     updates: read,
   } = await operatorDoor(
@@ -1152,6 +1158,7 @@ export let conversationOf = async (
     standing: string
     aside?: Asided
     helper?: HelperPage
+    record?: boolean
     updates?: UpdateCounts | Updates
     activity?: Activity
   }
@@ -1167,6 +1174,7 @@ export let conversationOf = async (
     standing,
     aside,
     helper,
+    record,
     activity: work,
   }
 }
@@ -2014,6 +2022,7 @@ let chatParts = async (
     : undefined
   let asking: Asking = {
     ...askingAt(env, space, here, app),
+    ...talked.record ? { thread: shown } : {},
     ...talked.helper ? { to: chatPath(space.slug) } : {},
     inline: fresh,
   }
@@ -3238,7 +3247,7 @@ let send = async (b) => {
   if (preview) submission.set('preview', preview)
   submission.set('say', b.content.body)
   let files = submission.getAll('file').filter((f) => f.name)
-  let here = talk.task() == root
+  let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
   let back = here && talk.sent(request, b.content.body, files.map((f) => f.name))
   if (here) boxed.hold([]), talk.newest()
   boxed.set({ sending: true, said: here ? '' : 'Sending…' })

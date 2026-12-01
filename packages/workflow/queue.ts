@@ -42,6 +42,11 @@ import {
   sourceName,
 } from './queue-lookup.ts'
 import { LookupSubmit, type RecordUpload } from './queue-submit.ts'
+import {
+  ConversationLine,
+  type ItemConversations,
+  useConversations,
+} from './queue-conversations.ts'
 import { line } from '@yaks/query'
 import {
   attempt,
@@ -80,6 +85,8 @@ export type WorkQueueProps = {
   lookupDetails?: LookupDetails
   upload?: RecordUpload
   fileLink?: (blob: string) => string
+  /** Optional Operator conversations for a compact lookup worklist. */
+  conversations?: ItemConversations
   clock?: Clock
 }
 
@@ -332,9 +339,19 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
   let rows = useRows(props.app, queueLine(props)) as Task[]
   let sources = useRows(props.app, sourcesQuery) as WorkSource[]
   let [selected, select] = useState<string | null>()
-  let [filter, filterBy] = useState('')
+  let [filter, filterBy] = useState(props.conversations ? 'person' : '')
   let now = useNow(rows, props.clock ?? system)
   let byId = new Map(sources.map((s) => [s.entity.eid, s]))
+  let standing = useConversations(
+    props.actor ? props.conversations : undefined,
+    props.conversations
+      ? rows.map((row) => row.entity.eid).sort().join(',')
+      : '',
+    props.conversations
+      ? rows.flatMap((row) => eidOf(row.work_review?.attempt) ?? []).sort()
+        .join(',')
+      : '',
+  )
   let active = props.taskId ? '' : filter
   let current = byId.get(active)
   let requests = useRows(
@@ -346,10 +363,12 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
     let task = eidOf(request.comment?.target)
     if (task) byTask.set(task, [...byTask.get(task) ?? [], request])
   }
-  let open = rows.filter((row) =>
-    !finished(row) &&
-    (!row.work_review || byTask.has(row.entity.eid))
-  )
+  let open = rows.filter((row) => {
+    if (props.conversations && (row.work_review || standing[row.entity.eid])) {
+      return true
+    }
+    return !finished(row) && (!row.work_review || byTask.has(row.entity.eid))
+  })
   let counts = new Map<string, number>()
   let needsPerson = 0
   for (let row of open) {
@@ -362,7 +381,9 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
     ? open.filter((row) => {
       let id = eidOf(row.work_lookup?.source)
       return active == 'person'
-        ? byId.get(id ?? '')?.work_source.agents === false
+        ? byId.get(id ?? '')?.work_source.agents === false ||
+          !!(props.conversations &&
+            (row.work_review || standing[row.entity.eid]))
         : id == active
     })
     : [...rows]).sort((a, b) =>
@@ -371,7 +392,8 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
       String(a.doc?.title ?? '').localeCompare(String(b.doc?.title ?? ''))
     )
   let item = ordered.find((r) => r.entity.eid == selected) ??
-    (props.taskId || (!props.upload && active && selected !== null)
+    (!props.conversations &&
+        (props.taskId || (!props.upload && active && selected !== null))
       ? ordered[0]
       : undefined)
   let sourceLink: SourceLink = (id) => {
@@ -389,16 +411,17 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
     h(
       Card,
       {},
-      h(Card.Head, {}, h(Card.Title, {}, title)),
+      props.conversations ? null : h(Card.Head, {}, h(Card.Title, {}, title)),
       sources.length && !props.taskId
         ? h(
           Form.Label,
           {},
-          'Worklist',
+          props.conversations ? null : 'Worklist',
           h(
             Field,
             {
               choose: true,
+              'aria-label': 'Worklist',
               value: active,
               onChange: (
                 { currentTarget }: { currentTarget: { value: string } },
@@ -420,7 +443,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
           ),
         )
         : null,
-      current
+      current && !props.conversations
         ? h(
           Body,
           {},
@@ -500,10 +523,68 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
             let requests = byTask.get(id)
             let worklist = !!props.upload &&
               (!!active || source?.work_source.agents === false)
-            let lookup = props.upload && (active || row == item) &&
-              props.actor && source &&
-              row.work_lookup &&
-              mayRecord(row, props.actor, now)
+            let lookup =
+              props.upload && (props.conversations || active || row == item) &&
+                props.actor && source &&
+                row.work_lookup &&
+                mayRecord(row, props.actor, now)
+                ? h(LookupSubmit, {
+                  key: token(row.work_lookup) ?? id,
+                  row,
+                  source,
+                  details: props.lookupDetails,
+                  actor: props.actor,
+                  now: (props.clock ?? system).now,
+                  at: `${props.place}:${id}:${token(row.work_lookup)}`,
+                  apply: props.apply,
+                  drafts: props.drafts,
+                  upload: props.upload,
+                  compact: !!props.conversations,
+                })
+                : null
+            if (props.conversations) {
+              return h(
+                Rows.Item,
+                { key: id },
+                h(
+                  'article',
+                  { style: { flexBasis: '100%', minWidth: 0 } },
+                  h('h3', {}, row.doc?.title || 'Untitled lead'),
+                  !finished(row)
+                    ? h(LookupBrief, {
+                      row,
+                      details: props.lookupDetails,
+                      source,
+                      compact: true,
+                    })
+                    : null,
+                  lookup,
+                  h(ConversationLine, {
+                    api: props.conversations,
+                    actor: props.actor,
+                    app: props.app,
+                    row,
+                    standing: standing[id],
+                  }),
+                  h(
+                    'details',
+                    {
+                      open: row == item,
+                      onToggle: (event: Event) => {
+                        let open =
+                          (event.currentTarget as HTMLDetailsElement).open
+                        if (open && row != item) select(id)
+                        if (!open && row == item) select(null)
+                      },
+                    },
+                    h('summary', {}, 'Lead details and history'),
+                    row == item
+                      ? h(Detail, { ...props, row, now, sources, sourceLink })
+                      : null,
+                  ),
+                ),
+              )
+            }
             return h(
               Rows.Item,
               { key: row.entity.eid },
@@ -526,20 +607,7 @@ export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
                 'div',
                 { style: { flexBasis: '100%', minWidth: 0 } },
                 h(LookupBrief, { row, details: props.lookupDetails, source }),
-                lookup && props.actor && source
-                  ? h(LookupSubmit, {
-                    key: token(row.work_lookup) ?? id,
-                    row,
-                    source,
-                    details: props.lookupDetails,
-                    actor: props.actor,
-                    now: (props.clock ?? system).now,
-                    at: `${props.place}:${id}:${token(row.work_lookup)}`,
-                    apply: props.apply,
-                    drafts: props.drafts,
-                    upload: props.upload,
-                  })
-                  : null,
+                lookup,
                 worklist && requests
                   ? h(History, {
                     app: props.app,

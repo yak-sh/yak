@@ -2,6 +2,7 @@ import { h, render } from 'preact'
 import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
+import { reviewInstructions } from './ancestry-review.ts'
 
 const lookupDetails = {
   component: 'research_lookup',
@@ -18,6 +19,42 @@ const lookupDetails = {
 let ready
 let previous
 let sequence = 0
+
+function conversations(client) {
+  return {
+    read: client.operatorRecords,
+    handoff: 'research_review_lookup',
+    async open(row) {
+      const id = row.entity.eid
+      const { attempt, evidence } = row.work_review ?? {}
+      const [seen, originals] = await Promise.all([
+        client.operatorRecords([id]),
+        evidence ? client.query(`.eid=${evidence}&.work_evidence`) : [],
+      ])
+      if (seen[id] && (!attempt || seen[id].event === attempt)) {
+        return seen[id].conversation
+      }
+      const attachment = originals[0]?.work_evidence?.attachment
+      const say = attachment
+        ? 'Read the uploaded record for this Ancestry lead.'
+        : attempt
+        ? 'Review the submitted search for this Ancestry lead.'
+        : 'Open this Ancestry lead for discussion. Read the lead and its evidence, and tell me briefly where the research stands.'
+      const { conversation } = await client.operatorRecord(
+        id,
+        say,
+        {
+          lead: row.doc?.title,
+          attempt,
+          evidence,
+          review: attempt ? reviewInstructions : undefined,
+        },
+        { event: attempt, attachment },
+      )
+      return conversation
+    },
+  }
+}
 function start() {
   return ready ??= Promise.all([
     import(new URL('api/client.js', document.baseURI).href),
@@ -54,6 +91,7 @@ export function showWorkQueue(root, { account, taskId, sourceLink }) {
         sourceLink,
         taskId,
         lookupDetails,
+        conversations: conversations(client),
       }),
       root,
     )

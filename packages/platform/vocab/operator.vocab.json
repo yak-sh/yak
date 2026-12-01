@@ -315,7 +315,8 @@
           "type": "string",
           "ref": "session",
           "death": "keep",
-          "description": "The conversation a batch of watch firings was set to wake."
+          "description": "The conversation a watch, machine or app record was set to wake.",
+          "index": true
         },
         "channel": {
           "$id": "urn:uuid:d41daeba-a434-4cea-8a51-ee8dbcaecae8",
@@ -569,6 +570,11 @@
           "$id": "urn:uuid:391ca627-8044-420c-9cfa-59dbf44364fd",
           "type": "boolean",
           "description": "The person's one conversation with the Operator (operator-channels.ts `rootAt`), whoever's it was begun as."
+        },
+        "record_app": {
+          "$id": "urn:uuid:4e80d8fa-fa83-4053-b9e3-1d9b80051433",
+          "type": "string",
+          "description": "The app slug of an item conversation. App-originated turns can only use that app's graph."
         },
         "files": {
           "$id": "urn:uuid:314a3742-56af-4a9c-ae47-c011e661aaa5",

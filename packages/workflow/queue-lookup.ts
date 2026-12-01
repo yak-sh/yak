@@ -243,16 +243,51 @@ export let lookupSearch = (
   ].filter(Boolean).join('\n')
 
 export let LookupBrief = (
-  { row, details, source }: {
+  { row, details, source, compact }: {
     row: Task
     details?: LookupDetails
     source?: WorkSource
+    compact?: boolean
   },
 ): JSX.Element | null => {
   if (!row.work_lookup) return null
   let search = lookupSearch(row, details, source)
   let direct = webLink(row.work_lookup.url)
   let url = direct || webLink(source?.work_source.url)
+  let link = (label: string) =>
+    url
+      ? h(
+        'a',
+        { href: url, target: '_blank', rel: 'noopener noreferrer' },
+        label,
+      )
+      : label
+  if (compact) {
+    let { person, page, ...location } = lookupDetails(row, details)
+    let where = [
+      ...new Set(
+        Object.values(location).filter((value) =>
+          typeof value == 'string' && value.trim()
+        ),
+      ),
+      page && 'Page or image ' + page,
+    ].filter(Boolean).join(' · ')
+    return h(
+      Body,
+      {},
+      person ? h('p', {}, String(person)) : null,
+      h('p', {}, row.work_lookup.query),
+      source || url || where
+        ? h(
+          'p',
+          {},
+          link(source ? sourceName(source) : url ? 'Open lookup' : ''),
+          where &&
+            [source || url ? ' · ' : '', where],
+        )
+        : null,
+    )
+  }
   return h(
     Body,
     {},
@@ -262,11 +297,7 @@ export let LookupBrief = (
       search,
     ),
     url
-      ? h('a', {
-        href: url,
-        target: '_blank',
-        rel: 'noopener noreferrer',
-      }, direct ? 'Open this lookup' : 'Open ' + sourceName(source!))
+      ? link(direct ? 'Open this lookup' : 'Open ' + sourceName(source!))
       : null,
   )
 }

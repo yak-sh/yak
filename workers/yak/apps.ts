@@ -352,8 +352,9 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['rtc', async () => (await import('./rtc.ts')).voice],
   ['notices', async () => (await import('./notices.ts')).notices],
   ['operator', async () => {
-    let { send, tell } = await import('./app-operator.ts')
-    return async (asked) => await send(asked) ?? await tell(asked)
+    let { record, send, tell } = await import('./app-operator.ts')
+    return async (asked) =>
+      await record(asked) ?? await send(asked) ?? await tell(asked)
   }],
   ['form', async () => (await import('./forms.ts')).forms],
   ['line', async () => (await import('./app-texts.ts')).lineAnswer],

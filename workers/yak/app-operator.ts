@@ -23,18 +23,33 @@
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
 import { derivedEid } from '@yaks/graph/identity'
+import { line } from '@yaks/query'
 import type { Answer } from './apps.ts'
-import { type App, directory, type Space, walkTo } from './directory.ts'
+import {
+  type App,
+  appStore,
+  directory,
+  type Space,
+  walkTo,
+} from './directory.ts'
 import * as dirPart from './directory.ts'
 import { itsApp } from './dispatch.ts'
 import { bound, type Env } from './env.ts'
 import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
 import { url } from '@yaks/platform/host'
-import { PAGE, type Request as Intake } from './operator-channels.ts'
+import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { rootAt } from './operator-root.ts'
 import { notification } from './operator-updates.ts'
+import {
+  recordInput,
+  type RecordStatus,
+  recordThread,
+} from '@yaks/platform/operator-record'
+import { aboutPath } from '@yaks/platform/space-switch'
+import { KERNEL, metaOf } from './meta.ts'
+import { blobKey } from './uploads.ts'
 
 /** App words reach the owner as information, without starting a model turn.
  * This also handles requests queued before the app stopped asking as owner. */
@@ -87,6 +102,122 @@ export let KEY = 200
 
 /** The most a send's context holds, as JSON. */
 export let CONTEXT = 4000
+
+let EID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+let SHA = /^[0-9a-f]{64}$/
+let eid = (value: unknown): value is string =>
+  typeof value == 'string' && EID.test(value)
+
+/** A private Operator conversation about one record in the calling app. */
+export let record: Answer = async (
+  { env, req, path, space, app, who, json, refuse },
+) => {
+  if (path != '/operator/record') return null
+  let cameFromApp = itsApp(who, app)
+  if (!cameFromApp) {
+    if (!who.person) return await refuse('sign_in')
+    if (!writes(who.role) || who.guest || who.visit) {
+      return await refuse('not_a_writer')
+    }
+  }
+  let { operatorDoor } = await import('./build-door.ts')
+  let address = (id: string) => url(env, aboutPath(space.slug, app.slug, id))
+  if (req.method == 'GET' && !cameFromApp) {
+    let items = new URL(req.url).searchParams.getAll('item')
+    if (!items.length || items.length > 100 || !items.every(eid)) {
+      return json(400, 'arguments')
+    }
+    let byThread = new Map(
+      items.map((
+        item,
+      ) => [recordThread(space.eid, app.eid, who.person!, item), item]),
+    )
+    let statuses = await operatorDoor(env, space, who, 'record-status', {
+      threads: [...byThread.keys()],
+    }) as Array<[string, RecordStatus]>
+    return Response.json(
+      Object.fromEntries(statuses.map(([thread, standing]) => [
+        byThread.get(thread),
+        { ...standing, conversation: address(standing.request) },
+      ])),
+      { headers: { 'cache-control': 'private, no-store' } },
+    )
+  }
+  if (req.method != 'POST') return json(405, 'method_not_allowed')
+  let sent = await req.json().catch(() => null) as {
+    item?: unknown
+    event?: unknown
+    attachment?: unknown
+    context?: unknown
+    say?: unknown
+  } | null
+  let { item, event, attachment, context = {} } = sent ?? {}
+  let say = typeof sent?.say == 'string' ? sent.say.trim() : ''
+  if (
+    !eid(item) || !say || say.length > SAY ||
+    !context || typeof context != 'object' || Array.isArray(context) ||
+    JSON.stringify(context).length > CONTEXT ||
+    ((cameFromApp || event != null) && !eid(event)) ||
+    (attachment != null &&
+      (typeof attachment != 'string' || !SHA.test(attachment)))
+  ) {
+    return json(400, 'arguments', 'Name an app record and provide its context.')
+  }
+  let graph = metaOf(appStore(env.STORE, space, app, env), KERNEL)
+  let files = []
+  let actor = who
+  if (cameFromApp && eid(event)) {
+    let [origin] = await graph.query(line`.eid=${event}&.fields=created.by`)
+    let person = (origin?.created as { by?: unknown } | undefined)?.by
+    if (!eid(person)) {
+      return json(404, 'event_missing', 'No signed app event was found.')
+    }
+    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
+    let role = (await dir.seat(space.eid, person)).role ?? null
+    if (!writes(role)) return await refuse('not_a_writer')
+    actor = { person, role }
+  }
+  if (attachment) {
+    let [row] = await graph.query(line`.eid=${attachment}&.attachment`)
+    let file = row?.attachment as {
+      blob?: string
+      name?: string
+      mime?: string
+    } | undefined
+    let blob = file?.blob
+    if (!blob || !SHA.test(blob)) {
+      return json(404, 'missing_file', 'The app attachment could not be found.')
+    }
+    let kept = await env.BLOBS.get(blobKey(space, app, blob))
+    if (!kept) throw new Error('App record attachment bytes are missing.')
+    files.push(
+      await keepFile(
+        env,
+        space,
+        file?.name || 'Record',
+        file?.mime || 'application/octet-stream',
+        { stream: kept.body },
+      ),
+    )
+  }
+  let thread = recordThread(space.eid, app.eid, actor.person!, item)
+  let request = recordInput(thread, eid(event) ? event : item)
+  await operatorDoor(env, space, actor, 'receive', {
+    say,
+    request: {
+      channel: PAGE,
+      resume: thread,
+      files,
+      app: app.slug,
+      page: req.headers.get('referer') || req.url,
+      context: { ...context, record: item, event },
+    },
+    options: { id: request },
+  })
+  return Response.json({ request, conversation: address(request) }, {
+    status: 202,
+  })
+}
 
 export let send: Answer = async (
   { env, req, path, space, app, who, json, refuse },

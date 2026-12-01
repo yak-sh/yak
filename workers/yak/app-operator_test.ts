@@ -312,6 +312,66 @@ test("a page's code sends words into its reader's conversation as the app's, wit
   )
 })
 
+test('an app record has one conversation for its uploads and the person’s replies', async () => {
+  let item = crypto.randomUUID()
+  let path = '/township/api/operator/record'
+  let appSays = (event: string, say: string) =>
+    k.at(`${slug}.yaks.app`, path, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ item, event, say }),
+    })
+  let first = await appSays(crypto.randomUUID(), 'Read this record.')
+  assertEquals(first.status, 202)
+  let { request } = await first.json()
+  await k.settled()
+
+  let form = new FormData()
+  form.set('say', 'Check the last row.')
+  form.set('thread', request)
+  form.set('app', 'township')
+  let follow = await k.at('yaks.app', `/manage/${slug}/operator`, {
+    method: 'POST',
+    headers: { cookie, accept: 'application/json' },
+    body: form,
+  })
+  assertEquals(follow.status, 200)
+  let reply = (await follow.json()).request
+  await k.settled()
+
+  let second = await appSays(crypto.randomUUID(), 'Read the second record.')
+  assertEquals(second.status, 202)
+  let next = (await second.json()).request
+  await k.settled()
+  let heard = async (task: string) =>
+    JSON.parse(String(
+      (await connector(k, cookie).answer('operator_read', {
+        space: slug,
+        task,
+      })).text,
+    ))
+  let transcripts = await Promise.all([request, reply, next].map(heard))
+  let sessions = transcripts.map((read) => read.sessions[0].entity.eid)
+  assertEquals(sessions, [sessions[0], sessions[0], sessions[0]])
+  let entries = transcripts[0].entries as Array<
+    { channel?: { name: string }; content?: { body?: string } }
+  >
+  assertEquals(
+    entries.filter((e) => ['page', 'chat'].includes(e.channel?.name ?? ''))
+      .map((e) => [e.channel?.name, e.content?.body]),
+    [
+      ['page', 'Read this record.'],
+      ['chat', 'Check the last row.'],
+      ['page', 'Read the second record.'],
+    ],
+  )
+  let status = await k.at(`${slug}.yaks.app`, path + '?item=' + item, {
+    headers: { cookie },
+  })
+  assertEquals(status.status, 200)
+  assertEquals((await status.json())[item].request, next)
+})
+
 // The corner's note: yaks.app's own page, opened from the app's page, whose
 // Send is the person's own press there.
 let ABOUT = {

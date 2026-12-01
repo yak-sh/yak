@@ -8,6 +8,7 @@ import {
 import { personProfileApp, personProfilePage } from './ancestry-profile.ts'
 import { manifest } from './manifest.ts'
 import { reviewWords } from './ancestry-review-vocab.ts'
+import { researchApp, researchPage } from './ancestry-research-page.ts'
 
 type File = { path: string; content: string }
 let here = new URL('./', import.meta.url)
@@ -70,8 +71,10 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
 
 let lookupNotes = `### Collaborative research
 
-Research → Work queue → Needs a person shows the exact search and accepts the
-original PDF or image, or Not found with an optional note. Set
+Research starts with the lookups that need a person. It accepts the original
+PDF or image, or Not found with an optional note. Each lead has an Operator
+conversation. Read and discuss the original, record findings and revise them
+after a reply in that conversation. Set
 work_lookup{source, query, url} and research_lookup{archive, parish, volume,
 years, page, person} before handing off. Include record links where available.
 Search only permitted routes with work_source{url, agents} set to agents=true.
@@ -80,11 +83,14 @@ Read the attempt and evidence named by work_review{attempt, evidence}. Read
 PDF text or OCR from document_page{document, page, location, text} on the
 attachment, or read the image. Keep the transcription and page-specific facts
 with work_evidence{task, source, attachment, locator}, and cite the original.
-The app reviews new submissions. If extraction or review needs recovery, keep
-the original, check the attempt and run the review again or finish it yourself.
+The app sends new submissions to the lead's Operator conversation. Read the
+whole original and look for evidence outside the requested record type.
+Distinguish supported findings from candidates. Start your reply with a short
+result and include links and reasoning below it. If anything fails, preserve
+the original and tell the person what was blocked.
 In the same guarded write, clear the review and either set the next concrete
-lookup and its details or complete the lead. Ask only a specific missing
-question using work_question{label} with comment{target} and doc{body}.
+lookup and its details or complete the lead. Ask any question in the
+conversation.
 Keep previous attempts, negative scope, source access and lead IDs.
 
 Keep distinct candidate identities and relationships. Use relationship_case
@@ -98,6 +104,8 @@ Use stable aliases for imports.`
 export let researchFiles = async (shell: string): Promise<File[]> => {
   let read = fromRelease(shell)
   return await Promise.all([
+    patchFile(read, 'index.html', researchPage),
+    patchFile(read, 'app.js', researchApp),
     patchFile(read, 'NOTES.md', (notes) => {
       if (notes.includes(lookupNotes)) return notes
       let protocol =
@@ -110,6 +118,9 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
     patchFile(read, 'vocab.json', (vocab) => {
       let live = JSON.parse(vocab)
       live.$defs.research_lookup = manifest().$defs!.research_lookup
+      delete live.$defs.research_review_pdf
+      delete live.$defs.research_review_image
+      delete live.$defs.research_review_answer
       Object.assign(live.$defs, reviewWords)
       return JSON.stringify(live, null, 2) + '\n'
     }),
@@ -122,24 +133,14 @@ export let researchFiles = async (shell: string): Promise<File[]> => {
       path: 'wrangler.jsonc',
       content: JSON.stringify({
         compatibility_date: '2026-11-28',
-        ai: { binding: 'AI' },
       }),
     },
     sourceFile('ancestry-review-worker.ts').then((content) => ({
       path: 'worker.ts',
-      // The app compiler exposes browser packages. Ship the existing decoder
-      // beside this worker so both readers use the same implementation.
-      content: content.replace(
-        '@yaks/platform/document-ocr',
-        './document-ocr.ts',
-      ),
+      content,
     })),
     sourceFile('ancestry-review.ts').then((content) => ({
       path: 'ancestry-review.ts',
-      content,
-    })),
-    sourceFile('../platform/document-ocr.ts').then((content) => ({
-      path: 'document-ocr.ts',
       content,
     })),
     Deno.readTextFile(new URL('ancestry-research-queue.js', here)).then(

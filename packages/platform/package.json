@@ -41,6 +41,7 @@
     "./consent": "./consent.ts",
     "./operator-drafts": "./operator-drafts.ts",
     "./operator-talk": "./operator-talk.ts",
+    "./operator-record": "./operator-record.ts",
     "./connected-activity": "./connected-activity.ts",
     "./connected-activity-wire": "./connected-activity-wire.ts",
     "./connected-activity-view": "./connected-activity-view.ts",

@@ -35,6 +35,7 @@ export type Asking = {
   operator: string
   /** the app open beside the chat */
   app?: { slug: string; title?: string }
+  thread?: string
   /** on a helper's page, the person's conversation, where the words go */
   to?: string
   /** a new chat's, sitting in the page rather than at its foot */
@@ -136,7 +137,7 @@ export let Ask = (
     onRemove = () => {},
   }: Partial<AskProps> & { asking: Asking; place: string },
 ) => {
-  let { at, here, operator, app, to, inline, base } = asking
+  let { at, here, operator, app, to, inline, base, thread } = asking
   // On a helper's page the words still go to the person's conversation,
   // never the helper, and the box says so along its top.
   let asked = to
@@ -231,6 +232,7 @@ export let Ask = (
     ),
     h(Form.Hidden, { name: 'request', value: request }),
     h(Form.Hidden, { name: 'page', value: here }),
+    thread ? h(Form.Hidden, { name: 'thread', value: thread }) : null,
     app ? h(Form.Hidden, { name: 'app', value: app.slug }) : null,
   )
 }
