@@ -11,7 +11,7 @@ let get = async <T>(store: Fetch, query: string): Promise<T | undefined> => {
   return (await res.json())[0]
 }
 
-let review = async (env: Env, event: string) => {
+let review = async (env: Env, request: Request, event: string) => {
   let attempt = await get<{
     work_attempt: { task: Ref; scope: string; query: string; outcome: string }
     doc?: { body?: string }
@@ -37,6 +37,10 @@ let review = async (env: Env, event: string) => {
   let say = attachment
     ? 'Read the uploaded record for this Ancestry lead.'
     : 'Review the reported negative search for this Ancestry lead.'
+  let address = new URL(request.url)
+  let mount = request.headers.get('x-yak-mount') ??
+    address.pathname.slice(0, -'research/review-lookup'.length)
+  let leadUrl = new URL(`${mount}research?id=${item}`, address).href
   return env.APP.fetch('operator/record', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -49,6 +53,7 @@ let review = async (env: Env, event: string) => {
         lead: lead?.doc?.title,
         attempt: event,
         evidence,
+        leadUrl,
         review: reviewInstructions,
       },
     }),
@@ -64,6 +69,6 @@ export default {
     if (!request.headers.get('x-yak-command-call') || !event) {
       return new Response(null, { status: 403 })
     }
-    return review(env, event)
+    return review(env, request, event)
   },
 }

@@ -910,6 +910,7 @@ export let operatorRoster = async (
     trials,
     remote: allowRemote = member,
     unscripted,
+    record,
   }: {
     space: string
     tasked?: boolean
@@ -920,6 +921,7 @@ export let operatorRoster = async (
     trials?: Trials
     /** the tools code_mode's scripts may not call (agent-code.ts) */
     unscripted?: Set<string>
+    record?: { app: string; space: string }
     // The person's servers, when the step already asked for them.
     connecting?: ReturnType<typeof connectedTools>
   },
@@ -1137,6 +1139,29 @@ export let operatorRoster = async (
     .filter((t) =>
       !ownNamed.has(t.name) && (member || t.readOnly || OPEN.has(t.name))
     )
+  if (record) {
+    let graph = new Set([
+      'graph_query',
+      'graph_show',
+      'graph_schema',
+      'graph_apply',
+    ])
+    return apps.filter((tool) => graph.has(tool.name)).map((tool) => {
+      let scoped = (args: Record<string, unknown>) => {
+        let { self: _, branch: __, ...scope } = args
+        return { ...scope, ...record }
+      }
+      let use = ran(tool, g, landing, 'apps')
+      let { recover } = recovery(tool, g, landing, 'apps')
+      return {
+        ...shaped(tool),
+        run: (args, context) => use(scoped(args), context),
+        ...recover
+          ? { recover: (args, context) => recover(scoped(args), context) }
+          : {},
+      }
+    })
+  }
   return [
     ...remote.map(namedTool).map((t): Tool => ({
       ...shaped(t),
@@ -2692,6 +2717,9 @@ export let operating = (
         connecting,
         remote,
         trials,
+        ...channel == PAGE && work?.record_app
+          ? { record: { app: work.record_app, space: space.slug } }
+          : {},
         // A privileged act is called direct, where it asks for itself; a
         // script approved on its own words reaches none it did not name.
         unscripted: new Set(
@@ -2880,25 +2908,7 @@ export let operating = (
         : tools
     if (heard) {
       if (channel == PAGE && work?.record_app) {
-        let app = work.record_app
-        let graph = new Set([
-          'graph_query',
-          'graph_show',
-          'graph_schema',
-          'graph_apply',
-        ])
-        return kept(
-          deferred(listened(
-            roster.filter((tool) => graph.has(tool.name))
-              .map((tool) => ({
-                ...tool,
-                run: (args: Record<string, unknown>, call?: ToolContext) => {
-                  let { self: _, branch: __, ...scope } = args
-                  return tool.run({ ...scope, app, space: space.slug }, call)
-                },
-              })),
-          )),
-        )
+        return kept(deferred(roster))
       }
       let why = (t: Tool) => {
         let reason = texted ? TEXTED : OUTSIDE

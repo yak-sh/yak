@@ -3,6 +3,7 @@ import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
 import { reviewInstructions } from './ancestry-review.ts'
+import { recordHref } from './navigation.js'
 
 const lookupDetails = {
   component: 'research_lookup',
@@ -20,10 +21,26 @@ let ready
 let previous
 let sequence = 0
 
+function leadLink(row) {
+  return new URL(recordHref('research', row.entity.eid), location.href).href
+}
+
 function conversations(client) {
   return {
     read: client.operatorRecords,
     handoff: 'research_review_lookup',
+    changeLink(row, suggested) {
+      const target = suggested && URL.parse(suggested)
+      if (
+        target?.origin === location.origin &&
+        target.pathname ===
+          new URL(recordHref('tree'), location.href).pathname &&
+        target.searchParams.has('person')
+      ) return target.href
+      const link = new URL(leadLink(row))
+      link.searchParams.set('history', '1')
+      return link.href
+    },
     async open(row) {
       const id = row.entity.eid
       const { attempt, evidence } = row.work_review ?? {}
@@ -47,6 +64,7 @@ function conversations(client) {
           lead: row.doc?.title,
           attempt,
           evidence,
+          leadUrl: leadLink(row),
           review: attempt ? reviewInstructions : undefined,
         },
         { event: attempt, attachment },
@@ -90,6 +108,8 @@ export function showWorkQueue(root, { account, taskId, sourceLink }) {
         actor,
         sourceLink,
         taskId,
+        openHistory: !!taskId &&
+          new URL(location.href).searchParams.has('history'),
         lookupDetails,
         conversations: conversations(client),
       }),

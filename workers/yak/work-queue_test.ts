@@ -296,7 +296,11 @@ test('a PDF submission links the original before handing the lead to its Operato
     item: id,
     event: attempt,
     attachment: upload,
-    context: { attempt, evidence },
+    context: {
+      attempt,
+      evidence,
+      leadUrl: `https://app.test/research?id=${id}`,
+    },
   })
   equal((await task()).work_review, pending.work_review)
 })

@@ -17,6 +17,7 @@ export type ItemConversations = {
   read: (items: string[]) => Promise<Record<string, Conversation>>
   open: (row: Task) => Promise<string>
   handoff: string
+  changeLink?: (row: Task, suggested?: string) => string | undefined
 }
 
 export let useConversations = (
@@ -124,6 +125,7 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
   }
   let summary = standing?.summary?.trim()
   let linked = summary?.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/)
+  let changed = api.changeLink ? api.changeLink(row, linked?.[2]) : linked?.[2]
   let brief = summary?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(
     /[*`]/g,
     '',
@@ -149,8 +151,8 @@ export let ConversationLine = ({ api, app, row, standing, actor }: {
             ? brief.slice(0, 180) + (brief.length > 180 ? '…' : '')
             : 'Read the conversation',
         ),
-        standing.state == 'answered' && linked
-          ? [' ', h('a', { href: linked[2] }, 'See what changed')]
+        standing.state == 'answered' && changed
+          ? [' ', h('a', { href: changed }, 'See what changed')]
           : null,
       )
       : null,

@@ -82,6 +82,8 @@ export type WorkQueueProps = {
   sourceLink?: SourceLink
   /** Open only this task when the app links directly to one. */
   taskId?: string
+  /** Open the history when following a link to changes on one task. */
+  openHistory?: boolean
   lookupDetails?: LookupDetails
   upload?: RecordUpload
   fileLink?: (blob: string) => string
@@ -338,7 +340,9 @@ let queueLine = ({ taskId, lookupDetails }: WorkQueueProps) =>
 export let WorkQueue = (props: WorkQueueProps): JSX.Element => {
   let rows = useRows(props.app, queueLine(props)) as Task[]
   let sources = useRows(props.app, sourcesQuery) as WorkSource[]
-  let [selected, select] = useState<string | null>()
+  let [selected, select] = useState<string | null | undefined>(
+    props.openHistory ? props.taskId : undefined,
+  )
   let [filter, filterBy] = useState(props.conversations ? 'person' : '')
   let now = useNow(rows, props.clock ?? system)
   let byId = new Map(sources.map((s) => [s.entity.eid, s]))
