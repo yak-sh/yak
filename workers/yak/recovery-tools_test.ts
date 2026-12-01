@@ -1,5 +1,5 @@
 import { cleanup, equal, ok, test, throws } from '@yaks/testing'
-import { mint, token } from '@yaks/graph'
+import { mint, minted, token } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { toolEid } from '@yaks/tools'
 import {
@@ -22,20 +22,28 @@ let them = await seed(k, [
 ])
 let owner = connector(k, them.cookie)
 
-test('graph_apply returns a corrected bundle a caller can preview', async () => {
-  let at = { space: other, app: 'shelf', check: true }
-  let doc = { title: 'Preview a new document' }
-  let error = await throws(
-    () => owner.tool('graph_apply', { ...at, bundles: [{ doc }] }),
-    'has no entity',
-  ) as Error
-  let corrected = /Corrected bundle 1: (.+)/.exec(error.message)?.[1]
-  ok(corrected, error.message)
-  let { rows } = await owner.answer('graph_apply', {
-    ...at,
-    bundles: [JSON.parse(corrected!)],
-  })
-  equal(rows.find((row) => row.doc)?.doc, doc)
+test('graph_apply assigns ids to anonymous bundles and returns the stored docs', async () => {
+  let at = { space: other, app: 'shelfs' }
+  let doc = { title: 'A new document' }
+  let add = (check: boolean) =>
+    owner.answer('graph_apply', { ...at, check, bundles: [{ doc }, { doc }] })
+  let read = async () =>
+    (await owner.answer('graph_query', {
+      ...at,
+      q: '.doc.title="A new document"',
+    })).rows.map((row) => row.entity.eid).sort()
+  let ids = (rows: Awaited<ReturnType<typeof add>>['rows']) =>
+    rows.filter((row) => row.doc).map((row) => {
+      equal(row.doc, doc)
+      equal(row.$alias, undefined)
+      ok(minted(row.entity.eid))
+      return row.entity.eid
+    }).sort()
+  equal(new Set(ids((await add(true)).rows)).size, 2)
+  equal(await read(), [])
+  let written = ids((await add(false)).rows)
+  equal(new Set(written).size, 2)
+  equal(await read(), written)
 })
 
 test('a stale execution claim names its runner and how to read the outcome', async () => {
@@ -103,7 +111,7 @@ test('graph_apply distinguishes an empty batch from a bundle with no change', as
 })
 
 test('graph_apply shows a working $app example and counts a longer list of candidates', async () => {
-  let bundle = { entity: { eid: '$doc' }, doc: { title: 'Shared component' } }
+  let bundle = { doc: { title: 'Shared component' } }
   let args = { space: other, check: true, bundles: [bundle] }
   let { message } = await throws(
     () => owner.tool('graph_apply', args),

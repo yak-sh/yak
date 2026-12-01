@@ -554,13 +554,13 @@ export let INSTRUCTIONS = instructions()
  * description and not this guide.
  */
 export let AIM =
-  'Never mint or invent a UUID by hand: a $alias in place of the eid ' +
-  'creates a row, and any other eid is one a tool answered. ' +
+  'Omit entity for a new row, or give it a $name as entity.eid to refer to ' +
+  'it in this call. Use the returned entity.eid for later writes. ' +
   'Components go to the apps that declare them or already hold them. ' +
   'For a new row with only shared components, the only app in reach or ' +
   'in the selected space is used. If routing cannot select an app, supply ' +
   'app: "<space>/<app>" on the call or add "$app": "<space>/<app>" beside ' +
-  '"entity" on a bundle. A single $app names the destination for the batch. ' +
+  'the components on a bundle. A single $app names the destination for the batch. ' +
   'An empty bundles array succeeds with an empty result. A nonempty batch ' +
   'with no routable changes, such as entity addresses alone, is refused. ' +
   'A routed batch that leaves the stored data unchanged can return an empty result.'

@@ -23,7 +23,7 @@
 import { archetypes } from '@yaks/archetype'
 import { edges, stated as statedEdges } from '@yaks/edge'
 import type { Bundle, Entity, Projection } from '@yaks/graph'
-import { dead } from '@yaks/graph/bundle'
+import { callerAlias, dead } from '@yaks/graph/bundle'
 import { status } from '@yaks/graph/errors'
 import { derivedEid, identities, isAlias, resolve } from '@yaks/graph/identity'
 import { flat, projection } from '@yaks/graph/read'
@@ -1166,7 +1166,7 @@ export let reach = (words: Words): Reach => {
     // the id minted for it: one carrying a name somebody already holds is a
     // patch of that entity (@yaks/alias), and the batch as applied says so.
     for (let b of applied) {
-      if (typeof b.$alias == 'string') aliases[b.$alias] = b.entity.eid
+      if (callerAlias(b.$alias)) aliases[b.$alias] = b.entity.eid
     }
     return {
       bundles: applied,
@@ -1317,7 +1317,7 @@ let minted = async (
   let resolved = await resolve(stated, vocab, derive, mint, held)
   let aliases = Object.fromEntries(
     resolved.flatMap((e) =>
-      typeof e.$alias == 'string' ? [[e.$alias, e.entity.eid]] : []
+      callerAlias(e.$alias) ? [[e.$alias, e.entity.eid]] : []
     ),
   )
   let eids = resolved.map((e) => e.entity.eid)

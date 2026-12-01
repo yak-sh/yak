@@ -81,9 +81,9 @@ export let unstamped = (
 
 export let formed = (
   bundles: unknown,
-  derives?: (component: string) => boolean,
+  create?: Parameters<typeof shaped>[1],
 ): Bundle[] => {
-  let shapedBundles = shaped(bundles, derives)
+  let shapedBundles = shaped(bundles, create)
   shapedBundles.forEach(prunable)
   return shapedBundles
 }

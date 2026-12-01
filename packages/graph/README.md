@@ -671,9 +671,9 @@ component UUID uses the component label. If a store already holds the eid
 derived from that label, a write of the same identity reaches that row. A
 plugin's `derive` overrides the vocabulary's derivation for its component. A
 bundle holding a deriving component may leave out `entity` altogether, as a link
-from [@yaks/edge](../edge/README.md) may: it is written under the eid its values
-make, and its answer carries no `$alias`. Any other bundle without an entity is
-refused, by its place in the batch.
+from [@yaks/edge](../edge/README.md) may. The answer carries the eid its values
+make. Direct calls to `apply()` require `entity` for bundles without a deriving
+component.
 
 ```ts
 import { graph, identityEid, mint, minted } from '@yaks/graph'
@@ -1109,9 +1109,15 @@ runner to apply. `search` is included only when `seams.search` is supplied.
 
 `graph_apply` combines `bundles`, `q`, `edits`, the `id` and `text` shorthand,
 and `links` into one atomic write, in that order. A `$name` alias is shared
-across the call. An edit names an `id`; its `set` maps `component.property`
-paths to values, or a component name to an object or `null`. Omitted fields stay
-unchanged. The same shape edits tasks, comments, memories, topics and decisions:
+across the call. In `graph_apply`, a bundle may omit `entity`. For example,
+`{"bundles":[{"doc":{"title":"Notes"}}]}` creates a document and returns its new
+`entity.eid`. The graph derives the id when the bundle supplies identifying
+values, as for an edge. Use `entity.eid: "$name"` to refer to a new entity
+elsewhere in the same call.
+
+An edit names an `id`. Its `set` maps `component.property` paths to values, or a
+component name to an object or `null`. Omitted fields stay unchanged. The same
+shape edits tasks, comments, memories, topics and decisions:
 
 ```json
 {

@@ -61,7 +61,6 @@ import { argsOf, type NamedTool, referenced, toolName } from './tool.ts'
 import { minted } from './mint.ts'
 import { declared, graphDoc, MOST, queryPages } from './vocab.ts'
 import { formed } from './admit.ts'
-import { deriving } from './identity.ts'
 import { Refused, SHOW_MISSING } from './errors.ts'
 import { type Guide, proseOf, related, schemaOf } from './schema.ts'
 import { type Edit, edited } from './changes.ts'
@@ -400,11 +399,6 @@ let branched = (graph: Graph, id: number): Promise<Graph> => {
   return graph.branches.on(id)
 }
 
-let supplied = (graph: Graph, bundles: unknown): Bundle[] => {
-  let derives = deriving(graph.vocab, graph.plugins)
-  return formed(bundles, (name) => name in derives)
-}
-
 let queryPatch = (graph: Graph, q: unknown): Bundle[] => {
   try {
     let ast = parse(str(q))
@@ -500,11 +494,11 @@ export let runs = (seams: Seams = {}): Runs => {
         throw new Refused(
           'graph_apply needs q or bundles, edits, links, or id with text. ' +
             'For example, send bundles: ' +
-            '[{"entity":{"eid":"$new"},"doc":{"title":"…"}}] or ' +
+            '[{"doc":{"title":"…"}}] or ' +
             "q: '$new .doc.title=Example'.",
         )
       }
-      let batch = bundles === undefined ? [] : supplied(graph, bundles)
+      let batch = bundles === undefined ? [] : formed(bundles, true)
       if (q !== undefined) batch = [...batch, ...queryPatch(graph, q)]
       if (!editing) return batch
 

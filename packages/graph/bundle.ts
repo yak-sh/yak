@@ -269,9 +269,7 @@ let folded = (bundles: Bundle[]) => {
     if (b.entity.archetype !== undefined) {
       one.entity.archetype = b.entity.archetype
     }
-    if (typeof b.$alias == 'string' && !b.$alias.startsWith(UNNAMED)) {
-      one.$alias = b.$alias
-    }
+    if (callerAlias(b.$alias)) one.$alias = b.$alias
     if (dead(b)) gone.add(eid)
     for (let name of Object.keys(b)) {
       if (reserved(name)) continue
@@ -342,23 +340,31 @@ let places = (ns: number[]): string =>
     run.length > 2 ? `${run[0]}–${run.at(-1)}` : run.join(', ')
   ).join(', ')
 
-/** The alias a bundle that named no entity is written under when what it
- * holds makes its eid (an edge, from its ends): its place in the batch,
- * `$bundle 4`, so a refusal can point at it. It is the graph's, not the
- * caller's, so the answer does not say it. */
+/** The graph's private alias for a bundle that names no entity, based on its
+ * place in the batch so a refusal can point at it. */
 export let UNNAMED = '$bundle '
 
+/** Whether the answer should report this alias to the caller. */
+export let callerAlias = (alias: unknown): alias is string =>
+  typeof alias == 'string' && !alias.startsWith(UNNAMED)
+
+let object = (b: unknown): b is Record<string, unknown> =>
+  !!b && typeof b == 'object' && !Array.isArray(b)
+
+let wrapper = (b: unknown) => {
+  if (!object(b)) return
+  let keys = Object.keys(b)
+  let [key] = keys
+  if (
+    keys.length == 1 && (key == 'entities' || key == 'bundles') &&
+    Array.isArray(b[key])
+  ) return { key, bundles: b[key] }
+}
+
 /**
- * The bundles, refused unless they form a batch: an array whose every
- * member is an object whose `entity` names an eid. Every door hands `apply()`
- * what arrived, and the first phase reads each bundle's eid, so the shape is
- * refused here, before anything reads it. A bundle that names no entity but
- * holds a component that `derives` its entity's id (an edge, whose eid is made
- * from its ends) needs no name: it is written under {@link UNNAMED} and the
- * graph makes its eid. The refusal names every other bundle without one,
- * counted from 1 as a reader counts them, and says what the first holds, so a
- * caller fixes them all at once rather than one per try, and steers a new
- * entity to a `$name`, never an eid made up by hand.
+ * Validate a batch before any phase reads its eids. Pass `true` to let a
+ * bundle omit `entity` and receive an eid at minting, or a predicate to
+ * allow unnamed bundles carrying components that derive their own eids.
  *
  * ```ts
  * import { assertEquals, assertThrows } from '@std/assert'
@@ -367,6 +373,9 @@ export let UNNAMED = '$bundle '
  *   Error,
  *   'bundles 2, 3 of 3 have no entity (bundle 2 holds doc)',
  * )
+ * assertEquals(formed([{ doc: {} }], true), [
+ *   { entity: { eid: '$bundle 1' }, doc: {} },
+ * ])
  * let edge = { edge: { from: '$a', to: 'b' }, contains: {} }
  * assertEquals(formed([edge], (name) => name == 'edge'), [
  *   { ...edge, entity: { eid: '$bundle 1' } },
@@ -375,21 +384,32 @@ export let UNNAMED = '$bundle '
  */
 export let formed = (
   bundles: unknown,
-  derives?: (component: string) => boolean,
+  create?: true | ((component: string) => boolean),
 ): Bundle[] => {
   if (!Array.isArray(bundles)) {
     throw new Misfit('a batch is an array of bundles')
   }
   let unnamed = (b: unknown): boolean => {
-    let eid = b && typeof b == 'object' ? (b as Bundle).entity?.eid : undefined
+    if (!object(b)) return true
+    let eid = (b as Bundle).entity?.eid
     return typeof eid != 'string' || (!eid && (b as Bundle).$prune !== true)
   }
-  let named = bundles.map((b, i) =>
-    unnamed(b) && derives && b && typeof b == 'object' &&
-      Object.keys(b).some((k) => k[0] != '$' && derives(k))
-      ? { ...b, entity: { ...b.entity, eid: UNNAMED + (i + 1) } }
-      : b
-  )
+  let used: Set<string> | undefined
+  let named = bundles.map((b, i) => {
+    if (!create || !object(b) || !unnamed(b)) return b
+    let make = create === true
+      ? !Object.hasOwn(b, 'entity') && !wrapper(b)
+      : Object.keys(b).some((k) => k[0] != '$' && create(k))
+    if (!make) return b
+    used ??= new Set(bundles.flatMap((b) => {
+      let eid = object(b) ? (b as Bundle).entity?.eid : undefined
+      return typeof eid == 'string' ? [eid] : []
+    }))
+    let eid = UNNAMED + (i + 1)
+    while (used.has(eid)) eid += ' '
+    used.add(eid)
+    return { ...b, entity: { ...(b as Bundle).entity, eid } }
+  })
   let missing = named.flatMap((b, i) => unnamed(b) ? [i + 1] : [])
   if (missing.length) {
     let first = named[missing[0] - 1]
@@ -397,14 +417,12 @@ export let formed = (
       ? Object.keys(first).filter((k) => k != 'entity')
       : []
     let many = missing.length > 1
-    let wrapper = !many && holds.length == 1 &&
-        (holds[0] == 'entities' || holds[0] == 'bundles')
-      ? first[holds[0]]
-      : null
-    let wrapped = Array.isArray(wrapper)
+    let wrapped = !many && wrapper(first)
     let sample = { entity: { eid: '$new' }, doc: { title: 'Example' } }
     let repaired: unknown = wrapped
-      ? named.flatMap((bundle, i) => i + 1 == missing[0] ? wrapper : [bundle])
+      ? named.flatMap((bundle, i) =>
+        i + 1 == missing[0] ? wrapped.bundles : [bundle]
+      )
       : first && typeof first == 'object' && !Array.isArray(first)
       ? { ...first, entity: { ...first.entity, eid: `$new${missing[0]}` } }
       : sample
@@ -428,9 +446,7 @@ export let formed = (
         `its $alias; an existing one is its eid or name`,
       {},
       wrapped
-        ? `Send this array as bundles, without the ${
-          holds[0]
-        } wrapper: ${example}`
+        ? `Send this array as bundles, without the ${wrapped.key} wrapper: ${example}`
         : `Corrected bundle ${missing[0]}: ${example}`,
     )
   }

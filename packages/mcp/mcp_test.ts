@@ -6,7 +6,7 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { type Bundle, derivedEid, graph, who } from '@yaks/graph'
+import { type Bundle, derivedEid, graph, minted, who } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { toolsDoc } from '@yaks/tools'
 import { ram } from '@yaks/ram'
@@ -498,7 +498,7 @@ test('a refusal is the tool error the agent reads, not a broken call', async () 
     assertEquals(await graph.get(['b1', 'b2']), [])
   }
   // The write door's schema is the generic bundle, so the graph is what
-  // refuses a bundle with no identity, a word nobody declared and a value of the
+  // refuses a malformed identity, a word nobody declared and a value of the
   // wrong type, each naming what it refused.
   let said = async (bundles: unknown) => {
     let out = await called(client, 'graph_apply', { bundles })
@@ -506,9 +506,9 @@ test('a refusal is the tool error the agent reads, not a broken call', async () 
     assert(Array.isArray(out.content))
     return String(out.content[0].text)
   }
-  let nobody = await said([{ book: {} }])
+  let nobody = await said([{ entity: {}, book: {} }])
   assert(nobody.includes('bundle 1 of 1 has no entity'), nobody)
-  assertStringIncludes(nobody, '{"book":{},"entity":{"eid":"$new1"}}')
+  assertStringIncludes(nobody, '{"entity":{"eid":"$new1"},"book":{}}')
   let batch = [{ entity: { eid: '$book' }, book: { price: 12 } }]
   let wrapped = await said([{ entities: batch }])
   assertStringIncludes(
@@ -538,6 +538,28 @@ test('a refusal is the tool error the agent reads, not a broken call', async () 
   // at all — the tool still says for itself.
   let bare = await called(client, 'graph_apply', { bundles: 'a book' })
   assertEquals(bare.isError, true)
+})
+
+test('graph_apply mints unnamed bundles alongside caller aliases', async () => {
+  let graph = shopGraph()
+  let client = await connect({ graph, actor: ada })
+  let doc = { title: 'Notes' }
+  let out = bundles(result(
+    await called(client, 'graph_apply', {
+      bundles: [
+        { doc, review: { stars: 5, book: '$book' } },
+        { entity: { eid: '$book' }, book: { price: 12 } },
+      ],
+    }),
+  ))
+  await client.close()
+  let note = out.find((row) => row.doc)!
+  let book = out.find((row) => row.$alias == '$book')!
+  assert(minted(note.entity.eid))
+  assertEquals(note.$alias, undefined)
+  assertEquals(note.review, { stars: 5, book: book.entity.eid })
+  let [stored] = await graph.get([note.entity.eid])
+  assertEquals(stored.doc, doc)
 })
 
 test('a plugin contributes tools the way it contributes components', async () => {
