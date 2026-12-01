@@ -1026,7 +1026,7 @@ export let connectionsRow = async (
     ),
     // Asked beside the directory's reads, and kept only on their own.
     services: import('./identity.ts').then((part) =>
-      part.services(env, person, dir)
+      part.services(env, person, dir, readOnly)
     ),
     mcp: async ({ servers: kept, permissions }) =>
       (await import('./connected-mcp.ts')).mcpPage(

@@ -361,16 +361,18 @@ let addressed = async (env: Env, person: string | null) => {
 // it shows them (manage.ts `foresee`), until a grant is revoked. A client
 // whose metadata document cannot be fetched just now is unknown, not gone:
 // its grants still stand.
-let grants = (env: Env, dir = dirOf(env)) => {
+let grants = (env: Env, dir = dirOf(env), readOnly = false) => {
   let oauth = api(env)
   let waiting = <T>(work: () => Promise<T>) => elapsed('oauth_wait', work)
-  let listed = listing(env.OAUTH_KV, book(dir), (work) =>
+  let listed = listing(env.OAUTH_KV, book(dir), (work) => {
+    if (readOnly) return
     background(
       apart(work).then(
         () => {},
         (e) => caught(e, { request: 'grants_listed' }),
       ),
-    ))
+    )
+  })
   return {
     listUserGrants: (person: string, _?: ListOptions) =>
       recall(
@@ -411,8 +413,12 @@ export let disconnectAgent = (
 ) => disconnect(grants(env, dir), person, agent)
 
 /** The outside services holding a grant from this person (connected.ts). */
-export let services = (env: Env, person: string, dir?: Directory) =>
-  servicesOf(grants(env, dir), person)
+export let services = (
+  env: Env,
+  person: string,
+  dir?: Directory,
+  readOnly = false,
+) => servicesOf(grants(env, dir, readOnly), person)
 
 // Who is asking, out of the platform session cookie and nothing else. It is
 // deliberately not `withAuth` above, which also answers an agent's bearer:
