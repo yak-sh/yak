@@ -279,6 +279,14 @@ let found = (args: Record<string, unknown>) =>
 let searched = async (args: Record<string, unknown>) =>
   (await found(args)).length
 
+test('graph_query sorts and windows rows with directive aliases', async () => {
+  let rows = await found({ q: '.book .sort=-book.title .take=2' })
+  assertEquals(rows.map((row) => row.book), [
+    { title: 'Dragon 9' },
+    { title: 'Dragon 8' },
+  ])
+})
+
 test('a search that asks for no window answers its best twenty', async () => {
   assertEquals(await searched({ q: 'dragon' }), BEST)
 })

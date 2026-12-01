@@ -491,12 +491,13 @@ let RIDER = /^(?:\.edges!?|\.?edges(?:\[.*\]!?|\.(?:peers|limit)=.*))$/s
 export let parseDot = (
   token: string,
   opts: ParseOpts = {},
+  aliases = true,
 ): Clause[] | null => {
   // A `!` before a child path negates the reverse existential, not its leaf.
   // Whether the leading name is an association is still for the binder to say.
   let reverse = token.match(REVERSE)
   if (reverse) {
-    let inner = parseDot(`.${reverse[2]}`, opts)
+    let inner = parseDot(`.${reverse[2]}`, opts, false)
     if (inner?.length == 1 && inner[0].kind == 'pred') {
       let names = reverse[1].split('.')
       let child = inner[0]
@@ -638,6 +639,15 @@ export let parseDot = (
     throw unknown(token)
   }
   let op: string = o[1]
+  if (aliases && dotted && op == '=') {
+    if (pathStr == 'sort') pathStr = 'order'
+    if (pathStr == 'take') pathStr = 'limit'
+    if (pathStr == 'where') {
+      throw new SyntaxIssue(
+        'Drop .where= and write the filter directly, for example .task.status=open.',
+      )
+    }
+  }
   let rawValue = rest.slice(op.length)
   // `.p<-1` is less-than a negative number, not a walk to the entity `1`.
   if (op == '<-' && /^\d+(\.\d+)?$/.test(rawValue)) {

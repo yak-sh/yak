@@ -141,6 +141,13 @@ let cases: [string, ReturnType<typeof and>][] = [
   // rankings and directives
   ['.order=hot', and(order('hot'))],
   ['.order[last]=-doc.title', and(order('-doc.title', true))],
+  ['.sort=hot', and(order('hot'))],
+  ['.sort[last]=-doc.title', and(order('-doc.title', true))],
+  ['.sort.direction=asc', and(eq('sort.direction', 'asc'))],
+  [
+    '.reviews!.sort=asc',
+    and({ ...eq('reviews.sort', 'asc'), not: true }),
+  ],
   ['.near=T-3', and(near('T-3'))],
   ['.refs=T-3', and(refs('T-3'))],
   ['!refs', and(refs(''))],
@@ -159,6 +166,7 @@ let cases: [string, ReturnType<typeof and>][] = [
   ['.recipe,?*', and(present('recipe'), every())],
   ['lemo*', and(text('lemo*'))],
   ['.limit=200', and(limit(200))],
+  ['.take=200', and(limit(200))],
   ['.after=13882', and(after(13882))],
   // a human id is the same number wearing its display prefix
   ['.after=T-13882', and(after(13882))],
@@ -273,6 +281,12 @@ refused([
   ['?app .order=.num', '.order=.num: .order takes a property as comp.prop'],
   ['.order=-.num', '(.order=-created.at, .order=entity.num)'],
   ['.order=', 'or a ranking (hot; search with words; similar with .near)'],
+  ['.sort=created.at:desc', 'is written .order=-created.at'],
+  ['.take=all', '.limit takes a whole number: .limit=200'],
+  [
+    '.where=.task.status=open',
+    'write the filter directly, for example .task.status=open',
+  ],
   [
     '.order=face.photo,entity',
     '.order takes one property. To return several, write .fields=face.photo,entity. Every projected row already includes entity.eid.',
