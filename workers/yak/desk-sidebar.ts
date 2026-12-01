@@ -31,7 +31,12 @@ let icons = {
   trash: 'trash-2',
 } as const
 
-export let deskSide = (at: DeskPage, view: Setting, env: Host) => {
+export let deskSide = (
+  at: DeskPage,
+  view: Setting,
+  env: Host,
+  readOnly = false,
+) => {
   let here = at.spaces?.find((s) => s.slug == at.space) ?? {
     slug: at.space,
     title: '',
@@ -58,7 +63,7 @@ export let deskSide = (at: DeskPage, view: Setting, env: Host) => {
     title: 'Manage',
     view: at.person ? side : undefined,
     back: { href: chatPath(at.space), name: here.operator || 'your Operator' },
-    fold: {
+    fold: readOnly ? undefined : {
       collapsed: !!at.panes?.collapsed,
       back: managePath(view, at.space),
     },
@@ -115,12 +120,12 @@ export let deskSide = (at: DeskPage, view: Setting, env: Host) => {
           icon: glyphs['circle-question-mark'],
           external: true,
         },
-        {
+        ...readOnly ? [] : [{
           href: url(env, LOGOUT),
           label: 'Sign out',
           icon: glyphs['log-out'],
           submit: true,
-        },
+        }],
       ],
     }],
   })

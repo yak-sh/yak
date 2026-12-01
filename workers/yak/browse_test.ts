@@ -22,12 +22,14 @@ import {
 } from '@yaks/platform/browser-wire'
 import { actions } from './browser/testing.ts'
 import { fetch as visitDoor } from './browse.ts'
-import { bearerFor, fresh, type Kernel, signIn } from './probe.ts'
+import { bearerFor, fresh, type Kernel, owned, signIn } from './probe.ts'
 import { fetch as directoryDoor } from './directory.ts'
 import type { Env } from './env.ts'
 import { HOST_COOKIE } from './browser-cookie.ts'
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { ADMIN } from '@yaks/platform/bots'
+import { adminConnectionsPath, managePath } from '@yaks/platform/routes'
+import { parseHTML } from 'linkedom'
 import type { Comp } from '@yaks/graph'
 
 let time = clock()
@@ -447,6 +449,59 @@ test('the admin bot visits the directory without giving the browser an account s
   })
   equal(account.status, 303)
   equal(new URL(account.headers.get('location')!, asked.url).pathname, '/login')
+})
+
+test('the admin bot can inspect a space owner’s Connections page with read-only controls', async () => {
+  let space = 'browse-connections'
+  await owned(k, stranger.person, space)
+  let path = adminConnectionsPath(space, stranger.person)
+  let bot = await signIn(k, ADMIN)
+  let headers = { authorization: `Bearer ${await bearerFor(k, bot.cookie)}` }
+  equal(
+    (await browse(
+      { url: `https://${k.host}${path}` },
+      headers,
+      '/api/browse/admin',
+    )).status,
+    200,
+  )
+  let [cookie] = visits.at(-1)!.cookies!
+  let visit = { cookie: `${cookie.name}=${cookie.value}` }
+  let open = (to: string, headers: Record<string, string>, method = 'GET') =>
+    k.at(k.host, to, { headers, method, redirect: 'manual' })
+  let page = await open(path, visit)
+  equal(page.status, 200)
+  equal(page.headers.get('cache-control'), 'private, no-store')
+  equal(page.headers.get('set-cookie'), null)
+  let { document: root } = parseHTML(await page.text())
+  equal(!!root.querySelector('[data-connections-view]'), false)
+  let link = root.querySelector('a[href*="catalog=1"]')!.getAttribute('href')!
+  let catalog = await open(link, headers)
+  equal(catalog.status, 200)
+  let { document: dialog } = parseHTML(await catalog.text())
+  equal(
+    dialog.querySelector('dialog[open]')?.getAttribute('aria-label'),
+    'New connection',
+  )
+  equal(
+    dialog.querySelector('form[role="search"] input[name="person"]')
+      ?.getAttribute('value'),
+    stranger.person,
+  )
+  equal(dialog.querySelectorAll('form[method="post"]:not([inert])').length, 0)
+  equal((await open(path, { cookie: stranger.cookie })).status, 404)
+  equal(
+    (await open(adminConnectionsPath(space, owner.person), visit)).status,
+    404,
+  )
+  equal((await open(path, visit, 'POST')).status, 302)
+  equal((await open(path, headers, 'POST')).status, 302)
+  equal((await open(managePath('connections', space), visit)).status, 303)
+  let ordinary = await open(managePath('connections', space), {
+    cookie: stranger.cookie,
+  })
+  equal(ordinary.status, 200)
+  equal((await ordinary.text()).includes('data-connections-view='), true)
 })
 
 test('a page opens holding the permissions asked for, as a person who allowed them', async () => {

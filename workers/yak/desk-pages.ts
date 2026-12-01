@@ -13,6 +13,7 @@ import { FRAME, TITLE } from '@yaks/ui/navigate'
 import {
   type ConnectionsView,
   connectionsView,
+  NEW_CONNECTION,
 } from '@yaks/platform/connections-view'
 import { pageOf } from '@yaks/platform/connections-page'
 import { markup, raw } from './html.ts'
@@ -257,7 +258,7 @@ let drawing = (at: DeskPage) =>
 // A space's Connections, drawn from its `connectionsPage` row as the browser
 // draws it again (@yaks/platform/connections-view), which the page carries
 // for its first paint (`data-view`).
-let connectionsPage = (at: DeskPage, env: Host) => {
+let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
   let rows = at.drawn ?? []
   let row = rows.find((r) => r.connectionsPage)?.connectionsPage as
     | { space: string; ask: string }
@@ -270,6 +271,12 @@ let connectionsPage = (at: DeskPage, env: Host) => {
     env: { APEX: apex(env) },
     spaces: at.spaces ?? [],
     ask: row.ask,
+    inspection,
+  }
+  if (inspection) {
+    let opened = c.open ?? c.asked?.name ??
+      (new URLSearchParams(row.ask).has('catalog') ? NEW_CONNECTION : null)
+    return connectionsView(view, c, opened)
   }
   return deskView('connections', view, at, connectionsView(view, c))
 }
@@ -423,7 +430,11 @@ let peoplePage = (at: DeskPage) => {
 // The dashboard's page for one space, at the apex (apps.ts `manage`). What
 // it aims at the space itself (an app, the drop zone) it names by the space's
 // own address.
-export let desk = (at: DeskPage, env: Host = {}) => {
+export let desk = (
+  at: DeskPage,
+  env: Host = {},
+  inspection?: { path: string; name: string },
+) => {
   let view = at.view ?? 'apps'
   let site = `https://${spaceHost(env, at.space)}`
   let titles = {
@@ -489,7 +500,7 @@ export let desk = (at: DeskPage, env: Host = {}) => {
       at.member ? null : domainRenewals(at.space, at.renewals ?? []),
     ]
   }
-  if (view == 'connections') body = connectionsPage(at, env)
+  if (view == 'connections') body = connectionsPage(at, env, inspection?.path)
   if (view == 'people') body = peoplePage(at)
   // The Operator's page is drawn by operator-page.ts, as markup.
   if (view == 'operator') body = at.operator ? raw(at.operator) : null
@@ -504,11 +515,16 @@ export let desk = (at: DeskPage, env: Host = {}) => {
       headers: {
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex',
+        ...inspection && {
+          'content-security-policy':
+            "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+          'referrer-policy': 'no-referrer',
+        },
       },
       layout: FRAMED,
     },
     deskFrame({
-      sidebar: deskSide(at, view, env),
+      sidebar: deskSide(at, view, env, !!inspection),
       person: at.person,
       apex: apex(env),
       title: titles[view],
@@ -523,6 +539,9 @@ export let desk = (at: DeskPage, env: Host = {}) => {
           null,
           h(Head.Eyebrow, {}, whose),
           h(Head.Title, { mod: 'page' }, titles[view]),
+          inspection
+            ? h('p', null, `Read-only view as ${inspection.name}.`)
+            : null,
           view == 'visits'
             ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`)
             : null,

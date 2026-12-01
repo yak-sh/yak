@@ -553,6 +553,7 @@ export let enabled = (req: Request): string[] =>
 /** Who is asking for a space's connections, and about what. */
 type Asked = {
   trash?: boolean
+  readOnly?: boolean
   /** Whether to read the integrations and outside servers offered on the page. */
   catalog?: boolean
   /** Read connected MCP servers and the publication status of held services. */
@@ -748,21 +749,23 @@ export let connectionsOf = async (
   let all = [...held, ...mine]
   // A sign-in finished at a broker shows as connected on this very read:
   // settled from the rows just read, and read again only once one connected.
-  let settlement = settled(
-    env,
-    all,
-    (name) => knownIn(all, name) ?? built.find((i) => i.name == name),
-  )
-  if (at.deferSettlement) {
-    background(
-      settlement.then(
-        () => {},
-        (error) =>
-          caught(error, { request: 'settle connections', space: here.slug }),
-      ),
+  if (!at.readOnly) {
+    let settlement = settled(
+      env,
+      all,
+      (name) => knownIn(all, name) ?? built.find((i) => i.name == name),
     )
-  } else if (await settlement) {
-    return await connectionsOf(env, here, person, { ...at, by: undefined })
+    if (at.deferSettlement) {
+      background(
+        settlement.then(
+          () => {},
+          (error) =>
+            caught(error, { request: 'settle connections', space: here.slug }),
+        ),
+      )
+    } else if (await settlement) {
+      return await connectionsOf(env, here, person, { ...at, by: undefined })
+    }
   }
   let taken = new Set(
     all.filter((b) => b[CONNECTION])
@@ -1007,12 +1010,14 @@ export let connectionsRow = async (
   who: Who & { person: string },
   space: Space,
   ask: string,
+  readOnly = false,
 ): Promise<Bundle> => {
   let q = new URLSearchParams(ask)
   let { person } = who
   let asked = (k: string) => q.get(k) ?? undefined
   let c = await connectionsOf(env, space, person, {
     dir,
+    readOnly,
     catalog: wantsCatalog(q),
     servers: true,
     by: walkTo(space.slug, space.eid).path,
@@ -1032,7 +1037,7 @@ export let connectionsRow = async (
         {
           kept,
           permissions,
-          open: asked('mcp'),
+          open: readOnly ? undefined : asked('mcp'),
           grant: asked('grant'),
           at: asked('at'),
         },

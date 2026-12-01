@@ -13,9 +13,12 @@
  */
 import {
   cloneElement,
+  type ComponentProps,
+  createContext,
   createElement as h,
   type ReactElement,
   type ReactNode as Kids,
+  useContext,
 } from 'react'
 // @ts-types="@yaks/ui/lucide"
 import X from 'lucide/dist/esm/icons/x.mjs'
@@ -90,13 +93,30 @@ export type ConnectionsView = {
   spaces: Picked[]
   /** what its address asks the read (./connections-page.ts `askOf`) */
   ask: string
+  inspection?: string
 }
+
+let Inspection = createContext(false)
+
+let ConnectionForm = (props: ComponentProps<typeof Form>) =>
+  useContext(Inspection) && props.method == 'post'
+    ? h(Form, {
+      ...props,
+      inert: true,
+      'data-save': undefined,
+      'data-save-reset': undefined,
+    })
+    : h(Form, props)
 
 // A space at its plan's connections, where another would be refused
 // (yaks.app connections.ts `admitted`): the limit, what the Plus plan gives,
 // and its checkout, the Billing page's button (./payment-view.ts), which
 // ./connections-browser.ts presses the same way. None below the limit.
-let full = (slug: string, plan: { tier: Tier | null; held: number }) => {
+let full = (
+  slug: string,
+  plan: { tier: Tier | null; held: number },
+  readOnly: boolean,
+) => {
   let limit = ceilings(plan.tier, slug)?.connections
   if (limit == null || plan.held < limit) return null
   return h(
@@ -115,6 +135,7 @@ let full = (slug: string, plan: { tier: Tier | null; held: number }) => {
       null,
       h(Button, {
         type: 'button',
+        disabled: readOnly,
         mod: 'go',
         className: 'Bill_Go',
         'data-door': 'checkout',
@@ -137,7 +158,7 @@ export let installChoice = (
   label: string,
 ): Kids =>
   h(
-    Form,
+    ConnectionForm,
     { method: 'post', action },
     held('install', state),
     labeled(
@@ -157,7 +178,7 @@ export let installChoice = (
  * that began it, posted back to `action`, the return's own address. */
 export let approveConnect = (action: string): Kids =>
   h(
-    Form,
+    ConnectionForm,
     { method: 'post', action },
     h(
       Button,
@@ -280,7 +301,7 @@ let connection = (
   let id = (what: string) => `${what}-${c.eid}`
   let form = (kids: Kids, at: Record<string, unknown> = {}) =>
     h(
-      Form,
+      ConnectionForm,
       {
         method: 'post',
         action,
@@ -642,7 +663,7 @@ let borrowing = (
 ) => {
   let form = (kids: Kids, connection = b.eid, edit = false, part = '') =>
     h(
-      Form,
+      ConnectionForm,
       {
         className: part,
         method: 'post',
@@ -780,7 +801,7 @@ let credentialTrash = (
         : credentials.length
         ? credentials.map((one) =>
           h(
-            Form,
+            ConnectionForm,
             { as: Card, method: 'post', action },
             h(Card.Title, null, one.integration),
             h(
@@ -825,7 +846,7 @@ let granting = (
   label: string,
 ) =>
   h(
-    Form,
+    ConnectionForm,
     { method: 'post', action, className: 'Card_Form' },
     held('app', a.eid),
     held('at', at),
@@ -913,7 +934,7 @@ let mcpCredential = (
   if (s.keyed) {
     return on
       ? h(
-        Form,
+        ConnectionForm,
         { method: 'post', action },
         held('server', s.id),
         labeled(
@@ -934,7 +955,7 @@ let mcpCredential = (
   return s.connection
     ? [
       h(
-        Form,
+        ConnectionForm,
         { method: 'post', action },
         held('connection', s.connection),
         h(Form.Actions, null, press('signin', `Sign in to ${s.name}`, false)),
@@ -959,7 +980,7 @@ let mcpClient = (
       More.Body,
       null,
       h(
-        Form,
+        ConnectionForm,
         { method: 'post', action },
         held('server', s.id),
         labeled(
@@ -996,7 +1017,7 @@ let mcpClient = (
 let mcpServers = (m: McpPage, on: boolean, action: string) => {
   let form = (id: string, kids: Kids, at: Record<string, unknown> = {}) =>
     h(
-      Form,
+      ConnectionForm,
       { method: 'post', action, ...at },
       held('server', id),
       kids,
@@ -1120,7 +1141,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
         More.Body,
         null,
         h(
-          Form,
+          ConnectionForm,
           { method: 'post', action },
           held('do', 'mcp-add'),
           labeled(
@@ -1297,10 +1318,11 @@ export let connectionsView = (
   opened: string | null = c.open ?? c.asked?.name ?? null,
 ) => {
   let { env } = view
+  let inspection = view.inspection
   let at = { space: view.space.slug, spaces: view.spaces }
   let host = spaceHost(env, at.space)
   let context = new URL(
-    enabling(managePath('connections', at.space), c.enable),
+    enabling(inspection ?? managePath('connections', at.space), c.enable),
     'https://page.invalid',
   )
   let asked = new URLSearchParams(view.ask)
@@ -1308,6 +1330,13 @@ export let connectionsView = (
   if (q) context.searchParams.set('q', q)
   let trashOpen = asked.has('trash')
   let pathOf = (to: URL) => `${to.pathname}${to.search}`
+  let opening = (path: string, key: string) => {
+    if (!inspection) return openedOn(path, key)
+    let to = new URL(path, context)
+    if (key == NEW_CONNECTION) to.searchParams.set('catalog', '1')
+    else to.searchParams.set('detail', key)
+    return pathOf(to)
+  }
   let ordinary = pathOf(context)
   context.searchParams.set('trash', '1')
   let withTrash = pathOf(context)
@@ -1315,10 +1344,11 @@ export let connectionsView = (
   if (!trashOpen) context.searchParams.delete('trash')
   context.searchParams.delete('q')
   let base = pathOf(context)
+  let closing = inspection ? base : `${base}#`
   // The service the page was opened to add: a key to paste, or a sign-in to
   // start, and which space it goes to.
   let close = h(Modal.Close, {
-    href: `${base}#`,
+    href: closing,
     mod: 'quiet',
     'data-modal-close': '',
     'data-tip': 'Close',
@@ -1332,7 +1362,7 @@ export let connectionsView = (
         actions: close,
       }),
       detail(i.face, i.keyed),
-      to('It will be connected to', addTo(i.name)),
+      to('It will be connected to', inspection ? undefined : addTo(i.name)),
       i.available === false
         ? [
           h(
@@ -1343,7 +1373,7 @@ export let connectionsView = (
           h(Button, { type: 'button', disabled: true }, 'Connect'),
         ]
         : h(
-          Form,
+          ConnectionForm,
           {
             method: 'post',
             action,
@@ -1363,7 +1393,7 @@ export let connectionsView = (
       // this space connects (@yaks/connections/mcp), its tools the person's.
       i.face.mcp && i.available !== false
         ? h(
-          Form,
+          ConnectionForm,
           { method: 'post', action },
           held('url', i.face.mcp),
           h(
@@ -1380,7 +1410,7 @@ export let connectionsView = (
         : null,
     ])
   let add = h(
-    Form,
+    ConnectionForm,
     {
       method: 'post',
       action,
@@ -1464,7 +1494,7 @@ export let connectionsView = (
     c.list.filter((c) => c.integration == one.integration).length > 1
       ? one.eid
       : one.integration
-  let manage = (key: string) => openedOn(action, key)
+  let manage = (key: string) => opening(action, key)
   let shown = (one: Shown) =>
     card(
       env,
@@ -1485,7 +1515,7 @@ export let connectionsView = (
       ),
       c.on && reconnects(one)
         ? h(
-          Form,
+          ConnectionForm,
           { method: 'post', action, className: 'Card_Form' },
           held('connection', one.eid),
           reconnect(one),
@@ -1533,16 +1563,22 @@ export let connectionsView = (
       env,
       i.face,
       i.face.tagline,
-      openedOn(action, i.name),
+      opening(action, i.name),
     )
   let finding = h(
-    Form,
+    ConnectionForm,
     {
       method: 'get',
-      action: managePath('connections', at.space),
+      action: context.pathname,
       role: 'search',
       'data-find': '',
     },
+    inspection
+      ? [
+        ...new URL(inspection, context).searchParams.entries(),
+        ['catalog', '1'],
+      ].map(([name, value]) => h(Form.Hidden, { key: name, name, value }))
+      : null,
     c.enable?.length ? held('enable', c.enable.join(',')) : null,
     trashOpen ? held('trash', '1') : null,
     h(
@@ -1565,7 +1601,7 @@ export let connectionsView = (
     query.set('q', k.name)
     return h(Chip, {
       as: 'a',
-      href: openedOn(`${context.pathname}?${query}`, NEW_CONNECTION),
+      href: opening(`${context.pathname}?${query}`, NEW_CONNECTION),
     }, k.label)
   }
   let found = cat && cat.q != q
@@ -1673,7 +1709,7 @@ export let connectionsView = (
               null,
               h(
                 Button,
-                { href: openedOn(action, CUSTOM_CONNECTION) },
+                { href: opening(action, CUSTOM_CONNECTION) },
                 'Add an API key',
               ),
             )
@@ -1693,7 +1729,7 @@ export let connectionsView = (
             null,
             h(
               Button,
-              { mod: 'quiet', href: openedOn(action, NEW_CONNECTION) },
+              { mod: 'quiet', href: opening(action, NEW_CONNECTION) },
               'Back',
             ),
             add,
@@ -1757,7 +1793,7 @@ export let connectionsView = (
         : 'Manage connection',
     },
     h(Modal.Backdrop, {
-      href: `${base}#`,
+      href: closing,
       'data-modal-close': '',
       tabIndex: -1,
       'aria-label': 'Close connection details',
@@ -1773,11 +1809,13 @@ export let connectionsView = (
     showing ? told() : null,
   )
   let setup = showing
-  return [
+  return h(
+    Inspection.Provider,
+    { value: !!inspection },
     h(Stack, {
       inert: setup ? true : undefined,
       'data-connections': '',
-      'data-bind-save': '',
+      'data-bind-save': inspection ? undefined : '',
     }, [
       told(),
       h(
@@ -1785,11 +1823,11 @@ export let connectionsView = (
         { as: 'div', mod: 'plain', 'aria-label': 'Connection actions' },
         h(
           Button,
-          { mod: 'go', href: openedOn(base, NEW_CONNECTION) },
+          { mod: 'go', href: opening(base, NEW_CONNECTION) },
           'New connection',
         ),
       ),
-      c.plan ? full(view.space.slug, c.plan) : null,
+      c.plan ? full(view.space.slug, c.plan, !!inspection) : null,
       c.mcp?.ask ? sourceAsk(c.mcp.ask, action, env) : null,
       c.mcp?.friends?.length ? friendsAccess(c.mcp.friends, action) : null,
       c.on ? null : h(
@@ -1827,5 +1865,5 @@ export let connectionsView = (
         : null,
     ]),
     modal,
-  ]
+  )
 }

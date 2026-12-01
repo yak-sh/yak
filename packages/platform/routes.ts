@@ -663,6 +663,10 @@ export let OURS = '/_yaks'
 
 /** The platform admin's directory, on the platform's own host (admin.ts). */
 export let ADMIN = '/admin'
+export let ADMIN_CONNECTIONS = `${ADMIN}/connections`
+export let adminConnectionsPath = (space: string, person: string) =>
+  `${ADMIN_CONNECTIONS}?${new URLSearchParams({ space, person })}`
+
 export let adminPath = (path: string): boolean =>
   path == ADMIN || path.startsWith(ADMIN + '/')
 

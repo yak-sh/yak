@@ -270,6 +270,12 @@ yak admin browse /manage/checks/operator --as checks --steps \
 yak admin browse https://checks.yaks.app/ --width 1280 --height 800 --touch=false --as checks
 ```
 
+To inspect a space's Connections page, open its entry under **Spaces** in
+`/admin` and follow **View Connections as** for its owner. Pass the resulting
+address to `yak admin browse --as admin` to check it in an isolated browser.
+Catalog search and connection details use the selected owner's data. The view is
+read-only and uses the admin's sign-in.
+
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no
 on-screen keyboard of its own.

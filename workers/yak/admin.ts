@@ -1,4 +1,6 @@
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, minted } from '@yaks/graph'
+import { askOf } from '@yaks/platform/connections-page'
+import { SLUG } from '@yaks/platform/names'
 import {
   contractAdmin,
   supportHours,
@@ -135,6 +137,8 @@ import { operatorDoor } from './build-door.ts'
 import { type Listed, listed, type Worked } from './operator-view.ts'
 import {
   ADMIN,
+  ADMIN_CONNECTIONS,
+  adminConnectionsPath,
   adminPath,
   managePath,
   type MarkedApp,
@@ -1440,6 +1444,17 @@ export let page = async (
         retry,
       ),
       grouped(d, 'Owners', held('owner')),
+      held('owner').map((owner) =>
+        h(
+          'p',
+          { key: owner.entity.eid },
+          h(
+            'a',
+            { href: adminConnectionsPath(space.slug, owner.entity.eid) },
+            `View Connections as ${personName(owner)}`,
+          ),
+        )
+      ),
       grouped(d, 'Editors', held('editor')),
       grouped(d, 'Viewers', held('viewer')),
       grouped(d, 'Apps', apps),
@@ -2212,6 +2227,47 @@ let namedBy = (referrals: Row[], starters: Row[]) => ({
 })
 
 /** The admin's directory, at {@link PATH}, or null for any other path. */
+// The subject is used only for the page's read model. The caller remains
+// the platform admin and never receives a session for the subject.
+let inspectConnections = async (asked: URL, env: Env, dir: Directory) => {
+  let slug = asked.searchParams.get('space') ?? ''
+  let person = asked.searchParams.get('person') ?? ''
+  if (!SLUG.test(slug) || !minted(person)) return lost(env)
+  let seats = await dir.seats(person, 'owner')
+  let seat = seats.find(({ space }) => !space.trashed && space.slug == slug)
+  if (!seat || !await dir.hasPerson(person)) return lost(env)
+  let { space } = seat
+  let [{ desk }, { connectionsRow }, { pickable }] = await Promise.all([
+    import('./desk-pages.ts'),
+    import('./connections.ts'),
+    import('./side.ts'),
+  ])
+  let [row, name, spaces] = await Promise.all([
+    connectionsRow(
+      env,
+      dir,
+      { person, role: 'owner' },
+      space,
+      askOf(asked.searchParams),
+      true,
+    ),
+    dir.nameAt(person),
+    pickable(dir, person),
+  ])
+  return desk(
+    {
+      space: slug,
+      spaceEid: space.eid,
+      spaces,
+      view: 'connections',
+      apps: [],
+      drawn: [row],
+    },
+    env,
+    { path: adminConnectionsPath(slug, person), name: name || person },
+  )
+}
+
 export let answer = async (
   req: Request,
   env: Env,
@@ -2226,13 +2282,22 @@ export let answer = async (
   // a row at a time. A press draws the frame at once and reads the page then.
   if (lookingAhead(req)) return new Response(null, { status: 204 })
   let asked = new URL(req.url)
+  let reading = req.method == 'GET' || req.method == 'HEAD'
+  let inspection = path == ADMIN_CONNECTIONS
   // Signed out: sent to sign in and handed back here. Signed in as anybody
   // but the platform's admin: nothing is here, the same as a wrong address.
-  let visitor = ['GET', 'HEAD'].includes(req.method) &&
-    await browsingAdmin(req, env)
-  let who = visitor
-    ? await admin({ dir, person: visitor }) ? visitor : ''
-    : await staff(req, env, dir)
+  let visitor = reading && await browsingAdmin(req, env)
+  let who: string | null
+  if (inspection && reading && req.headers.has('authorization')) {
+    let meta = await dir.space(META.space)
+    let offered = meta &&
+      await adminWho(env, req, (person) => dir.role(meta, person))
+    who = offered?.role == 'owner' ? offered.person : ''
+  } else {
+    who = visitor
+      ? await admin({ dir, person: visitor }) ? visitor : ''
+      : await staff(req, env, dir)
+  }
   if (who == null) {
     return new Response(null, {
       status: 302,
@@ -2243,7 +2308,8 @@ export let answer = async (
       },
     })
   }
-  if (!who || (req.method != 'GET' && req.method != 'HEAD')) return lost(env)
+  if (!who || !reading) return lost(env)
+  if (inspection) return inspectConnections(asked, env, dir)
   let rest = path.slice(PATH.length + 1) || 'people'
   let tests = asked.searchParams.has('tests')
   let q = asked.searchParams.get('q') ?? ''

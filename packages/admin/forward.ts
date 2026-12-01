@@ -1,6 +1,11 @@
 import { mapped, packet, readAsk, WIRE } from '@yaks/platform/browser-wire'
 import { COOKIE } from '@yaks/platform/cookie'
-import { ADMIN_BROWSE, adminPage, BROWSE } from '@yaks/platform/routes'
+import {
+  ADMIN_BROWSE,
+  ADMIN_CONNECTIONS,
+  adminPage,
+  BROWSE,
+} from '@yaks/platform/routes'
 import { ICONS } from '@yaks/platform/app-icon'
 export { FORWARDED, forwarded } from '@yaks/cli/account-forward'
 
@@ -38,9 +43,14 @@ export let forward = (doors: Forwarding) => async (request: Request) => {
   }
   let mode = request.headers.get('x-yak-credential')
   let browsing = target.href == `https://yaks.app${BROWSE}`
+  let inspecting = target.origin == 'https://yaks.app' &&
+    !target.username && !target.password &&
+    target.pathname == ADMIN_CONNECTIONS
   if (
     browsing
       ? request.method != 'POST' || mode != 'session'
+      : inspecting
+      ? !['GET', 'HEAD'].includes(request.method) || mode != 'bearer'
       : !allowed(target) || !['bearer', 'session'].includes(mode ?? '')
   ) {
     return new Response('Choose a platform control door', { status: 403 })

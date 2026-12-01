@@ -77,6 +77,18 @@ test('forwarding requires an explicit credential selector', async () => {
   equal((await handler(missing)).status, 403)
 })
 
+test('forwarding limits Connections inspection to a read with the admin bearer', async () => {
+  let url = 'https://yaks.app/admin/connections?space=checks'
+  let asked = request(url)
+  equal((await handler(request(url, 'session'))).status, 403)
+  equal((await handler(new Request(asked, { method: 'POST' }))).status, 403)
+  let res = await handler(asked)
+  equal(res.status, 200)
+  equal(sent.at(-1)?.url, url)
+  equal(sent.at(-1)?.headers.get('authorization'), `Bearer ${bearer}`)
+  equal(sent.at(-1)?.headers.get('cookie'), null)
+})
+
 let browse = (url: string, credential = 'session') =>
   new Request(request('https://yaks.app/api/browse').url, {
     method: 'POST',
