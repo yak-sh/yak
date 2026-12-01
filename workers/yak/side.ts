@@ -128,25 +128,22 @@ export let pickable = async (
   dir: Directory,
   person: string,
 ): Promise<(Picked & { eid: string })[]> => {
-  let kept = (await dir.seated(person)).filter((s) =>
-    !s.space.trashed && writes(s.role)
-  )
+  let [seats, names] = await Promise.all([
+    dir.seated(person),
+    dir.seatOwnerNames(person),
+  ])
+  let kept = seats.filter((s) => !s.space.trashed && writes(s.role))
     .sort((a, b) =>
       Number(b.own) - Number(a.own) ||
       Number(b.role == 'owner') - Number(a.role == 'owner')
     )
-  let names = await dir.persons([
-    ...new Set(
-      kept.flatMap((s) => s.role != 'owner' && s.owner ? [s.owner] : []),
-    ),
-  ])
   return kept.map((s) => ({
     eid: s.space.eid,
     slug: s.space.slug,
     title: s.space.title,
     owner: s.role == 'owner',
     own: s.own,
-    whose: s.role == 'owner' ? undefined : names.get(s.owner!)?.name,
+    whose: s.role == 'owner' || !s.owner ? undefined : names.get(s.owner),
     operator: s.space.operator,
     logo: logoPath(s.space),
   }))

@@ -35,6 +35,8 @@ import { CHAT, WHO } from '@yaks/platform/site-nav'
 import { AHEAD, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
+import { mint } from '@yaks/graph'
+import { fetch as directoryFetch } from './directory.ts'
 
 // One space, built as the file loads: a homepage app, a private one, one to
 // discard, and one that held `manage` before the name was reserved.
@@ -690,6 +692,54 @@ test('an app chat navigation can draw before fetching the conversation', async (
     let { document: filled } = parseHTML(await loaded.text())
     assert(filled.querySelector('script[data-operator-chat]'))
   }
+})
+
+let sharedPicker = await (async () => {
+  let reads: string[] = []
+  let probe = await fresh({}, (env) => {
+    env.DIRECTORY = {
+      fetch: (req) => {
+        let { pathname } = new URL(req.url)
+        if (req.method == 'GET') reads.push(pathname)
+        return directoryFetch(req, env)
+      },
+    }
+  })
+  let visitor = await signIn(probe)
+  let host = await signIn(probe)
+  let shared = await probe.dir.own(host.person)
+  await meta(probe).apply([
+    { entity: { eid: host.person }, doc: { title: 'Jules' } },
+    {
+      entity: { eid: mint() },
+      member: { space: shared.eid, person: visitor.person, role: 'editor' },
+    },
+  ])
+  await probe.settled()
+  return {
+    reads,
+    slug: shared.slug,
+    open: () =>
+      probe.at('yaks.app', chatPath(visitor.email.split('@')[0]), {
+        headers: {
+          cookie: visitor.cookie,
+          [NAVIGATE]: '1',
+          [AHEAD]: 'prefetch',
+        },
+      }),
+  }
+})()
+
+test('the Operator frame draws shared space owners from its first directory trip', async () => {
+  let before = sharedPicker.reads.length
+  let response = await sharedPicker.open()
+  assertEquals(response.status, 200)
+  let { document } = parseHTML(await response.text())
+  let choice = document.querySelector(
+    `[data-space-choice="${sharedPicker.slug}"]`,
+  )
+  assertStringIncludes(choice?.textContent ?? '', 'Jules’s space')
+  assertEquals(sharedPicker.reads.slice(before), ['/reads'])
 })
 
 test('a named chat leaves its composer and missing page to the conversation read', async () => {

@@ -2574,16 +2574,20 @@ let paged = (
   }
 }
 
+let spacesOfSeat = (person: string) =>
+  line`.members_space.member.person=${person}`
+
+let ownerSeats = (person: string) =>
+  line`.member.role=owner&.member.space${sub(spacesOfSeat(person))}`
+
 /** The line that reads a person's seats: each space they sit in, their seat
  * in it, and the seat of whoever owns it, so a space they are only a member
  * of says whose it is. One read, whatever a caller keeps of it
  * (`seatsOf`). */
-export let seatsLine = (person: string) => {
-  let mine = line`.members_space.member.person=${person}`
-  return line`(.member.person=${person})|(.space&${
-    sub(mine)
-  })|(.member.role=owner&.member.space${sub(mine)})&*`
-}
+export let seatsLine = (person: string) =>
+  line`(.member.person=${person})|(.space&${sub(spacesOfSeat(person))})|(${
+    sub(ownerSeats(person))
+  })&*`
 
 /** A person's seats among the rows `seatsLine` read: each space they sit in
  * with their own seat in it and the seat of whoever owns it. */
@@ -5119,6 +5123,16 @@ export let directoryRows = (rows: {
     // `spoken`), which is a seat in `yak` like any other.
     seated: async (person: string, role?: Role): Promise<Seat[]> =>
       await decided.seated(person, role),
+    // Project the owners' names from their seats, so the space picker can
+    // ask alongside its seat read without waiting to learn the owners' ids.
+    seatOwnerNames: async (person: string): Promise<Map<string, string>> => {
+      let rows = await query(
+        line`${
+          sub(ownerSeats(person))
+        }&.fields=member.person.doc.title,member.person.email.address`,
+      )
+      return new Map([...personsOf(rows)].map(([eid, { name }]) => [eid, name]))
+    },
     // The eid of each space this person sits in, with their role there: all
     // of them whatever a caller goes on to keep, so that every question about
     // a person's seats is the one line, asked once.
