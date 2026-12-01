@@ -181,7 +181,14 @@ test('a stalled page returns 504 before tracker intake and cancels the worker on
   let answer = within(
     env,
     {},
-    () => ran(env, space, app, visit('/never'), who),
+    () =>
+      ran(
+        env,
+        space,
+        app,
+        visit('/never', { 'x-yak-dispatch-trace': 'client-spoof:12' }),
+        who,
+      ),
     time,
     { retain: (work) => retained.push(work) },
   )
@@ -206,6 +213,61 @@ test('a stalled page returns 504 before tracker intake and cancels the worker on
     'recipes',
     'worker GET /recipes/never',
   ])
+  assert(tags.dispatch_id)
+  assertEquals(req.headers.get('x-yak-dispatch-trace'), tags.dispatch_id + ':1')
+  assertEquals(tags.dispatch_caller, 'gateway')
+  assertEquals(JSON.parse(tags.dispatch_timing), {
+    stage: 'dispatch',
+    started: 0,
+    elapsed: 10_000,
+    attempts: [{ sent: 0 }],
+  })
+})
+
+test('a shared page timeout correlates both sends within its one deadline', async () => {
+  let time = clock()
+  let sent: Request[] = []
+  let notes: Bundle[] = []
+  let retained: Promise<void>[] = []
+  let env = envOf(() => ({
+    fetch: (req) => {
+      sent.push(req)
+      return new Promise<Response>(() => {})
+    },
+  }))
+  env.CLOCK = time
+  env.ERRORS = {
+    send: (rows) => {
+      notes.push(...rows)
+      return Promise.resolve()
+    },
+  }
+  let answer = within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/stalled'), who, { shared: true }),
+    time,
+    { retain: (work) => retained.push(work) },
+  )
+  await time.advance(5_000)
+  await time.advance(5_000)
+  assertEquals((await answer)?.status, 504)
+  await Promise.all(retained)
+  let { tags } = notes.find((row) => row.error)!.error as {
+    tags: Record<string, string>
+  }
+  assertEquals(tags.dispatch_caller, 'site')
+  assertEquals(sent.map((req) => req.headers.get('x-yak-dispatch-trace')), [
+    tags.dispatch_id + ':1',
+    tags.dispatch_id + ':2',
+  ])
+  assertEquals(sent.map((req) => req.signal.aborted), [true, true])
+  assertEquals(JSON.parse(tags.dispatch_timing), {
+    stage: 'dispatch',
+    started: 0,
+    elapsed: 10_000,
+    attempts: [{ sent: 0 }, { sent: 5000 }],
+  })
 })
 
 test('a page can keep streaming after its worker deadline', async () => {
@@ -1073,6 +1135,40 @@ let loaded = (worker: string) => {
     data(SHIM.replaceAll(`"./${WORKER}"`, JSON.stringify(data(worker))))
   )
 }
+
+test('the shim correlates an invocation and keeps the diagnostic header internal', async () => {
+  let { default: worker } = await loaded(`export default {
+    fetch(req) {
+      return Response.json(req.headers.get('x-yak-dispatch-trace'))
+    },
+  }`)
+  let seen: unknown[] = []
+  let ctx = {
+    tracing: {
+      getActiveSpan: () => ({
+        setAttributes: (fields: unknown) => seen.push(fields),
+      }),
+    },
+  }
+  for (let attempt of [1, 2]) {
+    let res = await worker.fetch(
+      new Request('https://jeff.yaks.app/recipes/', {
+        headers: { 'x-yak-dispatch-trace': 'dispatch-id:' + attempt },
+      }),
+      {},
+      ctx,
+    )
+    assertEquals(await res.json(), null)
+  }
+  assertEquals(
+    seen,
+    [1, 2].map((attempt) => ({
+      'yak.dispatch.id': 'dispatch-id',
+      'yak.dispatch.attempt': attempt,
+      'yak.dispatch.first_fetch': attempt == 1,
+    })),
+  )
+})
 
 let { default: domainWorker } = await loaded(`export default {
   async fetch(req, env) {

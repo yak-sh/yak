@@ -244,6 +244,12 @@ test('app metadata: no config keeps the current entry, compatibility date and li
     bindings: [],
     keep_bindings: ['secret_text'],
     limits: { cpu_ms: 50, subrequests: 50 },
+    observability: {
+      enabled: true,
+      redact_query_string: true,
+      logs: { enabled: false, invocation_logs: false },
+      traces: { enabled: true, head_sampling_rate: 1, persist: true },
+    },
   })
 })
 
@@ -287,7 +293,11 @@ test('app metadata: every allowed binding uses its own shape and only graph reso
     },
   ]
   assertEquals(parsed.refused, [])
-  assertEquals(metadata(parsed.config, bound), {
+  let { observability: _observability, ...settings } = metadata(
+    parsed.config,
+    bound,
+  )
+  assertEquals(settings, {
     main_module: '__yak_entry.js',
     compatibility_date: '2026-09-01',
     compatibility_flags: ['nodejs_compat'],

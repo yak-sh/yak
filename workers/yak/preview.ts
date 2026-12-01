@@ -1142,7 +1142,9 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       }),
     )
   }
-  let worker = bearing(req) ? null : await ran(env, space, app, req, who)
+  let worker = bearing(req)
+    ? null
+    : await ran(env, space, app, req, who, { preview: true })
   // The worker's 404 is its pass, as on the released app (apps.ts): the
   // draft's files answer behind it, and where they hold nothing either, that
   // 404 is the app's answer.

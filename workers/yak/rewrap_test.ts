@@ -173,6 +173,12 @@ test("a stale script gets this release's wrapper and keeps its own modules", asy
     bindings: [],
     keep_assets: true,
     tags: [WRAP],
+    observability: {
+      enabled: true,
+      redact_query_string: true,
+      logs: { enabled: false, invocation_logs: false },
+      traces: { enabled: true, head_sampling_rate: 1, persist: true },
+    },
   })
   assertEquals(
     await (form.get('__yak_entry.js') as File).text(),
@@ -231,6 +237,12 @@ test('rewrapping removes the kernel binding while retaining resources and secret
   let form = writes[0].form!
   assertEquals(JSON.parse(await (form.get('metadata') as File).text()), {
     ...settings,
+    observability: {
+      ...settings.observability,
+      redact_query_string: true,
+      logs: { enabled: true, invocation_logs: true },
+      traces: { enabled: true, head_sampling_rate: 1, persist: true },
+    },
     bindings: bindings.slice(1).map(({ name }) => ({ name, type: 'inherit' })),
     keep_assets: true,
     main_module: '__yak_entry.js',

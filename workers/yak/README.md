@@ -341,6 +341,18 @@ nothing. Wrangler preserves function names in the minified bundle. To prove a
 deploy's failures arrive, a test account POSTs `/api/defect` at the apex: that
 is a defect tagged `tool:canary`, `account:test` (mcp.ts `canary`).
 
+An app-worker timeout includes the kernel version, caller, stage at the deadline
+and send and response-header times for each dispatch attempt.
+`dispatch_timing.started` is Unix time in milliseconds. Send and header times
+are milliseconds since that start. In Cloudflare Workers Traces, find the
+receiving invocation by `yak.dispatch.id` from the occurrence's `dispatch_id`
+tag and `yak.dispatch.attempt` (numbered from 1). The invocation records CPU and
+wall time and contains the runtime's binding and fetch spans.
+`yak.dispatch.first_fetch` records the first fetch handled by that wrapper
+instance. A warm-up request counts as a fetch. New uploads and rewrapped scripts
+enable native traces for every invocation, which adds to Cloudflare's
+observability ingestion.
+
 **Update the dashboard Deploy command to `../../bin/build-yak deploy`.** The
 previous `npx wrangler deploy` bypasses the repo's deploy wrapper; changing the
 wrapper alone cannot change that dashboard setting. Build and deploy are

@@ -29,7 +29,7 @@ import {
   WRAP,
   wrapping,
 } from './dispatch.ts'
-import { WRAPPER } from './wrangler_app.ts'
+import { observability, WRAPPER } from './wrangler_app.ts'
 import { caught } from './defects.ts'
 import type { Env } from './env.ts'
 import type { Bundle } from '@yaks/graph'
@@ -117,6 +117,7 @@ export let tags = async (
 
 type Settings = Record<string, unknown> & {
   bindings?: { name: string }[]
+  observability?: Parameters<typeof observability>[0]
 }
 
 // `inherit` keeps the binding itself, including secret values and provisioned
@@ -164,6 +165,7 @@ export let rewrap = async (
     new Blob([JSON.stringify({
       ...retained(settings),
       main_module: WRAPPER,
+      observability: observability(settings.observability),
       tags: [...worn.filter((t) => !t.startsWith('wrap-')), WRAP],
     })], {
       type: 'application/json',

@@ -480,6 +480,29 @@ export let idReport = (config: Config, bound: Bound[]) => {
   return report
 }
 
+type Observability = {
+  enabled?: boolean
+  logs?: Record<string, unknown> | null
+  traces?: Record<string, unknown> | null
+}
+
+/** Native invocation and binding spans explain a dispatch that never answered. */
+export let observability = (prior?: Observability | null) => {
+  let logged = prior?.enabled ?? false
+  return {
+    ...prior,
+    enabled: true,
+    redact_query_string: true,
+    logs: prior?.logs ?? { enabled: logged, invocation_logs: logged },
+    traces: {
+      ...prior?.traces,
+      enabled: true,
+      head_sampling_rate: 1,
+      persist: true,
+    },
+  }
+}
+
 export let metadata = (
   config: Config = {},
   bound: Bound[] = [],
@@ -532,5 +555,6 @@ export let metadata = (
     // secrets have values that the platform deliberately never reads back.
     keep_bindings: ['secret_text'],
     limits: { cpu_ms: 50, subrequests: 50 },
+    observability: observability(),
   }
 }

@@ -50,9 +50,14 @@
 // fact. `remote = true` in wrangler.toml would point local dev at the deployed
 // namespace; we do not set it, because a test must not need the account.
 import type { Caller } from '@yaks/egress'
-import { sleep } from '@yaks/fp'
+import { sleep, system } from '@yaks/fp'
 import { before, resending } from '@yaks/workerd/fetch'
-import { AppWorkerTimeout, workerWaits } from '@yaks/platform/app-worker'
+import {
+  AppWorkerTimeout,
+  type DispatchTiming,
+  workerWaits,
+} from '@yaks/platform/app-worker'
+import { mint } from '@yaks/graph'
 import { COOKIE, opened, seal } from './lib/token.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { atApp } from '@yaks/platform/visits'
@@ -178,6 +183,7 @@ export let scriptName = (store: string) =>
  * code is asked anything, so the app's isolate is up and nothing it serves
  * has run. */
 export let WARMING = 'x-yak-warm'
+let DISPATCH_TRACE = 'x-yak-dispatch-trace'
 
 export let shim = (
   main = WORKER,
@@ -190,15 +196,29 @@ export * from ${JSON.stringify('./' + main)}
 let GRANT = '${GRANT}'
 let SELF = '${SELF}'
 let WARMING = '${WARMING}'
+let DISPATCH_TRACE = '${DISPATCH_TRACE}'
 let TUNNELED = ${JSON.stringify(tunneled)}
 let AI = ${JSON.stringify(ai)}
+let first = true
 
 export default {
   fetch(req, env, ctx, send = globalThis.fetch) {
+    let firstFetch = first
+    first = false
     if (req.headers.has(WARMING)) return new Response(null, { status: 204 })
     let grant = req.headers.get(GRANT) || ''
     let self = req.headers.get(SELF) || ''
     let headers = new Headers(req.headers)
+    let trace = headers.get(DISPATCH_TRACE)
+    headers.delete(DISPATCH_TRACE)
+    if (trace) {
+      let [id, attempt] = trace.split(':')
+      ctx?.tracing?.getActiveSpan?.()?.setAttributes?.({
+        'yak.dispatch.id': id,
+        'yak.dispatch.attempt': Number(attempt),
+        'yak.dispatch.first_fetch': firstFetch,
+      })
+    }
     headers.delete(GRANT)
     headers.delete(SELF)
     let origin = new URL(req.url).origin
@@ -492,7 +512,9 @@ let handed = async (
       url.pathname = url.pathname.slice(prefix.length)
     }
   }
-  for (let h of [...VOUCH, GRANT, SELF, ADDRESS, WARMING]) headers.delete(h)
+  for (let h of [...VOUCH, GRANT, SELF, ADDRESS, WARMING, DISPATCH_TRACE]) {
+    headers.delete(h)
+  }
   uncredited(headers)
   headers.set('x-yak-app', app.slug)
   headers.set('x-yak-app-eid', app.eid)
@@ -546,12 +568,14 @@ export let workerBreak = async (
   if (refused(error) || refusal(error.message)) return
   let request = `worker ${req.method} ${new URL(req.url).pathname}`
   let version = app.version
+  let dispatch = error instanceof AppWorkerTimeout ? error.dispatch : undefined
   await noted({
     request,
     command,
     version,
     message: error.message,
     stack: error.stack ?? '',
+    dispatch,
     ...error instanceof AppWorkerTimeout ? { mirror: false } : {},
   }, {
     env,
@@ -676,6 +700,7 @@ let called = <T>(
     cpuMs?: number
     browsers?: string[]
     shared?: boolean
+    preview?: boolean
   } = {},
 ): Promise<T | null> => {
   let { DISPATCH: dispatch, SESSION_SECRET: secret } = env
@@ -685,12 +710,27 @@ let called = <T>(
   // asked in a place, which is a release's first view (T-124006).
   if (app.worker === '') return Promise.resolve(null)
   let ms = workerWaits[wait]
-  return before(req, ms, new AppWorkerTimeout(ms), async (req) => {
+  let time = env.CLOCK ?? system
+  let started = time.now()
+  let age = () => time.now() - started
+  let timeout = new AppWorkerTimeout(ms)
+  let id = mint()
+  let caller: DispatchTiming['caller'] = wait != 'page'
+    ? wait
+    : opts.preview
+    ? 'preview'
+    : opts.shared
+    ? 'site'
+    : 'gateway'
+  let stage: DispatchTiming['stage'] = 'identity'
+  let attempts: DispatchTiming['attempts'] = []
+  return before(req, ms, timeout, async (req) => {
     if (env.STORE && who.person && who.person !== app.eid) {
       who = opts.browsers
         ? { ...who, browsers: opts.browsers }
         : await browsersOf({ STORE: env.STORE }, who)
     }
+    stage = 'grants'
     let { signal } = req
     let out = await handed(
       req,
@@ -706,11 +746,17 @@ let called = <T>(
     let res
     try {
       let name = scriptName(scriptOf(space, app))
+      stage = 'dispatch'
       let worker = {
-        fetch: (out: Request) =>
-          script(dispatch, name, app, who, opts.cpuMs).fetch(out, {
-            signal: out.signal,
-          }),
+        fetch: async (out: Request) => {
+          let attempt: DispatchTiming['attempts'][number] = { sent: age() }
+          attempts.push(attempt)
+          out.headers.set(DISPATCH_TRACE, `${id}:${attempts.length}`)
+          let response = await script(dispatch, name, app, who, opts.cpuMs)
+            .fetch(out, { signal: out.signal })
+          attempt.headers = age()
+          return response
+        },
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend the read once within the page's original deadline.
@@ -727,8 +773,21 @@ let called = <T>(
       void res.body?.cancel().catch(() => {})
       signal.throwIfAborted()
     }
+    stage = 'response'
     return read(hostOnly(res))
-  }, env.CLOCK)
+  }, time).catch((error) => {
+    if (error === timeout) {
+      timeout.dispatch = {
+        id,
+        caller,
+        stage,
+        started,
+        elapsed: age(),
+        attempts: attempts.map((attempt) => ({ ...attempt })),
+      }
+    }
+    throw error
+  })
 }
 
 // The deadline has already stopped the app request. Tracker intake and
@@ -884,6 +943,7 @@ export let ran = async (
     // Available when the same authoritative route read supplied the claims.
     browsers?: string[]
     shared?: boolean
+    preview?: boolean
   } = {},
 ): Promise<Response | null> => {
   let res

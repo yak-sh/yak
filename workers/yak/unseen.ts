@@ -10,6 +10,7 @@
 // never SQL; the apps of a space come from the directory part. The same
 // rows are the `app_errors` answer, one line each.
 import type { Fixing, Plain } from '@yaks/platform/space-apps'
+import type { DispatchTiming } from '@yaks/platform/app-worker'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { cmp } from '@yaks/fp'
@@ -258,6 +259,7 @@ export let noted = async (
     stack?: string
     mechanism?: Break['mechanism']
     breadcrumbs?: Break['breadcrumbs']
+    dispatch?: DispatchTiming
     // The app's own write or query refused at its door: never the platform's.
     mistake?: boolean
     // An app worker's deadline is tracked on the app that exceeded it.
@@ -301,6 +303,19 @@ export let noted = async (
     app: at.app.slug,
     request: broke.request,
     request_id: broke.requestId,
+    ...(broke.dispatch
+      ? {
+        dispatch_id: broke.dispatch.id,
+        dispatch_caller: broke.dispatch.caller,
+        dispatch_timing: JSON.stringify({
+          stage: broke.dispatch.stage,
+          started: broke.dispatch.started,
+          elapsed: broke.dispatch.elapsed,
+          attempts: broke.dispatch.attempts,
+        }),
+        kernel_version: at.env.CF_VERSION_METADATA?.id,
+      }
+      : {}),
     ...broke.command ? { command: broke.command } : {},
     ...account ? { account } : {},
     ...viewer ? { user_id: viewer } : {},

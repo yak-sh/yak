@@ -9,7 +9,18 @@ export let workerWaits: Record<
   command: 20_000,
 }
 
+export type DispatchTiming = {
+  id: string
+  caller: 'gateway' | 'site' | 'preview' | 'router' | 'service' | 'command'
+  stage: 'identity' | 'grants' | 'dispatch' | 'response'
+  started: number
+  elapsed: number
+  attempts: { sent: number; headers?: number }[]
+}
+
 export class AppWorkerTimeout extends Error {
+  dispatch?: DispatchTiming
+
   constructor(ms: number) {
     super(`The app worker did not answer in ${ms / 1000} seconds.`)
     this.name = 'AppWorkerTimeout'
