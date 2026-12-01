@@ -662,6 +662,36 @@ test('an app chat switch follows the chosen space’s installed copy', async () 
   }
 })
 
+test('an app chat navigation can draw before fetching the conversation', async () => {
+  let visits: [string, Record<string, string>][] = [
+    ['site', { [NAVIGATE]: '1' }],
+    ['site', { [NAVIGATE]: '1', [AHEAD]: 'prefetch' }],
+    ['', { 'sec-fetch-mode': 'cors' }],
+  ]
+  for (let [app, headers] of visits) {
+    let frame = await k.at('yaks.app', app ? `${home}?app=${app}` : home, {
+      headers: { cookie: them.cookie, ...headers },
+    })
+    assertEquals(frame.status, 200)
+    let { document } = parseHTML(await frame.text())
+    let slot = document.querySelector('[data-operator-opening]')!
+    assert(slot)
+    assert(!slot.hasAttribute('data-operator-stream'))
+    assertEquals(
+      document.querySelector('[data-view="app-canvas"]')?.getAttribute(
+        'data-app',
+      ),
+      app || undefined,
+    )
+    let full = slot.getAttribute('data-operator-opening')!
+    assertEquals(full, `${home}?conversation=1${app ? `&app=${app}` : ''}`)
+    let loaded = await get(full)
+    assertEquals(loaded.status, 200)
+    let { document: filled } = parseHTML(await loaded.text())
+    assert(filled.querySelector('script[data-operator-chat]'))
+  }
+})
+
 // The platform's own space is a seat like any other to its owner: the side's
 // selector offers it, as the admin's directory lists it, and its pages open.
 test('the yak space’s owner finds it in the selector, and its pages open', async () => {

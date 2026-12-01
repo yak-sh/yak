@@ -542,9 +542,10 @@ export let manage = async (
     if (chat) {
       if (!reading) return nothingHere(env)
       let conversation = url.searchParams.get('conversation')
-      let document = req.headers.get('sec-fetch-mode') == 'navigate'
-      let stream = chat == 'new' && !lookingAhead(req) &&
-        (conversation == null || document && conversation == '1')
+      let mode = req.headers.get('sec-fetch-mode')
+      let ahead = lookingAhead(req)
+      let stream = chat == 'new' && !ahead &&
+        (conversation == null || mode == 'navigate' && conversation == '1')
       let args = [
         env,
         space,
@@ -557,9 +558,15 @@ export let manage = async (
           : undefined,
         c,
       ] as const
-      if (destination) {
+      // Page navigation reads the body's last byte before drawing. Send a
+      // complete frame so the Builder's conversation can load after it draws.
+      // Tabs with the earlier navigator still send the browser's fetch mode.
+      if (
+        destination || chat == 'new' && conversation == null &&
+          (ahead || mode == 'cors' || req.headers.get(NAVIGATE) == '1')
+      ) {
         let frame = await chatFrame(...args)
-        frame.headers.set('content-location', destination)
+        if (destination) frame.headers.set('content-location', destination)
         return frame
       }
       return stream

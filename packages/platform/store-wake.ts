@@ -6,6 +6,8 @@ import {
   stubOf,
 } from '@yaks/durable-object/door'
 import { FILED } from '@yaks/api/headers'
+import type { ReadTx } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { PLATFORM_STORE } from './names.ts'
 
 /** The object that holds the platform directory, placed near Chicago. */
@@ -30,9 +32,9 @@ export let WAKE: string = '/wake'
 
 let recent = new WeakMap<Namespace, Map<string, number>>()
 
-/** Boot a Store already named by an authorized page's route. The caller
- * holds this work outside the page response. The wake sends no visitor
- * credentials and carries no authority to change the Store's route. */
+/** Boot a Store named by the directory. The caller holds this work outside
+ * the page response. The wake sends no visitor credentials and carries no
+ * authority to change the Store's route. */
 export let wakeStore = async (
   ns: Namespace,
   store: string,
@@ -65,5 +67,35 @@ export let wakeStore = async (
   } catch (error) {
     if (held.get(store) == now) held.delete(store)
     if (!reported || error !== reported.error) report(error)
+  }
+}
+
+let ACTIVE = 60 * 60_000
+let MOST = 24
+let TOGETHER = 4
+
+/** Wake recently used apps when the directory takes up a deployment.
+ * Usage receipts are hourly, so the last hour identifies apps in use.
+ * Each deployment reads one bounded page and starts at most MOST Stores. */
+export let wakeRecentStores = async (
+  ns: Namespace,
+  dir: Pick<ReadTx, 'read'>,
+  report: (error: unknown, store: string) => void,
+  now = Date.now(),
+): Promise<void> => {
+  let since = new Date(now - ACTIVE).toISOString()
+  let rows = await dir.read(
+    line`.app.version>0&!trashed&.app.space.space&!app.space.trashed&.used.at>=${since}&.order=-used.at&.limit=${MOST}&.fields=app.store`,
+  )
+  let stores = rows.flatMap(({ app }) => {
+    let store = (app as { store?: string } | undefined)?.store
+    return store && store != PLATFORM_STORE ? [store] : []
+  })
+  for (let at = 0; at < stores.length; at += TOGETHER) {
+    await Promise.all(
+      stores.slice(at, at + TOGETHER).map((store) =>
+        wakeStore(ns, store, (error) => report(error, store))
+      ),
+    )
   }
 }
