@@ -51,7 +51,7 @@
 // namespace; we do not set it, because a test must not need the account.
 import type { Caller } from '@yaks/egress'
 import { sleep } from '@yaks/fp'
-import { before } from '@yaks/workerd/fetch'
+import { before, resending } from '@yaks/workerd/fetch'
 import { AppWorkerTimeout, workerWaits } from '@yaks/platform/app-worker'
 import { COOKIE, opened, seal } from './lib/token.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
@@ -675,6 +675,7 @@ let called = <T>(
     source?: string
     cpuMs?: number
     browsers?: string[]
+    shared?: boolean
   } = {},
 ): Promise<T | null> => {
   let { DISPATCH: dispatch, SESSION_SECRET: secret } = env
@@ -704,14 +705,20 @@ let called = <T>(
     signal.throwIfAborted()
     let res
     try {
-      let worker = script(
-        dispatch,
-        scriptName(scriptOf(space, app)),
-        app,
-        who,
-        opts.cpuMs,
+      let name = scriptName(scriptOf(space, app))
+      let worker = {
+        fetch: (out: Request) =>
+          script(dispatch, name, app, who, opts.cpuMs).fetch(out, {
+            signal: out.signal,
+          }),
+      }
+      // A shared cache fill can lose a dispatch while the gateway serves the
+      // same page. Resend the read once within the page's original deadline.
+      res = await elapsed(
+        'dispatch_wait',
+        () =>
+          opts.shared ? resending(worker, out, env.CLOCK) : worker.fetch(out),
       )
-      res = await elapsed('dispatch_wait', () => worker.fetch(out, { signal }))
     } catch (e) {
       if (nowhere(e)) return null
       throw e
@@ -873,12 +880,15 @@ export let ran = async (
   app: App,
   req: Request,
   who: Who,
-  // Available when the same authoritative route read supplied the claims.
-  browsers?: string[],
+  opts: {
+    // Available when the same authoritative route read supplied the claims.
+    browsers?: string[]
+    shared?: boolean
+  } = {},
 ): Promise<Response | null> => {
   let res
   try {
-    res = await called(env, space, app, req, who, 'page', checked, { browsers })
+    res = await called(env, space, app, req, who, 'page', checked, opts)
   } catch (e) {
     if (req.signal.aborted) throw e
     if (e instanceof AppWorkerTimeout) {

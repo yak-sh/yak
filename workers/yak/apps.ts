@@ -4015,7 +4015,10 @@ let served = async (
   let own = itself || !working
     ? null
     : await c.time('worker', () =>
-      ran(env, space!, app!, req, who, browserClaims(routing, person, who)))
+      ran(env, space!, app!, req, who, {
+        browsers: browserClaims(routing, person, who),
+        shared: edgeWorker,
+      }))
   let workerAge = edgeWorker && own && own.status != 404 ? workerMaxAge(own) : 0
   if (edgeWorker && own && own.status != 404 && !workerAge) {
     await own?.body?.cancel()

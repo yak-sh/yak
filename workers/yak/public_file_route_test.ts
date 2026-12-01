@@ -3,7 +3,7 @@
 // fence is up, Site keeps a worker app's release bytes, and an app that
 // declares its worker's routes answers an address it never made with a 404.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { KEEP } from '@yaks/platform/kept'
 import {
   ServingCopy,
@@ -166,6 +166,45 @@ test("an app that declares its worker's routes leaves every other path to its fi
   assertEquals(asked.map((p) => p.replace(/^.*\/routed/, '')), ['/p/1'])
   assert(await keeps('/routed/data.json'))
   assert(!await keeps('/routed/p/1'))
+})
+
+test('Site resends a shared page read whose app dispatch stalls', async () => {
+  let time = clock()
+  let first = Promise.withResolvers<Request>()
+  let blocked = Promise.withResolvers<Response>()
+  let calls = 0
+  let DISPATCH = {
+    get: () => ({
+      fetch: (req: Request) => {
+        if (++calls == 1) {
+          first.resolve(req)
+          return blocked.promise
+        }
+        return Promise.resolve(
+          new Response('from the worker', {
+            headers: { 'cache-control': 'public' },
+          }),
+        )
+      },
+    }),
+  }
+  let answer = edged(new Request(`https://${host}/routed/p/1`), {
+    ...env,
+    CLOCK: time,
+    DISPATCH,
+  })
+  let request = await first.promise
+  try {
+    await time.advance(5_000)
+    await time.advance(5_000)
+    let page = await answer
+    assert(page.headers.has(KEEP))
+    assertEquals([page.status, await page.text()], [200, 'from the worker'])
+    assertEquals(calls, 2)
+    assert(request.signal.aborted)
+  } finally {
+    blocked.resolve(new Response(null, { status: 204 }))
+  }
 })
 
 test('a page no declared route names is a 404, not the app', async () => {
