@@ -289,7 +289,9 @@ type Original = Bundle & {
 export let originalsQuery = (ids: string | string[]): Built =>
   line`(.eid=${ids}&.work_evidence|.work_original.evidence=${ids})`
 
-export let originalsOf = (rows: Original[]) =>
+export let originalsOf = (
+  rows: Original[],
+): { evidence: string; attachment: string; position: number }[] =>
   rows.flatMap((row) => {
     let part = row.work_original
     let evidence = part ? eidOf(part.evidence) : row.entity.eid
