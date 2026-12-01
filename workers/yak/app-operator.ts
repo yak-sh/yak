@@ -50,6 +50,7 @@ import {
 import { aboutPath } from '@yaks/platform/space-switch'
 import { KERNEL, metaOf } from './meta.ts'
 import { blobKey } from './uploads.ts'
+import { vouched } from './session.ts'
 
 /** App words reach the owner as information, without starting a model turn.
  * This also handles requests queued before the app stopped asking as owner. */
@@ -163,7 +164,10 @@ export let record: Answer = async (
   ) {
     return json(400, 'arguments', 'Name an app record and provide its context.')
   }
-  let graph = metaOf(appStore(env.STORE, space, app, env), KERNEL)
+  let graph = metaOf(appStore(env.STORE, space, app, env), {
+    ...KERNEL,
+    ...vouched(who),
+  })
   let files = []
   let actor = who
   if (cameFromApp && eid(event)) {

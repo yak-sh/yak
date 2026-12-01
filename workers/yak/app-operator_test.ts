@@ -315,10 +315,14 @@ test("a page's code sends words into its reader's conversation as the app's, wit
 test('an app record has one conversation for its uploads and the person’s replies', async () => {
   let item = crypto.randomUUID()
   let path = '/township/api/operator/record'
-  let appSays = (event: string, say: string) =>
+  let appSays = (
+    event: string,
+    say: string,
+    headers: Record<string, string> = { cookie },
+  ) =>
     k.at(`${slug}.yaks.app`, path, {
       method: 'POST',
-      headers: { cookie, 'content-type': 'application/json' },
+      headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({ item, event, say }),
     })
   let first = await appSays(crypto.randomUUID(), 'Read this record.')
@@ -339,8 +343,18 @@ test('an app record has one conversation for its uploads and the person’s repl
   let reply = (await follow.json()).request
   await k.settled()
 
-  let second = await appSays(crypto.randomUUID(), 'Read the second record.')
-  assertEquals(second.status, 202)
+  let event = crypto.randomUUID()
+  let saved = await k.at(`${slug}.yaks.app`, '/township/api/apply', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify([{
+      entity: { eid: event },
+      doc: { title: 'Second record' },
+    }]),
+  })
+  assertEquals(saved.status, 200, await saved.text())
+  let second = await appSays(event, 'Read the second record.', itself)
+  assertEquals(second.status, 202, await second.clone().text())
   let next = (await second.json()).request
   await k.settled()
   let heard = async (task: string) =>
