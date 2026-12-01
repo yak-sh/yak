@@ -24,9 +24,9 @@ export let accountUrl = (env: Account, path: string) =>
   `/accounts/${env.CF_ACCOUNT}${path}`
 
 /** The pauses before a call Cloudflare failed on its own side is sent again,
- * one per resend: about eight seconds in all, which a passing failure rarely
- * outlasts. */
-let PAUSES = [500, 2_000, 6_000]
+ * one per resend, up to 14.5 seconds of waiting. */
+let PAUSES = [500, 2_000, 6_000, 6_000]
+let RATE_LIMIT_RESENDS = 3
 
 // The calls that do the same thing however often they are sent (RFC 9110
 // 9.2.2). A POST or PATCH that failed may still have done its work, so it is
@@ -96,7 +96,9 @@ export let resent = async (
     let pause = again ? PAUSES[sent] : undefined
     try {
       let r = await fetch(url, init)
-      if (r.status == 429 && pause != null) pause = paced(r)
+      if (r.status == 429 && pause != null) {
+        pause = sent < RATE_LIMIT_RESENDS ? paced(r) : undefined
+      }
       if (pause == null || !passing(r.status)) return r
       await r.body?.cancel()
     } catch (e) {

@@ -2,7 +2,7 @@
 // with one status each time, or drops (`null`), and what the caller gets.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { resent } from './api.ts'
+import { answered, resent } from './api.ts'
 
 type Call = [string, number | null, boolean?, string?]
 
@@ -39,11 +39,11 @@ let sends = async ([method, status, idempotent, after]: Call) => {
 }
 
 test("Cloudflare's own failures are sent again; a refusal once, a 429 after the wait it names, and a POST or a PATCH unless it only reads", async () => {
-  let all = [500, 2_000, 6_000]
+  let all = [500, 2_000, 6_000, 6_000]
   let calls: [Call, [number, number | string, number[]]][] = [
-    [['GET', 500], [4, 500, all]],
-    [['PUT', 503], [4, 503, all]],
-    [['GET', null], [4, 'Unavailable', all]],
+    [['GET', 500], [5, 500, all]],
+    [['PUT', 503], [5, 503, all]],
+    [['GET', null], [5, 'Unavailable', all]],
     [['GET', 200], [1, 200, []]],
     [['GET', 404], [1, 404, []]],
     [['PUT', 400], [1, 400, []]],
@@ -56,12 +56,43 @@ test("Cloudflare's own failures are sent again; a refusal once, a 429 after the 
     [['DELETE', 429], [1, 429, []]],
     [['GET', 429, undefined, '300'], [1, 429, []]],
     // A query that only reads, as an analytics read is.
-    [['POST', 500, true], [4, 500, all]],
-    [['POST', null, true], [4, 'Unavailable', all]],
+    [['POST', 500, true], [5, 500, all]],
+    [['POST', null, true], [5, 'Unavailable', all]],
     [['POST', 403, true], [1, 403, []]],
     [['POST', 429, true], [1, 429, []]],
   ]
   let got = []
   for (let [call] of calls) got.push(await sends(call))
   assertEquals(got, calls.map(([, want]) => want))
+})
+
+test('a replayable archive PUT recovers after the first four Cloudflare replies fail', async () => {
+  let was = globalThis.fetch
+  let bytes = new Blob(['module'])
+  let sent: BodyInit[] = []
+  globalThis.fetch = (_url, init) => {
+    sent.push(init!.body!)
+    return Promise.resolve(
+      sent.length <= 4
+        ? Response.json({
+          success: false,
+          errors: [{
+            message: 'We encountered an internal error. Please try again.',
+          }],
+        }, { status: 500 })
+        : Response.json({ success: true, result: 'stored' }),
+    )
+  }
+  try {
+    let response = await resent(
+      'https://api.cloudflare.test/archive',
+      { method: 'PUT', body: bytes },
+      {},
+      () => Promise.resolve(),
+    )
+    assertEquals(await answered(response), 'stored')
+    assertEquals(sent, Array(5).fill(bytes))
+  } finally {
+    globalThis.fetch = was
+  }
 })

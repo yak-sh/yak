@@ -3,11 +3,11 @@
 // app's, and the corner's note, yaks.app's own page, sends theirs as them.
 import { present } from './whereabouts.ts'
 import { line } from '@yaks/query'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { derivedEid } from '@yaks/graph/identity'
-import { connector, kernel, seed, unique } from './probe.ts'
+import { connector, fresh, kernel, seed, unique } from './probe.ts'
 import { storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -20,6 +20,9 @@ import { drain } from './operator-store.ts'
 import { updatesOf } from './operator-updates.ts'
 import { conversationOf } from './operator-host.ts'
 import type { Request } from '@yaks/model'
+import type { Env } from './env.ts'
+import { blobKey } from './uploads.ts'
+import { system } from '@yaks/fp'
 
 let k = await kernel()
 let slug = unique('clerk')
@@ -313,6 +316,12 @@ test("a page's code sends words into its reader's conversation as the app's, wit
 })
 
 test('an app record has one conversation for its uploads and the person’s replies', async () => {
+  let env!: Env
+  let k = await fresh({}, (bound) => env = bound)
+  let { cookie } = await seed(k, [{ slug, apps: ['township'] }])
+  let space = (await k.dir.space(slug))!
+  let app = (await k.dir.app(space, 'township'))!
+  let itself = { [GRANT]: await owning(k.secret, storeName(space, app), app) }
   let item = crypto.randomUUID()
   let path = '/township/api/operator/record'
   let appSays = (
@@ -354,7 +363,7 @@ test('an app record has one conversation for its uploads and the person’s repl
     }]),
   })
   assertEquals(saved.status, 200, await saved.text())
-  let attachments = []
+  let attachments = [], keys = []
   for (let name of ['front.txt', 'back.txt']) {
     let upload = await k.at(`${slug}.yaks.app`, '/township/api/blob', {
       method: 'POST',
@@ -362,15 +371,48 @@ test('an app record has one conversation for its uploads and the person’s repl
       body: 'Part ' + name,
     })
     assertEquals(upload.status, 200, await upload.clone().text())
-    attachments.push((await upload.json()).attachment as string)
+    let { attachment, eid } = await upload.json()
+    attachments.push(attachment as string)
+    keys.push(blobKey(space, app, eid))
   }
-  let second = await appSays(
+  await k.settled()
+  let retrying = Promise.withResolvers<void>()
+  let time = clock(Date.now())
+  let reads = 0, failed = false
+  let get = env.BLOBS.get.bind(env.BLOBS)
+  env.BLOBS.get = (key, options) => {
+    if (key == keys[0] && ++reads == 1) {
+      failed = true
+      return Promise.reject(
+        new Error(
+          'get: We encountered an internal error. Please try again. (10001)',
+        ),
+      )
+    }
+    return get(key, options)
+  }
+  env.CLOCK = {
+    ...system,
+    after: (ms, wake) => {
+      if (!failed) return system.after(ms, wake)
+      failed = false
+      let cancel = time.after(ms, wake)
+      retrying.resolve()
+      return cancel
+    },
+  }
+  let pending = appSays(
     event,
     'Read the second record.',
     itself,
     attachments,
   )
+  await Promise.race([retrying.promise, pending])
+  assertEquals(time.pending(), 1)
+  await time.advance(150)
+  let second = await pending
   assertEquals(second.status, 202, await second.clone().text())
+  assertEquals(reads, 2)
   let next = (await second.json()).request
   let repeated = await appSays(
     event,

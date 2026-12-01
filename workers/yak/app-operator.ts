@@ -23,6 +23,8 @@
 // through the worker, which decides. When to tell is the app's own: a worker
 // route its schedule calls (public/docs/wakes.md) or one a visitor reaches.
 import { derivedEid } from '@yaks/graph/identity'
+import { wholeObject } from '@yaks/blob'
+import { sleep } from '@yaks/fp'
 import { line } from '@yaks/query'
 import type { Answer } from './apps.ts'
 import {
@@ -200,7 +202,11 @@ export let record: Answer = async (
     if (!blob || !SHA.test(blob)) {
       return json(404, 'missing_file', 'The app attachment could not be found.')
     }
-    let kept = await env.BLOBS.get(blobKey(space, app, blob))
+    let kept = await wholeObject(
+      env.BLOBS,
+      blobKey(space, app, blob),
+      (ms) => sleep(ms, undefined, env.CLOCK),
+    )
     if (!kept) throw new Error('App record attachment bytes are missing.')
     files.push(
       await keepFile(
