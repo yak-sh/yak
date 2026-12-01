@@ -1865,6 +1865,7 @@ let openingParts = (
   from?: number,
   streaming = false,
 ): TalkPage => {
+  let primary = open == 'new'
   let app = chosen ? beside.apps?.find((a) => a.slug == chosen) : undefined
   let chat = chatPath(space.slug, open)
   let here = app ? aboutPath(space.slug, app.slug, open) : chat
@@ -1891,6 +1892,7 @@ let openingParts = (
           {
             'data-operator-opening': full,
             'data-operator-stream': streaming ? '' : undefined,
+            'data-operator-thread': primary ? undefined : '',
             'data-yak-loading-stage': 'unbound',
             'data-person': who.person,
             'data-space': space.eid,
@@ -1903,9 +1905,13 @@ let openingParts = (
           h('noscript', null, h('a', { href: plain }, 'Open conversation')),
         ),
       ),
-      askBox(space, who, open, askingAt(env, space, here, app), ''),
+      primary
+        ? askBox(space, who, open, askingAt(env, space, here, app), '')
+        : null,
     ],
-    skip: ['#ask', 'Skip to the message box'],
+    skip: primary
+      ? ['#ask', 'Skip to the message box']
+      : ['#content', 'Skip to content'],
     script: `<script type="module" async src="${
       asset(env, '_operator-opening.js')
     }"></script>${preloads(['_operator-opening.js'])}`,

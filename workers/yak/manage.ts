@@ -562,16 +562,21 @@ export let manage = async (
       // complete frame so the Builder's conversation can load after it draws.
       // Tabs with the earlier navigator still send the browser's fetch mode.
       if (
-        destination || chat == 'new' && conversation == null &&
+        destination || conversation == null &&
           (ahead || mode == 'cors' || req.headers.get(NAVIGATE) == '1')
       ) {
         let frame = await chatFrame(...args)
         if (destination) frame.headers.set('content-location', destination)
         return frame
       }
-      return stream
-        ? openingChat(canWarm ? warmRoster : undefined, ...args)
-        : ready(chatPage(...args))
+      if (stream) return openingChat(canWarm ? warmRoster : undefined, ...args)
+      let answer = await ready(chatPage(...args))
+      if (conversation == '1' && answer.status == 303) {
+        let canonical = new URL(answer.headers.get('location')!, url)
+        canonical.searchParams.set('conversation', conversation)
+        answer.headers.set('location', canonical.pathname + canonical.search)
+      }
+      return answer
     }
     return await c.time(
       'operator_answer',

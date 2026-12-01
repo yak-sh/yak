@@ -33,8 +33,6 @@ import {
 } from '@yaks/connections/mcp-retirement'
 import { letterRows } from '../mail.ts'
 import { vaultOf } from '../vault.ts'
-import { wakeRecentStores } from '@yaks/platform/store-wake'
-import { caught } from '../defects.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */
 export let schedules: Wake[] = [{
@@ -162,20 +160,9 @@ export let effects = (_host: unknown, options: Options): Handlers => {
     },
     sweep_install: async () => {
       let now = Date.now()
-      let warming = stores && wakeRecentStores(
-        stores,
-        at.graph.outside,
-        (error, store) =>
-          caught(error, { request: 'deploy store wake', store }),
-        now,
-      ).catch((error) => caught(error, { request: 'deploy store selection' }))
-      try {
-        await seeded(at.graph, schedules, now)
-        let [wrap] = await at.graph.read(line`.entity.eid=${ROW} ?wake`)
-        await at.graph.apply(forward(wrap, now))
-      } finally {
-        await warming
-      }
+      await seeded(at.graph, schedules, now)
+      let [wrap] = await at.graph.read(line`.entity.eid=${ROW} ?wake`)
+      await at.graph.apply(forward(wrap, now))
     },
     collect_mcp_orphans: () => retireOrphans(at.graph),
     erase_mcp_credentials: async ({ entity }, tx, write) => {

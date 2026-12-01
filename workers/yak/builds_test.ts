@@ -20,6 +20,7 @@ import {
 } from './builds.ts'
 import type { Env } from './env.ts'
 import type { Meta } from './meta.ts'
+import { mint } from '@yaks/graph'
 
 let event = (type: string): Built => ({
   type: `cf.workersBuilds.worker.build.${type}`,
@@ -207,6 +208,47 @@ test('builds: any other event is nothing to file', () => {
   for (let type of ['started', 'succeeded', 'canceled']) {
     assertEquals(broke(event(type)), null)
   }
+})
+
+test('builds: the production upload wakes apps even while its directory serves older code', async () => {
+  let version = '2026-12-01T20:01:00.000Z'
+  let since = '2026-12-01T20:00:00.000Z'
+  let until = '2026-12-01T20:02:00.000Z'
+  let built = (branch: string, runningAt: string, stoppedAt: string): Built => {
+    let body = event('succeeded')
+    Object.assign(body.payload!, { runningAt, stoppedAt })
+    body.payload!.buildTriggerMetadata!.branch = branch
+    return body
+  }
+  let asked: string[] = []
+  let acked = 0
+  let env = {
+    CF_VERSION_METADATA: { id: 'new', timestamp: version },
+    META: {
+      query: () =>
+        Promise.resolve([{
+          entity: { eid: mint() },
+          app: { store: 'ada/notes' },
+        }]),
+    },
+    STORE: {
+      idFromName: (name: string) => name,
+      get: (name: string) => ({
+        fetch: (req: Request) => {
+          asked.push(name + new URL(req.url).pathname)
+          return Promise.resolve(new Response(null, { status: 204 }))
+        },
+      }),
+    },
+  } as unknown as Env
+  let messages = [
+    built('main', since, until),
+    built('preview', since, until),
+    built('main', until, until),
+  ].map((body) => ({ body, ack: () => acked++ }))
+  await builds({ messages }, env)
+  assertEquals(asked, ['ada/notes/wake'])
+  assertEquals(acked, 3)
 })
 
 test('builds: a failed build of a branch that deploys nothing is not filed', () => {

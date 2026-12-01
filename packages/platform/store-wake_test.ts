@@ -51,7 +51,7 @@ test('deploy wakes released Stores in order of recent use', async () => {
         },
       }),
     },
-    dir.outside,
+    (q) => dir.read(q),
     (error) => errors.push(error),
     now,
   )

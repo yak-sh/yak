@@ -692,6 +692,25 @@ test('an app chat navigation can draw before fetching the conversation', async (
   }
 })
 
+test('a named chat leaves its composer and missing page to the conversation read', async () => {
+  let path = chatPath(slug, crypto.randomUUID())
+  let frame = await k.at('yaks.app', path, {
+    headers: { cookie: them.cookie, [NAVIGATE]: '1' },
+  })
+  assertEquals(frame.status, 200)
+  let { document } = parseHTML(await frame.text())
+  let slot = document.querySelector('[data-operator-opening]')!
+  assert(slot.hasAttribute('data-operator-thread'))
+  assertEquals(document.querySelector('#ask'), null)
+  let full = slot.getAttribute('data-operator-opening')!
+  assertEquals(full, `${path}?conversation=1`)
+  for (let address of [path, full]) {
+    let missing = await get(address)
+    assertEquals(missing.status, 404)
+    assertStringIncludes(await missing.text(), 'This chat is not here')
+  }
+})
+
 // The platform's own space is a seat like any other to its owner: the side's
 // selector offers it, as the admin's directory lists it, and its pages open.
 test('the yak space’s owner finds it in the selector, and its pages open', async () => {

@@ -6,10 +6,9 @@
 // serving and the fix in it never arrives, while one that fails at staging
 // has already deployed production. An unreadable log claims neither.
 //
-// The subscription asks for failures alone; anything else that arrives is
-// acknowledged unread, and so is a failed build of any branch but the one
-// Builds deploys (README "Workers Builds"): nothing it built was on its way
-// to production.
+// The subscription reports failures and warms recently used app Stores when
+// the build uploaded the serving kernel. Reading the directory's current
+// rows works while its object is still serving the previous code.
 //
 // Every failed build goes to the tracker before the event is acknowledged.
 // Its UUID identifies the occurrence on redelivery. The failing step and
@@ -26,6 +25,7 @@ import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Env } from './env.ts'
 import { caught, deliverDefect } from './defects.ts'
+import { wakeRecentStores } from '@yaks/platform/store-wake'
 import { type Hooked, hooked } from '@yaks/cloudflare/hook'
 import { meta } from './meta.ts'
 import { type Breaks, metaBreaks } from './unseen.ts'
@@ -37,6 +37,8 @@ export type Built = {
   source?: { workerName?: string }
   payload?: {
     buildUuid?: string
+    runningAt?: string
+    stoppedAt?: string
     buildTriggerMetadata?: {
       branch?: string
       commitHash?: string
@@ -388,7 +390,21 @@ let reportBuild = async (env: Env, event: Broke) => {
   })
 }
 
-/** Report each production failure before acknowledging it. */
+/** Whether this production build uploaded the kernel handling its event. */
+export let uploaded = (build: Built, worker: string, timestamp?: string) => {
+  let payload = build.payload
+  let branch = payload?.buildTriggerMetadata?.branch
+  if (
+    build.type != 'cf.workersBuilds.worker.build.succeeded' ||
+    build.source?.workerName != worker || branch && branch != PRODUCTION
+  ) return false
+  let version = Date.parse(timestamp ?? '')
+  return Date.parse(payload?.runningAt ?? '') <= version &&
+    version <= Date.parse(payload?.stoppedAt ?? '')
+}
+
+/** Report a build's failure or wake recently used Stores for its new kernel
+ * before acknowledging the event. */
 export let builds = async (batch: Batch, env: Env) => {
   for (let m of batch.messages) {
     let event = broke(m.body)
@@ -401,6 +417,21 @@ export let builds = async (batch: Batch, env: Env) => {
       } finally {
         await recovery
       }
+    } else if (
+      env.STORE && uploaded(
+        m.body,
+        env.WORKER_NAME ?? 'yak',
+        env.CF_VERSION_METADATA?.timestamp,
+      )
+    ) {
+      let dir = meta(env)
+      await wakeRecentStores(
+        env.STORE,
+        (q) => dir.query(q),
+        (error, store) =>
+          caught(error, { request: 'deploy store wake', store }),
+        env.CLOCK?.now(),
+      )
     }
     m.ack()
   }

@@ -111,11 +111,11 @@ host = "127.0.0.1"
 [triggers]
 crons = []
 
-# Workers Builds, telling us a build of this Worker failed (builds.ts). The
+# Workers Builds, reporting failed builds and warming deployed Stores (builds.ts). The
 # queue and its event subscription are account resources, made once:
 #   wrangler queues create yak-builds
 #   wrangler queues subscription create yak-builds --source \
-#     workersBuilds.worker --events build.failed --worker-name yak
+#     workersBuilds.worker --events build.failed,build.succeeded --worker-name yak
 # Production only: staging's builds are the same builds.
 # Platform defects and triggered Store traces go to the independent tracker
 # (workers/tracker), with bounded repeat counts.

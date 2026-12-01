@@ -6,8 +6,8 @@ import {
   stubOf,
 } from '@yaks/durable-object/door'
 import { FILED } from '@yaks/api/headers'
-import type { ReadTx } from '@yaks/graph'
-import { line } from '@yaks/query'
+import type { Bundle } from '@yaks/graph'
+import { type Built, line } from '@yaks/query'
 import { PLATFORM_STORE } from './names.ts'
 
 /** The object that holds the platform directory, placed near Chicago. */
@@ -74,17 +74,17 @@ let ACTIVE = 60 * 60_000
 let MOST = 24
 let TOGETHER = 4
 
-/** Wake recently used apps when the directory takes up a deployment.
+/** Wake recently used apps after a production deployment.
  * Usage receipts are hourly, so the last hour identifies apps in use.
  * Each deployment reads one bounded page and starts at most MOST Stores. */
 export let wakeRecentStores = async (
   ns: Namespace,
-  dir: Pick<ReadTx, 'read'>,
+  read: (query: Built) => Bundle[] | Promise<Bundle[]>,
   report: (error: unknown, store: string) => void,
   now = Date.now(),
 ): Promise<void> => {
   let since = new Date(now - ACTIVE).toISOString()
-  let rows = await dir.read(
+  let rows = await read(
     line`.app.version>0&!trashed&.app.space.space&!app.space.trashed&.used.at>=${since}&.order=-used.at&.limit=${MOST}&.fields=app.store`,
   )
   let stores = rows.flatMap(({ app }) => {

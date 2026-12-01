@@ -1,4 +1,4 @@
-/** Load the main Operator view over its opening frame after the frame draws.
+/** Load the Operator conversation over its opening frame after the frame draws.
  * The slot's stage goes with a timeout in the browser's loading reporter. */
 import { LEAVE, leaving, PAGE, sources, swap } from '@yaks/ui/navigate'
 import { retryLoading } from '@yaks/ui/interaction'
@@ -51,6 +51,7 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
   let url = new URL(path, location.href)
   let pending = slot.querySelector('[data-operator-loading]')
   let answer: Document | undefined
+  let canonical: URL | undefined
   let attempt: AbortController | undefined
   let first: string | undefined
   let tries = 0
@@ -58,6 +59,7 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
     if (!answer) return
     if (!visible()) return stage('answered, out of sight')
     stage('drawing')
+    if (canonical) history.replaceState(history.state, '', canonical)
     let ran = sources(doc)
     let began = performance.now()
     doc.dispatchEvent(new CustomEvent(LEAVE))
@@ -99,10 +101,19 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
           },
           signal: AbortSignal.any([until, AbortSignal.timeout(10_000)]),
         })
-        if (!res.ok) {
+        // The conversation door draws its ordinary missing page at 404.
+        if (!res.ok && res.status != 404) {
           throw new Error(`Operator conversation open: ${res.status}`)
         }
         text = await res.text()
+        if (res.redirected) {
+          let at = URL.parse(res.url)
+          if (at?.origin == url.origin) {
+            at.searchParams.delete('conversation')
+            at.hash = location.hash
+            canonical = at
+          }
+        }
       }
       if (until.aborted) return
       stage('parsing')
@@ -139,7 +150,10 @@ let open = (slot: HTMLElement): AbortSignal | undefined => {
   retryLoading(slot, () => void load(true), signal)
   view?.addEventListener(VIEWED, activated, { signal })
   frame?.addEventListener(VIEWED, activated, { signal })
-  void keptChat(space, person).then((html) => {
+  let kept = slot.hasAttribute('data-operator-thread')
+    ? Promise.resolve(null)
+    : keptChat(space, person)
+  void kept.then((html) => {
     if (!html || signal.aborted) return
     let kept = doc.createElement('div')
     kept.inert = true
