@@ -15,29 +15,31 @@
 // deleted by its holder. Callers in this isolate wait in a queue first, so the
 // lease row only ever arbitrates between isolates.
 //
-// A failure D1 documents as transient, or the runtime's own internal error that
-// names no cause, is thrown with `retryable: true`, the flag the Workers
-// runtime puts on its own and @yaks/secrets tries a seal or a drop again for.
-// Every statement here is safe to run twice: an upsert, a delete, a read.
 
 import {
   among,
   and,
   col,
+  type CreateIndex,
   type CreateTable,
+  type Delete,
   desc,
   eq,
   exists,
+  type Expr,
+  type Insert,
   lt,
   ne,
   not,
+  or,
   select,
   type Stmt,
   table,
   val,
 } from '@yaks/sql'
 import { locks } from '@yaks/fp'
-import { type D1Like, prepare, type Prepared } from './d1.ts'
+import { access, type D1Like, type Prepared } from './d1.ts'
+import { retryFor } from './retry.ts'
 
 /** What a vault keeps for one secret — @yaks/secrets' `Sealed`, by shape. */
 export type Sealed = {
@@ -84,9 +86,12 @@ let TRASH = 'yak_vault_trash'
 // Erasure keeps only the identity so a seal already on its way cannot
 // recreate the deleted value.
 let ERASED = 'yak_vault_erased'
+let WRITES = 'yak_vault_write'
+// Longer than a resend can be outstanding, including the binding's own wait.
+let KEEP_WRITES = 86_400_000
 
 let key = { name: 'k', type: 'text', pk: true }
-let SCHEMA: CreateTable[] = [
+let SCHEMA: (CreateTable | CreateIndex)[] = [
   {
     t: 'create table',
     name: VAULT,
@@ -114,6 +119,19 @@ let SCHEMA: CreateTable[] = [
     ],
   },
   { t: 'create table', name: ERASED, ifNot: true, cols: [key] },
+  {
+    t: 'create table',
+    name: WRITES,
+    ifNot: true,
+    cols: [key, { name: 'at', type: 'integer', notNull: true }],
+  },
+  {
+    t: 'create index',
+    name: 'yak_vault_write_at',
+    on: WRITES,
+    ifNot: true,
+    cols: [col('at')],
+  },
 ]
 
 // The lease on `k` for `holder` until `expires`, taken only over one that ran
@@ -129,23 +147,30 @@ let take = (k: string, holder: string, expires: number, now: number): Stmt => ({
       holder: col('holder', 'excluded'),
       expires: col('expires', 'excluded'),
     },
-    when: lt(col('expires', LOCK), val(now)),
+    // The same holder and expiry on a resend acknowledge a committed take.
+    when: or(
+      lt(col('expires', LOCK), val(now)),
+      eq(col('holder', LOCK), val(holder)),
+    ),
   }],
   returning: [col('holder')],
 })
 
+let present = (from: string, k: Expr) =>
+  exists(
+    select({ cols: [col('k')], from: table(from), where: eq(col('k'), k) }),
+  )
+
 // A secret's row written, and whether one already there is replaced.
-let put = (k: string, v: string, replace: boolean): Stmt => ({
+let put = (k: string, v: string, replace: boolean, fresh?: Expr): Insert => ({
   t: 'insert',
   into: VAULT,
   cols: ['k', 'v'],
   q: select({
     cols: [val(k), val(v)],
-    where: not(exists(select({
-      cols: [val(k)],
-      from: table(ERASED),
-      where: eq(col('k'), val(k)),
-    }))),
+    where: fresh
+      ? and(fresh, not(present(ERASED, val(k))))
+      : not(present(ERASED, val(k))),
   }),
   upsert: [replace ? { on: [col('k')], set: { v: col('v', 'excluded') } } : {}],
 })
@@ -155,56 +180,34 @@ let get = (k: string): Stmt =>
 
 // Keep the existing ciphertext under its original associated entity id. The
 // archive and the change following it commit in the same D1 batch.
-let archived = (eid: string): Stmt => ({
+let archived = (eid: string, fresh: Expr): Insert => ({
   t: 'insert',
   into: TRASH,
   cols: ['k', 'eid', 'at', 'v'],
   q: select({
     cols: [val(crypto.randomUUID()), col('k'), val(Date.now()), col('v')],
     from: table(VAULT),
-    where: eq(col('k'), val(eid)),
+    where: and(fresh, eq(col('k'), val(eid))),
   }),
 })
-let removed = (from: string, id: string): Stmt => ({
+let removed = (from: string, id: string, fresh?: Expr): Delete => ({
   t: 'delete',
   from,
-  where: eq(col('k'), val(id)),
+  where: fresh ? and(fresh, eq(col('k'), val(id))) : eq(col('k'), val(id)),
 })
 
-// The D1 errors whose recommended action is "Retry the operation", from the
-// List of D1_ERRORs in Cloudflare's docs
-// (https://developers.cloudflare.com/d1/observability/debug-d1/#error-list).
-// The rest there — an overloaded database, a query past its time, memory or
-// size limits, a missing column — are a query or a quota to fix, not a moment
-// to wait out.
-let TRANSIENT = [
-  'D1 DB reset because its code was updated',
-  'Internal error while starting up D1 DB storage caused object to be reset',
-  'Network connection lost',
-  'Replica disconnected from primary',
-  'Internal error in D1 DB storage caused object to be reset',
-  'Cannot resolve D1 DB due to transient issue on remote node',
-  "Can't read from request stream because client disconnected",
-]
-
-// The runtime failing inside itself, naming only a reference for Cloudflare
-// to look up (`D1_ERROR: internal error; reference = …`). D1's list does not
-// name it, and nothing in the query can be fixed for it; the statements here
-// are safe to run twice, so it is tried again like the ones the list names,
-// and one that persists through every try is still reported.
-let OPAQUE = /\binternal error; reference = [a-z0-9]+$/i
-
-/** Whether this failure is one to try again: one D1 says to retry, or the
- * runtime's own internal error. */
-export let transient = (e: unknown): boolean =>
-  TRANSIENT.some((said) => String(e).includes(said)) ||
-  (e instanceof Error && OPAQUE.test(e.message))
-
-// The failure, with the runtime's own flag set where D1 says to retry.
-let flagged = (e: unknown) =>
-  transient(e) && e && typeof e == 'object'
-    ? Object.assign(e, { retryable: true })
-    : e
+// Commit a receipt with the change, even when there was nothing to archive.
+// A resend must skip the entire change, including after a different writer
+// has changed or removed the active value in the meantime.
+let writing = (change: (fresh: Expr) => Stmt[]): Stmt[] => {
+  let k = val(crypto.randomUUID())
+  let now = Date.now()
+  return [
+    { t: 'delete', from: WRITES, where: lt(col('at'), val(now - KEEP_WRITES)) },
+    ...change(not(present(WRITES, k))),
+    { t: 'insert', into: WRITES, rows: [[k, val(now)]], upsert: [{}] },
+  ]
+}
 
 let base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 let unbase64 = (text: string) =>
@@ -231,19 +234,28 @@ export let d1Vault = <S extends Prepared<S>>(
   // can leave its promise pending forever; another invocation must not wait
   // on that work. Concurrent setup is safe: both tables use ifNot.
   let ready = false
-  let run = async (s: Stmt | Stmt[]) => {
+  let io = access(db)
+  let run = async (
+    s: Stmt | Stmt[],
+    until = Date.now() + retryFor,
+  ): Promise<Record<string, string>[]> => {
     try {
       if (!ready) {
-        await db.batch(SCHEMA.map((s) => prepare(db, s)))
+        await io.batch(SCHEMA, true, until)
         ready = true
       }
       if (Array.isArray(s)) {
-        await db.batch(s.map((one) => prepare(db, one)))
+        await io.batch(s, true, until)
         return []
       }
-      return (await prepare(db, s).all<Record<string, string>>()).results
+      return (await io.all<Record<string, string>>(s, true, until)).results
     } catch (e) {
-      throw flagged(e)
+      // The D1 operation has already spent its retry. Generating a new write
+      // in @yaks/secrets would also generate a different receipt.
+      if (e instanceof Error && 'retryable' in e && e.retryable === true) {
+        Object.assign(e, { retryable: false })
+      }
+      throw e
     }
   }
 
@@ -294,13 +306,17 @@ export let d1Vault = <S extends Prepared<S>>(
       return row ? JSON.parse(await open(eid, row.v)) as Sealed : undefined
     },
     seal: async (eid, sealed) => {
-      await run([
-        archived(eid),
-        put(eid, await seal(eid, JSON.stringify(sealed)), true),
-      ])
+      let value = await seal(eid, JSON.stringify(sealed))
+      await run(
+        writing((
+          fresh,
+        ) => [archived(eid, fresh), put(eid, value, true, fresh)]),
+      )
     },
     drop: async (eid) => {
-      await run([archived(eid), removed(VAULT, eid)])
+      await run(
+        writing((fresh) => [archived(eid, fresh), removed(VAULT, eid, fresh)]),
+      )
     },
     trash: async () => {
       let rows = await run(select({
@@ -334,21 +350,28 @@ export let d1Vault = <S extends Prepared<S>>(
         where: eq(col('k'), val(id)),
       }))
       if (!row) return false
-      await run([
-        archived(row.eid),
-        {
-          t: 'insert',
-          into: VAULT,
-          cols: ['k', 'v'],
-          q: select({
-            cols: [col('eid'), col('v')],
-            from: table(TRASH),
-            where: eq(col('k'), val(id)),
-          }),
-          upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-        },
-        removed(TRASH, id),
-      ])
+      await run(writing((fresh) => {
+        let eligible = and(
+          fresh,
+          present(TRASH, val(id)),
+          not(present(ERASED, val(row.eid))),
+        )
+        return [
+          archived(row.eid, eligible),
+          {
+            t: 'insert',
+            into: VAULT,
+            cols: ['k', 'v'],
+            q: select({
+              cols: [col('eid'), col('v')],
+              from: table(TRASH),
+              where: and(eligible, eq(col('k'), val(id))),
+            }),
+            upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
+          },
+          removed(TRASH, id, eligible),
+        ]
+      }))
       return true
     },
     purge: async (id) => {
@@ -388,8 +411,13 @@ export let d1Vault = <S extends Prepared<S>>(
         let until = Date.now() + LEASE
         for (let wait = 5;; wait = Math.min(wait * 2, 500)) {
           let now = Date.now()
-          if ((await run(take(eid, me, now + LEASE, now))).length) break
-          if (now > until) throw new Error(`${eid} is locked elsewhere`)
+          if (now >= until) throw new Error(`${eid} is locked elsewhere`)
+          if (
+            (await run(
+              take(eid, me, now + LEASE, now),
+              Math.min(until, now + retryFor),
+            )).length
+          ) break
           await new Promise((r) => setTimeout(r, wait))
         }
         try {

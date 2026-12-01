@@ -239,3 +239,19 @@ export let counted = async (
   c.reset()
   return { ...c, store }
 }
+
+/** Run a fault at the same boundary as a D1 single-statement request. */
+export let interceptAll = (
+  db: D1Like<Prepared>,
+  before: (sql: string) => void,
+): D1Like<Prepared> => {
+  let watch = (stmt: Prepared): Prepared => ({
+    ...stmt,
+    bind: (...values) => watch(stmt.bind(...values)),
+    all: <T = Row>() => {
+      before(stmt.sql)
+      return stmt.all<T>()
+    },
+  })
+  return { ...db, prepare: (sql) => watch(db.prepare(sql)) }
+}

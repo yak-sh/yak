@@ -20,8 +20,8 @@ import { loadVocab } from '@yaks/vocab'
 import { provisionalDoc } from '@yaks/effects'
 import { col, select, table } from '@yaks/sql'
 import { prepare } from './d1.ts'
-import { d1 } from './testing.ts'
-import { d1Vault, transient } from './vault.ts'
+import { d1, interceptAll } from './testing.ts'
+import { d1Vault } from './vault.ts'
 
 // A value on its way to the vault wears @yaks/effects' `provisional` mark.
 let vocab = loadVocab([secretsDoc, provisionalDoc])
@@ -128,27 +128,89 @@ test('a lease held by another isolate is waited for', async () => {
   assertEquals(order, ['one in', 'one out', 'two'])
 })
 
-let failureDb = d1()
-let failureKey = await key()
-
-test('what D1 says to retry, and its opaque internal error, is flagged retryable, and nothing else is', async () => {
-  let failing = (message: string) => {
-    return d1Vault({
-      ...failureDb,
-      prepare: () => {
-        throw new Error(`D1_ERROR: ${message}`)
-      },
-    }, failureKey)
-  }
-  let lost = await failing('Network connection lost.').drop('x').catch((e) => e)
-  assert(retryable(lost) && transient(lost))
-  let opaque = await failing(
-    'internal error; reference = ilt4dmolho870r7remnb3hgl',
+let lost = () =>
+  Object.assign(
+    new Error('D1_ERROR: Network connection lost.'),
+    { retryable: true },
   )
-    .drop('x').catch((e) => e)
-  assert(retryable(opaque))
-  let typo = await failing('no such table: yak_vault').drop('x').catch((e) => e)
-  assert(!retryable(typo))
+
+test('a D1 read retries an outage once and surfaces only the last failure', async () => {
+  let db = d1()
+  let errors: Error[] = []
+  let attempts = 0
+  let vault = d1Vault(
+    interceptAll(db, () => {
+      attempts++
+      let e = errors.shift()
+      if (e) throw e
+    }),
+    key(),
+  )
+  let eid = secretEid('read retry')
+  let kept = { handle: 'first', value: 'kept' }
+  await vault.seal(eid, kept)
+
+  errors = [lost()]
+  assertEquals(await vault.read(eid), kept)
+  assertEquals(attempts, 2)
+
+  let last = lost()
+  errors = [lost(), last]
+  assert(await vault.read(eid).catch((e) => e) === last)
+  assert(!retryable(last))
+  assertEquals(attempts, 4)
+
+  let typo = Error('D1_ERROR: no such table: yak_vault')
+  errors = [typo, lost()]
+  assert(await vault.read(eid).catch((e) => e) === typo)
+  assertEquals(attempts, 5)
+})
+
+test('a lost reply to a vault write keeps one archive and preserves a later rotation', async () => {
+  let db = d1()
+  let k = await key()
+  let other = d1Vault(db, k)
+  let afterCommit: (() => Promise<void>) | undefined
+  let vault = d1Vault({
+    ...db,
+    batch: async (statements) => {
+      let answer = await db.batch(statements)
+      if (afterCommit) {
+        let later = afterCommit
+        afterCommit = undefined
+        await later()
+        throw lost()
+      }
+      return answer
+    },
+  }, k)
+  let eid = secretEid('write retry')
+  let put = (handle: string) => vault.seal(eid, { handle, value: handle })
+  await put('first')
+  afterCommit = () => other.seal(eid, { handle: 'third', value: 'third' })
+  await put('second')
+  assertEquals((await vault.read(eid))?.value, 'third')
+  assertEquals((await vault.trash()).map((v) => v.handle), ['second', 'first'])
+
+  afterCommit = () => other.seal(eid, { handle: 'fourth', value: 'fourth' })
+  await vault.drop(eid)
+  assertEquals((await vault.read(eid))?.value, 'fourth')
+  assertEquals((await vault.trash()).map((v) => v.handle), [
+    'third',
+    'second',
+    'first',
+  ])
+
+  let first = (await vault.trash()).find((v) => v.handle == 'first')!
+  afterCommit = () => other.seal(eid, { handle: 'fifth', value: 'fifth' })
+  assertEquals(await vault.restore(first.id), true)
+  assertEquals((await vault.read(eid))?.value, 'fifth')
+  assertEquals((await vault.trash()).map((v) => v.handle), [
+    'first',
+    'fourth',
+    'third',
+    'second',
+  ])
 })
 
 test('D1 retains rotations and dropped credentials, restoring and purging only chosen versions', async () => {

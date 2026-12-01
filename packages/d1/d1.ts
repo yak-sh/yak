@@ -18,6 +18,7 @@
 
 import type { Vocab } from '@yaks/vocab'
 import { DEPTH, render, type Stmt, VARIABLES } from '@yaks/sql'
+import { retryFor, retryOnce } from './retry.ts'
 
 /** A value D1 binds: its documented type table, and nothing else. A boolean is
  * bound as the 0/1 an integer column holds; bytes are bound as an
@@ -108,4 +109,29 @@ export let prepare = <S extends Prepared<S>>(
 ): S => {
   let r = render(s, VARIABLES, DEPTH, vocab)
   return db.prepare(r.sql).bind(...r.params.map(bind))
+}
+
+/** Execute a statement or batch, with replay enabled by the caller that owns
+ * the statement semantics. Keep bound values identical across both attempts. */
+export let access = <S extends Prepared<S>>(
+  db: D1Like<S>,
+  vocab?: () => Vocab,
+) => {
+  let prep = (s: Stmt) => prepare(db, s, vocab?.())
+  return {
+    all: <T = Row>(s: Stmt, replay: boolean, until = Date.now() + retryFor) => {
+      let stmt = prep(s)
+      let send = () => stmt.all<T>()
+      return replay ? retryOnce(send, until) : send()
+    },
+    batch: (
+      stmts: readonly Stmt[],
+      replay: boolean,
+      until = Date.now() + retryFor,
+    ) => {
+      let bound = stmts.map(prep)
+      let send = () => db.batch(bound)
+      return replay ? retryOnce(send, until) : send()
+    },
+  }
 }

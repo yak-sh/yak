@@ -10,7 +10,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { graph } from '@yaks/graph'
 import type { Bundle } from '@yaks/graph'
-import { counted, d1, shop, store } from './testing.ts'
+import { counted, d1, interceptAll, shop, store } from './testing.ts'
 import { storage } from './store.ts'
 import { prepare } from './d1.ts'
 import { lit } from '@yaks/sql'
@@ -25,6 +25,33 @@ test('a store reads back what it wrote', async () => {
     tx.patch([{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }])
   )
   assertEquals(titles(await s.read('.kind=doc')), ['Dune'])
+})
+
+test('a graph read retries both its query and its D1 gather', async () => {
+  let single = 0
+  let batches = 0
+  let armed = false
+  let db = d1()
+  let lost = Error('D1_ERROR: Network connection lost.')
+  let s = storage(
+    interceptAll({
+      ...db,
+      batch: (statements) => {
+        if (armed && ++batches == 1) throw lost
+        return db.batch(statements)
+      },
+    }, () => {
+      if (armed && ++single == 1) throw lost
+    }),
+    shop,
+  )
+  await s.install()
+  await s.tx((tx) =>
+    tx.patch([{ entity: { eid: 'b1' }, doc: { title: 'Dune' } }])
+  )
+  armed = true
+  assertEquals(titles(await s.read('.kind=doc')), ['Dune'])
+  assertEquals([single, batches], [2, 2])
 })
 
 test('a batch delete clears its components and keeps tombstones', async () => {

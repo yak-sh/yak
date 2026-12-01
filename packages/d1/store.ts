@@ -118,7 +118,7 @@ import {
   unresolved,
 } from '@yaks/sqlite'
 import type { Vocab } from '@yaks/vocab'
-import { type D1Like, prepare, type Prepared, type Row, unbind } from './d1.ts'
+import { access, type D1Like, type Prepared, type Row, unbind } from './d1.ts'
 import {
   ast,
   bundles,
@@ -228,14 +228,14 @@ export let storage = <S extends Prepared<S>>(
   }
   let bears = deadly(vocab)
   let report = base.report ?? logged
-  let prep = (s: Stmt): S => prepare(db, s, vocab)
+  let io = access(db, () => vocab)
 
   // One statement, one round trip. A refusal is told under the names the
   // statement wrote (@yaks/sql `faultAsWritten`), as its rows are.
   let one = async (s: Stmt): Promise<Row[]> =>
     asWritten(
       s,
-      (await prep(s).all<Row>().catch(said)).results.map(unbind),
+      (await io.all(s, true).catch(said)).results.map(unbind),
       vocab,
     )
   let said = (e: unknown): never => {
@@ -244,9 +244,9 @@ export let storage = <S extends Prepared<S>>(
 
   // Many statements, still one round trip — and, when they are writes, one
   // transaction. The answers come back per statement, in order.
-  let send = async (stmts: readonly Stmt[]): Promise<Row[][]> =>
+  let send = async (stmts: readonly Stmt[], read = false): Promise<Row[][]> =>
     stmts.length
-      ? (await db.batch(stmts.map(prep)).catch(said)).map((r, i) =>
+      ? (await io.batch(stmts, read).catch(said)).map((r, i) =>
         asWritten(stmts[i], r.results.map(unbind), vocab)
       )
       : []
@@ -288,17 +288,20 @@ export let storage = <S extends Prepared<S>>(
         n != 'entity' && n != 'tombstone' && !vocab.comp(n)?.computed
       ),
     ]
-    let parts = await send(names.map((name) =>
-      select({
-        cols: [col('entity', 'c')],
-        from: table(name, 'c'),
-        joins: [cross(table('entity', 'e'))],
-        where: and(
-          eq(col('id', 'e'), col('entity', 'c')),
-          isNull(col('archetype', 'e')),
-        ),
-      })
-    ))
+    let parts = await send(
+      names.map((name) =>
+        select({
+          cols: [col('entity', 'c')],
+          from: table(name, 'c'),
+          joins: [cross(table('entity', 'e'))],
+          where: and(
+            eq(col('id', 'e'), col('entity', 'c')),
+            isNull(col('archetype', 'e')),
+          ),
+        })
+      ),
+      true,
+    )
     parts.forEach((rows, i) => {
       for (let r of rows) owners.get(Number(r.entity))?.tables.push(names[i])
     })
@@ -323,7 +326,7 @@ export let storage = <S extends Prepared<S>>(
       ? bundles(
         vocab,
         eids,
-        await send(eids.flatMap((e) => gatherSql(vocab, e, opts, names))),
+        await send(eids.flatMap((e) => gatherSql(vocab, e, opts, names)), true),
         names,
       )
       : []
@@ -348,7 +351,10 @@ export let storage = <S extends Prepared<S>>(
   // ./read.ts `wholeSql` for why it is not what `read` does.
   let seek = async (query: Query, opts: BindOpts = {}): Promise<Bundle[]> => {
     let o = { ...base, ...opts }
-    return whole(vocab, await send(wholeSql(vocab, sql(vocab, query, o), o)))
+    return whole(
+      vocab,
+      await send(wholeSql(vocab, sql(vocab, query, o), o), true),
+    )
   }
 
   // One transaction: the deferred write log, the read cache, and the overlay of
@@ -636,7 +642,7 @@ export let storage = <S extends Prepared<S>>(
         name: tableAsWritten(vocab, String(d.name)),
       }))
       let names = defs.map((d) => d.name).filter(fitting(vocab))
-      let before = heard(defs, names, await send(asked(names)))
+      let before = heard(defs, names, await send(asked(names), true))
       await send([...tabled(vocab), ...grown(vocab, before)])
       // A rebuild to a batch, which is D1's only transaction: a table whose
       // rows the new shape refuses stays as it stood, and is told.
@@ -676,7 +682,7 @@ export let storage = <S extends Prepared<S>>(
       return gather(eids, base, names)
     },
     purgeTrash: async (id) => {
-      await one(purgeTrashSql(id))
+      await io.all(purgeTrashSql(id), typeof id == 'string').catch(said)
     },
     trash: async (eids, page) =>
       eids?.length === 0

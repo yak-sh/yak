@@ -11,7 +11,7 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
 import { ELEVENLABS } from '@yaks/speech'
 import { test } from '@yaks/testing'
-import { d1 } from '../../packages/d1/testing.ts'
+import { d1, interceptAll } from '../../packages/d1/testing.ts'
 import { comp, connecting, ctxOf } from './connections.ts'
 import { directoryOf, seeding, stamp } from './directory.ts'
 import { endpoints } from './endpoints.ts'
@@ -30,8 +30,9 @@ let eleven = endpoints(globalThis).open((req) => {
   return Promise.resolve(new Response(new Uint8Array([0xff, 0xfb, 1, 2])))
 })
 let mailSent: (string | null)[] = []
+let vaultDb = d1()
 let p = platform('platform keys', {
-  VAULT: d1() as unknown as D1Like,
+  VAULT: vaultDb as unknown as D1Like,
   VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
   MAIL_VIA: 'resend',
   MAIL_FETCH: (input, init) => {
@@ -107,7 +108,15 @@ test('a Worker secret answers until its connection is given, and the connection 
   let env = fresh({ ANTHROPIC_API_KEY: 'secret' })
   assertEquals((await keyed(env)).ANTHROPIC_API_KEY, 'secret')
   await given('anthropic', 'ANTHROPIC_API_KEY', 'pasted')
-  let next = fresh({ ANTHROPIC_API_KEY: 'secret' })
+  let dropped = 0
+  let next = fresh({
+    ANTHROPIC_API_KEY: 'secret',
+    VAULT: interceptAll(vaultDb, (sql) => {
+      if (sql.includes('"yak_vault"') && dropped++ == 0) {
+        throw Error('D1_ERROR: Network connection lost.')
+      }
+    }),
+  })
   let key = () => keyed(next).then((env) => env.ANTHROPIC_API_KEY)
   assertEquals(await Promise.all([key(), key()]), ['pasted', 'pasted'])
   assertEquals({ ...await keyed(next) }.ANTHROPIC_API_KEY, 'pasted')
