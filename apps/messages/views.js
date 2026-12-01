@@ -10,6 +10,7 @@ import {
   NUMBERS,
   plural,
   receipt,
+  recipientChoice,
   recipientCount,
   recipients,
   retryRecipients,
@@ -171,9 +172,7 @@ export let thread = (m, number, who, ui) => {
 
 export let send = (m, who, ui) => {
   let groups = [...m.groups.values()]
-  let pick = ui.group == NUMBERS || m.groups.has(ui.group)
-    ? ui.group
-    : groups[0]?.eid ?? NUMBERS
+  let pick = recipientChoice(m, ui.group)
   let past = [...m.broadcasts.values()].sort((a, b) => b.at.localeCompare(a.at))
   let compose = !who.writes
     ? readOnly

@@ -9,6 +9,11 @@ import { OPTED_OUT, parseNumbers, resolveNumbers } from './recipients.js'
 
 export let NUMBERS = 'numbers'
 
+export let recipientChoice = (m, picked) =>
+  picked == NUMBERS || m.groups.has(picked)
+    ? picked
+    : m.groups.keys().next().value ?? NUMBERS
+
 /** What the page subscribes to: the directory's people and church, and this
  * app's own rows. */
 export let FILTERS = {

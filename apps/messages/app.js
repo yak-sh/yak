@@ -12,6 +12,7 @@ import {
   helpBundles,
   joinBundles,
   NUMBERS,
+  recipientChoice,
   replyBundles,
   resendBundles,
   saveGroup,
@@ -195,16 +196,17 @@ let acts = {
 
 let forms = {
   broadcast: (form) => {
-    let { body, group, numbers } = form.elements
-    if (ui.confirm || !body.value.trim() || !group.value) return
-    if (group.value == NUMBERS && !numbers.value.trim()) {
+    let { body, numbers } = form.elements
+    let choice = recipientChoice(m, ui.group)
+    if (ui.confirm || !body.value.trim()) return
+    if (choice == NUMBERS && !numbers.value.trim()) {
       numbers.focus()
       return toast('Paste or type at least one phone number.')
     }
     ui = {
       ...ui,
       body: body.value,
-      confirm: group.value,
+      confirm: choice,
       numbers: numbers?.value,
     }
     draw()
@@ -247,13 +249,16 @@ document.addEventListener('click', (e) => {
     return go(a.getAttribute('href'))
   }
   let b = e.target.closest('[data-act]')
-  if (b && b.tagName != 'INPUT') acts[b.dataset.act]?.(b.dataset.id, b)
+  if (b && (b.tagName != 'INPUT' || b.dataset.act == 'pick')) {
+    acts[b.dataset.act]?.(b.dataset.id, b)
+  }
 })
 document.addEventListener('change', (e) => {
   let b = e.target.closest('input[data-act=pick]')
   if (b) acts.pick(null, b)
 })
 document.addEventListener('input', (e) => {
+  if (e.target.id == 'broadcast-numbers') ui.group = NUMBERS
   if (e.target.id == 'broadcast-text') {
     document.getElementById('broadcast-count').textContent = count(
       m,
