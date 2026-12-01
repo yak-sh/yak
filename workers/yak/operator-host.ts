@@ -2227,6 +2227,7 @@ export let operatorRequest = async (
   path: string,
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
+  kernel = false,
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
@@ -2558,14 +2559,22 @@ export let operatorRequest = async (
   }
   if (path == '/operator/requests') {
     let ids = Array.isArray(args.ids) ? args.ids.map(String) : []
-    let rows = await answering(
-      store,
-      (await Promise.all(
-        ids.map(async (id) =>
-          await own(id) ? (await store.g.get([id]))[0] : undefined
-        ),
-      )).filter((row): row is Bundle => !!row?.operator_request),
-    )
+    let visible: Bundle[] = []
+    let accepted: Bundle[] = []
+    for (let row of ids.length ? await store.g.get(ids) : []) {
+      let request = comp(row, 'operator_request')
+      if (!request) continue
+      if (await own(row.entity.eid)) {
+        visible.push(row)
+      } else if (
+        kernel && request.channel == 'error' && request.space == spaceId
+      ) {
+        // The Apps dashboard needs to know the break was taken up. Its
+        // conversation and answer still belong to the person it ran for.
+        accepted.push({ entity: { eid: row.entity.eid } })
+      }
+    }
+    let rows = await answering(store, visible)
     let session = (row: Bundle) => {
       let request = comp(row, 'operator_request')
       return request?.channel == 'error' && !row.operator_answer && !row.failed
@@ -2573,10 +2582,13 @@ export let operatorRequest = async (
         : ''
     }
     let waits = await fundsWaits(store.g, rows.map(session).filter(Boolean))
-    return Response.json(rows.map((row) => {
-      let waiting = waits.get(session(row))
-      return waiting ? { ...row, waiting } : row
-    }))
+    return Response.json([
+      ...accepted,
+      ...rows.map((row) => {
+        let waiting = waits.get(session(row))
+        return waiting ? { ...row, waiting } : row
+      }),
+    ])
   }
   // What the space's Dashboard says it did (`fixesIn`).
   if (path == '/operator/fixes') {

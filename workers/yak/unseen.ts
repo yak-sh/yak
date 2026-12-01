@@ -558,22 +558,25 @@ let fix = async (env: Env, space: Space, app: App, hit: Hit) => {
   await response.body?.cancel()
   if (asked.size > 1000) asked.clear()
   asked.add(id)
+  return owner
 }
 
-// What the space's Operator made of each break, by request: one read of its
-// builder, and a break it never heard of (a test account's) is absent.
+// One read of the space's builder. An absent entry needs a repair request.
+// Null means the request exists and its conversation is private to another
+// person.
 let fixings = async (
   env: Env,
   space: Space,
   who: Who,
   ids: string[],
-): Promise<Map<string, Fixing>> => {
+): Promise<Map<string, Fixing | null>> => {
   if (!ids.length) return new Map()
   let { operatorDoor } = await import('./build-door.ts')
   let rows = await operatorDoor(env, space, who, 'requests', {
     ids,
   }) as (Bundle & { waiting?: string })[]
   return new Map(rows.map((row) => {
+    if (!row.operator_request) return [row.entity.eid, null]
     let answer = row.operator_answer as { text?: string } | undefined
     return [row.entity.eid, {
       ...answer?.text != null && !row.failed ? { answer: answer.text } : {},
@@ -769,7 +772,9 @@ export let brokenIn = async (
     await Promise.all(
       unheard.map((s) =>
         fix(env, space, s.seen.app, s.seen.hit).then(
-          () => started.add(s.plain.fix),
+          (owner) => {
+            if (owner && owner == who.person) started.add(s.plain.fix)
+          },
           (e) => caught(e, { request: 'start a fix', space: space.slug }),
         )
       ),

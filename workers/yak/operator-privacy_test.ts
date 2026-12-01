@@ -25,9 +25,10 @@ let [
   taskSession,
   request,
   pending,
+  repair,
   unknown,
   made,
-] = Array.from({ length: 11 }, () => crypto.randomUUID())
+] = Array.from({ length: 12 }, () => crypto.randomUUID())
 let who = (person: string): Held => ({ person, space, role: 'owner' })
 // Deliberately not rootOf(space, ada): the stored owner determines access.
 let secret = 'My private appointment'
@@ -58,6 +59,11 @@ await store.g.apply([
       ...eid == request ? { session: root } : {},
     },
   })),
+  {
+    entity: { eid: repair },
+    operator_request: { person: ada, space, channel: 'error' },
+    doc: { title: secret, body: secret },
+  },
   ...sessions.map((session) => ({
     entity: { eid: crypto.randomUUID() },
     entry: { session },
@@ -157,7 +163,8 @@ test('request and transcript doors hide other people’s requests and tasks', as
     await read(bea, 'request', { id: unknown }),
   )
   assertEquals(
-    (await read(bea, 'requests', { ids: [request, pending, unknown] })).body,
+    (await read(bea, 'requests', { ids: [request, pending, repair, unknown] }))
+      .body,
     [],
   )
   assertEquals((await read(bea, 'messages')).body, [])
@@ -175,6 +182,18 @@ test('request and transcript doors hide other people’s requests and tasks', as
   for (let path of ['stop', 'run']) {
     assertEquals((await read(bea, path, { task })).status, 404)
   }
+})
+
+test('the Apps dashboard can tell an error was taken up privately', async () => {
+  let response = await operatorRequest(
+    operator,
+    who(bea),
+    '/operator/requests',
+    { ids: [request, repair, unknown] },
+    () => undefined,
+    true,
+  )
+  assertEquals(await response!.json(), [{ entity: { eid: repair } }])
 })
 
 let draft = (

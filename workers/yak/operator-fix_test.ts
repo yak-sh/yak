@@ -4,7 +4,7 @@
 // beside the break on the dashboard.
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
-import { connector, fresh, meta, seed, unique } from './probe.ts'
+import { connector, fresh, meta, seed, signIn, unique } from './probe.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
 import { managePath } from '@yaks/platform/routes'
@@ -202,6 +202,19 @@ test('a break starts one Operator run that fixes the app', async () => {
       JSON.stringify(k.reported.filter((r) => r.exception).slice(-5)),
     )
     assertEquals(model.asked.length, asked + 1)
+
+    let colleague = await signIn(k)
+    await meta(k).apply([{
+      entity: { eid: '$seat' },
+      member: { space: eids[slug], person: colleague.person, role: 'owner' },
+    }])
+    let page = await k.at('yaks.app', managePath('apps', slug), {
+      headers: { cookie: colleague.cookie },
+    })
+    assertEquals(page.status, 200)
+    let shown = await page.text()
+    assertStringIncludes(shown, 'unknown component: asm_share')
+    assertEquals(shown.includes('See what it did'), false)
   } finally {
     await k.stop()
   }

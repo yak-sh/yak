@@ -705,6 +705,7 @@ export class Builder extends Durable {
       new URL(request.url).pathname,
       args,
       () => this.#arming,
+      request.headers.get('x-yak-kernel') == '1',
     )
     if (response) return response
     // Its steps run on the pool, as every other Operator session's do: words

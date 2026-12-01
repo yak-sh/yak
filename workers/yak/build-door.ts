@@ -416,6 +416,7 @@ export let operatorDoor = async (
       headers: {
         'content-type': 'application/json',
         ...seated(space, who),
+        ...path == 'requests' ? { 'x-yak-kernel': '1' } : {},
       },
       body: JSON.stringify(args),
     })
