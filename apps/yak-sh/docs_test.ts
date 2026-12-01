@@ -3,6 +3,9 @@ import { equal, match, test } from '@yaks/testing'
 import worker from './worker.ts'
 import { INSTALL, SECTIONS } from './site.ts'
 import { INSTALLER } from './install.ts'
+import { POSTS } from './blog.ts'
+
+let [post] = POSTS
 
 let get = async (url: string, headers: HeadersInit = {}) => {
   let res = await worker.fetch(new Request(url, { headers }))
@@ -19,7 +22,11 @@ test('llms.txt says what yak is and links pages the site answers', async () => {
   match(text, /^# yak\.sh\n\n> `yak` is a command line/)
   let own = [...text.matchAll(/\]\((https:\/\/yak\.sh\/[^)]*)\)/g)]
     .map((m) => m[1])
-  equal(own, ['https://yak.sh/setup.md', 'https://yak.sh/index.md'])
+  equal(own, [
+    'https://yak.sh/setup.md',
+    'https://yak.sh/index.md',
+    ...POSTS.map((p) => `https://yak.sh/blog/${p.slug}.md`),
+  ])
   for (let url of own) {
     equal((await get(url)).type, 'text/markdown; charset=utf-8')
   }
@@ -52,9 +59,77 @@ test("index.md is every section, without the page's own blocks", async () => {
 })
 
 test('anything else falls through to the files', async () => {
-  for (let url of ['https://yak.sh/', 'https://yak.sh/site.ts']) {
-    equal((await get(url)).status, 404)
-  }
+  for (
+    let url of [
+      'https://yak.sh/',
+      'https://yak.sh/site.ts',
+      'https://yak.sh/blog/no-such-post',
+      'https://yak.sh/blog/llms.txt',
+    ]
+  ) equal((await get(url)).status, 404)
+})
+
+// The address, title, description and canonical link a blog page carries.
+let head = (html: string) =>
+  ['title', 'description', 'canonical'].map((k) =>
+    html.match(
+      k == 'title'
+        ? /<title>([^<]*)<\/title>/
+        : k == 'description'
+        ? /<meta name="description" content="([^"]*)">/
+        : /<link rel="canonical" href="([^"]*)">/,
+    )?.[1]
+  )
+
+test('the blog index lists each post at its own address', async () => {
+  let { status, type, text } = await get('https://yak.sh/blog')
+  equal([status, type], [200, 'text/html; charset=utf-8'])
+  equal(head(text)[2], 'https://yak.sh/blog')
+  match(text, new RegExp(`href="https://yak\\.sh/blog/${post.slug}"`))
+})
+
+test('a post is a page with its own title, description and canonical link', async () => {
+  let browser = { accept: 'text/html', 'sec-fetch-mode': 'navigate' }
+  let { status, type, text } = await get(
+    `https://yak.sh/blog/${post.slug}`,
+    browser,
+  )
+  equal([status, type], [200, 'text/html; charset=utf-8'])
+  equal(head(text), [
+    `${post.title} · yak.sh`,
+    post.description,
+    `https://yak.sh/blog/${post.slug}`,
+  ])
+  match(text, /<h2 [^>]*class="Body_Heading Body_Heading-2">/)
+  match(
+    text,
+    /<pre class="Body_Source"><code class="Body_Code language-sh">\$ git/,
+  )
+})
+
+test("a post's Markdown names its page as the canonical address", async () => {
+  let res = await worker.fetch(
+    new Request(`https://yak.sh/blog/${post.slug}.md`),
+  )
+  equal(
+    res.headers.get('link'),
+    `<https://yak.sh/blog/${post.slug}>; rel="canonical"`,
+  )
+  match(await res.text(), new RegExp(`^# ${RegExp.escape(post.title)}\n`))
+})
+
+test('the blog links under the address the visitor asked for', async () => {
+  let { text } = await get(`https://jeff.yaks.app/yak-sh/blog/${post.slug}`)
+  equal(head(text)[2], `https://jeff.yaks.app/yak-sh/blog/${post.slug}`)
+  match(text, /href="https:\/\/jeff\.yaks\.app\/yak-sh\/style\.css"/)
+})
+
+test('the blog index with a trailing slash moves to its address', async () => {
+  let res = await worker.fetch(new Request('https://yak.sh/blog/'))
+  equal([res.status, res.headers.get('location')], [
+    301,
+    'https://yak.sh/blog',
+  ])
 })
 
 test('robots.txt welcomes crawlers and names the sitemap', async () => {
@@ -74,6 +149,8 @@ test('sitemap.xml lists the page and each doc indexed at its own address', async
     'https://yak.sh/',
     'https://yak.sh/llms.txt',
     'https://yak.sh/setup.md',
+    'https://yak.sh/blog',
+    ...POSTS.map((p) => `https://yak.sh/blog/${p.slug}`),
   ])
   for (let url of locs.slice(1)) equal((await get(url)).status, 200)
 })

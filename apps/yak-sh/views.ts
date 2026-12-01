@@ -132,6 +132,7 @@ let Nav = () =>
         { className: 'Nav_Link', href: 'https://github.com/yak-sh/yak' },
         'GitHub',
       ),
+      h('a', { className: 'Nav_Link', href: 'blog' }, 'Blog'),
     ]),
   ])
 

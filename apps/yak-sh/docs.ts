@@ -6,9 +6,18 @@
 // copied. For a search engine, `robots.txt` welcomes every crawler and names
 // `sitemap.xml`, which lists the page and each of these that is its own
 // canonical address. `install` is the script `curl … | sh` runs
-// (install.ts).
+// (install.ts). The blog (blog.ts) is its index at `blog`, each post's page
+// at `blog/<slug>` and the post's Markdown at `blog/<slug>.md`.
 import { ANCHORS, SECTIONS } from './site.ts'
 import { SCRIPT } from './install.ts'
+import {
+  address,
+  escaped,
+  index,
+  markdown,
+  page as post,
+  POSTS,
+} from './blog.ts'
 
 type Section = (typeof SECTIONS)[number]
 
@@ -16,19 +25,17 @@ type Section = (typeof SECTIONS)[number]
  * page is the one to index, that page's address. */
 export type Doc = { type: string; text: string; canonical?: string }
 
-let escaped = (text: string) =>
-  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
-/** The source in a legible viewport when a person opens it in a browser. */
-export let reading = (name: string, doc: Doc) =>
+/** The source in a legible viewport when a person opens it in a browser,
+ * with `base` the address the site is served under. */
+export let reading = (name: string, doc: Doc, base: string) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${escaped(name)} · yak.sh</title>
-<link rel="icon" href="icon.png">
-<link rel="stylesheet" href="gouache.css">
-<link rel="stylesheet" href="style.css"></head>
-<body><main class="Doc"><nav class="Doc_Nav"><a href="./">yak.sh</a>
+<link rel="icon" href="${base}icon.png">
+<link rel="stylesheet" href="${base}gouache.css">
+<link rel="stylesheet" href="${base}style.css"></head>
+<body><main class="Doc"><nav class="Doc_Nav"><a href="${base}">yak.sh</a>
 <a href="?raw=1">Raw source</a></nav><h1>${escaped(name)}</h1>
 <pre class="Doc_Source">${escaped(doc.text)}</pre></main></body></html>`
 
@@ -107,6 +114,12 @@ let llms = (base: string) =>
     '',
     ...more(base),
     '',
+    '## Blog',
+    '',
+    ...POSTS.map((p) =>
+      link([`${address(base, p)}.md`, p.title, p.description])
+    ),
+    '',
     '## Optional',
     '',
     link([
@@ -152,13 +165,22 @@ let sitemap = (base: string, docs: Record<string, Doc>) =>
     '',
   ].join('\n')
 
-/** Every page an agent or a crawler reads, by its file name, with `base` the
+/** Every page an agent or a crawler reads, by its path under `base`, the
  * address the site is served under. */
 export let pages = (base: string): Record<string, Doc> => {
   let docs: Record<string, Doc> = {
     'llms.txt': { type: 'text/plain', text: llms(base) },
     'setup.md': { type: 'text/markdown', text: setup(base) },
     'index.md': { type: 'text/markdown', text: page(), canonical: base },
+    blog: { type: 'text/html', text: index(base) },
+    ...Object.fromEntries(POSTS.flatMap((p) => [
+      [`blog/${p.slug}`, { type: 'text/html', text: post(base, p) }],
+      [`blog/${p.slug}.md`, {
+        type: 'text/markdown',
+        text: markdown(p),
+        canonical: address(base, p),
+      }],
+    ])),
   }
   return {
     ...docs,

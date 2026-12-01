@@ -68,6 +68,8 @@ export let FILES = [
   'idle.ts',
   'signin.ts',
   'setup.ts',
+  'blog.ts',
+  '404.html',
 ]
 
 /** A section: the view that draws it and what it says. A step's `sh` block
