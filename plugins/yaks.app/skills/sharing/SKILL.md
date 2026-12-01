@@ -45,6 +45,14 @@ Every app has one of three access settings. `app_new(access:)` sets it when the
 app is made, `app_set(access:)` changes it later, and both report what it means
 in the person's own terms, so you can repeat it back to them.
 
+When someone explicitly asks to change an app's access and has permission to do
+so, call `app_set` as soon as the app and access setting are clear. Use the
+app's slug or address to identify it, since titles can be shared. If you see a
+concern about the content, give it as brief advice alongside the result. An
+app's private access and review labels alone tell you nothing about whether its
+content is already public. The access change applies to the existing app and
+takes effect without a deployment.
+
 **`public`** — the default. Anyone with the link reads the app and its data.
 Only members write. A stranger's write is refused 401 with `not_a_writer` and a
 `signIn` address that comes back to the page they were on; a signed-in viewer's

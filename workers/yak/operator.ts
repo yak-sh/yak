@@ -728,6 +728,7 @@ let OWN_WORDS = new Set([
   'read_open',
   'fork',
   'spawn',
+  'session_send',
   // what the person's own doors sent, set and hold
   'platform_bug',
   'text_send',

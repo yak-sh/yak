@@ -64,3 +64,26 @@ test('an approved script calls no privileged act its approval did not name', asy
   })
   equal(said?.includes('x@evil.example is invited'), false)
 })
+
+let helper = crypto.randomUUID()
+await store.g.apply([{
+  entity: { eid: helper },
+  session: {},
+  operator_session: { space: id, person: owner },
+}], { trusted: true })
+let { run: launch } = await operator.tools({ person: owner }, space)
+await launch('app_new', {
+  slug: 'website',
+  title: 'Website',
+  access: 'private',
+  starter: false,
+})
+
+test("the owner's app access change runs immediately after a helper note receipt", async () => {
+  await launch('session_send', {
+    session: helper,
+    say: 'Stop the launch copy.',
+  })
+  await launch('app_set', { app: 'notes-home/website', access: 'public' })
+  equal((await dir.app(space, 'website'))?.access, 'public')
+})
