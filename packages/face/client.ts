@@ -6,6 +6,7 @@ import {
   FACE_LIMIT,
   type Found,
   INDEX_RECORD,
+  INFERENCE_TIMEOUT,
   type Photo,
   photoInput,
   type Photos,
@@ -30,7 +31,7 @@ let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
       ...box ? { 'x-yak-face-box': box } : {},
     },
     body,
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(INFERENCE_TIMEOUT),
   })
   let res = await fetch(req)
   let delay = busyAfter(res)

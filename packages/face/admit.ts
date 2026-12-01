@@ -1,7 +1,9 @@
 import { bodyOf, holding } from '@yaks/blob/stream'
+import { type Clock, system } from '@yaks/fp'
 import type { Fetch } from './client.ts'
 import {
   COPY_LIMIT,
+  INFERENCE_TIMEOUT,
   PHOTO_BYTES,
   PHOTO_LIMIT,
   PHOTO_SOURCE,
@@ -110,22 +112,34 @@ export let resized =
   }
 
 /** Hold the container's one slot through the last streamed portrait. */
-export let admitted = (send: Fetch): Fetch => {
-  let active: object | undefined
+export let admitted = (
+  send: Fetch,
+  clock: Pick<Clock, 'now'> = system,
+): Fetch => {
+  let active: { until: number } | undefined
   return async (request) => {
     if (request.method != 'POST') return await send(request)
-    if (active) {
+    let now = clock.now()
+    if (active && active.until > now) {
       return new Response(null, {
         status: 503,
         headers: { 'retry-after': '2' },
       })
     }
-    let slot = active = {}
+    // The caller can disappear without canceling its response across the
+    // service boundary. A slot expires with the inference request.
+    let slot = active = { until: now + INFERENCE_TIMEOUT }
+    let signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(INFERENCE_TIMEOUT),
+    ])
     let release = () => {
+      signal.removeEventListener('abort', release)
       if (active == slot) active = undefined
     }
+    signal.addEventListener('abort', release, { once: true })
     try {
-      let response = await send(request)
+      let response = await send(new Request(request, { signal }))
       if (!response.body) {
         release()
         return response

@@ -1,8 +1,8 @@
-import { equal, ok, test, throws } from '@yaks/testing'
+import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { Busy } from '@yaks/tools/errors'
 import { admitted, resized } from './admit.ts'
 import { photos } from './client.ts'
-import { PHOTO_BYTES, PHOTO_SOURCE } from './protocol.ts'
+import { INFERENCE_TIMEOUT, PHOTO_BYTES, PHOTO_SOURCE } from './protocol.ts'
 
 let scan = (headers?: HeadersInit) =>
   new Request('http://onnx/scan?crop=true', { method: 'POST', headers })
@@ -23,6 +23,21 @@ test('inference holds its slot until a streaming reply is released', async () =>
   await first.body!.cancel()
   equal((await handle(scan())).status, 200)
   equal(sent, 2)
+})
+
+test('an abandoned inference slot expires without releasing its successor', async () => {
+  let time = clock(0)
+  let handle = admitted(
+    () => Promise.resolve(new Response(new ReadableStream())),
+    time,
+  )
+  let abandoned = await handle(scan())
+  await time.advance(INFERENCE_TIMEOUT)
+  let current = await handle(scan())
+  equal(current.status, 200)
+  await abandoned.body!.cancel()
+  equal((await handle(scan())).status, 503)
+  await current.body!.cancel()
 })
 
 test('the scan client gives a caller the inference service’s retry delay', async () => {

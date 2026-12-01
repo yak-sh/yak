@@ -2,6 +2,7 @@ import type { Detection, Rect } from './geometry.ts'
 
 export const PHOTO_LIMIT: number = 32 * 1024 * 1024
 export const PHOTO_SIDE: number = 1920
+export const INFERENCE_TIMEOUT: number = 60_000
 export const COPY_LIMIT: number = 12 * 1024 * 1024
 export const CROP_LIMIT: number = 2 * 1024 * 1024
 export const FACE_LIMIT: number = 100
