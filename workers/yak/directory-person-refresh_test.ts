@@ -40,15 +40,27 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
       space: mint(),
       seat: mint(),
     }))
-    await apply(seats.flatMap(({ slug, person, space, seat }) => [
-      { entity: { eid: person }, person: {} },
+    let [ada, bea] = seats
+    await apply([
+      ...seats.flatMap(({ slug, person, space, seat }) => [
+        {
+          entity: { eid: person },
+          person: {},
+          doc: { title: slug },
+          email: { address: `${slug}@example.com` },
+        },
+        {
+          entity: { eid: space },
+          space: { slug, store: slug },
+          doc: { title: slug },
+        },
+        { entity: { eid: seat }, member: { person, space, role: 'owner' } },
+      ]),
       {
-        entity: { eid: space },
-        space: { slug, store: slug },
-        doc: { title: slug },
+        entity: { eid: mint() },
+        member: { person: ada.person, space: bea.space, role: 'editor' },
       },
-      { entity: { eid: seat }, member: { person, space, role: 'owner' } },
-    ]))
+    ])
     let tab = async (person: string) => {
       let answer = await store.fetch(
         new Request('http://store/person/ws', {
@@ -80,8 +92,12 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
         } else {
           assert(frame?.bundles)
           assertEquals(
-            pickedOf(frame.bundles).map(({ slug, title }) => [slug, title]),
-            [['ada', title]],
+            pickedOf(frame.bundles).map(({ slug, title, whose }) => [
+              slug,
+              title,
+              whose,
+            ]),
+            [['ada', title, undefined], ['bea', 'bea', 'bea']],
           )
         }
       }
@@ -105,7 +121,12 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
     for (let { slug, ws } of tabs) {
       let frame = ws.sent.find((f) => f.id == 'spaces')
       assert(frame?.bundles)
-      assertEquals(pickedOf(frame.bundles).map((space) => space.slug), [slug])
+      assertEquals(
+        pickedOf(frame.bundles).map(({ slug, whose }) => [slug, whose]),
+        slug == 'ada'
+          ? [['ada', undefined], ['bea', 'bea']]
+          : [['bea', undefined]],
+      )
     }
   } finally {
     undo()

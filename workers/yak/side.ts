@@ -128,11 +128,9 @@ export let pickable = async (
   dir: Directory,
   person: string,
 ): Promise<(Picked & { eid: string })[]> => {
-  let [seats, names] = await Promise.all([
-    dir.seated(person),
-    dir.seatOwnerNames(person),
-  ])
-  let kept = seats.filter((s) => !s.space.trashed && writes(s.role))
+  let kept = (await dir.seated(person)).filter((s) =>
+    !s.space.trashed && writes(s.role)
+  )
     .sort((a, b) =>
       Number(b.own) - Number(a.own) ||
       Number(b.role == 'owner') - Number(a.role == 'owner')
@@ -143,7 +141,7 @@ export let pickable = async (
     title: s.space.title,
     owner: s.role == 'owner',
     own: s.own,
-    whose: s.role == 'owner' || !s.owner ? undefined : names.get(s.owner),
+    whose: s.role == 'owner' ? undefined : s.ownerName,
     operator: s.space.operator,
     logo: logoPath(s.space),
   }))

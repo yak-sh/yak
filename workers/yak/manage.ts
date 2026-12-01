@@ -704,7 +704,6 @@ let foresee = (
   void Promise.allSettled([
     dir.nameAt(person),
     seats,
-    ...here || accountView(view) ? [dir.seatOwnerNames(person)] : [],
     ...view == 'shared' ? [dir.granted(person)] : [],
     // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS).
     ...view == 'profile' ? [dir.ownConnections(person)] : [],

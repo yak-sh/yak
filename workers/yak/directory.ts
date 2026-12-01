@@ -432,13 +432,14 @@ export type Role = 'owner' | 'editor' | 'viewer'
 
 /** A person's place in a space: the space, what they are in it, the seat's
  * eid, whether the space is their own (`member.own`, {@link directory}'s
- * `own`), and the person who owns it. */
+ * `own`), and who owns it. */
 export type Seat = {
   space: Space
   role: Role
   seat: string
   own: boolean
   owner?: string
+  ownerName?: string
 }
 
 /** A space reached by another's Operator, or the Operator's space a space let
@@ -2574,20 +2575,27 @@ let paged = (
   }
 }
 
-let spacesOfSeat = (person: string) =>
-  line`.members_space.member.person=${person}`
+let seatMatch = (person: string) => {
+  let mine = line`.members_space.member.person=${person}`
+  return line`(.member.person=${person})|(.space&${
+    sub(mine)
+  })|(.member.role=owner&.member.space${sub(mine)})`
+}
 
-let ownerSeats = (person: string) =>
-  line`.member.role=owner&.member.space${sub(spacesOfSeat(person))}`
+/** Read the person's seats, their spaces, and the owners' seats during a
+ * write, including sign-in (`seatsOf`). */
+export let seatsLine = (person: string) => line`${sub(seatMatch(person))}&*`
 
-/** The line that reads a person's seats: each space they sit in, their seat
- * in it, and the seat of whoever owns it, so a space they are only a member
- * of says whose it is. One read, whatever a caller keeps of it
- * (`seatsOf`). */
-export let seatsLine = (person: string) =>
-  line`(.member.person=${person})|(.space&${sub(spacesOfSeat(person))})|(${
-    sub(ownerSeats(person))
-  })&*`
+// The space picker gets its owner names from the same read as its seats.
+let namedSeatsLine = (person: string) =>
+  line`${sub(seatMatch(person))}&.fields=${[
+    'member',
+    'space.slug',
+    'space.store',
+    ...SPACE_PARTS,
+    'member.person.doc.title',
+    'member.person.email.address',
+  ]}`
 
 /** A person's seats among the rows `seatsLine` read: each space they sit in
  * with their own seat in it and the seat of whoever owns it. */
@@ -2601,15 +2609,19 @@ export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
     seats.filter((r) => r.member!.role == 'owner')
       .map((r) => [idOf(r.member!.space), idOf(r.member!.person)]),
   )
+  let names = personsOf(rows)
   return rows.flatMap((r) => {
     let seat = r.space && held.get(r.entity.eid)
     if (!seat || role && seat.member!.role != role) return []
+    let owner = owners.get(r.entity.eid)
+    let name = owner && owner != person ? names.get(owner)?.name : undefined
     return [{
       space: spaceOf(r),
       role: seat.member!.role as Role,
       seat: seat.entity.eid,
       own: !!seat.member!.own,
-      owner: owners.get(r.entity.eid),
+      owner,
+      ...name !== undefined ? { ownerName: name } : {},
     }]
   })
 }
@@ -2651,7 +2663,7 @@ export type Stepper = { who: string | null; campaign: string; test: boolean }
 export type Known = { name: string; email: string; phone: string | null }
 
 // Each person among the rows with an address, by eid (`persons`).
-let personsOf = (rows: ReadRow[]): Map<string, Known> =>
+let personsOf = (rows: Row[]): Map<string, Known> =>
   new Map(
     rows.flatMap((row) =>
       row.email
@@ -2954,7 +2966,10 @@ export let inside = (tx: Tx) =>
  * promise only when a read it took was one (@yaks/fp `after`). The
  * directory's client asks them over its own reads (`directoryRows`), and a
  * write's hook over the write's (`inside`). */
-export let decisions = (read: (q: Line) => Row[] | Promise<Row[]>) => {
+export let decisions = (
+  read: (q: Line) => Row[] | Promise<Row[]>,
+  seatQuery = seatsLine,
+) => {
   let one = (q: Line) => after(read(q), (rows) => rows[0])
   let self = {
     space: (slug: string) =>
@@ -2981,7 +2996,7 @@ export let decisions = (read: (q: Line) => Row[] | Promise<Row[]>) => {
       ),
     seated: (person: string, role?: Role) =>
       person
-        ? after(read(seatsLine(person)), (rows) => seatsOf(rows, person, role))
+        ? after(read(seatQuery(person)), (rows) => seatsOf(rows, person, role))
         : [],
     seats: (person: string, role?: Role) =>
       after(
@@ -3132,7 +3147,7 @@ export let directoryRows = (rows: {
     }
     return releases
   }
-  let decided = decisions(query)
+  let decided = decisions(query, namedSeatsLine)
   let held = (to: string, person: string) => {
     let invited = found()?.invited
     return invited?.person == person && invited.at == wrote(META_STORE)
@@ -5117,16 +5132,6 @@ export let directoryRows = (rows: {
     // `spoken`), which is a seat in `yak` like any other.
     seated: async (person: string, role?: Role): Promise<Seat[]> =>
       await decided.seated(person, role),
-    // Project the owners' names from their seats, so the space picker can
-    // ask alongside its seat read without waiting to learn the owners' ids.
-    seatOwnerNames: async (person: string): Promise<Map<string, string>> => {
-      let rows = await query(
-        line`${
-          sub(ownerSeats(person))
-        }&.fields=member.person.doc.title,member.person.email.address`,
-      )
-      return new Map([...personsOf(rows)].map(([eid, { name }]) => [eid, name]))
-    },
     // The eid of each space this person sits in, with their role there: all
     // of them whatever a caller goes on to keep, so that every question about
     // a person's seats is the one line, asked once.

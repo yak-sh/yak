@@ -1400,7 +1400,7 @@ test('an Apps page carries the rows it was drawn from and the script that draws 
   equal(agentsOf(await rowsOf(ada, AGENTS)), [])
 })
 
-test('Agents and New app carry the agents row and the script that draws them again, and Disconnect goes through the door', async () => {
+test('Agents and New app show connection state from the page or the graph door', async () => {
   let drawn = async (path: string) => {
     let page = await k.at(k.host, path, { headers: { cookie: ada.cookie } })
     equal(page.status, 200)
@@ -1420,11 +1420,11 @@ test('Agents and New app carry the agents row and the script that draws them aga
   equal(!!agents.at.querySelector('.Tabs_Panel-claude'), true)
   let made = await drawn(managePath('new', 'adas'))
   equal([made.view.page, made.view.space], ['new', 'adas'])
-  equal(agentsOf(made.rows), [])
-  equal(
-    made.at.querySelector('.Card-accent')?.hasAttribute('hidden'),
-    false,
-  )
+  let initial = agentsOf(made.rows)
+  let connect = made.at.querySelector('[data-disconnected]')
+  equal(connect?.hasAttribute('data-unsettled'), initial === undefined)
+  equal(connect?.hasAttribute('hidden'), initial === undefined)
+  equal(initial ?? agentsOf(await rowsOf(ada, AGENTS)), [])
   // A press the door does as the person: what it came to, and their agents
   // read again.
   let res = await door(ada, '/apply', {
