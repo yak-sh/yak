@@ -85,6 +85,8 @@ let home = () => {
   )!
   globalThis.window = was
   let view = document.querySelector('[data-site-frame]') as HTMLElement
+  let viewed: string[] = []
+  view.addEventListener('yak-viewed', () => viewed.push(view.textContent!))
   let press = () => open(new Event('click'))
   // The page `/manage` redirects to, before its assets load.
   let respond = (html: string | null, url = 'https://yaks.app/ada') => {
@@ -125,6 +127,7 @@ let home = () => {
     loads,
     errors,
     view,
+    viewed,
     link,
     loaded,
     sheet,
@@ -134,9 +137,10 @@ let home = () => {
 }
 
 test('a press before the signed-in page comes draws its frame in its own frame, and the page fills it', async () => {
-  let { press, answer, seen, measured } = home()
+  let { press, answer, seen, measured, viewed } = home()
   await press()
   assertEquals(measured, ['drawn'])
+  assertEquals(viewed, [])
   assertEquals(seen(), {
     address: '/manage',
     title: 'yaks.app',
@@ -146,6 +150,7 @@ test('a press before the signed-in page comes draws its frame in its own frame, 
     shows: 'Loading…',
   })
   await answer(WORKSPACE)
+  assertEquals(viewed, ['The chat'])
   assertEquals(seen(), {
     address: '/ada',
     title: 'Hazel · yaks.app',
@@ -157,8 +162,9 @@ test('a press before the signed-in page comes draws its frame in its own frame, 
 })
 
 test('the signed-in page waits unseen until a press shows it through the navigator', async () => {
-  let { press, answer, seen, measured, link } = home()
+  let { press, answer, seen, measured, link, viewed } = home()
   await answer(WORKSPACE)
+  assertEquals(viewed, [])
   assertEquals(seen().workspace, false)
   assertEquals(seen().shows, 'The chat')
   assertEquals([link.getAttribute('href'), link.hasAttribute(READY)], [
@@ -166,6 +172,7 @@ test('the signed-in page waits unseen until a press shows it through the navigat
     true,
   ])
   await press()
+  assertEquals(viewed, ['The chat'])
   assertEquals(measured, ['drawn'])
   assertEquals(seen().address, '/ada')
   assertEquals(seen().title, 'Hazel · yaks.app')

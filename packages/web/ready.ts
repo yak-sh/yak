@@ -110,6 +110,8 @@ export let ready = (
   doc.body.append(view)
   let assets: HTMLLinkElement[] = []
   let shown = () => !view.inert
+  let viewed = () =>
+    view.dispatchEvent(new win.Event('yak-viewed', { bubbles: true }))
   let visible = (workspace: boolean) => {
     if (view.inert == !workspace) return
     view.inert = !workspace
@@ -123,7 +125,7 @@ export let ready = (
       workspaceTitle = doc.title
       doc.title = homeTitle
     }
-    view.dispatchEvent(new win.Event('yak-viewed', { bubbles: true }))
+    if (!view.hasAttribute('aria-busy')) viewed()
   }
   // Show the view by a press of its own, before the navigator can.
   let show = () => {
@@ -222,6 +224,7 @@ export let ready = (
     if (shown()) {
       win.history.replaceState(null, '', path(at))
       doc.title = workspaceTitle
+      viewed()
     }
     for (let pane of view.querySelectorAll<HTMLElement>(`[${SCROLL}="end"]`)) {
       pane.scrollTop = pane.scrollHeight

@@ -41,8 +41,8 @@
         img.addEventListener('load', () => ok(true), { once: true })
         img.addEventListener('error', () => ok(false), { once: true })
       }))
-  // each yak once: those the page came with, and those a page brought in
-  // place brings (@yaks/ui/navigate's `yak-page`)
+  // Each yak once, including those mounted by navigation or the workspace
+  // prepared beside Home (@yaks/web/ready).
   let bound = new WeakSet()
   let wake = () => {
     for (let img of document.querySelectorAll('img[data-idle]')) {
@@ -194,4 +194,5 @@
   }
   wake()
   addEventListener('yak-page', wake)
+  addEventListener('yak-viewed', wake)
 }
