@@ -89,6 +89,19 @@ test('only a space owner can inspect and retry held store writes', async () => {
       'platform admin required',
     )
     let platform = connector(k, k.owner.cookie)
+    for (
+      let [name, answer] of [
+        ['app_errors', 'no open errors'],
+        ['app_versions', 'has not been deployed'],
+      ]
+    ) {
+      assertStringIncludes(await platform.tool(name, target), answer)
+    }
+    await assertRejects(
+      () => platform.tool('app_errors', { ...target, seen: ['all'] }),
+      Error,
+      'Your spaces are',
+    )
     let refused = await assertRejects(
       () => platform.tool('store_inspect', target),
       Error,

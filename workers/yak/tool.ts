@@ -24,6 +24,7 @@ import {
   appList,
   closestApps,
   firstDeploy,
+  rankedApps,
   RESERVED,
   SLUG,
 } from '@yaks/platform/names'
@@ -324,9 +325,8 @@ let ownStore = (space: Space) =>
   `with self: true, and the platform's admin with yak admin query|apply ` +
   `${space.slug} --operator. `
 
-/** The refusal of an app a space does not hold, suggesting nearby slugs. Said
- * only to a member: the caller's seat is admitted first. `apps` is the
- * space's apps where the caller read them already. */
+/** The refusal of an app a space does not hold. The caller's standing is
+ * admitted first. Reuse the space's roster when admission read it already. */
 export let noApp = async (
   ctx: Pick<Ctx, 'dir' | 'person' | 'who'>,
   space: Space,
@@ -347,15 +347,15 @@ export let noApp = async (
     if (recover.length) return refuse('conflict', recover.join('\n'))
   }
   let active = here.filter((a) => !a.trashed)
-  let held = active.map((a) => a.slug)
+  let held = rankedApps(String(slug), active.map((a) => a.slug))
+    .map(({ name }) => name)
   let renamed = active.find((app) => app.slugs.includes(String(slug)))
   let home = slug == 'site' && active.find((app) => app.home)
   let local = renamed
     ? ` The app now uses ${space.slug}/${renamed.slug}.`
     : home
     ? ` The app at this space’s root URL is ${space.slug}/${home.slug}.`
-    : closestApps(String(slug), held) ||
-      (held.length ? ` Active apps here: ${listed(held.slice(0, 5))}.` : '')
+    : ''
   let other = retained || !build && (renamed || home) ||
       ctx.who?.space || ctx.who?.spaceEid
     ? []
@@ -389,9 +389,9 @@ export let noApp = async (
   return new CallError(
     'missing',
     'App not found in the selected space. Call app_list with that space to find its active app slugs.',
-    `no app ${slug} in ${space.slug}. ` +
-      `${appList(space.slug)} lists active app slugs and trash eids.` +
+    `no app ${slug} in ${space.slug}.` +
       local +
+      (held.length ? ` Active apps (closest first): ${held.join(', ')}.` : '') +
       (exact.length
         ? elsewhere
         : elsewhere
@@ -404,6 +404,7 @@ export let noApp = async (
         ? ' This space has no active apps.'
         : ' This space has no active apps. app_new makes one.') +
       (slug == 'operator' ? ` ${ownStore(space).trimEnd()}` : '') +
+      ` ${appList(space.slug)} lists active app slugs and trash eids.` +
       (retained
         ? ' Use an active app slug or the eid listed for a deleted app.'
         : ' Use an active app slug. store_inspect and store_writes accept trash eids.'),

@@ -32,12 +32,16 @@ export let firstDeploy = (space: string, slug: string): string =>
   '. Use app_files to write your files, then release them with app_deploy ' +
   JSON.stringify({ space, app: slug, message: 'First release' }) + '.'
 
-/** A few retryable app names, using the slug even if the caller sent a handle. */
-export let closestApps = (asked: string, names: string[]): string => {
+/** Rank app names by slug, including when the caller sent a handle. */
+export let rankedApps = (asked: string, names: string[]) => {
   let slug = appSlug(asked)
-  let close = names.map((name) => ({ name, rank: score(slug, appSlug(name)) }))
-    .filter(({ rank }) => rank >= CLOSE)
+  return names.map((name) => ({ name, rank: score(slug, appSlug(name)) }))
     .sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name))
+}
+
+/** A few retryable app names in other spaces. */
+export let closestApps = (asked: string, names: string[]): string => {
+  let close = rankedApps(asked, names).filter(({ rank }) => rank >= CLOSE)
     .slice(0, 3).map(({ name }) => name)
   return close.length ? ` Closest app names: ${close.join(', ')}.` : ''
 }

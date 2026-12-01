@@ -121,18 +121,22 @@ await owner.tool('app_delete', { space, app: 'notes' })
 
 for (
   let [name, args] of [
+    ['app_list', {}],
     ['app_files', { op: 'list' }],
+    ['app_errors', {}],
+    ['app_versions', {}],
     ['store_inspect', {}],
   ] as const
 ) {
-  test(`${name} suggests a few active app slugs and how to list them all`, async () => {
+  test(`${name} lists active app slugs ranked by the missing name`, async () => {
     let app = 'shelv.f52dc2'
     let { message } = await throws(
       () => owner.tool(name, { space: other, app, ...args }),
       `no app ${app} in ${other}`,
     ) as Error
-    let hints = /Closest app names: ([^.]+)/.exec(message)?.[1].split(', ')
-    equal(hints, ['shelve', 'shelf', 'shell'])
+    let hints = /Active apps \(closest first\): ([^.]+)/.exec(message)?.[1]
+      .split(', ')
+    equal(hints, ['shelve', 'shelf', 'shell', 'shelfs', 'recipes'])
     ok(message.includes(`app_list(space: '${other}')`), message)
     let listed = await owner.narrow(
       'app_list',
@@ -158,6 +162,7 @@ for (
     let known = await refusal('shelf')
     let missing = await refusal('nonexistent')
     equal(known.message, missing.message)
+    ok(/Your spaces are ([^.]+)/.exec(known.message)?.[1].includes(space))
     let listed = await editor.narrow(
       'app_list',
       {},

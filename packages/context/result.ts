@@ -1,39 +1,73 @@
 /** Small model-facing descriptions of JSON values kept whole in the graph. */
-import { LexError, run } from '@gabrielbryk/jq-ts'
+import { LexError, parse, run, RuntimeError } from '@gabrielbryk/jq-ts'
 
 export let RESULT_LIMIT: number = 16_384
 export let RESULT_MAX: number = 33_554_432
 
-// A backslash a jq string has no escape for, as a regex writes one (`\.`,
-// `\d`), with the doubled one beside it that stays: `\\`, `\"` and the
-// rest jq reads.
-let LONE = /\\(\\|["\/bfnrtu(])|\\/g
 let BAD_ESCAPE = /^Invalid escape sequence "(\\[\s\S])"$/
 
+// The lexer ends its span just after the bad escape. Repair that one string
+// at a time so comments, interpolation, and existing escapes keep their text.
+let escaped = (filter: string, error: unknown) => {
+  for (let i = 0; i < 16; i++) {
+    if (!(error instanceof LexError)) return
+    let escape = error.message.match(BAD_ESCAPE)?.[1]
+    let at = error.span.end - 2
+    if (!escape || filter.slice(at, at + 2) != escape) return
+    filter = filter.slice(0, at) + '\\' + filter.slice(at)
+    try {
+      parse(filter)
+      return filter
+    } catch (next) {
+      error = next
+    }
+  }
+}
+
+let nullOperand = (filter: string, error: RuntimeError) => {
+  let left = /^Cannot subtract \w+ from null$/.test(error.message)
+  let right = /^Cannot subtract null from \w+$/.test(error.message)
+  if (!left && !right) return
+  let expr = filter.slice(error.span.start, error.span.end)
+  try {
+    let node = parse(expr)
+    if (node.kind != 'Binary' || node.op != '-') return
+    let { start, end } = (left ? node.left : node.right).span
+    return expr.slice(start, end)
+  } catch {
+    // A span in a compound assignment may name the assignment itself.
+  }
+}
+
 let jqFailure = (error: Error, filter: string): Error => {
-  let escape = error instanceof LexError && error.message.match(BAD_ESCAPE)?.[1]
-  if (!escape) return new Error('jq query failed: ' + error.message)
-  let fixed = filter.replace(LONE, (all, kept) => kept ? all : '\\\\')
+  let said = 'jq query failed: ' + error.message
+  let fixed = error instanceof LexError && escaped(filter, error)
+  if (fixed) {
+    return new Error(
+      said +
+        '. Copy this JSON query argument into result_query with the same id. ' +
+        'It escapes the backslash for both JSON and jq.\n\n' +
+        JSON.stringify({ query: fixed }),
+    )
+  }
+  let operand = error instanceof RuntimeError && nullOperand(filter, error)
   return new Error(
-    'jq query failed: Double the backslash in the jq string (' +
-      `${escape} → \\${escape}` +
-      ')\n\nCorrected jq filter\n\n' + fixed,
+    operand
+      ? said + '. The operand ' + operand + ' evaluated to null. ' +
+        'If missing should count as zero, use (' + operand +
+        ' // 0) in the subtraction.'
+      : said,
   )
 }
 
 /**
  * The values a jq filter makes of a kept result, with bounded work even for
- * a recursive filter. A filter jq refuses throws with jq's words, and where it
- * used an escape a jq string has none for, as a regex inside `test` does, with
- * the filter written as jq reads it.
+ * a recursive filter. Refusals point to the offending expression or give a
+ * JSON query argument the caller can send back.
  *
  * ```ts
- * import { equal, throws } from '@yaks/testing'
+ * import { equal } from '@yaks/testing'
  * equal(jqOver('.a', { a: 1 }), [1])
- * throws(
- *   () => jqOver('.a | test("x\\.y")', { a: 'x.y' }),
- *   'jq query failed: Double the backslash in the jq string (\\. → \\\\.)\n\nCorrected jq filter\n\n.a | test("x\\\\.y")',
- * )
  * ```
  */
 export let jqOver = (

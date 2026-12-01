@@ -6212,7 +6212,7 @@ let OURS: Row[] = [
       required: ['app'],
     },
     run: async (ctx, args) => {
-      let { space, app } = await inApp(ctx, args)
+      let { space, app } = await inApp(ctx, args, false, true)
       let all = await versions(ctx.dir, app)
       if (!all.length) {
         return {
@@ -7092,7 +7092,8 @@ let OURS: Row[] = [
       let done = [...list(args.fixed, 'fixed'), ...list(args.seen, 'seen')]
       // Archiving is a write, so it wants a writer; reading the list does
       // not, and a viewer of the space still gets to see what is broken.
-      let { space, app, who } = await inApp(ctx, args, !!done.length)
+      let write = !!done.length
+      let { space, app, who } = await inApp(ctx, args, write, !write)
       let gone = done.length ? await archive(ctx.env, space, app, who, done) : 0
       let [seen, words] = await Promise.all([
         serve(ctx.env, space, who, app, true),

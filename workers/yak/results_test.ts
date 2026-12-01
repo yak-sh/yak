@@ -5,7 +5,6 @@ import { operatorMemory } from './operator-testing.ts'
 import { keepResult, readResult, resultValue } from './results.ts'
 import { RESULT_LIMIT, resultBytes, resultSummary } from '@yaks/context/result'
 import { queryResult } from './result-query.ts'
-import { cause } from './refusals.ts'
 
 let { g } = operatorMemory()
 let person = crypto.randomUUID()
@@ -61,25 +60,45 @@ test('jq narrows kept data and returns full query outputs to programs', () => {
   equal(repeated, { values: [{ result: data }] })
 })
 
-test('a jq escape refusal names the replacement and returns a filter that runs', async () => {
-  let query =
-    '.result[0].name | split("a separator longer than twenty-five characters") | map(test("row \\.?\\d+" + "\\n?"))'
+test('a jq escape refusal gives a JSON argument the caller can replay', async () => {
+  let query = '# Keep \\. as written here\n' +
+    '.result[0].name | split("\\n") | map(select(test("row \\.?\\d+|env\\\\.FILES"; "i"))) | .[:70]'
   let error = await assertRejects(
     () => queryResult(g, summary.id, query, source, person),
     CallError,
   )
   equal(error.code, 'arguments')
-  let [hint, fixed] = error.message.split('\n\nCorrected jq filter\n\n')
-  ok(hint.includes('\\. → \\\\.'), hint)
-  ok(cause(error.message).includes('\\. → \\\\.'))
+  let { query: fixed } = JSON.parse(error.message.split('\n\n')[1])
   equal(
     fixed,
-    query.replace('\\.', '\\\\.').replace('\\d', '\\\\d'),
+    query.replace('row \\.', 'row \\\\.').replace('\\d', '\\\\d'),
   )
   equal(
     await queryResult(g, summary.id, fixed, source, person),
-    { values: [[true]] },
+    { values: [['row 0']] },
   )
+})
+
+test('a jq subtraction refusal names the null operand in a slice', async () => {
+  let query = '.result | map(.name) | . as $l | ' +
+    '(to_entries | map(select(.value | contains("missing")))[0].key) as $i | ' +
+    '$l[$i-5:$i+30]'
+  let error = await assertRejects(
+    () => queryResult(g, summary.id, query, source, person),
+    CallError,
+  )
+  equal(error.code, 'arguments')
+  ok(error.message.includes('$i evaluated to null'), error.message)
+  let fallback = /\(\$i \/\/ 0\)/.exec(error.message)?.[0]
+  ok(fallback, error.message)
+  let result = await queryResult(
+    g,
+    summary.id,
+    query.replace('$i-5', fallback! + '-5'),
+    source,
+    person,
+  )
+  equal(result.values, [[]])
 })
 
 test('a private result query names the recovery for a missing result or a different caller', async () => {

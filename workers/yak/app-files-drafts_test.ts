@@ -209,7 +209,7 @@ test('draft-only apps are listed, and a trashed one names the drafts and how to 
   let unknown = await throws(
     () =>
       run('app_files', { ...args, app: `${space.slug}/${app.slice(0, -1)}` }),
-    new RegExp(`Closest app names: [^.]*\\b${app}\\b`),
+    new RegExp(`Active apps \\(closest first\\): [^.]*\\b${app}\\b`),
   ) as Error
   let listedSpace = unknown.message.match(/app_list\(space: '(.*?)'\)/)![1]
   let listing = () => run('app_list', { space: listedSpace })
