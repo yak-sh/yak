@@ -1619,7 +1619,11 @@ let forgetting = async (c: Ctx, b: Bundle, i?: Integration) => {
   if (i?.broker) {
     await (await brokering(c, i.broker.name)).forget(i.broker.integration, id)
   }
-  return c.graph.apply([{ entity: { eid: b.entity.eid }, [APPROVING]: null }])
+  return c.graph.apply([{
+    entity: { eid: b.entity.eid },
+    [APPROVING]: null,
+    $was: { [APPROVING]: { id: token(id) } },
+  }])
 }
 
 // Connect the broker's grant `id` into `b`. Signing in again leaves the new
@@ -1920,11 +1924,11 @@ let reasked = async (b: Bundle, was: Bundle[], owners?: Owners) => {
   return out
 }
 
-/** Trash a connection, retaining its credential and broker grant for restoration. The apps that shared it each
- * need a connection again, and are linked to a new one; a copy that borrowed
- * it is linked to one in its own space, which `owners` says. A person's own,
- * for an app that asks each person, is not replaced: the app still asks
- * them. */
+/** Forget any grant held for its approver, then trash the connection. Its
+ * attached credential and broker grant stay available for restoration. The
+ * apps that shared it are linked to a new connection. A copy that borrowed
+ * it is linked to one in its own space, which `owners` says. An app that asks
+ * each person for their own connection continues to ask them. */
 export let disconnect = async (
   c: Ctx,
   connection: Eid,
@@ -1933,11 +1937,16 @@ export let disconnect = async (
   let b = await held(c.graph.read, connection)
   let was = (await links(c.graph.read, 'to', connection))
     .filter((l) => !comp(l, USES).each)
-  let out = await c.graph.apply([
-    { entity: { eid: connection }, tombstone: {} },
-    ...await reasked(b, was, owners),
+  let asks = await reasked(b, was, owners)
+  if (b[APPROVING]) await forgetting(c, b)
+  return c.graph.apply([
+    {
+      entity: { eid: connection },
+      tombstone: {},
+      $was: { [APPROVING]: { '': null } },
+    },
+    ...asks,
   ])
-  return out
 }
 
 // A step against the service's token endpoint. A grant the service refuses

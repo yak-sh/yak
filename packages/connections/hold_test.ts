@@ -17,6 +17,7 @@ import {
   approve,
   connectionsDoc,
   type Ctx,
+  disconnect,
   install,
   type Integration,
   need,
@@ -136,6 +137,13 @@ test('a held grant nobody reads is forgotten at the broker a day after it was he
   await work()
   assert(broker.asked.includes(FORGOT))
   assertEquals(await mark(), undefined)
+})
+
+test('disconnecting during a hold forgets the held grant at the broker', async () => {
+  let { g, c, eid, broker } = await held()
+  await disconnect(c, eid)
+  assertEquals(await g.read(line`.entity.eid=${eid}&.connection`), [])
+  assert(broker.asked.includes(FORGOT))
 })
 
 test('a broker that does not answer is asked again an hour later', async () => {

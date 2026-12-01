@@ -425,8 +425,9 @@ broker in the background. The status updates after the broker confirms sign-in.
 - `credential` answers the kept token while it is good for a minute more, and
   otherwise the broker's. `refresh` asks the broker for a new one. A broker that
   says the grant is gone marks the connection `broken`.
-- `disconnect` retains the broker’s grant so the trashed connection can be
-  restored. It no longer authorizes calls through the trashed connection.
+- `disconnect` forgets a grant held for its approver through the same cleanup as
+  expiry. It retains the attached grant for restoration. Calls through the
+  trashed connection are refused.
 - `signsInWith(vault, read, i)` is what `connectable` is asked with: the broker
   once its key is kept, else the OAuth client.
 
