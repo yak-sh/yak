@@ -76,6 +76,7 @@ import {
 import {
   records,
   reveal,
+  reveals,
   secretEid,
   sentinelOf,
   type Vault,
@@ -1145,19 +1146,31 @@ export let keysOf = async (
   let integrations = await knownAll(c.graph.read, [
     ...new Set(uses.map(({ connection }) => integrated(connection))),
   ])
+  let linked = uses.map((use) => ({
+    ...use,
+    integration: knownIn(integrations, integrated(use.connection)),
+  }))
+  let raw = await reveals(
+    c.vault,
+    linked.flatMap(({ connection, integration }) =>
+      integration && keyed(integration) ? [nameOf(connection)] : []
+    ),
+  )
   let entries = await Promise.all(
-    uses.map(({ connection, binding }) =>
+    linked.map(({ connection, binding, integration }) =>
       keyEntries(
         c,
         connection,
         binding,
-        knownIn(integrations, integrated(connection)),
-      )
-        .catch((error) => {
+        integration,
+        raw.get(nameOf(connection)),
+      ).catch(
+        (error) => {
           if (!unread) throw error
           unread(binding, error)
           return []
-        })
+        },
+      )
     ),
   )
   return Object.fromEntries(entries.flat())
@@ -1168,17 +1181,20 @@ let keyEntries = async (
   connection: Bundle,
   binding: string,
   i: Integration | undefined,
+  raw: PromiseSettledResult<string | undefined> | undefined,
 ) => {
+  let name = nameOf(connection)
   if (!i || !keyed(i)) {
     // A sign-in can refresh its grant. Only connections still holding one
     // in the vault can be used, as at the egress.
-    if (!await sentinelOf(c.vault, nameOf(connection))) return []
+    if (!await sentinelOf(c.vault, name)) return []
     let value = await granted(c, connection)
     return value ? [[binding, value] as const] : []
   }
+  if (raw?.status == 'rejected') throw raw.reason
   let fields = fieldsOf(i)
   let named = namesOf(binding, fields.map((f) => f.name))
-  let values = await keyFields(c, connection, fields)
+  let values = await keyValues(c, connection, fields, raw?.value)
   return Object.entries(named).flatMap(([field, name]) =>
     values?.[field] ? [[name, values[field]] as const] : []
   )
@@ -2066,8 +2082,15 @@ let keyOf = async (c: Ctx, b: Bundle, i: Integration, field?: string) => {
   return (await keyFields(c, b, fields))?.[name]
 }
 
-let keyFields = async (c: Ctx, b: Bundle, fields: Field[]) => {
-  let raw = await reveal(c.vault, nameOf(b), { env: () => undefined })
+let keyFields = async (c: Ctx, b: Bundle, fields: Field[]) =>
+  keyValues(c, b, fields, await reveal(c.vault, nameOf(b)))
+
+let keyValues = (
+  c: Ctx,
+  b: Bundle,
+  fields: Field[],
+  raw: string | undefined,
+) => {
   if (!raw) return undefined
   return fields.length == 1
     ? { [fields[0].name]: raw }

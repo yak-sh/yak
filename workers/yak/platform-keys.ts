@@ -39,8 +39,8 @@ let held = new WeakMap<object, Held>()
 /** `env` with yaks.app's own keys over its secrets of the same names. The
  * first ask in an isolate waits for them; one after they are a minute old
  * reads them again behind it, so no request waits on a refresh. A read that
- * fails is reported. A directory failure keeps the last snapshot, and a
- * credential failure leaves the other bindings available. */
+ * fails is reported. A failed snapshot keeps the last one, and a credential
+ * that can't be opened leaves the other bindings available. */
 export let keyed = async <E extends object>(env: E): Promise<E> => {
   let h = overlay(env)
   let now = Date.now()

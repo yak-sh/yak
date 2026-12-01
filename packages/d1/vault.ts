@@ -62,6 +62,9 @@ export type Trashed = {
 export type D1Vault = {
   salt: () => Promise<Uint8Array>
   read: (eid: string) => Promise<Sealed | undefined>
+  readMany: (
+    eids: readonly string[],
+  ) => Promise<Map<string, PromiseSettledResult<Sealed>>>
   seal: (eid: string, sealed: Sealed) => Promise<void>
   drop: (eid: string) => Promise<void>
   trash: () => Promise<Trashed[]>
@@ -178,6 +181,17 @@ let put = (k: string, v: string, replace: boolean, fresh?: Expr): Insert => ({
 let get = (k: string): Stmt =>
   select({ cols: [col('v')], from: table(VAULT), where: eq(col('k'), val(k)) })
 
+let getMany = (eids: readonly string[]): Stmt =>
+  select({
+    cols: [col('k'), col('v')],
+    from: table(VAULT),
+    where: among(col('k'), eids.map(val)),
+  })
+
+let missingTable = /\bno such table: (?:main\.)?yak_vault(?:_trash)?\b/i
+// D1 accepts at most 100 bound parameters per statement.
+let READ_LIMIT = 100
+
 // Keep the existing ciphertext under its original associated entity id. The
 // archive and the change following it commit in the same D1 batch.
 let archived = (eid: string, fresh: Expr): Insert => ({
@@ -231,20 +245,36 @@ export let d1Vault = <S extends Prepared<S>>(
   key: CryptoKey | Promise<CryptoKey>,
   clock: Clock = system,
 ): D1Vault => {
-  // Keep only completed setup. An invocation cancelled during D1's batch
-  // can leave its promise pending forever; another invocation must not wait
-  // on that work. Concurrent setup is safe: both tables use ifNot.
   let ready = false
   let io = access(db, undefined, clock)
+  // Keep only completed setup. An invocation cancelled during D1's batch
+  // can leave its promise pending forever. Concurrent setup uses ifNot.
+  let setup = async (until?: number) => {
+    if (ready) return
+    await io.batch(SCHEMA, until)
+    ready = true
+  }
+  let read = async (s: Stmt, until?: number) => {
+    let initialized = ready
+    let send = async () =>
+      (await io.all<Record<string, string>>(s, until)).results
+    try {
+      return await send()
+    } catch (e) {
+      // A cold reader normally finds the tables already on disk. Only an
+      // uninitialized database needs schema work before answering a read.
+      if (initialized || !missingTable.test(String(e))) throw e
+      await setup(until)
+      return await send()
+    }
+  }
   let run = async (
     s: Stmt | Stmt[],
     until?: number,
   ): Promise<Record<string, string>[]> => {
     try {
-      if (!ready) {
-        await io.batch(SCHEMA, until)
-        ready = true
-      }
+      if (!Array.isArray(s) && s.t == 'select') return await read(s, until)
+      await setup(until)
       if (Array.isArray(s)) {
         await io.batch(s, until)
         return []
@@ -288,6 +318,8 @@ export let d1Vault = <S extends Prepared<S>>(
       ),
     )
   }
+  let unseal = async (eid: string, v: string): Promise<Sealed> =>
+    JSON.parse(await open(eid, v))
 
   let salt: Uint8Array | undefined
   // One lock per key within this isolate (@yaks/fp `locks`).
@@ -304,7 +336,17 @@ export let d1Vault = <S extends Prepared<S>>(
     },
     read: async (eid) => {
       let [row] = await run(get(eid))
-      return row ? JSON.parse(await open(eid, row.v)) as Sealed : undefined
+      return row ? await unseal(eid, row.v) : undefined
+    },
+    readMany: async (eids) => {
+      let ids = [...new Set(eids)]
+      let found = new Map<string, PromiseSettledResult<Sealed>>()
+      for (let at = 0; at < ids.length; at += READ_LIMIT) {
+        let rows = await run(getMany(ids.slice(at, at + READ_LIMIT)))
+        let values = await Promise.allSettled(rows.map((r) => unseal(r.k, r.v)))
+        rows.forEach((r, i) => found.set(r.k, values[i]))
+      }
+      return found
     },
     seal: async (eid, sealed) => {
       let value = await seal(eid, JSON.stringify(sealed))

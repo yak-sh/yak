@@ -60,6 +60,7 @@ let timed = (vault: D1Vault): D1Vault => {
     ...vault,
     salt: waiting(vault.salt),
     read: waiting(vault.read),
+    readMany: waiting(vault.readMany),
     seal: waiting(vault.seal),
     drop: waiting(vault.drop),
     all: waiting(vault.all),

@@ -995,7 +995,6 @@ export class Builder extends Durable {
 
   override async alarm(): Promise<void> {
     if (this.ceiling.stopped(true)) return await super.alarm()
-    await keyed(this.#env)
     let revivals = this.#revivals
     let space: dirPart.Space | null
     try {

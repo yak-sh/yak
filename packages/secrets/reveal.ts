@@ -40,6 +40,36 @@ export let reveal = (
 ): string | undefined | Promise<string | undefined> =>
   after(found(vault, secretEids(name)), (kept) => valueOf(kept, name, s))
 
+/** Read selected secrets by name, keeping each value's outcome independent.
+ * Both current and legacy addresses share the same storage lookup. */
+export let reveals = async (
+  vault: Vault,
+  names: Iterable<string>,
+  s: Sources = {},
+): Promise<Map<string, PromiseSettledResult<string | undefined>>> => {
+  let addresses = [...new Set(names)].map((name) => ({
+    name,
+    eids: secretEids(name),
+  }))
+  if (!addresses.length) return new Map()
+  let rows = await vault.readMany?.(addresses.flatMap(({ eids }) => eids))
+  let source = rows
+    ? {
+      read: (eid: string) => {
+        let row = rows.get(eid)
+        if (row?.status == 'rejected') throw row.reason
+        return row?.value
+      },
+    }
+    : vault
+  let values = await Promise.allSettled(
+    addresses.map(async ({ name, eids }) =>
+      valueOf(await found(source, eids), name, s)
+    ),
+  )
+  return new Map(addresses.map(({ name }, i) => [name, values[i]]))
+}
+
 /** The sentinel for a secret, by name: its handle hashed under the vault's
  * salt (./sentinel.ts). A name nothing was written for has none. A secret
  * kept as several named parts (a connection's fields) has one for each

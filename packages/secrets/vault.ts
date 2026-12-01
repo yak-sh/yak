@@ -44,6 +44,11 @@ export type Vault = {
    * (./sentinel.ts) */
   salt: () => Maybe<Uint8Array>
   read: (eid: Eid) => Maybe<Sealed | undefined>
+  /** Read selected secrets together when the storage can share a round trip.
+   * An unreadable value can fail independently of the other rows. */
+  readMany?: (
+    eids: readonly Eid[],
+  ) => Maybe<Map<Eid, PromiseSettledResult<Sealed>>>
   seal: (eid: Eid, sealed: Sealed) => Maybe<void>
   /** Retain the current value in trash, then remove it from active reads. */
   drop: (eid: Eid) => Maybe<void>

@@ -9,6 +9,7 @@ import {
   records,
   retryable,
   reveal,
+  reveals,
   sealed,
   secretEid,
   secrets,
@@ -58,7 +59,7 @@ test('a vault read does not wait on another invocation’s unfinished setup', as
   try {
     // Each invocation reaches D1 with work of its own, even while the first
     // has no answer. A cancelled Worker would never settle that first batch.
-    assertEquals(batches, 2)
+    await until(() => batches == 2)
     assertEquals(await next, undefined)
     await vault.read('again')
     assertEquals(batches, 2)
@@ -66,6 +67,36 @@ test('a vault read does not wait on another invocation’s unfinished setup', as
     first.resolve()
     await Promise.all([abandoned, next])
   }
+})
+
+test('a cold credential snapshot reads selected keys in one trip and isolates bad ciphertext', async () => {
+  let db = d1()
+  let k = await key()
+  await d1Vault(db, k).seal(secretEid('known'), { handle: 'a', value: 'key' })
+  await d1Vault(db, await key()).seal(secretEid('unreadable'), {
+    handle: 'b',
+    value: 'other key',
+  })
+  let reads = 0
+  let batches = 0
+  let cold = d1Vault(
+    interceptAll({
+      ...db,
+      batch: (statements) => {
+        batches++
+        return db.batch(statements)
+      },
+    }, () => reads++),
+    k,
+  )
+  let snapshot = await reveals(cold, ['known', 'unreadable', 'absent'])
+  assertEquals(snapshot.get('known'), { status: 'fulfilled', value: 'key' })
+  assertEquals(snapshot.get('unreadable')?.status, 'rejected')
+  assertEquals(snapshot.get('absent'), {
+    status: 'fulfilled',
+    value: undefined,
+  })
+  assertEquals({ reads, batches }, { reads: 1, batches: 0 })
 })
 
 test('a secret sealed through the graph is ciphertext in D1', async () => {

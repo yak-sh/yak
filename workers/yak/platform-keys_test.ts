@@ -2,14 +2,14 @@
 // its `platform` app uses under a name answers that name over the Worker
 // secret of it, which answers alone until one is given; and ElevenLabs speaks
 // on that key for a space without its own account, charged to the space.
-import { assertEquals, assertRejects } from '@std/assert'
+import { assert, assertEquals, assertRejects } from '@std/assert'
 import { connect, need } from '@yaks/connections'
-import type { D1Like } from '@yaks/d1'
+import { type D1Like, d1Vault } from '@yaks/d1'
 import { mint } from '@yaks/graph'
 import { budget, monthOf } from '@yaks/platform/meter'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
-import { secretEids } from '@yaks/secrets'
+import { secretEid } from '@yaks/secrets'
 import { ELEVENLABS } from '@yaks/speech'
 import { test } from '@yaks/testing'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
@@ -24,6 +24,7 @@ import { connector, fresh as kernel, signIn } from './probe.ts'
 import type { Env } from './env.ts'
 import { speaking } from './speech.ts'
 import { platform } from './testing.ts'
+import { vaultOf } from './vault.ts'
 
 let asked: string[] = []
 let eleven = endpoints(globalThis).open((req) => {
@@ -125,20 +126,36 @@ test('a Worker secret answers until its connection is given, and the connection 
   assertEquals({ ...await keyed(next) }.ANTHROPIC_API_KEY, 'pasted')
 })
 
-test('a failed credential lookup leaves other vaulted bindings available on a cold start', async () => {
+test('a cold key refresh reads the vault once and keeps other bindings when one key cannot open', async () => {
   let unread = await given('probe-unread', 'PROBE_UNREAD', 'unread', [
     'unread.example.test',
   ])
   await given('probe-key', 'PROBE_KEY', 'available', ['key.example.test'])
-  let eids = new Set(secretEids(unread))
-  let env: Record<string, unknown> = await keyed(fresh({
-    VAULT: interceptAll(vaultDb, (sql, [eid]) => {
-      if (sql.includes('"yak_vault"') && eids.has(String(eid))) {
-        throw Error('D1_ERROR: credential read failed')
-      }
-    }),
-  }))
-  assertEquals([env.PROBE_UNREAD, env.PROBE_KEY], [undefined, 'available'])
+  let eid = secretEid(unread)
+  let vault = vaultOf(p.env)
+  let kept = await vault.read(eid)
+  assert(kept)
+  let other = crypto.subtle.generateKey(
+    { name: 'AES-GCM', length: 256 },
+    false,
+    [
+      'encrypt',
+      'decrypt',
+    ],
+  )
+  await d1Vault(vaultDb, other).seal(eid, kept)
+  try {
+    let reads = 0
+    let env: Record<string, unknown> = await keyed(fresh({
+      VAULT: interceptAll(vaultDb, (sql) => {
+        if (sql.includes('"yak_vault"')) reads++
+      }),
+    }))
+    assertEquals([env.PROBE_UNREAD, env.PROBE_KEY], [undefined, 'available'])
+    assertEquals(reads, 1)
+  } finally {
+    await vault.seal(eid, kept)
+  }
 })
 
 test('Telnyx can send a platform text on the connection alone', async () => {
