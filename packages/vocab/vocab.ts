@@ -734,7 +734,8 @@ let edits = (a: string, b: string): number => {
  * The names closest to a word nothing declares, best first and at most
  * `most`: a slip (within a third of the word in edits; one edit from a
  * two-letter word only where the name holds it), a name that opens with the
- * other, or one holding the word as a part of its snake_case name,
+ * other, a compound with one word changed or its words reordered, or a
+ * name holding the word as a part of its snake_case name,
  * ranked as a one-letter slip. With `fallback`, return the closest names even
  * when none looks like a slip.
  *
@@ -762,10 +763,16 @@ export let nearest = (
   { fallback = false } = {},
 ): string[] => {
   let w = word.toLowerCase()
+  let words = w.split('_')
   let opens = (a: string, b: string) => b.length >= 3 && a.startsWith(b)
   let ranked = names.filter((name) => name != word).map((name) => {
     let n = name.toLowerCase()
-    let part = w.length >= 3 && n.split('_').includes(w)
+    let parts = n.split('_')
+    let part = w.length >= 3 && parts.includes(w)
+    // A compound that differs in one word is closer than just its prefix.
+    let compound = words.length > 1 && words.length == parts.length &&
+      (words.filter((word, i) => word == parts[i]).length == words.length - 1 ||
+        words.toSorted().join('_') == parts.toSorted().join('_'))
     let d = part ? 1 : edits(w, n)
     // One edit is half a two-letter word, so it is a slip only of a name
     // that holds it whole: `id` of `eid`, but `in` of neither `on` nor `id`.
@@ -774,12 +781,15 @@ export let nearest = (
       : n.includes(w)
       ? 1
       : 0
-    let near = d <= slip || opens(w, n) || opens(n, w)
-    return { name, d, near }
+    let near = compound || d <= slip || opens(w, n) || opens(n, w)
+    return { name, d, near, compound }
   })
   let close = ranked.filter((c) => c.near)
   return (fallback && !close.length ? ranked : close)
-    .sort((a, b) => a.d - b.d || a.name.localeCompare(b.name)).slice(0, most)
+    .sort((a, b) =>
+      Number(b.compound) - Number(a.compound) ||
+      a.d - b.d || a.name.localeCompare(b.name)
+    ).slice(0, most)
     .map((c) => c.name)
 }
 
@@ -852,12 +862,16 @@ export let unknownName = (
   // component.
   let near = nearest(word, names).map((n) => `.${n}`)
   if (!near.length) {
-    let forms = names.flatMap((c) => props(c).map((p) => `${c}.${p}`))
-    let close = new Set(
-      nearest(word, [...new Set(forms.map((f) => f.split('.')[1]))]),
-    )
-    near = forms.filter((f) => close.has(f.split('.')[1])).slice(0, 3)
-      .map((f) => `.${f}`)
+    let homes = new Map<string, string[]>()
+    for (let comp of names) {
+      for (let prop of props(comp)) {
+        if (!homes.has(prop)) homes.set(prop, [])
+        homes.get(prop)!.push(comp)
+      }
+    }
+    near = nearest(word, [...homes.keys()]).flatMap((prop) =>
+      homes.get(prop)!.map((comp) => `.${comp}.${prop}`)
+    ).slice(0, 3)
   }
   return near.length
     ? `${said} (closest declared: ${near.join(', ')})`
@@ -988,14 +1002,17 @@ export let unknownProps = (
   // A referenced component that has the exact property is closer than an
   // unrelated component or a spelling neighbour. For an entity ref, its
   // property name can identify the component, as in photo.blob.blob.bytes.
-  let reached = tail && !named.length && !through.length
+  let reached = tail?.length == 0 && !named.length && !through.length
     ? props.flatMap((p) =>
       own.flatMap((q) => {
         let ref = v.prop(comp, q)?.ref
-        let target = ref == SPINE ? q : ref
-        return target && v.prop(target, p)
-          ? [`\`.${comp}.${q}.${target}.${[p, ...tail].join('.')}\``]
+        let targets = ref == SPINE
+          ? v.all.filter((c) => c == q || c.startsWith(q + '_'))
+          : ref
+          ? [ref]
           : []
+        return targets.filter((c) => v.prop(c, p))
+          .map((c) => `\`.${comp}.${q}.${c}.${p}\``)
       })
     )
     : []
@@ -1003,7 +1020,8 @@ export let unknownProps = (
   // component's description gives a better query, as with alias.name. A name
   // many components declare (`name`) says nothing about this one, so only a
   // rare one is offered.
-  let elsewhere = !tail || named.length || through.length
+  let elsewhere = !tail || near.length || named.length || reached.length ||
+      through.length
     ? []
     : props.flatMap((p) => {
       if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
@@ -1054,9 +1072,7 @@ export let unknownProps = (
       ? `a component is no property of another, so an entity wearing both ` +
         `is ${worn.join(' or ')}; `
       : ''
-  }${exact.map((hint) => `${hint}; `).join('')}${told(v, comp, about)}${
-    reached.length ? elsewhere.map((hint) => `; ${hint}`).join('') : ''
-  }`
+  }${exact.map((hint) => `${hint}; `).join('')}${told(v, comp, about)}`
 }
 
 /**

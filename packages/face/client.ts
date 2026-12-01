@@ -22,7 +22,12 @@ export let busyAfter = (response: Response): number | undefined => {
     : undefined
 }
 
-let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
+let request = async (
+  fetch: Fetch,
+  path: string,
+  photo: Photo,
+  box?: string,
+) => {
   let { headers, body } = photoInput(photo)
   let req = new Request('http://onnx' + path, {
     method: 'POST',
@@ -42,27 +47,22 @@ let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) => {
       delay,
     )
   }
-  if (res.status == 422) {
-    let why = (await res.text()).slice(0, 200)
-    if (
-      path == '/embed' && (why == ALIGNMENT_FAILURE ||
-        why ==
-          'Could not align the selected face. Try a clearer photo of the face.')
-    ) {
-      throw new CallError(
-        'alignment',
-        ALIGNMENT_FAILURE,
-        'This can happen when the face is too small, side-on or blurred. Skip this face, or set the photo aside from review with faces_set_aside{}.',
-      )
-    }
-    throw new CallError('photo', why)
-  }
+  return res
+}
+
+let bodyOf = async (res: Response) => {
+  if (res.status == 422) throw new CallError('photo', await reason(res))
   if (!res.ok || !res.body) {
     await res.body?.cancel()
     throw new Error(`ONNX service returned ${res.status}`)
   }
   return res.body
 }
+
+let reason = async (res: Response) => (await res.text()).slice(0, 200)
+
+let call = async (fetch: Fetch, path: string, photo: Photo, box?: string) =>
+  await bodyOf(await request(fetch, path, photo, box))
 
 let lines = async function* (
   body: ReadableStream<Uint8Array>,
@@ -106,10 +106,17 @@ export let photos = (fetch: Fetch): Photos => ({
       CROP_LIMIT,
     ),
   embed: async (photo, box) => {
-    let bytes = await into(
-      await call(fetch, '/embed', photo, JSON.stringify(box)),
-      VECTOR_BYTES,
-    )
+    let res = await request(fetch, '/embed', photo, JSON.stringify(box))
+    if (res.status == 422) {
+      let why = await reason(res)
+      if (
+        why == ALIGNMENT_FAILURE ||
+        why ==
+          'Could not align the selected face. Try a clearer photo of the face.'
+      ) return null
+      throw new CallError('photo', why)
+    }
+    let bytes = await into(await bodyOf(res), VECTOR_BYTES)
     if (bytes.byteLength != VECTOR_BYTES) {
       throw new Error('Invalid AuraFace vector size')
     }

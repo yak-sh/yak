@@ -197,6 +197,33 @@ let submit = async (
   }
 }
 
+let invalidFields = (el: Element, login: Site['login']): string[] | null => {
+  let submit = el as HTMLButtonElement | HTMLInputElement
+  let form = submit.form
+  if (
+    submit.formNoValidate || !form || form.noValidate ||
+    !form.matches(':invalid')
+  ) {
+    return null
+  }
+  return (['username', 'password'] as const).flatMap((name) => {
+    let input = form.querySelector<HTMLInputElement>(login[name])
+    if (!input || input.validity.valid) return []
+    let { valueMissing, typeMismatch, tooLong, tooShort } = input.validity
+    let label = 'The saved ' + name
+    if (valueMissing) return [`${label} left the site's required field empty.`]
+    if (typeMismatch && input.type == 'email') {
+      return ['The site requires an email address in the Username field.']
+    }
+    if (tooLong || tooShort) {
+      return [
+        `${label} is ${tooLong ? 'too long' : 'too short'} for this site.`,
+      ]
+    }
+    return [`${label} does not match the format required by this site.`]
+  })
+}
+
 export let signIn = async (
   page: Page,
   site: Site,
@@ -247,17 +274,11 @@ export let signIn = async (
   if (!await approved(form, site)) return changed()
   let button = await form.$(site.login.button)
   if (!button) return changed()
-  if (
-    await button.evaluate((el) => {
-      let submit = el as HTMLButtonElement | HTMLInputElement
-      return !submit.formNoValidate && !submit.form?.noValidate &&
-        submit.form?.matches(':invalid')
-    })
-  ) {
-    return {
-      failed: 'The website did not accept the saved sign-in format.',
-      next: 'connection',
-    }
+  let invalid = await button.evaluate(invalidFields, site.login)
+  if (invalid) {
+    return invalid.length
+      ? { failed: invalid.join(' '), next: 'connection' }
+      : 'challenge'
   }
   return await submit(
     page,

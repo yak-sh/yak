@@ -74,7 +74,7 @@ export type Crop = (photo: Photo, box: Rect) => Promise<Uint8Array>
 export type Photos = {
   scan: Scan
   crop: Crop
-  embed: (photo: Photo, box: Rect) => Promise<Float32Array>
+  embed: (photo: Photo, box: Rect) => Promise<Float32Array | null>
   index: (photo: Photo, boxes: Rect[]) => Promise<(Float32Array | null)[]>
 }
 

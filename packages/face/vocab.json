@@ -411,7 +411,7 @@
       "title": "Compute a face's recognition vector",
       "destructive": false,
       "idempotent": true,
-      "description": "Compute the face’s recognition vector in a space that enabled recognition. If inference is occupied, returns a job to watch for completed or failed.",
+      "description": "Compute the face’s recognition vector in a space that enabled recognition. An unusable face returns usable: false with a reason. If inference is occupied, returns a job to watch for completed or failed. A completed job with a message about unusable landmarks produced no vector.",
       "required": [
         "face",
         "authorized"

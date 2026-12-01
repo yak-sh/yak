@@ -62,6 +62,25 @@ test('graph_query refusals in a checks app speak its words', async () => {
       let error = await refused(q, hint)
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
+    let index = await refused('.face_indexed', 'closest declared:')
+    assertStringIncludes(index.message, '.face_embedded')
+    assertStringIncludes(index.message, '.photo_indexed')
+    let count = await refused('.face_index_request.count', 'unknown property')
+    assertStringIncludes(
+      count.message,
+      '.face_index_request.photo.photo_scanned.count',
+    )
+    let retry = /Try q: ("[^"]+")/.exec(count.message)?.[1]
+    assertEquals(typeof retry, 'string')
+    assertEquals(
+      JSON.parse(
+        await agent.tool('graph_query', {
+          app: 'checks',
+          query: JSON.parse(retry!),
+        }),
+      ),
+      { count: 0 },
+    )
     let photo = await refused(
       '.wedding_photo.bytes>0',
       '.wedding_photo.blob.blob.bytes',
@@ -73,6 +92,24 @@ test('graph_query refusals in a checks app speak its words', async () => {
       true,
     )
     let admin = connector(k, k.owner.cookie)
+    let handler = await assertRejects(
+      () =>
+        admin.tool('graph_query', {
+          q: '.handler .limit=1 .in=yak/platform',
+        }),
+      Error,
+      '.effect.handler',
+    )
+    let corrected = /Try q: ("[^"]+")/.exec(handler.message)?.[1]
+    assertEquals(typeof corrected, 'string')
+    assertEquals(
+      Array.isArray(JSON.parse(
+        await admin.tool('graph_query', {
+          q: JSON.parse(corrected!),
+        }),
+      )),
+      true,
+    )
     let { message } = await assertRejects(
       () =>
         admin.tool('graph_query', {

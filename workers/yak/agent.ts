@@ -555,7 +555,8 @@ let held = (
         let path = e.prop
         if (
           typeof path == 'string' &&
-          (location == META_STORE || path.includes('.'))
+          (path.includes('.') ||
+            at && e.message.startsWith(`.${path} is a property,`))
         ) {
           let vocab = location == META_STORE
             ? platformVocab()

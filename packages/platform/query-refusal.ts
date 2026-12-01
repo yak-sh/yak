@@ -136,7 +136,10 @@ export let queryRefusal = async (
         `components and properties. ${message}`,
     )
   }
-  if (word || /^\.\w+ is a property, not a component/.test(message)) {
+  if (
+    (word || /^\.\w+ is a property, not a component/.test(message)) &&
+    tokens(line).some((token) => token.startsWith('.order'))
+  ) {
     return explain(
       `${message}\nTo sort by a property, give its full component.property ` +
         'name, for example .order=-created.at for newest first.',

@@ -27,6 +27,7 @@ let submitOf = (
     | 'network'
     | 'timeout',
   site: Site,
+  invalid?: Partial<ValidityState>,
 ) => {
   let steps: string[] = []
   let focused = ''
@@ -36,7 +37,19 @@ let submitOf = (
   let emit = (name: string, event: Record<string, unknown>) =>
     events.get('Network.' + name)?.({ requestId: 'login', ...event })
   let button = {
-    evaluate: () => Promise.resolve(false),
+    evaluate: (
+      read: (el: unknown, login: Site['login']) => unknown,
+      login: Site['login'],
+    ) =>
+      Promise.resolve(read({
+        form: {
+          querySelector: (selector: string) =>
+            selector == site.login.username && invalid
+              ? { type: 'email', validity: invalid }
+              : { validity: { valid: true } },
+          matches: () => !!invalid,
+        },
+      }, login)),
     click: () => {
       steps.push('click')
       emit('requestWillBeSent', {
@@ -175,4 +188,23 @@ test('a sign-in network failure without evidence of a website block reaches the 
   let result = await run()
   equal(typeof result == 'object' && result.next == 'connection', true)
   equal(reports, ['posting the website sign-in form: POST net::ERR_FAILED'])
+})
+
+test('a saved username rejected by email validation is diagnosed before submission', async () => {
+  let { run, steps, reports } = submitOf(401, site, { typeMismatch: true })
+  let result = await run()
+  equal(typeof result == 'object' && result.next, 'connection')
+  equal(
+    typeof result == 'object' && result.failed.includes('email address'),
+    true,
+  )
+  equal(steps.includes('click'), false)
+  equal(reports, [])
+})
+
+test('a required field outside the saved credentials leaves the run open for takeover', async () => {
+  let { run, steps, reports } = submitOf(401, site, { valid: true })
+  equal(await run(), 'challenge')
+  equal(steps.includes('click'), false)
+  equal(reports, [])
 })

@@ -1,5 +1,5 @@
 import type { Vocab } from '@yaks/vocab'
-import { and, type Clause, compares, type Pred, present } from './ast.ts'
+import { and, type Clause, compares, count, type Pred, present } from './ast.ts'
 import { parse } from './parse.ts'
 import { stringify } from './stringify.ts'
 
@@ -49,9 +49,24 @@ export let corrections = (
   line: string,
   path: string,
 ): string[] => {
-  let places = alternatives(vocab, path)
-  if (!places.length) return []
+  let [comp, prop, ...rest] = path.split('.')
   let ast = parse(line)
+  let places = alternatives(vocab, path)
+  if (
+    prop == 'count' && !rest.length && vocab.comp(comp) &&
+    !vocab.prop(comp, prop)
+  ) {
+    let clauses = ast.kind == 'and' ? ast.clauses : [ast]
+    let fixed = clauses.map((c): Clause =>
+      c.kind == 'pred' && c.path.join('.') == path && c.op == '!' &&
+        !c.value && !c.not && !c.where
+        ? present(comp)
+        : c
+    )
+    if (fixed.some((c, i) => c !== clauses[i])) {
+      return [stringify(and(...fixed, count()))]
+    }
+  }
   return places.flatMap((place) => {
     let changed = false
     let fix = (c: Clause): Clause => {

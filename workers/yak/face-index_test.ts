@@ -35,7 +35,7 @@ test('photo indexing and a busy face embed use durable jobs', async () => {
         let { pathname } = new URL(request.url)
         if (pathname == '/embed') {
           return Promise.resolve(
-            ++embeds <= 2 ? busy() : embeds == 3
+            ++embeds <= 2 || embeds == 5 ? busy() : embeds == 3
               ? new Response(
                 vector.slice(1, VECTOR_BYTES + 1),
               )
@@ -204,10 +204,26 @@ test('photo indexing and a busy face embed use durable jobs', async () => {
   equal((await query(line`.entity.eid=${next} .face_embedded`)).length, 1)
   equal((await query(line`.entity.eid=${unaligned} .face_embedded`)).length, 0)
 
-  let failure = await ask('face_embed', { face: unaligned, authorized: true })
-  equal(failure.status, 400)
-  let why = await failure.text()
+  let unusable = await ask('face_embed', { face: unaligned, authorized: true })
+  equal(unusable.status, 200, await unusable.clone().text())
+  let [answer] = await unusable.json()
+  equal(answer.output.value, {
+    face: unaligned,
+    usable: false,
+    reason: 'alignment',
+  })
+  let why = String(answer.content.body)
   ok(why.includes('usable facial landmarks'), why)
   ok(why.includes('Skip this face'), why)
   ok(why.includes('faces_set_aside'), why)
+
+  let skip = await ask('face_embed', { face: unaligned, authorized: true })
+  equal(skip.status, 200, await skip.clone().text())
+  await p.settled()
+  let [skipped] = await query(
+    line`.face_embed_request.face=${unaligned} .completed ?content ?failed`,
+  )
+  equal(skipped.content, { body: why })
+  equal(skipped.failed, undefined)
+  equal((await query(line`.entity.eid=${unaligned} .face_embedded`)).length, 0)
 })

@@ -1424,6 +1424,17 @@ test('a name alone that names no component says what it is closest to', () => {
     '.booking names a kind, not a component: a booking is .seat&.venue, ' +
       'and a property is named on one of them (.seat.<prop>)',
   )
+  let misspelling = loadVocab({
+    $defs: {
+      first: { component: true, properties: { tattle: { type: 'string' } } },
+      second: { component: true, properties: { title: { type: 'string' } } },
+    },
+  })
+  assertThrows(
+    () => misspelling.aim('titele'),
+    Unknown,
+    'closest declared: .second.title, .first.tattle',
+  )
   assertEquals(said('seet'), 'unknown prop: .seet (closest declared: .seat)')
   assertEquals(
     said('rows'),

@@ -11,7 +11,7 @@ import type { Detection } from './geometry.ts'
 import { CROP_LIMIT, FACE_MODEL } from './protocol.ts'
 import { type Access, type Face, type FaceStore, source } from './photo.ts'
 import { queueIndex, queueIndexes } from './index.ts'
-import { embedFace } from './embed.ts'
+import { embedFace, unusableFace } from './embed.ts'
 export type { Access, FaceStore } from './photo.ts'
 import { portraits } from './portraits.ts'
 import { recordName, startName } from './names.ts'
@@ -149,7 +149,21 @@ let embedding = async (call: Bundle, graph: Graph, access: Access) => {
   let { face: id, authorized } = argsOf(call)
   let face = String(id)
   try {
-    return await embedFace(graph, () => access(call, graph), face, authorized)
+    let row = await embedFace(
+      graph,
+      () => access(call, graph),
+      face,
+      authorized,
+    )
+    if (row) return [row]
+    let result = said(call, unusableFace)
+    return [{
+      ...result,
+      output: {
+        source: call.entity.eid,
+        value: { face, usable: false, reason: 'alignment' },
+      },
+    }]
   } catch (error) {
     if (!(error instanceof Busy)) throw error
     let eid = derivedEid(`face-embed|${call.entity.eid}|${face}`)

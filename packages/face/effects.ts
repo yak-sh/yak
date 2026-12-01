@@ -2,7 +2,7 @@ import type { Handler, Handlers } from '@yaks/effects'
 import { type Clock, system, turns } from '@yaks/fp'
 import { type Graph, signed } from '@yaks/graph'
 import { Busy, CallError } from '@yaks/tools/errors'
-import { embedFace } from './embed.ts'
+import { embedFace, unusableFace } from './embed.ts'
 import {
   imported,
   indexing,
@@ -70,13 +70,17 @@ export let effects = (
     })
   return {
     face_embed_work: paced(async ({ entity, comp, actor }, _tx, write) => {
-      let rows = await embedFace(
+      let row = await embedFace(
         graph,
         () => access({ entity, $actor: actor }, graph),
         String(comp!.face),
         comp!.authorized,
       )
-      await write(signed([...rows, { entity, completed: {} }], actor ?? null))
+      let job = { entity, completed: {} }
+      await write(signed(
+        row ? [row, job] : [{ ...job, content: { body: unusableFace } }],
+        actor ?? null,
+      ))
     }),
     face_index_work: paced(async ({ entity, comp, actor }, _tx, write) => {
       let at = await access({ entity, $actor: actor }, graph)
