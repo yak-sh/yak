@@ -48,11 +48,12 @@ provider supports those operations.
 `onward(chain, passed?)` asks a chain of models in order: where a provider
 refuses the step before producing output (`refused`: the model asked is retired
 or unknown, `gone`, a `ModelError` coded `model` or OpenAI's `model_not_found`;
-or its own account is `dry`, its spend limit, billing quota, credit or plan
-window used up), the step goes to the next model the chain names, and `passed`
-hears the failure. A refusal ran nothing, so one the provider acknowledged first
-passes on too. Once the provider produces output, its failure ends the step. A
-caller's own ceiling (`limit`) is no refusal: `spent` hears it with `dry`.
+its own account is `dry`, its spend limit, billing quota, credit or plan window
+used up, or its credential is unavailable), the step goes to the next model the
+chain names, and `passed` hears the failure. A refusal ran nothing, so one the
+provider acknowledged first passes on too. Once the provider produces output,
+its failure ends the step. A caller's own ceiling (`limit`) is no refusal:
+`spent` hears it with `dry`.
 
 A provider is a plugin. Its package exports a `./provider` facet
 (`ProviderFacet`): `providers(lent, options)` returns the models it serves,

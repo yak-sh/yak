@@ -70,6 +70,7 @@ export let rerun = async (
         person: String(asked.person),
         channel: 'fixed',
         about: session,
+        ...asked.resume == top ? { resume: top } : {},
         ...task ? { task: String(task) } : {},
         ...asked.administrative ? { administrative: true } : {},
       }

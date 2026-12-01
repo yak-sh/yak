@@ -1130,10 +1130,13 @@ export let envOf = (
 /** What the host's own code reads for each connected connection an app of the
  * host's uses, by the name it reads it by: the credential itself, whatever the
  * link says, since that code is the host's and the key goes nowhere else.
- * yaks.app's own provider keys are its `platform` app's. */
+ * yaks.app's own provider keys are its `platform` app's. When `unread` is
+ * supplied, it hears a failed credential lookup and the other bindings still
+ * answer. */
 export let keysOf = async (
   c: Ctx,
   app: Eid,
+  unread?: (binding: string, error: unknown) => void,
 ): Promise<Record<string, string>> => {
   let uses = (await connectedUses(c.graph.read, app, null)).flatMap((r) => {
     let binding = comp(r.link, USES).binding
@@ -1142,23 +1145,43 @@ export let keysOf = async (
   let integrations = await knownAll(c.graph.read, [
     ...new Set(uses.map(({ connection }) => integrated(connection))),
   ])
-  let entries = await Promise.all(uses.map(async ({ connection, binding }) => {
-    let i = knownIn(integrations, integrated(connection))
-    if (!i || !keyed(i)) {
-      // A sign-in can refresh its grant. Only connections still holding one
-      // in the vault can be used, as at the egress.
-      if (!await sentinelOf(c.vault, nameOf(connection))) return []
-      let value = await granted(c, connection)
-      return value ? [[binding, value] as const] : []
-    }
-    let fields = fieldsOf(i)
-    let named = namesOf(binding, fields.map((f) => f.name))
-    let values = await keyFields(c, connection, fields)
-    return Object.entries(named).flatMap(([field, name]) =>
-      values?.[field] ? [[name, values[field]] as const] : []
-    )
-  }))
+  let entries = await Promise.all(
+    uses.map(({ connection, binding }) =>
+      keyEntries(
+        c,
+        connection,
+        binding,
+        knownIn(integrations, integrated(connection)),
+      )
+        .catch((error) => {
+          if (!unread) throw error
+          unread(binding, error)
+          return []
+        })
+    ),
+  )
   return Object.fromEntries(entries.flat())
+}
+
+let keyEntries = async (
+  c: Ctx,
+  connection: Bundle,
+  binding: string,
+  i: Integration | undefined,
+) => {
+  if (!i || !keyed(i)) {
+    // A sign-in can refresh its grant. Only connections still holding one
+    // in the vault can be used, as at the egress.
+    if (!await sentinelOf(c.vault, nameOf(connection))) return []
+    let value = await granted(c, connection)
+    return value ? [[binding, value] as const] : []
+  }
+  let fields = fieldsOf(i)
+  let named = namesOf(binding, fields.map((f) => f.name))
+  let values = await keyFields(c, connection, fields)
+  return Object.entries(named).flatMap(([field, name]) =>
+    values?.[field] ? [[name, values[field]] as const] : []
+  )
 }
 
 // Each connected connection `app` uses, by the name it reads it by: the

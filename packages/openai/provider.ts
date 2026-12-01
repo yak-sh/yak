@@ -112,6 +112,8 @@ export type Options = {
   key?: string
   /** the API key for conversational models when images use a separate key */
   textKey?: string
+  /** Whether a missing configured key can use an environment key or grant */
+  credentialFallback?: boolean
   /** names its own door answers (`native`), each the OpenAI model that
    * answers it */
   aliases?: Record<string, string>
@@ -154,6 +156,15 @@ export let configuredImages = (
   return { store }
 }
 
+let configuredOnly = {
+  env: () => undefined,
+  key: () => Promise.resolve(undefined),
+  refresh: () => Promise.resolve(undefined),
+}
+
+let authOf = (lent: Lent, options: Options) =>
+  options.credentialFallback === false ? configuredOnly : lent
+
 /** `openai`, served over what the host lends: a GPT Image model's name
  * answers with an image kept in the lent store (generations.ts), any other
  * with the Responses API. */
@@ -167,6 +178,7 @@ export let providers = (
     lent.env('HARNESS_IMAGES'),
   )
   let base = aimed(options), token = options.gateway?.token
+  let auth = authOf(lent, options)
   let textKey = () => options.textKey ?? options.key
   let imageKey = () => options.key
   // OpenAI's own API keeps each reply (`store`), so the next request sends
@@ -178,7 +190,7 @@ export let providers = (
     ? false
     : base
     ? true
-    : !!(textKey() || fromEnv(lent.env))
+    : !!(textKey() || fromEnv(auth.env))
   // OpenAI's own API keeps a cached prefix for at least its documented
   // model's retention, so each reply records when its prefix expires, and a session
   // sends the instructions it cached until then. Nothing documents a lifetime
@@ -187,10 +199,12 @@ export let providers = (
   let signing = (key: Key) =>
     base
       ? {
-        ...opened(lent, base, key),
-        authentication: 'optional' as const,
+        ...opened(auth, base, key),
+        ...options.credentialFallback === false
+          ? {}
+          : { authentication: 'optional' as const },
       }
-      : signedIn(lent, key)
+      : signedIn(auth, key)
   let headers = {
     ...options.headers,
     ...token ? { 'cf-aig-authorization': `Bearer ${token}` } : {},
@@ -268,7 +282,8 @@ export let native = (
   return door(lent, {
     aliases: options.aliases,
     base: aimed(options),
-    key: options.textKey ?? options.key ?? fromEnv(lent.env)?.token,
+    key: options.textKey ?? options.key ??
+      fromEnv(authOf(lent, options).env)?.token,
     headers: {
       ...options.headers,
       ...token ? { 'cf-aig-authorization': `Bearer ${token}` } : {},

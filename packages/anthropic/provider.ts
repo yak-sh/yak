@@ -5,7 +5,7 @@
 // off. The model (./mod.ts) loads on the first ask; a reply is marked without
 // it (./mark.ts).
 
-import { deferredModel, type Lent, type Model } from '@yaks/model'
+import { deferredModel, type Lent, type Model, ModelError } from '@yaks/model'
 import { mark } from './mark.ts'
 import { READS } from './reads.ts'
 import { anthropicDoc } from './vocab.ts'
@@ -35,7 +35,8 @@ export let providers = (
             key: async () => {
               let key = options.key ?? await lent.key('anthropic')
               if (!key) {
-                throw new Error(
+                throw new ModelError(
+                  'no_credential',
                   'Anthropic is not connected. Run yak auth anthropic.',
                 )
               }

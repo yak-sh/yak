@@ -9,6 +9,7 @@ import { mint } from '@yaks/graph'
 import { budget, monthOf } from '@yaks/platform/meter'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { line } from '@yaks/query'
+import { secretEids } from '@yaks/secrets'
 import { ELEVENLABS } from '@yaks/speech'
 import { test } from '@yaks/testing'
 import { d1, interceptAll } from '../../packages/d1/testing.ts'
@@ -61,7 +62,9 @@ let given = async (
       hosts,
     }),
   )
-  await connect(c, made.find((b) => b.connection)!.entity.eid, { key })
+  let connection = made.find((b) => b.connection)!
+  await connect(c, connection.entity.eid, { key })
+  return String(comp(connection, 'secret').name)
 }
 
 // A fresh env, as a new isolate is handed one.
@@ -120,6 +123,22 @@ test('a Worker secret answers until its connection is given, and the connection 
   let key = () => keyed(next).then((env) => env.ANTHROPIC_API_KEY)
   assertEquals(await Promise.all([key(), key()]), ['pasted', 'pasted'])
   assertEquals({ ...await keyed(next) }.ANTHROPIC_API_KEY, 'pasted')
+})
+
+test('a failed credential lookup leaves other vaulted bindings available on a cold start', async () => {
+  let unread = await given('probe-unread', 'PROBE_UNREAD', 'unread', [
+    'unread.example.test',
+  ])
+  await given('probe-key', 'PROBE_KEY', 'available', ['key.example.test'])
+  let eids = new Set(secretEids(unread))
+  let env: Record<string, unknown> = await keyed(fresh({
+    VAULT: interceptAll(vaultDb, (sql, [eid]) => {
+      if (sql.includes('"yak_vault"') && eids.has(String(eid))) {
+        throw Error('D1_ERROR: credential read failed')
+      }
+    }),
+  }))
+  assertEquals([env.PROBE_UNREAD, env.PROBE_KEY], [undefined, 'available'])
 })
 
 test('Telnyx can send a platform text on the connection alone', async () => {

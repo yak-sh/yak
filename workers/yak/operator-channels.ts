@@ -1817,7 +1817,7 @@ export let handleChannels = (
             : request.channel == 'decision'
             ? part<Comp>(subject, 'operator_approval')?.session ??
               part<Comp>(subject, 'created')?.via
-            : request.channel == THREAD
+            : request.channel == THREAD || request.channel == 'fixed' && !task
             ? request.about
             : UNASKED.has(request.channel)
             ? part<Comp>(subject, 'wake')?.target
@@ -1825,6 +1825,13 @@ export let handleChannels = (
         let resume = typeof origin == 'string'
           ? request.channel == 'machine' ? origin : await topOf(g, origin)
           : ''
+        let resuming = !!resume && await owns(operator.store, resume, request)
+        if (request.channel == 'fixed' && !task && !resuming) {
+          throw refuse(
+            'missing',
+            'The conversation to take up again is missing.',
+          )
+        }
         let given = await operator.ask(
           { person: request.person, administrative: access.administrative },
           space,
@@ -1845,7 +1852,7 @@ export let handleChannels = (
                   ? { recordApp: request.app }
                   : {},
               }
-              : resume && await owns(operator.store, resume, request)
+              : resuming
               ? { resume }
               : {},
             files,

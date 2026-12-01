@@ -5,6 +5,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { ModelError } from '@yaks/model'
+import { recordStatuses, recordThread } from '@yaks/platform/operator-record'
 import { directoryOf } from './directory.ts'
 import { platform } from './testing.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -97,6 +98,53 @@ test('its person is told once, in plain words, that yaks.app failed and it start
 
 test('the same fix handed back again asks nothing more', async () => {
   assertEquals(await rerun(store, space, fixed), [])
+})
+
+test('a fixed app record turn resumes its own thread and answers the saved request', async () => {
+  let app = 'township'
+  let thread = recordThread(space, app, owner, crypto.randomUUID())
+  let words = 'Read the saved record.'
+  broken = true
+  await run(async () => {
+    await receive(store, {
+      space,
+      person: owner,
+      channel: 'page',
+      app,
+      resume: thread,
+    }, words)
+    await drain(store)
+  })
+  let [stopped] = await stalled()
+  assertEquals(stopped.session, thread)
+  assertEquals(
+    (await recordStatuses(store.g, [thread])).get(thread)?.state,
+    'failed',
+  )
+  broken = false
+  let [retry] = await run(async () => {
+    let made = await rerun(store, space, {
+      faults: [stopped.fault],
+      bug: 'record',
+      said,
+    })
+    await drain(store)
+    return made
+  })
+  let [request, session] = await Promise.all([
+    store.g.get([retry]),
+    store.g.get([thread]),
+  ])
+  assertEquals((request[0].operator_request as Comp).session, thread)
+  assertEquals((session[0].operator_session as Comp).record_app, app)
+  assertEquals((session[0].operator_session as Comp).channel, 'page')
+  assertStringIncludes(heard.at(-1)!, words)
+  let status = (await recordStatuses(store.g, [thread])).get(thread)
+  assertEquals([status?.request, status?.state, status?.summary], [
+    retry,
+    'answered',
+    'Your app is built.',
+  ])
 })
 
 test("a break's task a bug stopped is taken up in its own conversation, and its person told about the task", async () => {

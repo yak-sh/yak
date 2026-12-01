@@ -467,6 +467,7 @@ let openai = (key = 'OPENAI_API_KEY', web = false, textKey?: string): Plug => ({
     key: { secret: key },
     ...textKey ? { textKey: { secret: textKey } } : {},
     base: { binding: 'OPENAI_API' },
+    credentialFallback: false,
     web,
     images: false,
   },

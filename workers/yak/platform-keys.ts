@@ -39,7 +39,8 @@ let held = new WeakMap<object, Held>()
 /** `env` with yaks.app's own keys over its secrets of the same names. The
  * first ask in an isolate waits for them; one after they are a minute old
  * reads them again behind it, so no request waits on a refresh. A read that
- * fails is reported and keeps what was read before. */
+ * fails is reported. A directory failure keeps the last snapshot, and a
+ * credential failure leaves the other bindings available. */
 export let keyed = async <E extends object>(env: E): Promise<E> => {
   let h = overlay(env)
   let now = Date.now()
@@ -100,5 +101,11 @@ export let platformKeys = async (
   // OAuth's environment inherits the Worker's bindings.
   let c = ctxOf(env)
   let [app] = await c.graph.read(line`.app.store=${PLATFORM_STORE}`)
-  return app ? await keysOf(c, app.entity.eid) : {}
+  return app
+    ? await keysOf(
+      c,
+      app.entity.eid,
+      (binding, error) => caught(error, { request: 'platform keys', binding }),
+    )
+    : {}
 }

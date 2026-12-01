@@ -2336,8 +2336,8 @@ export let operating = (
       .map(([p, m]) => [p, accounting(m, p)]),
   )
   // A hosted step its provider refuses (@yaks/model `refused`: the model
-  // retired or unknown, or the provider's account dry, its spend limit or
-  // credit used up) goes on to the next model the Operator's choices name
+  // retired or unknown, the provider's account dry, or its credential
+  // unavailable) goes on to the next model the Operator's choices name
   // (`chainOf`), each charged as its own provider's step; the turn ends only
   // when none is left. The model that failed is reported, so its row, its
   // caller or its provider's account is fixed.

@@ -36,10 +36,11 @@ let space = (await dir.at(
 // when the project's spend limit is reached.
 let asked: string[] = []
 let read = 1000
-let RETIRED = 'gpt-retired', DRY = 'gpt-dry'
+let RETIRED = 'gpt-retired', DRY = 'gpt-dry', UNAVAILABLE = 'gpt-unavailable'
 let REFUSING: Record<string, [string, boolean]> = {
   [RETIRED]: ['model_not_found', false],
   [DRY]: ['project_spend_limit_exceeded', true],
+  [UNAVAILABLE]: ['no_credential', false],
 }
 let answering = (provider: string): Model =>
   Object.assign(
@@ -48,7 +49,7 @@ let answering = (provider: string): Model =>
       if (refusing) {
         let [code, ack] = refusing
         asked.push(`${provider} ${req.model} refused`)
-        await req.onSubmit?.()
+        if (code != 'no_credential') await req.onSubmit?.()
         if (ack) await req.onAck?.({ [provider]: { response_id: 'r' } })
         throw new ModelError(code, `${req.model} refused`)
       }
@@ -116,7 +117,7 @@ test('a space whose persona names its own model is answered by it, at the direct
 })
 
 test('a space whose model its provider refuses is answered by the directory’s, at its price', async () => {
-  for (let refused of [RETIRED, DRY]) {
+  for (let refused of [RETIRED, DRY, UNAVAILABLE]) {
     await operatorOn(env, 'openai', refused, { input: 1, output: 1 })
     await operatorOn(env, 'anthropic', 'claude-opus-5-5', {
       input: 5,

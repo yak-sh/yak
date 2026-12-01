@@ -1,8 +1,7 @@
 // A step asked of a chain of models: where the provider refuses it, because
 // the model asked is retired or is none it knows, or because its own account
-// has nothing left to spend, the step goes on to the next model the chain
-// names, so neither a model taken off a catalogue nor a provider's spent
-// account ends a turn.
+// has nothing left to spend, or because its credential is unavailable, the
+// step goes on to the next model the chain names.
 import { dry } from './limits.ts'
 import { type Model, ModelError, type Request } from './mod.ts'
 
@@ -31,7 +30,8 @@ export let gone = (error: unknown): error is ModelError =>
 /**
  * Whether `error` is a provider declining to run the request at all: the
  * model asked is {@link gone}, or the provider's own account is dry (@yaks/model
- * `dry`: its spend limit, billing quota, credit or plan window used up). A
+ * `dry`: its spend limit, billing quota, credit or plan window used up), or
+ * the request has no credential. A
  * refused request ran nothing, so it costs nothing and another provider may
  * take it. A caller's own ceiling (`limit`) is no refusal: every provider
  * would meet it.
@@ -42,12 +42,14 @@ export let gone = (error: unknown): error is ModelError =>
  * equal(refused(new ModelError('model')), true)
  * equal(refused(new ModelError('project_spend_limit_exceeded')), true)
  * equal(refused(new ModelError('credit')), true)
+ * equal(refused(new ModelError('no_credential')), true)
  * equal(refused(new ModelError('limit')), false)
  * equal(refused(new ModelError('busy')), false)
  * ```
  */
 export let refused = (error: unknown): error is ModelError =>
-  gone(error) || error instanceof ModelError && dry(error)
+  gone(error) || error instanceof ModelError &&
+    (dry(error) || error.code == 'no_credential')
 
 /** One model of a chain: what asks it, and the name it is asked by. */
 export type Link = { model: Model; name: string }

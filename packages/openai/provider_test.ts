@@ -129,6 +129,31 @@ test('missing OpenAI sign-ins are refusals', async () => {
   )
 })
 
+test('a configured-only model never uses another key when its credential is missing', async () => {
+  let requests = 0, grants = 0
+  let model = providers(
+    lent({
+      env: (name) => name == 'OPENAI_API_KEY' ? 'other-project' : undefined,
+      key: () => {
+        grants++
+        return Promise.resolve(token('acct-a'))
+      },
+      fetch: () => {
+        requests++
+        return Promise.resolve(Response.json({}, { status: 401 }))
+      },
+    }),
+    { credentialFallback: false },
+  ).openai
+  let error = await assertRejects(() =>
+    model({
+      model: 'gpt-5-mini',
+      items: [],
+      tools: [],
+    }), ModelError)
+  assertEquals([error.code, requests, grants], ['no_credential', 0, 0])
+})
+
 test('image configuration defaults to enabled with explicit disable and override', () => {
   assertEquals(configuredImages(store, undefined, ''), { store })
   assertEquals(configuredImages(store, undefined, '1'), { store })
