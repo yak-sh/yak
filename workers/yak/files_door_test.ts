@@ -58,11 +58,12 @@ let uploads = 0
 // gives one ask at a time: `yes`, `fail` or nothing, which holds it.
 let asking = () => {
   let time = clock()
-  let asks: ((answer: Response) => void)[] = []
+  let asks: { request: Request; answer: (response: Response) => void }[] = []
   let env = {
     CLOCK: time,
     FILES: {
-      fetch: () => new Promise<Response>((answer) => asks.push(answer)),
+      fetch: (request: Request) =>
+        new Promise<Response>((answer) => asks.push({ request, answer })),
     },
   } as unknown as Env
   let rep = {
@@ -86,9 +87,13 @@ let asking = () => {
     return asks.shift()!
   }
   let yes = async () =>
-    (await asked())(await servedAs(() => Promise.resolve(rep), time.now()))
+    (await asked()).answer(
+      await servedAs(() => Promise.resolve(rep), time.now()),
+    )
   let fail = async () =>
-    (await asked())(Response.json({ message: 'overloaded' }, { status: 503 }))
+    (await asked()).answer(
+      Response.json({ message: 'overloaded' }, { status: 503 }),
+    )
   return { time, asks, rep, upload, read, asked, yes, fail }
 }
 
@@ -122,16 +127,22 @@ test('a kept yes bypasses Files until its origin deadline or withdrawal', async 
   await expired
 })
 
-test('with no yes heard, a store that fails fails the read, and one that holds back fails it at 5 s, asked once', async () => {
-  let { time, asks, upload, read, asked, fail } = asking()
-  let failing = assertRejects(() => read(upload()), Error, 'overloaded')
-  await fail()
-  await failing
-  let held = read(upload())
-  let failed = assertRejects(() => held, Error, 'within 5 s')
-  await asked()
-  await time.advance(4_000)
-  await time.advance(1_000)
-  await failed
+test('a cold read can finish the Store resends after the old deadline', async () => {
+  let { time, asks, rep, upload, read, yes } = asking()
+  let readout = read(upload())
+  await time.advance(12_000)
+  assertEquals(asks.length, 1)
+  await yes()
+  assertEquals(await readout, rep)
+})
+
+test('a silent permission read is cancelled and retried once', async () => {
+  let { time, asks, rep, upload, read, asked, yes } = asking()
+  let readout = read(upload())
+  let first = await asked()
+  await time.advance(16_000)
+  assertEquals(first.request.signal.aborted, true)
+  await yes()
+  assertEquals(await readout, rep)
   assertEquals(asks.length, 0)
 })

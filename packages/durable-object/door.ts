@@ -495,7 +495,7 @@ export let resending = (door: Door, o: Resend = {}): Door => {
     let resent = (e: unknown) => unserved(e) || (!!read && safe && opaque(e))
     let sent = retried(
       async () => {
-        if (init instanceof Request) init.signal.throwIfAborted()
+        init.signal?.throwIfAborted()
         try {
           return await take(await thrown(await door(path, init, once)))
         } catch (e) {

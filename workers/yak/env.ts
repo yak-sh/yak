@@ -105,6 +105,7 @@ export type Env = {
   // of the runtime's, which every test in the process shares.
   CLOCK?: Clock
   STORE: Namespace
+  UPLOAD_PERMISSIONS?: Namespace
   // The directory's store answered in-process, set only by the object that IS
   // the directory for the jobs it runs (graph.ts, meta.ts `meta`). Absent, the
   // directory is reached through its stub like every other store.

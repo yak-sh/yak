@@ -135,6 +135,8 @@ export type Options = Omit<Upload, 'store'> & {
   ) => Promise<Response | null>
   /** Let a host report and render a file whose rows exist but whose bytes do not. */
   missing?: (request: Request, error: MissingBlob, answer: Response) => Response
+  /** Let a host render an unavailable read for its client. */
+  unavailable?: (request: Request, error: unknown, answer: Response) => Response
   /** what the host adds to the failures this door reports */
   tags?: Record<string, string>
 }
@@ -467,12 +469,13 @@ export let routes = (
   let unavailable = (e: unknown, request: Request) => {
     if (status(e) < 500) return refuse(e, request, options.tags)
     fault(e, where(request), options.tags)
-    return no(
+    let answer = no(
       'Unavailable',
       'these bytes cannot be read just now',
       503,
       'blob_unavailable',
     )
+    return options.unavailable?.(request, e, answer) ?? answer
   }
 
   // The reader's browser keeps the redirect for a week: every representation

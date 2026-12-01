@@ -6172,32 +6172,32 @@ export class Store extends Durable {
     read: ReturnType<typeof import('@yaks/platform/uploads').uploadReads>
   }
   async #uploadServable(request: Request): Promise<Response> {
+    let { servableUploads, uploadReads, uploadAddress, UPLOAD_BATCH } =
+      await import('@yaks/platform/uploads')
     let app = this.#get('app')
+    let batch = request.method == 'POST'
     let query = new URL(request.url).searchParams
-    let sha = query.get('sha') ?? '', eid = query.get('rep') ?? ''
-    let address = /^[0-9a-f]{64}$/
-    if (!app || !address.test(sha) || !address.test(eid)) {
+    let asks: unknown = batch
+      ? await request.json()
+      : [{ sha: query.get('sha'), eid: query.get('rep') }]
+    if (
+      !app || !Array.isArray(asks) || !asks.length ||
+      asks.length > UPLOAD_BATCH || !asks.every(uploadAddress)
+    ) {
       return json({ error: 'NotFound', message: 'no route' }, 404)
     }
     await this.#auth(request)
-    let { servableUploads, uploadReads } = await import(
-      '@yaks/platform/uploads'
-    )
-    if (this.#uploadReads?.app != app) {
-      this.#uploadReads = {
+    let read = (all: typeof asks) =>
+      servableUploads(
+        (line) => this.#graph.read(line as Line, { person: null, level: null }),
         app,
-        read: uploadReads((asks) => {
-          return servableUploads(
-            (line) =>
-              this.#graph.read(line as Line, { person: null, level: null }),
-            app,
-            asks,
-          )
-        }),
-      }
+        all,
+      )
+    if (batch) return json(await read(asks))
+    if (this.#uploadReads?.app != app) {
+      this.#uploadReads = { app, read: uploadReads(read) }
     }
-    let found = await this.#uploadReads.read({ sha, eid })
-    return json(found)
+    return json(await this.#uploadReads.read(asks[0]))
   }
 
   async #answer(request: Request, notice: number | null): Promise<Response> {
@@ -6210,7 +6210,10 @@ export class Store extends Durable {
       if (!/^\d+$/.test(branch)) throw new Refused(`no branch ${branch}`)
       return await this.#onBranch(request, path, Number(branch))
     }
-    if (path == '/uploads/servable' && kernel && request.method == 'GET') {
+    if (
+      kernel && (path == '/uploads/servable' && request.method == 'GET' ||
+        path == '/uploads/permissions' && request.method == 'POST')
+    ) {
       return await this.#uploadServable(request)
     }
     if (

@@ -1,5 +1,8 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import { resolvers } from '@yaks/fp'
+import { address, representation } from '@yaks/blob'
+import { UPLOAD_PERMISSIONS } from '@yaks/platform/uploads'
 import { stored } from '@yaks/workerd/cache'
 import { pageAt, UNKEPT, visitor } from '@yaks/platform/kept'
 import { appStore, fetch as directoryFetch, storeAt } from './directory.ts'
@@ -300,6 +303,71 @@ let fixture = async (access = 'public', published = false, purged = false) => {
     restore: () => graph.apply(structuredClone(file.bundles), KERNEL),
   }
 }
+
+let gallery = await fixture()
+let galleryUploads = Array.from({ length: 320 }, (_, i) => {
+  let sha = address(`gallery image ${i}`)
+  return { sha, rep: representation(gallery.app.eid, sha, 'image/png') }
+})
+let galleryStore = appStore(
+  gallery.env.STORE,
+  gallery.space,
+  gallery.app,
+  gallery.env,
+)
+for (let i = 0; i < galleryUploads.length; i += 64) {
+  await metaOf(galleryStore).apply(
+    galleryUploads.slice(i, i + 64).flatMap(({ sha, rep }) => [
+      { entity: { eid: sha }, blob: { bytes: 10 } },
+      { entity: { eid: rep.eid }, representation: rep.row },
+    ]),
+    KERNEL,
+  )
+}
+
+test('cold gallery permissions converge before they reach the app Store', async () => {
+  let { env, app, space, time } = gallery
+  let relay = files.permissions(env)
+  let arrived = resolvers<void>()
+  let calls = 0, batches: number[] = []
+  env.UPLOAD_PERMISSIONS = {
+    idFromName: (name) => name,
+    get: () => ({
+      fetch: (request) => {
+        let answer = relay.fetch(request)
+        if (++calls == galleryUploads.length) arrived.resolve()
+        return answer
+      },
+    }),
+  }
+  let { get } = env.STORE
+  env.STORE = {
+    ...env.STORE,
+    get: (id, options) => ({
+      fetch: async (request) => {
+        if (new URL(request.url).pathname == UPLOAD_PERMISSIONS) {
+          batches.push((await request.clone().json()).length)
+        }
+        return get(id, options).fetch(request)
+      },
+    }),
+  }
+  let look = () =>
+    Promise.all(
+      galleryUploads.map(({ sha, rep }) =>
+        files.servableOf(env, app, storeAt(space, app, env), sha, rep.eid)
+          .then((said) => said?.address)
+      ),
+    )
+  let cold = look()
+  await Promise.race([arrived.promise, cold])
+  await time.advance(20)
+  let expected = galleryUploads.map(({ sha }) => sha)
+  assertEquals(await cold, expected)
+  assertEquals(batches, [64, 64, 64, 64, 64])
+  assertEquals(await look(), expected)
+  assertEquals(calls, galleryUploads.length)
+})
 
 let publicBlob = await fixture()
 let first = await publicBlob.ask()

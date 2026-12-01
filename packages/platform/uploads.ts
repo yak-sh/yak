@@ -9,6 +9,7 @@ import { type Bundle, type Comp, minted } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { line, sub } from '@yaks/query'
 import type { Representation } from '@yaks/blob'
+import { type Clock, resolvers, system, within } from '@yaks/fp'
 import {
   type File,
   type Naming,
@@ -160,8 +161,19 @@ export let uploads: Naming = {
 
 /** An internal store read for the immutable representations of uploads. */
 export let SERVABLE = '/uploads/servable'
+export let UPLOAD_PERMISSIONS = '/uploads/permissions'
+export let UPLOAD_BATCH = 64
 
 export type UploadAddress = { sha: string; eid: string }
+export type UploadRead = (
+  asks: UploadAddress[],
+) => Promise<(Representation | null)[]>
+
+let digest = /^[0-9a-f]{64}$/
+export let uploadAddress = (value: unknown): value is UploadAddress =>
+  !!value && typeof value == 'object' && 'sha' in value && 'eid' in value &&
+  typeof value.sha == 'string' && digest.test(value.sha) &&
+  typeof value.eid == 'string' && digest.test(value.eid)
 
 /** The same question as @yaks/blob/upload's `servable`, for several
  * addresses in one graph read under the same reader's standing. */
@@ -207,20 +219,21 @@ export let servableUploads = async (
   })
 }
 
-/** Gather nearby anonymous reads at the app's store. The queue belongs to
- * one store, so it joins requests even when their gateway isolates differ. */
+/** Gather nearby reads from callers that share an object and standing. */
 export let uploadReads = (
-  read: (asks: UploadAddress[]) => Promise<(Representation | null)[]>,
-) => {
+  read: UploadRead,
+  clock: Clock = system,
+  delay = 4,
+): (address: UploadAddress) => Promise<Representation | null> => {
   type Ask =
     & { address: UploadAddress }
-    & PromiseWithResolvers<Representation | null>
-  let pending: Ask[] = []
-  let timer: ReturnType<typeof setTimeout>
+    & ReturnType<typeof resolvers<Representation | null>>
+  let pending = new Map<string, Ask>()
+  let stop = () => {}
   let flush = async () => {
-    clearTimeout(timer)
-    let asks = pending
-    pending = []
+    stop()
+    let asks = [...pending.values()]
+    pending.clear()
     try {
       let answers = await read(asks.map((ask) => ask.address))
       asks.forEach((ask, i) => ask.resolve(answers[i]))
@@ -229,12 +242,76 @@ export let uploadReads = (
     }
   }
   return (address: UploadAddress) => {
-    let ask = { address, ...Promise.withResolvers<Representation | null>() }
-    if (!pending.length) timer = setTimeout(() => void flush(), 4)
-    pending.push(ask)
-    if (pending.length == 64) void flush()
+    let key = address.sha + address.eid
+    let held = pending.get(key)
+    if (held) return held.promise
+    let ask = { address, ...resolvers<Representation | null>() }
+    if (!pending.size) stop = clock.after(delay, () => void flush())
+    pending.set(key, ask)
+    if (pending.size == UPLOAD_BATCH) void flush()
     return ask.promise
   }
+}
+
+/** An anonymous read joins the requests from other Files isolates before
+ * reaching the app Store. A group holds one view of the app's standing. */
+export let uploadPermissions = <At>(
+  read: (at: At, asks: UploadAddress[]) => ReturnType<UploadRead>,
+  clock: Clock = system,
+): (
+  key: string,
+  at: At,
+  ask: UploadAddress,
+) => Promise<Representation | null> => {
+  type Group = { read: ReturnType<typeof uploadReads>; waiting: number }
+  let groups = new Map<string, Group>()
+  return async (key, at, ask) => {
+    let group = groups.get(key)
+    if (!group) {
+      group = {
+        read: uploadReads((asks) => read(at, asks), clock, 20),
+        waiting: 0,
+      }
+      groups.set(key, group)
+    }
+    group.waiting++
+    try {
+      return await group.read(ask)
+    } finally {
+      if (!--group.waiting) groups.delete(key)
+    }
+  }
+}
+
+export class UploadReadTimeout extends Error {
+  constructor(ms: number) {
+    super(
+      `the app's store did not say within ${
+        ms / 1000
+      } s whether an upload is served`,
+    )
+    this.name = 'UploadReadTimeout'
+  }
+}
+
+/** Let the Store transport finish its overload backoff, then send a read
+ * again if it went silent. Cancel the old caller before resending. */
+export let readUpload = async <T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  clock?: Clock,
+): Promise<T> => {
+  let waits = [16_000, 5_000]
+  for (let wait of waits) {
+    let stop = new AbortController()
+    let answer = await within(
+      read(stop.signal).then((value) => ({ value })),
+      wait,
+      clock,
+    )
+    if (answer) return answer.value
+    stop.abort()
+  }
+  throw new UploadReadTimeout(waits[0] + waits[1])
 }
 
 /** The JPEG at a portrait's address, held within its photo's crop batch. */

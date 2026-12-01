@@ -229,6 +229,10 @@ run_worker_first = true
 name = "STORE"
 class_name = "Store"
 
+[[durable_objects.bindings]]
+name = "UPLOAD_PERMISSIONS"
+class_name = "UploadPermissions"
+
 # One object per signed-in person, holding the MCP stream their connector is
 # listening on (stream.ts, T-32734): a deploy in one request writes to the
 # stream another request opened, which no Worker isolate can do.
@@ -380,6 +384,10 @@ new_sqlite_classes = ["ManagedBrowser"]
 [[migrations]]
 tag = "v15"
 new_sqlite_classes = ["BrowserMachine"]
+
+[[migrations]]
+tag = "v16"
+new_sqlite_classes = ["UploadPermissions"]
 
 # Outbound mail as a binding rather than the REST API (T-33684): Cloudflare
 # Email Sending, authorized by this deploy instead of by a token, so nothing
@@ -761,6 +769,10 @@ name = "STORE"
 class_name = "Store"
 
 [[env.staging.durable_objects.bindings]]
+name = "UPLOAD_PERMISSIONS"
+class_name = "UploadPermissions"
+
+[[env.staging.durable_objects.bindings]]
 name = "WIRE"
 class_name = "Wire"
 
@@ -872,6 +884,10 @@ new_sqlite_classes = ["ManagedBrowser"]
 [[env.staging.migrations]]
 tag = "v15"
 new_sqlite_classes = ["BrowserMachine"]
+
+[[env.staging.migrations]]
+tag = "v16"
+new_sqlite_classes = ["UploadPermissions"]
 
 [[env.staging.send_email]]
 name = "MAIL"

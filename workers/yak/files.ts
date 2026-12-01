@@ -23,7 +23,15 @@ import {
   type Representation,
 } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
-import { SERVABLE, uploads } from '@yaks/platform/uploads'
+import {
+  readUpload,
+  SERVABLE,
+  UPLOAD_PERMISSIONS,
+  type UploadAddress,
+  uploadAddress,
+  uploadPermissions,
+  uploads,
+} from '@yaks/platform/uploads'
 import {
   inside,
   missingOf,
@@ -44,7 +52,7 @@ import {
 } from '@yaks/platform/kept'
 import { stored, through } from '@yaks/workerd/cache'
 import { elapsed, hop } from './lib/hops.ts'
-import { type Served, storeOf } from './door.ts'
+import { placed, type Served, storeOf } from './door.ts'
 import { answered, KERNEL, metaOf } from './meta.ts'
 import { background, caught, failing, relayed, responding } from './defects.ts'
 import type { Env, Fetcher } from './env.ts'
@@ -53,7 +61,13 @@ import { drawn, ICON_SVG } from './raster.ts'
 import { type Config, parse } from './wrangler_app.ts'
 import * as shared from './shared.ts'
 import { inFlight, sharing } from './lib/shared.ts'
-import { system, within } from '@yaks/fp'
+import { system } from '@yaks/fp'
+import {
+  jittered,
+  opaque,
+  retried,
+  unserved,
+} from '@yaks/durable-object/resets'
 
 // What the gateway tells this part, in headers rather than the path, because
 // the path is the cache key and these two are not part of what distinguishes
@@ -404,7 +418,6 @@ export let keptBytes = async (
 let asking = {}
 let heard = new Map<string, { rep: Representation; until: number }>()
 let HEARD = 4096
-let PATIENCE = 5_000
 let UNTIL = 'x-yak-servable-until'
 let nowOf = (env: Pick<Env, 'CLOCK'>) => (env.CLOCK ?? system).now()
 
@@ -425,7 +438,10 @@ export let servableOf = async (
   if (last && nowOf(env) < last.until) return last.rep
   if (!fresh) heard.delete(url)
   let ask = inFlight(asking, `${cache ?? ''} ${url}`, async () => {
-    let said = await askedServable(env, url, store, cache)
+    let said = await readUpload(
+      (signal) => askedServable(env, url, store, signal, cache),
+      env.CLOCK,
+    )
     if (!fresh && said && nowOf(env) < said.until) {
       heard.set(url, said)
       for (let old of heard.keys()) {
@@ -436,37 +452,23 @@ export let servableOf = async (
     return said?.rep ?? null
   })
   hop('files')
-  return await elapsed('files_wait', () => patiently(env, ask))
+  return await elapsed('files_wait', () => ask)
 }
 
-/** A store's answer to whether an upload is served, waited `ms` at most
- * ({@link PATIENCE} by default): a store that has not said by then fails the
- * read, which its door answers 503 and reports, rather than holding it for
- * the request's whole minute (90344f8c). */
-export let patiently = async <T>(
-  env: Pick<Env, 'CLOCK'>,
-  ask: Promise<T>,
-  ms = PATIENCE,
-): Promise<T> => {
-  let answer = await within(ask.then((said) => ({ said })), ms, env.CLOCK)
-  if (answer) return answer.said
-  throw new Error(
-    `the app's store did not say within ${
-      ms / 1000
-    } s whether an upload is served`,
-  )
-}
-
-// The store's answer keeps going when a reader gives up on it.
 let askedServable = async (
   env: Env,
   url: string,
   store: StoreAt,
+  signal: AbortSignal,
   cache?: RequestInit['cache'],
 ): Promise<{ rep: Representation; until: number } | null> => {
   let r = await trip(
     env,
-    new Request(url, { cache, headers: { [STORE]: JSON.stringify(store) } }),
+    new Request(url, {
+      cache,
+      signal,
+      headers: { [STORE]: JSON.stringify(store) },
+    }),
     (req) => fetch(req, env),
   )
   if (r.ok) {
@@ -475,7 +477,7 @@ let askedServable = async (
     // Use the original deadline even if the cache still holds its response.
     if (until && until <= nowOf(env) && cache != 'no-store') {
       await r.body?.cancel()
-      return await askedServable(env, url, store, 'no-store')
+      return await askedServable(env, url, store, signal, 'no-store')
     }
     return {
       rep: await r.json() as Representation,
@@ -493,33 +495,126 @@ let askedServable = async (
 // still lets the gateway ask as its reader, whose standing may show more.
 let SERVED = `public, max-age=${SERVABILITY_AGE}, must-revalidate`
 
+let individual = (
+  env: Env,
+  store: StoreAt,
+  { sha, eid }: UploadAddress,
+  signal?: AbortSignal,
+) => {
+  let { name, app } = store
+  let door = storeOf(env.STORE, name, app, jittered(env.CLOCK))
+  let path = SERVABLE + '?' + new URLSearchParams({ sha, rep: eid })
+  return door.consume(
+    path,
+    async (answer) => {
+      if (answer.status == 404) {
+        await answer.body?.cancel()
+        return await servable(
+          (q) => metaOf(door).query(q as Line, { signal }),
+          { scope: app.eid, naming: uploads },
+          sha,
+          eid,
+        )
+      }
+      if (!answer.ok) throw await answered(answer)
+      return await answer.json() as Representation | null
+    },
+    { signal },
+    KERNEL,
+  )
+}
+
+let batch = (env: Env, { name, app }: StoreAt, asks: UploadAddress[]) =>
+  storeOf(env.STORE, name, app, jittered(env.CLOCK)).consume(
+    UPLOAD_PERMISSIONS,
+    async (answer) => {
+      // During promotion a Store can still be serving the preceding version.
+      if (answer.status == 404 || answer.status == 405) {
+        await answer.body?.cancel()
+        return await Promise.all(
+          asks.map((ask) => individual(env, { name, app }, ask)),
+        )
+      }
+      if (!answer.ok) throw await answered(answer)
+      return await answer.json() as (Representation | null)[]
+    },
+    { method: 'POST', body: JSON.stringify(asks) },
+    KERNEL,
+    { replayable: true },
+  )
+
+/** The independently placed object collects misses from different isolates. */
+export let permissions = (env: Env): Fetcher => {
+  let read = uploadPermissions(
+    (at: StoreAt, asks) => batch(env, at, asks),
+    env.CLOCK,
+  )
+  return {
+    fetch: async (req) => {
+      let { pathname, searchParams } = new URL(req.url)
+      let store = told(req.headers.get(STORE))
+      let address = {
+        sha: searchParams.get('sha'),
+        eid: searchParams.get('rep'),
+      }
+      if (
+        pathname != UPLOAD_PERMISSIONS || req.method != 'GET' || !store ||
+        !uploadAddress(address)
+      ) {
+        return no(400)
+      }
+      try {
+        return Response.json(
+          await read(req.headers.get(STORE)!, store, address),
+        )
+      } catch (error) {
+        return unservedUpload(error)
+      }
+    },
+  }
+}
+
+let permission = async (
+  req: Request,
+  env: Env,
+  store: StoreAt,
+  address: UploadAddress,
+) => {
+  if (!env.UPLOAD_PERMISSIONS || req.cache == 'no-store') {
+    return await individual(env, store, address, req.signal)
+  }
+  let query = new URLSearchParams({ sha: address.sha, rep: address.eid })
+  let asked = new Request(
+    `https://files.invalid${UPLOAD_PERMISSIONS}?${query}`,
+    {
+      headers: { [STORE]: JSON.stringify(store) },
+      signal: req.signal,
+    },
+  )
+  let ns = env.UPLOAD_PERMISSIONS
+  let answer = await retried(
+    () => {
+      asked.signal.throwIfAborted()
+      return placed(ns, store.name).fetch(new Request(asked))
+    },
+    true,
+    (error) => unserved(error) || opaque(error),
+    jittered(env.CLOCK),
+  )
+  if (!answer.ok) throw await answered(answer)
+  return await answer.json() as Representation | null
+}
+
 let serves = (req: Request, env: Env, path: string) => {
   let match = /^\/servable\/([^/]+)\/([0-9a-f]{64})\/([0-9a-f]{64})$/.exec(path)
   let store = told(req.headers.get(STORE))
   if (!match || !store) return Promise.resolve(no(400))
   let [, app, sha, rep] = match
   if (app != store.app.eid) return Promise.resolve(no(400))
-  let door = storeOf(env.STORE, store.name, store.app)
-  return servedAs(() =>
-    door.consume(
-      SERVABLE + '?' + new URLSearchParams({ sha, rep }),
-      async (answer) => {
-        // A Store still on the preceding deployment has no batch door.
-        if (answer.status == 404) {
-          await answer.body?.cancel()
-          return await servable(
-            (q) => metaOf(door).query(q as Line),
-            { scope: app, naming: uploads },
-            sha,
-            rep,
-          )
-        }
-        if (!answer.ok) throw await answered(answer)
-        return await answer.json() as Representation | null
-      },
-      {},
-      KERNEL,
-    ), nowOf(env))
+  return servedAs(
+    () => permission(req, env, store, { sha, eid: rep }),
+    nowOf(env),
+  )
 }
 
 let no = (status: number, body: unknown = null) =>
@@ -527,6 +622,13 @@ let no = (status: number, body: unknown = null) =>
     status,
     headers: { 'cache-control': 'private, no-store' },
   })
+
+let unservedUpload = (error: unknown) => {
+  let { name, message } = error instanceof Error
+    ? error
+    : new Error(String(error))
+  return no(503, { error: name, message })
+}
 
 /** Files' answer to whether bytes are served, given the store's: a yes the
  * cache may keep, a no or a failure it may not. */
@@ -537,9 +639,8 @@ export let servedAs = async (
   let found
   try {
     found = await ask()
-  } catch (e) {
-    let { name, message } = e as Error
-    return no(503, { error: name, message })
+  } catch (error) {
+    return unservedUpload(error)
   }
   return found
     ? Response.json(found, {

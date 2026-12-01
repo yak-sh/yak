@@ -61,6 +61,7 @@ export type Meta = {
       trusted?: boolean
       graves?: boolean
       names?: boolean
+      signal?: AbortSignal
     },
   ) => Promise<Bundle[]>
   /** a batch of bundles → the batch as applied, aliases resolved; with
@@ -212,12 +213,12 @@ export let metaOf = (
           if (!r.ok) throw await answered(r)
           return await r.text()
         },
-        {},
+        { signal: opts?.signal },
         opts?.trusted ? { ...base, ...KERNEL } : base,
       )
     // Each caller parses its own rows from the text the request kept.
     let rows = (text: string) => JSON.parse(text) as Bundle[]
-    return named && !opts?.live
+    return named && !opts?.live && !opts?.signal
       ? recall(named, `meta ${path}`, read, true, rows)
       : read().then(rows)
   },

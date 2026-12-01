@@ -19,6 +19,7 @@ export let {
   Chats,
   Repl,
   Files,
+  UploadPermissions,
   Site,
   Uses,
   Ads,

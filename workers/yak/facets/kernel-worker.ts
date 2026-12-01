@@ -229,6 +229,11 @@ declare let WebSocketRequestResponsePair: {
 let hosting = async (env: Env) => (await import('../inference.ts')).hosting(env)
 
 export let classes: Record<string, Deferred> = {
+  UploadPermissions: entered(
+    DurableObject,
+    ['fetch'],
+    async (_ctx, env) => (await import('../files.ts')).permissions(env),
+  ),
   BrowserMachine: entered(
     DurableObject,
     ['fetch', 'webSocketMessage', 'webSocketClose', 'webSocketError'],

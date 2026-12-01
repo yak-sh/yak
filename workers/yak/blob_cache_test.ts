@@ -279,9 +279,9 @@ test('the gateway asks Files about an app anyone may read, and the store when Fi
   ])
 })
 
-// A private app's store is asked as the reader, and one that holds the ask
-// fails the read at 5 s rather than at the request's whole minute (90344f8c).
-test("a private app's store that holds back fails the read at 5 s", async () => {
+// A private app's permissions are still read as its caller, within a
+// bounded retry window (90344f8c).
+test("a private app's store that stays silent leaves a bounded retry", async () => {
   let time = clock()
   let read = servedTo(
     { CLOCK: time } as never,
@@ -291,16 +291,16 @@ test("a private app's store that holds back fails the read at 5 s", async () => 
     sha,
     eid,
   )
-  let failed = assertRejects(() => read, Error, 'within 5 s')
-  await time.advance(4_999)
+  let failed = assertRejects(() => read, Error, 'within 21 s')
+  await time.advance(20_999)
   await time.advance(1)
   await failed
 })
 
 // A bare address is redirected to its representation, read off the store
 // (@yaks/blob/routes `current`): a store that holds that read back fails the
-// request at 5 s too, never at its whole minute (90344f8c).
-test('a bare address whose store holds back answers 503 at 5 s', async () => {
+// request within the retry budget too (90344f8c).
+test('a bare download whose store stays silent answers with a retry', async () => {
   let time = clock()
   await using scenario = platform({ CLOCK: time })
   let asked = resolvers<void>()
@@ -318,11 +318,14 @@ test('a bare address whose store holds back answers 503 at 5 s', async () => {
     store,
     `/blob/${sha}`,
     { reader: {}, writer: () => Promise.resolve({}) },
-  ).then((r) => (status = r.status))
+  ).then((r) => {
+    status = r.status
+    return r
+  })
   try {
     // The bare address computes its attachment id before asking the store.
     await Promise.race([asked.promise, answer])
-    await time.advance(4_999)
+    await time.advance(20_999)
     await time.advance(0)
     assertEquals(status, undefined)
     await time.advance(1)
@@ -330,7 +333,46 @@ test('a bare address whose store holds back answers 503 at 5 s', async () => {
     // Release the read so a missing deadline returns 404 instead of hanging.
     held.resolve(Response.json([]))
   }
-  assertEquals(await answer, 503)
+  let response = await answer
+  assertEquals(response.status, 503)
+  assertEquals(response.headers.get('retry-after'), '1')
+  await response.body?.cancel()
+})
+
+test('a still busy Store gives an image a placeholder that cannot be cached', async () => {
+  let time = clock()
+  await using scenario = platform({ CLOCK: time })
+  let asked = resolvers<void>()
+  let reads = 0
+  let store = doorOf((request) => {
+    reads++
+    asked.resolve()
+    return new Promise((_resolve, reject) =>
+      request.signal.addEventListener(
+        'abort',
+        () => reject(request.signal.reason),
+      )
+    )
+  }, 'ada/cookbook')
+  let path = `/blob/${sha}/${eid}`
+  let answer = blobDoor(
+    new Request(`https://ada.yaks.app/cookbook/api${path}`, {
+      headers: { 'sec-fetch-dest': 'image' },
+    }),
+    scenario.env,
+    { eid: 'space', slug: 'ada', store: 'ada' } as Space,
+    { eid: 'app', slug: 'cookbook', space: 'space', access: 'private' } as App,
+    store,
+    path,
+    { reader: {}, writer: () => Promise.resolve({}) },
+  )
+  await Promise.race([asked.promise, answer])
+  await time.advance(21_000)
+  let response = await answer
+  assertEquals([reads, response.status], [2, 200])
+  assertEquals(response.headers.get('cache-control'), 'private, no-store')
+  assertEquals(response.headers.get('content-type'), 'image/svg+xml')
+  await response.body?.cancel()
 })
 
 test('a missing authorized image shows a placeholder and reports its blob', async () => {

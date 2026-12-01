@@ -26,8 +26,14 @@ import { Denied, mode, stands } from '@yaks/member'
 import { uploadFloor } from '@yaks/platform/app-authority'
 import { sandboxed } from '@yaks/platform/installs'
 import { json } from '@yaks/platform/refused'
-import { finishUpload, portraitSlice, uploads } from '@yaks/platform/uploads'
 import {
+  finishUpload,
+  portraitSlice,
+  readUpload,
+  uploads,
+} from '@yaks/platform/uploads'
+import {
+  busyImage,
   imagePlaceholder,
   imageSource,
   imageVariant,
@@ -89,8 +95,9 @@ export let uploadOf = async (
 export type File = Filed & { url: string }
 
 // A store as the write half reads it.
-let reading = (graph: Pick<Meta, 'query'>): Read => (said) =>
-  graph.query(said as Line)
+let reading =
+  (graph: Pick<Meta, 'query'>, signal?: AbortSignal): Read => (said) =>
+    graph.query(said as Line, signal ? { signal } : undefined)
 
 /**
  * Bytes into the app's bucket, and the rows that name them there — the
@@ -194,8 +201,8 @@ export let uploaded = async (
  * (@yaks/blob/upload `servable`). For an app anyone may read, Files keeps a
  * yes (files.ts `servedAs`), so a burst of image reads is not a burst of
  * store reads; a no from it, and every read of a private or sandboxed app's,
- * is asked here as the reader. A store that could not say, or has not said
- * within Files' patience, throws. */
+ * is asked here as the reader. A store that could not say through its
+ * retries throws. */
 export let servedTo = async (
   env: Env,
   space: Space,
@@ -206,9 +213,15 @@ export let servedTo = async (
   cache?: RequestInit['cache'],
 ) => {
   let read = () =>
-    files.patiently(
-      env,
-      servable(reading(graph), { scope: app.eid, naming: uploads }, sha, eid),
+    readUpload(
+      (signal) =>
+        servable(
+          reading(graph, signal),
+          { scope: app.eid, naming: uploads },
+          sha,
+          eid,
+        ),
+      env.CLOCK,
     )
   return app.branch == null && !sandboxed(app) && mode(app.access) != 'private'
     ? await files.servableOf(
@@ -292,12 +305,11 @@ export let blobDoor = async (
   let door = routes({
     artifacts,
     graph: {
-      // Every read the door makes of the store waits Files' patience at
-      // most (files.ts `patiently`), so a store that cannot say fails the
-      // request reported rather than holding it its whole minute: a bare
-      // address's redirect (@yaks/blob/routes `current`) reads here (90344f8c).
       read: (said) =>
-        files.patiently(env, Promise.resolve(reading(reader)(said))),
+        readUpload(
+          async (signal) => await reading(reader, signal)(said),
+          env.CLOCK,
+        ),
       // Who may write was asked at the gateway (apps.ts: the app's access and
       // its upload floor), and the store's guard holds the rows themselves,
       // so a check has nothing left to ask before the bytes are kept.
@@ -327,6 +339,7 @@ export let blobDoor = async (
       ),
     slice: portraitSlice,
     variant: imageVariant(app.eid, at, env.IMAGES, env.SESSION_SECRET),
+    unavailable: busyImage,
     missing: (request, error, answer) => {
       let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }
       let filed = reportFault(error, tags, {

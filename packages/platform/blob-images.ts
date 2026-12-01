@@ -2,6 +2,8 @@ import type { Options } from '@yaks/blob/routes'
 import { json } from './refused.ts'
 import { matches } from '@yaks/blob/serve'
 import { opened, signed } from '@yaks/secrets/signed'
+import { overloaded } from '@yaks/durable-object/resets'
+import { UploadReadTimeout } from './uploads.ts'
 
 let widths = new Set([240, 360, 480, 640, 960, 1280, 1600, 2048])
 let raster = new Set([
@@ -92,6 +94,21 @@ export let imagePlaceholder = (request: Request, mime?: string | null) =>
       },
     })
     : null
+
+/** Image elements can display a temporary placeholder while permissions
+ * recover. Other clients receive the retryable error with the same bound. */
+export let busyImage: NonNullable<Options['unavailable']> = (
+  request,
+  error,
+  answer,
+) => {
+  if (!(error instanceof UploadReadTimeout) && !overloaded(error)) return answer
+  let reply = imagePlaceholder(request, 'image/svg+xml') ?? answer
+  reply.headers.set('cache-control', 'private, no-store')
+  reply.headers.set('retry-after', '1')
+  reply.headers.set('vary', 'sec-fetch-dest')
+  return reply
+}
 
 export let transformImage = async (
   source: ReadableStream<Uint8Array>,
