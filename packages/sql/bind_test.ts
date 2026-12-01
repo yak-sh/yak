@@ -340,6 +340,7 @@ test('a rule sigil throws Unsupported rather than compiling, naming the filter t
       ['+!task', '!task'],
       ['*task', '.task'],
       ['#task', '.task'],
+      ['#3b5bc70420', '.entity.eid=#3b5bc70420'],
       ['$t', '.order.total=5'],
     ]
   ) {

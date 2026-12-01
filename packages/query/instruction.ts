@@ -3,6 +3,7 @@
 // rule engine reads them (rule.ts `declared`); an evaluator answering a query
 // refuses one, and says here what it is and what a query writes instead.
 
+import { SHORT } from '@yaks/id'
 import type { Clause } from './ast.ts'
 import { stringify } from './stringify.ts'
 
@@ -43,6 +44,9 @@ export let instruction = (c: Clause): string | undefined => {
       return rule + 'it matches a removal as a write commits; a query ' +
         `matches rows without it as !${c.comp}`
     case 'resource':
-      return rule + `a query reads the row as .${c.comp}`
+      return rule +
+        `a query reads the row as ${
+          SHORT.test(said) ? `.entity.eid=${said}` : `.${c.comp}`
+        }`
   }
 }

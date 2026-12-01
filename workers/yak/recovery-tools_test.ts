@@ -22,6 +22,22 @@ let them = await seed(k, [
 ])
 let owner = connector(k, them.cookie)
 
+test('graph_apply returns a corrected bundle a caller can preview', async () => {
+  let at = { space: other, app: 'shelf', check: true }
+  let doc = { title: 'Preview a new document' }
+  let error = await throws(
+    () => owner.tool('graph_apply', { ...at, bundles: [{ doc }] }),
+    'has no entity',
+  ) as Error
+  let corrected = /Corrected bundle 1: (.+)/.exec(error.message)?.[1]
+  ok(corrected, error.message)
+  let { rows } = await owner.answer('graph_apply', {
+    ...at,
+    bundles: [JSON.parse(corrected!)],
+  })
+  equal(rows.find((row) => row.doc)?.doc, doc)
+})
+
 test('a stale execution claim names its runner and how to read the outcome', async () => {
   let call = mint()
   let runner = mint()
@@ -444,10 +460,41 @@ test('graph_query suggests one presence check for a repeated component', async (
 
 let shelf = `${other}/shelf`
 let alias = 'recipe:lemon-cakes'
+let recipeDoc = { title: 'Lemon cakes' }
 let [recipe] = (await owner.answer('graph_apply', {
   app: shelf,
-  bundles: [{ entity: { eid: '$recipe' }, alias: { name: alias } }],
+  bundles: [{
+    entity: { eid: '$recipe' },
+    alias: { name: alias },
+    doc: recipeDoc,
+  }],
 })).rows
+
+test('graph_query reads a standalone handle within its app and filters', async () => {
+  let eid = recipe.entity.eid
+  let handle = short(eid)
+  for (
+    let [q, app] of [[handle, undefined], [handle, shelf], [
+      handle.slice(1),
+      shelf,
+    ]]
+  ) {
+    let { rows } = await owner.answer('graph_query', {
+      app,
+      q,
+      fields: 'doc.title',
+    })
+    equal(rows.map((row) => [row.entity.eid, row.doc]), [[eid, recipeDoc]])
+  }
+  for (let args of [{ filters: ['!doc'] }, { app: `${other}/recipes` }]) {
+    let { rows } = await owner.answer('graph_query', {
+      app: shelf,
+      q: handle,
+      ...args,
+    })
+    equal(rows, [])
+  }
+})
 
 test('graph_query explains how to read an entity by its alias', async () => {
   let ask = (q: string) => owner.answer('graph_query', { app: shelf, q })

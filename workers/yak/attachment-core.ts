@@ -3,6 +3,7 @@ import { Refused } from '@yaks/graph/errors'
 import {
   answers,
   asked,
+  queryHead,
   ShowMissing,
   shownWith,
   showReferences,
@@ -164,7 +165,7 @@ let targeted = async (
 // What `self` asks the Operator's attachment door: graph_query's own line, or
 // graph_show's ids as the one clause that door narrows by.
 let selfQuery = (name: Scoped, args: Record<string, unknown>) => {
-  if (name == 'graph_query') return args
+  if (name == 'graph_query') return { ...args, q: queryHead(args.q) }
   let { ids } = asked(args)
   let { ids: _, id: __, ...rest } = args
   return { ...rest, q: `.entity.eid=${ids.join(',')}&*` }

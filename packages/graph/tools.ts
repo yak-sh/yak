@@ -211,6 +211,14 @@ let compact = (vocab: Graph['vocab'], said: string) => {
 let str = (v: unknown): string => typeof v == 'string' ? v : ''
 let num = (v: unknown): number | undefined =>
   typeof v == 'number' && Number.isFinite(v) ? v : undefined
+
+/** A standalone handle in graph_query names an entity. Expand it before
+ * adding filters so the same predicate reaches every store. */
+export let queryHead = (q: unknown): string => {
+  let line = str(q).trim()
+  return SHORT.test(line) || BARE.test(line) ? `.entity.eid=${line}` : line
+}
+
 // Whether a row read by id is an entity: it holds a component, or is the
 // tombstone of one that was deleted. An identity holding nothing names nothing.
 let held = (b: Bundle): boolean => b[TOMBSTONE] != null || comps(b).length > 0
@@ -539,7 +547,7 @@ export let runs = (seams: Seams = {}): Runs => {
       let n = num(args.limit)
       let fields = str(args.fields)
       let q = conjoin(
-        str(args.q),
+        queryHead(args.q),
         ...strings(args.filters),
         n == null ? '' : `.limit=${n}`,
         fields ? `.fields=${fields}` : '',
