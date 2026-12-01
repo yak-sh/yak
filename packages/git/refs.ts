@@ -23,6 +23,7 @@
 
 import type { Blobs } from '@yaks/blob'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { treeOf, type Who } from './commit.ts'
@@ -144,6 +145,11 @@ export let advancing = (
   ...moved(repo, name, after),
   $was: { ref: { commit: token(before) } },
 })
+
+/** Whether a guarded ref write lost to another writer. */
+export let refMoved = (error: unknown, ref: Eid): boolean =>
+  error instanceof Stale && error.eid == ref && error.comp == REF &&
+  error.prop == 'commit'
 
 /**
  * One manifest as a commit on a branch: every object it needs written, the

@@ -8,6 +8,7 @@ import { directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from './directory.ts'
 import type { Env } from './env.ts'
+import { erased, trash } from './erase.ts'
 import { answer } from './git_door.ts'
 import { ledger, mint } from './grants.ts'
 import { platform } from './testing.ts'
@@ -15,9 +16,9 @@ import type { Who } from './session.ts'
 import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
-import { concat, DELIM, FLUSH, mark, pkt } from '@yaks/git'
-import { held, refAt } from './gitobj.ts'
-import { meta } from './meta.ts'
+import { concat, DELIM, FLUSH, mark, oid, pkt } from '@yaks/git'
+import { held, importReleases, refAt } from './gitobj.ts'
+import { KERNEL, meta } from './meta.ts'
 import { unpack } from '../../packages/git/unpack.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
@@ -240,27 +241,27 @@ test('a trashed app is gone to a credential as much as to nobody', async () => {
   }
 })
 
-let loadPack = async (env: Env, token: string, want: string, have?: string) => {
+let askedGit = (env: Env, token: string, body: Uint8Array<ArrayBuffer>) => {
   let req = new Request('https://ada.yaks.app/.git/git-upload-pack', {
     method: 'POST',
     headers: { 'git-protocol': 'version=2', ...basic(token) },
-    body: concat([
+    body,
+  })
+  return answer({ env, req, path: new URL(req.url).pathname, space: 'ada' })
+}
+
+let loadPack = async (env: Env, token: string, want: string, have?: string) => {
+  let res = (await askedGit(
+    env,
+    token,
+    concat([
       pkt('command=fetch\n'),
       mark(DELIM),
       pkt(`want ${want}\n`),
-      ...(have ? [pkt(`have ${have}\n`)] : [
-        pkt(`want ${want}\n`),
-        pkt('done\n'),
-      ]),
+      have ? pkt(`have ${have}\n`) : pkt('done\n'),
       mark(FLUSH),
     ]),
-  })
-  let res = (await answer({
-    env,
-    req,
-    path: new URL(req.url).pathname,
-    space: 'ada',
-  }))!
+  ))!
   assertEquals(res.status, 200)
   let bytes = new Uint8Array(await res.arrayBuffer())
   let text = new TextDecoder()
@@ -278,6 +279,15 @@ let loadPack = async (env: Env, token: string, want: string, have?: string) => {
   return unpack(concat(parts), () => Promise.resolve(undefined))
 }
 
+let packKey = (space: Space) => `${space.store}/.git/pack`
+
+let packHead = async (env: Env, space: Space) => {
+  let object = await env.BLOBS.get(packKey(space), {
+    range: { offset: 0, length: 40 },
+  })
+  return object && new TextDecoder().decode(await object.arrayBuffer())
+}
+
 test('space ref moves refresh the clone pack and a fetch sends only missing objects', async () => {
   let p = platform(SECRET)
   let { env } = p
@@ -288,21 +298,14 @@ test('space ref moves refresh the clone pack and a fetch sends only missing obje
     assert(commit)
     return commit
   }
-  let packKey = space.store + '/.git/pack'
-  let packHead = async () => {
-    let object = await env.BLOBS.get(packKey, {
-      range: { offset: 0, length: 40 },
-    })
-    return object && new TextDecoder().decode(await object.arrayBuffer())
-  }
   await deploy(p, app, 1, { 'index.html': '<h1>first</h1>' }, true)
   let before = await tip()
-  assertEquals(await packHead(), before)
+  assertEquals(await packHead(env, space), before)
   let initial = await loadPack(env, token, before)
 
   await deploy(p, app, 2, { 'index.html': '<h1>second</h1>' }, true)
   let after = await tip()
-  assertEquals(await packHead(), after)
+  assertEquals(await packHead(env, space), after)
   let read = env.BLOBS.get.bind(env.BLOBS)
   let objectReads: string[] = []
   env.BLOBS.get = (key, options) => {
@@ -320,5 +323,100 @@ test('space ref moves refresh the clone pack and a fetch sends only missing obje
   assertEquals(
     [...full.keys()].sort(),
     [...initial.keys(), ...extra.keys()].sort(),
+  )
+})
+
+test('a fresh space clone after app erasure contains only the surviving apps’ blobs', async () => {
+  let p = platform(SECRET)
+  let { env } = p
+  let { dir, space, app } = await standing(env, 'private')
+  let add = async (slug: string) => {
+    await dir.apply({
+      entities: [{
+        entity: { eid: '$app' },
+        app: { slug, space: space.eid, version: 0, access: 'private' },
+      }],
+    }, by)
+    return (await dir.app(space, slug))!
+  }
+  let tip = () => refAt(held(meta(env), true), space.eid)
+  let notes = await add('notes')
+  let shared = 'A file both apps released independently.'
+  let kept = ['Notes stay here.', shared, 'A new app at the old slug.']
+  let gone = ['First fixture.', 'Second fixture.', 'Archived fixture.']
+  await deploy(
+    p,
+    notes,
+    1,
+    { 'index.html': kept[0], 'shared.txt': kept[1] },
+    true,
+  )
+  let stable = (await tip())!
+  await deploy(p, app, 1, { 'old.txt': gone[0], 'shared.txt': shared }, true)
+  await dir.apply({
+    entities: [{
+      entity: { eid: app.eid },
+      app: { slug: 'cookbook' },
+      former: { slug: 'recipes' },
+    }],
+  }, by)
+  app = (await dir.app(space, 'cookbook'))!
+  await deploy(p, app, 2, { 'private.txt': gone[1] }, true)
+  await trash(env, dir, space, app, WHO)
+  let bytes = utf8.encode(gone[2])
+  let sha = await digest(bytes)
+  await pins(r2Objects(env.BLOBS)).put(sha, bytes)
+  await meta(env).apply([{
+    entity: { eid: '$release' },
+    deploy: {
+      app: app.eid,
+      version: 3,
+      files: JSON.stringify({ 'archive.txt': sha }),
+    },
+  }], KERNEL)
+  await importReleases(env, held(meta(env), true), app.eid)
+  let replacement = await add('recipes')
+  await deploy(p, replacement, 1, { 'index.html': kept[2] }, true)
+  let oldTip = await tip()
+  assertEquals(await packHead(env, space), oldTip)
+
+  let replacementTip = await refAt(held(meta(env)), replacement.eid)
+  await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  assertEquals(await dir.binned(space, app.eid), null)
+  assertEquals(await refAt(held(meta(env)), app.eid), null)
+  assertEquals(await refAt(held(meta(env)), replacement.eid), replacementTip)
+
+  await dir.apply({
+    entities: [{
+      entity: { eid: '$seat' },
+      member: { space: space.eid, person: BEN, role: 'editor' },
+    }],
+  }, by)
+  let token = await tokenFor(env, BEN)
+  let advertised = (await askedGit(
+    env,
+    token,
+    concat([
+      pkt('command=ls-refs\n'),
+      mark(DELIM),
+      pkt('symrefs\n'),
+      mark(FLUSH),
+    ]),
+  ))!
+  assertEquals(advertised.status, 200)
+  let head = (await advertised.text()).match(/([a-f0-9]{40}) refs\/heads\/main/)
+    ?.[1]
+  assert(head && head != oldTip)
+  assertEquals(await packHead(env, space), head)
+  let clone = await loadPack(env, token, head)
+  assert(clone.has(stable))
+  assertEquals(clone.has(oldTip!), false)
+  let blobs = [...clone].filter(([, object]) => object.type == 'blob').map((
+    [id],
+  ) => id)
+  assertEquals(
+    blobs.sort(),
+    (await Promise.all(kept.map((body) => oid('blob', utf8.encode(body)))))
+      .sort(),
   )
 })

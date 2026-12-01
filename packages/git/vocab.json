@@ -271,7 +271,7 @@
         "origin": {
           "$id": "urn:uuid:d3f89e2d-9e6f-4de0-b871-6f8ec8927c82",
           "type": "string",
-          "description": "the canonical space commit this app-only commit was split from"
+          "description": "the original space commit this app-only or rewritten commit was derived from"
         },
         "message": {
           "$id": "urn:uuid:fe34bda1-da52-449e-a684-2bc75c7cf6bf",

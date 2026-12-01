@@ -76,6 +76,10 @@ export type History = Objects & {
   catalog: (tip: string, prior?: Catalog) => Promise<Catalog>
 }
 
+type IndexedHistory = History & {
+  commits: (tip: string) => Promise<Map<string, Uint8Array>>
+}
+
 // How many ids go into one query's any-of list.
 let BITE = 100
 
@@ -87,7 +91,7 @@ let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 export let objects = (
   g: Reads,
   store: { get: (sha: string, kind: Kind) => ReturnType<Blobs['get']> },
-): History => {
+): IndexedHistory => {
   // One query per batch of the frontier, with the results appended.
   let some = async (
     query: (list: string[]) => Line,
@@ -250,6 +254,13 @@ export let objects = (
   }
 
   return {
+    commits: async (tip) => {
+      let ids = [...new Set([tip, ...await ancestors(tip)])]
+      let found = new Map<string, Uint8Array>()
+      let i = 0
+      for await (let object of read(ids)) found.set(ids[i++], object.bytes)
+      return found
+    },
     catalog,
     common: async (wants, haves) => {
       let known = new Set(wants)

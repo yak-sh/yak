@@ -16,6 +16,7 @@ import {
   preparing,
   refAt as branchAt,
   refEid,
+  refMoved,
   type Released,
   type Releases,
   type Repo,
@@ -37,6 +38,8 @@ import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
+import { eraseAppHistory } from '@yaks/platform/git-history'
+import type { Space } from './directory.ts'
 
 export { MAIN, refEid }
 
@@ -85,8 +88,8 @@ export type Held = {
 }
 
 /** The directory as one of those, over its door. */
-export let held = (m: Meta): Held => ({
-  read: (line) => m.query(line),
+export let held = (m: Meta, live = false): Held => ({
+  read: (line) => m.query(line, { live }),
   write: (bundles) => m.apply(bundles, KERNEL),
 })
 
@@ -230,7 +233,7 @@ export let objectsOf = (env: Bound) => {
   return { objects: graphOf(env.STORE), bytes: bodies(r2Objects(env.BLOBS)) }
 }
 
-/** The space handle owns its pack across renames and until permanent erasure. */
+/** The space handle keeps its current pack at the same key across renames. */
 export let spacePacks = (
   env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
   space: { eid: Eid; store: string },
@@ -240,8 +243,25 @@ export let spacePacks = (
     from,
     r2RawObjects(env.BLOBS),
     space.store + '/.git/pack',
-    () => refAt(held(meta(env)), space.eid),
+    () => refAt(held(meta(env), true), space.eid),
   )
+
+export let eraseAppGit = <T>(
+  env: Env,
+  space: Space,
+  app: Eid,
+  erase: (guard?: Bundle) => Promise<T>,
+): Promise<T> => {
+  if (!env.BLOBS || !env.STORE) return erase()
+  return eraseAppHistory(
+    { ...objectsOf(env), refs: writes(held(meta(env), true)) },
+    space.eid,
+    app,
+    repository(`https://${spaceHost(env, space.slug)}/.git`),
+    spacePacks(env, space),
+    erase,
+  )
+}
 
 let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()
 
@@ -448,8 +468,7 @@ export let spaceCommit = async (
   }
 }
 
-export let spaceMoved = (e: unknown, ref: string) =>
-  e instanceof Stale && e.eid == ref && e.comp == 'ref' && e.prop == 'commit'
+export { refMoved as spaceMoved }
 
 /** Drafts keep source files in commits without advancing the release ref. */
 export let draftCommit = async (
@@ -595,7 +614,11 @@ export let importReleases = async (
               },
               $was: { deploy: { commit: token(null) } },
             },
-            { entity: { eid: app }, app: { git_slug: split.at.slug } },
+            {
+              entity: { eid: app },
+              app: { git_slug: split.at.slug },
+              $was: { tombstone: { '': null } },
+            },
           ])
           d.commit = commit.sha
           d.appCommit = split.sha
@@ -610,7 +633,7 @@ export let importReleases = async (
             d.appCommit = found.appCommit
             break
           }
-          if (!spaceMoved(e, commit.ref)) throw e
+          if (!refMoved(e, commit.ref)) throw e
         }
       }
     }

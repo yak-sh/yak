@@ -77,6 +77,7 @@ import { shown } from '@yaks/phone'
 import { caught } from './defects.ts'
 import { unkept } from './newcomer.ts'
 import { delivered, type Rows } from './trash.ts'
+import { eraseAppGit } from './gitobj.ts'
 import {
   and,
   eq,
@@ -951,17 +952,19 @@ export let erased = async (
     orders.filter((r) => r.registered).map((r) => r.order.name),
   )
   let aliases = hosts.filter((h) => h.serves == app.eid && !h.space)
-  let gone = await dir.apply({
-    entities: [
-      ...aliases.map((h) => ({
-        entity: { eid: h.eid },
-        ...bought.has(h.name)
-          ? { hostname: { space: space.eid, to: null } }
-          : { tombstone: {} },
-      })),
-      { entity: { eid: app.eid }, tombstone: {} },
-    ],
-  }, vouched(who))
+  let gone = await eraseAppGit(env, space, app.eid, (guard) =>
+    dir.apply({
+      entities: [
+        ...guard ? [guard] : [],
+        ...aliases.map((h) => ({
+          entity: { eid: h.eid },
+          ...bought.has(h.name)
+            ? { hostname: { space: space.eid, to: null } }
+            : { tombstone: {} },
+        })),
+        { entity: { eid: app.eid }, tombstone: {} },
+      ],
+    }, vouched(who)))
   await purgedRows(dir, gone, [app.eid])
   return files.length
 }

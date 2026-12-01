@@ -153,3 +153,31 @@ export let projectedCommit = (
     bytes.subarray(end),
   ])
 }
+
+/** Change the graph links of a commit while keeping its authorship and message.
+ * A signature over the old body cannot sign the rewritten commit. */
+export let rewrittenCommit = (
+  bytes: Uint8Array,
+  tree: string,
+  parents: string[],
+): Uint8Array<ArrayBuffer> => {
+  let kept: Uint8Array[] = [utf8.encode([
+    `tree ${tree}\n`,
+    ...parents.map((parent) => `parent ${parent}\n`),
+  ].join(''))]
+  let text = new TextDecoder()
+  let start = 0
+  for (let end = 0; end < bytes.length; end++) {
+    if (bytes[end] != 10 || bytes[end + 1] == 32) continue
+    let line = bytes.subarray(start, end + 1)
+    let name = text.decode(line.subarray(0, 20)).split(' ')[0]
+    if (
+      !['tree', 'parent', 'gpgsig', 'gpgsig-sha256', 'mergetag'].includes(name)
+    ) {
+      kept.push(line)
+    }
+    start = end + 1
+    if (bytes[start] == 10) return concat([...kept, bytes.subarray(start)])
+  }
+  throw new Error('git: invalid commit body')
+}

@@ -54,6 +54,7 @@ class RefMoved extends Error {}
 
 export type StoredPacks = {
   refresh: (tip: string) => Promise<void>
+  repack: (tip: string | null) => Promise<void>
   objects: (failed?: (error: unknown) => void) => Objects
 }
 
@@ -97,6 +98,12 @@ export let storedPacks = (
       }
     } catch (error) {
       if (!(error instanceof RefMoved)) throw error
+      return
+    }
+    // Completing an upload can race a ref change after its publication
+    // check. Remove that upload if it is still the one under this key.
+    if (await current() != tip && (await saved())?.tip == tip) {
+      await bucket.delete(key)
     }
   }
 
@@ -105,6 +112,11 @@ export let storedPacks = (
       if (await current() != tip) return
       let prior = await saved()
       if (prior?.tip != tip) await refresh(tip, prior)
+    },
+    async repack(tip: string | null) {
+      if (await current() != tip) return
+      await bucket.delete(key)
+      if (tip) await refresh(tip, null)
     },
     objects: (failed?: (error: unknown) => void): Objects => ({
       ...from,

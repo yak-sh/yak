@@ -359,6 +359,7 @@ export let releaseRecord = async (
       ...join === undefined ? {} : { join: { declared: join } },
       ...seeded ? { seeded: { at, version } } : {},
       $was: {
+        tombstone: { '': null },
         app: {
           version: token(app.version),
           declaration: token(app.declaration),
