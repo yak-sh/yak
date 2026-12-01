@@ -3218,10 +3218,8 @@ export class Store extends Durable {
           graph,
           index.get,
           store.read,
-          {
-            after: query.get('after') ?? undefined,
-            size: query.has('limit') ? Number(query.get('limit')) : undefined,
-          },
+          query.get('after') ?? undefined,
+          query.has('limit') ? Number(query.get('limit')) : undefined,
         )
         return Response.json({ enabled: true, ...page })
       }

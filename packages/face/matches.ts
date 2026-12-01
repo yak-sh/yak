@@ -278,7 +278,8 @@ export let clusters = async (
   graph: Graph,
   vectorOf: VectorOf,
   read: ReadOpts,
-  { after, size = CLUSTER_PAGE }: { after?: string; size?: number } = {},
+  after?: string,
+  size = CLUSTER_PAGE,
 ): Promise<{ clusters: string[][]; next?: string }> => {
   let limit = Number.isSafeInteger(size) && size > 0
     ? Math.min(size, CLUSTER_LIMIT)
