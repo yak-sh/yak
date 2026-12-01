@@ -113,7 +113,7 @@ export let thread = (m, number, who, ui) => {
     let list = b && m.groups.get(b.group)?.name
     return html`
       <div class="bubble ${t.out ? 'out' : 'in'}">
-        <p>${t.body}</p>
+        <p class="bubble_Body">${t.body}</p>
         <small class="bubble_Meta">${when(t.at, ui.now)}${t.out
           ? html`
             · ${list

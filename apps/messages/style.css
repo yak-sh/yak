@@ -441,19 +441,21 @@ blockquote {
   border-radius: 18px;
   background: var(--card);
   border: 1px solid var(--line);
-  white-space: pre-wrap;
 }
 .bubble.out {
   align-self: flex-end;
   background: var(--soft);
   border-color: transparent;
 }
-.bubble .bubble_Meta {
+.bubble_Body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bubble_Meta {
   display: block;
   margin-top: 4px;
   color: var(--muted);
   font-size: 13px;
-  white-space: normal;
 }
 .reply {
   margin-top: 22px;
