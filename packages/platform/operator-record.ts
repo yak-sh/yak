@@ -31,6 +31,12 @@ export type RecordStatus = {
   summary?: string
 }
 
+/** The last answer ceases to describe the request as soon as it is retried. */
+export let requestAnswer = <T extends Bundle>(
+  last: T | undefined,
+  retried: unknown,
+): T | undefined => last?.entity.eid == retried ? undefined : last
+
 /** Read the conversation's existing receipts without starting its model. */
 export let recordStatuses = async (
   graph: Pick<Graph, 'read'>,
@@ -64,10 +70,10 @@ export let recordStatuses = async (
     if (!byRequest.has(id)) byRequest.set(id, answer)
   }
   return new Map([...latest].map(([thread, turn]) => {
-    let last = byRequest.get(turn.entity.eid)
-    let answer = last?.entity.eid == turn.operator_request?.retry
-      ? undefined
-      : last
+    let answer = requestAnswer(
+      byRequest.get(turn.entity.eid),
+      turn.operator_request?.retry,
+    )
     let summary = answer?.operator_answer?.text.split('\n').find((s) =>
       s.trim()
     )

@@ -12,7 +12,12 @@ import {
 import { decodedPath } from './request-path.ts'
 import { serves, stamped } from './site-data.ts'
 import { BINARY } from '@yaks/vocab/wire'
-import { anonymousPage, copyOf, regionalOf } from './directory-copy.ts'
+import {
+  anonymousPage,
+  anonymousRead,
+  copyOf,
+  regionalOf,
+} from './directory-copy.ts'
 import type { Region } from '@yaks/platform/regional-route'
 import { APP, type Preview } from './link-preview.ts'
 import { previewed } from './preview-html.ts'
@@ -3004,17 +3009,19 @@ let routeApp = (
     // The space, the app at the address, the front page and the seat of the
     // person the cookie names, in one read of the directory: every rung asks
     // one of them, and asking each in turn was a round trip apiece.
-    // A read that names nobody, or an upload's, asks the serving copy first:
-    // a page's every file, and a crawler's every address, read the same line
-    // for the same app, which the copy answers only while it holds its
+    // A gateway read that names nobody, an upload, or a recursive address
+    // seen at Site asks the serving copy first. A crawler can request many
+    // distinct URLs that need the same routing line just to return a 404.
+    // The copy answers only while it holds its
     // revision current and no write's fence is up (directory-copy.ts
     // `signedDirectory`), so the directory is asked once for them all. Site's
     // fill keeps its own reading, which says what it kept from a copy.
     page: async (space, app, path) => {
       let { person } = await identity()
       let reading = req.method == 'GET' || req.method == 'HEAD'
+      let recursive = edge && anonymousRead(req) && fence.loopedFromRoot(path)
       let route = reading &&
-          (upload || !person && !edge)
+          (upload || !person && (!edge || recursive))
         ? directory(direct, {
           git: env,
           copy: serving,

@@ -180,10 +180,13 @@ test('a rooted app stops recursive page addresses before dispatch', async () => 
     `/routed/p/admin/submit/problems/p/api/blob/${sha}/admin/problems/submit/`,
   ]
   asked.length = 0
-  for (let path of paths) {
+  for (let [index, path] of paths.entries()) {
+    routes.length = 0
     let site = await edged(new Request(`https://${host}${path}`), env)
     assertEquals(site.status, 404)
     assert(site.headers.has(KEEP))
+    if (index) assertEquals(routes, [])
+    await k.settled()
     assertEquals(await text(path), [404, ''])
   }
   assertEquals(asked, [])

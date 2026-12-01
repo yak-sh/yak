@@ -2077,7 +2077,8 @@ operator_retry:
     once what failed it is fixed: its failure and the answer that told of it
     are dropped, its files are read again, and the operator takes it up in the
     person's conversation. The space's people who write may retry their own
-    requests; the platform admin may retry anyone's.
+    requests; the platform admin may retry anyone's. A request already in
+    progress or answered returns its current state and the same request handle.
 
 browser_connections:
   title: Browser connections

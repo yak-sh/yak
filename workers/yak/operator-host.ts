@@ -1,5 +1,6 @@
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
+import { requestAnswer } from '@yaks/platform/operator-record'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
 import {
   openedIn,
@@ -2447,18 +2448,31 @@ export let operatorRequest = async (
         status: 404,
       })
     }
-    let [last] = requested.resume && requested.app
-      ? await store.g.read(
+    let latest = async () =>
+      (await store.g.read(
         q`.operator_answer.request=${id}&?failed .order=-created.at .limit=1`,
-      )
-      : []
-    let retry = last?.failed && last.entity.eid != requested.retry
+      ))[0]
+    let status = (row: Bundle, last: Bundle | undefined) => {
+      let answer = requestAnswer(last, comp(row, 'operator_request')?.retry)
+      let state = row.failed || answer?.failed
+        ? 'failed'
+        : answer || row.operator_answer
+        ? 'answered'
+        : 'working'
+      let text = state == 'answered'
+        ? `request ${id} has already been answered`
+        : state == 'working'
+        ? `request ${id} is already in progress`
+        : `request ${id} failed again`
+      return Response.json({ request: id, state, text })
+    }
+    let last = await latest()
+    let retry = requested.resume && requested.app &&
+        requestAnswer(last, requested.retry)?.failed
       ? last.entity.eid
       : undefined
     if (!row.failed && !retry) {
-      return Response.json({ message: 'That request did not fail.' }, {
-        status: 409,
-      })
+      return status(row, last)
     }
     let [told] = await store.g.get([derivedEid('operator-answer|' + id)])
     try {
@@ -2467,24 +2481,30 @@ export let operatorRequest = async (
           entity: row.entity,
           failed: null,
           content: null,
-          ...(retry
-            ? {
-              operator_request: { retry },
-              $was: { operator_request: { retry: token(requested.retry) } },
-            }
-            : {}),
+          ...retry ? { operator_request: { retry } } : {},
+          $was: {
+            failed: { at: token(comp(row, 'failed')?.at) },
+            operator_request: { retry: token(requested.retry) },
+          },
         },
         ...told ? [{ entity: told.entity, $delete: true as const }] : [],
         effectInvocation('operator_receive', id),
       ], { trusted: true })
     } catch (error) {
       if (!(error instanceof Stale) || error.eid != id) throw error
-      return Response.json({ message: 'That request is already retrying.' }, {
-        status: 409,
-      })
+      let [current] = await store.g.get([id])
+      return current?.operator_request
+        ? status(current, await latest())
+        : Response.json({ message: 'That request is missing.' }, {
+          status: 404,
+        })
     }
     await armed()
-    return Response.json({ request: id, text: `retrying request ${id}` })
+    return Response.json({
+      request: id,
+      state: 'working',
+      text: `retrying request ${id}`,
+    })
   }
   if (path == '/operator/request') {
     let [row] = await store.g.get([String(args.id ?? '')])

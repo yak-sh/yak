@@ -265,7 +265,13 @@ test('graph_query teaches how to read a recorded tool call and its result', asyn
       ],
     )
   }
-  for (let q of ['.result&.fields=results', '.call&.fields=results']) {
+  for (
+    let q of [
+      '.result&.fields=results',
+      '.call&.fields=results',
+      '.call&.results?',
+    ]
+  ) {
     let message = await refused(q)
     let retry = /send q: "([^"]+)"/.exec(message)?.[1]
     ok(retry, message)
@@ -401,6 +407,11 @@ test('graph_query gives a working rewrite for person.email and qualifies session
     () => ask('.session&.limit=1'),
     '.session is a property',
   ) as Error
+  ok(
+    session.message.startsWith(
+      ".session is a component in the space's Operator store",
+    ),
+  )
   ok(session.message.includes("self: true to graph_query with q: '.session'"))
   for (let field of ['support.session', 'tool_refusal.session']) {
     let corrected = `.${field}&.limit=1`

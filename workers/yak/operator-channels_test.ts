@@ -1041,15 +1041,18 @@ let retry = (held: Parameters<typeof operatorRequest>[1]) =>
     request: stuckId,
   }, () => undefined)
 let stranger = await retry({ ...f.held, person: crypto.randomUUID() })
-let early = await retry({
+let admin = {
   ...f.held,
   person: crypto.randomUUID(),
   administrative: true,
-})
+}
+let [early, concurrent] = await Promise.all([retry(admin), retry(admin)])
+let concurrentRetry = await concurrent!.json()
 f.env.IMAGES = images
 await drain(stuck)
 let again = await answerOf(stuck, stuckId)
 let twice = await retry(f.held)
+let finished = await twice!.json()
 test('a request that could not finish is retried as itself once its cause is fixed, and goes through', () => {
   assertEquals(!!before.failed, true)
   assertEquals(stranger!.status, 404)
@@ -1064,7 +1067,13 @@ test('a request that could not finish is retried as itself once its cause is fix
     (again.operator_answer as { text: string }).text,
     'Built the church app.',
   )
-  assertEquals(twice!.status, 409)
+  assertEquals(concurrent!.status, 200)
+  assertEquals(
+    [concurrentRetry.request, concurrentRetry.state],
+    [stuckId, 'working'],
+  )
+  assertEquals(twice!.status, 200)
+  assertEquals([finished.request, finished.state], [stuckId, 'answered'])
 })
 
 test('a failed record answer can be retried in the same conversation', async () => {
@@ -1104,12 +1113,17 @@ test('a failed record answer can be retried in the same conversation', async () 
   failed = false
   assertEquals((await retry())?.status, 200)
   assertEquals((await status())?.state, 'working')
-  assertEquals((await retry())?.status, 409)
+  let pending = await retry()
+  assertEquals(pending?.status, 200)
+  let receipt = await pending!.json()
+  assertEquals([receipt.request, receipt.state], [request, 'working'])
   await drain(store)
   let standing = await status()
   assertEquals(standing?.request, request)
   assertEquals(standing?.state, 'answered')
   assertEquals(standing?.summary, 'Reviewed both pages.')
+  let finished = await (await retry())!.json()
+  assertEquals([finished.request, finished.state], [request, 'answered'])
   assertEquals(
     (await store.g.get([thread], ['stalled']))[0]?.stalled,
     undefined,

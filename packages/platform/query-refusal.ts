@@ -76,12 +76,17 @@ export let queryRefusal = async (
         '?component to include a whole component without filtering on it.',
     )
   }
-  if (word == 'results' && message.includes('closest declared: .result')) {
+  let optionalResults = error.name == 'Unsupported' &&
+    message.includes('.results? is neither a count nor a child filter')
+  if (
+    optionalResults ||
+    word == 'results' && message.includes('closest declared: .result')
+  ) {
     return explain(
-      'Tool calls and their results are separate rows. In the store that recorded the call, ' +
+      'Tool calls and their results are separate rows. Use .results to select ' +
+        'calls with a result, or !results for calls without one. To read the results, ' +
         'send q: ".result.call=<call-eid>&.fields=result" with the call’s full eid. ' +
-        'To list result rows, send q: ".result&.fields=result&.limit=20". ' +
-        'The reverse filter .results selects calls that have a result.',
+        'To list result rows, send q: ".result&.fields=result&.limit=20".',
     )
   }
   if (word == 'in' && !page) {
@@ -101,7 +106,7 @@ export let queryRefusal = async (
     let hint = `.${operator} is a component in the space's Operator store. ` +
       `In that space’s Operator, add self: true to graph_query with q: '.${operator}'. ` +
       `Platform admins can use yak admin query ${here} '.${operator}' --operator.`
-    return sessionProp ? explain(`${message}\n${hint}`) : advise(hint)
+    return sessionProp ? explain(`${hint}\n${message}`) : advise(hint)
   }
   let tombstone = word == 'tombstone'
   let property = /unknown property: app\.trashed\b/.test(message)
