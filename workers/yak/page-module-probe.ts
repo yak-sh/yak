@@ -9,6 +9,7 @@ import {
 import { parse } from 'es-module-lexer/js'
 
 type Exports = Record<string, unknown>
+type Module = SourceTextModule | SyntheticModule
 type Load = (specifier: string, from: string) => Promise<Exports>
 type Page = {
   at: string
@@ -89,7 +90,7 @@ export let pageModule = async (source: string, page: Page) => {
   context.window = context.self = context
   let window = new WeakRef(context)
   let resolve = page.resolve ?? address(mapOf(page.globals?.document))
-  let modules = new Map<string, Promise<SourceTextModule | SyntheticModule>>()
+  let modules = new Map<string, Promise<Module>>()
   let running = new Map<string, Promise<Exports>>()
   let load = (url: string) => {
     if (!modules.has(url)) {
@@ -110,13 +111,77 @@ export let pageModule = async (source: string, page: Page) => {
   }
   let link = (specifier: string, from: { identifier: string }) =>
     load(resolve(specifier, from.identifier))
+  // TODO: Deno's node:vm (ext/node/ops/vm.rs, `collect_link_graph`) keys each
+  // module's imports by the module's V8 identity hash, a random number. Of two
+  // modules in one instantiation that share one, only the first is recorded,
+  // and V8 asking for the second's imports fails (ERR_VM_MODULE_LINK_FAILURE,
+  // naming the first): about one load in 5,000 of a 673-module page. Until
+  // Deno tells modules apart by more than that hash, `link()`, which
+  // instantiates its whole graph at once, is not used. Every import is linked
+  // first, then each group of modules that import each other is instantiated
+  // after all it imports, so V8 asks only for that group's imports, and its
+  // first module is the first Deno records.
+  let imports = new WeakMap<Module, Promise<Module[]>>()
+  let graph = new WeakMap<Module, Module[]>()
+  let linked = (at: Module) => {
+    if (!(at instanceof SourceTextModule)) return Promise.resolve([])
+    if (!imports.has(at)) {
+      imports.set(
+        at,
+        Promise.all(at.dependencySpecifiers.map((s) => link(s, at))).then(
+          (modules) => {
+            if (at.status == 'unlinked') at.linkRequests(modules)
+            graph.set(at, modules)
+            return modules
+          },
+        ),
+      )
+    }
+    return imports.get(at)!
+  }
+  let wire = async (at: Module, seen = new Set<Module>()) => {
+    if (seen.has(at)) return
+    seen.add(at)
+    await Promise.all((await linked(at)).map((d) => wire(d, seen)))
+  }
+  let instantiated = new WeakSet<Module>()
+  // Tarjan's order: a group of modules that import each other comes after
+  // every module it imports.
+  let instantiate = (root: Module) => {
+    let index = new Map<Module, number>()
+    let low = new Map<Module, number>()
+    let stack: Module[] = []
+    let visit = (at: Module) => {
+      index.set(at, index.size)
+      low.set(at, index.get(at)!)
+      stack.push(at)
+      for (let d of graph.get(at) ?? []) {
+        if (instantiated.has(d)) continue
+        if (!index.has(d)) visit(d)
+        if (stack.includes(d)) low.set(at, Math.min(low.get(at)!, low.get(d)!))
+      }
+      if (low.get(at) != index.get(at)) return
+      let group = stack.splice(stack.indexOf(at))
+      if (at instanceof SourceTextModule) at.instantiate()
+      for (let m of group) instantiated.add(m)
+    }
+    if (!instantiated.has(root)) visit(root)
+  }
+  let ready = async (at: Module) => {
+    if (at instanceof SyntheticModule) {
+      if (at.status == 'unlinked') await at.link(link)
+      return
+    }
+    await wire(at)
+    instantiate(at)
+  }
   let run = (url: string) => {
     if (!running.has(url)) {
       running.set(
         url,
         (async () => {
           let dependency = await load(url)
-          if (dependency.status == 'unlinked') await dependency.link(link)
+          await ready(dependency)
           await dependency.evaluate()
           return dependency.namespace as Exports
         })(),
@@ -133,7 +198,7 @@ export let pageModule = async (source: string, page: Page) => {
     })
   let root = module(source, page.at)
   modules.set(page.at, Promise.resolve(root))
-  await root.link(link)
+  await ready(root)
   await root.evaluate()
   return root.namespace as Exports
 }
