@@ -33,6 +33,14 @@ test('graph_query refusals in a checks app speak its words', async () => {
         Error,
         said,
       )
+    for (let word of ['lovedfirst_media_file', 'slug']) {
+      let { message } = await refused(
+        `.${word}`,
+        `unknown prop: .${word} — the app's vocab.json does not declare it`,
+      )
+      assertStringIncludes(message, 'edit vocab.json with app_files')
+      assertStringIncludes(message, 'release it with app_deploy')
+    }
     await refused(
       '.sandwich',
       'Call graph_schema() to list the components and their properties.',
@@ -92,6 +100,16 @@ test('graph_query refusals in a checks app speak its words', async () => {
       true,
     )
     let admin = connector(k, k.owner.cookie)
+    let app = 'yak/platform'
+    let screenshot = await assertRejects(
+      () => admin.tool('graph_query', { app, q: '.app.screenshot' }),
+      Error,
+      'For release screenshots, send q:',
+    )
+    let sent = /send q: ("[^"]+")/.exec(screenshot.message)?.[1]
+    assertEquals(sent, '".deploy.screenshot"')
+    let rows = await admin.tool('graph_query', { app, q: JSON.parse(sent!) })
+    assertEquals(Array.isArray(JSON.parse(rows)), true)
     let handler = await assertRejects(
       () =>
         admin.tool('graph_query', {

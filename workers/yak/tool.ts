@@ -304,14 +304,11 @@ export let notMember = async (
   space: Space,
   seats?: Seat[],
 ) =>
-  refuse(
+  new CallError(
     'access',
-    `not a member of ${space.slug} — if this is the space you need, ` +
-      `ask an owner to invite you with member_add or connect with an account ` +
-      `that already belongs. ${await yours(
-        ctx,
-        seats,
-      )}`,
+    `not a member of ${space.slug}`,
+    `${await yours(ctx, seats)} If you need that space, ask an owner to ` +
+      'invite you with member_add or use an account that already belongs.',
   )
 
 // The spaces the caller holds a seat in and the next call naming one, or,
@@ -398,10 +395,13 @@ export let noApp = async (
     : ''
   return new CallError(
     'missing',
-    'App not found in the selected space. Call app_list with that space to find its active app slugs.',
+    'App not found in the selected space.',
     `no app ${slug} in ${space.slug}.` +
       local +
-      (held.length ? ` Active apps (closest first): ${held.join(', ')}.` : '') +
+      (held.length
+        ? ` Active apps (closest first): ${held.join(', ')}. ` +
+          `Retry with space: "${space.slug}" and app set to one of those slugs.`
+        : '') +
       (exact.length
         ? elsewhere
         : elsewhere
@@ -1098,8 +1098,9 @@ async function reached(
             refused = e
             return null
           })
+      let roster = page?.roster ?? undefined
       if (!app && !refused && files && !files.allowMissing) {
-        let roster = page?.roster ?? await scope.dir.apps(space)
+        roster ??= await scope.dir.apps(space)
         let matches = fileAppMatches(roster, slug)
         if (matches.length == 1) app = matches[0]
         if (matches.length > 1) {
@@ -1134,7 +1135,7 @@ async function reached(
           scope,
           space,
           slug,
-          page?.roster ?? undefined,
+          roster,
           trash,
           advice && {
             write,

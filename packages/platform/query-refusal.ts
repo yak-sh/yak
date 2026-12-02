@@ -55,6 +55,14 @@ export let queryRefusal = async (
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
   if (
+    at == PLATFORM_STORE && /unknown property: app\.screenshot\b/.test(message)
+  ) {
+    return explain(
+      'For release screenshots, send q: ".deploy.screenshot". ' +
+        'For the image chosen to represent an app, send q: ".app&.screenshot.blob".',
+    )
+  }
+  if (
     at == PLATFORM_STORE && /unknown property: space\.owner\b/.test(message)
   ) {
     return explain(

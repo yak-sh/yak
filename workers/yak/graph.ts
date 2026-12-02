@@ -7172,7 +7172,11 @@ export class Store extends Durable {
       ...said,
       ...(said.message == null ? {} : {
         message: taught
-          ? message + teach(this.#bind, own, this.#released())
+          ? message.replace(
+            / — no component is named \w+, and none has a property of that name$/,
+            '',
+          ) +
+            teach(this.#bind, own, this.#released())
           : message,
       }),
     }, { status: answer.status, headers: answer.headers })

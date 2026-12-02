@@ -109,6 +109,17 @@ let read = async (
   return { status: response.status, body: await response.json() }
 }
 
+test('operator_read offers readable conversation IDs on a miss', async () => {
+  let missed = await read(ada, 'read', { task: unknown })
+  assertEquals(missed.status, 404)
+  assertStringIncludes(missed.body.message, root)
+  assertEquals((await read(ada, 'read', { task: root })).status, 200)
+  let foreign = await read(bea, 'read', { task: root })
+  assertEquals(foreign, await read(bea, 'read', { task: unknown }))
+  assertEquals(foreign.body.message.includes(root), false)
+  assertStringIncludes(foreign.body.message, 'no recent tasks or conversations')
+})
+
 for (
   let [name, open] of Object.entries({ root, helper, task, request, pending })
 ) {

@@ -1,4 +1,5 @@
 import type { Bundle } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
 import type { Args, Ctx, Tool } from './tool.ts'
 import type { Space } from './directory.ts'
 import type { Who } from './session.ts'
@@ -28,10 +29,17 @@ let ask = async (
   // read naming a task and no space means the one of the caller's spaces
   // whose Operator holds it, when the space it defaulted to does not.
   let value = await door(space, who).catch(async (error) => {
-    let { status = 500, message } = error as Error & { status?: number }
+    let { status = 500, message, summary, detail } = error as Error & {
+      status?: number
+      summary?: string
+      detail?: string
+    }
     if (status == 404 && !write && args.space == null && args.task) {
       let found = await elsewhere(ctx, args, space, door)
       if (found) return ({ space } = found).value
+    }
+    if (status == 404 && !write && summary && detail) {
+      throw new CallError('missing', summary, detail)
     }
     throw status < 500 ? rejected(status, message) : error
   }) as Record<string, unknown>

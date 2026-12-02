@@ -1005,13 +1005,12 @@ let missing = async (
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }. No match appeared.${later ? ' Later steps did not run.' : ''}`,
+    }. Run just the preceding steps to inspect the page, then retry with a visible selector or a wait before this step.`,
     `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
-      'Run the preceding steps on their own to inspect the page. ' +
-      `Update the selector to match the visible control, or insert {"wait": ${PREVIEW_WAIT_EXAMPLE}} before the failed step if the control appears later. ` +
+      `If the control appears later, insert {"wait": ${PREVIEW_WAIT_EXAMPLE}} before the failed step. ` +
       PREVIEW_WAIT_RANGE,
   )
 }

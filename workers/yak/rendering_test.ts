@@ -1671,6 +1671,8 @@ test('the visit deadline while waiting for step 7 names the missing element', as
   assertStringIncludes(body.failed, 'Still loading')
   assertStringIncludes(body.failed, 'body.loading')
   assertStringIncludes(body.failed, 'button.retry')
+  assertStringIncludes(body.refusalSummary, 'Run just the preceding steps')
+  assertStringIncludes(body.failed, 'insert {"wait":')
   assertStringIncludes(body.failed, 'Step 8 (press) was not run.')
   assertStringIncludes(body.failed, 'Step 9 (type) was not run.')
   assertEquals(body.failed.includes('private input'), false)

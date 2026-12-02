@@ -29,6 +29,7 @@ import { ModelError } from '@yaks/model'
 import { Unsent } from '@yaks/host/senders'
 import { next } from '@yaks/wake'
 import { token } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
 import {
   type App,
   type Directory,
@@ -157,11 +158,22 @@ export let released = async (env: Env, line: PhoneLine) => {
 // A number the space holds, by the number the call names.
 let heldBy = async (ctx: Ctx, space: Space, args: Args, trash = false) => {
   let number = text(args.number, 'number')
-  let line = (await ctx.dir.lines(space)).find((l) => l.number == number)
+  let lines = await ctx.dir.lines(space)
+  let line = lines.find((l) => l.number == number)
   if (!line) {
-    throw refuse(
+    let choices = lines.filter((l) => trash || !l.trashed && !l.ordering)
+      .map((l) => l.number).sort()
+    let status = `number_status ${JSON.stringify({ space: space.slug })}`
+    throw new CallError(
       'missing',
-      `${space.slug} holds no number ${number}; number_status lists the ones it does`,
+      `${space.slug} holds no number ${number}.`,
+      choices.length
+        ? `Set number to one of ${
+          choices.join(', ')
+        }. ${status} lists their status.`
+        : lines.length
+        ? `No held number is ready for this call. Call ${status} to check their status.`
+        : `This space holds no numbers. Use number_find with space: "${space.slug}" to see what is on offer.`,
     )
   }
   if (line.trashed && !trash) {

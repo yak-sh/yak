@@ -147,6 +147,7 @@ for (
   let [name, args] of [
     ['app_list', {}],
     ['app_files', { op: 'list' }],
+    ['graph_apply', { check: true, bundles: [{ doc: { title: 'Test' } }] }],
     ['app_errors', {}],
     ['app_versions', {}],
     ['store_inspect', {}],

@@ -159,6 +159,16 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       await tool('number_buy', { number: FREE }),
       '$3.00 of it from this month',
     )
+    let { message } = await assertRejects(
+      () => tool('number_status', { number: '+18335550199' }),
+      Error,
+      'holds no number +18335550199',
+    )
+    assertStringIncludes(message, `Set number to one of ${FREE}.`)
+    assertStringIncludes(
+      await tool('number_status', { number: FREE }),
+      '(833) 555-0100',
+    )
     assertEquals((await k.dir.at(eids[slug]))?.meter?.texts, 3)
     assertEquals(
       await tool('number_find', { toll_free: true }),

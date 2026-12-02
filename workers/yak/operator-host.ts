@@ -2957,11 +2957,21 @@ export let operatorRequest = async (
   }
   if (path == '/operator/read') {
     let read = await operatorRead(store, held, args)
-    return read ? Response.json(read) : Response.json({
-      message:
-        'That conversation is missing. task takes the id of a task or a ' +
-        "conversation's session that operator_read with no task lists, or " +
-        'of any line in one.',
+    if (read) return Response.json(read)
+    let summary = 'That conversation is missing.'
+    let { tasks, conversations } = await operatorListing(store, held)
+    let choices = [...tasks, ...conversations].map((r) => r.entity.eid)
+    let detail = choices.length
+      ? `Set task to one of these recent task or conversation IDs: ${
+        choices.join(', ')
+      }. `
+      : 'You have no recent tasks or conversations in this space. '
+    detail +=
+      'Call operator_read with no task to list recent work, or pass a known line ID as task.'
+    return Response.json({
+      message: `${summary}\n${detail}`,
+      summary,
+      detail,
     }, { status: 404 })
   }
   return null
@@ -2982,6 +2992,26 @@ export type OperatorRead = {
 // How many of a conversation's newest lines operator_read answers.
 let LINES = 64
 
+type OperatorReader = Pick<Held, 'person' | 'space' | 'administrative'>
+
+let readableBy = (store: Store, held: OperatorReader, id: string) =>
+  held.administrative === true || owns(store, id, held)
+
+let operatorListing = async (store: Store, held: OperatorReader) => {
+  let mine = async (query: Line) => {
+    let rows = await store.g.read(query)
+    let allowed = await Promise.all(
+      rows.map((r) => readableBy(store, held, r.entity.eid)),
+    )
+    return rows.filter((_, i) => allowed[i])
+  }
+  let [tasks, conversations] = await Promise.all([
+    mine(q`.task ?doc .order=-created.at .limit=20`),
+    mine(q`.operator_session ?session ?updated .order=-updated.at .limit=20`),
+  ])
+  return { tasks, conversations }
+}
+
 /**
  * operator_read: this space's newest tasks and conversations that `held`
  * may read (the platform's admin every person's), or one of them as
@@ -2996,31 +3026,14 @@ let LINES = 64
  */
 export let operatorRead = async (
   store: Store,
-  held: Pick<Held, 'person' | 'space' | 'administrative'>,
+  held: OperatorReader,
   args: Record<string, unknown>,
 ): Promise<OperatorRead | null> => {
-  let readable = (id: string) =>
-    held.administrative === true || owns(store, id, held)
   let [open = ''] = typeof args.task == 'string' && args.task
     ? await addressed(store.g, [args.task])
     : []
-  if (!open) {
-    let mine = async (rows: Bundle[]) => {
-      let allowed = await Promise.all(rows.map((r) => readable(r.entity.eid)))
-      return rows.filter((_, i) => allowed[i])
-    }
-    return {
-      tasks: await mine(
-        await store.g.read('.task ?doc .order=-created.at .limit=20'),
-      ),
-      conversations: await mine(
-        await store.g.read(
-          '.operator_session ?session ?updated .order=-updated.at .limit=20',
-        ),
-      ),
-    }
-  }
-  if (!await readable(open)) return null
+  if (!open) return operatorListing(store, held)
+  if (!await readableBy(store, held, open)) return null
   let found = await openedOf(store, open)
   let row = found.session ?? found.task
   if (!row) return found.waiting ? { waiting: found.waiting } : null
