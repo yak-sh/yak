@@ -26,6 +26,25 @@ let attributes = (el, skip) =>
       a.localeCompare(b)
     )
 
+// The platform rewrites local import-map addresses to immutable files.
+// Their paths stay stable across releases; the manifest detects code changes.
+let scriptText = (el, at) => {
+  let text = el.textContent
+  if (el.getAttribute('type') != 'importmap') return text
+  let asset = at.pathname + 'api/assets/'
+  return text.replace(
+    /"([^"]+)"/g,
+    (whole, ref) =>
+      ref.startsWith(asset)
+        ? '"' + asset +
+          ref.slice(asset.length).replace(
+            /^(?:[a-f0-9]{64}|[a-f0-9-]{36})\//,
+            '',
+          ) + '"'
+        : whole,
+  )
+}
+
 let watchedScripts = (doc, base, at) =>
   scriptTags(doc).map((el) => {
     let url = el.hasAttribute('src') ? urlOf(el, 'src', base) : null
@@ -39,7 +58,7 @@ let watchedScripts = (doc, base, at) =>
       shape: JSON.stringify([
         path ? path + url.search : url?.href,
         attributes(el, ['src', 'nonce']),
-        el.textContent,
+        scriptText(el, at),
       ]),
     }
   })

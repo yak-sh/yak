@@ -62,7 +62,14 @@ let fixture = (initial: string, revised: string) => {
 }
 
 test('a changed stylesheet waits for load, then swaps without redrawing form or copy', async () => {
-  let { doc, changes } = fixture(page(1, 'Before'), page(2, 'After', 'two'))
+  let imported = () =>
+    `<script type="importmap">{"imports":{
+      "/cookbook/api/assets/${crypto.randomUUID()}/api/":"/cookbook/api/"
+    }}</script>`
+  let { doc, changes } = fixture(
+    page(1, 'Before', 'one', imported()),
+    page(2, 'After', 'two', imported()),
+  )
   let note = doc.querySelector('textarea')!
   note.value = 'My draft'
   let pending = changes({ version: 2, styles: true, scripts: [] })
