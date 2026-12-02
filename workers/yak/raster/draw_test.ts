@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { initWasm } from '@resvg/resvg-wasm'
 import { framedIcon } from '@yaks/platform/install-icons'
-import { decode } from 'fast-png'
+import { decode, encode } from 'fast-png'
 import { broken, sizeOf } from '@yaks/blob'
 import { test } from '@yaks/testing'
 import { draw } from './draw.ts'
@@ -33,6 +33,31 @@ test('a rectangular SVG remains visible inside the maskable safe area', async ()
   assertEquals([image.width, image.height], [32, 32])
   assertEquals(pixel(16, 16), [255, 0, 0])
   assertEquals(pixel(2, 16), [255, 255, 255])
+})
+
+test('framing a resized palette PNG keeps its colors in truecolor', async () => {
+  let blue = [28, 105, 182], red = [213, 58, 27]
+  let bytes = new Uint8Array(encode({
+    width: 2,
+    height: 2,
+    data: Uint8Array.of(0, 1, 1, 0),
+    palette: [blue, red],
+    channels: 1,
+  }))
+  let svg = framedIcon({ type: 'image/png', bytes }, 2, false)
+  let png = await (await posted(svg, '?width=2&height=2')).bytes()
+  let image = decode(png)
+  assertEquals(png[25], 6)
+  assertEquals([...image.data], [
+    ...blue,
+    255,
+    ...red,
+    255,
+    ...red,
+    255,
+    ...blue,
+    255,
+  ])
 })
 
 let icon = (inner: string, box = '0 0 24 24') =>

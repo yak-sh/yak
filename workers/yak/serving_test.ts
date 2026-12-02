@@ -3,6 +3,7 @@
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
 import { sizeOf } from '@yaks/blob'
+import { encode } from 'fast-png'
 import { blobPrefix } from './blob-key.ts'
 import {
   assert,
@@ -522,6 +523,56 @@ test('an app serves audio and video with byte ranges', async () => {
   assertEquals(head.status, 200)
   assertEquals(head.headers.get('content-length'), '6')
   await head.body?.cancel()
+})
+
+test('app favicons resize the largest release artwork and leave the raster as truecolor', async () => {
+  await using scenario = platform()
+  let { env, files } = scenario
+  await seeded(env, 'public', scenario.dir)
+  let png = (size: number, palette?: number[][]) =>
+    new Uint8Array(encode({
+      width: size,
+      height: size,
+      channels: palette ? 1 : 3,
+      data: new Uint8Array(size ** 2 * (palette ? 1 : 3)),
+      palette,
+    }))
+  let source = png(96)
+  let indexed = png(32, [[78, 34, 120]])
+  let truecolor = png(32)
+  files.held.set('ada/cookbook/icon.png', png(16))
+  files.held.set('ada/cookbook/art/large.png', source)
+  files.held.set(
+    'ada/cookbook/index.html',
+    new TextEncoder().encode(
+      '<!doctype html><head><link rel="icon" href="art/large.png"></head>',
+    ),
+  )
+  env.IMAGES = {
+    input: (stream) => ({
+      transform({ width, height }) {
+        assertEquals([width, height], [32, 32])
+        return this
+      },
+      output: async ({ quality }) => {
+        assertEquals(quality, undefined)
+        assertEquals(await new Response(stream).bytes(), source)
+        return { response: () => new Response(indexed) }
+      },
+    }),
+  }
+  env.RASTER = {
+    fetch: async (req) => {
+      assertStringIncludes(await req.text(), indexed.toBase64())
+      return new Response(truecolor)
+    },
+  }
+  let page = await apps.fetch(visit('/cookbook/'), env)
+  let html = await page.text()
+  let favicon = /rel="icon"[^>]+href="([^"]+)"/.exec(html)![1]
+  let response = await apps.fetch(visit(favicon), env)
+  assertEquals(response.status, 200)
+  assertEquals(await response.bytes(), truecolor)
 })
 
 test('a private app exposes every install icon without opening the page', async () => {

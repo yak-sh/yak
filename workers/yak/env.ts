@@ -55,14 +55,19 @@ export type ImageInput = {
   transform(o: {
     width: number
     height: number
-    fit: 'pad' | 'scale-down'
+    fit: 'contain' | 'pad' | 'scale-down'
     background?: string
   }): ImageInput
   output(o: { format: string; quality?: number; anim?: boolean }): Promise<{
     response(): Response
   }>
 }
-export type Images = { input(stream: ReadableStream<Uint8Array>): ImageInput }
+export type Images = {
+  input(stream: ReadableStream<Uint8Array>): ImageInput
+  info?(stream: ReadableStream<Uint8Array>): Promise<
+    { width: number; height: number } | { format: 'image/svg+xml' }
+  >
+}
 
 /** What a test hands a kernel as its environment: any of Env's bindings, and
  * the secrets a config names, which are read by name (config.ts

@@ -4,6 +4,7 @@
 // has none of.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { parseHTML } from 'linkedom'
 import type { Env } from './env.ts'
 import { assets } from './binding-probe.ts'
 import { declared } from './directory-fixture.ts'
@@ -133,11 +134,28 @@ test("the apex's pages are the home app's, kept and purged with it", () => {
   }
 })
 
-test("the manifest its pages link is the home app's, naming the apex's icons", () => {
-  assertEquals(front.text.match(/<link rel="icon"/g)?.length, 1)
-  assertStringIncludes(
-    front.text,
-    '<link rel="manifest" href="/_web/install/manifest.webmanifest"',
+test('the apex pages name one brand icon each for the tab and home screen', async () => {
+  for (let page of [front, pricing, help]) {
+    let { document } = parseHTML(page.text)
+    for (
+      let [rel, href] of [
+        ['icon', 'https://yaks.app/favicon-32.png'],
+        ['apple-touch-icon', 'https://yaks.app/apple-touch-icon.png'],
+      ]
+    ) {
+      let links = [...document.querySelectorAll(`link[rel~="${rel}"]`)]
+      assertEquals(links.map((link) => link.getAttribute('href')), [href])
+      let file = await home.env.ASSETS.fetch(new Request(href))
+      assertEquals(file.headers.get('content-type'), 'image/png')
+      await file.body?.cancel()
+    }
+  }
+  let { document } = parseHTML(front.text)
+  assertEquals(
+    [...document.querySelectorAll('link[rel="manifest"]')].map((link) =>
+      link.getAttribute('href')
+    ),
+    ['/manifest.webmanifest'],
   )
   assertEquals(manifest.status, 200)
   let icons = JSON.parse(manifest.text).icons as { src: string }[]
@@ -176,12 +194,17 @@ let carried = await edged(
   aim(new Request('https://her.com/'), 'her.com', HOME, home.env),
   home.env,
 )
-await carried.body?.cancel()
+let carriedText = await carried.text()
 
 test("an app at a domain's root names its report door at that domain", () => {
   assertEquals(
     carried.headers.get('reporting-endpoints'),
     'yak="https://her.com/api/report"',
+  )
+  assertStringIncludes(carriedText, 'href="/_web/install/favicon.png?v=')
+  assertStringIncludes(
+    carriedText,
+    'href="/_web/install/apple-touch-icon.png?v=',
   )
 })
 

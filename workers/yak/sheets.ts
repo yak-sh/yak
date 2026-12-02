@@ -9,6 +9,9 @@ import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
 import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
 import { openScript } from '@yaks/platform/open-script'
 import { opening } from '@yaks/platform/opening'
+import { rewriteInstallLinks } from '@yaks/platform/install-icons'
+import { MANIFEST } from '@yaks/platform/routes'
+import { intoHead } from '@yaks/platform/woven'
 import { openingHead } from '@yaks/web/opening'
 import { releaseRecovery } from '@yaks/web/release-recovery'
 import { importMap } from './page-imports.ts'
@@ -79,6 +82,26 @@ let FONT = 'nunito-latin.woff2'
 export let styleHint = (href: string): string =>
   `<${href}>; rel=preload; as=style`
 
+let faviconTag = (href: string) =>
+  `<link rel="icon" href="${href}" type="image/png" sizes="32x32">`
+
+// The home app supplies the page. The site supplies its install identity.
+let brand = (html: string, file: (name: string) => string) => {
+  let manifest = false
+  let page = rewriteInstallLinks(html, (rel) => {
+    if (rel.includes('manifest')) manifest = true
+    return ''
+  })
+  return intoHead(
+    page,
+    faviconTag(file('favicon-32.png')) +
+      `<link rel="apple-touch-icon" sizes="180x180" href="${
+        file('apple-touch-icon.png')
+      }">` +
+      (manifest ? `<link rel="manifest" href="/${MANIFEST}">` : ''),
+  )
+}
+
 /** The head's links for one of the site's sheets, after the reporter
  * (page-report.ts), which runs before any of the page's own scripts so a
  * break in them reaches the tracker, and what the page shows while it opens
@@ -102,11 +125,7 @@ export let links = (
     env.CF_VERSION_METADATA?.id,
   ) + `<script data-yak-early-report>${EARLY_REPORT}</script>\n`
   let timed = base ? base + DATA_TIMING + '?open=1' : OPEN_PATH
-  let icon = favicon
-    ? `<link rel="icon" href="${
-      at('favicon-32.png')
-    }" type="image/png" sizes="32x32">`
-    : ''
+  let icon = favicon ? faviconTag(at('favicon-32.png')) : ''
   let opens = openingHead({
     ...opening(at('apple-touch-icon.png'), url(env, '/api/report')),
     deployment: env.CF_VERSION_METADATA?.id,
@@ -138,9 +157,8 @@ let NAMING = /\b(src|href)=(["'])\/?([\w.-]+)\2/g
 export let sheeted = (html: string, env: Host, names = NAMES) => {
   let sheet = html.match(SHEET)?.[1]
   let woven = WOVEN.test(html)
-  let favicon = !/<link\s+rel=["'](?:shortcut )?icon["']/i.test(html)
   let preload = sheet ? styleHint(asset(env, sheet, names)) : undefined
-  let body = html.replace(
+  let body = brand(html, (name) => asset(env, name, names)).replace(
     /<head>/i,
     (head) => head + importMap((name) => asset(env, name, names)),
   )
@@ -152,7 +170,7 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
     .replace(
       SHEET,
       (_, name: string) =>
-        `${links(env, name, names, undefined, woven, favicon)}\n${
+        `${links(env, name, names, undefined, woven, false)}\n${
           island(
             asset(env, '_ready.js', names),
             woven ? asset(env, 'edit.js', names) : undefined,

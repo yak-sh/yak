@@ -1,9 +1,11 @@
 import { generatedIconKey } from '@yaks/platform/app-icon'
+import { holding, sizeOf } from '@yaks/blob'
 import { spaceHost } from '@yaks/platform/host'
 import {
   framedIcon,
   hasArtwork,
   ICON_NAMES,
+  type IconArt,
   type IconRender,
   installFile,
   installIcon,
@@ -24,7 +26,7 @@ import { pictured } from './raster.ts'
 import { assetsIn } from './release.ts'
 
 export let installVersion = (app: App) =>
-  `1.${releaseId(app.source) ?? app.version ?? ''}.${app.generatedIcon ?? ''}`
+  `2.${releaseId(app.source) ?? app.version ?? ''}.${app.generatedIcon ?? ''}`
 
 let installRead = async (env: Env, space: Space, app: App, at: URL) => {
   let source = app.source
@@ -85,24 +87,50 @@ export let installWarning = async (env: Env, space: Space, app: App) => {
   }
 }
 
+let streamOf = (art: IconArt) => new Blob([art.bytes]).stream()
+
+let accepts = (env: Env, { type }: IconArt): boolean =>
+  type == 'image/svg+xml' ? !!env.RASTER : !!env.IMAGES ||
+    !!env.RASTER && !['image/webp', 'image/avif'].includes(type)
+
+let measure = async (env: Env, art: IconArt) => {
+  let info = await env.IMAGES?.info?.(streamOf(art))
+  if (info && 'width' in info) return { w: info.width, h: info.height }
+}
+
+let resize = async (
+  images: NonNullable<Env['IMAGES']>,
+  art: IconArt,
+  width: number,
+) => {
+  let picture = await images.input(streamOf(art))
+    .transform({ width, height: width, fit: 'contain', background: '#ffffff' })
+    // An explicit quality enables lossy PNG palette reduction.
+    .output({ format: 'image/png', anim: false })
+  let response = picture.response()
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new Error(`Image conversion failed (${response.status})`)
+  }
+  let png = await holding({ stream: response.body }, width * width * 8 + 65536)
+  if (png instanceof Uint8Array) return png
+  await png.stream.cancel()
+  throw new Error(`Resized install icon exceeds its byte limit (${width}px)`)
+}
+
 let renderInstall = (env: Env): IconRender => async (art, size, maskable) => {
   if (art.type != 'image/svg+xml' && env.IMAGES) {
     let width = maskable ? Math.floor(size * .56) : size
-    let picture = await env.IMAGES.input(new Blob([art.bytes]).stream())
-      .transform({ width, height: width, fit: 'pad', background: '#ffffff' })
-      .output({ format: 'image/png', anim: false })
-    let response = picture.response()
-    if (!response.ok) {
-      await response.body?.cancel()
-      throw new Error(`Image conversion failed (${response.status})`)
-    }
-    let png = new Uint8Array(await response.arrayBuffer())
-    if (!maskable) return png
+    let png = await resize(env.IMAGES, art, width)
+    let shape = sizeOf(png)
+    // Raster pads to a square and encodes RGB channels for every PNG color type.
+    if (
+      !maskable && shape?.w == size && shape.h == size &&
+      (png[25] == 2 || png[25] == 6)
+    ) return png
     art = { type: 'image/png', bytes: png }
   }
-  if (!env.RASTER || ['image/webp', 'image/avif'].includes(art.type)) {
-    return null
-  }
+  if (!env.RASTER) return null
   return pictured(env, framedIcon(art, size, maskable), size, size)
 }
 
@@ -154,6 +182,8 @@ export let installOut = async (
       ? null
       : await installIcon(file, {
         ...await installRead(env, space, app, at),
+        accepts: (art) => accepts(env, art),
+        measure: (art) => measure(env, art),
         render: renderInstall(env),
       })
     if (png) {

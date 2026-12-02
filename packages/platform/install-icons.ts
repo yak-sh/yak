@@ -1,4 +1,4 @@
-import { holding, sizeOf } from '@yaks/blob'
+import { holding, type Size, sizeOf } from '@yaks/blob'
 import { esc } from './escape.ts'
 import { MANIFEST } from './routes.ts'
 
@@ -63,11 +63,21 @@ let attr = (tag: string, name: string) =>
       '&',
     ) ?? ''
 
-export let withoutInstallLinks = (html: string): string =>
+export let rewriteInstallLinks = (
+  html: string,
+  replace: (rel: string[]) => string,
+): string =>
   html.replace(
     tags,
-    (tag) => /^<link\b/i.test(tag) && installRel(attr(tag, 'rel')) ? '' : tag,
+    (tag) => {
+      if (!/^<link\b/i.test(tag)) return tag
+      let rel = words(attr(tag, 'rel'))
+      return rel.some((word) => roles.has(word)) ? replace(rel) : tag
+    },
   )
+
+export let withoutInstallLinks = (html: string): string =>
+  rewriteInstallLinks(html, () => '')
 
 const TYPES = new Set([
   'image/png',
@@ -210,9 +220,12 @@ let artwork = async function* (
     if (art) yield art
   }
   let { refs } = await declarations(io.read, io.at)
+  let seen = new Set(io.conventional)
   for (let { href, base } of refs) {
     let path = sameRelease(href, io.at, base)
-    if (path && io.conventional.includes(path)) continue
+    let key = path ?? href
+    if (seen.has(key)) continue
+    seen.add(key)
     let art = path ? await image(await io.read(path)) : inline(href)
     if (art) yield art
   }
@@ -232,18 +245,42 @@ export type IconRender = (
   maskable: boolean,
 ) => Promise<Uint8Array<ArrayBuffer> | null>
 
+type IconDrawing = {
+  accepts: (art: IconArt) => boolean
+  measure: (art: IconArt) => Promise<Size | undefined>
+  render: IconRender
+}
+
+let largest = async (io: IconRead & IconDrawing) => {
+  let best: IconArt | undefined
+  let area = -1
+  for await (let art of artwork(io)) {
+    if (!io.accepts(art)) continue
+    if (art.type == 'image/svg+xml') return art
+    let size = sizeOf(art.bytes) ?? await io.measure(art)
+    let score = size ? size.w * size.h : 0
+    if (score <= area) continue
+    best = art
+    area = score
+  }
+  return best
+}
+
 export let installIcon = async (
   file: Mark,
-  io: IconRead & { render: IconRender },
+  io: IconRead & IconDrawing,
 ): Promise<Uint8Array<ArrayBuffer> | null> => {
   let { size, maskable } = marks[file]
-  for await (let art of artwork(io)) {
+  let art = await largest(io)
+  if (art) {
     let png = await io.render(art, size, maskable)
     if (png) return png
   }
   let generated = await io.generated()
-  let art = generated && await image(generated)
-  return art ? await io.render(art, size, maskable) : null
+  let fallback = generated && await image(generated)
+  return fallback && io.accepts(fallback)
+    ? await io.render(fallback, size, maskable)
+    : null
 }
 
 let URLs = new Set(['id', 'start_url', 'scope', 'url', 'src', 'action'])
