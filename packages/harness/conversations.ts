@@ -17,6 +17,7 @@ import {
   transcript,
   transcriptWindow,
 } from '@yaks/session'
+import { passes } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
 import { readInbox } from '@yaks/inbox/read'
 import { begin } from './agent.ts'
@@ -164,7 +165,9 @@ let sessionsOf = async (g: Graph, task: string) => {
 // A transcript's lines as a read gives them: whole, without the model
 // instruction snapshots unless `context`, or as the messages said in it.
 let message = (b: Bundle) =>
-  b.content && !b.prompt && !b.notice && !b.meta && !b.reasoning &&
+  b.content && !b.prompt && (!b.notice || b.output && b.delivery) &&
+  (!b.output || textOf(b).trim() && !passes(textOf(b))) && !b.meta &&
+  !b.reasoning &&
   !b.call && !b.result && !b.ask && !b.cancel && !b.checkpoint &&
   !b.exception && !b.stop
 let said = (entries: Bundle[]) =>

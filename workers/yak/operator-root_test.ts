@@ -230,6 +230,10 @@ test('the fork sends its acknowledgment and result directly on the original chan
     String(atRoot.instructions).includes('introduce yourself'),
     false,
   )
+  assertEquals(
+    String(page.querySelector('main')?.textContent).includes('(listening)'),
+    false,
+  )
 })
 
 test('the fork reads the conversation and can start a fresh helper', () => {

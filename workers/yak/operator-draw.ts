@@ -66,6 +66,7 @@ import {
   words,
   yours,
 } from '@yaks/session/conversation'
+import { passes } from '@yaks/session/turn'
 import { going, type HelperLine, Helping, Work } from './operator-aside.ts'
 import type { Read } from './operator-files.ts'
 import type { Called } from '@yaks/platform/operator-docs'
@@ -1157,6 +1158,7 @@ let own: Kind<Heard>[] = [
     let helper = comp(b, 'operator_stopped')?.helper
     return helper == null ? undefined : halted(helper, heard)
   }),
+  kind('.output&.content', (b) => passes(said(b)) ? null : undefined),
   kind('.delivery&.output', (b) => said(b) ? { node: reply(said(b)) } : null),
   kind('.delivery&!result', delivered),
   kind(
