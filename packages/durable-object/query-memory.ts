@@ -94,6 +94,11 @@ type Read<T> = (spend: Spend) => T | Promise<T>
 
 type ReadOpts = { signal?: AbortSignal; admission?: 'page' | 'wide' }
 
+type QueryMemory = {
+  (read: Read<Response>, opts?: ReadOpts): Promise<Response>
+  value<T>(read: Read<T>, opts: ReadOpts): Promise<T>
+}
+
 // Give an admitted read room for a full page. A wide reply also needs room
 // for the smaller page it is reading, so it takes the whole allowance.
 let room = (store: number) => {
@@ -140,7 +145,7 @@ export let queryMemory = (
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
-) => {
+): QueryMemory => {
   let admit = room(store)
   let used = 0
   let run = async <T>(
