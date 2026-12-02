@@ -191,7 +191,11 @@ export let paymentForm = (
     ),
     h(
       Form,
-      { 'data-payment': JSON.stringify(checkout), 'data-payment-done': done },
+      {
+        method: 'post',
+        'data-payment': JSON.stringify(checkout),
+        'data-payment-done': done,
+      },
       h('div', { 'data-wallets': '', hidden: true }),
       labeled(
         'gift-name',

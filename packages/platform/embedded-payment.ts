@@ -41,7 +41,7 @@ type Stripe = (
       ready: unknown
       loaderror: { error: { message?: string } }
     }>
-    createExpressCheckoutElement: (options: object) => Element<{
+    createExpressCheckoutElement: () => Element<{
       ready: { availablePaymentMethods?: Record<string, boolean> }
       confirm: unknown
     }>
@@ -84,6 +84,11 @@ export let mountPayment = async (
   let field = (name: string) =>
     form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value.trim()
   let failed = 'Payment is unavailable. Please try again.'
+  let confirm: (() => void) | undefined
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    confirm?.()
+  })
   try {
     let init = await (options.load ?? stripeScript)()
     let checkout = init(
@@ -132,6 +137,9 @@ export let mountPayment = async (
     let payment = checkout.createPaymentElement({
       fields: { billingDetails: { name: 'never', email: 'never' } },
     })
+    confirm = () => {
+      if (active) void pay()
+    }
     payment.on('ready', () => {
       active = true
       submit.disabled = entered
@@ -141,10 +149,7 @@ export let mountPayment = async (
       status.textContent = error.message || failed
     })
     payment.mount(cards)
-    let express = checkout.createExpressCheckoutElement({
-      emailRequired: true,
-      billingAddressRequired: true,
-    })
+    let express = checkout.createExpressCheckoutElement()
     express.on('ready', ({ availablePaymentMethods }) => {
       wallets.hidden = !Object.values(availablePaymentMethods ?? {}).some(
         Boolean,
@@ -152,10 +157,6 @@ export let mountPayment = async (
     })
     express.on('confirm', (event) => void pay(event))
     express.mount(wallets)
-    form.addEventListener('submit', (event) => {
-      event.preventDefault()
-      if (active) void pay()
-    })
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : failed
   }
