@@ -33,7 +33,8 @@ import {
   status,
 } from './page-parts.ts'
 import { chatPath, managePath } from './routes.ts'
-import { aboutPath } from './side-parts.ts'
+import { aboutPath } from './space-switch.ts'
+import { PLATFORM_STORE } from './names.ts'
 import {
   type Broken,
   type Listed,
@@ -50,6 +51,8 @@ export type AppsView = {
   host: string
   agent: string
   sift: { q: string; sort: string }
+  canTrash?: boolean
+  undoTrash?: { app: string; say: string }
 }
 
 /** The rows the page is drawn from: the apps, each with its open breaks, and
@@ -239,6 +242,82 @@ export let fixing = (a: Broken, space: string) => {
   )
 }
 
+let trashId = (app: Listed) => `trash-app-${app.eid}`
+
+let canTrash = (view: AppsView, app: Listed) =>
+  view.canTrash && `${view.space.slug}/${app.slug}` != PLATFORM_STORE
+
+let confirmTrash = (app: Listed) => {
+  let id = trashId(app)
+  let cancel = {
+    type: 'button',
+    popovertarget: id,
+    popovertargetaction: 'hide',
+  }
+  return h(
+    Modal,
+    {
+      as: 'div',
+      popover: '',
+      id,
+      role: 'dialog',
+      'aria-labelledby': `${id}-title`,
+      'aria-describedby': `${id}-description`,
+    },
+    h(Modal.Backdrop, {
+      as: 'button',
+      ...cancel,
+      tabIndex: -1,
+      'aria-label': 'Cancel',
+    }),
+    h(
+      Modal.Body,
+      null,
+      h(
+        Card.Head,
+        null,
+        h(Card.Title, { id: `${id}-title` }, `Move ${named(app)} to trash?`),
+      ),
+      h(
+        'p',
+        { id: `${id}-description` },
+        'You can restore this app from the trash.',
+      ),
+      h(
+        Card.Form,
+        { method: 'post' },
+        h(
+          Card.Actions,
+          null,
+          h(Button, { ...cancel, autofocus: true }, 'Cancel'),
+          h(Button, {
+            type: 'submit',
+            name: 'trashApp',
+            value: app.eid,
+            mod: 'danger',
+          }, 'Move to trash'),
+        ),
+      ),
+    ),
+  )
+}
+
+let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
+  h(
+    Card.Form,
+    { method: 'post' },
+    h(
+      Card.Head,
+      null,
+      h('p', { role: 'status' }, say),
+      h(
+        Card.Actions,
+        null,
+        h(Button, { type: 'submit', name: 'restoreApp', value: app }, 'Undo'),
+      ),
+    ),
+  )
+
 // The apps, one row each, the search and order above a long list. Each says
 // its address from its path: the host is the space's, the same on every row.
 let listed = (view: AppsView, apps: Broken[]) => {
@@ -263,6 +342,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
             errors: a.errors?.length,
             editor: true,
             manage: `${aboutPath(slug, a.slug)}#app`,
+            trash: canTrash(view, a) ? trashId(a) : null,
             visits: `${managePath('visits', slug)}#visits-${a.slug}`,
             made: a.made,
             deployed: a.deployed,
@@ -276,6 +356,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
         ? h(Rows.Note, null, 'No app here has that in its name or address.')
         : null,
     ),
+    shown.filter((a) => canTrash(view, a)).map(confirmTrash),
     apps.filter((a) => a.errors?.length).map((a) => fixing(a, slug)),
   ]
 }
@@ -311,6 +392,7 @@ export let appsView = (view: AppsView, rows: AppsRows): Kids =>
   h(
     Fragment,
     null,
+    view.undoTrash && trashed(view.undoTrash),
     connectCard(rows.agents, view.agent),
     rows.apps.length ? listed(view, rows.apps) : none(view, rows.agents),
   )

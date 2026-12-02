@@ -178,7 +178,7 @@ let refused = (e: unknown): never => {
 
 // A control on a page is the tool the person's assistant would call, called
 // as the person, so the page and the assistant change a space one way.
-let tool = (env: Env, dir: Directory, person: string) =>
+export let pageTool = (env: Env, dir: Directory, person: string) =>
 (
   name: string,
   args: Record<string, unknown>,
@@ -196,7 +196,7 @@ let settle = async (
   who: Who,
   set: SettingsWrite,
 ) => {
-  let call = tool(env, dir, who.person!)
+  let call = pageTool(env, dir, who.person!)
   // Its name and branding, in one call.
   let title = set.title?.trim()
   let named = title && title != space.title ? { title } : {}
@@ -290,7 +290,11 @@ export let spaceApply = async (
           'Choose an app and a front-page action.',
         )
       }
-      await tool(env, dir, person)('app_set', { space: space.slug, app, home })
+      await pageTool(env, dir, person)('app_set', {
+        space: space.slug,
+        app,
+        home,
+      })
       moved.add('settings')
     } else if (b.restoreBinned) {
       let { item } = b.restoreBinned as { item: string }

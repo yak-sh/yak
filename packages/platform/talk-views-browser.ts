@@ -22,14 +22,21 @@
  *
  * @module
  */
-import { DRAW, type Drawing, rerun } from '@yaks/ui/navigate'
+import {
+  DRAW,
+  type Drawing,
+  PAGE,
+  rerun,
+  SHOWN,
+  type Swapped,
+} from '@yaks/ui/navigate'
 import { selectSideLink } from '@yaks/ui/SideNav'
 import { actionWords } from '@yaks/inbox/actions-browser'
 import type { UpdatesView } from './updates-view.ts'
 import { pageGraph } from './page-graph.ts'
 import { SIDE } from './side-browser.ts'
 import { canvasAt, canvases, chooseCanvas } from './app-canvas-browser.ts'
-import { type CanvasSlot, SLOT } from './app-canvas-view.ts'
+import { type CanvasSlot, SLOT, VIEW as CANVAS } from './app-canvas-view.ts'
 import { PART, type TalkView, VIEW, viewAt, VIEWED } from './talk-views.ts'
 
 /** The mark a view's script sets on itself once it started. */
@@ -159,7 +166,10 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
     let asked = (e as CustomEvent<Drawing>).detail
     let to = new URL(asked.to)
     let here = to.pathname + to.search
-    let app = to.searchParams.has('app') ? canvasAt(doc, here) : undefined
+    let tab = to.searchParams.get('tab')
+    if (to.searchParams.has('app')) to.searchParams.delete('tab')
+    let appLink = to.pathname + to.search
+    let app = to.searchParams.has('app') ? canvasAt(doc, appLink) : undefined
     if (to.searchParams.has('app') && !app) return
     if (app) to.searchParams.delete('app')
     let views = [...doc.querySelectorAll<HTMLElement>(`[${VIEW}]`)]
@@ -176,8 +186,8 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
     if (app ? !sameChat : !at && !sameChat) return
     asked.focusAfterPaint = !!sameChat && (!!app || !at?.el.hidden)
     asked.draw = () => {
-      let choose = () => slot && chooseCanvas(doc, slot, here, app, bind)
-      let link = app || !at ? here : said(at.el).link
+      let choose = () => slot && chooseCanvas(doc, slot, here, app, bind, tab)
+      let link = app ? appLink : at ? said(at.el).link : here
       if (at?.el.hidden) show(doc, views, at.el, { link, also: choose })
       else {
         selectSideLink(doc, link)
@@ -185,6 +195,22 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
       }
     }
   })
+
+  let openApp = (event?: Event) => {
+    let win = doc.defaultView
+    if (!win?.matchMedia?.('(max-width: 700px)').matches) return
+    if ((event as CustomEvent<Swapped> | undefined)?.detail?.from == 'fresh') {
+      return
+    }
+    let app = doc.querySelector(CANVAS)
+    let hash = win.location.hash
+    if (app && (!hash || hash == '#app') && !app.matches(':target')) {
+      win.location.replace('#app')
+    }
+  }
+  openApp()
+  doc.addEventListener(PAGE, openApp)
+  doc.addEventListener(SHOWN, openApp)
 }
 
 if (typeof document != 'undefined') switching(document)

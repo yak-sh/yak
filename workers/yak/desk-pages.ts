@@ -190,6 +190,8 @@ export let library = (at: DeskPage, env: Host) => {
     host: spaceHost(env, at.space),
     agent: url(env, AGENT.path),
     sift: at.sift ?? { q: '', sort: '' },
+    canTrash: !at.member,
+    undoTrash: at.undoTrash,
   }
   let rows = at.drawn ?? []
   return deskView(

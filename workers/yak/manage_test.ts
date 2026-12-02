@@ -448,6 +448,41 @@ test('a space’s Settings save its address and its name through the page graph'
   assertEquals((await post(settings, { title: 'Posted' })).status, 404)
 })
 
+test('the Apps menu confirms a move to trash and lets the owner undo it', async () => {
+  let document = parseHTML(await (await get(apps)).text()).document
+  let row = document.querySelector('[data-name=private-notes]')!
+  let menu = row.querySelector('.Menu_List')!
+  let action = menu.lastElementChild!
+  assertEquals(action.textContent, 'Move to trash')
+  assertEquals(
+    action.previousElementSibling?.classList.contains('Menu_Rule'),
+    true,
+  )
+  let dialog = document.getElementById(action.getAttribute('popovertarget')!)!
+  assertStringIncludes(dialog.textContent!, 'Move private-notes to trash?')
+  assertStringIncludes(
+    dialog.textContent!,
+    'You can restore this app from the trash.',
+  )
+  let app = dialog.querySelector('[name=trashApp]')!.getAttribute('value')!
+  let moved = await post(apps, { trashApp: app })
+  assertEquals(moved.status, 303)
+  let cookie = moved.headers.getSetCookie().find((c) =>
+    c.startsWith('yak_said=')
+  )!
+  let page = await get(apps, `${them.cookie}; ${cookie.split(';')[0]}`)
+  let answer = parseHTML(await page.text()).document
+  assertEquals(answer.querySelector('[data-name=private-notes]'), null)
+  let undo = answer.querySelector('[name=restoreApp]')!
+  assertEquals(undo.textContent, 'Undo')
+  assertEquals(undo.getAttribute('value'), app)
+  assertEquals((await post(apps, { restoreApp: app })).status, 303)
+  assertStringIncludes(
+    await (await get(apps)).text(),
+    'data-name="private-notes"',
+  )
+})
+
 test('a deleted app comes back from the Trash', async () => {
   let discarded = (await dir.query('.app.slug=discarded'))[0].entity.eid
   let space = (await dir.query(`.space.slug=${slug}`))[0].entity.eid
@@ -479,12 +514,27 @@ test('the chat’s side opens each app beside it, and Updates', async () => {
   let chat = await get(home)
   assertEquals(chat.status, 200)
   assertStringIncludes(await chat.text(), `href="${home}?app=site"`)
-  let about = await (await get(`${home}?app=site`)).text()
+  let path = `${home}?app=site`
+  let about = parseHTML(await (await get(path)).text()).document
   assertEquals(
-    parseHTML(about).document.querySelector('iframe[data-frame=live]')
-      ?.getAttribute('src'),
+    about.querySelector('iframe[data-frame=live]')?.getAttribute('src'),
     `https://${host}/site/`,
   )
+  assertEquals(about.querySelector('[name=made][checked]')?.id, 'made-preview')
+  for (let query of ['', '&conversation=html']) {
+    let document = parseHTML(
+      await (await get(`${path}&tab=commands${query}`)).text(),
+    ).document
+    assertEquals(
+      document.querySelector('[name=made][checked]')?.id,
+      'made-does',
+    )
+    assertEquals(
+      document.querySelector('[data-side-app][aria-current=page]')
+        ?.getAttribute('href'),
+      path,
+    )
+  }
   let updates = await get(talkPath('updates', slug))
   assertEquals(updates.status, 200)
   assertStringIncludes(await updates.text(), 'aria-current="page"')

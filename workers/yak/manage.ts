@@ -100,7 +100,7 @@ import {
 import { SIDE_SPACES, sideApps as sideAppsLine } from '@yaks/platform/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
-import { spaceHeld } from './space-pages.ts'
+import { pageTool, spaceHeld } from './space-pages.ts'
 import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
 
 // The identity part, asked for at request time rather than imported at the
@@ -417,7 +417,10 @@ export let manage = async (
       ? shelf([old.app], old.space, { role: old.role, person }).mine[0]
       : undefined
     destination = switchPage(
-      { href: aboutPath(from, chosen), app },
+      {
+        href: aboutPath(from, chosen, 'new', url.searchParams.get('tab')),
+        app,
+      },
       { slug: space.slug, apps: mine },
     )
     if (req.headers.get(NAVIGATE) != '1') {
@@ -557,6 +560,7 @@ export let manage = async (
           ? Number(url.searchParams.get('from'))
           : undefined,
         c,
+        url.searchParams.get('tab'),
       ] as const
       // Page navigation reads the body's last byte before drawing. Send a
       // complete frame so the Builder's conversation can load after it draws.
@@ -1095,6 +1099,10 @@ let desk = async (
   ])
   let connected = await inHand(agentsRow)
   reached('desk_read', null)
+  let message = saying(req, said)
+  let undoTrash = view == 'apps' && message?.undoTrash?.space == space.eid
+    ? { app: message.undoTrash.app, say: message.say }
+    : undefined
   let page = deskPage({
     person: who.person,
     ...shown,
@@ -1162,8 +1170,9 @@ let desk = async (
     operator,
     member: who.role != 'owner',
     panes,
-    say: saying(req, said)?.say ?? '',
-    no: saying(req, said)?.no,
+    say: undoTrash ? '' : message?.say,
+    no: message?.no,
+    undoTrash,
   }, env)
   return spend(req, keptIn(page, space.slug))
 }
@@ -1421,6 +1430,37 @@ let saved = async (
       : answered(req, env, { say: 'Saved.' })
   }
   let form = await req.formData().catch(() => new FormData())
+  if (view == 'apps' && (form.has('trashApp') || form.has('restoreApp'))) {
+    let trash = form.has('trashApp')
+    let eid = String(form.get(trash ? 'trashApp' : 'restoreApp') ?? '')
+    let { app } = await dir.target(space.eid, who.person, eid)
+    if (!app) {
+      return refused('apps', { say: 'That app is no longer here.', no: true })
+    }
+    let name = app.title || app.slug
+    let call = pageTool(env, dir, who.person)
+    try {
+      await call(trash ? 'app_delete' : 'app_restore', {
+        space: space.slug,
+        app: app.eid,
+      })
+      if (trash) {
+        return answered(req, env, {
+          say: `${name} moved to trash.`,
+          undoTrash: { space: space.eid, app: app.eid },
+        })
+      }
+      let { app: restored } = await dir.target(space.eid, who.person, app.eid)
+      return answered(req, env, {
+        say: restored
+          ? `${name} restored at /${restored.slug}/.`
+          : `${name} restored.`,
+      })
+    } catch (error) {
+      if (!(error instanceof CallError)) throw error
+      return refused('apps', { say: error.message, no: true })
+    }
+  }
   if (view == 'people') {
     let act = peopleAct(form)
     if (!act) return refused('people', { say: 'Choose an action.', no: true })

@@ -18,7 +18,11 @@ export let cookieValue = (
 
 /** What a press answered, said once on the page it lands on: `no` when it is
  * why the press did not work. */
-export type Said = { say: string; no?: boolean }
+export type Said = {
+  say: string
+  no?: boolean
+  undoTrash?: { space: string; app: string }
+}
 
 /** The cookie a press's answer rides in across the one navigation after it,
  * so the address never carries it and a reload never says it again. */
@@ -47,9 +51,15 @@ export let heard = (header: string | null): Said | null => {
   if (!value) return null
   try {
     let said = JSON.parse(decodeURIComponent(value))
-    return typeof said?.say == 'string'
-      ? { say: said.say, ...said.no ? { no: true } : {} }
-      : null
+    if (typeof said?.say != 'string') return null
+    let undo = said.undoTrash
+    return {
+      say: said.say,
+      ...said.no ? { no: true } : {},
+      ...typeof undo?.space == 'string' && typeof undo?.app == 'string'
+        ? { undoTrash: { space: undo.space, app: undo.app } }
+        : {},
+    }
   } catch {
     return null
   }

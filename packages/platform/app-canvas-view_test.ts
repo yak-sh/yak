@@ -19,7 +19,18 @@ let drawn = (root: HTMLElement) => ({
 })
 
 test('a released app draws its head and live preview from its row at once, what it is made of busy until in', () => {
-  equal(drawn(page(view(released()))), {
+  let root = page(view(released()))
+  equal(
+    [...root.querySelectorAll('.Talk_Made .Tabs_Tab')].map((tab) =>
+      tab.textContent
+    ),
+    [
+      'Preview',
+      'Data',
+      'Commands',
+    ],
+  )
+  equal(drawn(root), {
     name: 'Recipe box',
     where: 'plum.yaks.app/recipes',
     open: 'https://plum.yaks.app/recipes/',
@@ -30,13 +41,13 @@ test('a released app draws its head and live preview from its row at once, what 
   })
 })
 
-test('an app not yet released opens what it keeps, and its draft once one holds a page', () => {
+test('an app not yet released opens Preview, and shows its draft once one holds a page', () => {
   let draft = 'https://plum.yaks.app/recipes/~abcdefabcdef/'
   equal(drawn(page(view(), made(['Recipe']))), {
     name: 'Recipe box',
     where: 'plum.yaks.app/recipes',
     open: null,
-    stage: 'keeps',
+    stage: 'preview',
     busy: null,
     frames: [],
     keeps: ['Recipe'],

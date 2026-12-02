@@ -1765,10 +1765,11 @@ export let chatPage = async (
   chosen?: string | null,
   from?: number,
   c: Clock = clock(),
+  tab?: string | null,
   deferUpdates = false,
 ) => {
   let [chat, beside] = await Promise.all([
-    chatParts(env, space, who, open, side, chosen, from, deferUpdates),
+    chatParts(env, space, who, open, side, chosen, from, tab, deferUpdates),
     side,
   ])
   if (chat instanceof Response) return chat
@@ -1776,7 +1777,9 @@ export let chatPage = async (
 }
 
 let openingFrame = async (
-  [env, space, who, open, side, chosen, from, c]: Parameters<typeof chatPage>,
+  [env, space, who, open, side, chosen, from, c, tab]: Parameters<
+    typeof chatPage
+  >,
   contents?: Promise<string>,
 ) => {
   let beside = await side ?? {}
@@ -1786,7 +1789,17 @@ let openingFrame = async (
       space,
       who,
       beside,
-      openingParts(env, space, who, open, beside, chosen, from, !!contents),
+      openingParts(
+        env,
+        space,
+        who,
+        open,
+        beside,
+        chosen,
+        from,
+        tab,
+        !!contents,
+      ),
       [],
       contents ? { contents } : undefined,
     ))
@@ -1802,8 +1815,8 @@ export let openingChat = (
   ready: (() => void) | undefined,
   ...args: Parameters<typeof chatPage>
 ) => {
-  let [env, space, who, open, side, chosen, from, c] = args
-  let later = chatPage(env, space, who, open, side, chosen, from, c, true)
+  let [env, space, who, open, side, chosen, from, c, tab] = args
+  let later = chatPage(env, space, who, open, side, chosen, from, c, tab, true)
     .then(async (res) => {
       if (!res.ok) {
         await res.body?.cancel()
@@ -1864,14 +1877,16 @@ let openingParts = (
   beside: Beside,
   chosen?: string | null,
   from?: number,
+  tab?: string | null,
   streaming = false,
 ): TalkPage => {
   let primary = open == 'new'
   let app = chosen ? beside.apps?.find((a) => a.slug == chosen) : undefined
   let chat = chatPath(space.slug, open)
-  let here = app ? aboutPath(space.slug, app.slug, open) : chat
+  let here = app ? aboutPath(space.slug, app.slug, open, tab) : chat
   let query = new URLSearchParams({ conversation: '1' })
   if (app) query.set('app', app.slug)
+  if (app && tab) query.set('tab', tab)
   if (from != null) query.set('from', String(from))
   let full = `${chat}?${query}`
   query.set('conversation', 'html')
@@ -1923,7 +1938,7 @@ let openingParts = (
     }),
     app,
     canvas: app && who.person
-      ? canvasOf(env, space, who.person, beside, app)
+      ? canvasOf(env, space, who.person, beside, app, tab)
       : undefined,
   }
 }
@@ -1938,6 +1953,7 @@ let chatParts = async (
   side: Beside | Promise<Beside> = {},
   chosen?: string | null,
   from?: number,
+  tab?: string | null,
   deferUpdates = false,
 ): Promise<Response | TalkPage> => {
   let at = managePath('operator', space.slug)
@@ -1974,6 +1990,7 @@ let chatParts = async (
   if (open == root && talked.title) {
     let home = new URL(chatPath(space.slug), url(env))
     if (chosen) home.searchParams.set('app', chosen)
+    if (chosen && tab) home.searchParams.set('tab', tab)
     if (from != null) home.searchParams.set('from', String(from))
     return new Response(null, {
       status: 303,
@@ -1988,7 +2005,7 @@ let chatParts = async (
   // This page's address, which the words written on it name.
   let shown = open == root ? 'new' : open
   let here = app
-    ? aboutPath(space.slug, app.slug, shown)
+    ? aboutPath(space.slug, app.slug, shown, tab)
     : chatPath(space.slug, shown)
   let operator = space.operator
   let welcome: [string, string] = [
@@ -2128,7 +2145,7 @@ let chatParts = async (
     app,
     canvasSlot,
     canvas: app && who.person
-      ? canvasOf(env, space, who.person, beside, app)
+      ? canvasOf(env, space, who.person, beside, app, tab)
       : undefined,
   }
 }
@@ -2142,11 +2159,13 @@ let canvasOf = (
   person: string,
   beside: Beside,
   app: MarkedApp,
+  tab?: string | null,
 ) => {
   let view: CanvasRoot = {
     at: `https://${spaceHost(env, space.slug)}`,
     operator: space.operator,
     app,
+    tab,
     person,
     space: space.eid,
   }

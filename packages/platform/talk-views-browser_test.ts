@@ -236,6 +236,27 @@ test('the sidebar selection follows the canvas when reselecting, switching and c
   equal(selected(doc), [['/club', 'page', true]])
 })
 
+test('links to tabs of an open app keep the sidebar selection and the preview frame', () => {
+  let doc = page(true)
+  let g = graph(() => Promise.resolve([]))
+  switching(doc, (_, root) => {
+    if (root) bindCanvas(root, g)
+  })
+  let tab = () =>
+    [...doc.querySelectorAll<HTMLInputElement>('[name=made]')].find((input) =>
+      input.checked
+    )?.value
+  equal(press(doc, '/club?app=recipes&tab=commands'), true)
+  equal(tab(), 'does')
+  let frame = doc.querySelector('iframe')
+  equal(press(doc, '/club?app=recipes&tab=data'), true)
+  equal(tab(), 'keeps')
+  equal(selected(doc), [['/club?app=recipes', 'page', true]])
+  equal(press(doc, '/club?app=recipes'), true)
+  equal(tab(), 'preview')
+  equal(doc.querySelector('iframe') === frame && !!frame, true)
+})
+
 test('a press from an app to another view lays the page out once: the app is gone before the scroll is put back', () => {
   let doc = page(true)
   switching(doc, () => {})

@@ -4,8 +4,14 @@ import { chatPath, managed, managePath, spaced, talkPath } from './routes.ts'
 export let SWITCH_FROM = 'switch-from'
 
 /** The app beside the conversation at `open`. */
-export let aboutPath = (space: string, app: string, open = 'new') =>
-  `${chatPath(space, open)}?app=${encodeURIComponent(app)}`
+export let aboutPath = (
+  space: string,
+  app: string,
+  open = 'new',
+  tab?: string | null,
+) =>
+  `${chatPath(space, open)}?app=${encodeURIComponent(app)}` +
+  (tab ? `&tab=${encodeURIComponent(tab)}` : '')
 
 type App = {
   slug: string
@@ -35,11 +41,14 @@ export let switchPage = (
     if (at.space == slug) return here.pathname + here.search
     let app = here.searchParams.get('app')
     if (!app || !SLUG.test(app)) return chatPath(slug)
-    if (!apps) return `${aboutPath(slug, app)}&${SWITCH_FROM}=${at.space}`
+    let tab = here.searchParams.get('tab')
+    if (!apps) {
+      return `${aboutPath(slug, app, 'new', tab)}&${SWITCH_FROM}=${at.space}`
+    }
     let from = current.app && origin(current.app)
     let match = apps.find((a) => a.slug == app) ??
       (from ? apps.find((a) => origin(a) == from) : undefined)
-    return match ? aboutPath(slug, match.slug) : chatPath(slug)
+    return match ? aboutPath(slug, match.slug, 'new', tab) : chatPath(slug)
   }
   if (at.view == 'versions') return talkPath('dashboard', slug)
   if (at.view == 'dashboard' || at.view == 'matches' || at.view == 'updates') {

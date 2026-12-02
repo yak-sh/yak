@@ -699,6 +699,7 @@ export type DeskPage = {
   paying?: boolean
   say?: string
   no?: boolean
+  undoTrash?: { app: string; say: string }
   view?: Setting
   /** whether the person hides their presence from their friends
    * (`presence{hidden}`), on their profile */

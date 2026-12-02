@@ -37,6 +37,7 @@ import {
   type CanvasChoice,
   type CanvasRoot,
   type CanvasSlot,
+  canvasTab,
   showing,
   VIEW,
 } from './app-canvas-view.ts'
@@ -106,6 +107,11 @@ export let drawCanvas = (root: HTMLElement, held: Held): void => {
     ),
   )
   let stage = root.dataset.stage
+  let busy = root.querySelector('.Talk_Stage')?.hasAttribute('aria-busy')
+  let defaultTab = (el: HTMLElement) =>
+    el.querySelector<HTMLInputElement>('[name=made][checked]')?.value
+  let initial = defaultTab(root)
+  let selected = defaultTab(drawn)
   let picked = {
     made: checked(root, 'made'),
     preview: checked(root, 'preview'),
@@ -118,14 +124,16 @@ export let drawCanvas = (root: HTMLElement, held: Held): void => {
   }
   let went = addresses(root)
   morph(root, drawn, KEPT)
-  // A newer stage opens as it is reached; until then the person's pick stays.
-  check(
-    root,
-    'made',
-    picked.made == 'drafts' || root.dataset.stage == stage
-      ? picked.made
-      : root.dataset.stage,
-  )
+  // Opening and hydration honor the address. Once the app is in, follow
+  // the build's stages while keeping a tab the address explicitly selected.
+  let moved = !busy && root.dataset.stage != stage
+  let pinned = view.tab && picked.made == canvasTab(view.tab)
+  let tab = moved && !pinned && picked.made != 'drafts'
+    ? root.dataset.stage
+    : busy && picked.made == initial
+    ? selected
+    : picked.made
+  check(root, 'made', tab) ?? check(root, 'made', selected ?? 'preview')
   check(root, 'preview', picked.preview)
   let frames = framesIn(root)
   for (let frame of frames) {
@@ -306,9 +314,15 @@ export let chooseCanvas = (
   at: string,
   app: CanvasRoot['app'] | undefined,
   bind: ReturnType<typeof canvases>,
+  tab: string | null,
 ) => {
   let old = doc.querySelector<HTMLElement>(VIEW)
-  if (old?.dataset.app == app?.slug) return
+  let same = old?.dataset.app == app?.slug
+  if (old && same) {
+    let view = JSON.parse(old.dataset.canvasView!) as CanvasRoot
+    old.dataset.canvasView = JSON.stringify({ ...view, tab })
+    check(old, 'made', canvasTab(tab)) ?? check(old, 'made', 'preview')
+  } else if (!old && !app) return
   let { here, ...scope } = JSON.parse(slot.dataset.canvasSlot!) as CanvasSlot
   let frame = slot.parentElement!
   let side = frame.querySelector<HTMLElement>('[data-side-view]')
@@ -319,26 +333,32 @@ export let chooseCanvas = (
       side.dataset.sideView = JSON.stringify(view)
     }
   }
-  let tool = frame.querySelector('.Talk_Show')
-  tool?.remove()
-  old?.remove()
-  frame.classList.toggle('Talk-app', !!app)
-  let root: HTMLElement | undefined
-  if (app) {
-    let view: CanvasRoot = { ...scope, app }
-    root = element(
-      doc,
-      appCanvas(view, undefined, { ...canvasAttrs(view), [OPENING]: '' }, true),
-    )
-    slot.before(root)
-    let bar = frame.querySelector('.Frame_Bar')
-    bar?.insertBefore(
-      element(doc, showing(app)),
-      bar.querySelector('.Frame_AsideTools, [data-dock-bar]'),
-    )
+  if (!same) {
+    frame.querySelector('.Talk_Show')?.remove()
+    old?.remove()
+    frame.classList.toggle('Talk-app', !!app)
+    let root: HTMLElement | undefined
+    if (app) {
+      let view: CanvasRoot = { ...scope, app, tab }
+      root = element(
+        doc,
+        appCanvas(
+          view,
+          undefined,
+          { ...canvasAttrs(view), [OPENING]: '' },
+          true,
+        ),
+      )
+      slot.before(root)
+      let bar = frame.querySelector('.Frame_Bar')
+      bar?.insertBefore(
+        element(doc, showing(app)),
+        bar.querySelector('.Frame_AsideTools, [data-dock-bar]'),
+      )
+    }
+    bind(old, root)
+    introduce(doc, scope.operator, app)
   }
-  bind(old, root)
-  introduce(doc, scope.operator, app)
   let back = doc.querySelector<HTMLInputElement>('.Talk_Keep [name=return]')
   if (back) back.value = app ? at : here
   for (

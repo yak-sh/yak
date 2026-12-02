@@ -184,7 +184,7 @@ export let app: ComponentRenderer = {
                 ? h(
                   Menu.Item,
                   { as: 'a', href: String(ctx.manage) },
-                  'Manage app',
+                  'Open',
                 )
                 : null,
               h(Menu.Item, {
@@ -197,6 +197,16 @@ export let app: ComponentRenderer = {
                 ? h(Menu.Item, { as: 'a', href: String(ctx.visits) }, 'Visits')
                 : null,
               broke ? h(Menu.Item, fix, `See ${broke}`) : null,
+              ctx.trash
+                ? [
+                  h(Menu.Rule, null),
+                  h(Menu.Item, {
+                    type: 'button',
+                    mod: 'danger',
+                    popovertarget: String(ctx.trash),
+                  }, 'Move to trash'),
+                ]
+                : null,
             ),
           )
           : null,

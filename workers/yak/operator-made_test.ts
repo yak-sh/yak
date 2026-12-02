@@ -1,6 +1,6 @@
 // A newcomer watching their Operator build their app (D-146737): the app
-// their address names opens beside the conversation, with Data, Commands,
-// Workflow when it has one, and Preview, the newest stage open. Its
+// their address names opens beside the conversation on Preview, with Data,
+// Commands, and Workflow when it has one. Its
 // preview is the draft until it is released, then the app itself. An
 // address naming no app opens none, whatever the chat has made. The page
 // draws the app from the side's row of it, and what it is made of from the
@@ -166,7 +166,7 @@ let again = await after(
 test('beside a newcomer’s chat, what their app keeps and can do as their Operator decides them, before any page', () => {
   equal(started, {
     app: 'recipes',
-    open: 'keeps',
+    open: 'preview',
     keeps: ['Recipe'],
     does: ['Plan week', 'Add and find what it keeps'],
     runs: [],

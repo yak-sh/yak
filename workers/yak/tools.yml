@@ -1047,7 +1047,7 @@ connection_list:
     what the person has already connected. Documentation:
     https://yaks.app/docs/code.
 app_delete:
-  title: Delete an app
+  title: Move an app to trash
   step:
     doing: 'Moving %{app} to the trash…'
     done: 'Moved %{app} to the trash'
@@ -1061,7 +1061,7 @@ app_delete:
     trash any app. Returns its trash eid and restore instructions.
     Documentation: https://yaks.app/docs/errors.
 app_restore:
-  title: Restore a deleted app
+  title: Restore an app from trash
   step:
     doing: 'Bringing back %{app}…'
     done: 'Brought back %{app}'
@@ -1128,7 +1128,8 @@ app_list:
     open in it (app_errors lists them), how much of the space's app data and
     photos and files it holds, so the person can see where the space's
     storage goes before it fills, and whether it is published or was
-    installed from a published app. In a
+    installed from a published app. In the space's Apps page, choose Open
+    in an app's menu to see its Preview beside the Operator. In a
     space they own, it names every invitation not accepted yet
     with the day its latest letter went, so "my friend can't get in" starts
     here (member_add sends another letter, member_remove withdraws one), and

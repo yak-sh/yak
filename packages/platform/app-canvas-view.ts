@@ -2,10 +2,9 @@
  * The app open beside the chat (T-140509), and the one the Operator is making
  * in it (D-146737), drawn from rows (./app-canvas.ts): its icon, its name and
  * where it lives, a way to open it in a tab of its own, and under them what
- * it is made of: Data, Commands, Workflow when it has one, and Preview, with
- * the newest stage of making it open. Its preview is the app itself, live,
- * and its draft while that holds changes not released, which follows each
- * write and is named for when it was last written. The app's
+ * it is made of: Preview, Data, Commands, and Workflow when it has one.
+ * Preview shows the live app and its draft when it has unreleased changes.
+ * The draft follows each write and is named for when it was last written. The app's
  * host lets the platform frame it (./kept.ts `sealed`). On a phone it takes
  * the screen in the chat's place while chosen (`#app`), and Chat goes back.
  *
@@ -48,6 +47,7 @@ export type CanvasView = {
   at: string
   operator: string
   app: MarkedApp
+  tab?: string | null
 }
 
 /** What the canvas carries to be drawn again in the browser
@@ -56,7 +56,7 @@ export type CanvasView = {
 export type CanvasRoot = CanvasView & { person: string; space: string }
 
 /** The conversation's address when no app is open, and its canvas scope. */
-export type CanvasSlot = Omit<CanvasRoot, 'app'> & { here: string }
+export type CanvasSlot = Omit<CanvasRoot, 'app' | 'tab'> & { here: string }
 
 /** The place beside the conversation where its canvas opens. */
 export let SLOT = 'data-canvas-slot'
@@ -93,14 +93,32 @@ let NOTHING: Making = {
 export let liveAt = ({ at, app }: Pick<CanvasView, 'at' | 'app'>) =>
   app.source ? `${at}/${app.slug}/` : null
 
-// Which of the canvas's tabs opens: the newest stage of making it reached,
-// the preview once there is one.
+// The Operator's current stage of making the app.
 let stageOf = (live: string | null, { made, draft }: Making) =>
   live || draft
     ? 'preview'
     : !made.kinds.length && made.acts.length
     ? 'does'
     : 'keeps'
+
+/** The canvas radio named by an app link's tab parameter. */
+export let canvasTab = (tab?: string | null): string => {
+  switch (tab) {
+    case 'data':
+    case 'keeps':
+      return 'keeps'
+    case 'commands':
+    case 'does':
+      return 'does'
+    case 'workflow':
+    case 'runs':
+      return 'runs'
+    case 'drafts':
+      return 'drafts'
+    default:
+      return 'preview'
+  }
+}
 
 // Its preview: the draft while it differs from what is live, named for when
 // it was last written, and the app itself once released, each in a frame
@@ -250,18 +268,23 @@ export let appCanvas = (
   let live = liveAt(view)
   let now = making ?? NOTHING
   let stage = stageOf(live, now)
+  let requested = canvasTab(view.tab)
+  let selected = (requested == 'runs' && !now.steps.length ||
+      requested == 'drafts' && !now.drafts)
+    ? 'preview'
+    : requested
   // Open starts at the frame on screen; location reports keep it current.
   let away = now.draft ?? live
   let tab = (id: string, name: Node, ...inside: Node[]) =>
     h(
       TabSet.Item,
-      null,
+      { 'data-key': id },
       h(TabSet.Input, {
         type: 'radio',
         name: 'made',
         id: `made-${id}`,
         value: id,
-        defaultChecked: id == stage,
+        defaultChecked: id == selected,
       }),
       h(TabSet.Tab, { for: `made-${id}` }, name),
       h(
@@ -327,6 +350,11 @@ export let appCanvas = (
       opening ? null : h(
         TabSet,
         { className: 'Talk_Made', 'aria-label': `What ${title} is made of` },
+        tab(
+          'preview',
+          'Preview',
+          preview(title, operator, live, now.draft, now.edited),
+        ),
         tab('keeps', 'Data', keeps(now.made, whose)),
         tab(
           'does',
@@ -344,11 +372,6 @@ export let appCanvas = (
           ),
         ),
         now.steps.length ? tab('runs', 'Workflow', runs(now.steps)) : null,
-        tab(
-          'preview',
-          'Preview',
-          preview(title, operator, live, now.draft, now.edited),
-        ),
         now.drafts && tab(
           'drafts',
           [
