@@ -457,7 +457,7 @@ import { type Role, SEED_DIRECTORY, whereaboutsAsked } from './directory.ts'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
-import { borrows } from '@yaks/reach'
+import { borrows, withBorrowedDocs } from '@yaks/reach'
 import { BEAT, onceRead, skewed, versionOf } from './running.ts'
 import { type Relocating, relocation } from './relocate.ts'
 import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
@@ -5962,10 +5962,11 @@ export class Store extends Durable {
         // The words a page loads: this store's, as it answers them alone,
         // and the borrowed ones, from their homes' declarations.
         let own = reach[0].door!
-        let docs = [
-          ...await own.consume<VocabDoc[]>('/vocab.json', whole),
-          ...await borrowedDocs(env, reach, uses),
-        ]
+        let [local, borrowed] = await Promise.all([
+          own.consume<VocabDoc[]>('/vocab.json', whole),
+          borrowedDocs(env, reach, uses),
+        ])
+        let docs = withBorrowedDocs(local, borrowed)
         if (url.pathname == '/vocab.json') return Response.json(docs)
         let { keywords } = await own.consume<Pick<Vocab, 'keywords'>>(
           '/api/vocab',

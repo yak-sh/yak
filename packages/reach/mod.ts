@@ -319,6 +319,35 @@ export let borrows = (
   uses: Record<string, string>,
 ): boolean => borrowed(line, uses).length > 0
 
+/** A page speaks each borrowed component as its home declares it. A draft's
+ * own documents can still carry the declaration from its source manifest. */
+export let withBorrowedDocs = (
+  own: VocabDoc[],
+  homes: VocabDoc[],
+): VocabDoc[] => {
+  if (!homes.length) return own
+  let borrowed = new Set(
+    homes.flatMap((doc) =>
+      Object.entries(doc.$defs ?? {}).filter(([, def]) =>
+        def.component === true
+      )
+        .map(([name]) => name)
+    ),
+  )
+  return [
+    ...own.map((doc) => {
+      let defs = Object.entries(doc.$defs ?? {})
+      let local = defs.filter(([name, def]) =>
+        def.component !== true || !borrowed.has(name)
+      )
+      return local.length == defs.length
+        ? doc
+        : { ...doc, $defs: Object.fromEntries(local) }
+    }),
+    ...homes,
+  ]
+}
+
 let eidOf = (b: Bundle) => b.entity?.eid ?? ''
 
 type Heard = { at: string; bundles: Bundle[] }

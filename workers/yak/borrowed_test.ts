@@ -7,6 +7,7 @@ import { equal, test, until } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import type { Frame } from '@yaks/api'
 import type { VocabDoc } from '@yaks/vocab'
+import { store } from '@yaks/platform/client'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { call, type Ctx } from './tools.ts'
 import { heard as told, operators } from './operator-service-probe.ts'
@@ -24,6 +25,7 @@ import { ACROSS, HEED_OPERATOR } from './door.ts'
 import { KERNEL } from './meta.ts'
 import { homesOf } from './homes.ts'
 import { fetch as serve } from './apps.ts'
+import { fetch as preview } from './preview.ts'
 import { GRANT, owning } from './dispatch.ts'
 
 let runtime = platform(SECRET, { BUILDER: operators })
@@ -49,10 +51,16 @@ let deployed = async (slug: string, defs: Record<string, unknown>) => {
 }
 let text = { type: 'string' }
 let book = { component: true, properties: { title: text } }
-let shelf = await deployed('shelf', { book })
+let shelf = await deployed('shelf', {
+  book: { ...book, properties: { ...book.properties, author: text } },
+})
 let loans = await deployed('loans', {
   book,
   loan: { component: true, properties: { to: text } },
+})
+let reservations = await deployed('reservations', {
+  book,
+  book_reservation: { component: true, properties: { guest: text } },
 })
 
 // Ada at one app's store, as its pages' door asks it (`ACROSS`) or as a
@@ -109,6 +117,49 @@ test("a page's words are its store's and the ones it borrows", async () => {
   ])
   let { docs: same, keywords } = await ask(loans, '/api/vocab')
   equal([same, Array.isArray(keywords)], [docs, true])
+})
+
+test('a stylesheet-only draft loads its borrowed vocabulary and rows from their home', async () => {
+  await call(ctx, 'app_files', {
+    space: 'ada',
+    app: reservations.slug,
+    path: 'style.css',
+    content: 'body { color: teal }',
+  })
+  let { value } = await call(ctx, 'app_preview', {
+    space: 'ada',
+    app: reservations.slug,
+    screenshot: false,
+  })
+  let link = String(value!.url)
+  let owner = await as(ADA)
+  equal(
+    await (await preview(new Request(new URL('style.css', link)), env)).text(),
+    'body { color: teal }',
+  )
+  for (
+    let [url, fetch] of [
+      [visit(`/${reservations.slug}/`).url, (req: Request) => serve(req, env)],
+      [link, (req: Request) => preview(req, env)],
+    ] as const
+  ) {
+    let page = store(new URL('api/', url), {
+      fetch: (input, init) => {
+        let request = new Request(input, init)
+        request.headers.set('cookie', owner)
+        return fetch(request)
+      },
+    })
+    try {
+      await page.prepareEdits()
+      let words = await page.words()
+      equal(words.book.properties.author.type, 'string')
+      equal(words.book_reservation.properties.guest.type, 'string')
+      equal(titles(await page.query('.book.title=Dune')), ['Dune'])
+    } finally {
+      page.close()
+    }
+  }
 })
 
 // A page of `app` watching the books it borrows, as the door that let its
