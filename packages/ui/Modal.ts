@@ -78,8 +78,9 @@ let Head = (
       status &&
         h(Card.Status, null, h(Card.Sep, { 'aria-hidden': true }, '·'), status),
       subtitle,
+      actions && h(Card.Actions, null, actions),
     ),
-    actions ? h(Card.Actions, null, actions, closing) : closing,
+    closing,
   )
 }
 

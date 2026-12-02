@@ -6,6 +6,7 @@ import { place, tips } from './parts.ts'
 // Overlay placement is viewport geometry. The tiny element double keeps that
 // seam fast and leaves component lifecycle to the browser probe.
 let el = (h: number) => ({
+  ownerDocument: { defaultView: { innerWidth: 1000, innerHeight: 800 } },
   offsetWidth: 340,
   offsetHeight: h,
   style: { left: '', top: '' },
@@ -22,11 +23,6 @@ let put = (side: 'above' | 'below', h: number) => {
 }
 
 test('a growing overlay stays inside the viewport', () => {
-  Object.defineProperties(globalThis, {
-    innerWidth: { value: 1000, configurable: true },
-    innerHeight: { value: 800, configurable: true },
-  })
-
   assertEquals(put('above', 120), { left: '330px', top: '268px' })
   assertEquals(put('above', 480), { left: '330px', top: '6px' })
   assertEquals(put('below', 480), { left: '330px', top: '314px' })
