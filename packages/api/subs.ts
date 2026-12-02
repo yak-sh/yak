@@ -558,6 +558,8 @@ export let subscriptions = (graph: Graph, opts: {
     read: (query: Taken) => Bundle[] | Promise<Bundle[]>,
     signal?: AbortSignal,
   ) => Bundle[] | Promise<Bundle[]>
+  /** Give other requests a turn between inherited snapshot reads. */
+  yieldRecovery?: () => Promise<void>
   /** A query may depend on entities outside its result (for example a computed
    * session status depends on transcript entries). Returning true refreshes
    * that subscription after this commit. It does not subscribe to those rows. */
@@ -2634,6 +2636,25 @@ export let subscriptions = (graph: Graph, opts: {
     if (isPromise(out)) out.catch((err) => fault(err, 'subscription revision'))
   }
 
+  let reopen = (sub: Sub) => {
+    if (held.get(sub.sink)?.get(sub.id) === sub) {
+      return open(sub.sink, sub.id, sub.query, sub.opts)
+    }
+  }
+  let resuming: Promise<void> | undefined
+  let resume = () => {
+    if (resuming) return resuming
+    let deferred = all().filter((sub) => sub.deferred)
+    let turn = opts.yieldRecovery
+    if (!turn || !deferred.length) return parallel(deferred, reopen)
+    return resuming = (async () => {
+      for (let sub of deferred) {
+        await turn()
+        await reopen(sub)
+      }
+    })().finally(() => resuming = undefined)
+  }
+
   return {
     stop: () => {
       if (ending.signal.aborted) return
@@ -2690,11 +2711,7 @@ export let subscriptions = (graph: Graph, opts: {
           open(sink, id, query, opts, rows, answers, deferStatic),
       )
     },
-    resume: () =>
-      parallel(
-        all().filter((s) => s.deferred),
-        (s) => open(s.sink, s.id, s.query, s.opts),
-      ),
+    resume,
     close: (sink, id) => {
       flushPeers()
       pending.get(sink)?.delete(id)

@@ -114,14 +114,24 @@ let room = (store: number) => {
   return async (bytes: number, signal?: AbortSignal) => {
     signal?.throwIfAborted()
     let ready = resolvers<void>()
+    let granted = false
     let turn = {
       bytes,
       start: () => {
-        signal?.removeEventListener('abort', cancel)
+        granted = true
         ready.resolve()
       },
     }
+    let release = () => {
+      signal?.removeEventListener('abort', cancel)
+      if (!granted) return
+      granted = false
+      reserved -= bytes
+      advance()
+    }
     let cancel = () => {
+      // The request may lose its continuation between the grant and await.
+      if (granted) return release()
       waiting.splice(waiting.indexOf(turn), 1)
       ready.reject(signal!.reason)
       advance()
@@ -130,10 +140,7 @@ let room = (store: number) => {
     signal?.addEventListener('abort', cancel, { once: true })
     advance()
     await ready.promise
-    return () => {
-      reserved -= bytes
-      advance()
-    }
+    return release
   }
 }
 

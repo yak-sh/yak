@@ -95,8 +95,7 @@ export let origin = (
   }
 }
 
-/** A caller that hung up before its request body arrived, in the words of
- * the Workers runtime: the caller's own act, wherever a body read meets it.
+/** A caller that hung up, in the words of the Workers runtime.
  *
  * ```ts
  * import { ok } from '@yaks/testing'
@@ -104,13 +103,19 @@ export let origin = (
  * ok(disconnected(new TypeError(
  *   "Can't read from request stream because client disconnected.",
  * )))
+ * ok(disconnected(new DOMException('The client has disconnected', 'AbortError')))
+ * ok(!disconnected(new DOMException('The operation was aborted', 'AbortError')))
  * ok(!disconnected(new TypeError('x is undefined')))
  * ```
  */
 export let disconnected = (error: unknown): boolean =>
-  error instanceof TypeError &&
-  error.message ==
-    "Can't read from request stream because client disconnected."
+  error instanceof Error && (
+    error.name == 'AbortError' &&
+      error.message == 'The client has disconnected' ||
+    error instanceof TypeError &&
+      error.message ==
+        "Can't read from request stream because client disconnected."
+  )
 
 /** Refusals are control flow, not tracked mistakes, and neither is a caller
  * that hung up, nor a service that did not answer for now (@yaks/graph

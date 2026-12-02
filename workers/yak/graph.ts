@@ -2279,6 +2279,7 @@ export class Store extends Durable {
       readWindow: storeKind(this.#name() ?? '') == 'app'
         ? this.#subscriptionPages
         : undefined,
+      yieldRecovery: own ? undefined : yielded,
     })
     this.#subs = subs
     // A relayed arrival rouses the wakes it makes hold once the registry has
@@ -2314,14 +2315,13 @@ export class Store extends Durable {
     // socket events can reach one another. Static snapshots deferred on a
     // cold start may use other Stores. Restore them outside the HTTP path.
     let live = this.#live
-    let restored = this.#dormant
-      ? undefined
-      : apart(() => live.wake(!rebinding))
+    let defer = !rebinding || !own
+    let restored = this.#dormant ? undefined : apart(() => live.wake(defer))
     this.#pageWatchesReady = restored
-    if (!this.#dormant && (isPromise(restored) || !rebinding)) {
+    if (!this.#dormant && (isPromise(restored) || defer)) {
       let kept = apart(async () => {
         await restored
-        if (!rebinding) {
+        if (defer) {
           await yielded()
           while (this.#draft) await this.#draft
           if (live == this.#live) await live.wake()
@@ -2679,15 +2679,11 @@ export class Store extends Durable {
   // Work behind an answer, a beat after its caller read it through (running.ts
   // `BEAT`, `onceRead`), so the answer never waits on that work's CPU or for
   // its writes to be confirmed.
-  #behind(work: () => void) {
+  #behind(work: () => void | Promise<void>) {
     this.#ctx.waitUntil?.(
-      new Promise<void>((done) =>
+      new Promise<void>((done, failed) =>
         clockOf(this.#time).after(this.#ctx.beat ?? BEAT, () => {
-          try {
-            work()
-          } finally {
-            done()
-          }
+          Promise.resolve().then(work).then(done, failed)
         })
       ),
     )
@@ -4562,6 +4558,7 @@ export class Store extends Durable {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query),
         readWindow: this.#subscriptionPages,
+        yieldRecovery: yielded,
       })
       let pages = this.#pages(g, subs, this.#shape().own, this.#socketsOn(id), {
         ...this.#applying,
@@ -5556,6 +5553,19 @@ export class Store extends Durable {
     )
   }
 
+  #wakeQueued = false
+
+  #warmStart(request: Request, store: string) {
+    if (this.#wakeQueued || this.#started.ran) return
+    this.#wakeQueued = true
+    this.#behind(() =>
+      apart(async () => {
+        this.#wakeQueued = false
+        if (await this.#awake()) await this.#ensureStarted(request)
+      }).catch((error) => caught(error, { request: 'store wake start', store }))
+    )
+  }
+
   async #door(
     request: Request,
     waking: boolean,
@@ -5681,6 +5691,13 @@ export class Store extends Durable {
       )
       if (plain) return countedAnswer(plain, probe)
       if (this.#dormant) return this.#missing(request)
+    }
+    if (
+      kernel && path == WAKE && request.method == 'GET' && name &&
+      !ownStore(name)
+    ) {
+      this.#warmStart(request, name)
+      return new Response(null, { status: 204 })
     }
     if (!stop) await this.#ensureStarted(request)
     let across = stop ? null : await this.#across(request)

@@ -219,7 +219,7 @@ test('a page wake recovers waiting and set-aside writes before a listing', async
   queue('Waiting')
   aside(sql, queue('Set aside'), 'the previous incarnation failed')
   let store = open()
-  equal((await read(await store.fetch(wake()))).slice(0, 2), [204, true])
+  equal(await read(await store.fetch(wake())), [204, false, ''])
   let answer = await store.fetch(request(listing))
   let rows = await answer.json() as { doc: { title: string } }[]
   equal(rows.map((b) => b.doc.title).sort(), ['Cake', 'Set aside', 'Waiting'])

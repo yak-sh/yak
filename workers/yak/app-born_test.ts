@@ -88,13 +88,13 @@ test('a warmed store reads and writes nothing it holds', async () => {
   assertEquals([r.status, touched], [204, []])
 })
 
-// A page's wake (used.ts `wake`) boots the store its scripts ask next, so
-// their first call finds it up and waits on no start (`x-yak-wake`), and one
-// in the trash wakes to nothing.
+// A page's wake (used.ts `wake`) can start the store in the background for
+// its scripts, and one in the trash wakes to nothing.
 test('a woken store is up for the request behind it, unless it is in the trash', async () => {
   let name = 'ada/cookbook.abcdef'
   let asks = async (woken: boolean, trashed = false) => {
     let ctx = state(name)
+    using _db = ctx.storage
     if (trashed) await ctx.storage.put('dormant', true)
     let store = new Store(ctx)
     let send = (path: string) =>
@@ -104,7 +104,9 @@ test('a woken store is up for the request behind it, unless it is in the trash',
         }),
       )
     let wake = woken ? (await send(WAKE)).status : null
+    await ctx.settled()
     let read = await send('/query?q=.doc')
+    await ctx.settled()
     return [wake, read.status, read.headers.has('x-yak-wake')]
   }
   assertEquals(await asks(false), [null, 200, true])

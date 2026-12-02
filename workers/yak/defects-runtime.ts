@@ -3,7 +3,7 @@ import { waitUntil } from 'cloudflare:workers'
 import { faults } from '@yaks/api'
 import { caught, defect, within } from './defects.ts'
 import { instrument as tracked } from '@yaks/tracker/instrument'
-import { origin } from '@yaks/tracker/report'
+import { disconnected, origin } from '@yaks/tracker/report'
 import type { Env } from './env.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { learn, restarting } from './running.ts'
@@ -92,7 +92,10 @@ export let observed = <T>(
         return timedOut(http)
       }),
     env.CLOCK,
-  ) as T
+  ).catch((error) => {
+    if (disconnected(error)) return new Response(null, { status: 499 })
+    throw error
+  }) as T
 }
 
 /** The kernel includes its own deploy in calls to its objects. */

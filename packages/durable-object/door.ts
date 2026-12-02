@@ -30,7 +30,9 @@ import {
 } from './resets.ts'
 
 /** A Durable Object stub: one object, reachable by fetch. */
-export type Stub = { fetch(req: Request): Promise<Response> }
+export type Stub = {
+  fetch(req: Request, init?: Pick<RequestInit, 'signal'>): Promise<Response>
+}
 
 /** A Durable Object namespace binding, the part of it a door uses. */
 export type Namespace = {

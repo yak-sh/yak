@@ -135,6 +135,39 @@ test('restored watches have separate cancellation ownership', async () => {
   await restore.subs.drop(restore.sink)
 })
 
+test('inherited snapshots yield between reads and skip watches closed in between', async () => {
+  let graph = shopGraph()
+  graph.apply([{ entity: { eid: 'one' }, book: { price: 1 } }])
+  let turn = Promise.withResolvers<void>()
+  let next = Promise.withResolvers<void>()
+  let reading = Promise.withResolvers<void>()
+  let turns = [turn, next]
+  let subs = subscriptions(graph, {
+    yieldRecovery: () => turns.shift()!.promise,
+  })
+  let frames: Frame[] = []
+  let sink = (frame: Frame) => {
+    frames.push(frame)
+    reading.resolve()
+  }
+  await subs.restore([
+    { sink, id: 'first', query: '.book' },
+    { sink, id: 'closed', query: '.book' },
+    { sink, id: 'last', query: '.book' },
+  ], true)
+  turns.push(next)
+  let resumed = subs.resume!()
+  equal(frames, [])
+  turn.resolve()
+  await reading.promise
+  equal(frames.map((frame) => frame.id), ['first'])
+  subs.close(sink, 'closed')
+  next.resolve()
+  await resumed
+  equal(frames.map((frame) => frame.id), ['first', 'last'])
+  subs.stop()
+})
+
 let interrupted = fixture()
 let started = Promise.withResolvers<void>()
 let abort = new AbortController()

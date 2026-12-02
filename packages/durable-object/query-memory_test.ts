@@ -96,3 +96,40 @@ test('a disconnect frees the Store while its read or body is still held', async 
   equal(await next.text(), 'page')
   ended!()
 })
+
+test('a disconnect during the handoff returns the granted read space', async () => {
+  let connection = {}
+  let release!: () => void
+  let read = queryMemory(
+    () => connection,
+    (answer, end) => {
+      release = end
+      return answer
+    },
+    10,
+    10,
+  )
+  let page = (signal?: AbortSignal) =>
+    read((spend) => {
+      spend(10)
+      return new Response('page')
+    }, { signal, admission: 'page' })
+  await page()
+  let disconnected = new AbortController()
+  let queued = page(disconnected.signal)
+  let taken = Promise.withResolvers<boolean>()
+  let next = read.value(() => taken.resolve(true), { admission: 'page' })
+  release()
+  disconnected.abort()
+  // The later read can take the space without waiting for the abandoned
+  // call to resume. One new turn is enough for the admission's continuations.
+  equal(
+    await Promise.race([
+      taken.promise,
+      new Promise<boolean>((done) => setImmediate(() => done(false))),
+    ]),
+    true,
+  )
+  await throws(() => queued, 'aborted')
+  await next
+})

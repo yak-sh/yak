@@ -415,7 +415,12 @@ export let storeOf = (
   appVocab?: QueryVocab,
   clock?: Clock,
 ): Door => {
-  let send = (req: Request) => placed(ns, name).fetch(req)
+  let send = (req: Request) => {
+    let stub = placed(ns, name)
+    return req.method == 'GET' && new URL(req.url).pathname == '/query'
+      ? stub.fetch(req, { signal: req.signal })
+      : stub.fetch(req)
+  }
   let uses = () =>
     doorOf(send, name, app).consume<Record<string, string> | undefined>(
       '/uses',
