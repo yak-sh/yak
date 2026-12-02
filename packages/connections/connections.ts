@@ -597,6 +597,12 @@ let asked = async (
     )
   }
   let u = { binding, direct: !!a.direct, each: a.each, separate: a.separate }
+  if (a.app && i?.broker?.scoped) {
+    throw new CallError(
+      'connection',
+      `${name} is reserved for its space service`,
+    )
+  }
   // Said again of one that stands, it is its owner's change to make.
   let retold = [
     ...i && Object.keys(about).length ? await set(read, a) : [],
@@ -910,6 +916,13 @@ export let attach = async (
     throw new Error('Choose a connected connection owned by this space')
   }
   let integration = String(grant.integration)
+  let i = await known(read, integration)
+  if (i?.broker?.scoped) {
+    throw new CallError(
+      'connection',
+      `${integration} is reserved for its space service`,
+    )
+  }
   let uses = await appUses(read, { app: a.app, integration })
   let current = uses.find((m) => m.connection.entity.eid == a.connection)?.link
   let selected = a.binding == null ? undefined : boundAs(uses, a.binding)
@@ -948,7 +961,6 @@ export let attach = async (
     throw new Error('The binding must be a name code can read')
   }
   if (old && comp(old.connection, CONNECTION).status == 'needed') {
-    let i = await known(read, integration)
     if (i?.token) {
       let wanted = strs(comp(old.connection, CONNECTION).scopes)
       let granted = strs(grant.scopes)
@@ -1435,6 +1447,14 @@ export let lacking = (i: Integration, scopes: string[]): string[] => {
     : []
 }
 
+// Restricted space services use a broker configuration dedicated to their
+// owner, so each can use its Workspace's internal OAuth app and scopes.
+let brokerConfig = (
+  broker: NonNullable<Integration['broker']>,
+  owner: unknown,
+) =>
+  broker.scoped ? `${broker.integration}-${String(owner)}` : broker.integration
+
 /** The link to send a person to, to connect by signing in, and the attempt to
  * hold until they return. `again` signs a connection in again in place,
  * asking for every scope its integration now asks for: the same row, the
@@ -1461,10 +1481,10 @@ export let begin = async (
       await broker.enable(i.broker.integration, i.connects ?? 'signin')
     }
     let url = await broker.begin(
-      i.broker.integration,
+      brokerConfig(i.broker, comp(b, CONNECTION).owner),
       connection,
       began?.toLowerCase(),
-      i.broker.managed
+      i.broker.scoped ? i.scopes : i.broker.managed
         ? [
           ...new Set([
             ...(i.scopes ?? []),
@@ -1570,7 +1590,7 @@ export let settle = async (
   if (!i?.broker) return []
   let broker = await brokerOf(c.vault, i.broker.name, c.fetch)
   if (!broker) return []
-  let { integration } = i.broker
+  let integration = brokerConfig(i.broker, comp(b, CONNECTION).owner)
   let now = (c.now ?? Date.now)()
   if (waiting && lapsedHold(waiting, now)) return forgetting(c, b, i)
   if (connected) return []
@@ -1586,6 +1606,30 @@ export let settle = async (
       : []
   }
   let grant = await broker.grant(integration, found.id)
+  if (i.broker.scoped) {
+    let required = new Set(i.scopes)
+    let granted = new Set(grant.scopes)
+    if (
+      !required.size || granted.size != required.size ||
+      [...required].some((scope) => !granted.has(scope))
+    ) {
+      await broker.forget(integration, found.id)
+      throw new CallError(
+        'scope',
+        `${i.title} requires exactly its listed scopes`,
+      )
+    }
+    let account = await accountOf(
+      i,
+      { access_token: grant.access_token },
+      c.fetch ?? fetch,
+    )
+    if (!account || account.toLowerCase() != found.began) {
+      await broker.forget(integration, found.id)
+      return []
+    }
+    return adopt(c, b, found.id, { ...grant, account: account.toLowerCase() })
+  }
   let account = await grantAccount(c, i, grant)
   if (!account || account != found.began) {
     if (waiting) {
@@ -1673,9 +1717,10 @@ export let ended = async (
   // Without the broker's key, nothing can be asked of it: a grant the vault
   // kept says one is there, and asks with the key it lacks, which is reported.
   let broker = at && await brokerOf(c.vault, at.name, c.fetch)
-  let found = at && broker
-    ? (await broker.grants(at.integration, connection))
-      .map(({ id }) => ({ broker: at.name, integration: at.integration, id }))
+  let integration = at && brokerConfig(at, was.owner)
+  let found = at && broker && integration
+    ? (await broker.grants(integration, connection))
+      .map(({ id }) => ({ broker: at.name, integration, id }))
     : []
   let seen = new Set(owned ? kept.map(grantKey) : [])
   for (let g of [...found, ...kept]) {
@@ -1756,7 +1801,8 @@ let forgetting = async (c: Ctx, b: Bundle, i?: Integration) => {
   i ??= await known(c.graph.read, String(comp(b, CONNECTION).integration))
   let id = String(comp(b, APPROVING).id)
   if (i?.broker) {
-    await (await brokering(c, i.broker.name)).forget(i.broker.integration, id)
+    let integration = brokerConfig(i.broker, comp(b, CONNECTION).owner)
+    await (await brokering(c, i.broker.name)).forget(integration, id)
   }
   return c.graph.apply([{
     entity: { eid: b.entity.eid },
@@ -1888,7 +1934,8 @@ export let connect = async (
   let linked: Bundle[] = []
   if ('brokered' in given) {
     if (!i?.broker) throw new Error(`${i?.name} is not brokered`)
-    let { name, integration } = i.broker
+    let { name } = i.broker
+    let integration = brokerConfig(i.broker, comp(b, CONNECTION).owner)
     let g = given.grant ??
       await (await brokering(c, name)).grant(integration, given.brokered)
     Object.assign(tokens, keptGrant(name, integration, given.brokered, g))

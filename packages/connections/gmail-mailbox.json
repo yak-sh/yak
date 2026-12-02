@@ -1,0 +1,28 @@
+{
+  "name": "gmail-mailbox",
+  "title": "Gmail mailbox",
+  "tagline": "Send and receive new mail for a space through a dedicated Gmail account.",
+  "site": "https://mail.google.com",
+  "image": "https://app.nango.dev/images/template-logos/google-mail.svg",
+  "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+  "token": "https://oauth2.googleapis.com/token",
+  "client": "google",
+  "broker": {
+    "name": "nango",
+    "integration": "gmail-mailbox",
+    "scoped": true
+  },
+  "scopes": [
+    "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/gmail.send"
+  ],
+  "params": {
+    "access_type": "offline",
+    "prompt": "consent"
+  },
+  "hosts": [
+    "gmail.googleapis.com"
+  ],
+  "userinfo": "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+  "account": "emailAddress"
+}

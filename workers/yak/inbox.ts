@@ -54,7 +54,7 @@
 //   (`plain` below), so a body is words in every case and markup in none.
 import type { Incoming } from '@yaks/host/senders'
 import { link } from '@yaks/edge'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, every, list, stringify } from '@yaks/query'
 import { author, inbound, messageId, own } from '@yaks/mail'
@@ -220,12 +220,27 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
   await keepMail(env, mail)
   let requested = await signingUp(mail, env) ?? await operatorMail(mail, env)
   if (requested) return requested
-  let { space, app } = await opened(env, mail.to)
+  return await deposited(env, await opened(env, mail.to), mail, { kept: true })
+}
+
+/** File a letter in a mailbox the delivery already identified. */
+export let deposited = async (
+  env: Env,
+  { space, app }: { space: Space; app: App },
+  mail: Incoming,
+  options: {
+    eid?: string
+    kept?: boolean
+    connection?: string
+    count?: () => Promise<unknown>
+  } = {},
+): Promise<string> => {
   let head = mail.headers
   let id = messageId(mail)
-  let eid = id
-    ? derivedEid(`mail|${mail.to.trim().toLowerCase()}|${id}`)
-    : crypto.randomUUID()
+  let eid = options.eid ??
+    (id
+      ? derivedEid(`mail|${mail.to.trim().toLowerCase()}|${id}`)
+      : crypto.randomUUID())
   let store = appStore(env.STORE, space, app, env)
   // Filed already, even if since deleted: a retry neither repeats it nor
   // brings it back.
@@ -234,6 +249,7 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
     { trusted: true, graves: true },
   )
   if (had.length) return eid
+  if (!options.kept) await keepMail(env, mail)
   let letter = inbound(mail, {
     eid,
     text: words(mail),
@@ -243,6 +259,10 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
     // nobody said.
     ...(mail.verified == null ? {} : { verified: mail.verified }),
   })
+  if (options.connection) {
+    let envelope = letter[0].mail as Comp
+    letter[0].mail = { ...envelope, connection: options.connection }
+  }
   let graph = metaOf(store, {
     'x-yak-person': app.eid,
     'x-yak-role': 'editor',
@@ -256,8 +276,8 @@ export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
   // ran ahead of the graph would bill for words nobody can read. Over the
   // allowance it still lands — the ceiling is the send door's (`metering`),
   // because a letter refused here is somebody else's words lost.
-  await counted(env, space)
-  await usedMail(env, space)
+  await (options.count ? options.count() : counted(env, space))
+  if (!options.connection) await usedMail(env, space)
   return eid
 }
 

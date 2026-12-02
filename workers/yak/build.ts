@@ -879,7 +879,7 @@ export class Builder extends Durable {
           return operatorPost(this.#env, async (letter) => {
             let { owes } = await import('./operator-channels.ts')
             return await owes(store, letter)
-          })
+          }, () => spaceId())
         })
         let chat = once(async () =>
           (await import('./chat.ts')).chatters(this.#env, 'operator')

@@ -26,6 +26,8 @@ import type { Eid } from '@yaks/graph'
 
 /** What a config passes to @yaks/mail. */
 export type Options = {
+  /** the sender address a host supplies for an app's own mailbox */
+  from?: () => string | null
   /** your own mail domain — the addresses this graph canonicalizes on write */
   domain?: string
   /** whether `domain` belongs to this graph rather than to a mail server: a

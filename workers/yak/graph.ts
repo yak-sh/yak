@@ -1827,7 +1827,11 @@ export class Store extends Durable {
       let lend = lends(stored)
       return (plugin, options) => {
         if (plugin == '@yaks/mail') {
-          return { ...options, domain: apex(this.#bind) }
+          return {
+            ...options,
+            domain: apex(this.#bind),
+            from: () => this.#get('mail'),
+          }
         }
         if (plugin == '@yaks/forms') return { ...options, ...formsOptions(at) }
         if (plugin == '@yaks/face') {
@@ -1928,6 +1932,7 @@ export class Store extends Durable {
           this.#bind,
           () => this.#get('mail'),
           outgoing(env, mailTags(name)),
+          () => ({ app: this.#get('app'), space: this.#get('space') }),
         ),
         // The platform's own letters, which only the directory sends
         // (config.ts): unmetered, from the platform's address or a space's
@@ -2981,32 +2986,40 @@ export class Store extends Durable {
    * Who may ask for one to leave is `FLOORS` below, not this plugin.
    */
   #posting(): Plugin {
+    let sending = (b: Bundle) => !!(b[DELIVER] as Comp | undefined)?.to
     let letter = (b: Bundle): Bundle => {
-      let mail = b[MAIL] as Comp | null | undefined
-      // Dropping the envelope is not writing one, and a bundle that is neither
-      // a letter nor an ask to send has nothing to say about an address. A
-      // text asks to be sent with `deliver` too (@yaks/phone), and is no
-      // letter: it goes from the app's number (app-texts.ts). Nor is a chat
-      // message, posted by its connection's bot (@yaks/chat, chat.ts).
+      let mail = mailOf(b)
       if (
-        mail === null ||
-        (!mail && (!b[DELIVER] || b.text || b.chat_message))
-      ) return b
+        mail === null || (!mail && (!sending(b) || b.text || b.chat_message))
+      ) {
+        return b
+      }
+      let { connection: _, ...given } = mail ?? {}
+      let own = this.#get('mail') ?? ''
       return {
         ...b,
-        [MAIL]: { ...(mail ?? {}), from: this.#get('mail') ?? '' },
+        [MAIL]: { ...given, from: sending(b) ? given.from ?? own : own },
       }
     }
-    // A reply leaves from the address the letter it answers was written to
-    // (D-415, "Sending"): `clerk@` is answered from `clerk@`. Only when the
-    // directory reads that address back to this app, by the derivation that
-    // routed the letter here, so a row a client wrote to look like an arrival
-    // lends no address that is not the app's own. Asked before the
-    // transaction, since the directory is another store.
+    // The selected transport and its address are stamped on the letter
+    // before it is queued. A reply can use the address its provider delivered
+    // to. The Gmail sender checks that Google verified that address.
     let replying = async (bundles: Bundle[], tx: Tx): Promise<Bundle[]> => {
-      let own = this.#get('mail'), app = this.#get('app')
-      let ours = bundles.filter((b) => mailOf(b)?.from == own)
-      if (!own || !app || !this.#bind.STORE || !ours.length) return bundles
+      let own = this.#get('mail'),
+        app = this.#get('app'),
+        space = this.#get('space')
+      if (!own || !app || !this.#bind.STORE) return bundles
+      let ours = bundles.filter((b) =>
+        mailOf(b)?.from == own || sending(b) && mailOf(b)
+      )
+      if (!ours.length) return bundles
+      let box = space && ours.some(sending)
+        ? await (await import('./gmail-mailbox.ts')).activeMailboxFor(
+          { ...this.#bind, STORE: this.#bind.STORE },
+          space,
+        )
+        : undefined
+      let gmail = box && box.app == app ? box : undefined
       let drafted = ours.filter((b) => !mailOf(b)?.reply_to)
       let kept = new Map(
         (drafted.length
@@ -3016,20 +3029,32 @@ export class Store extends Durable {
       let answers = (b: Bundle) =>
         refOf(mailOf(b)?.reply_to ?? kept.get(b.entity.eid))
       let asked = [...new Set(ours.map(answers).filter((e) => e != null))]
-      if (!asked.length) return bundles
       let dir = this.#directory()
       let from = new Map<string, string>()
+      let via = new Map<string, string>()
       for (let row of await tx.get(asked, [MAIL, DELIVER])) {
-        let { to, message_id } = mailOf(row) ?? {}
-        let arrived = !!message_id && !row[DELIVER]
-        if (
-          arrived && typeof to == 'string' &&
-          await heldBy(to, app, dir, this.#bind)
-        ) from.set(row.entity.eid, to)
+        let { to, message_id, connection } = mailOf(row) ?? {}
+        if (!message_id || row[DELIVER] || typeof to != 'string') continue
+        if (gmail && connection == gmail.connection) via.set(row.entity.eid, to)
+        else if (await heldBy(to, app, dir, this.#bind)) {
+          from.set(row.entity.eid, to)
+        }
       }
       return bundles.map((b) => {
-        let at = ours.includes(b) ? from.get(answers(b) ?? '') : undefined
-        return at ? { ...b, [MAIL]: { ...mailOf(b), from: at } } : b
+        if (!ours.includes(b)) return b
+        let mail = mailOf(b)!
+        let reply = answers(b) ?? ''
+        let at = from.get(reply) ?? own
+        if (gmail && sending(b) && !from.has(reply)) {
+          at = mail.from && mail.from != own
+            ? String(mail.from)
+            : via.get(reply) ?? gmail.address
+          return {
+            ...b,
+            [MAIL]: { ...mail, from: at, connection: gmail.connection },
+          }
+        }
+        return { ...b, [MAIL]: { ...mail, from: at } }
       })
     }
     return {

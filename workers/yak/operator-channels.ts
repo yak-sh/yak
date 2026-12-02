@@ -847,6 +847,8 @@ export let letterRows = (
     body: string
     name?: string
     cc?: string
+    from?: string
+    connection?: string
     reply_to?: string
     target?: string
   },
@@ -1363,6 +1365,11 @@ export let mailSend = (
     type: 'object',
     properties: {
       to: { type: 'string', description: 'Their email address.' },
+      from: {
+        type: 'string',
+        description:
+          'An optional verified Send mail as address on the space’s Gmail mailbox.',
+      },
       name: {
         type: 'string',
         description:
@@ -1417,6 +1424,15 @@ export let mailSend = (
     if (spent) throw refuse('limit', spent)
     // A letter to the person themselves needs no copy, nor a word about one.
     let cc = me.email.toLowerCase() == to ? undefined : me.email
+    let { activeMailboxFor } = await import('./gmail-mailbox.ts')
+    let box = await activeMailboxFor(env, space.eid)
+    let from = String(args.from ?? '').trim().toLowerCase()
+    if (from && (!box || !sendable(from))) {
+      throw refuse(
+        'arguments',
+        'Choose a Send mail as address on the space’s Gmail mailbox.',
+      )
+    }
     let letter = crypto.randomUUID()
     let [recipient, written] = letterRows(env, space, {
       eid: letter,
@@ -1425,6 +1441,7 @@ export let mailSend = (
       body: `${text}\n\n${cc ? signedFor(space, me.name) : signed(space)}`,
       name: cc ? `${space.operator} for ${me.name}` : space.operator,
       cc,
+      ...(box ? { from: from || box.address, connection: box.connection } : {}),
       reply_to: answered?.entity.eid,
     })
     await store.g.apply([recipient, {

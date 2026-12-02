@@ -87,6 +87,7 @@ export type Env = {
   // How a sign-in another provider vouches for reaches its token endpoint
   // (oidc.ts); a probe stands in for the provider here.
   SIGNIN_FETCH?: typeof fetch
+  CONNECTION_FETCH?: typeof fetch
   // New asks use this independently deployed executor only once it is live.
   MODEL?: {
     submit(job: Inference): Promise<void>

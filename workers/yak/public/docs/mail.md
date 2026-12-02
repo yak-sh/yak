@@ -103,10 +103,9 @@ and `mail_list(app, direction)` reads the mailbox back, newest first. Both work
 on an app's mailbox, never on a person's own: "check my email" with no app named
 means the person's own email account, which is somewhere else entirely.
 
-**`mail.from` is set by the platform.** It is stamped with the app's own
-address, overwriting whatever was sent, because the sender address states who
-wrote the email, and any property a client can write, a client can forge. Leave
-`mail: {}` empty; setting `mail.from` changes nothing.
+**The platform sets `mail.from`.** Leave `mail: {}` empty to use the app's own
+address. An app connected to a space's Gmail mailbox can specify a verified
+Gmail alias in `mail.from` or the `from` argument to `store_mail_send`.
 
 **The body is markdown, rendered into two parts**: a plain text part and a small
 HTML part. Headings, bullets, links, bold, italic and code are supported, and
@@ -116,6 +115,25 @@ an absolute `http`, `https`, `mailto` or `tel` link becomes an anchor.
 Each email goes to one recipient. There is no cc or bcc: a note to forty people
 is forty emails, one entity each, which also makes "who was sent it, and when" a
 query afterwards.
+
+## Google Workspace mailboxes
+
+A space owner can choose a dedicated Gmail account and a receiving app with
+`space_gmail_mailbox(space, app, address)`. The space needs a scoped Google
+OAuth configuration before the owner can sign in from **Connections**. Gmail
+handles delivery on the domain's existing mail records.
+
+After the first successful poll, the receiving app and the space's Operator send
+through Gmail. The app's `mail_list` shows new incoming email. The platform
+checks Gmail for new messages every five minutes. It starts at Gmail's current
+history position and skips messages from before activation.
+
+The primary account is the default sender. Add an alternate address to the
+account in Google Workspace and verify it under **Send mail as** in Gmail to
+send from it.
+[Workspace email aliases](https://support.google.com/a/answer/33327) and
+[Gmail Send mail as](https://support.google.com/mail/answer/22370) describe the
+steps.
 
 ## Email subscriptions for notices
 

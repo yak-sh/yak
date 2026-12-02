@@ -355,7 +355,8 @@ export let runs = (
       eid ? prop(comp(await one(graph, eid), EMAIL), 'address') : ''
     let from = args.from != null
       ? str(args.from)
-      : await address(target) || await address(str(who(call)?.by))
+      : options.from?.() || await address(target) ||
+        await address(str(who(call)?.by))
     if (!from) {
       throw new CallError(
         'from',

@@ -33,6 +33,7 @@ import {
 } from '@yaks/connections/mcp-retirement'
 import { letterRows } from '../mail.ts'
 import { vaultOf } from '../vault.ts'
+import { ctxOf } from '../connections.ts'
 
 /** What the directory is born holding: a schedule for each sweep. */
 export let schedules: Wake[] = [{
@@ -93,6 +94,16 @@ export let effects = (_host: unknown, options: Options): Handlers => {
   let dir = () => inStore(at)
   let stores = at.env.STORE
   return {
+    gmail_poll: async ({ entity }, tx, write) => {
+      let [row] = await tx.get([entity.eid], ['gmail_mailbox', 'gmail_cursor'])
+      let { pollMailbox } = await import('../gmail-mailbox.ts')
+      let env = at.env as Env
+      let connections = ctxOf(env, undefined, {
+        read: (query) => at.graph.read(query as Taken),
+        apply: (rows) => at.graph.apply(rows, { trusted: true }),
+      })
+      await pollMailbox(env, dir(), connections, row, write)
+    },
     operator_credit: async ({ entity }) => {
       let [row] = await at.graph.get([entity.eid], ['credit_block'])
       let space = (row?.credit_block as { space?: string } | undefined)?.space

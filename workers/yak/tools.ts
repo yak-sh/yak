@@ -507,6 +507,7 @@ import { adopt, unadopt, type Visit, visitOf } from '@yaks/platform/visits'
 import { ledgerOf } from './visit.ts'
 import { Stale } from '@yaks/graph/errors'
 import { sendable } from '@yaks/mail'
+import { gmailMailboxTool } from './gmail-mailbox.ts'
 
 // What a tool IS, and the little kit for saying one, live in tool.ts — below
 // this module, so a domain can say a row without importing the
@@ -9646,6 +9647,7 @@ let appBuildTools = new Set([
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
+  gmailMailboxTool,
   ...managedBrowserTools.map(worded),
   ...previewTools,
   worded(appTest),

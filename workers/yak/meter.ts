@@ -55,20 +55,27 @@ let spending = async (
   space: Pick<Space, 'eid'>,
   spend: Partial<Record<Spend, number>> & { source?: string },
   now: Date,
-) =>
-  await stamp(env, {
-    entities: [{
-      entity: { eid: space.eid },
-      spend: { month: monthOf(now), ...spend },
-    }],
-  })
+) => await stamp(env, { entities: [spendRow(space, spend, now)] })
+
+let spendRow = (
+  space: Pick<Space, 'eid'>,
+  spend: Partial<Record<Spend, number>> & { source?: string },
+  now: Date,
+) => ({
+  entity: { eid: space.eid },
+  spend: { month: monthOf(now), ...spend },
+})
+
+/** One received or sent letter, ready for a directory write. */
+export let mailSpend = (space: Pick<Space, 'eid'>, now = new Date()) =>
+  spendRow(space, { emails: 1 }, now)
 
 /** One letter, on the space's month: the count, one higher. */
 export let counted = (
   env: { STORE: Namespace },
   space: Pick<Space, 'eid'>,
   now = new Date(),
-) => spending(env, space, { emails: 1 }, now)
+) => stamp(env, { entities: [mailSpend(space, now)] })
 
 // ---- the bytes --------------------------------------------------------------
 //

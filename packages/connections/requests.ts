@@ -65,7 +65,7 @@ let addressOf = (eid: Eid) => `connection:${eid}`
 
 /** Whether a service can be called through a connection its owner holds. */
 export let requestable = (i: Integration | undefined): i is Integration =>
-  !!i && !i.name.startsWith('mcp:') && !i.service &&
+  !!i && !i.name.startsWith('mcp:') && !i.service && !i.broker?.scoped &&
   (!i.chat || !!i.chat_grant) &&
   i.hosts.length > 0
 

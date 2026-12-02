@@ -140,6 +140,10 @@
             "managed": {
               "type": "boolean",
               "description": "create the broker's managed OAuth configuration when needed and request the integration and connection scopes at sign-in"
+            },
+            "scoped": {
+              "type": "boolean",
+              "description": "use the integration's broker configuration suffixed by the owner's eid, and verify the listed scopes and the account before keeping the grant"
             }
           },
           "description": "the broker new connections through it are made through: a service that signs a person in through its own app and hands back a fresh access token, which still goes only to `hosts`. None is direct. Changing it moves no connection: each keeps the broker it was made through"

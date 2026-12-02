@@ -160,6 +160,7 @@ import { hold, take, waiting } from './attempts.ts'
 import { drawn } from './theirs.ts'
 import { type Clock, clock } from './timing.ts'
 import { adopting, BROKER, instructionsOf, offersOf } from './catalog.ts'
+import { GMAIL_MAILBOX } from '@yaks/mail/gmail'
 
 /** Where a service sends a person back after they sign in there. */
 export let CALLBACK = '/connections/callback'
@@ -240,13 +241,19 @@ let readOf = (env: Partial<Env> & Pick<Env, 'STORE'>): Read => (said) => {
 /** The verbs' context: the directory, the vault, and the person acting — or
  * the kernel, for what nobody in particular does (a token refreshed on the way
  * out, an app's bindings brought up to date). */
-export let ctxOf = (env: Partial<Env> & Pick<Env, 'STORE'>, who?: Who): Ctx => {
+export let ctxOf = (
+  env: Partial<Env> & Pick<Env, 'STORE'>,
+  who?: Who,
+  graph?: Ctx['graph'],
+): Ctx => {
   return {
-    graph: {
+    graph: graph ?? {
       read: readOf(env),
       apply: (bundles) => meta(env).apply(bundles, who ? vouched(who) : KERNEL),
     },
     vault: vaultOf(env),
+    fetch: env.CONNECTION_FETCH,
+    now: env.CLOCK?.now,
     redirect: url(env, CALLBACK),
     document: url(env, CLIENT),
     report: (e) => caught(e, { request: 'connections' }),
@@ -1427,11 +1434,27 @@ let signingIn = async (
   again = false,
   binding?: string,
 ): Promise<Response> => {
+  let gmail = comp(
+    (await c.graph.read(line`.entity.eid=${eid}&.connection`))[0],
+    CONNECTION,
+  ).integration == GMAIL_MAILBOX
+  let expected: string | undefined
+  if (gmail) {
+    let { mailboxFor } = await import('./gmail-mailbox.ts')
+    let box = await mailboxFor(env, space.eid)
+    if (!box || box.connection != eid) {
+      throw new CallError(
+        'connection',
+        'Choose the space’s Gmail mailbox first.',
+      )
+    }
+    expected = box.address
+  }
   let { url: to, attempt } = await begin(
     c,
     eid,
     again,
-    await dirOf(env).emailAt(who.person!) ?? undefined,
+    expected ?? await dirOf(env).emailAt(who.person!) ?? undefined,
   )
   // A brokered sign-in returns to its broker, and is settled from there.
   if (!attempt) {

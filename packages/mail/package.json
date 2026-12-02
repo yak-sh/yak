@@ -10,7 +10,8 @@
     "./tools": "./tools.ts",
     "./effects": "./effects.ts",
     "./routes": "./routes.ts",
-    "./service": "./service.ts"
+    "./service": "./service.ts",
+    "./gmail": "./gmail.ts"
   },
   "license": "Apache-2.0",
   "description": "Represents letters and their delivery outcomes as graph components, sends them through a sender the caller supplies, and converts arrivals to bundles.",
@@ -28,7 +29,8 @@
     "@yaks/notify": "0.2.28",
     "@yaks/query": "0.2.32",
     "@yaks/tools": "0.2.30",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/vocab": "0.2.32",
+    "postal-mime": "3.0.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

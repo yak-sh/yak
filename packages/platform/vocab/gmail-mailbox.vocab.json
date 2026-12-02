@@ -1,0 +1,73 @@
+{
+  "$id": "urn:uuid:3ebcff4f-22a7-43a6-b9f0-2a9baf4ea96c",
+  "$defs": {
+    "gmail_mailbox": {
+      "$id": "urn:uuid:9bfa5709-85a1-4580-8d3e-8b58361386a5",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "fence": "own",
+      "description": "A Gmail connection serving one space and filing incoming mail in a chosen app.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:af3cf253-c4ee-494b-acc9-b85956781165",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade"
+        },
+        "app": {
+          "$id": "urn:uuid:214897e5-6a15-4c5e-bcd3-8fb7e452f04c",
+          "type": "string",
+          "ref": "app",
+          "death": "cascade"
+        },
+        "connection": {
+          "$id": "urn:uuid:a82b21bc-13c6-4f53-85c5-14839815bac0",
+          "type": "string",
+          "ref": "connection",
+          "death": "keep"
+        },
+        "address": {
+          "$id": "urn:uuid:27741538-4cf1-48ee-9554-2ce53acfcc91",
+          "type": "string"
+        }
+      }
+    },
+    "gmail_cursor": {
+      "$id": "urn:uuid:d721434f-c54c-47ee-a0f6-0f28f03e4478",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "fence": "own",
+      "description": "With a Gmail mailbox, the last history position filed, the activation time, and the start of the last completed poll.",
+      "properties": {
+        "history": {
+          "$id": "urn:uuid:2c3c272e-69e1-40ba-9cf7-c9025d657c6d",
+          "type": "string"
+        },
+        "since": {
+          "$id": "urn:uuid:12f6ecca-c1e5-4b8c-b354-ace98f0ea402",
+          "type": "string",
+          "format": "date-time"
+        },
+        "through": {
+          "$id": "urn:uuid:bd534c45-8a47-43ec-a6d2-4eb05941f4a8",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "gmail_poll": {
+      "effect": true,
+      "changed": [
+        "fired.at"
+      ],
+      "created": [
+        "fired"
+      ],
+      "target": ".gmail_mailbox",
+      "tries": 1,
+      "description": "File new arrivals from the selected Gmail mailbox when its wake fires."
+    }
+  }
+}

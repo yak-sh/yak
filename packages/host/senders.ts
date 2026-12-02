@@ -7,6 +7,8 @@ export type Message = {
   id?: string
   /** the address it is from */
   from: string
+  /** a connection the host selected for this letter */
+  connection?: string
   /** the name it is from, as the reader's mail shows it beside the address */
   name?: string
   /** the address it is going to */

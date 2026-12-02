@@ -163,7 +163,10 @@ export let heldBy = async (
   return held?.eid == app
 }
 
-let diverted = (sender: Sender, env: Pick<Env, 'MAIL_SINK'>): Sender => ({
+export let diverted = (
+  sender: Sender,
+  env: Pick<Env, 'MAIL_SINK'>,
+): Sender => ({
   ...sender,
   send: (m) =>
     sender.send({

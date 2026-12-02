@@ -8,6 +8,9 @@ import servingJson from './vocab/serving.vocab.json' with { type: 'json' }
 import referralJson from './vocab/referral.vocab.json' with { type: 'json' }
 import previewJson from './vocab/preview.vocab.json' with { type: 'json' }
 import presenceJson from './vocab/presence.vocab.json' with { type: 'json' }
+import gmailMailboxJson from './vocab/gmail-mailbox.vocab.json' with {
+  type: 'json',
+}
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
   type: 'json',
 }
@@ -31,6 +34,7 @@ export let docs: VocabDoc[] = [
   appPermissionsWords,
   directoryDoc,
   presenceDoc,
+  gmailMailboxJson as VocabDoc,
   previewDoc,
   referralDoc,
   sweepDoc,

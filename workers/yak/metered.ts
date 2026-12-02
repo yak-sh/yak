@@ -34,7 +34,7 @@ export let charging = (
     await counted({ STORE: bind.STORE }, space)
     // A Plus plan space's first letter sets its subdomain up for mail.
     let { usedMail } = await import('./space-mail.ts')
-    await usedMail(bind, space)
+    if (!m.connection) await usedMail(bind, space)
     return receipt
   },
 })
@@ -51,9 +51,26 @@ export let metering = (
   bind: Partial<Env> & { STORE?: Namespace },
   from: () => string | null,
   sender: Sender,
+  app?: () => { app: string | null; space: string | null },
 ): Sender => ({
   send: async (m) => {
     let ns = bind.STORE
+    if (m.connection && ns) {
+      let at = app?.()
+      let { mailboxFor, mailboxSender } = await import('./gmail-mailbox.ts')
+      let box = at?.space && await mailboxFor({ ...bind, STORE: ns }, at.space)
+      if (!box || box.app != at?.app) {
+        throw new Undeliverable(
+          'This app no longer uses the space’s Gmail mailbox.',
+        )
+      }
+      let space = await directoryOf(ns).at(box.space)
+      if (!space || space.trashed) {
+        throw new Undeliverable('This space no longer has a mailbox.')
+      }
+      let env = { ...bind, STORE: ns }
+      return await charging(env, space, mailboxSender(env, box)).send(m)
+    }
     let box = ns ? await mailedTo(from() ?? '', directoryOf(ns), bind) : null
     if (!ns || !box) return await sender.send(m)
     return await charging({ ...bind, STORE: ns }, box.space, sender).send(m)
@@ -73,8 +90,22 @@ export let metering = (
 export let operatorPost = (
   env: Partial<Env> & { STORE: Namespace },
   owed: (letter: string) => Promise<boolean> = () => Promise.resolve(false),
+  spaceOf?: () => string | undefined | Promise<string | undefined>,
 ): Sender => ({
   send: async (m) => {
+    if (m.connection) {
+      let spaceId = await spaceOf?.()
+      if (!spaceId) {
+        throw new Undeliverable('This Operator has no Gmail mailbox.')
+      }
+      let { mailboxFor, mailboxSender } = await import('./gmail-mailbox.ts')
+      let box = await mailboxFor(env, spaceId)
+      let space = box && await directoryOf(env.STORE).at(spaceId)
+      if (!box || !space || space.trashed) {
+        throw new Undeliverable('This space no longer uses a Gmail mailbox.')
+      }
+      return await charging(env, space, mailboxSender(env, box)).send(m)
+    }
     let box = await mailedTo(m.from, directoryOf(env.STORE), env)
     if (!box || box.app) {
       throw new Undeliverable(`${m.from} is not a space’s own address`)

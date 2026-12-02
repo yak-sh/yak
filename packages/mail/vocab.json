@@ -17,6 +17,12 @@
             "ann@example.com"
           ]
         },
+        "connection": {
+          "$id": "urn:uuid:fa5dd0b5-540b-4073-a821-c5490a087928",
+          "type": "string",
+          "stamped": true,
+          "description": "The space connection that sends or receives this letter, stamped by the host."
+        },
         "name": {
           "$id": "urn:uuid:7c56e771-49d8-459a-ae95-fadbf306c232",
           "type": "string",

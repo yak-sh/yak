@@ -1,0 +1,87 @@
+import { assertEquals, assertRejects } from '@std/assert'
+import { test } from '@yaks/testing'
+import { toBase64url } from '@yaks/fp'
+import { gmailPoll, gmailSender, gmailStart } from './gmail.ts'
+
+let primary = 'mailer@workspace.example'
+let mailFrom = 'tester@example.net'
+let as = { sendAs: [{ sendAsEmail: primary, isPrimary: true }] }
+let raw = toBase64url(new TextEncoder().encode(
+  `From: ${mailFrom}\r\nTo: ${primary}\r\nSubject: Test\r\n\r\nBody\r\n`,
+))
+let at = (days: number) => new Date(Date.UTC(2026, 11, days)).toISOString()
+
+test('Gmail recovers expired history without reading mail from before activation', async () => {
+  let calls: string[] = []
+  let history = '100'
+  let fetched = async (req: Request): Promise<Response> => {
+    await Promise.resolve()
+    let u = new URL(req.url)
+    let path = u.pathname.replace('/gmail/v1/users/me', '')
+    calls.push(path + u.search)
+    if (path == '/profile') {
+      return Response.json({ emailAddress: primary, historyId: history })
+    }
+    if (path == '/history') return new Response(null, { status: 404 })
+    if (path == '/messages' && !u.searchParams.has('pageToken')) {
+      assertEquals(
+        u.searchParams.get('q'),
+        `after:${Date.parse(at(3)) / 1000 - 1}`,
+      )
+      return Response.json({
+        messages: [{ id: 'old' }],
+        nextPageToken: 'page-2',
+      })
+    }
+    if (path == '/messages') {
+      assertEquals(u.searchParams.get('pageToken'), 'page-2')
+      return Response.json({ messages: [{ id: 'new' }] })
+    }
+    if (path == '/settings/sendAs') return Response.json(as)
+    let id = u.pathname.split('/').at(-1)
+    if (u.searchParams.get('format') == 'raw') {
+      assertEquals(id, 'new')
+      return Response.json({ raw })
+    }
+    return Response.json({
+      internalDate: String(Date.parse(at(id == 'new' ? 4 : 1))),
+    })
+  }
+  let cursor = await gmailStart(fetched, primary, at(2))
+  assertEquals(calls, ['/profile'])
+  history = '200'
+  let kept: unknown[] = []
+  let end = await gmailPoll(
+    fetched,
+    primary,
+    { ...cursor, through: at(3) },
+    at(4),
+    (id, mail) => {
+      kept.push([id, mail.from, mail.to, mail.text.trim()])
+      return Promise.resolve()
+    },
+  )
+  assertEquals(end, { since: at(2), through: at(4), history: '200' })
+  assertEquals(kept, [['new', mailFrom, primary, 'Body']])
+})
+
+test('Gmail never submits from an unverified alias', async () => {
+  let calls: string[] = []
+  let sender = gmailSender((req) => {
+    calls.push(new URL(req.url).pathname)
+    return Promise.resolve(Response.json(as))
+  }, primary)
+  await assertRejects(
+    () =>
+      sender.send({
+        from: 'other@workspace.example',
+        to: mailFrom,
+        subject: 'Should stay here',
+        text: 'Body',
+        html: '<p>Body</p>',
+      }),
+    Error,
+    'is not a verified Gmail Send mail as address',
+  )
+  assertEquals(calls, ['/gmail/v1/users/me/settings/sendAs'])
+})
