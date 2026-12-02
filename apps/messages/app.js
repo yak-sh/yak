@@ -239,14 +239,19 @@ let acts = {
   }, 'The list could not be deleted. Try again.'),
 }
 
+let numbersStatus = (field, words = '') => {
+  ui.numbersStatus = words
+  field.setAttribute('aria-invalid', String(!!words))
+  document.getElementById('numbers-status').textContent = words
+}
+
 let forms = {
   broadcast: (_, form) => {
     let { body, numbers } = form.elements
     let choice = recipientChoice(m, ui.group)
     if (ui.confirm || !body.value.trim()) return
     if (choice == NUMBERS && !numbers.value.trim()) {
-      ui.numbersStatus = 'Paste or type at least one phone number.'
-      draw()
+      numbersStatus(numbers, 'Paste or type at least one phone number.')
       return numbers.focus()
     }
     ui = {
@@ -308,9 +313,7 @@ document.addEventListener('input', (e) => {
   if (e.target.id == 'broadcast-numbers') {
     ui.group = NUMBERS
     if (ui.numbersStatus && e.target.value.trim()) {
-      ui.numbersStatus = ''
-      e.target.setAttribute('aria-invalid', 'false')
-      document.getElementById('numbers-status').textContent = ''
+      numbersStatus(e.target)
     }
   }
   if (e.target.id == 'broadcast-text') {

@@ -97,6 +97,23 @@ test('a conversation shows the broadcast they answered and a reply box for the o
   assertEquals(at('inbox/+12695550142', member).querySelector('form'), null)
 })
 
+test('the numbers field describes its own validation status', () => {
+  let words = 'Paste or type at least one phone number.'
+  let ready = at('send', office, { group: NUMBERS })
+  let missing = at('send', office, { group: NUMBERS, numbersStatus: words })
+  assertEquals(
+    ready.querySelector('#broadcast-numbers')?.getAttribute('aria-invalid'),
+    'false',
+  )
+  let field = missing.querySelector('#broadcast-numbers')
+  assertEquals(field?.getAttribute('aria-invalid'), 'true')
+  assertStringIncludes(
+    field?.getAttribute('aria-describedby') ?? '',
+    'numbers-status',
+  )
+  assertEquals(text(missing, '#numbers-status[role=status]'), [words])
+})
+
 test('sending reviews who it reaches and who it skips before anything goes', () => {
   let d = at('send', office, {
     group: 'prayer',
