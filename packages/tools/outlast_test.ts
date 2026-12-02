@@ -94,6 +94,60 @@ test('an effect after a pending reply keeps its handle and belongs to its runnin
   }
 })
 
+for (let replay of [undefined, true]) {
+  test(`a resent ${replay ? 'script' : 'tool'} recovers the completed run when its reply was not saved`, async () => {
+    let runs = new Map<string, KeptRun<boolean>>()
+    let receipts = new Map<string, Receipt>()
+    let reports: unknown[] = []
+    let keep = memory()
+    let time = clock()
+    let open = (loseReply: boolean) => {
+      let call = outlasting<boolean>(keep, {
+        get: (id) => Promise.resolve(runs.get(id)),
+        put: (id, record) => Promise.resolve(void runs.set(id, record)),
+      }, { now: time.now, after: time.after })
+      let receipt = receipting(
+        {
+          get: (id) => Promise.resolve(receipts.get(id)),
+          put: (id, record) =>
+            loseReply && 'heard' in record
+              ? Promise.reject(Error('the reply was lost'))
+              : Promise.resolve(void receipts.set(id, record)),
+        },
+        (error) => reports.push(error),
+        time.now,
+      )
+      return { call, receipt }
+    }
+
+    let first = open(true)
+    let expected = { ...body('the saved answer'), asked: zero }
+    equal(
+      await first.receipt.ask('one invocation', ({ before }) =>
+        first.call(
+          async (_, mark) => {
+            await mark()
+            return body('the saved answer')
+          },
+          undefined,
+          replay,
+          before,
+        )),
+      expected,
+    )
+    equal(reports.length, 1)
+
+    let replacement = open(false)
+    let retry = () =>
+      replacement.receipt.ask('one invocation', () => {
+        throw Error('The invocation ran twice')
+      }, (handle) => replacement.call.recover(handle))
+    equal(await retry(), expected)
+    equal(await retry(), expected)
+    equal(reports.length, 1)
+  })
+}
+
 test('a call within patience is answered with its own answer', async () => {
   let { call } = calls(memory(), 50)
   let heard = await call(() => Promise.resolve(body('deployed v42')))

@@ -231,6 +231,9 @@ export class Outlast extends Durable {
         this.#receipts.ask(
           key,
           (attempt) => this.#invoke(object, asked, attempt),
+          (handle) =>
+            this.#once.recover(handle, asked.patience, (replay, changed) =>
+              this.#resume(replay, asked.who, changed)),
         ),
     )
   }
@@ -243,26 +246,21 @@ export class Outlast extends Durable {
     return this.enter('effect', () => this.#receipts.effect(attempt))
   }
 
-  #script({ object, asked }: Replay, reserve?: Attempt['before']): Run {
-    return (doing, mark) => {
-      let before = async () => {
-        await mark()
-        await reserve?.()
-      }
-      return this.#receipts.within(
+  #script({ object, asked }: Replay): Run {
+    return (doing, before) =>
+      this.#receipts.within(
         before,
         (id) =>
           ran(this.#env, asked, doing, {
             script: { attempt: { object, id }, before },
           }),
       )
-    }
   }
 
-  async #invoke(object: string, asked: Asked, { before }: Attempt) {
+  #invoke(object: string, asked: Asked, { before }: Attempt) {
     let replay = { object, asked }
     if (asked.tool == 'code_mode') {
-      return this.#once(this.#script(replay, before), asked.patience, replay)
+      return this.#once(this.#script(replay), asked.patience, replay, before)
     }
     let tool = toolNamed(asked.tool)
     let run: Run = (doing) => ran(this.#env, asked, doing)
@@ -272,21 +270,15 @@ export class Outlast extends Durable {
     }
     if (mode == 'preparation') {
       return this.#once(
-        (doing, mark) => {
-          let beforeEffect = async () => {
-            await mark()
-            await before()
-          }
-          return ran(this.#env, asked, doing, { beforeEffect })
-        },
+        (doing, beforeEffect) => ran(this.#env, asked, doing, { beforeEffect }),
         asked.patience,
         replay,
+        before,
       )
     }
     // Identical arguments can join an older run. Reserve this request
     // before joining, so a lost reply cannot turn it into a fresh action.
-    await before()
-    return this.#once(run, asked.patience)
+    return this.#once(run, asked.patience, undefined, before)
   }
 
   #resume(

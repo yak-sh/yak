@@ -103,10 +103,12 @@ export let runResults = <T = KeptRun>(
   },
 })
 
-export type Receipt = { started: string } | { heard: Heard }
+type Handle = { asked: string; run: string }
+
+export type Receipt = { started: string; handle?: Handle } | { heard: Heard }
 
 export type Attempt = {
-  before(): Promise<void>
+  before(handle?: Handle): Promise<void>
   within<T>(work: (attempt: string) => Promise<T>): Promise<T>
 }
 
@@ -118,7 +120,11 @@ export let receipting = (
   report: (error: unknown) => void,
   now = Date.now,
 ): {
-  ask(key: string, work: (attempt: Attempt) => Promise<Heard>): Promise<Heard>
+  ask(
+    key: string,
+    work: (attempt: Attempt) => Promise<Heard>,
+    recover?: (handle: Handle) => Promise<Heard | undefined>,
+  ): Promise<Heard>
   effect(attempt: string): Promise<void>
   within<T>(
     before: () => Promise<void>,
@@ -142,10 +148,16 @@ export let receipting = (
   let run = async (
     key: string,
     work: (attempt: Attempt) => Promise<Heard>,
+    recover?: (handle: Handle) => Promise<Heard | undefined>,
   ): Promise<Heard> => {
     let record = await results.get(key)
     if (record && 'heard' in record) return record.heard
     if (record) {
+      let recovered = record.handle && await recover?.(record.handle)
+      if (recovered) {
+        await results.put(key, { heard: recovered })
+        return recovered
+      }
       let error = Error(
         'A tool run was interrupted after beginning work that may have changed state.',
       )
@@ -163,8 +175,11 @@ export let receipting = (
     let started = new Date(now()).toISOString()
     let marked: Promise<void> | undefined
     let saved: Promise<void> | undefined
-    let mark = () => results.put(key, { started })
-    let before = () => marked ??= saved ? saved.catch(mark) : mark()
+    let before = (handle?: Handle) => {
+      let mark = () =>
+        results.put(key, { started, ...handle ? { handle } : {} })
+      return marked ??= saved ? saved.catch(mark) : mark()
+    }
     let heard = await work({ before, within: (work) => within(before, work) })
     saved = Promise.resolve(marked).then(() => results.put(key, { heard }))
     try {
@@ -178,11 +193,11 @@ export let receipting = (
   }
   return {
     within,
-    ask(key, work) {
+    ask(key, work, recover) {
       let id = derivedEid('outlast-receipt:' + key)
       let active = pending.get(id)
       if (active) return active
-      active = run(id, work).finally(() => pending.delete(id))
+      active = run(id, work, recover).finally(() => pending.delete(id))
       pending.set(id, active)
       return active
     },
@@ -202,6 +217,7 @@ type Job<Replay> = {
   pending?: Promise<void>
   replay?: Replay
   changed?: true
+  issued?: true
   heard: boolean
   late?: true
   doing?: string
@@ -224,13 +240,23 @@ let timer: After = (ms, callback) => {
 
 /** Calls sharing an invocation key and lookup of a particular pending run. */
 export type Calls<Replay = never> = {
-  (run: Run, wait?: number, replay?: Replay): Promise<Heard>
+  (
+    run: Run,
+    wait?: number,
+    replay?: Replay,
+    link?: (handle: Handle) => Promise<void>,
+  ): Promise<Heard>
   read(
     asked: string,
     wait?: number,
     run?: string,
     resume?: Resume<Replay>,
   ): Promise<Heard>
+  recover(
+    handle: Handle,
+    wait?: number,
+    resume?: Resume<Replay>,
+  ): Promise<Heard | undefined>
 }
 
 /** One key's calls share a run, each waiting up to `patience`. The run
@@ -283,10 +309,25 @@ export let outlasting = <Replay = never>(
       ...j.replay === undefined ? {} : { replay: j.replay },
       ...j.changed ? { changed: true } : {},
     })
+  let hold = (j: Job<Replay>) => {
+    if (j.id) return
+    j.id = mint()
+    handles.set(j.id, j)
+    j.pending = reserve(j)
+  }
+  let linkRun = async (
+    j: Job<Replay>,
+    link: (handle: Handle) => Promise<void>,
+  ) => {
+    hold(j)
+    await j.pending
+    await link({ asked: j.asked, run: j.id! })
+  }
   let start = (
     run: Run,
     replay?: Replay,
     resumed?: { id: string; asked: string; changed: boolean },
+    link?: (handle: Handle) => Promise<void>,
   ): Job<Replay> => {
     let j: Job<Replay> = {
       asked: resumed?.asked ?? new Date(now()).toISOString(),
@@ -306,11 +347,13 @@ export let outlasting = <Replay = never>(
         j.changed = true
         if (j.pending) j.pending = j.pending.then(() => reserve(j))
       }
-      await j.pending
+      if (link) await linkRun(j, link)
+      else await j.pending
     }
-    j.ended = Promise.resolve().then(() =>
-      run((step) => j.doing = step, before)
-    )
+    j.ended = Promise.resolve().then(async () => {
+      if (link && replay === undefined) await before()
+      return run((step) => j.doing = step, before)
+    })
       .then(async (out) => {
         if (j.pending) {
           await j.pending
@@ -323,6 +366,7 @@ export let outlasting = <Replay = never>(
             )
           } catch (error) {
             report(error)
+            if (!j.issued) return out
             out = {
               refused: {
                 code: 'unavailable',
@@ -336,9 +380,13 @@ export let outlasting = <Replay = never>(
       })
     return j
   }
-  let begin = async (run: Run, replay?: Replay): Promise<Job<Replay>> => {
+  let begin = async (
+    run: Run,
+    replay?: Replay,
+    link?: (handle: Handle) => Promise<void>,
+  ): Promise<Job<Replay>> => {
     let unread = await serial(() => take())
-    if (!unread) return start(run, replay)
+    if (!unread) return start(run, replay, undefined, link)
     return {
       id: unread.id,
       asked: unread.asked,
@@ -382,11 +430,8 @@ export let outlasting = <Replay = never>(
         j.ended,
         new Promise<null>((done) =>
           cancel = after(wait, () => {
-            if (!j.pending) {
-              j.id = mint()
-              handles.set(j.id, j)
-              j.pending = reserve(j)
-            }
+            j.issued = true
+            hold(j)
             done(null)
           })
         ),
@@ -409,9 +454,14 @@ export let outlasting = <Replay = never>(
       cancel()
     }
   }
-  let ask = async (run: Run, wait = patience, replay?: Replay) => {
+  let ask = async (
+    run: Run,
+    wait = patience,
+    replay?: Replay,
+    link?: (handle: Handle) => Promise<void>,
+  ) => {
     if (!job) {
-      let mine: Promise<Job<Replay>> = begin(run, replay).then(
+      let mine: Promise<Job<Replay>> = begin(run, replay, link).then(
         (j) => track(mine, j),
         (error) => {
           if (job == mine) job = null
@@ -420,13 +470,16 @@ export let outlasting = <Replay = never>(
       )
       job = mine
     }
-    return hear(await job, wait)
+    let j = await job
+    if (link && replay === undefined) await linkRun(j, link)
+    return hear(j, wait)
   }
   let pickup = async (
     asked: string,
     id: string,
     resume?: Resume<Replay>,
-  ): Promise<Job<Replay> | Heard> => {
+    receipt = false,
+  ): Promise<Job<Replay> | Heard | undefined> => {
     let active = handles.get(id)
     if (active) return active
     let unread = await take(id)
@@ -448,6 +501,7 @@ export let outlasting = <Replay = never>(
           }),
         )
       }
+      if (receipt) return
       let error = new Error(
         'The tool execution restarted before recording an answer.',
       )
@@ -456,6 +510,7 @@ export let outlasting = <Replay = never>(
       await results.put(id, { asked, ended: now(), out })
       return { ...out, asked }
     }
+    if (receipt) return
     return {
       asked,
       refused: {
@@ -473,7 +528,21 @@ export let outlasting = <Replay = never>(
     let active = run ? handles.get(run) : await job
     if (active && (run || active.asked == asked)) return hear(active, wait)
     let picked = await serial(() => pickup(asked, run ?? legacy(asked), resume))
-    return 'heard' in picked ? hear(picked, wait) : picked
+    return 'heard' in picked! ? hear(picked, wait) : picked!
   }
-  return Object.assign(ask, { read })
+  let recover: Calls<Replay>['recover'] = async (
+    handle,
+    wait = patience,
+    resume,
+  ) => {
+    let picked = await serial(() =>
+      pickup(handle.asked, handle.run, resume, true)
+    )
+    if (!picked) return
+    if ('heard' in picked) return hear(picked, wait)
+    if ('running' in picked) return picked
+    let { late: _, ...heard } = picked
+    return heard
+  }
+  return Object.assign(ask, { read, recover })
 }
