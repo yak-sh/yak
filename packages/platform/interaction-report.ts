@@ -15,6 +15,7 @@ import {
   openMilestones,
   openName,
   type Point,
+  type Waited,
 } from '@yaks/timing/interaction'
 import { capture, type Context, type Sink } from '@yaks/tracker/report'
 import { rayOf } from '@yaks/trace/browser'
@@ -47,6 +48,32 @@ let navigationOf = (value: unknown): Navigation | undefined => {
 }
 
 let STAGE = /^[a-z]{1,16}$/
+let FILE = /^[\w.-]{1,64}$/
+
+// At most three files, each a name and its times, or none at all.
+let waitedOf = (value: unknown): Waited[] | undefined => {
+  if (!Array.isArray(value) || !value.length || value.length > 3) return
+  let files = value.map((file): Waited | undefined => {
+    if (!OBJECT(file)) return
+    let { name, start, worker, end, bytes } = file
+    if (
+      typeof name != 'string' || !FILE.test(name) || !duration(start) ||
+      !duration(worker) || !duration(end) ||
+      !Number.isSafeInteger(bytes) || (bytes as number) < 0
+    ) return
+    return { name, start, worker, end, bytes: bytes as number }
+  })
+  if (files.every((f) => f != null)) return files
+}
+
+// What a slow open waited on, as a line: each file, when it was asked for
+// and arrived, when its service worker took it, and its bytes.
+let waitedLine = (files: Waited[]) =>
+  files.map(({ name, start, worker, end, bytes }) =>
+    `${name} ${Math.round(start)}→${Math.round(end)} ms${
+      worker ? ` (worker ${Math.round(worker)})` : ''
+    } ${bytes} B`
+  ).join('; ')
 
 let opening = (value: unknown): Open | undefined => {
   if (!OBJECT(value)) return
@@ -86,6 +113,7 @@ let opening = (value: unknown): Open | undefined => {
   ) return
   let navigation = navigationOf(value.navigation)
   let ray = rayOf(value.ray)
+  let waited = waitedOf(value.waited)
   return {
     source,
     picture,
@@ -105,6 +133,7 @@ let opening = (value: unknown): Open | undefined => {
     ...frame == null ? {} : { frame },
     ...unseen ? { unseen } : {},
     ...gateway == null ? {} : { gateway },
+    ...waited ? { waited } : {},
   }
 }
 
@@ -264,6 +293,7 @@ let slowOpen = (
         ...open.stage == null ? {} : { stage: open.stage },
         ...open.left ? { left: true } : {},
         ...open.hidden ? { hidden: true } : {},
+        ...open.waited ? { waited: waitedLine(open.waited) } : {},
         account: 'person',
         entrypoint: 'browser interaction',
       },

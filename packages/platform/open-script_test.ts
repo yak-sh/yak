@@ -26,6 +26,7 @@ let browser = (
   href = 'https://yaks.app/ada',
   origin = new URL(href).origin,
   nav = navigation,
+  resources: object[] = [],
 ) => {
   let document = Object.assign(new EventTarget(), {
     readyState: 'loading',
@@ -39,7 +40,7 @@ let browser = (
   let performance = {
     timeOrigin: 1795626000000,
     now: () => clock,
-    getEntriesByType: () => [nav],
+    getEntriesByType: (type: string) => type == 'resource' ? resources : [nav],
     getEntriesByName: (name: string) =>
       entries.has(name) ? [entries.get(name)] : [],
     mark: (name: string, { startTime = clock } = {}) =>
@@ -364,6 +365,35 @@ test('a slow network open reports the browser navigation timestamps with the inc
     Object.values(navigation),
   ])
   equal(tags.map((tag) => tag.ray), [ray, ray])
+})
+
+test('a slow open names the files of its own that arrived last before it was usable', async () => {
+  let file = (name: string, end: number, workerStart = 0) => ({
+    name,
+    initiatorType: 'script',
+    startTime: 200,
+    workerStart,
+    responseEnd: end,
+    transferSize: 1000,
+  })
+  let b = browser(undefined, undefined, navigation, [
+    file('https://yaks.app/_yak/_people.js', 3900, 201),
+    file('https://yaks.app/_yak/chunk.A.js', 600),
+    file('https://yaks.app/_yak/_react.js', 3000),
+    file('https://yaks.app/_yak/_dates.js', 2000),
+    file('https://elsewhere.example/tag.js', 3950),
+    file('https://yaks.app/_yak/late.js', 4500),
+  ])
+  b.run()
+  b.parsed(4000)
+  b.frame(4100)
+  let rows = await reported(b, { page: 'people' })
+  equal(
+    incidents(rows).map(({ tags }) => (tags as { waited?: string }).waited),
+    Array(2).fill(
+      '_people.js 200→3900 ms (worker 201) 1000 B; _react.js 200→3000 ms 1000 B; _dates.js 200→2000 ms 1000 B',
+    ),
+  )
 })
 
 test('a slow open of an app page names its app', async () => {

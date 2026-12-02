@@ -56,6 +56,17 @@ export let NAVIGATION_DETAILS = [
 export type Navigation = Partial<
   Record<typeof NAVIGATION_DETAILS[number], number>
 >
+/** A file a page loaded before it was usable: its name, when it was asked
+ * for, when its service worker took it (0 for none), when its last byte came,
+ * and the bytes sent. */
+export type Waited = {
+  name: string
+  start: number
+  worker: number
+  end: number
+  bytes: number
+}
+
 export type Open = {
   source: typeof OPEN_SOURCES[number]
   picture: boolean
@@ -83,6 +94,9 @@ export type Open = {
   // when the front Worker held it longer), within `server`.
   gateway?: number
   ray?: string
+  // The scripts and sheets whose last bytes came last before the page was
+  // usable: what a slow open waited on.
+  waited?: Waited[]
 }
 export type Batch = { id: string; at: number; points: Point[]; open?: Open }
 export type Phases = Pick<Point, 'input' | 'server' | 'script' | 'render'>

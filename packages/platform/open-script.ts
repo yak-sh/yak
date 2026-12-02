@@ -93,6 +93,19 @@ let OPENING = `(endpoint, source) => {
       if (open.usable != null) open.usable = Math.max(open.usable, open.paint ?? 0)
       if (!id) return
       open.navigation = navigation()
+      // The page's own scripts and sheets that arrived last before it was
+      // usable, or before it was left.
+      let until = open.usable ?? performance.now()
+      let waited = performance.getEntriesByType('resource')
+        .filter((r) => typeof r.name == 'string' && /^(script|link|other)$/.test(r.initiatorType) &&
+          r.name.startsWith(location.origin + '/') && r.responseEnd <= until)
+        .sort((a, b) => b.responseEnd - a.responseEnd).slice(0, 3)
+        .map((r) => ({
+          name: new URL(r.name).pathname.split('/').pop().slice(0, 64),
+          start: r.startTime, worker: r.workerStart, end: r.responseEnd,
+          bytes: r.transferSize,
+        }))
+      if (waited.length) open.waited = waited
       open.ray ??= nav?.serverTiming?.findLast((t) => t.name == '${RAY_TIMING}')?.description
       // A page from the network says the server's own time on it: the
       // gateway's, or the front's when the front answered or passed it on.
