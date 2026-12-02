@@ -302,39 +302,109 @@ test('a seller is updated by its events and stopped by its button', async () => 
 // rest: each is one event from the seller's account, and each lands on the
 // order the first one wrote in the app's own store. The dispute carries no
 // metadata, so its charge is read back from Stripe on the seller's account.
-test('a sale is filed, refunded, disputed and restored on its order', async () => {
+test('both checkout modes file orders and a sale can be refunded or disputed', async () => {
   await using k = await shopping()
   await k.deploy()
   let [shirt] = await k.shirts()
   await stamp(k.env, {
     entities: [{
       entity: { eid: k.space.eid },
+      plan: { tier: 'plus' },
       seller: { via: 'stripe', account: 'acct_shop', ready: true },
     }],
   })
-  let tags = { space: k.space.eid, app: 'shop' }
-  let shop = connected({
+  let env = {
     ...k.env,
-    STRIPE_KEY: 'sk_probe',
+    APEX: 'yaks.fyi',
+    STRIPE_KEY: 'rk_test_probe',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_probe',
     STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+  }
+  let tags = { space: k.space.eid, app: 'shop' }
+  let charge = { payment_intent: 'pi_shop', metadata: tags }
+  let provider = globalThis.fetch
+  let requests: URLSearchParams[] = []
+  let asked: string[] = []
+  using _ = stub(globalThis, 'fetch', (url, init) => {
+    let at = new URL(String(url))
+    if (at.origin != 'https://api.stripe.com') {
+      return provider(url, init)
+    }
+    if (at.pathname != '/v1/checkout/sessions') {
+      asked.push(at.pathname)
+      return Promise.resolve(Response.json(charge))
+    }
+    assertEquals(new Headers(init?.headers).get('stripe-account'), 'acct_shop')
+    let fields = new URLSearchParams(String(init?.body))
+    requests.push(fields)
+    return Promise.resolve(Response.json(
+      fields.get('ui_mode') == 'elements'
+        ? { id: 'cs_shop_in_page', client_secret: 'cs_test_probe_secret' }
+        : { url: 'https://checkout.stripe.com/shop' },
+    ))
   })
+  let items = [{ product: shirt.entity.eid, qty: 2 }]
+  let checkout = (embedded = false) =>
+    apps.fetch(
+      new Request('https://ada.yaks.fyi/shop/api/pay/checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items, embedded, success: '?ordered=1' }),
+      }),
+      env,
+    )
+  let hosted = await checkout()
+  assertEquals(hosted.status, 200)
+  assertEquals(await hosted.json(), { url: 'https://checkout.stripe.com/shop' })
+  let inPage = await checkout(true)
+  assertEquals(inPage.status, 200)
+  assertEquals(await inPage.json(), {
+    checkout: {
+      id: 'cs_shop_in_page',
+      clientSecret: 'cs_test_probe_secret',
+      publishableKey: 'pk_test_probe',
+      account: 'acct_shop',
+    },
+  })
+
+  let shop = connected(env)
   let heard = (type: string, object: Record<string, unknown>) =>
     shop(type, object, 'acct_shop')
-  assertEquals(
-    await heard('checkout.session.completed', {
-      id: 'cs_shop',
-      payment_intent: 'pi_shop',
-      payment_status: 'paid',
-      amount_total: 2800,
-      customer_details: { email: 'ana@example.com' },
-      metadata: {
-        ...tags,
-        items: packed([{ product: shirt.entity.eid, qty: 1 }]),
-      },
-    }),
-    'shop: paid 2800',
-  )
-  let charge = { payment_intent: 'pi_shop', metadata: tags }
+  let cents = shirt.product.price_cents
+  for (let [i, fields] of requests.entries()) {
+    assertEquals(
+      fields.get(i ? 'return_url' : 'success_url'),
+      'https://ada.yaks.fyi/shop/?ordered=1',
+    )
+    assertEquals(fields.get('line_items[0][quantity]'), '2')
+    assertEquals(
+      fields.get('line_items[0][price_data][unit_amount]'),
+      String(cents),
+    )
+    let metadata = {
+      space: fields.get('metadata[space]'),
+      app: fields.get('metadata[app]'),
+      items: fields.get('metadata[items]'),
+    }
+    assertEquals(metadata, { ...tags, items: packed(items) })
+    assertEquals(
+      await heard('checkout.session.completed', {
+        id: i ? 'cs_shop_in_page' : 'cs_shop',
+        payment_intent: i ? 'pi_shop_in_page' : 'pi_shop',
+        payment_status: 'paid',
+        amount_total: 2 * cents,
+        customer_details: { email: 'ana@example.com' },
+        metadata,
+      }),
+      `shop: paid ${2 * cents}`,
+    )
+  }
+  let orders = await metaOf(appStore(env.STORE, k.space, k.app, env), {
+    ...KERNEL,
+    'x-yak-person': k.app.eid,
+    'x-yak-role': 'editor',
+  }).query(line`.order.status=paid`)
+  assertEquals(orders.length, 2)
   assertEquals(
     await heard('charge.refunded', charge),
     'shop: partially_refunded',
@@ -349,15 +419,6 @@ test('a sale is filed, refunded, disputed and restored on its order', async () =
     }),
     'unchanged',
   )
-  let real = globalThis.fetch
-  let asked: string[] = []
-  using _ = stub(globalThis, 'fetch', (url, init) => {
-    if (!String(url).startsWith('https://api.stripe.com/')) {
-      return real(url, init)
-    }
-    asked.push(new URL(String(url)).pathname)
-    return Promise.resolve(Response.json(charge))
-  })
   assertEquals(
     await heard('charge.dispute.created', { charge: 'ch_shop' }),
     'shop: disputed',

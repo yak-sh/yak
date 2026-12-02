@@ -3,11 +3,11 @@ doc:
   title: Payments
 guide:
   slug: selling
-  brief: accepting payments in an app through Stripe Checkout
+  brief: accepting payments on Stripe's checkout page or on a form in your app
   description: >-
     Accepting payments with Stripe: how a seller connects their own Stripe
     account to a space (Stripe Connect), the product component, the
-    ./api/pay/checkout endpoint a page posts a cart to and what it returns, why
+    ./api/pay/checkout endpoint for Stripe's checkout page and in-page payments, why
     a page never posts a price, the order row and the buyer's confirmation
     email written when the payment completes, refunds and disputes, who can
     read an order, monthly and yearly subscriptions, donations to a fund
@@ -19,10 +19,11 @@ guide:
 
 Apps on the Plus plan can accept payments through Stripe, the **payment
 provider** yaks.app uses. The seller connects their own Stripe account to their
-space, once. After that any app in that space can post a cart to
-`./api/pay/checkout`, and that endpoint returns the URL of a Stripe payment page
-to send the buyer to. When the payment completes, an `order` row is written to
-that app's store and the buyer receives an email from the app's own address.
+space once. Any app in that space can then post a cart to `./api/pay/checkout`
+and choose between Stripe's hosted checkout page and an in-page payment form
+with Stripe's Payment Element. Both use the same seller account. When Stripe
+confirms the payment by webhook, the platform writes an `order` row to the app's
+store and emails the buyer from the app's own address.
 
 The app sets no API key, receives no webhook and needs no `worker.js`. The
 charge is made _on_ the seller's Stripe account, in the seller's name: the
@@ -35,14 +36,9 @@ Back to the map: <https://yaks.app/docs.md>
 
 ## Security guarantees
 
-**A card number never reaches this platform, and never reaches your app.** The
-buyer types it on Stripe's own page, at `checkout.stripe.com`. Your app sends a
-list of products and receives a URL; after the payment it receives an amount, an
-email address and a session id, and nothing else about the payment.
-
-Checkout is designed this way on purpose. A form on your own page that collects
-a card number makes you responsible for that card data, under rules this
-platform cannot help you meet. Do not write an `<input>` for a card number.
+**A card number never reaches this platform or your app.** Buyers enter it on
+Stripe's checkout page or in Stripe's secured frames inside your form. Use the
+Payment Element for card details when building an in-page payment form.
 
 Two more rules follow from the same design:
 
@@ -121,6 +117,8 @@ A page reads products from the store like any other rows:
 
 ## The checkout endpoint
 
+### Stripe's hosted checkout page
+
     POST ./api/pay/checkout
     { "items": [ { "product": "<eid>", "qty": 2, "options": "M" } ],
       "email": "ana@example.com",
@@ -166,9 +164,42 @@ The complete call from a page:
     location.href = out.url
 
 A refusal has the same shape as every refusal on yaks.app,
-`{"error": {"code": …, "message": …}}`, so showing `out.error.message` gives the
-person an explanation rather than a status code. The one refusal worth handling
-by its code is a space that has not connected a Stripe account yet.
+`{"error": {"code": …, "message": …}}`. Show `out.error.message` to the buyer.
+Use the `not_selling` code to handle a space that has yet to connect a ready
+Stripe account.
+
+### In-page payments
+
+Add `embedded: true` to the same checkout request to receive
+`{ checkout: { clientSecret, publishableKey, account? } }` in place of
+`{ url }`. This works for carts, subscriptions and quotes. Use the same flag
+with `POST ./api/pay/give` for donations. Import `mountPayment` from
+`./api/embedded-payment.js` and pass the returned `checkout` to it.
+
+```html
+<form id="payment">
+  <label>Name <input name="name" autocomplete="name" required></label>
+  <label>Email <input name="email" type="email" autocomplete="email" required></label>
+  <div data-wallets hidden></div>
+  <div data-payment-element></div>
+  <p data-payment-status role="status"></p>
+  <button type="submit" disabled>Pay</button>
+</form>
+```
+
+After a successful checkout request, mount the form with:
+
+    import { mountPayment } from './api/embedded-payment.js'
+
+    await mountPayment(document.querySelector('#payment'), out.checkout, () => {
+      location.href = '?payment=submitted'
+    }, { appearance: { variables: { colorPrimary: '#153d2a' } } })
+
+`success` is the return URL when Stripe needs to redirect the buyer for
+authentication. Otherwise the callback runs on the app's page. Use the
+server-written order or gift to confirm payment before fulfilling it. Apple Pay
+and Google Pay appear on supported devices once the payment account registers
+the app's domain.
 
 ## Orders: the `order` component
 
@@ -293,11 +324,12 @@ an editor can issue a quote. Its identity cannot be reused for different facts.
 The buyer posts `{quote: quote.id, success, cancel}` to `/api/pay/checkout`. The
 platform reads the saved quote; prices in the request have no effect. Changing
 the quantity or destination requires another quote. A quote needs at least
-thirty minutes remaining to open a hosted checkout, and its expiry cannot exceed
-twenty-four hours. Checkout fixes the delivery address, shipping and tax, and
-returns `{url, quote, source, receipt}`. The buyer's authenticated identity must
-match the quote. A seller worker can open the same unpaid checkout through its
-app binding. Opening a checkout does not charge the customer.
+thirty minutes remaining to open checkout, and its expiry cannot exceed
+twenty-four hours. Checkout fixes the delivery address, shipping and tax. In
+either checkout mode, the response includes `quote`, `source` and `receipt`. The
+buyer's authenticated identity must match the quote. A seller worker can open
+the same unpaid checkout through its app binding. Opening a checkout does not
+charge the customer.
 
 The checkout request is saved before contacting the provider. Retrying it keeps
 the same fee, address and return URLs. On payment, the order records
@@ -373,9 +405,10 @@ funds**. Save the fund's name, legal recipient and suggested amounts, then open
 its giving page. The **Donation funds** section shows test and live totals
 separately and can send statements for a completed calendar year.
 
-Choose **Test** to open a fund without taking live payments. A test fund can
-open Checkout only when the deployment and the space both use Stripe's sandbox.
-Choose **Live** after connecting the space's live Stripe account.
+Choose **Test** to use a Stripe sandbox account for the fund. A live deployment
+can use its configured sandbox account for test funds. The staging deployment
+uses the space's connected test account. Choose **Live** to take payments
+through the space's live Stripe account or its shared donation account.
 
 An owner of a connected account can share it for donations from **Shared
 donation accounts** on the Selling page, or with `space_donation_account`. The
@@ -422,28 +455,10 @@ Pass `monthly=true` in the quote request for a monthly gift.
 Stripe's minimum (50¢) or above $10,000 is refused. Stripe's page offers Apple
 Pay and Google Pay on devices that have them.
 
-### In-page payments
-
-Send `embedded: true` to either `POST ./api/pay/give` or
-`POST ./api/pay/checkout` to receive
-`{ checkout: { clientSecret,
-publishableKey, account? } }`. Import
-`mountPayment` from `./api/embedded-payment.js` and call it with your payment
-form, `checkout`, and a callback that shows the app's confirmation. The form
-supplies `name` and `email` inputs, a submit button, and containers marked
-`data-payment-element`, `data-wallets`, and `data-payment-status`. Pass
-`{ appearance: { variables: { colorPrimary: '#153d2a' } } }` as the fourth
-argument to match the app's design.
-
-The card fields run in Stripe's frames. Apple Pay and Google Pay appear on
-supported devices once the payment account has registered the app's domain. The
-`success` URL stays in the app and also serves as the return URL when Stripe
-needs extra authentication. Use the server-written gift or order to confirm a
-payment.
-
-For donations, `GET ./api/pay/give?status=1&fund=<eid>` returns the fund's name,
-test mode, and whether in-page payments are available. Omit `fund` to ask about
-the first fund.
+To put the payment form on the giving page, follow
+[In-page payments](#in-page-payments). `GET ./api/pay/give?status=1&fund=<eid>`
+returns the fund's name, test mode, and whether in-page payments are available.
+Omit `fund` to ask about the first fund.
 
 Every payment writes one `gift` row into the app's store: a one-time gift when
 its checkout completes, and a monthly gift once for each month's paid invoice.
@@ -474,10 +489,9 @@ Asking again sends nobody a second letter.
 
 Stripe's test mode is separate from live mode: the seller onboards a test
 account, and card `4242 4242 4242 4242` with any future expiry date pays with
-it. Buy something from the deployed app and check that the order row appears in
-the store and the confirmation email is sent. The app does not change between
-test and live mode: the Stripe key is the platform's, and the platform decides
-which mode it runs in.
+it. Test each checkout mode your app offers on the sandbox deployment. Check
+that the order row appears in the store and the confirmation email is sent. The
+deployment's Stripe credentials determine the test or live mode.
 
 A complete shop is in this repository at `workers/yak/examples/shop/`: a
 storefront with sizes and a cart, seeded products, the seller's order list and

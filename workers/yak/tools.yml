@@ -154,7 +154,9 @@ space_sell:
     calling again returns a fresh link to the same Stripe account, never a
     second account. If setup is already complete, it returns the payment
     readiness and platform fee instead of a link. Once they are done, every
-    app in the space can take payments through POST /api/pay/checkout. A
+    app in the space can take payments through POST /api/pay/checkout on
+    Stripe's checkout page or on a form in the app with embedded: true.
+    Both use the same connected account and webhook. A
     product with price_cents and interval: month or year is a subscription.
     Use the same checkout and read guide page selling for the buyer's active
     term and Stripe portal. Pass disconnect: true to stop selling through

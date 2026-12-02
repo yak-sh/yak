@@ -35,6 +35,11 @@ Open `guide` with page `store` and follow "Live data and collaboration". For a
 new app, call `guide` with page `sharing` and follow "Building an installable
 app".
 
+For an app that takes payments, read `guide` with page `selling`. Offer Stripe's
+checkout page and a payment form on the app's own page. Use the platform
+checkout endpoint for either choice. For an in-page form, pass `embedded: true`
+and use `mountPayment` to collect card details in Stripe's Payment Element.
+
 Use extensionless links by default when you give a page its address. Write
 `href="news"` for `news.html`, and `href="docs/"` for `docs/index.html`. Use the
 same addresses in sitemaps, page metadata, and language alternates.

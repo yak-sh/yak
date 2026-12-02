@@ -371,10 +371,10 @@
         "sell": {
           "short": "Payments",
           "heading": "Take payments with Stripe.",
-          "body": "On the Plus plan, your app can sell through Stripe, the payment company: orders, tickets, deposits and gifts, paid by card on Stripe’s own checkout page. The money goes to your Stripe account, and each buyer gets a receipt by email from your app.",
+          "body": "Take payments for orders, tickets, deposits and gifts on the Plus plan. Buyers pay on Stripe’s checkout page or on a form in your app. The money goes to your Stripe account, and your app emails each buyer a receipt.",
           "point1": "Every order listed in your app, for you and your editors",
           "point2": "Refunds and payouts handled in your own Stripe account",
-          "point3": "Buyers pay on Stripe’s checkout page"
+          "point3": "Use Stripe’s checkout page or a payment form in your app"
         },
         "helper": {
           "short": "Helpers",

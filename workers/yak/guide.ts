@@ -470,13 +470,16 @@ mailbox, which whatever mail tool they have connected answers and this one does
 not, and naming an app or its address is what makes it this one. Call guide with
 page mail for the whole thing (${url(env, '/docs/mail.md')}).
 
-A store on the Plus plan can take payments without keys or code. The seller connects
+A store on the Plus plan can take payments without Stripe keys or backend code. The seller connects
 an account of their own at the payment provider to their space once
 (space_sell, or the button on their space page). space_sell makes a new
 account; someone who already has one connects it from the Selling page instead,
-so ask first. After that any app in it
-posts a cart to ./api/pay/checkout — items: [{product: eid, qty, options}] —
-and is answered {url}, the provider's payment page to send the buyer to. That endpoint reads
+so ask first. An app in the space posts a cart to ./api/pay/checkout with
+items: [{product: eid, qty, options}]. Use the returned {url} for Stripe's
+checkout page, or send embedded: true and mount the returned checkout with
+mountPayment from ./api/embedded-payment.js for a form on the app's page.
+Both use the same Stripe account and webhook. Use the same choice with
+./api/pay/give for donations. The cart endpoint reads
 price_cents and the title off each product row in the app's own store, so a page
 never posts a price: a price sent from the page could be edited by the buyer. When
 the money moves an order {session, account, items, total_cents, fee_cents,

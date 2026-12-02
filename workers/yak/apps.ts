@@ -2129,7 +2129,7 @@ let appDoor = async (
       {
         space,
         app: app.slug,
-        root: urlOf(space, app),
+        root: urlOf(space, app, env),
         paymentDomain: new URL(req.url).hostname,
         buyer: who.service?.person ?? who.person,
         via: who.via,

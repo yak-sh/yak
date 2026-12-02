@@ -629,8 +629,10 @@ platform endpoint, `POST ./api/pay/checkout`, which your worker calls through
 `env.STORE` exactly as a page calls it, and the charge goes to the seller's own
 connected account. You post a cart of product eids and quantities; the price is
 read from each `product` row in the app's own store, so the request never
-contains an amount of money and there is no key for your worker to leak.
-Payments, <https://yaks.app/docs/selling.md>, covers the rest.
+contains an amount of money and there is no key for your worker to leak. Use the
+returned URL for Stripe's checkout page, or send `embedded: true` and mount the
+returned checkout in your app with `mountPayment`. Payments,
+<https://yaks.app/docs/selling.md>, covers the rest.
 
 ## Request headers that identify the visitor
 
