@@ -25,8 +25,14 @@ let site: Opening = {
 // the script (the site's own, or a worker's failure page).
 let opening = (
   html = `<html><head>${openingHead(site)}</head><body></body></html>`,
-  o: { reporter?: boolean; storage?: Map<string, string>; online?: boolean } =
-    {},
+  o: {
+    reporter?: boolean
+    storage?: Map<string, string>
+    online?: boolean
+    // The status the server answers a file asked for again with, or null for
+    // no answer at all.
+    answer?: number | null
+  } = {},
 ) => {
   let { document, window } = parseHTML(html)
   let state = 'loading'
@@ -50,6 +56,7 @@ let opening = (
     ['https://yaks.app/ada', 1],
   ])
   let reloaded = 0
+  let asked: string[] = []
   let storage = o.storage ?? new Map<string, string>()
   // A window of the page's own: linkedom's writes through to the process's.
   let w: Record<PropertyKey, unknown> = {
@@ -120,7 +127,13 @@ let opening = (
       setItem: (key: string, value: string) => storage.set(key, value),
       removeItem: (key: string) => storage.delete(key),
     },
-    () => Promise.resolve(),
+    (url: string) => {
+      asked.push(url)
+      let answer = o.answer === undefined ? 404 : o.answer
+      return answer == null
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(new Response(null, { status: answer }))
+    },
   )
   let at = (ms: number) => {
     clock = ms
@@ -140,6 +153,7 @@ let opening = (
     navigation,
     kept: () => [...kept.keys()],
     reloaded: () => reloaded,
+    asked,
     at,
     paint: () => painted = true,
     parsed: (body?: string) => {
@@ -153,7 +167,17 @@ let opening = (
       fire('load')
       at(clock)
     },
-    recover: () => document.dispatchEvent(new window.CustomEvent(RECOVER)),
+    recover: () => {
+      let held: Promise<unknown>[] = []
+      document.dispatchEvent(
+        new window.CustomEvent(RECOVER, {
+          detail: { waitUntil: (work: Promise<unknown>) => held.push(work) },
+        }),
+      )
+      return Promise.all(held)
+    },
+    // Every answer the page is waiting on, in.
+    settled: () => new Promise((done) => setTimeout(done, 0)),
     fire,
     screen: () => {
       let box = document.querySelector('.YakOpening')
@@ -322,7 +346,7 @@ let failedLoad = (page: ReturnType<typeof opening>) => {
   page.loaded()
 }
 
-test('the fallback reports resource timing and browser state from the load failure', () => {
+test('the fallback reports resource timing and browser state from the load failure', async () => {
   let page = opening(undefined, { reporter: false })
   let timing = {
     initiatorType: 'script',
@@ -341,6 +365,7 @@ test('the fallback reports resource timing and browser state from the load failu
   }))
   page.fire('pagehide', { timeStamp: 100 })
   failedLoad(page)
+  await page.settled()
   equal(page.reports.length, 1)
   match(page.reports[0], {
     message:
@@ -362,13 +387,14 @@ test('the fallback reports resource timing and browser state from the load failu
   })
 })
 
-test('a missing timing entry is reported unless the page was already leaving', () => {
+test('a missing timing entry is reported unless the page was already leaving', async () => {
   let open = opening(undefined, { reporter: false })
   open.navigation.dispatchEvent(Object.assign(new Event('navigate'), {
     destination: { sameDocument: false },
     signal: new AbortController().signal,
   }))
   failedLoad(open)
+  await open.settled()
   equal(
     open.reports[0]?.cause,
     'Resource load: ' + JSON.stringify({
@@ -390,7 +416,28 @@ test('a missing timing entry is reported unless the page was already leaving', (
     responseStatus: 0,
   })
   failedLoad(leaving)
+  await leaving.settled()
   equal([leaving.screen(), leaving.reports], [null, []])
+})
+
+test('a missed file the server still serves, or that cannot be asked for again, is the visitor’s own browser or network and reports nothing', async () => {
+  let missed = async (answer: number | null) => {
+    let page = opening(undefined, { reporter: false, answer })
+    page.resources.set('https://yaks.app/_yak/report.js', {
+      initiatorType: 'script',
+      requestStart: 0,
+      responseStart: 0,
+      responseStatus: 0,
+    })
+    failedLoad(page)
+    await page.settled()
+    return [page.screen()?.state, page.asked, page.reports.length]
+  }
+  let asked = ['https://yaks.app/_yak/report.js']
+  equal(await missed(200), ['line', asked, 0])
+  equal(await missed(null), ['line', asked, 0])
+  equal(await missed(404), ['line', asked, 1])
+  equal(await missed(503), ['line', asked, 1])
 })
 
 test('an offline asset failure offers recovery without reporting a bug', () => {
@@ -400,16 +447,17 @@ test('an offline asset failure offers recovery without reporting a bug', () => {
   equal([page.screen()?.again, page.reports, page.reloaded()], [true, [], 0])
 })
 
-test('a failed reporter still files the asset failure if recovery reloads before load', () => {
+test('a failed reporter still files the asset failure if recovery reloads before load', async () => {
   let page = opening(undefined, { reporter: false })
   page.fire('error', {
     target: { tagName: 'SCRIPT', src: 'https://yaks.app/_yak/report.js' },
     timeStamp: 200,
   })
-  page.recover()
+  await page.recover()
   equal(page.reports.length, 1)
   page.loaded()
-  equal(page.reports.length, 1)
+  await page.settled()
+  equal([page.reports.length, page.asked.length], [1, 1])
 })
 
 test("a worker's page says at once why the open failed, and reports only what is the site's", () => {

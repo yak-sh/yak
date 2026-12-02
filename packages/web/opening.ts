@@ -278,6 +278,7 @@ let SCRIPT = `(o, pages, forgot) => {
       return
     }
     broke = {
+      file: own,
       message: 'A file the page needs did not load: ' + file,
       cause: 'Resource load: ' + JSON.stringify(load),
     }
@@ -316,8 +317,24 @@ let SCRIPT = `(o, pages, forgot) => {
     document.addEventListener('visibilitychange', check)
     check()
   }
-  let reportMiss = () => {
-    if (broke && window[early]) report(broke.message, broke.cause)
+  // As the full reporter does (@yaks/tracker/page.js), a missed file is asked
+  // for again, and only one the server refuses is news. One that answers was
+  // stopped by the visitor's own browser or network (an extension, a script
+  // driving the browser, a dropped connection), and so is one that cannot be
+  // asked; neither is the site's fault.
+  let plain = fetch
+  let refuses = (file) => plain(file, { cache: 'no-store' }).then((r) => {
+    r.body?.cancel()
+    return !(r.ok || r.headers.has('x-yak-filed'))
+  }, () => false)
+  let telling
+  let reportMiss = (event) => {
+    if (!broke || !window[early]) return
+    let miss = broke
+    if (!miss.file) return report(miss.message)
+    telling ??= refuses(miss.file)
+      .then((news) => { if (news) report(miss.message, miss.cause) })
+    event?.detail?.waitUntil?.(telling)
   }
   document.addEventListener('${RECOVER}', reportMiss)
   let judge = () => {
