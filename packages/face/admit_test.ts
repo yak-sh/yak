@@ -15,7 +15,7 @@ let scan = (headers?: HeadersInit) =>
 
 test('inference holds its slot until a streaming reply is released', async () => {
   let sent = 0
-  let handle = admitted(() => {
+  let { fetch: handle, idle } = admitted(() => {
     sent++
     return Promise.resolve(
       new Response(sent == 1 ? new ReadableStream() : null),
@@ -26,14 +26,23 @@ test('inference holds its slot until a streaming reply is released', async () =>
   equal(busy.status, 503)
   ok(Number(busy.headers.get('retry-after')) > 0)
   equal(sent, 1)
+  let stopped = false
+  let stop = () => {
+    stopped = true
+    return Promise.resolve()
+  }
+  await idle(stop)
+  equal(stopped, false)
   await first.body!.cancel()
+  await idle(stop)
+  equal(stopped, true)
   equal((await handle(scan())).status, 200)
   equal(sent, 2)
 })
 
 test('an abandoned inference slot expires without releasing its successor', async () => {
   let time = clock(0)
-  let handle = admitted(
+  let { fetch: handle } = admitted(
     () => Promise.resolve(new Response(new ReadableStream())),
     time,
   )
@@ -44,6 +53,27 @@ test('an abandoned inference slot expires without releasing its successor', asyn
   await abandoned.body!.cancel()
   equal((await handle(scan())).status, 503)
   await current.body!.cancel()
+})
+
+test('inference waits for idle shutdown before opening the container port', async () => {
+  let stopped = Promise.withResolvers<void>()
+  let sent: string[] = []
+  let { fetch, idle } = admitted((request) => {
+    sent.push(new URL(request.url).pathname)
+    return Promise.resolve(new Response(null))
+  })
+  let shutdown = idle(() => stopped.promise)
+  let first = fetch(scan())
+  equal((await fetch(scan())).status, 503)
+  equal(sent, [])
+  stopped.resolve()
+  await shutdown
+  equal((await first).status, 200)
+  equal(
+    (await fetch(new Request('http://onnx/index', { method: 'POST' }))).status,
+    200,
+  )
+  equal(sent, ['/scan', '/index'])
 })
 
 test('the scan client gives a caller the inference service’s retry delay', async () => {

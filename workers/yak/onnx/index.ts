@@ -23,14 +23,22 @@ export class Inference extends Container<Env> {
   override sleepAfter = '30s'
   override enableInternet = false
   override fetch: Fetch
+  private idle: ReturnType<typeof admitted>['idle']
 
   constructor(ctx: ConstructorParameters<typeof Container<Env>>[0], env: Env) {
     super(ctx, env)
-    this.fetch = admitted(resized((request) => super.fetch(request), {
+    let inference = admitted(resized((request) => super.fetch(request), {
       limit: IMAGE_INPUT_LIMIT,
       stream: (body) => transformImage(body, PHOTO_SIDE, env.IMAGES),
       remote: (source) => remoteImage(source, PHOTO_SIDE),
     }))
+    this.fetch = inference.fetch
+    this.idle = inference.idle
+  }
+
+  override onActivityExpired() {
+    // SIGTERM returns before the old port stops accepting requests.
+    return this.idle(() => this.destroy())
   }
 }
 

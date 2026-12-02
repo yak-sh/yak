@@ -135,16 +135,29 @@ export let resized =
     )
   }
 
-/** Hold the container's one slot through the last streamed portrait. */
+/** Hold the container's one slot through the last streamed portrait. An idle
+ * shutdown and an admitted inference request cannot overlap. */
 export let admitted = (
   send: Fetch,
   clock: Pick<Clock, 'now'> = system,
-): Fetch => {
+) => {
   let active: { until: number } | undefined
-  return async (request) => {
-    if (request.method != 'POST') return await send(request)
+  let stopping: Promise<void> | undefined
+  let current = (now: number) => active && active.until > now
+  let idle = (stop: () => Promise<void>) => {
+    if (stopping) return stopping
+    if (current(clock.now())) return Promise.resolve()
+    return stopping = Promise.resolve().then(stop).finally(() => {
+      stopping = undefined
+    })
+  }
+  let fetch: Fetch = async (request) => {
+    if (request.method != 'POST') {
+      if (stopping) await stopping
+      return await send(request)
+    }
     let now = clock.now()
-    if (active && active.until > now) {
+    if (current(now)) {
       return new Response(null, {
         status: 503,
         headers: { 'retry-after': '2' },
@@ -163,6 +176,8 @@ export let admitted = (
     }
     signal.addEventListener('abort', release, { once: true })
     try {
+      if (stopping) await stopping
+      signal.throwIfAborted()
       let response = await send(new Request(request, { signal }))
       if (!response.body) {
         release()
@@ -174,4 +189,5 @@ export let admitted = (
       throw error
     }
   }
+  return { fetch, idle }
 }
