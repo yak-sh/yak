@@ -4,7 +4,6 @@
 import { present } from './whereabouts.ts'
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
-import { parseHTML } from 'linkedom'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { derivedEid } from '@yaks/graph/identity'
 import { connector, fresh, kernel, seed, unique } from './probe.ts'
@@ -223,7 +222,12 @@ test("words an app's page sent hold no write, and the person's own note holds ev
     directory: () => p.dir,
   })
   handleChannels(quiet, p.env)
-  let at = { space: spaceId, person: owner, app: 'township', page: ABOUT.page }
+  let at = {
+    space: spaceId,
+    person: owner,
+    app: 'township',
+    page: 'https://example.test/township/',
+  }
   await receive(
     store,
     { ...at, channel: 'page', context: { passage: 'x' }, author: 'Ada' },
@@ -454,51 +458,65 @@ test('an app record has one conversation for its uploads and the person’s repl
   assertEquals(standing.file, 'front.txt, back.txt')
 })
 
-// The corner's note: yaks.app's own page, opened from the app's page, whose
-// Send is the person's own press there.
-let ABOUT = {
-  page: `https://${slug}.yaks.app/township/`,
-  title: 'Dues',
-  selection: 'Dues are paid in May.',
-}
-let noted = (form: FormData, headers: Record<string, string> = {}) =>
-  k.at('yaks.app', `/manage/${slug}/operator`, {
-    method: 'POST',
-    headers: { cookie, ...headers },
-    body: form,
-    redirect: 'manual',
-  })
+let appHost = `${slug}.yaks.app`
+let appFrame = '/township/api/operator/panel'
+let embedded = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' }
+let launch = (headers: Record<string, string>) =>
+  k.at(appHost, appFrame, { headers, redirect: 'manual' })
 
-test("the corner's note is yaks.app's page, quoting the passage, and sends as the person", async () => {
-  let shown = await k.at(
+test('old notes open the app’s Operator chat', async () => {
+  let response = await k.at(
     'yaks.app',
-    `/manage/${slug}/operator?note=township&about=${
-      encodeURIComponent(JSON.stringify(ABOUT))
-    }`,
-    { headers: { cookie } },
+    `/manage/${slug}/operator?note=township&about=old`,
+    {
+      headers: { cookie },
+      redirect: 'manual',
+    },
   )
-  let html = await shown.text()
-  assertEquals(shown.status, 200)
+  assertEquals(response.status, 301)
+  assertEquals(
+    response.headers.get('location'),
+    chatPath(slug) + '?app=township',
+  )
+})
+
+test('the app’s browser session opens its platform frame and sends into the same chat', async () => {
+  assertEquals((await launch({ cookie })).status, 403)
+  assertEquals((await launch(embedded)).status, 403)
+  let redirect = await launch({ cookie, ...embedded })
+  assertEquals(redirect.status, 303)
+  let frame = new URL(redirect.headers.get('location')!)
+  assertEquals(frame.origin, 'https://yaks.app')
+  let seen = await k.at(frame.hostname, frame.pathname + frame.search, {
+    headers: embedded,
+  })
+  assertEquals(seen.status, 200)
   assertStringIncludes(
-    shown.headers.get('content-security-policy')!,
-    "frame-ancestors 'none'",
+    seen.headers.get('content-security-policy')!,
+    'frame-ancestors https://' + appHost,
   )
-  assertStringIncludes(html, '<blockquote>Dues are paid in May.</blockquote>')
-  assertStringIncludes(html, 'name="context"')
-  assertStringIncludes(html, 'data-note=')
-  let form = new FormData()
+  assertStringIncludes(await seen.text(), 'data-panel-context')
   let request = crypto.randomUUID()
+  let form = new FormData()
+  let page = `https://${appHost}/township/dues`
   form.set('request', request)
   form.set('say', 'Make it June.')
-  form.set('app', 'township')
-  form.set('page', ABOUT.page)
-  form.set(
-    'context',
-    JSON.stringify({ title: ABOUT.title, selection: ABOUT.selection }),
-  )
-  let r = await noted(form)
-  assertEquals(r.status, 303)
-  assertStringIncludes(r.headers.get('location')!, chatPath(slug, request))
+  form.set('app', 'wrong-app')
+  form.set('page', page)
+  form.set('context', JSON.stringify({ title: 'Dues', section: 'Meetings' }))
+  let headers = { authorization: 'Bearer ' + frame.searchParams.get('ticket') }
+  let forged = await k.at(frame.hostname, frame.pathname, {
+    method: 'POST',
+    body: form,
+    headers: { ...headers, origin: 'https://' + appHost },
+  })
+  assertEquals(forged.status, 403)
+  let response = await k.at(frame.hostname, frame.pathname, {
+    method: 'POST',
+    body: form,
+    headers,
+  })
+  assertEquals(response.status, 200)
   await k.settled()
   let { entries } = JSON.parse(
     String(
@@ -514,85 +532,12 @@ test("the corner's note is yaks.app's page, quoting the passage, and sends as th
   assertEquals(words.channel.name, 'chat')
   assertStringIncludes(
     words.channel.framing,
-    `Their note from the page ${ABOUT.page} of the app township, which gave this context beside it: {"title":"Dues","selection":"Dues are paid in May."}. Their words: `,
+    `Their note from the page ${page} of the app township`,
   )
-  // An app's page cannot post it: yaks.app takes a write from its own pages.
-  let forged = await noted(form, { origin: `https://${slug}.yaks.app` })
-  await forged.body?.cancel()
-  assertEquals(forged.status, 403)
-})
-
-// The corner's note as its page runs it, its door answered by `door`: what
-// shows the moment Send is pressed, and once the door answers.
-let notePress = async (door: (body: FormData) => Promise<Response>) => {
-  let shown = await k.at(
-    'yaks.app',
-    `/manage/${slug}/operator?note=township&about=${
-      encodeURIComponent(JSON.stringify(ABOUT))
-    }`,
-    { headers: { cookie } },
-  )
-  let { document, Event } = parseHTML(await shown.text())
-  let form = document.querySelector('form[data-note-form]')!
-  let sent = document.querySelector('[data-note-sent]') as HTMLElement
-  ;(form.querySelector('[name=say]') as HTMLTextAreaElement).value =
-    'Make it June.'
-  let went = Promise.withResolvers<string>()
-  let answered = Promise.withResolvers<void>()
-  class FormOf extends FormData {
-    constructor(of: Element) {
-      super()
-      for (let f of of.querySelectorAll('[name]')) {
-        let { name, value } = f as HTMLInputElement
-        this.set(name, value)
-      }
-    }
-  }
-  let code = [...document.querySelectorAll('script')]
-    .map((s) => s.textContent ?? '')
-    .find((c) => c.includes('data-note-form'))!
-  new Function('document', 'fetch', 'location', 'FormData', code)(
-    document,
-    (_: string, init: RequestInit) =>
-      door(init.body as FormData).finally(() =>
-        setTimeout(() => answered.resolve())
-      ),
-    { replace: (to: string) => went.resolve(to) },
-    FormOf,
-  )
-  form.dispatchEvent(new Event('submit', { cancelable: true }))
-  let now = [
-    sent.hidden,
-    sent.querySelector('.Transcript_Bubble')?.textContent,
-    sent.querySelector('[role=status]')?.textContent,
-  ]
-  await answered.promise
-  return { now, form: form as HTMLFormElement, sent, went: went.promise }
-}
-
-test("the corner's note shows the moment it is sent, then opens the conversation it went to", async () => {
-  let request = ''
-  let p = await notePress((body) => {
-    request = String(body.get('request'))
-    return noted(body, { accept: 'application/json' })
-  })
-  assertEquals(p.now, [false, 'Make it June.', 'Sending…'])
-  assertStringIncludes(await p.went, chatPath(slug, request))
-})
-
-test('a note its door did not take is back in its box, and says why', async () => {
-  let p = await notePress(() =>
-    Promise.resolve(new Response('Bad Gateway', { status: 502 }))
-  )
-  assertEquals([p.form.hidden, p.sent.hidden], [false, true])
-  assertStringIncludes(
-    p.form.querySelector('[data-note-said]')!.textContent!,
-    'Your words are kept',
-  )
-  assertEquals(
-    (p.form.querySelector('[name=say]') as HTMLTextAreaElement).value,
-    'Make it June.',
-  )
+  assertStringIncludes(words.channel.framing, '"section":"Meetings"')
+  let talk = await k.at(frame.hostname, frame.pathname + '?talk=1', { headers })
+  assertEquals(talk.status, 200)
+  assertStringIncludes((await talk.json()).html, 'Make it June.')
 })
 
 test('a send is refused to a reader who does not write the space, and says something', async () => {

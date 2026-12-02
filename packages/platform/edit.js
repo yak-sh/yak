@@ -1,25 +1,14 @@
 // The corner of an app's pages where a member who may write the app reaches
-// the space's Operator (page-script.ts, apps.ts `editOf`): those its Operator
-// talks with.
+// the space's Operator (page-script.ts, apps.ts `editOf`).
 //
-// The note: pressed with text selected or not, it opens the note to the
-// Operator in a window of its own (`data-yak-note`, operator-page.ts
-// `notePage`), given the page, its title, the selection, the section it is
-// under and the release. The note is yaks.app's own page, so its Send is the
-// person's own press there, which this page's code can neither fill nor
-// press, and their words go as them; the window goes on to their
-// conversation. It opens with no way back to this page. What an app's own
-// code sends with `operatorSend` is the app's words (app-operator.ts
-// `send`).
-//
+// The app's Operator chat opens beside it in the platform's own frame.
 // The pencil: Pressed, it loads edit mode (edit-mode.ts, at the app's
 // `./api/_edit.js`) and the app's store client, and the panel beside it
 // counts the person's changes and saves them (`./api/save`, save.ts). Edit
 // mode stays on across a reload of the tab until Done.
 //
 // The controls share a fixed corner with the badge (corner.js). Its tag
-// says where the Operator's chat
-// for this app is (`data-yak-edit`), where its note is (`data-yak-note`),
+// says where the Operator's chat for this app is (`data-yak-edit`),
 // where a save's time is sent (`data-yak-interaction`), and where the app's
 // own `api/` is when it is not under the mount (`data-yak-api`): the home
 // app's at yaks.app, whose `/api/` is the platform's.
@@ -71,7 +60,19 @@ button {
   border-radius: 999px;
   background: #fff;
 }
-.panel button[hidden], .note[hidden] { display: none }
+.panel button[hidden] { display: none }
+.chat { position: relative }
+.chat[data-unread]::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b94d26;
+  border: 2px solid #fffbf5;
+}
 .pencil {
   display: grid;
   place-items: center;
@@ -101,7 +102,7 @@ svg { width: 18px; height: 18px }
     'aria-hidden="true"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>' +
     '<path d="m15 5 4 4"/></svg>'
 
-  let NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  let CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ' +
     'aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
 
@@ -110,7 +111,6 @@ svg { width: 18px; height: 18px }
   let api = script?.dataset.yakApi || at
   let version = script?.dataset.yakVersion
   let ask = script?.dataset.yakEdit || 'https://yaks.app/'
-  let noted = script?.dataset.yakNote
   let KEPT = 'yaks:editing:' + at
   let host = document.createElement('yaks-edit')
   let root = shade(host, CSS)
@@ -125,55 +125,81 @@ svg { width: 18px; height: 18px }
   pencil.title = "Edit this page's words"
   pencil.setAttribute('aria-label', "Edit this page's words")
   pencil.setAttribute('aria-pressed', 'false')
-  let note = document.createElement('button')
-  note.type = 'button'
-  note.className = 'pencil note'
-  note.innerHTML = NOTE
-  note.title = 'Send a note to the Operator'
-  note.setAttribute('aria-label', 'Send a note to the Operator')
-  note.hidden = !noted
+  let chat = document.createElement('button')
+  chat.type = 'button'
+  chat.className = 'pencil chat'
+  chat.innerHTML = CHAT
+  chat.title = 'Chat with the Operator'
+  chat.setAttribute('aria-label', chat.title)
+  chat.setAttribute('aria-expanded', 'false')
   let buttons = document.createElement('div')
   buttons.className = 'stack'
-  buttons.append(note, pencil)
+  buttons.append(chat, pencil)
   root.append(panel, buttons)
 
-  // The text the reader has selected on the page, and the heading it is
-  // under, read as they press the note, before the press moves it.
-  let selected = () => {
+  let context = () => {
     let sel = document.getSelection?.()
-    let text = sel && !sel.isCollapsed ? String(sel).trim() : ''
-    if (!text) return null
-    let node = sel.anchorNode
-    let el = node?.nodeType == 1 ? node : node?.parentElement
+    let node = sel?.anchorNode
+    let anchor = node?.nodeType == 1 ? node : node?.parentElement
+    let privateField = anchor?.closest(
+      'input,textarea,select,[data-private],[data-sensitive]',
+    )
+    let text = sel && !sel.isCollapsed && !privateField
+      ? String(sel).trim()
+      : ''
+    let el = mode?.picked() ?? (text ? anchor : null)
     let section = ''
     for (let up = el; up && !section; up = up.parentElement) {
       for (let s = up; s && !section; s = s.previousElementSibling) {
         if (/^H[1-6]$/.test(s.tagName)) section = s.textContent.trim()
       }
     }
-    return { text, ...section ? { section: section.slice(0, 200) } : {} }
-  }
-  let held = null
-  note.addEventListener('pointerdown', () => {
-    held = selected()
-  })
-  note.addEventListener('click', () => {
-    let selection = held ?? selected()
-    held = null
-    let about = {
+    let picked = mode?.picked()
+    return {
       page: location.href,
       title: document.title.slice(0, 200),
-      ...selection ? { selection: selection.text.slice(0, 2000) } : {},
-      ...selection?.section ? { section: selection.section } : {},
+      ...text ? { selection: text.slice(0, 1000) } : {},
+      ...section ? { section: section.slice(0, 200) } : {},
+      ...picked
+        ? {
+          element: picked.getAttribute('data-copy') ||
+            picked.closest('[data-copy-list]')?.getAttribute(
+              'data-copy-list',
+            ) ||
+            picked.id || picked.tagName.toLowerCase(),
+        }
+        : {},
       ...version ? { release: Number(version) } : {},
     }
-    let to = new URL(noted)
-    to.searchParams.set('about', JSON.stringify(about))
-    open(
-      to.href,
-      '_blank',
-      'popup,noopener,noreferrer,width=480,height=640',
-    )
+  }
+  let chatReady, heldContext
+  let startChat = () =>
+    chatReady ??= import(api + 'api/_operator-corner.js')
+      .then(({ operatorCorner }) =>
+        operatorCorner({
+          button: chat,
+          api,
+          ask,
+          context,
+          shade,
+        })
+      )
+      .catch((error) => {
+        chatReady = undefined
+        if (document.visibilityState != 'hidden') {
+          globalThis.reportError?.(error)
+        }
+        return null
+      })
+  chat.addEventListener('pointerdown', () => {
+    heldContext = context()
+  })
+  chat.addEventListener('click', async () => {
+    let page = heldContext ?? context()
+    heldContext = undefined
+    let opened = await startChat()
+    if (opened) opened.toggle(page)
+    else panel.textContent = 'Chat could not load. Try again.'
   })
 
   let kept = (on) => {
@@ -229,5 +255,7 @@ svg { width: 18px; height: 18px }
       on = sessionStorage.getItem(KEPT) == '1'
     } catch { /* no storage: edit mode starts off */ }
     if (on) start()
+    let idle = globalThis.requestIdleCallback ?? ((run) => setTimeout(run, 250))
+    idle(startChat)
   })
 })()

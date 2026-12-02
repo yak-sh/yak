@@ -90,6 +90,7 @@ import { gateway, type HostRoute } from './gateway.ts'
 import { Stale } from '@yaks/graph/errors'
 import * as apps from './apps.ts'
 import { sealed } from '@yaks/platform/kept'
+import { apex } from '@yaks/platform/host'
 import * as dirPart from './directory.ts'
 import { directory } from './directory.ts'
 import { anonymousPage, copyOf } from './directory-copy.ts'
@@ -279,6 +280,11 @@ let onHost: HostRoute = async (req, env, host, r, next) => {
   // there is ours to publish. On a space's hostname the platform owns the
   // address and has nothing to say at it — an app must not get it.
   let asked = new URL(req.url).pathname
+  if (host == apex(env) && /^\/_operator-panel(?:\/|$)/.test(asked)) {
+    let { answerPanel } = await import('./operator-panel.ts')
+    let answer = await answerPanel(req, env)
+    if (answer) return answer
+  }
   if (platform(host, asked, env)) {
     return sealed(
       r.space != null ? lost(env) : await next(req),

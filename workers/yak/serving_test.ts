@@ -3030,7 +3030,6 @@ test("an app worker's own request is woven no scripts, and no badge", () => {
   assertEquals(apps.worn(visit, space(null), app, {}, who), {
     badge: 'https://yaks.app/',
     edit: null,
-    note: null,
     bar: null,
   })
   assertEquals(
@@ -3047,7 +3046,6 @@ test("an app worker's own request is woven no scripts, and no badge", () => {
     {
       badge: null,
       edit: null,
-      note: null,
       bar: null,
     },
   )

@@ -34,6 +34,10 @@
           "$id": "urn:uuid:24a99a71-b05f-4d93-9017-711cf542bf4b",
           "type": "string"
         },
+        "writingChat": {
+          "$id": "urn:uuid:d2c94cee-074e-451d-b981-0a350d23b4db",
+          "type": "object"
+        },
         "writing": {
           "$id": "urn:uuid:0731dacc-2ae3-4c60-a807-20d949468788",
           "type": "string"

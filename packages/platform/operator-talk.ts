@@ -22,6 +22,7 @@
  * @module
  */
 import type { Bundle } from '@yaks/graph'
+import type { ChatMark } from './operator-replies.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import operatorTalkJson from './vocab/operator-talk.vocab.json' with {
@@ -54,6 +55,7 @@ export type Told = {
   standing?: string
   step?: Record<string, unknown>
   writing?: string
+  writingChat?: ChatMark & { root: string }
 }
 
 /** The eid of `person`'s row for the line `talk`. */

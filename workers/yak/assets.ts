@@ -97,6 +97,17 @@ export let ASSETS: Asset[] = [
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.
   { name: '_edit.js', bundle: of('@yaks/platform/edit-mode') },
+  { name: '_operator-corner.js', bundle: of('@yaks/platform/operator-corner') },
+  {
+    name: '_operator-page-image.js',
+    bundle: of('@yaks/platform/operator-page-image'),
+  },
+  {
+    name: '_operator-panel.js',
+    bundle: of('@yaks/platform/operator-panel-browser'),
+    ...operator,
+    named: true,
+  },
   // React and React DOM, for every platform page (./page-imports.ts).
   { name: '_react.js', bundle: here('./page-react.ts'), named: true },
   // The Operator chat's conversation (operator-rows.ts), for its page alone.

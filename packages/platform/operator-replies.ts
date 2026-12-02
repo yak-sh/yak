@@ -117,6 +117,19 @@ export let appRecap = async (
     : undefined
 }
 
+/** The most recent chat inputs about an app in the person's conversation. */
+export let recentAppInputs = async (
+  g: Graph,
+  session: string,
+  app: string,
+  count: number,
+): Promise<string[]> =>
+  (
+    await g.read(
+      line`.operator_request.session=${session}&.operator_request.channel=chat&.operator_request.app=${app}&.order=-created.at&.limit=${count}&.fields=entity.eid`,
+    )
+  ).map((request) => inputOf(request.entity.eid))
+
 export type ChatMark = {
   app?: string
   origin?: MessageApp

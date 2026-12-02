@@ -1,3 +1,5 @@
+import { pageContext, PANEL } from '@yaks/platform/operator-panel'
+import { panelStyles, panelView } from '@yaks/platform/operator-panel-view'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
@@ -17,6 +19,7 @@ import type { Stage } from '@yaks/web/stage'
 import { Button, Card, Empty, Field, Form, Icon, Stack } from '@yaks/ui/parts'
 import type { Env } from './env.ts'
 import {
+  type App,
   type Directory,
   directoryOf,
   type Panes,
@@ -37,7 +40,7 @@ import {
 } from './build-door.ts'
 import { vouched, type Who } from './session.ts'
 import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
-import { esc, page as drawn, type Picked, run, script, shell } from './pages.ts'
+import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
@@ -400,118 +403,6 @@ let aboutOf = (said: string | null) => {
   }
 }
 
-/** The corner's note (public/edit.js): the page of yaks.app's own that an
- * app's page opens in a window of its own for a member who writes the app,
- * quoting the passage they selected there, with a box for their words. Send
- * is their own press on yaks.app, where the app's code cannot reach, so the
- * words go as theirs on the `chat` channel (`operatorAnswer`'s POST) with
- * all their tools, beside what the page gave as its context, and the window
- * goes on to their conversation. No page frames it. What the app's own code
- * sends is the app's words (app-operator.ts `send`). */
-export let notePage = (
-  env: Env,
-  space: Space,
-  app: string,
-  about: Record<string, unknown> = {},
-) => {
-  let { page, ...context } = about
-  let on = typeof page == 'string' && /^https:\/\//.test(page) ? page : ''
-  let text = (v: unknown) => typeof v == 'string' ? v : ''
-  let passage = text(context.selection)
-  let title = text(context.title)
-  return drawn(
-    env,
-    {
-      title: 'A note to your Operator',
-      // Never inside the app's page, which could dress it as its own box.
-      headers: {
-        'cache-control': 'no-store',
-        'content-security-policy': "frame-ancestors 'none'",
-      },
-    },
-    h(
-      Card,
-      null,
-      h(Card.Head, null, h(Card.Title, null, 'A note to your Operator')),
-      h(
-        Card.Sub,
-        null,
-        `About ${title || app}${SLUG.test(app) ? ` in ${app}` : ''}.`,
-      ),
-      passage ? h('blockquote', null, passage.slice(0, 600)) : null,
-      h(
-        Form,
-        {
-          method: 'post',
-          action: managePath('operator', space.slug),
-          enctype: 'multipart/form-data',
-          'data-note-form': '',
-        },
-        h(Form.Hidden, { name: 'request', value: crypto.randomUUID() }),
-        SLUG.test(app) ? h(Form.Hidden, { name: 'app', value: app }) : null,
-        on
-          ? [
-            h(Form.Hidden, { name: 'page', value: on }),
-            h(Form.Hidden, {
-              name: 'context',
-              value: JSON.stringify(context),
-            }),
-          ]
-          : null,
-        h(
-          'p',
-          null,
-          h(Field, {
-            placeholder: 'Ask about this, or say what should change',
-            lines: true,
-            name: 'say',
-            required: true,
-            autofocus: true,
-            'data-note': `${app}|${on}|${passage.slice(0, 200)}`,
-            'aria-label': 'Your note',
-          }),
-        ),
-        h(Button, { mod: 'go', type: 'submit' }, 'Send'),
-        h('p', { role: 'status', 'data-note-said': '' }),
-      ),
-      h(
-        'div',
-        { 'data-note-sent': '', hidden: true },
-        h(Transcript.Bubble, {}),
-        h('p', { role: 'status' }),
-      ),
-    ),
-    run(NOTE_SENDS),
-  )
-}
-
-// The note sent shows at once, as the words of theirs it is, while its door
-// takes it in; then the window goes on to their conversation. A note the door
-// did not take is back in its box, and the page says why.
-let NOTE_SENDS = `
-let form = document.querySelector('form[data-note-form]')
-let sent = document.querySelector('[data-note-sent]')
-form?.addEventListener('submit', async (e) => {
-  e.preventDefault()
-  let body = new FormData(form)
-  let said = sent.querySelector('[role=status]')
-  sent.querySelector('.Transcript_Bubble').textContent = String(body.get('say'))
-  said.textContent = 'Sending…'
-  form.hidden = true, sent.hidden = false
-  try {
-    let response = await fetch(form.action, { method: 'POST', body, headers: { accept: 'application/json', '${BROWSER_ZONE}': Intl.DateTimeFormat().resolvedOptions().timeZone }, signal })
-    let answer = await response.json().catch(() => null)
-    if (!response.ok) throw new Error((answer?.error?.message ?? answer?.message ?? 'Your note was not sent.') + ' Your words are kept; send them again.')
-    said.textContent = 'Sent.'
-    location.replace(answer.to)
-  } catch (error) {
-    if (signal.aborted) return
-    form.hidden = false, sent.hidden = true
-    form.querySelector('[data-note-said]').textContent = error.message
-  }
-}, { signal })
-`
-
 // What the Operator's requests are answered: an attachment, a texts choice,
 // a draft, Stop, a request sent, and its conversations read again. A plain
 // read of its settings is none of these; it is the dashboard's to draw,
@@ -521,10 +412,18 @@ export let operatorAnswer = async (
   env: Env,
   space: Space,
   who: Who,
+  panel?: { app: string; origin: string },
 ): Promise<Response | undefined> => {
   let url = new URL(req.url)
   let q = url.searchParams
   let at = managePath('operator', space.slug)
+  if (
+    panel && !(req.method == 'GET' && q.has('talk') &&
+        [...q.keys()].every((key) =>
+          ['talk', 'line', 'from', 'take'].includes(key)
+        ) ||
+      req.method == 'POST' && !q.size)
+  ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on
   // to its page there.
   if (q.has('open') && (req.method == 'GET' || req.method == 'HEAD')) {
@@ -535,9 +434,16 @@ export let operatorAnswer = async (
       },
     })
   }
-  // The corner's note from an app's page (public/edit.js).
   if (q.has('note') && (req.method == 'GET' || req.method == 'HEAD')) {
-    return notePage(env, space, q.get('note')!, aboutOf(q.get('about')))
+    let app = q.get('note')!
+    return new Response(null, {
+      status: 301,
+      headers: {
+        location: SLUG.test(app)
+          ? aboutPath(space.slug, app)
+          : chatPath(space.slug),
+      },
+    })
   }
   if (q.has('attachment')) {
     let file = await operatorDoor(env, space, who, 'attachment', {
@@ -829,7 +735,19 @@ export let operatorAnswer = async (
       ).catch((e) => caught(e, { request: 'operator located' }))
     let form = new FormData()
     let files = []
+    let snapshot: Uint8Array | undefined
     for await (let part of parts(req)) {
+      if (
+        panel && part.name == 'page_snapshot' && part.filename &&
+        part.type == 'image/jpeg'
+      ) {
+        snapshot = await gathered(
+          part.body,
+          72_000,
+          () => refuse('arguments', 'The page snapshot is too large.'),
+        )
+        continue
+      }
       if (part.filename && files.length == COUNT) {
         throw refuse('arguments', `Send up to ${COUNT} files at a time.`)
       }
@@ -857,19 +775,36 @@ export let operatorAnswer = async (
     let request = String(form.get('request') || crypto.randomUUID())
     // The app open beside the chat, which the words are about, and the page
     // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
-    let app = String(form.get('app') ?? '')
-    let thread = String(form.get('thread') ?? '')
+    let app = panel?.app ?? String(form.get('app') ?? '')
+    let thread = panel ? '' : String(form.get('thread') ?? '')
     // The tab of that app in front of them (operator-view.ts `paneOf`).
     let pane = paneOf(
       String(form.get('made') ?? ''),
       String(form.get('preview') ?? ''),
     )
-    // From the corner's note (`notePage`), what the app's page gave, and
-    // that page, which the words were written beside.
-    let context = aboutOf(String(form.get('context') ?? ''))
+    let given = aboutOf(String(form.get('context') ?? ''))
     let said = String(form.get('page') ?? '')
+    let attached = panel && pageContext({ ...given, page: said }, panel.origin)
+    if (snapshot?.length && attached && attached.screenshot) {
+      files.push(
+        await (await import('./operator-channels.ts')).keepFile(
+          env,
+          space,
+          'Page snapshot.jpg',
+          'image/jpeg',
+          snapshot,
+        ),
+      )
+    }
+    let context = panel
+      ? attached && Object.fromEntries(
+        Object.entries(attached).filter(([name]) => name != 'page'),
+      )
+      : given
     let page = new URL(
-      said.startsWith(MANAGE + '/') || context && /^https:\/\//.test(said)
+      panel
+        ? attached && attached.page || aboutPath(space.slug, app)
+        : said.startsWith(MANAGE + '/') || context && /^https:\/\//.test(said)
         ? said
         : chatPath(space.slug),
       url,
@@ -893,12 +828,10 @@ export let operatorAnswer = async (
         ? { draft: JSON.parse(String(form.get('draft'))) }
         : {}),
     })
-    if (form.has('draft')) return Response.json(received)
+    if (panel || form.has('draft')) return Response.json(received)
     let to = thread && SLUG.test(app)
       ? aboutPath(space.slug, app, request)
       : chatPath(space.slug, request)
-    // The corner's note sent by its script (`NOTE_SENDS`), which goes on to
-    // the conversation once its words are in.
     if (req.headers.get('accept')?.includes('application/json')) {
       return Response.json({ request, to })
     }
@@ -928,6 +861,8 @@ export let operatorAnswer = async (
       headers: { 'cache-control': 'private, no-store' },
     })
   }
+  let appChat = panel?.app ??
+    (SLUG.test(q.get('app') ?? '') ? q.get('app') : null)
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds as the server drew it (operator-talk-browser.ts `mountTalk`):
   // read from where the page's reads start (`from`), so a line older than the
@@ -935,9 +870,11 @@ export let operatorAnswer = async (
   if (q.has('talk') && q.has('line')) {
     let { lines } = await operatorDoor(env, space, who, 'conversation', {
       at,
-      open: q.get('talk')!,
+      open: panel ? '' : q.get('talk')!,
+      ...appChat ? { app: appChat } : {},
       line: q.get('line')!,
       ...q.has('from') ? { from: Number(q.get('from')) } : {},
+      ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
     }).catch((e) => {
       if (e.status != 404) throw e
       return { lines: null }
@@ -948,13 +885,14 @@ export let operatorAnswer = async (
   }
   // One conversation read again.
   if (q.has('talk')) {
-    let open = q.get('talk')!
+    let open = panel ? '' : q.get('talk')!
     let talked = await conversationOf(env, space, who, at, open, {
       lines: q.has('lines'),
+      ...appChat ? { app: appChat } : {},
       ...q.has('from') ? { from: Number(q.get('from')) } : {},
       ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
     })
-    if (!talked.title) {
+    if (!talked.title && !panel) {
       return Response.json({ message: 'That conversation is missing.' }, {
         status: 404,
       })
@@ -1079,6 +1017,7 @@ export let conversationOf = async (
     from,
     mentions,
     take,
+    app,
   }: {
     everyone?: boolean
     opens?: string
@@ -1088,6 +1027,7 @@ export let conversationOf = async (
     from?: number
     mentions?: string | null
     take?: number
+    app?: string
   } = {},
 ) => {
   let none = {
@@ -1122,7 +1062,7 @@ export let conversationOf = async (
     html,
     lines = null,
     now = '',
-    waiting,
+    waiting = [],
     standing,
     aside,
     helper,
@@ -1145,6 +1085,7 @@ export let conversationOf = async (
       ...from != null ? { from } : {},
       ...opening ? { mentions: opening } : {},
       ...take ? { take } : {},
+      ...app ? { app } : {},
     },
   ).catch((e) => {
     if (e.status != 404) throw e
@@ -1861,6 +1802,74 @@ let askingAt = (
   reads: READ,
 })
 
+/** The app's thread, drawn in the frame without the dashboard around it. */
+export let panelPage = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  app: App,
+  ticket: string,
+  parentOrigin: string,
+): Promise<Response> => {
+  let at = managePath('operator', space.slug)
+  let talked = await conversationOf(env, space, who, at, '', { app: app.slug })
+  let here = aboutPath(space.slug, app.slug)
+  let asking = {
+    ...askingAt(env, space, here),
+    at: PANEL,
+    app: { slug: app.slug, title: app.title },
+  }
+  let place = 'operator:' +
+    (talked.begun || (talked.title ? talked.root : 'new'))
+  let given = {
+    at: PANEL,
+    ticket,
+    app: asking.app,
+    operator: space.operator,
+    parentOrigin,
+    root: talked.root,
+    person: who.person!,
+    space: space.eid,
+    standing: talked.standing,
+    until: who.until!,
+    asking,
+    place,
+  }
+  return shell(
+    env,
+    esc(space.operator),
+    null,
+    200,
+    html(panelView({
+      operator: space.operator,
+      title: app.title,
+      chat: here,
+      composer: h(Ask, { asking, place }),
+      content: h('div', { dangerouslySetInnerHTML: { __html: talked.html } }),
+    })) + `<script type="module">
+import { mountPanel } from ${script(asset(env, '_operator-panel.js'))}
+import { browserDrafts, dates, mountAsk, mountTalk } from ${
+      script(asset(env, '_talk.js'))
+    }
+import words from ${script(asset(env, '_words.js'))}
+history.replaceState(null, '', ${script(PANEL)})
+mountPanel(${
+      script(given)
+    }, { browserDrafts, dates, mountAsk, mountTalk, words })
+</script>`,
+    {
+      'cache-control': 'private, no-store',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': `frame-ancestors ${parentOrigin} ${
+        url(env)
+      }; form-action 'none'; base-uri 'none'`,
+      'x-robots-tag': 'noindex',
+    },
+    'OperatorPanel',
+    `<style>${panelStyles}</style>` + chatPreloads(env),
+  )
+}
+
 let askBox = (
   space: Space,
   who: Who,
@@ -1980,6 +1989,7 @@ let chatParts = async (
         conversationOf(env, space, who, at, open == 'new' ? '' : open, {
           updates: !deferUpdates,
           activity: true,
+          ...chosen && SLUG.test(chosen) ? { app: chosen } : {},
           mentions: l.mentions ?? null,
           ...from != null && Number.isFinite(from) ? { from } : {},
         })
@@ -2150,7 +2160,7 @@ let chatParts = async (
       mentions,
       primary,
       deferUpdates ? talked.task : undefined,
-      threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
+      !!app || threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
     ),
     chat,
     app,
@@ -2803,6 +2813,7 @@ signal.addEventListener('abort', unheard, { once: true })
 let given = ${script(boxOf)}
 let selected = document.querySelector('[data-canvas-view]')?.dataset.canvasView
 let selectedApp = selected && JSON.parse(selected).app || undefined
+let appQuery = () => selectedApp?.slug ? '&app=' + encodeURIComponent(selectedApp.slug) : ''
 if (given && selectedApp?.slug != given.asking.app?.slug) {
   let { pathname, search } = location
   given.asking = { ...given.asking, here: pathname + search, app: selectedApp }
@@ -2826,7 +2837,8 @@ boxed = given && mountAsk({
 if (selection) field.setSelectionRange(...selection)
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
-  talk?.focus?.(e.detail.app)
+  selectedApp = e.detail.app
+  talk?.focus?.(selectedApp)
 }, { signal })
 let form = document.querySelector('#ask')
 let taking = 0
@@ -2845,8 +2857,8 @@ let talk = mountTalk({
       : 'undefined'
   },
   unfold: async (line, reading) => {
-    let start = talk.from()
-    let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + '&line=' + encodeURIComponent(line) + (start == null ? '' : '&from=' + encodeURIComponent(start)), AbortSignal.any([signal, reading]))
+    let start = selectedApp ? null : talk.from()
+    let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + appQuery() + '&line=' + encodeURIComponent(line) + (start == null ? '' : '&from=' + encodeURIComponent(start)) + (taking ? '&take=' + taking : ''), AbortSignal.any([signal, reading]))
     if (!response.ok) throw new Error('A fold of line ' + line + ' could not be fetched: ' + response.status)
     return (await response.json()).lines
   },
@@ -3187,8 +3199,8 @@ let read = async () => {
     let got
     do {
       again = false, heard = []
-      let from = talk.from()
-      let response = await ask('${at}?talk=' + encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)) + (taking ? '&take=' + taking : ''))
+      let from = selectedApp ? null : talk.from()
+      let response = await ask('${at}?talk=' + encodeURIComponent(open) + appQuery() + (from == null ? '' : '&from=' + encodeURIComponent(from)) + (taking ? '&take=' + taking : ''))
       if (!response.ok) throw new Error('This page could not be brought up to date. Your conversation is saved; reload to try again.')
       got = await response.json()
       if (signal.aborted) return
@@ -3250,9 +3262,10 @@ let unhear = conversation.hear((told) => {
     if (skipped) read().catch(said)
   }
   if (!told.typing) return void (replying = '')
-  if (told.typing == replying || talk.task() != told.writing) return
+  let mark = told.writingChat
+  if (told.typing == replying || talk.task() != (mark?.root ?? told.writing) && talk.task() != told.writing) return
   replying = told.typing
-  talk.typed(replying)
+  talk.typed(replying, mark?.root == talk.task() ? mark : undefined)
   doing('writing')
 })
 // While the page graph's socket is closed the page reads its conversation

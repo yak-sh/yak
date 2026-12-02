@@ -117,6 +117,7 @@ export let mountTalk = (
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
     threaded,
+    graph = pageGraph,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -132,11 +133,13 @@ export let mountTalk = (
       operator: string
       app?: AppView
       space?: string
+      onlyApp?: boolean
     }
+    graph?: typeof pageGraph
   },
 ) => {
   let app = threaded?.app
-  let front = pageGraph(pageWords(words), person)
+  let front = graph(pageWords(words), person)
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
   // of it is sent back as the page's write; and `then` once it
@@ -215,11 +218,20 @@ export let mountTalk = (
       { value: opening(mentions) },
       h(Talk, {
         ...talk,
-        lines: shown({ lines: talk.lines, beside }),
+        lines: shown({
+          lines: threaded?.onlyApp && app
+            ? talk.lines.filter((line) => line.chat?.app == app?.slug)
+            : talk.lines,
+          beside,
+        }),
         e: state(talk.task),
         ...talk.task == threaded?.root
           ? {
-            threaded: { operator: threaded.operator, app },
+            threaded: {
+              operator: threaded.operator,
+              app,
+              onlyApp: threaded.onlyApp,
+            },
           }
           : {},
         onChange: change,
@@ -346,6 +358,11 @@ export let mountTalk = (
     },
     /** the task the page shows, once it shows one */
     task: () => held?.task,
+    /** Most recent reply associated with an app, for its unread indicator. */
+    latestReply: (slug: string) =>
+      held?.lines.findLast((line) =>
+        !line.transient && line.chat?.to && line.chat.app == slug
+      )?.id,
     /** whether the conversation is at work */
     working: () => !!held?.pending,
     /** what the yak beside the box shows */
@@ -370,7 +387,7 @@ export let mountTalk = (
       put(o.lines.entries, () => draw())
     },
     /** a reply's words as written so far, until the step lands */
-    typed: (text: string) => {
+    typed: (text: string, chat?: ChatMark) => {
       if (!held) return
       let eid = typingAt(held.task)
       let entry = {
@@ -382,7 +399,12 @@ export let mountTalk = (
       typing = true
       let lines = held.lines.some((l) => l.id == eid)
         ? held.lines
-        : [...held.lines, { id: eid, uses: [eid], transient: true }]
+        : [...held.lines, {
+          id: eid,
+          uses: [eid],
+          transient: true,
+          ...chat ? { chat } : {},
+        }]
       held = {
         ...held,
         lines,

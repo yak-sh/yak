@@ -1,4 +1,4 @@
-import { chatMarks } from '@yaks/platform/operator-replies'
+import { chatMarks, recentAppInputs } from '@yaks/platform/operator-replies'
 import { recallLinks } from './operator-recall.ts'
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
@@ -561,6 +561,35 @@ let historyOf = async (
       )).length
       : !!earlier,
   }
+}
+
+// Keep the app's latest exchanges within reach even if other conversations
+// have moved them outside the root's recent turns.
+let withAppHistory = async (
+  store: Store,
+  session: string,
+  app: string,
+  entries: Bundle[],
+  count: number,
+) => {
+  let inputs = await recentAppInputs(store.g, session, app, count)
+  if (!inputs.length) return entries
+  let older = await Promise.all([
+    drawnOf(store, q`.entry.session=${session}&.entity.eid=${inputs}`),
+    drawnOf(
+      store,
+      q`.entry.session=${session}&.operator_reply.to=${inputs}&.order=-entry.seq&.limit=${
+        count * 4
+      }`,
+    ),
+  ])
+  return [
+    ...new Map([...older.flat(), ...entries].map((b) => [b.entity.eid, b]))
+      .values(),
+  ]
+    .sort((a, b) =>
+      Number(comp(a, 'entry')?.seq) - Number(comp(b, 'entry')?.seq)
+    )
 }
 
 // The tool offers and instructions these transcripts' asks name, by their
@@ -1484,6 +1513,7 @@ export let conversationOf = async (
   wanted?: true | string,
   root?: string,
   threaded = false,
+  app?: string,
 ): Promise<{
   task: string
   begun: string
@@ -1512,6 +1542,15 @@ export let conversationOf = async (
       Math.max(everyone || wanted === true ? SHOWN : TAKE, take ?? 0),
       from,
     )
+    if (app && eid == root) {
+      entries = await withAppHistory(
+        store,
+        eid,
+        app,
+        entries,
+        Math.min(60, Math.max(12, take ?? 0)),
+      )
+    }
     let helped = await seenOf(store, [row], entries, callsIn(entries))
     let naming = await namingOf(
       store,
@@ -1711,7 +1750,8 @@ export let frameOf = async (
         ...await roomsBy(store, changed),
         ...await askedOf(store, withHelpers(entries, helpers)),
         files: await drawnFiles(store, changed),
-        ...threaded && changed.some((b) => b.intake || b.output && !b.reasoning)
+        ...(threaded || comp(row, 'operator_session')?.person) &&
+            changed.some((b) => b.intake || b.output && !b.reasoning)
           ? { chat: await chatMarks(store.g, entries, store.chatApps) }
           : {},
         calls: await drawnCalls(store, changed),
@@ -1816,7 +1856,12 @@ export let operatorFrames = (
   // and their words so far.
   let replies = new Map<
     string,
-    { person: string; task: string; text: string }
+    {
+      person: string
+      task: string
+      text: string
+      writingChat?: Told['writingChat']
+    }
   >()
   let held = new Map<Sink, Map<string, Watch>>()
   let quiet: Opening[] = []
@@ -1857,6 +1902,7 @@ export let operatorFrames = (
     w.typing = { session, id: crypto.randomUUID(), seq: 0 }
     return {
       writing: reply.task,
+      writingChat: reply.writingChat,
       transient: [...end, typed(w, 'begin', reply.text)],
     }
   }
@@ -1925,7 +1971,9 @@ export let operatorFrames = (
       send(w, {
         bundles: [row(w, {
           ...stands == null ? {} : { standing: stands },
-          ...hearing ? { writing: hearing.writing } : {},
+          ...hearing
+            ? { writing: hearing.writing, writingChat: hearing.writingChat }
+            : {},
         })],
         reset: true,
         transientReset: [eid(w)],
@@ -2016,10 +2064,27 @@ export let operatorFrames = (
         if (!reply) {
           let owner = await ownerOf(store, session)
           if (!owner) return
+          let [fork] = await store.g.get([session], ['fork', 'spawned'])
+          let input = comp(fork, 'fork')?.request
+          let parent = comp(fork, 'spawned')?.parent
+          let row = typeof input == 'string' && typeof parent == 'string'
+            ? (await store.g.get([input], ['entry', 'intake', 'content']))[0]
+            : undefined
+          let mark = row &&
+            (await chatMarks(store.g, [row], store.chatApps))[row.entity.eid]
           reply = {
             person: owner.person,
             task: await keyOf(store, session),
             text: '',
+            ...mark?.app && typeof parent == 'string'
+              ? {
+                writingChat: {
+                  ...mark,
+                  to: String(input),
+                  root: await keyOf(store, parent),
+                },
+              }
+              : {},
           }
           replies.set(session, reply)
         }
@@ -2030,8 +2095,8 @@ export let operatorFrames = (
             send(w, { transient: [typed(w, 'append', text)] })
             continue
           }
-          let { writing, transient } = begin(w, session)
-          send(w, { bundles: [row(w, { writing })], transient })
+          let { writing, writingChat, transient } = begin(w, session)
+          send(w, { bundles: [row(w, { writing, writingChat })], transient })
         }
       }),
   }
@@ -2393,8 +2458,9 @@ export let operatorRequest = async (
       space: spaceId,
       administrative: access.administrative === true,
     }
-    if (threaded && intake.channel == 'chat') intake.threaded = true
-    else delete intake.threaded
+    if (intake.channel == 'chat' && (threaded || intake.app)) {
+      intake.threaded = true
+    } else delete intake.threaded
     if (intake.channel == 'chat' && intake.resume) {
       let open = intake.resume
       if (!await own(open)) return missing()
@@ -2816,7 +2882,8 @@ export let operatorRequest = async (
       typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
       typeof args.line == 'string' ? args.line : args.lines ? true : undefined,
       root,
-      threaded && (root == open || !!everyone),
+      root == open || threaded && !!everyone,
+      typeof args.app == 'string' && root == open ? args.app : undefined,
     )
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {

@@ -73,6 +73,7 @@
     "npm:gpt-tokenizer@3.4.0": "3.4.0",
     "npm:highlight.js@11.11.1": "11.11.1",
     "npm:html-rewriter-wasm@0.4.1": "0.4.1",
+    "npm:html2canvas-pro@2.6.6": "2.6.6",
     "npm:isbot@5.2.4": "5.2.4",
     "npm:jsdom@26.1.0": "26.1.0",
     "npm:jsdom@^26.1.0": "26.1.0",
@@ -2349,6 +2350,9 @@
     },
     "html-rewriter-wasm@0.4.1": {
       "integrity": "sha512-lNovG8CMCCmcVB1Q7xggMSf7tqPCijZXaH4gL6iE8BFghdQCbaY5Met9i1x2Ex8m/cZHDUtXK9H6/znKamRP8Q=="
+    },
+    "html2canvas-pro@2.6.6": {
+      "integrity": "sha512-NW1h46+StCYjK/nw0NQknROR6SfYbOUOyK1DYODFeK6lHNZpIZp4bZYuVaBTEmG7nNcM7qmeixV4coFfrBjhMg=="
     },
     "htmlparser2@10.1.0": {
       "integrity": "sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==",
@@ -5265,6 +5269,7 @@
             "npm:@yaks/durable-object@0.2.28",
             "npm:@yaks/edge@0.2.24",
             "npm:@yaks/effects@0.2.33",
+            "npm:@yaks/extension@0.2.30",
             "npm:@yaks/file@0.2.28",
             "npm:@yaks/fp@0.2.23",
             "npm:@yaks/fts@0.2.30",
@@ -5310,6 +5315,7 @@
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
             "npm:idiomorph@0.8.0",
+            "npm:html2canvas-pro@2.6.6",
             "npm:isbot@5.2.4",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",

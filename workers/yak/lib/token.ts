@@ -64,6 +64,7 @@ export type Use =
   | 'notice' // an email subscription's confirmation or unsubscribe link
   | 'feedback' // a private receipt for one signed-out support thread
   | 'tracker' // short-lived authorization for one independent tracker store
+  | 'operator-panel' // an app writer's session in the Operator frame
   | 'session' // the platform cookie (`sign`, `verify` below)
   | 'script-browser-session'
   | 'managed-browser'

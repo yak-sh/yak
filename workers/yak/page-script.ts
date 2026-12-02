@@ -2,7 +2,7 @@
 // (public/report.js), the release listener (public/release.js), the framed
 // address reporter (public/location.js), the note that the page ran
 // (public/seen.js) where the app's doors are under its mount, the badge
-// (public/badge.js), the corner (public/edit.js), its note to the
+// (public/badge.js), the corner (public/edit.js), its chat with the
 // Operator and its pencil, in a page served to a member who may write the
 // app, and the visitor's bar (public/visit.js) in a
 // page served to a stranger from a published app's sample or their own store of
@@ -15,8 +15,7 @@
 // (`data-yak-badge`): the app's own page on yaks.app, or yaks.app itself; on
 // a paid space whose owner chose it, it is the line "Website by yaks.app" at
 // the page's foot (`data-yak-byline`), opening yaks.app's organizations page. The
-// corner's says where the Operator's chat for the app is (`data-yak-edit`)
-// and where its note is (`data-yak-note`), a page of yaks.app's own.
+// corner's says where the Operator's chat for the app is (`data-yak-edit`).
 // The bar's says where keeping it goes and what its button says
 // (`data-yak-keep`, `data-yak-keep-says`).
 //
@@ -57,8 +56,6 @@ export type Scripts = {
   byline?: string
   draft?: string
   edit?: string | null
-  /** The corner's note, yaks.app's own page (apps.ts `cornerOf`). */
-  note?: string | null
   /** Where the app's own `api/` is for this browser, where it is not under
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
    * the pencil's doors. */
@@ -98,7 +95,7 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, note, api, reporter }: Scripts,
+  { badge, draft, bar, preview, byline, edit, api, reporter }: Scripts,
 ) => {
   try {
     let [report, release, badged, barred, location, pencil, install, ran] =
@@ -137,7 +134,6 @@ export let pageScript = async (
       worn.push([pencil, {
         'data-yak-edit': edit,
         'data-yak-interaction': timings,
-        ...note ? { 'data-yak-note': note } : {},
         ...doors,
       }])
     }

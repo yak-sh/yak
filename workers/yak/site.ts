@@ -153,12 +153,11 @@ export let pencil = async (
   req: Request,
   env: Env,
 ): Promise<Record<string, string> | null> => {
-  let { edit, note } = await cornerAt(req, env, HOME)
+  let { edit } = await cornerAt(req, env, HOME)
   return edit
     ? {
       'data-yak-at': '/',
       'data-yak-edit': edit,
-      ...note ? { 'data-yak-note': note } : {},
       'data-yak-api': HOME_API,
       'data-yak-interaction': INTERACTION_PATH,
     }

@@ -89,7 +89,7 @@ export type TalkProps = {
   /** the page graph's state, where its folds are open or closed */
   state?: (eid: string) => Bundle | undefined
   pane?: () => HTMLElement | null
-  threaded?: { operator: string; app?: AppView }
+  threaded?: { operator: string; app?: AppView; onlyApp?: boolean }
 }
 
 /** The page entity holding where `task`'s reader is. */
@@ -145,7 +145,7 @@ export let Talk = (
           Fragment,
           null,
           replyStyle,
-          app ? replyViews(app, all, select) : null,
+          app && !threaded.onlyApp ? replyViews(app, all, select) : null,
         ),
         display,
       }

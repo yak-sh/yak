@@ -313,6 +313,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let sheet = style(doc)
   doc.documentElement.setAttribute(EDITING, '')
   let active: Element | null = null
+  let picked: Element | null = null
   let locked: Element[] = []
   let ready = false
   let closed = false
@@ -446,7 +447,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let edit = (el: Element) => {
     if (el == active || !ready) return
     finish()
-    active = el
+    active = picked = el
     for (let child of el.children) {
       if (child.hasAttribute(names.slot)) {
         child.setAttribute('contenteditable', 'false')
@@ -817,6 +818,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   })
 
   return {
+    picked: () => picked?.isConnected ? picked : null,
     stop: () => {
       closed = true
       finish()

@@ -18,6 +18,20 @@
     crumbs.push({ at: new Date().toISOString(), category, message })
     crumbs = crumbs.slice(-20)
   }
+  globalThis[Symbol.for('yaks.report-context')] = () =>
+    crumbs.filter(({ category }) =>
+      category == 'console' || category == 'fetch'
+    ).map(({ category, message }) => ({
+      category,
+      message: message
+        .replace(/(https?:\/\/[^?\s]+)\?\S+/g, '$1')
+        .replace(
+          /(Bearer\s+|(?:password|secret|token|api[_ -]?key)\s*[:=]\s*)\S+/gi,
+          '$1[redacted]',
+        )
+        .replace(/\b(?:\d[ -]?){13,19}\b/g, '[redacted]')
+        .slice(0, 120),
+    }))
   crumb('navigation', location.pathname)
   addEventListener('popstate', () => crumb('navigation', location.pathname))
   addEventListener('hashchange', () => crumb('navigation', location.pathname))

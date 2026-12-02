@@ -154,7 +154,6 @@ import {
   hostOf,
   iconAt,
   iconVersion,
-  managePath,
   MANIFEST,
   markVersion,
   MOUNT,
@@ -361,9 +360,13 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
   ['rtc', async () => (await import('./rtc.ts')).voice],
   ['notices', async () => (await import('./notices.ts')).notices],
   ['operator', async () => {
-    let { record, send, tell } = await import('./app-operator.ts')
+    let [{ record, send, tell }, { startPanel }] = await Promise.all([
+      import('./app-operator.ts'),
+      import('./operator-panel.ts'),
+    ])
     return async (asked) =>
-      await record(asked) ?? await send(asked) ?? await tell(asked)
+      await startPanel(asked) ?? await record(asked) ?? await send(asked) ??
+        await tell(asked)
   }],
   ['form', async () => (await import('./forms.ts')).forms],
   ['line', async () => (await import('./app-texts.ts')).lineAnswer],
@@ -991,7 +994,7 @@ export let wearing = (
 }
 
 /** The Operator's chat for this app, which the corner of its pages offers
- * with its note and pencil (public/edit.js), or null where it wears none: for whoever the file
+ * with its panel and pencil (public/edit.js), or null where it wears none: for whoever the file
  * door would not let write the app's files (`api`'s `/files/`). */
 export let editOf = (space: Space, app: App, env: Host, who: Who) =>
   writes(who.role) && !who.guest && !sandboxed(app)
@@ -1000,20 +1003,10 @@ export let editOf = (space: Space, app: App, env: Host, who: Who) =>
     }`
     : null
 
-/** What the corner of this app's pages offers (public/edit.js): the
- * Operator's chat for the app, which its pencil's edit mode asks in, and the
- * note, a page of yaks.app's own (operator-page.ts `notePage`), for whoever
- * {@link editOf} offers the chat. */
-export let cornerOf = (space: Space, app: App, env: Host, who: Who) => {
-  let edit = editOf(space, app, env, who)
-  return {
-    edit,
-    note: edit &&
-      `${hostUrl(env, managePath('operator', space.slug))}?note=${
-        encodeURIComponent(app.slug)
-      }`,
-  }
-}
+/** The address the edit mode uses for the Operator and its app chat panel. */
+export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
+  edit: editOf(space, app, env, who),
+})
 
 /** What the corner of the app at `at` offers the person `req`'s session
  * names (`cornerOf`), from one read of the directory, the read a page of it
@@ -1024,7 +1017,7 @@ export let cornerAt = async (
   env: Env,
   at: { space: { slug: string }; app: { slug: string } },
 ) => {
-  let none = { edit: null, note: null }
+  let none = { edit: null }
   let person = await sessionPerson(req, env)
   if (!person) return none
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {

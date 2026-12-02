@@ -1,0 +1,208 @@
+/** The Operator's panel on an app page. @module */
+import { dismissOverlay, openOverlay } from '@yaks/ui/overlays'
+import { snapshotOf } from './operator-page-context.ts'
+import {
+  type PageContext,
+  PANEL_MESSAGE,
+  PANEL_START,
+} from './operator-panel.ts'
+
+let css = `
+:host {
+  all: initial !important;
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  right: calc(16px + env(safe-area-inset-right, 0px)) !important;
+  bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
+  width: min(26rem, calc(100vw - 32px)) !important;
+  height: min(36rem, calc(100dvh - 134px)) !important;
+}
+:host([hidden]) { display: none !important }
+.Frame {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #e3d3bf;
+  border-radius: 16px;
+  background: #fffbf5;
+  box-shadow: 0 8px 36px rgb(50 33 25 / 0.25);
+}
+@media (max-width: 620px), (max-height: 440px) {
+  :host {
+    right: 0 !important;
+    bottom: var(--operator-keyboard, 0px) !important;
+    width: 100% !important;
+    height: min(38rem, 85dvh, var(--operator-height, 85dvh)) !important;
+  }
+  .Frame { border-radius: 16px 16px 0 0 }
+}
+@media (prefers-color-scheme: dark) {
+  .Frame { background: #2b231f; border-color: #4d3d34 }
+}
+@media print {
+  :host { display: none !important }
+}
+`
+
+type Corner = {
+  button: HTMLButtonElement
+  api: string
+  ask: string
+  context: () => PageContext
+  shade: (host: HTMLElement, css: string) => ShadowRoot
+}
+
+/** The app's panel persists across document loads in the same tab. */
+export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
+  let doc = button.ownerDocument
+  let win = doc.defaultView!
+  let platform = new URL(ask).origin
+  let key = 'yaks:operator-panel:' + ask
+  let snapshot = snapshotOf(doc, ask)
+  let host = doc.createElement('yaks-operator-chat')
+  let root = shade(host, css)
+  let frame = doc.createElement('iframe')
+  frame.className = 'Frame'
+  frame.title = 'Chat with the Operator'
+  frame.referrerPolicy = 'no-referrer'
+  frame.setAttribute(
+    'sandbox',
+    'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox',
+  )
+  let open = false
+  let ready = false
+  let page = context()
+  let off: (() => void) | undefined
+  let post = () =>
+    frame.contentWindow?.postMessage({
+      name: PANEL_MESSAGE,
+      type: 'view',
+      open,
+      page,
+    }, platform)
+  let show = (next: boolean, at = page) => {
+    page = at
+    open = next
+    host.hidden = !open
+    button.setAttribute('aria-expanded', String(open))
+    if (open) {
+      button.removeAttribute('data-unread')
+      button.setAttribute('aria-label', button.title)
+      off ??= openOverlay(host, () => show(false), {
+        opener: button,
+        blur: false,
+      })
+    } else {
+      off?.()
+      off = undefined
+    }
+    try {
+      win.sessionStorage.setItem(key, String(open))
+    } catch { /* optional storage */ }
+    if (ready) post()
+  }
+  let capture = async (id: string) => {
+    let current = context()
+    let detail = snapshot.capture(
+      current.page == page.page ? { ...page, ...current } : current,
+    )
+    let image = await Promise.race([
+      import(new URL(api + 'api/_operator-page-image.js', doc.baseURI).href)
+        .then(({ pageImage }) => pageImage(doc)).catch((error) => {
+          globalThis.reportError?.(error)
+          return null
+        }),
+      new Promise<null>((done) => setTimeout(() => done(null), 2400)),
+    ])
+    frame.contentWindow?.postMessage({
+      name: PANEL_MESSAGE,
+      type: 'snapshot',
+      id,
+      detail,
+      image,
+    }, platform)
+  }
+  let tell = (event: MessageEvent) => {
+    if (
+      event.source != frame.contentWindow || event.origin != platform ||
+      event.data?.name != PANEL_MESSAGE
+    ) return
+    switch (event.data.type) {
+      case 'ready':
+        ready = true
+        post()
+        break
+      case 'escape':
+        dismissOverlay(doc)
+        break
+      case 'close':
+        show(false)
+        button.focus()
+        break
+      case 'unread':
+        button.toggleAttribute(
+          'data-unread',
+          !open && event.data.unread === true,
+        )
+        button.setAttribute(
+          'aria-label',
+          button.hasAttribute('data-unread')
+            ? 'Chat with the Operator, unread reply'
+            : button.title,
+        )
+        break
+      case 'snapshot':
+        if (open && typeof event.data.id == 'string') {
+          void capture(event.data.id)
+        }
+        break
+      case 'renew':
+        ready = false
+        frame.src = api + 'api' + PANEL_START
+        break
+    }
+  }
+  let moved = () => {
+    snapshot.moved()
+    let next = context()
+    if (next.page == page.page && next.title == page.title) return
+    page = next
+    if (ready) post()
+  }
+  let resize = () => {
+    let view = win.visualViewport
+    if (!view || view.scale != 1) return
+    let covered = Math.max(0, win.innerHeight - view.height - view.offsetTop)
+    host.style.setProperty('--operator-keyboard', covered + 'px')
+    host.style.setProperty(
+      '--operator-height',
+      Math.round(view.height * .85) + 'px',
+    )
+  }
+  win.addEventListener('message', tell)
+  win.addEventListener('popstate', moved)
+  win.addEventListener('hashchange', moved)
+  let navigation = (win as Window & { navigation?: EventTarget }).navigation
+  navigation?.addEventListener('currententrychange', () => setTimeout(moved))
+  doc.addEventListener('yak-page', moved)
+  win.visualViewport?.addEventListener('resize', resize)
+  let title = doc.querySelector('title')
+  let Observe = win.MutationObserver
+  if (title && Observe) {
+    new Observe(moved).observe(title, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+  }
+  root.append(frame)
+  try {
+    open = win.sessionStorage.getItem(key) == 'true'
+  } catch { /* optional storage */ }
+  doc.documentElement.append(host)
+  show(open)
+  resize()
+  frame.src = api + 'api' + PANEL_START
+  return { toggle: (at: PageContext) => show(!open, at) }
+}

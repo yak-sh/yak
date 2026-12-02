@@ -1,0 +1,500 @@
+/** The app panel's shared conversation, composer and live subscription. @module */
+import { type Client, shared } from '@yaks/client'
+import type { Bundle, Comp } from '@yaks/graph'
+import type { BrowserDrafts } from '@yaks/draft/browser'
+import { protocols } from '@yaks/extension/wire'
+import type { VocabDoc } from '@yaks/vocab'
+import { overlays } from '@yaks/ui/overlays'
+import { BROWSER_ZONE } from './local-time.ts'
+import { pageDrafts } from './operator-drafts-browser.ts'
+import type { ChatMark } from './operator-replies.ts'
+import { pageTalk } from './operator-talk-browser.ts'
+import { covers, operatorTalkWords } from './operator-talk.ts'
+import {
+  type PageContext,
+  pageContext,
+  PANEL_MESSAGE,
+} from './operator-panel.ts'
+
+type App = { slug: string; title: string }
+
+type Asking = {
+  at: string
+  here: string
+  operator: string
+  app: App
+  base: string
+  request: string
+  count: number
+  reads: string[]
+}
+
+export type Panel = {
+  at: string
+  ticket: string
+  app: App
+  operator: string
+  parentOrigin: string
+  root: string
+  person: string
+  space: string
+  standing: string
+  until: number
+  asking: Asking
+  place: string
+}
+
+type ReplyStep = { task: string; at?: string; refresh?: boolean }
+
+type Talk = {
+  task: () => string | undefined
+  latestReply: (app: string) => string | undefined
+  heard: (step: ReplyStep) => void
+  read: (html: string) => string[]
+  typed: (text: string, mark?: ChatMark) => void
+  sent: (request: string, text: string, files: string[]) => () => void
+  close: () => void
+}
+
+export type PanelParts = {
+  words: VocabDoc[]
+  dates: (doc: Document) => void
+  browserDrafts: (
+    client: ReturnType<typeof pageDrafts>['store'],
+    scope: string,
+    options: {
+      by: string
+      line: ReturnType<typeof pageDrafts>['line']
+      writer: string
+      report: (e: Error) => void
+    },
+  ) => BrowserDrafts
+  mountAsk: (props: {
+    root: Element
+    asking: Asking
+    place: string
+    drafts: BrowserDrafts
+    onSend: (bundle: Bundle) => void
+  }) => {
+    hold: (files: File[]) => void
+    set: (value: { sending?: boolean; request?: string }) => void
+    close: () => void
+  }
+  mountTalk: (props: {
+    box: HTMLElement
+    words: VocabDoc[]
+    person: string
+    graph: (words: VocabDoc[], person: string) => Client
+    pane: () => HTMLElement
+    older: (take: number) => void
+    onError: (e: Error) => void
+    unfold: (line: string, signal: AbortSignal) => Promise<unknown>
+    threaded: { root: string; app: App; operator: string; onlyApp: true }
+  }) => Talk
+}
+
+let fetchPanel = async (
+  ticket: string,
+  at: string | Request,
+  options: RequestInit = {},
+) => {
+  let headers = new Headers(
+    options.headers ?? (at instanceof Request ? at.headers : undefined),
+  )
+  headers.set('authorization', 'Bearer ' + ticket)
+  return await fetch(at, {
+    credentials: 'omit',
+    ...options,
+    headers,
+  })
+}
+
+/** Mount the platform frame. Only visibility and page context cross the frame
+ * boundary. The conversation and its backing credential stay inside it. */
+export let mountPanel = (
+  panel: Panel,
+  { words, dates, browserDrafts, mountAsk, mountTalk }: PanelParts,
+): void => {
+  let { at, ticket, app, root, operator, person, space, place, parentOrigin } =
+    panel
+  let signal = new AbortController()
+  let doc = document
+  let element = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    doc.querySelector<T>(selector)!
+  let box = element('[data-conversation]')
+  let pane = element('#panel-history')
+  let empty = element('[data-panel-empty]')
+  let context = element('[data-panel-context]')
+  let chip = element('[data-panel-title]')
+  let fold = element<HTMLDetailsElement>('[data-panel-context-fold]')
+  let info = element('[data-panel-detail]')
+  let preview = element<HTMLImageElement>('[data-panel-preview]')
+  let status = element('[data-panel-status]')
+  let form = element<HTMLFormElement>('#ask')
+  let ask = element('[data-ask]')
+  let seenKey = `yaks:operator-panel-read:${space}:${person}:${app.slug}`
+  let shown = false
+  let seen = ''
+  try {
+    seen = sessionStorage.getItem(seenKey) ?? ''
+  } catch { /* storage is optional */ }
+  let gotBaseline = !!seen
+  let captureKey = seenKey + ':context'
+  let lastCapture: { hash: string; request: string } | undefined
+  try {
+    lastCapture = JSON.parse(sessionStorage.getItem(captureKey) ?? 'null') ??
+      undefined
+  } catch { /* storage is optional */ }
+  let page: PageContext | null = null
+  let lastPage = ''
+  let post = (type: string, detail: object = {}) =>
+    parent.postMessage({ name: PANEL_MESSAGE, type, ...detail }, parentOrigin)
+  let pending = new Map<
+    string,
+    (data: { detail: unknown; image: unknown }) => void
+  >()
+  let snapshot = async () => {
+    let fallback = page
+    let id = crypto.randomUUID()
+    let { promise, resolve } = Promise.withResolvers<
+      { detail: unknown; image: unknown }
+    >()
+    pending.set(id, resolve)
+    let timer = setTimeout(
+      () => resolve({ detail: fallback, image: null }),
+      2600,
+    )
+    post('snapshot', { id })
+    let data = await promise
+    clearTimeout(timer)
+    pending.delete(id)
+    let detail = pageContext(data.detail, parentOrigin) ?? fallback
+    let image = data.image instanceof Blob && data.image.type == 'image/jpeg' &&
+        data.image.size <= 72_000
+      ? data.image
+      : null
+    return { detail, image }
+  }
+  let picture = ''
+  let showContext = (detail: PageContext, image: Blob | null) => {
+    if (picture) URL.revokeObjectURL(picture)
+    picture = image ? URL.createObjectURL(image) : ''
+    info.textContent = Object.entries(detail).map(([name, value]) =>
+      name + ': ' + (typeof value == 'string' ? value : JSON.stringify(value))
+    ).join('\n')
+    preview.hidden = !picture
+    if (picture) preview.src = picture
+    else preview.removeAttribute('src')
+  }
+  let attach = async (form: FormData, request: string) => {
+    if (!page) {
+      form.delete('page')
+      return
+    }
+    let { detail, image } = await snapshot()
+    if (!page || !detail) {
+      form.delete('page')
+      return
+    }
+    let { page: address, ...fields } = detail
+    let screenshot = image ? 'Page snapshot.jpg' : undefined
+    let sent = { ...fields, ...screenshot ? { screenshot } : {} }
+    let bytes = new Blob([
+      JSON.stringify([address, sent]),
+      ...image ? [image] : [],
+    ])
+    let hash = new Uint8Array(
+      await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer()),
+    ).toHex()
+    let repeat = lastCapture?.hash == hash ? lastCapture.request : undefined
+    let context = repeat ? { sameAs: repeat } : sent
+    form.set('page', address)
+    form.set('context', JSON.stringify(context))
+    if (image && !repeat) form.set('page_snapshot', image, screenshot!)
+    showContext(
+      { page: address, ...context } as PageContext,
+      repeat ? null : image,
+    )
+    return { hash, request: repeat ?? request }
+  }
+  let say = (error: Error) => {
+    status.textContent = error.message
+  }
+  let sendTo = async (url: string | Request, init: RequestInit = {}) => {
+    let response = await fetchPanel(ticket, url, {
+      signal: signal.signal,
+      ...init,
+    })
+    if (response.status == 401) post('renew')
+    return response
+  }
+  let graph = (docs: VocabDoc[]) =>
+    shared(new URL(at, location.origin).href, docs, {
+      vault: false,
+      wireVault: false,
+      fetch: (request) => sendTo(request),
+      connect: (address) => new WebSocket(address, protocols(ticket)),
+    })
+  let newest = () => {
+    let latest = talk.latestReply(app.slug)
+    let unread = !!latest && gotBaseline && latest != seen
+    if (!gotBaseline || shown) {
+      gotBaseline = true
+      seen = latest ?? seen
+      try {
+        sessionStorage.setItem(seenKey, seen || '-')
+      } catch { /* storage is optional */ }
+      unread = false
+    }
+    post('unread', { unread })
+    empty.hidden = !!box.querySelector('.Transcript_Lines')?.children.length
+    dates(doc)
+  }
+  let take = 0, standing = panel.standing, changed: string[] = []
+  let readLine = () =>
+    new URLSearchParams({ talk: '1', ...take ? { take: String(take) } : {} })
+  let unfold = async (line: string, opening: AbortSignal) => {
+    let query = readLine()
+    query.set('line', line)
+    let response = await sendTo(at + '?' + query, {
+      signal: AbortSignal.any([signal.signal, opening]),
+    })
+    if (!response.ok) throw new Error('This reply could not be opened.')
+    return (await response.json()).lines
+  }
+  let reading: Promise<void> | undefined, again = false
+  let read = async () => {
+    if (reading) return void (again = true)
+    reading = (async () => {
+      do {
+        again = false
+        changed = []
+        let query = readLine()
+        let response = await sendTo(at + '?' + query)
+        if (!response.ok) {
+          throw new Error(
+            'Chat could not be refreshed. Reopen it to try again.',
+          )
+        }
+        let got = await response.json()
+        standing = got.standing
+        if (got.html) talk.read(got.html)
+        newest()
+      } while (again || changed.some((at) => !covers(standing, at)))
+    })()
+    try {
+      await reading
+    } finally {
+      reading = undefined
+    }
+  }
+  let readAgain = () => read().catch(say)
+  let talk = mountTalk({
+    box,
+    words,
+    person,
+    graph,
+    pane: () => pane,
+    unfold,
+    onError: (error) => {
+      say(error)
+      globalThis.reportError?.(error)
+    },
+    older: (requested) => {
+      take = requested
+      void readAgain()
+    },
+    threaded: { root, app, operator, onlyApp: true },
+  })
+  let submission: FormData | undefined
+  let pageGraph = pageDrafts(space, person, graph)
+  let drafts = browserDrafts(
+    {
+      ...pageGraph.store,
+      apply: async (bundles) => {
+        let sent = submission
+        if (
+          !sent || !bundles.some((row) => row.entity.eid == sent.get('request'))
+        ) {
+          return pageGraph.store.apply(bundles)
+        }
+        submission = undefined
+        sent.set('draft', JSON.stringify(bundles))
+        let response = await sendTo(at, {
+          method: 'POST',
+          body: sent,
+          headers: {
+            [BROWSER_ZONE]: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+        })
+        if (!response.ok) {
+          let error = await response.json().catch(() => null)
+          throw new Error(
+            error?.error?.message ?? error?.message ??
+              'Your message could not be sent. Your draft is kept.',
+          )
+        }
+        return response.json()
+      },
+    },
+    `${space}:operator`,
+    {
+      by: person,
+      line: pageGraph.line,
+      writer: crypto.randomUUID(),
+      report: say,
+    },
+  )
+  let write = async (bundle: Bundle) => {
+    let request = bundle.entity.eid
+    let body = String((bundle.content as Comp | undefined)?.body ?? '')
+    submission = new FormData(form)
+    submission.set('request', request)
+    submission.set('say', body)
+    let files = submission.getAll('file').filter((file): file is File =>
+      file instanceof File && !!file.name
+    )
+    let undo = talk.sent(request, body, files.map((file) => file.name))
+    boxed.set({ sending: true })
+    status.textContent = ''
+    try {
+      let captured = await attach(submission, request)
+      let saved = await drafts.spend(place, [{ entity: { eid: request } }])
+      if (!saved) return void undo()
+      lastCapture = captured
+      if (captured) {
+        try {
+          sessionStorage.setItem(captureKey, JSON.stringify(captured))
+        } catch { /* storage is optional */ }
+      }
+      boxed.hold([])
+      boxed.set({ request: crypto.randomUUID() })
+      void readAgain()
+    } catch (error) {
+      undo()
+      say(error as Error)
+    } finally {
+      boxed.set({ sending: false })
+    }
+  }
+  let boxed = mountAsk({
+    root: ask,
+    asking: panel.asking,
+    place,
+    drafts,
+    onSend: write,
+  })
+  let conversation = pageTalk(space, person, root, {
+    graph: graph([operatorTalkWords]),
+  })
+  let opening = '', stepped = 0, writing = ''
+  let unhear = conversation.hear((told) => {
+    if (opening != told.opened) {
+      opening = told.opened
+      stepped = told.n
+      if (standing != told.standing) void readAgain()
+    } else if (told.n > stepped) {
+      let step = told.step as ReplyStep | undefined
+      let skipped = told.n > stepped + 1
+      stepped = told.n
+      if (skipped || step?.refresh || !talk.task()) void readAgain()
+      else if (step && step.task == talk.task()) {
+        if (step.at && reading) changed.push(step.at)
+        standing = ''
+        talk.heard(step)
+        newest()
+      }
+    }
+    let mark = told.writingChat
+    if (!told.typing || !mark) return void (writing = '')
+    if (mark.root != root || mark.app != app.slug || told.typing == writing) {
+      return
+    }
+    writing = told.typing
+    talk.typed(writing, mark)
+  })
+  overlays(doc)
+  globalThis.addEventListener('keydown', (event) => {
+    if (
+      event.key == 'Escape' && !event.defaultPrevented && !event.isComposing &&
+      !event.repeat
+    ) {
+      event.preventDefault()
+      post('escape')
+    }
+  }, { signal: signal.signal })
+  element('[data-panel-close]').addEventListener('click', () => post('close'))
+  fold.addEventListener('toggle', async () => {
+    if (!fold.open || !page || info.textContent) return
+    info.textContent = 'Reading page context…'
+    let { detail, image } = await snapshot()
+    if (page && detail) showContext(detail, image)
+  })
+  element('[data-panel-remove]').addEventListener('click', () => {
+    page = null
+    context.hidden = true
+  })
+  globalThis.addEventListener('message', (event) => {
+    if (
+      event.source != parent || event.origin != parentOrigin ||
+      event.data?.name != PANEL_MESSAGE
+    ) return
+    if (event.data.type == 'snapshot') {
+      pending.get(event.data.id)?.(event.data)
+      return
+    }
+    if (event.data.type != 'view') return
+    let was = shown
+    shown = event.data.open === true
+    let next = pageContext(event.data.page, parentOrigin)
+    let signature = JSON.stringify(next)
+    if (signature != lastPage) {
+      lastPage = signature
+      page = next
+      info.textContent = ''
+      fold.open = false
+    }
+    context.hidden = !page
+    if (page) {
+      chip.textContent = [
+        page.title || new URL(page.page).pathname,
+        page.section ?? page.element,
+      ].filter(Boolean).join(' · ')
+      chip.title = page.page
+    }
+    if (shown && !was) {
+      if (status.textContent) void readAgain()
+      requestAnimationFrame(() => {
+        pane.scrollTop = pane.scrollHeight
+      })
+    }
+    newest()
+  }, { signal: signal.signal })
+  doc.addEventListener('click', (event) => {
+    let link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
+    if (!link || link.hash && link.pathname == location.pathname) return
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+  }, { capture: true, signal: signal.signal })
+  globalThis.addEventListener('pagehide', (event) => {
+    if (event.persisted) return
+    signal.abort()
+    unhear()
+    conversation.close()
+    talk.close()
+    boxed.close()
+    drafts.close()
+    graph([]).close()
+  }, { once: false })
+  let renewal = setTimeout(
+    () => post('renew'),
+    Math.max(1000, panel.until * 1000 - Date.now() - 60_000),
+  )
+  signal.signal.addEventListener('abort', () => {
+    clearTimeout(renewal)
+    if (picture) URL.revokeObjectURL(picture)
+  }, { once: true })
+  box.hidden = false
+  post('ready')
+  newest()
+}

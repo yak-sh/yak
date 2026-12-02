@@ -1,0 +1,95 @@
+/** The app's embedded Operator chat and its page context. @module */
+
+export let PANEL = '/_operator-panel'
+export let PANEL_START = '/operator/panel'
+export let PANEL_MESSAGE = 'yaks:operator-panel'
+
+export type PageContext = {
+  page: string
+  title: string
+  section?: string
+  selection?: string
+  element?: string
+  release?: number
+  viewport?: { width: number; height: number; device: string; theme: string }
+  scroll?: { x: number; y: number }
+  headings?: string[]
+  surroundings?: string
+  pointer?: string
+  focus?: string
+  errors?: string[]
+  recentPages?: string[]
+  screenshot?: string
+  sameAs?: string
+}
+
+/** Bound the app-supplied context before drawing it or keeping it with a turn. */
+export let pageContext = (
+  given: unknown,
+  origin: string,
+): PageContext | null => {
+  if (!given || typeof given != 'object') return null
+  let value = given as Record<string, unknown>
+  if (typeof value.page != 'string' || value.page.length > 2000) return null
+  let address = URL.parse(value.page)
+  if (!address || address.origin != origin || address.protocol != 'https:') {
+    return null
+  }
+  let text = (name: string, length: number) =>
+    typeof value[name] == 'string' ? value[name].trim().slice(0, length) : ''
+  let words = (raw: unknown, count: number, length: number) =>
+    Array.isArray(raw)
+      ? raw.filter((v): v is string => typeof v == 'string')
+        .slice(0, count).map((v) => v.slice(0, length))
+      : []
+  let box = (raw: unknown) =>
+    raw && typeof raw == 'object' ? raw as Record<string, unknown> : {}
+  let int = (raw: unknown) =>
+    typeof raw == 'number' && Number.isSafeInteger(raw) ? raw : 0
+  let viewport = box(value.viewport)
+  let scroll = box(value.scroll)
+  let width = int(viewport.width), height = int(viewport.height)
+  let headings = words(value.headings, 4, 100)
+  let errors = words(value.errors, 4, 140)
+  let recentPages = words(value.recentPages, 4, 140)
+  let section = text('section', 200)
+  let selection = text('selection', 800)
+  let element = text('element', 200)
+  let surroundings = text('surroundings', 200)
+  let pointer = text('pointer', 160)
+  let focus = text('focus', 160)
+  let screenshot = text('screenshot', 100)
+  let sameAs = text('sameAs', 36)
+  if (sameAs && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sameAs)) {
+    return { page: address.href, title: '', sameAs }
+  }
+  return {
+    page: address.href,
+    title: text('title', 200),
+    ...section ? { section } : {},
+    ...selection ? { selection } : {},
+    ...element ? { element } : {},
+    ...surroundings ? { surroundings } : {},
+    ...pointer ? { pointer } : {},
+    ...focus ? { focus } : {},
+    ...width > 0 && height > 0
+      ? {
+        viewport: {
+          width,
+          height,
+          device: viewport.device == 'phone' ? 'phone' : 'desktop',
+          theme: viewport.theme == 'dark' ? 'dark' : 'light',
+        },
+      }
+      : {},
+    ...value.scroll ? { scroll: { x: int(scroll.x), y: int(scroll.y) } } : {},
+    ...headings.length ? { headings } : {},
+    ...errors.length ? { errors } : {},
+    ...recentPages.length ? { recentPages } : {},
+    ...screenshot ? { screenshot } : {},
+
+    ...typeof value.release == 'number' && Number.isSafeInteger(value.release)
+      ? { release: value.release }
+      : {},
+  }
+}

@@ -486,6 +486,8 @@ export let CLIENT: string[] = [
   '/_outbox.js',
   '/_wire.js',
   '/_edit.js',
+  '/_operator-corner.js',
+  '/_operator-page-image.js',
 ]
 
 /** The store client under a name of its bytes, the address a page of
