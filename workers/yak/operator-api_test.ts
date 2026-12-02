@@ -26,6 +26,7 @@ import type { Wire } from '@yaks/durable-object'
 import { operatorMemory } from './operator-testing.ts'
 import { type Asker, FRESH, LAPSE, operatorApi } from './operator-api.ts'
 import { operatorFrames } from './operator-host.ts'
+import type { Lines } from './operator-draw.ts'
 import { state } from './testing.ts'
 
 let id = () => crypto.randomUUID()
@@ -404,15 +405,29 @@ test('a conversation’s watch hears where it stands, each step, and a reply as 
     // words so far.
     let again = await socket(ada, operatorTalk(space, adas.root))
     await until(() => typed(again) == 'On it')
+    let asked = id(), reply = id()
     await write([{
-      entity: { eid: id() },
+      entity: { eid: asked },
       entry: { session: adas.root },
+      ask: { through: input },
+    }, {
+      entity: { eid: reply },
+      entry: { session: adas.root },
+      output: { source: asked },
       content: { body: 'On it' },
     }])
     await frames.tell(adas.root)
     await until(() => told(mine).at(-1)?.n == 1)
     let [step] = told(mine).slice(-1)
     equal([step.n, (step.step as { task: string }).task], [1, adas.root])
+    equal(
+      (step.step?.lines as Lines).lines.find((line) => line.id == reply)?.chat,
+      {
+        app: 'guestbook',
+        quote: 'Check the guestbook.',
+        to: input,
+      },
+    )
     equal(
       mine.at(-1)?.transient,
       [{

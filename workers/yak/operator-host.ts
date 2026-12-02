@@ -1717,7 +1717,7 @@ export let frameOf = async (
   threaded = false,
 ) => {
   let [row] = await store.g.read(
-    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet`,
+    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person`,
   )
   if (!row) return null
   // Every session is read from its own newest lines, and those past the
