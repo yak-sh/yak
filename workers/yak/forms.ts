@@ -10,6 +10,7 @@ import type { Door } from '@yaks/durable-object/door'
 import { appStore } from './directory.ts'
 import { KERNEL } from './meta.ts'
 import { ADDRESS } from '@yaks/platform/routes'
+import { resend } from '@yaks/platform/page-wire'
 
 export let forms: Answer = ({ req, env, path, space, app, who }) => {
   if (!/^\/form\/[^/]+$/.test(path)) return null
@@ -23,7 +24,11 @@ export let forms: Answer = ({ req, env, path, space, app, who }) => {
           body: req.method == 'POST' ? await req.arrayBuffer() : null,
           headers: req.headers,
         },
-        who.person ? { ...KERNEL, 'x-yak-person': who.person } : KERNEL,
+        {
+          ...KERNEL,
+          ...resend(req),
+          ...who.person ? { 'x-yak-person': who.person } : {},
+        },
       ),
     (req) => req.headers.get(ADDRESS) ?? req.url,
   )(req)

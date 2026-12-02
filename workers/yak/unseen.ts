@@ -190,6 +190,7 @@ let seenByPlatform = (
   at: { env: Env; request?: Request; entrypoint?: string },
   reached: Record<string, string | undefined>,
   page: Pick<Break, 'mechanism' | 'breadcrumbs'>,
+  eid?: string,
 ) => {
   let place = origin(
     at.env.WORKER_NAME ?? 'yak',
@@ -200,6 +201,7 @@ let seenByPlatform = (
   return capture(error, {
     ...place,
     ...page,
+    eid,
     sink: () => {},
     fault: missFault(error.message, reached),
     version: version ?? undefined,
@@ -272,6 +274,8 @@ export let noted = async (
     request?: Request
     script?: string
     entrypoint?: string
+    reportKey?: string
+    index?: number
   },
 ) => {
   // A page quotes the addresses it asked, its page token with them. Capture
@@ -321,9 +325,18 @@ export let noted = async (
     ...viewer ? { user_id: viewer } : {},
   }
   let page = { mechanism: broke.mechanism, breadcrumbs: broke.breadcrumbs }
+  let eid = at.reportKey
+    ? derivedEid(JSON.stringify([
+      'app report',
+      at.app.eid,
+      at.reportKey,
+      at.index,
+    ]))
+    : undefined
   let owned = capture(error, {
     ...place,
     ...page,
+    eid,
     commit: undefined,
     sink: () => {},
     version: broke.version ?? undefined,
@@ -338,11 +351,18 @@ export let noted = async (
   await queue(at.env.ERRORS)(owned)
   if (account != 'test' && !broke.mistake && broke.mirror !== false) {
     await queue(at.env.ERRORS)(
-      seenByPlatform(error, broke.version, at, {
-        ...reached,
-        scope: at.space.eid,
-        occurrence: owned[0].entity.eid,
-      }, page),
+      seenByPlatform(
+        error,
+        broke.version,
+        at,
+        {
+          ...reached,
+          scope: at.space.eid,
+          occurrence: owned[0].entity.eid,
+        },
+        page,
+        eid && derivedEid(`platform copy of ${eid}`),
+      ),
     )
   }
   scheduleMark(at.env, at.app.eid, 'errored')
@@ -377,6 +397,7 @@ export let noted = async (
           logger: `${at.space.slug}/${at.app.slug}`,
           data,
         },
+        { key: owned[0].entity.eid },
       )
     }
   } catch (why) {

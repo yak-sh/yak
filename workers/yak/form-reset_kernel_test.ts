@@ -3,10 +3,13 @@
 // already landed is not filed twice (T-134279).
 import { equal, test } from '@yaks/testing'
 import { FORM } from '@yaks/forms/routes'
+import { IDEMPOTENCY } from '@yaks/api/headers'
 import { connector, fresh, signIn } from './probe.ts'
 
 test('a submission whose answer a restart cuts off is sent again and filed once', async () => {
   let cut = 0
+  let keys: (string | null)[] = []
+  let key = crypto.randomUUID()
   let k = await fresh({}, (env) => {
     let stores = env.STORE
     env.STORE = {
@@ -19,6 +22,7 @@ test('a submission whose answer a restart cuts off is sent again and filed once'
             let answer = await store.fetch(req)
             let submit = new URL(req.url).pathname.startsWith(FORM) &&
               req.method == 'POST'
+            if (submit) keys.push(req.headers.get(IDEMPOTENCY))
             if (submit && cut++ == 0) {
               throw Object.assign(
                 new Error(
@@ -48,7 +52,7 @@ test('a submission whose answer a restart cuts off is sent again and filed once'
     })
     let sent = await k.at(host, '/club/api/form/contact', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', [IDEMPOTENCY]: key },
       body: JSON.stringify({ answers: {} }),
     })
     let filed = (await agent.answer('graph_query', {
@@ -56,6 +60,7 @@ test('a submission whose answer a restart cuts off is sent again and filed once'
       query: `.registration.form=${form}`,
     })).rows
     equal([sent.status, cut, filed.length], [204, 2, 1])
+    equal(keys, [key, key])
   } finally {
     await k.stop()
   }

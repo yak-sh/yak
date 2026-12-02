@@ -80,6 +80,10 @@ import { SITE_CHECKED } from './kept-page.ts'
 import { pageAt, SEEN } from '@yaks/platform/kept'
 import { fetch as siteFetch } from './site.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
+import { IDEMPOTENCY } from '@yaks/api/headers'
+import { within } from './defects.ts'
+import { Wire as MemberWire } from './stream.ts'
+import { state } from './testing.ts'
 
 let platform = (vars: Partial<Env> = {}, physical = false) => {
   let runtime = bindings(SECRET, { BUILDER: operators, ...vars })
@@ -1352,6 +1356,81 @@ test('a break is the platform writing about the app, not in it', async () => {
   // Served once, and marked so the next reply is quiet about it.
   assertEquals((await serve(env, space, who, app)).length, 1)
   assertEquals((await openIn(env, space, app, who)).length, 0)
+})
+
+test('a report survives a reset after its member notification was recorded', async () => {
+  let time = clock(Date.now())
+  let ctx = state('', false)
+  let wire = new MemberWire(ctx, {})
+  let failed = Promise.withResolvers<void>()
+  let keys: (string | null)[] = []
+  let replies: unknown[] = []
+  await using scenario = platform({
+    CLOCK: time,
+    WIRE: {
+      idFromName: (name) => name,
+      get: () => {
+        let instance = wire
+        return {
+          fetch: async (req) => {
+            let res = await instance.fetch(req)
+            if (new URL(req.url).pathname != '/tell') return res
+            keys.push(req.headers.get(IDEMPOTENCY))
+            replies.push(await res.clone().json())
+            if (keys.length == 1) {
+              wire = new MemberWire(ctx, {})
+              failed.resolve()
+              throw Object.assign(
+                Error('Durable Object reset because its code was updated.'),
+                { retryable: true, remote: true },
+              )
+            }
+            return res
+          },
+        }
+      },
+    },
+  })
+  let { env } = scenario
+  stores(env)
+  let { space, app } = await seeded(env, 'private', scenario.dir)
+  let key = crypto.randomUUID()
+  let reports: import('@yaks/graph').Bundle[] = []
+  let errors = env.ERRORS!
+  env.ERRORS = {
+    send: async (rows) => {
+      reports.push(...rows)
+      await errors.send(rows)
+    },
+  }
+  let post = () =>
+    within(env, {}, () =>
+      apps.fetch(
+        visit('/cookbook/api/report', {
+          method: 'POST',
+          headers: { [IDEMPOTENCY]: key },
+          body: JSON.stringify({ message: 'a page error', version: 1 }),
+        }),
+        env,
+      ), time)
+  let first = post()
+  await Promise.race([failed.promise, first])
+  await time.advance(100)
+  assertEquals((await first).status, 204)
+  assertEquals((await post()).status, 204)
+  assert(keys[0])
+  assertEquals(keys, [keys[0], keys[0], keys[0]])
+  assertEquals(replies, [{ id: 1 }, { id: 1 }, { id: 1 }])
+  assertEquals((await wire.log()).lines.length, 1)
+  assertEquals(
+    reports.some((row) =>
+      String((row.exception as { value?: string } | undefined)?.value)
+        .includes('Durable Object reset')
+    ),
+    false,
+  )
+  let who = { person: ADA, role: 'owner' as const }
+  assertEquals((await openIn(env, space, app, who, true)).length, 1)
 })
 
 test('draft edits leave served breaks open until deployment', async () => {

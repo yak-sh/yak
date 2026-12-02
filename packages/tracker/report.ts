@@ -702,7 +702,7 @@ let unwatched = (request: Request): boolean =>
 /** What a report door ({@link door}) does with the breaks it was sent. */
 export type Filing = {
   /** files one break, which carries the release its page ran */
-  file: (broke: Break) => unknown
+  file: (broke: Break, index: number) => unknown
   /** a no somebody answered on purpose (default {@link meant}) */
   refusal?: (answer: string, status: number) => boolean
   /** whether whoever this door files for has sent too many this minute
@@ -757,8 +757,8 @@ export let door =
     let version = breaks.some((b) => b.version == null)
       ? await filing.serving?.() ?? null
       : null
-    for (let b of breaks) {
-      await filing.file({ ...b, version: b.version ?? version })
+    for (let [index, b] of breaks.entries()) {
+      await filing.file({ ...b, version: b.version ?? version }, index)
     }
     return new Response(null, { status: 204 })
   }

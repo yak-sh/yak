@@ -121,6 +121,7 @@ import {
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { Pending } from '@yaks/api/log'
+import { IDEMPOTENCY } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
 import { sourceParam } from '@yaks/platform/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
@@ -2279,11 +2280,20 @@ export let storeApi = async (
   // rule). A break whose page named no version ran the one serving, read past
   // the directory's cache.
   if (path == '/report') {
+    let reportKey = req.headers.get(IDEMPOTENCY) || undefined
     return reportDoor({
       refusal,
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
-      file: (broke) => noted(broke, { env, space, app, request: req }),
+      file: (broke, index) =>
+        noted(broke, {
+          env,
+          space,
+          app,
+          request: req,
+          reportKey,
+          index,
+        }),
     })(req)
   }
   let headers = await pageVouch(

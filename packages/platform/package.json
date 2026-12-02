@@ -45,6 +45,7 @@
     "./operator-record": "./operator-record.ts",
     "./connected-activity": "./connected-activity.ts",
     "./connected-activity-wire": "./connected-activity-wire.ts",
+    "./wire-news": "./wire-news.ts",
     "./connected-activity-view": "./connected-activity-view.ts",
     "./connected-activity-browser": "./connected-activity-browser.ts",
     "./operator-settings": "./operator-settings.ts",

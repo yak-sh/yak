@@ -54,7 +54,9 @@ import {
 } from '@yaks/platform/connected-activity'
 import { activityWire } from '@yaks/platform/connected-activity-wire'
 import { type Attempt, refusalWire } from '@yaks/platform/refusal-loop'
+import { appendNews, type News } from '@yaks/platform/wire-news'
 import { watched } from '@yaks/api/reached'
+import { IDEMPOTENCY } from '@yaks/api/headers'
 import { VERSION } from './running.ts'
 import type { Env } from './env.ts'
 import { fetchOf } from './door.ts'
@@ -71,15 +73,10 @@ import {
 type State = Durables
 type Meta = { id?: string; timestamp?: string }
 
-// What one person's log holds: a notification says "your list moved", so many
-// of them say nothing more than one.
-let DEEP = 8
 // How long a stream may sit quiet before it says something anyway, so the
 // connection is not dropped as idle by whatever is in the middle.
 let BEAT = 30_000
 
-type Line = { id: number; frame: string }
-type News = { seq: number; lines: Line[] }
 type Told = { method: string; params?: unknown; reply?: string }
 
 // The tool list one session connected against (T-34277): its version and the
@@ -231,8 +228,9 @@ export class Wire extends Durable {
   })
 
   async log(): Promise<News> {
-    return this.news ??= await this.keys.get<News>('news') ??
-      { seq: 0, lines: [] }
+    if (this.news) return this.news
+    let kept = await this.keys.get<News>('news')
+    return this.news ??= kept ?? { seq: 0, lines: [] }
   }
 
   // The keepalive, one per object and only while someone is listening.
@@ -424,17 +422,26 @@ export class Wire extends Durable {
   // One JSON-RPC notification: onto the log, then out to whoever is here. A
   // notification has no id and takes no reply, so nothing waits on delivery —
   // the log is what makes it arrive anyway.
-  async tell(told: Told): Promise<Response> {
+  async tell(told: Told, key?: string): Promise<Response> {
     if (told.reply) {
       let pending = await this.keys.get<string[]>('pending') ?? []
       await this.keys.put('pending', [...pending, told.reply])
     }
-    let news = await this.log()
-    let id = ++news.seq
-    news.lines.push({ id, frame: framed(id, told) })
-    news.lines.splice(0, news.lines.length - DEEP)
-    await this.keys.put('news', news)
-    let frame = news.lines[news.lines.length - 1].frame
+    let kept = await this.log()
+    let { id, next } = appendNews(
+      this.news ?? kept,
+      (id) => framed(id, told),
+      key,
+    )
+    if (!next) return Response.json({ id })
+    this.news = next
+    try {
+      await this.keys.put('news', next)
+    } catch (error) {
+      if (this.news == next) this.news = undefined
+      throw error
+    }
+    let frame = next.lines.at(-1)!.frame
     let sent = new Set<string>()
     // Newest stream first, so a session that reconnected hears on the
     // connection it is actually holding.
@@ -450,7 +457,13 @@ export class Wire extends Durable {
     let url = new URL(req.url)
     let path = url.pathname
     if (path == '/open') return this.attach(req)
-    if (path == '/tell') return this.tell(await req.json() as Told)
+    if (path == '/tell') {
+      let told = await req.json() as Told
+      return this.tell(
+        told,
+        told.reply ? undefined : req.headers.get(IDEMPOTENCY) ?? undefined,
+      )
+    }
     if (path == '/roster') {
       return Response.json(await this.roster(await req.json() as Asked))
     }
@@ -560,12 +573,14 @@ let posted = (
   door: string,
   body: unknown,
   replayable?: boolean,
+  key?: string,
 ) =>
   wireOf(env, person)(
     () =>
       new Request(`http://wire/${door}`, {
         method: 'POST',
         body: JSON.stringify(body),
+        headers: key ? { [IDEMPOTENCY]: key } : undefined,
       }),
     { replayable },
   )
@@ -665,5 +680,14 @@ export let told = (
   person: string,
   method: string,
   params?: unknown,
-  reply?: string,
-): Promise<void> => sent(env, person, 'tell', { method, params, reply })
+  { reply, key }: { reply?: string; key?: string } = {},
+): Promise<void> => {
+  let send = { method, params, reply }
+  if (reply || !key) return sent(env, person, 'tell', send)
+  return posted(env, person, 'tell', send, true, key).then(async (r) => {
+    await r.body?.cancel()
+    if (!r.ok) {
+      throw Error(`the Wire did not take the notification (${r.status})`)
+    }
+  })
+}
