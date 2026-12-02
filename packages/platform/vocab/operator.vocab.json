@@ -694,7 +694,7 @@
     "operator_call": {
       "$id": "urn:uuid:d251d557-7252-4041-90ae-8ba81549dba7",
       "component": true,
-      "description": "A line of a phone call its talking model hears and speaks, in the person's conversation: the caller's words or the model's, kept as a notice, or what the model asked the Operator.",
+      "description": "A line of a voice call its talking model hears and speaks, in the person's conversation: the caller's words or the model's, kept as a notice, or what the model asked the Operator.",
       "properties": {
         "call": {
           "$id": "urn:uuid:e2b23a74-1181-42aa-821c-e0ff1abdc231",
@@ -714,7 +714,12 @@
         "via": {
           "$id": "urn:uuid:fd10e314-7d0b-4067-91de-23d64f316de5",
           "type": "string",
-          "description": "Where the call began, the line it came on: a chat platform's name for its voice room (discord), else the phone provider's (telnyx)."
+          "description": "The browser, voice room or phone line the call came on."
+        },
+        "app": {
+          "$id": "urn:uuid:34f85638-88af-4dce-a9c8-4850100c36ad",
+          "type": "string",
+          "description": "The app slug shown beside the conversation when this line was spoken."
         },
         "asked": {
           "$id": "urn:uuid:32b782c8-acec-4557-9069-2b7fd5edeab6",

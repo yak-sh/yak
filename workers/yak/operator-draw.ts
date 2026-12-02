@@ -1,3 +1,4 @@
+import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 // How the Operator's chat draws a conversation's lines. A line is drawn by
 // @yaks/session's conversation (`kinds`: a person's words, a reply, a tool
 // call, a failure, a stop); what only the Operator's rows say is drawn here,
@@ -129,6 +130,7 @@ export let VIA: Record<string, [IconName, string]> = {
   rcs: ['message-square', 'By text'],
   texted: ['message-square', 'A reply to a text'],
   voice: ['phone', 'By phone'],
+  [BROWSER_VOICE]: ['mic', 'By voice in chat'],
   update: ['bell', 'In Updates'],
   error: ['triangle-alert', 'From an error'],
   page: ['message-circle', "Sent by an app's page"],
@@ -1027,7 +1029,10 @@ let heard = (b?: Bundle) => {
 let Called = ({ b, said, nodes }: Fold) => {
   let fold = useFold()
   let did = 'What the Operator did with it'
-  let by = 'By phone: what the Operator did with it'
+  let browser = comp(b, 'operator_call')?.via == BROWSER_VOICE
+  let by = browser
+    ? 'What the Operator did with your voice message'
+    : 'By phone: what the Operator did with it'
   return h(
     Fragment,
     null,
@@ -1041,7 +1046,7 @@ let Called = ({ b, said, nodes }: Fold) => {
           ...fold,
           title: by,
           'aria-label': by,
-        }, h(Icon, { of: icons.phone })),
+        }, h(Icon, { of: browser ? icons.mic : icons.phone })),
       ),
       said,
     ),
@@ -1095,9 +1100,9 @@ let lasted = (seconds: number) =>
 // which opens the notes made of it (@yaks/platform/operator-docs), each a
 // doc of its own.
 let callLine = ({ via, seconds, notes }: Called): Said => {
-  let name = `${via ? `${via} call` : 'Call'}, ${lasted(seconds)}${
-    notes.length ? ' · Notes' : ''
-  }`
+  let name = `${
+    via == BROWSER_VOICE ? 'Voice call' : via ? `${via} call` : 'Call'
+  }, ${lasted(seconds)}${notes.length ? ' · Notes' : ''}`
   return {
     node: notes.length
       ? step(

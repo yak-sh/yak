@@ -1,0 +1,38 @@
+.VoiceCall {
+  position: fixed;
+  z-index: 40;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5rem));
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .65rem;
+  max-width: calc(100vw - 2rem);
+  border-color: var(--border2);
+  box-shadow: var(--shadow);
+}
+.VoiceCall_Detail {
+  display: grid;
+  gap: .125rem;
+  min-width: 0;
+}
+.VoiceCall_Status {
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.VoiceCall_Level {
+  flex: none;
+  width: 3rem;
+}
+.VoiceCall_Control {
+  min-height: 2.75rem;
+}
+@media (max-width: 480px) {
+  .VoiceCall {
+    left: max(1rem, env(safe-area-inset-left));
+  }
+  .VoiceCall_Detail {
+    flex: 1;
+  }
+}

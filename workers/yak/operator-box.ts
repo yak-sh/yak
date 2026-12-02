@@ -7,7 +7,7 @@
 // sent or Stop is pressed; the page says where each goes (operator-page.ts
 // `chatScript`). The page's own along it: who the words go to on a helper's
 // page, the yak beside it (mascot.ts `Idle`), its file slot, the microphone
-// (public/voice.js). operator-box-browser.ts mounts it (`mountAsk`).
+// (operator-voice-browser.ts). operator-box-browser.ts mounts it (`mountAsk`).
 //
 // The file slot is the files held to send: picked by Add files, or pasted
 // or dropped anywhere on the box (the box's `onFiles`), each joining those
@@ -204,18 +204,17 @@ export let Ask = (
         ),
         h(Drop.Said, { role: 'status' }, left),
       ],
-      // shown where the browser or the platform can hear (public/voice.js)
+      // Shown where the browser can stream microphone audio.
       beside: h(
         Composer.Voice,
         {
           type: 'button',
           hidden: true,
           'data-voice': '',
-          'aria-pressed': 'false',
-          title: 'Talk instead of typing',
+          title: 'Start a voice call',
         },
         h(Icon, { of: icons.mic }),
-        h('span', { 'data-voice-says': '' }, 'Talk'),
+        h('span', null, 'Voice'),
       ),
     },
     h(Form.Hidden, { name: 'request', value: request }),

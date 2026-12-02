@@ -13,7 +13,8 @@ import { browserPart } from '@yaks/platform/operator-timing'
 import { fromOurs } from './page-report.ts'
 import { recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
-import { ELEVENLABS } from '@yaks/speech'
+import { VoiceControls } from '@yaks/platform/operator-voice-view'
+import { writes } from '@yaks/member'
 import { possessive } from '@yaks/text'
 import { ErrorNotice, Loading, Notice, Transcript } from '@yaks/ui/parts'
 import { wordsPage } from '@yaks/ui/parts'
@@ -121,15 +122,7 @@ import { personRows } from './side.ts'
 import { wearing } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow, vapidOf } from './operator-alerts.ts'
 import { publicKey } from '@yaks/push'
-import {
-  hearing,
-  offered,
-  sampled,
-  setupOf,
-  speaking,
-  speechOf,
-  VOICES,
-} from './speech.ts'
+import { offered, sampled } from './speech.ts'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { paneOf } from './operator-view.ts'
@@ -227,8 +220,6 @@ let COUNT = 10
 let READ = ['image/*', 'text/*', ...DOCUMENTS.map((d) => '.' + d)]
 // The most a recording heard at once may be, a minute of Opus with room to
 // spare, and the most a line said at once.
-let HEARD = 2 * 1000 * 1000
-let SAID = 600
 
 // A field under its label.
 let field = (id: string, label: string, control: Node) =>
@@ -685,62 +676,19 @@ export let operatorAnswer = async (
       throw e
     }
   }
-  // Speech for a browser that has none of its own (public/voice.js): what
-  // the person said, heard, and the Operator's line, said in its own voice
-  // and pace. Each is charged to the space's one budget (speech.ts).
-  if ((q.has('hear') || q.has('speak')) && req.method == 'POST') {
-    env = await keyed(env)
-    try {
-      if (q.has('hear')) {
-        let type = req.headers.get('content-type') ?? ''
-        if (!type.startsWith('audio/') || !req.body) {
-          throw refuse('arguments', 'Send what was said as audio.')
-        }
-        let audio = await gathered(
-          req.body,
-          HEARD,
-          () => refuse('arguments', 'Talk for up to a minute at a time.'),
-        )
-        if (!audio.length) return Response.json({ text: '' })
-        let got = await hearing(
-          env,
-          space,
-          audio,
-          type,
-          undefined,
-          who.person ?? undefined,
-        )
-        return Response.json({ text: got.text })
-      }
-      let asked = await req.json().catch(() => null) as { text?: unknown }
-      let text = String(asked?.text ?? '').trim()
-      if (!text || text.length > SAID) {
-        throw refuse('arguments', `Send up to ${SAID} characters to say.`)
-      }
-      let settings = await settingsAt(env, space, who)
-      let voice = VOICES.find((v) => v.id == settings.voice)
-      let call = setupOf(env, settings)
-      let playback = speechOf(env, ELEVENLABS)
-        ? { voice: voice?.id, provider: voice?.provider, speed: call.speed }
-        : call
-      let said = await speaking(env, space, text, {
-        ...playback,
-        person: who.person ?? undefined,
+  if (q.has('voice')) {
+    if (req.method != 'GET' || !upgrading(req)) {
+      return new Response('This is the Operator’s voice WebSocket.', {
+        status: 426,
       })
-      return new Response(said.body, {
-        headers: { 'content-type': said.type, 'cache-control': 'no-store' },
-      })
-    } catch (e) {
-      if (e instanceof CallError) {
-        return Response.json({ message: e.message }, { status: 400 })
-      }
-      if (e instanceof ModelError) {
-        return Response.json({ message: e.message }, {
-          status: e.code == 'limit' ? 402 : 503,
-        })
-      }
-      throw e
     }
+    if (
+      req.headers.get('origin') != url.origin ||
+      !who.person || !writes(who.role) || who.guest || who.visit
+    ) {
+      return new Response(null, { status: 403 })
+    }
+    return socketTo(env, space, req, who, '/operator/voice' + url.search)
   }
   // A page loaded before its store's door (operator-api.ts) reads and writes
   // its drafts and archive marks here, until T-165931.
@@ -2086,7 +2034,7 @@ let chatParts = async (
   // Their lists are read with every conversation, at once with it, and
   // never hold it back (`reading`).
   let lists = reading(env, space, who)
-  let [talked, newcomer, { mentions }, alerting, declined, beside, keys] =
+  let [talked, newcomer, { mentions }, alerting, declined, beside] =
     await Promise.all([
       lists.listing.then((l) =>
         conversationOf(env, space, who, at, open == 'new' ? '' : open, {
@@ -2102,7 +2050,6 @@ let chatParts = async (
       who.person ? directoryOf(env.STORE).alerts(who.person) : null,
       who.person ? directoryOf(env.STORE).alertsDeclined(who.person) : null,
       side,
-      keyed(env),
     ])
   let listed = await lists.drawn()
   let news = talked.updates ?? { waiting: 0, needs: 0 }
@@ -2231,6 +2178,7 @@ let chatParts = async (
           !!declined,
         )
         : null,
+      boxed && !talked.helper ? h(VoiceControls, { operator }) : null,
       boxed ? askBox(space, who, shown, asking, place) : null,
     ],
     // What it is doing now and the helpers it set going, at the top of the
@@ -2261,7 +2209,6 @@ let chatParts = async (
       boxed ? { asking, place } : null,
       follows,
       talked.standing,
-      !!speechOf(keys),
       asking.request,
       mentions,
       primary,
@@ -2773,9 +2720,7 @@ export let versionPage = async (
 // (operator-box.ts), its words the person's drafts and where they and Stop
 // go, talking instead of typing, and the conversation kept current from its
 // row in the tab's page graph (@yaks/platform/operator-talk), each step's
-// lines drawn from the entries its frame sends (operator-talk.ts) and what it
-// says aloud said to a person who talked. `boxOf` is the box, where the page has one; `paid` is whether the
-// platform's speech is on, for a browser that has none of its own. Its
+// lines drawn from the entries its frame sends (operator-talk.ts). Its
 // modules are imported at their bytes' addresses (`file`), which a browser
 // keeps for good, so opening the page again asks for none of them.
 let chatScript = (
@@ -2789,7 +2734,6 @@ let chatScript = (
   boxOf: { asking: Asking; place: string } | null,
   follows: Follows,
   standing: string,
-  paid: boolean,
   visit: string,
   mentions?: string,
   primary = false,
@@ -2803,7 +2747,7 @@ import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, lea
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
-import { voice } from '${file('voice.js')}'
+import { mountVoice } from '${file('voice.js')}'
 // Imports may arrive after a second navigation has already replaced this page,
 // and a conversation standing hidden as one of its page's views starts when
 // a press first shows it, and runs on while another view shows
@@ -3018,7 +2962,9 @@ let changing = (o) => {
   if (opening.length && !box.closest('[hidden]')) {
     let to = new URL(location.href)
     to.searchParams.set('app', opening.at(-1))
-    location.assign(to)
+    let go = window[Symbol.for('yaks.navigator')]
+    if (go) void go(to).catch((error) => globalThis.reportError?.(error))
+    else location.assign(to)
   }
 }
 // Approve or Decline on an approval's card acts in place: the card says what
@@ -3128,7 +3074,13 @@ if (form && typed) {
   clean.searchParams.delete('say')
   history.replaceState(history.state, '', clean)
 }
-let speech = form && voice({ button: form.querySelector('[data-voice]'), form, say: form.elements.say, at: '${at}', paid: ${paid}, said: failure('Voice input could not start. Try again or type a message.'), signal })
+if (form && !given.asking.to) {
+  mountVoice(form.querySelector('[data-voice]'), {
+    at: '${at}?voice=1' + appQuery(),
+    worklet: '${file('_operator-mic.js')}',
+    style: '${file('_operator-voice.css')}',
+  }, signal)
+}
 let working = () => talk.working()
 // The aside (operator-aside.ts), at the top of the pane at the page's right:
 // the turn under way and the helpers (\`happening\`), each put in place as a
@@ -3372,7 +3324,6 @@ let hear = (o) => {
   if (talk.task() != o.task) return
   if ('turn' in o) turning(o.turn)
   if (o.helping) helped(o.helping)
-  if (o.said) speech?.tell(o.said)
   standing = undefined
   talk.heard(o)
   dates(document)

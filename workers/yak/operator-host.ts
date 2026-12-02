@@ -1,6 +1,7 @@
 import {
   chatMarks,
   chatRequest,
+  recentAppCalls,
   recentAppInputs,
 } from '@yaks/platform/operator-replies'
 import { recallLinks } from './operator-recall.ts'
@@ -576,16 +577,22 @@ let withAppHistory = async (
   entries: Bundle[],
   count: number,
 ) => {
-  let inputs = await recentAppInputs(store.g, session, app, count)
-  if (!inputs.length) return entries
+  let [inputs, spoken] = await Promise.all([
+    recentAppInputs(store.g, session, app, count),
+    recentAppCalls(store.g, session, app, count * 2),
+  ])
+  let named = [...inputs, ...spoken]
+  if (!named.length) return entries
   let older = await Promise.all([
-    drawnOf(store, q`.entry.session=${session}&.entity.eid=${inputs}`),
-    drawnOf(
-      store,
-      q`.entry.session=${session}&.operator_reply.to=${inputs}&.order=-entry.seq&.limit=${
-        count * 4
-      }`,
-    ),
+    drawnOf(store, q`.entry.session=${session}&.entity.eid=${named}`),
+    inputs.length
+      ? drawnOf(
+        store,
+        q`.entry.session=${session}&.operator_reply.to=${inputs}&.order=-entry.seq&.limit=${
+          count * 4
+        }`,
+      )
+      : [],
   ])
   return [
     ...new Map([...older.flat(), ...entries].map((b) => [b.entity.eid, b]))
@@ -1755,7 +1762,9 @@ export let frameOf = async (
         ...await askedOf(store, withHelpers(entries, helpers)),
         files: await drawnFiles(store, changed),
         ...(threaded || comp(row, 'operator_session')?.person) &&
-            changed.some((b) => b.intake || b.output && !b.reasoning)
+            changed.some((b) =>
+              b.intake || b.operator_call || b.output && !b.reasoning
+            )
           ? { chat: await chatMarks(store.g, entries, store.chatApps) }
           : {},
         calls: await drawnCalls(store, changed),

@@ -90,6 +90,22 @@ export let ASSETS: Asset[] = [
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   { name: '_dates.js', bundle: here('./dates-browser.ts'), named: true },
   {
+    name: 'voice.js',
+    bundle: here('../../packages/platform/operator-voice-browser.ts'),
+    ...paged,
+    named: true,
+  },
+  {
+    name: '_operator-mic.js',
+    bundle: here('../../packages/platform/operator-mic.ts'),
+    named: true,
+  },
+  {
+    name: '_operator-voice.css',
+    file: here('../../packages/platform/operator-voice.css'),
+    named: true,
+  },
+  {
     name: 'release.js',
     bundle: here('../../packages/platform/release-entry.js'),
   },
@@ -309,7 +325,6 @@ export let ASSETS: Asset[] = [
     'deploy.js',
     'follow.js',
     'frames.js',
-    'voice.js',
     'drop.js',
     'idle.js',
     'side.js',

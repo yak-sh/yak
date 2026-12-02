@@ -11,6 +11,7 @@ import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from './operator-recall.ts'
 import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
+import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { planned } from '@yaks/platform/standing'
 import { operatorRefusal } from '@yaks/platform/refusal-loop'
@@ -3955,11 +3956,17 @@ export let operating = (
   let note: Operator['note'] = async (held, space, text, o) => {
     let { session, fresh } = await conversing(held, space)
     let marked = o.began || o.notes
+    let browser = o.via == BROWSER_VOICE
+    let framing = browser ? 'By voice in chat: ' : HEARD
+    let began = browser ? 'They began a voice call in chat.' : CALLED
     let line = o.said ? { content: { body: text }, notice: { own: true } } : {
-      content: { body: o.began ? CALLED : o.notes ? NOTED : text },
+      content: { body: o.began ? began : o.notes ? NOTED : text },
       intake: { source: '' },
       notice: {},
-      channel: channelOf('voice', marked ? '' : HEARD),
+      channel: channelOf(
+        browser ? BROWSER_VOICE : 'voice',
+        marked ? '' : framing,
+      ),
       ...o.heard ? { heard: {} } : {},
     }
     await g.apply([
@@ -3972,13 +3979,17 @@ export let operating = (
             ? 'your voice on the call'
             : marked
             ? 'the system'
+            : browser
+            ? 'the person on the voice call'
             : 'the person on the phone',
         },
         ...line,
         operator_call: {
           call: o.call,
           ...o.said ? { said: true } : {},
-          ...o.began ? { began: true, ...o.via ? { via: o.via } : {} } : {},
+          ...o.began ? { began: true } : {},
+          ...o.via ? { via: o.via } : {},
+          ...o.app ? { app: o.app } : {},
           ...o.notes ? { notes: true } : {},
         },
         $actor: { by: o.said ? space.eid : held.person, via: session },
@@ -4368,6 +4379,7 @@ export type Operator = {
       said?: boolean
       began?: boolean
       via?: string
+      app?: string
       notes?: boolean
       heard?: boolean
     },

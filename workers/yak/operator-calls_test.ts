@@ -1,3 +1,4 @@
+import { browserLine, type VoiceState } from '@yaks/platform/operator-voice'
 // Calling the Operator (operator-calls.ts): whom a ring on the platform's
 // number answers, the stream door's refusals, the `voice` channel, and one
 // call's conversation with its line, speech and Operator stood in for.
@@ -434,8 +435,10 @@ let calling = (
     },
     ...more,
   })
-  let frame = (f: object) =>
-    on.message.forEach((h) => h({ data: JSON.stringify(f) }))
+  let frame = (f: object | string) =>
+    on.message.forEach((h) =>
+      h({ data: typeof f == 'string' ? f : JSON.stringify(f) })
+    )
   cleanup(() => {
     frame({ event: 'stop' })
     return call.ended
@@ -736,8 +739,10 @@ let talkingCall = (
     },
     ...given,
   })
-  let frame = (f: object) =>
-    on.message.forEach((h) => h({ data: JSON.stringify(f) }))
+  let frame = (f: object | string) =>
+    on.message.forEach((h) =>
+      h({ data: typeof f == 'string' ? f : JSON.stringify(f) })
+    )
   let played = () => sent.filter((s) => JSON.parse(s).event == 'media').length
   let tell = (events: object[]) =>
     events.forEach((e) =>
@@ -760,6 +765,39 @@ let talkingCall = (
     streamed,
   }
 }
+
+test('browser voice carries audio and the shared tool turn, and keeps the final words on End', async () => {
+  let time = clock()
+  let activity: VoiceState[] = []
+  let c = talkingCall(false, {
+    time,
+    drain: 1000,
+    activity: (state) => void activity.push(state),
+  }, browserLine)
+  c.frame(btoa('ab'.repeat(960)))
+  equal(c.heard[0].length, 1920)
+  c.told().heard?.('Find my open tasks.')
+  let answer = c.told().call('ask', '{"request":"Find my open tasks."}')
+  await Promise.resolve()
+  equal(c.noted, [['Find my open tasks.', false]])
+  equal(c.asked, ['Find my open tasks.'])
+  equal(activity, ['working'])
+  c.call.answered('There are two.')
+  equal(replyText(await answer), 'There are two.')
+  equal(activity, ['working', 'listening'])
+  c.told().said?.('There are two.')
+  c.frame('end')
+  equal(c.heard[1].length, 48_000)
+  c.told().heard?.('Thanks, that is all.')
+  await time.advance(1000)
+  await c.call.ended
+  equal(c.noted, [
+    ['Find my open tasks.', false],
+    ['There are two.', true],
+    ['Thanks, that is all.', false],
+  ])
+  equal(c.done[0].ended, 'stop')
+})
 
 // In a voice room the model is with several people, and mostly listens; on
 // the phone it is with one, and told nothing of rooms.

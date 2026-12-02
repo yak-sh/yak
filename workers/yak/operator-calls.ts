@@ -30,6 +30,15 @@
 // so an object restarted under a call loses at most that much of its charge,
 // and the stream opened again charges only its own.
 import { type Clock, system } from '@yaks/fp'
+import { mint } from '@yaks/graph'
+import { SLUG } from '@yaks/platform/names'
+import { refusedSpend } from '@yaks/platform/standing'
+import {
+  BROWSER_VOICE,
+  browserApp,
+  browserLine,
+  type VoiceState,
+} from '@yaks/platform/operator-voice'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { CallError } from '@yaks/tools'
@@ -63,6 +72,7 @@ import {
   CALL_MODELS,
   passed,
   paused,
+  realtimeSetup,
   setupOf,
   speaking,
   speechOf,
@@ -139,6 +149,8 @@ export type Ticket = {
   room?: { via: string; connection: string; server: string; room: string }
   /** how many minutes it lasts, where not MINUTES */
   minutes?: number
+  /** A call opened by a signed-in browser, with the app beside its chat. */
+  browser?: { app?: string }
 }
 
 let secretOf = (env: Env) => {
@@ -309,6 +321,7 @@ let SENTENCE = /^(.+?[.!?])(?:["')\]]*)\s+/s
 
 /** A call in progress, as the Operator's host speaks to it. */
 export type Call = {
+  id?: string
   /** words the Operator wrote while answering this call's caller */
   typed: (text: string) => void
   /** the Operator's model stopped writing for a step, such as a tool call:
@@ -357,6 +370,8 @@ export type Around = {
   ) => Promise<void>
   hangup: () => Promise<void>
   minutes?: number
+  /** Time for the last microphone frames to be transcribed after End. */
+  drain?: number
   /** how often it charges, in milliseconds: CHARGED */
   every?: number
   /** how long a dropped line waits for its stream to open again before the
@@ -410,6 +425,8 @@ export type Talking = Around & {
   /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
    * are written once it ends */
   notes?: () => Promise<void>
+  activity?: (state: VoiceState) => void
+  failed?: () => void
 }
 
 // The least audio sent to the line at once: a tenth of a second in its
@@ -557,11 +574,18 @@ let carry = (
     carried.set(o.call, again)
     listening(o.quiet ?? QUIET)
   }
+  let draining = false
   wire?.addEventListener('message', (event) => {
     heardAt = time.now()
+    if (draining || over) return
     let frame: Frame = line!.frame(String(event.data))
     if (frame.audio) hear(frame.audio)
     if (frame.speaker) o.spoke?.(frame.speaker)
+    if (frame.stop && o.drain) {
+      draining = true
+      hear(new Uint8Array(line!.format.rate * 2))
+      return later(o.drain, () => finish('stop'))
+    }
     if (frame.stop) finish('stop')
   })
   wire?.addEventListener('close', ({ code }) => {
@@ -778,10 +802,12 @@ export let TAKE_NOTES = {
 
 // Who a talking model is and how it sounds, said to both kinds: on the
 // phone with one person, or in a chat platform's voice room with several.
-let butler = (name: string, room?: string) =>
+let butler = (name: string, room?: string, browser = false) =>
   `You are ${name}, a person's Operator on yaks.app, ${
     room
       ? `in a ${room} voice room with the people there`
+      : browser
+      ? 'on a voice call in their chat'
       : 'on the phone with them'
   }. Speak like a refined British butler: cool, calm, professional, and brisk: a sentence or two, each short, in plain speech. Your greeting says their name; after it, a person on the phone hardly says the other's name again, and nor do you: leave it out of your answers, even where your notes or the Operator's words use it.`
 
@@ -824,11 +850,16 @@ let LISTENING = (name: string, duplex: boolean) =>
  * no tools of its own, through the work it hands over; in a voice room
  * (`room`, its platform), when to speak at all; and to stay quiet when asked
  * to only listen. */
-export let instructed = (name: string, duplex = false, room?: string) =>
+export let instructed = (
+  name: string,
+  duplex = false,
+  room?: string,
+  browser = false,
+) =>
   [
     duplex
-      ? `${butler(name, room)}\n\n${DUPLEX}`
-      : `${butler(name, room)} ${TURNED}`,
+      ? `${butler(name, room, browser)}\n\n${DUPLEX}`
+      : `${butler(name, room, browser)} ${TURNED}`,
     ...room ? [ROOM(name)] : [],
     safetyStance +
     ' Give a threat that needs reporting to the Operator in the caller’s own words, even when it was a statement.',
@@ -881,6 +912,21 @@ export let talking = (o: Talking): Call => {
     },
   )
   let asking = false
+  let activity = (state: VoiceState) => {
+    if (!c.over()) o.activity?.(state)
+  }
+  let working = async <T>(read: () => Promise<T>) => {
+    activity('working')
+    try {
+      return await read()
+    } finally {
+      if (!asking) activity('listening')
+    }
+  }
+  let line = (text: string, said: boolean) => {
+    lines.push({ text, said })
+    if (o.activity) void keep()
+  }
   let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
   // What the caller asked, in their words, put to the Operator: its answer
   // comes through `answered`.
@@ -894,8 +940,9 @@ export let talking = (o: Talking): Call => {
       await keep()
       await o.ask(request)
     } catch (error) {
-      pending.splice(pending.indexOf(answer), 1)
-      asking = false
+      let at = pending.indexOf(answer)
+      if (at >= 0) pending.splice(at, 1)
+      asking = pending.length > 0
       c.report(error)
       return FAILED
     }
@@ -903,53 +950,64 @@ export let talking = (o: Talking): Call => {
   }
   talker = o.talk({
     over: () => c.clear(),
-    stopped: (ago) => c.stopped(ago),
-    heard: (text) =>
-      void lines.push({ text: who ? `${who}: ${text}` : text, said: false }),
-    said: (text) => void lines.push({ text, said: true }),
-    done: () => void keep(),
+    stopped: (ago) => {
+      c.stopped(ago)
+      activity('working')
+    },
+    heard: (text) => line(who ? `${who}: ${text}` : text, false),
+    said: (text) => line(text, true),
+    done: () => {
+      void keep()
+      if (!asking) activity('listening')
+    },
     audio: (bytes) => c.play(bytes, !asking),
     plays: () => c.plays(!asking),
     ended: () => c.finish('ended'),
-    call: async (name, args) => {
-      if (name == TAKE_NOTES.name) {
-        if (!o.notes) return `There is no tool called ${name}.`
-        return await o.notes().then(
-          () =>
-            'Noted. Keep listening: the notes are written from what is said once the call ends.',
-          (error) => {
-            c.report(error)
-            return FAILED
-          },
-        )
-      }
-      let look = looks.get(name)
-      if (look) {
-        return await look.read().catch((error) => {
-          c.report(error)
-          return FAILED
-        })
-      }
-      if (name != ASK.name) {
-        if (!o.tools) return `There is no tool called ${name}.`
-        return await keep().then(() => o.tools!.run(name, JSON.parse(args)))
-          .catch((error) => {
-            // A tool's refusal of what it was asked is its answer.
-            if (error instanceof CallError) return error.message
+    call: (name, args) =>
+      working(async () => {
+        if (name == TAKE_NOTES.name) {
+          if (!o.notes) return `There is no tool called ${name}.`
+          return await o.notes().then(
+            () =>
+              'Noted. Keep listening: the notes are written from what is said once the call ends.',
+            (error) => {
+              c.report(error)
+              return FAILED
+            },
+          )
+        }
+        let look = looks.get(name)
+        if (look) {
+          return await look.read().catch((error) => {
             c.report(error)
             return FAILED
           })
-      }
-      let { request } = JSON.parse(args) as { request?: string }
-      return { text: await ask(String(request ?? '')), from: 'the Operator' }
-    },
-    delegate: async (request) => ({
-      text: await ask(request),
-      from: 'the Operator',
-    }),
+        }
+        if (name != ASK.name) {
+          if (!o.tools) return `There is no tool called ${name}.`
+          return await keep().then(() => o.tools!.run(name, JSON.parse(args)))
+            .catch((error) => {
+              // A tool's refusal of what it was asked is its answer.
+              if (error instanceof CallError) return error.message
+              c.report(error)
+              return FAILED
+            })
+        }
+        let { request } = JSON.parse(args) as { request?: string }
+        return { text: await ask(String(request ?? '')), from: 'the Operator' }
+      }),
+    delegate: (request) =>
+      working(async () => ({
+        text: await ask(request),
+        from: 'the Operator',
+      })),
     lost: (why) => {
       c.report(new Error(`A call's talk stream was lost: ${why}`))
-      c.finish()
+      try {
+        if (!c.over()) o.failed?.()
+      } finally {
+        c.finish()
+      }
     },
     refused: (why) =>
       c.report(
@@ -1147,6 +1205,10 @@ export let calling = async (
   o: {
     setup: ReturnType<typeof setupOf>
     perMinute: number
+    charge?: Around['charge']
+    drain?: number
+    activity?: Talking['activity']
+    failed?: Talking['failed']
     hangup: () => Promise<void>
     /** how its audio travels, for the log */
     line: string
@@ -1190,6 +1252,7 @@ export let calling = async (
   let asking = (model: string, call?: string) => async (text: string) => {
     let id = requestId(space.eid, opens.turn(++turn))
     let asker = speaker
+    let app = ticket.browser?.app
     let heard = !!asker && others!.asks(asker.account)
     let writer = await asker?.known
     await receive(
@@ -1201,6 +1264,7 @@ export let calling = async (
         address: writer?.name ?? ticket.from,
         reply_to: ticket.to,
         via: ticket.via,
+        ...app ? { app } : {},
         ...ticket.attested ? { attested: true } : {},
         ...writer
           ? {
@@ -1221,16 +1285,20 @@ export let calling = async (
     ...spoke ? { spoke } : {},
     hello: opens.hello,
     minutes: opens.minutes,
-    charge: ({ seconds, heard }: Parameters<Around['charge']>[0]) =>
-      countedSpend(
-        env,
-        space,
-        heard + seconds / 60 * o.perMinute,
-        0,
-        new Date(),
-        'voice',
-      ),
-    done: async ({ seconds, turns, ended }: Parameters<Around['done']>[0]) => {
+    drain: o.drain,
+    charge: o.charge ??
+      (({ seconds, heard }: Parameters<Around['charge']>[0]) =>
+        countedSpend(
+          env,
+          space,
+          heard + seconds / 60 * o.perMinute,
+          0,
+          new Date(),
+          'voice',
+        )),
+    done: async (
+      { seconds, heard, turns, ended }: Parameters<Around['done']>[0],
+    ) => {
       if (live.get(key) == call) live.delete(key)
       // How long each turn waited, for comparing providers, models and
       // lines.
@@ -1242,6 +1310,7 @@ export let calling = async (
         voice: setup.voice,
         speed: setup.speed,
         seconds: Math.round(seconds),
+        dollars: heard + seconds / 60 * o.perMinute,
         ended,
         turns,
       }))
@@ -1260,11 +1329,13 @@ export let calling = async (
     text: string,
     o: { said?: boolean; began?: boolean; notes?: boolean; heard?: boolean },
   ) => {
+    let app = ticket.browser?.app
     let kept = noted.then(() =>
       operator.note({ person: ticket.person }, space, text, {
         call: ticket.call,
         ...o,
-        ...o.began ? { via: ticket.via } : {},
+        ...o.began || ticket.browser ? { via: ticket.via } : {},
+        ...app ? { app } : {},
       })
     )
     noted = kept.catch((e) => defect(e, CALL))
@@ -1325,7 +1396,9 @@ export let calling = async (
     addressed: (words: string) => boolean
     listening?: boolean
   } = {
-    instructions: `${instructed(name, setup.duplex, roomTitle)}\n\n${FIXED}`,
+    instructions: `${
+      instructed(name, setup.duplex, roomTitle, !!ticket.browser)
+    }\n\n${FIXED}`,
     tools,
     // Its name, which its hearing expects. Words that name it are said to
     // it, as in a group text (@yaks/session/turn), and so are words its name
@@ -1356,6 +1429,7 @@ export let calling = async (
     asking,
     begin: (made: Call) => {
       call = made
+      made.id = ticket.call
       live.set(key, made)
     },
     /** what a talking model is set up with: who it is, and its tools */
@@ -1366,6 +1440,8 @@ export let calling = async (
       return talking({
         ...around,
         ...more,
+        activity: o.activity,
+        failed: o.failed,
         looks: looked,
         glance: glanceOf(glance),
         // Behind a talking model the Operator answers with the fastest model.
@@ -1498,10 +1574,79 @@ export let answering = async (
   let seen = space
   env = await keyed(env)
   space = await settled(operator.store.g, seen)
-  let held = await lineOf(env, ticket)
-  let setup = setupOf(env, space)
-  let speech = speechOf(env, setup.provider)
-  if (!held || !speech) {
+  let browser = ticket.browser
+  let setup = browser ? realtimeSetup(env, space) : setupOf(env, space)
+  let speech = setup && speechOf(env, setup.provider)
+  let refused = async () => {
+    let { spaceNow } = await import('./model-spend.ts')
+    return refusedSpend(await spaceNow(env, space.eid), 'models', env)
+  }
+  if (browser) {
+    let message = !setup || !speech
+      ? 'Realtime voice is unavailable.'
+      : callOf(space.eid, ticket.person)
+      ? 'A voice call is already active.'
+      : await refused() ?? await paused(env, setup.provider)
+    if (message) {
+      return voiceSocket((wire) => {
+        wire.send(JSON.stringify({ error: message }))
+        wire.close(1000)
+      })
+    }
+  }
+
+  return await openCall(env, operator, space, ticket, armed, {
+    seen,
+    setup,
+    speech,
+    browser: browser ? refused : undefined,
+  })
+}
+
+let voiceSocket = async (start: (wire: Upgraded) => void | Promise<void>) => {
+  let pair = new WebSocketPair()
+  pair[1].accept()
+  try {
+    await start(pair[1])
+  } catch (error) {
+    pair[1].close(1011)
+    throw error
+  }
+  return new Response(
+    null,
+    { status: 101, webSocket: pair[0] } as ResponseInit & {
+      webSocket: unknown
+    },
+  )
+}
+
+let openCall = async (
+  env: Env,
+  operator: Operator,
+  space: Space,
+  ticket: Ticket,
+  armed: () => Promise<void> | undefined,
+  options: {
+    seen: Space
+    setup?: ReturnType<typeof setupOf>
+    speech?: ReturnType<typeof speechOf>
+    browser?: () => Promise<string | null>
+  },
+) => {
+  let { setup, speech, seen, browser } = options
+  let held = ticket.browser
+    ? {
+      line: {
+        ...browserLine,
+        frame: (data: string) => {
+          let app = browserApp(data)
+          if (app !== undefined) ticket.browser!.app = app || undefined
+          return browserLine.frame(data)
+        },
+      },
+    }
+    : await lineOf(env, ticket)
+  if (!held || !setup || !speech) {
     defect(
       new Error(
         `A call's stream was refused: ${
@@ -1512,56 +1657,98 @@ export let answering = async (
     )
     return new Response(null, { status: 404 })
   }
-  let { line, hangup } = held
-  // The ring was let through at `ticket.at`, its speech not paused: the
-  // greeting goes ahead on that while this object reads the balance itself.
-  passed(ticket.at, setup.provider)
-  let pair = new WebSocketPair()
-  pair[1].accept()
-  let c = await calling(env, operator, space, ticket, armed, {
-    setup,
-    perMinute: line.perMinute,
-    hangup,
-    line: ticket.via,
+  let { line } = held
+  if (!browser) passed(ticket.at, setup.provider)
+  return voiceSocket(async (wire) => {
+    let send = (message: object) => wire.send(JSON.stringify(message))
+    let hangup = 'hangup' in held
+      ? held.hangup
+      : () => Promise.resolve().then(() => wire.close(1000))
+    let c = await calling(env, operator, space, ticket, armed, {
+      setup,
+      perMinute: line.perMinute,
+      hangup,
+      line: ticket.via,
+      ...browser
+        ? {
+          drain: 1800,
+          failed: () => send({ error: 'Voice call interrupted. Try again.' }),
+          activity: (state: VoiceState) => send({ state }),
+          charge: async ({ heard }: Parameters<Around['charge']>[0]) => {
+            if (heard <= 0) return
+            await countedSpend(env, space, heard, 0, new Date(), 'voice')
+            let error = await browser()
+            if (!error || !callOf(space.eid, ticket.person)) return
+            if (callOf(space.eid, ticket.person)?.id != ticket.call) return
+            send({ error })
+            wire.close(1000)
+          },
+        }
+        : {},
+    })
+    let stream = { wire, line }
+    // Preparation may have yielded to another tab's new call.
+    if (browser && callOf(space.eid, ticket.person)) {
+      send({ error: 'A voice call is already active.' })
+      wire.close(1000)
+      return
+    }
+    c.begin(
+      setup.talks
+        ? c.talks({ stream }, (told, opens) =>
+          talk({
+            ...speech,
+            ...c.how,
+            format: line.format,
+            model: setup.model,
+            voice: setup.voice,
+            speed: setup.speed,
+            interruptible: !!browser,
+            told,
+            opens,
+            open: upgraded,
+          }))
+        : converse({
+          ...c.around,
+          stream,
+          ask: c.asking(setup.model),
+          listen: (told) =>
+            turns({ ...speech, format: line.format, told, open: upgraded }),
+          say: saying(
+            env,
+            seen,
+            operator.store.g,
+            line.format,
+            setup,
+            ticket.person,
+          ),
+          ack: ACKS,
+        }),
+    )
+    if (browser) send({ ready: true })
   })
-  let stream = { wire: pair[1], line }
-  c.begin(
-    setup.talks
-      ? c.talks({ stream }, (told, opens) =>
-        talk({
-          ...speech,
-          ...c.how,
-          format: line.format,
-          model: setup.model,
-          voice: setup.voice,
-          speed: setup.speed,
-          told,
-          opens,
-          open: upgraded,
-        }))
-      : converse({
-        ...c.around,
-        stream,
-        ask: c.asking(setup.model),
-        listen: (told) =>
-          turns({ ...speech, format: line.format, told, open: upgraded }),
-        say: saying(
-          env,
-          seen,
-          operator.store.g,
-          line.format,
-          setup,
-          ticket.person,
-        ),
-        ack: ACKS,
-      }),
-  )
-  return new Response(
-    null,
-    { status: 101, webSocket: pair[0] } as ResponseInit & {
-      webSocket: unknown
-    },
-  )
+}
+
+/** The browser's signed-in door to the same call a phone opens. */
+export let browserCall = (
+  env: Env,
+  operator: Operator,
+  space: Space,
+  person: string,
+  request: Request,
+  armed: () => Promise<void> | undefined,
+): Promise<Response> => {
+  let app = new URL(request.url).searchParams.get('app') ?? ''
+  return answering(env, operator, space, {
+    space: space.eid,
+    person,
+    call: mint(),
+    from: '',
+    to: '',
+    via: BROWSER_VOICE,
+    at: Date.now(),
+    browser: SLUG.test(app) ? { app } : {},
+  }, armed)
 }
 
 /**
@@ -1600,19 +1787,21 @@ async (text: string) => {
  * in their conversation otherwise; a voice room's only kept. */
 export let voiced = async (
   env: Env,
-  request: { space: string; person: string; via?: string },
+  request: { space: string; person: string; via?: string; call?: string },
   text: string,
   texted: () => Promise<{ id?: string }>,
 ) => {
   let call = callOf(request.space, request.person)
-  if (call) {
+  if (call && (!request.call || !call.id || call.id == request.call)) {
     call.answered(text)
     return {}
   }
   // A voice room's answer, once the room was let go, is kept in its
   // conversation: nobody there agreed to texts.
   let { PLATFORMS } = await import('./chat.ts')
-  if (PLATFORMS.has(request.via ?? '')) return {}
+  if (request.via == BROWSER_VOICE || PLATFORMS.has(request.via ?? '')) {
+    return {}
+  }
   let agreed = await directoryOf(env.STORE).texting(request.person)
   return agreed ? await texted() : {}
 }

@@ -335,6 +335,25 @@ export let setupOf = (
   }
 }
 
+/** The Operator's configured realtime voice, or the platform's quickest
+ * available realtime voice when the phone answering mode uses separate speech. */
+export let realtimeSetup = (
+  env: Speaking,
+  space: Parameters<typeof setupOf>[1],
+): ReturnType<typeof setupOf> | undefined => {
+  let picked = setupOf(env, space)
+  if (picked.talks && speechOf(env, picked.provider)) return picked
+  let model = WAYS.find((w) =>
+    !CALL_MODELS.includes(w.model) && answers(env, w.model)
+  )?.model
+  if (!model) return
+  return setupOf(env, {
+    ...space,
+    voice_model: model,
+    voice: space.voice && speaks(model, space.voice) ? space.voice : null,
+  })
+}
+
 // What every voice's sample says, kept by voice and pace. A new line needs a
 // new SAMPLES prefix, so no voice keeps playing the old one.
 let SAMPLE =

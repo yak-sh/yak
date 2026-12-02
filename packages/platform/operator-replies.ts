@@ -117,6 +117,17 @@ export let appRecap = async (
     : undefined
 }
 
+/** Recent lines spoken in a voice call while an app was open. */
+export let recentAppCalls = async (
+  g: Graph,
+  session: string,
+  app: string,
+  count: number,
+): Promise<string[]> =>
+  (await g.read(
+    line`.entry.session=${session}&.operator_call.app=${app}&.order=-entry.seq&.limit=${count}&.fields=entity.eid`,
+  )).map((row) => row.entity.eid)
+
 /** The most recent chat inputs about an app in the person's conversation. */
 export let recentAppInputs = async (
   g: Graph,
@@ -203,6 +214,11 @@ export let chatMarks = async (
   for (let b of inputs) {
     let asked = requests.get(String(part(b, 'intake')?.item))
     let request = part(asked, 'operator_request')
+    let call = part(b, 'operator_call')
+    if (typeof call?.app == 'string') {
+      marks[b.entity.eid] = { app: call.app }
+      continue
+    }
     if (!b.intake || b.system || b.notice) continue
     let app = request?.channel == 'chat' ? request.app : undefined
     let body = String(part(asked, 'doc')?.body ?? textOf(b))

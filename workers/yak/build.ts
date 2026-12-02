@@ -688,6 +688,20 @@ export class Builder extends Durable {
         ),
       )
     }
+    if (new URL(request.url).pathname == '/operator/voice') {
+      if (request.headers.get('upgrade')?.toLowerCase() != 'websocket') {
+        return no(426, 'Voice calls use a WebSocket.')
+      }
+      let { browserCall } = await import('./operator-calls.ts')
+      return browserCall(
+        this.#env,
+        await this.#work(),
+        space,
+        person,
+        request,
+        () => this.#arming,
+      )
+    }
     if (new URL(request.url).pathname == '/operator/carried') {
       let { carrying } = await import('./operator-carried.ts')
       return carrying(

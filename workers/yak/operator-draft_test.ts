@@ -138,41 +138,6 @@ p.env.BUILDER = {
   }),
 } as typeof builders
 
-// A browser that hears and speaks (public/voice.js), for the load that sets
-// it: what it is told it heard, and what it says.
-type Recognized = { onresult?: (e: unknown) => void; onend?: () => void }
-let talker = () => {
-  let t = {
-    heard: null as Recognized | null,
-    spoken: [] as string[],
-    platform: (Event: unknown) => ({
-      Recognition: class {
-        constructor() {
-          t.heard = this as Recognized
-        }
-        start() {}
-        stop() {}
-      },
-      synthesis: {
-        speak: (u: { text: string }) => void (u.text && t.spoken.push(u.text)),
-        cancel: () => {},
-      },
-      Utterance: class {
-        constructor(public text: string) {}
-      },
-      fetch,
-      lang: 'en',
-      setTimeout,
-      Event,
-    }),
-    says: (words: string) =>
-      t.heard!.onresult!({ results: [[{ transcript: words }]] }),
-    stops: () => t.heard!.onend!(),
-  }
-  return t
-}
-let speaking: ReturnType<typeof talker> | undefined
-
 // One browser's localStorage, kept across loads of the page.
 let storage = (): Stash => {
   let items = new Map<string, string>()
@@ -201,7 +166,10 @@ let scripts = sourceModules(base, {
   yaml,
   '/follow.js': new URL('./public/follow.js', import.meta.url),
   '/frames.js': new URL('./public/frames.js', import.meta.url),
-  '/voice.js': new URL('./public/voice.js', import.meta.url),
+  '/voice.js': new URL(
+    '../../packages/platform/operator-voice-browser.ts',
+    import.meta.url,
+  ),
   '/_talk.js': new URL('./operator-rows.ts', import.meta.url),
   '/_words.js': { default: pageDocs(operatorVocab.docs) },
 })
@@ -647,17 +615,30 @@ let load = async (
       Event,
       CustomEvent,
       HTMLIFrameElement,
+      DOMRect: class {
+        constructor(
+          public x: number,
+          public y: number,
+          public width: number,
+          public height: number,
+        ) {}
+        get top() {
+          return this.y
+        }
+        get bottom() {
+          return this.y + this.height
+        }
+        get left() {
+          return this.x
+        }
+        get right() {
+          return this.x + this.width
+        }
+      },
       scrollTo: () => {},
       addEventListener: windowEvents.addEventListener.bind(windowEvents),
       removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
       dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
-      ...speaking
-        ? {
-          SpeechRecognition: speaking.platform(Event).Recognition,
-          speechSynthesis: speaking.platform(Event).synthesis,
-          SpeechSynthesisUtterance: speaking.platform(Event).Utterance,
-        }
-        : {},
       WebSocket: Page,
       [Symbol.for('@yaks/client/shared')]: tab.graphs,
     },
@@ -1181,7 +1162,7 @@ test('the app beside the chat loads again when the Operator changes it, and only
   page.leave()
 })
 
-test('the microphone stays hidden where neither the browser nor the platform hears', async () => {
+test('the voice control stays hidden when the browser has no microphone audio API', async () => {
   let page = await load(storage())
   assertEquals(
     page.document.querySelector('[data-voice]')!.hasAttribute('hidden'),
@@ -1921,41 +1902,6 @@ test('a connected page reassures while offline, then clears its reassurance when
   } finally {
     page.leave()
   }
-})
-
-// Last, since it sends a message to the road conversation.
-test('words said to the chat are its draft as they are heard, and once sent, what each step lands is said back', async () => {
-  let t = speaking = talker()
-  let page = await load(storage(), false, road, apps)
-  speaking = undefined
-  await page.heard()
-  let task = page.document.querySelector('[data-task]')!.getAttribute(
-    'data-task',
-  )!
-  let mic = page.document.querySelector('[data-voice]')!
-  assertEquals(mic.hasAttribute('hidden'), false)
-  page.press(mic)
-  // what is heard follows what the box held
-  t.says('and the agenda')
-  await until(async () =>
-    await stored('operator:' + road) == 'Add the hearing date and the agenda'
-  )
-  assertEquals(
-    await stored('operator:' + road),
-    'Add the hearing date and the agenda',
-  )
-  t.stops()
-  await tick()
-  await page.hear({
-    operator: {
-      task,
-      rows: [],
-      now: '',
-      said: ['Released notes', 'Done. The date is on it.'],
-    },
-  })
-  assertEquals(t.spoken, ['Released notes', 'Done. The date is on it.'])
-  page.leave()
 })
 
 // A refresh keeps the range this page opened with even after enough new

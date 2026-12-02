@@ -1,3 +1,4 @@
+import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 // What the Operator's chat app shows of its work (operator-page.ts
 // `chatPage`): each task as one conversation, its lines drawn by
 // operator-draw.ts in @yaks/ux's Conversation (operator-talk.ts `Talk`) under
@@ -224,7 +225,7 @@ export let wordsOf = (entries: Bundle[]): string[] => {
     if (told(b, body) || b.system || b.reasoning) return []
     let how = VIA[String(cameBy(b).name)]?.[1]
     let who = called?.said
-      ? 'you, by phone'
+      ? called.via == BROWSER_VOICE ? 'you, by voice in chat' : 'you, by phone'
       : b.output && !b.notice
       ? 'you'
       : (called && b.notice) || theirs(b)
@@ -535,7 +536,7 @@ let firstSaid = (text: string) =>
  * What a step past `from` says aloud, oldest first: a short line for each
  * change that landed in an app (a release, a new app, files written), in
  * the words its step reads in, and the first sentences of each reply. The
- * chat page speaks them to a person who talked to it (public/voice.js).
+ * frame also carries these descriptions for already-open clients.
  *
  * ```ts
  * import { equal } from '@yaks/testing'

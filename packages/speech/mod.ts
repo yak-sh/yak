@@ -1098,6 +1098,8 @@ export type Talking = {
    * played, so a sound made as the call is picked up, or a hello said over
    * them, is no turn it answers */
   opens?: string
+  /** Keep listening while the opening words play. */
+  interruptible?: boolean
   /** a duplex model's larger model on the provider's side (`Setup.backend`) */
   backend?: Backend
   /** words its hearing should expect, such as the names it is called by */
@@ -1321,7 +1323,9 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
     held ? held.push({ run, drop }) : run()
   // Its first words (`opens`), on a stream that carries the caller's audio,
   // which the model writes faster than they are said.
-  let opens = o.opens && o.format ? first(o.format) : undefined
+  let opens = o.opens && o.format && !o.interruptible
+    ? first(o.format)
+    : undefined
   let end = () => {
     if (ended) return
     ended = true
@@ -1543,7 +1547,9 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // been quiet since, and the seconds the caller's line ran before them.
   // Its audio comes as it is said, so they are over once it has spoken and
   // paused, or never began them.
-  let opens = o.opens ? { began: false, quiet: 0, waited: 0 } : undefined
+  let opens = o.opens && !o.interruptible
+    ? { began: false, quiet: 0, waited: 0 }
+    : undefined
   let spoken = (audio: Uint8Array) => {
     if (!opens) return
     if (sounds(audio, format)) opens.began = true, opens.quiet = 0

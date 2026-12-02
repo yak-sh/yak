@@ -1,5 +1,6 @@
 import { recordTurn, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
+import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { line } from '@yaks/query'
 import { HANDOFF, handoffTask } from '@yaks/platform/operator-handoff'
 import { addressed, type Bundle, type Comp } from '@yaks/graph'
@@ -407,7 +408,10 @@ export let proofOf = (
       ? `verified by their linked ${platform.title} account`
       : `unverified: a ${platform.title} account linked to nobody here`
   }
-  if (['chat', 'update', 'connector'].includes(request.channel)) {
+  if (
+    ['chat', 'update', 'connector'].includes(request.channel) ||
+    request.channel == 'voice' && request.via == BROWSER_VOICE
+  ) {
     return 'verified: signed in'
   }
   if (LETTERED.has(request.channel)) {
@@ -1068,7 +1072,11 @@ let BY: Record<
     }${cue({ group: true, to: !!request.addressed })}From ${request.address}: `,
   rcs: (request) => byText(request),
   voice: (request) =>
-    roomOf(request)
+    request.via == BROWSER_VOICE
+      ? `On a voice call in chat${
+        request.app ? ` beside the app ${request.app}` : ''
+      }. Your voice asks for the person and tells them your reply. Use the same tools you use in writing and answer in a sentence or two of plain speech: `
+      : roomOf(request)
       ? `In a ${
         roomOf(request)!.title
       } voice room, where everyone there hears you, your voice there asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting): `
@@ -1642,7 +1650,9 @@ export let SMS = new Set(['text', 'texted'])
 export let confirmOf = (
   request: Pick<Request, 'channel' | 'address' | 'via'>,
 ) =>
-  SMS.has(request.channel) || request.channel == 'voice' && !roomOf(request)
+  SMS.has(request.channel) ||
+    request.channel == 'voice' && request.via != BROWSER_VOICE &&
+      !roomOf(request)
     ? request.address
     : undefined
 
@@ -1653,7 +1663,8 @@ export let unverifiedOf = (
   request: Pick<Request, 'channel' | 'address' | 'attested' | 'via'>,
 ) =>
   SMS.has(request.channel) || UNPROVEN.has(request.channel) ||
-    (request.channel == 'voice' && !request.attested && !roomOf(request))
+    (request.channel == 'voice' && request.via != BROWSER_VOICE &&
+      !request.attested && !roomOf(request))
     ? request.address
     : undefined
 
