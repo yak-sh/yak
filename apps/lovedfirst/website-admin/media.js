@@ -1,4 +1,4 @@
-import { apply, subscribe, upload } from './api/client.js'
+import { apply, subscribe, upload, videoCover } from './api/client.js'
 import { button, editor, el, field, https, patch, why } from './fields.js'
 
 let sections = [
@@ -35,15 +35,13 @@ let view = (item, thumb = false) => {
       decoding: 'async',
     })
   }
-  if (item.kind === 'Film' && !thumb) {
-    let video = el('video', {
-      cls,
-      src: address,
-      controls: true,
-      preload: 'none',
+  if (item.kind === 'Film') {
+    let cover = videoCover(address, item.title, {
+      controls: !thumb,
+      width: thumb ? 360 : 640,
     })
-    video.setAttribute('aria-label', item.title)
-    return video
+    cover.classList.add(cls)
+    return cover
   }
 }
 

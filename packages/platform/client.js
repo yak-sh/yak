@@ -694,3 +694,5 @@ export let {
   watch,
   words,
 } = app
+
+export { posterUrl, videoCover } from '@yaks/ui/video-cover'

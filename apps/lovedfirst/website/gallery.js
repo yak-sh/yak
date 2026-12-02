@@ -1,4 +1,4 @@
-import { subscribe } from './api/client.js'
+import { subscribe, videoCover } from './api/client.js'
 const target = document.querySelector('#gallery-items')
 const groups = [
   [
@@ -41,7 +41,7 @@ const el = (tag, txt, cls) => {
 }
 const path = (r, small = false) =>
   r.admin_blob && /^[0-9a-f]{64}$/.test(r.admin_blob)
-    ? `website-admin/gallery-media/${r.admin_blob}`
+    ? `/website-admin/gallery-media/${r.admin_blob}`
     : r.blob_hash && /^[0-9a-f]{64}$/.test(r.blob_hash)
     ? `api/blob/${r.blob_hash}${
       small && r.kind === 'Photo' ? '?width=480' : ''
@@ -114,12 +114,7 @@ function card(r) {
     b.onclick = () => openPhoto(r, b)
     figure.append(b, caption(r))
   } else if (src && r.kind === 'Film') {
-    const v = el('video')
-    v.controls = true
-    v.preload = 'none'
-    v.src = src
-    v.setAttribute('aria-label', r.title)
-    figure.append(v, caption(r))
+    figure.append(videoCover(src, r.title, { controls: true }), caption(r))
   } else {
     const a = el('a', r.title, 'document')
     const url = external(r.source || r.original)

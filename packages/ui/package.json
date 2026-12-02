@@ -26,6 +26,7 @@
     "./Report": "./Report.ts",
     "./Time": "./Time.ts",
     "./Card": "./Card.ts",
+    "./video-cover": "./video-cover.ts",
     "./Cards": "./Cards.ts",
     "./Stack": "./Stack.ts",
     "./Chip": "./Chip.ts",
