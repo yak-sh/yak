@@ -212,7 +212,7 @@ export let send = (m, who, ui) => {
             <textarea id="broadcast-numbers" name="numbers" rows="3"
               placeholder="(269) 555-0142, 269-555-0143"
               aria-describedby="numbers-hint numbers-status"
-              aria-invalid="${!!ui.numbersStatus}"></textarea>
+              aria-invalid="${String(!!ui.numbersStatus)}"></textarea>
             <p class="hint"
               id="numbers-hint">Separate numbers with a new line, comma or space.</p>
             <p class="Notice Notice-negative" id="numbers-status" role="status">${ui.numbersStatus}</p>

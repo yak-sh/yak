@@ -146,7 +146,7 @@ export let kit = async (): Promise<Asset[]> => {
     })
   let wornSheets = await kitSheets()
   let feedback = filed(
-    wornSheets.filter(([name]) => ['Notice', 'Toast', 'Surface'].includes(name))
+    wornSheets.filter(([name]) => ['Notice', 'Toast'].includes(name))
       .map(([, css]) => css).join('\n'),
   )
   let pieces = wornSheets.map(([piece, css]) =>
