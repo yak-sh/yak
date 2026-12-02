@@ -297,7 +297,7 @@ test("a helper's end is the Operator's step in the conversation, never the perso
     )
     if (refused) {
       assertEquals(all('.More-no .Transcript_Error > p'), [
-        'A helper the Operator started could not finish, so the Operator went on without it.',
+        'This work stopped before it was complete.',
       ])
       assertStringIncludes(all('.Transcript_Error pre').join(), REFUSED)
     }

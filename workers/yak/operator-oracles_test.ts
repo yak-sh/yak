@@ -103,13 +103,6 @@ let script = (req: Request): Item[] => {
     : req.items.findLast((item) => item.kind == 'user')?.text ?? ''
   if (outcome.includes('recipe oracle says:')) {
     return say(
-      fork
-        ? 'Recipe answer: use grams and put amounts in instructions.'
-        : 'Your recipes use grams, with amounts repeated in the instructions.',
-    )
-  }
-  if (outcome.includes('Recipe answer:')) {
-    return say(
       'Your recipes use grams, with amounts repeated in the instructions.',
     )
   }

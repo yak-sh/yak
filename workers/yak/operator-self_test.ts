@@ -60,12 +60,12 @@ let script = (req: Request): Item[] => {
         : say('Nothing about a dentist.')
     }
     if (tool == 'memory_save') {
-      return say('Their dentist is Dr Alvarez on Main Street.')
+      return say('Your dentist is Dr Alvarez on Main Street.')
     }
     if (tool == 'memory_recall') {
       return say(
         ALVAREZ.test(last.output)
-          ? 'Kept: their dentist is Dr Alvarez on Main Street.'
+          ? 'You told me: Dr Alvarez on Main Street.'
           : 'Nothing kept about a dentist.',
       )
     }
@@ -77,12 +77,6 @@ let script = (req: Request): Item[] => {
   }
   if (fork && /remember about my dentist/.test(text)) {
     return call('memory_recall', { said: 'dentist' })
-  }
-  if (/Their dentist is Dr Alvarez/.test(text)) {
-    return say('Your dentist is Dr Alvarez on Main Street.')
-  }
-  if (/Kept: their dentist/.test(text)) {
-    return say('You told me: Dr Alvarez on Main Street.')
   }
   if (/Who is my dentist/.test(text)) {
     return call('fork', { title: 'Find who their dentist is' })
