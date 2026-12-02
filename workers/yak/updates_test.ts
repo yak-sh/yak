@@ -1,6 +1,6 @@
 // App release notices reach the space's people through the Updates page.
 import { test } from '@yaks/testing'
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { bearerFor, connector, kernel, seed, signIn, unique } from './probe.ts'
 import { ADMIN as ADMIN_ACCOUNT } from '@yaks/platform/bots'
@@ -25,7 +25,10 @@ import { updatesAt } from '@yaks/platform/updates-view'
 
 let k = await kernel()
 let slug = unique('told')
-let { cookie, person, eids } = await seed(k, [{ slug, apps: ['notes'] }])
+let { cookie, person, eids } = await seed(k, [{
+  slug,
+  apps: ['notes', 'meetings'],
+}])
 let other = await signIn(k)
 let bot = await signIn(k, ADMIN_ACCOUNT)
 await k.dir.apply({
@@ -50,8 +53,9 @@ let deploy = async (
   caller: ReturnType<typeof connector>,
   title: string,
   message: string,
+  name = 'notes',
 ) => {
-  let app = { space: slug, app: 'notes' }
+  let app = { space: slug, app: name }
   await caller.tool('app_files', {
     ...app,
     files: [{ path: 'index.html', content: `<h1>${title}</h1>` }],
@@ -76,16 +80,19 @@ await hand.tool('app_files', {
   path: 'index.html',
   content: '<h1>Notes without a release message</h1>',
 })
-let unsummarized = await hand.call('tools/call', {
+let generated = await hand.call('tools/call', {
   name: 'app_deploy',
   arguments: { space: slug, app: 'notes' },
 })
-let afterRefusal = await said(other.cookie)
+await k.settled()
+let afterGenerated = await said(other.cookie)
+let fileSummary = 'Changed index.html.'
 let summary = 'Add the meeting notes.'
 let described = await deploy(
   hand,
   'Meeting notes',
   `${summary}\n\nThese include attendance from both meetings.`,
+  'meetings',
 )
 
 test('releases by an agent and by the fleet admin make no Update', () => {
@@ -93,14 +100,10 @@ test('releases by an agent and by the fleet admin make no Update', () => {
   assertEquals(byBot, [])
 })
 
-test('a person’s release requires a description and tells the other members what changed', async () => {
-  assert(unsummarized.isError)
-  assertStringIncludes(
-    unsummarized.content[0].text,
-    'Write what changed and why',
-  )
-  assertEquals(afterRefusal, [])
-  assertEquals(described, [summary])
+test('a person’s release tells other members what changed with or without a message', async () => {
+  assert(!generated.isError, generated.content[0].text)
+  assertEquals(afterGenerated, [fileSummary])
+  assertEquals(described.sort(), [summary, fileSummary])
   assertEquals(await said(cookie), [])
 })
 
@@ -274,6 +277,7 @@ test('All updates sits above the space picker and opens with that space still se
     chatPath(club.slug),
     updates,
     `${chatPath(club.slug, 'new')}?app=notes`,
+    `${chatPath(club.slug, 'new')}?app=meetings`,
     managePath('operator', club.slug),
   ])
   let acrossPage = parseHTML(
