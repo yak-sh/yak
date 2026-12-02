@@ -1,6 +1,6 @@
 // App answers are trusted when every row has known writers. A browser
 // stamp can stand for a member who later claimed it.
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { type Bundle, type Comp, type Graph, isAlias } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
@@ -12,6 +12,11 @@ import type { Reach } from './reach.ts'
 type Stamp = { by?: string | { eid: string } | null; via?: string | null }
 
 let eidsOf = (out: Bundle[]) => [...new Set(out.map((b) => b.entity.eid))]
+
+// An answer's own words (`$said`, `$fault`) are no row of any store: they are
+// heard without a read, which would only ask every store the person reaches
+// for a row none holds, and wait on the slowest (T-5233).
+let worded = (eids: string[]) => eids.some(isAlias)
 
 let unsigned = (s?: Stamp | null) => !s?.by && !s?.via
 
@@ -27,6 +32,7 @@ let writersOf = (row: Bundle): Stamp[] =>
 export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
   let eids = eidsOf(out)
   if (!eids.length) return false
+  if (worded(eids)) return true
   let rows = await g.read(
     line`.entity.eid=${eids}&.fields=created,heard,operator_request.channel,notice,system,channel,content.body`,
   )
@@ -49,6 +55,7 @@ export let unvouched = async (
 ) => {
   let eids = eidsOf(out)
   if (!eids.length) return false
+  if (worded(eids)) return true
   let rows = await g.read(
     line`.entity.eid=${eids}&.fields=created,updated,authorship,delivered,mail.to,mail.message_id`,
   )

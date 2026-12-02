@@ -5,6 +5,7 @@ import type { Tool } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
+import { heardIn, unvouched } from './operator-heard.ts'
 
 // A member's own turn reads a letter a stranger wrote, through a tool that
 // answers in words and says nothing of who wrote them: its answer is `heard`
@@ -70,6 +71,18 @@ test("a turn that read a stranger's words marks them heard and keeps the person'
     (await service.store.g.read('.entry .heard ?content')).some((b) =>
       JSON.stringify(b.content).includes('eve@elsewhere.example')
     ),
+    true,
+  )
+})
+
+// An answer's own words are heard without asking a store for them: no store
+// holds `$said`, and the read waited on the slowest the person reaches (T-5233).
+test('an answer in words is heard without a read', async () => {
+  let read = () => Promise.reject(new Error('read a store'))
+  let said = [{ entity: { eid: '$said' }, output: { source: 'call' } }]
+  assertEquals(await heardIn({ read }, said), true)
+  assertEquals(
+    await unvouched({ read }, dir, [], person, eid, said),
     true,
   )
 })
