@@ -785,6 +785,9 @@ test('a server whose sign-in page fails for the person’s client says so, and n
   let e = await assertRejects(() =>
     opens({ ...host, fetch: fetcher }, held.entity.eid, url)
   )
-  assertStringIncludes(String(e), 'login.test answers 500')
-  assertStringIncludes(String(e), 'Design in the list of services')
+  assertStringIncludes(String(e), 'Sign-in to Design could not start.')
+  assertStringIncludes(
+    String(e),
+    'Connect Design from the list of services instead.',
+  )
 })

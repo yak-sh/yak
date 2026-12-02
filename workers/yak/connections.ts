@@ -1544,7 +1544,7 @@ export let connecting = async (
     } catch (e) {
       if (e instanceof CallError) return no(e.message)
       caught(e, { request: 'POST /manage/connections' })
-      return no(e instanceof Error ? e.message : "That didn't work.")
+      return no('The server connection could not be changed. Try again.')
     }
   }
   try {
@@ -1841,7 +1841,7 @@ export let connecting = async (
   } catch (e) {
     if (e instanceof CallError) return no(e.message)
     caught(e, { request: 'POST /manage/connections' })
-    return no(e instanceof Error ? e.message : "That didn't work.")
+    return no('The connection could not be changed. Try again.')
   }
 }
 

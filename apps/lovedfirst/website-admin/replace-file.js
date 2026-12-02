@@ -1,3 +1,4 @@
+import { InputError } from './fields.js'
 import { mint, store, was } from './api/client.js'
 import { fileState, photoHash, swapMedia, uploadedFile } from '/media-file.js'
 import { editor, el, field } from './fields.js'
@@ -12,7 +13,7 @@ export let checkFile = (file, types = mime) => {
     !file?.size || !types.split(',').includes(file.type) ||
     file.size > 104857600
   ) {
-    throw new Error('Choose a supported file under 100 MB.')
+    throw new InputError('Choose a supported file under 100 MB.')
   }
 }
 
@@ -67,7 +68,9 @@ export let replace = (row, status, preview) => {
         )
       let receipt = await website.upload(file)
       if (receipt.eid === photoHash(row.lovedfirst_media)) {
-        throw new Error('The selected replacement is already the current file.')
+        throw new InputError(
+          'The selected replacement is already the current file.',
+        )
       }
       await swapMedia(graph, row, uploadedFile(receipt, photo), coarse)
       status.textContent = 'File replaced.'

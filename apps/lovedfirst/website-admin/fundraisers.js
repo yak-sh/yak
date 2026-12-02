@@ -1,5 +1,12 @@
 import { store as graph } from './api/client.js'
-import { button, el, patch } from './fields.js'
+import {
+  button,
+  el,
+  InputError,
+  pageError,
+  patch,
+  runAction,
+} from './fields.js'
 import { editCampaign, editEvent, editItem } from './fundraiser-edit.js'
 import { copy, statusLine } from './fundraiser-fields.js'
 import { showSales } from './fundraiser-sales.js'
@@ -13,18 +20,6 @@ let money = (cents) => currency.format(cents / 100)
 let query =
   '(.fundraiser_page|.fundraiser_offer)&?fundraiser_page&?fundraiser_offer' +
   '&?fundraiser_published&?lovedfirst_event&?lovedfirst_campaign&.limit=1000'
-
-let reports = (status) => (work) => async (event) => {
-  let action = event.currentTarget
-  action.disabled = true
-  try {
-    await work()
-  } catch (e) {
-    status.textContent = e?.message || copy('saveFailed')
-  } finally {
-    action.disabled = false
-  }
-}
 
 let children = (store, items, changed, run) =>
   el(
@@ -55,16 +50,16 @@ let card = (store, row, items, status) => {
   let id = row.entity.eid
   let event = row.lovedfirst_event
   let published = !!row.fundraiser_published
-  let run = reports(status)
+  let run = (work) => runAction(work, copy('saveFailed'))
   let changed = () => status.textContent = copy('saved')
   let edit = () =>
     event ? editEvent(store, row, changed) : editCampaign(store, row, changed)
   let toggle = () => {
     if (!published && event && !(event.starts && event.place && event.zone)) {
-      throw new Error(copy('publishEventMissing'))
+      throw new InputError(copy('publishEventMissing'))
     }
     if (!published && !event && !row.lovedfirst_campaign.goal_cents) {
-      throw new Error(copy('publishGoalMissing'))
+      throw new InputError(copy('publishGoalMissing'))
     }
     return store.apply(patch(
       id,
@@ -147,7 +142,7 @@ export let fundraisers = async () => {
     if (!env.WEBSITE) throw new Error(copy('loadFailed'))
     let store = graph(env.WEBSITE)
     let changed = () => status.textContent = copy('saved')
-    let run = reports(status)
+    let run = (work) => runAction(work, copy('saveFailed'))
     document.querySelector('#new-event').onclick = run(() =>
       editEvent(store, null, changed)
     )
@@ -156,7 +151,7 @@ export let fundraisers = async () => {
     )
     await store.subscribe(query, (rows) => draw(store, rows, list, status))
       .ready
-  } catch {
-    status.textContent = copy('loadFailed')
+  } catch (error) {
+    pageError(status, error, copy('loadFailed'))
   }
 }

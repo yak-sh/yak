@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import type { Bundle } from '@yaks/graph'
-import { Composer } from '@yaks/ui/parts'
+import { Composer, ErrorNotice } from '@yaks/ui/parts'
 import { type Drafts, useDraft, useDrafts } from './host.ts'
 
 /** What a box's owner gives it. Any other prop goes on its form, which
@@ -31,6 +31,9 @@ export type BoxProps = {
   sending?: boolean
   /** what it says under itself */
   said?: ReactNode
+  /** a failure beside the composer controls */
+  error?: string
+  onDismissError?: () => void
   /** the field's name, the words in a form posted without script */
   name?: string
   placeholder?: string
@@ -114,6 +117,8 @@ export let Box = (
     busy,
     sending,
     said,
+    error,
+    onDismissError,
     name,
     placeholder = 'Write a message…',
     top,
@@ -173,5 +178,12 @@ export let Box = (
       ),
     ),
     h(Composer.Status, { role: 'status' }, said),
+    h(
+      ErrorNotice.Slot,
+      { mod: 'above' },
+      h(ErrorNotice, {
+        onDismiss: onDismissError,
+      }, error),
+    ),
   )
 }

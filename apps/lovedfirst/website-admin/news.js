@@ -1,5 +1,15 @@
 import { apply, subscribe } from './api/client.js'
-import { button, editor, el, field, patch, why } from './fields.js'
+import {
+  actionError,
+  button,
+  clearActionError,
+  editor,
+  el,
+  field,
+  InputError,
+  pageError,
+  patch,
+} from './fields.js'
 
 let when = new Intl.DateTimeFormat('en', {
   dateStyle: 'medium',
@@ -43,7 +53,7 @@ export let editNews = (post, status) =>
     post ? 'Save' : 'Publish',
     async ({ title, body }) => {
       if (!post?.facebook && (!body || !title)) {
-        throw new Error(
+        throw new InputError(
           'Enter a title and post.',
         )
       }
@@ -77,6 +87,7 @@ export let editNews = (post, status) =>
 
 let change = (post, key, status) => async (event) => {
   let action = event.currentTarget
+  clearActionError(action)
   action.disabled = true
   try {
     let story = patch(post.id, post.word, { [key]: !post[key] })
@@ -90,7 +101,7 @@ let change = (post, key, status) => async (event) => {
       ? 'Post unpinned.'
       : 'Post pinned.'
   } catch (error) {
-    status.textContent = why(error, 'Could not update the post. Try again.')
+    actionError(action, error, 'The post could not be updated. Try again.')
   } finally {
     action.disabled = false
   }
@@ -152,9 +163,10 @@ export let news = () => {
       )
     },
   ).ready.catch((error) => {
-    status.textContent = why(
+    pageError(
+      status,
       error,
-      'Could not load posts. Reload to try again.',
+      'Posts could not load. Reload the page to try again.',
     )
   })
 }

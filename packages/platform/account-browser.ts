@@ -9,6 +9,7 @@
  */
 import { type Client, WriteRefused, WriteUnknown } from '@yaks/client'
 import { CallError } from '@yaks/tools/errors'
+import { showError } from '@yaks/ui/ErrorNotice'
 import {
   type Account,
   accountEid,
@@ -67,12 +68,20 @@ export let savesAccount = (
   }
 }
 
-/** Say `words` of what came of `form`'s write where it says so (./page-parts.ts
- * `said`), as a refusal when `refused`; nothing hides it. */
-export let tell = (form: HTMLElement, words: string, refused = false): void => {
-  let said = form.querySelector<HTMLElement>('[data-said]')
-  if (!said) return
-  said.textContent = words
-  said.hidden = !words
-  said.classList.toggle('Form_Hint-negative', refused)
+/** An action's expected refusal or a plain fallback for a failed request. */
+export let actionFailure = (error: unknown, fallback: string): string => {
+  if (error instanceof WriteRefused) return error.message
+  if (!(error instanceof WriteUnknown)) globalThis.reportError?.(error)
+  return fallback
+}
+
+/** Say what came of a write in its own action's feedback. */
+export let tell = (
+  scope: HTMLElement | null,
+  words: string,
+  refused = false,
+): void => {
+  let status = scope?.querySelector<HTMLElement>('[data-said]')
+  if (status) status.textContent = refused ? '' : words
+  showError(scope, refused ? words : '')
 }

@@ -222,10 +222,10 @@ test('a missing detail says why beside the list and leaves the page usable', asy
     null,
   )
   assertStringIncludes(
-    drawn.querySelector('[data-connections] .Notice[role=status]')
+    drawn.querySelector('[data-connections] [role=alert]:not(:empty)')
       ?.textContent ??
       '',
-    'The requested connection was removed or belongs to another space.',
+    'Choose a connection below.',
   )
 })
 
@@ -298,7 +298,7 @@ test('a server added by its address alone, found to take a sign-in, goes straigh
 test('a server whose sign-in page fails for its client is said in words, not sent to the error', async () => {
   let said = await adding(signsIn(500)) as { say: string; no: boolean }
   assertEquals(said.no, true)
-  assertStringIncludes(said.say, 'login.test answers 500')
+  assertStringIncludes(said.say, 'Sign-in to canva.test could not start.')
 })
 
 test('adding a server asks only for its address, with the rest behind Advanced', async () => {

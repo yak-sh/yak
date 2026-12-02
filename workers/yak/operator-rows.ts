@@ -17,6 +17,7 @@ import {
 } from './operator-aside.ts'
 
 export { mountTalk } from './operator-talk-browser.ts'
+export { showError } from '@yaks/ui/ErrorNotice'
 import { mountConnected as connected } from '@yaks/platform/connected-activity-browser'
 import { mountBrowserViewer } from '@yaks/platform/browser-viewer'
 

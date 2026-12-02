@@ -7,7 +7,7 @@ guide:
   description: >-
     Start an interactive app with app_new and kit: true. Build its screens
     from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts
-    (Card, Form, Button, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
+    (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
     and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour
     (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says
     when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json,
@@ -343,7 +343,8 @@ let Sign = () => {
           },
         }])
       } catch (err) {
-        return (err as Error).message
+        globalThis.reportError?.(err)
+        return 'The signature could not be saved. Try again.'
       }
     },
     render: ({ state, change, send }) => {
@@ -371,12 +372,6 @@ let Sign = () => {
           onChange: (path, value) =>
             change({ values: putValue(values, path, value), sent: false }),
         }),
-        state.tried && !filled(values)
-          ? h(Notice, { mod: 'negative', ...say('form.owed') })
-          : null,
-        state.said
-          ? h(Notice, { mod: 'negative', role: 'alert' }, state.said)
-          : null,
         state.sent ? h(Notice, { role: 'status', ...say('form.sent') }) : null,
         h(
           Form.Actions,
@@ -385,6 +380,15 @@ let Sign = () => {
             Button,
             { type: 'submit', mod: 'go', disabled: state.sending },
             h('span', say(state.sending ? 'form.sending' : 'form.send')),
+          ),
+        ),
+        h(
+          ErrorNotice.Slot,
+          null,
+          h(
+            ErrorNotice,
+            state.tried && !filled(values) ? say('form.owed') : null,
+            state.said,
           ),
         ),
       )
@@ -443,6 +447,19 @@ How the form keeps a draft:
 - The `render` callback owns the form's states: `tried` for a press with fields
   missing, `sending` while it saves, `sent` once it saved, and `said` for why it
   did not.
+
+## Error messages
+
+Use `ErrorNotice` from `@yaks/ui` for a page that fails to load. For a failed
+action, keep an `ErrorNotice.Slot` beside the control or inside its dialog. The
+slot floats the notice without moving the surrounding content. Use `mod="above"`
+for actions at the bottom of a dialog or composer.
+
+Name what failed and the next step, for example “The invitation could not be
+sent. Check the address and try again.” Send technical details to logging and
+pass user-facing copy to the notice. A DOM view can update the mounted notice
+with `showError(scope, message)` and clear it on retry with `showError(scope)`.
+Keep unsaved input available for the retry.
 
 ## Parts for a list
 

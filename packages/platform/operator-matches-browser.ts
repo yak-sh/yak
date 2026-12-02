@@ -19,7 +19,7 @@ import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph/identity'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { refusal } from './account-browser.ts'
+import { actionFailure, tell } from './account-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import {
   type Matches,
@@ -46,13 +46,6 @@ export let drawMatches = (
     fragment(root.ownerDocument, matchesView(view, read)),
   )
   morph(root, next, KEPT)
-}
-
-let saying = (said: HTMLElement | null, words: string) => {
-  if (!said) return
-  said.textContent = words
-  said.hidden = !words
-  said.classList.toggle('Form_Hint-negative', !!words)
 }
 
 /** Keep the Matches view `root` drawn from `graph`, following the address
@@ -119,11 +112,10 @@ export let bindMatches = (
     let by = event.submitter as HTMLButtonElement | null
     let field = (name: string) =>
       form.querySelector<HTMLInputElement>(`[name=${name}]`)
-    let said = form.querySelector<HTMLElement>('[data-said]')
-    let presses = [...form.querySelectorAll('button')]
+    let presses = [...form.querySelectorAll<HTMLButtonElement>('[name=chose]')]
     for (let b of presses) b.disabled = true
     by?.setAttribute('aria-busy', 'true')
-    saying(said, '')
+    tell(form, '')
     try {
       let why = field('why')?.value.trim()
       await graph.mutate([{
@@ -139,9 +131,10 @@ export let bindMatches = (
       let typed = field('why')
       if (typed) typed.value = ''
     } catch (error) {
-      saying(
-        said,
-        refusal(error, 'Your pick did not reach yaks.app. Try again.'),
+      tell(
+        form,
+        actionFailure(error, 'Your choice could not be saved. Try again.'),
+        true,
       )
     } finally {
       for (let b of presses) b.disabled = false

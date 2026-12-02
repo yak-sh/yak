@@ -502,9 +502,6 @@
   .Desk_Content {
     max-width: 52rem;
   }
-  .Operator_SettingStatus:empty {
-    position: absolute;
-  }
   .Connection_Section {
     clear: both;
     border-block-start: 1px solid var(--border2);

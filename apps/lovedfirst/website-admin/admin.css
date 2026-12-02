@@ -6,6 +6,13 @@
   --line: #d7ddd3;
   --paper: #fffefa;
   --canvas: #f6f5ef;
+  --bg: var(--paper);
+  --text: var(--ink);
+  --negative: #a02d22;
+  --small: .875rem;
+  --half-gap: .5rem;
+  --radius: .5rem;
+  --shadow: 0 .25rem 1rem #1d302726;
   font: 1rem/1.5 system-ui, sans-serif;
   color: var(--ink);
   background: var(--canvas);

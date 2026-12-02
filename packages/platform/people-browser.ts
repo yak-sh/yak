@@ -15,7 +15,8 @@
 import type { Client, Watch } from '@yaks/client'
 import { hydrate, render } from '@yaks/react/draw'
 import { leaving, PAGE } from '@yaks/ui/navigate'
-import { refusal, tell } from './account-browser.ts'
+import { showError } from '@yaks/ui/ErrorNotice'
+import { actionFailure, tell } from './account-browser.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import {
   PEOPLE_ACTS,
@@ -50,7 +51,7 @@ export let bindPeople = (
   let seed = drawn(view.person, root)?.rows
   let lines = Object.entries(peopleLines(view)) as [keyof Watched, string][]
   let watches = new Map<keyof Watched, Watch>()
-  let failed = new Map<keyof Watched, string>()
+  let failed = new Set<keyof Watched>()
   let rows = Object.fromEntries(
     lines.map(([name]) => [name, seed ?? []]),
   ) as Watched
@@ -58,7 +59,7 @@ export let bindPeople = (
     try {
       watches.set(name, graph.watch(line))
     } catch (error) {
-      failed.set(name, error instanceof Error ? error.message : String(error))
+      failed.add(name)
       globalThis.reportError?.(error)
     }
   }
@@ -90,12 +91,10 @@ export let bindPeople = (
         accepted.add(token.value)
         results.push((answer.memberAdd as { said?: string })?.said ?? 'Saved.')
       } catch (error) {
-        let message = 'That did not go through. Try again.'
-        try {
-          message = refusal(error, message)
-        } catch {
-          globalThis.reportError?.(error)
-        }
+        let message = actionFailure(
+          error,
+          'The invitation could not be sent. Try again.',
+        )
         failed.push(tokens.length == 1 ? message : `${token.label}: ${message}`)
       }
     }
@@ -113,16 +112,19 @@ export let bindPeople = (
   let draw = () => {
     let changed = false
     for (let [name, watch] of watches) {
-      if (watch.refused) failed.set(name, watch.refused)
+      if (watch.refused) failed.add(name)
       else failed.delete(name)
       if (watch.ready && !watch.refused && rows[name] !== watch.value) {
         rows[name] = watch.value
         changed = true
       }
     }
-    let message = [...new Set(failed.values())].join(' ')
-    status.textContent = message ? `People could not refresh. ${message}` : ''
-    status.hidden = !message
+    showError(
+      status,
+      failed.size
+        ? 'People could not refresh. Reload the page to try again.'
+        : '',
+    )
     if (changed && rows.holders.length) {
       render(paint(), content)
       mounted = true
@@ -146,7 +148,11 @@ export let bindPeople = (
         .find(Boolean)
       tell(form, said ?? 'Saved.')
     } catch (error) {
-      tell(form, refusal(error, 'That did not go through. Try again.'), true)
+      tell(
+        form,
+        actionFailure(error, 'People could not be updated. Try again.'),
+        true,
+      )
     } finally {
       if (button) button.disabled = false
     }

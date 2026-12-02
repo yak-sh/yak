@@ -1,4 +1,10 @@
-import { button, el } from './fields.js'
+import {
+  actionError,
+  button,
+  clearActionError,
+  el,
+  pageError,
+} from './fields.js'
 import { copy, statusLine } from './fundraiser-fields.js'
 
 let pageSize = 100
@@ -84,11 +90,15 @@ export let showSales = (store, row) => {
   }
   let run = (work) => async (event) => {
     let action = event?.currentTarget
-    if (action) action.disabled = true
+    if (action) {
+      clearActionError(action)
+      action.disabled = true
+    }
     try {
       await work()
-    } catch {
-      status.textContent = copy('loadFailed')
+    } catch (error) {
+      if (action) actionError(action, error, copy('loadFailed'))
+      else pageError(status, error, copy('loadFailed'))
     } finally {
       if (action) action.disabled = false
     }

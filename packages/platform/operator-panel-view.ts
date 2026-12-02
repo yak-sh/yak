@@ -1,6 +1,6 @@
 /** The frame around an app's Operator conversation. @module */
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Chip, Icon, Modal } from '@yaks/ui/parts'
+import { Button, Chip, ErrorNotice, Icon, Modal, Notice } from '@yaks/ui/parts'
 import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
@@ -30,8 +30,6 @@ body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_ContextData { font: inherit; white-space: pre-wrap; }
 .OperatorPanel_Preview { max-width: 100%; margin-block-end: .25rem; border-radius: .5rem; }
 .OperatorPanel_Preview[hidden] { display: none; }
-.OperatorPanel_Status { margin: 0; padding: 0 .25rem; }
-.OperatorPanel_Status:empty { display: none; }
 .OperatorPanel_Problem { padding: 1rem; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
@@ -47,9 +45,11 @@ export let panelProblem = (signIn: boolean, chat?: string) =>
       hidden: !!chat,
     },
     h(
-      'p',
-      { role: 'status' },
-      signIn ? 'Your chat session ended.' : 'Chat couldn’t connect.',
+      ErrorNotice,
+      null,
+      signIn
+        ? 'The chat session ended. Sign in to continue.'
+        : 'Chat could not connect. Try again.',
     ),
     h(
       'div',
@@ -153,8 +153,7 @@ export let panelView = (
           title: 'Remove page context',
         }, h(Icon, { of: closeIcon })),
       ),
-      h('p', {
-        className: 'OperatorPanel_Status',
+      h(Notice, {
         'data-panel-status': '',
         role: 'status',
       }),

@@ -21,10 +21,11 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { showError } from '@yaks/ui/ErrorNotice'
 import { subscribe, Unallowed } from '@yaks/push/browser'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { ACCOUNT, accountOf, accountWords } from './account-rows.ts'
-import { refusal } from './account-browser.ts'
+import { actionFailure, tell } from './account-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
@@ -136,7 +137,7 @@ export let bindSettings = (
     try {
       await graph.mutate(bundles)
     } catch (error) {
-      throw new CallError('arguments', refusal(error, unreached))
+      throw new CallError('arguments', actionFailure(error, unreached))
     }
     return undefined
   }
@@ -190,7 +191,16 @@ export let bindSettings = (
     }
   }
   let all = Object.values(watches)
-  let off = all.map((w) => w.subscribe(draw))
+  let refresh = () => {
+    draw()
+    showError(
+      root.querySelector('[data-operator-status]'),
+      all.some((w) => w.refused)
+        ? 'Operator settings could not refresh. Reload the page to try again.'
+        : '',
+    )
+  }
+  let off = all.map((w) => w.subscribe(refresh))
   let playing: HTMLAudioElement | undefined
   let click = async (e: Event) => {
     let target = e.target as Element
@@ -202,8 +212,8 @@ export let bindSettings = (
     if (reveal) revealed(reveal)
   }
   let sample = async (play: HTMLButtonElement) => {
-    let said = root.querySelector('#voice [data-status]')!
-    said.textContent = ''
+    let form = play.closest('form')
+    tell(form, '')
     play.disabled = true
     try {
       let pace = root.querySelector<HTMLInputElement>(
@@ -213,35 +223,33 @@ export let bindSettings = (
         play.dataset.sample + (pace ? '&pace=' + pace : ''),
       )
       if (!response.ok) {
-        throw new Error(
-          (await response.json().catch(() => null))?.message ??
-            'The voice sample could not be played. Try again.',
-        )
+        throw new Error(`Voice sample request failed (${response.status})`)
       }
       playing ??= new Audio()
       URL.revokeObjectURL(playing.src)
       playing.src = URL.createObjectURL(await response.blob())
       await playing.play()
     } catch (error) {
-      said.textContent = (error as Error).message
+      tell(
+        form,
+        actionFailure(error, 'The voice sample could not play. Try again.'),
+        true,
+      )
     }
     play.disabled = false
   }
   let stopTexts = async (stop: HTMLButtonElement) => {
     let form = stop.closest<HTMLElement>('form') ?? root
-    let said = form.querySelector('[data-status]')
-    if (said) said.textContent = 'Saving…'
+    tell(form, '')
     stop.disabled = true
     try {
       await graph.mutate([{ entity: { eid: mint() }, stopTexts: {} }])
-      if (said) said.textContent = ''
     } catch (error) {
-      if (said) {
-        said.textContent = refusal(
-          error,
-          'Your texts were not stopped. Try again.',
-        )
-      }
+      tell(
+        form,
+        actionFailure(error, 'Text alerts could not be stopped. Try again.'),
+        true,
+      )
     }
     stop.disabled = false
   }
@@ -269,7 +277,7 @@ export let bindSettings = (
   root.addEventListener('click', click)
   root.addEventListener('change', changed)
   root.addEventListener('save-restored', restored)
-  draw()
+  refresh()
   fit(root)
   return () => {
     root.removeEventListener('click', click)

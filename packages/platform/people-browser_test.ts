@@ -87,7 +87,7 @@ test('a failed Operator query keeps the drawn rows and the forms working', async
   })
   equal(
     root.querySelector('[data-people-status]')?.textContent,
-    'People could not refresh. Operator access did not load.',
+    'People could not refresh. Reload the page to try again.',
   )
   equal(root.querySelectorAll('[data-people=operatorOut]').length, 1)
   let form = root.querySelector<HTMLFormElement>('[data-people=operatorOut]')!
@@ -148,7 +148,10 @@ test('a refused invitation says why, and keeps what was typed', async () => {
   email.value = 'nobody@example.com'
   await press(at, form)
   equal(email.value, 'nobody@example.com')
-  equal(said(form), ['That address cannot be invited.', false])
+  equal(
+    form.querySelector('[role=alert]')?.textContent,
+    'That address cannot be invited.',
+  )
 })
 
 test('a named recipient and an email are invited together with the chosen role', async () => {

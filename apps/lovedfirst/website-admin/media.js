@@ -4,7 +4,18 @@ import { checkFile, mime, replace, trash, website } from './replace-file.js'
 import { lowResolution } from './photo-quality.js'
 
 let { apply, subscribe, upload } = website
-import { button, editor, el, field, https, patch, why } from './fields.js'
+import {
+  actionError,
+  button,
+  clearActionError,
+  editor,
+  el,
+  field,
+  https,
+  InputError,
+  pageError,
+  patch,
+} from './fields.js'
 
 let sections = [
   'School life',
@@ -39,7 +50,11 @@ let preview = (item) => {
       [details?.camera_make, details?.camera_model].filter(Boolean).join(' '),
     ].filter(Boolean).join(' · ')
   }).catch((error) => {
-    meta.textContent = why(error, 'Could not load file details.')
+    pageError(
+      meta,
+      error,
+      'File details could not load. Reopen the editor to try again.',
+    )
   })
   return el('div', {}, ...(file ? [file] : []), meta)
 }
@@ -101,10 +116,10 @@ let details = (item = {}) => [
 
 let checked = (changes) => {
   if (!changes.title || !changes.credit) {
-    throw new Error('Enter a title and credit.')
+    throw new InputError('Enter a title and credit.')
   }
   if (changes.source && !https(changes.source)) {
-    throw new Error('Use an https:// address for the original page.')
+    throw new InputError('Use an https:// address for the original page.')
   }
   return changes
 }
@@ -141,7 +156,7 @@ let add = (rows, status) =>
       checkFile(file)
       let kind = file.type.startsWith('image/') ? 'Photo' : 'Film'
       if (kind === 'Photo' && !changes.alt) {
-        throw new Error(
+        throw new InputError(
           'Describe what’s visible in the photo.',
         )
       }
@@ -152,7 +167,7 @@ let add = (rows, status) =>
           photoHash(item) === saved.eid
         )
       ) {
-        throw new Error('This file is already in the library.')
+        throw new InputError('This file is already in the library.')
       }
       await apply(patch('$media', 'lovedfirst_media', {
         ...changes,
@@ -165,7 +180,7 @@ let add = (rows, status) =>
     },
   )
 
-let gallerySwitch = (row, status) => {
+let gallerySwitch = (row) => {
   let item = row.lovedfirst_media
   let control = el('input', {
     type: 'checkbox',
@@ -175,6 +190,7 @@ let gallerySwitch = (row, status) => {
   control.setAttribute('aria-label', 'Show in gallery: ' + item.title)
   control.onchange = async () => {
     let checked = control.checked
+    clearActionError(control)
     control.disabled = true
     try {
       await apply(patch(row.entity.eid, 'lovedfirst_media', {
@@ -182,9 +198,10 @@ let gallerySwitch = (row, status) => {
       }))
     } catch (error) {
       control.checked = !checked
-      status.textContent = why(
+      actionError(
+        control,
         error,
-        'Could not update the gallery. Try again.',
+        'The gallery could not be updated. Try again.',
       )
     } finally {
       control.disabled = false
@@ -207,7 +224,7 @@ export let mediaCard = (row, status, low = false) => {
       ).join(' · '),
     }),
     el('h2', { cls: 'Card_Title', text: item.title }),
-    gallerySwitch(row, status),
+    gallerySwitch(row),
     el(
       'div',
       { cls: 'Card_Actions' },
@@ -295,13 +312,18 @@ export let media = () => {
         sizes = new Map(groups.flat().map((row) => [row.entity.eid, row]))
         draw()
       }).catch((error) => {
-        status.textContent = why(error, 'Could not read photo sizes.')
+        pageError(
+          status,
+          error,
+          'Photo sizes could not load. Reload the page to try again.',
+        )
       })
     },
   ).ready.catch((error) => {
-    status.textContent = why(
+    pageError(
+      status,
       error,
-      'Could not load media. Reload to try again.',
+      'Media could not load. Reload the page to try again.',
     )
   })
 }

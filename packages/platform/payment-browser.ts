@@ -18,8 +18,9 @@ import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { showError } from '@yaks/ui/ErrorNotice'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { refusal, tell } from './account-browser.ts'
+import { actionFailure, tell } from './account-browser.ts'
 import { pageGraph } from './page-graph.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
@@ -43,7 +44,9 @@ export let VIEW = '[data-view="payment"]'
 
 // The rows the page carried for its first paint stay as they are.
 let KEPT = {
-  leave: (n: Node) => (n as Element).localName == 'script',
+  leave: (n: Node) =>
+    (n as Element).localName == 'script' ||
+    (n as Element).hasAttribute?.('data-error-notice'),
   keeps: (el: Element, name: string) => name == 'open' && el.matches('details'),
 }
 
@@ -68,25 +71,6 @@ export let drawPayment = (
   let next = root.cloneNode(false) as HTMLElement
   next.append(fragment(root.ownerDocument, paymentView(view, rows, period)))
   morph(root, next, KEPT)
-}
-
-// What a card says while its button waits, and of a refusal.
-let say = (
-  at: Element,
-  view: PaymentView,
-  words: string,
-  refused = false,
-) => {
-  let notice = at.closest('.Bill')?.querySelector<HTMLElement>('.Bill_Say')
-  if (!notice) return
-  notice.className = 'Notice Bill_Say' +
-    (refused ? ' Notice-negative' : words ? ' Loading' : '')
-  if (!refused && words && view.loading) {
-    notice.innerHTML = view.loading
-    notice.append(Object.assign(at.ownerDocument.createElement('span'), {
-      textContent: words,
-    }))
-  } else notice.textContent = words
 }
 
 /** Keep the payment view `root` drawn from `graph`, and write through it;
@@ -117,7 +101,9 @@ export let bindPayment = (
     billed: watches.billed?.value ?? [],
     allowances: watches.allowances?.value ?? [],
   })
-  let lost = 'The billing request failed. Try again?'
+  let lost = view.view == 'selling'
+    ? 'The selling request could not be completed. Try again.'
+    : 'The billing request could not be completed. Try again.'
   let capped = async (body: FormData) => {
     try {
       await graph.mutate([{
@@ -127,9 +113,9 @@ export let bindPayment = (
     } catch (error) {
       throw new CallError(
         'arguments',
-        refusal(
+        actionFailure(
           error,
-          'Your monthly cap could not be saved. The form still has the amount you entered.',
+          'The monthly cap could not be saved. Try again.',
         ),
       )
     }
@@ -138,6 +124,14 @@ export let bindPayment = (
   let period: Interval | undefined
   let draw = () => {
     drawPayment(root, view, held(), period)
+    showError(
+      root.querySelector('[data-payment-status]'),
+      all.some((w) => w.refused)
+        ? `${
+          view.view == 'selling' ? 'Selling' : 'Billing'
+        } could not refresh. Reload the page to try again.`
+        : '',
+    )
     let cap = root.querySelector<SavingForm>('form[data-save="credit-cap"]')
     if (cap) cap[SAVE_THROUGH] = capped
   }
@@ -146,25 +140,29 @@ export let bindPayment = (
   let leave = async (button: HTMLButtonElement) => {
     if (opening) return
     opening = true
+    let scope = button.closest<HTMLElement>('[data-action-feedback]')
     button.disabled = true
-    say(button, view, 'One moment…')
+    button.setAttribute('aria-busy', 'true')
+    tell(scope, '')
     try {
       let to = await leaveTo(graph, space, button)
       if (to) return go(to)
-      say(button, view, lost, true)
+      tell(scope, lost, true)
     } catch (error) {
-      say(button, view, refusal(error, lost), true)
+      tell(scope, actionFailure(error, lost), true)
     }
     button.disabled = false
+    button.removeAttribute('aria-busy')
     opening = false
   }
   let change = async (button: HTMLButtonElement, act: Partial<Bundle>) => {
+    let scope = button.closest<HTMLElement>('[data-action-feedback], form')
     button.disabled = true
-    say(button, view, '')
+    tell(scope, '')
     try {
       await graph.mutate([{ ...act, entity: { eid: mint() } }])
     } catch (error) {
-      say(button, view, refusal(error, lost), true)
+      tell(scope, actionFailure(error, lost), true)
     }
     button.disabled = false
   }
@@ -174,6 +172,9 @@ export let bindPayment = (
       .billingPeriod
     let selected = INTERVALS.find((per) => per == at)
     if (selected && !opening) {
+      for (let scope of root.querySelectorAll('[data-action-feedback]')) {
+        showError(scope)
+      }
       period = selected
       draw()
       return
@@ -229,7 +230,11 @@ export let bindPayment = (
           'The Pro plan starts when it is paid.',
       )
     } catch (error) {
-      tell(form, refusal(error, lost), true)
+      tell(
+        form,
+        actionFailure(error, 'The invoice could not be requested. Try again.'),
+        true,
+      )
     }
     if (send) send.disabled = false
   }
@@ -261,8 +266,11 @@ export let fill = (doc: Document, get: typeof fetch = fetch): Promise<void>[] =>
         slot.replaceWith(made.content)
       } catch (error) {
         if (signal.aborted) return
-        slot.textContent =
-          'Donation funds could not be read. Reload to try again.'
+        slot.querySelector('.Loading')?.remove()
+        showError(
+          slot,
+          'Donation funds could not load. Reload the page to try again.',
+        )
         reportError(error)
       }
     },

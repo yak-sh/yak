@@ -59,6 +59,7 @@ import * as loading from './Loading.ts'
 import * as match from './Match.ts'
 import * as notes from './Notes.ts'
 import * as notice from './Notice.ts'
+import * as errorNotice from './ErrorNotice.ts'
 import * as palette from './Palette.ts'
 import * as layer from './Layer.ts'
 import * as dock from './Dock.ts'
@@ -149,6 +150,7 @@ let modules = {
     Form: form,
     Drop: drop,
     Notice: notice,
+    ErrorNotice: errorNotice,
     Choices: choices,
     Edit: edit,
     Say: say,

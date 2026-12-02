@@ -46,9 +46,9 @@ test('a missing detail is reported beside the list on the server’s first paint
   equal(dialog(missing).open, false)
   equal(missing.querySelector('dialog .Modal_Backdrop'), null)
   equal(
-    missing.querySelector('[data-connections] .Notice[role=status]')
+    missing.querySelector('[data-connections] [role=alert]:not(:empty)')
       ?.textContent,
-    'The requested connection was removed or belongs to another space.',
+    'The requested connection is unavailable. Choose a connection below.',
   )
 })
 

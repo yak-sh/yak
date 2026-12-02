@@ -32,7 +32,8 @@ import { NameCard } from '@yaks/persona/ui'
 import { type Offer, VoiceCard } from '@yaks/speech/ui'
 import { CONSENT } from './consent.ts'
 import { chatPath, enabling } from './routes.ts'
-import { heading, labeled } from './page-parts.ts'
+import { heading, labeled, said } from './page-parts.ts'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type { Alerting, Settings, Texting } from './operator-settings.ts'
 
 /** A space the Operator also works in, and the role it has there. */
@@ -115,14 +116,6 @@ let setting = (at: string, id: string, card: Kids, status: Kids = null) =>
     card,
     status,
   )
-
-let settingStatus = () =>
-  h(Form.Hint, {
-    as: 'p',
-    className: 'Operator_SettingStatus',
-    role: 'status',
-    'data-status': '',
-  })
 
 // A card of this page's own, its head naming it.
 let titled = (title: string, ...inside: Kids[]) =>
@@ -429,7 +422,7 @@ export let textsCard = (
         )
         : agreeing('Mobile number'),
       texting ? textsActions() : null,
-      settingStatus(),
+      said(),
     ),
   )
 
@@ -573,6 +566,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
   return h(
     Fragment,
     null,
+    h(ErrorNotice.Slot, { 'data-operator-status': '' }, h(ErrorNotice)),
     about(view, operator),
     setting(at, 'name', h(NameCard, { name: operator })),
     setting(
@@ -583,7 +577,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
         offer: voiceOffer(view, rows.settings),
         sample: (id) => `${at}?sample=${id}`,
       }),
-      settingStatus(),
+      said(),
     ),
     alertsCard(at, rows.alerting, rows.texting, rows.email, view.key),
     textsCard(at, rows.texting, view.from, view.call),

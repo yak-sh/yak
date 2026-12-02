@@ -28,6 +28,7 @@ export {
   status,
 }
 import { Form, Head } from '@yaks/ui/parts'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
 // a person sees when there is nothing at an address, when an app broke, and
@@ -1225,4 +1226,6 @@ export let closed = (env: Host = {}) =>
 
 // What a press answered, said back on the page it drew again.
 export let said = (say?: string, no?: boolean) =>
-  say ? h(Notice, { mod: no && 'negative', role: 'status' }, say) : null
+  say
+    ? no ? h(ErrorNotice, null, say) : h(Notice, { role: 'status' }, say)
+    : null

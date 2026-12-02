@@ -35,6 +35,7 @@
     "./Group": "./Group.ts",
     "./Logo": "./Logo.ts",
     "./Notice": "./Notice.ts",
+    "./ErrorNotice": "./ErrorNotice.ts",
     "./Check": "./Check.ts",
     "./Copy": "./Copy.ts",
     "./Dot": "./Dot.ts",

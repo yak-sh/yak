@@ -1,0 +1,72 @@
+.ErrorNotice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--half-gap);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border: 1px solid var(--negative);
+  border-radius: var(--radius);
+  padding: var(--half-gap);
+  background: color-mix(in srgb, var(--negative) 8%, var(--bg));
+  color: var(--text);
+  text-align: start;
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.ErrorNotice_Mark {
+  flex: none;
+  margin-block-start: .12em;
+  color: var(--negative);
+}
+.ErrorNotice_Text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.ErrorNotice_Dismiss {
+  flex: none;
+}
+.ErrorNotice-float {
+  max-inline-size: min(27rem, calc(100vw - 1rem));
+  box-shadow: var(--shadow);
+}
+.ErrorNotice:has(.ErrorNotice_Text:empty) {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+.ErrorNotice:has(.ErrorNotice_Text:empty) :is(.ErrorNotice_Mark, .ErrorNotice_Dismiss),
+.ErrorNotice_Dismiss[hidden] {
+  display: none;
+}
+.ErrorNotice_Slot {
+  position: relative;
+  block-size: 0;
+  min-inline-size: 0;
+}
+.ErrorNotice_Slot > .ErrorNotice {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: .25rem;
+  inset-inline-start: 0;
+  box-shadow: var(--shadow);
+}
+.ErrorNotice_Slot > .ErrorNotice:has(.ErrorNotice_Text:not(:empty)) {
+  inline-size: min(100%, 30rem);
+}
+.ErrorNotice_Slot-above > .ErrorNotice {
+  inset-block: auto .25rem;
+}
+.ErrorNotice_Slot-end {
+  inline-size: 0;
+  align-self: end;
+}
+.ErrorNotice_Slot-end > .ErrorNotice {
+  inset-inline: auto 0;
+}
+.ErrorNotice_Slot-end > .ErrorNotice:has(.ErrorNotice_Text:not(:empty)) {
+  inline-size: min(19rem, 75vw);
+}

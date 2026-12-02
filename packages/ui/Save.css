@@ -63,10 +63,8 @@
   opacity: 1;
 }
 .Save_Notice {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--negative);
-  overflow-wrap: anywhere;
+  position: absolute;
+  inset: 0 0 auto;
 }
 /* A save that worked says so, then fades before the bar goes. */
 .Save-done {

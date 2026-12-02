@@ -22,7 +22,6 @@ import {
   Form,
   Loading,
   More,
-  Notice,
   Plan,
   Plans,
   Rows,
@@ -57,7 +56,8 @@ import {
   planPrice,
 } from './price.ts'
 import { type Ceiling, count, dollars, share } from './standing.ts'
-import { heading, labeled, said, status } from './page-parts.ts'
+import { heading, labeled, said, status, withFeedback } from './page-parts.ts'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import type {
   Allowances,
   Door,
@@ -111,9 +111,10 @@ export let FUNDS_FROM = 'data-funds-from'
 /** Selling's donation funds while they are read from `from`. */
 export let fundsLater = (from: string): Kids =>
   h(
-    Loading,
-    { state: 'donation funds', [FUNDS_FROM]: from },
-    'Loading donation funds…',
+    'div',
+    { [FUNDS_FROM]: from },
+    h(Loading, { state: 'donation funds' }, 'Loading donation funds…'),
+    h(ErrorNotice),
   )
 
 /** The page `view` says, drawn from `rows`. */
@@ -121,11 +122,13 @@ export let paymentView = (
   view: PaymentView,
   rows: PaymentRows,
   period?: Interval,
-): Kids =>
+): Kids => [
+  h(ErrorNotice.Slot, { 'data-payment-status': '' }, h(ErrorNotice)),
   view.view == 'selling' ? sellingPage(view, rows) : [
     planCard(view, rows.plan, rows.payer, period),
     rows.allowances ? allowances(view, rows.allowances) : null,
-  ]
+  ],
+]
 
 let hostOf = (view: PaymentView): Host => ({ APEX: view.apex })
 
@@ -145,9 +148,6 @@ let leaving = (
     'data-per': want?.per,
     'aria-label': want?.space ? `${label} for ${want.space}` : undefined,
   }, label)
-
-// Where a card's buttons say how it went.
-let saying = () => h(Notice, { className: 'Bill_Say', role: 'status' })
 
 // A space waiting on its first invoice cannot start a second subscription.
 let canBuy = (plan: PlanCard) =>
@@ -225,7 +225,7 @@ let offer = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
     h(
       Stack,
       null,
-      action,
+      action.props.disabled ? action : withFeedback(action),
       tier == 'pro' && plan.invoice && canBuy(plan)
         ? byInvoice(plan.invoice, per != 'year')
         : null,
@@ -293,7 +293,6 @@ let planCard = (
       : null,
     periods(per),
     h(Plans, null, TIERS.map((tier) => offer(plan, tier, per, space))),
-    saying(),
     h(Form.Hint, null, DOMAIN_RENEWAL),
     plan.awaiting
       ? h(
@@ -314,7 +313,7 @@ let planCard = (
     h(Form.Hint, null, h('a', { href: url(env, '/pricing') }, 'Compare plans')),
     billedLine(plan, payer),
     plan.known && plan.free && canBuy(plan) && plan.sold.plus.includes(per)
-      ? portal()
+      ? withFeedback(portal())
       : null,
     plan.credit ? credit(plan.credit, space) : null,
   )
@@ -399,7 +398,9 @@ let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
           value: c.cap,
           required: true,
         }),
-        c.buy ? leaving('credit', `Buy $${BLOCK} of credit`) : null,
+        c.buy
+          ? withFeedback(leaving('credit', `Buy $${BLOCK} of credit`), true)
+          : null,
       ),
       c.cap
         ? `Past its monthly AI budget, ${space} spends credit you buy in $${BLOCK} blocks, never more than ${
@@ -560,11 +561,14 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
                 h(Rows.Name, { as: 'span' }, loan.title),
                 h(Rows.Meta, null, `Designated: ${loan.designation}`),
               ),
-              h(Button, {
-                type: 'button',
-                'data-donation-withdraw': loan.borrower,
-                'aria-label': `Withdraw donation access for ${loan.title}`,
-              }, 'Withdraw'),
+              withFeedback(
+                h(Button, {
+                  type: 'button',
+                  'data-donation-withdraw': loan.borrower,
+                  'aria-label': `Withdraw donation access for ${loan.title}`,
+                }, 'Withdraw'),
+                true,
+              ),
             )
           ),
         )
@@ -605,7 +609,6 @@ let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
           said(),
         )
         : null,
-      saying(),
     )
     : null
 
@@ -638,7 +641,7 @@ let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
         : at.state == 'setup'
         ? status('Setup unfinished', 'negative')
         : status('Not connected'),
-      actions: actions.length ? actions : null,
+      actions: actions.map((control) => withFeedback(control, true)),
     }),
     h(
       'p',
@@ -661,18 +664,17 @@ let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
     ),
     paying && at.linkable
       ? h(
-        Form.Hint,
+        'div',
         null,
         `Already have a ${by} account? `,
-        leaving(
+        withFeedback(leaving(
           'link',
           `Connect your ${by} account`,
           undefined,
           true,
-        ),
+        )),
       )
       : null,
-    saying(),
   )
 }
 

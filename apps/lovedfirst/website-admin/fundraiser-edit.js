@@ -1,3 +1,4 @@
+import { InputError } from './fields.js'
 import { editor, el, patch } from './fields.js'
 import {
   cents,
@@ -186,10 +187,12 @@ export let editEvent = async (store, row, changed) => {
       let starts = data.starts ? instant(data.starts, data.zone) : null
       let ends = data.ends ? instant(data.ends, data.zone) : null
       if (ends && (!starts || ends <= starts)) {
-        throw new Error(copy('dateOrder'))
+        throw new InputError(copy('dateOrder'))
       }
-      if (!!data.latitude !== !!data.longitude) throw new Error(copy('mapPair'))
-      if (data.hasTickets && !starts) throw new Error(copy('ticketDate'))
+      if (!!data.latitude !== !!data.longitude) {
+        throw new InputError(copy('mapPair'))
+      }
+      if (data.hasTickets && !starts) throw new InputError(copy('ticketDate'))
       let offer = data.hasTickets
         ? {
           page: id,

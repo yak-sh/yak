@@ -1534,14 +1534,12 @@ export let opens = async (c: Ctx, connection: Eid, url: string) => {
   )
   throw new CallError(
     'rejected',
-    `${i.title ?? i.name}'s sign-in page fails for this OAuth client: ` +
-      `${new URL(url).host} answers ${res.status} before anyone signs in. ` +
-      'This server takes only the clients it lists, so it refuses this one.' +
+    `Sign-in to ${i.title ?? i.name} could not start.` +
       (other
-        ? ` ${
+        ? ` Connect ${
           other.title ?? other.name
-        } in the list of services signs in another way: connect it there.`
-        : ''),
+        } from the list of services instead.`
+        : ' Try connecting again later.'),
   )
 }
 

@@ -4,7 +4,7 @@ import { media } from './media.js'
 import { news } from './news.js'
 import { facebook } from './facebook.js'
 import { fundraisers } from './fundraisers.js'
-import { why } from './fields.js'
+import { pageError } from './fields.js'
 
 for (let id of ['editor', 'fundraiser-sales']) {
   let dialog = document.getElementById(id)
@@ -42,8 +42,9 @@ me().then((who) => {
   addEventListener('hashchange', show)
   show()
 }).catch((error) => {
-  access.textContent = why(
+  pageError(
+    access,
     error,
-    'Could not open Website Admin. Reload to try again.',
+    'Website Admin could not open. Reload the page to try again.',
   )
 })

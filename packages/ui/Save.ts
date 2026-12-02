@@ -5,7 +5,15 @@ import { block, type Part } from './el.ts'
 import { Button } from './Button.ts'
 import { Field } from './Field.ts'
 import { Form } from './Form.ts'
+import { ErrorNotice } from './ErrorNotice.ts'
 import type { Colors, Specimen } from './theme.ts'
+
+let Failed: Part = ({ children, ...props }) =>
+  h(
+    ErrorNotice.Slot,
+    { ...props, mod: 'above' },
+    h(ErrorNotice, null, children),
+  )
 
 /** One fixed bar, with a changed field's mark beside its label. */
 export let Save:
@@ -20,7 +28,7 @@ export let Save:
         Field: 'div',
         Label: 'span',
         Mark: 'span',
-        Notice: 'p',
+        Notice: Failed,
       },
     )
 
@@ -85,6 +93,6 @@ export let specimens = (): Specimen[] => [[
     Save,
     { mod: 'sample' },
     h(Save.Count, {}, '1 change'),
-    h(Save.Notice, {}, 'Your changes could not be saved. Try again.'),
+    h(Save.Notice, null, 'Your changes could not be saved. Try again.'),
   ),
 ]]

@@ -1093,16 +1093,23 @@ test('words sent show at once; those the door does not take come off and are bac
     [...page.document.querySelectorAll('.Transcript_Bubble')]
       .filter((b) => b.textContent == 'Ask for the pavilion keys').length
   page.type('Ask for the pavilion keys')
+  let error = () =>
+    page.document.querySelector('#ask [role=alert]')!.textContent
+  let reported: string[] = []
+  let report = globalThis.reportError
+  globalThis.reportError = (error) => void reported.push(String(error))
   refused = true
   try {
     page.send()
     assertEquals(said(), 1)
-    await until(() => page.status().includes('back in the box'))
+    await until(() => error().includes('Your draft is kept.'))
   } finally {
     refused = false
+    globalThis.reportError = report
   }
+  assert(reported.some((error) => error.includes('Sending a message failed')))
   assertEquals([said(), page.say.value], [0, 'Ask for the pavilion keys'])
-  assertStringIncludes(page.status(), 'Your message was not sent')
+  assertStringIncludes(error(), 'The message could not be sent.')
   page.leave()
 })
 

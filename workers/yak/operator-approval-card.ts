@@ -3,7 +3,7 @@
 // card the web draws of it. Pure, so the browser's conversation draws it too.
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import { Button, Card } from '@yaks/ui/parts'
+import { Button, Card, ErrorNotice } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
 
 type Args = Record<string, unknown>
@@ -132,5 +132,6 @@ export let approvalCard = (b: Bundle, now = Date.now()) => {
         h(Button, { type: 'button', 'data-act': 'decline' }, 'Decline'),
       )
       : null,
+    h(ErrorNotice.Slot, null, h(ErrorNotice)),
   )
 }

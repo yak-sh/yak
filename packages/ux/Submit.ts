@@ -3,7 +3,7 @@
 import { createElement as h, type JSX, useEffect, useRef } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { Button, Form, Loading, Notice } from '@yaks/ui/parts'
+import { Button, ErrorNotice, Form, Loading } from '@yaks/ui/parts'
 import { type Drafts, useDraft, useDrafts } from './host.ts'
 import { type Path, put, type Values } from './field-values.ts'
 
@@ -121,7 +121,7 @@ export let Submit = <T>(
       { className: 'Submit' },
       state.unread
         ? [
-          h(Notice, { mod: 'negative', role: 'alert' }, state.unread),
+          h(ErrorNotice, null, state.unread),
           h(
             Form.Actions,
             {},

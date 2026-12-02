@@ -52,6 +52,7 @@ export let WORN = [
   'Menu',
   'Body',
   'Notice',
+  'ErrorNotice',
   'Loading',
   'Copy',
   'Empty',

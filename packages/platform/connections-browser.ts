@@ -29,8 +29,9 @@ import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { showError } from '@yaks/ui/ErrorNotice'
 import { DRAW, type Drawing, leaving, morph, PAGE } from '@yaks/ui/navigate'
-import { refusal } from './account-browser.ts'
+import { actionFailure, tell } from './account-browser.ts'
 import { bindConnectionIcon } from './connection-icon-browser.ts'
 import { drawn, pageGraph } from './page-graph.ts'
 import { leaveTo, paymentWords } from './payment-rows.ts'
@@ -62,7 +63,8 @@ let KEPT = {
   leave: (n: Node) => {
     let e = n as Element
     return e.localName == 'script' || e.hasAttribute?.('data-said') ||
-      e.hasAttribute?.('data-save-mounted')
+      e.hasAttribute?.('data-save-mounted') ||
+      e.hasAttribute?.('data-error-notice')
   },
   keeps: (e: Element, name: string) =>
     name == 'open' && e.hasAttribute('data-save-fold'),
@@ -83,14 +85,6 @@ export let openedIn = (
   } catch {
     return undefined
   }
-}
-
-// What a press came to, said where it was pressed: a refusal where `no`.
-let saying = (said: HTMLElement | null, words: string, no = false) => {
-  if (!said) return
-  said.textContent = words
-  said.hidden = !words
-  said.classList.toggle('Form_Hint-negative', no)
 }
 
 // Whether `dialog` is open over the page, not only open in it, as a
@@ -202,6 +196,12 @@ export let bindConnections = (
       asking(base)
     }
     drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
+    showError(
+      root.querySelector('[data-connections-status]'),
+      watch?.refused
+        ? 'Connections could not refresh. Reload the page to try again.'
+        : '',
+    )
     icon()
     // Settings without a credential use the graph's write door. The key
     // form posts directly so the page graph never queues the pasted value.
@@ -235,10 +235,16 @@ export let bindConnections = (
     } catch (error) {
       throw new CallError(
         'arguments',
-        refusal(error, 'That did not reach yaks.app. Try again.'),
+        actionFailure(error, 'The connection could not be changed. Try again.'),
       )
     }
     let acted = actedOf(answer)
+    if (acted?.no) {
+      throw new CallError(
+        'arguments',
+        acted.say ?? 'The connection could not be changed. Try again.',
+      )
+    }
     if (acted?.go) win.location.assign(acted.go)
     return acted?.say ?? ''
   }
@@ -253,20 +259,16 @@ export let bindConnections = (
   }
   // The plan offered at the space's connections leaves for its checkout.
   let checkout = async (button: HTMLButtonElement) => {
-    let said = button.closest('.Bill')?.querySelector<HTMLElement>('.Bill_Say')
-    let refused = (words: string) => {
-      if (!said) return
-      said.textContent = words
-      said.classList.add('Notice-negative')
-    }
-    let lost = "That didn't go through. Try again?"
+    let card = button.closest<HTMLElement>('.Bill')
+    let lost = 'Checkout could not open. Try again.'
+    tell(card, '')
     button.disabled = true
     try {
       let to = await leaveTo(graph, space, button)
       if (to) return win.location.assign(to)
-      refused(lost)
+      tell(card, lost, true)
     } catch (error) {
-      refused(refusal(error, lost))
+      tell(card, actionFailure(error, lost), true)
     }
     button.disabled = false
   }
@@ -326,14 +328,19 @@ export let bindConnections = (
     ) return
     event.preventDefault()
     let body = new FormData(form, by)
-    let said = form.closest('dialog')?.querySelector<HTMLElement>(
-      '[data-said]',
-    ) ?? root.querySelector<HTMLElement>('[data-said]')
+    tell(form, '')
     by?.setAttribute('aria-busy', 'true')
     try {
-      saying(said, await press(body))
+      tell(form, await press(body))
     } catch (error) {
-      saying(said, (error as Error).message, true)
+      tell(
+        form,
+        error instanceof CallError ? error.message : actionFailure(
+          error,
+          'The connection could not be changed. Try again.',
+        ),
+        true,
+      )
     } finally {
       by?.removeAttribute('aria-busy')
     }

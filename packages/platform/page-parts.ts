@@ -13,8 +13,10 @@ import { Button } from '@yaks/ui/Button'
 import { Copy } from '@yaks/ui/Copy'
 import { Drop } from '@yaks/ui/Drop'
 import { Empty } from '@yaks/ui/Empty'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
+import { Notice } from '@yaks/ui/Notice'
 import { State } from '@yaks/ui/State'
 
 /** A sentence out of a lowercase line: what a failed seal wrote beside it.
@@ -108,10 +110,20 @@ export let send = (label: Kids) =>
 export let empty = (title: string, ...says: Kids[]) =>
   h(Empty, null, h(Empty.Title, null, title), says)
 
-/** Where a form says what came of a write, under its button
- * (./account-browser.ts `tell`). */
-export let said = () =>
-  h(Form.Hint, { as: 'p', role: 'status', 'data-said': '', hidden: true })
+/** What came of a write, beside its button (./account-browser.ts `tell`). */
+export let said = (words = '', refused = false, end = false) => [
+  h(Notice, { role: 'status', 'data-said': '' }, refused ? '' : words),
+  h(
+    ErrorNotice.Slot,
+    { mod: end && 'end' },
+    h(ErrorNotice, null, refused ? words : ''),
+  ),
+]
+
+/** Wrap a standalone control with its feedback. Forms can use `said()`
+ * directly beside their submit button. */
+export let withFeedback = (control: Kids, end = false) =>
+  h('div', { 'data-action-feedback': '' }, control, said('', false, end))
 
 /** One choice of a select. */
 export let option = (value: string, label: string, chosen: boolean) =>

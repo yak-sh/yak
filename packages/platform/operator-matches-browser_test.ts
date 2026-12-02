@@ -89,7 +89,10 @@ test('a pick goes through the page graph as the pair’s, and the round it answe
     why: 'warmer',
   }]])
   equal(root.querySelector('form[data-pick]'), null)
-  equal(words(root).includes('your pick settles the rest'), true)
+  equal(
+    words(root).includes('Your choice settles the remaining options.'),
+    true,
+  )
 })
 
 test('a pick refused is said under the pair, which stays to pick in', async () => {
@@ -104,8 +107,10 @@ test('a pick refused is said under the pair, which stays to pick in', async () =
       ),
   })
   await pick('neither')
-  let said = root.querySelector<HTMLElement>('[data-said]')!
-  equal([said.hidden, said.textContent], [false, 'Covers has no pair 1.'])
+  equal(
+    root.querySelector('[role=alert]')?.textContent,
+    'Covers has no pair 1.',
+  )
   equal(
     [...root.querySelectorAll('button')].some((b) =>
       (b as HTMLButtonElement).disabled

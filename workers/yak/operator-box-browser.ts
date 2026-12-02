@@ -68,6 +68,10 @@ export let mountAsk = (
       h(Ask, {
         ...given,
         ...now,
+        onDismissError: () => {
+          now = { ...now, error: '' }
+          draw()
+        },
         onFiles: (files) => hold([...holding, ...files]),
         onRemove: (at) => {
           hold(holding.filter((_, i) => i != at))

@@ -27,7 +27,7 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
-import { Notice } from '@yaks/ui/Notice'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Rows } from '@yaks/ui/Rows'
 import { Time } from '@yaks/ui/Time'
 import type { Bundle } from '@yaks/graph'
@@ -484,13 +484,10 @@ export let peopleView = (
 
 /** The server's People view and the status and content the page graph updates. */
 export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
-  h(Notice, {
+  h(ErrorNotice.Slot, {
     key: 'status',
-    mod: 'negative',
-    role: 'status',
     'data-people-status': '',
-    hidden: true,
-  }),
+  }, h(ErrorNotice)),
   h(Stack, {
     as: 'section',
     key: 'content',

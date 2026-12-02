@@ -16,6 +16,7 @@
  * @module
  */
 import { createElement as h } from 'react'
+import { said } from './page-parts.ts'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Empty } from '@yaks/ui/Empty'
@@ -135,12 +136,7 @@ let pairCard = (space: MatchesView['space'], t: Tapping) => {
         ),
       ),
       h(Button, { name: 'chose', value: 'neither' }, 'Neither'),
-      h('p', {
-        className: 'Form_Hint',
-        role: 'status',
-        'data-said': '',
-        hidden: true,
-      }),
+      said(),
     ),
   )
 }

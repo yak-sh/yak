@@ -86,6 +86,13 @@ moves onto it in the same change. packages/kernel/Comments.tsx is one that made
 the trip: its composer is a kit `Say` holding a `Field`, its words are
 @yaks/draft drafts, and it lives with the comments it draws.
 
+## Error messages
+
+Use `ErrorNotice` from `@yaks/ui/parts` for a page failure. Put the same notice
+in `ErrorNotice.Slot` beside the action or inside its dialog to keep the page
+still when the action fails. Leave the person's edits available and tell them
+what failed and how to proceed. The kit guide shows both placements.
+
 ## Forms
 
 Build every form with `Form` from `@yaks/ui`. Put each field in `Form.Field`,

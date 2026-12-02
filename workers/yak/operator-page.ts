@@ -15,7 +15,7 @@ import { recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
-import { Loading, Notice, Transcript } from '@yaks/ui/parts'
+import { ErrorNotice, Loading, Notice, Transcript } from '@yaks/ui/parts'
 import { wordsPage } from '@yaks/ui/parts'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -307,7 +307,8 @@ export let alertsOffer = (
       { 'data-shows': name, hidden: true },
       h('p', null, words),
       h(Card.Actions, null, ...actions, notNow),
-      h('p', { 'data-status': '', role: 'status' }),
+      h(Notice, { 'data-status': '', role: 'status' }),
+      h(ErrorNotice.Slot, null, h(ErrorNotice)),
     )
   return h(
     'div',
@@ -2213,6 +2214,7 @@ let chatParts = async (
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
       newcomer ? keepCard(here) : null,
+      h(ErrorNotice.Slot, { 'data-talk-error': '' }, h(ErrorNotice)),
       talked.html ? column(talked.html) : column('', greeting),
       // the one menu every line's time opens
       h(EntryMenu, {}),
@@ -2797,7 +2799,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -2868,7 +2870,19 @@ follow(globalThis, box, content, signal)
 let WAIT = 10_000
 // What the page says goes under its box (\`boxed\`, mounted once its drafts are).
 let boxed
-let said = (e) => { if (!signal.aborted) boxed?.set({ said: e.message }) }
+let failed = (words) => { if (!signal.aborted) boxed?.set({ said: '', error: words }) }
+let failure = (words) => (error) => {
+  if (signal.aborted) return
+  globalThis.reportError?.(error)
+  failed(words)
+}
+let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
+let pageError = started.closest('[data-talk-view]').querySelector('[data-talk-error]')
+let unread = (error) => {
+  if (signal.aborted) return
+  globalThis.reportError?.(error)
+  showError(pageError, 'The conversation could not refresh. Reload the page to try again.')
+}
 // The person's drafts in the Operator's store, held in the tab's page graph
 // (@yaks/platform/operator-drafts): heard as each change lands, from this
 // page or another, and answered again whenever the page graph's socket opens
@@ -2884,7 +2898,7 @@ let unheard = page.connected((open) => {
   if (!open) disconnected = after(() => {
     if (!boxed?.said()) boxed?.set({ said: KEPT })
   }, WAIT)
-  else if (boxed?.said() == KEPT) boxed.set({ said: '' })
+  else if (boxed?.said() == KEPT) boxed.set({ said: '', error: '' })
 })
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
@@ -2905,15 +2919,13 @@ let draftClient = {
       headers: { '${BROWSER_ZONE}': Intl.DateTimeFormat().resolvedOptions().timeZone },
     })
     if (!response.ok) {
-      let answer = await response.json().catch(() => null)
-      let refused = answer?.error?.message ?? answer?.message
-      throw new Error((refused ? refused + ' ' : 'Your message was not sent. ') + 'Your words are back in the box; send them again.')
+      throw new Error('Sending a message failed (' + response.status + ')')
     }
     turns.received(String(sent.get('request')))
     return response.json()
   },
 }
-let drafts = browserDrafts(draftClient, '${space.eid}:operator', { by: '${who.person}', report: said, line: page.line, writer: crypto.randomUUID() })
+let drafts = browserDrafts(draftClient, '${space.eid}:operator', { by: '${who.person}', report: failure('The draft could not sync. A copy is kept on this device.'), line: page.line, writer: crypto.randomUUID() })
 signal.addEventListener('abort', unheard, { once: true })
 // The box (operator-box.ts), mounted over what the server drew: what is sent
 // goes to this page's door, and Stop to its \`?stop=1\`; Newest, over it, takes
@@ -2956,7 +2968,7 @@ let talk = mountTalk({
   person: '${who.person}',
   mentions,
   pane: () => content,
-  older: (take) => { taking = take; read().catch(said) },
+  older: (take) => { taking = take; read().catch(unread) },
   threaded: ${
     threaded
       ? '{ ...' +
@@ -3026,6 +3038,7 @@ document.addEventListener('click', async (event) => {
   let card = button.closest('[data-approval]')
   let said = card.querySelector('[data-approval-status]')
   let buttons = card.querySelectorAll('[data-act]')
+  showError(card)
   for (let b of buttons) b.disabled = true
   said.textContent = button.dataset.act == 'approve' ? 'Approving…' : 'Declining…'
   try {
@@ -3036,12 +3049,18 @@ document.addEventListener('click', async (event) => {
     })
     let answer = await response.json()
     if (signal.aborted) return
-    if (!response.ok) throw new Error(answer?.message ?? 'That could not be answered. Try again.')
-    said.textContent = [APPROVAL[answer.state], (answer.state == 'failed' || answer.state == 'forbidden') && answer.said].filter(Boolean).join(' ')
+    if (!response.ok) throw new Error('Approval request failed (' + response.status + ')')
+    let refused = answer.state == 'failed' || answer.state == 'forbidden'
+    said.textContent = refused ? '' : APPROVAL[answer.state] ?? ''
+    if (refused) showError(card, answer.state == 'failed'
+      ? 'The approved action could not finish. Ask the Operator to try again.'
+      : 'Only the person assigned to the approval can answer.')
     for (let b of buttons) b.hidden = true
   } catch (error) {
     if (signal.aborted) return
-    said.textContent = error.message
+    globalThis.reportError?.(error)
+    said.textContent = 'Waiting for your answer.'
+    showError(card, 'The approval response could not be saved. Try again.')
     for (let b of buttons) b.disabled = false
   }
 }, { signal })
@@ -3050,12 +3069,16 @@ document.addEventListener('submit', async (event) => {
   if (!contact) return
   event.preventDefault()
   let said = contact.querySelector('[data-contact-status]')
-  said.textContent = 'Saving…'
+  showError(contact)
   try {
     let response = await fetch(contact.action, { method: 'POST', body: new FormData(contact) })
     let answer = await response.json()
     if (signal.aborted) return
-    if (!response.ok) throw new Error(answer?.message ?? 'Your contact could not be saved. Try again.')
+    if (response.status == 400) {
+      showError(contact, answer?.message ?? 'The number could not be saved. Check the number and try again.')
+      return
+    }
+    if (!response.ok) throw new Error('Contact request failed (' + response.status + ')')
     if (answer.pending) {
       contact.querySelector('[data-contact-code]').hidden = false
       contact.querySelector('[name=code]').focus()
@@ -3065,7 +3088,11 @@ document.addEventListener('submit', async (event) => {
     }
     said.textContent = 'Number confirmed. Your Operator can send texts to the confirmed number.'
     contact.querySelector('[type=submit]').disabled = true
-  } catch (error) { if (!signal.aborted) said.textContent = error.message }
+  } catch (error) {
+    if (signal.aborted) return
+    globalThis.reportError?.(error)
+    showError(contact, 'The number could not be saved. Try again.')
+  }
 }, { signal })
 // A read that had no answer in time, or one the platform failed, is asked
 // again after a second, then two, four and eight. The tracker records the
@@ -3101,7 +3128,7 @@ if (form && typed) {
   clean.searchParams.delete('say')
   history.replaceState(history.state, '', clean)
 }
-let speech = form && voice({ button: form.querySelector('[data-voice]'), form, say: form.elements.say, at: '${at}', paid: ${paid}, said, signal })
+let speech = form && voice({ button: form.querySelector('[data-voice]'), form, say: form.elements.say, at: '${at}', paid: ${paid}, said: failure('Voice input could not start. Try again or type a message.'), signal })
 let working = () => talk.working()
 // The aside (operator-aside.ts), at the top of the pane at the page's right:
 // the turn under way and the helpers (\`happening\`), each put in place as a
@@ -3233,7 +3260,7 @@ document.addEventListener('click', async (e) => {
       let quote = '> [Quoted entry](' + link.href + ')\\n' + text.split('\\n').map((line) => '> ' + line).join('\\n')
       typing([drafts.text(place), quote].filter(Boolean).join('\\n\\n') + '\\n\\n')
     } else await navigator.clipboard.writeText('entryCopy' in action.dataset ? text : link.href)
-  } catch (error) { said(error) }
+  } catch (error) { failure('The conversation text could not be copied. Try again.')(error) }
 }, { signal })
 // Archive and restore change marks, keeping the words on the page and in search.
 document.addEventListener('click', async (e) => {
@@ -3245,7 +3272,7 @@ document.addEventListener('click', async (e) => {
     await store.apply(entry.archiveEntries.split(',').map((eid) => ({ entity: { eid }, archived: restore ? null : {} })))
       .catch(() => { throw new Error('These entries could not be changed. Try again.') })
     await read()
-  } catch (error) { if (!signal.aborted) { said(error); button.disabled = false } }
+  } catch (error) { if (!signal.aborted) { failure('The conversation entry could not be updated. Try again.')(error); button.disabled = false } }
 }, { signal })
 // Stop, pressed in the box, takes effect on the page at once; the Operator's
 // own word follows.
@@ -3259,12 +3286,12 @@ let stop = async (b) => {
     let response = await fetch('${at}?stop=1', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ task }) })
     if (signal.aborted) return
     if (!response.ok) throw new Error('It could not be stopped. Try again.')
-    boxed.set({ said: '' })
+    boxed.set({ said: '', error: '' })
   } catch (error) {
     if (signal.aborted) return
     undo()
     redrawn()
-    said(error)
+    failure('The Operator could not be stopped. Try again.')(error)
   }
 }
 // The conversation, heard in the tab's page graph while its view shows,
@@ -3312,6 +3339,7 @@ let read = async () => {
       if (!response.ok) throw new Error('This page could not be brought up to date. Your conversation is saved; reload to try again.')
       got = await response.json()
       if (signal.aborted) return
+      showError(pageError)
       standing = got.standing
       if (got.html) {
         let missing = talk.read(got.html)
@@ -3339,8 +3367,8 @@ let read = async () => {
 // one's step is not this page's.
 let hear = (o) => {
   changing(o)
-  if (!talk.task()) return void read().catch(said)
-  if (o.refresh) return void read().catch(said)
+  if (!talk.task()) return void read().catch(unread)
+  if (o.refresh) return void read().catch(unread)
   if (talk.task() != o.task) return
   if ('turn' in o) turning(o.turn)
   if (o.helping) helped(o.helping)
@@ -3363,12 +3391,12 @@ let unhear = conversation.hear((told) => {
   if (told.opened != answer) {
     answer = told.opened
     stepped = told.n
-    if (told.standing == null || told.standing !== standing) read().catch(said)
+    if (told.standing == null || told.standing !== standing) read().catch(unread)
   } else if (told.n > stepped) {
     let skipped = told.n > stepped + 1
     stepped = told.n
     if (told.step) hear(told.step)
-    if (skipped) read().catch(said)
+    if (skipped) read().catch(unread)
   }
   if (!told.typing) return void (replying = '')
   let mark = told.writingChat
@@ -3388,7 +3416,7 @@ let polling = false
 let poll = async () => {
   if (signal.aborted || live || polling || !working()) return
   polling = true
-  try { await read() } catch (e) { said(e) }
+  try { await read() } catch (e) { unread(e) }
   finally { polling = false; if (working()) after(poll, 2000) }
 }
 // It says at once whether it is open, which only a later close polls on.
@@ -3423,20 +3451,20 @@ let send = async (b) => {
   let here = talk.task() == root || Boolean(given.asking.thread && talk.task())
   let back = here && talk.sent(request, b.content.body, files.map((f) => f.name))
   if (here) boxed.hold([])
-  boxed.set({ sending: true, said: here ? '' : 'Sending…' })
+  boxed.set({ sending: true, said: here ? '' : 'Sending…', error: '' })
   try {
     let saved = await drafts.spend(place, [{ entity: { eid: request } }])
     if (signal.aborted) return
     if (!saved) {
       turns.forget(request)
       if (back) back(), boxed.hold(files)
-      if (!boxed.said() || boxed.said() == 'Sending…') said(new Error('Your message was not sent. Your words are back in the box; send them again.'))
+      failed(failedSend)
       return
     }
     boxed.hold([])
     boxed.set({ request: crypto.randomUUID(), said: 'Message saved.' })
     let seen = turns.visible(request, 'acknowledgment', chatShowing)
-    if (here) return void (read().catch(said), poll())
+    if (here) return void (read().catch(unread), poll())
     await Promise.race([seen, sleep(100)])
     if (signal.aborted) return
     let app = canvas()
@@ -3444,7 +3472,7 @@ let send = async (b) => {
   } catch (error) {
     turns.forget(request)
     if (back) back(), boxed.hold(files)
-    said(error)
+    failure(failedSend)(error)
   } finally { if (!signal.aborted) boxed.set({ sending: false }) }
 }
 signal.addEventListener('abort', () => {

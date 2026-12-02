@@ -52,7 +52,6 @@ let refused = (b: Bundle[]) =>
   )
 let acts = (g: ReturnType<typeof bound>['g']) =>
   g.wrote.map((b) => b.map(({ entity: _, ...act }) => act))
-let notice = (root: HTMLElement) => root.querySelector('.Bill_Say')!.textContent
 
 test('the plan bought elsewhere redraws the page without a reload', () => {
   let { root, g } = bound()
@@ -101,7 +100,16 @@ test('a refusal is said on the card the button is in', async () => {
   let { root, went, click } = bound({ answer: refused })
   await click('[data-door="checkout"]')
   equal(went, [])
-  equal(notice(root), 'Ada is already on the Plus plan.')
+  let plus = root.querySelector('#plan-plus [role=alert]')!
+  let pro = root.querySelector('#plan-pro [role=alert]')!
+  equal([plus.textContent, pro.textContent], [
+    'Ada is already on the Plus plan.',
+    '',
+  ])
+  plus.parentElement!.querySelector<HTMLButtonElement>(
+    '[aria-label="Dismiss error"]',
+  )!.click()
+  equal(plus.textContent, '')
 })
 
 test('the cap joins the Save bar, and the invoice is asked for in its form', async () => {
@@ -211,7 +219,7 @@ test('Selling says when its donation funds cannot be read, and reports it', asyn
   }
   equal(
     doc.querySelector('section')!.textContent,
-    'Donation funds could not be read. Reload to try again.',
+    'Donation funds could not load. Reload the page to try again.',
   )
   equal(reported.map(String), [
     'Error: /manage/ada/selling?funds=1 answered 500',

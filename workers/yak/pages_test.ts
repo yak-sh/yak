@@ -797,7 +797,7 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
     } as Shown
     let html = await desk({
       ...page,
-      title: 'Ada Studio',
+      spaces: [{ slug: 'ada', title: 'Ada Studio', owner: true, own: true }],
       view: 'connections',
       drawn: [pageRow('space', '', {
         on: true,

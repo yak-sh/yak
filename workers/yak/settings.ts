@@ -25,7 +25,9 @@ let refused = async (response: Response) => {
     return answer?.say ?? answer?.message ?? answer?.error?.message
   }
   let doc = new DOMParser().parseFromString(await response.text(), 'text/html')
-  return doc.querySelector('.Notice-negative')?.textContent?.trim()
+  return doc.querySelector('[data-error-text]:not(:empty), .Notice-negative')
+    ?.textContent
+    ?.trim()
 }
 
 /** The page's settings, with drafts kept under its signed-in person. */
@@ -69,7 +71,7 @@ export let settings = (root: Document = document) => {
       if (!response.ok) {
         throw rejected(
           response,
-          await refused(response) ??
+          (response.status < 500 ? await refused(response) : undefined) ??
             'Settings could not be saved. The form still has your changes. Try again.',
         )
       }

@@ -509,7 +509,10 @@ test('the app’s browser session opens its platform frame and sends into the sa
   let problem = await k.at(signIn.hostname, signIn.pathname + signIn.search, {
     headers: embedded,
   })
-  assertStringIncludes(await problem.text(), 'Your chat session ended.')
+  assertStringIncludes(
+    await problem.text(),
+    'The chat session ended. Sign in to continue.',
+  )
   let redirect = await launch({ cookie })
   assertEquals(redirect.status, 303)
   let frame = new URL(redirect.headers.get('location')!)
@@ -527,7 +530,7 @@ test('the app’s browser session opens its platform frame and sends into the sa
     headers: embedded,
   })
   let recovery = await restored.text()
-  assertStringIncludes(recovery, 'Chat couldn’t connect.')
+  assertStringIncludes(recovery, 'Chat could not connect. Try again.')
   assertStringIncludes(recovery, 'Open Operator chat on yaks.app')
   assertStringIncludes(recovery, "post(why == 'restore'")
   let { document } = parseHTML(recovery)

@@ -78,7 +78,9 @@ export type PanelParts = {
     onSend: (bundle: Bundle) => void
   }) => {
     hold: (files: File[]) => void
-    set: (value: { sending?: boolean; request?: string }) => void
+    set: (
+      value: { sending?: boolean; request?: string; error?: string },
+    ) => void
     close: () => void
   }
   mountTalk: (props: {
@@ -219,9 +221,8 @@ export let mountPanel = (
     )
     return { hash, request: repeat ?? request }
   }
-  let say = (error: Error) => {
-    status.textContent = error.message
-  }
+  let failedSend =
+    'The message could not be sent. Your draft is kept. Try again.'
   let disconnected = (error: Error) => {
     if (signal.signal.aborted) return
     problem.hidden = false
@@ -421,13 +422,14 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let undo = talk.sent(request, body, files.map((file) => file.name))
-    boxed.set({ sending: true })
+    boxed.set({ sending: true, error: '' })
     status.textContent = ''
     try {
       let captured = await attach(submission, request)
       let saved = await drafts.spend(place, [{ entity: { eid: request } }])
       if (!saved) {
         turns.forget(request)
+        boxed.set({ error: failedSend })
         return void undo()
       }
       lastCapture = captured
@@ -444,7 +446,8 @@ export let mountPanel = (
     } catch (error) {
       turns.forget(request)
       undo()
-      say(error as Error)
+      globalThis.reportError?.(error)
+      boxed.set({ error: failedSend })
     } finally {
       boxed.set({ sending: false })
     }

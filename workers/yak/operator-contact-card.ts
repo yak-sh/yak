@@ -1,5 +1,5 @@
 import { createElement as h } from 'react'
-import { Button, Check, Field, Form } from '@yaks/ui/parts'
+import { Button, Check, ErrorNotice, Field, Form, Notice } from '@yaks/ui/parts'
 import { CONSENT } from '@yaks/platform/consent'
 
 /** A proposed mobile number stays a proposal until the person submits the
@@ -46,6 +46,7 @@ export let contactCard = (body: string) => {
       }),
     ),
     h(Button, { type: 'submit' }, 'Agree to texts'),
-    h('p', { role: 'status', 'data-contact-status': '' }),
+    h(Notice, { role: 'status', 'data-contact-status': '' }),
+    h(ErrorNotice.Slot, null, h(ErrorNotice)),
   )
 }

@@ -57,6 +57,7 @@ export type Held = {
   busy?: boolean
   sending?: boolean
   said?: string
+  error?: string
   /** the files held to send */
   files?: Filed[]
   /** what was left out of them, past the most the box takes */
@@ -71,6 +72,7 @@ export type AskProps = Held & {
   drafts: Drafts
   onSend?: (b: Bundle) => void
   onStop?: (b: Bundle) => void
+  onDismissError?: () => void
   /** files picked, pasted or dropped, to join those held */
   onFiles?: (files: File[]) => void
   /** the held file at its place, taken back */
@@ -123,6 +125,8 @@ export let Ask = (
     busy,
     sending,
     said = '',
+    error,
+    onDismissError,
     files = [],
     left = '',
     request = asking.request,
@@ -149,6 +153,8 @@ export let Ask = (
       busy,
       sending,
       said,
+      error,
+      onDismissError,
       words: (body) => ({ entity: { eid: request }, content: { body } }),
       onSend,
       onStop,

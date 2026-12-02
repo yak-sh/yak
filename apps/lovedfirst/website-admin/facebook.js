@@ -1,5 +1,13 @@
 import { apply, store as graph } from './api/client.js'
-import { button, editor, el, field, https, why } from './fields.js'
+import {
+  button,
+  editor,
+  el,
+  field,
+  https,
+  pageError,
+  runAction,
+} from './fields.js'
 import { mediaCard } from './media.js'
 import { newsCard, postOf } from './news.js'
 import { editCampaign, editEvent } from './fundraiser-edit.js'
@@ -10,16 +18,8 @@ let date = new Intl.DateTimeFormat('en', {
   timeZone: 'Africa/Kampala',
 })
 
-let reports = (status, work) => async ({ currentTarget }) => {
-  currentTarget.disabled = true
-  try {
-    await work()
-  } catch (error) {
-    status.textContent = why(error, 'The import could not be updated.')
-  } finally {
-    currentTarget.disabled = false
-  }
-}
+let reports = (work) =>
+  runAction(work, 'The import could not be updated. Try again.')
 
 let note = (row, status) =>
   editor(
@@ -84,9 +84,9 @@ let eventCard = (store, row, status) => {
     el(
       'div',
       { cls: 'Card_Actions' },
-      button('Edit', reports(status, edit)),
+      button('Edit', reports(edit)),
       ...(complete
-        ? [button(visible ? 'Hide' : 'Publish', reports(status, toggle))]
+        ? [button(visible ? 'Hide' : 'Publish', reports(toggle))]
         : []),
     ),
   )
@@ -133,7 +133,6 @@ let card = (store, status, source, parts) => {
         ? [button(
           'Retry import',
           reports(
-            status,
             () =>
               websiteCommand('retry_facebook_post', {
                 source: source.entity.eid,
@@ -200,6 +199,10 @@ export let facebook = async () => {
       }
     }).ready
   } catch (error) {
-    status.textContent = why(error, 'The Facebook imports could not load.')
+    pageError(
+      status,
+      error,
+      'Facebook imports could not load. Reload the page to try again.',
+    )
   }
 }

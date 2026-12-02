@@ -171,16 +171,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
   )
 
 // What came of a press, under the button pressed.
-let noteOf = (note?: Note) => {
-  let hint = said()
-  if (!note) return hint
-  return h(Form.Hint, {
-    as: 'p',
-    role: 'status',
-    'data-said': '',
-    mod: note.refused ? 'negative' : undefined,
-  }, note.words)
-}
+let noteOf = (note?: Note) => said(note?.words, note?.refused)
 
 // Settings' line at the foot of a paid space's pages (./woven.ts
 // `bylineOf`). The hidden field says the box was on the form, so leaving it

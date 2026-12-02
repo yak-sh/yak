@@ -1,3 +1,4 @@
+import { InputError } from './fields.js'
 import { el, field } from './fields.js'
 
 export let copy = (key) =>
@@ -41,14 +42,14 @@ export let local = (at, zone) => {
 
 export let instant = (written, zone) => {
   let guess = Date.parse(written + 'Z')
-  if (!Number.isFinite(guess)) throw new Error(copy('invalidDate'))
+  if (!Number.isFinite(guess)) throw new InputError(copy('invalidDate'))
   let offsets = new Set([-86400000, 0, 86400000].map((delta) => {
     let probe = guess + delta
     return Date.parse(local(probe, zone) + 'Z') - probe
   }))
   let matches = [...offsets].map((offset) => guess - offset)
     .filter((at) => local(at, zone) === written)
-  if (matches.length !== 1) throw new Error(copy('invalidDate'))
+  if (matches.length !== 1) throw new InputError(copy('invalidDate'))
   return new Date(matches[0]).toISOString()
 }
 
@@ -90,7 +91,7 @@ export let limits = (offer, nameDefault = 1) => [
 export let priceFields = (data) => {
   let price_cents = cents(data.price)
   let gift_cents = cents(data.gift)
-  if (gift_cents > price_cents) throw new Error(copy('giftTooHigh'))
+  if (gift_cents > price_cents) throw new InputError(copy('giftTooHigh'))
   return {
     price_cents,
     gift_cents,

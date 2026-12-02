@@ -161,7 +161,7 @@ test('a refused restore puts the row back and says why', async () => {
   root.querySelector<HTMLElement>('[data-restore]')!.click()
   await tick()
   equal(root.querySelectorAll('[data-restore]').length, 1)
-  equal(shown(root, '[data-said]'), [
+  equal(shown(root, '[data-error-text]'), [
     'The requested item is no longer in the trash.',
   ])
 })

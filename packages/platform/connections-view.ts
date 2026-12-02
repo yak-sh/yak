@@ -28,6 +28,7 @@ import { Cards } from '@yaks/ui/Cards'
 import { Check } from '@yaks/ui/Check'
 import { Chip } from '@yaks/ui/Chip'
 import { Chips } from '@yaks/ui/Chips'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Group } from '@yaks/ui/Group'
@@ -101,15 +102,24 @@ export type ConnectionsView = {
 
 let Inspection = createContext(false)
 
-let ConnectionForm = (props: ComponentProps<typeof Form>) =>
-  useContext(Inspection) && props.method == 'post'
-    ? h(Form, {
-      ...props,
-      inert: true,
-      'data-save': undefined,
-      'data-save-reset': undefined,
-    })
-    : h(Form, props)
+let ConnectionForm = ({ children, ...props }: ComponentProps<typeof Form>) => {
+  let readOnly = useContext(Inspection) && props.method == 'post'
+  return h(
+    Form,
+    readOnly
+      ? {
+        ...props,
+        inert: true,
+        'data-save': undefined,
+        'data-save-reset': undefined,
+      }
+      : props,
+    children,
+    !readOnly && props.method == 'post' &&
+      !props['data-save'] &&
+      told('', false, (props.className ?? props.class) == 'Card_Form'),
+  )
+}
 
 // A space at its plan's connections, where another would be refused
 // (yaks.app connections.ts `admitted`): the limit, what the Plus plan gives,
@@ -146,7 +156,7 @@ let full = (
         'data-per': 'month',
       }, `Get ${planName('plus')} — ${planPrice('plus')}`),
     ),
-    h(Notice, { className: 'Bill_Say', role: 'status' }),
+    told(),
   )
 }
 
@@ -201,7 +211,9 @@ let optional = (label: Kids) => [
 
 // What the page says of something, as a notice; a refusal where `no`.
 let noticed = (say?: string, no?: boolean) =>
-  say ? h(Notice, { mod: no && 'negative', role: 'status' }, say) : null
+  say
+    ? no ? h(ErrorNotice, null, say) : h(Notice, { role: 'status' }, say)
+    : null
 
 // How a connection stands, as its head says it.
 let STATUS = {
@@ -386,7 +398,10 @@ let connection = (
     c.status == 'connected' ? 'positive' : 'negative',
   )
   let notice = c.failed
-    ? noticed(sentence(c.failed), true)
+    ? noticed(
+      `${c.face.title} could not be connected. Try connecting again.`,
+      true,
+    )
     : c.saving
     ? noticed(sentence(c.saving))
     : null
@@ -933,7 +948,7 @@ let sourceAsk = (
       ? ask.sources.map((src) =>
         h(
           Card.Sub,
-          null,
+          { as: 'div' },
           h('strong', null, h(Logo, null, src.title)),
           ` ${src.about} `,
           src.granted
@@ -1096,7 +1111,11 @@ let mcpDetails = (
       return h(Button, { href: chooseTools, mod: 'quiet' }, 'Choose its tools')
     }
     if (t.failed) {
-      return h(Notice, null, `Its tools could not be listed: ${t.failed}`)
+      return h(
+        ErrorNotice,
+        null,
+        'The tools could not load. Refresh the page to try again.',
+      )
     }
     return form([
       h(Card.Sub, null, 'The tools your agents and apps may use:'),
@@ -1157,7 +1176,7 @@ let mcpDetails = (
       h(Card.Sub, null, mcpLine(s)),
       s.machine ? null : h(
         Card.Sub,
-        null,
+        { as: 'div' },
         s.everyone
           ? 'The space Operator uses your sign-in or key when working with anyone in the space. '
           : 'The space Operator uses the MCP server only when working with you. ',
@@ -1943,7 +1962,6 @@ export let connectionsView = (
         hidden: body != selected?.[1],
       })
     ),
-    showing ? told() : null,
   )
   let catalog = h(
     Button,
@@ -1966,12 +1984,12 @@ export let connectionsView = (
       'data-connections': '',
       'data-bind-save': inspection ? undefined : '',
     }, [
-      told(),
+      h(ErrorNotice.Slot, { 'data-connections-status': '' }, h(ErrorNotice)),
       missing
         ? h(
-          Notice,
-          { role: 'status' },
-          'The requested connection was removed or belongs to another space.',
+          ErrorNotice,
+          null,
+          'The requested connection is unavailable. Choose a connection below.',
         )
         : null,
       c.plan ? full(view.space.slug, c.plan, !!inspection) : null,

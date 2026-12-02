@@ -9,6 +9,7 @@
 import { CallError } from '@yaks/tools/errors'
 import { badge, subscribe, tidy, Unallowed } from '@yaks/push/browser'
 import { leaving, PAGE } from '@yaks/ui/navigate'
+import { showError } from '@yaks/ui/ErrorNotice'
 
 export { badge }
 
@@ -152,14 +153,14 @@ export let offer = async (root: Document = document, signal?: AbortSignal) => {
       let press = e.currentTarget as HTMLButtonElement
       press.disabled = true
       said.textContent = ''
+      showError(card)
       try {
         await act()
       } catch (error) {
         if (!(error instanceof CallError)) report(error)
         if (signal?.aborted) return
-        said.textContent = error instanceof CallError
-          ? error.message
-          : otherwise
+        said.textContent = ''
+        showError(card, error instanceof CallError ? error.message : otherwise)
       }
       if (!signal?.aborted) press.disabled = false
     }
