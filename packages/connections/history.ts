@@ -1,8 +1,9 @@
-import type { Bundle, Storage } from '@yaks/graph'
+import type { Bundle, Comp, Storage } from '@yaks/graph'
 import type { TrashPage } from '@yaks/graph/trash'
 import { CONNECTION } from './identity.ts'
 
-/** The most recent archived connection for each id, across trash pages. */
+/** The most recent archived connection that held a credential for each id.
+ * A snapshot from before sign-in can sort first when writes share a timestamp. */
 export let connectionHistory = async (
   trash: NonNullable<Storage['trash']>,
   eids: string[],
@@ -15,7 +16,10 @@ export let connectionHistory = async (
     if (!page.length) break
     for (let entry of page) {
       for (let b of entry.bundles) {
-        if (b[CONNECTION] && missing.delete(b.entity.eid)) {
+        if (
+          b[CONNECTION] && (b.secret as Comp | undefined)?.value &&
+          missing.delete(b.entity.eid)
+        ) {
           found.set(b.entity.eid, b)
         }
       }

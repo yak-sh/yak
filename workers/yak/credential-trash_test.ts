@@ -142,21 +142,37 @@ let past: Trash[] = Array.from({ length: 25 }, (_, n) => ({
   at: new Date(Date.UTC(2026, 10, 18, 0, 0, 25 - n)).toISOString(),
   bundles: [{ entity: { eid: 'gone' }, secret: { name: `older-${n}` } }],
 }))
+let disconnectedAt = new Date(Date.UTC(2026, 10, 17)).toISOString()
 past.push({
+  id: 'needed',
+  at: disconnectedAt,
+  bundles: [{
+    entity: { eid: 'gone' },
+    connection: {
+      owner: 'space',
+      integration: 'Before sign-in',
+      status: 'needed',
+    },
+    secret: { name: 'gone' },
+  }],
+}, {
   id: 'connection',
-  at: new Date(Date.UTC(2026, 10, 17)).toISOString(),
+  at: disconnectedAt,
   bundles: [
     {
       entity: { eid: 'gone' },
-      connection: { owner: 'space', integration: 'Newest' },
+      connection: { owner: 'space', integration: 'Newest', broker: 'nango' },
+      secret: { name: 'gone', value: 'secret:gone' },
     },
     {
       entity: { eid: 'personal' },
       connection: { owner: 'person', integration: 'Personal' },
+      secret: { name: 'personal', value: 'secret:personal' },
     },
     {
       entity: { eid: 'moved' },
       connection: { owner: 'space', integration: 'Moved' },
+      secret: { name: 'moved', value: 'secret:moved' },
     },
   ],
 }, {
@@ -165,6 +181,7 @@ past.push({
   bundles: [{
     entity: { eid: 'gone' },
     connection: { owner: 'other', integration: 'Older' },
+    secret: { name: 'gone', value: 'secret:gone' },
   }],
 })
 let pages: { eids: string[]; page: TrashPage }[] = []
