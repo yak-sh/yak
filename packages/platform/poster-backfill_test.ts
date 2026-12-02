@@ -103,3 +103,31 @@ test('a queued poster is framed by Media when Media can, and by Stream when it c
     new Response(null, { status: 415, headers: { 'cf-media-error': '9402' } })
   equal(await work(mediaAnswering(refused)), [false, 1, 'stop at Stream'])
 })
+
+test('short videos seek to an earlier frame and Media timeouts fall through to Stream', async () => {
+  let times: string[] = []
+  let short: Media = {
+    input: () => ({
+      transform: () => ({
+        output: ({ time }) => ({
+          response: () => {
+            times.push(time)
+            return time == '0s' ? Promise.resolve(jpeg()) : Promise.reject(
+              new Error(
+                'MEDIA_TRANSFORMATION_ERROR 9401: Seek time exceeds media duration',
+              ),
+            )
+          },
+        }),
+      }),
+    }),
+  }
+  equal(await work(short), [true, 0, null])
+  equal(times, ['2s', '1s', '0s'])
+  let timedOut: Media = {
+    input: () => {
+      throw new Error('MEDIA_TRANSFORMATION_ERROR 9504: Request timed out')
+    },
+  }
+  equal(await work(timedOut), [false, 1, 'stop at Stream'])
+})

@@ -5,6 +5,7 @@ import {
   beyondMedia,
   keepPosterFrame,
   type Media,
+  mediaTimedOut,
   posterFrame,
   type PosterStore,
   uploadKey,
@@ -192,6 +193,9 @@ export let workPoster = async (
       if (beyondMedia(error)) return false
       throw error
     }
+  }).catch((error) => {
+    if (mediaTimedOut(error)) return false
+    throw error
   })
   if (!framed) await streamPoster(step, stream, store, input, secret, apex)
 }

@@ -82,22 +82,53 @@ export class PosterPending extends Error {}
 
 export type QueuePoster = (input: PosterInput) => Promise<void>
 
+let mediaCode = (error: unknown) =>
+  Number(Object(error).code) ||
+  Number(/MEDIA_TRANSFORMATION_ERROR (\d{4})\b/.exec(String(error))?.[1])
+
+export let mediaTimedOut = (error: unknown) => mediaCode(error) == 9504
+
+let frameAt = async (
+  video: NonNullable<Awaited<ReturnType<Source>>>,
+  media: Media,
+  time: string,
+) => {
+  let frame = await media.input(await video.read()).transform({
+    width: 2000,
+    height: 2000,
+    fit: 'scale-down',
+  }).output({ mode: 'frame', time, format: 'jpg' }).response()
+  if (frame.ok) return frame
+  await frame.body?.cancel()
+  let code = Number(frame.headers.get('cf-media-error'))
+  throw Object.assign(new Error(`Media returned ${frame.status}`), { code })
+}
+
 let extract = async (
   video: NonNullable<Awaited<ReturnType<Source>>>,
   media: Media,
 ) => {
   if (video.size >= MEDIA_INPUT_LIMIT) throw new PosterTooLarge(video.size)
-  return await media.input(await video.read()).transform({
-    width: 2000,
-    height: 2000,
-    fit: 'scale-down',
-  }).output({ mode: 'frame', time: '2s', format: 'jpg' }).response()
+
+  for (let time of ['2s', '1s']) {
+    try {
+      return await frameAt(video, media, time)
+    } catch (error) {
+      if (
+        mediaCode(error) != 9401 ||
+        !String(error).includes('Seek time exceeds media duration')
+      ) {
+        throw error
+      }
+    }
+  }
+  return await frameAt(video, media, '0s')
 }
 
-/** Whether Media refused a video it can never frame, so only Stream can. */
+/** Whether Media refused the video and Stream can try it instead. */
 export let beyondMedia = (error: unknown) =>
   error instanceof PosterTooLarge ||
-  [9401, 9402, 9412].includes(Number(Object(error).code))
+  [9401, 9402, 9412].includes(mediaCode(error))
 
 export let posterFrame = (
   store: PosterStore,
@@ -109,15 +140,11 @@ export let posterFrame = (
     let video = await store.open(input.key)
     if (!video) throw new Error(`Missing source for ${input.key}`)
     try {
-      let frame = await extract(video, media)
-      if (frame.ok) return frame
-      await frame.body?.cancel()
-      let code = Number(frame.headers.get('cf-media-error'))
-      throw Object.assign(new Error(`Media returned ${frame.status}`), { code })
+      return await extract(video, media)
     } catch (error) {
-      if (!queue || !beyondMedia(error)) throw error
+      if (!queue || !(beyondMedia(error) || mediaTimedOut(error))) throw error
       await queue(input)
-      throw new PosterPending('Cloudflare Stream is preparing this poster')
+      throw new PosterPending('Cloudflare is preparing this poster')
     }
   })
 
