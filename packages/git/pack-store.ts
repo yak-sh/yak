@@ -1,4 +1,5 @@
 import { fromChunks, gathered, type Objects as Bucket } from '@yaks/blob'
+import { system, turns } from '@yaks/fp'
 import {
   type Catalog,
   type History,
@@ -13,6 +14,23 @@ let HEADER = 44 // SHA-1 hex followed by the index length as a uint32.
 let INDEX_LIMIT = 8 * 1024 * 1024
 let PACK_HEADER = 12
 let PACK_TRAILER = 20
+
+// A pack build holds a few of its multipart pieces (@yaks/blob `publishing`)
+// beside its catalog: tens of MB. A process builds one pack at a time,
+// whatever repository it is for, so refreshes started together (a deploy's
+// start-up drain of every space's owed refresh) never add up past an
+// isolate's memory. A build that runs longer than HOLD gives up its turn.
+let HOLD = 5 * 60_000
+let turn = turns(system, 1_000, HOLD)
+let alone = async <T>(build: () => Promise<T>): Promise<T> => {
+  let mine = turn()
+  try {
+    await mine.ready
+    return await build()
+  } finally {
+    mine.end()
+  }
+}
 
 let opened = async (bucket: Bucket, key: string) => {
   let object = await bucket.open(key)
@@ -69,7 +87,7 @@ export let storedPacks = (
   current: () => Promise<string | null>,
 ): StoredPacks => {
   let saved = () => opened(bucket, key)
-  let refresh = async (
+  let make = async (
     tip: string,
     prior: Awaited<ReturnType<typeof saved>>,
   ) => {
@@ -107,18 +125,24 @@ export let storedPacks = (
     }
   }
 
-  return {
-    async refresh(tip: string) {
+  // Read in its turn, so a refresh that waited behind another for the same
+  // tip finds the pack made and makes no second one.
+  let refresh = (tip: string) =>
+    alone(async () => {
       if (await current() != tip) return
       let prior = await saved()
-      if (prior?.tip != tip) await refresh(tip, prior)
-    },
+      if (prior?.tip != tip) await make(tip, prior)
+    })
+
+  return {
+    refresh,
     // Drop the stored pack, whatever tip it was made for, and make it again
     // while `tip` is still the ref's: a moved ref builds its own when asked.
-    async repack(tip: string | null) {
-      await bucket.delete(key)
-      if (tip && await current() == tip) await refresh(tip, null)
-    },
+    repack: (tip: string | null) =>
+      alone(async () => {
+        await bucket.delete(key)
+        if (tip && await current() == tip) await make(tip, null)
+      }),
     objects: (failed?: (error: unknown) => void): Objects => ({
       ...from,
       pack: async (wants, haves = []) => {
@@ -141,7 +165,7 @@ export let storedPacks = (
               }
             } else if (prior?.tip == tip) return await prior.pack()
             else {
-              await refresh(tip, prior)
+              await refresh(tip)
               let now = await saved()
               if (now?.tip == tip) return await now.pack()
             }
