@@ -626,10 +626,13 @@ let load = async (
       clearInterval: (id: number) => void intervals.delete(id),
       setTimeout: after,
       clearTimeout: cancel,
+      requestAnimationFrame: (frame: FrameRequestCallback) =>
+        after(() => frame(held ? now : performance.now()), 16),
       ...held
         ? {
           performance: {
             now: () => now,
+            timeOrigin: performance.timeOrigin,
             mark: (name: string) => marks.set(name, { name, startTime: now }),
             getEntriesByName: (name: string) =>
               marks.has(name) ? [marks.get(name)] : [],
