@@ -249,6 +249,8 @@
     "./fingerprint": "./fingerprint.ts",
     "./files-routes": "./files-routes.ts",
     "./blob-images": "./blob-images.ts",
+    "./blob-posters": "./blob-posters.ts",
+    "./poster-backfill": "./poster-backfill.ts",
     "./face-input": "./face-input.ts",
     "./blob-routes": "./blob-routes.ts",
     "./write-owner": "./write-owner.ts",

@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./attachment": "./attachment.ts",
     "./identify": "./identify.ts",
+    "./object": "./object.ts",
     "./backend": "./backend.ts",
     "./store": "./store.ts",
     "./stream": "./stream.ts",

@@ -105,3 +105,88 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
   ])
   equal(await variant(request(''), sha, meta, () => read(sha)), null)
 })
+
+test('video widths reuse a stored frame and keep playback and downloads untouched', async () => {
+  let { videoPoster } = await import('./blob-posters.ts')
+  let prefix = 'album/blobs/'
+  let objects = new Map([[prefix + sha, new Blob(['video'])]])
+  let frames = 0
+  let sizes = 0
+  let poster = videoPoster(
+    {
+      open: (key) => {
+        let held = objects.get(key)
+        return Promise.resolve(
+          held
+            ? {
+              size: held.size,
+              version: '',
+              read: () => Promise.resolve(held.stream()),
+            }
+            : null,
+        )
+      },
+      put: (key, bytes) => {
+        return Promise.resolve(
+          void objects.set(key, new Blob([bytes as Uint8Array<ArrayBuffer>])),
+        )
+      },
+    },
+    prefix,
+    {
+      input: (stream) => ({
+        transform: () => ({
+          output: ({ mode, time }) => ({
+            response: async () => {
+              frames++
+              equal([mode, time, await new Response(stream).text()], [
+                'frame',
+                '2s',
+                'video',
+              ])
+              return new Response('frame', {
+                headers: { 'content-type': 'image/jpeg' },
+              })
+            },
+          }),
+        }),
+      }),
+    },
+    {
+      input: (stream) => ({
+        transform: ({ width }) => ({
+          output: async () => {
+            sizes++
+            equal(await new Response(stream).text(), 'frame')
+            return {
+              response: () =>
+                new Response(String(width), {
+                  headers: { 'content-type': 'image/webp' },
+                }),
+            }
+          },
+        }),
+      }),
+    },
+  )
+  let variant = imageVariant(app, at, undefined, secret, undefined, poster)
+  let video = { mime: 'video/mp4' }
+  let read = () => Promise.resolve(photo('video', 5))
+  let narrow = (await variant(request('?width=360'), sha, video, read))!
+  let wide = (await variant(request('?width=960'), sha, video, read))!
+  let again = (await variant(request('?width=360'), sha, video, read))!
+  equal([await narrow.text(), await wide.text(), await again.text()], [
+    '360',
+    '960',
+    '360',
+  ])
+  equal([frames, sizes], [1, 2])
+  equal(await variant(request(''), sha, video, read), null)
+  equal(
+    await variant(request('?width=360&download'), sha, {
+      ...video,
+      download: true,
+    }, read),
+    null,
+  )
+})

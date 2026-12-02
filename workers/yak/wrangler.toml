@@ -421,6 +421,9 @@ binding = "AI"
 [images]
 binding = "IMAGES"
 
+[media]
+binding = "MEDIA"
+
 # Who visited an app (views.ts, T-34496): one data point per HTML page the
 # platform answers, in Cloudflare's own aggregate column store rather than a
 # log of ours. The dataset is created by the first write after this binding
@@ -899,6 +902,9 @@ binding = "AI"
 
 [env.staging.images]
 binding = "IMAGES"
+
+[env.staging.media]
+binding = "MEDIA"
 
 [[env.staging.analytics_engine_datasets]]
 binding = "VIEWS"

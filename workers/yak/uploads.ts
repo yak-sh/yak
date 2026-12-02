@@ -38,6 +38,7 @@ import {
   imageSource,
   imageVariant,
 } from '@yaks/platform/blob-images'
+import { videoPoster } from '@yaks/platform/blob-posters'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
 import { type App, type Space, storeAt } from './directory.ts'
@@ -338,7 +339,14 @@ export let blobDoor = async (
         seek.method,
       ),
     slice: portraitSlice,
-    variant: imageVariant(app.eid, at, env.IMAGES, env.SESSION_SECRET),
+    variant: imageVariant(
+      app.eid,
+      at,
+      env.IMAGES,
+      env.SESSION_SECRET,
+      undefined,
+      videoPoster(objects, prefix, env.MEDIA, env.IMAGES),
+    ),
     unavailable: busyImage,
     missing: (request, error, answer) => {
       let tags = { space: space.slug, app: app.slug, request: '/api/blob/*' }

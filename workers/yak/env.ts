@@ -1,3 +1,4 @@
+import type { Media } from '@yaks/platform/blob-posters'
 import type { ServingCopies } from './directory-copy.ts'
 // The kernel's bindings (wrangler.toml), typed structurally — the slice each
 // binding is asked for, mirroring @cloudflare/workers-types — so `deno check`
@@ -427,6 +428,7 @@ export type Env = {
   // the vision model can't read to one it can (documents.ts `legible`).
   // Absent in a test run and the workerd probes.
   IMAGES?: Images
+  MEDIA?: Media
   // yak-raster, which draws an app's icon.svg as its icon.png (raster.ts).
   // Absent in a test run and the workerd probes.
   RASTER?: Fetcher
