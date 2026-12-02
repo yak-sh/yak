@@ -1,5 +1,6 @@
 import { keepIcon, siteIcon } from '@yaks/platform/integration-icons'
 import { integrationLogo } from '@yaks/platform/routes'
+import { seeds } from '@yaks/connections'
 // A catalog card's logo door answers only an SVG document: the broker's, kept
 // once fetched, from whichever of its addresses answers one, else the
 // service's initial, reported.
@@ -19,28 +20,30 @@ let MIRROR =
 // says (a page where it says nothing), and what it asked and reported.
 let door = async (
   answers: Record<string, string> = {},
-  at = Date.now(),
+  at: number | null = Date.now(),
 ) => {
   let reports: Bundle[] = [], asked: string[] = []
   let retained: Promise<void>[] = []
   let { env } = platform({
     ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
   })
-  await env.BLOBS.put(
-    'platform/catalog/nango.json',
-    JSON.stringify({
-      at,
-      closed: [],
-      listings: [{
-        name: 'hub',
-        title: 'HubSpot',
-        logo: OWN,
-        categories: [],
-        hosts: ['api.hub.example'],
-        connects: 'signin',
-      }],
-    }),
-  )
+  if (at != null) {
+    await env.BLOBS.put(
+      'platform/catalog/nango.json',
+      JSON.stringify({
+        at,
+        closed: [],
+        listings: [{
+          name: 'hub',
+          title: 'HubSpot',
+          logo: OWN,
+          categories: [],
+          hosts: ['api.hub.example'],
+          connects: 'signin',
+        }],
+      }),
+    )
+  }
   let fetcher = ((at: string) => {
     asked.push(at)
     return Promise.resolve(
@@ -122,10 +125,44 @@ test('a service no address answers for wears its initial, reported', async () =>
   equal(d.asked, [OWN, MIRROR, OWN, MIRROR])
 })
 
-test('a name the list does not hold is not found', async () => {
+test('a name the list does not hold wears an initial without a broker request', async () => {
   let d = await door({ [OWN]: SVG })
-  equal((await d.get('nope')).status, 404)
+  let { status, body, cache } = await d.get('nope')
+  equal([status, cache, body.includes('>N</text>')], [
+    200,
+    'public, max-age=3600',
+    true,
+  ])
   equal(d.asked, [])
+})
+
+test('Slack and the public examples have artwork without a broker catalog', async () => {
+  let slack = 'https://app.nango.dev/images/template-logos/slack.svg'
+  let notion = 'https://app.nango.dev/images/template-logos/notion.svg'
+  let d = await door({ [slack]: SVG, [notion]: SVG }, null)
+  equal(await d.get('slack'), { status: 200, body: SVG, cache: WEEK })
+  equal(await d.get('notion'), { status: 200, body: SVG, cache: WEEK })
+  equal(d.asked, [slack, notion])
+})
+
+test('a bundled logo is served directly without a broker catalog', async () => {
+  let d = await door({}, null)
+  let discord = seeds().find((i) => i.name == 'discord')!
+  equal(await d.get('discord'), {
+    status: 200,
+    body: discord.logo!,
+    cache: WEEK,
+  })
+  equal(d.asked, [])
+})
+
+test('a missing stored logo wears a fallback until its artwork is available', async () => {
+  let { env } = platform({})
+  let path = `/connections/logo/file/${'a'.repeat(64)}`
+  let res = (await logoDoor(env, path))!
+  equal([res.status, res.headers.get('content-type')], [200, 'image/svg+xml'])
+  equal(res.headers.get('cache-control'), 'public, max-age=3600')
+  equal((await res.text()).startsWith('<svg'), true)
 })
 
 test("a built integration's logo is served from its row's address", async () => {

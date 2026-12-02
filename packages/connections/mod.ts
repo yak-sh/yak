@@ -98,6 +98,7 @@ export {
   brokerKey,
   brokerOf,
   BROKERS,
+  exampleLogo,
   type Found,
   type Grant,
   type Listing,

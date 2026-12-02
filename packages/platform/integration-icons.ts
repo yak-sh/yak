@@ -5,7 +5,7 @@ import {
   mediaTypeOf,
   patient,
 } from '@yaks/blob'
-import { isSvg } from '@yaks/connections'
+import { initialLogo, isSvg } from '@yaks/connections'
 import { CallError } from '@yaks/tools/errors'
 import { ICON_LIMIT, STORED_LOGOS } from './routes.ts'
 
@@ -159,6 +159,18 @@ export let keepIcon = async (
   return id
 }
 
+/** Serve an integration SVG or a short-lived initial while its artwork is missing. */
+export let catalogIcon = (title: string, svg?: string): Response =>
+  new Response(svg ?? initialLogo(title), {
+    headers: {
+      'content-type': 'image/svg+xml',
+      'cache-control': `public, max-age=${svg ? 604800 : 3600}`,
+      'content-security-policy':
+        "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+      'x-content-type-options': 'nosniff',
+    },
+  })
+
 /** Serve stored icons as inert images from their immutable addresses. */
 export let storedIcon = async (
   bucket: Pick<Bucket, 'get'>,
@@ -166,8 +178,9 @@ export let storedIcon = async (
 ): Promise<Response | null> => {
   if (!path.startsWith(STORED_LOGOS)) return null
   let id = path.slice(STORED_LOGOS.length)
-  let object = ID.test(id) && await patient(() => bucket.get(ICON_KEY + id))
-  if (!object) return new Response(null, { status: 404 })
+  if (!ID.test(id)) return new Response(null, { status: 404 })
+  let object = await patient(() => bucket.get(ICON_KEY + id))
+  if (!object) return catalogIcon('')
   let bytes = new Uint8Array(await object.arrayBuffer())
   let mime = kindOf(bytes)
   if (!mime) {

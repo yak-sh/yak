@@ -176,10 +176,26 @@ export let listingOf = (
 // Where a logo a broker names is also kept: Nango's CDN can answer a missing
 // one with its web app's page, and cache that error for hours, so the same
 // file in Nango's repository stands behind it.
+let NANGO_LOGOS = 'https://app.nango.dev/images/template-logos/'
 let MIRRORS: [from: string, to: string][] = [[
-  'https://app.nango.dev/images/template-logos/',
+  NANGO_LOGOS,
   'https://raw.githubusercontent.com/NangoHQ/nango/master/packages/webapp/public/images/template-logos/',
 ]]
+
+// These example services are pictured on public pages even on deployments
+// with no broker catalog. Their artwork is available without broker access.
+let EXAMPLE_LOGOS = new Set([
+  'airtable',
+  'calendly',
+  'google-sheet',
+  'hubspot',
+  'mailchimp',
+  'notion',
+  'quickbooks',
+])
+
+export let exampleLogo = (name: string): string | undefined =>
+  EXAMPLE_LOGOS.has(name) ? NANGO_LOGOS + name + '.svg' : undefined
 
 // Where Nango says which providers it has an OAuth app of its own with: its
 // guide's list, the one place it publishes them (its API says so only to its

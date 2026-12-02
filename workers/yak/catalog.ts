@@ -1,4 +1,4 @@
-import { storedIcon } from '@yaks/platform/integration-icons'
+import { catalogIcon, storedIcon } from '@yaks/platform/integration-icons'
 // The catalog the connections page offers (@yaks/connections `catalogue`):
 // the built integrations, and every service Nango lists that a connection
 // here can use. The person sees each service, never who brokers it.
@@ -28,7 +28,7 @@ import {
   brokerOf,
   catalogKey,
   catalogue,
-  initialLogo,
+  exampleLogo,
   INTEGRATION,
   type Integration,
   integrationEid,
@@ -305,17 +305,23 @@ export let adopting = async (
   return i
 }
 
-// A built integration whose row names its logo's address (`image`), such as
-// Gmail's, Nango's mark: served through the door like a listing's.
-let imaged = (name: string) => {
-  let i = seeds().find((i) => i.name == name && i.image)
-  return i && { name, title: i.title || name, logo: i.image! }
+// The page refreshes the catalog. Its fan-out of images only reads it.
+let logoListing = async (
+  env: Env,
+  name: string,
+): Promise<Listing | undefined> => {
+  try {
+    let kept = held.get(env.BLOBS)
+    let listed = kept?.listings.find((l) => l.name == name)
+    if (listed || fresh(kept)) return listed
+    return (await readKept(env))?.listings.find((l) => l.name == name)
+  } catch (e) {
+    caught(e, { request: 'catalog logo', service: name })
+  }
 }
 
-/** A card's logo, as a built integration's row or the broker's list names it, or the service's initial
- * where no address answers one: drawn as an image that runs nothing, and kept
- * by the browser for a week, the initial only for an hour. A 404 for a name
- * the list doesn't hold; null for any other path. */
+/** A card's logo from the shipped integrations or catalog, with an initial
+ * when artwork is missing. Null for paths outside the logo door. */
 export let logoDoor = async (
   env: Env,
   path: string,
@@ -324,29 +330,19 @@ export let logoDoor = async (
   if (!path.startsWith(LOGOS)) return null
   let stored = await storedIcon(env.BLOBS, path)
   if (stored) return stored
-  let name = decodeURIComponent(path.slice(LOGOS.length))
-  let l: Pick<Listing, 'name' | 'title' | 'logo'> | undefined = imaged(name)
-  if (!l) {
-    try {
-      let known = held.get(env.BLOBS)
-      l = known?.listings.find((l) => l.name == name)
-      // The page refreshes the catalog. Its fan-out of images only reads it.
-      if (!known || !l && !fresh(known)) {
-        l = (await readKept(env))?.listings.find((l) => l.name == name)
-      }
-    } catch (e) {
-      caught(e, { request: 'catalog logo', service: name })
-    }
+  let name: string
+  try {
+    name = decodeURIComponent(path.slice(LOGOS.length))
+  } catch {
+    return new Response(null, { status: 404 })
   }
-  if (!l) return new Response(null, { status: 404 })
-  let svg = await logoOf(env, l, fetcher)
-  return new Response(svg ?? initialLogo(l.title), {
-    headers: {
-      'content-type': 'image/svg+xml',
-      'cache-control': `public, max-age=${svg ? 604800 : 3600}`,
-      'content-security-policy':
-        "default-src 'none'; style-src 'unsafe-inline'",
-      'x-content-type-options': 'nosniff',
-    },
-  })
+  if (!name || /[/\p{Cc}]/u.test(name)) {
+    return new Response(null, { status: 404 })
+  }
+  let seed = seeds().find((i) => i.name == name)
+  if (seed?.logo) return catalogIcon(seed.title || name, seed.logo)
+  let listed = seed?.image ? undefined : await logoListing(env, name)
+  let logo = seed?.image || listed?.logo || exampleLogo(name)
+  let svg = logo ? await logoOf(env, { name, logo }, fetcher) : undefined
+  return catalogIcon(seed?.title || listed?.title || name, svg)
 }

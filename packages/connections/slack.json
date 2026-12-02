@@ -3,6 +3,7 @@
   "title": "Slack",
   "tagline": "Talk to your Operator in Slack. Mention it in a channel or send it a direct message.",
   "site": "https://slack.com",
+  "image": "https://app.nango.dev/images/template-logos/slack.svg",
   "authorize": "https://slack.com/oauth/v2/authorize",
   "token": "https://slack.com/api/oauth.v2.access",
   "client": "slack",
