@@ -175,7 +175,7 @@ import {
   previewWait,
   previewWaiting,
 } from '@yaks/platform/routes'
-import { waiting, watching as byDeadline } from './lib/waits.ts'
+import { tagged, waiting, watching as byDeadline } from './lib/waits.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)
 let decode = (value: Uint8Array | null) =>
@@ -1608,14 +1608,15 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
           (env.CLOCK ?? system).now() + previewWait.kernel,
         ),
       previewWait.kernel,
-      (elapsed, waits) => {
+      (elapsed, waits, waited) => {
         if (waits.some(({ name }) => name == 'preview_prepare')) {
           return privateResponse(cors(previewWaiting(req, true)))
         }
         caught(Error('The preview link missed its response deadline'), {
           request: 'preview link',
           elapsed_ms: String(elapsed),
-          waiting: waits.length ? JSON.stringify(waits) : 'handler',
+          waiting: tagged(waits, 'handler'),
+          waited: tagged(waited, 'none'),
         })
         return privateResponse(cors(previewWaiting(req)))
       },

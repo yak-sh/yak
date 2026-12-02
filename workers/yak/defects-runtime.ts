@@ -10,7 +10,7 @@ import { learn, restarting } from './running.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { timedOut } from '@yaks/platform/routes'
-import { watching } from './lib/waits.ts'
+import { tagged, watching } from './lib/waits.ts'
 
 let clock = {
   now: Date.now,
@@ -83,11 +83,12 @@ export let observed = <T>(
         ),
       ) as Promise<Response>,
     limit,
-    (ms, waits) =>
+    (ms, waits, waited) =>
       invoke(() => {
         defect(Error('The request reached its response deadline'), {
           elapsed_ms: String(ms),
-          waiting: waits.length ? JSON.stringify(waits) : 'handler',
+          waiting: tagged(waits, 'handler'),
+          waited: tagged(waited, 'none'),
         }, { fault: 'request timeout' })
         return timedOut(http)
       }),

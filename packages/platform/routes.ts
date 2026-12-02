@@ -1282,22 +1282,39 @@ export let previewRead = (req: Request): boolean => {
 
 export let previewWait = { kernel: 10_000, front: 12_000 }
 
-export let previewWaiting = (req: Request, preparing = false): Response =>
-  new Response(
-    req.method == 'HEAD'
-      ? null
-      : preparing
-      ? 'This preview is still preparing. Try again shortly.'
-      : 'This preview is temporarily unavailable. Try again shortly.',
-    {
-      status: preparing ? 202 : 503,
-      headers: {
-        'cache-control': 'private, no-store',
-        'referrer-policy': 'no-referrer',
-        'retry-after': '2',
-      },
+let RETRY = 2
+
+/** A request a browser shows as a page, in a tab or a frame. */
+let shown = (req: Request) => {
+  let dest = req.headers.get('sec-fetch-dest')
+  return dest
+    ? dest == 'document' || dest == 'iframe'
+    : !!req.headers.get('accept')?.includes('text/html')
+}
+
+/** A preview that cannot answer yet says so and when to ask again. A page
+ * asks again on its own, so a person who opened the link while it was being
+ * built, or while a store restarted, sees it arrive without reloading. */
+export let previewWaiting = (req: Request, preparing = false): Response => {
+  let said = preparing
+    ? 'This preview is still preparing.'
+    : 'This preview is temporarily unavailable.'
+  let page = shown(req)
+  let body = page
+    ? `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="${RETRY}"><title>Preview</title><p>${said} This page tries again in a moment.</p>`
+    : `${said} Try again shortly.`
+  return new Response(req.method == 'HEAD' ? null : body, {
+    status: preparing ? 202 : 503,
+    headers: {
+      'cache-control': 'private, no-store',
+      'content-type': page
+        ? 'text/html; charset=utf-8'
+        : 'text/plain; charset=utf-8',
+      'referrer-policy': 'no-referrer',
+      'retry-after': String(RETRY),
     },
-  )
+  })
+}
 
 /** The connector and app or platform API doors answer failures as JSON. */
 export let jsonDoor = (path: string) =>

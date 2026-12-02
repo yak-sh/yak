@@ -13,6 +13,7 @@ import {
   ORIGIN,
   paged,
   platform,
+  previewWaiting,
   route,
   sameOrigin,
   shared,
@@ -442,5 +443,53 @@ let addresses: [string, ReturnType<typeof managed>][] = [
 for (let [path, at] of addresses) {
   test(`${path} asks for ${JSON.stringify(at)}`, () => {
     assertEquals(managed(path) ?? spaced(path), at)
+  })
+}
+
+// A preview that cannot answer yet: a page asks again on its own, and
+// anything else is told when to.
+let waitingFor = async (headers: Record<string, string>, preparing = false) => {
+  let res = previewWaiting(
+    new Request(`https://${ORIGIN}/`, { headers }),
+    preparing,
+  )
+  let body = await res.text()
+  return [
+    res.status,
+    res.headers.get('retry-after'),
+    res.headers.get('content-type')?.split(';')[0],
+    body.includes('<meta http-equiv="refresh" content="2">'),
+  ]
+}
+let waits: [string, Record<string, string>, boolean, unknown[]][] = [
+  ['a tab', { 'sec-fetch-dest': 'document' }, false, [
+    503,
+    '2',
+    'text/html',
+    true,
+  ]],
+  ['a frame', { 'sec-fetch-dest': 'iframe' }, true, [
+    202,
+    '2',
+    'text/html',
+    true,
+  ]],
+  ['a page without fetch metadata', { accept: 'text/html' }, true, [
+    202,
+    '2',
+    'text/html',
+    true,
+  ]],
+  ['a stylesheet', { 'sec-fetch-dest': 'style', accept: 'text/css' }, false, [
+    503,
+    '2',
+    'text/plain',
+    false,
+  ]],
+  ['a script fetch', { accept: '*/*' }, true, [202, '2', 'text/plain', false]],
+]
+for (let [who, headers, preparing, said] of waits) {
+  test(`a waiting preview answers ${who} with ${JSON.stringify(said)}`, async () => {
+    assertEquals(await waitingFor(headers, preparing), said)
   })
 }
