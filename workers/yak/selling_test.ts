@@ -249,6 +249,35 @@ let leaving = async (env: Env, space: string, door: string) => {
 
 let WHSEC = 'whsec_a_connect_probe_secret'
 
+let walletKey = 'rk_live_wallet_fixture'
+let walletDomains = (next: typeof fetch) => {
+  let domains: {
+    account: string | null
+    domain: string | null
+    credential: string | null
+  }[] = []
+  let fetch: typeof globalThis.fetch = (url, init) => {
+    let at = new URL(String(url))
+    if (
+      at.origin != 'https://api.stripe.com' ||
+      at.pathname != '/v1/payment_method_domains'
+    ) {
+      return next(url, init)
+    }
+    if (init?.method != 'POST') {
+      return Promise.resolve(Response.json({ data: [] }))
+    }
+    let headers = new Headers(init.headers)
+    domains.push({
+      account: headers.get('stripe-account'),
+      domain: new URLSearchParams(String(init.body)).get('domain_name'),
+      credential: headers.get('authorization'),
+    })
+    return Promise.resolve(Response.json({ id: 'pmd_probe' }))
+  }
+  return { domains, fetch }
+}
+
 // What the provider's Connect door did with one signed event about `on`'s
 // account (payment-doors.ts), as Stripe would deliver it.
 let connected =
@@ -272,7 +301,12 @@ let connected =
 // The one button a space can press without a Stripe key set is Stop, and it
 // needs no Stripe call at all: forgetting an account is a write of ours.
 test('a seller is updated by its events and stopped by its button', async () => {
-  await using scenario = platform({ STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC })
+  await using scenario = platform({
+    STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+    STRIPE_KEY: 'rk_live_fixture',
+    STRIPE_PUBLISHABLE_KEY: 'pk_live_fixture',
+    STRIPE_WALLET_KEY: walletKey,
+  })
   let { env } = scenario
   let { space } = await seeded(env, 'public', scenario.dir)
   let seller = { via: 'stripe', account: 'acct_probe', submitted: true }
@@ -289,9 +323,18 @@ test('a seller is updated by its events and stopped by its button', async () => 
       { id: 'acct_probe', charges_enabled, details_submitted: true },
       'acct_probe',
     )
+  let wallets = walletDomains(globalThis.fetch)
+  using _ = stub(globalThis, 'fetch', wallets.fetch)
+  assertEquals(await updated(false), 'unchanged')
+  assertEquals(wallets.domains, [])
   assertEquals(await updated(true), 'ada can sell')
   assertEquals(await sold(env), { ...seller, ready: true })
   assertEquals(await updated(true), 'unchanged')
+  assertEquals(wallets.domains, [{
+    account: seller.account,
+    domain: 'ada.yaks.app',
+    credential: `Bearer ${walletKey}`,
+  }])
   let stopped = await pressed(env, { sellStop: { space: space.eid } })
   assertEquals(stopped.status, 200)
   await stopped.body?.cancel()
@@ -1432,6 +1475,8 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   let env = {
     ...k.env,
     STRIPE_KEY: 'rk_live_fixture',
+    STRIPE_PUBLISHABLE_KEY: 'pk_live_fixture',
+    STRIPE_WALLET_KEY: walletKey,
     STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
     STRIPE_SANDBOX_KEY: 'rk_test_fixture',
     STRIPE_SANDBOX_PUBLISHABLE_KEY: 'pk_test_fixture',
@@ -1469,6 +1514,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   })
   let fund = crypto.randomUUID()
   let testFund = crypto.randomUUID()
+  let autoFund = crypto.randomUUID()
   await store.apply([{
     entity: { eid: fund },
     doc: { title: 'Food relief' },
@@ -1478,15 +1524,35 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     entity: { eid: testFund },
     doc: { title: 'Sandbox food relief' },
     fund: { amounts_cents: '2500', test: true },
+  }, {
+    entity: { eid: autoFund },
+    doc: { title: 'Relief when the account is live' },
+    fund: { amounts_cents: '2500', test: true, auto_live: true },
   }])
+  let fundStatus = async (id: string) =>
+    (await apps.fetch(visit(`/shop/api/pay/give?status=1&fund=${id}`), env))
+      .json()
+  assertEquals((await fundStatus(autoFund)).test, true)
+  let wallets = walletDomains(globalThis.fetch)
   let grant = { space: lender, borrower: 'ada', withdraw: false }
   assertEquals((await pressed(env, { donationLoan: grant })).status, 403)
   let grantAsOwner = { env, dir: k.dir, person: owner } as Ctx
-  let listed = await call(grantAsOwner, 'space_donation_account', {
-    space: 'trust',
-    borrower: 'ada',
-  })
+  let listed
+  {
+    using _ = stub(globalThis, 'fetch', wallets.fetch)
+    listed = await call(grantAsOwner, 'space_donation_account', {
+      space: 'trust',
+      borrower: 'ada',
+    })
+  }
+  assertEquals(wallets.domains, [{
+    account,
+    domain: 'ada.yaks.app',
+    credential: `Bearer ${walletKey}`,
+  }])
   assertStringIncludes(listed.text!, 'ada — designated Community Pantry')
+  assertEquals((await fundStatus(autoFund)).test, false)
+  assertEquals((await fundStatus(testFund)).test, true)
   let selling = async (slug: string, person: string) =>
     await (await apps.fetch(
       new Request('https://yaks.app/manage/' + slug + '/selling', {
@@ -1514,6 +1580,23 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     ) {
       return Promise.resolve(Response.json(reported))
     }
+    if (
+      String(url).startsWith(
+        'https://api.stripe.com/v1/checkout/sessions/cs_old_test?',
+      )
+    ) {
+      let on = new Headers(init?.headers).get('stripe-account')
+      return Promise.resolve(
+        on == sandbox
+          ? Response.json({
+            payment_status: 'paid',
+            metadata: { space: k.space.eid, app: 'shop', fund: autoFund },
+          })
+          : Response.json({ error: { code: 'resource_missing' } }, {
+            status: 404,
+          }),
+      )
+    }
     if (String(url) != 'https://api.stripe.com/v1/checkout/sessions') {
       return real(url, init)
     }
@@ -1530,7 +1613,12 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
       ),
     )
   })
-  let checkout = (id: string, monthly = false, embedded = false) =>
+  let checkout = (
+    id: string,
+    monthly = false,
+    embedded = false,
+    test?: boolean,
+  ) =>
     apps.fetch(
       visit('/shop/api/pay/give', {
         method: 'POST',
@@ -1541,6 +1629,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
           monthly,
           embedded,
           bankDebit: embedded,
+          test,
         }),
       }),
       env,
@@ -1554,6 +1643,15 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   let live = await checkout(fund)
   assertEquals(live.status, 200, await live.text())
   let once = requests.at(-1)!
+  assertEquals((await checkout(autoFund, false, false, true)).status, 409)
+  assertEquals((await checkout(autoFund, false, false, false)).status, 200)
+  assertEquals(requests.at(-1)!.account, account)
+  assertEquals(metadata(requests.at(-1)!.form).gift_mode, 'live')
+  let oldStatus = await apps.fetch(
+    visit(`/shop/api/pay/give?fund=${autoFund}&payment=cs_old_test`),
+    env,
+  )
+  assertEquals(await oldStatus.json(), { status: 'succeeded' })
   assertEquals(once.account, account)
   assertEquals(
     once.form.get('payment_intent_data[application_fee_amount]'),
@@ -1661,6 +1759,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   )
   assertEquals(withdraw.status, 200, await withdraw.text())
   assertEquals((await checkout(fund)).status, 409)
+  assertEquals((await fundStatus(autoFund)).test, true)
   let completed = (
     id: string,
     tags: Record<string, string>,

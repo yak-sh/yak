@@ -3997,7 +3997,7 @@ export let directoryRows = (rows: {
           refused: r.domain_refused?.why,
           refunded: !!r.domain_refunded,
         })),
-    hosts: async (space: Space): Promise<Host[]> => {
+    hosts: async (space: Pick<Space, 'eid'>): Promise<Host[]> => {
       let mine = new Set([
         space.eid,
         ...(await self.apps(space)).map((a) => a.eid),

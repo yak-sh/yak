@@ -1092,10 +1092,12 @@ with it for donations.
 
 In-page payments use the publishable key from the same Stripe account and mode
 as the server key. Set `STRIPE_PUBLISHABLE_KEY` for the main provider and
-`STRIPE_SANDBOX_PUBLISHABLE_KEY` for the separate sandbox. The merchant
-registers its checkout domains in Stripe to show eligible wallets. For automatic
-registration, set `STRIPE_WALLET_KEY` or `STRIPE_SANDBOX_WALLET_KEY` to a
-restricted key with Payment Method Domains write access on connected accounts.
+`STRIPE_SANDBOX_PUBLISHABLE_KEY` for the separate sandbox. The platform
+registers payment domains on the seller's Stripe account when the account
+becomes ready and when the seller shares it for donations. Checkout also
+registers its current domain to cover domains added later. Set
+`STRIPE_WALLET_KEY` or `STRIPE_SANDBOX_WALLET_KEY` to a restricted key with
+Payment Method Domains write access on connected accounts.
 
 ## Verifying a deploy
 

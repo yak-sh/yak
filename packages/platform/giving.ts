@@ -17,6 +17,7 @@ export type Fund = {
   amounts: number[]
   statement: string
   test?: boolean
+  autoLive?: boolean
 }
 
 /** What a receipt says was given in return, unless the fund says otherwise. */
@@ -44,6 +45,7 @@ export let fundOf = (row: {
     amounts_cents?: string | null
     statement?: string | null
     test?: boolean | null
+    auto_live?: boolean | null
   } | null
 }): Fund => {
   let title = row.doc?.title?.trim() || 'Gift'
@@ -57,6 +59,7 @@ export let fundOf = (row: {
     statement: row.fund_receipt?.statement?.trim() ||
       row.fund?.statement?.trim() || NOTHING_GIVEN,
     ...(row.fund?.test != null ? { test: row.fund.test } : {}),
+    ...(row.fund?.auto_live ? { autoLive: true } : {}),
   }
 }
 

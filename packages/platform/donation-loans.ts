@@ -100,13 +100,29 @@ export let borrowedDonation = async (
   return found?.ready ? found : null
 }
 
+let outgoing = (dir: Directory, space: Space) =>
+  dir.read(line`.donation_loan.lender=${space.eid}&.donation_loan`)
+
+/** Spaces with a grant on this connected account. */
+export let donationBorrowers = async (
+  dir: Directory,
+  lender: Space,
+  account: string,
+) => {
+  let rows = await outgoing(dir, lender)
+  return (await Promise.all(rows.map(async (row) => {
+    let loan = loanOf(row)!
+    return loan.account == account ? await dir.at(loan.borrower) : null
+  }))).filter((space): space is Space => !!space && !space.trashed)
+}
+
 export let donationsOf = async (
   dir: Directory,
   space: Space,
   via: string,
 ): Promise<Donations> => {
   let [rows, incoming] = await Promise.all([
-    dir.read(line`.donation_loan.lender=${space.eid}&.donation_loan`),
+    outgoing(dir, space),
     borrowedFrom(dir, space, via),
   ])
   let lent = await Promise.all(rows.map(async (row) => {
@@ -142,7 +158,7 @@ export let changeDonationLoan = async (
   via: string,
   act: { borrower: string; withdraw: boolean; designation?: string },
   headers: Record<string, string> = {},
-): Promise<void> => {
+) => {
   if (lender.trashed || await dir.role(lender, owner) != 'owner') {
     throw new CallError('forbidden', 'Only an owner can lend this account.')
   }
@@ -198,7 +214,7 @@ export let changeDonationLoan = async (
     )
   }
   if (held?.account == account && (held.designation ?? null) == designation) {
-    return
+    return { borrower, account }
   }
   await dir.stamp({
     entities: [{
@@ -216,6 +232,7 @@ export let changeDonationLoan = async (
       $was: { seller: { account: token(account), ready: token(true) } },
     }],
   }, asOwner)
+  return { borrower, account }
 }
 
 let label = 'yaks.app/lent-donation'

@@ -34,6 +34,7 @@ let payment = async (monthly) => {
     api,
     {
       fund: status.fund,
+      test: status.test,
       cents: Math.round(Number(selection.amount) * 100),
       monthly,
       bankDebit: !monthly,

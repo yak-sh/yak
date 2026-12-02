@@ -360,7 +360,13 @@ let fundRow = (
           Rows.Meta,
           null,
           [
-            fund.test ? 'Test' : 'Live',
+            fund.autoLive
+              ? fund.test
+                ? 'Test until the shared account is live'
+                : 'Live on the shared account'
+              : fund.test
+              ? 'Test'
+              : 'Live',
             appTitle && `Used in ${appTitle}`,
             giftCount(gifts, 'gift'),
             testGifts ? giftCount(testGifts, 'test gift') : null,

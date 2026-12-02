@@ -40,7 +40,9 @@ type GivingTerms = {
   request: Request
   provider: string
   mode: 'test' | 'live' | undefined
-  connected: (test: boolean) => Promise<{ embedded: boolean } | null>
+  connected: (
+    test: boolean,
+  ) => Promise<{ embedded: boolean; shared?: boolean } | null>
   rates: Rates
 }
 
@@ -87,10 +89,15 @@ let chosen = (fund: Fund, body: URLSearchParams | null): Choice => ({
 })
 
 export let givingPage = async (
-  at: Giving & { page: (page: Page, ...parts: ReactNode[]) => Response },
+  at: Giving & {
+    payment: (
+      fund: Fund,
+    ) => Promise<{ test: boolean; account: { embedded: boolean } | null }>
+    page: (page: Page, ...parts: ReactNode[]) => Response
+  },
   checkout: (body: Record<string, unknown>) => Promise<Response>,
 ) => {
-  let { request, store, rates, mode, provider } = at
+  let { request, store, rates, provider } = at
   let url = new URL(request.url)
   let body = request.method == 'POST' ? await form(request) : null
   let [row] = await funds(
@@ -102,8 +109,7 @@ export let givingPage = async (
   let route = url.pathname
   let urlFor = new URL(at.link)
   urlFor.searchParams.set('fund', eid)
-  let test = fund.test || mode == 'test'
-  let account = await at.connected(test)
+  let { test, account } = await at.payment(fund)
   if (request.method == 'GET' && url.searchParams.has('status')) {
     return Response.json({
       fund: eid,
@@ -167,6 +173,7 @@ export let givingPage = async (
   let response = await checkout({
     ...priced.asked,
     fund: eid,
+    test,
     key: fields.key,
     success: urlFor.href,
     cancel,
@@ -278,6 +285,9 @@ export let donationSettings = async (
       for (let entry of entries) {
         rows.push({
           ...entry,
+          fund: entry.fund.autoLive
+            ? { ...entry.fund, test: !live?.shared }
+            : entry.fund,
           app: source.slug,
           appTitle: used.length > 1 ? source.title : undefined,
           link: source.link,
@@ -364,7 +374,7 @@ export let donationSettings = async (
   ) {
     await found.source.store.write([{
       entity: { eid },
-      fund: { test: mode == 'test' },
+      fund: { test: mode == 'test', auto_live: null },
     }])
     return done()
   }
@@ -400,7 +410,7 @@ export let donationSettings = async (
       holder: null,
       statement: null,
       amounts_cents: amounts.join(','),
-      ...(!existing || mode ? { test: mode != 'live' } : {}),
+      ...(!existing || mode ? { test: mode != 'live', auto_live: null } : {}),
     },
     fund_receipt: { holder, statement },
   }])

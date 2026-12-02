@@ -17,11 +17,7 @@ import {
   sellingRow,
 } from '@yaks/platform/payment-rows'
 import { CallError } from '@yaks/tools/errors'
-import {
-  changeDonationLoan,
-  type Donations,
-  donationsOf,
-} from '@yaks/platform/donation-loans'
+import { type Donations, donationsOf } from '@yaks/platform/donation-loans'
 import {
   billedTo,
   buy,
@@ -35,7 +31,7 @@ import { caught, defect } from './defects.ts'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { sentence } from './html.ts'
-import { payments, via } from './payments.ts'
+import { payments, shareDonationAccount, via } from './payments.ts'
 import {
   connect,
   disconnect,
@@ -155,7 +151,7 @@ export let paymentApply = async (
     ) {
       throw new CallError('arguments', 'Choose a space to grant or withdraw.')
     }
-    await changeDonationLoan(dir, space, person, via, act.donationLoan)
+    await shareDonationAccount(env, dir, space, person, act.donationLoan)
     return [act, ...await paymentRead(env, dir, space, 'selling')]
   }
   if (!act.leave) return []

@@ -26,7 +26,8 @@ import {
 import { donationSettings, givingPage } from '@yaks/platform/giving-pages'
 import { url as hostUrl } from '@yaks/platform/host'
 import { donationPath } from '@yaks/platform/routes'
-import { donationAccount, payments, shops } from './payments.ts'
+import { donationAccount, fundPayment, payments, shops } from './payments.ts'
+import type { Fund } from '@yaks/platform/giving'
 import { page } from './pages.ts'
 import { asset } from './sheets.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
@@ -395,7 +396,10 @@ let givingTerms = async (
     connected: async (test: boolean) => {
       if (!test && refusedSell(space, env)) return null
       let account = await donationAccount(env, space, test)
-      return account && { embedded: account.shops.embedded?.on() ?? false }
+      return account && {
+        embedded: account.shops.embedded?.on() ?? false,
+        shared: !!account.designation,
+      }
     },
     rates: {
       card: shops.costs.card,
@@ -451,6 +455,14 @@ export let showGiving = async (at: Asked) =>
     {
       ...await givingTerms(at),
       ...givingSource(at),
+      payment: async (fund: Fund) => {
+        let { test, account } = await fundPayment(at.env, at.space, fund)
+        return {
+          test,
+          account: account &&
+            { embedded: account.shops.embedded?.on() ?? false },
+        }
+      },
       page: givingFrame(at.env),
     },
     (body) =>

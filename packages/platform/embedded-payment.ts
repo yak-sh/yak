@@ -132,6 +132,7 @@ export let openGiftPayment = async (
     cents: number
     monthly?: boolean
     bankDebit?: boolean
+    test?: boolean
   },
   form: HTMLFormElement,
   options?: Parameters<typeof mountPayment>[3],

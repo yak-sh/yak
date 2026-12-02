@@ -43,9 +43,11 @@ import { derivedEid } from '@yaks/graph/identity'
 import { moved } from './billing.ts'
 import {
   donationAccount,
+  fundPayment,
   openCheckout,
   payments,
   sandboxPayments,
+  sellerWallets,
   shops,
   via,
 } from './payments.ts'
@@ -363,7 +365,9 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
     let shop = await (await shops(env)).authorized(q.get('code')!)
     let no = await refusedLink(env, at, shop.account)
     if (no) return told(`${name} was not connected: ${no}.`)
-    await wrote(env, at, sellerOf(shop))
+    let seller = sellerOf(shop)
+    await wrote(env, at, seller)
+    await sellerWallets(env, dir, { ...at, seller })
     return told(
       shop.ready
         ? `Your ${name} account is connected.`
@@ -906,6 +910,9 @@ export let apply = async (env: Env, heard: Shopped): Promise<string> => {
     let next = sellerOf({ ...heard.seller, account: on })
     if (!Object.keys(moved(space.seller, next)).length) return 'unchanged'
     await wrote(env, space, next)
+    if (!space.seller?.ready && next.ready) {
+      await sellerWallets(env, dir, { ...space, seller: next })
+    }
     return `${space.slug} ${next.ready ? 'can' : 'cannot'} sell`
   }
   // The seller revoked us from their own dashboard. The account still exists
@@ -1295,13 +1302,23 @@ export let giving = async (
       : []
     if (!row?.fund) throw refuse('missing', `no fund ${id || '?'} in this app`)
     let fund = fundOf(row as Parameters<typeof fundOf>[0])
-    let connection = await donationAccount(env, at.space, fund.test === true)
-    if (fund.test && !connection) {
+    let { test, account: connection } = await fundPayment(env, at.space, fund)
+    if (typeof asked.test == 'boolean' && asked.test != test) {
+      return json(
+        409,
+        'mode_changed',
+        'Payment mode changed. Reload the Give page and try again.',
+      )
+    }
+    if (test && !connection) {
       return json(
         409,
         'test_only',
         'This fund is in test mode. A sandbox connection is required.',
       )
+    }
+    if (!test && refusedSell(at.space, env)) {
+      return json(403, 'plus_required', refusedSell(at.space, env)!)
     }
     if (!connection) {
       return json(
@@ -1313,8 +1330,6 @@ export let giving = async (
     target = connection
     let lent = target.shops
     let mode = lent.mode()
-    let upgrade = mode != 'test' && refusedSell(at.space, env)
-    if (upgrade) return json(403, 'plus_required', upgrade)
     let priced = charge(
       asked,
       lent.costs.card,
@@ -1427,9 +1442,12 @@ export let giftStatus = async (
   let [row] = await asApp(env, space, app).query(line`.entity.eid=${id}&.fund`)
   if (!row) return missing()
   let fund = fundOf(row as Parameters<typeof fundOf>[0])
-  let target = await donationAccount(env, space, fund.test === true)
-  if (!target) return missing()
-  let sale = await target.shops.paid(target.account, checkout)
+  let { test, account: target } = await fundPayment(env, space, fund)
+  let sale = target && await target.shops.paid(target.account, checkout)
+  if (!sale && fund.autoLive && !test) {
+    let sandbox = await donationAccount(env, space, true)
+    sale = sandbox && await sandbox.shops.paid(sandbox.account, checkout)
+  }
   if (
     !sale || sale.tags.space != space.eid || sale.tags.app != app.slug ||
     sale.tags.fund != id

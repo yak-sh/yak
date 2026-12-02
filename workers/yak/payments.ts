@@ -6,10 +6,18 @@
 // sell.ts connects a seller and opens their checkouts through its shops.
 import type { Payments, Plans, Sale, Shops } from '@yaks/host/payments'
 import { CallError } from '@yaks/tools/errors'
-import { borrowedDonation, donationSeller } from '@yaks/platform/donation-loans'
+import {
+  borrowedDonation,
+  changeDonationLoan,
+  donationBorrowers,
+  donationSeller,
+} from '@yaks/platform/donation-loans'
+import { spaceHost } from '@yaks/platform/host'
+import type { Fund } from '@yaks/platform/giving'
+import { paid } from '@yaks/platform/plans'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { sharing } from './lib/shared.ts'
-import { directory, fetch, type Space } from './directory.ts'
+import { type Directory, directory, fetch, type Space } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { caught } from './defects.ts'
 
@@ -73,6 +81,95 @@ export let plans = async (env: object): Promise<Plans> =>
 export let shops = async (env: object): Promise<Shops> =>
   (await payments(env)).shops
 
+/** Resolve the fund's mode and account together for the page and checkout. */
+export let fundPayment = async (env: Env, space: Space, fund: Fund) => {
+  let mode = (await shops(env)).mode()
+  if (fund.autoLive && mode == 'live' && paid(space.tier)) {
+    let account = await donationAccount(env, space, false)
+    if (account?.designation) return { test: false, account }
+  }
+  let test = !!(fund.autoLive || fund.test || mode == 'test')
+  let account = test || paid(space.tier)
+    ? await donationAccount(env, space, test)
+    : null
+  return { test, account }
+}
+
+let registerWallet = async (
+  pay: NonNullable<Shops['embedded']>,
+  account: string,
+  domain: string,
+) => {
+  try {
+    await pay.walletDomain(account, domain)
+  } catch (error) {
+    caught(error, { request: 'payment wallet domain', domain })
+  }
+}
+
+let spaceWallets = async (
+  env: Env,
+  dir: Directory,
+  spaces: Pick<Space, 'eid' | 'slug'>[],
+  account: string,
+) => {
+  let pay = (await shops(env)).embedded
+  if (!pay?.on()) return
+  await Promise.all(spaces.map(async (space) => {
+    let register = (domain: string) => registerWallet(pay, account, domain)
+    let canonical = register(spaceHost(env, space.slug))
+    let custom = await dir.hosts(space).catch((error) => {
+      caught(error, {
+        request: 'read payment wallet domains',
+        space: space.slug,
+      })
+      return []
+    })
+    await Promise.all([
+      canonical,
+      ...custom.filter((host) =>
+        host.serves && host.stage == 'active' && !host.trashed && !host.to
+      ).map((host) => register(host.name)),
+    ])
+  }))
+}
+
+/** Register the seller's and its borrowers' payment domains on its account. */
+export let sellerWallets = async (env: Env, dir: Directory, space: Space) => {
+  let account = donationSeller(space, via)
+  if (!account) return
+  try {
+    let borrowers = await donationBorrowers(dir, space, account)
+    await spaceWallets(env, dir, [space, ...borrowers], account)
+  } catch (error) {
+    caught(error, {
+      request: 'register seller wallet domains',
+      space: space.slug,
+    })
+  }
+}
+
+/** Grant donation access and register the borrower's domains on that account. */
+export let shareDonationAccount = async (
+  env: Env,
+  dir: Directory,
+  lender: Space,
+  owner: string,
+  act: Parameters<typeof changeDonationLoan>[4],
+  headers?: Record<string, string>,
+) => {
+  let loan = await changeDonationLoan(dir, lender, owner, via, act, headers)
+  if (!loan) return
+  try {
+    await spaceWallets(env, dir, [loan.borrower], loan.account)
+  } catch (error) {
+    caught(error, {
+      request: 'register borrower wallet domains',
+      space: loan.borrower.slug,
+    })
+  }
+}
+
 /** Open one checkout either on the provider's page or for its secured fields
  * on the app. Wallet registration and the checkout can start together. */
 export let openCheckout = async (
@@ -89,9 +186,7 @@ export let openCheckout = async (
   }
   let [checkout] = await Promise.all([
     pay.checkout(account, sale),
-    pay.walletDomain(account, domain).catch((error) => {
-      caught(error, { request: 'payment wallet domain', domain })
-    }),
+    registerWallet(pay, account, domain),
   ])
   return { checkout }
 }

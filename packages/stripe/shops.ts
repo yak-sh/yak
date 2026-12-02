@@ -473,9 +473,7 @@ export let shops = (options: Options): Shops => {
     !!mode() &&
     options.publishableKey?.startsWith(`pk_${mode()}_`) === true
   let domains = new Map<string, Promise<void>>()
-  let walletDomain = async (on: string, domain: string) => {
-    let key = options.walletKey
-    if (!key) return
+  let walletDomain = async (on: string, domain: string, key: string) => {
     let credentials = { key, clock: options.clock }
     let path = '/v1/payment_method_domains'
     let listed = await ask(
@@ -492,7 +490,7 @@ export let shops = (options: Options): Shops => {
         { domain_name: domain },
         on,
         'POST',
-        `wallet|${domain}`,
+        `wallet|${on}|${domain}`,
       )
     }
   }
@@ -598,11 +596,13 @@ export let shops = (options: Options): Shops => {
         return held?.status == 'open' ? elements(on, held) : null
       },
       walletDomain: (on, domain) => {
+        let credential = options.walletKey
+        if (!credential) return Promise.resolve()
         let key = JSON.stringify([mode(), on, domain])
         let held = domains.get(key)
         if (held) return held
         if (domains.size >= 256) domains.delete(domains.keys().next().value!)
-        let registered = walletDomain(on, domain).catch((error) => {
+        let registered = walletDomain(on, domain, credential).catch((error) => {
           domains.delete(key)
           throw error
         })

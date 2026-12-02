@@ -317,8 +317,13 @@ import {
   selling,
 } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
-import { payments, plans, via as paymentProvider } from './payments.ts'
-import { changeDonationLoan, donationsOf } from '@yaks/platform/donation-loans'
+import {
+  payments,
+  plans,
+  shareDonationAccount,
+  via as paymentProvider,
+} from './payments.ts'
+import { donationsOf } from '@yaks/platform/donation-loans'
 import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
@@ -4876,7 +4881,7 @@ let OURS: Row[] = [
         ? false
         : flag(args.withdraw, 'withdraw')
       if (args.borrower != null || withdraw || args.designation != null) {
-        await changeDonationLoan(ctx.dir, space, ctx.person, paymentProvider, {
+        await shareDonationAccount(ctx.env, ctx.dir, space, ctx.person, {
           borrower: text(args.borrower, 'borrower'),
           withdraw,
           designation: args.designation == null

@@ -404,12 +404,14 @@ An owner of a connected account can share it for donations from **Shared
 donation accounts** on the Selling page, or with `space_donation_account`. The
 borrowing space's name is the default designation. The grant applies to new
 donations until an owner withdraws it or the borrowing space connects its own
-ready account. Existing monthly gifts keep their account and designation.
+ready account. Existing monthly gifts keep their account and designation. An
+automatic fund starts in test mode and takes live gifts once its shared account
+is ready and the borrowing space has a paid plan.
 
 For a custom giving page, write the platform's `fund` and `fund_receipt`
 components:
 
-    fund { amounts_cents, test }
+    fund { amounts_cents, test, auto_live }
     fund_receipt { holder, statement }
 
     { "entity": { "eid": "$roof" },
@@ -419,9 +421,10 @@ components:
       "fund_receipt": { "holder": "Grace Hall Inc." } }
 
 `doc.title` is the fund name. `amounts_cents` lists suggested amounts in cents.
-Only editors and owners can read `fund_receipt`. Its `holder` is the legal
-recipient named in the receipt. Its `statement` can replace the default
-acknowledgement that no goods or services were provided.
+Set `auto_live` to `true` for a fund that should use the shared account as soon
+as it can take live gifts. Only editors and owners can read `fund_receipt`. Its
+`holder` is the legal recipient named in the receipt. Its `statement` can
+replace the default acknowledgement that no goods or services were provided.
 
 A page posts the donor's choice:
 

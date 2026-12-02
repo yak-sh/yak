@@ -71,6 +71,11 @@
         "test": {
           "$id": "urn:uuid:6edb14d4-9c6a-4788-aac0-f02344c10722",
           "type": "boolean"
+        },
+        "auto_live": {
+          "$id": "urn:uuid:87844f8a-44f4-4f6e-8819-b0ae13ee8c01",
+          "type": "boolean",
+          "description": "Use a ready shared live donation account when the space can take live gifts, and use test mode until then."
         }
       },
       "$comment": "sell.ts `giving`, T-3630. Platform's for the reason `product` is: the giving door reads it."
