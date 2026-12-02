@@ -27,8 +27,8 @@ export let videoCover = (
     ? document.createElement('video')
     : document.createElement('img')
   media.className = 'VideoCover_Media'
-  media.style.cssText =
-    'position:absolute;inset:0;width:100%;height:100%;object-fit:cover'
+  media.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
+  media.style.objectFit = controls ? 'contain' : 'cover'
   let poster = posterUrl(src, width)
   let play = controls
     ? document.createElement('button')
