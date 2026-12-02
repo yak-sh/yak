@@ -1,10 +1,17 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { bindPayment } from './payment-browser.ts'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup as renderToString } from 'react-dom/server'
+import { parseHTML } from 'linkedom'
+import { bindPayment, fill } from './payment-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import { planLine, planRow, sellingLine, sellingRow } from './payment-rows.ts'
-import type { PaymentRows, PaymentView } from './payment-view.ts'
+import {
+  fundsLater,
+  type PaymentRows,
+  type PaymentView,
+} from './payment-view.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
   lines,
@@ -171,4 +178,42 @@ test('until the plan is in, the page stays as the server drew it', () => {
   let before = root.innerHTML
   bindPayment(root, graph(ok))
   equal(root.innerHTML, before)
+})
+
+// A Selling page whose funds are still to be read from `from`.
+let unread = (from: string) => {
+  let html = renderToString(h('section', null, fundsLater(from)))
+  return parseHTML(`<html><body>${html}</body></html>`).document
+}
+
+test('Selling puts its donation funds in place once they are read', async () => {
+  let doc = unread('/manage/ada/selling?funds=1')
+  let asked: string[] = []
+  await Promise.all(fill(doc, (url) => {
+    asked.push(String(url))
+    return Promise.resolve(new Response('<p>The Roof</p>'))
+  }))
+  equal(asked, ['/manage/ada/selling?funds=1'])
+  equal(doc.querySelector('section')!.innerHTML, '<p>The Roof</p>')
+})
+
+test('Selling says when its donation funds cannot be read, and reports it', async () => {
+  let doc = unread('/manage/ada/selling?funds=1')
+  let reported: unknown[] = []
+  let report = (e: ErrorEvent) => (e.preventDefault(), reported.push(e.error))
+  addEventListener('error', report)
+  try {
+    await Promise.all(
+      fill(doc, () => Promise.resolve(new Response('', { status: 500 }))),
+    )
+  } finally {
+    removeEventListener('error', report)
+  }
+  equal(
+    doc.querySelector('section')!.textContent,
+    'Donation funds could not be read. Reload to try again.',
+  )
+  equal(reported.map(String), [
+    'Error: /manage/ada/selling?funds=1 answered 500',
+  ])
 })

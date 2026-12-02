@@ -20,6 +20,7 @@ import {
   Card,
   Field,
   Form,
+  Loading,
   More,
   Notice,
   Plan,
@@ -101,6 +102,19 @@ export let paymentOf = (
     allowances: allowancesOf(rows),
   }
 }
+
+/** Where Selling's donation funds are read from once the page has painted
+ * (./payment-browser.ts `fill`). Each fund lives in its app's own store, so
+ * reading them asks every app, and the page does not wait for that. */
+export let FUNDS_FROM = 'data-funds-from'
+
+/** Selling's donation funds while they are read from `from`. */
+export let fundsLater = (from: string): Kids =>
+  h(
+    Loading,
+    { state: 'donation funds', [FUNDS_FROM]: from },
+    'Loading donation funds…',
+  )
 
 /** The page `view` says, drawn from `rows`. */
 export let paymentView = (

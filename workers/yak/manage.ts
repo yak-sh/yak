@@ -1,6 +1,8 @@
 import { spaceMachines } from './browser-machines.ts'
 import { mint } from '@yaks/graph'
 import { contactCard } from '@yaks/platform/support-contract-view'
+import { fundsLater } from '@yaks/platform/payment-view'
+import { markup } from './html.ts'
 import { supportFor } from './support-contracts.ts'
 // The dashboard, at the apex: the person's own pages and each space's, drawn
 // and their forms saved. apps.ts serves a space's pages and loads this on the
@@ -649,6 +651,16 @@ export let manage = async (
         app.slug == donations || app.slugs.includes(donations)
       )?.slug
     if (donations != null && !legacy) return nothingHere(env)
+    // The page answers before its funds are read, since that asks every
+    // app's own store; its browser reads them from `?funds`
+    // (@yaks/platform/payment-view `fundsLater`).
+    if (reading && !url.searchParams.has('funds')) {
+      let from = new URL(url)
+      from.searchParams.set('funds', '1')
+      return desk(req, env, dir, space, who, view, {
+        donation: [fundsLater(from.pathname + from.search)],
+      })
+    }
     let { fundSettings } = await import('./sale-door.ts')
     let action = new URL(donationPath(space.slug), url)
     return fundSettings(
@@ -673,7 +685,15 @@ export let manage = async (
       },
       action,
       (status, donation) =>
-        desk(req, env, dir, space, who, view, { status, donation }),
+        reading
+          ? new Response(markup(donation), {
+            status,
+            headers: {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'private, no-store',
+            },
+          })
+          : desk(req, env, dir, space, who, view, { status, donation }),
     )
   }
   if (req.method == 'POST') return saved(req, env, dir, space, who, view, c)

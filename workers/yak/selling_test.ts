@@ -810,10 +810,19 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
       new Request(selling + query, { headers: { cookie: owner }, ...init }),
       env,
     )
-  let ready = await settingsPage({}, legacy + '&year=2020')
+  // The page answers before its funds are read, and names where they are.
+  let shown = await (await settingsPage({}, legacy + '&year=2020')).text()
+  assertStringIncludes(shown, 'id="donation-funds"')
+  assertStringIncludes(
+    shown,
+    'data-funds-from="/manage/ada/selling?donations=shop&amp;year=2020&amp;funds=1"',
+  )
+  assert(!shown.includes('The Roof'))
+  let fundsOf = (query = '') =>
+    settingsPage({}, query + (query ? '&' : '?') + 'funds=1')
+  let ready = await fundsOf(legacy + '&year=2020')
   assertEquals(ready.status, 200, await ready.clone().text())
   let funds = await ready.text()
-  assertStringIncludes(funds, 'id="donation-funds"')
   assertStringIncludes(funds, 'The Roof')
   assertStringIncludes(funds, 'Giving totals')
   assertStringIncludes(funds, 'Add a fund')
@@ -837,7 +846,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
     changed.headers.get('location'),
     '/manage/ada/selling?donations=shop&saved=1#donation-funds',
   )
-  let afterSave = await (await settingsPage({}, legacy + '&saved=1')).text()
+  let afterSave = await (await fundsOf(legacy + '&saved=1')).text()
   assertStringIncludes(afterSave, 'Fund saved.')
   assertStringIncludes(afterSave, 'value="25, 75"')
   let statements = await settingsPage({
@@ -852,7 +861,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   let switchTo = (mode: string) =>
     submit({ act: 'mode', app: 'shop', fund: FUND, mode })
   assertEquals((await switchTo('live')).status, 303)
-  let switched = await (await settingsPage()).text()
+  let switched = await (await fundsOf()).text()
   assertStringIncludes(switched, 'Live · 0 gifts')
   assertStringIncludes(switched, 'Switch The Roof to Test')
   assertEquals((await switchTo('test')).status, 303)
@@ -878,7 +887,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
     doc: { title: 'Kitchen Fund' },
     fund: { test: true },
   }])
-  let several = await (await settingsPage()).text()
+  let several = await (await fundsOf()).text()
   assertStringIncludes(several, 'Kitchen Fund')
   assertStringIncludes(several, 'Used in Cookbook')
   assertStringIncludes(several, 'Used in The Shop')
@@ -1002,7 +1011,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
       .sort(),
     [[10330, 330, undefined], [2500, 0, 'month']],
   )
-  let received = await (await settingsPage()).text()
+  let received = await (await fundsOf()).text()
   assertStringIncludes(
     received,
     'Test · Used in The Shop · 0 gifts · 2 test gifts',
@@ -1078,7 +1087,12 @@ test('Selling adds a test fund when a space has no public app', async () => {
       }),
       env,
     )
-  let empty = await selling()
+  let empty = await apps.fetch(
+    new Request('https://yaks.app/manage/ada/selling?funds=1', {
+      headers: { cookie: owner },
+    }),
+    env,
+  )
   assertEquals(empty.status, 200)
   assertStringIncludes(await empty.text(), 'No donation funds yet.')
   assertEquals(await dir.app(space, 'give'), null)

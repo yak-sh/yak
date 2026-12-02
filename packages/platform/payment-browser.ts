@@ -30,7 +30,12 @@ import {
   planLine,
   sellingLine,
 } from './payment-rows.ts'
-import { paymentOf, type PaymentView, paymentView } from './payment-view.ts'
+import {
+  FUNDS_FROM,
+  paymentOf,
+  type PaymentView,
+  paymentView,
+} from './payment-view.ts'
 import { type Interval, INTERVALS } from './price.ts'
 
 /** The Selling and Billing views. */
@@ -236,9 +241,34 @@ export let bindPayment = (
   }
 }
 
+/** Put Selling's donation funds in their place once they are read
+ * (./payment-view.ts `fundsLater`); one that cannot be read says so, and is
+ * reported. */
+export let fill = (doc: Document, get: typeof fetch = fetch): Promise<void>[] =>
+  [...doc.querySelectorAll<HTMLElement>(`[${FUNDS_FROM}]`)].map(
+    async (slot) => {
+      let from = slot.getAttribute(FUNDS_FROM)!
+      slot.removeAttribute(FUNDS_FROM)
+      let signal = leaving(doc)
+      try {
+        let answer = await get(from, { signal })
+        if (!answer.ok) throw new Error(`${from} answered ${answer.status}`)
+        let made = doc.createElement('template')
+        made.innerHTML = await answer.text()
+        slot.replaceWith(made.content)
+      } catch (error) {
+        if (signal.aborted) return
+        slot.textContent =
+          'Donation funds could not be read. Reload to try again.'
+        reportError(error)
+      }
+    },
+  )
+
 let start = (doc: Document = document) => {
   let bound = new Set<Element>()
   let each = () => {
+    fill(doc)
     for (let root of doc.querySelectorAll<HTMLElement>(VIEW)) {
       if (bound.has(root)) continue
       bound.add(root)
