@@ -80,7 +80,8 @@ let script = (seed: number, size: number, forked = false): Bundle[] => {
   let out: Bundle[] = [{ entity: { eid: 's' }, session: {} }]
   let last = ''
   let line = (parts: Record<string, Comp>, owner: string): string => {
-    let eid = `${owner}-${++seq}`
+    seq++
+    let eid = identityEid('entry', [owner, String(seq)])
     out.push({ entity: { eid }, entry: { session: owner, seq }, ...parts })
     return eid
   }
