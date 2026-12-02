@@ -86,7 +86,7 @@ import type {
   Storage,
   Tx,
 } from './storage.ts'
-import { isProse, proseOn } from './prose.ts'
+import { proseOn } from './prose.ts'
 import {
   type Committed,
   detached,
@@ -1716,51 +1716,65 @@ export let graph = (opts: Options): Graph => {
   ): Bundle[] | Promise<Bundle[]> => {
     let p = plugins.find((p) => p.prose)?.prose
     if (!p) return bundles
-    let said: { i: number; comp: string; prop: string; text: string }[] = []
-    let asks = new Map<Eid, string[]>()
+    let said: {
+      i: number
+      comp: string
+      prop: string
+      text: string
+      on: string[]
+    }[] = []
+    let asks = new Set<Eid>()
+    let kinds = new Set<string>()
     bundles.forEach((b, i) => {
       if (b.$prune || dead(b)) return
       for (let [comp, held] of comps(b)) {
         for (let [prop, text] of Object.entries(held ?? {})) {
           let on = proseOn(vocab, comp, prop)
-          if (!on || typeof text != 'string' || !p.typed(text).length) continue
-          said.push({ i, comp, prop, text })
-          if (!isProse(vocab, comp, prop, b)) asks.set(b.entity.eid, on)
+          if (!on || typeof text != 'string') continue
+          said.push({ i, comp, prop, text, on })
+          if (on.length && !on.some((c) => b[c] != null)) {
+            asks.add(b.entity.eid)
+            for (let c of on) kinds.add(c)
+          }
         }
       }
     })
     if (!said.length) return bundles
-    // One read of the entities as stored: whether each is what its prose is
-    // prose for, and the text each write replaces, so only the ids it adds
-    // are swapped.
-    let eids = [...new Set(said.map(({ i }) => bundles[i].entity.eid))]
-    let read = [
-      ...new Set([...said.map((s) => s.comp), ...asks.values()].flat()),
-    ]
-    return after(tx.get(eids, read), (rows) => {
+    // Classify before parsing: transcript bodies may hold raw compaction JSON,
+    // even though the same property holds Markdown on a topic.
+    return after(asks.size ? tx.get([...asks], [...kinds]) : [], (rows) => {
       let stored = new Map(
         rows.filter((b) => !dead(b)).map((b) => [b.entity.eid, b]),
       )
-      let mine = said.filter(({ i }) => {
-        let on = asks.get(bundles[i].entity.eid)
-        let held = stored.get(bundles[i].entity.eid)
-        return !on || !!held && on.some((c) => held[c] != null)
+      let mine = said.filter(({ i, on, text }) => {
+        let b = bundles[i]
+        let held = stored.get(b.entity.eid)
+        return (!on.length ||
+          on.some((c) => (c in b ? b[c] : held?.[c]) != null)) &&
+          p.typed(text).length
       })
       if (!mine.length) return bundles
-      let was = mine.map(({ i, comp, prop }) => {
-        let old = (stored.get(bundles[i].entity.eid)?.[comp] as Comp)?.[prop]
-        return typeof old == 'string' ? old : undefined
-      })
-      return after(reads.prose(mine.map((s) => s.text), was), (texts) => {
-        let out = [...bundles]
-        mine.forEach(({ i, comp, prop, text }, n) => {
-          if (texts[n] == text) return
-          out[i] = {
-            ...out[i],
-            [comp]: { ...out[i][comp] as Comp, [prop]: texts[n] },
-          }
+      let eids = [...new Set(mine.map(({ i }) => bundles[i].entity.eid))]
+      let read = [...new Set(mine.map(({ comp }) => comp))]
+      return after(tx.get(eids, read), (rows) => {
+        let prior = new Map(
+          rows.filter((b) => !dead(b)).map((b) => [b.entity.eid, b]),
+        )
+        let was = mine.map(({ i, comp, prop }) => {
+          let old = (prior.get(bundles[i].entity.eid)?.[comp] as Comp)?.[prop]
+          return typeof old == 'string' ? old : undefined
         })
-        return out
+        return after(reads.prose(mine.map((s) => s.text), was), (texts) => {
+          let out = [...bundles]
+          mine.forEach(({ i, comp, prop, text }, n) => {
+            if (texts[n] == text) return
+            out[i] = {
+              ...out[i],
+              [comp]: { ...out[i][comp] as Comp, [prop]: texts[n] },
+            }
+          })
+          return out
+        })
       })
     })
   }

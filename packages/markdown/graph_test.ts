@@ -36,11 +36,20 @@ let TASK = '0e513227-de00-4000-8000-000000000001'
 
 // A store numbering its entities, which knows the ids people type: the
 // project is P-1 and the task T-2. `prose` composes the plugin or does not.
-let store = (prose = true) => {
+let store = (prose = true, onParse?: (text: string) => void) => {
+  let markdown = prose ? plugins({ vocab }) : []
+  let parser = markdown[0]?.prose
+  if (parser && onParse) {
+    let typed = parser.typed
+    parser.typed = (text) => {
+      onParse(text)
+      return typed(text)
+    }
+  }
   let g = graph({
     storage: ram(vocab, { number: true }),
     vocab,
-    plugins: [ids(vocab), ...prose ? plugins({ vocab }) : []] as Plugin[],
+    plugins: [ids(vocab), ...markdown] as Plugin[],
   })
   g.apply([
     { entity: { eid: PROJECT, prefix: 'P', num: 1 }, project: {} },
@@ -81,6 +90,32 @@ test("a topic's contents are prose, a transcript entry's are kept as written", a
   await g.apply([{ entity: { eid: 'topic' }, content: { body: 'T-2' } }])
   assertEquals(await body(g, 'topic', 'content'), TASK)
   assertEquals(await body(g, 'said', 'content'), 'T-2')
+})
+
+test('only topic bodies reach the prose parser in a mixed transcript batch', async () => {
+  let parsed = new Set<string>()
+  let g = store(true, (text) => parsed.add(text))
+  let transcript = 'Transcript mentions T-2.'
+  let compact = JSON.stringify([{ kind: 'user', text: transcript }])
+  await g.apply([
+    { entity: { eid: 'said' }, entry: {}, content: { body: 'T-2' } },
+    { entity: { eid: 'topic' }, topic: {} },
+  ])
+  await g.apply([
+    { entity: { eid: 'said' }, content: { body: transcript } },
+    { entity: { eid: 'summary' }, entry: {}, content: { body: compact } },
+    { entity: { eid: 'topic' }, content: { body: 'See T-2.' } },
+    {
+      entity: { eid: 'new-topic' },
+      topic: {},
+      content: { body: 'New: P-1.' },
+    },
+  ])
+  assertEquals([...parsed], ['See T-2.', 'New: P-1.'])
+  assertEquals(await body(g, 'said', 'content'), transcript)
+  assertEquals(await body(g, 'summary', 'content'), compact)
+  assertEquals(await body(g, 'topic', 'content'), `See ${TASK}.`)
+  assertEquals(await body(g, 'new-topic', 'content'), `New: ${PROJECT}.`)
 })
 
 test('a store that does not compose the plugin keeps prose as typed', async () => {
