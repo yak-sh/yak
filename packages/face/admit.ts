@@ -1,13 +1,37 @@
 import { bodyOf, holding } from '@yaks/blob/stream'
-import { type Clock, system } from '@yaks/fp'
+import { backoff, type Clock, sleep, system } from '@yaks/fp'
 import type { Fetch } from './client.ts'
 import {
   COPY_LIMIT,
   INFERENCE_TIMEOUT,
   PHOTO_BYTES,
   PHOTO_LIMIT,
+  PHOTO_OBJECT,
   PHOTO_SOURCE,
+  withPhoto,
 } from './protocol.ts'
+
+/** Retry a container proxy failure by reopening the stored photo. Keep one
+ * service call for the caller and leave busy replies to its durable queue. */
+export let photoRequests = (
+  read: Parameters<typeof withPhoto>[0],
+  send: Fetch,
+  clock: Clock = system,
+): Fetch => {
+  let run = withPhoto(read, send)
+  return async (request) => {
+    if (!request.headers.has(PHOTO_OBJECT)) return await run(request)
+    for (let attempt = 1;; attempt++) {
+      request.signal.throwIfAborted()
+      let response = await run(request)
+      if (attempt >= 3 || ![500, 502, 504].includes(response.status)) {
+        return response
+      }
+      await response.body?.cancel()
+      await sleep(backoff(attempt), request.signal, clock)
+    }
+  }
+}
 
 type Resize = {
   limit: number

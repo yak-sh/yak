@@ -1,8 +1,8 @@
 import { Container } from '@cloudflare/containers'
 import type { Bucket } from '@yaks/blob'
-import { admitted, resized } from '@yaks/face/admit'
+import { admitted, photoRequests, resized } from '@yaks/face/admit'
 import type { Fetch } from '@yaks/face/client'
-import { PHOTO_SIDE, withPhoto } from '@yaks/face/protocol'
+import { PHOTO_SIDE } from '@yaks/face/protocol'
 import {
   IMAGE_INPUT_LIMIT,
   type Images,
@@ -38,7 +38,7 @@ export default {
   fetch(request: Request, env: Env): Promise<Response> {
     // An active object can keep serving the previous version during deploy.
     // Resolve references before crossing that boundary so it receives bytes.
-    return withPhoto(
+    return photoRequests(
       (key) => env.BLOBS.get(key),
       (request) => env.INFERENCE.getByName('inference').fetch(request),
     )(request)

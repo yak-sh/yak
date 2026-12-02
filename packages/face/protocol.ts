@@ -21,7 +21,7 @@ export type Photo =
     | { key: string; bytes?: never }
   )
 
-let PHOTO_OBJECT = 'x-yak-photo-object'
+export const PHOTO_OBJECT: string = 'x-yak-photo-object'
 export const PHOTO_SOURCE: string = 'x-yak-photo-source'
 export const PHOTO_BYTES: string = 'x-yak-photo-bytes'
 

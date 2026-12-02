@@ -1,8 +1,14 @@
 import { clock, equal, ok, test, throws } from '@yaks/testing'
 import { Busy } from '@yaks/tools/errors'
-import { admitted, resized } from './admit.ts'
+import { admitted, photoRequests, resized } from './admit.ts'
 import { photos } from './client.ts'
-import { INFERENCE_TIMEOUT, PHOTO_BYTES, PHOTO_SOURCE } from './protocol.ts'
+import {
+  INFERENCE_TIMEOUT,
+  PHOTO_BYTES,
+  PHOTO_OBJECT,
+  PHOTO_SOURCE,
+  photoInput,
+} from './protocol.ts'
 
 let scan = (headers?: HeadersInit) =>
   new Request('http://onnx/scan?crop=true', { method: 'POST', headers })
@@ -55,6 +61,72 @@ test('the scan client gives a caller the inference service’s retry delay', asy
   if (!(error instanceof Busy)) throw error
   equal(error.after, 7000)
 })
+
+test('a photo scan reopens its stored bytes after the container drops the request', async () => {
+  let time = clock(0)
+  let attempts: number[] = [], canceled = 0
+  let face = {
+    detection: { box: { x: 0, y: 0, w: 1, h: 1 }, score: 1 },
+    jpeg: 'AQ==',
+  }
+  let fetch = photoRequests((key) => {
+    equal(key, 'blobs/photo')
+    return Promise.resolve({ size: 5, body: new Response('photo').body! })
+  }, async (request) => {
+    equal(request.headers.get(PHOTO_OBJECT), null)
+    equal(new URL(request.url).search, '?crop=true')
+    equal(await request.text(), 'photo')
+    attempts.push(time.now())
+    return attempts.length < 3
+      ? new Response(
+        new ReadableStream({
+          cancel: () => {
+            canceled++
+          },
+        }),
+        {
+          status: 500,
+        },
+      )
+      : new Response(JSON.stringify(face) + '\n')
+  }, time)
+  let found = Array.fromAsync(
+    photos(fetch).scan({ key: 'blobs/photo', size: 5 }, true),
+  ).then((faces) => ({ faces }), (error: unknown) => ({ error }))
+  await time.advance(999)
+  equal(attempts, [0])
+  await time.advance(1)
+  await time.advance(1999)
+  equal(attempts, [0, 1000])
+  await time.advance(1)
+  equal(await found, { faces: [face] })
+  equal(attempts, [0, 1000, 3000])
+  equal(canceled, 2)
+})
+
+for (let status of [422, 500, 503]) {
+  test(`the photo service returns a terminal ${status} reply`, async () => {
+    let time = clock(0)
+    let attempts = 0
+    let fetch = photoRequests(
+      () => Promise.resolve({ size: 5, body: new Response('photo').body! }),
+      async (request) => {
+        await request.body?.cancel()
+        attempts++
+        return new Response(null, {
+          status,
+          headers: status == 503 ? { 'retry-after': '7' } : undefined,
+        })
+      },
+      time,
+    )
+    let response = fetch(scan(photoInput({ key: 'photo', size: 5 }).headers))
+    await time.advance(1000)
+    await time.advance(2000)
+    equal((await response).status, status)
+    equal(attempts, status == 500 ? 3 : 1)
+  })
+}
 
 test('a signed original is transformed and only the derivative reaches inference', async () => {
   let source = new URL('https://app.example/original')
