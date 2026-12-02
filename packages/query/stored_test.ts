@@ -8,7 +8,7 @@ import {
   type PropSchema,
   type VocabDoc,
 } from '@yaks/vocab'
-import { identified, labeled } from './mod.ts'
+import { identified, labeled, parse } from './mod.ts'
 
 let ids = () => crypto.randomUUID()
 let [MODEL, TRIP, COST, TRIP_COST, DOLLARS, EUROS, WHO, NOTE, ABOUT, SAID] =
@@ -82,6 +82,9 @@ test('a kept query names identities, and its writer reads it back as written', (
     equal(identified(labeled(kept, t), t), kept, q)
   }
   equal(labeled(`.${C}.${E}>10`, t), '.cost.euros>10')
+  let q = `#${NOTE} moss`
+  equal(parse(q).clauses[0].kind, 'pred')
+  equal(labeled(q, t), '#note&moss')
 })
 
 test('each reader reads a kept query in its own labels', () => {

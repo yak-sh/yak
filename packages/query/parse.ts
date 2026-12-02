@@ -436,11 +436,11 @@ let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   if (token.startsWith('.')) return null
   let dot = token.match(DOTTED)
   if (dot) throw spelled(token, dot[1] + dot[2])
-  // Reads take a hash-prefixed id as an identity predicate. A strict rule match
-  // takes the same spelling as a singleton resource.
+  // Reads take a hash-prefixed id as an identity predicate. Rules and stored
+  // query rewrites keep the resource spelling.
   let eid = handleEid(token)
   if (eid) {
-    return opts.text === false
+    return opts.hashResources || opts.text === false
       ? [{ kind: 'resource', comp: token.slice(1) }]
       : [eq('entity.eid', eid)]
   }
@@ -941,6 +941,9 @@ export type ParseOpts = {
   /** Whether a bare word is a full-text term (default true). Strict matches
    * pass `false`, which also keeps hash-prefixed identities as rule resources. */
   text?: boolean
+  /** Preserve hash-prefixed IDs as resource clauses when rewriting a stored
+   * query, which may also contain full-text terms. */
+  hashResources?: boolean
   /** Require an operand after `~=`. An explicit empty string tests presence,
    * and app reads and stored queries can omit the operand for the same test. */
   requireContainsValue?: boolean
@@ -1178,7 +1181,7 @@ export let retired = (q: And): string[] => RETIRED.get(q) ?? []
 export let parse = (q: string, opts: ParseOpts = {}): And => {
   let key = `${Number(opts.text === false)}${
     Number(!!opts.requireContainsValue)
-  }${q}`
+  }${Number(!!opts.hashResources)}${q}`
   let hit = parsed.get(key)
   if (hit) {
     // Most recently asked last, so the oldest text is the one evicted.

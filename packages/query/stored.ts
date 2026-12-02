@@ -63,7 +63,7 @@ let turned = (c: Clause, turn: Turn, from?: string): Clause => {
 }
 
 let rewritten = (q: string, turn: Turn): string => {
-  let tree = parse(q)
+  let tree = parse(q, { hashResources: true })
   let out = turned(tree, turn)
   return JSON.stringify(out) == JSON.stringify(tree) ? q : stringify(out)
 }
