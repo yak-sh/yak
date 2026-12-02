@@ -69,12 +69,14 @@ let installRead = async (env: Env, space: Space, app: App, at: URL) => {
   }
 }
 
-export let installWarning = async (env: Env, space: Space, app: App) => {
+export let hasInstallArtwork = async (env: Env, space: Space, app: App) => {
   let at = new URL(`https://${spaceHost(env, space.slug)}/${app.slug}/`)
+  return hasArtwork(await installRead(env, space, app, at))
+}
+
+export let installWarning = async (env: Env, space: Space, app: App) => {
   try {
-    if (
-      app.version && !await hasArtwork(await installRead(env, space, app, at))
-    ) {
+    if (app.version && !await hasInstallArtwork(env, space, app)) {
       return 'Add an app icon as icon.svg, icon.png, icon.jpg or icon.webp. ' +
         'The platform makes the favicon and home screen sizes from that one image.'
     }

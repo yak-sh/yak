@@ -202,7 +202,9 @@ export type IconRead = {
 }
 
 /** Only assets designated by the release itself may cross the public door. */
-let artwork = async function* (io: IconRead): AsyncGenerator<IconArt> {
+let artwork = async function* (
+  io: Omit<IconRead, 'generated'>,
+): AsyncGenerator<IconArt> {
   for (let path of io.conventional) {
     let art = await image(await io.read(path))
     if (art) yield art
@@ -214,12 +216,12 @@ let artwork = async function* (io: IconRead): AsyncGenerator<IconArt> {
     let art = path ? await image(await io.read(path)) : inline(href)
     if (art) yield art
   }
-  let generated = await io.generated()
-  let art = generated && await image(generated)
-  if (art) yield art
 }
 
-export let hasArtwork = async (io: IconRead): Promise<boolean> => {
+/** Whether the release supplies artwork of its own. */
+export let hasArtwork = async (
+  io: Omit<IconRead, 'generated'>,
+): Promise<boolean> => {
   for await (let _ of artwork(io)) return true
   return false
 }
@@ -239,7 +241,9 @@ export let installIcon = async (
     let png = await io.render(art, size, maskable)
     if (png) return png
   }
-  return null
+  let generated = await io.generated()
+  let art = generated && await image(generated)
+  return art ? await io.render(art, size, maskable) : null
 }
 
 let URLs = new Set(['id', 'start_url', 'scope', 'url', 'src', 'action'])

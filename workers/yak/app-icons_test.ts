@@ -75,9 +75,14 @@ test('releases use the default icon until backfill and preserve custom artwork',
         app,
         space,
         files: [
-          { path: 'index.html', content: '<p>Hello</p>' },
+          {
+            path: 'index.html',
+            content: withIcon
+              ? '<link rel="icon" href="art/mark.svg"><p>Hello</p>'
+              : '<p>Hello</p>',
+          },
           ...withIcon
-            ? [{ path: 'icon.svg', content: svg.replace('circle', 'rect') }]
+            ? [{ path: 'art/mark.svg', content: svg.replace('circle', 'rect') }]
             : [],
         ],
       })
@@ -115,13 +120,14 @@ test('releases use the default icon until backfill and preserve custom artwork',
       equal(r.status, 200)
       return new Uint8Array(await r.arrayBuffer())
     }
-    equal(await icon('recipes'), custom)
+    equal(await (await installed('recipes')).bytes(), custom)
 
     let inventory = async (method: string): Promise<IconPage> => {
       let r = await k.at(k.host, `${ICONS}?owner_of=${space}`, {
         method,
         headers: { cookie: k.owner.cookie },
       })
+      equal(r.status, 200)
       return await r.json()
     }
     equal(
@@ -137,12 +143,16 @@ test('releases use the default icon until backfill and preserve custom artwork',
     equal(await icon('notes'), generated)
     equal(await icon('notes', false), generated)
     equal(await icon('legacy'), generated)
-    equal(await icon('recipes'), custom)
     equal(await (await installed('notes')).bytes(), generated)
     equal(await (await installed('recipes')).bytes(), custom)
     equal((await inventory('POST')).queued, 0)
     equal(asked.length, 3)
     equal(asked.filter((tokens) => tokens > asked[0]).length, 1)
+    for (let tool of ['app_errors', 'commands']) {
+      let warning = async (app: string) =>
+        (await agent.tool(tool, { space, app })).includes('Add an app icon')
+      equal([await warning('notes'), await warning('recipes')], [true, false])
+    }
   } finally {
     await k.stop()
   }

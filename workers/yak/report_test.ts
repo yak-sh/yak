@@ -758,6 +758,8 @@ test("the platform's own break is ours, not the app's", async () => {
   let { k, captured, cookie, app, fail } = platformBreak
   try {
     let agent = connector(k, cookie)
+    let errors = async () =>
+      (await agent.tool('app_errors', app)).split('\n')[0]
 
     fail('files')
     let broke = await k.at(`${acme64}.yaks.app`, '/shop/')
@@ -770,7 +772,7 @@ test("the platform's own break is ours, not the app's", async () => {
     // Nothing in the customer's store: no entity asserting their app broke,
     // no version stamped, no metered write, nothing pushed to their space.
     assertEquals(
-      await agent.tool('app_errors', app),
+      await errors(),
       'no open errors',
       "the platform's own break was filed as the app's",
     )
@@ -794,7 +796,7 @@ test("the platform's own break is ours, not the app's", async () => {
     fail('')
     assertEquals(query.status, 503)
     assertStringIncludes(await query.text(), 'query store unavailable')
-    assertEquals(await agent.tool('app_errors', app), 'no open errors')
+    assertEquals(await errors(), 'no open errors')
     assert(
       captured.some((row) =>
         (row.exception as Comp | undefined)?.value == 'query store unavailable'

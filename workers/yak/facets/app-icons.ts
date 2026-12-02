@@ -3,7 +3,7 @@ import type { Directory, OnOffer } from '../directory.ts'
 import { stamp } from '../directory.ts'
 import type { Env } from '../env.ts'
 import type { Stored } from '../graph.ts'
-import { fileBytes, prefixOf } from '../files.ts'
+import { hasInstallArtwork } from '../installed-icons.ts'
 import { r2RawObjects } from '../lib/objects.ts'
 import { drawn } from '../raster.ts'
 import { agents, operatorProviders } from '../config.ts'
@@ -13,7 +13,6 @@ import {
   drawIcon,
   ensureIcon,
   generatedIconKey,
-  ICON_PNG,
   type IconApp,
   type IconPage,
 } from '@yaks/platform/app-icon'
@@ -24,20 +23,8 @@ import { singleFlight } from '@yaks/fp'
 let released = ({ app, space }: OnOffer) =>
   (app.version ?? 0) > 0 && !app.trashed && !space.trashed
 
-let authored = async (env: Env, { app, space }: OnOffer) => {
-  let response = await fileBytes(
-    env,
-    app.eid,
-    prefixOf(space, app),
-    `/${ICON_PNG}`,
-    app.source ?? '',
-  )
-  await response.body?.cancel()
-  if (response.status >= 500) {
-    throw new Error(`App icon read: ${response.status}`)
-  }
-  return response.ok && response.headers.get('content-type') == 'image/png'
-}
+let authored = (env: Env, { app, space }: OnOffer) =>
+  hasInstallArtwork(env, space, app)
 
 let draw = async (env: Env, store: Stored, app: IconApp, eid: string) => {
   let models = served(env, () => platform(env), operatorProviders)
