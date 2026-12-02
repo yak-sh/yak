@@ -14,7 +14,7 @@ import {
   assertNotEquals,
   assertStringIncludes,
 } from '@std/assert'
-import { fileAt, publicPage, sealed } from './kept.ts'
+import { fileAt, pageAt, publicPage, sealed, visitor } from './kept.ts'
 
 let A = '11111111-1111-4111-8111-111111111111'
 let B = '22222222-2222-4222-8222-222222222222'
@@ -31,6 +31,20 @@ test('two apps at the same path are two cache entries', () => {
   assertEquals(path(fileAt(A, '/app.js')), `/${A}/app.js`)
   assertEquals(path(fileAt(A, 'app.js')), `/${A}/app.js`)
   assertEquals(path(fileAt(A, '/', 'a/.releases/1/x')), `/${A}/`)
+})
+
+test('uploaded originals and image sizes have separate edge cache entries', () => {
+  let host = 'ada.yaks.app'
+  let path = '/album/api/blob/' + 'a'.repeat(64) + '/' + 'b'.repeat(64)
+  let key = (search: string) => pageAt(host, path, null, undefined, search)
+  let original = key('')
+  let small = key('?width=360')
+  let large = key('?width=960')
+  let download = key('?download')
+  assertEquals(new Set([original, small, large, download]).size, 4)
+  assertEquals(key('?utm_source=check&width=360'), small)
+  assertEquals(visitor(small)?.url, `https://${host}${path}?width=360`)
+  assertEquals(visitor(download)?.url, `https://${host}${path}?download`)
 })
 
 test('a door that says nothing is told not to be shared', async () => {

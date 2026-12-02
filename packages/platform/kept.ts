@@ -413,16 +413,17 @@ export let pageAt = (
       ? version
       : search && read != 'who' && !fixed(path) && !uploaded(path)
       ? `&search=${encodeURIComponent(search)}`
-      : named(search, '&')
+      : named(search, '&', uploaded(path))
   }`
 }
 
 // What the platform names an address by in its query.
 let NAMED = ['display', 'v']
-let named = (search: string, lead: string) => {
+let UPLOAD_QUERY = [...NAMED, 'width', 'download']
+let named = (search: string, lead: string, upload: boolean) => {
   let from = new URLSearchParams(search)
   let kept = new URLSearchParams()
-  for (let name of NAMED) {
+  for (let name of upload ? UPLOAD_QUERY : NAMED) {
     let value = from.get(name)
     if (value != null) kept.set(name, value)
   }
@@ -459,7 +460,7 @@ export let visitor = (url: string, asking?: Request): Request | null => {
       read == 'query'
         ? searchParams.get('q') ?? ''
         : searchParams.get('search') ??
-          named(search, '?')
+          named(search, '?', uploaded(path))
     }`,
     { headers },
   )
