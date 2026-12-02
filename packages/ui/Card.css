@@ -43,6 +43,26 @@
   font-weight: 700;
   line-height: 1.3;
 }
+.Card_Name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--half-gap);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.Card_Name > .Card_Title {
+  flex: 0 1 auto;
+}
+.Card_Status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--half-gap);
+  min-width: 0;
+}
+.Card_Sep {
+  color: var(--dim);
+}
 .Card_Link {
   color: inherit;
   text-decoration: none;
@@ -61,12 +81,12 @@
   object-fit: contain;
 }
 .Card_Actions {
-  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   justify-self: end;
+  margin-inline-start: auto;
   gap: var(--half-gap);
   min-width: 0;
 }

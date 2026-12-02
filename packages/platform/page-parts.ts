@@ -10,7 +10,6 @@
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { At } from '@yaks/ui/At'
 import { Button } from '@yaks/ui/Button'
-import { Card } from '@yaks/ui/Card'
 import { Copy } from '@yaks/ui/Copy'
 import { Drop } from '@yaks/ui/Drop'
 import { Empty } from '@yaks/ui/Empty'
@@ -37,20 +36,7 @@ export let sentence = (text: string) =>
 export let held = (name: string, value?: string | null) =>
   value ? h(Form.Hidden, { name, value }) : null
 
-/** A card's head: its mark, its title, how it stands, and what acts on the
- * whole card, at the right. */
-export let heading = (
-  title: Kids,
-  at: { mark?: Kids; status?: Kids; actions?: Kids; id?: string } = {},
-) =>
-  h(
-    Card.Head,
-    null,
-    at.mark,
-    h(Card.Title, { id: at.id }, title),
-    at.status,
-    at.actions ? h(Card.Actions, null, at.actions) : null,
-  )
+export { heading } from '@yaks/ui/Card'
 
 /** A field: its label, its control, and what explains it under both. */
 export let labeled = (

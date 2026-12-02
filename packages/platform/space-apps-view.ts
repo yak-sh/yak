@@ -273,11 +273,7 @@ let confirmTrash = (app: Listed) => {
     h(
       Modal.Body,
       null,
-      h(
-        Card.Head,
-        null,
-        h(Card.Title, { id: `${id}-title` }, `Move ${named(app)} to trash?`),
-      ),
+      heading(`Move ${named(app)} to trash?`, { id: `${id}-title` }),
       h(
         'p',
         { id: `${id}-description` },

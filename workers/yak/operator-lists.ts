@@ -12,6 +12,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { createElement as h, type ReactNode as Node } from 'react'
+import { heading as cardHeading } from '@yaks/ui/Card'
 import {
   Badge,
   Button,
@@ -463,13 +464,11 @@ export let listOf = (listed: Listed, action: string, back: string): Node => {
     h(
       Card,
       { className: 'Talk_List' },
-      h(
-        Card.Head,
-        {},
-        h(Card.Title, { as: 'h3' }, title),
-        // a plain count: the side's bell is what says they wait
-        waits ? h(Badge, { mod: 'quiet' }, asks.length) : null,
-      ),
+      cardHeading(title, {
+        as: 'h3',
+        // A plain count: the side's bell says they wait.
+        status: waits ? h(Badge, { mod: 'quiet' }, asks.length) : null,
+      }),
       ...body,
     )
   return off

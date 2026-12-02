@@ -10,12 +10,39 @@
  */
 
 import type { Sheet } from '@yaks/tui/theme'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Surface } from './Surface.ts'
 import { Button } from './Button.ts'
 import { block, type Part } from './el.ts'
 import { State } from './State.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
+
+let Frame:
+  & Part
+  & Record<
+    | 'Head'
+    | 'Name'
+    | 'Mark'
+    | 'Title'
+    | 'Status'
+    | 'Sep'
+    | 'Link'
+    | 'Form'
+    | 'Actions'
+    | 'Sub',
+    Part
+  > = block(Surface, 'Card', {
+    Head: 'header',
+    Name: 'div',
+    Mark: 'span',
+    Title: 'h2',
+    Status: 'span',
+    Sep: 'span',
+    Link: 'a',
+    Form: 'form',
+    Actions: 'div',
+    Sub: 'p',
+  })
 
 /** A card. */
 export let Card:
@@ -23,18 +50,37 @@ export let Card:
   & Record<
     'Head' | 'Mark' | 'Title' | 'Link' | 'Actions' | 'Form' | 'Sub',
     Part
-  > = block(
-    Surface,
-    'Card',
-    {
-      Head: 'header',
-      Mark: 'span',
-      Title: 'h2',
-      Link: 'a',
-      Form: 'form',
-      Actions: 'div',
-      Sub: 'p',
-    },
+  > = Frame
+
+/** A card's heading, with its mark and status beside the title. */
+export let heading = (
+  title: ReactNode,
+  at: {
+    mark?: ReactNode
+    status?: ReactNode
+    actions?: ReactNode
+    id?: string
+    as?: string
+  } = {},
+): ReactElement =>
+  h(
+    Card.Head,
+    null,
+    h(
+      Frame.Name,
+      null,
+      at.mark,
+      h(Card.Title, { id: at.id, as: at.as }, title),
+      at.status
+        ? h(
+          Frame.Status,
+          null,
+          h(Frame.Sep, { 'aria-hidden': true }, '·'),
+          at.status,
+        )
+        : null,
+    ),
+    at.actions ? h(Card.Actions, null, at.actions) : null,
   )
 
 /** What it is, in a line. */
@@ -46,7 +92,10 @@ export let description =
 export let sheet = (c: Colors): Sheet => ({
   Card: { gap: true },
   Card_Head: { row: true, spaced: true },
+  Card_Name: { row: true, spaced: true },
   Card_Title: { fg: c.heading, bold: true },
+  Card_Status: { row: true, spaced: true },
+  Card_Sep: { fg: c.dim },
   Card_Actions: { spaced: true },
   Card_Sub: { fg: c.muted },
 })
@@ -57,16 +106,25 @@ export let native = (c: Colors): Native => ({
   Card: { backgroundColor: c.card, borderRadius: 14, padding: 16, gap: 12 },
   Card_Head: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  Card_Name: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
   Card_Title: { fontSize: 20, fontWeight: '600', color: c.heading },
+  Card_Status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  Card_Sep: { color: c.dim },
   Card_Sub: { fontSize: 14, color: c.muted },
-  Card_Actions: { flexDirection: 'row', gap: 8 },
+  Card_Actions: { flexDirection: 'row', marginLeft: 'auto', gap: 8 },
 })
 
-let { Head, Mark, Title, Actions, Sub } = Card
+let { Mark, Title, Sub } = Card
 
 /** A card with all its head holds, and one with no head at all. */
 export let specimens = (): Specimen[] => [
@@ -84,18 +142,11 @@ export let specimens = (): Specimen[] => [
     h(
       Card,
       {},
-      h(
-        Head,
-        {},
-        h(Mark, { 'aria-hidden': true }, '☀'),
-        h(Title, {}, h(Card.Link, { href: '#' }, 'Weather API')),
-        h(State, { mod: 'positive' }, 'Connected'),
-        h(
-          Actions,
-          {},
-          h(Card.Form, {}, h(Button, { type: 'button' }, 'Disconnect')),
-        ),
-      ),
+      heading(h(Card.Link, { href: '#' }, 'Weather API'), {
+        mark: h(Mark, { 'aria-hidden': true }, '☀'),
+        status: h(State, { mod: 'positive' }, 'Connected'),
+        actions: h(Card.Form, {}, h(Button, { type: 'button' }, 'Disconnect')),
+      }),
       h(Sub, {}, 'Forecasts for any place on Earth.'),
     ),
   ],

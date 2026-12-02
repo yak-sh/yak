@@ -69,7 +69,7 @@ let listed = (agents: Agent[], pressed: Pressed) =>
   h(
     Card,
     { hidden: !agents.length && !pressed.said },
-    h(Card.Head, null, h(Card.Title, null, 'Connected agents')),
+    heading('Connected agents'),
     h(
       Rows,
       {

@@ -1,4 +1,5 @@
 import { createElement as h } from 'react'
+import { heading } from '@yaks/ui/Card'
 import {
   Button,
   Card,
@@ -54,8 +55,6 @@ let noted = (note: Note | undefined, attr: string) =>
     hidden: !note,
     mod: note?.refused ? 'negative' : undefined,
   }, note?.words)
-
-let title = (name: string) => h(Card.Head, null, h(Card.Title, null, name))
 
 let hidden = (name: string, value: string | number) =>
   h(Form.Hidden, { name, value })
@@ -288,7 +287,7 @@ export let domainsPage = (
     h(
       Card,
       { id: 'owned-domains' },
-      title('Your domains'),
+      heading('Your domains'),
       h(Card.Sub, null, DOMAIN_RENEWAL),
       page.renewed && h(
         Notice,
@@ -314,7 +313,7 @@ export let domainsPage = (
     h(
       Card,
       { id: 'domain-search' },
-      title('Find a domain'),
+      heading('Find a domain'),
       h(
         Card.Sub,
         null,
@@ -376,7 +375,7 @@ export let domainRenewals = (space: string, domains: Domain[]) =>
     ? h(
       Card,
       null,
-      title('Domain renewals'),
+      heading('Domain renewals'),
       h(
         Rows,
         { as: 'ul' },

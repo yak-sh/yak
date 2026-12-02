@@ -75,7 +75,7 @@ export let contactCard = (
 ) => {
   let { contract, providerName } = support
   return h(Card, { id: 'contact-support' }, [
-    h(Card.Head, null, h(Card.Title, null, `Contact ${providerName}`)),
+    heading(`Contact ${providerName}`),
     h('p', null, supportHours(support)),
     h('p', null, [
       contract.phone

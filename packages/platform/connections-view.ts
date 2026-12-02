@@ -1280,7 +1280,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
             h(
               Card,
               null,
-              h(Card.Head, null, logo(s), h(Card.Title, null, s.name)),
+              heading(s.name, { mark: logo(s) }),
               h(Card.Sub, null, s.url),
               form(
                 s.id,

@@ -230,9 +230,14 @@ let selling = (sell?: Selling, tier: PlanCard['tier'] = 'plus') =>
 
 test('selling names the provider it sells through, and its buttons say what they do', () => {
   let none = selling(shop())
-  has(none.textContent!, 'Paybox', 'Not connected')
+  let head = none.querySelector('.Bill .Card_Head')!
+  equal(head.querySelector('.Card_Name .Card_Title')?.textContent, 'Paybox')
   equal(
-    none.querySelector('[data-door="start"]')?.textContent,
+    head.querySelector('.Card_Name .State')?.textContent,
+    'Not connected',
+  )
+  equal(
+    head.querySelector('.Card_Actions [data-door="start"]')?.textContent,
     'Create a Paybox account',
   )
   let ready = selling(shop({ state: 'ready', linkable: true }))
