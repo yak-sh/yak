@@ -35,11 +35,12 @@ export let backfill = async (
   cursor: string | undefined,
   failed: (entry: Entry, error: unknown) => void,
   queue?: QueuePoster,
+  pageSize = 96,
 ): Promise<PosterPage> => {
   let page = await patient(() =>
     bucket.list({
       prefix: '',
-      limit: 96,
+      limit: Math.max(1, Math.min(96, Math.trunc(pageSize) || 96)),
       ...cursor == afterCompiled ? { startAfter: afterCompiled } : { cursor },
     })
   )

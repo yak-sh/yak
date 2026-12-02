@@ -1212,7 +1212,11 @@ export let runs = (
     admin_video_posters: verb(async (call) => {
       let args = argsOf(call)
       let at = await acting(args)
-      let page = await backfillPosters(at.bearer, word(args, 'after'))
+      let page = await backfillPosters(
+        at.bearer,
+        word(args, 'after'),
+        typeof args.limit == 'number' ? args.limit : undefined,
+      )
       return [valued(call, page)]
     }),
 

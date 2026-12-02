@@ -520,6 +520,10 @@
           "type": "string",
           "description": "the previous page's next cursor"
         },
+        "limit": {
+          "type": "integer",
+          "description": "maximum bucket keys on this page, up to 96"
+        },
         "as": {
           "type": "string",
           "description": "the platform admin connection to use"

@@ -657,12 +657,15 @@ export let MOVE = '/api/move'
 export let backfillPosters = (
   session: string,
   after?: string,
-): Promise<PosterPage> =>
-  said(sent(
-    apex(VIDEO_POSTERS + (after ? '?' + new URLSearchParams({ after }) : '')),
-    session,
-    { method: 'POST' },
-  ))
+  limit?: number,
+): Promise<PosterPage> => {
+  let query = new URLSearchParams()
+  if (after) query.set('after', after)
+  if (limit != null) query.set('limit', String(limit))
+  return said(
+    sent(apex(VIDEO_POSTERS + '?' + query), session, { method: 'POST' }),
+  )
+}
 
 export let storesNow = (session: string): Promise<Swept[]> =>
   said(sent(apex(MOVE), session))

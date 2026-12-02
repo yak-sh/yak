@@ -465,6 +465,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         ({ key }, error) =>
           caught(error, { request: VIDEO_POSTERS, blob: key }),
         queuePoster(env.POSTERS),
+        Number(url.searchParams.get('limit') ?? 96),
       ),
       { headers: { 'cache-control': 'private, no-store' } },
     )
