@@ -17,7 +17,7 @@
       "title": "Media file history",
       "description": "The file taken out of use by each replacement, recoverable through the Media Library.",
       "floor": "editor",
-      "readers": "editor",
+      "shown": "editor",
       "properties": {
         "revision": {
           "type": "string"
