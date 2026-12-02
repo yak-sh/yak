@@ -2070,25 +2070,31 @@ export let operatorFrames = (
         if (!reply) {
           let owner = await ownerOf(store, session)
           if (!owner) return
+          let task = await keyOf(store, session)
           let [fork] = await store.g.get([session], ['fork', 'spawned'])
-          let input = comp(fork, 'fork')?.request
           let parent = comp(fork, 'spawned')?.parent
-          let row = typeof input == 'string' && typeof parent == 'string'
-            ? (await store.g.get([input], ['entry', 'intake', 'content']))[0]
-            : undefined
+          let turn = turns?.at(-1)
+          let input = comp(fork, 'fork')?.request ??
+            (turn ? inputOf(turn) : undefined)
+          let [row] = typeof input == 'string'
+            ? await store.g.get([input], ['entry', 'intake', 'content'])
+            : []
           let mark = row &&
+            comp(row, 'entry')?.session == (parent ?? session) &&
             (await chatMarks(store.g, [row], store.chatApps))[row.entity.eid]
           reply = {
             person: owner.person,
-            task: await keyOf(store, session),
+            task,
             text: '',
             turns,
-            ...mark?.app && typeof parent == 'string'
+            ...mark && mark.app
               ? {
                 writingChat: {
                   ...mark,
                   to: String(input),
-                  root: await keyOf(store, parent),
+                  root: typeof parent == 'string'
+                    ? await keyOf(store, parent)
+                    : task,
                 },
               }
               : {},

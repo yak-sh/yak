@@ -21,6 +21,7 @@ import { matching } from './operator-trials.ts'
 import type { Level } from '@yaks/member'
 import { type Bundle, transient } from '@yaks/graph'
 import { draftEid } from '@yaks/draft'
+import { inputOf } from '@yaks/session/intake'
 import type { Wire } from '@yaks/durable-object'
 import { operatorMemory } from './operator-testing.ts'
 import { type Asker, FRESH, LAPSE, operatorApi } from './operator-api.ts'
@@ -364,6 +365,18 @@ test('a socket hears its person’s lines, and a reply as it is written, and nob
 })
 
 test('a conversation’s watch hears where it stands, each step, and a reply as it is written, its person’s alone', async () => {
+  let request = id()
+  let input = inputOf(request)
+  await write([{
+    entity: { eid: request },
+    operator_request: { ...ada, channel: 'chat', app: 'guestbook' },
+    doc: { body: 'Check the guestbook.' },
+  }, {
+    entity: { eid: input },
+    entry: { session: adas.root },
+    intake: { item: request },
+    content: { body: 'Check the guestbook.' },
+  }])
   let [mine, theirs] = [
     await socket(ada, operatorTalk(space, adas.root)),
     await socket(bea, operatorTalk(space)),
@@ -377,10 +390,16 @@ test('a conversation’s watch hears where it stands, each step, and a reply as 
   try {
     let [opening] = told(mine)
     equal([opening.n, typeof opening.standing], [0, 'string'])
-    await frames.typing(adas.root, 'On ')
+    await frames.typing(adas.root, 'On ', [request])
     await frames.typing(adas.root, 'it')
     await until(() => typed(mine) == 'On it')
     equal([told(mine).at(-1)?.writing, typed(mine)], [adas.root, 'On it'])
+    equal(told(mine).at(-1)?.writingChat, {
+      app: 'guestbook',
+      quote: 'Check the guestbook.',
+      to: input,
+      root: adas.root,
+    })
     // A watch opened again mid-reply, as after a reconnect, starts from the
     // words so far.
     let again = await socket(ada, operatorTalk(space, adas.root))
