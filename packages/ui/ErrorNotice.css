@@ -85,7 +85,8 @@
   inline-size: auto;
 }
 .ErrorNotice_Slot-side > .ErrorNotice {
-  inset: auto calc(100% + var(--half-gap)) auto auto;
+  inset-block: 0 auto;
+  inset-inline: auto calc(100% + var(--half-gap));
   transform: translateY(-50%);
 }
 .ErrorNotice_Slot-side > .ErrorNotice:has(.ErrorNotice_Text:not(:empty)) {

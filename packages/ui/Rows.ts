@@ -33,6 +33,7 @@ import type { Colors, Specimen } from './theme.ts'
 import { Dot } from './Dot.ts'
 import { Tile } from './Tile.ts'
 import { Button } from './Button.ts'
+import { ErrorNotice } from './ErrorNotice.ts'
 import { Badge } from './Badge.ts'
 import { Icon } from './Icon.ts'
 import { Menu } from './Menu.ts'
@@ -244,6 +245,32 @@ export let specimens = (): Specimen[] => [
       {},
       person('Dana', 'dana@example.com · editor'),
       person('sam', 'sam@example.com · viewer', 'Resend', 'Take off'),
+    ),
+  ],
+  [
+    'Error beside a row action',
+    h(
+      Rows,
+      null,
+      h(
+        Item,
+        { mod: 'feedback', style: { minBlockSize: '5rem' } },
+        h(Rows.Main, null, h(Rows.Name, null, 'Dana')),
+        h(
+          Rows.Actions,
+          { mod: 'feedback' },
+          h(Button, { type: 'button' }, 'Resend'),
+          h(
+            ErrorNotice.Slot,
+            { mod: 'side' },
+            h(
+              ErrorNotice,
+              null,
+              'The invitation could not be sent. Try again.',
+            ),
+          ),
+        ),
+      ),
     ),
   ],
   [
