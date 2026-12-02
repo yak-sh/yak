@@ -1469,6 +1469,68 @@ test('a lost screenshot session is released and the read-only visit starts on a 
   ])
 })
 
+test('a browse session stays alive through 35 seconds of planned waits', async () => {
+  let p = page({
+    main: (expression) =>
+      expression == 'document.title' ? 'Connections' : axe(expression),
+  })
+  let time = clock()
+  let idle = 0
+  let expires = 0
+  let opened = 0
+  let attached: number[] = []
+  p.browsing.acquire = (_, keepAlive) => {
+    opened++
+    // The old browser Worker acquired sessions with a 30-second idle limit.
+    idle = keepAlive ?? 30_000
+    expires = time.now() + idle
+    return Promise.resolve('session')
+  }
+  let session = await p.p.createCDPSession()
+  p.p.createCDPSession = () => {
+    if (time.now() >= expires) {
+      return Promise.reject(
+        new Error(
+          'Protocol error (Target.attachToTarget): No target with given id found',
+        ),
+      )
+    }
+    attached.push(time.now())
+    expires = time.now() + idle
+    return Promise.resolve(session)
+  }
+  let visit = capture(
+    p.browsing,
+    {
+      url: 'https://x.invalid/',
+      view,
+      audit: false,
+      steps: [
+        { eval: 'document.title' },
+        ...Array.from({ length: 5 }, () => ({ wait: 7_000 })),
+        { open: '/connections' },
+        { wait: 1_500 },
+        { eval: 'document.title' },
+      ],
+    },
+    undefined,
+    time,
+  )
+  visit.catch(() => {})
+  // Let each wait schedule the next before advancing the clock again.
+  for (let i = 0; i < 5; i++) await time.advance(7_000)
+  await time.advance(1_500)
+  let result = await visit
+  assertEquals(result.evaluated, ['"Connections"', '"Connections"'])
+  assertEquals(result.image, 'png-bytes')
+  assertEquals(result.duration, 36_500)
+  // Both evals and the final diagnostics.
+  assertEquals(attached, [0, 36_500, 36_500])
+  assertEquals(opened, 1)
+  assertEquals(p.released, ['session'])
+  assertEquals(time.pending(), 0)
+})
+
 test('a long visit stops at its deadline without taking the remaining steps', async () => {
   let p = page()
   let time = clock()

@@ -39,9 +39,9 @@ export default {
   ): Promise<Response> =>
     answer(
       {
-        acquire: async (signal) =>
+        acquire: async (signal, keepAlive) =>
           (await puppeteer.acquire(endpoint(BROWSER, signal), {
-            keep_alive: 30_000,
+            keep_alive: keepAlive,
           })).sessionId,
         connect: (session, signal) =>
           puppeteer.connect(endpoint(BROWSER, signal), session),

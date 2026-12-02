@@ -346,7 +346,10 @@ export type Session = {
  * A browser to open, acquired as a session and then connected to, and the
  * audit's script to run in its page.
  */
-export type Browsing = Sessions<Browser> & { axe: Axe }
+export type Browsing = Omit<Sessions<Browser>, 'acquire'> & {
+  acquire(signal: AbortSignal, keepAlive: number): Promise<string>
+  axe: Axe
+}
 export type Browser = {
   newPage(): Promise<Page>
 }
@@ -1588,12 +1591,22 @@ export let capture = async (
   let end = opening + render
   let left = () => end - time.now()
   let preview = visit.audit !== false
+  // Planned waits send no DevTools commands. Keep the browser alive for the
+  // full visit budget; withSession still closes it as soon as we finish.
+  let keepAlive = Math.max(
+    30_000,
+    OPEN + Math.ceil(render) + (preview ? CHECK : 0) + READ + RELEASE,
+  )
+  let sessions: Sessions<Browser> = {
+    ...browsing,
+    acquire: (signal) => browsing.acquire(signal, keepAlive),
+  }
   let browserTiming = { opening: 0, page: 0, diagnostics: 0 }
   let opened = false
   let attempt = (openBy: number) => {
     opened = false
     let began = time.now()
-    return withSession(browsing, openBy, time, {
+    return withSession(sessions, openBy, time, {
       hold,
       report,
       progress: screens?.progress,
