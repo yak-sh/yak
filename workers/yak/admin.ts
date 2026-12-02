@@ -1250,7 +1250,7 @@ let desk = (
       ),
       content: body,
       class: 'Directory_Content',
-      framed: PATH,
+      framed: [{ paths: [PATH] }],
     })),
     { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
     FRAMED,

@@ -1,4 +1,4 @@
-import { contents, Shell, Stack } from '@yaks/ui/parts'
+import { contents, Loading, Shell, Stack } from '@yaks/ui/parts'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -94,6 +94,13 @@ let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
 let SECTIONS =
   '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
 
+type DeskFrame = {
+  paths: string[]
+  eyebrow?: Kids
+  title?: string
+  content?: Kids
+}
+
 export let deskFrame = (
   at: {
     sidebar: Kids
@@ -104,11 +111,8 @@ export let deskFrame = (
     class?: string
     person?: string
     apex?: string
-    /** the path whose pages share this frame (@yaks/ui/navigate `FRAME`):
-     * a press on a link to one draws its heading over an empty body at once */
-    framed?: string
-    /** what the frame's heading says above its title, as the page's does */
-    eyebrow?: Kids
+    /** The frames drawn immediately when opening one of their paths. */
+    framed?: DeskFrame[]
   },
 ) =>
   frame({
@@ -123,26 +127,30 @@ export let deskFrame = (
     content: h(
       Stack,
       { className: 'Desk_Body', 'data-contents-root': '' },
-      at.framed
-        ? h(
+      at.framed?.map(({ paths, eyebrow, title, content }) =>
+        h(
           'template',
-          { [FRAME]: at.framed },
+          { key: paths[0], [FRAME]: paths.join(' ') },
           h(
             'header',
             { className: 'Desk_Head' },
             h(
               'div',
               null,
-              at.eyebrow == null ? null : h(Head.Eyebrow, {}, at.eyebrow),
-              h(Head.Title, { mod: 'page', [TITLE]: '' }),
+              eyebrow == null ? null : h(Head.Eyebrow, {}, eyebrow),
+              h(Head.Title, { mod: 'page', [TITLE]: '' }, title),
             ),
           ),
-          h(Shell.Content, {
-            as: Stack,
-            className: ['Desk_Content', at.class].filter(Boolean).join(' '),
-          }),
+          h(
+            Shell.Content,
+            {
+              as: Stack,
+              className: ['Desk_Content', at.class].filter(Boolean).join(' '),
+            },
+            content,
+          ),
         )
-        : null,
+      ),
       h('header', { className: 'Desk_Head' }, at.head),
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {
@@ -460,6 +468,23 @@ export let desk = (
   // the space it changes.
   let space = accountView(view) ? null : picked(at)
   let whose = space ? named(space) : 'Your account'
+  let framed: DeskFrame[] = [
+    { paths: [`${MANAGE}/${encodeURIComponent(at.space)}`], eyebrow: whose },
+  ]
+  // Both pickers can open Connections in another owned space. Show loading
+  // immediately, without showing the old space's rows under the new URL.
+  if (view == 'connections' && !inspection) {
+    let paths = (at.spaces ?? [])
+      .filter((s) => s.owner && s.slug != at.space)
+      .map((s) => managePath('connections', s.slug))
+    if (paths.length) {
+      framed.push({
+        paths,
+        title: titles.connections,
+        content: h(Loading, { state: 'connections' }, 'Loading connections…'),
+      })
+    }
+  }
   let body: Kids = null
   if (view == 'profile') body = profile(at, env)
   if (view == 'friends') body = friendsPage(at)
@@ -531,8 +556,7 @@ export let desk = (
       sub: whose,
       // A press on another of the space's pages draws its heading at once,
       // and the page under it as it comes.
-      framed: `${MANAGE}/${encodeURIComponent(at.space)}`,
-      eyebrow: whose,
+      framed,
       head: [
         h(
           'div',

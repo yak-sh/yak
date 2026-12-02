@@ -556,8 +556,9 @@ let going = (win: Browsing, link: Element, to: URL) => {
 }
 
 /** The mark on a template holding the frame the pages under a path share,
- * its value that path (`/admin`): what those pages show before their own
- * content, such as an empty heading over an empty body. A press on a link
+ * its value the path (`/admin`), or several space-separated paths. The
+ * template holds what those pages show before their own content, such as a
+ * heading over an empty body. A press on a link
  * to one of them whose page has not come yet, held or not, puts the frame
  * in place of what stands beside the template, in the press's own frame,
  * its titles (`TITLE`) saying what the link names its page (`NAMES`), and
@@ -568,23 +569,30 @@ export let FRAME = 'data-frame'
 let frameOf = (doc: Document, to: URL) =>
   [...doc.querySelectorAll<HTMLTemplateElement>(`template[${FRAME}]`)]
     .find((t) => {
-      let under = t.getAttribute(FRAME)!
-      return to.pathname == under || to.pathname.startsWith(`${under}/`)
+      return t.getAttribute(FRAME)!.split(/\s+/).some((under) =>
+        under && (to.pathname == under || to.pathname.startsWith(`${under}/`))
+      )
     })
 
 // Put `frame` in place of what stands beside it, titled `names`.
 let framed = (frame: HTMLTemplateElement, names?: string | null): Tally => {
   let region = frame.parentElement!
   let made = frame.content.cloneNode(true) as DocumentFragment
-  for (let title of made.querySelectorAll(`[${TITLE}]`)) {
-    title.textContent = names ?? ''
+  if (names != null) {
+    for (let title of made.querySelectorAll(`[${TITLE}]`)) {
+      title.textContent = names
+    }
   }
+  let frames = [...region.children].filter((e) =>
+    e.matches(`template[${FRAME}]`)
+  )
   let tally = {
-    kept: 1,
+    kept: frames.length,
     made: made.childNodes.length,
-    dropped: region.childNodes.length - 1,
+    dropped: region.childNodes.length - frames.length,
   }
-  region.replaceChildren(frame, made)
+  // Another press or Back may need a different frame before this page comes.
+  region.replaceChildren(...frames, made)
   return tally
 }
 

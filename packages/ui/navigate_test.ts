@@ -667,6 +667,53 @@ test('a press on a page under a frame draws its frame at once, titled as the lin
   assertEquals(b.doc.querySelector('.Body > p')?.textContent, 'rows of b')
 })
 
+test('switching Connections to another space shows loading before its page arrives', async () => {
+  let current = '/manage/one/connections'
+  let target = '/manage/two/connections'
+  let other = '/manage/three/connections'
+  let link = (href: string, id: string) =>
+    `<a id="${id}" href="${href}">Switch</a>`
+  let b = browsing({
+    [current]: framed(
+      'Connections',
+      `<div class="Body"><template ${FRAME}="/manage/one"><h1 ${TITLE}></h1></template>` +
+        `<template ${FRAME}="${target} ${other}"><h1 ${TITLE}>Connections</h1>` +
+        `<p role="status">Loading connections…</p></template>` +
+        `<h1>Connections in One</h1><p id="old">Rows of One</p>` +
+        link(`${target}#openrouter`, 'openrouter') + '</div>',
+      link(other, 'space-three'),
+    ),
+    [target]: framed(
+      'Connections in Two',
+      '<p id="openrouter">Rows of Two</p>',
+    ),
+    [other]: framed('Connections in Three', '<p>Rows of Three</p>'),
+  }, current)
+  // A cold destination (with a modal requested), followed by another
+  // selection before the first server answer. Neither may block the click.
+  b.slow()
+  b.click('#openrouter')
+  assertEquals(b.drawn.map((d) => [d.from, d.phases.wait]), [['framed', 0]])
+  assertEquals(b.entries.map((e) => e.path), [`${target}#openrouter`])
+  assertEquals(b.doc.querySelector('.Body > h1')?.textContent, 'Connections')
+  assertEquals(
+    b.doc.querySelector('[role="status"]')?.textContent,
+    'Loading connections…',
+  )
+  assertEquals(b.doc.querySelector('#old'), null)
+  b.click('#space-three')
+  assertEquals(b.drawn.map((d) => d.from), ['framed', 'framed'])
+  assertEquals(b.doc.querySelectorAll(`template[${FRAME}]`).length, 2)
+  await b.answer()
+  assertEquals(b.fetched, [
+    `https://y.test${target}#openrouter`,
+    `https://y.test${other}`,
+  ])
+  assertEquals(b.drawn.map((d) => d.from), ['framed', 'framed', 'fresh'])
+  assertEquals(b.doc.getElementById('content')?.textContent, 'Rows of Three')
+  assertEquals(b.entries.map((e) => e.path), [`${target}#openrouter`, other])
+})
+
 test('a press on a page under a frame keeps the look ahead it started, though its frame takes the focus', async () => {
   let b = browsing(desks, '/desk/a')
   b.slow()

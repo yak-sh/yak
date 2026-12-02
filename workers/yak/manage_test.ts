@@ -32,7 +32,7 @@ import {
 } from '@yaks/platform/routes'
 import { WAKE } from './door.ts'
 import { CHAT, WHO } from '@yaks/platform/site-nav'
-import { AHEAD, NAVIGATE } from '@yaks/ui/navigate'
+import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { mint } from '@yaks/graph'
@@ -238,6 +238,27 @@ test('a space’s pages share a frame, so a press on another draws its heading a
       !!document.querySelector(`a[data-hold][href="/manage/${slug}/apps"]`),
     true,
   )
+})
+
+test('Connections offers a loading frame for its other owned spaces', async () => {
+  let targets = ['connect-switch-a', 'connect-switch-b']
+  for (let target of targets) await owned(k, them.person, target)
+  let res = await get(managePath('connections', slug))
+  assertEquals(res.status, 200)
+  let { document } = parseHTML(await res.text())
+  let paths = targets.map((target) => managePath('connections', target))
+  for (let path of paths) {
+    assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
+    let loading = document.querySelector<HTMLTemplateElement>(
+      `template[${FRAME}~="${path}"]`,
+    )?.content
+    assertEquals(loading?.querySelector('h1')?.textContent, 'Connections')
+    assertEquals(
+      loading?.querySelector('[role="status"]')?.textContent,
+      'Loading connections…',
+    )
+    assert(!loading?.querySelector('[data-view="connections"]'))
+  }
 })
 
 test('the dashboard’s old addresses move to their pages', async () => {
