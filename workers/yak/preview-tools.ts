@@ -29,6 +29,7 @@ export let tools = [worded(
     destructive: false,
     openWorld: true,
     outlasts: (args, ctx) => ({ key: runOf(args, ctx) }),
+    resumablePreparation: true,
     input: {
       type: 'object',
       properties: {

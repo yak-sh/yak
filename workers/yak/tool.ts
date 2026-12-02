@@ -81,6 +81,8 @@ export type Ctx = {
   /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
    * a caller who hears it is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void
+  /** Mark when an Outlast run is about to reach an effect it cannot repeat. */
+  beforeEffect?: () => Promise<void>
   // How this caller got in, when a door knows (mcp.ts sets it from
   // identity.ts `asking`): the session, a connector's token, or a CLI grant,
   // with what that credential says about itself. `about` reads it to answer
@@ -249,6 +251,8 @@ export type Tool = {
     args: Args,
     ctx: Ctx,
   ) => { key: string; patience?: number; progress?: string } | undefined
+  /** The tool can resume preparation until it calls `beforeEffect`. */
+  resumablePreparation?: true
   run: (ctx: Ctx, args: Args) => Promise<Out>
   recover?: (ctx: Ctx, args: Args) => Promise<Out | undefined>
 }

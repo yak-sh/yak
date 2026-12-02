@@ -12,7 +12,7 @@ import { Durable, type State } from '@yaks/durable-object/object'
 import { job } from '@yaks/durable-object'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Clock } from '@yaks/fp'
-import { running } from './agent.ts'
+import { answered, running } from './agent.ts'
 import { caught, toolTags } from './defects.ts'
 import { copyOf } from './directory-copy.ts'
 import * as dirPart from './directory.ts'
@@ -35,18 +35,29 @@ import {
 import { clock } from './timing.ts'
 import type { Asked, ScriptRun } from './outlast.ts'
 import { PUBLISHED } from './published.ts'
-import type { Ctx } from './tool.ts'
+import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
 
 let toolNamed = (name: string) =>
   TOOLS.find((tool) => tool.name == name) ??
     PUBLISHED.find((tool) => tool.name == name)
 
+let replaying = (tool: Tool | undefined) =>
+  tool?.resumablePreparation
+    ? 'preparation'
+    : tool && !tool.openWorld && (tool.readOnly || tool.idempotent)
+    ? 'repeat'
+    : undefined
+
 let ran = async (
   env: Env,
   asked: Asked,
   doing: (step: string) => void,
-  script?: ScriptRun,
+  options: {
+    script?: ScriptRun
+    beforeEffect?: () => Promise<void>
+    recover?: boolean
+  } = {},
 ): Promise<Ended> => {
   let t = toolNamed(asked.tool)
   if (!t && asked.tool != 'code_mode') {
@@ -69,6 +80,7 @@ let ran = async (
     reopen,
     person: asked.person,
     doing,
+    beforeEffect: options.beforeEffect,
     clock: c,
     ...asked.who ? { who: asked.who } : {},
   }
@@ -91,7 +103,15 @@ let ran = async (
         )
         Object.assign(ctx, { dir, reopen, surface: 'operator' })
       }
-      if (t) return await running(ctx, t)(asked.args, asked.call)
+      if (t) {
+        if (!options.recover) {
+          return await running(ctx, t)(asked.args, asked.call)
+        }
+        let invocation = { ...ctx, call: asked.call }
+        let out = await t.recover?.(invocation, asked.args)
+        if (!out) throw Error('An interrupted tool run has no recorded result.')
+        return await answered(invocation, out, asked.call, t.readOnly)
+      }
       let { scripted } = await import('./agent-code.ts')
       return await scripted(ctx, {
         entity: { eid: asked.call ?? mint() },
@@ -100,7 +120,7 @@ let ran = async (
           by: asked.person,
           ...asked.who?.instrument ? { via: asked.who.instrument } : {},
         },
-      }, script)
+      }, options.script)
     })
     return { said, timing: c.header('tool_') }
   } catch (e) {
@@ -233,8 +253,7 @@ export class Outlast extends Durable {
         before,
         (id) =>
           ran(this.#env, asked, doing, {
-            attempt: { object, id },
-            before,
+            script: { attempt: { object, id }, before },
           }),
       )
     }
@@ -247,8 +266,22 @@ export class Outlast extends Durable {
     }
     let tool = toolNamed(asked.tool)
     let run: Run = (doing) => ran(this.#env, asked, doing)
-    if (tool?.readOnly && !tool.openWorld) {
+    let mode = replaying(tool)
+    if (mode == 'repeat') {
       return this.#once(run, asked.patience, replay)
+    }
+    if (mode == 'preparation') {
+      return this.#once(
+        (doing, mark) => {
+          let beforeEffect = async () => {
+            await mark()
+            await before()
+          }
+          return ran(this.#env, asked, doing, { beforeEffect })
+        },
+        asked.patience,
+        replay,
+      )
     }
     // Identical arguments can join an older run. Reserve this request
     // before joining, so a lost reply cannot turn it into a fresh action.
@@ -256,13 +289,25 @@ export class Outlast extends Durable {
     return this.#once(run, asked.patience)
   }
 
-  #resume(replay: Replay, who: Asked['who']): Run | undefined {
+  #resume(
+    replay: Replay,
+    who: Asked['who'],
+    changed: boolean,
+  ): Run | undefined {
     // Admit the replay through the credential verified on this pickup.
     let asked = { ...replay.asked, who }
-    if (asked.tool == 'code_mode') return this.#script({ ...replay, asked })
+    if (asked.tool == 'code_mode') {
+      return changed ? undefined : this.#script({ ...replay, asked })
+    }
     let tool = toolNamed(asked.tool)
-    if (tool?.readOnly && !tool.openWorld) {
-      return (doing) => ran(this.#env, asked, doing)
+    let mode = replaying(tool)
+    if (mode == 'repeat') return (doing) => ran(this.#env, asked, doing)
+    if (mode == 'preparation' && !changed) {
+      return (doing, beforeEffect) =>
+        ran(this.#env, asked, doing, { beforeEffect })
+    }
+    if (changed && tool?.recover) {
+      return (doing) => ran(this.#env, asked, doing, { recover: true })
     }
   }
 
@@ -275,7 +320,7 @@ export class Outlast extends Durable {
             asked.pickup,
             asked.patience,
             asked.run,
-            (replay) => this.#resume(replay, asked.who),
+            (replay, changed) => this.#resume(replay, asked.who, changed),
           )
           : this.#once((doing) => ran(this.#env, asked, doing), asked.patience),
     )

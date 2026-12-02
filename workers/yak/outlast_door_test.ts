@@ -79,11 +79,12 @@ let outlasts = (
       }
     },
   } satisfies Outlasts
-  return () => {
+  return (matches: (name: string) => boolean = () => true) => {
     for (let [name, storage] of stores) {
+      if (!matches(name)) continue
       stores.set(name, storage.checkpoint()())
+      objects.delete(name)
     }
-    objects.clear()
   }
 }
 
@@ -476,14 +477,19 @@ test('app_deploy through the door runs in its object, one per arguments, and ans
   }
 })
 
-test('a draft preview returns progress while its compiler is busy', async () => {
+test('a draft preview handle resumes preparation after a restart', async () => {
   let time = clock(Date.now())
   let compiling = Promise.withResolvers<void>()
   let compiled = Promise.withResolvers<void>()
   let builds = 0
   let timings: string[] = []
+  let resumed = Promise.withResolvers<void>()
+  let replaced = false
+  let restart: ReturnType<typeof outlasts>
   let k = await fresh({}, (env) => {
-    outlasts(env, undefined, time)
+    restart = outlasts(env, (name) => {
+      if (replaced && name.startsWith('preview:')) resumed.resolve()
+    }, time)
     let assets = env.ASSETS
     env.ASSETS = {
       fetch: (req) =>
@@ -545,18 +551,82 @@ test('a draft preview returns progress while its compiler is busy', async () => 
       progress.text,
       'Call result_wait with the result_handle',
     )
-    compiled.resolve()
-    let preview = await agent.answer('result_wait', {
+    restart!((name) => name.includes('|app_preview|'))
+    replaced = true
+    let result = agent.answer('result_wait', {
       result_handle: progress.value?.result_handle,
     })
+    await Promise.race([
+      resumed.promise,
+      result.then(({ text }) => {
+        throw Error(text)
+      }),
+    ])
+    compiled.resolve()
+    let preview = await result
     assertStringIncludes(String(preview.value?.url), '/site/~')
     assertEquals(builds, 1)
+    assertEquals(k.reported.some((row) => row.error), false)
     assertEquals(
       timings.some((t) => t.includes('tool_compiler_install;dur=17')),
       true,
     )
   } finally {
     compiled.resolve()
+    await k.stop()
+  }
+})
+
+test('a sandbox command handle recovers its process without launching it twice', async () => {
+  let time = clock(Date.now())
+  let { WORKBENCH, ran } = sandboxes(() => ({ stdout: 'kept output\n' }))
+  let waiting = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let restart: ReturnType<typeof outlasts>
+  let paused = false
+  let k = await fresh({}, (env) => {
+    restart = outlasts(env, undefined, time)
+    env.WORKBENCH = {
+      ...WORKBENCH,
+      get: (id) => {
+        let box = WORKBENCH.get(id)
+        return {
+          ...box,
+          getProcess: async (process) => {
+            if (!paused) {
+              paused = true
+              waiting.resolve()
+              await release.promise
+            }
+            return await box.getProcess(process)
+          },
+        }
+      },
+    }
+  })
+  try {
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: [] }])
+    let agent = connector(k, cookie)
+    let cmd = 'echo kept output'
+    let first = agent.answer('sandbox_exec', { cmd, space, timeout: 5 })
+    await Promise.race([
+      waiting.promise,
+      first.then(({ text }) => {
+        throw Error(text)
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let { value } = await first
+    restart!()
+    let answer = await agent.answer('result_wait', {
+      result_handle: value?.result_handle,
+    })
+    assertStringIncludes(answer.text, 'exited 0\nkept output')
+    assertEquals(ran.filter((line) => line == cmd), [cmd])
+    assertEquals(k.reported.some((row) => row.error), false)
+  } finally {
+    release.resolve()
     await k.stop()
   }
 })

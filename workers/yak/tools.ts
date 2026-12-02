@@ -3819,6 +3819,15 @@ export let call = (ctx: Ctx, name: string, args: Args): Promise<Out> => {
   return tool.run(ctx, args)
 }
 
+/** An answer recoverable from the tool's own record of a prior invocation. */
+export let recover = (
+  ctx: Ctx,
+  name: string,
+  args: Args,
+): Promise<Out | undefined> =>
+  TOOLS.find((tool) => tool.name == name)?.recover?.(ctx, args) ??
+    Promise.resolve(undefined)
+
 /** Discard an open draft and let go of its preview. */
 export let discardOpen = async (
   ctx: Ctx,
@@ -3973,6 +3982,7 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
   return {
     ...HINTS[t.name],
     name: `sandbox_${t.name}`,
+    ...shell ? { resumablePreparation: true as const } : {},
     // Keep the key of commands already running across a deploy.
     outlasts: shell
       ? (args, ctx) => ({
@@ -4004,6 +4014,7 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
               : 'the sandbox is handling your request',
           )
           if (!file) {
+            if (shell) await ctx.beforeEffect?.()
             return await machineTools(workspace, {
               cwd: () => CWD,
               call: ctx.call,

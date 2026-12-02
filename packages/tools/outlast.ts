@@ -47,7 +47,7 @@ export type KeptRun<Replay = never> =
   & { asked: string }
   & (
     | { ended: number; out: Ended }
-    | { ended?: undefined; out?: undefined; replay?: Replay }
+    | { ended?: undefined; out?: undefined; replay?: Replay; changed?: true }
   )
 
 /** The durable record of each invocation for which a handle was issued. */
@@ -201,6 +201,7 @@ type Job<Replay> = {
   ended: Promise<Ended>
   pending?: Promise<void>
   replay?: Replay
+  changed?: true
   heard: boolean
   late?: true
   doing?: string
@@ -214,6 +215,8 @@ export type After = (
   callback: () => void | Promise<void>,
 ) => () => void
 
+type Resume<Replay> = (replay: Replay, changed: boolean) => Run | undefined
+
 let timer: After = (ms, callback) => {
   let t = setTimeout(callback, ms)
   return () => clearTimeout(t)
@@ -226,7 +229,7 @@ export type Calls<Replay = never> = {
     asked: string,
     wait?: number,
     run?: string,
-    resume?: (replay: Replay) => Run | undefined,
+    resume?: Resume<Replay>,
   ): Promise<Heard>
 }
 
@@ -278,17 +281,19 @@ export let outlasting = <Replay = never>(
     results.put(j.id!, {
       asked: j.asked,
       ...j.replay === undefined ? {} : { replay: j.replay },
+      ...j.changed ? { changed: true } : {},
     })
   let start = (
     run: Run,
     replay?: Replay,
-    resumed?: { id: string; asked: string },
+    resumed?: { id: string; asked: string; changed: boolean },
   ): Job<Replay> => {
     let j: Job<Replay> = {
       asked: resumed?.asked ?? new Date(now()).toISOString(),
       ended: Promise.resolve({ said: [] }),
       heard: false,
       replay,
+      ...resumed?.changed ? { changed: true } : {},
     }
     if (resumed) {
       j.id = resumed.id
@@ -297,8 +302,8 @@ export let outlasting = <Replay = never>(
       handles.set(resumed.id, j)
     }
     let before = async () => {
-      if (j.replay !== undefined) {
-        j.replay = undefined
+      if (j.replay !== undefined && !j.changed) {
+        j.changed = true
         if (j.pending) j.pending = j.pending.then(() => reserve(j))
       }
       await j.pending
@@ -420,7 +425,7 @@ export let outlasting = <Replay = never>(
   let pickup = async (
     asked: string,
     id: string,
-    resume?: (replay: Replay) => Run | undefined,
+    resume?: Resume<Replay>,
   ): Promise<Job<Replay> | Heard> => {
     let active = handles.get(id)
     if (active) return active
@@ -431,13 +436,15 @@ export let outlasting = <Replay = never>(
     }
     if (record && !record.out) {
       let replay = 'replay' in record ? record.replay : undefined
-      let resumed = replay === undefined ? undefined : resume?.(replay)
+      let changed = !!('changed' in record && record.changed)
+      let resumed = replay === undefined ? undefined : resume?.(replay, changed)
       if (resumed) {
         return track(
           null,
           start(resumed, replay, {
             id,
             asked: record.asked,
+            changed,
           }),
         )
       }

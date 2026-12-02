@@ -49,7 +49,7 @@ import {
   type Tool,
 } from './tool.ts'
 import { type Row, worded } from './tool-words.ts'
-import { call, sandboxJob } from './tools.ts'
+import { call, recover, sandboxJob } from './tools.ts'
 import type { Supply } from '@yaks/builders'
 import type { Ask } from '@yaks/builders/tools'
 import { edgeEid } from '@yaks/edge'
@@ -133,6 +133,16 @@ let linksOf = async (read: Read, app: string) =>
   (await read(line`.edge.from=${app}&.${USES}&*`))
     .filter((l) => !comp(l, USES).each)
 
+let shellArgs = (args: Record<string, unknown>) => {
+  let secs = Number(args.timeout ?? 0)
+  return {
+    space: args.space,
+    command: text(args.cmd, 'cmd'),
+    cwd: args.cwd ?? CWD,
+    timeout: secs > 0 ? Math.min(secs * 1000, TIMEOUT) : TIMEOUT,
+  }
+}
+
 let ROWS: Row[] = [
   // sandbox_shell, under the name, arguments and seconds it was listed with,
   // answering what sandbox_shell answers: the exit code and the last lines
@@ -142,6 +152,7 @@ let ROWS: Row[] = [
     destructive: true,
     openWorld: true,
     outlasts: sandboxJob,
+    resumablePreparation: true,
     input: {
       type: 'object',
       properties: {
@@ -157,15 +168,8 @@ let ROWS: Row[] = [
       },
       required: ['cmd'],
     },
-    run: (ctx, args) => {
-      let secs = Number(args.timeout ?? 0)
-      return call(ctx, 'sandbox_shell', {
-        space: args.space,
-        command: text(args.cmd, 'cmd'),
-        cwd: args.cwd ?? CWD,
-        timeout: secs > 0 ? Math.min(secs * 1000, TIMEOUT) : TIMEOUT,
-      })
-    },
+    run: (ctx, args) => call(ctx, 'sandbox_shell', shellArgs(args)),
+    recover: (ctx, args) => recover(ctx, 'sandbox_shell', shellArgs(args)),
   },
   // A secret is a connection now: a key of the app's own, handed to its
   // worker as itself under the secret's name (connection_need `direct`).

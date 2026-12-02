@@ -930,6 +930,7 @@ let shownDraft = async (
 let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
+  await ctx.beforeEffect?.()
   let rendered = await onHold(
     ctx.env,
     space,
