@@ -115,7 +115,11 @@ let ConnectionForm = ({ children, ...props }: ComponentProps<typeof Form>) => {
     children,
     !readOnly && props.method == 'post' &&
       !props['data-save'] &&
-      told('', false, (props.className ?? props.class) == 'Card_Form'),
+      told(
+        '',
+        false,
+        (props.className ?? props.class) == 'Card_Form' ? 'end' : undefined,
+      ),
   )
 }
 

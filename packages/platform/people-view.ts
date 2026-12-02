@@ -312,7 +312,7 @@ let pressing = (
     { class: 'Rows_Form' },
     fields,
     h(Button, { type: 'submit', 'aria-label': aria }, label),
-    said(),
+    said('', false, 'side'),
   )
 
 // What an owner may do to one person: resend or withdraw an invitation, or
@@ -338,13 +338,15 @@ let actions = (at: PeopleView, p: Holder, app?: string) => {
       waits ? `Withdraw the invitation to ${them}` : `Remove ${them}`,
     )
     : null
-  return again || off ? h(Rows.Actions, null, again, off) : null
+  return again || off ? h(Rows.Actions, { mod: 'feedback' }, again, off) : null
 }
 
 let HolderRow = memo(({ at, app, ...p }: Holder & {
   at: PeopleView
   app?: string
-}) => h(Rows.Item, { as: 'li' }, holding(p), actions(at, p, app)))
+}) =>
+  h(Rows.Item, { as: 'li', mod: 'feedback' }, holding(p), actions(at, p, app))
+)
 
 // A card listing `all`, each beside what the owner may do to them.
 let list = (
@@ -370,7 +372,7 @@ let list = (
 let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
   h(
     Rows.Item,
-    { as: 'li' },
+    { as: 'li', mod: 'feedback' },
     h(
       'span',
       null,
@@ -380,7 +382,7 @@ let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
     ),
     h(
       Rows.Actions,
-      null,
+      { mod: 'feedback' },
       pressing(
         at,
         'operatorOut',

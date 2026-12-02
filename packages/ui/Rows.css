@@ -184,6 +184,20 @@
   display: contents;
 }
 
+/* Action feedback can use the part of the row beside the controls. */
+.Rows_Item-feedback {
+  container-type: inline-size;
+}
+.Rows_Actions-feedback {
+  position: relative;
+}
+@container (max-width: 28rem) {
+  .Rows_Actions-feedback {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
 /* A row with an action at the end and an optional full-width detail. */
 .Rows_Item.Rows_Item-split {
   display: grid;

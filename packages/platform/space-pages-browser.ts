@@ -170,7 +170,9 @@ export let bindSpace = (
     'Space settings could not be saved. The form still has your changes. Try again.'
   let write = async (bundles: Bundle[], unreached: string) => {
     try {
-      return await graph.mutate(bundles)
+      // Save owns the draft. The view reads accepted settings because an
+      // optimistic patch would redraw inputs from the submitted command.
+      return await graph.mutate(bundles, { optimistic: false })
     } catch (error) {
       throw new CallError('arguments', refusal(error, unreached))
     }

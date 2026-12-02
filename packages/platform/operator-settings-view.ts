@@ -422,7 +422,7 @@ export let textsCard = (
         )
         : agreeing('Mobile number'),
       texting ? textsActions() : null,
-      said(),
+      said('', false, 'reserved'),
     ),
   )
 
@@ -577,7 +577,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
         offer: voiceOffer(view, rows.settings),
         sample: (id) => `${at}?sample=${id}`,
       }),
-      said(),
+      said('', false, 'reserved'),
     ),
     alertsCard(at, rows.alerting, rows.texting, rows.email, view.key),
     textsCard(at, rows.texting, view.from, view.call),

@@ -394,7 +394,7 @@ let fundRow = (
             `Switch to ${switchTo}`,
           ),
           issue?.body.get('act') == 'mode'
-            ? said(issue.words, true, true)
+            ? said(issue.words, true, 'end')
             : null,
         ),
       ),

@@ -111,11 +111,15 @@ export let empty = (title: string, ...says: Kids[]) =>
   h(Empty, null, h(Empty.Title, null, title), says)
 
 /** What came of a write, beside its button (./account-browser.ts `tell`). */
-export let said = (words = '', refused = false, end = false) => [
+export let said = (
+  words = '',
+  refused = false,
+  placement?: 'end' | 'reserved' | 'side',
+) => [
   h(Notice, { role: 'status', 'data-said': '' }, refused ? '' : words),
   h(
     ErrorNotice.Slot,
-    { mod: end && 'end' },
+    { mod: placement },
     h(ErrorNotice, null, refused ? words : ''),
   ),
 ]
@@ -123,7 +127,12 @@ export let said = (words = '', refused = false, end = false) => [
 /** Wrap a standalone control with its feedback. Forms can use `said()`
  * directly beside their submit button. */
 export let withFeedback = (control: Kids, end = false) =>
-  h('div', { 'data-action-feedback': '' }, control, said('', false, end))
+  h(
+    'div',
+    { 'data-action-feedback': '' },
+    control,
+    said('', false, end ? 'end' : undefined),
+  )
 
 /** One choice of a select. */
 export let option = (value: string, label: string, chosen: boolean) =>

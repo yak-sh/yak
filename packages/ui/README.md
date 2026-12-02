@@ -147,6 +147,10 @@ equal(
 )
 ```
 
+For actions inside a list row, put `ErrorNotice.Slot mod="side"` inside
+`Rows.Actions mod="feedback"` within `Rows.Item mod="feedback"`. The notice uses
+the width beside the action group, and the group's controls stay clear.
+
 ## Base kit
 
 | component     | parts                                                                                                                                    | variants                                                                                                                                                  |
@@ -163,7 +167,7 @@ equal(
 | `Form`        | `Field`, `Label`, `Optional`, `Hint`, `Line`, `Actions`: a form, its fields and what sends it                                            |                                                                                                                                                           |
 | `Drop`        | `Zone`, `File`, `Say`, `Choose`, `Hint`, `Chosen`, `Item`, `Picture`, `Kind`, `Name`, `Size`, `Note`, `Said`                             | `gather` (takes a drop anywhere on it), `over`; `Zone-over`, `Item-unread`                                                                                |
 | `Notice`      | a line the page says back                                                                                                                | `negative`                                                                                                                                                |
-| `ErrorNotice` | A page banner or a notice in `ErrorNotice.Slot` beside the failed action                                                                 | `Slot-above`, `Slot-end`, `Slot-reserved`                                                                                                                 |
+| `ErrorNotice` | A page banner or a notice in `ErrorNotice.Slot` beside the failed action                                                                 | `Slot-above`, `Slot-end`, `Slot-reserved`, `Slot-side`                                                                                                    |
 | `Choices`     | `Item`, `Text`, `Note`                                                                                                                   | `Item-on` (the picked one), `Item-hover`                                                                                                                  |
 | `Button`      | a press                                                                                                                                  | `add`, `danger`, `go` (the one to press), `quiet`                                                                                                         |
 | `Copy`        | words to paste elsewhere, in the mono face, and a `Button` wearing `Copy_Go`, a copy glyph, that copies them (`what` names them)         | `copied` (a check in the glyph's place)                                                                                                                   |

@@ -77,6 +77,21 @@
   inline-size: min(19rem, 75vw);
 }
 
+/* A Rows action leaves the rest of its row available for feedback. */
+.ErrorNotice_Slot-side {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  inline-size: auto;
+}
+.ErrorNotice_Slot-side > .ErrorNotice {
+  inset: auto calc(100% + var(--half-gap)) auto auto;
+  transform: translateY(-50%);
+}
+.ErrorNotice_Slot-side > .ErrorNotice:has(.ErrorNotice_Text:not(:empty)) {
+  inline-size: min(26rem, calc(100cqi - 100% - var(--half-gap)));
+}
+
 /* A full-width space beside controls that have no room for an overlay. */
 .ErrorNotice_Slot-reserved {
   block-size: auto;
