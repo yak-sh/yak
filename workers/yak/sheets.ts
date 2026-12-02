@@ -184,7 +184,7 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
       '<header class="AppShell_Bar Top">',
     ).replace(
       /<a\b[^>]*\sclass="[^"]*\bNav_SignIn\b[^"]*"[^>]*>[^<]*<\/a>/,
-      (a) => html.includes('Nav_Open') ? a : a + markup(h(SiteOpen)),
+      (a) => html.includes('Nav_Open') ? a : a + markup(h(SiteOpen, null)),
     )
     .replace(
       NAMING,

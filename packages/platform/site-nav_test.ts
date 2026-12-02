@@ -9,7 +9,7 @@ import { island } from './site-nav.ts'
 let page = (prerendering = false, who: unknown = null, pencil?: string) => {
   let { document, Event } = parseHTML(
     `<html><head><script data-yak-at="/" data-yak-version="7"></script></head><body>${
-      markup(h(SiteOpen))
+      markup(h(SiteOpen, null))
     }</body></html>`,
   )
   Object.assign(document, { prerendering })

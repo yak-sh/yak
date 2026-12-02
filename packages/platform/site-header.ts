@@ -16,7 +16,7 @@ let HOME_NAV = [
   ['/docs', 'docs'],
 ]
 
-export let SiteOpen = (): ReactElement =>
+export let SiteOpen = (): ReactElement<{ className: string; href: string }> =>
   h('a', { className: 'Nav_Link Nav_Open', href: MANAGE }, 'Open yaks.app')
 
 export let SiteHeader = (
@@ -65,7 +65,7 @@ export let SiteHeader = (
         href: '/login',
         ...text('frame.nav.sign-in'),
       }),
-      h(SiteOpen),
+      h(SiteOpen, null),
     ),
   )
 }
