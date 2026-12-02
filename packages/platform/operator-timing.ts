@@ -30,6 +30,12 @@ export let budgetOf = ({ phase, name }: Part): number | undefined =>
     ? (name && Object.hasOwn(TOOL_BUDGETS, name) ? TOOL_BUDGETS[name] : TOOL)
     : undefined
 
+/** A tool run's Server-Timing entries as a turn part keeps them: the
+ * stages that took time, without the `tool_` prefix the run's door adds. */
+export let stagesOf = (header: string): string | undefined =>
+  header.split(/,\s*/).filter((entry) => !/;dur=0(;|$)/.test(entry))
+    .map((entry) => entry.replace(/^tool_/, '')).join(', ') || undefined
+
 export let turnRows = (
   turn: Turn,
   { key, at, ...part }: Part,
@@ -69,6 +75,7 @@ export let turnRows = (
         phase: part.phase,
         ms: part.ms,
         budget,
+        ...part.stages ? { stages: part.stages } : {},
       },
     }),
   ]

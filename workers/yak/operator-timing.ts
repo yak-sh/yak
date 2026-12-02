@@ -1,4 +1,9 @@
-import { type Part, type Turn, turnRows } from '@yaks/platform/operator-timing'
+import {
+  type Part,
+  stagesOf,
+  type Turn,
+  turnRows,
+} from '@yaks/platform/operator-timing'
 import { minted } from '@yaks/graph/identity'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
@@ -8,6 +13,29 @@ import { ambient, since, type Tally } from './lib/hops.ts'
 
 export let recording = (env: Env) =>
   !!env.ERRORS && env.ENVIRONMENT != 'staging'
+
+// The stages each tool run reported (agent.ts `running`), by its call, until
+// the turn part for that call takes them (`stagedFor`). A call whose part is
+// never recorded drops out once the oldest are more than STAGED.
+let staged = new Map<string, string>()
+let STAGED = 256
+
+export let toolStaged = (call: string, header: string) => {
+  let stages = stagesOf(header)
+  if (!stages) return
+  staged.delete(call)
+  staged.set(call, stages)
+  for (let old of staged.keys()) {
+    if (staged.size <= STAGED) break
+    staged.delete(old)
+  }
+}
+
+export let stagedFor = (call: string) => {
+  let stages = staged.get(call)
+  staged.delete(call)
+  return stages
+}
 
 export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]) => {
   if (!recording(env)) return

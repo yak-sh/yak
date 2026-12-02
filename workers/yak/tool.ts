@@ -124,6 +124,10 @@ export type Ctx = {
   // names each round trip it waits on, and mcp.ts puts the marks on the
   // answer as `Server-Timing`, so a slow deploy says which hop was slow.
   clock?: Clock
+  // Where a call that outlasts its caller hands the stages its run reported
+  // (agent.ts `running`): the Operator puts them on the call's turn part
+  // (operator-timing.ts), so a slow tool's trace says where its time went.
+  staged?: (call: string, stages: string) => void
   // Set by a door whose callers give up on a call after about a minute
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
   // this call has answered (outlast.ts).

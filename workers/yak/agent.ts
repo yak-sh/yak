@@ -255,7 +255,10 @@ export let running =
             },
             progress,
             ctx.env.SESSION_SECRET,
-            ctx.clock?.include,
+            (header) => {
+              ctx.clock?.include(header)
+              if (call) ctx.staged?.(call, header)
+            },
             ctx.env.CLOCK,
           ),
         t.name,

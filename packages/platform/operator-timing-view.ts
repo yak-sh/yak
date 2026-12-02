@@ -4,7 +4,7 @@ import type { TurnPart } from '@yaks/timing/operator'
 let ms = (value: number | undefined) =>
   value == null ? '—' : `${Math.round(value).toLocaleString('en-US')} ms`
 
-let model = (part: TurnPart) =>
+let detail = (part: TurnPart) =>
   [
     part.model,
     part.first == null ? '' : `first output ${ms(part.first)}`,
@@ -12,6 +12,7 @@ let model = (part: TurnPart) =>
     part.cache,
     part.cached == null ? '' : `${part.cached} cached`,
     part.uncached == null ? '' : `${part.uncached} uncached`,
+    part.stages,
   ].filter(Boolean).join(' · ')
 
 export let operatorTimingView = (
@@ -57,7 +58,13 @@ export let operatorTimingView = (
         h(
           'tr',
           {},
-          ['Start (UTC)', 'Part', 'Duration', 'Budget', 'Model and tokens'].map(
+          [
+            'Start (UTC)',
+            'Part',
+            'Duration',
+            'Budget',
+            'Model, tokens and stages',
+          ].map(
             (title) => h('th', { key: title, scope: 'col' }, title),
           ),
         ),
@@ -73,7 +80,7 @@ export let operatorTimingView = (
             h('td', {}, [part.phase, part.name].filter(Boolean).join(' · ')),
             h('td', {}, ms(part.ms)),
             h('td', {}, ms(part.budget)),
-            h('td', {}, model(part)),
+            h('td', {}, detail(part)),
           )
         ),
       ),

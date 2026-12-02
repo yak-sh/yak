@@ -97,6 +97,11 @@
           "$id": "urn:uuid:02cbb18b-a66e-40fb-855b-16bbe1922dfc",
           "type": "string",
           "description": "The deployment that measured the part."
+        },
+        "stages": {
+          "$id": "urn:uuid:bf260fb7-fd7c-4aaa-a327-de5adc50ca18",
+          "type": "string",
+          "description": "Where a tool's time went, as the Server-Timing entries its run reported, when it reported them."
         }
       }
     },

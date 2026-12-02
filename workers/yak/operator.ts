@@ -5,6 +5,8 @@ import {
   partOf,
   recording,
   recordTurn,
+  stagedFor,
+  toolStaged,
   turnAt,
   turnEnded,
 } from './operator-timing.ts'
@@ -408,6 +410,7 @@ let opened = (
     who,
     operatorScope: { space: eid, administrative: held.administrative, local },
     remote: true,
+    ...recording(env) ? { staged: toolStaged } : {},
   }
   let ctx = Promise.all([space, reach]).then((
     [space, { role, pa, beyond }],
@@ -3535,6 +3538,8 @@ export let operating = (
         if (work.phase == 'context') {
           modelStarting(turns, work.at + work.ms)
         }
+        // A step shared by several turns reports its tool's stages to each.
+        let stages = work.phase == 'context' ? undefined : stagedFor(work.call)
         for (let turn of turns) {
           recordTurn(
             env,
@@ -3552,6 +3557,7 @@ export let operating = (
                 ms: work.ms,
                 name: work.name,
                 key: `tool|${work.call}|${work.at}`,
+                ...stages ? { stages } : {},
               },
           )
         }

@@ -2,7 +2,7 @@ import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { turnRows } from '@yaks/platform/operator-timing'
+import { stagesOf, turnRows } from '@yaks/platform/operator-timing'
 import { options, platform, store, vocab } from './core.ts'
 import { consume } from './queue.ts'
 
@@ -13,7 +13,15 @@ let parts = [
   turnRows(turn, { at, phase: 'wake store', ms: 85 }),
   turnRows(turn, { at, phase: 'first word', ms: 3000, name: 'acknowledgment' }),
   turnRows(turn, { at, phase: 'fork start', ms: 35, name: 'fork' }),
-  turnRows(turn, { at, phase: 'tool', ms: 2500, name: 'read_open' }),
+  turnRows(turn, {
+    at,
+    phase: 'tool',
+    ms: 2500,
+    name: 'read_open',
+    stages: stagesOf(
+      'tool_open;dur=2400, tool_hops;dur=0, tool_total;dur=2500',
+    ),
+  }),
   turnRows(turn, {
     at,
     phase: 'model',
@@ -59,4 +67,16 @@ test('turn parts can be read as one trace and only over-budget parts file bugs',
     line`.during.entity=${turn.turn} .error *`,
   )
   equal(errors.length, 2)
+  let tool = rows.find((row) => (row.turn_part as Comp).phase == 'tool')!
+  let slow = errors.find((row) =>
+    (row.error as Comp).fault == 'operator turn|tool read_open'
+  )!
+  let stages = 'open;dur=2400, total;dur=2500'
+  equal(
+    [
+      (tool.turn_part as Comp).stages,
+      ((slow.error as Comp).tags as Comp).stages,
+    ],
+    [stages, stages],
+  )
 })

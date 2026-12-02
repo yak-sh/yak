@@ -17,6 +17,7 @@ export type TurnPart = {
   space?: string
   session?: string
   commit?: string
+  stages?: string
 }
 
 /** A stable part id lets the tracker receive the same measurement again. */
