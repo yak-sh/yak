@@ -232,6 +232,7 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
       characterData: true,
     })
   }
+  launch()
   root.append(frame)
   try {
     open = win.sessionStorage.getItem(key) == 'true'
@@ -239,6 +240,5 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
   doc.documentElement.append(host)
   show(open)
   resize()
-  launch()
   return { toggle: (at: PageContext) => show(!open, at) }
 }
