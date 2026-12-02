@@ -43,10 +43,41 @@ const path = (r, small = false) =>
   r.admin_blob && /^[0-9a-f]{64}$/.test(r.admin_blob)
     ? `/website-admin/gallery-media/${r.admin_blob}`
     : r.blob_hash && /^[0-9a-f]{64}$/.test(r.blob_hash)
-    ? `api/blob/${r.blob_hash}${
-      small && r.kind === 'Photo' ? '?width=480' : ''
-    }`
+    ? `api/blob/${r.blob_hash}`
     : (small ? r.thumb || r.asset : r.asset) || ''
+
+const photoVariant = (src) =>
+  /^(?:\.\/)?api\/blob\/|^\/website-admin\/gallery-media\//.test(src)
+const sizedPhoto = (src, width) => {
+  if (!photoVariant(src)) return src
+  const url = new URL(src, document.baseURI)
+  url.searchParams.set('width', String(width))
+  return url.href
+}
+const densitySet = (src, widths) =>
+  widths.map((width, i) => `${sizedPhoto(src, width)} ${i + 1}x`).join(', ')
+
+const thumbnail = (src, alt) => {
+  const img = el('img')
+  img.alt = alt
+  img.width = 400
+  img.height = 300
+  img.style.height = 'auto'
+  img.loading = 'lazy'
+  img.decoding = 'async'
+  if (!photoVariant(src)) {
+    img.src = src
+    return img
+  }
+  const picture = el('picture')
+  const phone = el('source')
+  phone.media = '(max-width: 480px)'
+  phone.srcset = densitySet(src, [240, 480, 640])
+  img.srcset = densitySet(src, [360, 640, 960])
+  img.src = sizedPhoto(src, 360)
+  picture.append(phone, img)
+  return picture
+}
 const external = (v) => {
   try {
     const u = new URL(v)
@@ -68,7 +99,9 @@ modal.addEventListener('click', (e) => {
 function openPhoto(r, b) {
   trigger = b
   const img = modal.querySelector('img')
-  img.src = path(r)
+  const width = matchMedia('(max-width: 615px)').matches ? 960 : 1600
+  img.src = sizedPhoto(path(r) || path(r, true), width)
+  img.decoding = 'async'
   img.alt = r.alt || r.title
   modal.querySelector('h2').textContent = r.title
   modal.querySelector('.view-caption').textContent = r.caption || ''
@@ -105,12 +138,7 @@ function card(r) {
     const b = el('button')
     b.type = 'button'
     b.setAttribute('aria-label', `Enlarge photo: ${r.title}`)
-    const img = el('img')
-    img.src = src
-    img.alt = r.alt || r.title
-    img.loading = 'lazy'
-    img.decoding = 'async'
-    b.append(img)
+    b.append(thumbnail(src, r.alt || r.title))
     b.onclick = () => openPhoto(r, b)
     figure.append(b, caption(r))
   } else if (src && r.kind === 'Film') {

@@ -11,6 +11,7 @@ import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
 import { tracing } from './browser-trace.ts'
+import { type Scroll, SCROLL_READ, SCROLL_SCRIPT } from './browser-scroll.ts'
 import { recording } from './browser-record.ts'
 import {
   HTML_BYTES,
@@ -41,6 +42,7 @@ import {
 export { CONNECT, OPEN, RELEASE } from '@yaks/browser/session'
 export { bounded, BrowserTimeout } from '@yaks/browser/time'
 export { frameAt, frameName, type Recorded } from './browser-record.ts'
+export { SCROLL_BUDGET } from './browser-scroll.ts'
 
 /** A window: its size, how long to wait after loading, whether it is a
  * phone's (touch events, a mobile viewport), and whether the system asks for
@@ -214,6 +216,8 @@ export type Visit = {
   allow?: string[]
   /** Whether axe-core checks the page's accessibility (default true). */
   audit?: boolean
+  /** Sample a scripted scroll after taking the screenshot. */
+  scroll?: boolean
   /** The document `url` answers with, in place of the one its site serves:
    * a page as a checkout renders it, seen before it deploys. Only the first
    * load of the page is answered so; everything the document asks for, and
@@ -381,6 +385,7 @@ export type Rendered = {
   /** How long the page took to load, and each move a step made in place
    * (`TIMELINE`). */
   timings?: Timing[]
+  scroll?: Scroll
   /** How the page fits its window's width, with the accessibility check. */
   fit?: Fit
   duration: number
@@ -681,7 +686,8 @@ export let visitTime = (visit: Pick<Visit, 'view' | 'steps'>): number =>
   allowed(visit) + waitRoom(visit)
 
 /** Render time reserved for a preview, including its accessibility check. */
-export let previewTime = (visit: Visit) => visitTime(visit) + CHECK + READ
+export let previewTime = (visit: Visit) =>
+  visitTime(visit) + CHECK + READ + (visit.scroll ? SCROLL_READ : 0)
 
 /** Allow time for the binding, opening a browser, and cleanup too. */
 export let previewReply = (visit: Visit) =>
@@ -1015,6 +1021,7 @@ type Reading = {
   fit?: Fit
   text: string
   timings?: Timing[]
+  scroll?: Scroll
 }
 
 // The audit and page diagnostics have their own deadlines. A stalled
@@ -1024,9 +1031,26 @@ let checked = async (
   axe: Axe | null,
   time: Clock,
   report: (error: unknown) => void,
+  scroll: boolean,
 ): Promise<Reading> => {
   let read: Reading = { text: '' }
   let world: Awaited<ReturnType<typeof isolated>> | undefined
+  if (scroll) {
+    try {
+      let sampled = await bounded(
+        time,
+        SCROLL_READ,
+        () => 'Sampling scroll',
+        async (signal) => {
+          let context = await isolated(page, signal)
+          return await context.evaluate(SCROLL_SCRIPT) as Scroll | null
+        },
+      )
+      if (sampled && sampled.distance >= 32) read.scroll = sampled
+    } catch (e) {
+      report(e)
+    }
+  }
   if (axe) {
     let stage = 'opening the audit context'
     try {
@@ -1636,6 +1660,8 @@ export let capture = async (
           }
           if (shot.errors.length < 100) shot.errors.push(message(e))
         },
+        !!visit.scroll && !shot.loading && shot.status >= 200 &&
+          shot.status < 300,
       )
       browserTiming.diagnostics += time.now() - readingAt
       return {

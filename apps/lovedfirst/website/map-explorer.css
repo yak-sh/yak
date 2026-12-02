@@ -1,0 +1,160 @@
+.school-map {
+  position: relative;
+}
+.school-map-overview[data-explore] {
+  cursor: zoom-in;
+}
+.map-explore:not([hidden]) {
+  position: absolute;
+  z-index: 2;
+  top: .7rem;
+  right: .7rem;
+  display: inline-flex;
+  gap: .45rem;
+  align-items: center;
+  min-height: 44px;
+  box-shadow: 0 2px 12px #20291f30;
+}
+.map-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0,1fr);
+  width: calc(100% - clamp(0px,4vw,64px));
+  height: calc(100dvh - clamp(0px,5vh,64px));
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 14px 80px #11211870;
+  overscroll-behavior: contain;
+}
+.map-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: var(--paper);
+  padding: .55rem .8rem .55rem 1.05rem;
+}
+.map-dialog-bar h2 {
+  font: 700 clamp(1rem,2vw,1.28rem)/1.25 var(--ui);
+  margin: 0;
+}
+.map-dialog-bar a {
+  display: inline-block;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  padding: .35rem 0;
+  font-size: .88rem;
+}
+.map-control {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--paper);
+  font: 700 1.45rem/1 var(--ui);
+  cursor: pointer;
+}
+.map-control:hover:not(:disabled) {
+  background: #f8e5ab;
+  color: #1b3828;
+}
+.map-explorer .MapPin_Label {
+  background: #fffaf0;
+  color: #20291f;
+}
+.map-control:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.map-explore:focus-visible,
+.map-control:focus-visible,
+.map-dialog a:focus-visible,
+.map-explorer canvas:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+.map-explorer canvas:focus-visible {
+  outline-offset: -4px;
+}
+.map-viewport {
+  position: relative;
+  min-height: 0;
+  background: var(--sunlight);
+}
+.map-explorer.place-map {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  --radius: 0px;
+  --map-ratio: auto;
+}
+.map-explorer > *,
+.map-explorer .maplibregl-map {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto!important;
+}
+.map-controls {
+  position: absolute;
+  top: .75rem;
+  right: .75rem;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+}
+.map-status {
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  right: 1rem;
+  max-width: 30rem;
+  background: var(--paper);
+  padding: .8rem;
+  border-radius: 8px;
+}
+.map-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html:has(.map-dialog[open]) {
+  overflow: hidden;
+}
+@media (max-width:600px) {
+  .map-dialog[open] {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .map-dialog-bar {
+    padding-top: max(.55rem,env(safe-area-inset-top));
+  }
+}
+.school-map-image {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.school-map-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .2rem .8rem;
+  margin-top: .35rem;
+  color: var(--dim);
+  font-size: .75rem;
+}

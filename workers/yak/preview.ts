@@ -157,6 +157,7 @@ import {
   previewDelay,
   previewSteps,
   previewTime,
+  SCROLL_BUDGET,
   type Step,
   type View,
   type Visit,
@@ -969,6 +970,7 @@ let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
       : e
   })
   let { image, text, shots: _, ...diagnostics } = rendered
+  let scroll = diagnostics.scroll
   if (rendered.browserTiming) {
     let { opening, page, diagnostics } = rendered.browserTiming
     ctx.clock?.include(
@@ -991,6 +993,10 @@ let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
         JSON.stringify(rendered.console)
       }\nErrors: ${JSON.stringify(rendered.errors)}\n${
         rendered.fit ? fitted(rendered.fit) + '\n' : ''
+      }${
+        scroll
+          ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
+          : ''
       }${report(rendered.accessibility)}`,
   }
 }
@@ -1088,7 +1094,33 @@ let released = async (
   let cookies = signed
     ? [await signedIn(ctx.env, who.person!, space, new URL(at).host)]
     : []
-  let shot = await rendering(ctx, space, app, { url: at, view, cookies, steps })
+  let shot = await rendering(ctx, space, app, {
+    url: at,
+    view,
+    cookies,
+    steps,
+    scroll: !steps.length,
+  })
+  let scroll = shot.diagnostics.scroll
+  if (scroll && scroll.blocking > SCROLL_BUDGET) {
+    let page = new URL(at).pathname.slice(0, 250)
+    let appName = `${space.slug}/${app.slug}`
+    defect({
+      name: 'Slow interaction',
+      message:
+        `Scrolling ${appName}${page} blocked the main thread for ${scroll.blocking} ms (budget ${SCROLL_BUDGET} ms)`,
+    }, {
+      app: appName,
+      version: String(app.version),
+      page,
+      viewport: String(view.width),
+      distance: String(scroll.distance),
+      tasks: String(scroll.tasks),
+      longest: String(scroll.longest),
+      blocking: String(scroll.blocking),
+      budget: String(SCROLL_BUDGET),
+    }, { fault: `interaction|scroll|${app.eid}|${page}` })
+  }
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   if (keep) value.screenshot = await kept(ctx, space, app, who, shot.png)
   return {
@@ -1190,7 +1222,12 @@ export let preview = async (ctx: Ctx, args: Args) => {
       value,
     }
   }
-  let shot = await rendering(ctx, space, app, { url, view, steps })
+  let shot = await rendering(ctx, space, app, {
+    url,
+    view,
+    steps,
+    scroll: !steps.length,
+  })
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {
     text: shot.said(

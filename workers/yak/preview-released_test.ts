@@ -4,6 +4,7 @@
 // The browser here loads the page through the kernel with the cookies it was
 // handed, so what it reads is what the address answers them.
 import { cleanup, equal, test } from '@yaks/testing'
+import type { Comp } from '@yaks/graph'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { system } from '@yaks/fp'
 import {
@@ -21,6 +22,7 @@ import { verify } from './lib/token.ts'
 let visits: Visit[] = []
 let did: string[] = []
 let k: Kernel
+let blocking: number | undefined
 let browsing: Browsing = {
   acquire: () => Promise.resolve('session'),
   connect: () => {
@@ -61,6 +63,14 @@ let browsing: Browsing = {
                   ? { page: width, window: width, past: [] }
                   : expression?.includes('axe.run(document')
                   ? { violations: [], incomplete: [] }
+                  : expression?.includes('PerformanceObserver') &&
+                      expression.includes('longtask')
+                  ? blocking == null ? null : {
+                    distance: 500,
+                    tasks: 2,
+                    longest: 160,
+                    blocking,
+                  }
                   : []
                 return Promise.resolve(
                   method == 'Page.getFrameTree'
@@ -134,6 +144,33 @@ test('a public release opens as a visitor sees it', async () => {
   equal(visits.at(-1)!.cookies, [])
   assertStringIncludes(String(said.text), 'as a visitor sees it')
   assertStringIncludes(String(said.text), 'The open release')
+})
+
+test('the released page check files an over-budget scroll', async () => {
+  let bugs = () =>
+    k.reported.filter((row) =>
+      (row.exception as Comp)?.type == 'Slow interaction'
+    )
+  let before = bugs().length
+  try {
+    blocking = 100
+    let fine = await opened('open')
+    await k.settled()
+    assertStringIncludes(String(fine.text), '100 ms blocking')
+    equal(bugs().length, before)
+    blocking = 120
+    let slow = await opened('open')
+    await k.settled()
+    assertStringIncludes(String(slow.text), '120 ms blocking')
+    let [bug] = bugs().slice(before)
+    equal((bug?.error as Comp)?.level, 'error')
+    assertStringIncludes(
+      String((bug?.exception as Comp)?.value),
+      '120 ms (budget 100 ms)',
+    )
+  } finally {
+    blocking = undefined
+  }
 })
 
 test('a release preview resolves page paths from the app root', async () => {
