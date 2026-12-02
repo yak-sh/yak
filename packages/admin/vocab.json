@@ -514,7 +514,7 @@
       "noun": "admin",
       "verb": "video-posters",
       "title": "Backfill a page of video posters",
-      "description": "Create missing posters from videos in one page of the platform's upload bucket. Continue with next as after until next is null. Requires a platform owner.",
+      "description": "Queue a poster for each video without one in one page of the platform's upload bucket; the poster workflow makes them. pending marks a queued video. Continue with next as after until next is null. Requires a platform owner.",
       "input": {
         "after": {
           "type": "string",

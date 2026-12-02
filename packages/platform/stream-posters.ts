@@ -1,7 +1,14 @@
 import { servedOpen } from '@yaks/blob/serve'
 import { sha256 } from '@yaks/graph/sha256'
 import { opened, signed } from '@yaks/secrets/signed'
-import { keepPosterFrame, type PosterStore, uploadKey } from './blob-posters.ts'
+import {
+  beyondMedia,
+  keepPosterFrame,
+  type Media,
+  posterFrame,
+  type PosterStore,
+  uploadKey,
+} from './blob-posters.ts'
 import { PLATFORM } from './names.ts'
 
 export const POSTER_SOURCE = '/api/video-poster-source'
@@ -147,4 +154,30 @@ export let streamPoster = async (
       return true
     })
   }
+}
+
+/**
+ * A queued video's poster: Media's frame when it can make one, else Stream's.
+ * The backfill queues every video without a frame here, so a page of them
+ * never waits on Media inside one request.
+ */
+export let workPoster = async (
+  step: PosterStep,
+  media: Media,
+  stream: Stream,
+  store: PosterStore,
+  input: PosterInput,
+  secret: string,
+  apex: string = PLATFORM,
+) => {
+  let framed = await step.do('Frame with Media', retry(2, 5_000), async () => {
+    try {
+      await posterFrame(store, input, media)
+      return true
+    } catch (error) {
+      if (beyondMedia(error)) return false
+      throw error
+    }
+  })
+  if (!framed) await streamPoster(step, stream, store, input, secret, apex)
 }

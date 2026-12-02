@@ -455,16 +455,16 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         'Post to backfill a page of video posters',
       )
     }
-    if (!env.MEDIA) throw new Error('Missing video poster binding')
+    let queue = queuePoster(env.POSTERS)
+    if (!queue) throw new Error('Missing video poster binding')
     return Response.json(
       await backfill(
         env.BLOBS,
         r2RawObjects(env.BLOBS),
-        env.MEDIA,
+        queue,
         url.searchParams.get('after') ?? undefined,
         ({ key }, error) =>
           caught(error, { request: VIDEO_POSTERS, blob: key }),
-        queuePoster(env.POSTERS),
         Number(url.searchParams.get('limit') ?? 96),
       ),
       { headers: { 'cache-control': 'private, no-store' } },

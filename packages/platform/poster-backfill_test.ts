@@ -1,0 +1,105 @@
+import { sha256 } from '@yaks/graph/sha256'
+import { equal, test } from '@yaks/testing'
+import type { Media, PosterStore } from './blob-posters.ts'
+import { backfill } from './poster-backfill.ts'
+import {
+  type PosterInput,
+  type PosterStep,
+  type Stream,
+  workPoster,
+} from './stream-posters.ts'
+
+let mp4 = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode('ftypmp42')])
+let png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+let key = (name: string) => `cinema/blobs/${sha256(name)}`
+let frame = (name: string) =>
+  `cinema/blobs/.posters/v1/${sha256(name)}/frame.jpg`
+
+type Bytes = Uint8Array<ArrayBuffer>
+let storeOf = (files: Map<string, Bytes>): PosterStore => ({
+  open: (name) => {
+    let bytes = files.get(name)
+    return Promise.resolve(
+      bytes
+        ? {
+          size: bytes.byteLength,
+          version: '',
+          read: () => Promise.resolve(new Blob([bytes]).stream()),
+        }
+        : null,
+    )
+  },
+  put: (name, body) => Promise.resolve(void files.set(name, body as Bytes)),
+})
+
+test('a page queues the videos without a frame and never frames one itself', async () => {
+  let files = new Map<string, Bytes>([
+    [key('framed'), mp4],
+    [frame('framed'), new Uint8Array([1])],
+    [key('bare'), mp4],
+    [key('photo'), png],
+  ])
+  let bucket = {
+    list: () =>
+      Promise.resolve({
+        objects: [...files.keys()].map((key) => ({ key, size: 32 })),
+        truncated: false,
+      }),
+    get: (name: string) =>
+      Promise.resolve({ arrayBuffer: () => files.get(name)!.buffer }),
+  } as unknown as Parameters<typeof backfill>[0]
+  let queued: PosterInput[] = []
+  let page = await backfill(
+    bucket,
+    storeOf(files),
+    (input) => Promise.resolve(void queued.push(input)),
+    undefined,
+    (_, error) => {
+      throw error
+    },
+  )
+  equal(queued, [{ key: key('bare'), mime: 'video/mp4' }])
+  equal(page.videos.map((v) => [v.key, !!v.pending]), [
+    [key('framed'), false],
+    [key('bare'), true],
+  ])
+})
+
+let step: PosterStep = { do: (_, __, run) => run() }
+let jpeg = () =>
+  new Response('still', { headers: { 'content-type': 'image/jpeg' } })
+let mediaAnswering = (answer: () => Response): Media => ({
+  input: () => ({
+    transform: () => ({
+      output: () => ({ response: () => Promise.resolve(answer()) }),
+    }),
+  }),
+})
+let streamed: string[] = []
+let stream = {
+  upload: (url: string) => {
+    streamed.push(url)
+    return Promise.reject(new Error('stop at Stream'))
+  },
+} as unknown as Stream
+
+let work = async (media: Media) => {
+  streamed.length = 0
+  let files = new Map<string, Bytes>([[key('clip'), mp4]])
+  let error = await workPoster(
+    step,
+    media,
+    stream,
+    storeOf(files),
+    { key: key('clip'), mime: 'video/mp4' },
+    'secret',
+  ).catch((e: Error) => e.message)
+  return [files.has(frame('clip')), streamed.length, error ?? null]
+}
+
+test('a queued poster is framed by Media when Media can, and by Stream when it cannot', async () => {
+  equal(await work(mediaAnswering(jpeg)), [true, 0, null])
+  let refused = () =>
+    new Response(null, { status: 415, headers: { 'cf-media-error': '9402' } })
+  equal(await work(mediaAnswering(refused)), [false, 1, 'stop at Stream'])
+})

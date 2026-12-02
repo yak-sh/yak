@@ -46,21 +46,20 @@ let PosterWorkflow = WorkflowEntrypoint as unknown as new (
 
 export class VideoPoster extends PosterWorkflow {
   override async run({ payload }: { payload: PosterInput }, step: PosterStep) {
-    let { streamPoster } = await import('@yaks/platform/stream-posters')
+    let { workPoster } = await import('@yaks/platform/stream-posters')
     let { r2RawObjects } = await import('./lib/objects.ts')
     let { within } = await import('./defects.ts')
     let env = this.env
     return within(
       env,
-      { request: 'Stream video poster', blob: payload.key },
+      { request: 'Video poster', blob: payload.key },
       async () => {
-        if (!env.STREAM || !env.SESSION_SECRET) {
-          throw new Error(
-            'Missing Stream poster bindings',
-          )
+        if (!env.MEDIA || !env.STREAM || !env.SESSION_SECRET) {
+          throw new Error('Missing video poster bindings')
         }
-        await streamPoster(
+        await workPoster(
           step,
+          env.MEDIA,
           env.STREAM,
           r2RawObjects(env.BLOBS),
           payload,

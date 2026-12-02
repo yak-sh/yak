@@ -75,6 +75,9 @@ let frameKey = (key: string) =>
 export let keepPosterFrame = (store: PosterStore, key: string, make: Frame) =>
   kept(store, frameKey(key), 'image/jpeg', make)
 
+export let hasPosterFrame = async (store: PosterStore, key: string) =>
+  !!await store.open(frameKey(key))
+
 export class PosterPending extends Error {}
 
 export type QueuePoster = (input: PosterInput) => Promise<void>
@@ -90,6 +93,11 @@ let extract = async (
     fit: 'scale-down',
   }).output({ mode: 'frame', time: '2s', format: 'jpg' }).response()
 }
+
+/** Whether Media refused a video it can never frame, so only Stream can. */
+export let beyondMedia = (error: unknown) =>
+  error instanceof PosterTooLarge ||
+  [9401, 9402, 9412].includes(Number(Object(error).code))
 
 export let posterFrame = (
   store: PosterStore,
@@ -107,10 +115,7 @@ export let posterFrame = (
       let code = Number(frame.headers.get('cf-media-error'))
       throw Object.assign(new Error(`Media returned ${frame.status}`), { code })
     } catch (error) {
-      if (
-        !queue || !(error instanceof PosterTooLarge ||
-          [9401, 9402, 9412].includes(Number(Object(error).code)))
-      ) throw error
+      if (!queue || !beyondMedia(error)) throw error
       await queue(input)
       throw new PosterPending('Cloudflare Stream is preparing this poster')
     }

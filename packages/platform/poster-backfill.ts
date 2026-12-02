@@ -1,11 +1,8 @@
 import { contentType } from '@yaks/blob/identify'
 import { type Bucket, patient } from '@yaks/blob/object'
 import {
-  type Media,
-  posterFrame,
-  PosterPending,
+  hasPosterFrame,
   type PosterStore,
-  PosterTooLarge,
   type QueuePoster,
   uploadKey,
 } from './blob-posters.ts'
@@ -28,13 +25,14 @@ export type PosterPage = {
   videos: Entry[]
 }
 
+// Media takes seconds to frame each video, so a request only queues the
+// page's videos without a frame and the poster workflow makes them.
 export let backfill = async (
   bucket: Pick<Bucket, 'list' | 'get'>,
   store: PosterStore,
-  media: Media,
+  queue: QueuePoster,
   cursor: string | undefined,
   failed: (entry: Entry, error: unknown) => void,
-  queue?: QueuePoster,
   pageSize = 96,
 ): Promise<PosterPage> => {
   let page = await patient(() =>
@@ -67,14 +65,14 @@ export let backfill = async (
         )
         if (!mime.startsWith('video/')) continue
         entry.mime = mime
-        await posterFrame(store, { key, mime }, media, queue)
+        if (!await hasPosterFrame(store, key)) {
+          await queue({ key, mime })
+          entry.pending = true
+        }
         videos.push(entry)
       } catch (error) {
-        if (error instanceof PosterPending) entry.pending = true
-        else {
-          if (!(error instanceof PosterTooLarge)) failed(entry, error)
-          entry.error = String(error)
-        }
+        failed(entry, error)
+        entry.error = String(error)
         videos.push(entry)
       }
     }
