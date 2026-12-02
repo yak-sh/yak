@@ -241,6 +241,28 @@ test('a space’s pages share a frame, so a press on another draws its heading a
   )
 })
 
+test('Manage uses the platform icons for a space that has a logo', async () => {
+  let slug = 'branded-space'
+  let eid = await owned(k, them.person, slug)
+  await dir.apply([{
+    entity: { eid },
+    space_logo: { sha: 'a'.repeat(64), type: 'image/png' },
+  }])
+  let page = await get(managePath('settings', slug))
+  assertEquals(page.status, 200)
+  let { document } = parseHTML(await page.text())
+  for (
+    let [rel, name] of [['icon', 'favicon-32'], [
+      'apple-touch-icon',
+      'apple-touch-icon',
+    ]]
+  ) {
+    let links = [...document.querySelectorAll(`link[rel~="${rel}"]`)]
+    assertEquals(links.length, 1)
+    assertStringIncludes(links[0].getAttribute('href')!, `/${name}.`)
+  }
+})
+
 test('Connections offers a loading frame for its other owned spaces', async () => {
   let targets = ['connect-switch-a', 'connect-switch-b']
   for (let target of targets) await owned(k, them.person, target)

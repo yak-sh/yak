@@ -175,12 +175,15 @@ test('Manage is one side: back to the Operator, the space you manage, then your 
     managePath('agents'),
   )
   assertEquals(document.querySelector('.Head_Eyebrow')?.textContent, 'dana')
-  // Sign out is the side's one form; the library has none.
   assertEquals(
     document.querySelector('.Sidebar_Foot form')?.getAttribute('action'),
     'https://yaks.app/logout',
   )
-  assert(!document.querySelector('#content form'), page)
+  assertEquals(
+    document.querySelector('#content form button[name="trashApp"]')
+      ?.getAttribute('value'),
+    'recipes',
+  )
   assert(!page.includes('src="/api/build.js"'), page)
 })
 
@@ -222,13 +225,7 @@ test('the selector names the space, not its address, and keeps the page when ano
   let spaces = [
     { slug: 'dana', title: 'Dana', owner: true, own: true },
     { slug: 'grove', title: 'Locust Grove', owner: true, own: false },
-    {
-      slug: 'club',
-      title: 'Book club',
-      owner: false,
-      own: false,
-      whose: 'Ana',
-    },
+    { slug: 'club', title: 'Book club', owner: false, own: false },
     { slug: 'quilt', title: 'Quilts', owner: false, own: false },
   ]
   let rows = (html: string) =>
@@ -256,10 +253,9 @@ test('the selector names the space, not its address, and keeps the page when ano
     // A space they are a member of opens at its Operator.
     {
       href: '/manage/club/operator',
-      text: 'BBook clubAna’s space · you’re a member',
+      text: 'BBook clubYou’re a member',
       here: false,
     },
-    // One whose owner has no name says only that.
     {
       href: '/manage/quilt/operator',
       text: 'QQuiltsYou’re a member',

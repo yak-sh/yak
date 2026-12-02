@@ -535,9 +535,6 @@ export let desk = (
     env,
     {
       title: `${titles[view]} · ${whose}`,
-      head: space?.logo
-        ? markup(h('link', { rel: 'icon', href: space.logo }))
-        : undefined,
       status: at.status ?? (at.no ? 400 : 200),
       headers: {
         'cache-control': 'private, no-store',
