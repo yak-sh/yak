@@ -5877,15 +5877,17 @@ export class Store extends Durable {
       let url = new URL(request.url)
       try {
         if (url.pathname == '/query') {
-          return await this.#queryMemory(async () =>
-            Response.json(
-              await read(
-                env,
-                reach,
-                wholeLine(url.searchParams.get('q') ?? ''),
-                url.searchParams.get('live') == '1',
+          return await this.#queryMemory(
+            async () =>
+              Response.json(
+                await read(
+                  env,
+                  reach,
+                  wholeLine(url.searchParams.get('q') ?? ''),
+                  url.searchParams.get('live') == '1',
+                ),
               ),
-            )
+            { signal: request.signal, admission: 'page' },
           )
         }
         if (url.pathname == '/apply') {
@@ -6980,8 +6982,13 @@ export class Store extends Durable {
   #appQueryPage = (request: Request, read: Handler): Promise<Response> =>
     queryPage(
       request,
-      (page) => this.#queryMemory(() => read(page)),
-      this.#queryMemory,
+      (page) =>
+        this.#queryMemory(() => read(page), {
+          signal: page.signal,
+          admission: 'page',
+        }),
+      (read) =>
+        this.#queryMemory(read, { signal: request.signal, admission: 'wide' }),
       () => revision(this.#sql, 'data'),
     )
 

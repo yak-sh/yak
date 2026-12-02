@@ -1,0 +1,53 @@
+import { equal, test, throws } from '@yaks/testing'
+import { queryMemory } from './query-memory.ts'
+
+test('queued reads get page space and a wide read can use it for its subpages', async () => {
+  let connection = {}
+  let ends = new Map<Response, () => void>()
+  let read = queryMemory(
+    () => connection,
+    (answer, end) => {
+      ends.set(answer, end)
+      return answer
+    },
+    10,
+    20,
+  )
+  let page = (name: string) =>
+    read((spend) => {
+      spend(10)
+      return new Response(name)
+    }, { admission: 'page' })
+  let first = await page('first')
+  let second = await page('second')
+  let abort = new AbortController()
+  let cancelled = read(() => {
+    throw new Error('cancelled read ran')
+  }, { signal: abort.signal, admission: 'page' })
+  let started: string[] = []
+  let wide = read(async (spend) => {
+    started.push('wide')
+    spend(10)
+    let part = await page('part')
+    let text = await part.text()
+    ends.get(part)!()
+    return new Response(text)
+  }, { admission: 'wide' })
+  let next = read((spend) => {
+    started.push('next')
+    spend(10)
+    return new Response('next')
+  }, { admission: 'page' })
+  abort.abort(new Error('left the page'))
+  await throws(() => cancelled, 'left the page')
+  ends.get(first)!()
+  await Promise.resolve()
+  equal(started, [])
+  ends.get(second)!()
+  let answer = await wide
+  equal(started, ['wide'])
+  equal(await answer.text(), 'part')
+  ends.get(answer)!()
+  equal(await (await next).text(), 'next')
+  equal(started, ['wide', 'next'])
+})
