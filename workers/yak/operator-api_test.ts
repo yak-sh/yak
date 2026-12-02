@@ -9,7 +9,8 @@ import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
 import { updateCards, updatesIn } from '@yaks/platform/update-rows'
 import { operatorDrafts } from '@yaks/platform/operator-drafts'
 import { operatorSettings } from '@yaks/platform/operator-settings'
-import { operatorTalk, type Told } from '@yaks/platform/operator-talk'
+import { operatorTalk, stand, type Told } from '@yaks/platform/operator-talk'
+import { toolEid } from '@yaks/tools/result'
 import { personaFor } from './operator-persona.ts'
 import {
   matchesOf,
@@ -455,6 +456,47 @@ test('a conversation’s watch in another space is answered with nothing', async
     equal(page.at(-1), { id: 'lines', bundles: [], reset: true })
   } finally {
     await door.close(page.ws)
+  }
+})
+
+test('the conversation’s reset recovers an app navigation that landed while its socket was away', async () => {
+  let { root, line } = await conversation(ada)
+  let said = (
+    page: Awaited<ReturnType<typeof socket>>,
+  ) => ((page.at(-1)?.bundles as Bundle[])?.[0]?.operatorTalk as Told)
+  let first = await socket(ada, operatorTalk(space, root))
+  let before = said(first).standing!
+  equal(before, stand(root, 1))
+  await door.close(first.ws)
+  let call = id()
+  await write([{
+    entity: { eid: line },
+    intake: {},
+  }, {
+    entity: { eid: call },
+    entry: { session: root, seq: 2 },
+    call: { to: toolEid('app_new'), args: { slug: 'recipes' } },
+  }, {
+    entity: { eid: id() },
+    entry: { session: root, seq: 3 },
+    result: { call },
+  }])
+  let again = await socket(ada, operatorTalk(space, root, before))
+  let fresh = await socket(ada, operatorTalk(space, root, stand(root, 3)))
+  try {
+    equal(said(again).step, {
+      task: root,
+      go: [{
+        turn: line,
+        at: stand(root, 3),
+        to: { kind: 'app', app: 'recipes' },
+        following: 'started',
+      }],
+    })
+    equal(said(fresh).step?.go, [])
+  } finally {
+    await door.close(again.ws)
+    await door.close(fresh.ws)
   }
 })
 

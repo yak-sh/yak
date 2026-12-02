@@ -445,8 +445,20 @@ type Visit = {
   to: URL
   allowed: () => boolean
   view: () => Element | null
-  result?: Promise<boolean>
+  accepts?: (page: Document) => boolean
+  result?: Promise<VisitResult>
 }
+export type VisitResult =
+  | 'opened'
+  | 'deferred'
+  | 'superseded'
+  | 'navigator unavailable'
+  | 'different origin'
+  | 'no page response'
+  | 'page cannot be opened in place'
+  | 'destination absent from page'
+  | 'page could not be drawn'
+  | `HTTP ${number}`
 let VISIT = 'yak-visit'
 
 /** Open a proposed page with the document's navigator. Check that the person
@@ -456,10 +468,11 @@ export let visit = (
   to: URL,
   allowed: Visit['allowed'],
   view: Visit['view'],
-): Promise<boolean> => {
-  let asked: Visit = { to, allowed, view }
+  accepts?: Visit['accepts'],
+): Promise<VisitResult> => {
+  let asked: Visit = { to, allowed, view, accepts }
   tell(doc, VISIT, asked)
-  return asked.result ?? Promise.resolve(false)
+  return asked.result ?? Promise.resolve('navigator unavailable')
 }
 
 /** Heard on the document as a click sets out for a page it does not hold,
@@ -956,35 +969,55 @@ export let start = (
   }
   doc.addEventListener(VISIT, (event) => {
     let asked = (event as CustomEvent<Visit>).detail
-    let { to, allowed, view } = asked
-    asked.result = (async () => {
-      if (to.origin != win.location.origin || !allowed() || stays(doc)) {
-        return false
-      }
-      if (to.href == win.location.href) return true
+    let { to, allowed, view, accepts } = asked
+    let ready = () => allowed() && !stays(doc)
+    asked.result = (async (): Promise<VisitResult> => {
+      if (to.origin != win.location.origin) return 'different origin'
+      if (!ready()) return 'deferred'
+      if (to.href == win.location.href) return 'opened'
       let mine = ++turn
       let began = now()
       let show = (
         own: NonNullable<ReturnType<typeof drawing>>,
         wait: number,
-      ) => {
+      ): VisitResult => {
         let shown = land(to, own.change, 'drawn', began, wait, false)
         if (shown) slideIn(view())
-        return shown
+        return shown ? 'opened' : 'page could not be drawn'
       }
       let own = drawing(to)
       if (own) return show(own, 0)
-      let using = pages.get(page(to)) ?? ask(to)
+      let held = pages.get(page(to))
+      let using = held ?? ask(to)
       using.used = true
       let answer = await using.answer
-      if (!answer || !enterable(answer) || mine != turn || !allowed()) {
-        return false
+      if (mine != turn) return 'superseded'
+      if (!ready()) return 'deferred'
+      if (
+        held &&
+        (!answer || !enterable(answer) || accepts?.(answer.page) === false)
+      ) {
+        using = ask(to)
+        using.used = true
+        answer = await using.answer
+      }
+      if (mine != turn) return 'superseded'
+      if (!ready()) return 'deferred'
+      if (!answer) return 'no page response'
+      if (answer.status < 200 || answer.status >= 300) {
+        return `HTTP ${answer.status}`
+      }
+      if (!enterable(answer)) return 'page cannot be opened in place'
+      if (accepts?.(answer.page) === false) {
+        if (pages.get(page(to)) == using) pages.delete(page(to))
+        return 'destination absent from page'
       }
       let wait = now() - began
       own = drawing(to, answer.page)
-      return own
-        ? show(own, wait)
-        : draw(to, answer, 'fetch', began, wait, false, asked)
+      if (own) return show(own, wait)
+      return draw(to, answer, 'fetch', began, wait, false, asked)
+        ? 'opened'
+        : 'page could not be drawn'
     })()
   })
   let readyLinks = () => {

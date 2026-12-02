@@ -443,7 +443,7 @@ test('a proposed page waits for its answer and checks attention again before dra
   )
   reading = false
   await b.answer()
-  assertEquals(await opened, false)
+  assertEquals(await opened, 'deferred')
   assertEquals(b.entries, [])
   reading = true
   assertEquals(
@@ -453,12 +453,49 @@ test('a proposed page waits for its answer and checks attention again before dra
       () => reading,
       () => b.doc.querySelector('main'),
     ),
-    true,
+    'opened',
   )
   assertEquals(b.entries.map((entry) => entry.path), ['/updates'])
   b.back('/apps')
   await b.answer()
   assertEquals(b.doc.title, 'apps')
+})
+
+test('a proposed app refetches a held page missing its destination and reports if the fresh page still lacks it', async () => {
+  let pages = {
+    ...site,
+    '/apps': framed('apps', '<a href="/updates" data-ready>Updates</a>'),
+  }
+  let b = browsing(pages)
+  await settled()
+  assertEquals(b.fetched, ['https://y.test/updates prefetch'])
+  let at = new URL('https://y.test/updates')
+  let open = () =>
+    visit(
+      b.doc,
+      at,
+      () => true,
+      () => b.doc.querySelector('#app'),
+      (page) =>
+        page.querySelector('#app')?.getAttribute('data-app') == 'recipes',
+    )
+  pages['/updates'] = framed(
+    'recipes',
+    '<div id="app" data-app="recipes"></div>',
+  )
+  assertEquals(await open(), 'opened')
+  assertEquals(b.entries.map((entry) => entry.path), ['/updates'])
+  assertEquals(
+    await visit(
+      b.doc,
+      new URL('https://y.test/apps?app=missing'),
+      () => true,
+      () => b.doc.querySelector('#app'),
+      (page) => !!page.querySelector('#app'),
+    ),
+    'destination absent from page',
+  )
+  assertEquals(b.entries.map((entry) => entry.path), ['/updates'])
 })
 
 test('a click on a link of the site swaps its page in and keeps the shell', async () => {

@@ -11,6 +11,7 @@ import {
   goNotice,
   goOnce,
   goUrl,
+  latestOffers,
 } from './operator-go-browser.ts'
 import { destination, type Go } from './operator-go.ts'
 import { overlays } from '@yaks/ui/overlays'
@@ -491,6 +492,7 @@ export let mountPanel = (
   })
   let conversation = pageTalk(space, person, root, {
     graph: graph([operatorTalkWords]),
+    after: panel.standing,
   })
   let isEditing = editing(doc, signal.signal)
   let once = goOnce(window, panel.slug)
@@ -503,10 +505,11 @@ export let mountPanel = (
         init,
       ),
   )
-  let movePage = (moves?: Go[]) => {
-    for (let move of moves ?? []) {
+  let movePage = (moves?: Go[], recovered = false) => {
+    let own = (moves ?? []).filter((move) => move.app == app.slug)
+    for (let move of recovered ? latestOffers(own) : own) {
       let to = destination(move.to)
-      if (!to || move.app != app.slug || !once(move.turn)) continue
+      if (!to || !once(move.turn)) continue
       let address = goUrl(to, panel.slug, location.origin, undefined, phone())
       let popup = to.kind == 'entity'
       let allowed = shown && attentive(doc) && !isEditing()
@@ -528,11 +531,14 @@ export let mountPanel = (
     if (opening != told.opened) {
       opening = told.opened
       stepped = told.n
+      let step = told.step as ReplyStep | undefined
+      if (step?.task == root) movePage(step.go, true)
       if (standing != told.standing) void readAgain()
     } else if (told.n > stepped) {
       let step = told.step as ReplyStep | undefined
       let skipped = told.n > stepped + 1
       stepped = told.n
+      if (skipped) conversation.recover()
       if (skipped || step?.refresh || !talk.task()) void readAgain()
       else if (step && step.task == talk.task()) {
         if (step.at && reading) changed.push(step.at)

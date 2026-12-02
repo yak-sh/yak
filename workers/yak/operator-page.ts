@@ -3256,7 +3256,9 @@ let stop = async (b) => {
 // focused, so their Operator knows to tell them here, notify them, or reach
 // them elsewhere (whereabouts.ts). While Updates shows in its place, the tab
 // is not on the Operator.
-let conversation = pageTalk('${space.eid}', '${who.person}', open == 'new' ? undefined : open, { in: box })
+let conversation = pageTalk('${space.eid}', '${who.person}', open == 'new' ? undefined : open, {
+  in: box, after: ${JSON.stringify(standing)},
+})
 // Where the conversation stood when the page last drew it (operator-host.ts
 // \`standingAt\`), until a step is heard; its row says where it stands each
 // time the page graph's watch of it is answered whole, and the page reads it
@@ -3326,11 +3328,14 @@ let movePage = pageGo(document, here, open == root ? 'new' : open, signal,
   () => !box.closest('[hidden], [inert]') && !document.activeElement?.closest('#menu, dialog[open]'),
   () => selectedApp?.slug,
   ${JSON.stringify(follows)})
+let offer = (o, recovered = false) => {
+  if ((talk.task() || root) == o?.task && o.go?.length) {
+    queueMicrotask(() => movePage(o.go, recovered).catch((error) => globalThis.reportError?.(error)))
+  }
+}
 let hear = (o) => {
   changing(o)
-  if ((talk.task() ?? root) == o.task && o.go?.length) {
-    queueMicrotask(() => movePage(o.go).catch((error) => globalThis.reportError?.(error)))
-  }
+  offer(o)
   if (!talk.task()) return void read().catch(unread)
   if (o.refresh) return void read().catch(unread)
   if (talk.task() != o.task) return
@@ -3354,12 +3359,16 @@ let unhear = conversation.hear((told) => {
   if (told.opened != answer) {
     answer = told.opened
     stepped = told.n
+    offer(told.step, true)
     if (told.standing == null || told.standing !== standing) read().catch(unread)
   } else if (told.n > stepped) {
     let skipped = told.n > stepped + 1
     stepped = told.n
     if (told.step) hear(told.step)
-    if (skipped) read().catch(unread)
+    if (skipped) {
+      conversation.recover()
+      read().catch(unread)
+    }
   }
   if (!told.typing) return void (replying = '')
   let mark = told.writingChat

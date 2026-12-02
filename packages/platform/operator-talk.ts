@@ -11,6 +11,8 @@
  * The row is answered whole each time the watch opens, again after a
  * reconnect: `opened` is that answer's, and `standing` says where the
  * conversation shown stands, so the page reads it again only when it moved.
+ * A page supplies its rendered standing on the watch to recover navigation
+ * offers that landed since. Recovered offers ride the reset's `step.go`.
  * Each step after it is the row again with the step's frame (`step`, the
  * Operator's lines, what it is doing, and what it changed) and `n` one more;
  * a page that sees `n` skip reads the conversation again. A step says where
@@ -30,20 +32,30 @@ import operatorTalkJson from './vocab/operator-talk.vocab.json' with {
 }
 
 let LINE =
-  /^\.operatorTalk\.space=([^&]+)(?:&\.operatorTalk\.task=([^&]+))?&\*$/
+  /^\.operatorTalk\.space=([^&]+)(?:&\.operatorTalk\.task=([^&]+))?(?:&\.operatorTalk\.standing=([a-f0-9,:-]+))?&\*$/
 
 /** What an `operatorTalk` line asks: the space, and the conversation shown. */
 export type Talk = { space: string; task?: string }
+/** The conversation and the transcript position already rendered by the tab. */
+export type TalkWatch = Talk & { after?: string }
 
 /** The line of `person`'s conversation `task` with the Operator of the space
- * `space`, or of none (a new chat). */
-export let operatorTalk = (space: string, task?: string): string =>
-  `.operatorTalk.space=${space}${task ? `&.operatorTalk.task=${task}` : ''}&*`
+ * `space`, or of none (a new chat). `after` is the tab's rendered standing. */
+export let operatorTalk = (
+  space: string,
+  task?: string,
+  after?: string,
+): string =>
+  `.operatorTalk.space=${space}${task ? `&.operatorTalk.task=${task}` : ''}${
+    after == null ? '' : `&.operatorTalk.standing=${after.split('/')[0] || '0'}`
+  }&*`
 
 /** What an `operatorTalk` line asks, or undefined for another line. */
-export let talkAsked = (line: string): Talk | undefined => {
-  let [, space, task] = LINE.exec(line) ?? []
-  return space ? { space, ...task ? { task } : {} } : undefined
+export let talkAsked = (line: string): TalkWatch | undefined => {
+  let [, space, task, after] = LINE.exec(line) ?? []
+  return space
+    ? { space, ...task ? { task } : {}, ...after ? { after } : {} }
+    : undefined
 }
 
 export let operatorTalkWords: VocabDoc = operatorTalkJson as VocabDoc
@@ -66,7 +78,12 @@ export let talkEid = (person: string, talk: Talk): string =>
 /** The row `person`'s line `talk` is answered with, saying `told`. */
 export let talkRow = (person: string, talk: Talk, told: Told): Bundle => ({
   entity: { eid: talkEid(person, talk) },
-  operatorTalk: { ...talk, typing: '', ...told },
+  operatorTalk: {
+    space: talk.space,
+    ...talk.task ? { task: talk.task } : {},
+    typing: '',
+    ...told,
+  },
 })
 
 /** Where `session` stands: at its newest line, `seq`. A conversation's

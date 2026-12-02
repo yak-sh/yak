@@ -7,6 +7,7 @@ import {
   type Go,
   goPath,
 } from './operator-go.ts'
+import { covers } from './operator-talk.ts'
 
 /** The page can move only while it has the person's attention. */
 export let attentive = (doc: Document): boolean =>
@@ -73,16 +74,20 @@ export let goNotice = (
  * and Back. A reconnect or replay of a frame cannot take it again. */
 export let goOnce = (win: Pick<Window, 'sessionStorage'>, space: string) => {
   let key = `yaks:operator-go:${space}`
-  let seen: string[] = []
+  let seen = new Set<string>()
   return (turn: string): boolean => {
+    let recent: string[] = []
     try {
       let saved = JSON.parse(win.sessionStorage.getItem(key) ?? '[]')
-      if (Array.isArray(saved)) seen = [...new Set([...seen, ...saved])]
+      if (Array.isArray(saved)) recent = saved
     } catch { /* storage may be unavailable */ }
-    if (!turn || seen.includes(turn)) return false
-    seen = [...seen.slice(-31), turn]
+    if (!turn || seen.has(turn) || recent.includes(turn)) return false
+    seen.add(turn)
     try {
-      win.sessionStorage.setItem(key, JSON.stringify(seen))
+      win.sessionStorage.setItem(
+        key,
+        JSON.stringify([...recent.slice(-31), turn]),
+      )
     } catch { /* storage may be unavailable */ }
     return true
   }
@@ -114,39 +119,43 @@ export let pageGo = (
   let win = doc.defaultView?.location ? doc.defaultView : globalThis
   let once = goOnce(win, space)
   let isEditing = editing(doc, signal)
-  return async (moves: Go[] | undefined) => {
+  return async (moves: Go[] | undefined, recovered = false) => {
     if (!moves?.length || signal.aborted) return
     let app = selected()
-    for (let move of moves) {
+    let eligible = moves.filter((move) =>
+      !move.following || follows && !app &&
+        (move.following == 'started' || follows == 'worked')
+    )
+    for (let move of recovered ? latestOffers(eligible) : eligible) {
       let to = destination(move.to)
-      if (
-        !to || move.following && (!follows || app ||
-            move.following == 'worked' && follows != 'worked') ||
-        !once(move.turn)
-      ) continue
+      if (!to || !once(move.turn)) continue
       let phone = win.matchMedia?.('(max-width: 700px)').matches
       let address = goUrl(to, space, win.location.href, conversation, phone)
       let here = win.location.href
       let popup = to.kind == 'entity'
+      let opensApp = to.kind == 'app' || to.kind == 'chat'
       let allowed = () =>
         !signal.aborted && win.location.href == here && showing() &&
         attentive(doc) && !isEditing() &&
         (!move.app || !selected() || move.app == selected())
       if (address.href == here) return
       if (allowed()) {
-        if (popup && openEntity(doc, address)) return
-        if (
-          !popup &&
-          await visit(
+        let outcome = popup
+          ? openEntity(doc, address) ? 'opened' : 'entity popup unavailable'
+          : await visit(
             doc,
             address,
             allowed,
-            () =>
-              to.kind == 'app' || to.kind == 'chat'
-                ? doc.querySelector('#app')
-                : doc.querySelector('#content'),
+            () => doc.querySelector(opensApp ? '#app' : '#content'),
+            to.kind == 'app' || to.kind == 'chat'
+              ? (page) =>
+                page.querySelector('#app')?.getAttribute('data-app') == to.app
+              : undefined,
           )
-        ) return
+        if (outcome == 'opened' || outcome == 'superseded') return
+        if (outcome != 'deferred' && !signal.aborted) {
+          reportMove(doc, move, outcome, recovered)
+        }
       }
       if (!signal.aborted && win.location.href == here) {
         goNotice(doc, address, popup)
@@ -154,4 +163,37 @@ export let pageGo = (
       return
     }
   }
+}
+
+/** Revisit only the newest turn from a reset. Keep the offers for that turn
+ * in their original order, including its fallback. */
+export let latestOffers = (moves: Go[]): Go[] => {
+  let latest = moves.reduce<Go | undefined>(
+    (latest, move) => covers(latest?.at, move.at) ? latest : move,
+    undefined,
+  )
+  return moves.filter((move) => move.turn == latest?.turn)
+}
+
+let reportMove = (
+  doc: Document,
+  move: Go,
+  reason: string,
+  recovered: boolean,
+) => {
+  let tags = {
+    kind: move.to.kind,
+    delivery: recovered ? 'replay' : 'live',
+    layout: doc.defaultView?.matchMedia?.('(max-width: 700px)').matches
+      ? 'phone'
+      : 'desktop',
+    reason,
+  }
+  let error = new Error(
+    `Navigation missed (${reason})`,
+    { cause: new Error(`Reply cursor ${move.at}`) },
+  )
+  let report = Reflect.get(globalThis, Symbol.for('yaks.report-caught'))
+  if (report) report(error, 'Operator navigation', tags)
+  else globalThis.reportError?.(error)
 }

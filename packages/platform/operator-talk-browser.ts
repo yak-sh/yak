@@ -29,7 +29,11 @@ export type Heard = Talk & Told & { typing: string }
 
 /** Where a conversation is heard: the tab's page graph, and the element it
  * is drawn in, watched only while the view that holds it shows. */
-export type Hearing = { graph?: Pick<Client, 'watch' | 'wire'>; in?: Element }
+export type Hearing = {
+  graph?: Pick<Client, 'watch' | 'wire'>
+  in?: Element
+  after?: string
+}
 
 /** `person`'s conversation `task` (none for a new chat) with the Operator of
  * the space `space`, watched while it is in view until it is closed. */
@@ -37,24 +41,31 @@ export let pageTalk = (
   space: string,
   person: string,
   task?: string,
-  { graph = pageGraph([operatorTalkWords], person), in: at }: Hearing = {},
+  { graph = pageGraph([operatorTalkWords], person), in: at, after }: Hearing =
+    {},
 ) => {
-  let line = operatorTalk(space, task)
+  let line = operatorTalk(space, task, after)
   let heard = new Set<(told: Heard) => void>()
   let watch: Watch | undefined, off: (() => void) | undefined
   let view = at?.closest<HTMLElement>(`[${VIEW}]`)
   let doc = at?.ownerDocument
   let closed = false
   let frame = view?.closest('[data-site-frame]')
+  let leave = () => {
+    off?.()
+    watch?.close()
+    watch = off = undefined
+  }
   let showing = () => {
     if (closed) return
     let hidden = view?.hidden || frame?.hasAttribute('inert')
     if (hidden && watch) {
-      off!()
-      watch.close()
-      watch = off = undefined
+      leave()
     } else if (!hidden && !watch) {
-      watch = graph.watch(line)
+      watch = graph.watch(
+        line,
+        after == null ? undefined : { evaluate: 'server' },
+      )
       off = watch.subscribe(([row]) => {
         if (!row?.operatorTalk) return
         for (let fn of heard) fn(row.operatorTalk as Heard)
@@ -85,13 +96,17 @@ export let pageTalk = (
       fn(graph.wire?.connected() ?? false)
       return off
     },
+    /** Reopen for a full answer if a numbered step was skipped. */
+    recover: () =>
+      queueMicrotask(() => {
+        leave()
+        showing()
+      }),
     close: () => {
       closed = true
       view?.removeEventListener(VIEWED, showing)
       frame?.removeEventListener(VIEWED, activated)
-      off?.()
-      watch?.close()
-      watch = off = undefined
+      leave()
     },
   }
 }

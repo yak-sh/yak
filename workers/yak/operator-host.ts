@@ -32,10 +32,10 @@ import { refusal } from '@yaks/api/refuse'
 import {
   covers,
   stand,
-  type Talk,
   talkAsked,
   talkEid,
   talkRow,
+  type TalkWatch,
   type Told,
 } from '@yaks/platform/operator-talk'
 import { refuse } from './tool.ts'
@@ -1738,27 +1738,15 @@ export let frameOf = async (
     0,
     ...entries.map((b) => Number(comp(b, 'entry')?.seq ?? 0)),
   )
-  let go = goSteps(
-    entries,
-    from ?? seq - TAIL,
-    space,
-    comp(row, 'fork')?.request as string | undefined,
+  let go = await moveApps(
+    store,
+    goSteps(
+      entries,
+      from ?? seq - TAIL,
+      space,
+      comp(row, 'fork')?.request as string | undefined,
+    ),
   )
-  if (go.length) {
-    let inputs = await store.g.get([...new Set(go.map((move) => move.turn))], [
-      'intake',
-    ])
-    let byTurn = new Map(inputs.map((input) => [input.entity.eid, input]))
-    let apps = await Promise.all(go.map(async (move) => {
-      let input = byTurn.get(move.turn)
-      let request = input && await chatRequest(store.g, input)
-      return comp(request, 'operator_request')?.app
-    }))
-    go = go.map((move, i) => ({
-      ...move,
-      ...typeof apps[i] == 'string' ? { app: String(apps[i]) } : {},
-    }))
-  }
   // The session's own conversation: the steps it changed that started
   // helpers are drawn with what each was told inside.
   let own = async (line?: HelperLine) => {
@@ -1864,15 +1852,53 @@ export type Opens = {
   slug?: string
 }
 
-// One watch of a conversation (@yaks/platform/operator-talk): whose, what its
-// line asks, its answer's `opened` and steps since (`n`), whether that answer
-// went (`ready`), a step it missed before then, and the reply it is hearing
-// written.
+let moveApps = async (store: Store, go: Go[]): Promise<Go[]> => {
+  if (!go.length) return go
+  let inputs = await store.g.get([...new Set(go.map((move) => move.turn))], [
+    'intake',
+  ])
+  let byTurn = new Map(inputs.map((input) => [input.entity.eid, input]))
+  return await Promise.all(go.map(async (move) => {
+    let input = byTurn.get(move.turn)
+    let request = input && await chatRequest(store.g, input)
+    let app = comp(request, 'operator_request')?.app
+    return typeof app == 'string' ? { ...move, app } : move
+  }))
+}
+
+// The transcript outlives a socket. Recover offers across its gap using
+// the same successful tool results as a live step, limited to the reply tail.
+let missedMoves = async (
+  store: Store,
+  after: string,
+  standing: string,
+  space: string,
+): Promise<Go[]> => {
+  let changed = standing.split('/')[0].split(',')
+    .filter((at) => at && !covers(after, at))
+    .map((at) => at.slice(0, at.lastIndexOf(':')))
+  let moves = await Promise.all(changed.map(async (session) => {
+    let [[row], entries] = await Promise.all([
+      store.g.get([session], ['fork']),
+      linesOf(store, session, TAIL),
+    ])
+    return goSteps(
+      entries,
+      0,
+      space,
+      comp(row, 'fork')?.request as string | undefined,
+    )
+      .filter((move) => covers(standing, move.at) && !covers(after, move.at))
+  }))
+  return moveApps(store, moves.flat())
+}
+
+// One watch, its initial answer, and the reply it is hearing written.
 type Watch = {
   sink: Sink
   id: string
   person: string
-  talk: Talk
+  talk: TalkWatch
   opened: string
   n: number
   ready: boolean
@@ -2008,15 +2034,28 @@ export let operatorFrames = (
     }
     mine.set(id, w)
     let current = () => held.get(sink)?.get(id) === w
-    void (async () => {
+    void inOrder(async () => {
+      if (!current()) return
       let space = await spaceOf(store)
+      if (!current()) return
       if (!talk || !w.person || talk.space != space) {
         close(sink, id)
         return send(w, { bundles: [], reset: true })
       }
-      let standing = talk.task
-        ? await standingAt(store, talk.task, { person: w.person, space })
+      let task = talk.task ??
+        (talk.after != null ? await rootAt(store, space, w.person) : undefined)
+      let standing = task
+        ? await standingAt(store, task, { person: w.person, space })
         : undefined
+      let go = talk.after != null && standing &&
+          talk.after != standing.split('/')[0]
+        ? await missedMoves(
+          store,
+          talk.after,
+          standing,
+          (await place()).slug ?? '',
+        )
+        : []
       if (!current()) return
       // A step told meanwhile is in no answer: the page reads it.
       w.standing = standing
@@ -2027,6 +2066,7 @@ export let operatorFrames = (
       send(w, {
         bundles: [row(w, {
           ...stands == null ? {} : { standing: stands },
+          ...talk.after != null ? { step: { task, go } } : {},
           ...hearing
             ? {
               writing: hearing.writing,
@@ -2039,7 +2079,10 @@ export let operatorFrames = (
         transientReset: [eid(w)],
         ...hearing ? { transient: hearing.transient } : {},
       })
-    })().catch((error) => current() && send(w, { refused: refusal(error) }))
+    }).catch((error) => {
+      caught(error, { request: 'operator conversation watch' })
+      if (current()) send(w, { refused: refusal(error) })
+    })
   }
   // Marks and refreshed closing notices edit rows outside the step cursor.
   // Ask pages watching their conversation to read it again.

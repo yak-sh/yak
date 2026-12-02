@@ -237,7 +237,11 @@ let load = async (
   app?: string,
   network?: 'held' | 'deploying' | 'down',
   as: Who = who,
-  { view, holdTimers = false }: { view?: View; holdTimers?: boolean } = {},
+  { view, holdTimers = false, report }: {
+    view?: View
+    holdTimers?: boolean
+    report?: (error: Error, place: string, tags: Record<string, string>) => void
+  } = {},
 ) => {
   let html = await (await chatPage(p.env, space, as, open, beside, app))
     .text()
@@ -489,7 +493,7 @@ let load = async (
           if (f.reset) tab.talks.set(f.id, { opened: told.opened, n: told.n })
           let held = tab.talks.get(f.id)!
           told.opened = held.opened
-          told.n = told.step ? ++held.n : held.n
+          told.n = told.step && !f.reset ? ++held.n : held.n
           tab.told.push(told)
         }
       }
@@ -582,6 +586,7 @@ let load = async (
     globals: {
       document,
       fetch,
+      [Symbol.for('yaks.report-caught')]: report,
       location: place,
       navigator: {
         clipboard: {
@@ -705,7 +710,7 @@ let load = async (
       }
       let row = talkRow(as.person!, talk, {
         opened: held.opened,
-        n: frame.operator ? ++held.n : held.n,
+        n: frame.operator && !frame.ready ? ++held.n : held.n,
         ...frame.standing == null ? {} : { standing: frame.standing },
         ...frame.operator ? { step: frame.operator as Told['step'] } : {},
         ...frame.writing ? { writing: frame.writing } : {},
@@ -1234,6 +1239,7 @@ await TOOLS.find((t) => t.name == 'app_new')!.run(
 test("a newcomer's chat goes to the app their Operator is making, by its address, and opens it there", async () => {
   let as = { person: newcomer, role: 'owner' as const }
   let page = await load(storage(), false, 'new', {}, undefined, undefined, as)
+  Object.defineProperty(page.document, 'hasFocus', { value: () => false })
   assertEquals(page.document.querySelector('[data-app]'), null)
   await files(newcomer, 'recipes', ['vocab.json', {
     $defs: { recipe: { properties: { serves: { type: 'number' } } } },
@@ -1269,6 +1275,7 @@ test("a newcomer's chat goes to the app their Operator is making, by its address
 
 test('a signed-in person’s chat goes to an app their Operator starts there, and not one it only works on', async () => {
   let page = await load(storage())
+  Object.defineProperty(page.document, 'hasFocus', { value: () => false })
   let task = rootOf(eid, person)
   await page.hear(working(task, 'notes', 'worked'))
   await tick()
@@ -1281,6 +1288,44 @@ test('a signed-in person’s chat goes to an app their Operator starts there, an
   )
   assertEquals(page.document.querySelector('[data-app]'), null)
   page.leave()
+})
+
+test('a recovered app move that cannot be drawn reports its cause and leaves one link', async () => {
+  let reports: [Error, string, Record<string, string>][] = []
+  let page = await load(
+    storage(),
+    false,
+    'new',
+    {},
+    undefined,
+    undefined,
+    who,
+    {
+      report: (...report) => void reports.push(report),
+    },
+  )
+  let operator = working(rootOf(eid, person), 'recipes', 'started').operator
+  try {
+    let reset = { ready: true as const, standing: page.standing()!, operator }
+    await page.hear(reset)
+    await until(() => reports.length > 0)
+    await page.hear(reset)
+    assertEquals(
+      reports.map(([error, place, tags]) => [
+        error.message,
+        place,
+        tags.delivery,
+      ]),
+      [[
+        'Navigation missed (navigator unavailable)',
+        'Operator navigation',
+        'replay',
+      ]],
+    )
+    assertEquals(page.document.querySelectorAll('.Toast a').length, 1)
+  } finally {
+    page.leave()
+  }
 })
 
 test('words typed on one page show on the person’s other open page as its socket brings them', async () => {
