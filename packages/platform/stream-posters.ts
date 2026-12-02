@@ -75,7 +75,7 @@ type StreamVideo = {
   id: string
   thumbnail: string
   readyToStream: boolean
-  status: { state: string; errorReasonText?: string }
+  status: { state: string; pctComplete?: string; errorReasonCode?: string }
 }
 
 export type Stream = {
@@ -94,14 +94,22 @@ export type PosterStep = {
   do<T extends string | boolean>(
     name: string,
     settings: {
-      retries: { limit: number; delay: number; backoff: 'exponential' }
+      retries: {
+        limit: number
+        delay: number
+        backoff: 'exponential' | 'linear'
+      }
     },
     run: () => Promise<T>,
   ): Promise<T>
 }
 
-let retry = (limit: number, delay: number) => ({
-  retries: { limit, delay, backoff: 'exponential' as const },
+let retry = (
+  limit: number,
+  delay: number,
+  backoff: 'exponential' | 'linear' = 'exponential',
+) => ({
+  retries: { limit, delay, backoff },
 })
 
 let still = (url: string, token: string) => {
@@ -134,10 +142,14 @@ export let streamPoster = async (
   })
   let video = stream.video(id)
   try {
-    await step.do('Keep video frame', retry(8, 5_000), async () => {
+    await step.do('Keep video frame', retry(36, 5_000, 'linear'), async () => {
       let details = await video.details()
-      if (details.status.state == 'error') return false
-      if (!details.readyToStream) throw new Error('Stream is still encoding')
+      let { state, pctComplete, errorReasonCode } = details.status
+      if (state == 'error') return errorReasonCode ?? 'unknown'
+      if (!details.readyToStream) {
+        let progress = pctComplete == null ? '' : ` at ${pctComplete}%`
+        throw new Error(`Stream is ${state}${progress}`)
+      }
       await keepPosterFrame(
         store,
         input.key,
@@ -146,7 +158,9 @@ export let streamPoster = async (
       )
       return true
     }).then((saved) => {
-      if (!saved) throw new Error('Stream could not encode the video')
+      if (saved !== true) {
+        throw new Error(`Stream could not encode the video (${saved})`)
+      }
     })
   } finally {
     await step.do('Remove temporary video', retry(5, 5_000), async () => {
