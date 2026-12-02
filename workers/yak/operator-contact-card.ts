@@ -47,6 +47,6 @@ export let contactCard = (body: string) => {
     ),
     h(Button, { type: 'submit' }, 'Agree to texts'),
     h(Notice, { role: 'status', 'data-contact-status': '' }),
-    h(ErrorNotice.Slot, null, h(ErrorNotice)),
+    h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
   )
 }

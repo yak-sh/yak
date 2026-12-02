@@ -487,7 +487,7 @@ export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
   h(ErrorNotice.Slot, {
     key: 'status',
     'data-people-status': '',
-  }, h(ErrorNotice)),
+  }, h(ErrorNotice, null)),
   h(Stack, {
     as: 'section',
     key: 'content',

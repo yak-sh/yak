@@ -308,7 +308,7 @@ export let alertsOffer = (
       h('p', null, words),
       h(Card.Actions, null, ...actions, notNow),
       h(Notice, { 'data-status': '', role: 'status' }),
-      h(ErrorNotice.Slot, null, h(ErrorNotice)),
+      h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
     )
   return h(
     'div',
@@ -2214,7 +2214,7 @@ let chatParts = async (
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
       newcomer ? keepCard(here) : null,
-      h(ErrorNotice.Slot, { 'data-talk-error': '' }, h(ErrorNotice)),
+      h(ErrorNotice.Slot, { 'data-talk-error': '' }, h(ErrorNotice, null)),
       talked.html ? column(talked.html) : column('', greeting),
       // the one menu every line's time opens
       h(EntryMenu, {}),

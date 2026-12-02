@@ -114,7 +114,7 @@ export let fundsLater = (from: string): Kids =>
     'div',
     { [FUNDS_FROM]: from },
     h(Loading, { state: 'donation funds' }, 'Loading donation funds…'),
-    h(ErrorNotice),
+    h(ErrorNotice, null),
   )
 
 /** The page `view` says, drawn from `rows`. */
@@ -123,7 +123,7 @@ export let paymentView = (
   rows: PaymentRows,
   period?: Interval,
 ): Kids => [
-  h(ErrorNotice.Slot, { 'data-payment-status': '' }, h(ErrorNotice)),
+  h(ErrorNotice.Slot, { 'data-payment-status': '' }, h(ErrorNotice, null)),
   view.view == 'selling' ? sellingPage(view, rows) : [
     planCard(view, rows.plan, rows.payer, period),
     rows.allowances ? allowances(view, rows.allowances) : null,

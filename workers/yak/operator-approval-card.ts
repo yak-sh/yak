@@ -132,6 +132,6 @@ export let approvalCard = (b: Bundle, now = Date.now()) => {
         h(Button, { type: 'button', 'data-act': 'decline' }, 'Decline'),
       )
       : null,
-    h(ErrorNotice.Slot, null, h(ErrorNotice)),
+    h(ErrorNotice.Slot, null, h(ErrorNotice, null)),
   )
 }
