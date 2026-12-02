@@ -1310,8 +1310,8 @@ export let holds = (c: Connections, opened: string): boolean =>
  * showing what `opened` names: a connection by its eid or its service's name,
  * a loan, an MCP server (`mcp:<id>`), or a service to connect; by default
  * what the row was read for (`c.open`, or the service it was asked to add).
- * One the row does not hold yet is drawn loading, unless the row was read for
- * it, which says it is not here. */
+ * The dialog shows loading while the page reads a detail. If that read finds
+ * nothing, the page says so beside the list. */
 export let connectionsView = (
   view: ConnectionsView,
   c: Connections,
@@ -1685,9 +1685,7 @@ export let connectionsView = (
     : undefined
   let offers = [c.asked, ...c.built].filter((i): i is Offered => !!i)
   let offered = opened ? offers.find((i) => i.name == opened) : undefined
-  // What the dialog shows, by the key it is opened on; one the page does not
-  // hold is said as not here, or loading while the page asks for it.
-  let showing = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ??
+  let named = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ??
     (server && `mcp:${server.id}`) ?? opened
   let additions: [string, ReactElement<Record<string, unknown>>][] = [
     [
@@ -1760,21 +1758,18 @@ export let connectionsView = (
     ]),
     ...additions,
   ]
-  if (showing && !bodies.some(([k]) => k == showing)) {
+  if (opened && !holds(c, opened)) {
     bodies.push([
-      showing,
+      opened,
       h(Modal.Body, null, [
         heading('Connection details', { actions: close }),
-        showing == c.open
-          ? h(
-            'p',
-            { role: 'status' },
-            'This connection is not on this page: it was removed, or it belongs to another space.',
-          )
-          : h(Loading, { state: 'connection', as: 'p' }, 'Loading connection…'),
+        h(Loading, { state: 'connection', as: 'p' }, 'Loading connection…'),
       ]),
     ])
   }
+  let selected = bodies.find(([k]) => k == named)
+  let showing = selected?.[0]
+  let missing = opened && opened == c.open && !selected
   // Every body is kept in the page, showing only while opened, so what is
   // typed into one stays when it closes and its drafts are bound at once.
   let modal = h(
@@ -1792,32 +1787,40 @@ export let connectionsView = (
         ? 'Add an API key'
         : 'Manage connection',
     },
-    h(Modal.Backdrop, {
-      href: closing,
-      'data-modal-close': '',
-      tabIndex: -1,
-      'aria-label': 'Close connection details',
-    }),
+    selected
+      ? h(Modal.Backdrop, {
+        href: closing,
+        'data-modal-close': '',
+        tabIndex: -1,
+        'aria-label': 'Close connection details',
+      })
+      : null,
     bodies.map(([k, body]) =>
       cloneElement(body, {
         key: k,
         'data-key': k,
         'data-modal-key': k,
-        hidden: k != showing,
+        hidden: body != selected?.[1],
       })
     ),
     showing ? told() : null,
   )
-  let setup = showing
   return h(
     Inspection.Provider,
     { value: !!inspection },
     h(Stack, {
-      inert: setup ? true : undefined,
+      inert: selected ? true : undefined,
       'data-connections': '',
       'data-bind-save': inspection ? undefined : '',
     }, [
       told(),
+      missing
+        ? h(
+          Notice,
+          { role: 'status' },
+          'This connection is not on this page: it was removed, or it belongs to another space.',
+        )
+        : null,
       h(
         Toolbar,
         { as: 'div', mod: 'plain', 'aria-label': 'Connection actions' },

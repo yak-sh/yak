@@ -78,9 +78,22 @@ let bound = (
     root.before(place)
   }
   let dialog = root.querySelector('dialog')!
+  let modal = false
+  let matches = dialog.matches.bind(dialog)
+  Object.defineProperty(dialog, 'open', {
+    get: () => dialog.hasAttribute('open'),
+  })
   Object.assign(dialog, {
-    close: () => dialog.removeAttribute('open'),
-    showModal: () => dialog.setAttribute('open', ''),
+    close: () => {
+      modal = false
+      dialog.removeAttribute('open')
+    },
+    showModal: () => {
+      modal = true
+      dialog.setAttribute('open', '')
+    },
+    matches: (selector: string) =>
+      selector == ':modal' ? modal : matches(selector),
   })
   let g = graph(answer)
   let held = (ask: string, next: Connections) =>
@@ -181,6 +194,28 @@ test('a hash naming a place on the page, as the frame’s menu does, opens nothi
     let { asked, shownBody } = bound({ at, places: ['menu', 'main'] })
     equal([shownBody(), asked.length], [null, 1])
   }
+})
+
+test('an absent detail releases the page when its read comes back', () => {
+  let { root, held, shownBody } = bound({ at: '#missing' })
+  let dialog = root.querySelector('dialog')!
+  equal(dialog.matches(':modal'), true)
+  equal(shownBody(), 'Connection details')
+  equal(!!dialog.querySelector('.Modal_Backdrop'), true)
+  held('detail=missing', connections({ open: 'missing' }))
+  equal(dialog.matches(':modal'), false)
+  equal(shownBody(), null)
+  equal(dialog.querySelector('.Modal_Backdrop'), null)
+  equal(root.querySelector('[data-connections][inert]'), null)
+})
+
+test('an unavailable custom key form leaves the page usable', () => {
+  let { root, shownBody } = bound({
+    at: '#new%3Acustom',
+    c: connections({ on: false }),
+  })
+  equal(shownBody(), null)
+  equal(root.querySelector('dialog[open], [data-connections][inert]'), null)
 })
 
 test('a dialog keeps its very fields when it closes and opens again, so what is typed stays', () => {

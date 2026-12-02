@@ -35,11 +35,18 @@ test('the dialog shows what the page was opened on, keeping every other body hid
   )
 })
 
-test('one the page does not hold is said as gone once read for, else loading', () => {
+test('a missing detail is reported beside the list on the server’s first paint', () => {
+  let missing = page(undefined, connections({ open: 'nope' }))
+  equal(dialog(missing).open, false)
+  equal(missing.querySelector('dialog .Modal_Backdrop'), null)
   equal(
-    dialog(page(undefined, connections({ open: 'nope' }))).said,
+    missing.querySelector('[data-connections] .Notice[role=status]')
+      ?.textContent,
     'This connection is not on this page: it was removed, or it belongs to another space.',
   )
+})
+
+test('the page knows which connection details it has to ask for', () => {
   let c = connections()
   equal([holds(c, 'weather'), holds(c, 'c-weather'), holds(c, 'cal')], [
     true,

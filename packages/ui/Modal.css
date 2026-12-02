@@ -1,6 +1,7 @@
 /* The frame owns scrolling, so a long card fits a phone and its backdrop
    stays behind it. The open attribute also works before script runs. */
 .Modal {
+  display: none;
   position: fixed;
   inset: 0;
   z-index: 100;
@@ -12,19 +13,22 @@
   margin: 0;
   padding: var(--gap);
   border: 0;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  background: transparent;
+  pointer-events: none;
   color: var(--text);
   overflow: auto;
   overscroll-behavior: contain;
 }
-.Modal[open],
-.Modal:popover-open {
+.Modal:is([open], :popover-open) {
   display: grid;
   align-items: start;
   justify-items: center;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  pointer-events: auto;
 }
 .Modal::backdrop {
   background: transparent;
+  pointer-events: none;
 }
 .Modal_Backdrop {
   position: fixed;

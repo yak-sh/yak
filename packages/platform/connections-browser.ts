@@ -109,17 +109,16 @@ export let drawConnections = (
   opened: string | null,
 ): void => {
   let doc = root.ownerDocument
-  let dialog = root.querySelector<HTMLDialogElement>('dialog')
-  // A dialog closes before its content goes, so the page behind it is
-  // let go of as it was taken.
-  if (!opened && dialog?.open) dialog.close()
   let next = root.cloneNode(false) as HTMLElement
   next.append(
     fragment(doc, connectionsView(view, c, opened)),
   )
+  let opening = !!next.querySelector('#connect[open]')
+  let dialog = root.querySelector<HTMLDialogElement>('#connect')
+  if (!opening && dialog?.open) dialog.close()
   morph(root, next, KEPT)
-  dialog = root.querySelector<HTMLDialogElement>('dialog')
-  if (opened && dialog && !modal(dialog)) {
+  dialog = root.querySelector<HTMLDialogElement>('#connect')
+  if (opening && dialog && !modal(dialog)) {
     if (dialog.open) dialog.close()
     dialog.showModal()
   }
