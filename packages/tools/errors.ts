@@ -6,7 +6,19 @@ import { type Stale, status, unheard } from '@yaks/graph/errors'
 /** The refusal code on a tool result's transport metadata. */
 export let REFUSAL_CODE: string = 'yak.sh/refusalCode'
 
+// Each page script bundles its own copy of this module, so a refusal thrown by
+// one script reaches another as some other copy's CallError. The mark is the
+// same in every copy, and `instanceof CallError` reads it.
+const REFUSAL: unique symbol = Symbol.for('yak.sh/CallError')
+
 export class CallError extends Error {
+  readonly [REFUSAL] = true
+  /** Any copy's CallError is one; a subclass still checks its own chain. */
+  static override [Symbol.hasInstance](value: unknown): boolean {
+    return this == CallError
+      ? (value as { [REFUSAL]?: true } | null)?.[REFUSAL] == true
+      : Function.prototype[Symbol.hasInstance].call(this, value)
+  }
   constructor(
     public code: string,
     public summary: string,
