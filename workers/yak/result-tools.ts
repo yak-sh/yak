@@ -118,7 +118,8 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
     'this space. Returns {values: [...]} for the jq output stream. Use .result ' +
     'for ordinary graph answers; custom tool answers keep their exact data under ' +
     '.structuredContent, with text in .content. Use .values for a previous query and the shape.path ' +
-    'in the saved result summary. Supports select, map, slices, projections, ' +
+    'in the saved result summary. Use .result[:3] to slice the first three graph rows. ' +
+    'Supports select, map, slices, projections, ' +
     'sort_by, group_by, length and other jq filters. Large query outputs are ' +
     'kept again with an id and preview. code_mode can also await results.read(id).',
   inputSchema: {

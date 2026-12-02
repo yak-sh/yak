@@ -1,10 +1,33 @@
 /** Small model-facing descriptions of JSON values kept whole in the graph. */
-import { LexError, parse, run, RuntimeError } from '@gabrielbryk/jq-ts'
+import {
+  LexError,
+  parse,
+  run,
+  RuntimeError,
+  type Value,
+} from '@gabrielbryk/jq-ts'
 
 export let RESULT_LIMIT: number = 16_384
 export let RESULT_MAX: number = 33_554_432
 
 let BAD_ESCAPE = /^Invalid escape sequence "(\\[\s\S])"$/
+let LIMITS = { maxSteps: 1_000_000, maxDepth: 128 }
+
+let object = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value == 'object' && !Array.isArray(value)
+let names = (value: Record<string, unknown>) =>
+  Object.keys(value).slice(0, 16).map((key) => key.slice(0, 48))
+let typeOf = (value: unknown) =>
+  value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+let withArticle = (type: string) =>
+  (type == 'array' || type == 'object' || type == 'undefined' ? 'an ' : 'a ') +
+  type
+let root = (value: unknown) => {
+  let type = withArticle(typeOf(value))
+  if (object(value)) return type + ' with keys ' + JSON.stringify(names(value))
+  if (Array.isArray(value)) return type + ' of length ' + value.length
+  return type
+}
 
 // The lexer ends its span just after the bad escape. Repair that one string
 // at a time so comments, interpolation, and existing escapes keep their text.
@@ -39,13 +62,57 @@ let nullOperand = (filter: string, error: RuntimeError) => {
   }
 }
 
-let jqFailure = (error: Error, filter: string): Error => {
-  let said = 'jq query failed: ' + error.message
+// Follow the pipe to the failing slice so its target is read in jq's input
+// context. A slice inside another expression can still name its own source.
+let slicePath = (filter: string, { start, end }: RuntimeError['span']) => {
+  let node = parse(filter)
+  let path = []
+  while (node.kind == 'Pipe') {
+    if (end <= node.left.span.end) node = node.left
+    else {
+      path.push(filter.slice(node.left.span.start, node.left.span.end))
+      node = node.right
+    }
+  }
+  if (
+    node.kind != 'Slice' || node.span.start != start || node.span.end != end
+  ) {
+    return
+  }
+  let target = filter.slice(node.target.span.start, node.target.span.end)
+  if (target != '.' || !path.length) path.push(target)
+  return path.join(' | ')
+}
+
+let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
+  if (error.message != 'Slice expected string or array') return ''
+  try {
+    let path = slicePath(filter, error.span)
+    if (path) {
+      let [type] = run(
+        'first((' + path + ') | type | select(. != "array" and . != "string"))',
+        value,
+        { limits: { ...LIMITS, maxOutputs: RESULT_MAX } },
+      )
+      if (typeof type == 'string') {
+        return ' Slice target ' + path + ' has type ' + type + '.'
+      }
+    }
+  } catch {
+    // The diagnostic is bounded by the same evaluation limits.
+  }
+  let { start, end } = error.span
+  return ' Failing slice: ' + filter.slice(start, end) + '.'
+}
+
+let jqFailure = (error: Error, filter: string, value: Value): Error => {
+  let said = 'jq query failed: ' + error.message + '. Input root is ' +
+    root(value) + '.'
   let fixed = error instanceof LexError && escaped(filter, error)
   if (fixed) {
     return new Error(
       said +
-        '. Copy this JSON query argument into result_query with the same id. ' +
+        ' Copy this JSON query argument into result_query with the same id. ' +
         'It escapes the backslash for both JSON and jq.\n\n' +
         JSON.stringify({ query: fixed }),
     )
@@ -53,17 +120,18 @@ let jqFailure = (error: Error, filter: string): Error => {
   let operand = error instanceof RuntimeError && nullOperand(filter, error)
   return new Error(
     operand
-      ? said + '. The operand ' + operand + ' evaluated to null. ' +
+      ? said + ' The operand ' + operand + ' evaluated to null. ' +
         'If missing should count as zero, use (' + operand +
         ' // 0) in the subtraction.'
-      : said,
+      : said +
+        (error instanceof RuntimeError ? sliceHint(filter, value, error) : ''),
   )
 }
 
 /**
  * The values a jq filter makes of a kept result, with bounded work even for
- * a recursive filter. Refusals point to the offending expression or give a
- * JSON query argument the caller can send back.
+ * a recursive filter. Refusals describe the input's root and can point to the
+ * offending expression or give a JSON query argument the caller can send back.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -76,20 +144,16 @@ export let jqOver = (
   outputs = RESULT_MAX,
 ): unknown[] => {
   try {
-    return run(filter, value as Parameters<typeof run>[1], {
-      limits: { maxSteps: 1_000_000, maxDepth: 128, maxOutputs: outputs },
+    return run(filter, value as Value, {
+      limits: { ...LIMITS, maxOutputs: outputs },
     })
   } catch (error) {
-    throw jqFailure(error as Error, filter)
+    throw jqFailure(error as Error, filter, value as Value)
   }
 }
 export let resultBytes = (value: unknown): number =>
   new TextEncoder().encode(JSON.stringify(value) ?? 'null').length
 
-let object = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value == 'object' && !Array.isArray(value)
-let names = (value: Record<string, unknown>) =>
-  Object.keys(value).slice(0, 16).map((key) => key.slice(0, 48))
 let rows = (
   value: unknown,
   path = '.',
@@ -126,11 +190,7 @@ type Shape = {
 let shape = (value: unknown): Shape => {
   let table = rows(value)
   return {
-    type: value === null
-      ? 'null'
-      : Array.isArray(value)
-      ? 'array'
-      : typeof value,
+    type: typeOf(value),
     ...object(value) ? { keys: names(value) } : {},
     ...typeof value == 'string' ? { characters: value.length } : {},
     ...table

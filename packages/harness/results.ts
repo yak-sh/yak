@@ -13,7 +13,7 @@ export let resultTool = (g: Graph): Tool => ({
     done: 'Looked through an earlier answer',
   },
   description:
-    'Run a jq filter against a complete tool result kept by id. Returns {values: [...]} for the jq output stream. Use .result for graph rows; third-party MCP replies retain .structuredContent and .content. Plain text is a jq string.',
+    'Run a jq filter against a complete tool result kept by id. Returns {values: [...]} for the jq output stream. Use .result for graph rows, or .result[:3] for the first three rows. Third-party MCP replies retain .structuredContent and .content. Plain text is a jq string.',
   parameters: {
     type: 'object',
     properties: { id: { type: 'string' }, query: { type: 'string' } },

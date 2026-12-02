@@ -15,6 +15,12 @@ let data = Array.from({ length: 100 }, (_, id) => ({
   body: '🦦'.repeat(500),
 }))
 let summary = await keepResult(g, { result: data }, source, person)
+let array = await keepResult(g, ['private row', 42], {
+  entity: { eid: crypto.randomUUID() },
+}, person)
+let scalar = await keepResult(g, 'private text', {
+  entity: { eid: crypto.randomUUID() },
+}, person)
 let narrowed = await queryResult(
   g,
   summary.id,
@@ -68,6 +74,8 @@ test('a jq escape refusal gives a JSON argument the caller can replay', async ()
     CallError,
   )
   equal(error.code, 'arguments')
+  ok(error.message.includes('Input root is an object with keys ["result"]'))
+  ok(error.message.includes('Invalid escape sequence'))
   let { query: fixed } = JSON.parse(error.message.split('\n\n')[1])
   equal(
     fixed,
@@ -77,6 +85,47 @@ test('a jq escape refusal gives a JSON argument the caller can replay', async ()
     await queryResult(g, summary.id, fixed, source, person),
     { values: [['row 0']] },
   )
+})
+
+test('a jq slice refusal names the input root and the sliced path and type', async () => {
+  for (
+    let [query, path, type] of [
+      ['.[:3]', '.', 'object'],
+      ['.result[0][:3]', '.result[0]', 'object'],
+      ['.result[0].id | .[:3]', '.result[0].id', 'number'],
+    ]
+  ) {
+    let error = await assertRejects(
+      () => queryResult(g, summary.id, query, source, person),
+      CallError,
+    )
+    equal(error.code, 'arguments')
+    ok(error.message.includes('Slice expected string or array'), error.message)
+    ok(error.message.includes('Input root is an object with keys ["result"]'))
+    ok(
+      error.message.includes(`Slice target ${path} has type ${type}`),
+      error.message,
+    )
+    ok(!error.message.includes('row 0'))
+  }
+})
+
+test('a jq to_entries refusal describes the input without printing values', async () => {
+  for (
+    let [id, query, shape, privateValue] of [
+      [array.id, '.[1] | to_entries', 'an array of length 2', 'private row'],
+      [scalar.id, 'to_entries', 'a string', 'private text'],
+    ]
+  ) {
+    let error = await assertRejects(
+      () => queryResult(g, id, query, source, person),
+      CallError,
+    )
+    equal(error.code, 'arguments')
+    ok(error.message.includes('to_entries expects array or object'))
+    ok(error.message.includes('Input root is ' + shape), error.message)
+    ok(!error.message.includes(privateValue))
+  }
 })
 
 test('a jq subtraction refusal names the null operand in a slice', async () => {
