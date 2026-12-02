@@ -16,6 +16,8 @@ import type { Vocab } from '@yaks/vocab'
 import { kinded } from './app-subs.ts'
 import { asking, screened } from './listing.ts'
 
+export { queryPage } from './query-page.ts'
+
 type Agg = 'count' | 'distinct' | 'tally'
 let AGGS: Agg[] = ['count', 'distinct', 'tally']
 let aggregate = (line: string) =>

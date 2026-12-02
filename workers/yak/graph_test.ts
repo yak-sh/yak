@@ -551,6 +551,65 @@ test('a Store checks a large delete as one batch', async () => {
   assertEquals(await still.json(), { count: ids.length })
 })
 
+let wide = await (async () => {
+  let ctx = state()
+  let store = await cookbook(
+    ctx,
+    JSON.stringify({
+      $defs: {
+        recipe: {
+          component: true,
+          properties: { serves: { type: 'number' }, notes: { type: 'string' } },
+        },
+        meal: { component: true, properties: {} },
+      },
+    }),
+  )
+  let notes = 'recipe notes '.repeat(30_000)
+  let ids = Array.from({ length: 9 }, () => crypto.randomUUID())
+  for (let [serves, eid] of ids.entries()) {
+    let answer = await post(store, '/apply', [{
+      entity: { eid },
+      recipe: { serves, notes },
+      ...serves % 2 ? { meal: {} } : {},
+    }], owner)
+    assertEquals(answer.status, 200, (await answer.text()).slice(0, 160))
+  }
+  let read = (line: string, listing = true) =>
+    get(
+      store,
+      `/query?q=${encodeURIComponent(line)}&listing=${+listing}`,
+      owner,
+    )
+  return { read, ids, notes }
+})()
+
+test('wide app listings keep the requested limit, order, cursor and fields', async () => {
+  let line =
+    `(.recipe|.meal)&.fields=recipe.notes,recipe.serves&.order=recipe.serves&.after=${
+      wide.ids[0]
+    }&.limit=7`
+  let refused = await wide.read(line, false)
+  assertEquals(refused.status, 400)
+  assertStringIncludes(await refused.text(), 'Store read budget')
+
+  let answer = await wide.read(line)
+  assertEquals(answer.status, 200)
+  let rows = await answer.json() as {
+    entity: { eid: string }
+    recipe: { notes: string }
+  }[]
+  assertEquals(rows.map((row) => row.entity.eid), wide.ids.slice(1, 8))
+  assert(rows.every((row) => row.recipe.notes === wide.notes))
+})
+
+test('wide app listings stop at the last match in default order', async () => {
+  let answer = await wide.read('.recipe&.fields=recipe.notes&.limit=5000')
+  assertEquals(answer.status, 200)
+  let rows = await answer.json()
+  assertEquals(rows.map((row: Bundle) => row.entity.eid), wide.ids.toReversed())
+})
+
 test('a Store commits a large delete within its operation budget', async () => {
   let ctx = state()
   using _db = ctx.storage

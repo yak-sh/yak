@@ -64,17 +64,20 @@ export class QueryPage extends Refused {
   }
 }
 
+type Read = (spend: (bytes: number) => void) => Response | Promise<Response>
+
 /** The shared memory allowance for one Store's query pages, including pages
- * still being sent. `hold` releases a page when its body ends or is cancelled. */
+ * still being sent. A read can charge bytes it assembles outside the SQL
+ * cursor. `hold` releases a page when its body ends or is cancelled. */
 export let queryMemory = (
   connection: () => object,
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
-): (read: () => Response | Promise<Response>) => Promise<Response> => {
+): (read: Read) => Promise<Response> => {
   let used = 0
   return async (
-    read: () => Response | Promise<Response>,
+    read: Read,
   ): Promise<Response> => {
     let bytes = 0
     let reservation = {
@@ -94,7 +97,10 @@ export let queryMemory = (
       bytes = 0
     }
     try {
-      let answer = await spending.run(reservation, read)
+      let answer = await spending.run(
+        reservation,
+        () => read(reservation.spend),
+      )
       return answer.ok && bytes ? hold(answer, release) : (release(), answer)
     } catch (error) {
       release()

@@ -40,7 +40,7 @@ import {
 } from '@yaks/platform/regional-route'
 import { queryCache } from './query-cache.ts'
 import { answers, recalling } from './answered.ts'
-import { appListing, appRead } from '@yaks/platform/app-read'
+import { appListing, appRead, queryPage } from '@yaks/platform/app-read'
 import { plainListing, storeListing } from '@yaks/platform/store-listing'
 import { type Lend, lends, type Lent } from '@yaks/platform/lent'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
@@ -4517,7 +4517,7 @@ export class Store extends Durable {
     }
     if (path == '/vocab.json') return Response.json(on.graph.vocab.docs)
     if (path == '/query') {
-      return await this.#queryMemory(() => on.reading(request))
+      return await this.#appQueryPage(request, on.reading)
     }
     if (path == '/ws') {
       let actor
@@ -6977,25 +6977,35 @@ export class Store extends Durable {
 
   #queryMemory = queryMemory(() => this.#ctx.storage, onceRead)
 
-  #directoryAsked = (
+  #appQueryPage = (request: Request, read: Handler): Promise<Response> =>
+    queryPage(
+      request,
+      (page) => this.#queryMemory(() => read(page)),
+      this.#queryMemory,
+      () => revision(this.#sql, 'data'),
+    )
+
+  #directoryAsked = async (
     request: Request,
     reading = this.#reading,
-  ): Promise<Response> =>
-    this.#queryMemory(async () => {
-      let url = new URL(request.url)
-      let line = url.searchParams.get('q') ?? ''
-      let text = formatted(line)
-      if (text) {
-        let e = new TypeError(`a query was sent as ${text}`)
-        defect(e, { request: 'query', store: this.#get('name') })
-        throw e
-      }
-      return await this.#recalled(
-        [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
-        line,
-        () => reading(request),
-      )
-    })
+  ): Promise<Response> => {
+    let url = new URL(request.url)
+    let line = url.searchParams.get('q') ?? ''
+    let text = formatted(line)
+    if (text) {
+      let e = new TypeError(`a query was sent as ${text}`)
+      defect(e, { request: 'query', store: this.#get('name') })
+      throw e
+    }
+    return await this.#recalled(
+      [this.#get('vocab') ?? '', this.#get('uses') ?? ''],
+      line,
+      () =>
+        storeKind(this.#get('name') ?? '') == 'app'
+          ? this.#appQueryPage(request, reading)
+          : this.#queryMemory(() => reading(request)),
+    )
+  }
 
   // A refusal of a line this door answered under the same words is the
   // deploy's, not the caller's (answered.ts), and is reported here. A new

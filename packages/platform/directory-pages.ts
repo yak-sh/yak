@@ -5,8 +5,12 @@ type Read<R> = (query: Built) => Promise<R[]>
 
 // The directory can relay a budget refusal from a rolling Store release.
 export let overBudget = (error: unknown) =>
-  error instanceof Error &&
-  error.message.startsWith('Query page exceeds the Store read budget.')
+  (error instanceof Error
+    ? error.message
+    : typeof error == 'string'
+    ? error
+    : '')
+    .startsWith('Query page exceeds the Store read budget.')
 
 /** Read history in stable entity order. Halve a page whose rows are wider
  * than expected. A single row that still cannot be read is a platform error. */
