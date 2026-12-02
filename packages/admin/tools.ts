@@ -33,6 +33,7 @@ import {
   apex,
   appIcons,
   appStores,
+  backfillPosters,
   type Browse,
   type BrowseFile,
   budgetNow,
@@ -1205,6 +1206,13 @@ export let runs = (
         until: word(a, 'until') ?? new Date().toISOString(),
         after: typeof a.after == 'number' ? a.after : undefined,
       })
+      return [valued(call, page)]
+    }),
+
+    admin_video_posters: verb(async (call) => {
+      let args = argsOf(call)
+      let at = await acting(args)
+      let page = await backfillPosters(at.bearer, word(args, 'after'))
       return [valued(call, page)]
     }),
 

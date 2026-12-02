@@ -61,7 +61,10 @@ import { GRAPH, type Graphed } from './operator-graph.ts'
 import { graves } from '@yaks/platform/graves'
 import { inspect } from './store-inspect.ts'
 import { ICONS } from '@yaks/platform/app-icon'
-export { ICONS }
+import { backfill, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
+import { r2RawObjects } from './lib/objects.ts'
+import { caught } from './defects.ts'
+export { ICONS, VIDEO_POSTERS }
 
 export let PATH = '/api/move'
 export let RELOCATE_PATH = '/api/relocate'
@@ -442,6 +445,28 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (who.role != 'owner') {
     return json(403, 'not_owner', `a sweep is an owner of ${meta.slug}'s`)
   }
+  let url = new URL(req.url)
+  if (url.pathname == VIDEO_POSTERS) {
+    if (req.method != 'POST') {
+      return json(
+        405,
+        'method_not_allowed',
+        'Post to backfill a page of video posters',
+      )
+    }
+    if (!env.MEDIA) throw new Error('Missing video poster binding')
+    return Response.json(
+      await backfill(
+        env.BLOBS,
+        r2RawObjects(env.BLOBS),
+        env.MEDIA,
+        url.searchParams.get('after') ?? undefined,
+        ({ key }, error) =>
+          caught(error, { request: VIDEO_POSTERS, blob: key }),
+      ),
+      { headers: { 'cache-control': 'private, no-store' } },
+    )
+  }
   if (new URL(req.url).pathname == ICONS) {
     let { appIcons } = await import('./facets/app-icons.ts')
     return appIcons(req, env, dir, who)
@@ -481,7 +506,6 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (req.method != 'POST') {
     return json(405, 'method_not_allowed', 'list the stores, or post to one')
   }
-  let url = new URL(req.url)
   let name = url.searchParams.get('store') ?? ''
   if (!all.some((s) => s.store == name)) {
     return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)

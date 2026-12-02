@@ -6,6 +6,7 @@ import {
   adminPage,
   BROWSE,
 } from '@yaks/platform/routes'
+import { VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { ICONS } from '@yaks/platform/app-icon'
 export { FORWARDED, forwarded } from '@yaks/cli/account-forward'
 
@@ -23,7 +24,7 @@ let allowed = (url: URL) => {
     return false
   }
   if (url.hostname == 'yaks.app') {
-    return url.pathname == ICONS ||
+    return url.pathname == ICONS || url.pathname == VIDEO_POSTERS ||
       /^\/(?:mcp|invite|login\/link|api\/(?:fee|budget|comp|spaces|support|funnel|move|relocate|operator-copy|operator-graph|store-copy|graves|uses|account|tunnel)|space\/[a-z0-9-]+\/delete)$/
         .test(url.pathname)
   }

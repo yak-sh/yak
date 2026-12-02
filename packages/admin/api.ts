@@ -38,6 +38,7 @@ import type { Swept } from '@yaks/platform/mover'
 import type { Asked } from './move.ts'
 import { COOKIE } from '@yaks/platform/cookie'
 import { BROWSE } from '@yaks/platform/routes'
+import { type PosterPage, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
 import { type IconPage, ICONS } from '@yaks/platform/app-icon'
 import { forwarded } from './forward.ts'
 import {
@@ -652,6 +653,16 @@ export let firstsNow = async (session: string): Promise<Directory> => {
  * and one of them asked to rehearse its rules, or woken to move what it owes.
  * An owner of the `yak` space is answered. */
 export let MOVE = '/api/move'
+
+export let backfillPosters = (
+  session: string,
+  after?: string,
+): Promise<PosterPage> =>
+  said(sent(
+    apex(VIDEO_POSTERS + (after ? '?' + new URLSearchParams({ after }) : '')),
+    session,
+    { method: 'POST' },
+  ))
 
 export let storesNow = (session: string): Promise<Swept[]> =>
   said(sent(apex(MOVE), session))

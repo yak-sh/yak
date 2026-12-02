@@ -509,6 +509,23 @@
         "space"
       ]
     },
+    "admin_video_posters": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "video-posters",
+      "title": "Backfill a page of video posters",
+      "description": "Create missing posters from videos in one page of the platform's upload bucket. Continue with next as after until next is null. Requires a platform owner.",
+      "input": {
+        "after": {
+          "type": "string",
+          "description": "the previous page's next cursor"
+        },
+        "as": {
+          "type": "string",
+          "description": "the platform admin connection to use"
+        }
+      }
+    },
     "admin_app_icons": {
       "tool": true,
       "noun": "admin",
