@@ -77,7 +77,10 @@ export let marks = (attributes: Attributes): Marks => {
     if (name == names.text) found.text = value
     else if (name == names.slot) found.slot = value
     else if (name == names.list) found.list = value
-    else if (name.startsWith(prefix)) {
+    else if (
+      name.startsWith(prefix) &&
+      !['data-copy-languages', 'data-copy-suggest'].includes(name)
+    ) {
       found.attrs[name.slice(prefix.length)] = value
     }
   }
@@ -133,10 +136,13 @@ let held = (value: unknown): value is Value =>
   typeof value == 'string' || list(value)
 
 let find = (copy: Copy, key: string): Spot | undefined => {
-  if (held(copy[key])) return { at: copy, name: key }
+  if (Object.hasOwn(copy, key) && held(copy[key])) {
+    return { at: copy, name: key }
+  }
   let parts = key.split('.')
   for (let n = parts.length - 1; n > 0; n--) {
-    let inner = copy[parts.slice(0, n).join('.')]
+    let prefix = parts.slice(0, n).join('.')
+    let inner = Object.hasOwn(copy, prefix) ? copy[prefix] : undefined
     let spot = object(inner) && find(inner, parts.slice(n).join('.'))
     if (spot) return spot
   }
@@ -256,7 +262,8 @@ export let format = (copy: Copy, indent = '  '): string =>
 let place = (copy: Copy, key: string): Spot => {
   let parts = key.split('.')
   for (let n = parts.length - 1; n > 0; n--) {
-    let inner = copy[parts.slice(0, n).join('.')]
+    let prefix = parts.slice(0, n).join('.')
+    let inner = Object.hasOwn(copy, prefix) ? copy[prefix] : undefined
     if (object(inner)) return place(inner, parts.slice(n).join('.'))
   }
   return { at: copy, name: key }
@@ -272,13 +279,24 @@ export let set = (
   text: string,
   changes: Record<string, Value>,
   file = 'copy.json',
-): string => {
-  let copy = parse(text, file)
+): string =>
+  format(setting(parse(text, file), changes), /\n([ \t]+)"/.exec(text)?.[1])
+
+/** A copy with changed values placed under their existing keys. */
+export let withCopy = (copy: Copy, changes: Record<string, Value>): Copy =>
+  setting(structuredClone(copy), changes)
+
+let setting = (copy: Copy, changes: Record<string, Value>) => {
   for (let [key, value] of Object.entries(changes)) {
     let { at, name } = find(copy, key) ?? place(copy, key)
-    at[name] = value
+    Object.defineProperty(at, name, {
+      value,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    })
   }
-  return format(copy, /\n([ \t]+)"/.exec(text)?.[1])
+  return copy
 }
 
 /**
@@ -314,3 +332,6 @@ export let merge = (
   )
   return Object.keys(changes).length ? set(ours, changes, file) : ours
 }
+
+export * from './locales.ts'
+export * from './translation.ts'

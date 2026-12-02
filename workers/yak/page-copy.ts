@@ -16,10 +16,30 @@
 // list's snippets: its children are the items, the first n of them each
 // showing its snippet as text and the rest removed, and an item the markup
 // lacks is drawn after the last as its first item is, its tag and attributes.
-import { type Copy, fill, items, marks, parse, read, slots } from '@yaks/copy'
+import {
+  chooseLanguage,
+  COPY,
+  type Copy,
+  fill,
+  items,
+  languageAt,
+  LANGUAGES,
+  languagesOf,
+  localeFile,
+  LOCALES,
+  type Locales,
+  locales,
+  localized,
+  marks,
+  parse,
+  read,
+  requestLanguage,
+  slots,
+} from '@yaks/copy'
 import type { Env } from './env.ts'
 import { fileBytes, ofRelease } from './files.ts'
 
+export { COPY }
 export type { Copy }
 
 // The runtime's streaming HTML rewriter, the slice this file asks for, so
@@ -28,10 +48,13 @@ type End = { before(s: string, opts?: { html: boolean }): void }
 type Element = {
   tagName: string
   attributes: Iterable<[string, string]>
+  getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
-  setInnerContent(s: string): void
+  setInnerContent(s: string, opts?: { html: boolean }): void
+  append(s: string, opts?: { html: boolean }): void
   before(s: string): void
   remove(): void
+  removeAttribute(name: string): void
   onEndTag(fn: (end: End) => void): void
 }
 type Rewriter = {
@@ -41,39 +64,167 @@ type Rewriter = {
 }
 declare let HTMLRewriter: { new (): Rewriter }
 
-/** The name an app keeps its copy under, at the root of what it serves. */
-export let COPY = 'copy.json'
+export type PageCopy = {
+  copy: Copy
+  lang?: string
+  config?: Locales
+  source?: Copy
+}
 
-let read$ = new Map<string, Copy | null>()
+let read$ = new Map<string, { source: Copy; config: Locales | null } | null>()
+let language$ = new Map<string, Map<string, Copy>>()
 
-/**
- * The copy of the files at `prefix` (a release, or a draft's state), or null
- * when they hold none to fill: no copy.json, an empty one, or one that is not
- * a file of snippets, which serves its pages as written.
- */
-export let appCopy = (
+let file = async (
   env: Env,
   eid: string,
   prefix: string,
   source: string,
-): Promise<Copy | null> =>
-  ofRelease(read$, prefix, async () => {
-    let got = await fileBytes(env, eid, prefix, `/${COPY}`, source)
-    if (got.status == 404) {
-      await got.body?.cancel()
-      return null
-    }
-    if (!got.ok) {
-      await got.body?.cancel()
-      throw new Error(`${COPY} answered ${got.status}`)
-    }
+  path: string,
+) => {
+  let got = await fileBytes(env, eid, prefix, `/${path}`, source)
+  if (got.status == 404) {
+    await got.body?.cancel()
+    return ''
+  }
+  if (!got.ok) {
+    await got.body?.cancel()
+    throw new Error(`${path} answered ${got.status}`)
+  }
+  return await got.text()
+}
+
+/** The copy of the release or draft and the language this request shows. */
+export let appCopy = async (
+  env: Env,
+  eid: string,
+  prefix: string,
+  source: string,
+  req: Request,
+  mount: string,
+): Promise<PageCopy | null> => {
+  let library = await ofRelease(read$, prefix, async () => {
+    let text = await file(env, eid, prefix, source, COPY)
+    let copy: Copy
     try {
-      let copy = parse(await got.text())
-      return Object.keys(copy).length ? copy : null
+      copy = parse(text)
     } catch {
       return null
     }
+    if (!Object.keys(copy).length) return null
+    let config = locales(await file(env, eid, prefix, source, LOCALES))
+    return { source: copy, config }
   })
+  if (!library) return null
+  let { source: original, config } = library
+  if (!config) return { copy: original }
+  let lang = chooseLanguage(languagesOf(config), requestLanguage(req, mount))
+  if (lang == config.default) return { copy: original, lang, config }
+  let copy = await ofRelease(
+    language$,
+    prefix,
+    () => Promise.resolve(new Map()),
+  )
+  let words = copy.get(lang)
+  if (!words) {
+    let path = localeFile(lang)
+    words = localized(
+      original,
+      parse(await file(env, eid, prefix, source, path), path),
+    )
+    copy.set(lang, words)
+  }
+  return { copy: words, lang, config, source: original }
+}
+
+/** Response metadata used by the edge to negotiate the indexed address. */
+export let copyHeaders = (words: PageCopy | null): Record<string, string> =>
+  words?.lang && words.config
+    ? {
+      'content-language': words.lang,
+      [LANGUAGES]: languagesOf(words.config).join(','),
+    }
+    : {}
+
+let escapeAttr = (text: string) => escaped(text).replace(/"/g, '&quot;')
+
+/** Localized HTML with its language, alternatives, and optional switch. */
+export let copyPage = (
+  page: Response,
+  words: PageCopy | null,
+  address: string,
+  version?: number,
+  suggestions = true,
+): Response => {
+  let answer = filled(page, words?.copy ?? null, words?.source)
+  let { lang, config } = words ?? {}
+  if (!lang || !config) return answer
+  suggestions &&= config.suggestions === true && lang != config.default
+  let langs = languagesOf(config)
+  let absolute = new URL(address)
+  absolute.search = ''
+  absolute.hash = ''
+  let href = (tag: string) => escapeAttr(languageAt(absolute, tag).href)
+  let links = `<link rel="canonical" href="${href(lang)}">` +
+    langs.map((tag) =>
+      `<link rel="alternate" hreflang="${tag}" href="${href(tag)}">`
+    ).join('') +
+    `<link rel="alternate" hreflang="x-default" href="${
+      escapeAttr(absolute.href)
+    }">`
+  let options = langs.map((tag) => {
+    let name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag
+    let url = languageAt(address, tag)
+    return `<a href="${
+      escapeAttr(url.pathname + url.search + url.hash)
+    }" lang="${tag}" data-yak-language="${tag}"${
+      tag == lang ? ' aria-current="page"' : ''
+    }>${escaped(name)}</a>`
+  }).join(' ')
+  let headers = new Headers(answer.headers)
+  for (let [key, value] of Object.entries(copyHeaders(words))) {
+    headers.set(key, value)
+  }
+  if (headers.has('content-length')) headers.delete('content-length')
+  headers.delete('etag')
+  let localizedPage = new Response(answer.body, {
+    status: answer.status,
+    statusText: answer.statusText,
+    headers,
+  })
+  return new HTMLRewriter()
+    .on('html', {
+      element: (el) => {
+        el.setAttribute('lang', lang)
+        el.setAttribute('data-yak-copy-source', config.default)
+        if (version != null) {
+          el.setAttribute('data-yak-copy-version', String(version))
+        }
+        if (suggestions) {
+          el.setAttribute('data-yak-copy-suggest', '')
+        }
+      },
+    })
+    .on('head', { element: (el) => el.append(links, { html: true }) })
+    .on('link[rel="canonical"], link[rel="alternate"][hreflang]', {
+      element: (el) => el.remove(),
+    })
+    .on('[data-copy-suggest]', {
+      element: (el) => {
+        if (!suggestions) return el.remove()
+        el.removeAttribute('hidden')
+        if (el.tagName == 'button') el.setAttribute('type', 'button')
+        el.setInnerContent('Suggest a better translation')
+      },
+    })
+    .on('[data-copy-languages]', {
+      element: (el) => {
+        if (langs.length < 2) return el.remove()
+        el.setAttribute('aria-label', 'Language')
+        el.setInnerContent(options, { html: true })
+      },
+    })
+    .transform(localizedPage)
+}
 
 // A snippet with no slots to fill, as text: `%%{x}` reads `%{x}`.
 let said = (value: string) => fill(value).join('')
@@ -124,9 +275,22 @@ let startTag = (el: Element) =>
     ).join('')
   }>`
 
+// A model may write text attributes. The app's source keeps control of the
+// elements' behavior, destinations and styling.
+let textAttribute = (el: Element, name: string) =>
+  ['alt', 'placeholder', 'title', 'aria-label', 'aria-description', 'label']
+    .includes(name) ||
+  name == 'content' && el.tagName == 'meta' && !el.getAttribute('http-equiv') ||
+  name == 'value' && el.tagName == 'input' &&
+    ['button', 'submit', 'reset'].includes(el.getAttribute('type') ?? '')
+
 /** `page` with each element `copy` names a snippet or a list for showing
  * it. */
-export let filled = (page: Response, copy: Copy | null): Response => {
+export let filled = (
+  page: Response,
+  copy: Copy | null,
+  source?: Copy,
+): Response => {
   if (!copy) return page
   let frames: Frame[] = []
   let lists: List[] = []
@@ -176,18 +340,22 @@ export let filled = (page: Response, copy: Copy | null): Response => {
         if (outer && outer.depth == (ends ? 1 : 0)) {
           if (m.slot == null || !place(outer, m.slot, el)) return el.remove()
         }
+        let words = source && ['script', 'style'].includes(el.tagName)
+          ? source
+          : copy
         for (let [name, key] of Object.entries(m.attrs)) {
-          let value = read(copy, key)
+          let from = source && !textAttribute(el, name) ? source : words
+          let value = read(from, key)
           if (value != null) el.setAttribute(name, said(value))
         }
         if (!ends) return
-        let shows = m.list == null ? undefined : items(copy, m.list)
+        let shows = m.list == null ? undefined : items(words, m.list)
         if (shows) {
           list = { items: shows, at: 0, depth: 0 }
           lists.push(list)
           return
         }
-        let value = m.text == null ? undefined : read(copy, m.text)
+        let value = m.text == null ? undefined : read(words, m.text)
         if (value == null) return
         let named = slots(value)
         if (!named.length) return el.setInnerContent(said(value))

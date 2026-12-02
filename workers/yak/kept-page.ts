@@ -5,6 +5,14 @@
 // @yaks/workerd/cache's. Nothing here reaches the graph stack or a secret, so
 // the front Worker's upload stays small.
 import { matches } from '@yaks/blob/serve'
+import {
+  chooseLanguage,
+  LANGUAGE,
+  language,
+  languageAt,
+  LANGUAGES,
+  requestLanguage,
+} from '@yaks/copy'
 import { EDGE_REGION, edgeRegion } from '@yaks/platform/regional-route'
 import { hit } from '@yaks/workerd/cache'
 import {
@@ -63,8 +71,36 @@ let passes = (site: object, keys: string[]) => {
 let appCookies = (req: Request) =>
   (req.headers.get('cookie') ?? '').split(';').some((part) => {
     let name = part.trim().split('=', 1)[0]
-    return name && name != COOKIE && name != HOST_COOKIE && name != SPACE
+    return name && name != COOKIE && name != HOST_COOKIE && name != SPACE &&
+      !name.startsWith('yak-copy-')
   })
+
+// Site keeps the default and each explicit address independently.
+let translatedPage = (req: Request, got: Response, mount: string) => {
+  let available = got.headers.get(LANGUAGES)?.split(',') ?? []
+  if (available.length < 2) return null
+  let tag = chooseLanguage(available, requestLanguage(req, mount))
+  if (tag == got.headers.get('content-language')) return null
+  void got.body?.cancel()
+  let to = languageAt(req.url, tag)
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: to.pathname + to.search,
+      'cache-control': 'private, no-store',
+      vary: 'Accept-Language, Cookie',
+    },
+  })
+}
+
+export let copyVary = (from: Headers) => {
+  let headers = new Headers(from)
+  if (headers.has(LANGUAGES)) {
+    headers.delete(LANGUAGES)
+    headers.append('vary', 'Accept-Language, Cookie')
+  }
+  return headers
+}
 
 /** The part of a request clock this path uses; the front Worker keeps none. */
 export type Timer = {
@@ -170,7 +206,14 @@ export let asked = async (
     return null
   }
   if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
-  let headers = new Headers(got.headers)
+  let localized = translatedPage(
+    req,
+    got,
+    mount ??
+      (at.slug && path.startsWith(`/${at.slug}/`) ? `/${at.slug}/` : '/'),
+  )
+  if (localized) return localized
+  let headers = copyVary(got.headers)
   headers.set('cache-control', headers.get(BROWSER) || 'private, no-cache')
   for (
     let name of [
@@ -281,9 +324,23 @@ export let listing = async (
   }
   if (uncopied) headers.set('x-yak-no-copy', '1')
   // A kept redirect (a card's picture) is the visitor's to follow.
+  let key = new URL(listingAt(apex, path))
+  let lang = homed(path)
+    ? language(new URL(req.url).searchParams.get(LANGUAGE))
+    : undefined
+  if (lang) key.searchParams.set(LANGUAGE, lang)
   let shown = await site.fetch(
-    new Request(listingAt(apex, path), { headers, redirect: 'manual' }),
+    new Request(key, { headers, redirect: 'manual' }),
   )
+  let localized = translatedPage(req, shown, '/')
+  if (localized) return localized
+  if (shown.headers.has(LANGUAGES)) {
+    shown = new Response(shown.body, {
+      status: shown.status,
+      headers: copyVary(shown.headers),
+    })
+  }
+
   // A hit carries the old render's timing, not work done for this view, and
   // the home page's lifetime is its edge's: a browser still revalidates it.
   let cached = hit(shown)

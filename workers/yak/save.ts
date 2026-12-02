@@ -5,7 +5,21 @@
 //
 // Undo is app_rollback's path: the release Save made goes back to the one it
 // replaced, while it is still the live one.
-import { parse, same, set, type Value, valueAt } from '@yaks/copy'
+import {
+  compatible,
+  COPY,
+  type Feedback,
+  language,
+  localeFile,
+  LOCALES,
+  locales,
+  parse,
+  same,
+  set,
+  type Value,
+  valueAt,
+} from '@yaks/copy'
+import { visitorKey } from '@yaks/workerd/rate'
 import { seedy } from '@yaks/platform/files'
 import {
   addressed,
@@ -19,7 +33,7 @@ import { declarationOf, keepDeclaration } from './declaration.ts'
 import { background, caught } from './defects.ts'
 import type { App, Space } from './directory.ts'
 import { r2RawObjects } from './lib/objects.ts'
-import { COPY } from './page-copy.ts'
+import { copyText, writeCopyFiles } from './copy-files.ts'
 import { atRelease, filesOf, staged } from './release.ts'
 import type { Who } from './session.ts'
 import { clock } from './timing.ts'
@@ -121,7 +135,7 @@ let savedPrivately = async (
     let live = await waiting(ctx.dir, space, app, who)
     if (live.access != 'private' || live.published || !live.source) return
     let index = await atRelease(raw, live.source)
-    if (!index) return
+    if (!index || Object.hasOwn(index, LOCALES)) return
     let files = live.commit ? await served(raw, live, ctx.env) : filesOf(index)
     if (!carried(live, files)) return
     let copy = index[COPY]
@@ -181,7 +195,59 @@ let savedPrivately = async (
   }
 }
 
-/** `sent` set in the app's live copy.json and released. */
+type Edition = { locale?: unknown; source?: unknown; version?: unknown }
+
+let editsOf = async (
+  raw: ReturnType<typeof r2RawObjects>,
+  live: Files,
+  sent: Record<string, Value>,
+  edition: Edition,
+) => {
+  let config = edition.locale == null
+    ? null
+    : locales(await copyText(raw, live, LOCALES))
+  let lang = edition.locale == null ? undefined : language(edition.locale)
+  if (
+    edition.locale != null &&
+    (!lang || !config || !Object.hasOwn(config.languages, lang))
+  ) {
+    throw refuse('arguments', 'Choose one of the app’s translation languages.')
+  }
+  let path = lang ? localeFile(lang) : COPY
+  let text = await copyText(raw, live, path)
+  let keys = changing(text, sent)
+  if (!keys.length) return { keys, texts: {} }
+  let texts = { [path]: set(text, sent, path) }
+  if (lang && config) {
+    let source = parse(await copyText(raw, live, COPY))
+    let seen = snippets(edition.source)
+    let marks = new Map(Object.entries(config.languages[lang].sources ?? {}))
+    for (let key of keys) {
+      let original = valueAt(source, key)
+      if (
+        original === undefined || !Object.hasOwn(seen, key) ||
+        !same(original, seen[key])
+      ) {
+        throw refuse(
+          'stale',
+          'The source text changed. Reload to see it beside your draft.',
+        )
+      }
+      if (!compatible(original, sent[key])) {
+        throw refuse(
+          'arguments',
+          'Keep the source’s named slots and the number of list items.',
+        )
+      }
+      marks.set(key, { source: original, human: true })
+    }
+    config.languages[lang].sources = Object.fromEntries(marks)
+    texts[LOCALES] = JSON.stringify(config, null, 2) + '\n'
+  }
+  return { keys, texts }
+}
+
+/** Save the person's copy and translate changed source keys in that release. */
 export let saved = async (
   ctx: Ctx,
   space: Space,
@@ -190,31 +256,137 @@ export let saved = async (
   store: Door,
   sent: Record<string, Value>,
   note: unknown,
+  edition: Edition = {},
 ): Promise<Saved> => {
   let message = releaseMessage(note)
-  if (app.access == 'private' && !app.published) {
+  if (edition.locale == null && app.access == 'private' && !app.published) {
     let quick = await savedPrivately(ctx, space, app, who, store, sent, message)
     if (quick) return quick
   }
   let raw = r2RawObjects(ctx.env.BLOBS)
-  let textOf = async (live: Files) =>
-    live[COPY] ? decoder.decode(await raw.get(addressed(live[COPY]))) : ''
-  // What changes is said before the fence is taken, so a save sent again
-  // after its answer was lost releases nothing twice. The fence then holds
-  // the live files still while the snippets are set in them.
-  let keys = changing(await textOf(await served(raw, app, ctx.env)), sent)
+  let edits = (live: Files) => editsOf(raw, live, sent, edition)
+  let { keys } = await edits(await served(raw, app, ctx.env))
   if (!keys.length) return { version: app.version ?? null, keys }
   let { version } = await released(ctx, space, app, who, store, {
     message,
     purgeInBackground: true,
     over: async (live) => {
-      let { file } = await changedCopy(await textOf(live), sent)
-      await roomFor(ctx, space, file)
-      await raw.put(addressed(file.sha), file.bytes)
-      return { ...live, [COPY]: file.sha }
+      let draft = await edits(live)
+      return await writeCopyFiles(ctx.env, space, live, draft.texts)
     },
   })
   return { version, keys }
+}
+
+/** Add a language and release its full translation. */
+export let addLanguage = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  store: Door,
+  sent: { locale?: unknown; source?: unknown },
+) => {
+  let lang = language(sent.locale)
+  if (!lang || localeFile(lang) == LOCALES) {
+    throw refuse('arguments', 'Enter a language tag such as sv, es or pt-BR.')
+  }
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let added = async (live: Files) => {
+    if (!Object.hasOwn(live, COPY)) {
+      throw refuse('missing', 'This app has no copy.json.')
+    }
+    let config = locales(await copyText(raw, live, LOCALES)) ?? {
+      default: language(sent.source) ?? 'en',
+      languages: {},
+    }
+    if (lang == config.default || Object.hasOwn(config.languages, lang)) return
+    config.languages[lang] = {}
+    return JSON.stringify(config, null, 2) + '\n'
+  }
+  if (!await added(await served(raw, app, ctx.env))) {
+    return { version: app.version ?? null, lang }
+  }
+  let { version } = await released(ctx, space, app, who, store, {
+    message: `Add ${lang} copy`,
+    purgeInBackground: true,
+    over: async (live) => {
+      let config = await added(live)
+      return config
+        ? await writeCopyFiles(ctx.env, space, live, { [LOCALES]: config })
+        : live
+    },
+  })
+  return { version, lang }
+}
+
+/** A note is data for a single translation, with the app's opt-in and budget. */
+export let suggested = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  store: Door,
+  req: Request,
+  sent: Edition & { key?: unknown; note?: unknown },
+) => {
+  let lang = language(sent.locale)
+  let key = typeof sent.key == 'string' ? sent.key : ''
+  let note = typeof sent.note == 'string' ? sent.note.trim() : ''
+  if (!lang || !key || key.length > 300 || !note || note.length > 1000) {
+    throw refuse(
+      'arguments',
+      'Name a translated snippet and write a note of up to 1,000 characters.',
+    )
+  }
+  let member = !who.guest && (who.role == 'owner' || who.role == 'editor')
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let verify = async (live: Files) => {
+    let config = locales(await copyText(raw, live, LOCALES))
+    if (
+      !config || !Object.hasOwn(config.languages, lang) ||
+      (!member && !config.suggestions) ||
+      valueAt(parse(await copyText(raw, live, COPY)), key) === undefined
+    ) {
+      throw refuse(
+        'missing',
+        'Translation suggestions are unavailable for this snippet.',
+      )
+    }
+  }
+  await verify(await served(raw, app, ctx.env))
+  let owner = member ? who.person : (await ctx.dir.owners(space))[0]
+  if (!owner) {
+    throw refuse('missing', 'The app has no owner to receive this note.')
+  }
+  let feedback: Feedback = { lang, key, note }
+  let result = await released(
+    ctx,
+    space,
+    app,
+    {
+      person: owner,
+      role: member ? who.role : 'owner',
+      actor: app.eid,
+    },
+    store,
+    {
+      message: `Apply translation feedback for ${lang} copy`,
+      expectedVersion: typeof sent.version == 'number'
+        ? sent.version
+        : app.version ?? undefined,
+      purgeInBackground: true,
+      copyFeedback: {
+        ...feedback,
+        ...member ? {} : { visitor: visitorKey(who, req) },
+      },
+      over: async (live) => {
+        await verify(live)
+        return live
+      },
+    },
+  )
+  return { version: result.version }
 }
 
 /** The release `version` made, taken back to the one it replaced, while it

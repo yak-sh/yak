@@ -33,7 +33,14 @@
 // answer took is timed as a press is (@yaks/timing), at `report`.
 // A page with nothing marked says so, and offers the Operator's chat with the
 // ask to mark this page already typed.
-import { fill, join, names } from '@yaks/copy'
+import {
+  fill,
+  join,
+  longTranslations,
+  names,
+  parse,
+  valueAt as sourceAt,
+} from '@yaks/copy'
 import { phases } from '@yaks/timing/interaction'
 
 /** What edit mode needs of the person's drafts: the desk client.js gives
@@ -65,13 +72,13 @@ export type Opts = {
 }
 
 /** The place a snippet's draft is typed at, or a list's. */
-export let placeOf = (key: string, list = false) =>
-  `${list ? 'copy-list' : 'copy'}:${key}`
+export let placeOf = (key: string, list = false, lang = '') =>
+  `${list ? 'copy-list' : 'copy'}${lang ? '@' + lang : ''}:${key}`
 
 // The key and kind a place is the draft of; none for another draft.
-let parsePlace = (place: string) => {
+let parsePlace = (place: string, lang = '') => {
   for (let list of [false, true]) {
-    let at = placeOf('', list)
+    let at = placeOf('', list, lang)
     if (place.startsWith(at)) return { key: place.slice(at.length), list }
   }
 }
@@ -251,6 +258,11 @@ export let draw = (el: Element, value: string) => {
 /** Edit mode on `doc`, until `stop()`. */
 export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let win = doc.defaultView!
+  let page = doc.documentElement
+  let base = page.getAttribute('data-yak-copy-source')
+  let lang = base && page.lang != base ? page.lang : ''
+  let version = Number(page.getAttribute('data-yak-copy-version'))
+  let parsed = (p: string) => parsePlace(p, lang)
   // What can be typed over: each element showing a snippet, and each list,
   // whose items are its children. A snippet inside a list is the list's.
   let lists = [...doc.querySelectorAll(LIST)].filter((el) =>
@@ -271,8 +283,8 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     isList(el) ? drawList(el, value, like.get(el)!) : draw(el, value)
   let placeAt = (el: Element) =>
     isList(el)
-      ? placeOf(el.getAttribute(names.list)!, true)
-      : placeOf(el.getAttribute(names.text)!)
+      ? placeOf(el.getAttribute(names.list)!, true, lang)
+      : placeOf(el.getAttribute(names.text)!, false, lang)
   // The element typed in, or the list whose item it is.
   let unitOf = (el: Element) =>
     el.parentElement && isList(el.parentElement) ? el.parentElement : el
@@ -301,7 +313,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   // A person's draft at a place; a list's that is no list is none.
   let draftAt = (place: string) => {
     let text = drafts.text(place)
-    return text && parsePlace(place)?.list && !listOf(text) ? '' : text
+    return text && parsed(place)?.list && !listOf(text) ? '' : text
   }
   let shows = (place: string) => draftAt(place) || own(place)
   // A draft is a change while it differs from the page's own words.
@@ -448,6 +460,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     if (el == active || !ready) return
     finish()
     active = picked = el
+    showSource(unitOf(el))
     for (let child of el.children) {
       if (child.hasAttribute(names.slot)) {
         child.setAttribute('contenteditable', 'false')
@@ -529,7 +542,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       e.preventDefault()
       return finish()
     }
-    if (e.type == 'input') drafts.type(placeAt(active), valueOf(active))
+    if (e.type == 'input') {
+      drafts.type(placeAt(active), valueOf(active))
+      showSource(active)
+    }
   }
   let left = (e: Event) => {
     if (active && e.target == active) finish()
@@ -606,7 +622,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     return b
   }
   let done = button('Done', () => opts.done())
-  let mine = () => drafts.places().filter((p) => parsePlace(p))
+  let mine = () => drafts.places().filter(parsed)
   let discard = button('Discard', () => {
     for (let place of mine()) {
       if (!pending.has(place)) drafts.spend(place)
@@ -618,8 +634,10 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
   let said = doc.createElement('span')
   said.setAttribute('aria-live', 'polite')
   let send = opts.fetch ?? win.fetch.bind(win)
+  let door = (path: string) =>
+    new URL(`api/${path}`, new URL(opts.at, win.location.href))
   let post = async (path: string, body: unknown) => {
-    let to = new URL(`api/${path}`, new URL(opts.at, win.location.href))
+    let to = door(path)
     let sent = JSON.stringify(body)
     let res = await send(to, {
       method: 'POST',
@@ -636,6 +654,113 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     }
     return out
   }
+  let languages = doc.createElement('details')
+  let addLabel = doc.createElement('summary')
+  addLabel.textContent = 'Add a language'
+  let newLanguage = doc.createElement('input')
+  newLanguage.setAttribute('aria-label', 'Language tag')
+  newLanguage.placeholder = 'Language tag (e.g. sv)'
+  newLanguage.maxLength = 90
+  let releasedLanguage = doc.createElement('a')
+  releasedLanguage.hidden = true
+  let addLanguage = button('Translate and publish', async () => {
+    if (!newLanguage.value.trim()) return
+    addLanguage.disabled = true
+    said.textContent = 'Translating…'
+    try {
+      let out = await post('copy/language', {
+        locale: newLanguage.value.trim(),
+        source: base || page.lang || 'en',
+      })
+      version = out.version
+      let to = new URL(win.location.href)
+      to.searchParams.set('lang', out.lang)
+      releasedLanguage.href = to.href
+      releasedLanguage.textContent = `Open ${out.lang} translation`
+      releasedLanguage.hidden = false
+      said.textContent = 'Language published.'
+      newLanguage.value = ''
+    } catch (e) {
+      said.textContent = (e as Error).message
+    } finally {
+      addLanguage.disabled = false
+    }
+  })
+  languages.append(addLabel, newLanguage, addLanguage, releasedLanguage)
+  let review = doc.createElement('section')
+  review.hidden = true
+  let sourceText = doc.createElement('div')
+  sourceText.setAttribute('aria-live', 'polite')
+  let length = doc.createElement('div')
+  length.setAttribute('role', 'status')
+  let noteField = doc.createElement('textarea')
+  noteField.setAttribute('aria-label', 'Translation note')
+  noteField.placeholder = 'Translation note'
+  noteField.maxLength = 1000
+  let selected: Element | undefined
+  let source = lang
+    ? send(door(`copy?lang=${encodeURIComponent(base!)}`)).then(async (res) => {
+      if (!res.ok || version != Number(res.headers.get('x-yak-copy-version'))) {
+        throw new Error('Reload to see the source text for this version.')
+      }
+      return parse(await res.text())
+    }).catch((e: Error) => e)
+    : Promise.resolve({})
+  let sourceValue = async (key: string) => {
+    let values = await source
+    if (values instanceof Error) throw values
+    return sourceAt(values, key)
+  }
+  let showSource = async (el: Element) => {
+    if (!lang) return
+    selected = el
+    let { key, list } = parsed(placeAt(el))!
+    review.hidden = false
+    try {
+      let value = await sourceValue(key)
+      if (selected != el) return
+      sourceText.textContent = value === undefined
+        ? 'This snippet has no source text.'
+        : `Source (${base}): ${
+          Array.isArray(value) ? value.join(' • ') : value
+        }`
+      let copy = list ? listOf(valueAt(el)) : valueAt(el)
+      let wide = value !== undefined && copy !== null &&
+        longTranslations({ [key]: value }, { [key]: copy }).length > 0
+      let phone = win.innerWidth <= 480 && el.clientWidth > 0 &&
+        (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)
+      length.textContent = phone
+        ? 'This translation overflows at this width.'
+        : wide
+        ? 'Check this longer translation at phone width.'
+        : ''
+    } catch (e) {
+      if (selected == el) sourceText.textContent = (e as Error).message
+    }
+  }
+  let sendNote = button('Send translation note', async () => {
+    if (!selected || !noteField.value.trim()) return
+    let { key } = parsed(placeAt(selected))!
+    sendNote.disabled = true
+    let note = noteField.value
+    try {
+      // This app may have released the editor’s last correction in this tab.
+      let result = await post('copy/suggest', {
+        locale: lang,
+        key,
+        note,
+        version,
+      })
+      version = result.version
+      if (noteField.value == note) noteField.value = ''
+      said.textContent = 'Translation note sent.'
+    } catch (e) {
+      said.textContent = (e as Error).message
+    } finally {
+      sendNote.disabled = false
+    }
+  })
+  review.append(sourceText, length, noteField, sendNote)
   // The last save, for Undo: its version, what it sent, and the words each
   // place had before it.
   let last: {
@@ -680,7 +805,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     }
     // What the app's door is sent: each key's text, or a list's items.
     let copy = Object.fromEntries(places.map((place) => {
-      let { key, list } = parsePlace(place)!
+      let { key, list } = parsed(place)!
       return [key, list ? listOf(sent[place]) : sent[place]]
     }))
     let n = ++saves
@@ -693,10 +818,21 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       )
       let asked = perf.now()
       try {
-        let { version, keys: made } = await post('save', {
+        let seen = lang
+          ? Object.fromEntries(
+            await Promise.all(
+              Object.keys(copy).map(
+                async (key) => [key, await sourceValue(key)] as const,
+              ),
+            ),
+          )
+          : undefined
+        let { version: released, keys: made } = await post('save', {
           copy,
           message: note,
+          ...lang ? { locale: lang, source: seen } : {},
         })
+        version = released
         if (message.value == note) message.value = ''
         for (let place of places) {
           becomes(place, sent[place])
@@ -707,9 +843,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
           ) drafts.spend(place)
         }
         if (n != saves) return
-        let saved = places.filter((place) =>
-          made.includes(parsePlace(place)!.key)
-        )
+        let saved = places.filter((place) => made.includes(parsed(place)!.key))
         last = saved.length
           ? {
             version,
@@ -747,7 +881,8 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     undo.disabled = true
     turn = turn.then(async () => {
       try {
-        await post('save/undo', { version: was.version })
+        let back = await post('save/undo', { version: was.version })
+        version = back.version
         for (let [place, text] of Object.entries(was.sent)) {
           becomes(place, was.before[place])
           if (!drafts.text(place)) drafts.type(place, text)
@@ -781,7 +916,17 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     panel.replaceChildren(says, link, done)
   } else {
     count.textContent = 'Loading your changes…'
-    panel.replaceChildren(count, message, save, discard, said, undo, done)
+    panel.replaceChildren(
+      count,
+      message,
+      save,
+      discard,
+      said,
+      undo,
+      done,
+      ...base || page.lang ? [languages] : [],
+      ...lang ? [review] : [],
+    )
   }
 
   // Every element shows its key's draft, or the page's words where it has

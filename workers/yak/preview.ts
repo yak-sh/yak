@@ -1398,9 +1398,9 @@ let serve = async (
       await storing(env, space, found.preview, who, mount),
       { badge: null, draft: found.link },
       baseOf(mount, res.headers.get('x-yak-file') ?? to.file.slice(1), false),
-      undefined,
+      req.url,
       // The draft's own copy, so a preview shows the copy as drafted.
-      await copyFor(env, space, app),
+      await copyFor(env, space, app, req, mount),
     )
     // The URL already grants this preview. Its opaque-origin document
     // reads the same HTML with no credentials when a draft write arrives.

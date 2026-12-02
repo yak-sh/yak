@@ -68,3 +68,14 @@ itself, with the pencil in its corner. An app written before keeps its words
 where they are: move them into `copy.json` only when its owner asks, page by
 page, marking each element, and check with app_preview that every page shows the
 same words it did.
+
+When asked to add a language, add its BCP 47 tag to `copy.locale.json` and
+release the app. Translate all missing keys and keep every language current in
+the same release as a source edit. The release translates missing and stale keys
+and records the source for each key automatically. Preserve a person's
+correction while its source is unchanged. Keep translations close to the source
+length and check the marked elements at phone width. Shorten text that overflows
+or flag the snippet for feedback. Release translations as soon as they are ready
+and apply wording and length feedback afterward. Keep reusable preferences
+scoped to the app and language in `copy.locale.json`. Follow the guide's Copy
+and On-Page Editing page for the language switch and suggestions.

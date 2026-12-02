@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertStringIncludes } from '@std/assert'
 import './html-rewriter.ts'
-import { type Copy, filled } from './page-copy.ts'
+import { type Copy, copyPage, filled } from './page-copy.ts'
 
 let copy: Copy = {
   hero: { title: 'Build, host & share <web> apps', kicker: '100% %%{yours}' },
@@ -114,4 +114,40 @@ for (let [name, html, want] of cases) {
 test('page copy: a page with no copy is the same response', () => {
   let page = new Response('<p data-copy="hero.title">x</p>')
   assertEquals(filled(page, null), page)
+})
+
+test('localized page links to each language and exposes a suggestion on the translated snippet', async () => {
+  let html = '<!doctype html><html lang="en"><head>' +
+    '<link rel="canonical" href="/book/"></head><body>' +
+    '<nav data-copy-languages></nav><h1 data-copy="title"></h1>' +
+    '<button data-copy-suggest="title" hidden></button></body></html>'
+  let original = { title: 'Welcome' }
+  let res = copyPage(
+    new Response(html),
+    {
+      copy: { title: 'Välkommen' },
+      lang: 'sv',
+      config: { default: 'en', languages: { sv: {} }, suggestions: true },
+      source: original,
+    },
+    'https://space.yaks.app/book/?lang=sv',
+    3,
+  )
+  assertEquals(res.headers.get('content-language'), 'sv')
+  let page = await res.text()
+  assertStringIncludes(page, '<html lang="sv"')
+  assertStringIncludes(
+    page,
+    '<link rel="canonical" href="https://space.yaks.app/book/?lang=sv">',
+  )
+  assertStringIncludes(
+    page,
+    '<link rel="alternate" hreflang="en" href="https://space.yaks.app/book/?lang=en">',
+  )
+  assertStringIncludes(page, '<a href="/book/?lang=sv" lang="sv"')
+  assertStringIncludes(page, '<h1 data-copy="title">Välkommen</h1>')
+  assertStringIncludes(
+    page,
+    '<button data-copy-suggest="title" type="button">Suggest a better translation</button>',
+  )
 })

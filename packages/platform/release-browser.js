@@ -1,3 +1,4 @@
+import { copyControls } from './copy.js'
 import { isCode } from './release-code.js'
 import { pageUpdates } from './release-page.js'
 import { reloadState } from './release-state.js'
@@ -25,6 +26,7 @@ export let listen = (win, updater = pageUpdates) => {
     script.dataset.yakApi || script.dataset.yakAt,
     location.href,
   )
+  copyControls(win, at, api)
   let save = reloadState(win, at)
   let reload = (cause) => {
     if (!save()) return false

@@ -2529,6 +2529,7 @@ export let released = async (
     repair = false,
     purgeInBackground = false,
     deferred,
+    copyFeedback,
   }: {
     target?: Version
     reload?: Reload
@@ -2567,6 +2568,7 @@ export let released = async (
     /** Confirm an editor save at commit and purge its pages after it. */
     purgeInBackground?: boolean
     deferred?: DeferredRelease
+    copyFeedback?: import('@yaks/copy').Feedback & { visitor?: string }
   } = {},
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
@@ -2680,6 +2682,14 @@ export let released = async (
     // the draft read here is the one this release takes.
     // A version put back already has its index; what it no longer serves
     // of the release it replaces is kept for the pages open on that one.
+    let next = kept
+      ? null
+      : target
+      ? await releaseFiles(ctx, target)
+      : over
+      ? await over(await served(blobs, standing, ctx.env))
+      : (await c.time('staged', () =>
+        drafting(blobs, ctx.dir, standing, taken))).files
     let files = kept
       ? {
         files: r2Objects(ctx.env.BLOBS),
@@ -2699,14 +2709,15 @@ export let released = async (
       }
       : staged(
         blobs,
-        target
-          ? await releaseFiles(ctx, target)
-          : over
-          ? await over(await served(blobs, standing, ctx.env))
-          : (await c.time(
-            'staged',
-            () => drafting(blobs, ctx.dir, standing, taken),
-          )).files,
+        target || repair || reviewing
+          ? next!
+          : await (await import('./copy-files.ts')).releaseCopy(
+            ctx.env,
+            space,
+            standing,
+            next!,
+            copyFeedback,
+          ),
         release,
       )
     // The fence holds both the serving pointer and the candidate's edits.

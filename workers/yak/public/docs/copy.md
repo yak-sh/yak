@@ -3,9 +3,9 @@ doc:
   title: Copy and On-Page Editing
 guide:
   slug: copy
-  brief: an app's words in copy.json, data-copy, editing text on the page
+  brief: copy.json, translations, and on-page editing
   description: >-
-    An app's copy, the words its pages show, kept in one file, copy.json, a
+    An app's default copy kept in copy.json and translations in copy.<lang>.json, a
     key per snippet: nested objects and dotted keys, plain-text values, and
     named slots (%{name}) for a link or a bold word inside a sentence, and
     lists whose items can be added, removed and moved. Marking an element with
@@ -13,7 +13,7 @@ guide:
     aria-label or a meta tag's content, and data-copy-slot; the platform
     fills each marked element as it serves the page, in previews too, and a
     key the file lacks leaves the element's own content. Text a script draws,
-    read from ./copy.json and marked the same way. Editing the copy on the
+    read from the page’s language and marked the same way. Editing copy on the
     page: the pencil a member who writes the app sees, drafts kept as they
     type, and discarding them. Moving an existing app's
     text into copy.json when its owner asks.
@@ -68,7 +68,7 @@ out:
 The platform fills each marked element from the release's `copy.json` as it
 serves the page, so the page arrives with its words in it: a crawler, a link
 preview and a page whose scripts have not run yet all read them. A preview of
-the draft (`app_preview`) fills from the draft's `copy.json`.
+the draft (`app_preview`) fills from the draft's copy files.
 
 An attribute whose value is words names its snippet with `data-copy-<attr>`:
 
@@ -146,11 +146,67 @@ item is written: its tag and attributes. Write one item and leave the rest to
 the file. An item holds no slots and no element of its own; a list whose items
 need a link or a bold word keeps each item a snippet of its own, as above.
 
+## Translations
+
+`copy.json` holds the default language. Each translation has the same keys in
+its own file, such as `copy.sv.json`, `copy.es.json`, or `copy.lg.json`. Use
+canonical BCP 47 language tags, such as `pt-BR` for Brazilian Portuguese.
+Missing translated keys show their default text.
+
+Open the pencil and choose **Add a language**, or ask the Operator to add it. To
+configure languages in files, add them to `copy.locale.json` and deploy. Set its
+default to the language of `copy.json`.
+
+```json
+{
+  "default": "en",
+  "languages": {
+    "sv": {},
+    "es": {},
+    "lg": {}
+  },
+  "suggestions": true
+}
+```
+
+The deployment translates missing keys and keys whose default text changed, then
+releases all the files together. Saving source copy with the pencil does the
+same. The release records the source used for each translation. A correction
+made on the page or in a translation file stays until its source text changes.
+Machine translations use the space's AI budget.
+
+Put the language switch where visitors can find it. The platform fills it with
+links and remembers the visitor's selection for the app.
+
+```html
+<nav data-copy-languages></nav>
+```
+
+A language address such as `/cookbook/?lang=sv` selects that language. Without
+one, the page uses the remembered choice, the browser's preferred languages in
+order, then the default. The server sets the document's `lang` attribute and
+adds `hreflang` links to the corresponding addresses.
+
+On a translated page, select a snippet with the pencil to see the source. Edit
+the translation, or send a translation note for that snippet. The Operator
+applies translation feedback and can keep a wording preference for the app and
+language. It keeps an existing human correction while its source stays the same.
+Edit mode flags overflow it detects at phone width.
+
+To let visitors suggest a translation, set `"suggestions": true` and put an
+optional button alongside the snippet. The button appears on translated pages.
+
+```html
+<h1 data-copy="hero.title"></h1>
+<button data-copy-suggest="hero.title" hidden></button>
+```
+
 ## Text a script draws
 
-`copy.json` is served like any other file of the app, so a script that draws
-text reads it from `./copy.json`. Mark what it draws with `data-copy` too, so
-the words can be edited on the page:
+A script can read the default file from `./copy.json`. In a multilingual app,
+read `./api/copy?lang=<tag>` using the document's language to get the matching
+copy with default fallback. Resolve the endpoint from the app's mount. Mark the
+text the script draws with `data-copy` so it can be edited on the page.
 
 ```js ignore
 let copy = await (await fetch('./copy.json')).json()
@@ -191,13 +247,14 @@ sent it: not a visitor, not a guest.
    changes", and Discard empties them. Typing a snippet back to its original
    words removes that change. Edit mode stays on across a reload until Done.
 5. Save writes the person's changed snippets and lists into the live `copy.json`
-   and releases the app. It releases only `copy.json`: other unreleased edits to
-   the app stay in its draft, and two people saving different snippets each keep
-   theirs. The release's message names the snippets it changed, `app_versions`
-   lists it, and `app_rollback` takes it back. Once it is released the drafts
-   are spent; a save that is refused or fails keeps every one. The panel then
-   says which version it saved and offers Undo, which goes back to the version
-   before it while it is still live and makes the changes drafts again.
+   or the selected language's file and releases the app. A source edit releases
+   updated translations with it. Other unreleased files stay in the draft, and
+   two people saving different snippets each keep theirs. The release's message
+   names the snippets it changed, `app_versions` lists it, and `app_rollback`
+   takes it back. Once it is released the drafts are spent; a save that is
+   refused or fails keeps every one. The panel then says which version it saved
+   and offers Undo, which goes back to the version before it while it is still
+   live and makes the changes drafts again.
 
 A page with nothing marked says so, and offers to ask the Operator to move its
 copy into `copy.json`.

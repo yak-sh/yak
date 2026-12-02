@@ -1,3 +1,4 @@
+import { LANGUAGE } from '@yaks/copy'
 import { integrationDirectory } from './catalog.ts'
 import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
 import { copyOf } from './directory-copy.ts'
@@ -169,10 +170,17 @@ export let pencil = async (
 // platform's own space holds no `home` yet (a 404 that names no app, as on
 // a box or staging with no such app), a release of it is under way (a pass
 // for now, `NOW`), or anything else, its `status`, which `sitePage` judges.
-let fromHome = async (env: Env, path: string, dir: dirPart.Directory) => {
+let fromHome = async (
+  env: Env,
+  path: string,
+  dir: dirPart.Directory,
+  lang?: string,
+) => {
   let headers = new Headers({ [API_AT]: HOME_API })
+  let address = new URL(url(env, path))
+  if (lang) address.searchParams.set(LANGUAGE, lang)
   let page = await edged(
-    aim(new Request(url(env, path), { headers }), apex(env), HOME, env),
+    aim(new Request(address, { headers }), apex(env), HOME, env),
     env,
     dir,
   )
@@ -207,7 +215,12 @@ let sitePage = async (
   dir: dirPart.Directory,
 ) => {
   let [home, file] = await Promise.all([
-    fromHome(env, path, dir).catch((error) => {
+    fromHome(
+      env,
+      path,
+      dir,
+      new URL(req.url).searchParams.get(LANGUAGE) ?? undefined,
+    ).catch((error) => {
       caught(error, { request: 'home page', path })
       return { page: null, kept: false, status: undefined }
     }),
@@ -346,6 +359,12 @@ let rendered = async (
       public: true,
     },
   )
+  let localizedRequest = (at: string) => {
+    let address = new URL(url(env, at))
+    let lang = new URL(req.url).searchParams.get(LANGUAGE)
+    if (lang) address.searchParams.set(LANGUAGE, lang)
+    return new Request(address)
+  }
   let page: Response
   if (path.startsWith(gallery.IMAGE)) {
     page = await c.time(
@@ -368,13 +387,13 @@ let rendered = async (
   } else if (isStatic(path)) {
     page = await c.time(
       'static',
-      () => statics(new Request(url(env, path)), env, path, dir),
+      () => statics(localizedRequest(path), env, path, dir),
     )
   } else {
     // A home page variant (variant.ts): its own file, with the showcase.
     let file = await c.time('page', async () => {
       let at = await drawn(env, path)
-      return sitePage(env, at, new Request(url(env, at)), dir)
+      return sitePage(env, at, localizedRequest(at), dir)
     })
     page = file.status == 404
       ? lost(env)

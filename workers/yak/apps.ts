@@ -86,7 +86,8 @@ import * as fence from '@yaks/platform/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { parse as parseRedirects, sentOn } from './redirects.ts'
 import { prefixOf, VERSION } from './files.ts'
-import { appCopy, type Copy, filled } from './page-copy.ts'
+import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
+import { LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
   type App,
@@ -1126,7 +1127,7 @@ let asset = async (
   c: Clock,
   // The app's copy its page is filled with, read beside the page's bytes, or
   // null when it fills none (not a page, or a page its own worker asked for).
-  copy: Promise<Copy | null> | null,
+  copy: Promise<PageCopy | null> | null,
   bare = at,
   // A sandboxed app's page is woven these tags too: its storage (installed.ts
   // `stored`), asked for only once the file turns out to be a page.
@@ -1224,6 +1225,7 @@ let asset = async (
   // gets none here, or the browser would run each of them twice.
   let base = baseOf(at, got.headers.get(files.FILE) ?? '', !!app.rooted)
   refresh(env, space, app)
+  let words = await copy
   let page = await c.time('render', async () =>
     woven(
       env,
@@ -1235,25 +1237,34 @@ let asset = async (
       worn(req, space, app, env, who),
       base,
       req.headers.get(ADDRESS) ?? req.url,
-      await copy,
+      words,
       installVersion(app),
     ))
   if (sandbox) {
     return new Response(page, {
       status: got.status,
-      headers: { 'content-type': type, 'cache-control': 'private, no-store' },
+      headers: {
+        'content-type': type,
+        'cache-control': 'private, no-store',
+        ...copyHeaders(words),
+      },
     })
   }
   if (lost) {
     return new Response(req.method == 'HEAD' ? null : page, {
       status: 404,
-      headers: { 'content-type': type, 'cache-control': keeping(app) },
+      headers: {
+        'content-type': type,
+        'cache-control': keeping(app),
+        ...copyHeaders(words),
+      },
     })
   }
   let headers = {
     'content-type': type,
     'cache-control': keeping(app),
     etag: await pageTag(page),
+    ...copyHeaders(words),
   }
   // The browser already has this page, so it is told so and sent none.
   if (unchanged(req, headers.etag)) {
@@ -1265,11 +1276,19 @@ let asset = async (
 // The copy an app's pages are filled from: the copy.json of the files it
 // serves, its release's, or in a preview its draft's (page-copy.ts). One that
 // could not be read is reported, and the page is served as written.
-export let copyFor = (env: Env, space: Space, app: App) =>
-  appCopy(env, app.eid, prefixOf(space, app), app.source ?? '').catch((e) => {
-    defect(e, { request: 'page copy', space: space.slug, app: app.slug })
-    return null
-  })
+export let copyFor = (
+  env: Env,
+  space: Space,
+  app: App,
+  req: Request,
+  at: string,
+) =>
+  appCopy(env, app.eid, prefixOf(space, app), app.source ?? '', req, at).catch(
+    (e) => {
+      defect(e, { request: 'page copy', space: space.slug, app: app.slug })
+      return null
+    },
+  )
 
 // A page as the browser gets it: the app's address before its own first
 // relative URL, the tags a home screen needs, its release's asset addresses,
@@ -1288,7 +1307,7 @@ export let woven = async (
   scripts: Scripts | null,
   base = at,
   address = hostUrl(env, at),
-  copy: Copy | null = null,
+  copy: PageCopy | null = null,
   hostedVersion?: string,
 ) => {
   let assets = await releaseAssets(env, app.source)
@@ -1301,11 +1320,14 @@ export let woven = async (
     hostedVersion == null ? undefined : { at: bare, version: hostedVersion },
   )
   let html = new Response(based(base, tags ? intoHead(own, tags) : own))
-  let page = filled(
+  let page = copyPage(
     hasBase(original)
       ? html
       : released(html, at, bare, app.source, base, undefined, assets),
     copy,
+    address,
+    app.version ?? undefined,
+    !scripts?.draft,
   )
   if (scripts) {
     page = await reported(
@@ -2063,6 +2085,72 @@ let appDoor = async (
     }
     return Response.json({ ok: true, key: file })
   }
+  if (path == '/copy') {
+    if (req.method != 'GET') return json(405, 'method_not_allowed')
+    if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+    let words = await copyFor(env, space, app, req, mount)
+    return Response.json(words?.copy ?? {}, {
+      headers: {
+        'cache-control': 'private, no-cache',
+        vary: 'Accept-Language, Cookie',
+        'x-yak-copy-version': String(app.version ?? 0),
+        ...copyHeaders(words),
+      },
+    })
+  }
+  if (path == '/copy/language') {
+    if (req.method != 'POST') return json(405, 'method_not_allowed')
+    if (!writes(who.role) || who.guest || sandboxed(app)) return refuse()
+    try {
+      let { addLanguage } = await import('./save.ts')
+      return Response.json(
+        await addLanguage(
+          { env, dir, person: who.person!, clock: c },
+          space,
+          app,
+          who,
+          appStore(env.STORE, space, app, env),
+          await req.json().catch(() => ({})) ?? {},
+        ),
+      )
+    } catch (e) {
+      return rejection(e, {
+        request: 'POST /api/copy/language',
+        space: space.slug,
+        app: app.slug,
+      })
+    }
+  }
+  if (path == '/copy/suggest') {
+    if (req.method != 'POST') return json(405, 'method_not_allowed')
+    if (!reads(mode(app.access), who.role) || sandboxed(app)) {
+      return refuse('not_a_reader')
+    }
+    if (!req.headers.get('content-type')?.startsWith('application/json')) {
+      return json(400, 'arguments', 'Send translation feedback as JSON.')
+    }
+    try {
+      let sent = await req.json().catch(() => null)
+      let { suggested } = await import('./save.ts')
+      return Response.json(
+        await suggested(
+          { env, dir, person: who.person ?? '', clock: c },
+          space,
+          app,
+          who,
+          appStore(env.STORE, space, app, env),
+          req,
+          sent ?? {},
+        ),
+      )
+    } catch (e) {
+      return rejection(e, {
+        request: 'POST /api/copy/suggest',
+        space: space.slug,
+        app: app.slug,
+      })
+    }
+  }
   // Save in edit mode (save.ts): the person's drafted snippets set in the
   // app's copy.json and released, and Undo taking that release back. Writing
   // the app's files and releasing them is the file door's member's act, held
@@ -2075,6 +2163,8 @@ let appDoor = async (
         copy?: unknown
         message?: unknown
         version?: unknown
+        locale?: unknown
+        source?: unknown
       }
       let { saved, snippets, undone } = await import('./save.ts')
       let ctx = { env, dir, person: who.person!, clock: c }
@@ -2089,6 +2179,7 @@ let appDoor = async (
             store,
             snippets(sent?.copy),
             sent?.message,
+            sent,
           )
           : await undone(ctx, space, app, who, store, sent?.version),
       )
@@ -3447,7 +3538,12 @@ let aheadOfApp = async (
       page = await reported(
         env,
         '/',
-        filled(page, await copyFor(env, space, early.app)),
+        copyPage(
+          page,
+          await copyFor(env, space, early.app, req, '/'),
+          req.headers.get(ADDRESS) ?? req.url,
+          early.app.version ?? undefined,
+        ),
         early.app.version ?? 0,
         {
           ...badged(space, early.app, env, req.headers.get(ADDRESS)),
@@ -3702,7 +3798,12 @@ let served = async (
       open = await reported(
         env,
         bare,
-        filled(open, await copyFor(env, space!, app)),
+        copyPage(
+          open,
+          await copyFor(env, space!, app, req, bare),
+          req.headers.get(ADDRESS) ?? req.url,
+          app.version ?? undefined,
+        ),
         app.version ?? 0,
         badged(space, app, env, req.headers.get(ADDRESS)),
         APP,
@@ -4043,7 +4144,9 @@ let served = async (
   // The page's copy, read once for whichever answers it: the files' page, or
   // the worker's, while it runs. A page the worker asked for is filled with
   // the worker's answer, so it is read none.
-  let copy = !itself && fence.page(path) ? copyFor(env, space, app) : null
+  let copy = !itself && fence.page(path)
+    ? copyFor(env, space, app, req, bare)
+    : null
   let readFile = () =>
     mayRead
       ? asset(
@@ -4170,11 +4273,11 @@ let served = async (
     worker && page.body &&
     page.headers.get('content-type')?.startsWith('text/html')
   ) {
-    let words = await (copy ?? copyFor(env, space, app))
+    let words = await (copy ?? copyFor(env, space, app, req, bare))
     page = await reported(
       env,
       at,
-      filled(
+      copyPage(
         !itself && page.status == 200
           ? pinnedPage(
             page,
@@ -4187,6 +4290,8 @@ let served = async (
           )
           : page,
         words,
+        req.headers.get(ADDRESS) ?? req.url,
+        app.version ?? undefined,
       ),
       app.version ?? 0,
       wearing(req, space, app, env, who),
@@ -4230,6 +4335,11 @@ let served = async (
   // trash, a wrong address — never come back through here.
   shown(env, req, page, seen(space, app), !!who.person)
   if (page.status < 400) scheduleBy(env, who, app.eid)
+  if (page.headers.has(LANGUAGES)) {
+    page = new Response(page.body, page)
+    page.headers.delete(LANGUAGES)
+    page.headers.append('vary', 'Accept-Language, Cookie')
+  }
   return wall(reporting(page, req, at, app))
 }
 

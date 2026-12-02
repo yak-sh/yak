@@ -3,7 +3,7 @@
 // Where both changed the same part, the platform's wins and git keeps its own
 // in history.
 
-import { merge as byKey } from '@yaks/copy'
+import { copyLanguage, merge as byKey } from '@yaks/copy'
 import { diffIndices } from 'node-diff3'
 
 /** A merged text, and whether both sides changed the same part of it. */
@@ -138,7 +138,7 @@ export let merge = (
   live: string,
   base: string,
 ): Merged => {
-  if (path == 'copy.json') {
+  if (path == 'copy.json' || copyLanguage(path)) {
     return { content: byKey(ours, live, base), conflict: false }
   }
   if (/(^|\/)package-lock\.json$/.test(path)) {
