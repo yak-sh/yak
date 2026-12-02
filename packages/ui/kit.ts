@@ -26,6 +26,7 @@ import * as surface from './Surface.ts'
 import * as body from './Body.ts'
 import * as button from './Button.ts'
 import * as card from './Card.ts'
+import * as plan from './Plan.ts'
 import * as modal from './Modal.ts'
 import * as catalog from './Catalog.ts'
 import * as cards from './Cards.ts'
@@ -193,6 +194,7 @@ let modules = {
     Stack: stack,
     More: more,
     Card: card,
+    Plan: plan,
     Modal: modal,
     Report: report,
     Group: group,

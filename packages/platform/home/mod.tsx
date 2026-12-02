@@ -1,7 +1,17 @@
 /** @jsxImportSource react */
 import type { ReactElement, ReactNode } from 'react'
-import { Button, Card, Copy as Copyable, Field, Form, Icon } from '@yaks/ui'
-import type { Tier } from '../plans.ts'
+import {
+  Button,
+  Card,
+  Copy as Copyable,
+  Field,
+  Form,
+  Icon,
+  Plan as Offer,
+} from '@yaks/ui'
+import { buildingCredit, planFacts } from '../plan-details.ts'
+import { NAMES, type Tier } from '../plans.ts'
+import { amount, planAmount, planPrice } from '../price.ts'
 import { GET_PLAN } from '../routes.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
@@ -378,15 +388,40 @@ let COLUMNS = [
   ], ['cookies', '/cookies']]],
 ] as const
 
-let PLAN_FEATURES = [
-  'ai',
-  'apps',
-  'connections',
-  'visitors',
-  'data',
-  'files',
-  'emails',
-]
+/** The monthly list price on a public plan card. */
+export let PublicPlanPrice = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
+  <Offer.Price>
+    {plan == 'free' ? NAMES.free : (
+      <>
+        {amount(planAmount(plan))} <Offer.Per {...copy.text('home.cost.per')} />
+      </>
+    )}
+  </Offer.Price>
+)
+
+/** The one-time grant in the public card's words. */
+export let PublicPlanCredit = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
+  <span
+    {...copy.text(`home.cost.${plan}.credit`, {
+      credit: <span>{buildingCredit(plan)}</span>,
+    })}
+  />
+)
+
+/** The comparison price on a public card, or the free plan's note. */
+export let PublicPlanNote = ({ copy, plan, at }: {
+  copy: Copy
+  plan: Tier
+  at?: string
+}) => (
+  <Offer.Note
+    className='Note Note-small'
+    {...copy.text(
+      at ?? `home.cost.${plan}.note`,
+      plan == 'free' ? {} : { year: <span>{planPrice(plan, 'year')}</span> },
+    )}
+  />
+)
 
 /** The same plan card on the home and pricing pages, with room for a page's
  * selection of features. */
@@ -402,30 +437,28 @@ export let Plan = (
   let at = `home.cost.${plan}`
   let free = plan == 'free'
   return (
-    <Card as='div' className={free ? 'Plan' : `Plan Plan-${plan}`}>
-      <h3
-        className='Plan_Price'
-        {...copy.text(`${at}.price`, {
-          per: <span className='Plan_Per' {...copy.text('home.cost.per')} />,
-        })}
-      />
-      <p className='Note Note-small' {...copy.text(`${at}.note`)} />
-      <ul className='Plan_List'>
-        <li className='Plan_Credit'>
+    <Offer as='div' mod={!free && plan}>
+      <PublicPlanPrice copy={copy} plan={plan} />
+      <PublicPlanNote copy={copy} plan={plan} />
+      <Offer.List>
+        <Offer.Credit>
           <Icon className='Plan_CreditIcon' of={gift} />
-          <span {...copy.text(`${at}.credit`)} />
-        </li>
-        {[...PLAN_FEATURES, ...items].map((item) => (
-          <li className='Plan_Item' {...copy.text(`${at}.${item}`, slots)} />
+          <PublicPlanCredit copy={copy} plan={plan} />
+        </Offer.Credit>
+        {Object.values(planFacts(plan)).map((fact) => (
+          <Offer.Item key={fact}>{fact}</Offer.Item>
         ))}
-      </ul>{' '}
+        {items.map((item) => (
+          <Offer.Item key={item} {...copy.text(`${at}.${item}`, slots)} />
+        ))}
+      </Offer.List>
       <Button
         mod='go'
         href={free ? '/login' : GET_PLAN}
         data-cta={cta}
         {...copy.text(`${at}.go`)}
       />
-    </Card>
+    </Offer>
   )
 }
 

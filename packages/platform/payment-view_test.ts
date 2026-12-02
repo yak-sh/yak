@@ -1,6 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { beyond } from './standing.ts'
-import { PRICE, PRO_GRANT, YEARLY } from './plans.ts'
+import { PRICE, YEARLY } from './plans.ts'
 import type { PlanCard, Selling } from './payment-rows.ts'
 import {
   page,
@@ -38,54 +37,71 @@ test('a paid plan says unlimited apps, and offers nothing more to buy', () => {
   }
 })
 
-test('the plan card says what the Pro plan gives beyond the Plus plan', () => {
-  let gives = `The Pro plan gives ${beyond()}, and email support. Taking ` +
-    `it adds $${PRO_GRANT} of building credit once.`
-  has(said({}, { plan: plan({ known: true }) }), gives)
-  has(
-    said({}, { plan: plan({ tier: 'plus', known: true }) }),
-    `${gives} Switch to it from Manage billing.`,
+test('a paying space keeps its billing portal and can compare its next plan', () => {
+  let plus = billing({
+    tier: 'plus',
+    known: true,
+    ends: '2026-12-05T15:00:00.000Z',
+  })
+  equal(
+    plus.querySelector('#plan-plus [data-door="portal"]')?.textContent,
+    'Manage billing',
   )
-  let pro = said({}, { plan: plan({ tier: 'pro', known: true }) })
-  equal(pro.includes('The Pro plan gives'), false)
-  has(pro, `unlimited visitors, ${beyond()}, and email support`)
+  equal(
+    plus.querySelector('#plan-pro [data-door="portal"]')?.textContent,
+    'Switch to the Pro plan',
+  )
+  has(plus.textContent!, 'runs until Dec 5th, 2026 and then stops renewing')
+  has(plus.querySelector('#plan-plus')!.textContent!, 'Current plan')
+  has(
+    plus.querySelector('#plan-pro')!.textContent!,
+    'Email support',
+    '10,000 emails per month',
+  )
 })
 
 test('a space on the Plus plan free says through when, and offers to keep it after', () => {
-  let text = said({}, {
-    plan: plan({ tier: 'plus', free: '2026-12-05T15:00:00.000Z' }),
+  let at = billing({
+    tier: 'plus',
+    free: '2026-12-05T15:00:00.000Z',
+    known: true,
   })
-  has(
-    text,
-    'free through Dec 5th, 2026',
-    ...SOLD.plus.map((per) =>
-      `Keep the Plus plan for ada — ${cost('plus', per)}`
-    ),
+  has(at.textContent!, 'free through Dec 5th, 2026')
+  equal(
+    at.querySelector('#plan-plus [data-door="checkout"]')?.textContent,
+    'Keep the Plus plan',
   )
+  equal(at.querySelector('[data-door="portal"]')?.textContent, 'Manage billing')
 })
 
-test('the plan card offers each plan by the month and the year only where it is on sale', () => {
-  let monthly = billing({ sold: { plus: ['month'], pro: [] } })
+test('each plan has one action and checkout uses an available price', () => {
+  let all = billing({})
+  equal(
+    [...all.querySelectorAll('.Plan')].map((card) =>
+      card.querySelectorAll('button').length
+    ),
+    [1, 1, 1],
+  )
+  has(all.querySelector('#plan-free')!.textContent!, 'Current plan')
+  for (let tier of ['plus', 'pro'] as const) {
+    let card = all.querySelector(`#plan-${tier}`)!
+    has(card.textContent!, cost(tier, 'month'))
+    equal(
+      card.querySelector('[data-door="checkout"]')?.getAttribute('data-per'),
+      'month',
+    )
+  }
+  let yearly = billing({ sold: { plus: ['year'], pro: [] } })
   has(
-    monthly.textContent!,
-    `Get the Plus plan for ada — ${cost('plus', 'month')}`,
+    yearly.textContent!,
+    cost('plus', 'year'),
     'The Pro plan is not on sale here yet',
   )
-  equal(!!monthly.querySelector('[data-per="year"]'), false)
-  equal(!!monthly.querySelector('[data-plan="pro"]'), false)
-  let all = billing({})
-  for (let tier of ['plus', 'pro'] as const) {
-    for (let per of SOLD[tier]) {
-      let b = all.querySelector(`[data-plan="${tier}"][data-per="${per}"]`)
-      equal(
-        b?.textContent,
-        `Get the ${tier == 'pro' ? 'Pro' : 'Plus'} plan for ada — ${
-          cost(tier, per)
-        }`,
-      )
-    }
-  }
-  equal(all.textContent!.includes('not on sale'), false)
+  equal(
+    yearly.querySelector('[data-plan="plus"]')?.getAttribute('data-per'),
+    'year',
+  )
+  equal(!!yearly.querySelector('[data-plan="pro"]'), false)
   equal(
     !!billing({ sold: { plus: [], pro: [] } }).querySelector(
       '[data-door="checkout"]',
@@ -99,14 +115,19 @@ test('a free space is offered the yearly Pro plan by invoice, where it may be', 
   let offered = billing({ sold, invoice: 60 })
   has(
     offered.textContent!,
-    'Pay by invoice instead',
+    'Get a yearly invoice to pay by check or bank transfer.',
     '$490 per year, due 60 days after each invoice',
   )
-  equal(!!offered.querySelector('form[data-invoice] [name=email]'), true)
-  equal(billing({ sold }).textContent!.includes('Pay by invoice'), false)
+  equal(
+    !!offered.querySelector(
+      '#plan-pro details[hidden] [data-invoice] [name=email]',
+    ),
+    true,
+  )
+  equal(!!billing({ sold }).querySelector('[data-invoice]'), false)
   equal(
     billing({ sold, tier: 'pro', known: true, invoice: 60 }).textContent!
-      .includes('Pay by invoice'),
+      .includes('Get a yearly invoice'),
     false,
     'not to a space already paying',
   )
@@ -114,7 +135,9 @@ test('a free space is offered the yearly Pro plan by invoice, where it may be', 
     .textContent!
   has(waiting, 'The Pro plan starts when its invoice is paid')
   equal(
-    ['Pay by invoice', 'Get the Pro plan'].some((s) => waiting.includes(s)),
+    ['Get a yearly invoice', 'Get the Pro plan'].some((s) =>
+      waiting.includes(s)
+    ),
     false,
     'nothing more to buy while its invoice waits',
   )
@@ -140,9 +163,15 @@ test('billing shows each allowance and whom it bills', () => {
     plan: plan({ provider: 'Paybox', sold: { plus: ['month'], pro: [] } }),
     allowances: month(),
   })
+  equal(
+    billing({}).querySelector('#plan-plus [data-door="checkout"]')
+      ?.getAttribute('aria-label'),
+    'Get the Plus plan for ada',
+  )
   has(
     one,
-    `Get the Plus plan for Ada’s kitchen — ${cost('plus', 'month')}`,
+    'Get the Plus plan',
+    cost('plus', 'month'),
     'Nothing is billed.',
     'last read at 14:00 UTC',
     '3 of 5',

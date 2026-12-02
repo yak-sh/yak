@@ -22,8 +22,11 @@ import {
   Form,
   More,
   Notice,
+  Plan,
+  Plans,
   Rows,
   Select,
+  Stack,
   Table,
 } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
@@ -34,25 +37,25 @@ import type { Donations } from './donation-loans.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { kept, rate } from './fee.ts'
 import { BLOCK } from './meter.ts'
+import { buildingCredit, planFacts } from './plan-details.ts'
 import {
-  ceilings,
   DOMAIN_RENEWAL,
   NAMES,
   paid,
   planName,
-  PRO_GRANT,
-  SUBSCRIBED,
+  type Tier,
+  TIERS,
   WARN,
 } from './plans.ts'
-import { amount, perUnit, planPrice } from './price.ts'
 import {
-  aiUse,
-  beyond,
-  type Ceiling,
-  count,
-  dollars,
-  share,
-} from './standing.ts'
+  amount,
+  type Interval,
+  INTERVALS,
+  perUnit,
+  planAmount,
+  planPrice,
+} from './price.ts'
+import { type Ceiling, count, dollars, share } from './standing.ts'
 import { heading, labeled, said, status } from './page-parts.ts'
 import type {
   Allowances,
@@ -105,21 +108,25 @@ export let paymentOf = (
 }
 
 /** The page `view` says, drawn from `rows`. */
-export let paymentView = (view: PaymentView, rows: PaymentRows): Kids =>
+export let paymentView = (
+  view: PaymentView,
+  rows: PaymentRows,
+  period?: Interval,
+): Kids =>
   view.view == 'selling' ? sellingPage(view, rows) : [
-    planCard(view, rows.plan, rows.payer),
+    planCard(view, rows.plan, rows.payer, period),
     rows.allowances ? allowances(view, rows.allowances) : null,
   ]
 
 let hostOf = (view: PaymentView): Host => ({ APEX: view.apex })
 
-let plusOffer = () =>
-  `The Plus plan includes ${
-    aiUse('plus')
-  }. If it is your first paid subscription, it adds $${SUBSCRIBED} of building credit.`
-
 // A button that leaves for the provider's page (./payment-browser.ts).
-let leaving = (door: Door, label: string, want?: Want, quiet = false) =>
+let leaving = (
+  door: Door,
+  label: string,
+  want?: Want & { space?: string },
+  quiet = false,
+) =>
   h(Button, {
     type: 'button',
     mod: quiet ? 'quiet' : door != 'portal' && 'go',
@@ -127,126 +134,177 @@ let leaving = (door: Door, label: string, want?: Want, quiet = false) =>
     'data-door': door,
     'data-plan': want?.tier,
     'data-per': want?.per,
+    'aria-label': want?.space ? `${label} for ${want.space}` : undefined,
   }, label)
 
 // Where a card's buttons say how it went.
 let saying = () => h(Notice, { className: 'Bill_Say', role: 'status' })
 
-// The plan card (T-33125). One card: the paid plans when they are free,
-// Manage billing when they are paying. Each button leaves for the page the
-// provider answers, so no provider's address is written into this page.
-// Each plan is offered by the month and the year only where that price
-// exists.
-//
-// A day, not a timestamp: "runs until 14 October 2026" is what somebody wants
-// to know, and the hour is noise on a monthly bill.
-let planCard = (view: PaymentView, plan: PlanCard, payer?: Payer) => {
-  let { tier } = plan
-  let ends = plan.ends ? day(plan.ends) : ''
-  let limits = ceilings(tier)!
-  let allowance = tier == 'pro'
-    ? `Unlimited apps, unlimited visitors, ${beyond()}, and email support`
-    : `${
-      limits.apps == null ? 'Unlimited apps' : `${limits.apps} apps`
-    }, unlimited visitors, ${size(limits.bytes)} of app data${
-      tier == 'plus' ? `, and ${aiUse(tier)}` : ''
-    }`
+// A space waiting on its first invoice cannot start a second subscription.
+let canBuy = (plan: PlanCard) =>
+  (plan.tier == 'free' || !!plan.free) && !plan.awaiting
+
+let portal = () => leaving('portal', 'Manage billing')
+
+let planAction = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
+  if (tier != 'free' && canBuy(plan) && plan.sold[tier].includes(per)) {
+    let verb = plan.free && tier == 'plus' ? 'Keep' : 'Get'
+    return leaving('checkout', `${verb} ${planName(tier)}`, {
+      tier,
+      per,
+      space,
+    })
+  }
+  if (plan.known && tier == plan.tier) return portal()
+  if (
+    tier == 'pro' && plan.tier == 'plus' && plan.known && !canBuy(plan) &&
+    !plan.awaiting
+  ) {
+    return leaving('portal', `Switch to ${planName(tier)}`)
+  }
+  let label = tier == plan.tier ? 'Current plan' : 'Unavailable'
+  if (tier == 'free' && plan.known && !plan.awaiting) {
+    label = 'Free after cancellation'
+  }
+  return h(Button, { type: 'button', disabled: true }, label)
+}
+
+// List prices are for comparing offers. An existing subscription is managed
+// in the provider's portal, where its own rate and billing period are shown.
+let offer = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
+  let current = tier == plan.tier
+  let action = planAction(plan, tier, per, space)
+  let { ai, apps, visitors, data, files, emails } = planFacts(tier)
+  let lines = [
+    apps,
+    data,
+    files,
+    emails,
+    visitors,
+    ai,
+    tier == 'pro' ? 'Email support' : '',
+    tier == 'plus'
+      ? `${
+        buildingCredit(tier)
+      } of building credit on your first paid subscription`
+      : tier == 'pro'
+      ? `${
+        buildingCredit(tier)
+      } of building credit the first time a space takes this plan`
+      : '',
+  ].filter(Boolean)
+  return h(
+    Plan,
+    { key: tier, id: `plan-${tier}`, mod: current && 'current' },
+    h(
+      Plan.Price,
+      null,
+      h(Plan.Label, null, NAMES[tier]),
+      amount(planAmount(tier, per)),
+      tier != 'free' ? [' ', h(Plan.Per, { key: 'per' }, `per ${per}`)] : null,
+    ),
+    h(
+      Plan.Note,
+      { as: 'div' },
+      current && !action.props.disabled
+        ? status('Current plan', 'positive')
+        : null,
+    ),
+    h(Plan.List, null, lines.map((line) => h(Plan.Item, { key: line }, line))),
+    h(
+      Stack,
+      null,
+      action,
+      tier == 'pro' && plan.invoice && canBuy(plan)
+        ? byInvoice(plan.invoice, per != 'year')
+        : null,
+    ),
+  )
+}
+
+let savings = () => {
+  let [least, most] = TIERS.filter(paid).map((tier) =>
+    12 * planAmount(tier) - planAmount(tier, 'year')
+  ).sort((a, b) => a - b)
+  return least == most ? amount(least) : `${amount(least)}–${amount(most)}`
+}
+
+let periods = (per: Interval) =>
+  h(
+    Form.Line,
+    { role: 'group', 'aria-label': 'Billing period' },
+    ...INTERVALS.map((at) =>
+      h(Button, {
+        key: at,
+        type: 'button',
+        mod: at == per && 'go',
+        'aria-pressed': at == per,
+        'data-billing-period': at,
+      }, at == 'month' ? 'Monthly' : `Yearly · save ${savings()}`)
+    ),
+  )
+
+// Someone the provider has met can still read receipts after cancelling.
+let planCard = (
+  view: PaymentView,
+  plan: PlanCard,
+  payer?: Payer,
+  period?: Interval,
+) => {
   let env = hostOf(view)
   let host = spaceHost(env, view.space.slug)
-  let head = tier == 'free'
-    ? h(
-      'p',
-      null,
-      `${host} is on the `,
-      h('b', null, 'free'),
-      ` plan — ${allowance}. ${plusOffer()} `,
-      h('a', { href: url(env, '/pricing') }, 'Compare plans'),
-      '.',
-    )
-    : h(
-      'p',
-      null,
-      `${host} is on `,
-      h('b', null, planName(tier)),
-      ` — ${allowance}.`,
-      ends ? ` It runs until ${ends} and then stops renewing.` : '',
-      plan.free
-        ? ` It’s free through ${day(plan.free)}: a month for each person ` +
-          'you invited who built their first app. Subscribe now to keep it ' +
-          'after that; nothing is charged before then.'
-        : '',
-    )
-  // The button names the space it buys for: a plan is a space's, never the
-  // person's (D-131886), and someone with two spaces pays for the one named.
   let space = view.space.title || host
-  let buy = (want: Want) =>
-    leaving(
-      'checkout',
-      `${plan.free && want.tier == 'plus' ? 'Keep' : 'Get'} ${
-        planName(want.tier)
-      } for ${space} — ${planPrice(want.tier, want.per)}`,
-      want,
-    )
-  // Someone the provider has met can always reach their own billing,
-  // whatever plan they are on today: an invoice from a month they paid for
-  // is theirs to read after they cancel. A space waiting on its first
-  // invoice is offered nothing more to buy: a second subscription would bill
-  // it twice.
-  let open = (tier == 'free' || plan.free) && !plan.awaiting
-  let doors = [
-    ...(open
-      ? (['plus', 'pro'] as const).flatMap((tier) =>
-        plan.sold[tier].map((per) => buy({ tier, per }))
-      )
-      : []),
-    plan.known ? leaving('portal', 'Manage billing') : null,
-  ].filter(Boolean)
-  // An organization that pays by check or bank transfer asks for an invoice
-  // instead.
-  let invoiced = plan.awaiting
-    ? h(
-      Form.Hint,
-      null,
-      'The Pro plan starts when its invoice is paid. Manage billing shows the invoice.',
-    )
-    : plan.invoice && open
-    ? byInvoice(plan.invoice)
-    : null
-  // What the Pro plan adds, for every space not on it yet: a paying Plus
-  // space moves to it from the billing portal.
-  let more = tier == 'pro' ? null : h(
-    Form.Hint,
-    null,
-    `The Pro plan gives ${beyond()}, and email support. Taking it adds ` +
-      `$${PRO_GRANT} of building credit once.`,
-    tier == 'plus' && plan.known ? ' Switch to it from Manage billing.' : '',
-  )
-  // Where the Pro plan has no price yet, a free space still hears how to get
-  // it: the pricing page offers it everywhere.
-  let ask = tier == 'free' && !plan.sold.pro.length
-    ? h(
-      Form.Hint,
-      null,
-      'The Pro plan is not on sale here yet. Email ',
-      h('a', { href: 'mailto:hello@yaks.app' }, 'hello@yaks.app'),
-      ' to start on it.',
-    )
-    : null
+  let sold = Object.values(plan.sold).flat()
+  let per = period ??
+    (canBuy(plan) && !sold.includes('month') && sold.includes('year')
+      ? 'year'
+      : 'month')
   return h(
     Card,
     { className: 'Bill', id: 'plan' },
-    heading('Plan', {
-      status: tier == 'free' ? status('Free') : status(NAMES[tier], 'positive'),
-      actions: doors.length ? doors : null,
-    }),
-    head,
-    billedLine(plan, payer),
-    h(Form.Hint, null, DOMAIN_RENEWAL),
-    plan.credit ? credit(plan.credit, space) : null,
-    invoiced,
-    more,
-    ask,
+    heading('Plan'),
+    plan.ends
+      ? h(
+        'p',
+        null,
+        `Your plan runs until ${day(plan.ends)} and then stops renewing.`,
+      )
+      : null,
+    plan.free
+      ? h(
+        'p',
+        null,
+        `You have ${planName('plus')} free through ${
+          day(plan.free)
+        }. Subscribe to keep it after that. Nothing is charged before then.`,
+      )
+      : null,
+    periods(per),
+    h(Plans, null, TIERS.map((tier) => offer(plan, tier, per, space))),
     saying(),
+    h(Form.Hint, null, DOMAIN_RENEWAL),
+    plan.awaiting
+      ? h(
+        Form.Hint,
+        null,
+        'The Pro plan starts when its invoice is paid. Manage billing shows the invoice.',
+      )
+      : null,
+    plan.tier == 'free' && !plan.sold.pro.length
+      ? h(
+        Form.Hint,
+        null,
+        'The Pro plan is not on sale here yet. Email ',
+        h('a', { href: 'mailto:hello@yaks.app' }, 'hello@yaks.app'),
+        ' to start on it.',
+      )
+      : null,
+    h(Form.Hint, null, h('a', { href: url(env, '/pricing') }, 'Compare plans')),
+    billedLine(plan, payer),
+    plan.known && plan.free && canBuy(plan) && plan.sold.plus.includes(per)
+      ? portal()
+      : null,
+    plan.credit ? credit(plan.credit, space) : null,
   )
 }
 
@@ -254,11 +312,15 @@ let planCard = (view: PaymentView, plan: PlanCard, payer?: Payer) => {
 // the address typed here and paid by bank transfer or check. Nothing leaves
 // for the provider's page: the invoice follows by email, and the plan starts
 // when it is paid.
-let byInvoice = (due: number) =>
+let byInvoice = (due: number, hidden: boolean) =>
   h(
     More,
-    null,
-    h(More.Summary, null, 'Pay by invoice instead'),
+    { mod: 'quiet', hidden },
+    h(
+      More.Summary,
+      null,
+      'Paying as an organization? Get a yearly invoice to pay by check or bank transfer.',
+    ),
     h(
       More.Body,
       null,

@@ -215,6 +215,7 @@
     "./versions": "./versions.ts",
     "./cli": "./cli.ts",
     "./plans": "./plans.ts",
+    "./plan-details": "./plan-details.ts",
     "./trial": "./trial.ts",
     "./price": "./price.ts",
     "./fee": "./fee.ts",

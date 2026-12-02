@@ -449,11 +449,14 @@ test('the plan cards and every offer carry the meter allowances', () => {
       }
     }
   }
-  // Each offer an engine reads is the copy's (site/home.tsx `data`).
-  for (let tier of TIERS) {
+  let [doc] = ld(read('index.html'))
+  let { offers } = doc['@graph'].find((n: { '@type': string }) =>
+    n['@type'] == 'SoftwareApplication'
+  )
+  for (let [i, tier] of TIERS.entries()) {
     for (let text of Object.values(allowances[tier])) {
       assertStringIncludes(
-        copied(`home.data.${tier}.offer`).toLowerCase(),
+        offers[i].description.toLowerCase(),
         text.toLowerCase(),
         tier,
       )
@@ -991,12 +994,10 @@ test('the home page describes itself at the prices the code charges', () => {
     assertEquals(priceSpecification.price, String(PRICE[tier]), tier)
     assertEquals(priceSpecification.valueAddedTaxIncluded, true, tier)
   }
-  // The offers' prices are the cards', and the copy prices each card at what
-  // the code charges.
   for (let tier of TIERS) {
-    let card = copied(`home.cost.${tier}.price`)
-    if (PRICE[tier]) assertStringIncludes(card, `$${PRICE[tier]} `, tier)
-    else assertEquals(card, 'Free')
+    let card = parsed('pricing.html').querySelector(cardOf(tier))!
+    let price = card.querySelector('.Plan_Price')!.textContent!
+    assertEquals(price, PRICE[tier] ? `$${PRICE[tier]} per month` : NAMES[tier])
   }
 })
 
@@ -1264,14 +1265,13 @@ test('ChatGPT gets a downloadable icon within its upload limit', () => {
   assert(icon.size < 10_000, `yaks-app.png is ${icon.size} bytes`)
 })
 
-test('the signed-in plan copy derives both tiers from the meter', () => {
-  for (let tier of ['free', 'plus'] as const) {
-    let { apps, data } = allowances[tier]
-    let html = planCard(tier)
-    assertStringIncludes(
-      html,
-      `${apps}, unlimited visitors, ${data}`,
-    )
+test('the signed-in plan cards compare the allowances the code holds', () => {
+  let { document } = parseHTML(planCard('free'))
+  for (let tier of TIERS) {
+    let card = document.querySelector(`#plan-${tier}`)!
+    for (let text of Object.values(allowances[tier])) {
+      assertStringIncludes(card.textContent!, text, tier)
+    }
   }
 })
 
@@ -1301,9 +1301,9 @@ test('every place a person decides names the building credit the code grants', a
     assertStringIncludes(offers[i].description, grants[tier], tier)
   }
   assertStringIncludes(await askEmail({}).text(), starter)
-  let card = planCard
-  assertStringIncludes(card('free'), subscribed)
-  assertEquals(card('plus').includes(subscribed), false)
+  let billing = planCard('free')
+  assertStringIncludes(billing, subscribed)
+  assertStringIncludes(billing, pro)
   let space = { slug: 'dana', budget: null, meter: null }
   let free = refused({ ...space, tier: 'free' }, {})
   assertStringIncludes(free, `the Plus plan adds ${subscribed}`)

@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { keys, read } from '@yaks/copy'
-import { Button, Card, Field, Form } from '@yaks/ui'
+import { Button, Card, Field, Form, Plans } from '@yaks/ui'
 import type { ReactNode } from 'react'
 import {
   FEATURES,
@@ -14,28 +14,39 @@ import { START } from '../newcomer.ts'
 import { Data, Page, SiteYak, Yours } from './frame.tsx'
 import { attr, COPY, said, type Slots, text, voiced } from './copy.ts'
 import { Sky, Walk } from '@yaks/platform/home/sky'
+import { buildingCredit, planFacts } from '@yaks/platform/plan-details'
+import {
+  CURRENCY,
+  domainCredit,
+  NAMES,
+  PRICE,
+  type Tier,
+  TIERS,
+} from '@yaks/platform/plans'
+import { amount, planPrice } from '@yaks/platform/price'
 import { BUILD, DEMO_AT, type Example, HOME } from '../demos.ts'
 
-// A plan's price in dollars, as its card says it: "Free" is none.
-let dollars = (plan: string) =>
-  /\$(\d+)/.exec(said(`home.cost.${plan}.price`))?.[1] ?? '0'
-
 // A plan's offer: its name, its card's price, and what it is for.
-let offer = (plan: string) => ({
+let offer = (plan: Tier) => ({
   '@type': 'Offer',
-  'name': said(`home.data.${plan}.name`),
-  'price': dollars(plan),
-  'priceCurrency': 'USD',
+  'name': NAMES[plan],
+  'price': String(PRICE[plan]),
+  'priceCurrency': CURRENCY,
   'url': 'https://yaks.app/pricing',
   'availability': 'https://schema.org/InStock',
-  'description': `${said(`home.data.${plan}.offer`)} ${
-    said(`home.cost.${plan}.credit`)
-  } ${said(`home.cost.${plan}.ai`)}.`,
+  'description': `${
+    said(`home.data.${plan}.offer`, {
+      ...planFacts(plan),
+      ...(plan == 'free' ? {} : { year: planPrice(plan, 'year') }),
+    })
+  } ${said(`home.cost.${plan}.credit`, { credit: buildingCredit(plan) })} ${
+    planFacts(plan).ai
+  }.`,
   ...(plan == 'free' ? {} : {
     'priceSpecification': {
       '@type': 'UnitPriceSpecification',
-      'price': dollars(plan),
-      'priceCurrency': 'USD',
+      'price': String(PRICE[plan]),
+      'priceCurrency': CURRENCY,
       'valueAddedTaxIncluded': true,
       'billingDuration': 1,
       'billingIncrement': 1,
@@ -82,7 +93,7 @@ export let data = () => ({
       'publisher': {
         '@id': 'https://yaks.app/#organization',
       },
-      'offers': ['free', 'plus', 'pro'].map(offer),
+      'offers': TIERS.map(offer),
     },
   ],
 })
@@ -302,6 +313,16 @@ export let SupportContract = () => (
   />
 )
 
+/** The allowance on an included domain's renewal. */
+export let RenewalNote = () => (
+  <p
+    className='Note Note-small'
+    {...text('pricing.plans.renewal', {
+      credit: <span>{amount(domainCredit('pro'))} per year</span>,
+    })}
+  />
+)
+
 /** What a space costs: what one is, a card for each plan, and where the
  * limits are. */
 export let Cost = ({ story }: { story?: boolean } = {}) => (
@@ -312,7 +333,7 @@ export let Cost = ({ story }: { story?: boolean } = {}) => (
       {...text(story ? 'home.story.pricing.heading' : 'home.cost.title')}
     />
     <CostNote />
-    <div className='Plans'>
+    <Plans>
       <Plan
         copy={{ attr, text }}
         plan='free'
@@ -333,8 +354,8 @@ export let Cost = ({ story }: { story?: boolean } = {}) => (
         items={['domain', 'renewal', 'change']}
         slots={{ domain: <b {...text('home.cost.pro.example')} /> }}
       />
-    </div>
-    <p className='Note Note-small' {...text('pricing.plans.renewal')} />
+    </Plans>
+    <RenewalNote />
     <p className='Note Note-small' {...text('home.cost.ai')} />
     <p
       className='Note Note-small'

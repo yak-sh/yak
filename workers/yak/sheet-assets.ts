@@ -36,6 +36,7 @@ export let WORN = [
   'Address',
   'Rows',
   'Card',
+  'Plan',
   'Section',
   'Layer',
   'Modal',

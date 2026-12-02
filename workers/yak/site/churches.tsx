@@ -14,7 +14,14 @@
 // before the Operator was told how (newcomer.ts `rebuilding`). The page first
 // showed after 83 and 81 seconds.
 import type { ReactElement } from 'react'
-import { Button, Card, Field, Form } from '@yaks/ui'
+import { Button, Card, Field, Form, Plan as Offer, Plans } from '@yaks/ui'
+import {
+  PublicPlanCredit,
+  PublicPlanNote,
+  PublicPlanPrice,
+} from '@yaks/platform/home'
+import { planFacts } from '@yaks/platform/plan-details'
+import type { Tier } from '@yaks/platform/plans'
 import { GET_PLAN } from '@yaks/platform/routes'
 import { START } from '../newcomer.ts'
 import { Page, Yours } from './frame.tsx'
@@ -27,30 +34,27 @@ export let PATH = '/churches'
 // A plan's card: its price, its note, its list and its button, each item a
 // snippet's key and the slots it takes.
 let Plan = (
-  { mod, price, note, items, go }: {
-    mod?: string
-    price: string
-    note: string
-    items: Array<[string, Slots?]>
+  { plan, note, items, go }: {
+    plan: Tier
+    note?: string
+    items: ReactElement[]
     go: ReactElement
   },
 ) => (
-  <Card as='div' className={mod ? `Plan ${mod}` : 'Plan'}>
-    <h3
-      className='Plan_Price'
-      {...text(price, {
-        per: <span className='Plan_Per' {...text('home.cost.per')} />,
-      })}
-    />
-    <p className='Note Note-small' {...text(note)} />
-    <ul className='Plan_List'>
-      {items.map(([item, slots]) => (
-        <li className='Plan_Item' {...text(item, slots)} />
-      ))}
-    </ul>{' '}
+  <Offer as='div' mod={plan != 'free' && plan}>
+    <PublicPlanPrice copy={{ attr, text }} plan={plan} />
+    <PublicPlanNote copy={{ attr, text }} plan={plan} at={note} />
+    <Offer.List>{items}</Offer.List>
     {go}
-  </Card>
+  </Offer>
 )
+
+let fact = (words: string) => <Offer.Item key={words}>{words}</Offer.Item>
+let detail = (key: string, slots?: Slots) => (
+  <Offer.Item key={key} {...text(key, slots)} />
+)
+let free = planFacts('free')
+let pro = planFacts('pro')
 
 let yours = <Yours name='yourchurch' />
 let domain = <b {...text('churches.cost.example')} />
@@ -140,29 +144,29 @@ export let Churches = () => (
     <section className='Cost' aria-labelledby='cost'>
       <h2 className='Title' id='cost' {...text('churches.cost.title')} />
       <p className='Note' {...text('churches.cost.note', { yours, domain })} />
-      <div className='Plans'>
+      <Plans>
         <Plan
-          price='home.cost.free.price'
+          plan='free'
           note='churches.cost.free.note'
           items={[
-            ['home.cost.free.ai'],
-            ['home.cost.free.apps'],
-            ['home.cost.free.visitors'],
-            ['home.cost.free.address', { yours }],
+            fact(free.ai),
+            fact(free.apps),
+            fact(free.visitors),
+            detail('home.cost.free.address', { yours }),
           ]}
           go={<Button mod='go' href='/login' {...text('home.cost.free.go')} />}
         />
         <Plan
-          mod='Plan-pro'
-          price='home.cost.pro.price'
-          note='home.cost.pro.note'
+          plan='pro'
           items={[
-            ['home.cost.pro.credit'],
-            ['home.cost.pro.ai'],
-            ['home.cost.pro.apps'],
-            ['churches.cost.pro.invited'],
-            ['home.cost.pro.domain'],
-            ['home.cost.pro.change'],
+            <Offer.Item key='credit'>
+              <PublicPlanCredit copy={{ attr, text }} plan='pro' />
+            </Offer.Item>,
+            fact(pro.ai),
+            fact(pro.apps),
+            detail('churches.cost.pro.invited'),
+            detail('home.cost.pro.domain'),
+            detail('home.cost.pro.change'),
           ]}
           go={
             <Button
@@ -173,7 +177,7 @@ export let Churches = () => (
             />
           }
         />
-      </div>
+      </Plans>
       <p
         className='Note Note-small'
         {...text('churches.cost.limits', {

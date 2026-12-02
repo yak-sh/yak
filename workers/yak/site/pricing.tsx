@@ -1,11 +1,11 @@
 /** @jsxImportSource react */
-import { Button, Card } from '@yaks/ui'
+import { Button, Card, Plan as Offer, Plans } from '@yaks/ui'
 import { Plan } from '@yaks/platform/home'
+import { planLimits } from '@yaks/platform/plan-details'
+import { NAMES, TIERS } from '@yaks/platform/plans'
 import { Page } from './frame.tsx'
-import { CostNote, SupportContract } from './home.tsx'
+import { CostNote, RenewalNote, SupportContract } from './home.tsx'
 import { attr, list, type Slots, text } from './copy.ts'
-
-let PLANS = ['free', 'plus', 'pro'] as const
 
 // What every card lists, in the same order, so a reader compares the plans
 // across: a card's nth line says the same thing of each plan.
@@ -54,9 +54,10 @@ export let Pricing = () => (
     </section>
     <section className='Cost' aria-labelledby='plans'>
       <h2 className='Title' id='plans' {...text('pricing.plans.title')} />
-      <div className='Plans'>
-        {PLANS.map((plan) => (
+      <Plans>
+        {TIERS.map((plan) => (
           <Plan
+            key={plan}
             copy={{ attr, text }}
             plan={plan}
             items={ITEMS}
@@ -65,18 +66,17 @@ export let Pricing = () => (
             }}
           />
         ))}
-      </div>
+      </Plans>
       <SupportContract />
-      <p className='Note Note-small' {...text('pricing.plans.renewal')} />
+      <RenewalNote />
       <p className='Note Note-small' {...text('home.cost.ai')} />
     </section>
     <section aria-labelledby='always'>
       <h2 className='Title' id='always' {...text('pricing.always.title')} />
-      <ul
-        className='Plan_List'
+      <Offer.List
         {...list(
           'pricing.always.items',
-          (says) => <li className='Plan_Item'>{says}</li>,
+          (says) => <Offer.Item>{says}</Offer.Item>,
         )}
       />
     </section>
@@ -104,38 +104,43 @@ export let Pricing = () => (
           <thead>
             <tr>
               <td className='Limits_Cell Limits_Value' />
-              {PLANS.map((plan) => (
+              {TIERS.map((plan) => (
                 <th
+                  key={plan}
                   className='Limits_Cell Limits_Plan'
                   scope='col'
-                  {...text(`pricing.limits.plans.${plan}`)}
-                />
+                >
+                  {NAMES[plan]}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {Object.entries<Slots>({
-              apps: {},
-              connections: noted('connections'),
-              data: noted('data'),
-              files: noted('files'),
-              visits: noted('visits'),
-              emails: noted('emails'),
-              ai: noted('ai'),
-              compute: noted('compute'),
-              sandboxes: noted('sandboxes'),
-            }).map(([row, slots]) => (
-              <tr>
+            {Object.entries(
+              {
+                apps: {},
+                connections: noted('connections'),
+                data: noted('data'),
+                files: noted('files'),
+                visits: noted('visits'),
+                emails: noted('emails'),
+                ai: noted('ai'),
+                compute: noted('compute'),
+                sandboxes: noted('sandboxes'),
+              } satisfies Record<keyof ReturnType<typeof planLimits>, Slots>,
+            ).map(([row, slots]) => (
+              <tr key={row}>
                 <th
                   className='Limits_Cell Limits_Name'
                   scope='row'
                   {...text(`pricing.limits.${row}.name`, slots)}
                 />
-                {PLANS.map((plan) => (
-                  <td
-                    className='Limits_Cell Limits_Value'
-                    {...text(`pricing.limits.${row}.${plan}`)}
-                  />
+                {TIERS.map((plan) => (
+                  <td className='Limits_Cell Limits_Value' key={plan}>
+                    {planLimits(
+                      plan,
+                    )[row as keyof ReturnType<typeof planLimits>]}
+                  </td>
                 ))}
               </tr>
             ))}

@@ -6,6 +6,9 @@ import type { Comp } from './comp.ts'
 
 export type Tier = 'free' | 'plus' | 'pro'
 
+/** The order of plans in a comparison. */
+export let TIERS: readonly Tier[] = ['free', 'plus', 'pro']
+
 /** What each plan is called where a person reads it. The stored tier keeps
  * its id, `plus`, so a rename is this one line and no row moves. */
 export let NAMES: Record<Tier, string> = {
@@ -218,11 +221,8 @@ export let AWAKE: Record<Tier, number> = { free: 1, plus: 2, pro: 3 }
 // price rather than a subtotal something is added to. The payment provider
 // holds the same number as the price config.ts `payments` sells the tier at,
 // and that is what a card is charged against; this is the number the site
-// says out loud — the pricing copy, and the `Offer`s in the home page's JSON-LD, which is what a search
-// engine shows beside the result. A price change also updates the site's copy
-// (apps/home/copy.json, then `deno task content`) and the provider's price,
-// whose old id stays recognized as config.ts `payments` `kept`. site_test.ts
-// holds the pages to this number.
+// says out loud on its plan cards and in the home page's JSON-LD. The
+// provider's old id stays recognized as config.ts `payments` `kept`.
 export let PRICE: Record<Tier, number> = { free: 0, plus: 12, pro: 49 }
 
 // What a year costs, for a plan sold by the year as well (D-134567: organizations
@@ -250,7 +250,9 @@ export let DOMAIN_RENEWAL: string =
   `One domain’s renewal is included on ${planName('pro')}, and on ${
     planName('plus')
   } when you pay yearly. ` +
-  'The plan covers up to $12 per year for that domain. Other domains renew at the registrar’s price, with no markup.'
+  `The plan covers up to $${
+    DOMAIN_CAP / 100
+  } per year for that domain. Other domains renew at the registrar’s price, with no markup.`
 
 // ---- the space (D-131886) ----------------------------------------------------
 //

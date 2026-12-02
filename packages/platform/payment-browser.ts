@@ -31,13 +31,17 @@ import {
   sellingLine,
 } from './payment-rows.ts'
 import { paymentOf, type PaymentView, paymentView } from './payment-view.ts'
+import { type Interval, INTERVALS } from './price.ts'
 import { sideApps, sideWords } from './side-rows.ts'
 
 /** The Selling and Billing views. */
 export let VIEW = '[data-view="payment"]'
 
 // The rows the page carried for its first paint stay as they are.
-let KEPT = { leave: (n: Node) => (n as Element).localName == 'script' }
+let KEPT = {
+  leave: (n: Node) => (n as Element).localName == 'script',
+  keeps: (el: Element, name: string) => name == 'open' && el.matches('details'),
+}
 
 /** The rows `root` is drawn from, once each is in. */
 export type Held = {
@@ -54,11 +58,12 @@ export let drawPayment = (
   root: HTMLElement,
   view: PaymentView,
   held: Held,
+  period?: Interval,
 ): void => {
   let rows = paymentOf(view.space.eid, Object.values(held).flat())
   if (!rows) return
   let next = root.cloneNode(false) as HTMLElement
-  next.append(fragment(root.ownerDocument, paymentView(view, rows)))
+  next.append(fragment(root.ownerDocument, paymentView(view, rows, period)))
   morph(root, next, KEPT)
 }
 
@@ -126,13 +131,17 @@ export let bindPayment = (
     }
     return undefined
   }
+  let period: Interval | undefined
   let draw = () => {
-    drawPayment(root, view, held())
+    drawPayment(root, view, held(), period)
     let cap = root.querySelector<SavingForm>('form[data-save="credit-cap"]')
     if (cap) cap[SAVE_THROUGH] = capped
   }
   let off = all.map((w) => w.subscribe(draw))
+  let opening = false
   let leave = async (button: HTMLButtonElement) => {
+    if (opening) return
+    opening = true
     button.disabled = true
     say(button, view, 'One moment…')
     try {
@@ -143,6 +152,7 @@ export let bindPayment = (
       say(button, view, refusal(error, lost), true)
     }
     button.disabled = false
+    opening = false
   }
   let change = async (button: HTMLButtonElement, act: Partial<Bundle>) => {
     button.disabled = true
@@ -156,6 +166,14 @@ export let bindPayment = (
   }
   let click = async (e: Event) => {
     let target = e.target as Element
+    let at = target.closest<HTMLElement>('[data-billing-period]')?.dataset
+      .billingPeriod
+    let selected = INTERVALS.find((per) => per == at)
+    if (selected && !opening) {
+      period = selected
+      draw()
+      return
+    }
     let door = target.closest<HTMLButtonElement>('.Bill_Go')
     if (door) return await leave(door)
     let off = target.closest<HTMLButtonElement>('[data-sell-stop]')

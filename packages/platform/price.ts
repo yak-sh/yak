@@ -4,7 +4,7 @@
 // app. The app's page, its gallery card and the checkout that sells it all
 // say it through `priceTag`, so a buyer reads one price in all three.
 import { count } from './standing.ts'
-import { PRICE, YEARLY } from './plans.ts'
+import { PRICE, type Tier, YEARLY } from './plans.ts'
 
 /** How often a recurring price is charged, in the payment provider's words. */
 export type Interval = 'month' | 'year'
@@ -70,12 +70,16 @@ export let perUnit = (value: string, unit: string): string =>
 export let priceTag = ({ cents, interval }: Price): string =>
   interval ? perUnit(amount(cents), interval) : `${amount(cents)} once`
 
+/** The list price of a plan at its billing interval, in cents. */
+export let planAmount = (tier: Tier, interval: Interval = 'month'): number =>
+  (interval == 'year' ? YEARLY[tier] ?? 0 : PRICE[tier]) * 100
+
 /** The list price of a paid plan at its billing interval. */
 export let planPrice = (
   tier: 'plus' | 'pro',
   interval: Interval = 'month',
 ): string =>
   priceTag({
-    cents: (interval == 'year' ? YEARLY : PRICE)[tier]! * 100,
+    cents: planAmount(tier, interval),
     interval,
   })

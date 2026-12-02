@@ -14,7 +14,8 @@
 // support.ts; the numbers its copy says from meter.ts, versions.ts, recover.ts
 // and directory.ts.
 import type { ReactNode } from 'react'
-import { Button, Card, Field, Form } from '@yaks/ui'
+import { Button, Card, Field, Form, Plan, Plans } from '@yaks/ui'
+import { PublicPlanPrice } from '@yaks/platform/home'
 import { GET_PLAN } from '@yaks/platform/routes'
 import { START } from '../newcomer.ts'
 import { PRICE } from '@yaks/platform/plans'
@@ -295,16 +296,14 @@ export let Organizations = () => (
     </section>
     <section className='Cost' aria-labelledby='cost'>
       <h2 className='Title' id='cost' {...text('organizations.cost.title')} />
-      <div className='Plans'>
-        <Card as='div' className='Plan Plan-pro'>
-          <h3
-            className='Plan_Price'
-            {...text('home.cost.pro.price', {
-              per: <span className='Plan_Per' {...text('home.cost.per')} />,
-            })}
+      <Plans>
+        <Plan as='div' mod='pro'>
+          <PublicPlanPrice copy={{ attr, text }} plan='pro' />
+          <Plan.Note
+            className='Note Note-small'
+            {...text('organizations.cost.note')}
           />
-          <p className='Note Note-small' {...text('organizations.cost.note')} />
-          <ul className='Plan_List'>
+          <Plan.List>
             {Object.entries<Slots>({
               asks: {},
               people: {},
@@ -313,20 +312,20 @@ export let Organizations = () => (
               emails: {},
               support: {},
             }).map(([item, slots]) => (
-              <li
-                className='Plan_Item'
+              <Plan.Item
+                key={item}
                 {...text(`organizations.cost.${item}`, slots)}
               />
             ))}
-          </ul>{' '}
+          </Plan.List>
           <Button
             mod='go'
             href={GET_PLAN}
             data-cta='pro'
             {...text('home.cost.pro.go')}
           />
-        </Card>
-      </div>
+        </Plan>
+      </Plans>
       <p
         className='Note Note-small'
         {...text('organizations.cost.limits', {

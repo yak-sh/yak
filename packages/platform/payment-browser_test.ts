@@ -64,11 +64,30 @@ test('a plan button leaves for the page the door answers', async () => {
       leave: { ...x.leave as object, url: 'https://pay.test/c' },
     })))
   let { g, went, click } = bound({ answer })
+  await click('[data-billing-period="year"]')
   await click('[data-plan="pro"][data-per="year"]')
   equal(acts(g), [[{
     leave: { space: SPACE, door: 'checkout', tier: 'pro', per: 'year' },
   }]])
   equal(went, ['https://pay.test/c'])
+})
+
+test('the yearly choice survives new rows and can be switched back', async () => {
+  let plan = { tier: 'free' as const, ends: '', known: false, sold: SOLD }
+  let { root, g, click } = bound({ rows: paymentRows({ plan }) })
+  let period = () =>
+    root.querySelector('[data-billing-period][aria-pressed="true"]')
+      ?.getAttribute('data-billing-period')
+  let offers = () =>
+    [...root.querySelectorAll('[data-door="checkout"]')]
+      .map((button) => button.getAttribute('data-per'))
+  equal(offers(), ['month', 'month'])
+  await click('[data-billing-period="year"]')
+  g.set(planLine(SPACE), [planRow(SPACE, { ...plan, invoice: 60 })])
+  equal(period(), 'year')
+  equal(offers(), ['year', 'year'])
+  await click('[data-billing-period="month"]')
+  equal(offers(), ['month', 'month'])
 })
 
 test('a refusal is said on the card the button is in', async () => {
@@ -99,7 +118,10 @@ test('the cap joins the Save bar, and the invoice is asked for in its form', asy
       plan: { tier: 'free', ends: '', known: false, sold: SOLD, invoice: 60 },
     }),
   })
-  let form = free.root.querySelector<HTMLFormElement>('form[data-invoice]')!
+  let invoice = '#plan-pro details:not([hidden]) [data-invoice]'
+  equal(!!free.root.querySelector(invoice), false)
+  await free.click('[data-billing-period="year"]')
+  let form = free.root.querySelector<HTMLFormElement>(invoice)!
   form.querySelector<HTMLInputElement>('[name=email]')!.value = ' a@b.test '
   form.querySelector<HTMLInputElement>('[name=name]')!.value = 'Oak Street'
   let { Event } = form.ownerDocument.defaultView as unknown as {
