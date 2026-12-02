@@ -147,7 +147,7 @@
       "$id": "urn:uuid:b5d4c12b-6e02-4478-ab3f-c3774094486f",
       "tool": true,
       "title": "Find and crop all faces in a photo",
-      "description": "Process an imported photo in one batch and record its scan.",
+      "description": "Find and crop faces in an uploaded photo and record its scan. If inference is busy, return a queued job to watch with graph_show.",
       "destructive": false,
       "idempotent": true,
       "required": [
@@ -160,6 +160,30 @@
           "description": "The SHA-256 eid the app’s upload returned."
         }
       }
+    },
+    "face_scan_request": {
+      "$id": "urn:uuid:1cd5a34d-669b-4a06-b2e6-edd9d4e41f30",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "required": ["photo"],
+      "description": "A durable request to find and crop faces in one photo.",
+      "properties": {
+        "photo": {
+          "$id": "urn:uuid:a4bcba56-5516-4358-ac3c-8e1fc7719a2f",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "description": "The photo this request scans."
+        }
+      },
+      "additionalProperties": false
+    },
+    "face_scan_work": {
+      "effect": true,
+      "created": ["face_scan_request"],
+      "description": "Scan one photo when inference has capacity."
     },
     "photo_scanned": {
       "$id": "urn:uuid:c8bddd62-86ec-4a38-9057-8c1994a4540d",

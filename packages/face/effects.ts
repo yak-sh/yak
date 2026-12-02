@@ -11,6 +11,7 @@ import {
   indexRequest,
 } from './index.ts'
 import type { Access } from './photo.ts'
+import { scanPhoto } from './scan.ts'
 
 const PAGE = 32
 
@@ -39,7 +40,7 @@ let reported = (run: Handler): Handler => async (event, tx, write, attempt) => {
   }
 }
 
-/** Run indexing from the store's durable effects queue. */
+/** Run face inference from the store's durable effects queue. */
 export let effects = (
   { graph }: { graph: Graph },
   { access, clock = system }: { access?: Access; clock?: Clock } = {},
@@ -69,6 +70,11 @@ export let effects = (
       }
     })
   return {
+    face_scan_work: paced(async ({ entity, comp, actor }, _tx, write) => {
+      let at = await access({ entity, $actor: actor }, graph)
+      let rows = await scanPhoto(graph, at, String(comp!.photo))
+      await write(signed([...rows, { entity, completed: {} }], actor ?? null))
+    }),
     face_embed_work: paced(async ({ entity, comp, actor }, _tx, write) => {
       let row = await embedFace(
         graph,

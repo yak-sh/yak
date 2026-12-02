@@ -7,13 +7,12 @@ import { token } from '@yaks/graph/sha256'
 import type { Runs } from '@yaks/graph/tools'
 import { said } from '@yaks/tools'
 import { Busy, CallError } from '@yaks/tools/errors'
-import type { Detection } from './geometry.ts'
 import { CROP_LIMIT, FACE_MODEL } from './protocol.ts'
 import { type Access, type Face, type FaceStore, source } from './photo.ts'
 import { queueIndex, queueIndexes } from './index.ts'
 import { embedFace, unusableFace } from './embed.ts'
 export type { Access, FaceStore } from './photo.ts'
-import { portraits } from './portraits.ts'
+import { faceEid, scanOrQueue } from './scan.ts'
 import { recordName, startName } from './names.ts'
 import { confirmGroup, mergeGroup, removeSample, touched } from './groups.ts'
 import {
@@ -23,19 +22,10 @@ import {
   rejectedPeople,
 } from './matches.ts'
 import { rejectAutomatic } from './identification.ts'
-import weights from './yunet.json' with { type: 'json' }
 
 type Portrait =
   | { artifact: string; batch?: undefined }
   | { artifact: string; batch: string; offset: number; bytes: number }
-
-let faceEid = (photo: string, { x, y, w, h }: Detection['box']) =>
-  derivedEid([
-    'face',
-    weights.boxes,
-    photo,
-    ...[x, y, w, h].map((part) => part.toFixed(5)),
-  ].join('|'))
 
 let artRow = (artifact: Artifact): Bundle => ({
   entity: { eid: artifact.address },
@@ -78,32 +68,6 @@ let scan = async (call: Bundle, graph: Graph, access: Access) => {
     found.set(eid, row)
   }
   return [...artifacts.values(), ...found.values()]
-}
-
-let scanPhoto = async (call: Bundle, graph: Graph, access: Access) => {
-  let photo = String(argsOf(call).photo), at = await access(call, graph)
-  let [mark] = await graph.get([photo], ['photo_scanned'], at.read)
-  if (mark?.photo_scanned) return []
-  let saved = await graph.read(line`.face.photo=${photo} .portrait`, at.read)
-  let held = new Set(saved.map((row) => row.entity.eid))
-  let rows = new Map<string, Bundle>()
-  let input = await source(graph, at, photo)
-  let crops = async function* () {
-    for await (let { detection, jpeg } of at.photos.scan(input, true)) {
-      let eid = faceEid(photo, detection.box)
-      if (held.has(eid) || rows.has(eid)) continue
-      if (!jpeg) throw new Error('The face service sent no portrait')
-      rows.set(eid, { entity: { eid }, face: { photo, ...detection } })
-      yield { eid, jpeg: Uint8Array.fromBase64(jpeg) }
-    }
-  }
-  for (let [eid, portrait] of await portraits(crops(), at.keep)) {
-    rows.get(eid)!.portrait = portrait
-  }
-  return [
-    ...rows.values(),
-    { entity: { eid: photo }, photo_scanned: { count: rows.size + held.size } },
-  ]
 }
 
 let retain = async (
@@ -328,7 +292,7 @@ export let runs = (
     face_confirm_group: (call, graph) => confirmGroup(call, graph, available),
     face_merge_group: (call, graph) => mergeGroup(call, graph, available),
     face_detect: (call, graph) => scan(call, graph, available),
-    face_scan_photo: (call, graph) => scanPhoto(call, graph, available),
+    face_scan_photo: (call, graph) => scanOrQueue(call, graph, available),
     face_index_photo: (call, graph) => queueIndex(call, graph, available),
     face_index_photos: (call, graph) => queueIndexes(call, graph, available),
     face_match: (call, graph) => matchFace(call, graph, available),

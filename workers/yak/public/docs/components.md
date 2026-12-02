@@ -877,17 +877,18 @@ The complete list of reserved names:
     face_embed_request face_embed_work face_embedded face_group face_import
     face_index_batch face_index_expand face_index_request face_index_work
     face_merged face_name_request face_name_suggestion face_recognition
-    face_rejection face_review faces_set_aside failed favorite featured fee
-    feed feedback file file_retirement filed finding fired form form_guest
-    form_mail form_phone form_post former free_ai_budget free_spaces
-    friend_invite fund fund_receipt gallery geocode gift git_backfill gitobj
-    grant grants_listed handoff_spent heard heard_turn hearing held
-    history_pruned holds home hook hostname identified image inference
-    install installed integration integration_install interrupted invite
-    inviting key keyword_replies knock last_deploy lease lent lines located
-    made mail mail_answered mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member memory mentions metadata metadata_extract
-    meter miss model model_estimate model_reservation model_result newcomer
+    face_rejection face_review face_scan_request face_scan_work
+    faces_set_aside failed favorite featured fee feed feedback file
+    file_retirement filed finding fired form form_guest form_mail form_phone
+    form_post former free_ai_budget free_spaces friend_invite fund
+    fund_receipt gallery geocode gift git_backfill gitobj grant
+    grants_listed handoff_spent heard heard_turn hearing held history_pruned
+    holds home hook hostname identified image inference install installed
+    integration integration_install interrupted invite inviting key
+    keyword_replies knock last_deploy lease lent lines located made mail
+    mail_answered mail_dismissed mail_domain mail_post mail_task mcp_list
+    mcp_server member memory mentions metadata metadata_extract meter miss
+    model model_estimate model_reservation model_result newcomer
     newcomer_builds notice notice_confirmed notice_letter notice_posted
     notice_subscription notified notify_deaths notify_trash oauth_grant
     occupancy occurrence offer openai opened openrouter operator

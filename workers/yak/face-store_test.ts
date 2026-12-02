@@ -1,7 +1,9 @@
 import { automaticPhotoRecipe, photoWorkflow } from '@yaks/face/recipe'
 import { FACE_MODEL, INDEX_RECORD, withPhoto } from '@yaks/face/protocol'
 import { addressOf } from '@yaks/blob'
-import { type Bundle, mint } from '@yaks/graph'
+import { system } from '@yaks/fp'
+import { type Bundle, type Comp, mint } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { clock, equal, ok, test, throws, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import * as apps from './apps.ts'
@@ -19,6 +21,84 @@ let detection = {
   box: { x: 0.1, y: 0.1, w: 0.2, h: 0.3 },
   score: 0.95,
 }
+
+test('a busy photo scan returns a durable job and resumes after the retry delay', async () => {
+  let time = clock(Date.now())
+  let scans = 0
+  await using p = platform({
+    CLOCK: {
+      ...time,
+      after: (ms, run) => (ms > 10 ? time : system).after(ms, run),
+    },
+    ONNX: {
+      fetch: (request: Request) => {
+        equal(new URL(request.url).pathname, '/scan')
+        return Promise.resolve(
+          ++scans <= 2
+            ? new Response(null, {
+              status: 503,
+              headers: { 'retry-after': '2' },
+            })
+            : new Response(
+              JSON.stringify({ detection, jpeg: portrait.toBase64() }) + '\n',
+            ),
+        )
+      },
+    } as Env['ONNX'],
+  })
+  let { app, space } = await seeded(p.env, 'private')
+  let upload = await apps.fetch(
+    visit('/cookbook/api/blob', {
+      method: 'POST',
+      headers: { cookie: await as(ADA), 'content-type': 'image/jpeg' },
+      body: original,
+    }),
+    p.env,
+  )
+  equal(upload.status, 200, await upload.clone().text())
+  let { eid: photo } = await upload.json()
+  let store = appStore(p.env.STORE, space, app)
+  let ask = () =>
+    store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'face_scan_photo', args: { photo } }),
+    }, { ...ADA_OWNS, ...KERNEL })
+  let query = async (q: string): Promise<Bundle[]> => {
+    let res = await store('/query?' + new URLSearchParams({ q }), {}, ADA_OWNS)
+    equal(res.status, 200, await res.clone().text())
+    return await res.json()
+  }
+
+  let reply = await ask()
+  equal(reply.status, 200, await reply.clone().text())
+  let [job] = await query(line`.face_scan_request.photo=${photo}`)
+  ok((await reply.text()).includes(job.entity.eid))
+  await p.settled()
+  equal(scans, 2)
+  let [waiting] = await query(line`.effect.target=${job.entity.eid}`)
+  equal((waiting.effect as Comp).attempts, 0)
+  equal(await query('.photo_scanned'), [])
+  p.evict(storeName(space, app))
+  await time.advance(1999)
+  equal(scans, 2)
+  await time.advance(1)
+  await p.settled()
+
+  equal(scans, 3)
+  equal((await query(line`.entity.eid=${job.entity.eid} .completed`)).length, 1)
+  equal((await query('.photo_scanned'))[0].photo_scanned, { count: 1 })
+  let [face] = await query('.face .portrait')
+  equal(face.face, { photo, ...detection })
+  let sha = await addressOf(portrait)
+  equal(face.portrait, {
+    artifact: sha,
+    batch: sha,
+    offset: 0,
+    bytes: portrait.length,
+  })
+  equal((await ask()).status, 200)
+  equal(scans, 3)
+})
 
 test('a photo workflow finds a face and its portrait is served by the app', async () => {
   let paths: string[] = []
