@@ -241,6 +241,19 @@ test('a space’s pages share a frame, so a press on another draws its heading a
   )
 })
 
+test('a space’s chat pages share a frame, so a press on another conversation draws at once', async () => {
+  let res = await get(chatPath(slug))
+  let { document } = parseHTML(await res.text())
+  let under = chatPath(slug, '').replace(/\/$/, '')
+  let frame = document.querySelector<HTMLTemplateElement>(
+    `#content > template[${FRAME}="${under}"]`,
+  )?.content
+  assertEquals(
+    frame?.querySelector('[role="status"]')?.textContent,
+    'Loading…',
+  )
+})
+
 test('Manage uses the platform icons for a space that has a logo', async () => {
   let slug = 'branded-space'
   let eid = await owned(k, them.person, slug)

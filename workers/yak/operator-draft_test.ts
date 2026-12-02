@@ -438,7 +438,7 @@ let load = async (
   say.setSelectionRange = () => {}
   // Each load of the app beside the chat, and of the page.
   let loads = { app: 0, page: 0 }
-  let frame = document.querySelector('[data-frame]')
+  let frame = document.querySelector('iframe[data-frame]')
   if (frame) {
     Object.defineProperty(frame, 'src', {
       get: () => frame.getAttribute('src'),

@@ -58,6 +58,7 @@ import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
 import { frame, FRAMED } from './frame.ts'
+import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
 import { BROWSER_ZONE } from '@yaks/platform/local-time'
@@ -1472,7 +1473,7 @@ let talkPage = (
       sub: shown.sub,
       waiting,
       tools: page.app ? showing(page.app) : null,
-      content,
+      content: [conversationFrame(space), content],
       contentScroll: page.chat ? 'end' : undefined,
       aside: aside
         ? {
@@ -1506,6 +1507,21 @@ let talkPage = (
     rest,
   )
 }
+
+// What a press on a link to another of the space's chat pages (a helper's
+// conversation, an app beside the chat) draws at once, in the press's own
+// frame, while its page comes (@yaks/ui/navigate `FRAME`): a page the tab
+// has not held waits on the Operator, often for a second or more.
+let conversationFrame = (space: Space) =>
+  h(
+    'template',
+    { key: 'frame', [FRAME]: chatPath(space.slug, '').replace(/\/$/, '') },
+    h(
+      'section',
+      { className: 'Talk_View' },
+      h(Loading, { state: 'conversation' }),
+    ),
+  )
 
 // Every space's Updates, opened from `space`.
 let allAt = (space: Space) => `${ALL}?in=${encodeURIComponent(space.slug)}`
@@ -3390,7 +3406,7 @@ let send = async (b) => {
   // The tab of the app beside the chat in front of them, and which preview.
   let made = document.querySelector('input[name=made]:checked')
   let preview = document.querySelector('input[name=preview]:checked')?.value ??
-    document.querySelector('[data-frame]')?.dataset.frame
+    document.querySelector('iframe[data-frame]')?.dataset.frame
   if (made) submission.set('made', made.value)
   if (preview) submission.set('preview', preview)
   submission.set('say', b.content.body)
