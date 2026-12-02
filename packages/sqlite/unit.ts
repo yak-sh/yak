@@ -131,7 +131,7 @@ export let unit = <R>(
     try {
       return driver.tx(watched as () => R & Settled) as R
     } finally {
-      depth.set(driver, (depth.get(driver) ?? 1) - 1)
+      depth.set(driver, held)
     }
   }
   let outer = !!driver.file && held == 0
@@ -153,29 +153,47 @@ export let unit = <R>(
     throw e
   }
   depth.set(driver, held + 1)
-  let close = (...stmts: Stmt[]) => {
-    depth.set(driver, (depth.get(driver) ?? 1) - 1)
-    if (tracing) {
-      scope(tracing, () => {
-        for (let s of stmts) driver.query(s)
-      })
-    } else for (let s of stmts) driver.query(s)
-  }
+  let run = (s: Stmt) =>
+    tracing ? scope(tracing, () => driver.query(s)) : driver.query(s)
   let undo = (e: unknown): never => {
-    if (outer) close({ t: 'rollback' })
-    else close({ t: 'rollback', to: name }, { t: 'release', name })
+    try {
+      // SQLite may already have rolled back the whole transaction. Tell the
+      // driver's caches and ledger even then, so none retain undone writes.
+      if (outer || driver.inTransaction?.() === false) {
+        run({ t: 'rollback', ifActive: true })
+      } else {
+        run({ t: 'rollback', to: name })
+        run({ t: 'release', name })
+      }
+    } catch (cleanup) {
+      throw new AggregateError(
+        [e, cleanup],
+        'SQLite transaction rollback failed',
+        {
+          cause: e,
+        },
+      )
+    } finally {
+      depth.set(driver, held)
+    }
     throw e
   }
   let done = <T>(out: T): T => {
-    close(outer ? { t: 'commit' } : { t: 'release', name })
+    try {
+      run(outer ? { t: 'commit' } : { t: 'release', name })
+    } catch (e) {
+      return undo(e)
+    }
+    depth.set(driver, held)
     return out
   }
+  let out: R
   try {
-    let out = body()
-    return (out instanceof Promise ? out.then(done, undo) : done(out)) as R
+    out = body()
   } catch (e) {
     return undo(e)
   }
+  return (out instanceof Promise ? out.then(done, undo) : done(out)) as R
 }
 
 /** `body` with this connection's busy wait at nothing: a lock another

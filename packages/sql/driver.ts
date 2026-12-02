@@ -55,6 +55,10 @@ export type Driver = {
    * would commit at its first `await` (`Settled`).
    */
   tx?: <R extends Settled>(body: () => R) => R
+  /** Whether the engine still holds a transaction after a failed statement.
+   * An engine that supplies this also accepts `rollback` with `ifActive`
+   * after an automatic rollback. */
+  inTransaction?: () => boolean
   /**
    * This driver owns a whole SQLite file other processes may have open. The
    * outermost unit then takes the write lock up front (`begin immediate`): a

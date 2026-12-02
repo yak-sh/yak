@@ -399,7 +399,11 @@ export let driver = (
   let d = connection((sql, params) => {
     if (closed) throw new Error('the database is closed')
     return run(sql, params)
-  }, { file, changes: () => db.changes })
+  }, {
+    file,
+    changes: () => db.changes,
+    inTransaction: () => db.inTransaction,
+  })
   let query = d.query
   // A lent connection is already inside its savepoint, so a caller's own
   // transaction is a savepoint within it, as nested units already are. A
@@ -409,6 +413,11 @@ export let driver = (
   let nested: string[] = []
   d.query = (s) => {
     if (!lent) return query(s)
+    if (s.t == 'rollback' && s.ifActive && !db.inTransaction) {
+      lent = undefined
+      nested.length = 0
+      return query(s)
+    }
     if (s.t == 'pragma' && s.value !== undefined && !nested.length) {
       query({ t: 'release', name: LENT })
       lent = undefined

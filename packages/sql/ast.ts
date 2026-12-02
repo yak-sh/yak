@@ -388,7 +388,7 @@ export type Explain = { t: 'explain query plan'; of: Stmt }
 export type Tx =
   | { t: 'begin'; mode?: 'deferred' | 'immediate' | 'exclusive' }
   | { t: 'commit' }
-  | { t: 'rollback'; to?: string }
+  | { t: 'rollback'; to?: string; ifActive?: true }
   | { t: 'savepoint'; name: string }
   | { t: 'release'; name: string }
 

@@ -41,7 +41,12 @@ let render = (s: Stmt, v?: Vocab) =>
 
 export let driver = (
   ran: (sql: string, params: Param[]) => Row[],
-  opts: { file: boolean; before?: (s: Stmt) => void; changes?: () => number },
+  opts: {
+    file: boolean
+    before?: (s: Stmt) => void
+    changes?: () => number
+    inTransaction?: () => boolean
+  },
 ): Driver => {
   let run = naming(ran)
   let stored: { v?: Vocab } = {}
@@ -51,6 +56,9 @@ export let driver = (
     labeled(() => asWritten(s, ask(s), stored.v), stored.v)
   let ask = (s: Stmt): Row[] => {
     opts.before?.(s)
+    if (s.t == 'rollback' && s.ifActive && opts.inTransaction?.() === false) {
+      return []
+    }
     // Each statement is kept by its text (./native.ts `prepared`), and a list
     // costs no rows here: every collection binds as one JSON array.
     let rendered = render(s, stored.v), { sql, params } = rendered
@@ -83,6 +91,7 @@ export let driver = (
     query,
     render,
     stored,
+    inTransaction: opts.inTransaction,
     file: opts.file,
     statistics: opts.file ? 'sampled' : undefined,
     arms: STOCK,
