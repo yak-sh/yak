@@ -1,4 +1,4 @@
-// A platform grant, independent of the space's subscription. The ordinary
+// A platform grant, including a trial until a paid plan starts. The ordinary
 // graph door cannot write its stamped properties; this door vouches for it.
 import * as dirPart from './directory.ts'
 import type { Comp } from '@yaks/platform/comp'
@@ -42,12 +42,22 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (tier != 'revoke' && !reason) {
     return json(400, 'no_reason', 'say why the platform grants this comp')
   }
-  let comp: Comp | null = tier == 'revoke'
-    ? null
-    : { tier: tier as Comp['tier'], reason, by: who.person! }
-  await stamp(env, { entities: [{ entity: { eid: space.eid }, comp }] }, {
+  let trial = said('trial') == 'true'
+  let comp: Comp | null = tier == 'revoke' ? null : {
+    tier: tier as Comp['tier'],
+    reason,
+    by: who.person!,
+    ...(trial ? { trial } : {}),
+  }
+  let [written] = await stamp(env, {
+    entities: [{
+      entity: { eid: space.eid },
+      comp: comp && { ...comp, trial: trial || null },
+    }],
+  }, {
     actor: { by: who.person! },
   })
+  if (written?.comp === null) comp = null
   // A space comped onto the Pro plan is given its grant as a paying one is.
   if (comp?.tier == 'pro') {
     await granted(env, dir, space, { subscribed: false, pro: true })

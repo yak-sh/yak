@@ -686,14 +686,20 @@ export let runs = (
         throw new CallError('tier', 'choose plus, pro or revoke')
       }
       let at = await acting(a)
-      let now = tier == null
-        ? await compNow(at.bearer, space)
-        : await setComp(at.bearer, space, tier, word(a, 'reason') ?? '')
+      let now = tier == null ? await compNow(at.bearer, space) : await setComp(
+        at.bearer,
+        space,
+        tier,
+        word(a, 'reason') ?? '',
+        a.trial === true,
+      )
       return [said(
         call,
         `${now.space}: ${now.tier ?? 'free'}; ` +
           (now.comp
-            ? `comped: ${now.comp.reason} (${now.comp.by})`
+            ? `${
+              now.comp.trial ? 'trial comp' : 'comped'
+            }: ${now.comp.reason} (${now.comp.by})`
             : 'no comp'),
       )]
     }),

@@ -365,6 +365,22 @@ test('an invoiced plan starts when its invoice is paid, and stops past due', asy
     let them = await seed(k, [{ slug, apps: [] }])
     space = them.eids[slug]
     stands = sub('draft')
+    let trial = await k.at(k.host, '/api/comp', {
+      method: 'POST',
+      headers: {
+        cookie: k.owner.cookie,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: new URLSearchParams({
+        space: slug,
+        tier: 'pro',
+        reason: 'Pilot',
+        trial: 'true',
+      }),
+    })
+    assertEquals(trial.status, 200, await trial.clone().text())
+    await trial.body?.cancel()
+    assertEquals((await k.dir.at(space))?.comp?.trial, true)
     let plan = async () =>
       ((await meta(k).query(`id=${space}`))[0] as {
         plan?: Record<string, string>
@@ -411,6 +427,7 @@ test('an invoiced plan starts when its invoice is paid, and stops past due', asy
       'incomplete',
     ])
     assertEquals(waiting?.subscription, 'sub_invoiced')
+    assertEquals((await k.dir.at(space))?.comp?.trial, true)
 
     // Asked again while the first waits: refused, so nothing bills twice.
     let again = await ask()
@@ -430,6 +447,7 @@ test('an invoiced plan starts when its invoice is paid, and stops past due', asy
     }
     assertEquals(await post('invoice.paid', paid, now + 10), `${slug} is pro`)
     assertEquals((await plan())?.tier, 'pro')
+    assertEquals((await k.dir.at(space))?.comp, undefined)
     let credit = async () => (await k.dir.at(space))!.starter
     assertEquals(await credit(), STARTER + PRO_GRANT)
     let [owner] = await meta(k).query(`id=${them.person}`)

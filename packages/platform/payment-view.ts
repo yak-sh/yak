@@ -143,7 +143,8 @@ let saying = () => h(Notice, { className: 'Bill_Say', role: 'status' })
 
 // A space waiting on its first invoice cannot start a second subscription.
 let canBuy = (plan: PlanCard) =>
-  (plan.tier == 'free' || !!plan.free) && !plan.awaiting
+  !plan.awaiting &&
+  (plan.trial ? !plan.subscribed : plan.tier == 'free' || !!plan.free)
 
 let portal = () => leaving('portal', 'Manage billing')
 
@@ -265,6 +266,7 @@ let planCard = (
     Card,
     { className: 'Bill', id: 'plan' },
     heading('Plan'),
+    plan.trial ? h('p', null, 'Trial until you subscribe') : null,
     plan.ends
       ? h(
         'p',

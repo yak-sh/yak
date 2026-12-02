@@ -1347,7 +1347,7 @@
       "noun": "admin",
       "verb": "comp",
       "title": "Read, grant or revoke a space comp",
-      "description": "A plan granted by the platform, separate from a subscription. Read it, grant plus or pro with a reason, or revoke it. Only the platform role may grant or revoke.\n\n  yak admin comp ada plus 'partner site' --as admin@bot.yak.sh\n  yak admin comp ada revoke --as admin@bot.yak.sh",
+      "description": "Read, grant or revoke a plan given by the platform. Use --trial to end the grant automatically when a paid subscription at the same tier or higher starts. Only the platform role may grant or revoke.\n\n  yak admin comp ada plus 'partner site' --as admin@bot.yak.sh\n  yak admin comp ada revoke --as admin@bot.yak.sh",
       "input": {
         "space": {
           "type": "string",
@@ -1365,6 +1365,10 @@
         "reason": {
           "type": "string",
           "description": "why the platform grants the comp"
+        },
+        "trial": {
+          "type": "boolean",
+          "description": "end the grant when a paid subscription at this tier or higher starts"
         },
         "as": {
           "type": "string",

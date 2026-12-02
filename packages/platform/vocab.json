@@ -1522,7 +1522,7 @@
       "$id": "urn:uuid:af44e822-28b0-45e4-aaa4-12f398fb6ee0",
       "component": true,
       "type": "object",
-      "description": "a revocable plan granted by the platform, independent of any subscription",
+      "description": "A revocable plan granted by the platform. A trial ends when a paid subscription at the granted tier or higher starts.",
       "properties": {
         "tier": {
           "$id": "urn:uuid:6801b270-ff5a-4fa6-8e18-27ba06d29d3e",
@@ -1536,6 +1536,11 @@
         "reason": {
           "$id": "urn:uuid:7c3ec54d-270f-431c-8330-ca7fc671a4be",
           "type": "string",
+          "stamped": true
+        },
+        "trial": {
+          "$id": "urn:uuid:d2c5faca-0f19-4fb8-8130-cd77911e7796",
+          "type": "boolean",
           "stamped": true
         },
         "by": {

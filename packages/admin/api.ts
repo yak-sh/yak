@@ -494,7 +494,7 @@ export let supportContracts = <T>(
       ),
   )
 
-/** A platform comp is separate from a space's subscription. */
+/** Read or set a platform comp. */
 import type { SpaceComp } from '@yaks/platform/comp'
 export let compNow = (session: string, space: string): Promise<SpaceComp> =>
   said(sent(apex(`/api/comp?space=${encodeURIComponent(space)}`), session))
@@ -503,8 +503,14 @@ export let setComp = (
   space: string,
   tier: string,
   reason: string,
+  trial = false,
 ): Promise<SpaceComp> =>
-  said(posted(apex('/api/comp'), { space, tier, reason }, session))
+  said(posted(apex('/api/comp'), {
+    space,
+    tier,
+    reason,
+    ...(trial ? { trial: 'true' } : {}),
+  }, session))
 
 /** One person's allowance of free spaces (workers/yak free-spaces.ts), or a
  * role's, every seat of it in the `yak` space without one of their own: a

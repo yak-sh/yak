@@ -318,6 +318,11 @@ export let freeThrough = (
 let sold = (lent: Plans, tier: Want['tier']): Per[] =>
   (['month', 'year'] as const).filter((per) => lent.offers(tier, per))
 
+let alreadyPaid = (space: Space, free: string | null) =>
+  space.comp?.trial
+    ? paid(space.plan?.tier)
+    : paid(space.tier) && !free && !space.trialing
+
 export let planCard = (
   lent: Plans,
   space: Space,
@@ -330,6 +335,9 @@ export let planCard = (
     ends: space.plan?.ending ?? '',
     known: !!space.plan?.customer,
     ...(free ? { free } : {}),
+    ...(space.comp?.trial
+      ? { trial: true, subscribed: alreadyPaid(space, free) }
+      : {}),
     sold: { plus: sold(lent, 'plus'), pro: sold(lent, 'pro') },
     ...lent.offers(INVOICED.tier, INVOICED.per) ? { invoice: DUE } : {},
     ...awaiting(lent, space) ? { awaiting: true } : {},
@@ -394,7 +402,7 @@ export let checkout = async (
   // provider's trial lasting as long as the free time.
   let free = freeThrough(space, want.tier)
   if (awaiting(lent, space)) return json(409, 'awaiting', waitingOn(space))
-  if (paid(space.tier) && !free && !space.trialing) {
+  if (alreadyPaid(space, free)) {
     return json(
       409,
       'already_paid',
@@ -470,7 +478,7 @@ export let invoice = async (env: Env, req: Request, space: Space, to: To) => {
     return `Only ${space.slug}'s owner may pay for it`
   }
   let free = freeThrough(space, INVOICED.tier)
-  if (paid(space.tier) && !free && !space.trialing) {
+  if (alreadyPaid(space, free)) {
     return `${space.slug} is already on ${
       planName(space.tier!)
     }; Manage billing changes it`

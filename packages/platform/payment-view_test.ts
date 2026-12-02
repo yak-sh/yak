@@ -110,6 +110,23 @@ test('each plan has one action and checkout uses an available price', () => {
   )
 })
 
+test('a trial comp offers checkout until the space starts a subscription', () => {
+  let trial = billing({ tier: 'pro', trial: true })
+  has(trial.textContent!, 'Trial until you subscribe')
+  equal(
+    trial.querySelector('#plan-pro [data-door="checkout"]')?.textContent,
+    'Get the Pro plan',
+  )
+  let paying = billing({
+    tier: 'pro',
+    trial: true,
+    subscribed: true,
+    known: true,
+  })
+  equal(!!paying.querySelector('[data-door="checkout"]'), false)
+  equal(!!paying.querySelector('[data-door="portal"]'), true)
+})
+
 test('a free space is offered the yearly Pro plan by invoice, where it may be', () => {
   let sold = { plus: ['month'], pro: ['year'] } as PlanCard['sold']
   let offered = billing({ sold, invoice: 60 })

@@ -3,6 +3,9 @@ import { connector, fresh, seed } from './probe.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { PRO_GRANT, STARTER } from '@yaks/platform/plans'
+import { trialCompMove } from '@yaks/platform/plan-trial-graph'
+import { mint } from '@yaks/graph'
+import { rows } from './directory-probe.ts'
 
 let env!: Env
 let k = await fresh({}, (e) => env = e)
@@ -54,8 +57,14 @@ test('only the platform can grant a comp, and it records the reason and actor', 
     await post({ tier: 'plus', reason: 'partner' })
 
     // A Stripe update keeps the grant; revoking the grant keeps Stripe's plan.
-    await stamp(env, { entities: [{ entity: { eid }, plan: { tier: 'pro' } }] })
+    await stamp(env, {
+      entities: [{
+        entity: { eid },
+        plan: { tier: 'pro', status: 'active', subscription: 'sub_partner' },
+      }],
+    })
     equal((await k.dir.at(eid))!.tier, 'pro')
+    equal((await k.dir.at(eid))!.comp, comp)
     let revoke = await post({ tier: 'revoke' })
     equal(await revoke.json(), { space: 'comp-site', tier: 'pro', comp: null })
     equal((await k.dir.at(eid))!.plan!.tier, 'pro')
@@ -90,4 +99,37 @@ test('only the platform can grant a comp, and it records the reason and actor', 
   } finally {
     await k.stop()
   }
+})
+
+test('Locust Grove’s migrated trial lasts until its Pro subscription is paid', async () => {
+  let { graph } = rows()
+  let entity = { eid: mint() }
+  let grantor = { eid: mint() }
+  let reason =
+    'Trial until the church subscribes. Jeff, 2026-12-02: "can we put locustgrove on a trial so i can get things set up before they pay?"'
+  let comp = { tier: 'pro', reason, by: grantor.eid }
+  let trusted = { trusted: true }
+  await graph.apply([
+    { entity: grantor, doc: { title: 'Platform' } },
+    { entity, space: { slug: 'locustgrove' }, comp },
+  ], trusted)
+  let found = await graph.read(trialCompMove.find)
+  equal(found.map((r) => r.entity.eid), [entity.eid])
+  await graph.apply(found.flatMap(trialCompMove.move), trusted)
+  equal(await graph.read(trialCompMove.find), [])
+  let grant = async () => (await graph.get([entity.eid]))[0].comp
+  let follow = (tier: string, status: string) =>
+    graph.apply(
+      [{ entity, plan: { tier, status, subscription: 'sub_trial' } }],
+      trusted,
+    )
+  equal(await grant(), { ...comp, trial: true })
+  await follow('plus', 'active')
+  equal(await grant(), { ...comp, trial: true })
+  await follow('pro', 'trialing')
+  equal(await grant(), { ...comp, trial: true })
+  await follow('pro', 'active')
+  equal(await grant(), undefined)
+  await follow('free', 'canceled')
+  equal(await grant(), undefined)
 })

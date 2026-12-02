@@ -26,6 +26,14 @@
           "$id": "urn:uuid:2b82713e-4f4e-44a9-a196-02ceb0cded97",
           "type": "string"
         },
+        "trial": {
+          "$id": "urn:uuid:a98475ec-d272-4026-ac29-940fadbcf393",
+          "type": "boolean"
+        },
+        "subscribed": {
+          "$id": "urn:uuid:07a0d47f-fb04-41a6-a7db-f9fd299ae384",
+          "type": "boolean"
+        },
         "sold": {
           "$id": "urn:uuid:156fffcb-666b-4dcd-919f-f613db4d2374",
           "type": "object"

@@ -75,6 +75,7 @@ import { describedRule } from './described-move.ts'
 import { proRule } from './pro-move.ts'
 import { starterRule } from './starter-move.ts'
 import { proGrantRule } from './pro-grant-move.ts'
+import { trialCompMove } from '@yaks/platform/plan-trial-graph'
 import { holdExpiryRule } from './hold-expiry-move.ts'
 import { dateDirect } from '@yaks/chat'
 import { recipientRule } from './recipient-move.ts'
@@ -251,6 +252,7 @@ export let RULES: Rule[] = [
     move: dateDirect,
   },
   proGrantRule,
+  trialCompMove,
 ]
 
 /** The store as the mover reaches it, all of it synchronous: a batch is one

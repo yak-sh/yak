@@ -18,6 +18,7 @@ import { posts } from './config.ts'
 import { cleanup } from '@yaks/testing'
 import { plugins as trash } from '@yaks/platform/trash-graph'
 import { plugins as meter } from '@yaks/platform/meter-graph'
+import { plugins as trials } from '@yaks/platform/plan-trial-graph'
 import { pageWhereabouts } from '@yaks/notify/whereabouts'
 import { plugins as signin } from './facets/signin-graph.ts'
 import { plugins as owning } from './facets/directory-graph.ts'
@@ -68,6 +69,7 @@ export let rows = (
     let plugin of [
       ...trash(undefined, options),
       ...meter(undefined, options),
+      ...trials(undefined, { ...options, paidStatus: 'active' }),
       // The directory's own, which tells a space's Operator of its seats
       // through whatever BUILDER the env holds when it commits.
       ...owning(undefined, {

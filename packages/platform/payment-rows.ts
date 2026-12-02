@@ -44,6 +44,9 @@ export type PlanCard = {
   known: boolean
   /** the day the Plus plan given free runs through, while it does */
   free?: string
+  /** a trial grant, possibly alongside a subscription to a lower tier */
+  trial?: boolean
+  subscribed?: boolean
   sold: Record<Want['tier'], Per[]>
   /** the days an invoice gives to pay, where the yearly plan may be paid by
    * invoice */

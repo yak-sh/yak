@@ -368,6 +368,7 @@ export let BOUNDARIES = [
   // Every space on the Pro plan before it gave a one-time grant is given it
   // (pro-grant-move.ts, T-2445).
   'yak/store/pro-grant/1',
+  'yak/store/trial-comp/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and
