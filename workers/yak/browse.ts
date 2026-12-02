@@ -263,13 +263,21 @@ let prepared = async (
   bytes: number,
 ): Promise<BrowseVisit | Response> => {
   let mockup = asked?.mockup
-  let url = typeof asked?.url == 'string' && /^https:/.test(asked.url) &&
-    (mockup != null
-      ? mockupPath(asked.url) && asked.url
-      : onZone(asked.url, env))
-  if (!asked || !url) {
-    return json(400, 'off_zone', `name an https address on ${apex(env)}`)
-  }
+  // The page, and every page an `open` step goes on to, is one of ours (or
+  // the mockup's): a browser asked for anything else is the caller's mistake.
+  let ours = (href: string | undefined): href is string =>
+    !!href && /^https:/.test(href) &&
+    (mockup != null ? mockupPath(href) != null : onZone(href, env) != null)
+  let offZone = (at = '') =>
+    json(400, 'off_zone', `${at}name an https address on ${apex(env)}`)
+  let url = typeof asked?.url == 'string' && ours(asked.url) && asked.url
+  if (!asked || !url) return offZone()
+  let steps: Step[] = Array.isArray(asked.steps) ? asked.steps : []
+  let away = steps.findIndex((step) =>
+    typeof step == 'object' && step != null && 'open' in step &&
+    !ours(URL.parse(String(step.open), url)?.href)
+  )
+  if (away >= 0) return offZone(`steps[${away}].open: `)
   let html = typeof asked.html == 'string' ? asked.html : undefined
   if (mockup != null && bytes > MOCKUP_BYTES) {
     let error = mockupTooLarge()
@@ -297,7 +305,7 @@ let prepared = async (
       : token
       ? held(token, env)
       : [await adminCookie(env, person)],
-    steps: Array.isArray(asked.steps) ? asked.steps : [],
+    steps,
     allow: Array.isArray(asked.allow)
       ? asked.allow.filter((p) => typeof p == 'string')
       : [],

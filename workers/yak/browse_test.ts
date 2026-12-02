@@ -561,6 +561,20 @@ test('a person, a bearer and a page off our zone are each refused', async () => 
   equal(visits.length, seen)
 })
 
+test('a step that opens a page off our zone is refused without opening a browser', async () => {
+  let seen = visits.length
+  for (
+    let open of ['chrome://serviceworker-internals/', 'https://example.com/']
+  ) {
+    let r = await browse({ url: manage.url, steps: [{ open }] }, {
+      cookie: checks.cookie,
+    })
+    equal(r.status, 400)
+    equal((await r.json()).error.code, 'off_zone')
+  }
+  equal(visits.length, seen)
+})
+
 test('a visit whose requested waits exceed its deadline is refused without opening a browser', async () => {
   let seen = visits.length
   let r = await browse(
