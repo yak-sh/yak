@@ -3,13 +3,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
-import {
-  immutable,
-  packageAt,
-  pageAt,
-  personal,
-  SEEN,
-} from '@yaks/platform/kept'
+import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
 import type { Conversion } from '../arrival.ts'
 import { previewWait } from '@yaks/platform/routes'
 import { routes, VERSION } from '@yaks/workerd/worker'
@@ -717,25 +711,12 @@ test('a cookie that owes something from the kernel routes there', () => {
   assertEquals(asked('yak_session=!!!'), false)
 })
 
-// A space's index as a stranger sees it is kept for strangers. A person
-// signed in is answered their own copy, kept at their session's key while
-// they hold no seat in the space, and a member, whose key Site passes, goes on
-// to the kernel.
-test("a space's index answers a stranger and an outsider from the edge, never a member", async () => {
+test("a signed-in visitor's space index goes through the kernel's access check", async () => {
   let token = (person: string) => body({ person, via: 'v', exp: days(80) })
   let [outsider, member] = [token('p'), token('m')]
-  let cookies: (string | null)[] = []
-  let f = front((req) => {
-    if (!personal(req.url)) {
-      return page({ [SEEN]: JSON.stringify({ space: 'ada', stranger: true }) })
-    }
-    cookies.push(req.headers.get('cookie'))
-    return req.url == pageAt('ada.yaks.app', '/', null, outsider)
-      ? new Response('<body>own</body>', {
-        headers: { [SEEN]: JSON.stringify({ space: 'ada', outsider: true }) },
-      })
-      : new Response(null, { status: 204 })
-  })
+  let f = front(() =>
+    page({ [SEEN]: JSON.stringify({ space: 'ada', stranger: true }) })
+  )
   let home = 'https://ada.yaks.app/'
   let as = async (cookie?: string) =>
     await (await f.go(home, cookie ? { headers: { cookie } } : {})).text()
@@ -751,14 +732,13 @@ test("a space's index answers a stranger and an outsider from the edge, never a 
     [
       '<body>kept</body>',
       '<body>kept</body>',
-      '<body>own</body>',
+      'kernel',
       'kernel',
       '<body>kept</body>',
     ],
   )
-  // Site renders a session's own key for that session alone.
-  assertEquals(cookies, [`yak_session=${outsider}`, `yak_session=${member}`])
-  assertEquals([f.forwarded.length, f.used], [1, []])
+  assertEquals([...new Set(f.asked)], [pageAt('ada.yaks.app', '/', null)])
+  assertEquals([f.forwarded.length, f.used], [2, []])
 })
 
 test("an app the kernel says is never kept isn't asked about again", async () => {

@@ -141,9 +141,8 @@ export let settled = (req: Request, now = Date.now(), env: Host = {}) => {
 }
 
 /** The session this request's cookie holds where it names a person, read only
- * to route: a page kept for strangers is not theirs, and Site answers the
- * session its own copy only once the kernel verified it (kept-page.ts
- * `asked`). */
+ * to route: the kernel serves a signed-in request for a page kept for
+ * strangers (kept-page.ts `asked`). */
 let session = (req: Request, env: Host) => {
   let token = routedCookie(req, env)
   return token && claimed(token)?.person ? token : null

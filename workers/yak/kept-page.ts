@@ -77,10 +77,9 @@ export type Timer = {
 }
 
 /** The kept page for this request, or null when Site passed and the caller
- * serves it itself. A stranger's page is never a person's: a `session` that
- * names one is answered their own copy (`pageAt`), which Site keeps only
- * while they hold no seat in its space, so a member is always the caller's
- * to serve. A page view is the caller's to count (`count`). */
+ * serves it itself. A page marked for strangers goes through the caller's
+ * live access check when a signed-in person asks. A page view is the
+ * caller's to count (`count`). */
 export let asked = async (
   req: Request,
   site: Pick<Fetcher, 'fetch'>,
@@ -127,7 +126,7 @@ export let asked = async (
   let pick = req.headers.get(PICK)
   let region = !session && edgeRegion(req)
   // What Site holds at a key, and what it says of it, or null for a pass.
-  let held = async (key: string, cookie?: string) => {
+  let held = async () => {
     if (signal?.aborted) return null
     let got = await c.time(
       'page',
@@ -137,8 +136,7 @@ export let asked = async (
           new Request(key, {
             headers: {
               ...pick ? { [PICK]: pick } : {},
-              ...cookie ? { cookie: `${COOKIE}=${cookie}` } : {},
-              ...!cookie && region ? { [EDGE_REGION]: region } : {},
+              ...region ? { [EDGE_REGION]: region } : {},
             },
             redirect: 'manual',
           }),
@@ -159,18 +157,12 @@ export let asked = async (
     }
     return { got, at: JSON.parse(said) as Said }
   }
-  let kept = await held(key)
+  let kept = await held()
   if (!kept) return null
   // Not a pass: the next stranger is answered from it.
   if (kept.at.stranger && session) {
     await kept.got.body?.cancel()
-    if (kept.at.worker) return null
-    let own = pageAt(host, path, mount, session, search)
-    kept = passes(site, [own]) ? null : await held(own, session)
-    if (!kept?.at.outsider) {
-      await kept?.got.body?.cancel()
-      return null
-    }
+    return null
   }
   let { got, at } = kept
   if (read && at.read != read) {

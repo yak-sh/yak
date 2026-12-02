@@ -138,8 +138,7 @@ export let told = (res: Response, c: Clock) => {
 
 /** The gateway's half: the kept page for this request, counted, or null
  * when Site passed and the gateway serves it itself, as it does a stranger's
- * page when the `session` of a person it verified asks, unless Site keeps
- * their own. */
+ * page when the `session` of a person it verified asks. */
 export let asked = (
   req: Request,
   env: Env,

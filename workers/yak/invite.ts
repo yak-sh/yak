@@ -34,7 +34,7 @@ import {
   url,
 } from './directory.ts'
 import { reachChanged } from './declared.ts'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
 import { type Host, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { owe } from './mail.ts'
@@ -45,6 +45,7 @@ import { INVITE } from '@yaks/platform/names'
 import { refuse } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { tell } from './operator-updates.ts'
+import { apart } from './lib/hops.ts'
 
 /** Invitations one person may send in an hour. Enough to bring a whole team
  * or a class in at once, few enough that a loop aimed at strangers stops
@@ -357,9 +358,9 @@ export let accept = async (
   }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
 }
 
-// Taking it, and what follows: the invitation accepted, its people told who
-// joined, and a seat's views put in reach.
-let seated = async (
+// An accepted invitation tells the space who joined and refreshes the
+// joiner's live resource list. Their new access is already in the directory.
+let announce = async (
   env: Env,
   dir: Directory,
   invite: { eid: string; person: string; role: Role },
@@ -367,24 +368,47 @@ let seated = async (
   notify: typeof tell,
 ) => {
   let { person } = invite
-  await accept(dir, invite, place)
-  // Its people hear who joined, in their Updates; the joiner knows.
   let { space, app } = place
-  await notify(env, space, {
-    to: space.eid,
-    words: `${await dir.nameAt(person) ?? 'Someone'} joined ${
-      app ? app.title || app.slug : space.title || space.slug
-    }.`,
-    about: app?.eid ?? space.eid,
-    by: person,
-    id: invite.eid,
-  })
   // A seat is a deploy from where they stand: every view the space's apps
   // declare just came into their reach (declared.ts, T-33004). A grant is a
   // page they open, not a store their agent lists.
-  if (!place.app && (await dir.apps(place.space)).length) {
-    await reachChanged(env, person)
+  let resources = async () => {
+    if (!app && (await dir.apps(space)).length) {
+      await reachChanged(env, person)
+    }
   }
+  await Promise.all([
+    dir.nameAt(person).then((name) =>
+      notify(env, space, {
+        to: space.eid,
+        words: `${name ?? 'Someone'} joined ${
+          app ? app.title || app.slug : space.title || space.slug
+        }.`,
+        about: app?.eid ?? space.eid,
+        by: person,
+        id: invite.eid,
+      })
+    ).catch((error) =>
+      caught(error, { request: 'tell invitation accepted', space: space.slug })
+    ),
+    resources().catch((error) =>
+      caught(error, {
+        request: 'refresh invitation resources',
+        space: space.slug,
+      })
+    ),
+  ])
+}
+
+let seated = async (
+  env: Env,
+  dir: Directory,
+  invite: Parameters<typeof accept>[1],
+  place: Place,
+  notify: typeof tell,
+) => {
+  await accept(dir, invite, place)
+  background(apart(() => announce(env, dir, invite, place, notify)))
 }
 
 /**

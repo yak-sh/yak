@@ -229,8 +229,10 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     req.method == 'GET' && address.origin == 'https://files.invalid' &&
     packagePath(address.pathname)
   ) return (await import('./files.ts')).fetch(req, env)
-  let asked = req.method == 'GET' ? visitor(req.url, req) : null
+  let asked = req.method == 'GET' ? visitor(req.url) : null
   if (asked) {
+    // Older gateways can still ask for a session-specific key during rollout.
+    if (personal(req.url)) return kept(passed(true))
     let host = hostOf(asked, env)
     let page = foreign(host, env)
       ? await atDomain(asked, env, host)
@@ -244,7 +246,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     page.headers.delete(COPIED)
     return kept(
       page,
-      personal(req.url),
+      false,
       new URL(asked.url).pathname,
       !copied,
     )

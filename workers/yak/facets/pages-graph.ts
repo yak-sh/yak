@@ -35,10 +35,8 @@
 // the paths the app lists: a file replaced in place leaves the list as it
 // was (T-709).
 //
-// A seat written in a space purges it too: a person signed in with none is
-// shown its index as an outsider, kept under their session (page-cache.ts),
-// and once they hold one theirs is a member's. A seat taken away owes
-// nothing, since a member's index was never kept.
+// The edge's space pages are for strangers. Signed-in pages read the
+// person's current access, so changing a seat leaves the shared pages valid.
 //
 // A custom domain's own address keeps its pages tagged with its hostname row
 // (site.ts `atDomain`), so a domain attached, detached, moved or shown to be
@@ -237,11 +235,10 @@ let shows = (b: Bundle) =>
  *   await owed([{ entity: { eid: 'x' }, doc: { title: 'b' } }], offered),
  *   ['site', 'space:s'],
  * )
- * // A seat written in a space: a person who held none is shown its index
- * // as a member now.
+ * // A seat changes what the kernel serves to one person.
  * let seats = async (eids: string[]) =>
  *   eids.map((eid) => ({ entity: { eid }, member: { space: 's', person: 'p' } }))
- * assertEquals(await owed([{ entity: { eid: 'm' }, member: { role: 'owner' } }], seats), ['space:s'])
+ * assertEquals(await owed([{ entity: { eid: 'm' }, member: { role: 'owner' } }], seats), [])
  * // A custom domain attached, moved or shown to be its owner's: what its
  * // own address answers.
  * let domain = async (eids: string[]) =>
@@ -268,7 +265,7 @@ export let owed = (
   let touched = applied.filter((b) =>
     !b.tombstone &&
     (shows(b) ||
-      has(b, ['gallery', 'member', 'public_file', 'withdrawn', ...DOMAIN]))
+      has(b, ['gallery', 'public_file', 'withdrawn', ...DOMAIN]))
   )
   let eids = [...new Set([...transfers, ...touched].map((b) => b.entity.eid))]
   return after(eids.length ? rows(eids) : [], (found) => {
@@ -291,12 +288,10 @@ export let owed = (
     }
     for (let b of touched) {
       let row = now.get(b.entity.eid)
-      let seat = row?.member as { space: string | { eid: string } } | undefined
       let file = row?.public_file as
         | { app: string | { eid: string } }
         | undefined
       if (file && 'public_file' in b) tags.add(appTag(idOf(file.app)))
-      if (seat && 'member' in b) tags.add(spaceTag(idOf(seat.space)))
       if (row?.hostname && has(b, DOMAIN)) tags.add(hostTag(b.entity.eid))
       if (row?.app) {
         if ('withdrawn' in b) tags.add(uploadTag(b.entity.eid))
@@ -361,7 +356,6 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
     ...new Set([
       ...PARTS,
       ...LISTED,
-      'member',
       'public_file',
       'withdrawn',
       ...DOMAIN,

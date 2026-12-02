@@ -443,9 +443,7 @@ test("directory serving: Site keeps a space's index as a stranger sees it", () =
   ])
 })
 
-// A person signed in is shown the index as Site keeps it at their session's
-// key: an outsider's, the private app unnamed, while they hold no seat; a
-// member's never; and a key whose cookie is not its session is nobody's.
+// A previous release can still ask Site for a session's key during rollout.
 let SECRET = 'a session secret'
 let sessionOf = (person: string) =>
   sign({ person, space: null, exp: Date.now() / 1000 + 3600, via: 'v' }, SECRET)
@@ -494,10 +492,12 @@ test('directory serving: a regional route keeps a public page and expires back t
   let page = await ask('/cookbook/')
   equal([page.status, page.headers.get('cache-tag')], [200, 'app:a,space:s'])
   equal([regional, f.reads()], [1, 0])
-  await ask('/cookbook/', outsider)
+  let before = f.reads()
+  equal((await ask('/cookbook/', outsider)).status, 204)
+  equal(f.reads(), before)
   await ask('/cookbook/api/client.js')
   equal(regional, 1)
-  ok(f.reads() >= 2)
+  ok(f.reads() > before)
 
   await time.advance(10)
   f.rows[1].app!.access = 'private'
@@ -576,17 +576,16 @@ for (let [key, cookie] of [[outsider], [owner], [outsider, owner]]) {
     (await answer.text()).includes('href="/cookbook/"'),
   ])
 }
-test("directory serving: Site keeps a person's index only while they hold no seat", () => {
+test("directory serving: Site passes previous releases' session keys for a space index", () => {
   equal(seated, [
-    [200, 'space:s', { space: 'ada', outsider: true }, false],
+    [204, null, null, false],
     [204, null, null, false],
     [204, null, null, false],
   ])
 })
 
-// An app's page is kept the same way: as a stranger sees it, and at a
-// signed-in person's key only while they hold no seat. A member's is theirs
-// (a writer's wears the pencil, public/edit.js), so it is never kept.
+// An app's page is also shared among strangers, with signed-in visitors
+// served by the kernel (a writer's page wears the pencil, public/edit.js).
 let appSeated = []
 for (let key of [undefined, outsider, owner]) {
   let f = fixture('public')
@@ -610,12 +609,12 @@ for (let key of [undefined, outsider, owner]) {
     JSON.parse(answer.headers.get(SEEN) ?? 'null'),
   ])
 }
-test("directory serving: Site keeps an app's page for strangers and outsiders, never a member's", () => {
+test("directory serving: Site keeps an app's page for strangers", () => {
   equal(
     appSeated.map(([status, seen]) => [status, seen?.stranger, seen?.outsider]),
     [
       [200, true, undefined],
-      [200, undefined, true],
+      [204, undefined, undefined],
       [204, undefined, undefined],
     ],
   )

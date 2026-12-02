@@ -32,6 +32,8 @@ import {
 } from './directory.ts'
 import type { Env } from './env.ts'
 import { platformVocab } from './vocab.ts'
+import { within } from './defects.ts'
+import { setImmediate } from 'node:timers'
 
 let SECRET = 'secret'
 
@@ -170,25 +172,53 @@ test('an accepted invitation redirects its person to the app', async () => {
 })
 
 let pending = invited()
-let announcements: unknown[] = []
-test('a pending invitation is accepted by its person before redirecting to the app', async () => {
-  let response = await door(
-    sealedIn,
+test('a pending invitation commits access before redirecting while the update is still being delivered', async () => {
+  let started = Promise.withResolvers<void>()
+  let delivery = Promise.withResolvers<void>()
+  let held: Promise<void>[] = []
+  let announcements: unknown[] = []
+  let reply = within(
     env,
-    pending.dir,
-    'ana',
-    SECRET,
-    (...args) => Promise.resolve(void announcements.push(args[2])),
+    {},
+    () =>
+      door(
+        sealedIn,
+        env,
+        pending.dir,
+        'ana',
+        SECRET,
+        async (_env, _space, note) => {
+          started.resolve()
+          await delivery.promise
+          announcements.push(note)
+        },
+      ),
+    undefined,
+    { retain: (work) => held.push(work) },
   )
-  assertEquals(response.status, 303)
-  assertEquals(
-    response.headers.get('location'),
-    'https://jeff.yaks.app/diary/',
-  )
-  assertMatch(
-    JSON.stringify(pending.applied),
-    /"tombstone".*"grant".*"person":"ana"/,
-  )
+  try {
+    await started.promise
+    let response = await Promise.race([
+      reply,
+      new Promise<null>((done) => setImmediate(() => done(null))),
+    ])
+    assert(response, 'the redirect is ready while delivery is held')
+    assertEquals(response.status, 303)
+    assertEquals(
+      response.headers.get('location'),
+      'https://jeff.yaks.app/diary/',
+    )
+    assertMatch(
+      JSON.stringify(pending.applied),
+      /"tombstone".*"grant".*"person":"ana"/,
+    )
+    assertEquals(announcements.length, 0)
+    assertEquals(held.length, 1)
+  } finally {
+    delivery.resolve()
+    await reply
+    await Promise.all(held)
+  }
   assertEquals(announcements.length, 1)
 })
 

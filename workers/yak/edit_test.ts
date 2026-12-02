@@ -36,10 +36,9 @@ test('the note, a page of yaks.app, rides with the chat', () => {
   equal(corner({ person: 'p', role: 'viewer' }), { edit: null, note: null })
 })
 
-test("a member's page is never one Site keeps for everyone", () => {
-  equal(aloneOf({ person: null, role: null }), 'stranger')
-  equal(aloneOf({ person: 'p', role: null }), 'outsider')
-  equal(aloneOf({ person: 'p', role: 'editor' }), null)
+test('Site can share the view drawn for a stranger', () => {
+  equal(aloneOf({ person: null }), 'stranger')
+  equal(aloneOf({ person: 'p' }), null)
 })
 
 let woven = async (edit?: string, note?: string) => {

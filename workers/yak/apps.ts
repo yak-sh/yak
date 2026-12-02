@@ -1047,12 +1047,9 @@ export let cornerAt = async (
   return cornerOf(space, app, env, who)
 }
 
-/** Whom a page is the same for, where it is not everyone (page-cache.ts
- * `keep`): every stranger, or every person signed in with no seat here, who
- * are shown only what a stranger is. A member's page is theirs alone (a
- * writer's wears the pencil), so it is never kept. */
-export let aloneOf = (who: Pick<Who, 'person' | 'role'>): Alone | null =>
-  !who.person ? 'stranger' : !who.role ? 'outsider' : null
+/** Site shares a page drawn without a seat check among strangers. */
+export let aloneOf = ({ person }: Pick<Who, 'person'>): Alone | null =>
+  person ? null : 'stranger'
 
 // A page served from a release compiled by a toolkit this platform has moved
 // on from asks for that release to be made again as itself (toolkit.ts,
@@ -2685,9 +2682,7 @@ export let shelf = (apps: App[], space: Space, who: Who) => {
 // as whoever is asking may see them, and to its owner the way to its
 // dashboard. The apps and the asker's seat are the route's own read
 // (directory.ts `page`), so the listing waits on no directory read of its own.
-// It says whom it is the same page for (page-cache.ts `keep`): every
-// stranger, or every person signed in with no seat here, who are shown only
-// what a stranger is; a member's is theirs. A member who may change the
+// A stranger's view can be kept at the edge. A member who may change the
 // space is sent to its Dashboard at the apex (T-3702), the same page as
 // yaks.app/<space>: what touches their Operator and Updates is drawn there,
 // where no app's code on this origin can reach it.
@@ -3586,10 +3581,8 @@ let served = async (
   }
   if (step.to == 'robots') return edge ? passed() : await robotsOf(env)
   if (step.to == 'index') {
-    // A stranger's view is the same for every stranger, so Site keeps it for
-    // them, and a person is never answered it (kept-page.ts `asked`): one
-    // with no seat here is answered their own, kept at their session's key,
-    // and a member's is never kept.
+    // Site keeps the stranger's view. Signed-in visitors go through the
+    // kernel's access check (kept-page.ts `asked`).
     let { page, alone } = await index(
       req,
       env,
