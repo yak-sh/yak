@@ -1425,7 +1425,7 @@ async (
   at: string,
 ) => {
   let words = await (await import('./apps.ts')).copyFor(env, space, app)
-  let letter = fundraiserReceipt(order, at, words ?? undefined)
+  let letter = fundraiserReceipt(order, at, words?.copy)
   return protectedSale(
     letterTo(address, derivedEid(`fundraiser receipt ${id}`), letter),
     {},

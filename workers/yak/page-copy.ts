@@ -93,14 +93,14 @@ let file = async (
   return await got.text()
 }
 
-/** The copy of the release or draft and the language this request shows. */
+/** The copy of the release or draft in the request's language or the app's default. */
 export let appCopy = async (
   env: Env,
   eid: string,
   prefix: string,
   source: string,
-  req: Request,
-  mount: string,
+  req?: Request,
+  mount = '/',
 ): Promise<PageCopy | null> => {
   let library = await ofRelease(read$, prefix, async () => {
     let text = await file(env, eid, prefix, source, COPY)
@@ -117,7 +117,9 @@ export let appCopy = async (
   if (!library) return null
   let { source: original, config } = library
   if (!config) return { copy: original }
-  let lang = chooseLanguage(languagesOf(config), requestLanguage(req, mount))
+  let lang = req
+    ? chooseLanguage(languagesOf(config), requestLanguage(req, mount))
+    : config.default
   if (lang == config.default) return { copy: original, lang, config }
   let copy = await ofRelease(
     language$,

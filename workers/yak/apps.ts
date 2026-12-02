@@ -1301,8 +1301,8 @@ export let copyFor = (
   env: Env,
   space: Space,
   app: App,
-  req: Request,
-  at: string,
+  req?: Request,
+  at?: string,
 ) =>
   appCopy(env, app.eid, prefixOf(space, app), app.source ?? '', req, at).catch(
     (e) => {
