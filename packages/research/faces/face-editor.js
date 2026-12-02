@@ -254,7 +254,10 @@ export function FaceEditor({
         (index + hits.length + (event.key === 'ArrowDown' ? 1 : -1)) %
         hits.length
       setCursor(next)
-      results.current?.children[next]?.scrollIntoView({ block: 'nearest' })
+      results.current?.children[next]?.scrollIntoView({
+        block: 'nearest',
+        inline: 'nearest',
+      })
     } else if (
       event.key === 'Tab' ||
       !text &&
@@ -327,47 +330,14 @@ export function FaceEditor({
             if (!navigate(1, true)) close()
           },
         }),
-      ),
-    ),
-    !!suggested.length &&
-      h(
-        'div',
-        {
-          className: 'FaceReview_Suggestions',
-          'aria-label': 'Suggested matches',
-        },
-        ...suggested.map(({ person, row, face }, i) => {
-          const label = row ? options.name(row) : 'Unnamed person'
-          return h(
-            'div',
-            { key: person, className: 'FaceReview_Suggestion' },
-            h(
-              Button,
-              {
-                className: 'FaceReview_Chip',
-                type: 'button',
-                disabled: busy,
-                'aria-label': 'Confirm ' + label,
-                title: [label, row && details(row)].filter(Boolean).join(' · '),
-                onClick: () => save(person),
-              },
-              h(Avatar, {
-                src: row?.photo ? options.photoUrl(row.photo) : crop(
-                  options.api,
-                  portraits.find(({ entity }) => entity.eid === face),
-                ),
-              }),
-              label,
-            ),
-            h(FaceAction, {
-              icon: 'cross',
-              label: 'Reject ' + label + (i ? '' : ' (Delete)'),
-              disabled: busy,
-              onClick: () => dismissMatch(person),
-            }),
-          )
+        h(FaceAction, {
+          icon: 'cross',
+          label: 'Cancel naming',
+          disabled: busy,
+          onClick: close,
         }),
       ),
+    ),
     h(Field, {
       elRef: field,
       className: 'FaceReview_Field',
@@ -387,114 +357,159 @@ export function FaceEditor({
       onInput: (event) => input(event.currentTarget.value),
       onKeyDown: keys,
     }),
-    text.trim() && h(
+    h(
       'div',
-      {
-        ref: results,
-        id,
-        role: 'listbox',
-        className: 'FaceReview_Options',
-        'aria-label': 'Matching people',
-      },
-      hits.length
-        ? hits.map(({ person, row }, i) =>
-          h(
-            Tile,
-            {
-              id: id + '-' + i,
-              key: person,
-              role: 'option',
-              'aria-selected': i === index,
-              className: 'FaceReview_Option',
-              mod: i === index ? 'on' : undefined,
-              tabIndex: -1,
-              disabled: busy,
-              onPointerDown: (event) => event.preventDefault(),
-              onClick: () => save(person),
-            },
+      { className: 'FaceReview_PopContent' },
+      text.trim() && h(
+        'div',
+        {
+          ref: results,
+          id,
+          role: 'listbox',
+          className: 'FaceReview_Options',
+          'aria-label': 'Matching people',
+        },
+        hits.length
+          ? hits.map(({ person, row }, i) =>
             h(
-              Tile.Icon,
-              {},
-              h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
-            ),
-            h(Tile.Title, { mod: 'wrap' }, options.name(row)),
-            details(row) && h(Tile.Sub, { mod: 'wrap' }, details(row)),
+              Tile,
+              {
+                id: id + '-' + i,
+                key: person,
+                role: 'option',
+                'aria-selected': i === index,
+                className: 'FaceReview_Option',
+                mod: i === index ? 'on' : undefined,
+                tabIndex: -1,
+                disabled: busy,
+                onPointerDown: (event) => event.preventDefault(),
+                onClick: () => save(person),
+              },
+              h(
+                Tile.Icon,
+                {},
+                h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
+              ),
+              h(Tile.Title, { mod: 'wrap' }, options.name(row)),
+              details(row) && h(Tile.Sub, { mod: 'wrap' }, details(row)),
+            )
           )
-        )
-        : h('span', { className: 'FaceReview_Empty' }, 'No matching people'),
-    ),
-    group && text.trim() && h(Button, {
-      type: 'button',
-      className: 'FaceReview_Clue',
-      disabled: busy,
-      onClick: () => save(crypto.randomUUID(), text.trim()),
-    }, 'Create ' + text.trim()),
-    (!active.identified || group) &&
-      h(Clue, { options, face: eid, group, photo, accept, run, busy }),
-    merging && h(
-      'div',
-      {
-        className: 'FaceReview_Suggestions',
-        'aria-label': 'Other unnamed people',
-      },
-      groups.map((sample) => {
-        const target = sample.identified.person
-        const title = options.title(sample.face.photo)
-        return h(
-          Button,
-          {
-            key: target,
-            type: 'button',
-            className: 'FaceReview_Chip',
-            title,
-            disabled: busy,
-            onClick: () => save(target),
-          },
-          h(Avatar, { src: crop(options.api, sample) }),
-          title,
-        )
-      }),
-    ),
-    peers.length > 0 && h(
-      'div',
-      {
-        className: 'FaceReview_Suggestions',
-        'aria-label': 'Similar unnamed faces',
-      },
-      peers.map(({ face }) =>
+          : h('span', { className: 'FaceReview_Empty' }, 'No matching people'),
+      ),
+      group && text.trim() && h(Button, {
+        type: 'button',
+        className: 'FaceReview_Clue',
+        disabled: busy,
+        onClick: () => save(crypto.randomUUID(), text.trim()),
+      }, 'Create ' + text.trim()),
+      !!suggested.length &&
         h(
           'div',
-          { key: face, className: 'FaceReview_Suggestion' },
-          h(
+          {
+            className: 'FaceReview_Suggestions',
+            'aria-label': 'Suggested matches',
+          },
+          ...suggested.map(({ person, row, face }, i) => {
+            const label = row ? options.name(row) : 'Unnamed person'
+            return h(
+              'div',
+              { key: person, className: 'FaceReview_Suggestion' },
+              h(
+                Button,
+                {
+                  className: 'FaceReview_Chip',
+                  type: 'button',
+                  disabled: busy,
+                  'aria-label': 'Confirm ' + label,
+                  title: [label, row && details(row)].filter(Boolean).join(
+                    ' · ',
+                  ),
+                  onClick: () => save(person),
+                },
+                h(Avatar, {
+                  src: row?.photo ? options.photoUrl(row.photo) : crop(
+                    options.api,
+                    portraits.find(({ entity }) => entity.eid === face),
+                  ),
+                }),
+                label,
+              ),
+              h(FaceAction, {
+                icon: 'cross',
+                label: 'Reject ' + label + (i ? '' : ' (Delete)'),
+                disabled: busy,
+                onClick: () => dismissMatch(person),
+              }),
+            )
+          }),
+        ),
+      (!active.identified || group) &&
+        h(Clue, { options, face: eid, group, photo, accept, run, busy }),
+      merging && h(
+        'div',
+        {
+          className: 'FaceReview_Suggestions',
+          'aria-label': 'Other unnamed people',
+        },
+        groups.map((sample) => {
+          const target = sample.identified.person
+          const title = options.title(sample.face.photo)
+          return h(
             Button,
             {
+              key: target,
               type: 'button',
               className: 'FaceReview_Chip',
-              'aria-label': 'Confirm these faces are the same person',
-              title: 'Confirm these faces are the same person',
+              title,
               disabled: busy,
-              onClick: () => groupFaces([face]),
+              onClick: () => save(target),
             },
-            h(Avatar, {
-              src: crop(
-                options.api,
-                portraits.find(({ entity }) => entity.eid === face),
-              ),
-            }),
-          ),
-          h(FaceAction, {
-            icon: 'cross',
-            label: 'Dismiss similar face',
-            disabled: busy,
-            onClick: () =>
-              run(async () => {
-                if (group) await reject(face, group)
-                hidePeers([...hiddenPeers, face])
-              }),
-          }),
-        )
+            h(Avatar, { src: crop(options.api, sample) }),
+            title,
+          )
+        }),
       ),
+      peers.length > 0 && h(
+        'div',
+        {
+          className: 'FaceReview_Suggestions',
+          'aria-label': 'Similar unnamed faces',
+        },
+        peers.map(({ face }) =>
+          h(
+            'div',
+            { key: face, className: 'FaceReview_Suggestion' },
+            h(
+              Button,
+              {
+                type: 'button',
+                className: 'FaceReview_Chip',
+                'aria-label': 'Confirm these faces are the same person',
+                title: 'Confirm these faces are the same person',
+                disabled: busy,
+                onClick: () => groupFaces([face]),
+              },
+              h(Avatar, {
+                src: crop(
+                  options.api,
+                  portraits.find(({ entity }) => entity.eid === face),
+                ),
+              }),
+            ),
+            h(FaceAction, {
+              icon: 'cross',
+              label: 'Dismiss similar face',
+              disabled: busy,
+              onClick: () =>
+                run(async () => {
+                  if (group) await reject(face, group)
+                  hidePeers([...hiddenPeers, face])
+                }),
+            }),
+          )
+        ),
+      ),
+      answers.error && h('small', { role: 'status' }, answers.error),
     ),
-    answers.error && h('small', { role: 'status' }, answers.error),
   )
 }

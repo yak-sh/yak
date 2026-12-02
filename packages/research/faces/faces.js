@@ -339,8 +339,11 @@ export function prepareFaces(account, navigation) {
   const visible = globalThis.visualViewport
   viewport = () => {
     if (!dialog().open || !visible) return
-    dialog().style.setProperty('--face-height', visible.height + 'px')
-    dialog().style.setProperty('--face-top', visible.offsetTop + 'px')
+    const style = dialog().style
+    style.setProperty('--face-width', visible.width + 'px')
+    style.setProperty('--face-height', visible.height + 'px')
+    style.setProperty('--face-left', visible.offsetLeft + 'px')
+    style.setProperty('--face-top', visible.offsetTop + 'px')
   }
   dialog().addEventListener('close', () => {
     if (dialog().open) return

@@ -6,10 +6,10 @@
   --face-line: #d8dfd6;
   --face-accent: #a5ebc4;
   box-sizing: border-box;
-  inset: var(--face-top, 0) 0 auto;
+  inset: var(--face-top, 0) auto auto var(--face-left, 0);
   position: fixed;
   margin: 0;
-  width: 100%;
+  width: var(--face-width, 100%);
   max-width: none;
   height: var(--face-height, 100dvh);
   max-height: none;
@@ -28,6 +28,7 @@
 }
 .FaceReview .FaceReview_Workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
   min-width: 0;
@@ -42,6 +43,11 @@
   padding: max(.55rem, env(safe-area-inset-top)) .85rem .55rem;
   border-bottom: 1px solid #394740;
   background: #292f2b;
+}
+.FaceReview_Actions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
 }
 .FaceReview_Title {
   min-width: 0;
@@ -78,15 +84,21 @@
   color: inherit;
   text-align: start;
 }
-.FaceReview_Canvas {
+.FaceReview_Canvas,
+.FaceReview_Stage {
   display: grid;
-  place-items: center;
-  position: relative;
   container-type: size;
   min-height: 0;
   min-width: 0;
-  padding: 10px;
+}
+.FaceReview_Canvas {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   touch-action: pan-y;
+}
+.FaceReview_Stage {
+  place-items: center;
+  position: relative;
+  padding: 10px;
 }
 .FaceReview .FaceReview_Body {
   min-height: 0;
@@ -200,6 +212,7 @@
 .FaceReview_Strip,
 .FaceReview_QueueStrip {
   display: flex;
+  min-width: 0;
   align-items: stretch;
   gap: .45rem;
   overflow: auto hidden;
@@ -248,8 +261,9 @@
   color: #2e5141;
 }
 .FaceReview_Popover {
-  visibility: hidden;
   position: absolute;
+  left: var(--face-editor-left, 12px);
+  top: var(--face-editor-top, 12px);
   z-index: 2;
   box-sizing: border-box;
   width: min(19rem, calc(100% - 24px));
@@ -264,6 +278,10 @@
   border-radius: 13px;
   box-shadow: 0 12px 34px #03080678, 0 3px 7px #03080650;
   font-size: .85rem;
+}
+.FaceReview_PopContent {
+  display: grid;
+  gap: .4rem;
 }
 .FaceReview_PopHead,
 .FaceReview_PopActions,
@@ -316,7 +334,7 @@
 }
 .FaceReview .FaceReview_Field {
   box-sizing: border-box;
-  font: 1rem/1.3 system-ui, sans-serif;
+  font: max(16px, 1rem)/1.3 system-ui, sans-serif;
   min-width: 0;
   width: 100%;
   margin: 0;
@@ -446,25 +464,65 @@
   margin-top: .8rem;
 }
 @media (max-width: 560px) {
-  .FaceReview_Bar {
-    padding-inline: .4rem;
-  }
-  .FaceReview .FaceReview_Bar {
+  .FaceReview_Workspace .FaceReview_Bar {
     flex-wrap: wrap;
     gap: .25rem;
+    padding: max(.2rem, env(safe-area-inset-top))
+      max(.6rem, env(safe-area-inset-right)) .2rem
+      max(.6rem, env(safe-area-inset-left));
   }
   .FaceReview_Bar .FaceReview_Title {
-    order: 1;
+    overflow-wrap: anywhere;
+  }
+  .FaceReview_Actions {
     flex: 1 0 100%;
-    padding-inline: .4rem;
+    flex-wrap: wrap;
+  }
+  .FaceReview .FaceReview_SetAside {
+    min-height: 36px;
+    padding: .3rem .5rem;
+    font-size: .8rem;
+  }
+  .FaceReview_Canvas:has(.FaceReview_Popover) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .FaceReview_Stage {
+    padding: .3rem .6rem;
+  }
+  .FaceReview_Popover {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-height: min(19rem, 65cqh);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    margin: 0 .6rem .3rem;
+    padding: .35rem .55rem;
+    overflow: hidden;
+  }
+  .FaceReview_PopContent {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    align-content: start;
+  }
+  .FaceReview_Options {
+    max-height: none;
+    overflow: visible;
+  }
+  .FaceReview_Suggestion {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .FaceReview_Strip {
-    padding-block: .35rem max(.35rem, env(safe-area-inset-bottom));
+    padding: .2rem max(.6rem, env(safe-area-inset-right))
+      max(.2rem, env(safe-area-inset-bottom))
+      max(.6rem, env(safe-area-inset-left));
   }
   .FaceReview_Title {
     font-size: .87rem;
   }
-  .FaceReview_Tile > .FaceReview_Avatar {
+  .FaceReview_Tile .FaceReview_Avatar {
     width: 34px;
     height: 34px;
   }

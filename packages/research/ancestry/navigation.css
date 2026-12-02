@@ -7,6 +7,7 @@ body.Ancestry {
 .Ancestry_Header {
   --gap: 1rem;
   --half-gap: .5rem;
+  height: auto;
 }
 
 .Ancestry_Nav {
@@ -15,7 +16,8 @@ body.Ancestry {
   align-items: center;
 }
 
-.Ancestry_Tab {
+.Ancestry_Tab,
+.Ancestry_Search {
   flex: none;
   white-space: nowrap;
 }
@@ -27,14 +29,23 @@ body.Ancestry {
   white-space: nowrap;
 }
 
-@media (max-width: 1100px) {
-  .Ancestry_Header {
-    height: auto;
-  }
-}
-
 @media (max-width: 720px) {
+  .AppShell_Bar.Ancestry_Header {
+    flex-wrap: nowrap;
+    padding-block: max(.15rem, env(safe-area-inset-top)) .15rem;
+  }
+
   .Ancestry_Nav {
     column-gap: 3px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    padding: 4px;
+    margin-inline: -4px;
+  }
+
+  .Ancestry_Profile {
+    flex: none;
   }
 }

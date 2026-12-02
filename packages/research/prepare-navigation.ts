@@ -16,6 +16,15 @@ let replace = (
 }
 
 let page = (html: string) => {
+  html = html
+    .replace(
+      /<div class="brand">(?:<span class="mark">✳<\/span>)?<div><h1>Ancestry<\/h1><small>THE FAMILY ARCHIVE<\/small><\/div><\/div>/,
+      '',
+    )
+    .replace(
+      '<button id="archive-search-open"',
+      '<button class="Ancestry_Search" id="archive-search-open"',
+    )
   if (html.includes('paintRoute()')) return html
   html = replace(
     html,

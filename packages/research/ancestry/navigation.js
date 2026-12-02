@@ -29,8 +29,13 @@ export let paintTab = (tab) => {
   for (let button of document.querySelectorAll('.Ancestry_Tab')) {
     let current = button.dataset.tab === tab
     button.classList.toggle('active', current)
-    if (current) button.setAttribute('aria-current', 'page')
-    else button.removeAttribute('aria-current')
+    if (current) {
+      button.setAttribute('aria-current', 'page')
+      let nav = button.parentElement
+      if (nav.scrollWidth > nav.clientWidth) {
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+    } else button.removeAttribute('aria-current')
   }
 }
 

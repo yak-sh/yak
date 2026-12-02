@@ -46,11 +46,14 @@ function position(canvas, image, panel, box) {
     : area.height - bottom > top
     ? below
     : above
-  panel.style.left =
-    Math.max(gutter, Math.min(edge, area.width - width - gutter)) + 'px'
-  panel.style.top =
-    Math.max(gutter, Math.min(y, area.height - height - gutter)) + 'px'
-  panel.style.visibility = 'visible'
+  panel.style.setProperty(
+    '--face-editor-left',
+    Math.max(gutter, Math.min(edge, area.width - width - gutter)) + 'px',
+  )
+  panel.style.setProperty(
+    '--face-editor-top',
+    Math.max(gutter, Math.min(y, area.height - height - gutter)) + 'px',
+  )
 }
 
 function usePosition(canvas, image, panel, active) {
@@ -202,7 +205,8 @@ export function FaceWorkspace(
       ? 'Unnamed person'
       : 'Unnamed'
   }
-  usePosition(canvas, image, panel, active)
+  const editing = missing ? undefined : active
+  usePosition(canvas, image, panel, editing)
   const pick = (eid) => {
     if (busy) return
     select(eid)
@@ -381,38 +385,42 @@ export function FaceWorkspace(
         disabled: busy || (archive ? !archive.next : !next(1, false)),
         onClick: () => turn(1),
       }),
-      archive && h(FaceAction, {
-        icon: 'info',
-        label: details ? 'Hide photo details' : 'Show photo details',
-        'aria-pressed': details,
-        onClick: () => setDetails(!details),
-      }),
-      archive && options.writable && h(FaceAction, {
-        icon: 'edit',
-        label: 'Edit photo',
-        onClick: () => archive.act('photoedit'),
-      }),
-      archive && options.writable && h(FaceAction, {
-        icon: 'link',
-        label: 'Link a person to the photo',
-        onClick: () => archive.act('photolink'),
-      }),
-      archive &&
-        h(FaceAction, {
-          icon: 'share',
-          label: 'Copy photo link',
-          onClick: copy,
+      h(
+        'div',
+        { className: 'FaceReview_Actions' },
+        archive && h(FaceAction, {
+          icon: 'info',
+          label: details ? 'Hide photo details' : 'Show photo details',
+          'aria-pressed': details,
+          onClick: () => setDetails(!details),
         }),
-      photo.eid && options.writable && h(Button, {
-        type: 'button',
-        className: 'FaceReview_SetAside',
-        onClick: () => {
-          select(undefined)
-          say('')
-          void options.store.apply([asideFaces(photo.eid, !aside)])
-            .catch((error) => say(message(error)))
-        },
-      }, aside ? 'Restore faces' : 'Set aside faces'),
+        archive && options.writable && h(FaceAction, {
+          icon: 'edit',
+          label: 'Edit photo',
+          onClick: () => archive.act('photoedit'),
+        }),
+        archive && options.writable && h(FaceAction, {
+          icon: 'link',
+          label: 'Link a person to the photo',
+          onClick: () => archive.act('photolink'),
+        }),
+        archive &&
+          h(FaceAction, {
+            icon: 'share',
+            label: 'Copy photo link',
+            onClick: copy,
+          }),
+        photo.eid && options.writable && h(Button, {
+          type: 'button',
+          className: 'FaceReview_SetAside',
+          onClick: () => {
+            select(undefined)
+            say('')
+            void options.store.apply([asideFaces(photo.eid, !aside)])
+              .catch((error) => say(message(error)))
+          },
+        }, aside ? 'Restore faces' : 'Set aside faces'),
+      ),
     ),
     h(
       AppShell.Body,
@@ -429,67 +437,75 @@ export function FaceWorkspace(
             swipe.current = null
           },
         },
-        missing || !imageUrl
-          ? h(
-            'p',
-            { className: 'FaceReview_Status', role: 'status' },
-            missing
-              ? 'This image could not be displayed.'
-              : 'This record has no image.',
-          )
-          : h(
-            'div',
-            {
-              className: 'FaceReview_Image',
-              ref: image,
-              style: aspect && { '--face-aspect': aspect },
-            },
-            h('img', {
-              src: imageUrl,
-              alt: photo.alt ?? '',
-              className: 'FaceReview_Photo',
-              onLoad: ({ currentTarget: img }) => {
-                setAspect(img.naturalWidth / img.naturalHeight)
+        h(
+          'div',
+          { className: 'FaceReview_Stage' },
+          missing || !imageUrl
+            ? h(
+              'p',
+              { className: 'FaceReview_Status', role: 'status' },
+              missing
+                ? 'This image could not be displayed.'
+                : 'This record has no image.',
+            )
+            : h(
+              'div',
+              {
+                className: 'FaceReview_Image',
+                ref: image,
+                style: aspect && { '--face-aspect': aspect },
               },
-              onError: () => {
-                if (photo.fallback && imageUrl !== photo.fallback) {
-                  setImageUrl(photo.fallback)
-                } else setMissing(true)
-              },
-            }),
-            !aside && aspect && rows.map((row, i) =>
-              h(
-                'button',
-                {
-                  key: row.entity.eid,
-                  type: 'button',
-                  className: 'FaceReview_Box',
-                  style: boxStyle(row.face.box),
-                  title: label(row),
-                  'data-tip': label(row),
-                  'aria-label': 'Face ' + (i + 1) + ' · ' + label(row),
-                  'aria-pressed': selected === row.entity.eid,
-                  'data-named': row.identified ? '' : undefined,
-                  ref: selected === row.entity.eid ? trigger : undefined,
-                  onClick: () => pick(row.entity.eid),
+              h('img', {
+                src: imageUrl,
+                alt: photo.alt ?? '',
+                className: 'FaceReview_Photo',
+                onLoad: ({ currentTarget: img }) => {
+                  setAspect(img.naturalWidth / img.naturalHeight)
                 },
+                onError: () => {
+                  if (photo.fallback && imageUrl !== photo.fallback) {
+                    setImageUrl(photo.fallback)
+                  } else setMissing(true)
+                },
+              }),
+              !aside && aspect && rows.map((row, i) =>
                 h(
-                  'span',
-                  { className: 'FaceReview_BoxLabel' },
-                  row.identified ? label(row) : '?',
-                ),
-              )
+                  'button',
+                  {
+                    key: row.entity.eid,
+                    type: 'button',
+                    className: 'FaceReview_Box',
+                    style: boxStyle(row.face.box),
+                    title: label(row),
+                    'data-tip': label(row),
+                    'aria-label': 'Face ' + (i + 1) + ' · ' + label(row),
+                    'aria-pressed': selected === row.entity.eid,
+                    'data-named': row.identified ? '' : undefined,
+                    ref: selected === row.entity.eid ? trigger : undefined,
+                    onClick: () => pick(row.entity.eid),
+                  },
+                  h(
+                    'span',
+                    { className: 'FaceReview_BoxLabel' },
+                    row.identified ? label(row) : '?',
+                  ),
+                )
+              ),
             ),
-          ),
-        active && !missing && h(FaceEditor, {
-          key: active.entity.eid,
+          status && h('p', {
+            className: 'FaceReview_Status',
+            role: 'status',
+          }, status),
+        ),
+        editing && h(FaceEditor, {
+          key: editing.entity.eid,
           options,
-          active,
+          active: editing,
           photo,
           group,
           anchor: anchorPerson,
           panel,
-          person: active.identified && label(active),
+          person: editing.identified && label(editing),
           run,
           busy,
           save,
@@ -499,10 +515,6 @@ export function FaceWorkspace(
           untag,
           groupFaces,
         }),
-        status && h('p', {
-          className: 'FaceReview_Status',
-          role: 'status',
-        }, status),
       ),
       archive && details &&
         h(PhotoDetails, { archive, options, faces: rows, photo, close: back }),
