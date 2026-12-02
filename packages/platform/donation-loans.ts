@@ -232,6 +232,7 @@ let route = (account: string, tags: Record<string, string>) =>
     tags.covered,
     tags.buyer,
     tags.via,
+    ...(tags.fundraiser ? [tags.fundraiser] : []),
   ]))
 
 /** Attest to the route at checkout time so it survives withdrawal and account

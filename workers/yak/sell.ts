@@ -70,6 +70,11 @@ import {
   url as appUrl,
 } from './directory.ts'
 import { paid } from '@yaks/platform/plans'
+import {
+  confirmFundraiser,
+  fundraiserCheckout,
+} from '@yaks/platform/fundraising-orders'
+import { receipt as fundraiserReceipt } from '@yaks/platform/fundraising'
 import { signDonation, verifiedDonation } from '@yaks/platform/donation-loans'
 import {
   charge,
@@ -982,12 +987,38 @@ let giftTags = (heard: Shopped) => {
   return tags?.fund ? tags : undefined
 }
 
-let recordGift = (env: Env, space: Space, account: string, heard: Shopped) =>
-  heard.about == 'sale'
+let recordGift = async (
+  env: Env,
+  space: Space,
+  account: string,
+  heard: Shopped,
+) => {
+  if (heard.about == 'sale' && heard.sale.tags.fundraiser) {
+    let { tags, gift } = heard.sale
+    if (!gift || tags.gift_mode != (gift.live ? 'live' : 'test')) {
+      return 'fundraiser payment mode does not match checkout'
+    }
+    let app = await dirOf(env).appId(tags.gift_app, space)
+    if (!app || app.trashed) {
+      throw new Error('The fundraiser app for this payment is unavailable.')
+    }
+    return await confirmFundraiser(
+      {
+        graph: asApp(env, space, app),
+        mail: fundraiserLetter(env, space, app),
+      },
+      account,
+      heard.sale,
+      gift.at,
+      !gift.live,
+    )
+  }
+  return heard.about == 'sale'
     ? sold(env, space, account, heard.sale)
     : heard.about == 'term' && heard.invoice
     ? giftInvoice(env, space, account, heard.invoice)
     : 'not a gift payment'
+}
 
 /** The sandbox carries only test gifts. Its signed checkout or invoice names
  * the destination space, since the test account can stand in for many spaces. */
@@ -1382,6 +1413,84 @@ export let giving = async (
       502,
       'checkout_failed',
       "we couldn't start that — it's been logged, try again in a minute",
+    )
+  }
+}
+
+let fundraiserLetter = (env: Env, space: Space, app: App) =>
+async (
+  address: string,
+  id: string,
+  order: Parameters<typeof fundraiserReceipt>[0],
+  at: string,
+) => {
+  let words = await (await import('./apps.ts')).copyFor(env, space, app)
+  let letter = fundraiserReceipt(order, at, words ?? undefined)
+  return protectedSale(
+    letterTo(address, derivedEid(`fundraiser receipt ${id}`), letter),
+    {},
+  )
+}
+
+export let fundraising = async (
+  env: Env,
+  at: { space: Space; app: App; root: string; paymentDomain: string },
+  body: unknown,
+) => {
+  try {
+    let value = await fundraiserCheckout({
+      graph: asApp(env, at.space, at.app),
+      app: at.app.eid,
+      space: at.space.eid,
+      designation: at.space.title || at.space.slug,
+      target: async (test) => {
+        let target = await donationAccount(env, at.space, test)
+        if (target && target.shops.mode() != 'test') {
+          let upgrade = refusedSell(at.space, env)
+          if (upgrade) throw refuse('forbidden', upgrade)
+        }
+        return target
+      },
+      provider: async (test) => {
+        let primary = await shops(env)
+        return test && primary.mode() != 'test'
+          ? (await sandboxPayments(env)).shops
+          : primary
+      },
+      sign: (account, tags) => {
+        if (!env.SESSION_SECRET) {
+          throw new Error('Donation signing is unavailable')
+        }
+        return signDonation(env.SESSION_SECRET, account, tags)
+      },
+      back: (success) => backAt(at.root, success),
+      checkout: async (target, sale) => {
+        let answer = await openCheckout(
+          target.shops,
+          target.account,
+          sale,
+          true,
+          at.paymentDomain,
+        )
+        if (!answer.checkout) throw new Error('No in-page checkout returned')
+        return answer.checkout
+      },
+      mail: fundraiserLetter(env, at.space, at.app),
+    }, body)
+    return Response.json(value, {
+      headers: { 'cache-control': 'private, no-store' },
+    })
+  } catch (e) {
+    let status = refusing(e, {
+      request: 'POST /api/pay/fundraiser',
+      app: at.app.slug,
+    })
+    return json(
+      status,
+      status >= 500 ? 'checkout_failed' : 'refused',
+      status >= 500
+        ? 'Payment is unavailable. Please try again.'
+        : (e as Error).message,
     )
   }
 }

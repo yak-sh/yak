@@ -2082,6 +2082,16 @@ let appDoor = async (
       via: who.via,
     }, await req.json().catch(() => null))
   }
+  if (path == '/pay/fundraiser') {
+    if (!mayUse) return refuse('not_a_reader')
+    if (req.method != 'POST') return json(405, 'method_not_allowed')
+    return (await import('./sell.ts')).fundraising(env, {
+      space,
+      app,
+      root: urlOf(space, app, env),
+      paymentDomain: new URL(req.url).hostname,
+    }, await req.json().catch(() => null))
+  }
   if (path == '/pay/checkout') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
     if (!mayUse) return refuse('not_a_reader')
@@ -4138,6 +4148,7 @@ let served = async (
         '/choose',
         '/pay/checkout',
         '/pay/give',
+        '/pay/fundraiser',
       ].includes(apiPath) ||
         apiPath.startsWith('/blob') || apiPath.startsWith('/files/') ||
         apiPath.startsWith('/save'))

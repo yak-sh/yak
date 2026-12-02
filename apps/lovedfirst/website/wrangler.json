@@ -1,0 +1,11 @@
+{
+  "main": "worker.js",
+  "assets": {
+    "run_worker_first": [
+      "/sync-facebook-news",
+      "/events",
+      "/events.html",
+      "/events/*"
+    ]
+  }
+}

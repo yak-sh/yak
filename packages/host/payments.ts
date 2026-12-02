@@ -359,6 +359,7 @@ export type Sale = {
 
 /** A checkout a buyer can complete with the provider's Elements on the app page. */
 export type PaymentSession = {
+  id?: string
   clientSecret: string
   publishableKey: string
   account?: string
@@ -370,6 +371,7 @@ export type Paid = {
   /** whether the money is there: a checkout can complete with its payment
    * still processing */
   paid: boolean
+  expired?: boolean
   /** the provider's own word for where the payment stands, for a sentence */
   status: string
   /** the checkout's id, and the payment it made, which every later word
@@ -595,6 +597,10 @@ export type Shops = {
   embedded?: {
     on: () => boolean
     checkout: (account: string, sale: Sale) => Promise<PaymentSession>
+    resume?: (
+      account: string,
+      checkout: string,
+    ) => Promise<PaymentSession | null>
     walletDomain: (account: string, domain: string) => Promise<void>
   }
   /** a checkout on a seller's account as it stands, read back by its id,

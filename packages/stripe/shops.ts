@@ -102,6 +102,7 @@ export type Session = {
   id?: string
   payment_intent?: string | { id?: string }
   payment_status?: string
+  status?: string
   amount_total?: number
   currency?: string
   customer?: string | { id?: string } | null
@@ -396,6 +397,7 @@ export let session = (
 export let paidOf = (o: Session): Paid => ({
   ...(o.currency ? { currency: o.currency } : {}),
   paid: o.payment_status == 'paid',
+  ...(o.status == 'expired' ? { expired: true } : {}),
   status: String(o.payment_status ?? ''),
   checkout: String(o.id ?? ''),
   payment: idOf(o.payment_intent),
@@ -440,6 +442,16 @@ export let shops = (options: Options): Shops => {
       : /^(?:sk|rk)_live_/.test(options.key ?? '')
       ? 'live'
       : undefined
+  let elements = (account: string, row: Record<string, unknown>) => {
+    let clientSecret = row.client_secret
+    if (typeof clientSecret != 'string' || !clientSecret) return null
+    return {
+      clientSecret,
+      publishableKey: options.publishableKey!,
+      ...(row.id ? { id: String(row.id) } : {}),
+      ...(account ? { account } : {}),
+    }
+  }
   let embedded = () =>
     !!mode() &&
     options.publishableKey?.startsWith(`pk_${mode()}_`) === true
@@ -551,17 +563,22 @@ export let shops = (options: Options): Shops => {
           'POST',
           sale.key ? `elements|${sale.key}` : undefined,
         )
-        let clientSecret = made.client_secret
-        if (typeof clientSecret != 'string' || !clientSecret) {
+        let payment = elements(on, made)
+        if (!payment) {
           throw new Error(
             'stripe made an in-page checkout without a client secret',
           )
         }
-        return {
-          clientSecret,
-          publishableKey: options.publishableKey!,
-          ...(on ? { account: on } : {}),
-        }
+        return payment
+      },
+      resume: async (on, id) => {
+        if (!embedded()) return null
+        let held = await found(
+          options,
+          `/v1/checkout/sessions/${encodeURIComponent(id)}`,
+          on,
+        )
+        return held?.status == 'open' ? elements(on, held) : null
       },
       walletDomain: (on, domain) => {
         let key = JSON.stringify([mode(), on, domain])
@@ -716,7 +733,11 @@ export let shopped = (options: Keyed) => (event: unknown): Shopped => {
   if (type == 'account.application.deauthorized') {
     return { account, about: 'revoked' }
   }
-  if (type == 'checkout.session.completed') {
+  if (
+    type == 'checkout.session.completed' ||
+    type == 'checkout.session.expired' &&
+      (o.metadata as Tags | undefined)?.fundraiser
+  ) {
     let sale = paidOf(o as Session)
     if (sale.tags.fund && e.created && typeof e.livemode == 'boolean') {
       sale.gift = {

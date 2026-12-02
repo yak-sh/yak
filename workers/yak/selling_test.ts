@@ -1485,3 +1485,165 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     null,
   )
 })
+
+test('fundraisers reserve a place once, use the saved gift portion and hide buyer details', async () => {
+  await using k = await shopping()
+  await k.deploy()
+  let env = {
+    ...k.env,
+    STRIPE_SANDBOX_KEY: 'rk_test_fixture',
+    STRIPE_SANDBOX_PUBLISHABLE_KEY: 'pk_test_fixture',
+    STRIPE_SANDBOX_WEBHOOK_SECRET: WHSEC,
+    STRIPE_SANDBOX_ACCOUNT: 'acct_sandbox',
+  }
+  let store = metaOf(appStore(env.STORE, k.space, k.app, env), {
+    ...KERNEL,
+    'x-yak-person': k.app.eid,
+    'x-yak-role': 'editor',
+  })
+  let event = crypto.randomUUID()
+  let campaign = crypto.randomUUID()
+  let brick = crypto.randomUUID()
+  let at = new Date().toISOString()
+  await store.apply([{
+    entity: { eid: event },
+    fundraiser_page: { title: 'Dinner', body: 'A ticketed evening' },
+    fundraiser_published: { at },
+    fundraiser_offer: {
+      page: event,
+      name: 'Team ticket',
+      capacity: 1,
+      names: 2,
+      price_cents: 2500,
+      gift_cents: 1000,
+      test: true,
+    },
+  }, {
+    entity: { eid: campaign },
+    fundraiser_page: { title: 'Brick drive', body: 'An ongoing fundraiser' },
+    fundraiser_published: { at },
+  }, {
+    entity: { eid: brick },
+    fundraiser_offer: {
+      page: campaign,
+      name: 'Named brick',
+      capacity: 1,
+      inscription_limit: 12,
+      price_cents: 1500,
+      gift_cents: 0,
+      test: true,
+    },
+  }])
+  let sessions: Map<string, Record<string, unknown>> = new Map()
+  let requests: URLSearchParams[] = []
+  let regular = globalThis.fetch
+  using _ = stub(globalThis, 'fetch', (url, init) => {
+    let where = new URL(String(url))
+    if (where.hostname !== 'api.stripe.com') return regular(url, init)
+    if (init?.method === 'POST' && where.pathname === '/v1/checkout/sessions') {
+      let form = new URLSearchParams(String(init.body))
+      requests.push(form)
+      let id = 'cs_test_fundraiser_' + requests.length
+      let metadata = Object.fromEntries(
+        [...form].flatMap(([key, value]) =>
+          key.startsWith('metadata[') ? [[key.slice(9, -1), value]] : []
+        ),
+      )
+      sessions.set(id, {
+        id,
+        metadata,
+        status: 'open',
+        payment_status: 'unpaid',
+        client_secret: id + '_secret',
+      })
+      return Promise.resolve(Response.json(sessions.get(id)))
+    }
+    if (where.pathname.startsWith('/v1/checkout/sessions/')) {
+      return Promise.resolve(
+        Response.json(sessions.get(where.pathname.split('/').at(-1)!)),
+      )
+    }
+    return Promise.resolve(Response.json({ id: 'pmd_test' }))
+  })
+  let buy = (body: Record<string, unknown>) =>
+    apps.fetch(
+      visit('/shop/api/pay/fundraiser', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      env,
+    )
+  let send = (type: string, object: Record<string, unknown>) =>
+    connected(env, '/stripe/connect-test', WHSEC)(type, object, 'acct_sandbox')
+  let select = {
+    offer: event,
+    key: crypto.randomUUID(),
+    names: ['Ada Guest', 'Bo Guest'],
+    success: 'events?returned=1',
+  }
+  let first = await buy({ ...select, cents: 50, gift_cents: 2499 })
+  assertEquals(first.status, 200, await first.clone().text())
+  let opened = await first.json()
+  let session = sessions.get(opened.checkout.id)!
+  assertEquals(opened.total, 2500)
+  assertEquals(opened.gift, 1000)
+  assertEquals(requests[0].get('metadata[event]'), 'Dinner')
+  assertEquals(requests[0].get('metadata[fund]'), k.space.title || k.space.slug)
+  assertEquals(
+    requests[0].get('line_items[0][price_data][unit_amount]'),
+    '2500',
+  )
+  assertEquals((await buy({ ...select, key: crypto.randomUUID() })).status, 409)
+  assertEquals((await (await buy(select)).json()).checkout, opened.checkout)
+  assertEquals(requests.length, 1)
+  assertEquals(
+    await send('checkout.session.completed', {
+      ...session,
+      payment_status: 'paid',
+      currency: 'usd',
+      amount_total: 2500,
+      payment_intent: 'pi_ticket',
+    }),
+    'fundraiser paid',
+  )
+  assertEquals(
+    (await (await buy({ ...select, status: true })).json()).confirmed,
+    true,
+  )
+  let inscription = {
+    offer: brick,
+    key: crypto.randomUUID(),
+    inscription: 'In memory',
+  }
+  assertEquals(
+    (await buy({ ...inscription, inscription: 'This inscription is too long' }))
+      .status,
+    400,
+  )
+  let bought = await buy(inscription)
+  assertEquals(bought.status, 200, await bought.clone().text())
+  let held = sessions.get((await bought.json()).checkout.id)!
+  assertEquals(
+    await send('checkout.session.expired', { ...held, status: 'expired' }),
+    'fundraiser released',
+  )
+  assertEquals(
+    (await buy({ ...inscription, key: crypto.randomUUID() })).status,
+    200,
+  )
+  assertEquals(
+    (await store.query(line`.fundraiser_confirmed&?fundraiser_purchase`))
+      .length,
+    1,
+  )
+  let outside = await apps.fetch(
+    visit(
+      '/shop/api/query?' + new URLSearchParams({
+        q: '.fundraiser_purchase&?fundraiser_confirmed',
+      }),
+    ),
+    env,
+  )
+  assert(!JSON.stringify(await outside.json()).includes('Ada Guest'))
+})

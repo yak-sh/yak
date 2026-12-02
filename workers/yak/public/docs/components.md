@@ -882,26 +882,28 @@ The complete list of reserved names:
     face_scan_request face_scan_work faces_set_aside failed favorite
     featured fee feed feedback file file_retirement filed finding fired form
     form_guest form_mail form_phone form_post former free_ai_budget
-    free_spaces friend_invite fund fund_receipt gallery geocode gift
-    git_backfill gitobj grant grants_listed handoff_spent heard heard_turn
-    hearing held history_pruned holds home hook hostname identified image
-    inference install installed integration integration_install interrupted
-    invite inviting key keyword_replies knock last_deploy lease lent lines
-    located made mail mail_answered mail_dismissed mail_domain mail_post
-    mail_task mcp_list mcp_server member memory mentions metadata
-    metadata_extract meter miss model model_estimate model_reservation
-    model_result newcomer newcomer_builds notice notice_confirmed
-    notice_letter notice_posted notice_subscription notified notify_deaths
-    notify_trash oauth_grant occupancy occurrence offer openai opened
-    openrouter operator operator_alerts operator_credit operator_reach order
-    output output_of outreach_batch outreach_letter outreach_read
-    outreach_trial outreach_write outreach_written own_number page_purge
-    parent pending pending_upload pending_upload_failed person person_name
-    persona phone phone_line phone_login phone_release phone_slow
-    photo_indexed photo_scanned plan play_invite portrait preview price
-    pro_grant product project proposed provider provisional public_file
-    published purge_pages push_subscription quarantined question questions
-    rating reads recalled recipient reconnecting ref referenced
+    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
+    fundraiser_offer fundraiser_page fundraiser_published
+    fundraiser_purchase fundraiser_released fundraiser_revision gallery
+    geocode gift git_backfill gitobj grant grants_listed handoff_spent heard
+    heard_turn hearing held history_pruned holds home hook hostname
+    identified image inference install installed integration
+    integration_install interrupted invite inviting key keyword_replies
+    knock last_deploy lease lent lines located made mail mail_answered
+    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
+    member memory mentions metadata metadata_extract meter miss model
+    model_estimate model_reservation model_result newcomer newcomer_builds
+    notice notice_confirmed notice_letter notice_posted notice_subscription
+    notified notify_deaths notify_trash oauth_grant occupancy occurrence
+    offer openai opened openrouter operator operator_alerts operator_credit
+    operator_reach order output output_of outreach_batch outreach_letter
+    outreach_read outreach_trial outreach_write outreach_written own_number
+    page_purge parent pending pending_upload pending_upload_failed person
+    person_name persona phone phone_line phone_login phone_release
+    phone_slow photo_indexed photo_scanned plan play_invite portrait preview
+    price pro_grant product project proposed provider provisional
+    public_file published purge_pages push_subscription quarantined question
+    questions rating reads recalled recipient reconnecting ref referenced
     refund_failed refund_request refund_retry refund_sale refund_sent
     refusal refusal_report register_domain register_writes registration
     relationship release_remake release_view renew_domain_order

@@ -7,6 +7,9 @@ import exceptionJson from './vocab/exception.vocab.json' with { type: 'json' }
 import referencedJson from './vocab/referenced.vocab.json' with { type: 'json' }
 import kernelJson from './vocab/kernel.vocab.json' with { type: 'json' }
 import uploadJson from './vocab/upload.vocab.json' with { type: 'json' }
+import fundraisingJson from './vocab/fundraising.vocab.json' with {
+  type: 'json',
+}
 import appsJson from './vocab/apps.vocab.json' with { type: 'json' }
 import builderInstallJson from './vocab/builder-install.vocab.json' with {
   type: 'json',
@@ -34,6 +37,7 @@ export let docs: VocabDoc[] = [
   kernelDoc,
   uploadJson as VocabDoc,
   appsDoc,
+  fundraisingJson as VocabDoc,
   classificationDoc,
   builderInstallJson as VocabDoc,
 ]

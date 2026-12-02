@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="theme-color" content="#f6f5ef">
+    <title data-copy="title">Website Admin</title>
+    <link rel="stylesheet" href="admin.css">
+    <script type="module" src="admin.js"></script>
+  </head>
+  <body>
+    <header class="Header">
+      <div class="Header_Inner">
+        <img class="Header_Icon" src="icon.png" width="36" height="36" alt="">
+        <strong data-copy="title">Website Admin</strong>
+        <a class="Header_Link" href="../" data-copy="website">View website</a>
+      </div>
+    </header>
+    <main class="Desk">
+      <nav class="Tabs" aria-label="Website Admin">
+        <a class="Tabs_Link" href="#news" data-copy="news">News</a>
+        <a class="Tabs_Link" href="#media" data-copy="media">Media Library</a>
+        <a class="Tabs_Link" href="#fundraisers"
+          data-copy="fundraisers.tab"></a>
+      </nav>
+      <p class="Status" id="access" role="status"
+        data-copy="loading">Loading Website Admin…</p>
+      <p class="Status" id="sync" hidden></p>
+      <section id="news" hidden>
+        <div class="Desk_Heading">
+          <h1 data-copy="news">News</h1>
+          <button class="Button Button_Primary" id="new-post" type="button"
+            data-copy="new">New post</button>
+        </div>
+        <p class="Desk_Intro"
+          data-copy="newsIntro">Manage the updates that appear on the website’s News page.</p>
+        <p class="Status" id="news-status" role="status"></p>
+        <div class="List" id="posts"></div>
+      </section>
+      <section id="media" hidden>
+        <div class="Desk_Heading">
+          <h1 data-copy="media">Media Library</h1>
+          <button class="Button Button_Primary" id="new-media" type="button"
+            data-copy="upload">Add media</button>
+        </div>
+        <p class="Desk_Intro"
+          data-copy="mediaIntro">Manage gallery photos and films.</p>
+        <label class="Search">Find media
+        <input class="Field" id="filter" type="search" placeholder="Search by title or section">
+      </label>
+        <p class="Status" id="media-status" role="status"></p>
+        <div class="List List_Media" id="entries"></div>
+      </section>
+      <section id="fundraisers" hidden>
+        <div class="Desk_Heading Fundraisers_Heading">
+          <h1 data-copy="fundraisers.tab"></h1>
+          <div class="Fundraisers_Actions">
+            <button class="Button Button_Primary" id="new-event" type="button"
+              data-copy="fundraisers.newEvent"></button>
+            <button class="Button Button_Primary" id="new-campaign"
+              type="button" data-copy="fundraisers.newCampaign"></button>
+          </div>
+        </div>
+        <p class="Desk_Intro" data-copy="fundraisers.intro"></p>
+        <p class="Status" id="fundraiser-status" role="status"></p>
+        <div class="List" id="fundraiser-list"></div>
+      </section>
+      <dialog class="Editor" id="fundraiser-sales"
+        aria-labelledby="sales-title">
+        <div class="Editor_Heading">
+          <h2 id="sales-title"></h2>
+          <form
+            method="dialog"><button class="Button" data-copy="fundraisers.close"></button></form>
+        </div>
+        <div id="sales-body"></div>
+      </dialog>
+      <dialog class="Editor" id="editor" aria-labelledby="editor-title">
+        <div class="Editor_Heading">
+          <h2 id="editor-title"></h2>
+          <form
+            method="dialog"><button class="Button" aria-label="Close editor" type="submit">Close</button></form>
+        </div>
+        <div id="editor-body"></div>
+      </dialog>
+    </main>
+    <div id="fundraiser-copy" hidden>
+      <span data-word="tab" data-copy="fundraisers.tab"></span>
+      <span data-word="newEvent" data-copy="fundraisers.newEvent"></span>
+      <span data-word="newCampaign" data-copy="fundraisers.newCampaign"></span>
+      <span data-word="intro" data-copy="fundraisers.intro"></span>
+      <span data-word="close" data-copy="fundraisers.close"></span>
+      <span data-word="event" data-copy="fundraisers.event"></span>
+      <span data-word="campaign" data-copy="fundraisers.campaign"></span>
+      <span data-word="published" data-copy="fundraisers.published"></span>
+      <span data-word="hidden" data-copy="fundraisers.hidden"></span>
+      <span data-word="edit" data-copy="fundraisers.edit"></span>
+      <span data-word="editEvent" data-copy="fundraisers.editEvent"></span>
+      <span data-word="editCampaign"
+        data-copy="fundraisers.editCampaign"></span>
+      <span data-word="hide" data-copy="fundraisers.hide"></span>
+      <span data-word="publish" data-copy="fundraisers.publish"></span>
+      <span data-word="signups" data-copy="fundraisers.signups"></span>
+      <span data-word="inscriptions"
+        data-copy="fundraisers.inscriptions"></span>
+      <span data-word="newItem" data-copy="fundraisers.newItem"></span>
+      <span data-word="editItem" data-copy="fundraisers.editItem"></span>
+      <span data-word="title" data-copy="fundraisers.title"></span>
+      <span data-word="titleHint" data-copy="fundraisers.titleHint"></span>
+      <span data-word="description" data-copy="fundraisers.description"></span>
+      <span data-word="descriptionHint"
+        data-copy="fundraisers.descriptionHint"></span>
+      <span data-word="starts" data-copy="fundraisers.starts"></span>
+      <span data-word="ends" data-copy="fundraisers.ends"></span>
+      <span data-word="zone" data-copy="fundraisers.zone"></span>
+      <span data-word="place" data-copy="fundraisers.place"></span>
+      <span data-word="placeHint" data-copy="fundraisers.placeHint"></span>
+      <span data-word="latitude" data-copy="fundraisers.latitude"></span>
+      <span data-word="longitude" data-copy="fundraisers.longitude"></span>
+      <span data-word="eventPhotos" data-copy="fundraisers.eventPhotos"></span>
+      <span data-word="shareImage" data-copy="fundraisers.shareImage"></span>
+      <span data-word="defaultShare"
+        data-copy="fundraisers.defaultShare"></span>
+      <span data-word="photoHelp" data-copy="fundraisers.photoHelp"></span>
+      <span data-word="noPhotos" data-copy="fundraisers.noPhotos"></span>
+      <span data-word="registration"
+        data-copy="fundraisers.registration"></span>
+      <span data-word="hasTickets" data-copy="fundraisers.hasTickets"></span>
+      <span data-word="ticketName" data-copy="fundraisers.ticketName"></span>
+      <span data-word="ticketNameHint"
+        data-copy="fundraisers.ticketNameHint"></span>
+      <span data-word="price" data-copy="fundraisers.price"></span>
+      <span data-word="gift" data-copy="fundraisers.gift"></span>
+      <span data-word="capacity" data-copy="fundraisers.capacity"></span>
+      <span data-word="names" data-copy="fundraisers.names"></span>
+      <span data-word="test" data-copy="fundraisers.test"></span>
+      <span data-word="save" data-copy="fundraisers.save"></span>
+      <span data-word="goal" data-copy="fundraisers.goal"></span>
+      <span data-word="showNames" data-copy="fundraisers.showNames"></span>
+      <span data-word="itemName" data-copy="fundraisers.itemName"></span>
+      <span data-word="itemNameHint"
+        data-copy="fundraisers.itemNameHint"></span>
+      <span data-word="itemCapacity"
+        data-copy="fundraisers.itemCapacity"></span>
+      <span data-word="engravingLimit"
+        data-copy="fundraisers.engravingLimit"></span>
+      <span data-word="invalidDate" data-copy="fundraisers.invalidDate"></span>
+      <span data-word="dateOrder" data-copy="fundraisers.dateOrder"></span>
+      <span data-word="giftTooHigh" data-copy="fundraisers.giftTooHigh"></span>
+      <span data-word="loading" data-copy="fundraisers.loading"></span>
+      <span data-word="saved" data-copy="fundraisers.saved"></span>
+      <span data-word="noSales" data-copy="fundraisers.noSales"></span>
+      <span data-word="loadFailed" data-copy="fundraisers.loadFailed"></span>
+      <span data-word="saveFailed" data-copy="fundraisers.saveFailed"></span>
+      <span data-word="empty" data-copy="fundraisers.empty"></span>
+      <span data-word="more" data-copy="fundraisers.more"></span>
+      <span data-word="export" data-copy="fundraisers.export"></span>
+      <span data-word="item" data-copy="fundraisers.item"></span>
+      <span data-word="attendees" data-copy="fundraisers.attendees"></span>
+      <span data-word="inscription" data-copy="fundraisers.inscription"></span>
+      <span data-word="sharedName" data-copy="fundraisers.sharedName"></span>
+      <span data-word="date" data-copy="fundraisers.date"></span>
+      <span data-word="total" data-copy="fundraisers.total"></span>
+      <span data-word="giftAmount" data-copy="fundraisers.giftAmount"></span>
+      <span data-word="mode" data-copy="fundraisers.mode"></span>
+      <span data-word="testMode" data-copy="fundraisers.testMode"></span>
+      <span data-word="liveMode" data-copy="fundraisers.liveMode"></span>
+    </div>
+  </body>
+</html>

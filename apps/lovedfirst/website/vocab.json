@@ -1,0 +1,303 @@
+{
+  "blob": {
+    "maxLength": 104857600,
+    "contentMediaType": [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+      "video/mp4",
+      "video/webm",
+      "video/quicktime"
+    ],
+    "floor": "editor"
+  },
+  "$defs": {
+    "lovedfirst_media": {
+      "title": "School media",
+      "description": "Photos, films and source links for the website.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "title": "Title"
+        },
+        "caption": {
+          "type": "string",
+          "title": "Caption"
+        },
+        "alt": {
+          "type": "string",
+          "title": "Image description"
+        },
+        "kind": {
+          "type": "string",
+          "title": "Media type"
+        },
+        "section": {
+          "type": "string",
+          "title": "Gallery section"
+        },
+        "credit": {
+          "type": "string",
+          "title": "Credit"
+        },
+        "source": {
+          "type": "string",
+          "title": "Original page"
+        },
+        "original": {
+          "type": "string",
+          "title": "Original file"
+        },
+        "asset": {
+          "type": "string",
+          "title": "Gallery file",
+          "readOnly": true
+        },
+        "thumb": {
+          "type": "string",
+          "title": "Thumbnail",
+          "readOnly": true
+        },
+        "blob_hash": {
+          "type": "string",
+          "title": "Uploaded file",
+          "readOnly": true
+        },
+        "position": {
+          "type": "number",
+          "title": "Position",
+          "readOnly": true
+        },
+        "rights": {
+          "type": "string",
+          "title": "Reuse rights"
+        },
+        "consent": {
+          "type": "string",
+          "title": "Safeguarding consent"
+        },
+        "display": {
+          "type": "string",
+          "title": "Gallery visibility"
+        },
+        "admin_blob": {
+          "type": "string",
+          "title": "Private Media Library upload",
+          "readOnly": true
+        },
+        "gallery_hidden": {
+          "type": "boolean",
+          "title": "Hidden from the gallery"
+        }
+      },
+      "floor": "editor",
+      "readers": {
+        "editor": ".lovedfirst_media.gallery_hidden=true"
+      }
+    },
+    "facebook_feed": {
+      "description": "The last complete sync of a Facebook Page.",
+      "properties": {
+        "page": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "facebook_post": {
+      "title": "Facebook Page post",
+      "description": "A published update copied to the website from the foundation’s Facebook Page.",
+      "properties": {
+        "page": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "text": {
+          "type": "string"
+        },
+        "permalink": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "blob": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "blob"
+            ]
+          }
+        },
+        "editor_title": {
+          "type": "string",
+          "title": "Website title"
+        },
+        "editor_text": {
+          "type": "string",
+          "title": "Website text override"
+        },
+        "hidden": {
+          "type": "boolean",
+          "title": "Hidden from the website"
+        },
+        "pinned": {
+          "type": "boolean",
+          "title": "Pinned to the top"
+        }
+      },
+      "floor": "editor",
+      "readers": {
+        "editor": ".facebook_post.hidden=true"
+      }
+    },
+    "sync_facebook_news": {
+      "tool": true,
+      "description": "Refresh Loved First’s Facebook news.",
+      "floor": "editor",
+      "discoverable": false,
+      "worker": "/sync-facebook-news"
+    },
+    "website_news": {
+      "title": "Website news post",
+      "description": "An update written for the website.",
+      "floor": "editor",
+      "readers": {
+        "editor": ".website_news.hidden=true"
+      },
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "archive_order": {
+          "type": "number",
+          "description": "Display order of undated stories from the old News page."
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "address": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "address"
+            ]
+          }
+        },
+        "hidden": {
+          "type": "boolean",
+          "title": "Hidden from the website"
+        },
+        "pinned": {
+          "type": "boolean",
+          "title": "Pinned to the top"
+        }
+      }
+    },
+    "lovedfirst_event": {
+      "title": "Website event",
+      "type": "object",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "starts": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ends": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "share": {
+          "type": "string",
+          "ref": "entity",
+          "death": "detach"
+        }
+      }
+    },
+    "lovedfirst_event_photo": {
+      "title": "Media Library photo attached to an event",
+      "type": "object",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "event": {
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "index": true
+        },
+        "media": {
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade"
+        }
+      },
+      "required": [
+        "event",
+        "media"
+      ]
+    },
+    "lovedfirst_campaign": {
+      "title": "Ongoing website fundraiser",
+      "type": "object",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "goal_cents": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "show_names": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

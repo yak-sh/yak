@@ -1,0 +1,284 @@
+{
+  "$id": "urn:uuid:3e5e7058-3105-4e4f-a391-d146744f60a4",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true
+  },
+  "title": "fundraising",
+  "$defs": {
+    "fundraiser_published": {
+      "$id": "urn:uuid:76a23e02-1ebe-4eee-af39-889fb40ad981",
+      "component": true,
+      "type": "object",
+      "description": "A fundraiser is open to visitors once an editor publishes it.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:89ca8a22-9945-47f1-b477-21e1af2090eb",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "at"
+      ]
+    },
+    "fundraiser_offer": {
+      "$id": "urn:uuid:10bf4dc0-d37b-4808-989a-4fdc9434bfd7",
+      "component": true,
+      "type": "object",
+      "description": "One reservable ticket, registration or campaign item.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "page": {
+          "$id": "urn:uuid:ba055096-4a5e-452a-9551-d9fe743ada46",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "name": {
+          "$id": "urn:uuid:c0178444-0044-4db7-8a1e-ebcdd3307a93",
+          "type": "string",
+          "maxLength": 160
+        },
+        "price_cents": {
+          "$id": "urn:uuid:3f1466f8-ef59-4320-a095-d74e8805fac9",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "gift_cents": {
+          "$id": "urn:uuid:d70d1fef-c302-4920-975e-02eaf5b3d5e0",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "capacity": {
+          "$id": "urn:uuid:f72e33e6-921f-4db0-bf04-efa2864fa378",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "names": {
+          "$id": "urn:uuid:01c7ccf4-a19b-407b-ae25-3f78081d514b",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "inscription_limit": {
+          "$id": "urn:uuid:a0bf4b88-a513-4287-b5b3-a2bfe088eeb6",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "test": {
+          "$id": "urn:uuid:9b1a3640-0d7f-4dc1-b338-4c927c1fe752",
+          "type": "boolean"
+        },
+        "closes": {
+          "$id": "urn:uuid:1b4022af-5ec6-4119-ae54-e88f9bf4412b",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "page",
+        "name",
+        "price_cents",
+        "gift_cents"
+      ]
+    },
+    "fundraiser_revision": {
+      "$id": "urn:uuid:75e7a6e6-ab7c-4fe1-9049-2516b0c97306",
+      "component": true,
+      "type": "object",
+      "description": "Serializes capacity reservations for an offer.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "key": {
+          "$id": "urn:uuid:9ab4716b-ddd8-41e8-827e-51ae8eba74ad",
+          "type": "string",
+          "stamped": true
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "fundraiser_purchase": {
+      "$id": "urn:uuid:53bcfe3d-7859-457a-86b2-bf5a33c902ae",
+      "component": true,
+      "type": "object",
+      "description": "One reservation and its checkout terms at the time the supporter committed.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "offer": {
+          "$id": "urn:uuid:24922229-a6de-4ed7-a2a9-77d7258d7614",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "stamped": true
+        },
+        "page": {
+          "$id": "urn:uuid:e5084175-a34d-44db-bcc0-61429127dbcc",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true,
+          "stamped": true
+        },
+        "title": {
+          "$id": "urn:uuid:9a4c4148-c8fc-4767-a0d8-c5e3ddfe6797",
+          "type": "string",
+          "stamped": true
+        },
+        "item": {
+          "$id": "urn:uuid:fb1d686f-c9c5-4deb-abeb-741a5927b835",
+          "type": "string",
+          "stamped": true
+        },
+        "designation": {
+          "$id": "urn:uuid:4f764def-9113-46f5-bdc4-160487861dbc",
+          "type": "string",
+          "stamped": true
+        },
+        "price_cents": {
+          "$id": "urn:uuid:f830dd7f-ae40-4ff8-8a28-561cafda97d8",
+          "type": "integer",
+          "stamped": true
+        },
+        "gift_cents": {
+          "$id": "urn:uuid:7758fcf4-1b2f-4692-92ab-fe76723dec62",
+          "type": "integer",
+          "stamped": true
+        },
+        "names": {
+          "$id": "urn:uuid:0c6346c4-ec7b-474d-b9e9-f1240b16b8a0",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "stamped": true
+        },
+        "inscription": {
+          "$id": "urn:uuid:27b2d82a-f947-454f-abfd-a2417d39eb4f",
+          "type": "string",
+          "stamped": true
+        },
+        "public_name": {
+          "$id": "urn:uuid:ffd5f56b-5168-41af-b5a9-72c7043f164d",
+          "type": "string",
+          "stamped": true
+        },
+        "checkout": {
+          "$id": "urn:uuid:8486304b-ad41-40cd-937b-2c491d4830d4",
+          "type": "string",
+          "stamped": true
+        },
+        "account": {
+          "$id": "urn:uuid:377f49ea-d8fb-4543-aee4-3c8480d86c30",
+          "type": "string",
+          "stamped": true
+        },
+        "test": {
+          "$id": "urn:uuid:bf9b3798-1950-44cc-aa8e-a295ad01021c",
+          "type": "boolean",
+          "stamped": true,
+          "index": true
+        },
+        "expires": {
+          "$id": "urn:uuid:45897e10-6044-4c34-9442-6094bbae167f",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "stamped": true
+        }
+      },
+      "required": [
+        "offer",
+        "page",
+        "title",
+        "item",
+        "designation",
+        "price_cents",
+        "gift_cents"
+      ]
+    },
+    "fundraiser_confirmed": {
+      "$id": "urn:uuid:109da4a8-6149-457c-b817-9c144237eda0",
+      "component": true,
+      "type": "object",
+      "description": "A registration accepted or a purchase paid as confirmed by its payment provider.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:190e7151-2875-4cd1-ba12-30f1da699e3b",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "payment": {
+          "$id": "urn:uuid:0e51ee5e-7d3f-444f-94ae-c68c4ed5ca4b",
+          "type": "string",
+          "stamped": true
+        },
+        "email": {
+          "$id": "urn:uuid:ccc84949-2da0-4070-9a0c-a48170c6b23d",
+          "type": "string",
+          "stamped": true
+        }
+      },
+      "required": [
+        "at"
+      ]
+    },
+    "fundraiser_released": {
+      "$id": "urn:uuid:3bdd8509-2eeb-434b-b00c-4cb758523d0d",
+      "component": true,
+      "type": "object",
+      "description": "A reservation whose unpaid checkout expired.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:216976e6-7967-4f53-8765-059599e06221",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        }
+      },
+      "required": [
+        "at"
+      ]
+    },
+    "fundraiser_page": {
+      "$id": "urn:uuid:d9fc9853-7f09-417f-8ed6-543898192e05",
+      "component": true,
+      "type": "object",
+      "description": "The title and description shared by registrations and ongoing fundraisers.",
+      "readers": "editor",
+      "floor": "editor",
+      "properties": {
+        "title": {
+          "$id": "urn:uuid:c02fb7ca-431b-4404-8233-ab8e854bd446",
+          "type": "string",
+          "maxLength": 160
+        },
+        "body": {
+          "$id": "urn:uuid:e43c9997-2dd9-4b8c-82d8-bb804dc2d048",
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "title"
+      ]
+    }
+  }
+}

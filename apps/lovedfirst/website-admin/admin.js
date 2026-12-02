@@ -1,0 +1,39 @@
+import { me, syncStatus } from './api/client.js'
+import { media } from './media.js'
+import { news } from './news.js'
+import { fundraisers } from './fundraisers.js'
+import { why } from './fields.js'
+
+let access = document.querySelector('#access')
+let pages = { news, media, fundraisers }
+let started = new Set()
+let show = () => {
+  let name = location.hash.slice(1)
+  let page = Object.hasOwn(pages, name) ? name : 'news'
+  for (let id of Object.keys(pages)) {
+    document.querySelector('#' + id).hidden = id !== page
+    let tab = document.querySelector('.Tabs_Link[href="#' + id + '"]')
+    if (id === page) tab.setAttribute('aria-current', 'page')
+    else tab.removeAttribute('aria-current')
+  }
+  if (!started.has(page)) {
+    started.add(page)
+    pages[page]()
+  }
+}
+
+me().then((who) => {
+  if (!who.person || !who.writes) {
+    access.textContent = 'Website Admin is available to owners and editors.'
+    return
+  }
+  access.hidden = true
+  syncStatus(document.querySelector('#sync'))
+  addEventListener('hashchange', show)
+  show()
+}).catch((error) => {
+  access.textContent = why(
+    error,
+    'Could not open Website Admin. Reload to try again.',
+  )
+})

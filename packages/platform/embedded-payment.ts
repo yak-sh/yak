@@ -75,7 +75,11 @@ export let mountPayment = async (
   form: HTMLFormElement,
   session: PaymentSession,
   complete: () => void,
-  options: { appearance?: Appearance; load?: () => Promise<Stripe> } = {},
+  options: {
+    appearance?: Appearance
+    load?: () => Promise<Stripe>
+    copy?: { failed?: string; processing?: string }
+  } = {},
 ): Promise<void> => {
   let cards = form.querySelector<HTMLElement>('[data-payment-element]')!
   let wallets = form.querySelector<HTMLElement>('[data-wallets]')!
@@ -83,7 +87,8 @@ export let mountPayment = async (
   let submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
   let field = (name: string) =>
     form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value.trim()
-  let failed = 'Payment is unavailable. Please try again.'
+  let failed = options.copy?.failed ||
+    'Payment is unavailable. Please try again.'
   let confirm: (() => void) | undefined
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -113,7 +118,7 @@ export let mountPayment = async (
       if (entered) return
       entered = true
       submit.disabled = true
-      status.textContent = 'Processing payment…'
+      status.textContent = options.copy?.processing || 'Processing payment…'
       try {
         if (!wallet) {
           let result = await actions.updateIndividualName(field('name'))

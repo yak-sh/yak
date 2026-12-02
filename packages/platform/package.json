@@ -228,6 +228,8 @@
     "./price": "./price.ts",
     "./fee": "./fee.ts",
     "./sales": "./sales.ts",
+    "./fundraising": "./fundraising.ts",
+    "./fundraising-orders": "./fundraising-orders.ts",
     "./giving": "./giving.ts",
     "./giving-browser": "./giving-browser.ts",
     "./embedded-payment": "./embedded-payment.ts",

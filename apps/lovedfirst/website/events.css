@@ -1,0 +1,148 @@
+.Events {
+  display: grid;
+  gap: clamp(2rem, 5vw, 4rem);
+  padding-block: clamp(1.75rem, 5vw, 4.25rem);
+}
+.Events_Section {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.Events_Back {
+  margin-bottom: .5rem;
+}
+.Events_Title {
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.1;
+}
+.Events_Datetime {
+  color: var(--green);
+  font-weight: 650;
+}
+.Events_Story {
+  max-width: 65ch;
+  white-space: pre-line;
+  font-size: 1.125rem;
+  overflow-wrap: anywhere;
+}
+.Events_Grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+}
+.Events_Card,
+.Events_Offer,
+.Events_Receipt {
+  min-width: 0;
+  background: var(--leafwash);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  overflow: hidden;
+}
+.Events_CardBody,
+.Events_Offer,
+.Events_Receipt {
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+.Events_CardBody,
+.Events_OfferText {
+  display: grid;
+  gap: .45rem;
+}
+.Events_CardTitle {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.Events_Meta,
+.Events_Caption {
+  color: var(--dim);
+  font-size: .9rem;
+}
+.Events_Photo {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.Events_Figure {
+  border-radius: .5rem;
+  overflow: hidden;
+}
+.Events_Caption {
+  padding-block: .4rem;
+}
+.Events_Map {
+  max-width: 46rem;
+}
+.Events_Offers {
+  display: grid;
+  gap: .75rem;
+  max-width: 50rem;
+}
+.Events_Offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+}
+.Events_Progress,
+.Events_Supporters {
+  width: 100%;
+  max-width: 38rem;
+}
+.Events_Track {
+  width: 100%;
+  height: 1rem;
+  accent-color: var(--green);
+}
+.Events_Supporters {
+  padding: .75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
+.Events_VisuallyHidden {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  overflow: hidden;
+}
+.Events_Checkout {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 38rem;
+}
+.Events_Form {
+  display: grid;
+  gap: .85rem;
+}
+.Events_Field {
+  display: grid;
+  gap: .3rem;
+  font-weight: 650;
+}
+.Events_Input {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid #748778;
+  border-radius: .4rem;
+  padding: .45rem .65rem;
+  background: #fff;
+  color: var(--ink);
+}
+.Events_Submit {
+  justify-self: start;
+  border: 0;
+}
+.Events_Submit:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.Events_Test {
+  background: var(--sun);
+  border-radius: .4rem;
+  padding: .65rem .85rem;
+  font-weight: 650;
+}
