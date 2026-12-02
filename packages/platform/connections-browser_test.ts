@@ -366,6 +366,11 @@ test('a dialog opened by detail clears its URL and stays closed as the row moves
 test('an MCP card opens the shared dialog, where tools can be loaded and closed', () => {
   let id = 'slides'
   let c = connections({
+    list: [{
+      ...shown('mcp:slides', 'needed'),
+      eid: 'c-slides',
+      keyed: false,
+    }],
     mcp: {
       redirect: 'https://yaks.test/return',
       servers: [{

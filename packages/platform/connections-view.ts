@@ -1579,13 +1579,19 @@ export let connectionsView = (
       !one.own && one.integration == b.integration &&
       one.status == 'connected' && !one.failed && !one.each
     )
+  let servers = c.mcp?.servers ?? []
+  // An MCP server's OAuth connection supplies its grant. The server owns its
+  // card and dialog, including links from agents that name the credential.
+  let serverFor = (one: Shown) =>
+    servers.find((s) => s.connection == one.eid || mcpKey(s) == one.integration)
+  let integrations = c.list.filter((one) => !serverFor(one))
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own. A service the
   // space began connecting and did not finish, which no app asks for, is
   // nobody's ask, and its catalog card connects it.
   let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
-  let asks = c.list.filter((one) => started(one) && one.apps.length)
-  let rest = c.list.filter((one) => !started(one))
+  let asks = integrations.filter((one) => started(one) && one.apps.length)
+  let rest = integrations.filter((one) => !started(one))
   // The one the page was opened on, drawn whole: a connection, a loan, a
   // server, or a service to add.
   let open = opened
@@ -1593,7 +1599,7 @@ export let connectionsView = (
     : undefined
   let loan = opened ? c.borrowed.find((b) => b.eid == opened) : undefined
   let keyOf = (one: Shown) =>
-    c.list.filter((c) => c.integration == one.integration).length > 1
+    integrations.filter((c) => c.integration == one.integration).length > 1
       ? one.eid
       : one.integration
   let manage = (key: string) => opening(action, key)
@@ -1776,7 +1782,6 @@ export let connectionsView = (
       one.own ? null : to(one.status == 'needed'),
       env,
     )
-  let servers = c.mcp?.servers ?? []
   let serverTile = (s: McpPage['servers'][number]) =>
     card(env, serviceFace(s.name), mcpLine(s), manage(mcpKey(s)), mcpStatus(s))
   let serving = (s: McpPage['servers'][number]) => {
@@ -1798,7 +1803,11 @@ export let connectionsView = (
     !!i && !names.has(i.name)
   )
   let offered = opened ? offers.find((i) => i.name == opened) : undefined
-  let named = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ?? opened
+  let server = servers.find((s) => mcpKey(s) == opened) ??
+    (open && serverFor(open))
+  let named = server
+    ? mcpKey(server)
+    : offered?.name ?? (open && keyOf(open)) ?? loan?.eid ?? opened
   let additions: [string, ReactElement<Record<string, unknown>>][] = [
     [
       NEW_CONNECTION,
@@ -1853,7 +1862,7 @@ export let connectionsView = (
     ...offers.map((
       i,
     ): [string, ReactElement<Record<string, unknown>>] => [i.name, offer(i)]),
-    ...c.list.map((
+    ...integrations.map((
       one,
     ): [string, ReactElement<Record<string, unknown>>] => [
       keyOf(one),

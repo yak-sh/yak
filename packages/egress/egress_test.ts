@@ -36,6 +36,7 @@ import {
   monthOf,
   Refused,
   spent,
+  usable,
 } from './mod.ts'
 
 let here: VocabDoc = {
@@ -322,6 +323,7 @@ test('visitor policy applies to shared credentials and respects the owner’s ch
   try {
     answering([200])
     await apply('never', true)
+    assertEquals(await usable(c, caller), [])
     await assertRejects(() => forward(c, caller, ask()), Refused)
     assertEquals(seen.length, 0)
     assertEquals(
@@ -332,6 +334,7 @@ test('visitor policy applies to shared credentials and respects the owner’s ch
     await apply('on', false)
     await assertRejects(() => forward(c, caller, ask()), Refused)
     await apply('on', null)
+    assertEquals((await usable(c, caller)).length, 1)
     answering([200])
     assertEquals((await forward(c, caller, ask())).status, 200)
   } finally {

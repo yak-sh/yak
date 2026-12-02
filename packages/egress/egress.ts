@@ -36,6 +36,8 @@ import {
   type Ctx,
   keyed,
   known,
+  knownAll,
+  knownIn,
   refresh,
   type Resolved,
   used,
@@ -173,6 +175,9 @@ let may = (
 
 // One connection the app uses, checked for a call by the caller: whether they
 // may call out through it, where the call goes, and the cap on its link.
+let integrationOf = (r: Resolved) =>
+  String(comp(r.connection, CONNECTION).integration)
+
 let admitted = async (
   c: Ctx,
   caller: Caller,
@@ -180,7 +185,7 @@ let admitted = async (
   month: string,
   url?: URL,
 ) => {
-  let name = String(comp(r.connection, CONNECTION).integration)
+  let name = integrationOf(r)
   let i = await known(c.graph.read, name)
   if (!may(r, caller, i)) {
     throw new Refused(`the caller may not call out through ${name}`)
@@ -236,8 +241,16 @@ let count = (c: Host, hits: readonly Hit[], month: string) => {
 /** The connections the caller's app uses that the caller may call out
  * through, each with its link and sentinels: what the app's code may send
  * through as this caller. */
-export let usable = async (c: Ctx, caller: Caller): Promise<Resolved[]> =>
-  (await used(c, caller.app, caller.person)).filter((r) => may(r, caller))
+export let usable = async (c: Ctx, caller: Caller): Promise<Resolved[]> => {
+  let list = await used(c, caller.app, caller.person)
+  if (caller.level != null) return list
+  let integrations = await knownAll(c.graph.read, [
+    ...new Set(list.map(integrationOf)),
+  ])
+  return list.filter((r) =>
+    may(r, caller, knownIn(integrations, integrationOf(r)))
+  )
+}
 
 /** Admit one call through `connection` for a caller, by the rules
  * {@link forward} holds a sentinel to: refused where the app does not use it,
