@@ -3,7 +3,6 @@ import {
   createElement as h,
   type FormEvent,
   Fragment,
-  type FunctionComponent,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
@@ -24,18 +23,20 @@ export type Suggestion = {
   content?: ReactNode
 }
 
+type ListFloatProps = Omit<FloatProps, 'anchor'> & {
+  anchor: { current: HTMLInputElement | HTMLTextAreaElement | null }
+}
+
 type ListProps = {
   id: string
-  anchor: { current: HTMLInputElement | HTMLTextAreaElement | null }
+  anchor: ListFloatProps['anchor']
   options: readonly Suggestion[]
   active: number
   onChoose: (value: string, index: number) => void
   onDismiss: () => void
   onHover?: (index: number) => void
   side?: FloatProps['side']
-  Float?: FunctionComponent<
-    Omit<FloatProps, 'anchor'> & { anchor: ListProps['anchor'] }
-  >
+  Float?: (props: ListFloatProps) => ReturnType<typeof Float>
 }
 
 let optionId = (list: string, index: number) => list + '-' + index
@@ -72,13 +73,13 @@ let List = (
     Float: Floating = Float,
     onHover,
   }: ListProps,
-): ReactElement | null => {
+): ReactElement<ListFloatProps> | null => {
   let list = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
   }, [active])
   return options.length
-    ? h(
+    ? h<ListFloatProps>(
       Floating,
       { anchor, side },
       h(
@@ -130,6 +131,10 @@ type Props = FieldProps & {
   onKey?: (e: KeyboardEvent<HTMLInputElement>) => void
 }
 
+let nativeKey = (
+  e: globalThis.KeyboardEvent | { nativeEvent: globalThis.KeyboardEvent },
+): globalThis.KeyboardEvent => 'nativeEvent' in e ? e.nativeEvent : e
+
 let Input = (
   { id, options, onChoose, onText, elRef, active, onActive, onKey, ...props }:
     Props,
@@ -165,7 +170,7 @@ let Input = (
         onText(e.currentTarget.value)
       },
       onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
-        let native = e.nativeEvent ?? e as unknown as globalThis.KeyboardEvent
+        let native = nativeKey(e)
         if (native.isComposing) return
         if (e.key == 'Escape' && shown.length) {
           escapeOverlay(e.currentTarget.ownerDocument, native)
@@ -202,5 +207,5 @@ let Input = (
 
 /** A text field and its suggestions, or just the list for a host-owned field. */
 export let Combobox: ((props: Props) => ReactElement) & {
-  List: (props: ListProps) => ReactElement | null
+  List: typeof List
 } = Object.assign(Input, { List })
