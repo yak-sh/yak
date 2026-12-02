@@ -3,9 +3,11 @@ import { resolvers } from '@yaks/fp'
 import { Refused } from '@yaks/graph/errors'
 import type { Row } from '@yaks/sql'
 
+type Spend = (bytes: number, limit?: number) => void
+
 let spending = new AsyncLocalStorage<{
   connection: object
-  spend: (bytes: number) => void
+  spend: Spend
   active: boolean
 }>()
 
@@ -29,7 +31,7 @@ export let queryRows = (
           ? 4 * value.byteLength
           : 8)
     }
-    page.spend(bytes)
+    page.spend(bytes, rows.length)
     rows.push(row)
   }
   return rows
@@ -58,14 +60,37 @@ export let queryJson = async (answer: Response): Promise<unknown> => {
 }
 
 export class QueryPage extends Refused {
-  constructor() {
+  constructor(
+    readonly budgetBytes: number,
+    readonly attemptedBytes: number,
+    readonly limit?: number,
+    shared = false,
+  ) {
+    let mib = 1024 * 1024
+    let budget = budgetBytes % mib == 0
+      ? `${budgetBytes / mib} MiB (${
+        budgetBytes.toLocaleString('en-US')
+      } bytes)`
+      : `${budgetBytes.toLocaleString('en-US')} bytes`
+    let charged = attemptedBytes.toLocaleString('en-US')
+    let narrow = 'Use .fields=component.property to read fewer fields.'
+    let page = limit === 0
+      ? ''
+      : ` Try .limit=${
+        limit ?? 1
+      } and use .after=<last entity.eid> to continue.`
     super(
-      'Query page exceeds the Store read budget. Use .limit and .after to page, or .fields to read smaller rows.',
+      'Query page exceeds the Store read budget. ' +
+        `The ${shared ? 'shared' : 'per-request'} budget is ${budget}. ` +
+        `The ${
+          shared ? 'active reads reached' : 'request reached'
+        } ${charged} estimated bytes before the read stopped.` +
+        `${page} ${narrow}`,
     )
   }
 }
 
-type Read = (spend: (bytes: number) => void) => Response | Promise<Response>
+type Read<T> = (spend: Spend) => T | Promise<T>
 
 type ReadOpts = { signal?: AbortSignal; admission?: 'page' | 'wide' }
 
@@ -115,13 +140,14 @@ export let queryMemory = (
   hold: (answer: Response, release: () => void) => Response,
   page = 12 * 1024 * 1024,
   store = 24 * 1024 * 1024,
-): (read: Read, opts?: ReadOpts) => Promise<Response> => {
+) => {
   let admit = room(store)
   let used = 0
-  return async (
-    read: Read,
+  let run = async <T>(
+    read: Read<T>,
     { signal, admission }: ReadOpts = {},
-  ): Promise<Response> => {
+    keep?: (answer: T, release: () => void) => T,
+  ): Promise<T> => {
     let at = connection()
     let parent = spending.getStore()
     let nested = parent?.active && parent.connection === at
@@ -132,9 +158,12 @@ export let queryMemory = (
     let reservation = {
       connection: at,
       active: true,
-      spend: (size: number) => {
-        if (!reservation.active || bytes + size > page || used + size > store) {
-          throw new QueryPage()
+      spend: (size: number, limit?: number) => {
+        if (!reservation.active || bytes + size > page) {
+          throw new QueryPage(page, bytes + size, limit)
+        }
+        if (used + size > store) {
+          throw new QueryPage(store, used + size, undefined, true)
         }
         used += size
         bytes += size
@@ -153,10 +182,20 @@ export let queryMemory = (
         reservation,
         () => read(reservation.spend),
       )
-      return answer.ok && bytes ? hold(answer, release) : (release(), answer)
+      return keep && bytes ? keep(answer, release) : (release(), answer)
     } catch (error) {
       release()
       throw error
     }
   }
+  let response = (read: Read<Response>, opts?: ReadOpts) =>
+    run(
+      read,
+      opts,
+      (answer, release) =>
+        answer.ok ? hold(answer, release) : (release(), answer),
+    )
+  return Object.assign(response, {
+    value: <T>(read: Read<T>, opts: ReadOpts) => run(read, opts),
+  })
 }

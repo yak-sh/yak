@@ -40,7 +40,12 @@ import {
 } from '@yaks/platform/regional-route'
 import { queryCache } from './query-cache.ts'
 import { answers, recalling } from './answered.ts'
-import { appListing, appRead, queryPage } from '@yaks/platform/app-read'
+import {
+  appListing,
+  appRead,
+  queryPage,
+  subscriptionPages,
+} from '@yaks/platform/app-read'
 import { plainListing, storeListing } from '@yaks/platform/store-listing'
 import { type Lend, lends, type Lent } from '@yaks/platform/lent'
 import { eraseStore, weighing } from '@yaks/platform/app-storage'
@@ -2270,6 +2275,9 @@ export class Store extends Durable {
     let subs = subscriptions(g, {
       ...this.#time,
       refused: (error, query) => this.#mistook(error, query),
+      readWindow: storeKind(this.#name() ?? '') == 'app'
+        ? this.#subscriptionPages
+        : undefined,
     })
     this.#subs = subs
     // A relayed arrival rouses the wakes it makes hold once the registry has
@@ -4552,6 +4560,7 @@ export class Store extends Durable {
       let subs = subscriptions(g, {
         ...this.#time,
         refused: (error, query) => this.#mistook(error, query),
+        readWindow: this.#subscriptionPages,
       })
       let pages = this.#pages(g, subs, this.#shape().own, this.#socketsOn(id), {
         ...this.#applying,
@@ -6978,6 +6987,11 @@ export class Store extends Durable {
   )
 
   #queryMemory = queryMemory(() => this.#ctx.storage, onceRead)
+
+  #subscriptionPages = subscriptionPages(
+    this.#queryMemory,
+    () => revision(this.#sql, 'data'),
+  )
 
   #appQueryPage = (request: Request, read: Handler): Promise<Response> =>
     queryPage(

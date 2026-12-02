@@ -549,8 +549,14 @@ let held = (
       if (overBudget(e)) {
         throw new CallError(
           'Refused',
-          'Query page exceeds the Store read budget.',
-          pageAdvice(one, said),
+          e instanceof Error ? e.message : String(e),
+          pageAdvice(
+            one,
+            said,
+            e instanceof Error && 'limit' in e && typeof e.limit == 'number'
+              ? e.limit
+              : undefined,
+          ),
         )
       }
       let location = at && `${at.space.slug}/${at.app.slug}`

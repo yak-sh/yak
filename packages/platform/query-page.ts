@@ -1,6 +1,9 @@
 import type { Handler } from '@yaks/api'
+import { type queryMemory, QueryPage } from '@yaks/durable-object'
+import type { Bundle, Taken } from '@yaks/graph'
 import {
   after,
+  type And,
   type Clause,
   limit,
   map,
@@ -8,11 +11,14 @@ import {
   stringify,
   windowOf,
 } from '@yaks/query/core'
+import { stringify as wire } from '@yaks/vocab/wire'
 import { overBudget } from './directory-pages.ts'
 
 type Reserve = (
-  read: (spend: (bytes: number) => void) => Promise<Response>,
+  read: (spend: Spend) => Promise<Response>,
 ) => Promise<Response>
+type Spend = (bytes: number, limit?: number) => void
+type Row = { entity: { eid: string } }
 
 let canPage = (clause: Clause): boolean =>
   clause.kind != 'text' && clause.kind != 'near' && clause.kind != 'count' &&
@@ -22,8 +28,7 @@ let canPage = (clause: Clause): boolean =>
   (clause.kind != 'fields' ||
     clause.fields.every(({ path }) => path.length < 3))
 
-let windowed = (line: string) => {
-  let query = parse(line)
+let windowed = (query: And) => {
   let window = windowOf(query)
   let clauses = query.clauses.filter((c) =>
     c.kind != 'after' && c.kind != 'limit'
@@ -38,15 +43,71 @@ let windowed = (line: string) => {
     pageable &&= canPage(clause)
     return clause
   })
-  if (pageable) return { clauses, n, cursor: window.after }
+  if (pageable) return { query: { ...query, clauses }, n, cursor: window.after }
 }
 
-let budgetRefusal = async (answer: Response): Promise<boolean> => {
-  if (answer.status != 400) return false
+type Window = NonNullable<ReturnType<typeof windowed>>
+
+let smaller = (n: number, fit?: number) =>
+  Math.max(1, Math.min(Math.floor(n / 2), fit || Infinity))
+
+let pages = async <R extends Row>(
+  { query, n: left, cursor }: Window,
+  read: (q: And, size: number) => Promise<R[] | number>,
+  append: (rows: R[], fit: number) => void,
+  first: unknown,
+  estimatedLimit?: number,
+): Promise<void> => {
+  let size = smaller(left, estimatedLimit)
+  let fit = 0
+  while (left > 0) {
+    let n = Math.min(size, left)
+    let rows = await read({
+      ...query,
+      clauses: [
+        ...query.clauses,
+        limit(n),
+        ...cursor == null ? [] : [after(cursor)],
+      ],
+    }, n)
+    if (typeof rows == 'number') {
+      size = smaller(n, rows)
+      continue
+    }
+    if (!Array.isArray(rows) || rows.length > n) throw first
+    if (!rows.length) return
+    fit ||= n
+    append(rows, fit)
+    left -= rows.length
+    if (rows.length < n || left == 0) return
+    let next = rows.at(-1)?.entity?.eid
+    if (!next || next == cursor) throw first
+    cursor = next
+  }
+}
+
+// A write can move a cursor between reads. Retry the whole window once.
+let stable = async <T>(
+  read: () => Promise<T>,
+  revision: () => number,
+  first: T,
+  discard?: (answer: T) => void | Promise<void>,
+): Promise<T> => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let at = revision()
+    let answer = await read()
+    if (at == revision()) return answer
+    await discard?.(answer)
+  }
+  return first
+}
+
+let budgetRefusal = async (answer: Response) => {
+  if (answer.status != 400) return
   let body = await answer.clone().json().catch(() => null) as
-    | { message?: string }
+    | { message?: string; limit?: number }
     | null
-  return overBudget(body?.message)
+  if (body && overBudget(body.message)) return body
 }
 
 /** Read a wide app listing in smaller windows when it exceeds the Store
@@ -63,70 +124,118 @@ export let queryPage = async (
   let url = new URL(request.url)
   if (
     url.searchParams.get('listing') != '1' ||
-    url.searchParams.get('live') == '1' || !await budgetRefusal(first)
+    url.searchParams.get('live') == '1'
   ) return first
-  let window = windowed(url.searchParams.get('q') ?? '')
+  let refused = await budgetRefusal(first)
+  if (!refused) return first
+  let window = windowed(parse(url.searchParams.get('q') ?? ''))
   if (!window) return first
-  let gather = (spend: (bytes: number) => void) =>
-    pages(request, read, first, window, spend)
-  // A write can move a cursor between reads. Retry the whole window once
-  // if the data changed while it was being assembled.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let at = revision()
-    let answer = await reserve(gather)
-    if (!answer.ok || at == revision()) return answer
-    await answer.body?.cancel()
+  try {
+    return await stable(
+      () =>
+        reserve((spend) =>
+          listing(request, read, first, window, spend, refused.limit)
+        ),
+      revision,
+      first,
+      (answer) => answer.body?.cancel(),
+    )
+  } catch (error) {
+    if (error instanceof Response) return error
+    throw error
   }
-  return first
 }
 
-let pages = async (
+let listing = async (
   request: Request,
   read: Handler,
   first: Response,
-  window: NonNullable<ReturnType<typeof windowed>>,
-  spend: (bytes: number) => void,
+  window: Window,
+  spend: Spend,
+  estimatedLimit?: number,
 ): Promise<Response> => {
   let url = new URL(request.url)
-  let { clauses, n: left, cursor } = window
-  let size = Math.floor(left / 2)
   let encode = new TextEncoder()
   let parts = [encode.encode('[')]
-  while (left > 0) {
-    let n = Math.min(size, left)
-    url.searchParams.set(
-      'q',
-      stringify({
-        kind: 'and',
-        clauses: [
-          ...clauses,
-          limit(n),
-          ...cursor == null ? [] : [after(cursor)],
-        ],
-      }),
-    )
-    let answer = await read(new Request(url, request))
-    if (!answer.ok) {
-      if (n == 1 || !await budgetRefusal(answer)) return answer
+  await pages(
+    window,
+    async (q, n) => {
+      url.searchParams.set('q', stringify(q))
+      let answer = await read(new Request(url, request))
+      if (answer.ok) return await answer.json() as Row[]
+      let refused = n == 1 ? undefined : await budgetRefusal(answer)
+      if (!refused) throw answer
       await answer.body?.cancel()
-      size = Math.floor(n / 2)
-      continue
-    }
-    let rows = await answer.json() as { entity: { eid: string } }[]
-    if (!Array.isArray(rows) || rows.length > n) return first
-    if (!rows.length) break
-    let part = encode.encode(
-      (parts.length > 1 ? ',' : '') + JSON.stringify(rows).slice(1, -1),
-    )
-    // The Blob copies the chunks. Allow for the chunks and their copies.
-    spend(128 + 2 * part.byteLength)
-    parts.push(part)
-    left -= rows.length
-    if (rows.length < n || left == 0) break
-    let next = rows.at(-1)?.entity?.eid
-    if (!next || next == cursor) return first
-    cursor = next
-  }
+      return refused.limit ?? 0
+    },
+    (rows, fit) => {
+      let part = encode.encode(
+        (parts.length > 1 ? ',' : '') + JSON.stringify(rows).slice(1, -1),
+      )
+      // The Blob copies the chunks. Allow for the chunks and their copies.
+      spend(128 + 2 * part.byteLength, fit)
+      parts.push(part)
+    },
+    first,
+    estimatedLimit,
+  )
   parts.push(encode.encode(']'))
   return new Response(new Blob(parts, { type: 'application/json' }))
+}
+
+/** Budget a subscription's stored rows the same way as an HTTP listing. */
+export let subscriptionPages = (
+  memory: ReturnType<typeof queryMemory>,
+  revision: () => number,
+) =>
+async (
+  query: Taken,
+  read: (query: Taken) => Bundle[] | Promise<Bundle[]>,
+  signal?: AbortSignal,
+): Promise<Bundle[]> => {
+  let page = (q: Taken) =>
+    memory.value(() => read(q), { signal, admission: 'page' })
+  try {
+    return await page(query)
+  } catch (error) {
+    if (!(error instanceof QueryPage)) throw error
+    let window = windowed(typeof query == 'string' ? parse(query) : query)
+    if (!window) throw error
+    let gather = (spend: Spend) => assembled(window, page, spend, error)
+    let rows = await stable(
+      () => memory.value(gather, { signal, admission: 'wide' }),
+      revision,
+      undefined,
+    )
+    if (rows) return rows
+    throw error
+  }
+}
+
+let assembled = async (
+  window: Window,
+  read: (query: And) => Promise<Bundle[]>,
+  spend: Spend,
+  first: QueryPage,
+): Promise<Bundle[]> => {
+  let all: Bundle[] = []
+  let encode = new TextEncoder()
+  await pages(
+    window,
+    async (q, n) => {
+      try {
+        return await read(q)
+      } catch (error) {
+        if (n == 1 || !(error instanceof QueryPage)) throw error
+        return error.limit ?? 0
+      }
+    },
+    (rows, fit) => {
+      spend(128 + 2 * encode.encode(wire(rows)).byteLength, fit)
+      all.push(...rows)
+    },
+    first,
+    first.limit,
+  )
+  return all
 }

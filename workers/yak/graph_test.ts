@@ -553,7 +553,7 @@ test('a Store checks a large delete as one batch', async () => {
 
 let wide = await (async () => {
   let ctx = state()
-  let store = await cookbook(
+  let store = await watched(
     ctx,
     JSON.stringify({
       $defs: {
@@ -581,7 +581,7 @@ let wide = await (async () => {
       `/query?q=${encodeURIComponent(line)}&listing=${+listing}`,
       owner,
     )
-  return { read, ids, notes }
+  return { ctx, store, read, ids, notes }
 })()
 
 test('wide app listings keep the requested limit, order, cursor and fields', async () => {
@@ -591,7 +591,21 @@ test('wide app listings keep the requested limit, order, cursor and fields', asy
     }&.limit=7`
   let refused = await wide.read(line, false)
   assertEquals(refused.status, 400)
-  assertStringIncludes(await refused.text(), 'Store read budget')
+  let budget = await refused.json()
+  assertEquals(budget.budgetBytes, 12 * 1024 * 1024)
+  assert(budget.attemptedBytes > budget.budgetBytes)
+  assertStringIncludes(budget.message, '12 MiB')
+  assertStringIncludes(
+    budget.message,
+    budget.attemptedBytes.toLocaleString('en-US'),
+  )
+  assertStringIncludes(budget.message, '.after=<last entity.eid>')
+  assertStringIncludes(budget.message, '.fields=component.property')
+  let smaller = line.replace('.limit=7', `.limit=${budget.limit}`)
+  assertEquals(
+    (await (await wide.read(smaller, false)).json()).length,
+    budget.limit,
+  )
 
   let answer = await wide.read(line)
   assertEquals(answer.status, 200)
@@ -604,10 +618,46 @@ test('wide app listings keep the requested limit, order, cursor and fields', asy
 })
 
 test('wide app listings stop at the last match in default order', async () => {
+  let compact = await wide.read('.recipe&.fields=entity&.limit=5000', false)
+  assertEquals(compact.status, 200)
+  assertEquals((await compact.json()).length, wide.ids.length)
   let answer = await wide.read('.recipe&.fields=recipe.notes&.limit=5000')
   assertEquals(answer.status, 200)
   let rows = await answer.json()
   assertEquals(rows.map((row: Bundle) => row.entity.eid), wide.ids.toReversed())
+})
+
+test('a wide subscription opens and refreshes in its original order and window', async () => {
+  let { store, ctx, ids, notes } = wide
+  let ws = await watcher(store)
+  ctx.live.push(ws)
+  try {
+    let subscribe = `.recipe&.fields=recipe&.order=recipe.serves&.after=${
+      ids[0]
+    }&.limit=7`
+    await store.webSocketMessage(ws, JSON.stringify({ subscribe, id: 'wide' }))
+    await heard(ws)
+    let rows = (frame: Frame) => {
+      assertEquals(frame.refused, undefined)
+      assertEquals(frame.bundles?.map((row) => row.entity.eid), ids.slice(1, 8))
+      let bundles = frame.bundles as (Bundle & {
+        recipe: { notes: string; serves: number }
+      })[]
+      assert(bundles.every((row) => row.recipe.notes === notes))
+      return bundles
+    }
+    rows(ws.sent[0])
+    let changed = await post(store, '/apply', [{
+      entity: { eid: ids[2] },
+      recipe: { serves: 2.5 },
+    }], seated)
+    assertEquals(changed.status, 200)
+    await heard(ws, 2)
+    assertEquals(rows(ws.sent[1])[1].recipe.serves, 2.5)
+  } finally {
+    await store.webSocketClose(ws)
+    ctx.live.splice(ctx.live.indexOf(ws), 1)
+  }
 })
 
 test('a Store commits a large delete within its operation budget', async () => {

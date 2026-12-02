@@ -85,10 +85,10 @@ test('query pages stop draining the cursor and share the allowance until sent', 
       }))))
     )
 
-  await assertRejects(() => read(), Error, 'Use .limit and .after')
+  await assertRejects(() => read(), Error, 'Try .limit=2')
   equal(yielded, 3)
   equal((await (await read(2)).json()).length, 2)
-  await assertRejects(() => read(2), Error, 'Use .limit and .after')
+  await assertRejects(() => read(2), Error, 'shared budget is 2,600 bytes')
   sent()
   equal((await (await read(2)).json()).length, 2)
   sent()

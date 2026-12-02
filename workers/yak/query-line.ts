@@ -73,10 +73,17 @@ let queryCall = (q: string) => `graph_query ${JSON.stringify({ q })}`
 
 /** Retry the same selection and cursor with a smaller page, or return only
  * entity IDs when the rows themselves are too wide. */
-export let pageAdvice = (line: string, scope?: string): string => {
+export let pageAdvice = (
+  line: string,
+  scope?: string,
+  fit?: number,
+): string => {
   let ast = parse(line)
   let n = ast.clauses.find((c) => c.kind == 'limit')?.n
-  let page = n == null ? 10 : Math.max(1, Math.floor(n / 2))
+  let page = Math.max(
+    1,
+    Math.min(fit ?? Infinity, n == null ? 10 : Math.floor(n / 2)),
+  )
   let clauses = ast.clauses.filter((c) => c.kind != 'limit')
   let call = (parts: typeof ast.clauses, after = '') =>
     queryCall(untokens([
@@ -94,6 +101,7 @@ export let pageAdvice = (line: string, scope?: string): string => {
     ...clauses.filter((c) => c.kind != 'after'),
     limit(page),
   ], '.after=<last entity.eid>')
+  if (fit === 0) return `Read fewer fields, for example ${compact}.`
   return `Read a smaller page with ${smaller}. If rows are still too wide, ` +
     `read only their IDs with ${compact}. To continue the smaller page, use ${next} ` +
     'with its last entity.eid as .after.'

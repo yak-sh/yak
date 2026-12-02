@@ -399,9 +399,8 @@ matches.
 
     limit=20            the newest 20 matches
 
-A plain listing is oldest first, in the order the rows were written. A windowed
-listing is the newest that many, still in oldest-first order among themselves.
-So `limit` returns the first page of a feed:
+Without an explicit order, a plain listing is oldest first and a windowed
+listing is newest first. Use `limit` to read the first page of a feed:
 
     let page = await readOnce('.doc&limit=20')
 
@@ -413,6 +412,35 @@ bound is refused rather than ignored:
 
 A window without a filter selects nothing: `limit=50` alone returns `[]`,
 because an empty filter selects nothing.
+
+## Store read budget
+
+A hosted app Store allows **12 MiB (12,582,912 bytes)** of estimated read memory
+per request, with **24 MiB** shared across overlapping reads. The browser and
+`yak admin query` use the same Store budget when they read that app.
+`yak graph
+query` against a local graph reads from local storage with its own
+limits.
+
+The Store charges for the rows it materializes and the memory used to prepare
+the answer. The estimate includes copies and JSON escaping. A window of 5,000
+IDs can fit with `.fields=entity` while the same window of whole components
+exceeds the budget. When a stored listing or subscription with an explicit
+`.limit` can be split at an entity cursor, the Store retries it in smaller
+windows and assembles the requested result in order. The assembled answer also
+has a 12 MiB budget. Ranked searches, aggregates, projections that follow
+references, and `live=1` snapshots that read held peer values use their own
+query semantics and can require a narrower query.
+
+A budget refusal gives the budget and the estimated bytes charged when the read
+stopped. Use the suggested `.limit`, or select only the properties you draw with
+`.fields`. To fetch the next page, keep the same filter, fields, and order and
+add `.after` using the last row's `entity.eid`.
+
+    let q = '.recipe&.fields=recipe.serves&.order=recipe.serves&.limit=50'
+    let page = await readOnce(q)
+    let last = page.at(-1)?.entity.eid
+    let next = page.length === 50 ? await readOnce(`${q}&.after=${last}`) : []
 
 ## Reading entities by id
 

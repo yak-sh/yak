@@ -552,6 +552,12 @@ export let subscriptions = (graph: Graph, opts: {
   activity?: object
   /** A store token that changes for commits through other graph instances. */
   revision?: () => unknown
+  /** A host may budget and page reads of a subscription's stored rows. */
+  readWindow?: (
+    query: Taken,
+    read: (query: Taken) => Bundle[] | Promise<Bundle[]>,
+    signal?: AbortSignal,
+  ) => Bundle[] | Promise<Bundle[]>
   /** A query may depend on entities outside its result (for example a computed
    * session status depends on transcript entries). Returning true refreshes
    * that subscription after this commit. It does not subscribe to those rows. */
@@ -1147,14 +1153,19 @@ export let subscriptions = (graph: Graph, opts: {
         durable: true,
         native: true,
       })
-      : after(
-        graph.read(queryOf(sub, q), {
-          ...reading(sub, signal),
-          durable: true,
-          native: !!sub.ast || graph.rewrites(sub.opts) || sub.opts?.native,
-        }),
-        answered,
-      )
+      : after(windowRows(sub, q, signal), answered)
+  let windowRows = (sub: Sub, q: string, signal?: AbortSignal) => {
+    let query = queryOf(sub, q)
+    let optsForRead = {
+      ...reading(sub, signal),
+      durable: true,
+      native: !!sub.ast || graph.rewrites(sub.opts) || sub.opts?.native,
+    }
+    let read = (query: Taken) => graph.read(query, optsForRead)
+    return opts.readWindow
+      ? opts.readWindow(query, read, optsForRead.signal)
+      : read(query)
+  }
 
   // The bundles a frame carries, and what each covers where a projection
   // narrowed them, so a replica clears only a property the projection named.
