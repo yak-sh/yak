@@ -97,6 +97,7 @@ let worker = (
     path: string,
     o: {
       mode?: RequestMode
+      destination?: RequestDestination
       method?: string
       fresh?: boolean
       preloadResponse?: Promise<Response | undefined>
@@ -106,6 +107,7 @@ let worker = (
     let request = {
       url: 'https://yaks.app' + path,
       mode: o.mode ?? 'cors',
+      destination: o.destination ?? (o.mode == 'navigate' ? 'document' : ''),
       method: o.method ?? 'GET',
       headers: new Headers(o.fresh ? { [FRESH]: '1' } : {}),
     } as Request
@@ -272,6 +274,19 @@ test('a page left is drawn again at once as a kept picture, and its bootstrap ge
   assertEquals(w.asked, ['/checks'])
   assertEquals(await w.ask('/checks', { fresh: true }), page('now'))
   assertEquals(w.asked, ['/checks'])
+})
+
+test('an embedded navigation stays with the browser even when the address has a kept page', async () => {
+  let w = worker()
+  let path = '/manage/checks'
+  await w.leave(path, page('last seen'))
+  w.site.set(path, page('current'))
+  for (let destination of ['iframe', 'frame'] as const) {
+    equal(await w.ask(path, { mode: 'navigate', destination }), null)
+  }
+  equal(w.asked, [])
+  equal((await w.open(path))?.includes('last seen'), true)
+  await w.settled()
 })
 
 test('a kept picture draws while its fresh request is pending and takes its answer once', async () => {

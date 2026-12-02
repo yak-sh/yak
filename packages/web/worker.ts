@@ -2,7 +2,7 @@
  * A site's service worker, keeping its pages and its files so opening one
  * again draws at once (./picture.ts).
  *
- * - A page a person opens that was kept is answered with its picture at
+ * - A top-level page a person opens that was kept is answered with its picture at
  *   once. The network request starts independently of the cache read, for
  *   the picture's bootstrap to take (`FRESH`).
  * - A page opened with no picture of its own, at an address the site's
@@ -109,6 +109,7 @@ export type Snapshot = {
  *   route({
  *     url: 'https://yaks.app' + path,
  *     mode: o.mode ?? 'cors',
+ *     destination: o.mode == 'navigate' ? 'document' : '',
  *     method: o.method ?? 'GET',
  *     headers: new Headers(o.fresh ? { 'x-yak-fresh': '1' } : {}),
  *   }, 'https://yaks.app', { forget: ['/logout', '/login'], named: '/_yak/' })
@@ -121,7 +122,7 @@ export type Snapshot = {
  * ```
  */
 export let route = (
-  req: Pick<Request, 'url' | 'mode' | 'method' | 'headers'>,
+  req: Pick<Request, 'url' | 'mode' | 'destination' | 'method' | 'headers'>,
   origin: string,
   keeping: Keeping,
 ): 'page' | 'fresh' | 'file' | 'forget' | null => {
@@ -131,7 +132,11 @@ export let route = (
     return 'forget'
   }
   if (req.method != 'GET') return null
-  if (req.mode == 'navigate') return 'page'
+  // Leave embedded navigations with the browser. Fetching one again from
+  // the worker can lose the frame metadata a server uses on a redirect.
+  if (req.mode == 'navigate') {
+    return req.destination == 'document' ? 'page' : null
+  }
   if (req.headers.has(FRESH)) return 'fresh'
   if (keeping.named && url.pathname.startsWith(keeping.named)) return 'file'
   return null
@@ -202,6 +207,7 @@ export type Route = {
   condition: {
     urlPattern?: { pathname: string }
     requestMode?: RequestMode
+    requestDestination?: RequestDestination
     requestMethod?: string
     runningStatus?: 'running' | 'not-running'
   }
@@ -222,7 +228,7 @@ export type InstallLike = {
  * assertEquals(routes(['/logout']), [
  *   { condition: { urlPattern: { pathname: '/logout' } }, source: 'fetch-event' },
  *   {
- *     condition: { requestMode: 'navigate', requestMethod: 'GET', runningStatus: 'not-running' },
+ *     condition: { requestMode: 'navigate', requestDestination: 'document', requestMethod: 'GET', runningStatus: 'not-running' },
  *     source: { cacheName: 'yak-pages' },
  *   },
  * ])
@@ -237,6 +243,7 @@ export let routes = (forget: string[], shellOnly: string[] = []): Route[] => [
   {
     condition: {
       requestMode: 'navigate',
+      requestDestination: 'document',
       requestMethod: 'GET',
       runningStatus: 'not-running',
     },
@@ -454,20 +461,16 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       headers,
     })
   }
-  // A page's own picture, else the shell where it stands for the page: never
-  // in a frame, whose page is another's.
-  let kept = async (req: Request, key: string) => {
-    let document = (req.destination || 'document') == 'document'
+  // A page's own picture, else the shell where it stands for the page.
+  let kept = async (key: string) => {
     let shellOnly = shellAt(key)
     if (shellOnly != null) {
-      return document
-        ? stored(picture(shellOnly, Date.now(), {
-          opening: opts.opening?.('shell'),
-          door: opts.broke,
-          shell: true,
-          live: true,
-        }))
-        : undefined
+      return stored(picture(shellOnly, Date.now(), {
+        opening: opts.opening?.('shell'),
+        door: opts.broke,
+        shell: true,
+        live: true,
+      }))
     }
     let pages = await caches.open(PAGES)
     let draw = async (key: string) => {
@@ -478,7 +481,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       ) return res
       await res?.body?.cancel()
     }
-    let shell = document && opts.shelled?.(key)
+    let shell = opts.shelled?.(key)
     return await draw(key) ??
       (shell ? await draw(location.origin + SHELL) : undefined)
   }
@@ -518,7 +521,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     let now = scope.fetch(req)
     if (unpictured.delete(key)) return reached(now)
     now.catch(() => {})
-    let drawn = await kept(req, key).catch((e) => {
+    let drawn = await kept(key).catch((e) => {
       tell(e)
       return undefined
     })
