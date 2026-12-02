@@ -3,8 +3,10 @@ import { parseHTML } from 'linkedom'
 import { toast } from './toast.ts'
 
 test('each confirmation leaves the live region after its own reading time', async () => {
-  let { document } = parseHTML('<div role="status"></div>')
-  let region = document.querySelector('div')!
+  let { document } = parseHTML(
+    '<!doctype html><html><head></head><body><div id="feedback" role="status"></div></body></html>',
+  )
+  let region = document.getElementById('feedback')!
   let time = clock()
   toast(region, 'First <name> saved.', time)
   await time.advance(2000)
