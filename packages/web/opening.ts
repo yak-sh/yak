@@ -32,6 +32,7 @@
  * @module
  */
 import { FORGOT, PAGES } from './worker.ts'
+import { RECOVER } from './picture.ts'
 
 /** A site's look while its pages open: its name as a person reads it, its
  * background and ink in the light and dark schemes, the address of its mark,
@@ -43,6 +44,8 @@ export type Opening = {
   dark: { background: string; ink: string }
   mark: string
   report: string
+  deployment?: string
+  deployedAt?: string
   retryBlank?: boolean
 }
 
@@ -104,7 +107,7 @@ let SCRIPT = `(o, pages, forgot) => {
     if (reported || checked) return
     reported = true
     try {
-      let body = JSON.stringify({ message, cause, stack: 'Error: ' + message + '\\n    at ' + location.href, page: location.href, mechanism: 'onerror' })
+      let body = JSON.stringify({ message, cause, stack: 'Error: ' + message + '\\n    at ' + location.href, page: location.href, deployment: o.deployment, mechanism: 'onerror' })
       if (!navigator.sendBeacon?.(o.report, body)) {
         fetch(o.report, { method: 'POST', body, keepalive: true }).catch(() => {})
       }
@@ -199,6 +202,7 @@ let SCRIPT = `(o, pages, forgot) => {
   addEventListener('load', settle, true)
   // The site's own script or stylesheet that failed before the page loaded.
   let broke
+  let offline = false
   let navigation = window.navigation
   let leaving
   let pagehideAt = null
@@ -213,11 +217,15 @@ let SCRIPT = `(o, pages, forgot) => {
       leaving = undefined
     }
   })
-  let missed = (file, at) => {
+  let loads = new WeakMap()
+  let missed = (event, file) => {
+    if (loads.has(event)) return loads.get(event)
+    let at = event.timeStamp
     let entry = performance.getEntriesByName(file, 'resource').at(-1)
     let timing = entry ? {
       initiatorType: entry.initiatorType,
       startTime: entry.startTime,
+      duration: entry.duration,
       workerStart: entry.workerStart,
       fetchStart: entry.fetchStart,
       requestStart: entry.requestStart,
@@ -227,8 +235,10 @@ let SCRIPT = `(o, pages, forgot) => {
       transferSize: entry.transferSize,
       nextHopProtocol: entry.nextHopProtocol,
     } : null
-    return {
+    let load = {
       at,
+      pageStartedAt: performance.timeOrigin,
+      deployedAt: o.deployedAt,
       timing,
       online: navigator.onLine ?? null,
       visibility: document.visibilityState,
@@ -238,7 +248,13 @@ let SCRIPT = `(o, pages, forgot) => {
         : null,
       userAgent: navigator.userAgent ?? null,
     }
+    // A response that refused the file is evidence even if the tab then left.
+    load.passing = !(timing?.responseStatus >= 400) &&
+      (load.online === false || pagehideAt !== null && pagehideAt <= at)
+    loads.set(event, load)
+    return load
   }
+  window[Symbol.for('yaks.resource-load')] = missed
   let ownFile = (at) => {
     try {
       let url = new URL(at, location.href)
@@ -256,9 +272,11 @@ let SCRIPT = `(o, pages, forgot) => {
       broke = { message: (e.message || 'A script failed') + ' at ' + file }
       return
     }
-    let load = missed(own, e.timeStamp)
-    // A miss with no timing during page teardown can be a canceled load.
-    if (load.pagehideAt !== null && load.pagehideAt <= load.at && !load.timing) return
+    let load = missed(e, own)
+    if (load.passing) {
+      if (load.online === false && load.pagehideAt === null) offline = true
+      return
+    }
     broke = {
       message: 'A file the page needs did not load: ' + file,
       cause: 'Resource load: ' + JSON.stringify(load),
@@ -275,9 +293,10 @@ let SCRIPT = `(o, pages, forgot) => {
     let watch
     let check = () => {
       clearTimeout(watch)
-      if (document.visibilityState != 'visible') return
+      if (document.visibilityState != 'visible' || navigator.onLine === false) return
       watch = setTimeout(() => {
         document.removeEventListener('visibilitychange', check)
+        if (navigator.onLine === false) return
         let blank = !painted()
         let first = false
         try {
@@ -297,17 +316,27 @@ let SCRIPT = `(o, pages, forgot) => {
     document.addEventListener('visibilitychange', check)
     check()
   }
+  let reportMiss = () => {
+    if (broke && window[early]) report(broke.message, broke.cause)
+  }
+  document.addEventListener('${RECOVER}', reportMiss)
   let judge = () => {
     document.removeEventListener('readystatechange', settle)
     removeEventListener('error', heard, true)
     removeEventListener('load', settle, true)
     retry()
-    if (!broke) return
+    if (!broke) {
+      if (offline) {
+        clearTimeout(slow)
+        draw(blank() ? 'offline' : 'line')
+      }
+      return
+    }
     let text = (document.body?.innerText || '').trim()
     let bare = text.length <= 80 && !document.body?.querySelector('img, canvas, svg, video, iframe')
     clearTimeout(slow)
     draw(bare ? 'failed' : 'line')
-    if (window[early]) report(broke.message, broke.cause)
+    reportMiss()
   }
   addEventListener('load', () => setTimeout(judge, 0), { once: true })
 }`

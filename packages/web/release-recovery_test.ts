@@ -4,17 +4,32 @@ import { releaseRecovery } from './release-recovery.ts'
 import { RECOVER } from './picture.ts'
 
 let chunk = '/_yak/chunk.XTGHCOQK.js'
+let sheet = '/_yak/style.0123456789.css'
 let address = 'https://yaks.app/ada/operator/15?app=notes#row-4'
 let script = releaseRecovery().match(/<script[^>]*>([\s\S]*)<\/script>/)![1]
 
-let view = (disk = new Map<string, string>(), status = 404) => {
+let view = (
+  disk = new Map<string, string>(),
+  status = 404,
+  load?: { online: boolean; timing: { responseStatus: number } },
+) => {
   let { document, window } = parseHTML(
     '<html><body><div id="content" data-kept-scroll="0"></div></body></html>',
   )
-  Object.defineProperty(document, 'readyState', { value: 'complete' })
+  let state = load ? 'loading' : 'complete'
+  Object.defineProperty(document, 'readyState', { get: () => state })
   let pane = document.querySelector('#content') as HTMLElement
   pane.scrollTop = 48
   let browser = new window.EventTarget()
+  let network = { onLine: load?.online ?? true }
+  Object.assign(browser, {
+    [Symbol.for('yaks.resource-load')]: () =>
+      load && {
+        ...load,
+        passing: !load.online,
+        pagehideAt: null,
+      },
+  })
   let before = Promise.withResolvers<void>()
   let ready = Promise.withResolvers<void>()
   let reload = Promise.withResolvers<void>()
@@ -37,6 +52,7 @@ let view = (disk = new Map<string, string>(), status = 404) => {
     'document',
     'sessionStorage',
     'location',
+    'navigator',
     'addEventListener',
     'fetch',
     'CustomEvent',
@@ -53,6 +69,7 @@ let view = (disk = new Map<string, string>(), status = 404) => {
       removeItem: (key: string) => disk.delete(key),
     },
     location,
+    network,
     browser.addEventListener.bind(browser),
     (url: string) => {
       asked.push(url)
@@ -71,11 +88,19 @@ let view = (disk = new Map<string, string>(), status = 404) => {
     reload,
     loads: () => loads,
     loaded: () => browser.dispatchEvent(new window.Event('load')),
-    failed: (href = chunk) => {
+    parsed: () => {
+      state = 'interactive'
+      document.dispatchEvent(new window.Event('readystatechange'))
+    },
+    online: () => {
+      network.onLine = true
+      browser.dispatchEvent(new window.Event('online'))
+    },
+    failed: (href = chunk, rel = 'modulepreload') => {
       // Resource errors reach a capture listener with the failed node.
       let error = new window.Event('error')
       Object.defineProperty(error, 'target', {
-        get: () => ({ tagName: 'LINK', rel: 'modulepreload', href }),
+        get: () => ({ tagName: 'LINK', rel, href }),
         set: () => {},
       })
       browser.dispatchEvent(error)
@@ -112,4 +137,33 @@ test('a module that still exists and a file from another origin do not reload th
   equal(page.asked, ['https://yaks.app' + chunk])
   equal(page.loads(), 0)
   equal(page.disk.size, 0)
+})
+
+test('a startup stylesheet that failed without a response recovers once when the server has it', async () => {
+  let load = { online: true, timing: { responseStatus: 0 } }
+  let page = view(undefined, 200, load)
+  page.failed(sheet, 'stylesheet')
+  page.parsed()
+  page.ready.resolve()
+  await page.reload.promise
+  equal(page.asked, ['https://yaks.app' + sheet])
+  equal(page.loads(), 1)
+
+  let next = view(page.disk, 200, load)
+  next.failed(sheet, 'stylesheet')
+  equal([next.asked, next.loads()], [[], 0])
+})
+
+test('a startup asset that failed offline is probed after the connection returns', async () => {
+  let page = view(undefined, 200, {
+    online: false,
+    timing: { responseStatus: 0 },
+  })
+  page.failed()
+  page.parsed()
+  page.ready.resolve()
+  equal(page.asked, [])
+  page.online()
+  await page.reload.promise
+  equal(page.asked, ['https://yaks.app' + chunk])
 })

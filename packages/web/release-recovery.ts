@@ -31,14 +31,31 @@ let RECOVERY = `(pattern, recover, scroll, page, retry) => {
   let moving = false
   let checked = new Set()
   let named = new RegExp(pattern)
-  let missing = async (file) => {
+  let sheet = /^\\/_yak\\/[\\w-]+\\.[a-f0-9]{10}\\.css$/
+  let left = false
+  addEventListener('pagehide', () => { left = true })
+  addEventListener('pageshow', () => { left = false })
+  let missing = async (file, event) => {
     if (!file || moving || saved?.at == path()) return
     let url = new URL(file, location.href)
-    if (url.origin != location.origin || !named.test(url.pathname) || checked.has(url.href)) return
+    if (url.origin != location.origin || checked.has(url.href)) return
+    let load = event && window[Symbol.for('yaks.resource-load')]?.(event, url.href)
+    let timing = load?.timing
+    // An initial fetch with no response can have failed before it left the
+    // browser. A fresh answer lets the same recovery restore its dependency.
+    let startup = document.readyState != 'complete' && load?.pagehideAt === null &&
+      (load.online === false || timing?.responseStatus === 0 && !timing.requestStart && !timing.responseStart)
+    if (!named.test(url.pathname) && !(startup && sheet.test(url.pathname))) return
+    if (left || load?.passing && !startup) return
     checked.add(url.href)
     let at = path()
+    if (navigator.onLine === false) {
+      await new Promise((done) => addEventListener('online', done, { once: true }))
+    }
+    if (left || moving || path() != at) return
     let found = await fetch(url.href, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) })
-    if (found.status != 404 && found.status != 410 || moving || path() != at) return
+    if (left || moving || path() != at) return
+    if (found.status != 404 && found.status != 410 && !(startup && found.ok)) return
     let address = location.pathname + location.search
     if (sessionStorage.getItem(retry) == address) return
     sessionStorage.setItem(retry, address)
@@ -49,7 +66,7 @@ let RECOVERY = `(pattern, recover, scroll, page, retry) => {
     let held = []
     document.dispatchEvent(new CustomEvent(recover, { detail: { waitUntil: (work) => held.push(work) } }))
     await Promise.allSettled(held)
-    if (path() != at) return
+    if (left || path() != at) return
     let positions = [...panes()].map((pane) => [
       pane.id,
       pane.scrollTop > 0 && pane.scrollHeight - pane.clientHeight - pane.scrollTop <= 2
@@ -59,10 +76,13 @@ let RECOVERY = `(pattern, recover, scroll, page, retry) => {
     sessionStorage.setItem('yak-reload', 'assets')
     location.reload()
   }
-  let check = (file) => missing(file).catch((error) => window.reportError?.(error))
-  addEventListener('error', ({ target }) => {
-    if (target?.tagName == 'SCRIPT') void check(target.src)
-    if (target?.tagName == 'LINK' && target.rel == 'modulepreload') void check(target.href)
+  let check = (file, event) => missing(file, event).catch((error) => {
+    if (!left && navigator.onLine !== false) window.reportError?.(error)
+  })
+  addEventListener('error', (event) => {
+    let { target } = event
+    if (target?.tagName == 'SCRIPT') void check(target.src, event)
+    if (target?.tagName == 'LINK' && /^(modulepreload|stylesheet)$/.test(target.rel)) void check(target.href, event)
   }, true)
   addEventListener('unhandledrejection', ({ reason }) => {
     if (!(reason instanceof TypeError) || !/import|module/i.test(reason.message)) return

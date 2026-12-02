@@ -109,9 +109,11 @@ export let links = (
     : ''
   let opens = openingHead({
     ...opening(at('apple-touch-icon.png'), url(env, '/api/report')),
+    deployment: env.CF_VERSION_METADATA?.id,
+    deployedAt: env.CF_VERSION_METADATA?.timestamp,
     retryBlank: base == null,
   })
-  return `${reported ? '' : reporter}${base ? '' : releaseRecovery()}${opens}${
+  return `${opens}${base ? '' : releaseRecovery()}${reported ? '' : reporter}${
     reported ? '' : `<script data-yak-open="${timed}">${openScript()}</script>`
   }${interaction(env, names, base)}
 ${icon}

@@ -6,6 +6,7 @@ import {
   type Opening,
   openingHead,
 } from './opening.ts'
+import { RECOVER } from './picture.ts'
 
 let site: Opening = {
   name: 'yaks.app',
@@ -14,6 +15,8 @@ let site: Opening = {
   dark: { background: '#2b231f', ink: '#f1e6d8' },
   mark: '/mark.png',
   report: '/api/report',
+  deployment: 'page-deployment',
+  deployedAt: '2026-12-02T14:20:00Z',
   retryBlank: true,
 }
 
@@ -22,7 +25,8 @@ let site: Opening = {
 // the script (the site's own, or a worker's failure page).
 let opening = (
   html = `<html><head>${openingHead(site)}</head><body></body></html>`,
-  o: { reporter?: boolean; storage?: Map<string, string> } = {},
+  o: { reporter?: boolean; storage?: Map<string, string>; online?: boolean } =
+    {},
 ) => {
   let { document, window } = parseHTML(html)
   let state = 'loading'
@@ -33,7 +37,12 @@ let opening = (
   let ids = 0
   let hear = new Map<string, Set<(e: unknown) => void>>()
   let painted = false
-  let reports: { message: string; page: string; cause?: string }[] = []
+  let reports: {
+    message: string
+    page: string
+    cause?: string
+    deployment?: string
+  }[] = []
   let resources = new Map<string, object>()
   let navigation = new EventTarget()
   let kept = new Map([
@@ -71,7 +80,7 @@ let opening = (
     w,
     document,
     {
-      onLine: true,
+      onLine: o.online ?? true,
       userAgent: 'Test browser',
       sendBeacon: (_at: string, body: string) => reports.push(JSON.parse(body)),
     },
@@ -83,6 +92,7 @@ let opening = (
       reload: () => reloaded++,
     },
     {
+      timeOrigin: 1796222750000,
       getEntriesByName: (name: string, type?: string) =>
         type == 'resource' && resources.has(name)
           ? [resources.get(name)]
@@ -143,6 +153,7 @@ let opening = (
       fire('load')
       at(clock)
     },
+    recover: () => document.dispatchEvent(new window.CustomEvent(RECOVER)),
     fire,
     screen: () => {
       let box = document.querySelector('.YakOpening')
@@ -316,6 +327,7 @@ test('the fallback reports resource timing and browser state from the load failu
   let timing = {
     initiatorType: 'script',
     startTime: 50,
+    duration: 40,
     requestStart: 60,
     responseStart: 80,
     responseEnd: 90,
@@ -334,14 +346,18 @@ test('the fallback reports resource timing and browser state from the load failu
     message:
       'A file the page needs did not load: https://yaks.app/_yak/report.js',
     page: 'https://yaks.app/ada',
+    deployment: site.deployment,
     cause: 'Resource load: ' + JSON.stringify({
       at: 200,
+      pageStartedAt: 1796222750000,
+      deployedAt: site.deployedAt,
       timing,
       online: true,
       visibility: 'visible',
       pagehideAt: 100,
       navigatingAway: true,
       userAgent: 'Test browser',
+      passing: false,
     }),
   })
 })
@@ -357,18 +373,43 @@ test('a missing timing entry is reported unless the page was already leaving', (
     open.reports[0]?.cause,
     'Resource load: ' + JSON.stringify({
       at: 200,
+      pageStartedAt: 1796222750000,
+      deployedAt: site.deployedAt,
       timing: null,
       online: true,
       visibility: 'visible',
       pagehideAt: null,
       navigatingAway: true,
       userAgent: 'Test browser',
+      passing: false,
     }),
   )
   let leaving = opening(undefined, { reporter: false })
   leaving.fire('pagehide', { timeStamp: 100 })
+  leaving.resources.set('https://yaks.app/_yak/report.js', {
+    responseStatus: 0,
+  })
   failedLoad(leaving)
   equal([leaving.screen(), leaving.reports], [null, []])
+})
+
+test('an offline asset failure offers recovery without reporting a bug', () => {
+  let page = opening(undefined, { reporter: false, online: false })
+  failedLoad(page)
+  page.at(10_000)
+  equal([page.screen()?.again, page.reports, page.reloaded()], [true, [], 0])
+})
+
+test('a failed reporter still files the asset failure if recovery reloads before load', () => {
+  let page = opening(undefined, { reporter: false })
+  page.fire('error', {
+    target: { tagName: 'SCRIPT', src: 'https://yaks.app/_yak/report.js' },
+    timeStamp: 200,
+  })
+  page.recover()
+  equal(page.reports.length, 1)
+  page.loaded()
+  equal(page.reports.length, 1)
 })
 
 test("a worker's page says at once why the open failed, and reports only what is the site's", () => {

@@ -38,9 +38,7 @@ let loaded = (
   read?: (url: string) => Promise<Response>,
 ) => {
   let { document, window } = parseHTML(html)
-  let first = document.querySelector<HTMLScriptElement>(
-    'script:not([type=importmap])',
-  )!
+  let first = document.querySelector<HTMLScriptElement>('script[src]')!
   let sent: { url: string; body: Blob }[] = []
   let reloads = 0
   Object.defineProperty(document, 'currentScript', { value: first })
@@ -328,7 +326,10 @@ test('a hidden conversation starts its deadline when shown and can reload even w
 
 test('a throw in a platform page reaches the tracker, tagged with the page', async () => {
   let { first, sent } = await ran('<script type="module">m$1()</script>')
-  ok(first.src.endsWith('/report.js'), 'the reporter is the first script')
+  ok(
+    first.src.endsWith('/report.js'),
+    'the reporter is the first external script',
+  )
   equal(sent.map((s) => s.url), [`https://yaks.app${PATH}`])
   let [row] = await filed(sent[0].body)
   let error = row.error as { tags: Record<string, string>; message: string }
@@ -454,7 +455,10 @@ test('the home page files a throw and a frame that will not load, tagged with it
     'https://yaks.app/',
     404,
   )
-  ok(first.src.endsWith('/report.js'), 'the reporter is the first script')
+  ok(
+    first.src.endsWith('/report.js'),
+    'the reporter is the first external script',
+  )
   let error = Object.assign(Error('boom'), {
     stack: 'Error: boom\n    at start (https://yaks.app/wander.js:90:3)',
   })

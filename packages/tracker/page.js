@@ -249,6 +249,11 @@
       // edge injects, blocked in the visitor's browser, is the platform's news
       // and not this app's.
       if (where && !mine(where)) return
+      let load = where && (el.tagName == 'SCRIPT' ||
+          el.tagName == 'LINK' && /^(stylesheet|modulepreload)$/.test(el.rel))
+        ? globalThis[Symbol.for('yaks.resource-load')]?.(e, where.href)
+        : null
+      if (load?.passing) return
       // A module names its entry, and `url` the file that was refused: the
       // entry loads it, and whoever fixes the break needs both.
       let miss = (url = src) =>
@@ -257,6 +262,7 @@
             src ? ` ${src}` : ''
           }`,
           url: url || location.href,
+          cause: load ? 'Resource load: ' + JSON.stringify(load) : undefined,
           mechanism: 'onerror',
         })
       if (!where || unasked()) return miss()
