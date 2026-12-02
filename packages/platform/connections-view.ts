@@ -1684,7 +1684,12 @@ export let connectionsView = (
   let server = opened && !open && !loan
     ? c.mcp?.servers.find((s) => `mcp:${s.id}` == opened)
     : undefined
-  let offers = [c.asked, ...c.built].filter((i): i is Offered => !!i)
+  // A detail read can carry a catalog description of a service the page
+  // already holds. Its link opens the connection with its own controls.
+  let names = new Set(c.list.map((one) => one.integration))
+  let offers = [c.asked, ...c.built].filter((i): i is Offered =>
+    !!i && !names.has(i.name)
+  )
   let offered = opened ? offers.find((i) => i.name == opened) : undefined
   let named = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ??
     (server && `mcp:${server.id}`) ?? opened

@@ -7,7 +7,13 @@ import {
   pageAsked,
 } from './connections-page.ts'
 import { holds } from './connections-view.ts'
-import { connections, page, shown, SPACE } from './connections_fixture_test.ts'
+import {
+  connections,
+  offered,
+  page,
+  shown,
+  SPACE,
+} from './connections_fixture_test.ts'
 
 // What the dialog shows of `page`: its key, and the body's heading.
 let dialog = (root: HTMLElement) => {
@@ -43,6 +49,26 @@ test('a missing detail is reported beside the list on the server’s first paint
     missing.querySelector('[data-connections] .Notice[role=status]')
       ?.textContent,
     'This connection is not on this page: it was removed, or it belongs to another space.',
+  )
+})
+
+test('a pending connection opens its own detail when the catalog also describes its service', () => {
+  let read = page(
+    undefined,
+    connections({
+      open: 'weather',
+      list: [{ ...shown('weather', 'needed'), keyed: false }],
+      asked: { ...offered('weather'), available: false },
+    }),
+  )
+  equal(dialog(read).title, 'weather')
+  equal(
+    read.querySelector('dialog[open] button[value=signin]')?.textContent,
+    'Connect',
+  )
+  equal(
+    read.querySelectorAll('dialog .Modal_Body[data-modal-key=weather]').length,
+    1,
   )
 })
 
