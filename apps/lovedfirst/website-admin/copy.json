@@ -82,5 +82,12 @@
   "fundraisers.mapPair": "Enter both coordinates to place a pin on the map.",
   "fundraisers.ticketDate": "Set a start time before adding tickets or sign-ups.",
   "fundraisers.publishEventMissing": "Add a start time, time zone and place before publishing.",
-  "fundraisers.publishGoalMissing": "Add a fundraising goal before publishing."
+  "fundraisers.publishGoalMissing": "Add a fundraising goal before publishing.",
+  "facebook": {
+    "title": "Facebook imports",
+    "intro": "Review each Facebook post and what the Operator created from it.",
+    "loading": "Loading imports…",
+    "listedPrice": "Price mentioned on Facebook",
+    "raised": "Fundraising purpose or amount mentioned"
+  }
 }

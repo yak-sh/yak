@@ -71,6 +71,7 @@ import {
 import { ctxOf } from './connections.ts'
 import { admit, type Caller, Refused, usable } from '@yaks/egress'
 import { egressOf } from './outbound.ts'
+import { caught } from './defects.ts'
 
 /** One app, as a command names it: `recipes`, or `yourname/recipes` where two
  * spaces spell one slug. */
@@ -230,29 +231,76 @@ let facebook = async (): Promise<Built> => {
     return Promise.resolve([{
       name: 'sync_page_posts',
       title: 'Sync Facebook Page posts',
-      description: 'Mirror a Page’s published posts and photos to this app.',
+      description: 'Mirror a Page’s published posts and media to this app.',
       parameters: {
         type: 'object',
-        properties: { page: { type: 'string' } },
+        properties: {
+          page: { type: 'string' },
+          original_media: { type: 'boolean' },
+          on_import: { type: 'string' },
+        },
         required: ['page'],
       },
-      run: async ({ page }) => {
+      run: async ({ page, original_media, on_import }) => {
         let graph = metaOf(appStore(env.STORE, space, app, env))
         let c = ctxOf(env)
-        let count = await syncPosts({
-          account: (req) => call(c, held.entity.eid, req),
-          fetch: c.fetch ?? fetch,
-          read: (page) =>
-            graph.query(
-              line`(.facebook_post.page=${page}|.facebook_feed.page=${page})`,
-              {
-                trusted: true,
-              },
-            ),
-          keep: (photo, mime, name) =>
-            filed(env, space, app, graph, bodyOf(photo), mime, name),
-          apply: (rows) => graph.apply(signed(rows, { by: app.eid }), KERNEL),
-        }, String(page ?? ''))
+        let [handler] = typeof on_import == 'string'
+          ? await graph.query(line`.tool.name=${on_import}`, { trusted: true })
+          : []
+        if (on_import && !handler) {
+          throw refuse('missing', `No app command ${on_import}`)
+        }
+        let count = await syncPosts(
+          {
+            account: (req) => call(c, held.entity.eid, req),
+            fetch: c.fetch ?? fetch,
+            read: (page) =>
+              graph.query(
+                line`(.facebook_post.page=${page}|.facebook_feed.page=${page})`,
+                {
+                  trusted: true,
+                },
+              ),
+            keep: async (media, mime, name) => {
+              let file = await filed(
+                env,
+                space,
+                app,
+                graph,
+                bodyOf(media),
+                mime,
+                name,
+              )
+              if (original_media === true) {
+                let existing = await graph.query(
+                  line`.entity.eid=${file.bundles.map((b) => b.entity.eid)}`,
+                  { trusted: true },
+                )
+                let held = new Set(existing.map((b) => b.entity.eid))
+                file.bundles = file.bundles.map((b) =>
+                  held.has(b.entity.eid)
+                    ? b
+                    : { ...b, facebook_asset: { public: false } }
+                )
+              }
+              return file
+            },
+            apply: (rows) => graph.apply(signed(rows, { by: app.eid }), KERNEL),
+            problem: (error, post) =>
+              caught(error, {
+                space: space.slug,
+                app: app.slug,
+                request: 'Facebook original media',
+                post,
+              }),
+          },
+          String(page ?? ''),
+          undefined,
+          {
+            originalMedia: original_media === true,
+            onImport: handler?.entity.eid,
+          },
+        )
         return `Facebook posts in the feed: ${count}`
       },
     }])

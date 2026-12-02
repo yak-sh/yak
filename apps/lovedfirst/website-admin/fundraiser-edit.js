@@ -64,6 +64,25 @@ let content = ({ fundraiser_page: page } = {}) => [
   }),
 ]
 
+let importedFields = (row) =>
+  row?.facebook_event
+    ? [
+      moneyField('listedPrice', row.facebook_event.price, false),
+      input('raised', row.facebook_event.raised, { maxLength: 250 }),
+    ]
+    : []
+
+let importedChanges = (row, data) =>
+  row?.facebook_event
+    ? {
+      facebook_event: {
+        price: data.listedPrice ? cents(data.listedPrice) : null,
+        raised: data.raised || null,
+        missing: [],
+      },
+    }
+    : {}
+
 let pageOf = (data) => ({ title: data.title, body: data.description })
 
 let photoFields = (photos, attached, share) => {
@@ -156,6 +175,7 @@ export let editEvent = async (store, row, changed) => {
     copy(row ? 'editEvent' : 'newEvent'),
     [
       ...content(row),
+      ...importedFields(row),
       ...location(event),
       ...photoFields(photos, attached, event?.share),
       heading('registration'),
@@ -183,6 +203,7 @@ export let editEvent = async (store, row, changed) => {
         {
           entity: { eid: id },
           fundraiser_page: pageOf(data),
+          ...importedChanges(row, data),
           lovedfirst_event: {
             starts,
             ends,
@@ -208,6 +229,7 @@ export let editCampaign = (store, row, changed) =>
     copy(row ? 'editCampaign' : 'newCampaign'),
     [
       ...content(row),
+      ...importedFields(row),
       input('goal', unit(row?.lovedfirst_campaign.goal_cents), {
         type: 'number',
         min: .01,
@@ -220,6 +242,7 @@ export let editCampaign = (store, row, changed) =>
       await store.apply({
         entity: { eid: row?.entity.eid ?? crypto.randomUUID() },
         fundraiser_page: pageOf(data),
+        ...importedChanges(row, data),
         lovedfirst_campaign: {
           goal_cents: data.goal ? cents(data.goal) : null,
           show_names: data.showNames === 'yes',

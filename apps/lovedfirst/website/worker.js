@@ -1,3 +1,4 @@
+import { facebook } from './facebook-worker.js'
 import { events } from './events-worker.js'
 
 let page = '61563538588702'
@@ -5,6 +6,8 @@ let connection = 'f9b7dee6-a9a9-8bee-86b7-b7ec504957d7'
 
 export default {
   async fetch(request, env) {
+    let imported = await facebook(request, env)
+    if (imported) return imported
     let eventResponse = await events(request, env)
     if (eventResponse) return eventResponse
     if (
@@ -23,7 +26,7 @@ export default {
       body: JSON.stringify({
         at: 'connection:' + connection,
         name: 'sync_page_posts',
-        args: { page },
+        args: { page, original_media: true, on_import: 'queue_facebook_post' },
       }),
     })
   },

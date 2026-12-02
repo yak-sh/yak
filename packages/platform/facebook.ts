@@ -6,6 +6,7 @@ import { CallError } from '@yaks/tools/errors'
 let GRAPH = 'https://graph.facebook.com/v27.0'
 let DAYS = 90
 let MAX_POSTS = 500
+let ATTACHMENT = 'media_type,media,target,url'
 let FIELDS = [
   'id',
   'message',
@@ -14,7 +15,7 @@ let FIELDS = [
   'is_hidden',
   'is_published',
   'privacy',
-  'attachments.limit(100){media_type,media,target,url,subattachments.limit(100){media_type,media,target,url}}',
+  `attachments.limit(100){${ATTACHMENT},subattachments.limit(100){${ATTACHMENT}}}`,
 ].join(',')
 
 type Edge<T> = {
@@ -25,7 +26,7 @@ type Page = { id: string; access_token?: string }
 type Attachment = {
   media_type?: string
   media?: { image?: { src?: string } }
-  target?: { url?: string }
+  target?: { id?: string; url?: string }
   url?: string
   subattachments?: Edge<Attachment>
 }
@@ -40,6 +41,7 @@ type Post = {
   attachments?: Edge<Attachment>
 }
 type Photo = { source: string; blob: string }
+type Media = { id: string; kind: 'photo' | 'video'; blob: string; mime: string }
 type Story = {
   page: string
   id: string
@@ -48,6 +50,10 @@ type Story = {
   permalink: string
   link: string | null
   photos: Photo[]
+  media?: Media[]
+  removed?: boolean
+  revision?: string | null
+  media_problem?: string | null
 }
 type Send = (req: Request) => Promise<Response>
 
@@ -61,6 +67,7 @@ export type Feed = {
     name: string,
   ) => Promise<{ path: string; bundles: Bundle[] }>
   apply: (rows: Bundle[]) => Promise<unknown>
+  problem?: (error: unknown, post: string) => void
 }
 
 let ask = (path: string, fields: string, params = {}) =>
@@ -125,12 +132,15 @@ let pageToken = async (send: Send, page: string) => {
   )
 }
 
-let posts = async (host: Feed, page: string, since: number) => {
+let asPage = async (host: Feed, page: string): Promise<Send> => {
   let bearer = await pageToken(host.account, page)
-  let send: Send = (req) => {
+  return (req) => {
     req.headers.set('authorization', `Bearer ${bearer}`)
     return host.fetch(req)
   }
+}
+
+let posts = async (send: Send, page: string, since: number) => {
   let request = ask(`${page}/published_posts`, FIELDS, {
     since: String(Math.floor(since / 1000)),
   })
@@ -183,6 +193,92 @@ let attachments = (post: Post) =>
       a.subattachments?.data?.length ? a.subattachments.data : [a]
     )
 
+let typeOf = (attachment: Attachment): Media['kind'] | undefined =>
+  attachment.media_type == 'photo'
+    ? 'photo'
+    : attachment.media_type?.includes('video')
+    ? 'video'
+    : undefined
+
+let sourceOf = async (send: Send, kind: Media['kind'], id: string) => {
+  let res = await send(ask(id, kind == 'photo' ? 'images' : 'source'))
+  if (!res.ok) {
+    throw new Error(`Facebook ${kind} ${id} returned HTTP ${res.status}`)
+  }
+  let { images, source } = await res.json() as {
+    images?: { source: string; width: number; height: number }[]
+    source?: string
+  }
+  let largest = images?.sort((a, b) =>
+    b.width * b.height - a.width * a.height
+  )[0]
+  let url = https(kind == 'photo' ? largest?.source : source)
+  if (!url || url.port || !url.hostname.endsWith('.fbcdn.net')) {
+    throw new Error(`Facebook did not supply original ${kind} ${id}`)
+  }
+  return url
+}
+
+let fetchMedia = async (
+  host: Feed,
+  url: URL,
+  kind: Media['kind'],
+  name: string,
+) => {
+  let res = await host.fetch(url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(20_000),
+  })
+  let mime = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
+  let accepted = kind == 'photo'
+    ? ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+    : ['video/mp4', 'video/webm', 'video/quicktime']
+  if (!res.ok || !res.body || !accepted.includes(mime)) {
+    await res.body?.cancel()
+    throw new Error(
+      `Facebook ${kind} returned HTTP ${res.status} or an unsupported ${kind} type`,
+    )
+  }
+  return { ...await host.keep(res, mime, `facebook-${name}`), mime }
+}
+
+let originals = async (
+  host: Feed,
+  send: Send,
+  post: Post,
+  known: Map<string, Media>,
+) => {
+  let media = new Map<string, Media>(), rows: Bundle[] = []
+  if (
+    post.attachments?.paging?.next ||
+    post.attachments?.data.some((a) => a.subattachments?.paging?.next)
+  ) {
+    throw new Error(
+      `Facebook returned an incomplete list of media for ${post.id}`,
+    )
+  }
+  for (let attachment of attachments(post)) {
+    let kind = typeOf(attachment)
+    if (!kind) continue
+    let id = attachment.target?.id
+    if (!id || !/^\d{1,30}$/.test(id)) {
+      throw new Error(
+        `Facebook did not supply the ID of a ${kind} in ${post.id}`,
+      )
+    }
+    let file = media.get(id) ?? known.get(id)
+    if (!file) {
+      let url = await sourceOf(send, kind, id)
+      let kept = await fetchMedia(host, url, kind, id)
+      file = { id, kind, blob: kept.path, mime: kept.mime }
+      rows.push(...kept.bundles)
+    }
+    media.set(id, file)
+  }
+  for (let [id, file] of media) known.set(id, file)
+  return { media: [...media.values()], rows }
+}
+
 let pictures = async (host: Feed, post: Post, prior?: Story) => {
   let photos: Photo[] = [], rows: Bundle[] = []
   let sources = new Map(
@@ -194,25 +290,7 @@ let pictures = async (host: Feed, post: Post, prior?: Story) => {
       photos.push(known)
       continue
     }
-    let res = await host.fetch(url, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(20_000),
-    })
-    let mime = res.headers.get('content-type')?.split(';')[0].trim() ?? ''
-    if (
-      !res.ok || !res.body ||
-      !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(mime)
-    ) {
-      await res.body?.cancel()
-      throw new Error(
-        `Facebook photo returned HTTP ${res.status} or an unsupported image type`,
-      )
-    }
-    let file = await host.keep(
-      res,
-      mime,
-      `facebook-${source.slice(0, 20)}`,
-    )
+    let file = await fetchMedia(host, url, 'photo', source.slice(0, 20))
     photos.push({ source, blob: file.path })
     rows.push(...file.bundles)
   }
@@ -235,7 +313,12 @@ let storyOf = (page: string, post: Post, photos: Photo[]): Story => ({
 
 /** Reconcile the Page's rolling news feed after a complete read. The
  * checkpoint prevents an overlapping, older poll from restoring stale posts. */
-export let syncPosts = async (host: Feed, page: string, now = Date.now()) => {
+export let syncPosts = async (
+  host: Feed,
+  page: string,
+  now = Date.now(),
+  options: { originalMedia?: boolean; onImport?: string } = {},
+) => {
   if (!/^\d{1,30}$/.test(page)) {
     throw new CallError('input', 'Give the Facebook Page ID.')
   }
@@ -249,26 +332,70 @@ export let syncPosts = async (host: Feed, page: string, now = Date.now()) => {
     let post = row.facebook_post as Story | undefined
     return post ? [[post.id, { row, post }] as const] : []
   }))
-  let latest = await posts(host, page, now - DAYS * 86_400_000)
+  let send = await asPage(host, page)
+  let since = now - DAYS * 86_400_000
+  let latest = await posts(send, page, since)
+  let known = new Map(
+    [...before.values()].flatMap(({ post }) =>
+      (post.media ?? []).map((file) => [file.id, file] as const)
+    ),
+  )
   let patch: Bundle[] = []
   for (let post of latest) {
     let prior = before.get(post.id)
     before.delete(post.id)
-    let { photos, rows } = await pictures(host, post, prior?.post)
-    let story = storyOf(page, post, photos)
+    let eid = prior?.row.entity.eid ?? derivedEid(`facebook_post|${post.id}`)
+    let mirrored = await withMedia(
+      host,
+      send,
+      page,
+      post,
+      known,
+      prior?.post,
+      options.originalMedia,
+    )
+    let { story, rows, ready } = mirrored
     if (
       prior &&
+      (!options.onImport || prior.post.revision || !ready) &&
       Object.entries(story).every(([key, value]) =>
         token(value) == token(prior.post[key as keyof Story])
       )
     ) continue
-    patch.push(...rows, {
-      entity: { eid: derivedEid(`facebook_post|${post.id}`) },
-      facebook_post: story,
-    })
+    patch.push(
+      ...rows,
+      ...changed(
+        eid,
+        story,
+        prior?.post.revision,
+        ready ? options.onImport : undefined,
+      ),
+    )
   }
-  for (let { row } of before.values()) {
-    patch.push({ entity: { eid: row.entity.eid }, $delete: true })
+  for (let { row, post } of before.values()) {
+    if (!options.originalMedia) {
+      patch.push({ entity: { eid: row.entity.eid }, $delete: true })
+    } else if (!post.removed && Date.parse(post.at) >= since) {
+      patch.push(
+        ...changed(
+          row.entity.eid,
+          { removed: true },
+          post.revision,
+          options.onImport,
+        ),
+      )
+    } else if (
+      !post.removed && !post.revision && !post.media_problem && options.onImport
+    ) {
+      patch.push(
+        ...changed(
+          row.entity.eid,
+          { removed: false },
+          undefined,
+          options.onImport,
+        ),
+      )
+    }
   }
   await host.apply([{
     entity: { eid: derivedEid(`facebook_feed|${page}`) },
@@ -278,4 +405,70 @@ export let syncPosts = async (host: Feed, page: string, now = Date.now()) => {
     },
   }, ...patch])
   return latest.length
+}
+
+let changed = (
+  source: string,
+  post: Partial<Story>,
+  before?: string | null,
+  to?: string,
+): Bundle[] => {
+  let revision = to ? token([before, post]) : undefined
+  return [
+    {
+      entity: { eid: source },
+      facebook_post: { ...post, ...(revision ? { revision } : {}) },
+    },
+    ...to && revision
+      ? [{
+        entity: { eid: derivedEid(`facebook-import|${source}|${revision}`) },
+        call: { to, source, args: { source, revision } },
+      }]
+      : [],
+  ]
+}
+
+let withMedia = async (
+  host: Feed,
+  send: Send,
+  page: string,
+  post: Post,
+  known: Map<string, Media>,
+  prior?: Story,
+  originalMedia?: boolean,
+) => {
+  if (!originalMedia) {
+    let { photos, rows } = await pictures(host, post, prior)
+    return { story: storyOf(page, post, photos), rows, ready: true }
+  }
+  try {
+    let { media, rows } = await originals(host, send, post, known)
+    let photos = media.filter((m) => m.kind == 'photo').map(({ id, blob }) => ({
+      source: id,
+      blob,
+    }))
+    return {
+      story: {
+        ...storyOf(page, post, photos),
+        media,
+        removed: false,
+        media_problem: null,
+      },
+      rows,
+      ready: true,
+    }
+  } catch (error) {
+    host.problem?.(error, post.id)
+    return {
+      story: {
+        ...storyOf(page, post, prior?.photos ?? []),
+        removed: false,
+        revision: null,
+        media_problem:
+          'One or more originals are unavailable. The next Facebook sync will retry.',
+      },
+      rows: [],
+      ready: false,
+    }
+  }
 }

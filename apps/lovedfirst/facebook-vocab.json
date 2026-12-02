@@ -1,0 +1,438 @@
+{
+  "definitions": {
+    "facebook_asset": {
+      "title": "Facebook media access",
+      "floor": "editor",
+      "readers": {
+        "editor": ".facebook_asset.public!=true"
+      },
+      "properties": {
+        "public": {
+          "type": "boolean"
+        }
+      },
+      "component": true
+    },
+    "facebook_job_current": {
+      "title": "Current Facebook Operator job",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "job": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "component": true
+    },
+    "facebook_job": {
+      "title": "Facebook Operator job",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "source": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "revision": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "component": true
+    },
+    "facebook_job_done": {
+      "title": "Facebook job usage and outcome",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "input": {
+          "type": "integer"
+        },
+        "output": {
+          "type": "integer"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "component": true
+    },
+    "facebook_review": {
+      "title": "Facebook post review",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "reason": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "component": true
+    },
+    "facebook_feedback": {
+      "title": "Website editor feedback",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "note": {
+          "type": "string",
+          "maxLength": 1800
+        }
+      },
+      "component": true
+    },
+    "facebook_news": {
+      "title": "Facebook source for a news story",
+      "floor": "editor",
+      "shown": "editor",
+      "properties": {
+        "source": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "reason": {
+          "type": "string"
+        },
+        "override": {
+          "type": "boolean"
+        },
+        "edited_title": {
+          "type": "boolean"
+        },
+        "edited_text": {
+          "type": "boolean"
+        },
+        "withdrawn": {
+          "type": "boolean"
+        }
+      },
+      "identity": [
+        "source"
+      ],
+      "component": true
+    },
+    "facebook_media": {
+      "title": "Facebook media identity",
+      "floor": "editor",
+      "shown": "editor",
+      "properties": {
+        "blob": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        }
+      },
+      "identity": [
+        "blob"
+      ],
+      "component": true
+    },
+    "facebook_media_link": {
+      "title": "Facebook post gallery link",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "source": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "media": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "blob": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        }
+      },
+      "identity": [
+        "source",
+        "blob"
+      ],
+      "component": true
+    },
+    "facebook_event": {
+      "title": "Facebook event or fundraiser extraction",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        },
+        "zone": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "price": {
+          "type": "integer"
+        },
+        "raised": {
+          "type": "string"
+        },
+        "flyer": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "editor_hidden": {
+          "type": "boolean"
+        }
+      },
+      "component": true
+    },
+    "facebook_event_key": {
+      "title": "Imported event identity",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "key": {
+          "type": "string",
+          "index": true
+        }
+      },
+      "identity": [
+        "key"
+      ],
+      "component": true
+    },
+    "facebook_event_link": {
+      "title": "Facebook post event link",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "source": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "event": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "key": {
+          "type": "string"
+        }
+      },
+      "identity": [
+        "source",
+        "key"
+      ],
+      "component": true
+    },
+    "facebook_flyer": {
+      "title": "Imported flyer link",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "event": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        },
+        "media": {
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "index": true
+        }
+      },
+      "identity": [
+        "event",
+        "media"
+      ],
+      "component": true
+    },
+    "queue_facebook_post": {
+      "tool": true,
+      "floor": "editor",
+      "discoverable": false,
+      "worker": "/queue-facebook-post",
+      "description": "Queue this post for one Website Operator model turn.",
+      "input": {
+        "source": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "revision"
+      ]
+    },
+    "finish_facebook_post": {
+      "tool": true,
+      "floor": "editor",
+      "discoverable": false,
+      "worker": "/finish-facebook-post",
+      "description": "Apply a completed Facebook Operator job.",
+      "input": {
+        "job": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "job"
+      ]
+    },
+    "retry_facebook_post": {
+      "tool": true,
+      "floor": "editor",
+      "discoverable": false,
+      "worker": "/retry-facebook-post",
+      "description": "Retry a failed Facebook Operator job.",
+      "input": {
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ]
+    },
+    "facebook_private": {
+      "title": "Private Facebook model input and output",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {},
+      "component": true
+    },
+    "facebook_private_entry": {
+      "rule": true,
+      "description": "Keep model entries for Facebook jobs in Website Admin.",
+      "match": ".entry.session.facebook_job, +!facebook_private, +facebook_private"
+    }
+  },
+  "extensions": {
+    "facebook_post": {
+      "readers": "editor",
+      "properties": {
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "photo",
+                  "video"
+                ],
+                "type": "string"
+              },
+              "blob": {
+                "type": "string"
+              },
+              "mime": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "blob",
+              "mime"
+            ]
+          }
+        },
+        "removed": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "media_problem": {
+          "type": "string"
+        }
+      }
+    },
+    "website_news": {
+      "properties": {
+        "permalink": {
+          "type": "string"
+        },
+        "media": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "blob": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "film": {
+                "type": "boolean"
+              },
+              "alt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "blob"
+            ]
+          }
+        }
+      }
+    },
+    "lovedfirst_media": {
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

@@ -23,6 +23,7 @@
         <a class="Tabs_Link" href="#media" data-copy="media">Media Library</a>
         <a class="Tabs_Link" href="#fundraisers"
           data-copy="fundraisers.tab"></a>
+        <a class="Tabs_Link" href="#facebook" data-copy="facebook.title"></a>
       </nav>
       <p class="Status" id="access" role="status"
         data-copy="loading">Loading Website Admin…</p>
@@ -66,6 +67,15 @@
         <p class="Status" id="fundraiser-status" role="status"></p>
         <div class="List" id="fundraiser-list"></div>
       </section>
+      <section id="facebook" hidden>
+        <div class="Desk_Heading">
+          <h1 data-copy="facebook.title"></h1>
+        </div>
+        <p class="Desk_Intro" data-copy="facebook.intro"></p>
+        <p class="Status" id="facebook-status" role="status"
+          data-copy="facebook.loading"></p>
+        <div class="List" id="facebook-posts"></div>
+      </section>
       <dialog class="Editor" id="fundraiser-sales"
         aria-labelledby="sales-title">
         <div class="Editor_Heading">
@@ -85,6 +95,8 @@
       </dialog>
     </main>
     <div id="fundraiser-copy" hidden>
+      <span data-word="listedPrice" data-copy="facebook.listedPrice"></span>
+      <span data-word="raised" data-copy="facebook.raised"></span>
       <span data-word="tab" data-copy="fundraisers.tab"></span>
       <span data-word="newEvent" data-copy="fundraisers.newEvent"></span>
       <span data-word="newCampaign" data-copy="fundraisers.newCampaign"></span>

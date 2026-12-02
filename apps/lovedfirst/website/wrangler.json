@@ -5,7 +5,10 @@
       "/sync-facebook-news",
       "/events",
       "/events.html",
-      "/events/*"
+      "/events/*",
+      "/queue-facebook-post",
+      "/finish-facebook-post",
+      "/retry-facebook-post"
     ]
   }
 }

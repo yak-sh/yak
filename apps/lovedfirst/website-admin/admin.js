@@ -1,11 +1,12 @@
 import { me, syncStatus } from './api/client.js'
 import { media } from './media.js'
 import { news } from './news.js'
+import { facebook } from './facebook.js'
 import { fundraisers } from './fundraisers.js'
 import { why } from './fields.js'
 
 let access = document.querySelector('#access')
-let pages = { news, media, fundraisers }
+let pages = { news, media, fundraisers, facebook }
 let started = new Set()
 let show = () => {
   let name = location.hash.slice(1)

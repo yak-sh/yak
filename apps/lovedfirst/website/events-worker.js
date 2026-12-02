@@ -41,12 +41,13 @@ let pictures = async (env, ids) => {
     ),
   )
 }
-let relations = (env, ids) =>
+let relations = (env, ids, flyers = false) =>
   ids.length
     ? read(
       env,
       '.lovedfirst_event_photo.event=' + ids.join(',') +
-        '&.lovedfirst_event_photo&.limit=1000',
+        '&.lovedfirst_event_photo' + (flyers ? '&.facebook_flyer' : '') +
+        '&.limit=1000',
     )
     : []
 
@@ -198,7 +199,7 @@ let open = async (env, url, site, id, part, item, at) => {
   }
   let title = row.fundraiser_page.title
   let past = event ? pastEvent(event, at) : false
-  let links = past ? await relations(env, [id]) : []
+  let links = await relations(env, [id], !past)
   let media = links.map((one) => one.lovedfirst_event_photo.media)
   let [images, choices, progress] = await Promise.all([
     pictures(env, [...media, ...(event?.share ? [event.share] : [])]),

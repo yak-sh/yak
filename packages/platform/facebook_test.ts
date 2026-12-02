@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
+import { merged } from '../graph/gather.ts'
 import { test } from '@yaks/testing'
 import { type Feed, syncPosts } from './facebook.ts'
 
@@ -62,7 +63,10 @@ let fixture = () => {
     apply: (patch) => {
       for (let row of patch) {
         if (row.$delete) rows.delete(row.entity.eid)
-        else rows.set(row.entity.eid, row)
+        else {rows.set(
+            row.entity.eid,
+            merged(rows.get(row.entity.eid) ?? null, row),
+          )}
       }
       return Promise.resolve()
     },
@@ -148,4 +152,83 @@ test('a partial Facebook response keeps the previous feed available', async () =
     'HTTP 503',
   )
   assertEquals([...rows.values()], before)
+})
+
+test('Facebook originals use the largest photo and playable video once per media ID', async () => {
+  let { host, rows, batches } = fixture()
+  let requests: string[] = []
+  let originalFetch = host.fetch
+  host.fetch = (input, init) => {
+    let req = new Request(input, init)
+    let url = new URL(req.url)
+    if (url.pathname.endsWith('/published_posts')) {
+      return originalFetch(input, init)
+    }
+    requests.push(url.pathname)
+    if (url.origin == 'https://graph.facebook.com') {
+      assertEquals(req.headers.get('authorization'), 'Bearer page-token')
+      return Promise.resolve(
+        url.pathname.endsWith('/501')
+          ? Response.json({
+            images: [
+              {
+                source: 'https://scontent.xx.fbcdn.net/small.jpg',
+                width: 400,
+                height: 200,
+              },
+              {
+                source: 'https://scontent.xx.fbcdn.net/large.jpg',
+                width: 3000,
+                height: 2000,
+              },
+            ],
+          })
+          : Response.json({ source: 'https://video.xx.fbcdn.net/film.mp4' }),
+      )
+    }
+    assertEquals(req.headers.get('authorization'), null)
+    return Promise.resolve(
+      new Response(url.pathname, {
+        headers: {
+          'content-type': url.pathname.endsWith('.mp4')
+            ? 'video/mp4'
+            : 'image/jpeg',
+        },
+      }),
+    )
+  }
+  host.keep = async (res) => ({ path: await res.text(), bundles: [] })
+  let photo = { media_type: 'photo', target: { id: '501' } }
+  let video = { media_type: 'video', target: { id: '502' } }
+  let first = post('456', 'School opens', {
+    attachments: {
+      data: [{ media_type: 'album', subattachments: { data: [photo, video] } }],
+    },
+  })
+  let second = post('789', 'Shared the school photo', {
+    attachments: { data: [photo] },
+  })
+  batches.push({ data: [first, second] }, { data: [second] }, {
+    data: [first, second],
+  })
+  await syncPosts(host, page, now, { originalMedia: true })
+  let media = () =>
+    [...rows.values()].flatMap((r) =>
+      r.facebook_post ? [r.facebook_post as Comp] : []
+    )
+  let imported = media().find((r) => r.id == first.id)!
+  assertEquals(imported.media, [
+    { id: '501', kind: 'photo', blob: '/large.jpg', mime: 'image/jpeg' },
+    { id: '502', kind: 'video', blob: '/film.mp4', mime: 'video/mp4' },
+  ])
+  await syncPosts(host, page, now + 60_000, { originalMedia: true })
+  assertEquals(media().find((r) => r.removed)?.id, first.id)
+  await syncPosts(host, page, now + 120_000, { originalMedia: true })
+  assertEquals(media().some((r) => r.removed), false)
+  assertEquals(requests, [
+    '/v27.0/501',
+    '/large.jpg',
+    '/v27.0/502',
+    '/film.mp4',
+  ])
 })
