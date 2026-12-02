@@ -1,0 +1,43 @@
+.Give {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.Give_Section {
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+}
+
+.Give_Address {
+  font-style: normal;
+  margin-block: 0 1rem;
+}
+
+.Give_Form {
+  display: grid;
+  gap: .55rem;
+  margin-block: 0 1.25rem;
+}
+
+.Give_Input {
+  width: 100%;
+  padding: .45rem .65rem;
+  border: 1px solid var(--soft);
+  border-radius: .25rem;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.Give_Form[hidden] {
+  display: none;
+}
+
+@media (max-width: 42rem) {
+  .Give {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

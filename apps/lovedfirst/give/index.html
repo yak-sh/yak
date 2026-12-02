@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title data-copy="page.title"></title>
+    <meta name="description" data-copy-content="giving.body">
+    <link rel="icon" href="media/logo.png">
+    <link rel="stylesheet" href="give.css">
+    <link rel="stylesheet" href="giving.css">
+    <link rel="stylesheet" href="give-check.css">
+    <script type="module" src="giving.js"></script>
+  </head>
+  <body><a class="skip" href="#give" data-copy="nav.skip"></a><header class="wrap header"><div class="brand"><img src="media/logo.png" width="55" height="51" alt=""><div><strong data-copy="nav.brand"></strong><span data-copy="nav.secondary"></span></div></div><span class="preview" data-copy="page.preview"></span><nav data-copy-languages></nav></header><main class="wrap"><section class="give" id="give" aria-labelledby="give-title"><div class="give-box give-layout"><div class="give-story"><p class="eyebrow" data-copy="giving.label"></p><h1 id="give-title" data-copy="giving.title"></h1><p data-copy="giving.body"></p><section class="GiveCheck" aria-labelledby="give-check">
+  <h2 id="give-check" data-copy="check.title"></h2>
+  <p data-copy="check.preferred"></p>
+  <p data-copy="check.payable"></p>
+  <address class="GiveCheck_Address"><span data-copy="check.street"></span><br><span data-copy="check.city"></span><br><span data-copy="check.country"></span></address>
+  <p data-copy="check.memo"></p>
+</section></div><form class="gift-form" id="gift-form" method="dialog" aria-labelledby="gift-title"><h2 id="gift-title" data-copy="giving.formTitle"></h2><fieldset><legend data-copy="giving.frequency"></legend><div class="gift-choices gift-frequency"><label><input type="radio" name="frequency" value="once" checked><span id="gift-once" data-copy="giving.once"></span></label><label><input type="radio" name="frequency" value="monthly"><span id="gift-monthly" data-copy="giving.monthly"></span></label></div></fieldset><fieldset><legend data-copy="giving.amount"></legend><div class="gift-choices gift-amounts"><label><input type="radio" name="amount" value="25"><span>$25</span></label><label><input type="radio" name="amount" value="50" checked><span>$50</span></label><label><input type="radio" name="amount" value="100"><span>$100</span></label><label><input type="radio" name="amount" value="other" aria-controls="gift-custom"><span data-copy="giving.other"></span></label></div><div class="gift-custom" id="gift-custom" hidden><label for="gift-value" data-copy="giving.custom"></label><input id="gift-value" type="text" inputmode="decimal" autocomplete="off" maxlength="12" data-copy-placeholder="giving.hint" aria-describedby="gift-error" disabled><p id="gift-error" role="alert" hidden data-copy="giving.amountError"></p></div></fieldset><p class="demo-note" hidden data-gift-savings data-copy="giving.savings"><span data-copy-slot="savings"></span></p>
+<button type="submit" class="pill gold gift-continue" disabled data-copy="giving.continue"></button><p class="demo-note" data-copy="giving.demo"></p><noscript><p data-copy="giving.noScript"></p></noscript></form></div></section></main></body>
+</html>

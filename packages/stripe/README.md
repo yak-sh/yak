@@ -95,8 +95,10 @@ card statement's suffix (`descriptor`, as in `YAKS.APP* PRINTBOUND`), and
 events on the platform's own account would read as its plans.
 `shopped(options)(event)` reads `account.updated`,
 `account.application.deauthorized`, `checkout.session.completed`,
-`charge.refunded` and `charge.dispute.created` or `.closed`; a dispute's charge
-is read back on the account, since a dispute carries no metadata.
+`checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `charge.refunded` and
+`charge.dispute.created` or `.closed`; a dispute's charge is read back on the
+account, since a dispute carries no metadata.
 
 ## Doors
 

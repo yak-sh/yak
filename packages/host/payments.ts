@@ -338,6 +338,8 @@ export type Sale = {
   email?: string
   /** Offer cards and card wallets in the sale currency. */
   cardOnly?: boolean
+  /** Offer instantly verified US bank debits alongside cards and wallets. */
+  bankDebit?: boolean
   /** the seller's name, which the buyer's card statement reads after the
    * host's on a sale on the host's own account; a seller's own account
    * already names them there */
@@ -372,6 +374,10 @@ export type Paid = {
    * still processing */
   paid: boolean
   expired?: boolean
+  /** Delayed payment failed after checkout. */
+  failed?: boolean
+  /** The buyer submitted checkout and the payment is still settling. */
+  processing?: boolean
   /** the provider's own word for where the payment stands, for a sentence */
   status: string
   /** the checkout's id, and the payment it made, which every later word
@@ -503,6 +509,8 @@ export type Costs = {
   /** a payment by a card from the seller's own country: a rate in basis
    * points of the payment, plus a fixed amount in cents */
   card: { bps: number; cents: number }
+  /** US bank debit rate in basis points and maximum fee in cents. */
+  bankDebit?: { bps: number; cap: number }
   /** Additional estimated billing costs for recurring payments. */
   recurring?: number
   /** what a card from another country adds to the rate, in basis points */

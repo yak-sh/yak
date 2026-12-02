@@ -2066,6 +2066,12 @@ let appDoor = async (
   if (path == '/pay/give') {
     if (!mayUse) return refuse('not_a_reader')
     let params = new URL(req.url).searchParams
+    if (req.method == 'GET' && params.has('payment')) {
+      return (await import('./sell.ts')).giftStatus(env, space, app, params)
+    }
+    if (req.method == 'GET' && params.has('rates')) {
+      return (await import('./sell.ts')).giftRates(env)
+    }
     if (req.method == 'GET' && params.has('cents')) {
       return await (await import('./sell.ts')).covered(
         env,

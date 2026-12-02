@@ -77,9 +77,11 @@ import {
 import { receipt as fundraiserReceipt } from '@yaks/platform/fundraising'
 import { signDonation, verifiedDonation } from '@yaks/platform/donation-loans'
 import {
+  bankFailure,
   charge,
   type Fund,
   fundOf,
+  giftOutcome,
   receipt as giftReceipt,
   statement,
 } from '@yaks/platform/giving'
@@ -1088,6 +1090,9 @@ let asApp = (env: Env, space: Space, app: App) => {
  * follows, and answered plainly here.
  */
 let sold = async (env: Env, space: Space, account: string, o: Paid) => {
+  if (o.failed && o.tags.fund && o.tags.bank_debit) {
+    return await failedGift(env, space, o)
+  }
   if (!o.paid) return `not paid yet (${o.status})`
   if (o.tags.fund) {
     // A monthly gift's first month is its first invoice, heard on its own.
@@ -1320,6 +1325,8 @@ export let giving = async (
     let email = String(asked.email ?? '').trim()
     let { designation } = target
     let description = designation && `Designated: ${designation}`
+    let bankDebit = asked.embedded === true && asked.bankDebit === true &&
+      !priced.asked.monthly && !priced.charge.covered
     let name = `${priced.asked.monthly ? 'Monthly gift' : 'Gift'} to ${
       designation ?? fund.title
     }`
@@ -1334,6 +1341,7 @@ export let giving = async (
       }],
       currency: 'usd',
       cardOnly: true,
+      ...(bankDebit ? { bankDebit } : {}),
       ...(priced.asked.monthly ? { per: 'month' as const } : {}),
       bps: await platformFee(env, at.space),
       ...(email ? { email } : {}),
@@ -1347,6 +1355,7 @@ export let giving = async (
         fund: id,
         ...mode ? { gift_mode: mode } : {},
         covered: String(priced.charge.covered),
+        ...(bankDebit ? { bank_debit: 'true' } : {}),
         ...(designation ? { designation, gift_app: app.eid } : {}),
         ...(at.buyer ? { buyer: at.buyer } : {}),
         ...(at.via ? { via: at.via } : {}),
@@ -1400,6 +1409,40 @@ export let giving = async (
       "we couldn't start that — it's been logged, try again in a minute",
     )
   }
+}
+
+/** A donor may read the outcome of a checkout belonging to this app and fund. */
+export let giftStatus = async (
+  env: Env,
+  space: Space,
+  app: App,
+  params: URLSearchParams,
+) => {
+  let id = params.get('fund') ?? ''
+  let checkout = params.get('payment') ?? ''
+  let missing = () => json(404, 'missing', 'Gift checkout unavailable.')
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[\w-]{1,200}$/.test(checkout)) {
+    return missing()
+  }
+  let [row] = await asApp(env, space, app).query(line`.entity.eid=${id}&.fund`)
+  if (!row) return missing()
+  let fund = fundOf(row as Parameters<typeof fundOf>[0])
+  let target = await donationAccount(env, space, fund.test === true)
+  if (!target) return missing()
+  let sale = await target.shops.paid(target.account, checkout)
+  if (
+    !sale || sale.tags.space != space.eid || sale.tags.app != app.slug ||
+    sale.tags.fund != id
+  ) return missing()
+  return Response.json({ status: giftOutcome(sale) }, {
+    headers: { 'cache-control': 'private, no-store' },
+  })
+}
+
+/** The provider's estimated processing rates for direct gifts. */
+export let giftRates = async (env: Env) => {
+  let { card, bankDebit } = (await shops(env)).costs
+  return Response.json({ card, bankDebit })
 }
 
 let fundraiserLetter = (env: Env, space: Space, app: App) =>
@@ -1606,6 +1649,30 @@ let letterTo = (
   { entity: { eid: them }, email: { address } },
   { entity: { eid }, doc: letter, mail: {}, deliver: { to: them } },
 ]
+
+let failedGift = async (env: Env, space: Space, sale: Paid) => {
+  let { tags, gift, email, checkout } = sale
+  if (
+    !email || !checkout || tags.space != space.eid || !gift ||
+    tags.gift_mode != (gift.live ? 'live' : 'test')
+  ) {
+    return 'no bank gift failure to deliver'
+  }
+  let app = tags.donation_route
+    ? await dirOf(env).appId(tags.gift_app, space)
+    : await inApp(env, space, tags.app)
+  if (!app || app.trashed) return 'no app for this gift'
+  let store = asApp(env, space, app)
+  let eid = derivedEid(`failed gift ${checkout}`)
+  let [held] = await store.query(line`.entity.eid=${eid}`)
+  if (held?.doc) return 'unchanged'
+  let [to, mail] = letterTo(email, eid, bankFailure(gift.live))
+  await store.apply(protectedSale([
+    to,
+    { ...mail, $was: { doc: { title: null } } },
+  ], { buyer: tags.buyer, via: tags.via }))
+  return `${app.slug}: bank gift failed`
+}
 
 /** A gift row as the store answers it. */
 type GiftRow = {

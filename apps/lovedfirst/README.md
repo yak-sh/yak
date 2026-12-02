@@ -2,7 +2,8 @@
 
 These are the files changed for the Loved First website and Website Admin.
 Release each directory's app files over the current app version. The other files
-and existing assets live in each app's releases on yaks.app.
+and existing assets live in each app's releases on yaks.app. The `give/`
+directory overlays the separate Give app.
 
 Website Admin reads and writes the website's store through its `WEBSITE`
 binding. The public site reads the same rows. Event photos point to Media

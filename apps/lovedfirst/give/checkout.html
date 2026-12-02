@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Gift checkout | Loved First</title>
+    <link rel="icon" href="media/logo.png">
+    <link rel="stylesheet" href="checkout.css">
+    <script type="module" src="checkout.js"></script>
+  </head>
+  <body>
+    <main class="checkout">
+      <section class="summary" aria-labelledby="checkout-title">
+        <a class="edit" id="edit-gift"
+          href="./#give"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m11 5-7 7 7 7M4 12h16"/></svg><span data-copy="checkout.edit"></span></a>
+        <div
+          class="wordmark"><img src="media/logo.png" width="47" height="43" alt=""><div><strong data-copy="nav.brand"></strong><span data-copy="nav.secondary"></span></div></div>
+        <h1 id="checkout-title" data-copy="checkout.title"></h1>
+        <div class="total" id="gift-total" hidden>
+          <p id="checkout-amount"></p>
+          <p class="purpose" hidden data-gift-savings
+            data-copy="giving.savings"><span data-copy-slot="savings"></span></p>
+          <p id="checkout-frequency"></p>
+        </div>
+        <p class="purpose" data-copy="checkout.purpose"></p>
+        <p id="gift-fund" class="purpose" hidden></p>
+      </section>
+      <section class="payment" aria-labelledby="payment-title">
+        <p
+          class="demo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v1"/></svg><span><strong data-copy="checkout.demoTitle"></strong><span data-copy="checkout.demoBody"></span></span></p>
+        <h2 id="payment-title" data-copy="checkout.paymentTitle"></h2>
+        <div role="status">
+          <p class="missing" hidden data-gift-note="processing"
+            data-copy="checkout.bankProcessing"></p>
+          <p class="missing" hidden data-gift-note="succeeded"
+            data-copy="checkout.succeeded"></p>
+          <p class="missing" hidden data-gift-note="failed"
+            data-copy="checkout.bankFailed"></p>
+          <p class="missing" hidden data-gift-note="open"
+            data-copy="checkout.statusUnavailable"></p>
+          <p class="missing" hidden data-gift-note="returned"
+            data-copy="checkout.returned"></p>
+          <p class="missing" hidden data-gift-note="unavailable"
+            data-copy="checkout.unavailable"></p>
+        </div>
+        <form id="live-payment" class="fields" method="post" hidden>
+          <div data-wallets hidden></div>
+          <label
+            for="donor-name"><span data-copy="checkout.donorName"></span><input id="donor-name" name="name" autocomplete="name" required></label>
+          <label
+            for="donor-email"><span data-copy="checkout.receiptEmail"></span><input id="donor-email" name="email" type="email" autocomplete="email" required></label>
+          <p id="bank-info" hidden data-copy="checkout.bankInfo"></p>
+          <div data-payment-element></div>
+          <p data-payment-status role="status" data-copy="checkout.loading"></p>
+          <button class="pay" type="submit" disabled
+            data-copy="checkout.donate"></button>
+        </form>
+        <div id="payment-example" class="example" hidden>
+          <dl class="fields">
+            <div>
+              <dt data-copy="checkout.emailLabel"></dt>
+              <dd data-copy="checkout.emailExample"></dd>
+            </div>
+            <div>
+              <dt data-copy="checkout.cardLabel"></dt>
+              <dd
+                class="card-group"><span class="card-number"><svg aria-hidden="true" width="22" height="17" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="22" height="16" rx="3"/><path d="M1 6h22M5 12h5"/></svg><span data-copy="checkout.cardExample"></span></span><span class="card-details"><span data-copy="checkout.expiryExample"></span><span data-copy="checkout.securityExample"></span></span></dd>
+            </div>
+            <div>
+              <dt data-copy="checkout.nameLabel"></dt>
+              <dd data-copy="checkout.nameExample"></dd>
+            </div>
+          </dl>
+          <button class="pay" id="example-pay" type="button" disabled></button>
+        </div>
+        <p id="no-selection" class="missing" data-copy="checkout.empty"></p>
+        <div hidden>
+          <span data-copy="checkout.submitting"></span>
+          <span data-copy="checkout.testTitle"></span>
+          <span data-copy="checkout.testBody"></span>
+          <span data-copy="giving.once"></span>
+          <span data-copy="giving.monthly"></span>
+        </div>
+        <noscript><p data-copy="giving.noScript"></p></noscript>
+      </section>
+    </main>
+  </body>
+</html>

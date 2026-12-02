@@ -1,4 +1,5 @@
 import type { PaymentSession } from '@yaks/host/payments'
+import { BANK_FIRST, bankSavings, type GiftRates } from './giving.ts'
 
 type Appearance = {
   theme?: 'stripe' | 'night'
@@ -77,6 +78,85 @@ let stripeScript = () =>
     throw error
   })
 
+/** Read a gift checkout's outcome, exposing only its payment status. */
+export let giftPaymentStatus = async (
+  api: URL,
+  fund: string,
+  checkout: string,
+): Promise<'processing' | 'succeeded' | 'failed' | 'open'> => {
+  let url = new URL(api)
+  url.searchParams.set('fund', fund)
+  url.searchParams.set('payment', checkout)
+  let response = await fetch(url)
+  if (!response.ok) throw new Error('Gift payment status is unavailable.')
+  return (await response.json()).status
+}
+
+/** Update the fee comparison beside a gift amount as the donor changes it. */
+export let giftSavingsAt = (api: URL, line: HTMLElement) => {
+  let rates: Promise<GiftRates> | undefined
+  let latest = 0
+  let amount = line.querySelector<HTMLElement>('[data-copy-slot="savings"]')!
+  let dollars = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  })
+  return async (cents: number) => {
+    latest = cents
+    line.hidden = true
+    if (!Number.isInteger(cents) || cents < BANK_FIRST) return
+    rates ??= fetch(new URL('?rates=1', api)).then(async (response) => {
+      if (!response.ok) {
+        throw new Error('Gift processing rates are unavailable.')
+      }
+      return await response.json()
+    })
+    try {
+      let saved = bankSavings(cents, await rates)
+      if (latest != cents || !saved) return
+      amount.textContent = dollars.format(saved / 100)
+      line.hidden = false
+    } catch {
+      rates = undefined
+    }
+  }
+}
+
+/** Start a gift's on-page payment and keep the status link through redirects. */
+export let openGiftPayment = async (
+  api: URL,
+  choice: {
+    fund: string
+    cents: number
+    monthly?: boolean
+    bankDebit?: boolean
+  },
+  form: HTMLFormElement,
+  options?: Parameters<typeof mountPayment>[3],
+): Promise<void> => {
+  let back = new URL(location.href)
+  back.searchParams.set('fund', choice.fund)
+  back.searchParams.set('payment', '{CHECKOUT_SESSION_ID}')
+  let response = await fetch(api, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...choice,
+      embedded: true,
+      key: crypto.randomUUID(),
+      success: back.pathname + back.search,
+    }),
+  })
+  let { checkout, error } = await response.json()
+  if (!response.ok || !checkout?.id) throw new Error(error?.message)
+  form.hidden = false
+  let bankFirst = choice.bankDebit === true && choice.cents >= BANK_FIRST
+  await mountPayment(form, checkout, () => {
+    back.searchParams.set('payment', checkout.id)
+    location.replace(back.href)
+  }, { ...options, bankFirst })
+}
+
 /** Mount Stripe's secured card fields and eligible wallets inside a payment form. */
 export let mountPayment = async (
   form: HTMLFormElement,
@@ -86,6 +166,7 @@ export let mountPayment = async (
     appearance?: Appearance
     load?: () => Promise<Stripe>
     copy?: { failed?: string; processing?: string }
+    bankFirst?: boolean
   } = {},
 ): Promise<void> => {
   let cards = form.querySelector<HTMLElement>('[data-payment-element]')!
@@ -163,7 +244,11 @@ export let mountPayment = async (
     }
     let payment = checkout.createPaymentElement({
       fields: { billingDetails: { name: 'never', email: 'never' } },
+      ...(options.bankFirst
+        ? { paymentMethodOrder: ['us_bank_account', 'card', 'link'] }
+        : {}),
     })
+    if (options.bankFirst) cards.after(wallets)
     confirm = () => {
       if (active) void pay()
     }

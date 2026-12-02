@@ -1504,8 +1504,16 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   )
 
   let requests: { account: string | null; form: URLSearchParams }[] = []
+  let reported: Record<string, unknown> = {}
   let real = globalThis.fetch
   using _ = stub(globalThis, 'fetch', (url, init) => {
+    if (
+      String(url).startsWith(
+        'https://api.stripe.com/v1/checkout/sessions/cs_bank?',
+      )
+    ) {
+      return Promise.resolve(Response.json(reported))
+    }
     if (String(url) != 'https://api.stripe.com/v1/checkout/sessions') {
       return real(url, init)
     }
@@ -1527,7 +1535,13 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
       visit('/shop/api/pay/give', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ fund: id, cents: 2500, monthly, embedded }),
+        body: JSON.stringify({
+          fund: id,
+          cents: 2500,
+          monthly,
+          embedded,
+          bankDebit: embedded,
+        }),
       }),
       env,
     )
@@ -1609,6 +1623,18 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     null,
   )
   assertEquals(trialRequest.form.get('ui_mode'), 'elements')
+  assertEquals(trialRequest.form.get('payment_method_types[0]'), 'card')
+  assertEquals(trialRequest.form.get('payment_method_types[1]'), 'link')
+  assertEquals(
+    trialRequest.form.get('payment_method_types[2]'),
+    'us_bank_account',
+  )
+  assertEquals(
+    trialRequest.form.get(
+      'payment_method_options[us_bank_account][verification_method]',
+    ),
+    'instant',
+  )
   assert(
     trialRequest.form.get('return_url')?.startsWith('https://ada.yaks.app/'),
   )
@@ -1686,13 +1712,48 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     'shop: gift 2500',
   )
 
+  let testEvent = connected(env, '/stripe/connect-test', WHSEC)
+  let bank = {
+    ...completed('cs_bank', metadata(trialRequest.form), false),
+    status: 'complete',
+    payment_status: 'unpaid',
+  }
+  let outcome = async (intent: string, payment = 'unpaid') => {
+    reported = {
+      ...bank,
+      payment_status: payment,
+      payment_intent: { status: intent },
+    }
+    let response = await apps.fetch(
+      visit(`/shop/api/pay/give?fund=${testFund}&payment=cs_bank`),
+      env,
+    )
+    return await response.json()
+  }
+  assertEquals(await outcome('processing'), { status: 'processing' })
   assertEquals(
-    await connected(env, '/stripe/connect-test', WHSEC)(
-      'checkout.session.completed',
-      completed('cs_sandbox_lent', metadata(trialRequest.form), false),
+    await testEvent('checkout.session.completed', bank, sandbox),
+    'not paid yet (unpaid)',
+  )
+  assertEquals((await store.query(line`.gift`)).length, 2)
+  assertEquals((await store.query(line`.mail`)).length, 2)
+  assertEquals(await outcome('succeeded', 'paid'), { status: 'succeeded' })
+  let settled = { ...bank, payment_status: 'paid' }
+  assertEquals(
+    await testEvent(
+      'checkout.session.async_payment_succeeded',
+      settled,
       sandbox,
     ),
     'shop: gift 2500',
+  )
+  assertEquals(
+    await testEvent(
+      'checkout.session.async_payment_succeeded',
+      settled,
+      sandbox,
+    ),
+    'unchanged',
   )
   let gifts = await store.query(line`.gift`)
   assertEquals(gifts.length, 3)
@@ -1707,6 +1768,24 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     assertStringIncludes(doc.title, 'Your gift to Community Pantry')
     assertStringIncludes(doc.body, 'Designated: Community Pantry')
   }
+  assertEquals(await outcome('requires_payment_method'), { status: 'failed' })
+  let failed = { ...bank, id: 'cs_bank_failed' }
+  assertEquals(
+    await testEvent('checkout.session.async_payment_failed', failed, sandbox),
+    'shop: bank gift failed',
+  )
+  assertEquals(
+    await testEvent('checkout.session.async_payment_failed', failed, sandbox),
+    'unchanged',
+  )
+  assertEquals((await store.query(line`.gift`)).length, 3)
+  let letters = await store.query(line`.mail&?doc`)
+  assertEquals(letters.length, 4)
+  assert(
+    letters.some((row) =>
+      (row.doc as { title: string }).title == 'Test bank donation failed'
+    ),
+  )
 
   await call(grantAsOwner, 'space_donation_account', {
     space: 'trust',

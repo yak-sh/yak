@@ -1,0 +1,36 @@
+{
+  "give": {
+    "page": "Give · Locust Grove Church",
+    "title": "Give",
+    "description": "Support the ministry of Locust Grove Church."
+  },
+  "check": {
+    "title": "Give by check",
+    "preferred": "Mailing a check is our preferred way to give because there are no processing fees.",
+    "payable": "Make your check payable to Locust Grove Church. Mail it to:",
+    "street": "29525 Findley Road",
+    "city": "Burr Oak, MI 49030",
+    "memo": "To give to a specific fund, write its name on the memo line, such as “Loved First”."
+  },
+  "online": {
+    "title": "Give online",
+    "methods": "Choose US bank account to give by ACH. Stripe verifies your bank account when you link it. You can also give by card or an eligible digital wallet.",
+    "amount": "Gift amount (USD)",
+    "continue": "Continue to payment",
+    "name": "Name",
+    "email": "Email for your receipt",
+    "loading": "Loading payment details…",
+    "submitting": "Submitting payment…",
+    "donate": "Give",
+    "waiting": "Bank and card payments will be available here after payment setup is complete.",
+    "processing": "Your bank donation is processing and may take a few business days. We’ll email your receipt when the payment goes through.",
+    "succeeded": "Thank you. Your gift went through. Look for your receipt by email.",
+    "failed": "Your bank donation did not go through. Start a new gift to try again.",
+    "open": "The payment is still open. Check again or start a new gift.",
+    "unavailable": "Payment information is unavailable. Please try again.",
+    "new": "Start a new gift",
+    "paypal": "Give with PayPal",
+    "noScript": "Enable JavaScript to give by bank account or card.",
+    "savings": "A check or US bank debit can save the church about %{savings} or more in processing fees on this gift."
+  }
+}

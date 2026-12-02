@@ -1,0 +1,69 @@
+{
+  "nav": {
+    "brand": "Loved First",
+    "secondary": "Yasoka Kwagalwa",
+    "skip": "Skip to content"
+  },
+  "page": {
+    "title": "Give to Loved First",
+    "preview": "Demo · No payments"
+  },
+  "giving": {
+    "label": "Give to Loved First",
+    "title": "Help more children learn at Loved First.",
+    "body": "Your gift supports Christian education in Nakasongola, Uganda. Give once or give monthly to help provide classroom materials and care for pupils at Loved First.",
+    "formTitle": "Make a gift",
+    "frequency": "Gift frequency",
+    "once": "One-time",
+    "monthly": "Monthly",
+    "amount": "Choose an amount (USD)",
+    "other": "Other",
+    "custom": "Other amount (USD)",
+    "amountError": "Enter an amount greater than $0, with no more than two decimal places.",
+    "continue": "Continue to payment",
+    "demo": "This demo does not accept donations.",
+    "noScript": "Turn on JavaScript to choose your gift and continue.",
+    "hint": "e.g. 75.00",
+    "savings": "A check or US bank debit can save the church about %{savings} or more in processing fees on this gift."
+  },
+  "checkout": {
+    "edit": "Edit your gift",
+    "title": "Your gift to Loved First",
+    "purpose": "Help provide classroom materials and care for pupils in Nakasongola, Uganda.",
+    "demoTitle": "Checkout mockup",
+    "demoBody": "Fields are examples only. No payment details are collected and no charge can be made.",
+    "paymentTitle": "Payment details",
+    "emailLabel": "Email address",
+    "emailExample": "name@example.com",
+    "cardLabel": "Card information",
+    "cardExample": "•••• •••• •••• ••••",
+    "expiryExample": "MM / YY",
+    "securityExample": "CVC",
+    "nameLabel": "Name on card",
+    "nameExample": "Full name",
+    "empty": "Choose an amount on the giving form to see how your gift will appear here.",
+    "bankInfo": "For a one-time gift, choose US bank account to give by ACH. Stripe verifies your bank account when you link it.",
+    "bankProcessing": "Your bank donation is processing and may take a few business days. We’ll email your receipt when the payment goes through.",
+    "bankFailed": "Your bank donation did not go through. Choose Edit your gift to try again.",
+    "succeeded": "Thank you. Your donation went through. Look for your receipt by email.",
+    "statusUnavailable": "The payment is still open. Check again or return to your gift.",
+    "returned": "If your donation went through, your receipt will arrive by email.",
+    "unavailable": "Payment information is unavailable. Please try again.",
+    "donorName": "Name",
+    "receiptEmail": "Email for your receipt",
+    "loading": "Loading payment details…",
+    "submitting": "Submitting payment…",
+    "donate": "Donate",
+    "testTitle": "Test payment",
+    "testBody": "Use a Stripe test card or test bank. No money will move."
+  },
+  "check": {
+    "title": "Give by check",
+    "preferred": "Mailing a check is the church’s preferred way to give because there are no processing fees.",
+    "payable": "Make your check payable to Locust Grove Church. Mail it to:",
+    "street": "29525 Findley Road",
+    "city": "Burr Oak, MI 49030",
+    "country": "United States",
+    "memo": "Write “Loved First” on the memo line to designate your gift for the school."
+  }
+}

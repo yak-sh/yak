@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en" data-root="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" data-copy-content="give.description">
+    <title data-copy="give.page"></title>
+    <link rel="icon" href="icon.png" type="image/png">
+    <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="give.css">
+    <script type="module" src="site.ts"></script>
+    <script type="module" src="give.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./">
+        <img src="icon.png" alt="" width="40" height="40">
+        <span>Locust Grove Church</span>
+      </a>
+      <nav class="bar" aria-label="Main">
+        <a href="visit">Visit</a>
+        <a href="about">About</a>
+        <a href="ministries/">Ministries</a>
+        <a href="happening">What’s happening</a>
+        <a href="get-involved/">Get involved</a>
+        <a href="sermons">Sermons</a>
+        <a class="give" href="give">Give</a>
+      </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <nav aria-label="Main menu">
+          <a href="visit">Visit</a>
+          <a href="about">About</a>
+          <a href="ministries/">Ministries</a>
+          <a href="happening">What’s happening</a>
+          <a href="get-involved/">Get involved</a>
+          <a href="sermons">Sermons</a>
+          <a class="give" href="give">Give</a>
+        </nav>
+      </details>
+    </header>
+    <main class="band plain-band">
+      <div class="words wide">
+        <h1 data-copy="give.title"></h1>
+        <p class="lede" data-copy="give.description"></p>
+        <div class="Give">
+          <section class="Give_Section" aria-labelledby="give-check">
+            <h2 id="give-check" data-copy="check.title"></h2>
+            <p data-copy="check.preferred"></p>
+            <p data-copy="check.payable"></p>
+            <address
+              class="Give_Address"><span data-copy="check.street"></span><br><span data-copy="check.city"></span></address>
+            <p data-copy="check.memo"></p>
+          </section>
+          <section class="Give_Section" aria-labelledby="give-online">
+            <h2 id="give-online" data-copy="online.title"></h2>
+            <p id="give-methods" hidden data-copy="online.methods"></p>
+            <form id="gift-amount" class="Give_Form" hidden>
+              <label for="amount" data-copy="online.amount"></label>
+              <input class="Give_Input" id="amount" name="amount" type="number"
+                inputmode="decimal" min="0.50" step="0.01" required>
+              <button class="button" type="submit"
+                data-copy="online.continue"></button>
+            </form>
+            <p class="quiet" hidden data-gift-savings
+              data-copy="online.savings"><span data-copy-slot="savings"></span></p>
+            <form id="gift-payment" class="Give_Form" method="post" hidden>
+              <div data-wallets hidden></div>
+              <label for="donor-name" data-copy="online.name"></label>
+              <input class="Give_Input" id="donor-name" name="name"
+                autocomplete="name" required>
+              <label for="donor-email" data-copy="online.email"></label>
+              <input class="Give_Input" id="donor-email" name="email"
+                type="email" autocomplete="email" required>
+              <div data-payment-element></div>
+              <p data-payment-status role="status"
+                data-copy="online.loading"></p>
+              <button class="button" type="submit" disabled
+                data-copy="online.donate"></button>
+            </form>
+            <div role="status">
+              <p class="quiet" data-gift-note="waiting"
+                data-copy="online.waiting"></p>
+              <p hidden data-gift-note="processing"
+                data-copy="online.processing"></p>
+              <p hidden data-gift-note="succeeded"
+                data-copy="online.succeeded"></p>
+              <p hidden data-gift-note="failed" data-copy="online.failed"></p>
+              <p hidden data-gift-note="open" data-copy="online.open"></p>
+              <p hidden data-gift-note="unavailable"
+                data-copy="online.unavailable"></p>
+            </div>
+            <a class="button ghost" href="give" id="new-gift" hidden
+              data-copy="online.new"></a>
+            <p><a href="https://www.paypal.com/donate/?hosted_button_id=P5S2YNYJ5R4NY" rel="noopener" data-copy="online.paypal"></a></p>
+            <span hidden data-copy="online.submitting"></span>
+            <noscript><p data-copy="online.noScript"></p></noscript>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer class="foot">
+      <div class="foot-cols">
+        <section>
+          <h2>Sundays</h2>
+          <p>Sunday school at 9:15 am<br>Worship at 10:30 am, in person and <a href="https://www.youtube.com/@LocustGroveMedia/streams" rel="noopener">live on YouTube</a></p>
+          <p><a href="https://www.google.com/maps/place/29525+Findley+Rd,+Burr+Oak,+MI+49030" rel="noopener">29525 Findley Road<br>Burr Oak, Michigan 49030</a></p>
+        </section>
+        <section>
+          <h2>Get in touch</h2>
+          <p><a href="tel:+12694895041">269-489-5041</a><br>
+      <a href="mailto:office@locustgrove.church">office@locustgrove.church</a><br>
+      Pastor Matt: <a href="mailto:Matthew@locustgrove.church">Matthew@locustgrove.church</a></p>
+          <p>The church office is open Tuesdays and Thursdays, 9 am to 5 pm.</p>
+          <p><a href="contact">Send us a message</a></p>
+        </section>
+        <section>
+          <h2>Find your way</h2>
+          <ul class="plain">
+            <li><a href="visit">Plan a visit</a></li>
+            <li><a href="happening">What’s happening</a></li>
+            <li><a href="ministries/kids">LG Kids</a> · <a href="ministries/youth">LG Youth</a></li>
+            <li><a href="prayer">Prayer requests</a></li>
+            <li><a href="staff">Staff and leaders</a></li>
+            <li><a href="directory/">Members’ directory</a></li>
+            <li><a href="give">Give online</a></li>
+            <li><a href="https://www.facebook.com/locustgrovemennnitechurch" rel="noopener">Facebook</a> · <a href="https://www.youtube.com/@LocustGroveMedia" rel="noopener">YouTube</a></li>
+          </ul>
+        </section>
+      </div>
+      <p
+        class="fine"><a href="texting">Texting</a> · <a href="privacy">Privacy</a> · <a href="terms">Terms</a><br>Locust Grove Church is part of the <a href="https://evananetwork.org" rel="noopener">Evana Network</a>.</p>
+    </footer>
+  </body>
+</html>

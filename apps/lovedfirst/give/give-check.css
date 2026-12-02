@@ -1,0 +1,11 @@
+.GiveCheck {
+  border-top: 1px solid #ffffff40;
+  margin-top: 1.65rem;
+  padding-top: 1.25rem;
+}
+
+.GiveCheck_Address {
+  color: #fff;
+  font-style: normal;
+  margin-top: .75rem;
+}

@@ -100,7 +100,7 @@ export let authorizeAt = (client: string, state: string, back: string) =>
 /** The slice of a completed Checkout Session read here. */
 export type Session = {
   id?: string
-  payment_intent?: string | { id?: string }
+  payment_intent?: string | { id?: string; status?: string } | null
   payment_status?: string
   status?: string
   amount_total?: number
@@ -229,6 +229,7 @@ export let sellerOf = (a: Account): Seller => ({
  * pricing does. */
 export let COSTS: Costs = {
   card: { bps: 290, cents: 30 },
+  bankDebit: { bps: 80, cap: 500 },
   recurring: 70,
   abroad: 150,
   dispute: 1500,
@@ -357,7 +358,15 @@ export let session = (
   embedded = false,
 ): Record<string, unknown> => ({
   mode: sale.per ? 'subscription' : 'payment',
-  ...(sale.cardOnly
+  ...(sale.bankDebit && embedded && !house
+    ? {
+      payment_method_types: ['card', 'link', 'us_bank_account'],
+      payment_method_options: {
+        us_bank_account: { verification_method: 'instant' },
+      },
+      adaptive_pricing: { enabled: false },
+    }
+    : sale.cardOnly
     ? { payment_method_types: ['card'], adaptive_pricing: { enabled: false } }
     : {}),
   ...(sale.expires
@@ -398,6 +407,14 @@ export let paidOf = (o: Session): Paid => ({
   ...(o.currency ? { currency: o.currency } : {}),
   paid: o.payment_status == 'paid',
   ...(o.status == 'expired' ? { expired: true } : {}),
+  ...(o.status == 'complete' && o.payment_status == 'unpaid'
+    ? (typeof o.payment_intent == 'object' &&
+        ['requires_payment_method', 'canceled'].includes(
+          o.payment_intent?.status ?? '',
+        ))
+      ? { failed: true }
+      : { processing: true }
+    : {}),
   status: String(o.payment_status ?? ''),
   checkout: String(o.id ?? ''),
   payment: idOf(o.payment_intent),
@@ -596,7 +613,9 @@ export let shops = (options: Options): Shops => {
     paid: async (on, checkout) => {
       let o = await found(
         options,
-        `/v1/checkout/sessions/${encodeURIComponent(checkout)}`,
+        `/v1/checkout/sessions/${
+          encodeURIComponent(checkout)
+        }?expand[]=payment_intent`,
         on,
       )
       return o && paidOf(o as Session)
@@ -735,10 +754,16 @@ export let shopped = (options: Keyed) => (event: unknown): Shopped => {
   }
   if (
     type == 'checkout.session.completed' ||
+    type == 'checkout.session.async_payment_succeeded' ||
+    type == 'checkout.session.async_payment_failed' ||
     type == 'checkout.session.expired' &&
       (o.metadata as Tags | undefined)?.fundraiser
   ) {
     let sale = paidOf(o as Session)
+    if (type == 'checkout.session.async_payment_failed') {
+      sale.failed = true
+      delete sale.processing
+    }
     if (sale.tags.fund && e.created && typeof e.livemode == 'boolean') {
       sale.gift = {
         at: new Date(e.created * 1000).toISOString(),
