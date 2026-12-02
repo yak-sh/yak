@@ -132,7 +132,10 @@ export let bodies = (blobs: Objects) => {
       type == 'blob'
         ? await app.get(sha) ?? await blobs.read(BODY + sha) ?? undefined
         : await blobs.read(BODY + sha) ?? await app.get(sha),
-    open: async (sha) => await app.open!(sha) ?? await blobs.open(BODY + sha),
+    open: async (sha, type?: Kind) =>
+      type == null || type == 'blob'
+        ? await app.open!(sha) ?? await blobs.open(BODY + sha)
+        : await blobs.open(BODY + sha) ?? await app.open!(sha),
     put: (sha, bytes) => blobs.put(BODY + sha, bytes),
   } satisfies Bytes
 }

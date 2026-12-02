@@ -26,14 +26,21 @@
 // and delta compression is a size optimisation for later (D-34943).
 //
 // It streams because a clone is as big as a repository: the trailer digest is
-// folded in by ./sha1.ts as the bytes go past, and one object's body is the
-// most this holds at a time.
+// folded in by ./sha1.ts as the bytes go past. Object bodies can stream
+// straight from storage through compression.
 
+import { fromChunks, gathered } from '@yaks/blob'
 import { concat, type Kind } from './oid.ts'
 import { sha1 } from './sha1.ts'
 
 /** One object to pack: its type, and the bytes its id was taken over. */
 export type Obj = { type: Kind; bytes: Uint8Array }
+
+type PackedObject = Obj | {
+  type: Kind
+  size: number
+  body: () => Promise<ReadableStream<Uint8Array>>
+}
 
 // The type numbers a packfile entry uses. 5 is unused, and 6 and 7 are the
 // delta types this package does not write.
@@ -65,32 +72,39 @@ export let entry = (type: Kind, size: number): Uint8Array => {
 
 /** A body as a packfile stores it: zlib, which is `deflate`, not
  * `deflate-raw`. */
-export let deflate = async (
-  bytes: Uint8Array,
-): Promise<Uint8Array<ArrayBuffer>> => {
-  let zip = new CompressionStream('deflate')
-  let write = zip.writable.getWriter()
-  // `concat` for the same reason a digest needs it (./oid.ts): a stream will
-  // not accept a view that might be over shared memory. It is also not awaited
-  // before the read — a writer's promise settles only once the other end has
-  // been read, so awaiting it here would deadlock on backpressure.
-  let sent = write.write(concat([bytes])).then(() => write.close())
-  let read = zip.readable.getReader()
-  let parts: Uint8Array[] = []
-  while (true) {
-    let got = await read.read()
-    if (got.done) break
-    parts.push(got.value)
+export let deflate = (bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> =>
+  gathered({ stream: fromChunks(zipped(whole(bytes), bytes.length)) })
+
+async function* whole(bytes: Uint8Array) {
+  yield bytes
+}
+
+// Let downstream backpressure reach the source, checking the size promised
+// in the entry header as the bytes go through.
+async function* zipped(
+  body: AsyncIterable<Uint8Array>,
+  size: number,
+) {
+  let measured = 0
+  async function* checked() {
+    for await (let chunk of body) {
+      measured += chunk.byteLength
+      if (measured > size) throw new Error('git: object exceeds its size')
+      yield chunk.buffer instanceof ArrayBuffer
+        ? chunk as Uint8Array<ArrayBuffer>
+        : concat([chunk])
+    }
+    if (measured != size) throw new Error('git: truncated object body')
   }
-  await sent
-  return concat(parts)
+  let input = fromChunks(checked()) as ReadableStream<BufferSource>
+  yield* input.pipeThrough(new CompressionStream('deflate'))
 }
 
 // Every byte of the packfile, in order, with the trailer digest folded in as
 // they pass.
 async function* chunks(
   count: number,
-  objects: AsyncIterable<Obj> | Iterable<Obj>,
+  objects: AsyncIterable<PackedObject> | Iterable<PackedObject>,
   prior?: { count: number; entries: ReadableStream<Uint8Array> },
 ): AsyncGenerator<Uint8Array> {
   let sum = sha1()
@@ -103,8 +117,10 @@ async function* chunks(
   }
   for await (let o of objects) {
     said++
-    yield out(entry(o.type, o.bytes.length))
-    yield out(await deflate(o.bytes))
+    let size = 'bytes' in o ? o.bytes.length : o.size
+    yield out(entry(o.type, size))
+    let body = 'bytes' in o ? whole(o.bytes) : await o.body()
+    for await (let part of zipped(body, size)) yield out(part)
   }
   // The header states how many objects follow, and a reader that trusted a
   // wrong count would stop early or run off the end. Better a broken stream
@@ -125,15 +141,6 @@ async function* chunks(
  */
 export let pack = (
   count: number,
-  objects: AsyncIterable<Obj> | Iterable<Obj>,
+  objects: AsyncIterable<PackedObject> | Iterable<PackedObject>,
   prior?: { count: number; entries: ReadableStream<Uint8Array> },
-): ReadableStream<Uint8Array> => {
-  let it = chunks(count, objects, prior)
-  return new ReadableStream({
-    pull: async (c) => {
-      let { value, done } = await it.next()
-      done ? c.close() : c.enqueue(value)
-    },
-    cancel: () => void it.return(undefined),
-  })
-}
+): ReadableStream<Uint8Array> => fromChunks(chunks(count, objects, prior))

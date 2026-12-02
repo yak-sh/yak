@@ -5,6 +5,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { objects } from './objects.ts'
 import { entry, head, pack } from './pack.ts'
 import { hex } from './oid.ts'
+import { unpack } from './unpack.ts'
 import {
   AUTHOR,
   COMMITTER,
@@ -72,6 +73,42 @@ test('the objects are named once, commits before trees before blobs', async () =
     HELLO_OID,
     X_OID,
   ])
+})
+
+test('a clone reads blob bodies as streams from the object store', async () => {
+  let { g, bytes } = await deploy()
+  let files = new Map([[file(bytes, HELLO), HELLO], [file(bytes, X), X]])
+  let from = objects(g, {
+    get: (sha, kind) => {
+      if (kind == 'blob') throw new Error('pack loaded a whole blob')
+      return bytes.get(sha)
+    },
+    open: async (sha, kind) => {
+      let content = kind == 'blob'
+        ? utf8.encode(files.get(sha)!)
+        : (await bytes.get(sha))!
+      return {
+        size: content.length,
+        version: sha,
+        read: () =>
+          Promise.resolve(
+            new ReadableStream<Uint8Array>({
+              start(out) {
+                out.enqueue(content.subarray(0, 1))
+                out.enqueue(content.subarray(1))
+                out.close()
+              },
+            }),
+          ),
+      }
+    },
+  })
+  let packed = await unpack(
+    await all(await from.pack([ONE_OID])),
+    () => Promise.resolve(undefined),
+  )
+  assertEquals(text.decode(packed.get(HELLO_OID)?.bytes), HELLO)
+  assertEquals(text.decode(packed.get(X_OID)?.bytes), X)
 })
 
 test('a have is subtracted, however it was reached', async () => {

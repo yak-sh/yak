@@ -6,7 +6,6 @@ import {
   reachable,
 } from './objects.ts'
 import { concat } from './oid.ts'
-import { pack } from './pack.ts'
 
 let encode = new TextEncoder()
 let decode = new TextDecoder()
@@ -85,7 +84,7 @@ export let storedPacks = (
     let missing = [...links.keys()].filter((oid) => !reuse || !before!.has(oid))
     let sent = {
       stream: fromChunks(
-        withIndex(tip, index, pack(links.size, from.read(missing), reuse)),
+        withIndex(tip, index, from.packObjects(missing, reuse)),
       ),
     }
     let check = async () => {
@@ -137,7 +136,7 @@ export let storedPacks = (
                   let missing = [...links.keys()].filter((oid) =>
                     !held.has(oid)
                   )
-                  return pack(missing.length, from.read(missing))
+                  return from.packObjects(missing)
                 }
               }
             } else if (prior?.tip == tip) return await prior.pack()

@@ -20,8 +20,7 @@
 // parameters and a database limits how many there may be. The commit walk
 // follows the parent relation in the graph on the other side of that door.
 
-import type { Blobs } from '@yaks/blob'
-import { lanes } from '@yaks/fp'
+import { type Blobs, streamOf } from '@yaks/blob'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
 import { WALK_LIMIT } from '@yaks/query/core'
@@ -74,6 +73,10 @@ export let reachable = (from: Catalog, roots: string[]): Set<string> => {
 
 export type History = Objects & {
   catalog: (tip: string, prior?: Catalog) => Promise<Catalog>
+  packObjects: (
+    oids: string[],
+    prior?: Parameters<typeof pack>[2],
+  ) => ReadableStream<Uint8Array>
 }
 
 type IndexedHistory = History & {
@@ -94,7 +97,10 @@ let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
  * to. */
 export let objects = (
   g: Reads,
-  store: { get: (sha: string, kind: Kind) => ReturnType<Blobs['get']> },
+  store: {
+    get: (sha: string, kind: Kind) => ReturnType<Blobs['get']>
+    open?: (sha: string, kind: Kind) => ReturnType<NonNullable<Blobs['open']>>
+  },
 ): IndexedHistory => {
   // One query per batch of the frontier, with the results appended.
   let some = async (
@@ -133,7 +139,7 @@ export let objects = (
     return ids
   }
 
-  let read = async function* (oids: string[]): AsyncIterable<Obj> {
+  async function* indexed(oids: string[]) {
     for (let i = 0; i < oids.length; i += BITE) {
       let bite = oids.slice(i, i + BITE)
       // `?blob` is not decoration: a query returns the components it names,
@@ -145,25 +151,57 @@ export let objects = (
         (await some((l) => line`.${GITOBJ}&?${BLOB}&.entity.eid=${l}`, bite))
           .map((r) => [r.entity.eid, r]),
       )
-      // Read a few bodies ahead while keeping the memory used by packed
-      // file bodies bounded independently of the size of the repository.
-      let width = 6
-      for (let j = 0; j < bite.length; j += width) {
-        let group = bite.slice(j, j + width)
-        let ready = new Map<string, Obj>()
-        await lanes(width)(group, async (oid) => {
-          let row = rows.get(oid)
-          if (!row) throw new Error(`git: no object ${oid}`)
-          let sha = String(comp(row, BLOB).sha)
-          let type = comp(row, GITOBJ).type as Kind
-          let bytes = await store.get(sha, type)
-          if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
-          ready.set(oid, { type, bytes })
-        })
-        for (let oid of group) yield ready.get(oid)!
+      yield bite.map((oid) => {
+        let row = rows.get(oid)
+        if (!row) throw new Error(`git: no object ${oid}`)
+        let { type, size } = comp(row, GITOBJ)
+        return {
+          sha: String(comp(row, BLOB).sha),
+          type: type as Kind,
+          size: Number(size),
+        }
+      })
+    }
+  }
+
+  let bytesOf = async (sha: string, type: Kind) => {
+    let bytes = await store.get(sha, type)
+    if (!bytes) throw new Error(`git: no bytes stored under ${sha}`)
+    return bytes
+  }
+
+  async function* read(oids: string[]): AsyncIterable<Obj> {
+    let width = 6
+    for await (let bite of indexed(oids)) {
+      for (let at = 0; at < bite.length; at += width) {
+        let group = bite.slice(at, at + width)
+        yield* await Promise.all(group.map(async ({ type, sha }) => ({
+          type,
+          bytes: await bytesOf(sha, type),
+        })))
       }
     }
   }
+
+  async function* streamed(oids: string[]) {
+    for await (let bite of indexed(oids)) {
+      for (let { type, sha, size } of bite) {
+        yield {
+          type,
+          size,
+          body: async () => {
+            if (!store.open) return streamOf(await bytesOf(sha, type)).stream
+            let object = await store.open(sha, type)
+            if (!object) throw new Error(`git: no bytes stored under ${sha}`)
+            return object.read()
+          },
+        }
+      }
+    }
+  }
+
+  let packObjects: History['packObjects'] = (oids, prior) =>
+    pack(oids.length + (prior?.count ?? 0), streamed(oids), prior)
 
   // One graph walk gets the commit frontier; its bodies name the tree
   // frontier. Previously packed objects already carry their immutable links.
@@ -277,9 +315,7 @@ export let objects = (
     reach,
     snapshots: (tips) => walk(tips, new Set(), false),
     read,
-    pack: async (wants, haves) => {
-      let oids = await reach(wants, haves)
-      return pack(oids.length, read(oids))
-    },
+    packObjects,
+    pack: async (wants, haves) => packObjects(await reach(wants, haves)),
   }
 }
