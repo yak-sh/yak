@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" data-root="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title data-page="Office">Office</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="site.css">
+    <script type="module" src="site.ts"></script>
+    <script type="module" src="office.js"></script>
+  </head>
+  <body>
+    <header class="top" data-top></header>
+    <main class="office">
+      <section class="band plain-band">
+        <div class="words wide">
+          <p class="kicker">Office</p>
+          <h1>Run the website</h1>
+          <p id="who" class="quiet">Checking who you are…</p>
+        </div>
+      </section>
+
+      <div id="desk" hidden>
+        <section class="band plain-band" id="signups">
+          <div class="words wide">
+            <h2>Sign-ups</h2>
+            <p
+              class="quiet">What people sent through the site’s forms, newest first. Only the church’s owners and editors see these. Each one is also emailed to the office’s address below once it is set.</p>
+            <div id="registrations"></div>
+          </div>
+        </section>
+
+        <section class="band plain-band">
+          <div class="words wide">
+            <h2>The church</h2>
+            <form id="church" class="sheet">
+              <label>Name <input name="name" required placeholder="Grace Community Church"></label>
+              <label>One line under the name <input name="tagline" placeholder="Everyone is welcome"></label>
+              <label>When you meet <input name="services" placeholder="Sundays: Bible study at 9:30 am, worship at 10:45 am"></label>
+              <label>Street <input name="street"></label>
+              <div class="row">
+                <label>City <input name="city"></label>
+                <label>State <input name="region"></label>
+                <label>ZIP <input name="postal"></label>
+              </div>
+              <div class="row">
+                <label>Office phone <input name="phone" type="tel"></label>
+                <label>Office email <input name="email" type="email"></label>
+              </div>
+              <label>Office hours <input name="hours" placeholder="Tuesday to Thursday, 9 am to 3 pm"></label>
+              <label>Online giving page <input name="give" type="url" placeholder="https://"></label>
+              <label>YouTube channel <input name="youtube" placeholder="https://www.youtube.com/@yourchurch"><small>Each Saturday evening, new videos from it are added to Sermons.</small></label>
+              <label>Facebook page <input name="facebook" type="url" placeholder="https://"></label>
+              <label>Time zone <select name="zone"></select></label>
+              <label>Photo for the home page <input name="photo" type="file" accept="image/*"></label>
+              <p><button class="button">Save</button> <span class="saved quiet" role="status"></span></p>
+            </form>
+          </div>
+        </section>
+
+        <section class="band plain-band">
+          <div class="words wide">
+            <h2>Page words</h2>
+            <p
+              class="quiet">A blank line starts a new paragraph, a line starting “## ” is a heading, and lines starting “- ” are a list. A part left empty is not shown.</p>
+            <div id="pages"></div>
+          </div>
+        </section>
+
+        <section class="band plain-band">
+          <div class="words wide">
+            <h2>Events</h2>
+            <div id="events"></div>
+            <form id="event" class="sheet">
+              <h3>Add an event</h3>
+              <label>What <input name="title" required placeholder="Wednesday prayer meeting"></label>
+              <div class="row">
+                <label>Date <input name="date" type="date" required></label>
+                <label>Starts <input name="start" type="time"></label>
+                <label>Ends <input name="end" type="time"></label>
+              </div>
+              <label>Repeats <select name="rule"></select></label>
+              <label>Where <input name="place" placeholder="Fellowship hall"></label>
+              <label>Note <textarea name="note" rows="2"></textarea></label>
+              <p><button class="button">Add the event</button></p>
+            </form>
+          </div>
+        </section>
+
+        <section class="band plain-band">
+          <div class="words wide">
+            <h2>Banner</h2>
+            <p
+              class="quiet">A notice across the top of every page, such as a weather closing, shown from its first day to its last.</p>
+            <div id="banners"></div>
+            <form id="banner" class="sheet">
+              <label>Words <input name="title" required placeholder="No evening service tonight because of snow"></label>
+              <div class="row">
+                <label>First day <input name="starts" type="date" required></label>
+                <label>Last day <input name="ends" type="date" required></label>
+              </div>
+              <label>Link, if any <input name="link" type="url" placeholder="https://"></label>
+              <p><button class="button">Show the banner</button></p>
+            </form>
+          </div>
+        </section>
+
+        <section class="band plain-band">
+          <div class="words wide">
+            <h2>Sermons</h2>
+            <p
+              class="quiet">Sermons are added from the YouTube channel each Saturday at 6 pm. To add them now:</p>
+            <p><button id="sync" class="button ghost">Add new sermons now</button> <span id="synced" class="quiet" role="status"></span></p>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="foot" data-foot></footer>
+  </body>
+</html>

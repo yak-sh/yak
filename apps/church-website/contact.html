@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-root="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-page="Contact us">Contact us</title>
+    <meta name="description"
+      content="How to reach the church office, and a form to send a message.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="site.css">
+    <script type="module" src="site.ts"></script>
+  </head>
+  <body>
+    <header class="top" data-top>
+      <a class="brand"
+        href="./"><img src="icon.svg" alt="" width="40" height="40"><span>&nbsp;</span></a>
+      <nav class="bar" aria-label="Main">
+        <a href="visit">Visit</a>
+        <a href="about">About</a>
+        <a href="events">Events</a>
+        <a href="sermons">Sermons</a>
+        <a href="contact">Contact</a>
+      </nav>
+    </header>
+    <main>
+      <section class="band plain-band">
+        <div class="words wide">
+          <p class="kicker">Contact us</p>
+          <h1>We’d love to hear from you</h1>
+          <div class="signup" data-form="contact">
+            <p class="quiet">Loading the form…</p>
+          </div>
+          <div class="facts">
+            <div>
+              <h2>Call or email</h2>
+              <p><span data-church="phone"></span><br><span data-church="email"></span></p>
+              <p data-needs="hours"><span data-church="hours"></span></p>
+            </div>
+            <div data-needs="street">
+              <h2>Visit</h2>
+              <p data-church="address"></p>
+              <p data-needs="services"><span data-church="services"></span></p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="foot" data-foot></footer>
+  </body>
+</html>

@@ -1,0 +1,101 @@
+{
+  "$defs": {
+    "church": {
+      "description": "the church the site is for: its name and the details every page shows, set in the office",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "the church's name, as the header and the page titles show it"
+        },
+        "tagline": {
+          "type": "string",
+          "description": "one line under the name on the home page"
+        },
+        "services": {
+          "type": "string",
+          "description": "when the church meets, as people read it, such as \"Sundays at 10:30 am\""
+        },
+        "street": { "type": "string" },
+        "city": { "type": "string" },
+        "region": { "type": "string", "description": "the state or province" },
+        "postal": { "type": "string" },
+        "phone": {
+          "type": "string",
+          "description": "the office's phone number"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "the office's email address, which hears of every sign-up"
+        },
+        "hours": { "type": "string", "description": "when the office is open" },
+        "give": {
+          "type": "string",
+          "format": "uri",
+          "description": "where Give leads: the church's own online giving page"
+        },
+        "youtube": {
+          "type": "string",
+          "description": "the church's YouTube channel: its address, @handle or channel id; sermons are read from it"
+        },
+        "facebook": { "type": "string", "format": "uri" },
+        "zone": {
+          "type": "string",
+          "description": "the church's IANA time zone, such as America/Chicago; events, banners and sermon dates are in it"
+        },
+        "photo": {
+          "type": "string",
+          "description": "the eid of the uploaded photo behind the home page's headline"
+        }
+      }
+    },
+    "site_page": {
+      "description": "the words of one part of the site, its heading in doc.title and its text in doc.body; name says where it shows (welcome, about, visit)",
+      "properties": {
+        "name": { "type": "string" }
+      }
+    },
+    "banner": {
+      "description": "a notice across the top of every page between two dates, its words in doc.title",
+      "properties": {
+        "starts": {
+          "type": "string",
+          "description": "the first day it shows (YYYY-MM-DD, church time), or an exact time"
+        },
+        "ends": {
+          "type": "string",
+          "description": "the last day it shows (YYYY-MM-DD, church time), or an exact time"
+        },
+        "link": {
+          "type": "string",
+          "format": "uri",
+          "description": "where pressing the notice leads, if anywhere"
+        }
+      }
+    },
+    "sermon": {
+      "description": "a sermon preached at the church, with its title and summary in doc",
+      "properties": {
+        "preached": {
+          "type": "string",
+          "format": "date",
+          "description": "the Sunday it was preached"
+        },
+        "speaker": { "type": "string" },
+        "series": { "type": "string" },
+        "video": {
+          "type": "string",
+          "format": "uri",
+          "description": "the recording on YouTube"
+        }
+      }
+    },
+    "sync_sermons": {
+      "tool": true,
+      "description": "Add each new sermon from the church's YouTube channel (set in the office) as a sermon row, matched by its video, and say which were added. It reads the channel's public feed, or its streams page when no feed answers. Saving a channel in the office schedules it for Saturdays at 6 pm church time.",
+      "floor": "editor",
+      "worker": "/sync-sermons",
+      "input": {}
+    }
+  }
+}

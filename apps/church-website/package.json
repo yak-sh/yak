@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "@yaks/client": "platform",
+    "@yaks/draft": "platform",
+    "@yaks/events": "platform",
+    "@yaks/forms": "platform",
+    "@yaks/ui": "platform",
+    "@yaks/ux": "platform",
+    "@yaks/vocab": "platform",
+    "preact": "^10.29.7"
+  }
+}

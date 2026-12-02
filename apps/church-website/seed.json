@@ -1,0 +1,342 @@
+[
+  {
+    "entity": {
+      "eid": "$church"
+    },
+    "alias": {
+      "name": "church"
+    },
+    "church": {}
+  },
+  {
+    "entity": {
+      "eid": "$welcome"
+    },
+    "alias": {
+      "name": "page:welcome"
+    },
+    "site_page": {
+      "name": "welcome"
+    },
+    "doc": {
+      "title": "Welcome"
+    }
+  },
+  {
+    "entity": {
+      "eid": "$about"
+    },
+    "alias": {
+      "name": "page:about"
+    },
+    "site_page": {
+      "name": "about"
+    },
+    "doc": {
+      "title": "About us"
+    }
+  },
+  {
+    "entity": {
+      "eid": "$visit"
+    },
+    "alias": {
+      "name": "page:visit"
+    },
+    "site_page": {
+      "name": "visit"
+    },
+    "doc": {
+      "title": "What to expect"
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect"
+    },
+    "alias": {
+      "name": "connect"
+    },
+    "form": {
+      "thanks": "Thank you. We look forward to meeting you."
+    },
+    "doc": {
+      "title": "Let us know you’re coming",
+      "body": "Tell us a little about yourself and we’ll look out for you."
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-name"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "Your name",
+      "kind": "line",
+      "order": 1,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-email"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "Email",
+      "kind": "email",
+      "order": 2
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-phone"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "Phone",
+      "kind": "phone",
+      "order": 3
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-when"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "Which Sunday are you thinking of coming?",
+      "kind": "date",
+      "order": 4
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-kids"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "How many children are coming with you?",
+      "kind": "line",
+      "order": 5,
+      "hint": "So we can have a place ready for them"
+    }
+  },
+  {
+    "entity": {
+      "eid": "$connect-note"
+    },
+    "question": {
+      "form": "$connect",
+      "label": "Anything you’d like us to know?",
+      "kind": "lines",
+      "order": 6
+    }
+  },
+  {
+    "entity": {
+      "eid": "$prayer"
+    },
+    "alias": {
+      "name": "prayer"
+    },
+    "form": {
+      "thanks": "Thank you. We are praying with you."
+    },
+    "doc": {
+      "title": "Share a prayer request",
+      "body": "We’d be honored to pray with you. Only the church’s staff read what you send."
+    }
+  },
+  {
+    "entity": {
+      "eid": "$prayer-name"
+    },
+    "question": {
+      "form": "$prayer",
+      "label": "Your name",
+      "kind": "line",
+      "order": 1,
+      "hint": "Leave it blank to send it without your name"
+    }
+  },
+  {
+    "entity": {
+      "eid": "$prayer-request"
+    },
+    "question": {
+      "form": "$prayer",
+      "label": "How can we pray for you?",
+      "kind": "lines",
+      "order": 2,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$prayer-share"
+    },
+    "question": {
+      "form": "$prayer",
+      "label": "May we share it with the church’s prayer team?",
+      "kind": "choose",
+      "order": 3,
+      "choices": [
+        "Yes, share it",
+        "No, keep it with the staff"
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "$prayer-email"
+    },
+    "question": {
+      "form": "$prayer",
+      "label": "Email, if you’d like us to follow up",
+      "kind": "email",
+      "order": 4
+    }
+  },
+  {
+    "entity": {
+      "eid": "$contact"
+    },
+    "alias": {
+      "name": "contact"
+    },
+    "form": {
+      "thanks": "Thank you. We’ll get back to you soon."
+    },
+    "doc": {
+      "title": "Send us a message",
+      "body": "Have a question, or want to talk with a pastor? We’ll get back to you."
+    }
+  },
+  {
+    "entity": {
+      "eid": "$contact-name"
+    },
+    "question": {
+      "form": "$contact",
+      "label": "Your name",
+      "kind": "line",
+      "order": 1,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$contact-email"
+    },
+    "question": {
+      "form": "$contact",
+      "label": "Email",
+      "kind": "email",
+      "order": 2,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$contact-phone"
+    },
+    "question": {
+      "form": "$contact",
+      "label": "Phone",
+      "kind": "phone",
+      "order": 3
+    }
+  },
+  {
+    "entity": {
+      "eid": "$contact-message"
+    },
+    "question": {
+      "form": "$contact",
+      "label": "Your message",
+      "kind": "lines",
+      "order": 4,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve"
+    },
+    "alias": {
+      "name": "serve"
+    },
+    "form": {
+      "thanks": "Thank you for offering to serve. We’ll be in touch."
+    },
+    "doc": {
+      "title": "Start serving",
+      "body": "Tell us where you’d like to help and someone will be in touch."
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve-name"
+    },
+    "question": {
+      "form": "$serve",
+      "label": "Your name",
+      "kind": "line",
+      "order": 1,
+      "required": true
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve-email"
+    },
+    "question": {
+      "form": "$serve",
+      "label": "Email",
+      "kind": "email",
+      "order": 2
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve-phone"
+    },
+    "question": {
+      "form": "$serve",
+      "label": "Phone",
+      "kind": "phone",
+      "order": 3
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve-where"
+    },
+    "question": {
+      "form": "$serve",
+      "label": "Where would you like to serve?",
+      "kind": "choices",
+      "order": 4,
+      "choices": [
+        "Kids",
+        "Youth",
+        "Worship and music",
+        "Greeting and hospitality",
+        "Sound and tech",
+        "Wherever I’m needed"
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "$serve-note"
+    },
+    "question": {
+      "form": "$serve",
+      "label": "Anything else?",
+      "kind": "lines",
+      "order": 5
+    }
+  }
+]

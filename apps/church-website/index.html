@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-root="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Church</title>
+    <meta name="description"
+      content="Service times, what’s happening this week, the latest sermon and how to plan a visit.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="site.css">
+    <script type="module" src="site.ts"></script>
+    <script type="module" src="calendar.ts"></script>
+  </head>
+  <body>
+    <header class="top" data-top>
+      <a class="brand"
+        href="./"><img src="icon.svg" alt="" width="40" height="40"><span>&nbsp;</span></a>
+      <nav class="bar" aria-label="Main">
+        <a href="visit">Visit</a>
+        <a href="about">About</a>
+        <a href="events">Events</a>
+        <a href="sermons">Sermons</a>
+        <a href="contact">Contact</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero home">
+        <img class="home-photo" data-photo alt="" hidden>
+        <div class="hero-words">
+          <h1 data-church="name">Welcome</h1>
+          <p class="lede"
+            data-needs="tagline"><span data-church="tagline"></span></p>
+          <p class="lede"
+            data-needs="services"><span data-church="services"></span></p>
+          <p class="actions">
+            <a class="button" href="visit">Plan a visit</a>
+            <a class="button ghost" data-watch="live" hidden>Watch live</a>
+          </p>
+        </div>
+      </section>
+
+      <nav class="tiles" aria-label="Quick links">
+        <a href="events">What’s happening</a>
+        <a href="prayer">Prayer request</a>
+        <a data-give hidden>Give</a>
+        <a href="contact">Contact us</a>
+      </nav>
+
+      <section class="band plain-band">
+        <div class="words wide">
+          <p class="kicker">This week</p>
+          <h2>See what’s happening</h2>
+          <div data-events="7">
+            <p class="quiet">Loading the calendar…</p>
+          </div>
+          <p><a class="more" href="events">The full calendar</a></p>
+        </div>
+      </section>
+
+      <section class="band" data-section hidden>
+        <div class="words">
+          <h2 data-heading>Welcome</h2>
+          <div data-page="welcome"></div>
+          <p><a class="more" href="about">About us</a></p>
+        </div>
+      </section>
+
+      <section class="band" data-section>
+        <div class="words">
+          <p class="kicker">Sermons</p>
+          <h2>Latest sermon</h2>
+          <div data-sermons="1">
+            <p class="quiet">Loading…</p>
+          </div>
+          <p><a class="more" href="sermons">All sermons</a></p>
+        </div>
+      </section>
+
+      <section class="band deep">
+        <div class="words">
+          <p class="kicker">Get involved</p>
+          <h2>Take your next step</h2>
+          <p>Whether you’re a guest or you’ve been with us for years, there’s a place for you to belong and to serve.</p>
+          <p><a class="button" href="about#serve">Start serving</a></p>
+        </div>
+      </section>
+    </main>
+    <footer class="foot" data-foot></footer>
+  </body>
+</html>

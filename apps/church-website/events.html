@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-root="">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title data-page="Events">Events</title>
+    <meta name="description"
+      content="What’s happening this week and in the weeks ahead, and a calendar feed to keep on your phone.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="site.css">
+    <script type="module" src="site.ts"></script>
+    <script type="module" src="calendar.ts"></script>
+  </head>
+  <body>
+    <header class="top" data-top>
+      <a class="brand"
+        href="./"><img src="icon.svg" alt="" width="40" height="40"><span>&nbsp;</span></a>
+      <nav class="bar" aria-label="Main">
+        <a href="visit">Visit</a>
+        <a href="about">About</a>
+        <a href="events">Events</a>
+        <a href="sermons">Sermons</a>
+        <a href="contact">Contact</a>
+      </nav>
+    </header>
+    <main>
+      <section class="band plain-band">
+        <div class="words wide">
+          <p class="kicker">See what’s happening</p>
+          <h1>This week and coming up</h1>
+          <div data-events="42">
+            <p class="quiet">Loading the calendar…</p>
+          </div>
+          <p
+            class="subscribe">Keep these on your phone: add <code data-feed>calendar.ics</code> to Google Calendar with “From URL”, or open it on an iPhone.</p>
+        </div>
+      </section>
+    </main>
+    <footer class="foot" data-foot></footer>
+  </body>
+</html>

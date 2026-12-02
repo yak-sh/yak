@@ -195,6 +195,7 @@ export let RELEASED: Release[] = [
     access: 'private',
   },
   ...repoApps('yourname', [
+    'church-website',
     'guestbook',
     'handouts',
     'holdfast',
