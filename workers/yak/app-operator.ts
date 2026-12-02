@@ -417,6 +417,18 @@ export let tell: Answer = async ({ env, req, path, space, app, who, json }) => {
   let [owner] = await directory(bound(env.DIRECTORY, dirPart.fetch, env))
     .owners(space)
   if (!owner) return json(404, 'no_owner', `${space.slug} has no owner to tell`)
+  return await appNotice(env, space, app, owner, key, say)
+}
+
+/** Record information from an app for the space's Operator. */
+export let appNotice = async (
+  env: Env,
+  space: Space,
+  app: App,
+  owner: string,
+  key: string,
+  say: string,
+) => {
   let { builderOf, SPACE } = await import('./build-door.ts')
   let r = await builderOf(env, space.eid)(() =>
     new Request('https://builder/operator/receive', {

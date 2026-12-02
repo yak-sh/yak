@@ -29,6 +29,7 @@ import {
 } from '@yaks/platform/versions'
 import type { Door } from '@yaks/durable-object/door'
 import { Stale } from '@yaks/graph/errors'
+import { sha256 } from '@yaks/graph/sha256'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import { background, caught } from './defects.ts'
 import type { App, Space } from './directory.ts'
@@ -355,7 +356,7 @@ export let suggested = async (
     }
   }
   await verify(await served(raw, app, ctx.env))
-  let owner = member ? who.person : (await ctx.dir.owners(space))[0]
+  let [owner] = await ctx.dir.owners(space)
   if (!owner) {
     throw refuse('missing', 'The app has no owner to receive this note.')
   }
@@ -365,7 +366,7 @@ export let suggested = async (
     space,
     app,
     {
-      person: owner,
+      person: member ? who.person : owner,
       role: member ? who.role : 'owner',
       actor: app.eid,
     },
@@ -382,6 +383,17 @@ export let suggested = async (
       },
       over: async (live) => {
         await verify(live)
+        let { appNotice } = await import('./app-operator.ts')
+        await appNotice(
+          ctx.env,
+          space,
+          app,
+          owner,
+          'copy-' + sha256(JSON.stringify([app.version, lang, key, note])),
+          `Translation feedback for ${lang} snippet ${JSON.stringify(key)}: ${
+            JSON.stringify(note)
+          }`,
+        )
         return live
       },
     },
