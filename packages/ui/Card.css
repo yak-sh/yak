@@ -106,7 +106,7 @@
   padding-inline: var(--card-pad);
 }
 
-/* A whole card can be pressed: its mark above its name and summary. */
+/* A whole card can be pressed. Cards without a header center their contents. */
 .Card-button {
   --card-pad: var(--half-gap);
   justify-items: center;
@@ -121,6 +121,10 @@
     box-shadow: var(--shadow);
   }
 }
+.Card-button:has(> .Card_Head) {
+  justify-items: stretch;
+  text-align: start;
+}
 .Card-button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
@@ -128,7 +132,7 @@
 .Card-button .Card_Sub {
   line-height: 1.35;
 }
-.Card-button .Card_Mark {
+.Card-button > .Card_Mark {
   width: 3rem;
   height: 3rem;
   object-fit: contain;

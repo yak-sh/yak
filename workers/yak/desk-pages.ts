@@ -272,7 +272,7 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
   if (!row || !c) return null
   let view: ConnectionsView = {
     person: at.person ?? '',
-    space: { eid: row.space, slug: at.space },
+    space: { eid: row.space, slug: at.space, title: at.title },
     env: { APEX: apex(env) },
     spaces: at.spaces ?? [],
     ask: row.ask,

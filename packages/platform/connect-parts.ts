@@ -145,8 +145,9 @@ export let signingIn = (
   label: Kids,
   act?: string,
   quiet = false,
+  Control = Button,
 ) =>
-  h(Button, {
+  h(Control, {
     mod: !quiet && 'go',
     type: 'submit',
     ...act ? { name: 'do', value: act } : {},

@@ -316,7 +316,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
   assertEquals(document.querySelector('[data-found] .Card'), null)
   // A card whose service has no logo leads with the neutral mark.
   for (let card of document.querySelectorAll('.Card-button')) {
-    assert(card.firstElementChild?.matches('.Card_Mark.Logo_Mark-none'))
+    assert(card.querySelector('.Card_Head .Card_Mark.Logo_Mark-none'))
   }
   // Adding a connection starts with search, and the page opens no key fields
   // until a connection or the custom option is selected.
@@ -336,7 +336,7 @@ test('connections: first a grid of cards, theirs on their own space and then the
   // connected for, and every form there posts to the page it is on.
   let opened = parseHTML(await drawn(undefined, true, 'Weather')).document
   let top = opened.querySelector('#connect')!
-  assertStringIncludes(top.textContent!, 'Connected for ada.yaks.fyi')
+  assertStringIncludes(top.textContent!, 'Connected for apps in ada.')
   assert(top.querySelector('[data-connection="Weather"]'))
   assert(top.querySelector('.Card_Mark.Logo_Mark-none'))
   let actions = [...opened.querySelectorAll('form')].filter((f) =>
@@ -510,7 +510,10 @@ test('connections: a page opened to add one from the directory offers it first, 
   let top = parseHTML(html).document.querySelector('#connect')!
   let card = top.querySelector('.Card')!
   assertEquals(card.querySelector('h2')?.textContent, 'Connect ESV API')
-  assertStringIncludes(top.textContent!, 'Destination space ada.yaks.fyi')
+  assertStringIncludes(
+    top.textContent!,
+    'Available to apps in ada once connected.',
+  )
   assertEquals(how(card), { open: true, says: HOW })
   // Its site is its maker's word, linked as theirs.
   let site = card.querySelector('a[href="https://api.esv.org"]')!
@@ -786,7 +789,7 @@ test('connection dialogs have one card with the title and close in its head', as
   }
 })
 
-test('a connection signed in to reconnects in place, from its card and its dialog, and says when it lacks access', async () => {
+test('an OAuth card opens its dialog for maintenance or a needed reconnect', async () => {
   let drawn = async (over: Partial<Shown>) => {
     let one = {
       ...added('connected'),
@@ -798,6 +801,7 @@ test('a connection signed in to reconnects in place, from its card and its dialo
     } as Shown
     let html = await desk({
       ...page,
+      title: 'Ada Studio',
       view: 'connections',
       drawn: [pageRow('space', '', {
         on: true,
@@ -815,14 +819,22 @@ test('a connection signed in to reconnects in place, from its card and its dialo
     return { dialog, tile, button }
   }
   let full = await drawn({})
-  let acts = full.dialog.querySelector('.Modal_Actions')!
-  assertEquals(full.button(acts)?.textContent, 'Reconnect')
-  assert(!full.button(acts)!.className.includes('go'))
-  assertEquals(full.button(full.tile)?.textContent, 'Reconnect')
-  assert(full.tile.querySelector('.Card_Link[href$="#Weather"]'))
+  let menu = full.dialog.querySelector('.Menu')
+  assert(menu)
+  assertEquals(full.button(menu)?.textContent, 'Sign in again')
+  assertEquals(
+    menu.querySelector('button[value="disconnect"]')?.textContent,
+    'Disconnect',
+  )
+  assertEquals(full.dialog.querySelector('.Modal_Actions'), null)
+  assertEquals(
+    full.tile.getAttribute('href'),
+    '/manage/ada/connections#Weather',
+  )
+  assertEquals(full.tile.querySelector('.State')?.textContent, 'Connected')
   assertStringIncludes(full.dialog.textContent!, 'Connected as Yak Barn')
   assert(!full.dialog.textContent!.includes('81384788765712384'))
-  assert(!full.dialog.textContent!.includes('Reconnect to give it full access'))
+  assert(!full.dialog.textContent!.includes('Reconnect to grant full access'))
 
   let short = await drawn({ lacking: ['identify'] })
   assertStringIncludes(
@@ -833,17 +845,37 @@ test('a connection signed in to reconnects in place, from its card and its dialo
     short.tile.textContent!,
     'Reconnect to grant full access.',
   )
+  assertEquals(short.button(short.dialog)?.textContent, 'Reconnect')
   assert(short.button(short.dialog)!.className.includes('go'))
 
   // A refused one signs in again the same way, in place of Connect.
   let broken = await drawn({ status: 'broken' })
-  assert(broken.button(broken.dialog))
+  assertEquals(broken.button(broken.dialog)?.textContent, 'Reconnect')
+  assert(broken.button(broken.dialog)!.className.includes('go'))
   assertEquals(broken.dialog.querySelector('button[value="signin"]'), null)
+
+  let needed = await drawn({
+    status: 'needed',
+    apps: [used({ title: 'Ada Website' })],
+  })
+  let connect = needed.dialog.querySelector('button[value="signin"]')!
+  assertStringIncludes(
+    connect.closest('.Form_Line')!.textContent!,
+    'Connect Weather to give Ada Website access through the account you choose.',
+  )
+  assertEquals(needed.dialog.querySelector('.Modal_Actions'), null)
+  assertStringIncludes(
+    needed.dialog.textContent!,
+    'Available to apps in Ada Studio once connected.',
+  )
 
   // A key is replaced, not signed in to again.
   let keyed = await drawn({ keyed: true })
   assertEquals(keyed.button(keyed.dialog), null)
-  assertEquals(keyed.button(keyed.tile), null)
+  for (let { tile } of [full, short, broken, keyed, needed]) {
+    assertEquals(tile.querySelector('button, form, summary, a, input'), null)
+    assert(tile.querySelectorAll('.Card_Sub').length <= 1)
+  }
 })
 
 test('askConnect: how to get the key, above the box it is pasted in', async () => {
@@ -1048,7 +1080,7 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
         face.description,
         face.details,
         `Connects with ${keyed ? 'API key' : 'OAuth'} through Nango.`,
-        'Destination space ada.yaks.fyi',
+        'Available to apps in ada once connected.',
       ]
     ) {
       assertStringIncludes(modal.textContent!, text)

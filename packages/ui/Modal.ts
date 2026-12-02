@@ -44,17 +44,29 @@ let Header = Frame.Head
 
 /** The title wraps in its own column. The caller supplies how Close acts. */
 let Head = (
-  { title, titleId, mark, status, leading, subtitle, close, ...at }: {
+  { title, titleId, mark, status, leading, subtitle, actions, close, ...at }: {
     title: ReactNode
     titleId?: string
     mark?: ReactNode
     status?: ReactNode
     leading?: ReactNode
     subtitle?: ReactNode
+    actions?: ReactNode
     close: Props
   } & Omit<Props, 'title'>,
-): ReactElement =>
-  h(
+): ReactElement => {
+  let closing = h(
+    Frame.Close,
+    {
+      ...close.href ? {} : { type: 'button' },
+      ...close,
+      ...closeLabel,
+      mod: 'quiet',
+      style: closeStyle,
+    },
+    h(Icon, { of: closeIcon, style: iconStyle }),
+  )
+  return h(
     Header,
     { as: Card.Head, ...at, style: headStyle },
     h(
@@ -67,18 +79,9 @@ let Head = (
         h(Card.Status, null, h(Card.Sep, { 'aria-hidden': true }, '·'), status),
       subtitle,
     ),
-    h(
-      Frame.Close,
-      {
-        ...close.href ? {} : { type: 'button' },
-        ...close,
-        ...closeLabel,
-        mod: 'quiet',
-        style: closeStyle,
-      },
-      h(Icon, { of: closeIcon, style: iconStyle }),
-    ),
+    actions ? h(Card.Actions, null, actions, closing) : closing,
   )
+}
 
 export let Modal: Part & Parts & { Head: typeof Head } = Object.assign(Frame, {
   Head,

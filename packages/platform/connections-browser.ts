@@ -183,8 +183,11 @@ export let bindConnections = (
     // The address alone says what is open: its hash, or the `detail` the
     // server drew it opened on.
     let search = new URLSearchParams(win.location.search)
-    let key = openedIn(win.location.hash, placed) ??
-      search.get('detail') ?? undefined
+    let hash = openedIn(win.location.hash, placed)
+    let mcp = search.get('mcp')
+    let key = hash && hash != `mcp-${mcp}`
+      ? hash
+      : search.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
     if (key == NEW_CONNECTION && !held.catalog) {
@@ -244,6 +247,7 @@ export let bindConnections = (
     let now = here()
     now.hash = ''
     now.searchParams.delete('detail')
+    now.searchParams.delete('mcp')
     now.searchParams.delete('q')
     go(now)
   }

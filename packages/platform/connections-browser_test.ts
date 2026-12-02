@@ -362,3 +362,69 @@ test('a dialog opened by detail clears its URL and stays closed as the row moves
   b.held('detail=hubspot', { ...read, list: [] })
   equal(b.shownBody(), null)
 })
+
+test('an MCP card opens the shared dialog, where tools can be loaded and closed', () => {
+  let id = 'slides'
+  let c = connections({
+    mcp: {
+      redirect: 'https://yaks.test/return',
+      servers: [{
+        id,
+        name: 'Slides',
+        url: 'https://slides.test/mcp',
+        connection: 'c-slides',
+        status: 'needed',
+        enabled: true,
+        everyone: true,
+        trashed: false,
+        apps: [],
+      }],
+    },
+  })
+  let b = bound({ c })
+  let tile = b.root.querySelector('.Card[href$="#mcp%3Aslides"]')!
+  equal(
+    tile.querySelector('.State')?.textContent,
+    'Waiting for a key or sign-in',
+  )
+  equal(tile.querySelector('button, form, summary, a, input'), null)
+  b.click(tile)
+  equal(b.shownBody(), 'Slides')
+  let body = () =>
+    b.root.querySelector('dialog[open] .Modal_Body:not([hidden])')!
+  let acted = (name: string) => body().querySelector(`button[value="${name}"]`)
+  for (
+    let name of [
+      'signin',
+      'mcp-mine',
+      'mcp-off',
+      'mcp-remove',
+      'mcp-name',
+      'mcp-client',
+    ]
+  ) {
+    equal(!!acted(name), true)
+  }
+  equal(
+    body().querySelector('[name=connection]')?.getAttribute('value'),
+    'c-slides',
+  )
+  equal(body().textContent?.includes('https://yaks.test/return'), true)
+  b.click(body().querySelector('a[href*="mcp=slides"]')!)
+  equal(b.asked.at(-1), connectionsPage(SPACE, 'mcp=slides'))
+  equal(b.shownBody(), 'Slides')
+  b.held('mcp=slides', {
+    ...c,
+    mcp: {
+      ...c.mcp!,
+      tools: {
+        server: id,
+        list: [{ name: 'find', title: 'Find', description: '', allowed: true }],
+      },
+    },
+  })
+  equal(acted('mcp-tools')?.textContent, 'Save tools')
+  equal(body().querySelector('[name=tool]')?.getAttribute('value'), 'find')
+  b.click(body().querySelector('[data-modal-close]')!)
+  equal([b.shownBody(), b.win.location.search], [null, ''])
+})

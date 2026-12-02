@@ -20,6 +20,8 @@ import {
   type ReactNode as Kids,
   useContext,
 } from 'react'
+// @ts-types="@yaks/ui/lucide"
+import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Cards } from '@yaks/ui/Cards'
@@ -29,8 +31,10 @@ import { Chips } from '@yaks/ui/Chips'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Group } from '@yaks/ui/Group'
+import { Icon } from '@yaks/ui/Icon'
 import { Loading } from '@yaks/ui/Loading'
 import { Logo } from '@yaks/ui/Logo'
+import { Menu } from '@yaks/ui/Menu'
 import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
@@ -75,6 +79,7 @@ import type {
   Grantee,
   McpPage,
   Offered,
+  Service,
   Shown,
   Using,
 } from './connections-page.ts'
@@ -84,7 +89,7 @@ import type {
  * may be connected to instead. */
 export type ConnectionsView = {
   person: string
-  space: { eid: string; slug: string }
+  space: { eid: string; slug: string; title?: string }
   /** where yaks.app answers (./host.ts `Host`) */
   env: Host
   spaces: Picked[]
@@ -265,6 +270,7 @@ let any = (...kids: Kids[]) => kids.some(Boolean) ? kids : null
 
 // What a connection lacking scopes its integration now asks for says.
 let FULLER = 'Reconnect to grant full access.'
+let APP_NAMES = new Intl.ListFormat('en', { type: 'conjunction' })
 
 // A connection signed in to, rather than given a key, that is connected or
 // was refused, signs in again in place: the same connection, the apps using
@@ -272,16 +278,6 @@ let FULLER = 'Reconnect to grant full access.'
 let reconnects = (c: Shown) =>
   !c.keyed && !c.failed && !(c.each && !c.own) &&
   (c.status == 'connected' || c.status == 'broken')
-
-// The button that signs a connection in again, the card's next step when
-// it lacks scopes or was refused.
-let reconnect = (c: Shown) =>
-  signingIn(
-    c.face,
-    'Reconnect',
-    'reconnect',
-    !c.lacking.length && c.status == 'connected',
-  )
 
 // The credential, the apps using it, and the connection's advanced settings.
 // For an app that asks each person to connect their own, the space's side
@@ -323,12 +319,59 @@ let connection = (
     press('disconnect', c.status == 'needed' ? 'Remove' : 'Disconnect'),
     { class: 'Card_Form' },
   )
+  let signsInAgain = reconnects(c)
+  let needsReconnect = signsInAgain &&
+    (c.status == 'broken' || !!c.lacking.length)
+  let menu = signsInAgain && !needsReconnect
+    ? h(
+      Menu.Fold,
+      { 'data-menu': '' },
+      h(
+        Menu.Summary,
+        { mod: 'icon', 'aria-label': `More for ${c.face.title}` },
+        h(Icon, { of: Ellipsis }),
+      ),
+      h(
+        Menu,
+        { mod: ['below', 'end'] },
+        form([
+          signingIn(c.face, 'Sign in again', 'reconnect', true, Menu.Item),
+          h(
+            Menu.Item,
+            { type: 'submit', name: 'do', value: 'disconnect' },
+            'Disconnect',
+          ),
+        ]),
+      ),
+    )
+    : null
+  let connecting = !ask && !c.keyed && open && !signsInAgain
+  let connect = connecting
+    ? h(
+      Form.Line,
+      null,
+      h(
+        Section.Sub,
+        null,
+        c.apps.length
+          ? `Connect ${c.face.title} to give ${
+            APP_NAMES.format(c.apps.map((app) => app.title))
+          } access through the account you choose.`
+          : c.own
+          ? `Sign in to ${c.face.title} to use your own account.`
+          : `Connect ${c.face.title} so you can grant apps access.`,
+      ),
+      form(signingIn(c.face, 'Connect', 'signin'), { class: 'Card_Form' }),
+      disconnect,
+    )
+    : null
   let actions = any(
-    !ask && !c.keyed && open && !reconnects(c)
-      ? form(signingIn(c.face, 'Connect', 'signin'), { class: 'Card_Form' })
+    needsReconnect
+      ? form(signingIn(c.face, 'Reconnect', 'reconnect'), {
+        class: 'Card_Form',
+      })
       : null,
-    reconnects(c) ? form(reconnect(c), { class: 'Card_Form' }) : null,
-    keying ? null : disconnect,
+    connecting || keying || menu ? null : disconnect,
   )
   let stands = ask ? status('Each person connects their own') : status(
     login
@@ -344,7 +387,7 @@ let connection = (
     ? noticed(sentence(c.failed), true)
     : c.saving
     ? noticed(sentence(c.saving))
-    : c.lacking.length && reconnects(c)
+    : c.lacking.length && needsReconnect
     ? noticed(FULLER)
     : null
   let fields = keying
@@ -624,11 +667,13 @@ let connection = (
       title: c.face.title,
       mark: logo(c.face, env),
       status: stands,
+      actions: menu,
       close,
     }),
     h(
       Modal.Main,
       null,
+      connect,
       actions ? h(Modal.Actions, { 'aria-label': 'Actions' }, actions) : null,
       notice,
       as && c.status == 'connected'
@@ -739,44 +784,46 @@ let borrowing = (
   )
 }
 
-// One navigable card, its mark above its name and one short line. A card
-// holding a control of its own, `act`, is navigated by its title's link,
-// which covers the card, so the control stays its own button.
+// A card opens its dialog. It carries just the name, status and one line.
 let card = (
   env: Host,
-  face: Face,
+  face: Pick<Face, 'name' | 'title' | 'logo' | 'image'>,
   line: Kids,
-  href?: string,
-  stands: Kids = null,
-  act: Kids = null,
+  href: string,
+  stands?: Kids,
 ) =>
   h(
     Card,
-    act
-      ? { mod: href && 'button' }
-      : { mod: href ? 'button' : undefined, href },
-    logo(face, env),
-    h(
-      Card.Title,
-      null,
-      act && href ? h(Card.Link, { href }, face.title) : face.title,
-    ),
-    face.tagline ? h(Card.Sub, null, face.tagline) : null,
-    line && line != face.tagline ? h(Card.Sub, null, line) : null,
-    stands,
-    act,
+    { mod: 'button', href },
+    heading(face.title, { mark: logo(face, env), status: stands }),
+    line ? h(Card.Sub, null, line) : null,
   )
+
+let serviceKey = (name: string) => `service:${name}`
+let serviceFace = (name: string) => ({ name, title: name, logo: '', image: '' })
+let serviceLine = (s: Service) => [
+  'Signed in with your yaks.app account ',
+  h(Time, { at: new Date(s.connectedAt * 1000).toISOString() }),
+  '.',
+]
 
 // The link a card's button follows: this page, opened on one thing.
 let openedOn = (action: string, value: string) =>
   `${action}#${encodeURIComponent(value)}`
 
+type Retained = NonNullable<Connections['trash']>[number]
+
+let retainedKey = (one: Retained) => `credential:${one.id}`
+let retainedLine = (one: Retained) => [
+  'Saved ',
+  h(Time, { at: new Date(one.at).toISOString() }),
+  '. Kept privately until restored or permanently erased.',
+]
+
 let credentialTrash = (
-  space: string,
-  action: string,
   href: string,
   open: boolean,
-  credentials: Connections['trash'],
+  cards: Kids[] | undefined,
 ) =>
   h(
     'div',
@@ -796,33 +843,10 @@ let credentialTrash = (
       },
       !open
         ? null
-        : !credentials
+        : !cards
         ? h(Loading, { as: 'p', state: 'trash' }, 'Loading trash…')
-        : credentials.length
-        ? credentials.map((one) =>
-          h(
-            ConnectionForm,
-            { as: Card, method: 'post', action },
-            h(Card.Title, null, one.integration),
-            h(
-              Card.Sub,
-              null,
-              'Saved ',
-              h(Time, { at: new Date(one.at).toISOString() }),
-              '. Kept privately until restored or permanently erased.',
-            ),
-            held('retained', one.id),
-            h(
-              Form.Actions,
-              null,
-              press('restore-credential', 'Restore credential', false),
-              h(Button, {
-                href: `/space/${space}/confirm/credentialerase/${one.id}`,
-                mod: 'quiet',
-              }, 'Erase saved credential…'),
-            ),
-          )
-        )
+        : cards.length
+        ? h(Cards, null, cards)
         : h(Card.Sub, null, 'No saved credentials in the trash.'),
     ),
   )
@@ -1010,31 +1034,44 @@ let mcpClient = (
     ),
   )
 
-// The MCP servers a person connected in this space (@yaks/connections/mcp):
-// each as a card saying how it stands, with its key, which of its tools are
-// offered, the apps it is granted to, turning it off and removing it; then a
-// form adding one, and those in the trash. Its forms post to `action`.
-let mcpServers = (m: McpPage, on: boolean, action: string) => {
-  let form = (id: string, kids: Kids, at: Record<string, unknown> = {}) =>
-    h(
-      ConnectionForm,
-      { method: 'post', action, ...at },
-      held('server', id),
-      kids,
-    )
-  let opened = (id: string) =>
-    `${action}${action.includes('?') ? '&' : '?'}mcp=${
-      encodeURIComponent(id)
-    }#mcp-${id}`
-  let tools = (id: string) => {
-    let t = m.tools?.server == id ? m.tools : undefined
+let mcpForm = (action: string, id: string, kids: Kids, part?: string) =>
+  h(
+    ConnectionForm,
+    { method: 'post', action, className: part },
+    held('server', id),
+    kids,
+  )
+
+let mcpKey = (s: McpPage['servers'][number]) => `mcp:${s.id}`
+
+let mcpStatus = (s: McpPage['servers'][number]) =>
+  s.trashed
+    ? status('In trash')
+    : s.enabled
+    ? status(...MCP_STATE[s.status])
+    : status('Off')
+
+let mcpLine = (s: McpPage['servers'][number]) =>
+  s.machine ? `${s.url} on your machine` : s.url
+
+let mcpDetails = (
+  s: McpPage['servers'][number],
+  m: McpPage,
+  on: boolean,
+  action: string,
+  chooseTools: string,
+  close: Record<string, unknown>,
+) => {
+  let form = (kids: Kids, part?: string) => mcpForm(action, s.id, kids, part)
+  let tools = () => {
+    let t = m.tools?.server == s.id ? m.tools : undefined
     if (!t) {
-      return h(Button, { href: opened(id), mod: 'quiet' }, 'Choose its tools')
+      return h(Button, { href: chooseTools, mod: 'quiet' }, 'Choose its tools')
     }
     if (t.failed) {
       return h(Notice, null, `Its tools could not be listed: ${t.failed}`)
     }
-    return form(id, [
+    return form([
       h(Card.Sub, null, 'The tools your agents and apps may use:'),
       t.list!.map((tool) =>
         h(
@@ -1053,23 +1090,44 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
       h(Form.Actions, null, press('mcp-tools', 'Save tools', false)),
     ])
   }
-  let card = (s: McpPage['servers'][number]) => {
-    let [word, tone] = s.enabled ? MCP_STATE[s.status] : ['Off', undefined]
+  let head = h(Modal.Head, {
+    title: s.name,
+    mark: logo(s),
+    status: mcpStatus(s),
+    close,
+  })
+  if (s.trashed) {
     return h(
-      Card,
-      { id: `mcp-${s.id}` },
-      heading(s.name, {
-        mark: logo(s),
-        status: status(word, tone),
-        actions: form(s.id, [
+      Modal.Body,
+      null,
+      head,
+      h(
+        Modal.Main,
+        null,
+        h(Card.Sub, null, mcpLine(s)),
+        form(h(Form.Actions, null, press('mcp-restore', 'Restore', false))),
+      ),
+    )
+  }
+  return h(
+    Modal.Body,
+    null,
+    head,
+    h(
+      Modal.Main,
+      null,
+      h(
+        Modal.Actions,
+        { 'aria-label': 'Actions' },
+        form([
           press(
             s.enabled ? 'mcp-off' : 'mcp-on',
             s.enabled ? 'Turn off' : 'Turn on',
           ),
           press('mcp-remove', 'Remove'),
-        ], { class: 'Card_Form' }),
-      }),
-      h(Card.Sub, null, s.machine ? `${s.url} on your machine` : s.url),
+        ], 'Card_Form'),
+      ),
+      h(Card.Sub, null, mcpLine(s)),
       s.machine ? null : h(
         Card.Sub,
         null,
@@ -1077,19 +1135,18 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
           ? 'The space Operator uses your sign-in or key when working with anyone in the space. '
           : 'The space Operator uses the MCP server only when working with you. ',
         form(
-          s.id,
           press(
             s.everyone ? 'mcp-mine' : 'mcp-everyone',
             s.everyone ? 'Use only with me' : 'Share with everyone',
           ),
-          { class: 'Card_Form' },
+          'Card_Form',
         ),
       ),
       s.header
         ? h(Card.Sub, null, `Its key goes in the ${s.header} header.`)
         : null,
       mcpCredential(s, on, action, m.redirect),
-      s.enabled ? tools(s.id) : null,
+      s.enabled ? tools() : null,
       h(
         More,
         null,
@@ -1098,7 +1155,6 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
           More.Body,
           null,
           form(
-            s.id,
             h(
               Form.Line,
               null,
@@ -1122,13 +1178,21 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
           granting(action, a, `mcp:${s.id}`, 'source-revoke', 'Stop'),
         )
       ),
-    )
-  }
+    ),
+  )
+}
+
+let mcpServers = (
+  m: McpPage,
+  on: boolean,
+  action: string,
+  tile: (s: McpPage['servers'][number]) => Kids,
+) => {
   let live = m.servers.filter((s) => !s.trashed)
   let trashed = m.servers.filter((s) => s.trashed)
   return [
     h(Group, { id: 'mcp' }, 'MCP servers'),
-    live.length ? h(Cards, null, live.map(card)) : h(
+    live.length ? h(Cards, null, live.map(tile)) : h(
       Card.Sub,
       null,
       'An MCP server provides tools to the space Operator and any apps you allow. Choose whether the Operator uses the server only with you or with everyone the Operator works with.',
@@ -1276,18 +1340,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
         h(
           More.Body,
           null,
-          trashed.map((s) =>
-            h(
-              Card,
-              null,
-              heading(s.name, { mark: logo(s) }),
-              h(Card.Sub, null, s.url),
-              form(
-                s.id,
-                h(Form.Actions, null, press('mcp-restore', 'Restore', false)),
-              ),
-            )
-          ),
+          h(Cards, null, trashed.map(tile)),
         ),
       )
       : null,
@@ -1304,7 +1357,9 @@ export let holds = (c: Connections, opened: string): boolean =>
   opened == NEW_CONNECTION || opened == CUSTOM_CONNECTION || c.open == opened ||
   c.list.some((one) => one.eid == opened || one.integration == opened) ||
   c.borrowed.some((b) => b.eid == opened) ||
-  !!c.mcp?.servers.some((s) => `mcp:${s.id}` == opened) ||
+  !!c.mcp?.servers.some((s) => mcpKey(s) == opened) ||
+  c.services.some((s) => serviceKey(s.name) == opened) ||
+  !!c.trash?.some((one) => retainedKey(one) == opened) ||
   [c.asked, ...c.built].some((i) => i?.name == opened)
 
 /** The Connections page of `view`'s space, drawn from `c`, its one dialog
@@ -1328,6 +1383,8 @@ export let connectionsView = (
   )
   let asked = new URLSearchParams(view.ask)
   let q = asked.get('q') ?? ''
+  let mcp = asked.get('mcp')
+  if (!opened && mcp) opened = `mcp:${mcp}`
   if (q) context.searchParams.set('q', q)
   let trashOpen = asked.has('trash')
   let pathOf = (to: URL) => `${to.pathname}${to.search}`
@@ -1361,7 +1418,7 @@ export let connectionsView = (
         close,
       }),
       detail(i.face, i.keyed),
-      to('Destination space', inspection ? undefined : addTo(i.name)),
+      to(true, inspection ? undefined : addTo(i.name)),
       i.available === false
         ? [
           h(
@@ -1508,18 +1565,18 @@ export let connectionsView = (
         ? `For ${one.apps.map((a) => a.title).join(', ')}`
         : one.face.tagline,
       manage(keyOf(one)),
-      one.status == 'needed' ? null : status(
-        one.failed ? 'Not saved' : STATUS[one.status],
-        one.status == 'connected' && !one.failed ? 'positive' : 'negative',
+      status(
+        one.failed
+          ? 'Not saved'
+          : one.each && !one.own
+          ? 'Each person connects their own'
+          : STATUS[one.status],
+        one.each && !one.own
+          ? undefined
+          : one.status == 'connected' && !one.failed
+          ? 'positive'
+          : 'negative',
       ),
-      c.on && reconnects(one)
-        ? h(
-          ConnectionForm,
-          { method: 'post', action, className: 'Card_Form' },
-          held('connection', one.eid),
-          reconnect(one),
-        )
-        : null,
     )
   let grid = (cards: Kids[], props: Record<string, string> | null = null) =>
     cards.length ? h(Cards, props, cards) : null
@@ -1531,17 +1588,14 @@ export let connectionsView = (
     ...c.services.map((s) =>
       card(
         env,
-        { name: s.name, title: s.name, logo: '', image: '' } as Face,
-        [
-          'Signed in with your yaks.app account ',
-          h(Time, { at: new Date(s.connectedAt * 1000).toISOString() }),
-          '.',
-        ],
-        undefined,
+        serviceFace(s.name),
+        serviceLine(s),
+        manage(serviceKey(s.name)),
         status('Connected', 'positive'),
       )
     ),
   ]
+
   let here = [
     ...rest.filter((one) => !one.own).map(shown),
     ...c.borrowed.map((b) =>
@@ -1563,6 +1617,7 @@ export let connectionsView = (
       i.face,
       i.face.tagline,
       opening(action, i.name),
+      status(STATUS.needed, 'negative'),
     )
   let finding = h(
     ConnectionForm,
@@ -1640,8 +1695,15 @@ export let connectionsView = (
   // that offers the others.
   let current = at.spaces?.find((s) => s.slug == at.space)
   let owned = (at.spaces ?? []).filter((s) => s.owner)
-  let to = (what: string, other?: (slug: string) => string) => [
-    h(Card.Sub, null, `${what} ${host}, for its apps to use.`),
+  let spaceName = view.space.title || current?.title || at.space
+  let to = (pending: boolean, other?: (slug: string) => string) => [
+    h(
+      Card.Sub,
+      null,
+      pending
+        ? `Available to apps in ${spaceName} once connected.`
+        : `Connected for apps in ${spaceName}.`,
+    ),
     other && current && owned.length > 1
       ? h(
         'div',
@@ -1665,23 +1727,24 @@ export let connectionsView = (
       c.on,
       action,
       close,
-      one.own ? null : to(
-        one.status == 'needed' ? 'Destination space' : 'Connected for',
-      ),
+      one.own ? null : to(one.status == 'needed'),
       env,
     )
-  // An MCP server is opened by its integration's name, `mcp:<id>`, the address
-  // an agent sends a person to sign in at (@yaks/connections `authorization`).
-  let serving = (s: McpPage['servers'][number]) =>
-    h(Modal.Body, null, [
-      h(Modal.Head, { title: s.name, mark: logo(s), close }),
-      h(Card.Sub, null, s.url),
-      mcpCredential(s, c.on, action) ??
-        h('p', null, `${s.name} needs no sign-in.`),
-    ])
-  let server = opened && !open && !loan
-    ? c.mcp?.servers.find((s) => `mcp:${s.id}` == opened)
-    : undefined
+  let servers = c.mcp?.servers ?? []
+  let serverTile = (s: McpPage['servers'][number]) =>
+    card(env, serviceFace(s.name), mcpLine(s), manage(mcpKey(s)), mcpStatus(s))
+  let serving = (s: McpPage['servers'][number]) => {
+    let to = new URL(action, context)
+    to.searchParams.set('mcp', s.id)
+    return mcpDetails(
+      s,
+      c.mcp!,
+      c.on,
+      action,
+      opening(pathOf(to), mcpKey(s)),
+      close,
+    )
+  }
   // A detail read can carry a catalog description of a service the page
   // already holds. Its link opens the connection with its own controls.
   let names = new Set(c.list.map((one) => one.integration))
@@ -1689,8 +1752,7 @@ export let connectionsView = (
     !!i && !names.has(i.name)
   )
   let offered = opened ? offers.find((i) => i.name == opened) : undefined
-  let named = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ??
-    (server && `mcp:${server.id}`) ?? opened
+  let named = offered?.name ?? (open && keyOf(open)) ?? loan?.eid ?? opened
   let additions: [string, ReactElement<Record<string, unknown>>][] = [
     [
       NEW_CONNECTION,
@@ -1755,11 +1817,57 @@ export let connectionsView = (
       b.eid,
       borrowing(b, env, c.on, action, close, mine(b)),
     ]),
-    ...(c.mcp?.servers ?? []).map((
-      s,
-    ): [string, ReactElement<Record<string, unknown>>] => [
-      `mcp:${s.id}`,
+    ...servers.map((s): [string, ReactElement<Record<string, unknown>>] => [
+      mcpKey(s),
       serving(s),
+    ]),
+    ...c.services.map((s): [string, ReactElement<Record<string, unknown>>] => [
+      serviceKey(s.name),
+      h(
+        Modal.Body,
+        null,
+        h(Modal.Head, {
+          title: s.name,
+          mark: logo(serviceFace(s.name), env),
+          status: status('Connected', 'positive'),
+          close,
+        }),
+        h(Modal.Main, null, h(Card.Sub, null, serviceLine(s))),
+      ),
+    ]),
+    ...(c.trash ?? []).map((
+      one,
+    ): [string, ReactElement<Record<string, unknown>>] => [
+      retainedKey(one),
+      h(
+        Modal.Body,
+        null,
+        h(Modal.Head, {
+          title: one.integration,
+          mark: logo(serviceFace(one.integration), env),
+          status: status('In trash'),
+          close,
+        }),
+        h(
+          Modal.Main,
+          null,
+          h(Card.Sub, null, retainedLine(one)),
+          h(
+            ConnectionForm,
+            { method: 'post', action },
+            held('retained', one.id),
+            h(
+              Form.Actions,
+              null,
+              press('restore-credential', 'Restore credential', false),
+              h(Button, {
+                href: `/space/${at.space}/confirm/credentialerase/${one.id}`,
+                mod: 'quiet',
+              }, 'Erase saved credential…'),
+            ),
+          ),
+        ),
+      ),
     ]),
     ...additions,
   ]
@@ -1854,7 +1962,9 @@ export let connectionsView = (
       ),
       group('Requested by agents', grid(asks.map(shown))),
       group('Yours', grid(yours)),
-      c.mcp ? h(Stack, null, mcpServers(c.mcp, c.on, action)) : null,
+      c.mcp
+        ? h(Stack, null, mcpServers(c.mcp, c.on, action, serverTile))
+        : null,
       group(yours.length ? `Connected for ${host}` : 'Connected', grid(here)),
       asks.length || rest.length || c.services.length || c.borrowed.length
         ? null
@@ -1868,11 +1978,17 @@ export let connectionsView = (
         ),
       c.on || trashOpen
         ? credentialTrash(
-          at.space,
-          action,
           trashOpen ? ordinary : withTrash,
           trashOpen,
-          c.trash,
+          c.trash?.map((one) =>
+            card(
+              env,
+              serviceFace(one.integration),
+              retainedLine(one),
+              manage(retainedKey(one)),
+              status('In trash'),
+            )
+          ),
         )
         : null,
     ]),
