@@ -47,6 +47,7 @@ import { bound, type Env } from './env.ts'
 import { directory } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import type { Spend } from './sandbox.ts'
+import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import { wrote } from './lib/hops.ts'
@@ -126,6 +127,8 @@ export type Ctx = {
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
   // this call has answered (outlast.ts).
   outlast?: true
+  /** The verified Operator scope an outlasting call must reopen. */
+  operatorScope?: OperatorScope
   /** The Operator uses a separate roster for privileged platform reads. */
   surface?: 'operator'
   // The least role the tool being run declares (`Tool.role`), set by the

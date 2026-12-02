@@ -36,7 +36,7 @@ import {
 } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import {
   bearing,
   carried,
@@ -145,6 +145,8 @@ import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from './screen.ts'
 import { sharing } from './lib/shared.ts'
 import { browserDollars } from '@yaks/platform/meter'
+import { previewRead, previewWait, previewWaiting } from '@yaks/platform/routes'
+import { waiting, watching as byDeadline } from './lib/waits.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)
 let decode = (value: Uint8Array | null) =>
@@ -413,6 +415,7 @@ let built = async (
     )
   }
   let keys = Object.keys(start)
+  ctx.doing?.('the draft is building its preview files')
   let made = await compiled(
     ctx,
     space,
@@ -434,12 +437,14 @@ let built = async (
         'This platform has no app worker upload credential',
       )
     }
+    ctx.doing?.('the draft worker is being uploaded')
     let send = () => upload(ctx.env, scriptOf(app.eid, link), modules, config)
     await (ctx.clock ? ctx.clock.time('worker_upload', send) : send())
   }
+  ctx.doing?.('the draft preview files are being published')
   let record: Built = { worker, previous: before == source ? null : before }
   await files.files.put(`${source}/${RECORD}`, encode(JSON.stringify(record)))
-  await files.finish()
+  await previewStage(ctx, 'preview_publish_files', () => files.finish())
   return record
 }
 
@@ -552,7 +557,12 @@ let following = async (
   let state = await sharing(
     states,
     source,
-    () => built(ctx, space, app, link, branch, d, source, mount),
+    () =>
+      previewStage(
+        ctx,
+        'preview_build',
+        () => built(ctx, space, app, link, branch, d, source, mount),
+      ),
     HELD,
   )
   let candidate = previewing(app, link, source, mount, branch, !!state.worker)
@@ -560,21 +570,23 @@ let following = async (
     branch != null && state.previous !== undefined &&
     (!staticFile || state.worker)
   ) {
+    ctx.doing?.('the draft data branch is being prepared')
     await sharing(
       branchesReady,
       readyAt(source, branch),
       () =>
-        standing(
-          ctx.env,
-          space,
-          app,
-          candidate,
-          link,
-          d.files,
-          state,
-          branch,
-          who,
-        ),
+        previewStage(ctx, 'preview_branch_setup', () =>
+          standing(
+            ctx.env,
+            space,
+            app,
+            candidate,
+            link,
+            d.files,
+            state,
+            branch,
+            who,
+          )),
       HELD,
     )
   }
@@ -768,10 +780,15 @@ let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
     browserDollars(previewTime(visit)),
     'models',
     (spent) =>
-      render(ctx.env, visit, (duration) => {
-        spent(browserDollars(duration))
-        return Promise.resolve()
-      }, { space: space.slug, app: app.slug }),
+      previewStage(
+        ctx,
+        'preview_browser',
+        () =>
+          render(ctx.env, visit, (duration) => {
+            spent(browserDollars(duration))
+            return Promise.resolve()
+          }, { space: space.slug, app: app.slug }),
+      ),
     { source: 'browser', person: ctx.person },
   ).catch((e) => {
     throw e instanceof ModelError && e.code == 'limit'
@@ -779,21 +796,34 @@ let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
       : e
   })
   let { image, text, shots: _, ...diagnostics } = rendered
+  if (rendered.browserTiming) {
+    let { opening, page, diagnostics } = rendered.browserTiming
+    ctx.clock?.include(
+      `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}`,
+    )
+  }
   return {
     png: image,
     cost: browserDollars(rendered.duration),
     diagnostics,
     images: [{ data: image, mime_type: 'image/png' }],
     said: (where: string) =>
-      `${where}\n${visit.view.width} × ${visit.view.height}; HTTP ${rendered.status}.\nText: ${
-        JSON.stringify(text)
-      }\nConsole: ${JSON.stringify(rendered.console)}\nErrors: ${
-        JSON.stringify(rendered.errors)
-      }\n${rendered.fit ? fitted(rendered.fit) + '\n' : ''}${
-        report(rendered.accessibility)
-      }`,
+      `${where}\n${visit.view.width} × ${visit.view.height}; HTTP ${rendered.status}.\n${
+        rendered.loading == 'document'
+          ? 'The page was still loading when captured.\n'
+          : rendered.loading == 'data'
+          ? 'A page data request was still pending when captured.\n'
+          : ''
+      }Text: ${JSON.stringify(text)}\nConsole: ${
+        JSON.stringify(rendered.console)
+      }\nErrors: ${JSON.stringify(rendered.errors)}\n${
+        rendered.fit ? fitted(rendered.fit) + '\n' : ''
+      }${report(rendered.accessibility)}`,
   }
 }
+
+let previewStage = <T>(ctx: Ctx, name: string, run: () => Promise<T>) =>
+  ctx.clock ? ctx.clock.time(name, run) : run()
 
 // How long the sign-in a private app is opened with lasts, in seconds: past
 // the longest render, and no longer.
@@ -948,9 +978,18 @@ export let preview = async (ctx: Ctx, args: Args) => {
     throw refuse('arguments', "draft: the id of one of the app's drafts")
   }
   let of = await shownDraft(ctx, space, app, draftId)
-  let { draft, link, mount, at } = await linkOf(ctx, space, app, who, of)
+  ctx.doing?.('the private draft link is being prepared')
+  let { draft, link, mount, at } = await previewStage(
+    ctx,
+    'preview_link',
+    () => linkOf(ctx, space, app, who, of),
+  )
   ctx.doing?.('the draft is building for its private link')
-  await following(ctx, space, app, draft, link, mount, who)
+  await previewStage(
+    ctx,
+    'preview_draft',
+    () => following(ctx, space, app, draft, link, mount, who),
+  )
   let url = at + path
   let value: Record<string, unknown> = {
     url,
@@ -1087,15 +1126,23 @@ let target = async (req: Request, env: Env) => {
   }
 }
 
-export let fetch = async (req: Request, env: Env): Promise<Response> => {
-  let found = await target(req, env)
+let serve = async (
+  req: Request,
+  env: Env,
+  signal?: AbortSignal,
+): Promise<Response> => {
+  let found = await waiting('preview_admission', () => target(req, env))
+  signal?.throwIfAborted()
   if (!found) return no()
   let { dir, space, who, path, mount } = found
   // No ambient platform login follows a preview or reaches its app code.
   let headers = new Headers(req.headers)
   headers.delete('cookie')
   if (ours(headers.get('authorization'))) headers.delete('authorization')
-  req = new Request(req, { headers })
+  req = new Request(req, {
+    headers,
+    ...signal ? { signal: AbortSignal.any([req.signal, signal]) } : {},
+  })
   let to = door({
     path,
     method: req.method,
@@ -1120,17 +1167,33 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   let app: App
   try {
-    app = await following(
-      { env, dir, person: found.person },
-      space,
-      found.app,
-      found.of,
-      found.link,
-      mount,
-      who,
-      found.release,
-      found.staticFile,
-    )
+    let build = waiting('preview_build', () =>
+      following(
+        { env, dir, person: found.person },
+        space,
+        found.app,
+        found.of,
+        found.link,
+        mount,
+        who,
+        found.release,
+        found.staticFile,
+      ))
+    // A slow build can finish for the next visit. A timed-out page no longer
+    // needs to call the draft worker or read the files the build published.
+    let finish = () =>
+      background(build.then(() => {}, (error) => {
+        caught(error, {
+          request: 'finish a preview build',
+          app: found.app.slug,
+        })
+      }))
+    signal?.addEventListener('abort', finish, { once: true })
+    try {
+      app = await build
+    } finally {
+      signal?.removeEventListener('abort', finish)
+    }
   } catch (e) {
     // What stops a state being built is the draft's to fix, said where the
     // person watching it will read it.
@@ -1142,6 +1205,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       }),
     )
   }
+  signal?.throwIfAborted()
   let worker = bearing(req)
     ? null
     : await ran(env, space, app, req, who, { preview: true })
@@ -1200,3 +1264,20 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   }
   return privateResponse(new Response(res.body, res))
 }
+
+export let fetch = (req: Request, env: Env): Promise<Response> =>
+  previewRead(req)
+    ? byDeadline(
+      (signal) => serve(req, env, signal),
+      previewWait.kernel,
+      (elapsed, waits) => {
+        caught(Error('The preview link missed its response deadline'), {
+          request: 'preview link',
+          elapsed_ms: String(elapsed),
+          waiting: waits.length ? JSON.stringify(waits) : 'handler',
+        })
+        return privateResponse(previewWaiting(req))
+      },
+      env.CLOCK,
+    )
+    : serve(req, env)

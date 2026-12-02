@@ -50,11 +50,13 @@ let ran = async (
     return { refused: { code: 'missing', text: `no tool ${asked.tool}` } }
   }
   let { space, spaceEid } = asked.who ?? {}
-  let reopen = () => {
-    let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+  let open = () =>
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
       copy: copyOf(env),
       time: env.CLOCK,
     })
+  let reopen = () => {
+    let dir = open()
     return space || spaceEid ? narrowed(dir, space ?? undefined, spaceEid) : dir
   }
   let c = clock()
@@ -69,6 +71,23 @@ let ran = async (
   }
   try {
     let said = await c.counting(async () => {
+      if (asked.operator) {
+        let { space: eid, administrative, local } = asked.operator
+        let { operatorContext } = await import('./operator.ts')
+        let home = await open().at(eid)
+        if (!home || home.trashed) {
+          throw new CallError('missing', 'The Operator’s space is gone.')
+        }
+        let { dir, reopen } = await operatorContext(
+          env,
+          { person: asked.person, administrative },
+          home,
+          open,
+          undefined,
+          local,
+        )
+        Object.assign(ctx, { dir, reopen, surface: 'operator' })
+      }
       if (t) return await running(ctx, t)(asked.args, asked.call)
       let { scripted } = await import('./agent-code.ts')
       return await scripted(ctx, {
@@ -152,6 +171,10 @@ export class Outlast extends Durable {
           (attempt) => this.#invoke(object, asked, attempt),
         ),
     )
+  }
+
+  invokeOperator(object: string, key: string, asked: Asked): Promise<Heard> {
+    return this.invoke(object, key, asked)
   }
 
   effect(attempt: string): Promise<void> {

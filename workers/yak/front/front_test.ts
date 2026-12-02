@@ -11,6 +11,7 @@ import {
   SEEN,
 } from '@yaks/platform/kept'
 import type { Conversion } from '../arrival.ts'
+import { previewWait } from '@yaks/platform/routes'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { SITE_CHECKED } from '../kept-page.ts'
 
@@ -180,6 +181,25 @@ test('a front request returns a timeout and reports a pending kernel or Site', a
     await time.advance(0)
     assertEquals(time.pending(), 0)
   }
+})
+
+test('a stalled preview link answers before the front resends the page read', async () => {
+  let time = clock()
+  let kernel = Promise.withResolvers<Response>()
+  let f = front(() => new Response(null, { status: 404 }), () => kernel.promise)
+  f.env.CLOCK = time
+  let read = f.go(at + '~abcdefgh1234/')
+  await time.advance(previewWait.front)
+  let answer = await read
+  assertEquals(answer.status, 503)
+  assertEquals(answer.headers.get('retry-after'), '2')
+  assertStringIncludes(await answer.text(), 'Try again shortly.')
+  assertEquals(f.forwarded.length, 1)
+  assertEquals(f.forwarded[0].signal.aborted, true)
+  await Promise.all(f.retained)
+  assertEquals(f.errors.length, 1)
+  kernel.resolve(new Response('late preview'))
+  await time.advance(0)
 })
 
 // The CLI's bytes change with every package, so they are this Worker's assets

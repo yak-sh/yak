@@ -752,6 +752,70 @@ test('a preview captures the main response when an embedded frame holds up goto'
   assertEquals(p.released, ['session'])
 })
 
+test('a preview captures a stalled document and skips its browser steps', async () => {
+  let p = page()
+  let time = clock()
+  p.p.goto = (_, { timeout }) => {
+    let request = { isNavigationRequest: () => true, frame: p.p.mainFrame }
+    p.hear.get('request')?.(request)
+    p.hear.get('response')?.({
+      request: () => request,
+      status: () => 200,
+      url: () => 'https://x.invalid/',
+    })
+    return new Promise((_done, reject) => {
+      time.after(
+        timeout,
+        () => reject(new Error(`Navigation timeout of ${timeout} ms exceeded`)),
+      )
+    })
+  }
+  let running = render(bound(p.browsing, time), {
+    url: 'https://x.invalid/',
+    view,
+    steps: [{ press: 'Enter' }],
+  })
+  await time.advance(10_000)
+  let result = await running
+  assertEquals([result.status, result.loading, result.image, result.text], [
+    200,
+    'document',
+    'png-bytes',
+    'Meetings\nAgenda',
+  ])
+  assertEquals(result.browserTiming, {
+    opening: 0,
+    page: 10_000,
+    diagnostics: 0,
+  })
+  assertEquals(p.log.includes('press Enter'), false)
+  assertEquals(time.pending(), 0)
+})
+
+test('a preview identifies outstanding data requests at capture', async () => {
+  let p = page()
+  let goto = p.p.goto
+  p.p.goto = async (...args) => {
+    let response = await goto(...args)
+    let data = (path: string) => ({
+      resourceType: () => 'fetch',
+      url: () => `https://x.invalid/${path}`,
+      isNavigationRequest: () => false,
+      frame: p.p.mainFrame,
+    })
+    let finished = data('ready')
+    p.hear.get('request')?.(finished)
+    p.hear.get('requestfinished')?.(finished)
+    p.hear.get('request')?.(data('waiting'))
+    return response
+  }
+  let result = await render(bound(p.browsing), {
+    url: 'https://x.invalid/',
+    view,
+  })
+  assertEquals([result.image, result.loading], ['png-bytes', 'data'])
+})
+
 test('a slow first navigation retries before running the requested steps', async () => {
   let first = page()
   let next = page()

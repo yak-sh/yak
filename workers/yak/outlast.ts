@@ -23,6 +23,12 @@ import { CallError } from '@yaks/tools/errors'
 import type { Caller } from './session.ts'
 import { opened, seal } from './lib/token.ts'
 
+export type OperatorScope = {
+  space: string
+  administrative?: boolean
+  local: boolean
+}
+
 /** A call, as the door hands it to the object: the tool, what it was asked,
  * and who asked through which credential. */
 export type Asked = {
@@ -31,6 +37,7 @@ export type Asked = {
   call?: string
   person: string
   who?: Caller
+  operator?: OperatorScope
   patience?: number
   /** Read this run's answer without starting any work. */
   pickup?: string
@@ -43,6 +50,7 @@ export type Outlasts = {
   get(id: unknown): {
     call(asked: Asked): Promise<Heard>
     invoke(object: string, key: string, asked: Asked): Promise<Heard>
+    invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
     effect(attempt: string): Promise<void>
   }
 }
@@ -67,10 +75,16 @@ let heardFrom = async (
   let sends = 0
   let send = () => (sends++, objects.get(id))
   let key = mint()
+  let invoking = () => {
+    let objectStub = send()
+    if (asked.pickup) return objectStub.call(next())
+    // An older object ignores the Operator scope on the connector endpoint.
+    if (asked.operator) return objectStub.invokeOperator(object, key, next())
+    return objectStub.invoke(object, key, next())
+  }
   try {
     return await retried(
-      () =>
-        asked.pickup ? send().call(next()) : send().invoke(object, key, next()),
+      invoking,
       true,
       evicted,
       jittered(time),
@@ -111,7 +125,10 @@ type Result = {
   scope: string | null
 }
 
-let scopeOf = (who?: Caller) => who?.spaceEid ?? who?.space ?? null
+let scopeOf = (who?: Caller) =>
+  who?.agent == 'operator' && who.actor
+    ? `operator:${who.actor}:${who.instrument ?? ''}`
+    : who?.spaceEid ?? who?.space ?? null
 
 /** The door's half: the call, run in the object for its key, and its answer
  * as the caller hears it. */

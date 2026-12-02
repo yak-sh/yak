@@ -332,6 +332,9 @@ let opening = (env: Env) => () =>
 
 type OperatorCtx = Ctx & { role: Role | null; pa: boolean; beyond: Reach[] }
 
+let localReach = (reach: ReturnType<typeof reachOf>) =>
+  reach.then(({ role }) => ({ role, pa: false, beyond: [] }))
+
 // Each space has its own Operator, working on that space and the spaces that
 // let it in (operator-reach.ts), the PA's among them. Its context comes in
 // two parts: `here` reads what needs only its person and its space's eid at
@@ -381,6 +384,7 @@ let opened = (
     reopen,
     person: held.person,
     who,
+    operatorScope: { space: eid, administrative: held.administrative, local },
     remote: true,
   }
   let ctx = Promise.all([space, reach]).then((
@@ -409,7 +413,18 @@ export let operatorContext = (
     held.person,
     held.administrative,
   ),
-): Promise<OperatorCtx> => opened(env, held, space.eid, space, open, reach).ctx
+  local = false,
+): Promise<OperatorCtx> =>
+  opened(
+    env,
+    held,
+    space.eid,
+    space,
+    open,
+    local ? localReach(reach) : reach,
+    undefined,
+    local,
+  ).ctx
 
 // How the Operator works in its conversations, which `operating` makes so,
 // is the base persona's plugins/yaks.app/persona/conversation.md.
@@ -1638,7 +1653,7 @@ let working = async (
   let channel = await channelAt(store, session, o)
   let reach = reachOf(dir, { eid: o.space }, o.person, o.administrative)
   if (channel == HANDOFF) {
-    reach = reach.then(({ role }) => ({ role, pa: false, beyond: [] }))
+    reach = localReach(reach)
   }
   let apps = dir.reachable(o.person)
   let platform = admin({ dir, person: o.person })

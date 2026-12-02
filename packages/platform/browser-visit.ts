@@ -244,6 +244,7 @@ export type Dialog = {
 export type PageRequest = {
   url(): string
   isNavigationRequest(): boolean
+  resourceType?(): string
   frame(): unknown
   failure?(): { errorText: string } | null
   respond(answer: {
@@ -262,6 +263,7 @@ type Events = {
   error: Error
   request: PageRequest
   requestfailed: PageRequest
+  requestfinished: PageRequest
   response: PageResponse & { url(): string; request?(): PageRequest }
 }
 export type Page = {
@@ -366,6 +368,9 @@ export type Rendered = {
   dialogs: { type: string; message: string }[]
   errors: string[]
   status: number
+  /** The document or one of its data requests was still loading at capture. */
+  loading?: 'document' | 'data'
+  browserTiming?: { opening: number; page: number; diagnostics: number }
   /** The accessibility check, unless the visit asked for none. */
   accessibility?: Checked
   /** How long the page took to load, and each move a step made in place
@@ -1141,6 +1146,7 @@ let navigating = (page: Page) => {
   })
   return {
     pending: () => pending?.promise,
+    status: () => main?.status,
     go: async (move: () => Promise<PageResponse | null>) => {
       // Puppeteer's navigation also waits on started child frames. The main
       // document can be drawn as soon as its response and DOM event arrive.
@@ -1227,12 +1233,25 @@ let loaded = async (
         problem(e instanceof Error ? e.message : String(e))
       }
       let origin = new URL(url).origin
+      let data = new Set<PageRequest>()
+      if (audit !== false) {
+        page.on('request', (request) => {
+          let type = request.resourceType?.()
+          if (
+            (type == 'fetch' || type == 'xhr') &&
+            request.frame() === page.mainFrame() &&
+            sameOriginPath(origin, request.url())
+          ) data.add(request)
+        })
+        page.on('requestfinished', (request) => data.delete(request))
+      }
       page.on('response', (response) => {
         if (response.status() < 400) return
         let path = sameOriginPath(origin, response.url())
         if (path) networkError(`HTTP ${response.status()} for ${path}`)
       })
       page.on('requestfailed', (request) => {
+        data.delete(request)
         let failure = request.failure?.()?.errorText
         if (!failure || failure == 'net::ERR_ABORTED') return
         let path = sameOriginPath(origin, request.url())
@@ -1277,13 +1296,11 @@ let loaded = async (
       let navigation = navigating(page)
       waitingFor('waiting for the page to reach DOMContentLoaded')
       let status = 0
+      let partial = false
       openingDocument = true
       try {
         status = await navigation.go(() =>
-          page.goto(url, {
-            waitUntil: 'domcontentloaded',
-            timeout: LOAD,
-          })
+          page.goto(url, { waitUntil: 'domcontentloaded', timeout: LOAD })
         )
       } catch (e) {
         if (closed(e)) throw e
@@ -1291,14 +1308,18 @@ let loaded = async (
           e instanceof Error &&
           e.message === `Navigation timeout of ${LOAD} ms exceeded`
         ) {
-          throw new NavigationTimeout(
-            `The main document did not reach DOMContentLoaded within ${
-              LOAD / 1000
-            } seconds.`,
-            { cause: e },
-          )
-        }
-        error(e)
+          let response = navigation.status()
+          if (audit === false || response == null) {
+            throw new NavigationTimeout(
+              `The main document did not reach DOMContentLoaded within ${
+                LOAD / 1000
+              } seconds.`,
+              { cause: e },
+            )
+          }
+          status = response
+          partial = true
+        } else error(e)
       }
       openingDocument = false
       signal.throwIfAborted()
@@ -1314,7 +1335,7 @@ let loaded = async (
         }
         signal.throwIfAborted()
       }
-      if (view.wait) {
+      if (view.wait && !partial) {
         waitingFor(`waiting ${view.wait} ms after the page loaded`)
         await pause(
           view.wait,
@@ -1334,7 +1355,7 @@ let loaded = async (
         })
       let shoot = async (stage: string) => {
         let take = async () => {
-          await ready()
+          if (!partial) await ready()
           signal.throwIfAborted()
           waitingFor(stage)
           return await photograph()
@@ -1352,10 +1373,12 @@ let loaded = async (
       let filming = view.record
         ? await recording(await page.createCDPSession(), view)
         : undefined
-      let canAct = audit === false || status > 0 && status < 400
+      let canAct = !partial && (audit === false || status > 0 && status < 400)
       if (!canAct && steps.length) {
         errors.push(
-          status
+          partial
+            ? 'The document was still loading. Browser steps did not run.'
+            : status
             ? `The page answered HTTP ${status}. Browser steps did not run.`
             : 'The browser could not load the page. Browser steps did not run.',
         )
@@ -1449,7 +1472,21 @@ let loaded = async (
         }
       }
       signal.throwIfAborted()
-      await ready()
+      if (!partial && audit !== false && navigation.pending()) {
+        // Leave time to capture the current document if a redirect stalls.
+        try {
+          await bounded(
+            time,
+            deadline - time.now() - READ,
+            () => 'Waiting for the current document',
+            ready,
+          )
+        } catch (e) {
+          if (!(e instanceof BrowserTimeout)) throw e
+          partial = true
+        }
+      }
+      if (!partial) await ready()
       waitingFor('reading the trace')
       let trace = await traced?.()
       signal.throwIfAborted()
@@ -1473,6 +1510,11 @@ let loaded = async (
         dialogs,
         errors,
         status,
+        ...partial
+          ? { loading: 'document' as const }
+          : data.size
+          ? { loading: 'data' as const }
+          : {},
         ...evaluated.length ? { evaluated } : {},
         ...film ? { recorded: film.ms } : {},
         ...trace
@@ -1544,15 +1586,19 @@ export let capture = async (
   let end = opening + render
   let left = () => end - time.now()
   let preview = visit.audit !== false
+  let browserTiming = { opening: 0, page: 0, diagnostics: 0 }
   let opened = false
   let attempt = (openBy: number) => {
     opened = false
+    let began = time.now()
     return withSession(browsing, openBy, time, {
       hold,
       report,
       progress: screens?.progress,
     }, async (browser) => {
       opened = true
+      browserTiming.opening += time.now() - began
+      let pageAt = time.now()
       await screens?.reset()
       let { page, traced = [], ...shot } = await loaded(
         browser,
@@ -1562,7 +1608,8 @@ export let capture = async (
         report,
         screens,
         files,
-      )
+      ).finally(() => browserTiming.page += time.now() - pageAt)
+      let readingAt = time.now()
       screens?.progress("reading the page's text and timings")
       let read = await checked(
         page,
@@ -1575,11 +1622,14 @@ export let capture = async (
           if (shot.errors.length < 100) shot.errors.push(message(e))
         },
       )
+      browserTiming.diagnostics += time.now() - readingAt
       return {
         ...shot,
         ...read,
         ...traced.length ? { timings: [...read.timings ?? [], ...traced] } : {},
       }
+    }).finally(() => {
+      if (!opened) browserTiming.opening += time.now() - began
     })
   }
   let retryable = (e: unknown) => {
@@ -1611,7 +1661,7 @@ export let capture = async (
     duration = Math.max(0, time.now() - start)
     await used(duration)
   }
-  return { ...result, duration }
+  return { ...result, duration, ...preview ? { browserTiming } : {} }
 }
 
 let documentTooLarge = () =>

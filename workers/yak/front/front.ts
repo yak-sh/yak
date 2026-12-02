@@ -62,6 +62,9 @@ import {
   loopback,
   managed,
   platform,
+  previewRead,
+  previewWait,
+  previewWaiting,
   QUERY_PASS,
   queryRequest,
   sameOrigin,
@@ -345,6 +348,7 @@ let report = (
   where: string,
   req: Request,
   tags?: Record<string, string>,
+  fault = 'request timeout',
 ) => {
   let source = origin(
     env.WORKER_NAME ?? 'yak-front',
@@ -358,7 +362,7 @@ let report = (
       ...source,
       ...tags && {
         tags: { ...source.tags, ...tags },
-        fault: 'request timeout',
+        fault,
       },
     }),
   )
@@ -426,7 +430,16 @@ let serving = async (
   ctx: Lent,
   waiting: (name: string) => void,
   signal: AbortSignal,
+  preview: boolean,
 ) => {
+  if (preview) {
+    waiting('kernel_wait')
+    return await env.KERNEL.fetch(
+      new Request(req, {
+        signal: AbortSignal.any([req.signal, signal]),
+      }),
+    )
+  }
   let at = Date.now(), cold = served++ == 0, said: string[] = []
   let host = hostOf(req, env)
   let path = new URL(req.url).pathname
@@ -553,12 +566,18 @@ export let serve = (
   ctx: Lent,
 ): Promise<Response> => {
   let waiting = 'front fetch'
+  let preview = previewRead(req) && hostOf(req, env) != apex(env)
   return answerBy(
-    (signal) => serving(req, env, ctx, (name) => waiting = name, signal),
-    55_000,
+    (signal) =>
+      serving(req, env, ctx, (name) => waiting = name, signal, preview),
+    preview ? previewWait.front : 55_000,
     (ms) => {
       report(
-        Error('The request reached its response deadline'),
+        Error(
+          preview
+            ? 'The preview gateway missed its response deadline'
+            : 'The request reached its response deadline',
+        ),
         env,
         ctx,
         'front fetch',
@@ -567,8 +586,9 @@ export let serve = (
           waiting,
           elapsed_ms: String(ms),
         },
+        preview ? 'preview gateway response deadline' : undefined,
       )
-      return timedOut(req)
+      return preview ? previewWaiting(req) : timedOut(req)
     },
     env.CLOCK,
   )

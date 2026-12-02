@@ -2,10 +2,18 @@
 // its caller in (outlast.ts), as the caller, and answers what it released.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { mint } from '@yaks/graph'
+import { texts } from '@yaks/tools'
+import { imagesIn, valueIn } from '@yaks/tools/value'
 import { connector, fresh, seed, unique } from './probe.ts'
+import { sugared } from './agent.ts'
+import { operatorContext } from './operator.ts'
 import { Outlast } from './outlast-object.ts'
 import { PATIENCE } from '@yaks/tools/outlast'
+import { previewWait } from '@yaks/platform/routes'
 import type { Outlasts } from './outlast.ts'
+import { resultTools } from './result-tools.ts'
+import { TOOLS } from './tools.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
@@ -42,6 +50,8 @@ let outlasts = (
       let object = objects.get(name)!
       return {
         call: (asked) => object.call(asked),
+        invokeOperator: (target, key, asked) =>
+          object.invokeOperator(target, key, asked),
         effect: (attempt) => object.effect(attempt),
         invoke: (target, key, asked) => {
           let send = () => object.invoke(target, key, asked)
@@ -526,6 +536,182 @@ test('a draft preview returns progress while its compiler is busy', async () => 
       timings.some((t) => t.includes('tool_compiler_install;dur=17')),
       true,
     )
+  } finally {
+    compiled.resolve()
+    await k.stop()
+  }
+})
+
+test('parallel Operator previews return handles and keep each viewport and screenshot', async () => {
+  let time = clock(Date.now())
+  let ready = Promise.withResolvers<void>()
+  let finish = Promise.withResolvers<void>()
+  let visits = 0
+  let bindings!: Env
+  let k = await fresh({
+    BROWSER: {
+      fetch: async (req: Request) => {
+        let { view: { width } } = await req.json()
+        if (++visits == 2) ready.resolve()
+        await finish.promise
+        return Response.json({
+          image: String(width),
+          shots: [],
+          text: 'Loading the page',
+          status: 200,
+          duration: 200,
+          loading: 'document',
+          console: [],
+          errors: [],
+          dialogs: [],
+          accessibility: { problems: [], review: [] },
+        })
+      },
+    },
+  }, (env) => {
+    bindings = env
+    outlasts(env, undefined, time)
+  })
+  try {
+    let space = unique('outlast')
+    let { person, cookie, eids } = await seed(k, [{
+      slug: space,
+      apps: ['site'],
+    }])
+    let agent = connector(k, cookie)
+    let files = await agent.answer('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content: '<h1>Map</h1>' }],
+    })
+    let ctx = await operatorContext(
+      bindings,
+      { person },
+      (await k.dir.at(eids[space]))!,
+      () => k.dir,
+    )
+    let appPreview = sugared(ctx, TOOLS.find((t) => t.name == 'app_preview')!)
+    let call = (args: Record<string, unknown>) => ({
+      entity: { eid: mint() },
+      call: { args },
+    })
+    let wait = resultTools(ctx).find((t) => t.name == 'result_wait')!
+    let picking = Promise.all([1280, 390].map((width) =>
+      appPreview.run(
+        call({
+          space,
+          app: 'site',
+          draft: files.value?.draft,
+          width,
+          path: width == 1280 ? '/tree' : '/research',
+        }),
+        undefined!,
+      )
+    ))
+    await Promise.race([
+      ready.promise,
+      picking.then(() => {
+        throw Error('Both browser visits must start before either completes')
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let handles = (await picking).map((rows) => valueIn(rows)?.result_handle)
+    assertEquals(handles.map((handle) => typeof handle), ['string', 'string'])
+    finish.resolve()
+    let results = await Promise.all(
+      handles.map((result_handle) =>
+        wait.run(call({ result_handle }), undefined!)
+      ),
+    )
+    assertEquals(results.map((rows) => valueIn(rows)?.width), [1280, 390])
+    for (let rows of results) {
+      assertEquals(imagesIn(rows), [{
+        data: String(valueIn(rows)?.width),
+        mime_type: 'image/png',
+      }])
+      assertStringIncludes(
+        texts(rows).join('\n'),
+        'The page was still loading when captured.',
+      )
+    }
+  } finally {
+    finish.resolve()
+    await k.stop()
+  }
+})
+
+test('a private preview link returns a retryable response while draft files build', async () => {
+  let time = clock(Date.now())
+  let compiling = Promise.withResolvers<void>()
+  let compiled = Promise.withResolvers<void>()
+  let bindings!: Env
+  let k = await fresh({}, (env) => {
+    bindings = env
+    let assets = env.ASSETS
+    env.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/packages.json'
+          ? Promise.resolve(Response.json({}))
+          : assets.fetch(req),
+    }
+    env.ESBUILD = {
+      strip,
+      fetch: async () => {
+        compiling.resolve()
+        await compiled.promise
+        return Response.json({
+          pages: { 'main.ts': 'export {}' },
+          assets: {},
+          installed: [],
+          notes: [],
+          errors: [],
+        })
+      },
+    }
+  })
+  try {
+    let space = unique('link')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let args = { space, app: 'site' }
+    let first = await agent.answer('app_preview', {
+      ...args,
+      screenshot: false,
+    })
+    let link = new URL(String(first.value?.url))
+    await agent.tool('app_files', {
+      ...args,
+      files: [
+        {
+          path: 'index.html',
+          content:
+            '<h1>Updated</h1><script type="module" src="main.ts"></script>',
+        },
+        { path: 'main.ts', content: 'let number: number = 42' },
+      ],
+    })
+    bindings.CLOCK = time
+    let read = () => k.at(link.host, link.pathname)
+    let opening = read()
+    await Promise.race([
+      compiling.promise,
+      opening.then(async (r) => {
+        throw Error(
+          `HTTP ${r.status} (${r.headers.get('location')}): ${await r.text()}`,
+        )
+      }),
+    ])
+    await time.advance(previewWait.kernel)
+    let waiting = await opening
+    assertEquals(waiting.status, 503)
+    assertEquals(waiting.headers.get('retry-after'), '2')
+    assertEquals(waiting.headers.get('referrer-policy'), 'no-referrer')
+    compiled.resolve()
+    await k.flushReports()
+    await k.deliveries()
+    let retried = await read()
+    assertEquals(retried.status, 200)
+    assertStringIncludes(await retried.text(), '<h1>Updated</h1>')
   } finally {
     compiled.resolve()
     await k.stop()

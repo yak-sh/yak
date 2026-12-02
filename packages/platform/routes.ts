@@ -1259,6 +1259,33 @@ let PREVIEWS = new RegExp(`^/[^/]+/(?:${PREVIEW}|~[a-z0-9]{12})(?:/|$)`)
 /// previews('/_preview/t/') -> false
 export let previews = (pathname: string): boolean => PREVIEWS.test(pathname)
 
+/** The preview page and its assets have their own response deadline. */
+export let previewRead = (req: Request): boolean => {
+  if (!['GET', 'HEAD'].includes(req.method) || req.headers.has('upgrade')) {
+    return false
+  }
+  let path = new URL(req.url).pathname
+  let [, , marker, first, afterTicket] = path.split('/', 5)
+  return previews(path) && (marker == PREVIEW ? afterTicket : first) != 'api'
+}
+
+export let previewWait = { kernel: 10_000, front: 12_000 }
+
+export let previewWaiting = (req: Request): Response =>
+  new Response(
+    req.method == 'HEAD'
+      ? null
+      : 'This preview is still preparing. Try again shortly.',
+    {
+      status: 503,
+      headers: {
+        'cache-control': 'private, no-store',
+        'referrer-policy': 'no-referrer',
+        'retry-after': '2',
+      },
+    },
+  )
+
 /** The connector and app or platform API doors answer failures as JSON. */
 export let jsonDoor = (path: string) =>
   path == '/mcp' || /^(?:\/[^/]+)?\/api\//.test(path)

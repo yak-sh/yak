@@ -195,7 +195,13 @@ export let PUBLIC_DIRECTORY = [
   ...DURABLE,
 ] as const
 export let PURGER = ['purge', ...DURABLE] as const
-export let OUTLAST = ['call', 'invoke', 'effect', ...DURABLE] as const
+export let OUTLAST = [
+  'call',
+  'invoke',
+  'invokeOperator',
+  'effect',
+  ...DURABLE,
+] as const
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const
 export let CHATS = ['listen', 'stop', 'alarm', 'voice', 'voiced'] as const
 export let REPL = ['run', 'alarm'] as const

@@ -19,6 +19,7 @@ test('the previous release can answer on its legacy RPC', async () => {
         return Promise.resolve({ ...body('deployed'), asked: 'T' })
       },
       invoke: () => Promise.reject(missing),
+      invokeOperator: () => Promise.reject(missing),
       effect: () => Promise.resolve(),
     }),
   }
@@ -74,6 +75,7 @@ test('the door says a late answer was asked earlier, and a refusal stays one', a
     get: () => ({
       call: () => Promise.resolve(heard as never),
       invoke: () => Promise.resolve(heard as never),
+      invokeOperator: () => Promise.resolve(heard as never),
       effect: () => Promise.resolve(),
     }),
   })

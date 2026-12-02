@@ -231,7 +231,8 @@ export let answered = async (
 export let running =
   (ctx: Ctx, t: Sugar) => (args: Record<string, unknown>, call?: Eid) => {
     let invocation = { ...ctx, ...(call ? { call } : {}) }
-    let objects = ctx.outlast ? ctx.env.OUTLAST : undefined
+    let operator = t.name == 'app_preview' ? ctx.operatorScope : undefined
+    let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
     let delayed = objects && t.outlasts?.(args, invocation)
     if (objects && delayed) {
       let { key, patience, progress } = delayed
@@ -240,13 +241,16 @@ export let running =
         () =>
           outlasted(
             objects,
-            `${ctx.person}|${t.name}|${key}`,
+            `${ctx.person}|${t.name}|${
+              operator ? `${operator.space}|${ctx.who?.instrument ?? ''}|` : ''
+            }${key}`,
             {
               tool: t.name,
               args,
               person: ctx.person,
               ...(call ? { call } : {}),
               ...(ctx.who ? { who: ctx.who } : {}),
+              ...operator ? { operator } : {},
               ...(patience == null ? {} : { patience }),
             },
             progress,
