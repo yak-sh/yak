@@ -179,13 +179,18 @@ let requestOffset = (open: Open): number => {
     : 0
 }
 
-// The document's wait the server did not spend: the round trips between the
-// visitor and the edge before the first byte, and the body's way down after
-// it. A page is sent whole once its headers say the server's time, so every
-// byte after the first is the link's. Known only when the answer said the
-// server's time.
-let networkWait = (open: Open): number | undefined => {
-  if (open.picture || open.server == null || open.gateway == null) return
+// The wait for the page a milestone waits on that the server did not spend:
+// the round trips between the visitor and the edge before the first byte,
+// and, for a cold document, the body's way down after it. A page is sent
+// whole once its headers say the server's time, so every byte after the
+// first is the link's. A picture paints from the phone and waits on no page;
+// it is usable once the page its bootstrap asked for arrives. Known only
+// when the answer said the server's time.
+let networkWait = (open: Open, milestone: string): number | undefined => {
+  if (open.server == null || open.gateway == null) return
+  if (open.picture) {
+    return milestone == 'usable' ? open.server - open.gateway : undefined
+  }
   let { responseStart, responseEnd } = open.navigation ?? {}
   let body = responseStart != null && responseEnd != null
     ? Math.max(0, responseEnd - responseStart)
@@ -197,8 +202,8 @@ let networkWait = (open: Open): number | undefined => {
 // once it is shown: its times are how long it stood unseen, which nobody
 // waited for, so they are counted but never judged against a budget. So is
 // a milestone whose budget the visitor's network spent alone delivering the
-// document: every byte after it waits as long, and nothing on the page runs
-// before it arrives.
+// page it waits on: every byte after it waits as long, and nothing on the
+// page runs before it arrives.
 let slowOpen = (
   seen: Batch,
   { sink, commit, environment, opened, app }: Reporting,
@@ -206,9 +211,8 @@ let slowOpen = (
   let open = seen.open
   if (!open || !opened || open.unseen) return []
   let offset = requestOffset(open)
-  let network = networkWait(open) ?? 0
   return openMilestones(open).flatMap(({ name, ms: elapsed, budget }) => {
-    if (elapsed == null || network > budget) return []
+    if (elapsed == null || (networkWait(open, name) ?? 0) > budget) return []
     let ms = elapsed - offset
     if (ms <= budget) return []
     let kind = openName(opened.page, open, name)

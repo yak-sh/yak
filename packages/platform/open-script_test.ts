@@ -413,6 +413,31 @@ test('a picture and its replacement report one paired sample and use the picture
   )
 })
 
+test('a picture whose page the network alone held past the usable budget is counted, not filed', async () => {
+  let graded = async (paint: number, gateway: number) => {
+    let b = browser()
+    let held = b.run('picture')
+    b.parsed(30)
+    b.frame(paint + 10, paint)
+    await held.frame
+    held.swapping()
+    held.waited(3817, gateway)
+    b.run()
+    b.entries.set('yak-usable', { startTime: 5449 })
+    b.parsed(5460)
+    let rows = await reported(b, { page: 'connections' })
+    equal(rows.filter((row) => row.timing).length, 2)
+    return rows.flatMap((row) =>
+      row.error
+        ? [(row.error as { fault: string }).fault.split(' ').at(-1)]
+        : []
+    )
+  }
+  equal(await graded(300, 176), [])
+  equal(await graded(300, 3700), ['usable'])
+  equal(await graded(900, 176), ['paint'])
+})
+
 test("an offline kept picture reports its paint and its worker's answer without pretending its scripts ran", () => {
   let b = browser()
   let held = b.run('picture')

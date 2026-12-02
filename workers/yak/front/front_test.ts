@@ -477,7 +477,9 @@ test('an address Site passes goes to the kernel, and is not asked again', async 
     })
   )
   assertEquals(await (await f.go(at)).text(), 'kernel')
-  assertEquals(await (await f.go(at)).text(), 'kernel')
+  let again = await f.go(at)
+  assertEquals(await again.text(), 'kernel')
+  assertStringIncludes(again.headers.get('server-timing')!, 'front;dur=')
   assertEquals(f.asked.length, 1)
 })
 

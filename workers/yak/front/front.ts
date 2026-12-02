@@ -542,21 +542,21 @@ let serving = async (
       req,
     )
   }
+  if (res.status == 101) return res
   let mount = res.headers.get(UNKEPT_AT)
-  if (res.status == 101 || !mount && !appLoad && !connections) return res
   // An app whose pages are never kept pays the hop to Site once in a while,
   // not on every view.
   if (mount) remember(env.SITE, scope(host, null, mount))
+  // Every answer says the time it spent here, beside the gateway's: a page's
+  // open timing counts the rest of its wait as the visitor's network.
   let out = new Response(res.body, res)
   out.headers.delete(UNKEPT_AT)
-  if (appLoad || connections) {
-    let timing = [
-      out.headers.get('server-timing'),
-      ...said,
-      `front;dur=${Date.now() - at}`,
-    ]
-    out.headers.set('server-timing', timing.filter(Boolean).join(', '))
-  }
+  let timing = [
+    out.headers.get('server-timing'),
+    ...said,
+    `front;dur=${Date.now() - at}`,
+  ]
+  out.headers.set('server-timing', timing.filter(Boolean).join(', '))
   return out
 }
 
