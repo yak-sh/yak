@@ -24,6 +24,9 @@ import type { Request } from '@yaks/model'
 import type { Env } from './env.ts'
 import { blobKey } from './uploads.ts'
 import { system } from '@yaks/fp'
+import { parseHTML } from 'linkedom'
+import { pageModule } from './page-module-probe.ts'
+import { PANEL_MESSAGE } from '@yaks/platform/operator-panel'
 
 let k = await kernel()
 let slug = unique('clerk')
@@ -527,6 +530,32 @@ test('the app’s browser session opens its platform frame and sends into the sa
   assertStringIncludes(recovery, 'Chat couldn’t connect.')
   assertStringIncludes(recovery, 'Open this chat on yaks.app')
   assertStringIncludes(recovery, "post(why == 'restore'")
+  let { document } = parseHTML(recovery)
+  let program = [...document.querySelectorAll('script[type=module]')].find(
+    (script) => script.textContent?.includes(PANEL_MESSAGE),
+  )?.textContent
+  let parent = { postMessage: () => {} }
+  let message!: (event: { source: unknown; data: unknown }) => void
+  await pageModule(program!, {
+    at: frame.href,
+    read: () => Promise.reject(new Error('Unexpected recovery import')),
+    globals: {
+      document,
+      parent,
+      location: frame,
+      addEventListener: (type: string, receive: typeof message) => {
+        if (type == 'message') message = receive
+      },
+    },
+  })
+  let fallback = document.querySelector('[data-panel-fallback]')!
+  let dedicated = new URL(chatPath(slug) + '?app=township', frame)
+  message({
+    source: parent,
+    data: { name: PANEL_MESSAGE, type: 'view', chat: dedicated.href },
+  })
+  assertEquals(fallback.hasAttribute('hidden'), false)
+  assertEquals(fallback.getAttribute('href'), dedicated.href)
   let request = crypto.randomUUID()
   let form = new FormData()
   let page = `https://${appHost}/township/dues`

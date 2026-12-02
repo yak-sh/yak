@@ -1870,7 +1870,8 @@ addEventListener('message', (event) => {
   if (event.source != parent || event.data?.name != name || event.data.type != 'view') return
   const link = document.querySelector('[data-panel-fallback]')
   const chat = URL.parse(event.data.chat)
-  if (link && chat?.origin == location.origin && chat.pathname.startsWith('/manage/')) {
+  if (link && chat?.origin == location.origin && chat.searchParams.has('app') &&
+    /^\\/(?:[a-z0-9-]+\\/operator|manage\\/[a-z0-9-]+)$/.test(chat.pathname)) {
     link.href = chat.href
     link.hidden = false
   }
