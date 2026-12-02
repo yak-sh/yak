@@ -1,6 +1,17 @@
 import { createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ErrorNotice, Float } from '@yaks/ui/parts'
+import icon from '@yaks/ui/Icon.css' with { type: 'text' }
+import overlay from '@yaks/ui/Overlay.css' with { type: 'text' }
+import errorNotice from '@yaks/ui/ErrorNotice.css' with { type: 'text' }
+
+let errorStyles = () => {
+  if (document.head.querySelector('[data-error-styles]')) return
+  let style = document.createElement('style')
+  style.dataset.errorStyles = ''
+  style.textContent = [icon, overlay, errorNotice].join('\n')
+  document.head.append(style)
+}
 
 export let el = (tag, { text, cls, ...props } = {}, ...kids) => {
   let node = Object.assign(document.createElement(tag), props)
@@ -66,6 +77,7 @@ let words = (error, fallback) => {
 let banners = new WeakMap()
 
 export let pageError = (status, error, fallback) => {
+  errorStyles()
   status.textContent = ''
   let host = banners.get(status)
   if (!host) {
@@ -84,6 +96,7 @@ export let clearActionError = (action) => floating.get(action)?.()
 export let actionError = (action, error, fallback) => {
   clearActionError(action)
   if (!action.isConnected) return
+  errorStyles()
   let host = el('div')
   host.style.display = 'contents'
   let root = createRoot(host)

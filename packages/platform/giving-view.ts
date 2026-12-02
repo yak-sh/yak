@@ -3,6 +3,7 @@ import {
   Button,
   Card,
   Check,
+  ErrorNotice,
   Field,
   Form,
   More,
@@ -10,7 +11,7 @@ import {
   Rows,
 } from '@yaks/ui/parts'
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
-import { labeled } from './page-parts.ts'
+import { labeled, said } from './page-parts.ts'
 import { perUnit } from './price.ts'
 import type { PaymentSession } from '@yaks/host/payments'
 
@@ -250,8 +251,10 @@ let fundForm = (
   eid: string,
   app: string,
   manage: string,
+  issue?: FundIssue,
 ) => {
   let id = (name: string) => `fund-${app}-${eid || 'new'}-${name}`
+  let draft = issue?.body
   return h(
     Form,
     { method: 'post', action: manage },
@@ -264,7 +267,7 @@ let fundForm = (
         id: id('title'),
         name: 'title',
         placeholder: '',
-        defaultValue: fund?.title ?? '',
+        defaultValue: draft?.get('title') ?? fund?.title ?? '',
         required: true,
         maxLength: 120,
       }),
@@ -276,7 +279,7 @@ let fundForm = (
         id: id('holder'),
         name: 'holder',
         placeholder: '',
-        defaultValue: fund?.holder ?? '',
+        defaultValue: draft?.get('holder') ?? fund?.holder ?? '',
         required: true,
         maxLength: 120,
       }),
@@ -290,8 +293,8 @@ let fundForm = (
         'aria-describedby': id('amounts-hint'),
         name: 'amounts',
         placeholder: '25, 50, 100',
-        defaultValue: fund?.amounts.map((n) => n / 100).join(', ') ||
-          '25, 50, 100',
+        defaultValue: draft?.get('amounts') ??
+          (fund?.amounts.map((n) => n / 100).join(', ') || '25, 50, 100'),
         required: true,
       }),
       h(
@@ -307,12 +310,13 @@ let fundForm = (
         id: id('statement'),
         name: 'statement',
         placeholder: '',
-        defaultValue: fund?.statement ?? '',
+        defaultValue: draft?.get('statement') ?? fund?.statement ?? '',
         lines: true,
         maxLength: 400,
       }),
     ),
     h(Button, { type: 'submit', name: 'act', value: 'save' }, 'Save fund'),
+    issue ? said(issue.words, true) : null,
   )
 }
 
@@ -326,13 +330,21 @@ export type FundSummary = {
   testGifts: number
 }
 
+export type FundIssue = { body: URLSearchParams; words: string }
+
 let giftCount = (n: number, label: string) =>
   `${n.toLocaleString('en-US')} ${label}${n == 1 ? '' : 's'}`
 
-let fundRow = (row: FundSummary, manage: string, canLive: boolean) => {
+let fundRow = (
+  row: FundSummary,
+  manage: string,
+  canLive: boolean,
+  issue?: FundIssue,
+) => {
   let { fund, eid, app, appTitle, link, gifts, testGifts } = row
   let switchTo = fund.test ? 'Live' : 'Test'
   let give = new URL(link)
+  let saving = issue?.body.get('act') == 'save' ? issue : undefined
   give.searchParams.set('fund', eid)
   return h(
     Rows.Item,
@@ -375,18 +387,21 @@ let fundRow = (row: FundSummary, manage: string, canLive: boolean) => {
             },
             `Switch to ${switchTo}`,
           ),
+          issue?.body.get('act') == 'mode'
+            ? said(issue.words, true, true)
+            : null,
         ),
       ),
     ),
     h(
       More,
-      null,
+      { open: !!saving },
       h(More.Summary, null, 'Fund settings'),
       h(
         More.Body,
         null,
         h('p', null, h('a', { href: give.href }, 'Open giving page')),
-        fundForm(fund, eid, app, manage),
+        fundForm(fund, eid, app, manage, saving),
       ),
     ),
   )
@@ -397,6 +412,7 @@ export let fundsView = (
   manage: string,
   canLive: boolean,
   addOpen: boolean,
+  issue?: FundIssue,
 ) =>
   h(
     Card,
@@ -405,14 +421,25 @@ export let fundsView = (
       ? h(
         Rows,
         { as: 'ul', mod: 'ruled' },
-        rows.map((row) => fundRow(row, manage, canLive)),
+        rows.map((row) =>
+          fundRow(
+            row,
+            manage,
+            canLive,
+            issue?.body.get('fund') == row.eid ? issue : undefined,
+          )
+        ),
       )
       : h('p', null, 'No donation funds yet.'),
     h(
       More,
       { open: addOpen },
       h(More.Summary, null, 'Add a fund'),
-      h(More.Body, null, fundForm(null, '', '', manage)),
+      h(
+        More.Body,
+        null,
+        fundForm(null, '', '', manage, addOpen ? issue : undefined),
+      ),
     ),
   )
 
@@ -422,6 +449,7 @@ export let totalsView = (
   today: number,
   live: Tally,
   test: Tally,
+  error?: string,
 ) =>
   h(
     Card,
@@ -464,10 +492,12 @@ export let totalsView = (
           { type: 'submit', name: 'act', value: 'statements' },
           'Email year-end statements',
         ),
+        error ? said(error, true) : null,
       )
       : h(
         Form.Hint,
         null,
         'Year-end statements are available after the calendar year ends.',
       ),
+    error && year >= today ? h(ErrorNotice, null, error) : null,
   )

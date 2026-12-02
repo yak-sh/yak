@@ -63,6 +63,7 @@
 .ErrorNotice_Slot-end {
   inline-size: 0;
   align-self: end;
+  justify-self: end;
 }
 .ErrorNotice_Slot-end > .ErrorNotice {
   inset-inline: auto 0;

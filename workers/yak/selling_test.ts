@@ -5,6 +5,7 @@ import { KERNEL, meta, metaOf } from './meta.ts'
 // a seller's signed events, account removal and the platform fee.
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
 import { stub } from '@std/testing/mock'
 import { type Comp, graph, mint } from '@yaks/graph'
 import { aliases } from '@yaks/alias'
@@ -918,6 +919,26 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   assert(!funds.includes('App for donation funds'))
   assert(!funds.includes('Used in The Shop'))
   assertStringIncludes(funds, 'Email year-end statements')
+  let invalid = await settingsPage({
+    method: 'POST',
+    body: new URLSearchParams({
+      act: 'save',
+      fund: FUND,
+      title: 'Roof repair',
+      holder: 'Grace Hall Inc.',
+      amounts: 'wrong',
+    }),
+  }, legacy)
+  assertEquals(invalid.status, 400)
+  let invalidPage = parseHTML(await invalid.text()).document
+  let error = invalidPage.querySelector('#donation-funds [role=alert]')!
+  let failedForm = error.closest('form')!
+  assertEquals(
+    failedForm.querySelector('[name=title]')?.getAttribute('value'),
+    'Roof repair',
+  )
+  assertStringIncludes(error.textContent ?? '', 'six valid dollar amounts')
+  assert(failedForm.closest('details[open]'))
   let changed = await settingsPage({
     method: 'POST',
     body: new URLSearchParams({

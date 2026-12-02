@@ -1,5 +1,5 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Card, Form, Notice } from '@yaks/ui/parts'
+import { Card, ErrorNotice, Form, Notice } from '@yaks/ui/parts'
 import { bodyOf, holding } from '@yaks/blob'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
@@ -290,19 +290,23 @@ export let donationSettings = async (
       a.fund.title.localeCompare(b.fund.title) || a.app.localeCompare(b.app) ||
       a.eid.localeCompare(b.eid)
     )
+    let forStatement = status >= 400 && act == 'statements' && counts.length
+    let forFund = status >= 400 && body &&
+      (act == 'save' && !eid || (act == 'save' || act == 'mode') &&
+          rows.some((row) => row.eid == eid && row.app == app))
+    let fundIssue = forFund && body && say ? { body, words: say } : undefined
     return draw(status, [
-      say
-        ? h(Notice, {
-          role: status >= 400 ? 'alert' : 'status',
-          mod: status >= 400 ? 'negative' : undefined,
-        }, say)
+      say && !forStatement && !forFund
+        ? status >= 400
+          ? h(ErrorNotice, null, say)
+          : h(Notice, { role: 'status' }, say)
         : null,
       canLive ? null : h(
         Form.Hint,
         null,
         `Live gifts require a paid plan and a live ${at.provider} account connected to your space or shared for donations.`,
       ),
-      fundsView(rows, manage, canLive, status >= 400 && act == 'save' && !eid),
+      fundsView(rows, manage, canLive, !!fundIssue && !eid, fundIssue),
       counts.length
         ? totalsView(
           action,
@@ -310,6 +314,7 @@ export let donationSettings = async (
           today,
           sum(counts.map((n) => n.live)),
           sum(counts.map((n) => n.test)),
+          forStatement ? say : undefined,
         )
         : null,
     ])
