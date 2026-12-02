@@ -2,6 +2,7 @@
 // and every failure of its own reach the kernel unchanged.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
+import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
 import type { Conversion } from '../arrival.ts'
@@ -261,6 +262,76 @@ test('a kept page answers from the edge with no kernel, counted once', async () 
   await f.go(at)
   assertEquals(f.used, ['a'])
   assertEquals(f.points.length, 2)
+})
+
+test('the edge reuses the resolved copy variant and honors a remembered language', async () => {
+  let f = front((req) => {
+    let lang = new URL(req.url).searchParams.get('lang') ?? 'en'
+    return new Response(lang, {
+      headers: page({ [LANGUAGES]: 'en,sv', 'content-language': lang }).headers,
+    })
+  })
+  let base = pageAt('ada.yaks.app', '/cookbook/', null)
+  for (
+    let [browser, remembered, expected] of [
+      ['sv-SE,en;q=0.7', '', 'sv'],
+      ['en-GB', '', 'en'],
+      ['sv-FI', '', 'sv'],
+      ['en-US', 'sv', 'sv'],
+    ]
+  ) {
+    let answer = await f.go(at, {
+      headers: {
+        'accept-language': browser,
+        ...remembered ? { cookie: `${languageCookie('/cookbook/')}=sv` } : {},
+      },
+    })
+    assertEquals(answer.status, 200)
+    assertEquals(await answer.text(), expected)
+    assertEquals(answer.headers.get('content-language'), expected)
+    assertEquals(answer.headers.get(LANGUAGES), null)
+  }
+  assertEquals(f.asked, [
+    base,
+    base + '&lang=sv',
+    base,
+    base,
+    base + '&lang=sv',
+    base,
+    base + '&lang=sv',
+  ])
+  assertEquals(f.forwarded.length, 0)
+})
+
+test('the home page validates the chosen copy and keeps one key for a single language', async () => {
+  let available = 'en,sv'
+  let f = front((req) => {
+    let lang = new URL(req.url).searchParams.get('lang') ?? 'en'
+    return new Response(lang, {
+      headers: {
+        [LANGUAGES]: available,
+        'content-language': lang,
+        etag: `"${lang}"`,
+      },
+    })
+  })
+  let url = 'https://yaks.app/?lang=SV'
+  let english = { 'accept-language': 'en', 'if-none-match': '"en"' }
+  let answer = await f.go(url, { headers: english })
+  assertEquals(answer.status, 200)
+  assertEquals(await answer.text(), 'sv')
+  let head = await f.go(url, {
+    method: 'HEAD',
+    headers: { 'if-none-match': '"sv"' },
+  })
+  assertEquals(head.status, 304)
+  assertEquals(head.headers.get('content-language'), 'sv')
+  available = 'en'
+  let single = await f.go(url, { headers: english })
+  assertEquals(single.status, 304)
+  let [base, variant] = f.asked
+  assertEquals(variant, base + '&lang=sv')
+  assertEquals(f.asked, [base, variant, base, variant, base])
 })
 
 test('a cold addressed upload waits for Site instead of starting a second origin read', async () => {

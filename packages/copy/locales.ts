@@ -167,6 +167,18 @@ export let requestLanguage = (
   browser: req.headers.get('accept-language') ?? '',
 })
 
+/** The additional variant needed when the held page uses another language. */
+export let copyVariant = (
+  req: Request,
+  headers: Headers,
+  mount: string,
+): string | undefined => {
+  let available = headers.get(LANGUAGES)?.split(',') ?? []
+  if (available.length < 2) return
+  let tag = chooseLanguage(available, requestLanguage(req, mount))
+  if (tag != headers.get('content-language')) return tag
+}
+
 /** The default copy with the translated values it has, keeping the source
  * where a translation is missing or has a different shape. */
 export let localized = (source: Copy, translation: Copy): Copy =>

@@ -268,10 +268,13 @@ test('the anonymous site subrequest preserves deployment version overrides witho
     assertEquals(await response.text(), method == 'HEAD' ? '' : 'site')
   }
   assertEquals(seen.length, 6)
-  for (let headers of seen) {
+  for (let [i, headers] of seen.entries()) {
     assertEquals(headers.get('Cloudflare-Workers-Version-Overrides'), override)
     assertEquals(headers.get('cache-control'), 'no-cache')
-    assertEquals(headers.get('if-none-match'), '"site-validator"')
+    assertEquals(
+      headers.get('if-none-match'),
+      forwarded[i].path == '/' ? null : '"site-validator"',
+    )
     assertEquals(headers.get('authorization'), null)
     assertEquals(headers.get('cookie'), null)
   }

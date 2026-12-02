@@ -1645,6 +1645,9 @@ test('Site keeps public worker pages and their release file fallbacks by default
   await released(env, source, {
     'index.html': '<head></head><body>Home</body>',
     'data/list.json': '[1]',
+    'copy.json': '{"title":"Welcome"}',
+    'copy.sv.json': '{"title":"Välkommen"}',
+    'copy.locale.json': '{"default":"en","languages":{"sv":{}}}',
   })
   await stamp(env, {
     entities: [{ entity: { eid: app.eid }, app: { source } }],
@@ -1659,7 +1662,7 @@ test('Site keeps public worker pages and their release file fallbacks by default
           return Promise.resolve(new Response(null, { status: 404 }))
         }
         return Promise.resolve(
-          new Response(url.search, {
+          new Response(`<h1 data-copy="title"></h1>${url.search}`, {
             headers: {
               'content-type': 'text/html',
               'cache-control': url.pathname.endsWith('/dynamic')
@@ -1695,11 +1698,23 @@ test('Site keeps public worker pages and their release file fallbacks by default
   )
   assertEquals(JSON.parse(problem.headers.get(SEEN)!).stranger, true)
   assertStringIncludes(await problem.text(), '?q=a%26b')
+  let variant = new URL(pageAt(
+    'ada.yaks.app',
+    '/cookbook/p/1',
+    null,
+    undefined,
+    '?q=a%26b',
+  ))
+  variant.searchParams.set('lang', 'sv')
+  let swedish = await siteFetch(new Request(variant), env)
+  assertEquals(swedish.headers.get('content-language'), 'sv')
+  assertStringIncludes(await swedish.text(), 'Välkommen</h1>?q=a%26b')
   assertEquals((await held('/p/1', '?vary')).status, 204)
   assertEquals((await held('/dynamic')).status, 204)
   assertEquals(calls, [
     '/cookbook/',
     '/cookbook/data/list.json',
+    '/cookbook/p/1',
     '/cookbook/p/1',
     '/cookbook/p/1',
     '/cookbook/dynamic',

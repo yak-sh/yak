@@ -5,14 +5,7 @@
 // @yaks/workerd/cache's. Nothing here reaches the graph stack or a secret, so
 // the front Worker's upload stays small.
 import { matches } from '@yaks/blob/serve'
-import {
-  chooseLanguage,
-  LANGUAGE,
-  language,
-  languageAt,
-  LANGUAGES,
-  requestLanguage,
-} from '@yaks/copy'
+import { copyVariant, languageAt, LANGUAGES } from '@yaks/copy'
 import { EDGE_REGION, edgeRegion } from '@yaks/platform/regional-route'
 import { hit } from '@yaks/workerd/cache'
 import {
@@ -75,25 +68,7 @@ let appCookies = (req: Request) =>
       !name.startsWith('yak-copy-')
   })
 
-// Site keeps the default and each explicit address independently.
-let translatedPage = (req: Request, got: Response, mount: string) => {
-  let available = got.headers.get(LANGUAGES)?.split(',') ?? []
-  if (available.length < 2) return null
-  let tag = chooseLanguage(available, requestLanguage(req, mount))
-  if (tag == got.headers.get('content-language')) return null
-  void got.body?.cancel()
-  let to = languageAt(req.url, tag)
-  return new Response(null, {
-    status: 302,
-    headers: {
-      location: to.pathname + to.search,
-      'cache-control': 'private, no-store',
-      vary: 'Accept-Language, Cookie',
-    },
-  })
-}
-
-export let copyVary = (from: Headers) => {
+let copyVary = (from: Headers) => {
   let headers = new Headers(from)
   if (headers.has(LANGUAGES)) {
     headers.delete(LANGUAGES)
@@ -162,7 +137,7 @@ export let asked = async (
   let pick = req.headers.get(PICK)
   let region = !session && edgeRegion(req)
   // What Site holds at a key, and what it says of it, or null for a pass.
-  let held = async () => {
+  let held = async (key: string) => {
     if (signal?.aborted) return null
     let got = await c.time(
       'page',
@@ -193,7 +168,7 @@ export let asked = async (
     }
     return { got, at: JSON.parse(said) as Said }
   }
-  let kept = await held()
+  let kept = await held(key)
   if (!kept) return null
   // Not a pass: the next stranger is answered from it.
   if (kept.at.stranger && session) {
@@ -205,14 +180,27 @@ export let asked = async (
     await got.body?.cancel()
     return null
   }
-  if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
-  let localized = translatedPage(
+  let lang = copyVariant(
     req,
-    got,
+    got.headers,
     mount ??
       (at.slug && path.startsWith(`/${at.slug}/`) ? `/${at.slug}/` : '/'),
   )
-  if (localized) return localized
+  if (lang) {
+    await got.body?.cancel()
+    let variant = await held(languageAt(key, lang).href)
+    if (!variant) return null
+    if (
+      variant.at.app != at.app ||
+      variant.at.stranger && session ||
+      variant.got.headers.get('content-language') != lang
+    ) {
+      await variant.got.body?.cancel()
+      return null
+    }
+    ;({ got, at } = variant)
+  }
+  if (hit(got)) c.include(`edge;desc="${got.headers.get('cf-cache-status')}"`)
   let headers = copyVary(got.headers)
   headers.set('cache-control', headers.get(BROWSER) || 'private, no-cache')
   for (
@@ -324,16 +312,18 @@ export let listing = async (
   }
   if (uncopied) headers.set('x-yak-no-copy', '1')
   // A kept redirect (a card's picture) is the visitor's to follow.
-  let key = new URL(listingAt(apex, path))
-  let lang = homed(path)
-    ? language(new URL(req.url).searchParams.get(LANGUAGE))
-    : undefined
-  if (lang) key.searchParams.set(LANGUAGE, lang)
-  let shown = await site.fetch(
-    new Request(key, { headers, redirect: 'manual' }),
-  )
-  let localized = translatedPage(req, shown, '/')
-  if (localized) return localized
+  let key = listingAt(apex, path)
+  let ask = (url: string) =>
+    site.fetch(new Request(url, { headers, redirect: 'manual' }))
+  let negotiates = homed(path)
+  let validator = headers.get('if-none-match')
+  if (negotiates) headers.delete('if-none-match')
+  let shown = await ask(key)
+  let lang = negotiates && copyVariant(req, shown.headers, '/')
+  if (lang) {
+    await shown.body?.cancel()
+    shown = await ask(languageAt(key, lang).href)
+  }
   if (shown.headers.has(LANGUAGES)) {
     shown = new Response(shown.body, {
       status: shown.status,
@@ -349,6 +339,13 @@ export let listing = async (
     shown = new Response(shown.body, shown)
     if (cached) shown.headers.delete('server-timing')
     if (background) shown.headers.set('cache-control', FRESH)
+  }
+  if (
+    negotiates && shown.status == 200 &&
+    matches(validator, shown.headers.get('etag'))
+  ) {
+    await shown.body?.cancel()
+    return new Response(null, { status: 304, headers: shown.headers })
   }
   if (req.method == 'GET') return shown
   await shown.body?.cancel()

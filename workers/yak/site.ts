@@ -1,4 +1,4 @@
-import { LANGUAGE } from '@yaks/copy'
+import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from './catalog.ts'
 import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
 import { copyOf } from './directory-copy.ts'
@@ -104,7 +104,12 @@ let checksum = async (body: string) =>
 // the domain beside its app and space, so attaching, detaching or moving the
 // domain takes it out (facets/pages-graph.ts). A domain that isn't serving
 // its place, sends its visitors on or is nobody's is the gateway's: a pass.
-let atDomain = async (asked: Request, env: Env, host: string) => {
+let atDomain = async (
+  asked: Request,
+  env: Env,
+  host: string,
+  lang?: string,
+) => {
   let asset = fixed(new URL(asked.url).pathname)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
     copy: copyOf(env),
@@ -125,6 +130,7 @@ let atDomain = async (asked: Request, env: Env, host: string) => {
     aim(asked, host, at.target, env),
     env,
     dir,
+    { lang },
   )
   if (dir.stale) page.headers.set(COPIED, '1')
   let tags = page.headers.get(KEEP)
@@ -246,13 +252,14 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     // Older gateways can still ask for a session-specific key during rollout.
     if (personal(req.url)) return kept(passed(true))
     let host = hostOf(asked, env)
+    let lang = language(address.searchParams.get(LANGUAGE))
     let page = foreign(host, env)
-      ? await atDomain(asked, env, host)
+      ? await atDomain(asked, env, host, lang)
       : await edged(
         asked,
         env,
         undefined,
-        regionOf(req.headers.get(EDGE_REGION)),
+        { region: regionOf(req.headers.get(EDGE_REGION)), lang },
       )
     let copied = page.headers.has(COPIED)
     page.headers.delete(COPIED)

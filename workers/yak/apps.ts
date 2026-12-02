@@ -87,7 +87,7 @@ import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { parse as parseRedirects, sentOn } from './redirects.ts'
 import { prefixOf, VERSION } from './files.ts'
 import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
-import { LANGUAGES } from '@yaks/copy'
+import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
   type App,
@@ -2979,7 +2979,7 @@ export let edged = async (
   req: Request,
   env: Env,
   view?: Directory,
-  region?: Region,
+  options?: { region?: Region; lang?: string },
 ) => {
   let copied = false
   let c = clock()
@@ -2995,7 +2995,7 @@ export let edged = async (
         },
         req,
         view,
-        { region },
+        options,
       ),
       c,
       'site_',
@@ -3653,7 +3653,11 @@ let served = async (
   copied: () => void = () => {},
   visitor = req,
   view?: Directory,
-  { siteChecked, region }: { siteChecked?: boolean; region?: Region } = {},
+  { siteChecked, region, lang }: {
+    siteChecked?: boolean
+    region?: Region
+    lang?: string
+  } = {},
 ): Promise<Response> => {
   let routed = routeApp(
     req,
@@ -3667,6 +3671,9 @@ let served = async (
     region,
   )
   let { url, dir, direct, identity } = routed
+  // A Site variant changes only copy selection. The app receives its own
+  // request URL and query unchanged.
+  let copyReq = lang ? new Request(languageAt(req.url, lang), req) : req
   let step = await routed.step
   // What Site keeps from a directory copy says so, and is kept for now only
   // (site.ts).
@@ -3869,7 +3876,7 @@ let served = async (
         bare,
         copyPage(
           open,
-          await copyFor(env, space!, app, req, bare),
+          await copyFor(env, space!, app, copyReq, bare),
           req.headers.get(ADDRESS) ?? req.url,
           app.version ?? undefined,
         ),
@@ -4215,7 +4222,7 @@ let served = async (
   // the worker's, while it runs. A page the worker asked for is filled with
   // the worker's answer, so it is read none.
   let copy = !itself && fence.page(path)
-    ? copyFor(env, space, app, req, bare)
+    ? copyFor(env, space, app, copyReq, bare)
     : null
   let readFile = () =>
     mayRead
@@ -4353,7 +4360,7 @@ let served = async (
     worker && page.body &&
     page.headers.get('content-type')?.startsWith('text/html')
   ) {
-    let words = await (copy ?? copyFor(env, space, app, req, bare))
+    let words = await (copy ?? copyFor(env, space, app, copyReq, bare))
     page = await reported(
       env,
       at,
