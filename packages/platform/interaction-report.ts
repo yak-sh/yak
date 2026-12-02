@@ -180,18 +180,25 @@ let requestOffset = (open: Open): number => {
 }
 
 // The document's wait the server did not spend: the round trips between the
-// visitor and the edge. Known only when the answer said the server's time.
-let networkWait = (open: Open): number | undefined =>
-  open.picture || open.server == null || open.gateway == null
-    ? undefined
-    : open.server - open.gateway
+// visitor and the edge before the first byte, and the body's way down after
+// it. A page is sent whole once its headers say the server's time, so every
+// byte after the first is the link's. Known only when the answer said the
+// server's time.
+let networkWait = (open: Open): number | undefined => {
+  if (open.picture || open.server == null || open.gateway == null) return
+  let { responseStart, responseEnd } = open.navigation ?? {}
+  let body = responseStart != null && responseEnd != null
+    ? Math.max(0, responseEnd - responseStart)
+    : 0
+  return open.server - open.gateway + body
+}
 
 // An open begun hidden (a tab opened behind the one in front) paints only
 // once it is shown: its times are how long it stood unseen, which nobody
 // waited for, so they are counted but never judged against a budget. So is
-// a milestone whose budget the visitor's network spent alone before the
-// first byte arrived: every byte after it waits as long, and no page paints
-// before its first byte.
+// a milestone whose budget the visitor's network spent alone delivering the
+// document: every byte after it waits as long, and nothing on the page runs
+// before it arrives.
 let slowOpen = (
   seen: Batch,
   { sink, commit, environment, opened, app }: Reporting,

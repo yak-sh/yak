@@ -289,6 +289,20 @@ test('a cold open whose network alone spent the budget before the first byte is 
   equal(await graded(timing(4600)), [5724, 7624])
 })
 
+test('a cold open whose network spent the budget delivering the page body is counted, not filed', async () => {
+  let graded = async (responseEnd: number) => {
+    let b = coldHome(6635.8, 12100, 14000, {
+      responseEnd,
+      serverTiming: [{ name: 'gateway', duration: 97 }],
+    })
+    let rows = await reported(b, { page: 'login' })
+    equal(rows.filter((row) => row.timing).length, 2)
+    return incidents(rows).map(({ tags }) => Math.round(tags.ms))
+  }
+  equal(await graded(13981.8), [])
+  equal(await graded(6735.8), [5724, 7624])
+})
+
 test('a cold open with a redirect, worker, or missing request time keeps the full budget interval', async () => {
   let changes = [
     { redirectCount: 1 },
