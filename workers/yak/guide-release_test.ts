@@ -7,7 +7,9 @@ import { fences } from '../../packages/testing/examples.ts'
 let page = Deno.readTextFileSync(
   new URL('./public/docs/files.md', import.meta.url),
 )
-let example = fences(page).find((f) => f.lang == 'js')!
+let example = fences(page).find((f) =>
+  f.lang == 'js' && /\byak-release\b/.test(f.code)
+)!
 
 test('release guide example takes over notices and waits for a Reload click', () => {
   let window = new EventTarget()

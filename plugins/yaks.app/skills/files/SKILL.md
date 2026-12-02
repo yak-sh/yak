@@ -367,10 +367,10 @@ without a permission prompt or an additional request.
 
 ```js
 let navigation = performance.getEntriesByType('navigation')[0]
-let location = navigation?.serverTiming?.findLast(({ name }) =>
+let metric = navigation?.serverTiming?.findLast(({ name }) =>
   name === 'yak-location'
 )
-let [country, continent] = (location?.description ?? '-').split('-')
+let [country, continent] = (metric?.description ?? '-').split('-')
 ```
 
 Each value is a two-letter code, such as `UG` for Uganda and `AF` for Africa.
