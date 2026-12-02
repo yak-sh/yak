@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { AppShell, Button } from '@yaks/ui/parts'
+import { AppShell, Button, Card } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
   asideFaces,
@@ -597,8 +597,8 @@ export function PersonSuggestions({ options, person, open, close }) {
       { className: 'FaceReview_Collection' },
       ranked.map((row) =>
         h(
-          'div',
-          { key: row.entity.eid, className: 'FaceReview_Card' },
+          Card.Frame,
+          { as: 'div', key: row.entity.eid, className: 'FaceReview_Card' },
           h(
             Button,
             {

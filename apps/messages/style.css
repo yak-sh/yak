@@ -444,16 +444,15 @@ blockquote {
   gap: 10px;
 }
 .bubble {
+  --frame-border: 1px solid var(--line);
+  --frame-radius: 18px;
   max-width: 85%;
   padding: 10px 14px;
-  border-radius: 18px;
-  background: var(--card);
-  border: 1px solid var(--line);
 }
 .bubble.out {
+  --frame-fill: var(--soft);
+  --frame-border: 1px solid transparent;
   align-self: flex-end;
-  background: var(--soft);
-  border-color: transparent;
 }
 .bubble_Body {
   white-space: pre-wrap;
@@ -488,11 +487,10 @@ blockquote {
   overflow-wrap: anywhere;
 }
 .add {
+  --frame-border: 1px solid var(--line);
+  --frame-radius: 16px;
   margin: 0 0 26px;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
 }
 .add .add_Title {
   margin-top: 0;

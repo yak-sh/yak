@@ -66,7 +66,7 @@ export let TabFace = ({ view, eid }: { view: string; eid: string }) => {
 let Pin = ui.el('div', 'Pin')
 let Handle = ui.el('div', 'Handle')
 
-let Frame = ui.block('section', 'Window', {
+let Frame = ui.block(ui.Card.Frame, 'Window', {
   Tabs: 'header',
   Min: 'button',
   X: 'button',

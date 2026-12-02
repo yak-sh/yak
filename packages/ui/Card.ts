@@ -4,7 +4,7 @@
  * is ruled off under it: a `Mark` (a picture of what it is), the `Title`,
  * how it stands (a `State`), then its `Actions`, pushed to the far side. A
  * `Sub` under the head says what the card is, in a line. Rows in a card run
- * to its edges.
+ * to its edges. `Frame` paints a surface whose contents define its layout.
  *
  * @module
  */
@@ -21,6 +21,7 @@ let Frame:
   & Part
   & Record<
     | 'Head'
+    | 'Frame'
     | 'Name'
     | 'Mark'
     | 'Title'
@@ -32,6 +33,7 @@ let Frame:
     | 'Sub',
     Part
   > = block(Surface, 'Card', {
+    Frame: 'section',
     Head: 'header',
     Name: 'div',
     Mark: 'span',
@@ -49,6 +51,7 @@ export let Card:
   & Part
   & Record<
     | 'Head'
+    | 'Frame'
     | 'Name'
     | 'Mark'
     | 'Title'
@@ -100,6 +103,7 @@ export let description =
  * line, the title in the heading's ink. */
 export let sheet = (c: Colors): Sheet => ({
   Card: { gap: true },
+  Card_Frame: { bg: c.card },
   Card_Head: { row: true, spaced: true },
   Card_Name: { row: true, spaced: true },
   Card_Title: { fg: c.heading, bold: true },
@@ -113,6 +117,7 @@ export let sheet = (c: Colors): Sheet => ({
  * one row with the title at one end and the actions at the other. */
 export let native = (c: Colors): Native => ({
   Card: { backgroundColor: c.card, borderRadius: 14, padding: 16, gap: 12 },
+  Card_Frame: { backgroundColor: c.card, borderRadius: 14 },
   Card_Head: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -137,6 +142,10 @@ let { Mark, Title, Sub } = Card
 
 /** A card with all its head holds, and one with no head at all. */
 export let specimens = (): Specimen[] => [
+  [
+    'Card.Frame',
+    h(Card.Frame, { href: '#card-frame', mod: 'link' }, 'Open a collection'),
+  ],
   [
     'Card, variants',
     h(

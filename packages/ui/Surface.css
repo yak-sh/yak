@@ -25,6 +25,25 @@
   color: var(--text);
   font: inherit;
 }
+
+.Card_Frame {
+  background: var(--frame-fill, var(--card-fill, var(--card)));
+  border: var(--frame-border, 1px solid var(--border));
+  border-radius: var(--frame-radius, var(--radius));
+  box-shadow: var(--frame-shadow, none);
+}
+.Card_Frame-link {
+  color: inherit;
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .Card_Frame-link:hover {
+    --frame-fill-on: var(--frame-hover-fill, var(--frame-fill));
+    background: var(--frame-fill-on, var(--card-fill, var(--card)));
+    box-shadow: var(--frame-hover-shadow, var(--frame-shadow, none));
+    transform: var(--frame-hover-shift, none);
+  }
+}
 :is(.Surface_Raised, .Surface_Press, .Menu, .Menu_Summary, .Button, .Card-button) {
   --lift: var(--raised-lift);
 }

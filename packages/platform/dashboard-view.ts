@@ -112,8 +112,14 @@ let opens = (a: Broken) =>
 let tile = (at: string, a: Broken) => {
   let mark = appMarkImage(`${at}/${a.slug}`, a)
   return h(
-    'a',
-    { className: 'Dash_App', href: `${at}/${a.home ? '' : `${a.slug}/`}` },
+    Card.Frame,
+    {
+      key: a.eid,
+      mod: 'link',
+      className: 'Dash_App',
+      href: `${at}/${a.home ? '' : `${a.slug}/`}`,
+      target: '_self',
+    },
     h(Icon, { of: ArrowUpRight, className: 'Dash_Opens' }),
     h(
       'span',

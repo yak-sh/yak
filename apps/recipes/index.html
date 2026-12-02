@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Recipe Box</title>
+    <link rel="stylesheet" href="https://yaks.app/_surface.css">
     <link rel="stylesheet" href="./photos.css">
     <link rel="stylesheet" href="./cooking.css">
     <style>
@@ -12,6 +13,9 @@
       --bg-deep: #273A2F;
       --card: #FFFDF4;
       --card-edge: #E8E2CE;
+      --frame-border: 1px solid var(--card-edge);
+      --frame-radius: 4px 4px 3px 3px;
+      --frame-shadow: 0 2px 0 rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.25);
       --rule-red: #B53A2E;
       --rule-blue: #B9C9D8;
       --ink: #2B2A26;
@@ -139,12 +143,6 @@
       outline: 2px solid var(--tab-active);
     }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--card-edge);
-      border-radius: 4px 4px 3px 3px;
-      box-shadow: 0 2px 0 rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.25);
-    }
     .cardlist {
       display: flex;
       flex-direction: column;
@@ -157,7 +155,6 @@
       display: block;
       width: 100%;
       font: inherit;
-      border: 1px solid var(--card-edge);
     }
     .cardbtn .t {
       font-family: var(--serif);
@@ -771,9 +768,9 @@
       let inner
       if (!synced) {
         inner =
-          `<div class="card empty"><p class="empty_Message">Opening the box\u2026</p></div>`
+          `<div class="Card_Frame empty"><p class="empty_Message">Opening the box\u2026</p></div>`
       } else if (vis.length === 0) {
-        inner = `<div class="card empty">
+        inner = `<div class="Card_Frame empty">
               <p class="empty_Message">${
           recipes.length === 0 ? 'The box is empty.' : 'No cards match.'
         }</p>
@@ -787,7 +784,7 @@
             </div>`
       } else {
         inner = `<div class="cardlist">` + vis.map((r) => `
-              <button class="card cardbtn" data-open="${esc(cardPath(r))}">
+              <button class="Card_Frame cardbtn" data-open="${esc(cardPath(r))}">
                 <span class="t">${esc(r.title)}</span>
                 <span class="r"></span>
                 <span class="m">${
@@ -809,7 +806,7 @@
 
     function detailHTML(r) {
       if (!r) {
-        return `<div class="card empty">
+        return `<div class="Card_Frame empty">
               <p class="empty_Message">${
           synced ? "That card isn't in the box." : 'Opening the box\u2026'
         }</p>
@@ -820,7 +817,7 @@
         }</p>
             </div>`
       }
-      return `<div class="card">
+      return `<div class="Card_Frame">
             <div class="head">
               <h2 class="head_Title">${esc(r.title)}</h2>
               <button class="backbtn" id="back">\u2190 back to box</button>
@@ -875,7 +872,7 @@
         editing = null
         return listHTML()
       }
-      return `<div class="card">
+      return `<div class="Card_Frame">
             <div style="padding:18px 22px 10px">
               <input id="f-title" class="title-in" placeholder="Recipe name" value="${
         esc(r.title === '(untitled)' ? '' : r.title)

@@ -407,10 +407,10 @@
   background: #292f2b;
 }
 .FaceReview_Card {
+  --frame-border: 1px solid #84988a;
+  --frame-radius: 9px;
+  --frame-fill: #292f2b;
   display: grid;
-  border: 1px solid #84988a;
-  border-radius: 9px;
-  background: #292f2b;
 }
 .FaceReview_CardActions {
   display: flex;

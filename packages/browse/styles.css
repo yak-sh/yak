@@ -289,10 +289,9 @@ html {
 }
 
 /* A card frames one entity through one lens: chrome header (the tab row),
-   then one scroller that owns the padding — the scrollbar rides the border.
-   Its class is Window, as it is one pinned on the canvas: the kit's Card is
-   a surface on a page, which a card's view may draw inside it. */
+   then one scroller that owns the padding so the scrollbar rides the border. */
 .Window {
+  --frame-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
   flex: 1;
   min-width: 0; /* the PIN sizes the card — wide content scrolls inside
   (flex min-width:auto would push the card past its pin,
@@ -301,10 +300,6 @@ html {
   flex-direction: column;
   cursor: default;
   max-height: 70vh;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
 }
 .Window_Tabs {
   display: flex;
@@ -390,7 +385,7 @@ html {
 /* A board is a well: the hosting card drops to the chrome surface so the
    task cards on it sit raised at the normal card color. */
 .Window:has(> .Window_Scroll > .Board) {
-  background: var(--bg); /* app-bg well — reads almost transparent */
+  --frame-fill: var(--bg);
 }
 /* An embedded board scrolls exactly like fullscreen: its host owns x + snap,
    each COLUMN owns its own y. */

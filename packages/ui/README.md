@@ -13,7 +13,7 @@ guide.
 | Action menu              | `Menu` and `Menu.Item`. Use `menus()` to bind a `data-menu-trigger` to a server-rendered menu.                                                                               |
 | Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
 | Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |
-| Card                     | `Card` and `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                         |
+| Card                     | `Card` and `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`. Use `Card.Frame` for a card whose contents define its layout.                                           |
 | Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                     |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |

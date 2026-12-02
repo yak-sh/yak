@@ -886,21 +886,15 @@
     }
   }
   .Dash_App {
+    --frame-hover-fill: var(--soft);
     position: relative;
     display: grid;
     justify-items: center;
     align-content: start;
     gap: .3rem;
     padding: .8rem .4rem .7rem;
-    border-radius: var(--radius);
     color: var(--text);
-    text-decoration: none;
     text-align: center;
-    background: var(--card);
-    border: 1px solid var(--border);
-  }
-  .Dash_App:hover {
-    background: var(--soft);
   }
   .Dash_Opens {
     position: absolute;

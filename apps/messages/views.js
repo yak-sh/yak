@@ -114,7 +114,7 @@ export let thread = (m, number, who, ui) => {
     let b = t.broadcast && m.broadcasts.get(t.broadcast)
     let list = b && m.groups.get(b.group)?.name
     return html`
-      <div class="bubble ${t.out ? 'out' : 'in'}">
+      <div class="Card_Frame bubble ${t.out ? 'out' : 'in'}">
         <p class="bubble_Body">${t.body}</p>
         <small class="bubble_Meta">${when(t.at, ui.now)}${t.out
           ? html`
@@ -351,7 +351,7 @@ export let sent = (m, eid, who, ui) => {
           : ''}
         ${who.writes && b.numbers?.length > r.skipped.length && !b.group
           ? html`
-            <details class="add" id="save-group">
+            <details class="Card_Frame add" id="save-group">
               <summary>Save as a group</summary>
               <form class="inline" data-form="save-group" data-id="${eid}">
                 <label for="saved-group-name" class="label">Group name</label>
@@ -451,7 +451,7 @@ export let list = (m, eid, who, ui) => {
   let on = new Set(g.members.map((x) => x.person.eid))
   let found = ui.words != null ? findPeople(m, ui.words, on).slice(0, 30) : []
   let add = !who.writes || g.numbers ? '' : html`
-    <section class="add">
+    <section class="Card_Frame add">
       <h2 class="add_Title">Add people</h2>
       <p
         class="muted small">Only add people who asked to get texts from ${m

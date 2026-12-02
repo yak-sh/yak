@@ -153,6 +153,10 @@ export let kit = async (): Promise<Asset[]> => {
       name: APP_SHELL_CSS.slice(1),
       file: new URL(import.meta.resolve('@yaks/ui/AppShell.css')),
     },
+    {
+      name: '_surface.css',
+      file: new URL(import.meta.resolve('@yaks/ui/Surface.css')),
+    },
     ...guides,
     ...[...pointed].map(([name, file]) => ({ name, file })),
   ]
