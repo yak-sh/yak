@@ -49,6 +49,31 @@ export let unitFailure = (exit: UnitExit): Error | undefined => {
   )
 }
 
+// Keep failures of the same unit together only when their termination and
+// known diagnostic agree. The reporter's normal message key drops numbers,
+// which would give every numeric exit code the same bug.
+let diagnostics = [
+  ['heap-exhausted', /Fatal JavaScript out of memory/i],
+  ['runtime-panic', /Deno has panicked/i],
+  ['shutdown-deadline', /yak work shutdown did not drain/i],
+  ['inspector-address-in-use', /Failed to start inspector server/i],
+  ['dependency-resolution', /Deno expects the node_modules\/ directory/i],
+  ['duplicate-component', /component '.+' is declared twice, by /i],
+] as const
+
+let failureKey = (exit: UnitExit, stderr: string) => {
+  let unit = instanceOf(exit.unit)?.[0] ?? exit.unit
+  let diagnosis = diagnostics.find(([, message]) => message.test(stderr))?.[0]
+  return JSON.stringify([
+    'systemd',
+    unit,
+    exit.result,
+    exit.code,
+    exit.status,
+    diagnosis,
+  ])
+}
+
 export type Run = (
   command: string,
   args: string[],
@@ -108,6 +133,9 @@ export let reportUnit = async (
   let error = unitFailure(exit)
   if (!error) return
   let stderr = await output(exit)
+  if (exit.result != 'success') {
+    Object.assign(error, { fault: failureKey(exit, stderr) })
+  }
   await report(
     error,
     {

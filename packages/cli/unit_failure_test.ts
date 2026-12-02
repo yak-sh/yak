@@ -184,3 +184,32 @@ test('unit failure report carries output without changing the error identity', a
   }, () => Promise.resolve('Failed to start inspector: Address already in use'))
   equal(seen, true)
 })
+
+test('worker reports keep the exit status and known cause across unit replacements', async () => {
+  let fault = async (instance: string, status: string, stderr: string) => {
+    let key: unknown
+    await reportUnit({
+      unit: `yak-work@${instance}.service`,
+      result: 'exit-code',
+      code: 'exited',
+      status,
+    }, (error) => {
+      key = (error as Error & { fault: string }).fault
+      return Promise.resolve()
+    }, () => Promise.resolve(stderr))
+    return key
+  }
+  let signal = await fault('one', '138', '')
+  let heap = await fault('two', '133', '# Fatal JavaScript out of memory')
+  let panic = await fault('two', '1', 'Deno has panicked.')
+  let drain = await fault(
+    'two',
+    '1',
+    'yak work shutdown did not drain within 55s',
+  )
+  equal(new Set([signal, heap, panic, drain]).size, 4)
+  equal(
+    await fault('three', '1', 'yak work shutdown did not drain within 55s'),
+    drain,
+  )
+})
