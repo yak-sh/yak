@@ -1,0 +1,635 @@
+{
+  "default": "en",
+  "languages": {
+    "lg": {
+      "label": "Luganda",
+      "sources": {
+        "nav.skip": {
+          "source": "Skip to content"
+        },
+        "nav.brand": {
+          "source": "Loved First"
+        },
+        "nav.secondary": {
+          "source": "Yasoka Kwagalwa"
+        },
+        "nav.school": {
+          "source": "The school"
+        },
+        "nav.gallery": {
+          "source": "Gallery"
+        },
+        "nav.give": {
+          "source": "Give"
+        },
+        "nav.about": {
+          "source": "About"
+        },
+        "nav.news": {
+          "source": "News"
+        },
+        "nav.contact": {
+          "source": "Contact"
+        },
+        "hero.status": {
+          "source": "School is open · Nakasongola, Uganda"
+        },
+        "hero.title": {
+          "source": "Loved first. Ready to learn."
+        },
+        "hero.body": {
+          "source": "The doors are open at Loved First Christian Primary School. Our first Primary 1 class is learning in Nakasongola, and we’re getting ready to welcome the next."
+        },
+        "hero.cta": {
+          "source": "Meet the school"
+        },
+        "hero.film": {
+          "source": "Find the opening film"
+        },
+        "hero.caption": {
+          "source": "Loved First students together in June 2026"
+        },
+        "ribbon.place": {
+          "source": "Nakasongola District, Uganda"
+        },
+        "ribbon.verse": {
+          "source": "We love because He first loved us. · 1 John 4:19"
+        },
+        "school.label": {
+          "source": "The school today"
+        },
+        "school.title": {
+          "source": "The first class is here."
+        },
+        "school.body": {
+          "source": "Loved First Christian Primary School opened on January 31, 2026. Today, our first Primary 1 pupils are learning, sharing meals and making friends. Our Christian faith shapes the way we teach and care for each child."
+        },
+        "school.next": {
+          "source": "We’re preparing to welcome the next class while continuing to support the children and teachers who are already here."
+        },
+        "school.mission": {
+          "source": "Get to know the foundation"
+        },
+        "school.where": {
+          "source": "Nakasongola, Uganda"
+        },
+        "school.photo": {
+          "source": "Lunch together at Loved First"
+        },
+        "moments.label": {
+          "source": "Life at Loved First"
+        },
+        "moments.title": {
+          "source": "See our progress."
+        },
+        "moments.cta": {
+          "source": "Explore the gallery"
+        },
+        "moments.school": {
+          "source": "School life"
+        },
+        "moments.open": {
+          "source": "Opening day"
+        },
+        "moments.farm": {
+          "source": "Gardens & farm"
+        },
+        "moments.film": {
+          "source": "The day we opened our doors"
+        },
+        "moments.filmsource": {
+          "source": "Watch the opening film in the gallery."
+        },
+        "giving.label": {
+          "source": "Give to Loved First"
+        },
+        "giving.title": {
+          "source": "Help more children learn at Loved First."
+        },
+        "giving.body": {
+          "source": "Your gift supports Christian education in Nakasongola, Uganda. Give once or give monthly to help provide classroom materials and care for pupils at Loved First."
+        },
+        "giving.formTitle": {
+          "source": "Make a gift"
+        },
+        "giving.frequency": {
+          "source": "Gift frequency"
+        },
+        "giving.once": {
+          "source": "One-time"
+        },
+        "giving.monthly": {
+          "source": "Monthly"
+        },
+        "giving.amount": {
+          "source": "Choose an amount (USD)"
+        },
+        "giving.other": {
+          "source": "Other"
+        },
+        "giving.custom": {
+          "source": "Other amount (USD)"
+        },
+        "giving.amountError": {
+          "source": "Enter an amount greater than $0, with no more than two decimal places."
+        },
+        "giving.continue": {
+          "source": "Continue to payment"
+        },
+        "giving.noScript": {
+          "source": "Turn on JavaScript to choose your gift and continue."
+        },
+        "foot.mission": {
+          "source": "Christian education in Nakasongola, Uganda."
+        },
+        "foot.contact": {
+          "source": "Email Loved First"
+        },
+        "foot.navigation": {
+          "source": "Footer"
+        },
+        "foot.fund": {
+          "source": "Gifts go to the sponsoring church’s Loved First fund."
+        },
+        "gallery.label": {
+          "source": "From Nakasongola, Uganda"
+        },
+        "gallery.title": {
+          "source": "Life at Loved First."
+        },
+        "gallery.body": {
+          "source": "See the first class, the people who opened the school, and the gardens that help feed it. Earlier construction photographs are kept in the campus archive."
+        },
+        "gallery.life": {
+          "source": "School life"
+        },
+        "gallery.open": {
+          "source": "Opening day"
+        },
+        "gallery.farm": {
+          "source": "Gardens & farm"
+        },
+        "gallery.films": {
+          "source": "Films"
+        },
+        "gallery.archive": {
+          "source": "Construction"
+        },
+        "gallery.docs": {
+          "source": "Reports & events"
+        },
+        "gallery.loading": {
+          "source": "Loading the school gallery…"
+        },
+        "gallery.manage": {
+          "source": "Manage media"
+        },
+        "about.origin.title": {
+          "source": "How Loved First began"
+        },
+        "about.origin.p1": {
+          "source": "Founder Phiona Jorgensen grew up near Kampala and saw what it meant for families to want an education for their children but be unable to afford it. After moving to the United States, she felt called to help build a primary boarding school in Uganda. The name Loved First comes from 1 John 4:19: God loved us first, and that is why we love others."
+        },
+        "about.work.item1": {
+          "source": "Inclusive education: adapt teaching to different learning needs so every child can take part."
+        },
+        "about.work.item2": {
+          "source": "Care beyond the classroom: provide nourishing meals and Christian spiritual guidance, and make room for counseling and emotional support."
+        },
+        "about.work.item3": {
+          "source": "Community outreach: work with parents and local leaders to support inclusive education and advocate for children’s rights."
+        },
+        "about.work.title": {
+          "source": "A Christian education for the whole child"
+        },
+        "about.work.p1": {
+          "source": "Loved First, also known as Yasoka Kwagalwa Children Foundation, was founded to make a free Christian education accessible to children facing poverty and exclusion, including orphans and children from underserved communities. Our mission includes learning in the classroom, play, and activities that help children grow in faith and character."
+        },
+        "about.place.school": {
+          "source": "Meet the school"
+        },
+        "about.place.reports": {
+          "source": "Read the foundation reports"
+        },
+        "about.place.title": {
+          "source": "Putting down roots in Nakasongola"
+        },
+        "about.place.p1": {
+          "source": "The foundation initially secured 21 acres for the school and farming in Nakasongola District. The April 2026 newsletter records the purchase of adjoining land. The school opened on January 31, 2026, and its first Primary 1 class is already learning there."
+        },
+        "about.place.p2": {
+          "source": "The foundation identifies itself as Yasoka Kwagalwa Children Foundation Limited and reports registration with Uganda’s Registration Services Bureau and National Bureau for NGOs."
+        },
+        "about.future.item1": {
+          "source": "Classrooms for learning and dormitories for safe accommodation."
+        },
+        "about.future.item2": {
+          "source": "A chapel for worship and spiritual growth."
+        },
+        "about.future.item3": {
+          "source": "Kitchen and dining facilities for preparing and sharing daily meals."
+        },
+        "about.future.item4": {
+          "source": "Playgrounds and activity spaces for sport, play and learning outside the classroom."
+        },
+        "about.future.title": {
+          "source": "The long-term campus vision"
+        },
+        "about.future.p1": {
+          "source": "The goal is a welcoming primary boarding school where distance, financial hardship or an unstable home situation do not keep a child from learning. The original campus vision includes the following; it is not a list of completed facilities."
+        },
+        "about.help.give": {
+          "source": "Support the school"
+        },
+        "about.help.contact": {
+          "source": "Get in touch"
+        },
+        "about.help.title": {
+          "source": "Partner with Loved First"
+        },
+        "about.help.p1": {
+          "source": "Pray for the children and staff, share the story, or help support school facilities, learning materials, teacher salaries and day-to-day costs."
+        },
+        "about.photo": {
+          "source": "At the school opening in Nakasongola, January 2026"
+        },
+        "about.heading": {
+          "source": "About the foundation"
+        },
+        "about.intro": {
+          "source": "Loved First is the work of Yasoka Kwagalwa Children Foundation. We help children in Uganda get a Christian education and the care they need to thrive."
+        },
+        "about.pageTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | About the foundation"
+        },
+        "news.docs.april": {
+          "source": "April 2026 newsletter (PDF)"
+        },
+        "news.docs.year": {
+          "source": "2025 annual progress report (PDF)"
+        },
+        "news.docs.august": {
+          "source": "August 2025 newsletter (PDF)"
+        },
+        "news.docs.title": {
+          "source": "Reports and newsletters"
+        },
+        "news.docs.p1": {
+          "source": "Read the foundation’s original publications. Each describes the school at the time it was written."
+        },
+        "news.events.golf": {
+          "source": "Loved First Disc Golf Scramble"
+        },
+        "news.events.flyer": {
+          "source": "View the original event flyer"
+        },
+        "news.events.title": {
+          "source": "Past events"
+        },
+        "news.events.p2": {
+          "source": "The June 27, 2026 fundraiser was advertised for the North Course at Meyer Broadway Park in Three Rivers, Michigan. This notice is kept for the event archive."
+        },
+        "news.photo": {
+          "source": "The gardens help grow food for the school"
+        },
+        "news.heading": {
+          "source": "News from Loved First"
+        },
+        "news.intro": {
+          "source": "Follow the school’s first year, revisit the early work in Nakasongola, and read the foundation’s reports and newsletters."
+        },
+        "news.pageTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | News"
+        },
+        "contact.foundation.email": {
+          "source": "Email yasokakwagalwa@gmail.com"
+        },
+        "contact.foundation.phone1": {
+          "source": "Call +256 782 492831"
+        },
+        "contact.foundation.phone2": {
+          "source": "Call +256 708 952297"
+        },
+        "contact.foundation.map": {
+          "source": "Foundation office, Masooli Kyambogo"
+        },
+        "contact.foundation.title": {
+          "source": "The foundation in Uganda"
+        },
+        "contact.foundation.p1": {
+          "source": "The foundation office is in Masooli Kyambogo, Uganda. The school is in Nakasongola District."
+        },
+        "contact.us.lfphone": {
+          "source": "Call Loved First: +1 269 503 5863"
+        },
+        "contact.us.title": {
+          "source": "United States"
+        },
+        "contact.us.p1": {
+          "source": "Reach Loved First in the United States for questions about giving or getting involved."
+        },
+        "contact.follow.fb": {
+          "source": "Facebook"
+        },
+        "contact.follow.ig": {
+          "source": "Instagram"
+        },
+        "contact.follow.tt": {
+          "source": "TikTok"
+        },
+        "contact.follow.title": {
+          "source": "Follow Loved First"
+        },
+        "contact.heading": {
+          "source": "Contact Loved First"
+        },
+        "contact.intro": {
+          "source": "Reach the foundation in Uganda or contact Loved First in the United States."
+        },
+        "contact.pageTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | Contact"
+        },
+        "checkout.edit": {
+          "source": "Edit your gift"
+        },
+        "checkout.title": {
+          "source": "Your gift to Loved First"
+        },
+        "checkout.purpose": {
+          "source": "Help provide classroom materials and care for pupils in Nakasongola, Uganda."
+        },
+        "checkout.caption": {
+          "source": "A classroom at Loved First Christian Primary School."
+        },
+        "checkout.demoTitle": {
+          "source": "Checkout mockup"
+        },
+        "checkout.demoBody": {
+          "source": "Fields are examples only. No payment details are collected and no charge can be made."
+        },
+        "checkout.paymentTitle": {
+          "source": "Payment details"
+        },
+        "checkout.emailLabel": {
+          "source": "Email address"
+        },
+        "checkout.emailExample": {
+          "source": "name@example.com"
+        },
+        "checkout.cardLabel": {
+          "source": "Card information"
+        },
+        "checkout.cardExample": {
+          "source": "•••• •••• •••• ••••"
+        },
+        "checkout.expiryExample": {
+          "source": "MM / YY"
+        },
+        "checkout.securityExample": {
+          "source": "CVC"
+        },
+        "checkout.nameLabel": {
+          "source": "Name on card"
+        },
+        "checkout.nameExample": {
+          "source": "Full name"
+        },
+        "checkout.empty": {
+          "source": "Choose an amount on the giving form to see how your gift will appear here."
+        },
+        "map.explore": {
+          "source": "Explore map"
+        },
+        "map.directions": {
+          "source": "Directions"
+        },
+        "map.unavailable": {
+          "source": "The map couldn’t load. You can still open Directions above."
+        },
+        "map.keys": {
+          "source": "Use the arrow keys to pan and plus or minus to zoom."
+        },
+        "news.updates.title": {
+          "source": "Latest updates"
+        },
+        "nav.events": {
+          "source": "Events"
+        },
+        "events.pageTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | Events and Fundraisers"
+        },
+        "events.navigation": {
+          "source": "Main navigation"
+        },
+        "events.upcoming": {
+          "source": "Upcoming events"
+        },
+        "events.past": {
+          "source": "Past events"
+        },
+        "events.campaigns": {
+          "source": "Ongoing fundraisers"
+        },
+        "events.noUpcoming": {
+          "source": "There are no upcoming events."
+        },
+        "events.noPast": {
+          "source": "Past events will appear here."
+        },
+        "events.noCampaigns": {
+          "source": "There are no ongoing fundraisers."
+        },
+        "events.where": {
+          "source": "Location"
+        },
+        "events.back": {
+          "source": "Back to events and fundraisers"
+        },
+        "events.backDetail": {
+          "source": "Back to fundraiser"
+        },
+        "events.calendar": {
+          "source": "Add to calendar"
+        },
+        "events.photos": {
+          "source": "Event photos"
+        },
+        "events.progress": {
+          "source": "Fundraising progress"
+        },
+        "events.raisedOf": {
+          "source": "raised of"
+        },
+        "events.supporters": {
+          "source": "Supporters who chose to share their names"
+        },
+        "events.moreSupporters": {
+          "source": "More supporters"
+        },
+        "events.registration": {
+          "source": "Registration"
+        },
+        "events.items": {
+          "source": "Fundraiser items"
+        },
+        "events.remaining": {
+          "source": "available"
+        },
+        "events.soldOut": {
+          "source": "Sold out"
+        },
+        "events.free": {
+          "source": "Free"
+        },
+        "events.perPerson": {
+          "source": "per person"
+        },
+        "events.perTeam": {
+          "source": "per team"
+        },
+        "events.signUp": {
+          "source": "Sign up"
+        },
+        "events.getTicket": {
+          "source": "Get a ticket"
+        },
+        "events.chooseItem": {
+          "source": "Choose this item"
+        },
+        "events.attendee": {
+          "source": "Attendee name"
+        },
+        "events.teamMember": {
+          "source": "Team member"
+        },
+        "events.attendeeHint": {
+          "source": "Full name"
+        },
+        "events.inscription": {
+          "source": "Inscription"
+        },
+        "events.inscriptionHint": {
+          "source": "Enter the text exactly as it should appear."
+        },
+        "events.characters": {
+          "source": "characters"
+        },
+        "events.publicName": {
+          "source": "Name to display publicly (optional)"
+        },
+        "events.publicNameHint": {
+          "source": "Leave blank to give anonymously."
+        },
+        "events.buyerName": {
+          "source": "Name on payment"
+        },
+        "events.buyerNameHint": {
+          "source": "Full name"
+        },
+        "events.email": {
+          "source": "Email for your receipt"
+        },
+        "events.emailHint": {
+          "source": "you@example.com"
+        },
+        "events.continue": {
+          "source": "Continue to payment"
+        },
+        "events.confirmSignup": {
+          "source": "Confirm sign-up"
+        },
+        "events.pay": {
+          "source": "Pay now"
+        },
+        "events.testShort": {
+          "source": "Test checkout"
+        },
+        "events.testMode": {
+          "source": "Test checkout. Use a Stripe test card. No money will move."
+        },
+        "events.paymentConfirmed": {
+          "source": "Payment confirmed"
+        },
+        "events.signupConfirmed": {
+          "source": "You’re signed up"
+        },
+        "events.loading": {
+          "source": "Opening checkout…"
+        },
+        "events.checking": {
+          "source": "Checking payment…"
+        },
+        "events.pending": {
+          "source": "We’re waiting for confirmation. Refresh to check again."
+        },
+        "events.failed": {
+          "source": "Payment is unavailable. Please try again."
+        },
+        "events.expired": {
+          "source": "This checkout expired. Start again to reserve a place or item."
+        },
+        "events.limit": {
+          "source": "Shorten the inscription to the character limit."
+        },
+        "events.fund": {
+          "source": "Fund"
+        },
+        "events.total": {
+          "source": "Paid"
+        },
+        "events.giftPortion": {
+          "source": "Gift portion"
+        },
+        "events.value": {
+          "source": "Value of goods or services"
+        },
+        "events.mapSearch": {
+          "source": "Find this place on the map"
+        },
+        "events.receipt.testPrefix": {
+          "source": "Test receipt"
+        },
+        "events.receipt.test": {
+          "source": "This was a test payment. No money moved."
+        },
+        "events.receipt.fund": {
+          "source": "Fund"
+        },
+        "events.receipt.date": {
+          "source": "Payment received"
+        },
+        "events.receipt.total": {
+          "source": "Paid"
+        },
+        "events.receipt.gift": {
+          "source": "Gift portion"
+        },
+        "events.receipt.value": {
+          "source": "Value of goods or services"
+        },
+        "events.unavailable": {
+          "source": "This checkout is unavailable."
+        },
+        "events.again": {
+          "source": "Start another order"
+        },
+        "meta.siteName": {
+          "source": "Loved First · Yasoka Kwagalwa"
+        },
+        "meta.homeTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | Our school in Uganda"
+        },
+        "meta.galleryTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | Gallery"
+        },
+        "meta.checkoutTitle": {
+          "source": "Loved First · Yasoka Kwagalwa | Your gift"
+        }
+      },
+      "preferences": [
+        "Use concise, idiomatic Luganda. Preserve the spelling of people, places and organization names, including Yasoka Kwagalwa and Loved First. In the brand and metadata, put Yasoka Kwagalwa first and Loved First second."
+      ]
+    }
+  },
+  "suggestions": true
+}

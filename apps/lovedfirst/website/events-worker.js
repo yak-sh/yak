@@ -157,8 +157,9 @@ let frame = (
     <meta property="og:image" content="${esc(image)}">
     <meta property="og:url" content="${esc(address)}">
     <meta property="og:description" content="${esc(description)}">
+    <meta name="twitter:title" content="${esc(title)}">
     <meta name="twitter:card" content="summary_large_image">`
-    : ''
+    : '<meta property="og:title" data-copy-content="events.pageTitle"><meta name="twitter:title" data-copy-content="events.pageTitle">'
   return new Response(
     html
       .replace('<!--event-base-->', () => `<base href="${esc(site.href)}">`)

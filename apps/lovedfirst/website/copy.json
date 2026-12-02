@@ -100,7 +100,7 @@
   "about.photo": "At the school opening in Nakasongola, January 2026",
   "about.heading": "About the foundation",
   "about.intro": "Loved First is the work of Yasoka Kwagalwa Children Foundation. We help children in Uganda get a Christian education and the care they need to thrive.",
-  "about.pageTitle": "About the foundation | Loved First",
+  "about.pageTitle": "Loved First · Yasoka Kwagalwa | About the foundation",
   "news.docs.april": "April 2026 newsletter (PDF)",
   "news.docs.year": "2025 annual progress report (PDF)",
   "news.docs.august": "August 2025 newsletter (PDF)",
@@ -113,7 +113,7 @@
   "news.photo": "The gardens help grow food for the school",
   "news.heading": "News from Loved First",
   "news.intro": "Follow the school’s first year, revisit the early work in Nakasongola, and read the foundation’s reports and newsletters.",
-  "news.pageTitle": "News from Loved First | Loved First",
+  "news.pageTitle": "Loved First · Yasoka Kwagalwa | News",
   "contact.foundation.email": "Email yasokakwagalwa@gmail.com",
   "contact.foundation.phone1": "Call +256 782 492831",
   "contact.foundation.phone2": "Call +256 708 952297",
@@ -129,7 +129,7 @@
   "contact.follow.title": "Follow Loved First",
   "contact.heading": "Contact Loved First",
   "contact.intro": "Reach the foundation in Uganda or contact Loved First in the United States.",
-  "contact.pageTitle": "Contact Loved First | Loved First",
+  "contact.pageTitle": "Loved First · Yasoka Kwagalwa | Contact",
   "checkout": {
     "edit": "Edit your gift",
     "title": "Your gift to Loved First",
@@ -154,7 +154,7 @@
   "map.keys": "Use the arrow keys to pan and plus or minus to zoom.",
   "news.updates.title": "Latest updates",
   "nav.events": "Events",
-  "events.pageTitle": "Events and Fundraisers | Loved First",
+  "events.pageTitle": "Loved First · Yasoka Kwagalwa | Events and Fundraisers",
   "events.navigation": "Main navigation",
   "events.upcoming": "Upcoming events",
   "events.past": "Past events",
@@ -219,5 +219,9 @@
   "events.receipt.gift": "Gift portion",
   "events.receipt.value": "Value of goods or services",
   "events.unavailable": "This checkout is unavailable.",
-  "events.again": "Start another order"
+  "events.again": "Start another order",
+  "meta.siteName": "Loved First · Yasoka Kwagalwa",
+  "meta.homeTitle": "Loved First · Yasoka Kwagalwa | Our school in Uganda",
+  "meta.galleryTitle": "Loved First · Yasoka Kwagalwa | Gallery",
+  "meta.checkoutTitle": "Loved First · Yasoka Kwagalwa | Your gift"
 }
