@@ -41,6 +41,10 @@ let launch = (panel) => {
   let limit = Number(panel.dataset.limit)
   let key = sessionStorage.getItem(saved)
   let inscription = selection?.elements.inscription
+  panel.querySelector('#event-again')?.addEventListener(
+    'click',
+    () => sessionStorage.removeItem(saved),
+  )
 
   let updateCount = () => {
     let count = [...inscription.value.trim().replace(/\s+/g, ' ')].length

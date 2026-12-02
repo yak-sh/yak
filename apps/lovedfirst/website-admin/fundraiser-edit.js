@@ -49,13 +49,13 @@ let location = (event) => {
   ]
 }
 
-let content = ({ fundraiser_page: page } = {}) => [
-  input('title', page?.title, {
+let content = (row) => [
+  input('title', row?.fundraiser_page?.title, {
     required: true,
     maxLength: 160,
     placeholder: 'titleHint',
   }),
-  input('description', page?.body, {
+  input('description', row?.fundraiser_page?.body, {
     area: true,
     rows: 5,
     required: true,

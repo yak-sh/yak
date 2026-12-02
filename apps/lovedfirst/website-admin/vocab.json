@@ -76,7 +76,8 @@
         },
         "gallery_hidden": {
           "type": "boolean",
-          "title": "Hidden from the gallery"
+          "title": "Hidden from the gallery",
+          "description": "True leaves the item out of the gallery while keeping its media URL available to pages and posts. Missing or false shows it."
         },
         "at": {
           "type": "string",

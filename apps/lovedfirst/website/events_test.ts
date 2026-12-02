@@ -58,18 +58,11 @@ test('the event page uses a share image and never exposes an unpublished event',
           ),
         ),
     },
-    FILES: {
-      fetch: () =>
-        Promise.resolve(
-          new Response(
-            '<title data-copy="events.pageTitle">Events</title><!--event-head--><h1 data-copy="nav.events">Events</h1><!--event-intro--><!--event-content-->',
-          ),
-        ),
-    },
   }
   let show = (id: string) =>
     events(new Request('https://example.org/events/' + id), env)
   let html = await (await show(row.entity.eid))!.text()
+  equal(html.includes('<base href="https://example.org/">'), true)
   equal(html.includes('<h1>Friends &amp; family, plus guests</h1>'), true)
   equal(
     html.includes(

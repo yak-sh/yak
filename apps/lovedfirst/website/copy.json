@@ -216,5 +216,6 @@
   "events.receipt.total": "Paid",
   "events.receipt.gift": "Gift portion",
   "events.receipt.value": "Value of goods or services",
-  "events.unavailable": "This checkout is unavailable."
+  "events.unavailable": "This checkout is unavailable.",
+  "events.again": "Start another order"
 }

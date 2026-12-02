@@ -1,3 +1,4 @@
+import shell from './events.html' with { type: 'text' }
 import {
   calendar,
   groups,
@@ -131,14 +132,14 @@ let campaign = async (env, row, at) => {
   }
 }
 
-let frame = async (
-  env,
+let frame = (
+  site,
   content,
-  { title, intro, image, address, description, back, backCopy } = {},
+  { title, intro, image, address, description, back, backCopy, map } = {},
 ) => {
-  let template = await env.FILES.fetch('/events.html')
-  if (!template.ok) throw new Error('The event page template is unavailable.')
-  let html = await template.text()
+  let html = map
+    ? shell
+    : shell.replace('<script type="module" src="places.ts"></script>', '')
   if (title) {
     html = html.replace(
       /<title data-copy="events.pageTitle">[^<]*<\/title>/,
@@ -160,6 +161,7 @@ let frame = async (
     : ''
   return new Response(
     html
+      .replace('<!--event-base-->', () => `<base href="${esc(site.href)}">`)
       .replace('<!--event-head-->', () => head)
       .replace('<!--event-intro-->', () => intro || '')
       .replace(
@@ -181,7 +183,7 @@ let absent = () => new Response(null, { status: 410, headers: quiet })
 let open = async (env, url, site, id, part, item, at) => {
   let closed = () =>
     part === 'pay'
-      ? frame(env, receiptOnly(item), { back: 'events' })
+      ? frame(site, receiptOnly(item), { back: 'events' })
       : absent()
   let row = await find(env, id)
   if (!row || !ready(row)) return closed()
@@ -220,7 +222,7 @@ let open = async (env, url, site, id, part, item, at) => {
   )
   let view = {
     title,
-    intro: eventHero(row, past),
+    intro: eventHero(row),
     image,
     address,
     description: (row.fundraiser_page.body ?? '').slice(0, 180),
@@ -230,16 +232,20 @@ let open = async (env, url, site, id, part, item, at) => {
     let offer = choices.find((choice) => choice.id === item)
     // An already held checkout can still show its receipt when the last item sells.
     if (!offer) return closed()
-    return frame(env, checkout(row, offer), {
+    return frame(site, checkout(row, offer), {
       ...view,
       back: link(row),
       backCopy: 'backDetail',
     })
   }
   return frame(
-    env,
+    site,
     detail({ row, offers: choices, photos, past, ...progress }),
-    view,
+    {
+      ...view,
+      map: Number.isFinite(event?.latitude) &&
+        Number.isFinite(event?.longitude),
+    },
   )
 }
 
@@ -251,13 +257,14 @@ export let events = async (request, env) => {
   )
   if (!route) return null
   let [, root, id, part, item] = route
+  let site = new URL(root, url)
   let now = new Date().toISOString()
   if (id) {
     if (!uuid.test(id) || part === 'pay' && !uuid.test(item ?? '')) {
       return absent()
     }
-    return open(env, url, new URL(root, url), id, part, item, now)
+    return open(env, url, site, id, part, item, now)
   }
   let all = groups(await list(env), now)
-  return frame(env, listing(all, await listingPhotos(env, all.past)))
+  return frame(site, listing(all, await listingPhotos(env, all.past)))
 }

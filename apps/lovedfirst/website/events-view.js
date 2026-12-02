@@ -177,17 +177,13 @@ export let detail = (
   }`
 }
 
-export let eventHero = (row, past) => {
+export let eventHero = (row) => {
   let event = row.lovedfirst_event
   if (!event) return ''
   return `<p class="Events_Datetime">${time(event)} · ${esc(event.place)}</p>
-    ${
-    past
-      ? ''
-      : `<a class="anchor" href="${link(row)}/calendar.ics" ${
-        chair('calendar')
-      }></a>`
-  }`
+    <a class="anchor" href="${link(row)}/calendar.ics" ${
+    chair('calendar')
+  }></a>`
 }
 
 let control = (key, name, props) => `
@@ -278,16 +274,28 @@ export let checkout = (row, offer) => `
   chair('pay')
 }></button>
     </form>
-    ${receipt(offer.price_cents ? 'paymentConfirmed' : 'signupConfirmed')}
+    ${
+  receipt(
+    offer.price_cents ? 'paymentConfirmed' : 'signupConfirmed',
+    available(offer) ? link(row) + '/pay/' + offer.id : '',
+  )
+}
     <p id="event-status" class="Events_Meta" role="status"></p>
   </div>`
 
-let receipt = (label) =>
+let receipt = (label, again = '') =>
   `<div id="event-receipt" class="Events_Receipt" hidden>
       <h2 class="Events_Title" ${chair(label)}></h2>
       <p id="receipt-event"></p>
       <p id="receipt-fund"></p>
       <p id="receipt-totals"></p>
+      ${
+    again
+      ? `<a class="anchor" id="event-again" href="${again}" ${
+        chair('again')
+      }></a>`
+      : ''
+  }
     </div>`
 
 export let receiptOnly = (id) => `
