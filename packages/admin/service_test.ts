@@ -72,6 +72,7 @@ let fixture = (
       started++
       return Promise.resolve('build aa194fb5 queued')
     },
+    direct: () => Promise.resolve(),
     tree: () => Promise.resolve(undefined),
     release: () => Promise.resolve([]),
     now: () => at.now,
@@ -196,6 +197,80 @@ test('a pending build answers the start and is not reported', async () => {
   equal((await f.look()).step, 'rebuild')
   equal(f.reports.length, 0)
   f.at.now += BOUND - MIN
+  equal((await f.look()).step, 'wait')
+})
+
+let refusedHook = 'refused 500: Internal server error'
+
+test('a refused hook backs off and an accepted retry gets time to deploy', async () => {
+  let f = fixture()
+  let start = f.doors.start
+  let refused = 0
+  f.doors.start = () => ++refused <= 2 ? Promise.resolve(refusedHook) : start()
+  f.at.now = landed + LATE
+  equal((await f.look()).step, 'rebuild')
+  f.at.now += MIN - 1
+  equal((await f.look()).step, 'wait')
+  f.at.now++
+  equal((await f.look()).step, 'rebuild')
+  f.at.now += MIN
+  equal((await f.look()).step, 'wait')
+  f.at.now += MIN
+  equal((await f.look()).step, 'rebuild')
+  f.at.now += 4 * MIN
+  equal((await f.look()).step, 'wait')
+  equal([refused, f.started, f.reports.length], [3, 1, 0])
+})
+
+test('persistent hook refusals deploy directly and a failed direct deploy stays retryable', async () => {
+  let f = fixture()
+  let direct: string[] = []
+  f.doors.start = () => Promise.resolve(refusedHook)
+  f.doors.direct = (sha) => {
+    direct.push(sha)
+    return direct.length == 1
+      ? Promise.reject(new Error('upload failed'))
+      : Promise.resolve()
+  }
+  f.at.now = landed + LATE
+  for (let backoff of [0, MIN, 2 * MIN]) {
+    f.at.now += backoff
+    equal((await f.look()).step, 'rebuild')
+  }
+  f.at.now += 3 * MIN
+  equal((await f.look()).step, 'wait')
+  f.at.now += MIN
+  f.build = { building: true }
+  equal((await f.look()).step, 'wait')
+  f.build = {}
+  equal((await f.look()).step, 'direct')
+  equal(f.reports.map(([, context]) => context.fault), [
+    'deploy stuck:yak',
+    'deploy direct:yak',
+  ])
+  f.at.now += 4 * MIN
+  equal((await f.look()).step, 'direct')
+  equal(direct, [HEAD, HEAD])
+  f.doors.live = () =>
+    Promise.resolve({ sha: HEAD, at: f.at.now, rollback: false, debuts: [] })
+  f.at.now += 4 * MIN
+  equal((await f.look()).step, 'live')
+})
+
+test('a hook refusal marked failed by the old catch-up can still deploy', async () => {
+  let f = fixture()
+  f.at.now = landed + LATE
+  await f.g.apply([{
+    entity: { eid: HEAD },
+    rebuilt: { said: refusedHook },
+    failed: { reason: 'the hook refused' },
+  }])
+  f.at.now += MIN
+  equal((await f.look()).step, 'rebuild')
+  let [row] = await f.g.get([HEAD])
+  equal(row.failed, undefined)
+  equal(f.started, 1)
+  f.at.now += MIN
   equal((await f.look()).step, 'wait')
 })
 

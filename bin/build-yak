@@ -13,6 +13,8 @@
 # hand and no secret lives in the repo or on the Actions runner. A non-zero
 # exit in install mode would deploy nothing. Deploy mode preserves a successful
 # production deploy if staging fails, and exits nonzero so Builds reports it.
+# Production mode runs the same production deploy from the box when the
+# deploy hook keeps refusing.
 # The dashboard settings are written down in
 # workers/yak/README.md.
 #
@@ -31,18 +33,19 @@ cd "$root"
 . bin/build-tools
 
 case "${1:-}" in
-  install|deploy)
+  install|deploy|production)
     mode=$1
     shift
     [ "$mode" = install ] && exit 0
     deno task deploy:yak "$@"
+    [ "$mode" != production ] || exit 0
     # Builds pins these to its connected production Worker. Leaving them set
     # can override staging's name or reject its distinct script tag.
     unset WRANGLER_CI_OVERRIDE_NAME WRANGLER_CI_MATCH_TAG
     exec deno task deploy:yak-staging "$@"
     ;;
   '') ;;
-  *) echo "usage: bin/build-yak [install|deploy]" >&2; exit 2 ;;
+  *) echo "usage: bin/build-yak [install|deploy|production]" >&2; exit 2 ;;
 esac
 
 # Verbose: a build's log is read whole.

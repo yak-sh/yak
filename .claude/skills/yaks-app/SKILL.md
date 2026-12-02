@@ -184,9 +184,8 @@ packages together (M-17).
 
 ## Deploying
 
-A push to main deploys, through Cloudflare Workers Builds (watch paths in
-workers/yak/wrangler.ts `WATCHED`: the Worker's source, not its tests or
-READMEs). A build whose kernel bytes match the serving version's (`inputs:`
+A push to main deploys through Cloudflare Workers Builds, which watches the
+paths listed in `@yaks/admin/watched`. A build whose kernel bytes match the serving version's (`inputs:`
 digest, wrangler.ts `kernelStep`) makes no new version, since a new version
 starts every isolate cold: it deploys the serving one under its commit. The
 build is deterministic, so keep it so: a stamp, sha or time in the bundle or
@@ -194,15 +193,12 @@ build is deterministic, so keep it so: a stamp, sha or time in the bundle or
 reports asynchronously and files bugs. Nobody waits for CI or a deploy to finish
 their work. Safety lives in recovery, and recovery is quick:
 
-- A push Builds starts no build for is caught by the box's deploy catch-up
-  (@yaks/admin's service): 3 minutes after main's head landed, not live and with
-  no build of it running (its `Workers Builds: yak` check run on GitHub), it
-  asks main's deploy hook for a build (none starts while one is queued), marks
-  the commit `rebuilt`, and reports a build it started to the tracker; a commit
-  whose build still doesn't go live 15 minutes later is marked `failed`,
-  reported, and not built again.
-- The same catch-up times every deploy, push to live, as
-  `deployed{pushed, live}` on the commit, and reports `deploy slow:yak` when the
+- The box's deploy catch-up asks the hook to build a late main head when
+  Workers Builds has no build running. It retries refusals with backoff,
+  then uses `bin/build-yak production` from a clean checkout of main.
+  See [the deploy catch-up](../../../packages/admin/README.md#the-deploy-catch-up).
+- The same catch-up times deploys from the start of the deploy command to
+  promotion, as `deployed{began, live}`, and reports `deploy slow:yak` when the
   median of the last ten passes two minutes, and `deploy down:yak` when the home
   page doesn't answer once the head is live. Main's gate never waits on or times
   a deploy, so a slow or failed Cloudflare build can't turn it red

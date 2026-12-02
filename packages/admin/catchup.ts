@@ -11,7 +11,7 @@
 // builds main again through the deploy hook, a build no check run shows, and
 // files that build's failure; a look that started a second build beside it
 // would only race it. Otherwise the catch-up asks main's deploy hook for a
-// build once, marking the commit `rebuilt{said}` with what Builds answered
+// build, marking the commit `rebuilt{at, attempts, said}` with what Builds answered
 // (@yaks/cloudflare/hook reads the answer for the kernel's rebuild too).
 // The hook starts none while one is queued or initializing, so a build that is
 // merely waiting its turn costs nothing. A build the hook did start is
@@ -32,7 +32,10 @@
 // that pending build fails (Builds times out one that never left
 // initializing) and the kernel's rebuild does not deploy it either, the
 // catch-up asks again a `BOUND` from the failure, as for any failed build.
-// A `BOUND` after a start, still not live, the catch-up marks the commit
+// A refused hook is retried after one and two minutes. Three refusals prompt
+// a direct production deploy after four minutes, with the same pause before
+// another look if needed. A `BOUND` after an accepted start, still not live,
+// the catch-up marks the commit
 // `failed{reason}`, reports that, and starts nothing more for it: the build's
 // own log says why, and the next push starts over. A rollback newer than the
 // head is an operator's choice and is left alone. Removing the marks asks for
@@ -74,9 +77,7 @@ export let BOUND = 15 * 60_000
 /** main's head: its commit, when origin first showed it (ms), whether Workers
  * Builds is running a build of it, when that build failed (ms) or whether it
  * passed, and the Worker source change before the one its build deploys
- * (each once read), when the catch-up asked for its build, whether the hook
- * deferred that ask to a pending build, and whether the catch-up gave up on
- * it. */
+ * (each once read), and what happened on its last deploy attempt. */
 export type Head = {
   sha: string
   at: number
@@ -85,7 +86,8 @@ export type Head = {
   passed?: boolean
   prior?: string
   rebuilt?: number
-  deferred?: boolean
+  answer?: string
+  attempts?: number
   failed?: boolean
 }
 
@@ -134,7 +136,8 @@ export let firstShown = (now: () => number = Date.now) => {
 
 /** What a pass does about the head: nothing yet (`wait`), read what is live
  * (`look`), nothing at all (`live`, `held`, `done`), start main's build
- * (`rebuild`), or give up on it (`fail`). */
+ * (`rebuild`), deploy directly (`direct`), or give up on an accepted build
+ * (`fail`). */
 export type Step =
   | 'wait'
   | 'look'
@@ -142,7 +145,17 @@ export type Step =
   | 'held'
   | 'done'
   | 'rebuild'
+  | 'direct'
   | 'fail'
+
+export let HOOK_ATTEMPTS = 3
+
+/** Answers written by the hook reader, including marks made before retries. */
+export let refused = (said?: string): boolean =>
+  !!said && said != PENDING && !said.startsWith('build ')
+
+let backoff = (attempts: number): number =>
+  60_000 * 2 ** (Math.min(attempts, HOOK_ATTEMPTS) - 1)
 
 /// let h = { sha: 'b', at: 0 }
 /// let l = { sha: 'a', at: -60_000, rollback: false, has: false }
@@ -154,11 +167,12 @@ export type Step =
 /// step({ ...h, broke: LATE }, LATE + BOUND - 1, l) -> 'wait'
 /// step({ ...h, broke: LATE }, LATE + BOUND, l) -> 'rebuild'
 /// step(h, LATE, { ...l, at: 1, rollback: true }) -> 'held'
-/// step({ ...h, rebuilt: BOUND }, BOUND + LATE) -> 'wait'
-/// step({ ...h, rebuilt: BOUND, building: true }, 2 * BOUND, l) -> 'wait'
-/// step({ ...h, rebuilt: BOUND }, 2 * BOUND, l) -> 'fail'
+/// let accepted = { ...h, rebuilt: BOUND, answer: 'build a queued' }
+/// step(accepted, BOUND + LATE) -> 'wait'
+/// step({ ...accepted, building: true }, 2 * BOUND, l) -> 'wait'
+/// step(accepted, 2 * BOUND, l) -> 'fail'
 /// step({ ...h, rebuilt: BOUND, failed: true }, 9 * BOUND, l) -> 'done'
-/// let d = { ...h, rebuilt: BOUND, deferred: true }
+/// let d = { ...h, rebuilt: BOUND, answer: 'a pending build of main already exists' }
 /// step({ ...d, broke: BOUND + 1 }, 2 * BOUND, l) -> 'wait'
 /// step({ ...d, broke: BOUND + 1 }, 2 * BOUND + 1, l) -> 'rebuild'
 /// step({ ...d, broke: BOUND - 1 }, 2 * BOUND, l) -> 'fail'
@@ -170,23 +184,29 @@ export let step = (
   live?: Live,
   late: number = LATE,
   bound: number = BOUND,
-): Step =>
-  head.failed
-    ? 'done'
-    : now - Math.max(head.at, head.rebuilt ?? 0) < (head.rebuilt ? bound : late)
-    ? 'wait'
-    : !live
-    ? 'look'
-    : live.has
-    ? 'live'
-    : live.rollback && live.at > head.at
-    ? 'held'
-    : head.building || now - live.at < (head.rebuilt ? bound : late) ||
-        now - (head.broke ?? -Infinity) < bound
-    ? 'wait'
-    : head.rebuilt && !(head.deferred && (head.broke ?? 0) > head.rebuilt)
-    ? 'fail'
-    : 'rebuild'
+): Step => {
+  let retry = refused(head.answer)
+  // Old catch-up versions marked a refused hook as a terminal failure.
+  if (head.failed && !retry) return 'done'
+  let attempts = head.attempts ?? 1
+  let rebuilt = head.rebuilt ?? -Infinity
+  let afterAsk = retry ? backoff(attempts) : bound
+  if (now < Math.max(head.at + late, rebuilt + afterAsk)) return 'wait'
+  if (!live) return 'look'
+  if (live.has) return 'live'
+  if (live.rollback && live.at > head.at) return 'held'
+  let grace = head.rebuilt != null && !retry ? bound : late
+  if (
+    head.building || now - live.at < grace ||
+    now - (head.broke ?? -Infinity) < bound
+  ) return 'wait'
+  if (attempts >= HOOK_ATTEMPTS && (retry || !head.answer)) return 'direct'
+  if (
+    !head.answer || retry ||
+    (head.answer == PENDING && (head.broke ?? 0) > rebuilt)
+  ) return 'rebuild'
+  return 'fail'
+}
 
 /** A main commit that did not go live: the error the tracker is handed. */
 export class NotLive extends Error {
@@ -214,8 +234,8 @@ let minutes = (ms: number) => `${Math.round(ms / 60_000)} min`
  * start the hook deferred to a pending build started nothing, and a failed
  * build is the kernel's to file. */
 export let ours = (head: Head, answer: string, before?: string) =>
-  answer != PENDING && !head.broke &&
-  (!!head.passed || (before != null && before != PENDING))
+  answer.startsWith('build ') && !head.broke &&
+  (!!head.passed || !!before?.startsWith('build '))
 
 /// let served = { sha: '5569fa814681', at: 0, rollback: false, has: false }
 /// missed(pushed, served, started).message -> "main's head fde2d0aa is not live 3 min after it was pushed; yak serves 5569fa81. No Workers Build of it is running or deployed it, so the deploy catch-up started main's build through its deploy hook (build 0333e0df queued), as it did for the Worker source change before it (5569fa81). Builds started no build for either push: check the yak trigger's branch, watch paths and repo connection."
@@ -252,6 +272,14 @@ export let stuck = (head: Head, live: Live, answer: string, bound = BOUND) =>
     } after the deploy catch-up started its build (${answer}); yak serves ` +
       `${short(live.sha)}. It starts no other build of this commit; the ` +
       `build's log says why it did not deploy.`,
+  )
+
+/** Why the direct deploy took over from Workers Builds. */
+export let hookStuck = (head: Head, live: Live) =>
+  new NotLive(
+    `main's head ${short(head.sha)} is still not live after ${HOOK_ATTEMPTS} ` +
+      `deploy hook attempts (${head.answer ?? 'no answer'}); yak serves ` +
+      `${short(live.sha)}. The deploy catch-up is deploying main directly.`,
   )
 
 /** A deploy of main as the catch-up timed it: its commit, when the deploy

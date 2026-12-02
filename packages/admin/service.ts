@@ -14,11 +14,10 @@
 // as the box's own GitHub sign-in, where Builds' own API would take one more
 // credential, a Workers CI token.
 //
-// The build is started through main's deploy hook, a URL that can do nothing
-// but start that build, kept in the vault and named by the config. The
-// commit's `rebuilt` mark is written before the hook is asked, so a crash
-// between the two never starts a second build. Origin connection failures
-// are retried at the next look and reported if they persist.
+// The build is started through main's deploy hook, kept in the vault.
+// Each attempt is recorded before contacting Cloudflare. Refused hooks
+// wait for backoff, then a guarded direct deploy takes over if they persist.
+// Origin connection failures are retried and reported if they persist.
 //
 // A deploy is timed from the same reads: wrangler's deployments say when each
 // commit went live, and the version that went live says when the deploy door
@@ -66,11 +65,14 @@ import {
   down,
   firstShown,
   type Head,
+  HOOK_ATTEMPTS,
+  hookStuck,
   LATE,
   type Live,
   missed,
   ours,
   ran,
+  refused,
   slow,
   type Step,
   step,
@@ -90,6 +92,8 @@ import {
   type Version,
   wrangler,
 } from './deploys.ts'
+import { directDeploy } from './direct-deploy.ts'
+import { gateway } from './gateway.ts'
 import {
   type Answer,
   BURST,
@@ -120,7 +124,7 @@ import {
 import { ask, said as answered } from '@yaks/cloudflare/analytics'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { serving, shaIn } from '@yaks/cloudflare/deployed'
-import { hooked, PENDING } from '@yaks/cloudflare/hook'
+import { hooked } from '@yaks/cloudflare/hook'
 
 /** How long the service waits between looks at main. */
 export let EVERY = 60_000
@@ -249,6 +253,8 @@ export type Doors = {
   build: (sha: string) => Promise<Build>
   /** start main's build, and say what Builds answered */
   start: () => Promise<string>
+  /** deploy the commit using the production deploy command */
+  direct: (sha: string) => Promise<void>
   /** the source tree and its linked files at a commit */
   tree: (sha: string, to: Release) => Promise<string | undefined>
   /** push an app's files as a commit holds them, and say what was done */
@@ -349,12 +355,22 @@ export let box = (
       return shown(sha)
     },
     live: async () => {
-      let rows = rowsIn<Deployment>(
-        await wrangled(['deployments', 'list']),
-        'deployments',
-      )
-      let now = serving(rows)
-      if (!now) throw new Error('yak has no deployment')
+      let [raw, observed] = await Promise.all([
+        wrangled(['deployments', 'list']),
+        gateway(stopping, go),
+      ])
+      let rows = rowsIn<Deployment>(raw, 'deployments')
+      let promoted = serving(rows)
+      if (!promoted) throw new Error('yak has no deployment')
+      // Honor an operator's rollback as soon as Cloudflare records it. For
+      // deploys, wait for the front Worker to serve the promoted kernel.
+      let now = promoted.rollback || observed.kernel == promoted.version
+        ? promoted
+        : serving(
+          rows.filter(({ versions }) =>
+            versions.length == 1 && versions[0].version_id == observed.kernel
+          ),
+        ) ?? { version: observed.kernel, sha: undefined, at: promoted.at }
       let sha = now.sha
       if (!sha) {
         let raw = await wrangled(['versions', 'view', now.version])
@@ -373,7 +389,7 @@ export let box = (
       return {
         sha,
         at: Date.parse(now.at),
-        rollback: now.rollback,
+        rollback: promoted.rollback,
         debuts: debuts(rows).map((d) => ({ ...d, at: Date.parse(d.at) })),
       }
     },
@@ -431,10 +447,12 @@ export let box = (
         })
         return hooked(r.status, await r.json().catch(() => null)).said
       } catch {
+        if (stopping.aborted) throw new Interrupted('shut down', 'signal')
         // A transport error can carry the hook's URL, which is its credential.
         return 'the deploy hook could not be reached'
       }
     },
+    direct: (sha) => directDeploy(dir, sha, stopping),
     tree: async (sha, to) => {
       let tree = await run([
         'ls-tree',
@@ -552,7 +570,8 @@ export let pass = async (
   let head: Head = {
     ...tip,
     rebuilt: time(mark),
-    deferred: mark?.said == PENDING,
+    answer: typeof mark?.said == 'string' ? mark.said : undefined,
+    attempts: typeof mark?.attempts == 'number' ? mark.attempts : undefined,
     failed: !!row?.failed,
   }
   let next = step(head, doors.now(), undefined, late, bound)
@@ -569,30 +588,56 @@ export let pass = async (
     commit: tip.sha,
     tags: { worker: 'yak', live: live.sha, builds: answer },
   })
-  if (next == 'rebuild') {
+  if (next == 'rebuild' || next == 'direct') {
+    let attempts = refused(head.answer) || !head.answer
+      ? (head.attempts ?? (head.answer ? 1 : 0)) + 1
+      : 1
+    let at = iso(doors.now())
     try {
       await g.apply([{
         entity: { eid: tip.sha },
-        $was: { rebuilt: { at: token(mark?.at) } },
-        rebuilt: {},
-      }])
+        $was: { rebuilt: { '': token(mark) } },
+        rebuilt: {
+          at,
+          attempts,
+          said: next == 'direct'
+            ? head.answer ?? 'the deploy hook did not return an answer'
+            : null,
+        },
+        ...(head.failed ? { failed: null } : {}),
+      }], { trusted: true })
     } catch (error) {
       // Another look took this ask.
-      if (error instanceof Stale) return { sha: tip.sha, step: 'done' }
+      if (error instanceof Stale) return { sha: tip.sha, step: 'wait' }
       throw error
     }
-    let answer = await doors.start()
-    await g.apply([{ entity: { eid: tip.sha }, rebuilt: { said: answer } }])
-    // One push Builds dropped is Cloudflare's, and this start recovers it.
-    let [before] = head.prior ? await g.get([head.prior], ['rebuilt']) : []
-    let said = before?.rebuilt
-      ? String((before.rebuilt as Comp).said)
-      : undefined
-    if (ours(head, answer, said)) {
-      await report(
-        missed(head, live, answer, late),
-        context('deploy missed', answer),
-      )
+    if (next == 'direct') {
+      let answer = head.answer ?? 'no hook answer'
+      if (head.attempts == HOOK_ATTEMPTS) {
+        await report(hookStuck(head, live), context('deploy stuck', answer))
+      }
+      try {
+        await doors.direct(tip.sha)
+      } catch (error) {
+        if (error instanceof Interrupted) throw error
+        await report(error, context('deploy direct', answer))
+      }
+    } else {
+      let answer = await doors.start()
+      await g.apply([{
+        entity: { eid: tip.sha },
+        $was: { rebuilt: { at: token(at), attempts: token(attempts) } },
+        rebuilt: { said: answer },
+      }])
+      // One push Builds dropped is Cloudflare's, and this start recovers it.
+      let [before] = head.prior ? await g.get([head.prior], ['rebuilt']) : []
+      let said = (before?.rebuilt as Comp | undefined)?.said
+      if (ours(head, answer, typeof said == 'string' ? said : undefined)) {
+        await report(
+          missed(head, live, answer, late),
+          context('deploy missed', answer),
+        )
+      }
     }
   }
   if (next == 'fail') {
@@ -604,7 +649,10 @@ export let pass = async (
     }])
     await report(error, context('deploy stuck', answer))
   }
-  let fresh = await untimed(g, shown)
+  let fresh = await untimed(
+    g,
+    shown.filter((d) => d.sha != tip.sha || d.sha == live.sha),
+  )
   let timed = await measure(g, doors, fresh)
   let slower = timed.length ? slow(await latest(g)) : undefined
   if (slower) {

@@ -236,9 +236,11 @@ link and, when the logs API answers, a redacted diagnostic. The build UUID
 identifies a redelivery. The box's
 [deploy catch-up](../../packages/admin/README.md#the-deploy-catch-up) starts
 main's build through a deploy hook of its own when main's head is still not live
-3 minutes after it landed with no build under way, and reports it. A head whose
-build failed is this rebuild's for 15 minutes; the catch-up builds it only if it
-is still not live then.
+3 minutes after it landed with no build under way. It retries refused hook
+requests with backoff. If the hook keeps refusing, it uses
+`bin/build-yak production` on the box to run this same deploy for production. A
+head whose push build failed has 15 minutes for the kernel's rebuild before the
+catch-up acts.
 
 Builds run on watched-path pushes and finish in any order. The deploy guard
 (`wrangler.ts` `guard`) lets a completed build deploy unless a newer commit is

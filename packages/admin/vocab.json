@@ -10,14 +10,14 @@
       "component": true,
       "journal": false,
       "type": "object",
-      "description": "on a main commit Workers Builds left not live past the bound: the deploy catch-up (packages/admin/catchup.ts) asked main's deploy hook for a build, once, or again when the hook deferred to a pending build that then failed. Removing it asks for another start",
+      "description": "the deploy catch-up's latest attempt to get a main commit live. Removing it asks for another start",
       "properties": {
         "at": {
           "$id": "urn:uuid:6dbde8d8-a0f3-4d20-8225-42302f9deab9",
           "type": "string",
           "format": "date-time",
           "stamped": true,
-          "description": "when the build was started"
+          "description": "when the catch-up last asked the hook or tried a direct deploy"
         },
         "by": {
           "$id": "urn:uuid:ee3b5367-42a3-4f19-89d4-ea5628faef81",
@@ -39,6 +39,11 @@
           "$id": "urn:uuid:b6508897-2376-4bf7-9a5c-8b2d957c4949",
           "type": "string",
           "description": "what Workers Builds answered the deploy hook: the build and its status, or why it refused"
+        },
+        "attempts": {
+          "$id": "urn:uuid:e24f9a46-4cea-4dec-868b-0d84d1b94b5c",
+          "type": "integer",
+          "description": "the number of consecutive attempts since Workers Builds last accepted an ask or deferred to a pending build"
         }
       }
     },
