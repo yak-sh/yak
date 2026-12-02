@@ -158,8 +158,6 @@ export type WireOpts = {
   url: string
   /** the socket constructor (default: the global `WebSocket`) */
   connect?: Connect
-  /** Supply reconnect IDs when the socket is provided by the caller. */
-  attemptId?: () => string | undefined
   /** Local epoch milliseconds for clock measurements (default: a monotonic epoch). */
   time?: () => number
   /** how a reconnect is scheduled (default: `setTimeout`) */
@@ -349,10 +347,9 @@ type Attempt = {
  */
 export let wire = (opts: WireOpts): Wire => {
   let connect = opts.connect ?? global()
-  let identify = opts.attemptId ??
-    (!opts.connect && typeof document != 'undefined'
-      ? () => globalThis.crypto?.randomUUID?.()
-      : undefined)
+  let identify = typeof document != 'undefined'
+    ? () => globalThis.crypto?.randomUUID?.()
+    : undefined
   let timer = opts.timer ?? ((fn, ms) => setTimeout(fn, ms))
   let first = opts.wait ?? 250
   let steady = opts.held ?? 10_000

@@ -492,7 +492,7 @@ test('a subscription refused by the server is reported, not applied', async () =
 // network, or keep one that reaches nothing (`cut`). Its server tells the
 // time, as a live one does, and answers a GET. It holds one query,
 // answered and held a second before each script begins.
-let drops = (attemptId?: () => string) => {
+let drops = (attempt?: (address: string) => void) => {
   let now = 0
   let due: { at: number; fn: () => void }[] = []
   let sockets: ReturnType<typeof pair>[] = []
@@ -503,8 +503,8 @@ let drops = (attemptId?: () => string) => {
   let said: unknown[] = []
   wire({
     url: 'http://drop.test',
-    attemptId,
-    connect: () => {
+    connect: (address) => {
+      attempt?.(address)
       let p = pair()
       sockets.push(p)
       p.server.addEventListener('message', (e) => {
@@ -676,12 +676,26 @@ for (
   })
 }
 
-test('a failed reconnect reports its browser attempt and handshake outcome', async () => {
-  let id = crypto.randomUUID()
-  let [error] = await drops(() => id)('drop:1006 away:30000')
-  assert(error instanceof Dropped)
-  assert(String(error.cause).includes(id))
-  assert(String(error.cause).includes('handshake, closed (1006)'))
+test('a browser with its own socket constructor reports its reconnect attempts', async () => {
+  let document = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  Object.defineProperty(globalThis, 'document', {
+    value: {},
+    configurable: true,
+  })
+  try {
+    let ids = new Set<string>()
+    let [error] = await drops((address) => {
+      let id = new URL(address).searchParams.get('yak_socket')
+      if (id) ids.add(id)
+    })('drop:1006 away:30000')
+    assert(error instanceof Dropped)
+    let cause = String(error.cause)
+    assert([...ids].some((id) => cause.includes(id)))
+    assert(cause.includes('handshake, closed (1006)'))
+  } finally {
+    if (document) Object.defineProperty(globalThis, 'document', document)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
 })
 
 test('an oversized subscribe refuses once, never reopens, and does not erase painted rows', async () => {
