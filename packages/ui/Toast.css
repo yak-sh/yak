@@ -1,0 +1,26 @@
+.Toast {
+  position: fixed;
+  z-index: var(--toast-layer, 100);
+  inset-inline: 1rem;
+  inset-block-end: calc(var(--toast-offset, 1rem) +
+    env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  gap: var(--half-gap, .5rem);
+  pointer-events: none;
+}
+.Toast-inline {
+  position: static;
+  justify-items: start;
+}
+.Toast_Item {
+  max-inline-size: min(30rem, 100%);
+  padding: .5rem .75rem;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+}
+@media print {
+  .Toast {
+    display: none;
+  }
+}

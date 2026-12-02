@@ -11,9 +11,9 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://yaks.app/_surface.css">
     <link rel="stylesheet" href="https://yaks.app/_button.css">
     <link rel="stylesheet" href="https://yaks.app/_tabs.css">
+    <link rel="stylesheet" href="https://yaks.app/_feedback.css">
     <link rel="stylesheet" href="style.css">
     <link rel="modulepreload" href="model.js">
     <link rel="modulepreload" href="views.js">
@@ -21,11 +21,13 @@
   </head>
   <body class="loading">
     <header id="top" class="AppShell_Bar top"></header>
+    <div id="page-status"></div>
     <main id="main" tabindex="-1">
       <p class="empty">Opening messages…</p>
     </main>
     <nav id="bottom" class="Tabs bottom" aria-label="Sections"></nav>
-    <div id="toast" role="status" hidden></div>
+    <div id="page-feedback" class="Toast" role="status" aria-atomic="false"
+      aria-relevant="additions"></div>
     <script type="module" src="app.js"></script>
   </body>
 </html>

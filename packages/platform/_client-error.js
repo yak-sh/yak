@@ -5,6 +5,8 @@ import icon from '@yaks/ui/Icon.css' with { type: 'text' }
 import overlay from '@yaks/ui/Overlay.css' with { type: 'text' }
 import notice from '@yaks/ui/ErrorNotice.css' with { type: 'text' }
 
+export { toast } from './toast.ts'
+
 let sheets = new WeakSet()
 let banners = new WeakMap()
 let actions = new WeakMap()
@@ -20,10 +22,12 @@ let draw = (at, props, words) => {
   return fragment(doc, h(ErrorNotice, props, words)).firstElementChild
 }
 
-/** Show one shared banner in place of a view's loading status. */
+/** Show one shared banner in place of a view's loading status or clear it. */
 export let pageError = (status, message) => {
   banners.get(status)?.remove()
+  banners.delete(status)
   status.textContent = ''
+  if (!message) return
   let banner = draw(status, null, message)
   status.after(banner)
   banners.set(status, banner)

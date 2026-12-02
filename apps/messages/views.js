@@ -142,6 +142,7 @@ export let thread = (m, number, who, ui) => {
         <label for="reply-text" class="sr">Reply to ${c.name}</label>
         <textarea id="reply-text" name="body" rows="3" placeholder="Write a reply…"
           required></textarea>
+        <p class="Notice" role="status">${ui.replyStatus}</p>
         <div class="actions">
                 <button class="Button Button-go" type="submit">${icon(
                   'send',
@@ -210,9 +211,11 @@ export let send = (m, who, ui) => {
               class="label">Paste or type phone numbers</label>
             <textarea id="broadcast-numbers" name="numbers" rows="3"
               placeholder="(269) 555-0142, 269-555-0143"
-              aria-describedby="numbers-hint"></textarea>
+              aria-describedby="numbers-hint numbers-status"
+              aria-invalid="${!!ui.numbersStatus}"></textarea>
             <p class="hint"
               id="numbers-hint">Separate numbers with a new line, comma or space.</p>
+            <p class="Notice Notice-negative" id="numbers-status" role="status">${ui.numbersStatus}</p>
           </div>
       </fieldset>
       <label for="broadcast-text" class="label">Message</label>
@@ -299,6 +302,7 @@ export let sent = (m, eid, who, ui) => {
           : ''}</p>
         <blockquote>${b.body}</blockquote>
         <p class="tally">${summary(r)}</p>
+        <p class="Notice" role="status">${ui.resendStatus}</p>
         ${r.bounced.length
           ? html`
             <h2>Not sent</h2>

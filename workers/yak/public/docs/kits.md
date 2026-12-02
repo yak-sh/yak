@@ -44,7 +44,7 @@ variants. Import parts from `@yaks/ui` and build the app's own layout from them.
 | Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
-| Feedback                 | `Notice` beside the action. `Dock.Toast` is the dock's message preview.                                                                                                      |
+| Feedback                 | `Notice` beside the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                              |
 
 ## Packages
 

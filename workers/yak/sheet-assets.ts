@@ -59,6 +59,7 @@ export let WORN = [
   'Menu',
   'Body',
   'Notice',
+  'Toast',
   'ErrorNotice',
   'Loading',
   'Copy',
@@ -143,7 +144,12 @@ export let kit = async (): Promise<Asset[]> => {
       pointed.set(at, new URL(file))
       return `url("${at}${fragment}")`
     })
-  let pieces = (await kitSheets()).map(([piece, css]) =>
+  let wornSheets = await kitSheets()
+  let feedback = filed(
+    wornSheets.filter(([name]) => ['Notice', 'Toast', 'Surface'].includes(name))
+      .map(([, css]) => css).join('\n'),
+  )
+  let pieces = wornSheets.map(([piece, css]) =>
     `@layer ${layer(piece)} {\n${css}\n}`
   )
   let css = filed(pieces.join('\n'))
@@ -154,6 +160,7 @@ export let kit = async (): Promise<Asset[]> => {
   })
   return [
     { name: '_button.css', body: () => buttons },
+    { name: '_feedback.css', body: () => feedback },
     {
       name: '_tabs.css',
       file: new URL(import.meta.resolve('@yaks/ui/Tabs.css')),

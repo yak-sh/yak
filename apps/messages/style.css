@@ -12,6 +12,12 @@
   --bad: #a33a2b;
   --negative: var(--bad);
   --text: var(--ink);
+  --bg: var(--paper);
+  --radius: 12px;
+  --half-gap: .5rem;
+  --small: 14px;
+  --shadow: 0 4px 18px rgb(0 0 0 / .12);
+  --toast-offset: 96px;
   --tap: 48px;
   --hf: Georgia, serif;
   --bf: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -436,17 +442,4 @@ blockquote {
 }
 .add .add_Input {
   margin: 12px 0;
-}
-
-#toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 5;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 12px 18px;
-  border-radius: 14px;
-  max-width: calc(100vw - 32px);
 }

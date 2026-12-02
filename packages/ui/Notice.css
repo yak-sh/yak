@@ -8,6 +8,14 @@
 .Notice:empty {
   display: none;
 }
+.Notice[role='status']:empty {
+  position: absolute;
+  display: block;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .Notice-negative {
   color: var(--negative);
 }

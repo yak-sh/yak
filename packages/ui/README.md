@@ -17,7 +17,7 @@ guide.
 | Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                     |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
-| Feedback                 | `Notice` for feedback next to the action. `Dock.Toast` is the dock's message preview.                                                                                        |
+| Feedback                 | `Notice` for feedback next to the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                |
 
 Open `/ui` or run `yak ui` to see parts and variants. See the
 [yaks.app UI Kits guide](https://yaks.app/docs/kits.md) for the app starter.
