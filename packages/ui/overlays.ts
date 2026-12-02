@@ -136,6 +136,8 @@ let native = (
   opener ??= doc.activeElement as HTMLElement | null
   if (opener && node.contains(opener)) opener = null
   if (node.hasAttribute('popover')) {
+    // A folded menu's summary owns dismissal and focus return.
+    if (node.matches('details > .Menu-popover')) return
     openOverlay(node, () => node.hidePopover(), {
       opener,
       shown: () => inPopover(node),

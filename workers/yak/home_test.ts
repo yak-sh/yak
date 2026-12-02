@@ -229,7 +229,9 @@ test('the selector names the space, not its address, and keeps the page when ano
     { slug: 'quilt', title: 'Quilts', owner: false, own: false },
   ]
   let rows = (html: string) =>
-    [...parseHTML(html).document.querySelectorAll('.Menu_Item')].map((a) => ({
+    [...parseHTML(html).document.querySelectorAll('[data-space-choice]')].map((
+      a,
+    ) => ({
       href: a.getAttribute('href'),
       text: a.textContent,
       here: a.hasAttribute('aria-current'),
@@ -267,6 +269,12 @@ test('the selector names the space, not its address, and keeps the page when ano
     rows(await block({ view: 'shared', space: 'grove', spaces }))[0].href,
     '/manage/account/shared?space=dana',
   )
+  let picker = parseHTML(await block({ space: 'grove', spaces })).document
+    .querySelector('details[data-menu] > [popover]')!
+  let add = picker.querySelector('.Menu_List')!.lastElementChild!
+  assert(add.matches('.Menu_Item[href="/manage/account/space"]'))
+  assert(add.querySelector('.Identity_Avatar-plain svg'))
+  assertEquals(add.querySelector('.Identity_Name')?.textContent, 'New space')
   // With one space there is nothing to change, only a way to make another.
   let alone = parseHTML(await block({ spaces: [spaces[0]] })).document
   assertEquals(alone.querySelector('.Menu_Fold'), null)

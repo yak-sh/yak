@@ -1579,17 +1579,10 @@
     display: grid;
     gap: .4rem;
   }
-  .Sidebar_Whose .Menu-below {
-    min-width: 100%;
-    max-width: 100%;
-  }
   /* The connect dialog's space switcher is sized to the space it shows. */
   .Connect_Space {
     width: fit-content;
     max-width: 100%;
-  }
-  .Connect_Space .Menu-below {
-    min-width: 100%;
   }
   .Sidebar_Title {
     margin: 0 .6rem;
@@ -1723,14 +1716,6 @@
     .Sidebar-rail .Sidebar_Whose > .Menu_Fold > .Menu_Summary :is(.Identity_Text, .Identity_Action) {
       display: none;
     }
-    /* The picker opens beside the rail, outside the scrolling column. */
-    .Sidebar-rail .Menu-below {
-      position: fixed;
-      top: auto;
-      left: auto;
-      min-width: 18rem;
-      max-width: 26rem;
-    }
   }
   /* On a phone the side stands still under the page, at the left, and the
      page slides aside by its width to uncover it (@yaks/ui Layer-under),
@@ -1762,18 +1747,6 @@
       --overlap: 0px;
       /* This is the menu's scroll container, so it owns the touch action. */
       touch-action: pan-y pinch-zoom;
-    }
-    .Sidebar_Whose .Menu-below {
-      position: relative;
-      top: auto;
-      margin: .6rem var(--lift) var(--lift) 0;
-      width: auto;
-      min-width: 0;
-      max-width: none;
-    }
-    .Sidebar_Whose .Menu_List {
-      max-height: none;
-      overflow: visible;
     }
     .Sidebar_Close {
       display: inline-flex;

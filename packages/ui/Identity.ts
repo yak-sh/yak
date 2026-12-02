@@ -93,6 +93,7 @@ export let specimens = (): Specimen[] => [
       TONES.map((mod, i) =>
         h(Identity.Avatar, { key: mod, mod }, String.fromCharCode(65 + i))
       ),
+      h(Identity.Avatar, { mod: 'plain' }, '+'),
     ),
   ],
 ]

@@ -27,6 +27,10 @@ img.Identity_Avatar {
   object-fit: cover;
   background: none;
 }
+.Identity_Avatar-plain {
+  background: none;
+  color: inherit;
+}
 .Identity_Avatar-tone-0 {
   --avatar: light-dark(#495d89, #a8bde5);
 }

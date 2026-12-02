@@ -1,5 +1,5 @@
-/* One menu surface and its scrollable list, whether opened from a summary
-   or placed beside a trigger. The skin draws it; its host sizes and places it. */
+/* One menu surface and its scrollable list. Anchored menus measure their
+   content within the viewport, independently of their trigger's width. */
 .Menu {
   position: relative;
   min-width: 10rem;
@@ -30,7 +30,16 @@
   font: inherit;
   text-align: left;
   text-decoration: none;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+.Menu_Item .Identity_Avatar {
+  flex: none;
+}
+.Menu_Item :is(.Identity_Name, .Identity_Note) {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 @media (hover: hover) and (pointer: fine) {
   .Menu_Item:hover {
@@ -85,21 +94,34 @@
 .Menu[hidden] {
   display: none;
 }
+.Menu-below,
+.Menu-float,
+.Menu-popover {
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - 12px);
+}
 .Menu-below {
   position: absolute;
   top: calc(100% + .6rem);
   left: 0;
-  width: max-content;
-  min-width: max(100%, 18rem);
-  max-width: 26rem;
+  min-width: min(max(100%, 18rem), calc(100vw - 12px));
+  max-width: min(26rem, calc(100vw - 12px));
 }
-.Menu-float {
+.Menu-float,
+.Menu-popover {
   position: fixed;
   z-index: 100;
-  max-width: calc(100vw - 12px);
 }
-.Menu-float .Menu_List {
-  max-height: calc(100dvh - 12px);
+.Menu-popover {
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.Menu-float .Menu_List,
+.Menu-popover .Menu_List {
+  max-height: calc(100dvh - 14px);
 }
 .Menu_Trigger {
   appearance: none;
@@ -122,7 +144,7 @@
 .Menu-end {
   left: auto;
   right: 0;
-  min-width: 12rem;
+  min-width: min(12rem, calc(100vw - 12px));
 }
 /* A trigger that is a glyph alone (⋯): quiet and square, with no outline or
    hatch, washed when the pointer finds it or its menu is open. */

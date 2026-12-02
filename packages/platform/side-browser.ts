@@ -24,8 +24,11 @@ import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { switchPage } from './space-switch.ts'
 
-// A selector the person holds open stays open.
-let OPEN = { keeps: (_: Element, name: string) => name == 'open' }
+// Keep an open selector and its placement when its rows redraw.
+let OPEN = {
+  keeps: (node: Element, name: string) =>
+    name == 'open' || name == 'style' && node.matches('.Menu-popover'),
+}
 
 /** The side drawn from rows: the element that says how. */
 export let SIDE = '[data-side-view]'

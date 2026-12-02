@@ -1,7 +1,9 @@
 /**
  * A menu: `Menu.Item`s, one to a row, and a `Menu.Rule` between groups. The
  * items are buttons; what each does is the caller's, and so is where the
- * menu floats. `Menu-below` opens under its summary, and `Menu-end` with it
+ * menu floats. `Menu.Popover` floats above clipping ancestors from a
+ * `Menu.Fold` summary when the page binds `foldMenus`.
+ * `Menu-below` opens under its summary, and `Menu-end` with it
  * runs back from the summary's right edge, for a trigger at the far side of a
  * row. `Menu_Summary-icon` is a summary that is a glyph alone, such as ⋯.
  *
@@ -39,12 +41,21 @@ export let Menu:
     | 'Ask'
     | 'Footer'
     | 'Fold'
+    | 'Popover'
     | 'Summary',
     Part
   > = Object.assign(
     ({ children, ...props }: Props) =>
       h(Base, props, h(Base.List, {}, children)),
     Base,
+    {
+      Popover: ({ mod, ...props }: Props) =>
+        h(Menu, {
+          ...props,
+          mod: [mod].flat().concat('popover'),
+          popover: 'manual',
+        }),
+    },
   )
 
 /** What it is, in a line. */
@@ -115,6 +126,24 @@ export let specimens = (): Specimen[] => [
           h(Item, { type: 'button' }, 'Edit data'),
           h(Item, { type: 'button' }, 'Visits'),
         ),
+      ),
+    ),
+  ],
+  [
+    'Menu Popover',
+    h(
+      Menu.Fold,
+      {},
+      h(Menu.Summary, {}, 'Change space'),
+      h(
+        Menu.Popover,
+        {},
+        h(
+          Item,
+          { type: 'button' },
+          'Centreville Schools and Community Programs',
+        ),
+        h(Item, { type: 'button' }, 'Nottawa Township'),
       ),
     ),
   ],

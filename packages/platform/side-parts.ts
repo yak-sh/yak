@@ -239,14 +239,6 @@ export let choice = (
   counted = false,
   counts?: Counts,
 ) => {
-  let add = make
-    ? h(
-      Identity.Add,
-      { href: make.href, title: make.label },
-      glyph(Plus),
-      h('span', { className: 'Sidebar_Label' }, make.label),
-    )
-    : null
   let box = (s: Picked, line = '') => {
     let said = [about(s), line].filter(Boolean).join(' · ')
     return [
@@ -262,7 +254,14 @@ export let choice = (
   if (all.length < 2) {
     return [
       h(Identity, { title: named(here) }, box(here)),
-      add,
+      make
+        ? h(
+          Identity.Add,
+          { href: make.href, title: make.label },
+          glyph(Plus),
+          h('span', { className: 'Sidebar_Label' }, make.label),
+        )
+        : null,
     ]
   }
   return h(
@@ -279,8 +278,8 @@ export let choice = (
       h(Identity.Action, {}, glyph(ChevronsUpDown)),
     ),
     h(
-      Menu,
-      { mod: 'below' },
+      Menu.Popover,
+      {},
       h(Menu.Ask, {}, ask),
       all.map((s) =>
         h(
@@ -301,8 +300,18 @@ export let choice = (
           s.slug == here.slug ? h(Identity.Mark, {}, glyph(Check)) : null,
         )
       ),
-      add ? h(Menu.Rule, {}) : null,
-      add ? h(Menu.Footer, {}, add) : null,
+      make
+        ? h(
+          Menu.Item,
+          { href: make.href },
+          h(
+            Identity.Avatar,
+            { mod: 'plain', 'aria-hidden': 'true' },
+            glyph(Plus),
+          ),
+          h(Identity.Text, {}, h(Identity.Name, {}, make.label)),
+        )
+        : null,
     ),
   )
 }

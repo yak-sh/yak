@@ -135,10 +135,14 @@ test('a second space puts Updates across spaces in, and its leaving takes it out
 test('a selector held open stays open as its badges change', () => {
   let root = drawn(talk, [ada, club])
   let menu = root.querySelector('details')!
+  let panel = menu.querySelector('[popover]')!
   menu.setAttribute('open', '')
+  panel.setAttribute('style', 'left: 6px')
   drawSide(root, talk, rows([ada, club], [], { ada: 1 }))
   equal(root.querySelector('details'), menu)
   equal(menu.hasAttribute('open'), true)
+  equal(menu.querySelector('[popover]'), panel)
+  equal(panel.getAttribute('style'), 'left: 6px')
   equal(said(root).badges, { all: '1', ada: '1' })
 })
 
