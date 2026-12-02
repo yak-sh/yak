@@ -49,12 +49,12 @@ let call = (name: string, args: object): Item[] => [{
 let say = (text: string): Item[] => [{ kind: 'assistant', text }]
 let respond = (req: Request): Item[] => {
   asked.push(req)
-  let fork = JSON.stringify(req.items).includes('fork of the')
+  let fork = /fork of (?:the|this) conversation/.test(JSON.stringify(req.items))
   let last = req.items.at(-1)!
   if (!fork) {
     return req.items.some((i) => i.kind == 'result')
       ? say('On it.')
-      : call('fork', { prompt: 'Create the app and write its first note.' })
+      : call('fork', { title: 'Create the app and write its first note' })
   }
   if (last.kind != 'result') {
     return call('code_mode', { search: 'app_new', limit: 1 })
@@ -90,7 +90,7 @@ let nested = await store.g.read(line`.call.source=${bulk!.entity.eid} &*`)
 
 test('root and fork offer the same code mode; the fork discovers and runs connector tools in bulk', () => {
   let forked = asked.filter((r) =>
-    JSON.stringify(r.items).includes('fork of the')
+    /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
   )
   // Both may load and use code_mode.
   ok(callable(asked[0]).includes('code_mode'))

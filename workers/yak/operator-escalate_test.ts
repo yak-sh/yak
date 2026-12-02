@@ -113,7 +113,9 @@ let service = operatorService(
   operatorModel((req) => {
     asked.push(req)
     let { words, since } = turn(req)
-    let forked = JSON.stringify(req.items).includes('fork of the')
+    let forked = /fork of (?:the|this) conversation/.test(
+      JSON.stringify(req.items),
+    )
     let items = /They tapped Approve/.test(words)
       ? reply('I sent Dr Alvarez the email and will tell you what she says.')
       : forked
@@ -154,7 +156,7 @@ let service = operatorService(
       ? reply('I asked Dr Alvarez; I will tell you what she says.')
       : since
       ? reply('On it: writing to Dr Alvarez.')
-      : call('fork', { prompt: 'Email Dr Alvarez about a checkup time' })
+      : call('fork', { title: 'Email Dr Alvarez about a checkup time' })
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,

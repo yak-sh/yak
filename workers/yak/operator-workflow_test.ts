@@ -198,7 +198,10 @@ let operator = operating(
     let calls = request.items.slice(at + 1).filter((item) =>
       item.kind == 'call'
     ).length
-    let setup = words.includes('Set up weekly sermon sync')
+    let setup = words.includes(message) && request.items.some((item) =>
+      item.kind == 'instruction' &&
+      item.text.includes('You are a fork of this conversation')
+    )
     let verify = words.includes('Verify the weekly sermon import')
     let items = setup
       ? calls < plan.length ? call(...plan[calls]) : say(
@@ -214,8 +217,7 @@ let operator = operating(
       ? calls
         ? say('I am setting up the connection request and weekly sermon sync.')
         : call('fork', {
-          prompt:
-            'Set up weekly sermon sync for the church app. Request YouTube and schedule the import and a helper to check it every Saturday.',
+          title: 'Set up weekly sermon sync',
         })
       : say('The weekly import is ready.')
     return Promise.resolve({

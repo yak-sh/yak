@@ -514,6 +514,13 @@
           "ref": "entry",
           "death": "keep",
           "description": "the entry this fork continues from: the parent's entries up to it are this transcript's prefix"
+        },
+        "request": {
+          "$id": "urn:uuid:6c9128a0-aff9-41c4-87a1-050bcf3f6950",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "description": "the original request this fork is working on"
         }
       }
     },

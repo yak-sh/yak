@@ -1191,7 +1191,8 @@ test("a call's turns answered together, and the helper they start, are each said
     }),
   ))!
   let store = operatorMemory()
-  let forked = (r: Request) => JSON.stringify(r.items).includes('fork of the')
+  let forked = (r: Request) =>
+    /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
   let reply = (text: string) => [{ kind: 'assistant' as const, text }]
   let operator = operating(
     store,
@@ -1212,7 +1213,7 @@ test("a call's turns answered together, and the helper they start, are each said
             kind: 'call' as const,
             id: crypto.randomUUID(),
             name: 'fork',
-            args: JSON.stringify({ prompt: 'Add a random recipe' }),
+            args: JSON.stringify({ title: 'Add a random recipe' }),
           }],
       })
     }),
@@ -1257,7 +1258,7 @@ test("a call's turns answered together, and the helper they start, are each said
   equal(c.said, [
     HI,
     'Adding a recipe now.',
-    'Done: Garlic Butter Chicken is in your recipe box.',
+    'Added Garlic Butter Chicken.',
   ])
   // Each request has its answers, and each reached the caller.
   let requests = await answering(

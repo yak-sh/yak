@@ -214,9 +214,8 @@ let helper = (
   let delivery = comp(b, 'delivery')
   let outcome = delivery?.outcome ?? body.match(LEGACY)?.[1]
   let said = body.replace(/^.*\n/, '')
-  let name = 'A helper could not finish'
-  let problem =
-    'A helper the Operator started could not finish, so the Operator went on without it.'
+  let name = 'I couldn’t finish this work'
+  let problem = 'This work stopped before it was complete.'
   let steps = opens && delivery?.child != null
     ? h('a', { href: `${opens}/${delivery.child}` }, 'See each step it took')
     : null
@@ -224,7 +223,7 @@ let helper = (
     ? {
       is: 'step' as const,
       node: step(
-        'Heard back from a helper',
+        'Work finished',
         '',
         h(More.Label, {}, 'What came back'),
         written(said),
@@ -1158,6 +1157,7 @@ let own: Kind<Heard>[] = [
     let helper = comp(b, 'operator_stopped')?.helper
     return helper == null ? undefined : halted(helper, heard)
   }),
+  kind('.delivery&.output', (b) => said(b) ? { node: reply(said(b)) } : null),
   kind('.delivery&!result', delivered),
   kind(
     '.system',

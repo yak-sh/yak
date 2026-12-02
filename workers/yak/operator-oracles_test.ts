@@ -96,13 +96,11 @@ let ORACLED = /^# \S+ Oracle$/m
 let script = (req: Request): Item[] => {
   let text = String(req.instructions)
   let oracle = ORACLED.test(text)
-  let fork = JSON.stringify(req.items).includes('fork of the')
+  let fork = /fork of (?:the|this) conversation/.test(JSON.stringify(req.items))
   let last = req.items.at(-1)!
-  let outcome = last.kind == 'user'
-    ? last.text
-    : last.kind == 'result'
+  let outcome = last.kind == 'result'
     ? last.output
-    : ''
+    : req.items.findLast((item) => item.kind == 'user')?.text ?? ''
   if (outcome.includes('recipe oracle says:')) {
     return say(
       fork
@@ -141,7 +139,7 @@ let script = (req: Request): Item[] => {
       })
       : say('No recipe notes found.')
   }
-  if (fork && outcome.includes('Find how amounts')) {
+  if (fork && outcome.includes('How should I write recipe amounts?')) {
     return call('spawn', {
       topic: short(oracleOf(owner, app.eid)),
       prompt: 'How should recipe amounts be written?',
@@ -149,7 +147,7 @@ let script = (req: Request): Item[] => {
   }
   if (outcome.includes('How should I write recipe amounts?')) {
     return call('fork', {
-      prompt: 'Find how amounts should be written in recipes; ask its oracle.',
+      title: 'Find recipe amount conventions',
     })
   }
   return say('Waiting for the oracle answer.')
@@ -175,7 +173,7 @@ let [fork] = await store.g.read(line`.spawned.parent=${root}`)
 let [oracle] = await store.g.read(line`.spawned.parent=${fork.entity.eid} *`)
 let rootAsk = asked[0]
 let forkAsk = asked.find((r) =>
-  JSON.stringify(r.items).includes('fork of the')
+  /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
 )!
 let oracleAsk = asked.find((r) => ORACLED.test(String(r.instructions)))!
 let [learned] = await store.g.get([oracleOf(owner, app.eid)])

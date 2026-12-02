@@ -3,7 +3,7 @@
 // their conversation, and what each has read.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import type { Item } from '@yaks/model'
+import type { Item, Request } from '@yaks/model'
 import { decisionRequestId } from '@yaks/platform/operator-decisions'
 import { inputOf } from '@yaks/session/intake'
 import type { Comp } from '@yaks/graph'
@@ -60,6 +60,7 @@ let asked: string[] = []
 let tooled: string[][] = []
 // Set, the next ask fails as a provider's outage does.
 let failing = false
+let answering: ((req: Request) => Promise<Item[]>) | undefined
 let service = operatorService(
   p.env,
   { person: ada, role: 'owner', space: eid },
@@ -70,7 +71,9 @@ let service = operatorService(
       failing = false
       return Promise.reject(new Error('provider: 529 overloaded'))
     }
-    let next = script.shift() ?? said('Done.')
+    let next = answering
+      ? await answering(req)
+      : script.shift() ?? said('Done.')
     return {
       id: crypto.randomUUID(),
       model: req.model,
@@ -732,16 +735,26 @@ test('a newer answer to the same turn brings its archived Update back unread', a
   let archived: string | undefined
   await where('away')
   try {
-    script.push(
-      call('fork', { prompt: 'Look up the last train' }),
-      said(early),
-      said('Eight o’clock.'),
-      async () => {
-        archived = (await read(ada)).updates.find((u) => u.words == early)?.eid
-        if (archived) await updating(store, as(ada), { dismiss: archived })
-        return said(later)
-      },
-    )
+    answering = async ({ items }) => {
+      let fork = items.some((i) =>
+        i.kind == 'instruction' &&
+        i.text.includes('You are a fork of this conversation')
+      )
+      if (!fork) {
+        return items.some((i) => i.kind == 'call' && i.name == 'fork')
+          ? said('(listening)')
+          : call('fork', { title: 'Look up the last train' })
+      }
+      if (items.at(-1)?.kind != 'result') {
+        return [
+          ...said(early),
+          ...call('graph_query', { q: '.task', self: true }),
+        ]
+      }
+      archived = (await read(ada)).updates.find((u) => u.words == early)?.eid
+      if (archived) await updating(store, as(ada), { dismiss: archived })
+      return said(later)
+    }
     await receive(
       store,
       { space: eid, person: ada, channel: 'chat' },
@@ -756,6 +769,7 @@ test('a newer answer to the same turn brings its archived Update back unread', a
       false,
     ])
   } finally {
+    answering = undefined
     await where('here')
   }
 })

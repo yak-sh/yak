@@ -42,10 +42,11 @@ that would serve the agent better.
 
 ## Which agent
 
-- **A fork** inherits your whole history, so its brief is the ask in a line. The
-  owner: "why do you explain to a fork how to do a task? it's yourself..." It
-  costs nothing while your context is short and gets heavy once it's long; a
-  long coding job carrying all of it hits its turn limit (M-33551).
+- **A fork** inherits the conversation through the current request. Fork by
+  default when handing off work while the conversation fits comfortably, and
+  never brief the fork. Jeff: "why do you explain to a fork how to do a task?
+  it's yourself..." Use a fresh agent when the conversation is very long or
+  the work needs a different model (M-33551).
 - **A fresh agent** starts from the persona alone and needs the whole brief.
 - **A native session** (`yak session new`, our own harness, on a GPT model)
   takes the whole brief plus what `native-sessions` adds. Pass `--work T-…` (or

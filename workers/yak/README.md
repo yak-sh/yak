@@ -1510,14 +1510,18 @@ existing credentials. An input asking another model gets it where the directory
 holds its row or its provider lists it, and the Operator's own otherwise. Every
 step, a summary included, is priced and bounded by the model's row in the
 directory, and by its provider's list (then @yaks/model's) only where no row
-says. A conversation and its forks have `spawn`, which starts a helper on the
-model the session is on, in a child session working for the same space and
-charged to it; the child's answer comes back to the session that asked, and the
-child is offered no `spawn` of its own. An Operator's helpers, forks and coding
-all run on its own model: no stronger model is offered for coding. This entry
-accepts text. Picture attachments and the email, chat and SMS interfaces are
-separate work. Interrupted requests remain in the graph and can be continued
-explicitly; they do not resume automatically.
+says. The Operator delegates with `fork({title?})` by default. The fork inherits
+the conversation through the request the Operator answered, with one system
+instruction supplied by the harness. It answers as the Operator in the original
+conversation and on the channel where the request arrived. The reply is a
+passive delivery receipt, so it starts no turn. A reply to an earlier message
+quotes that request. The Operator uses `spawn` with a brief at the fork cutoff
+(64,000 input tokens, or half the model's context window if smaller) or when the
+work needs a different model. A fork can use `spawn` for a separate part that
+needs a fresh helper. Work is charged to the same space. This entry accepts
+text. Picture attachments and the email, chat and SMS interfaces are separate
+work. Interrupted requests remain in the graph and can be continued explicitly;
+they do not resume automatically.
 
 A platform admin who owns a space with a tunnel can choose to be answered by
 their own machine instead (operator.ts `machineFor`, the one place that says

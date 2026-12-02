@@ -30,7 +30,7 @@ let say = (text: string): Item[] => [{ kind: 'assistant', text }]
 // The conversation forks; the fork renames the space with space_set.
 let script = (req: Request): Item[] => {
   let last = req.items.at(-1)!
-  let fork = JSON.stringify(req.items).includes('fork of the')
+  let fork = /fork of (?:the|this) conversation/.test(JSON.stringify(req.items))
   if (last.kind == 'result') {
     return say(fork ? 'Renamed it The Alvarez Home.' : 'On it.')
   }
@@ -39,7 +39,7 @@ let script = (req: Request): Item[] => {
   }
   return fork
     ? call('space_set', { title: 'The Alvarez Home' })
-    : call('fork', { prompt: 'Rename their space The Alvarez Home.' })
+    : call('fork', { title: 'Rename their space The Alvarez Home' })
 }
 let store = operatorMemory()
 let operator = operating(
@@ -71,12 +71,14 @@ await drain(store)
 let names = callable
 let atRoot = names(asked[0])
 let atFork = names(
-  asked.find((r) => JSON.stringify(r.items).includes('fork of the'))!,
+  asked.find((r) =>
+    /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
+  )!,
 )
 
 test('a fork does what the connector does, with a tool the old workbench lacked', async () => {
   assertEquals((await dir.at(id))!.title, 'The Alvarez Home')
-  assertEquals(sent, ['On it.', 'Your space is now The Alvarez Home.'])
+  assertEquals(sent, ['On it.', 'Renamed it The Alvarez Home.'])
 })
 
 test('the conversation and its forks are offered every tool the connector lists, but those the Operator holds itself', () => {

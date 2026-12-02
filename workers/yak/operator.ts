@@ -23,8 +23,11 @@ import type { Conversing } from '@yaks/harness/conversations'
 import { skillItems, skillRead } from '@yaks/harness/skills'
 import { readAt, readOpen, readsOf } from '@yaks/harness/worn'
 import {
+  type Answer,
   answerOf,
   type ChildLimits,
+  forkAnswer,
+  forkReceipt,
   grafted,
   inputOf,
   type Intake,
@@ -33,8 +36,10 @@ import {
   running,
   seqOf,
   sessionTools,
+  stopFork,
   take,
   taskSession,
+  textOf,
   type Told,
   type Tool,
   type ToolContext,
@@ -244,6 +249,7 @@ import {
   BASE,
   type Choice,
   listingOf,
+  longForFork,
   namedBy,
 } from '@yaks/platform/operator-model'
 import {
@@ -744,6 +750,7 @@ let OWN_WORDS = new Set([
   'fork',
   'spawn',
   'session_send',
+  'session_stop',
   // what the person's own doors sent, set and hold
   'platform_bug',
   'text_send',
@@ -1928,6 +1935,7 @@ export let operating = (
   // names one.
   let machined = identityEid('provider', [MACHINE])
   let children: ChildLimits = {
+    forkLatest: true,
     using: async (u) => {
       if (u.provider != machined) return u
       let hosted = await current()
@@ -1944,7 +1952,7 @@ export let operating = (
   let consulting: Tool = {
     ...spawn,
     description:
-      `${spawn.description} To consult an app or space oracle, supply topic from the Oracles map and the question as prompt. Its answer comes back automatically.`,
+      'Start a fresh helper with a concise prompt when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply topic from the Oracles map and the question as prompt. Its answer comes back automatically.',
   }
   // The model an input asks for, once its provider lists it (`chosen`). Both
   // are named by their names, so the store gives one it has not met a row as
@@ -2465,33 +2473,70 @@ export let operating = (
   }
   // `carrying`: a reply said while newer words wait, whose turn goes on to
   // them; only the words it answers hear from it now.
-  let answered = async (session: string, carrying = false) => {
-    let [row] = await g.get([session], ['spawned', 'occurrence', 'stalled'])
+  let answered = async (session: string, carrying = false, draft?: Bundle) => {
+    let [row] = await g.get([session], [
+      'spawned',
+      'fork',
+      'occurrence',
+      'stalled',
+    ])
     if (carrying && row?.occurrence) return
-    let reply = await answerOf(g, session, NAMING, carrying)
+    let direct = row?.fork ? await forkAnswer(g, row, draft) : undefined
+    if (draft && !direct) return
+    let reply: Answer = draft
+      ? { text: textOf(draft), given: [draft], mark: draft }
+      : await answerOf(g, session, NAMING, carrying)
     if (row?.occurrence) {
       await workFinished(store, row, reply.text, reply.fault)
       return
     }
     // A fork or helper that could not finish reaches the tracker as it ends;
     // what it ended with goes to the session that started it (M-37965).
-    if (row?.spawned && comp(row, 'spawned')?.quiet == null) {
+    if (!direct && row?.spawned && comp(row, 'spawned')?.quiet == null) {
       if (reply.fault) await unfinished(session, reply.fault, 'operator fork')
       return
     }
     // One answer for each time it was given words: the turn ended again
     // (stopped, then a step in flight finishing) says it anew.
-    let { mark } = reply
+    let mark = direct?.mark ?? reply.mark
     if (!mark) return
     let task = await taskOf(store, session)
     let space = (await workingOf(store, session))?.space
-    let given = new Set(reply.given.map((b) => b.entity.eid))
-    let givenRequests = new Set(reply.given.map((b) => comp(b, 'intake')?.item))
-    let requests = (await g.read(
-      q`.operator_request.session=${session} .order=created.at`,
-    )).filter((r) =>
-      givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
-    )
+    let words = direct ? [direct.input] : reply.given
+    let text = direct?.mark.stop ? '(listening)' : reply.text
+    if (direct?.earlier && !passes(text) && text.trim()) {
+      let about = quoted(textOf(direct.input))
+      if (about) text = `On “${about}”\n\n${text}`
+    }
+    let receipt = direct && space
+      ? await forkReceipt(
+        g,
+        session,
+        direct,
+        passes(text) ? '' : text,
+        space,
+        draft
+          ? undefined
+          : mark.stop
+          ? 'stopped'
+          : reply.fault
+          ? 'failed'
+          : 'settled',
+      )
+      : undefined
+    let given = new Set(words.map((b) => b.entity.eid))
+    let givenRequests = new Set(words.flatMap((b) => {
+      let item = comp(b, 'intake')?.item
+      return typeof item == 'string' ? [item] : []
+    }))
+    let requests = direct
+      ? (await g.get([...givenRequests])).filter((b) => b.operator_request)
+      : (await g.read(
+        q`.operator_request.session=${session} .order=created.at`,
+      ))
+        .filter((r) =>
+          givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
+        )
     let comment = task
       ? derivedEid('operator-answer|' + mark.entity.eid)
       : undefined
@@ -2513,7 +2558,7 @@ export let operating = (
           : {},
         operator_answer: {
           request: r.entity.eid,
-          text: reply.text,
+          text,
           ...task ? { task } : {},
           ...carrier ? { with: carrier } : {},
         },
@@ -2526,7 +2571,7 @@ export let operating = (
     // A turn that passed (@yaks/session/turn) sends nothing, and one that
     // answers several messages said in one room answers there once, to the
     // newest.
-    let heard = passes(reply.text) ? [] : reply.given.flatMap((b) => {
+    let heard = passes(text) ? [] : words.flatMap((b) => {
       let item = comp(b, 'intake')?.item
       let channel = String(comp(b, 'channel')?.name ?? '')
       return item && TAKING.has(channel)
@@ -2549,11 +2594,12 @@ export let operating = (
           eid: derivedEid(
             `operator-reply|${items[i].entity.eid}|${mark.entity.eid}`,
           ),
-          text: reply.text,
+          text,
         }, people[i])
         : []
     )
     let ids = [
+      ...receipt ? [receipt.entity.eid] : [],
       ...comment ? [comment] : [],
       ...answers.map((b) => b.entity.eid),
       ...sent.filter((b) => b.deliver).map((b) => b.entity.eid),
@@ -2596,15 +2642,15 @@ export let operating = (
     // A turn yaks.app stopped is taken up again once fixed, and its person
     // told then (`reran`), so neither it nor its rerun is told as left.
     let left = space && !continued && !reran.length && !reply.fault &&
-        !passes(reply.text) && reply.text.trim()
+        !passes(text) && text.trim()
       ? await leftBy(
         g,
         env,
         requests,
-        reply.given,
+        words,
         space,
         session,
-        reply.text,
+        text,
       )
       : []
     let recovered = row?.stalled && !reply.broke && !reply.fault &&
@@ -2655,7 +2701,9 @@ export let operating = (
         : [],
       ...answers,
       ...sent,
+      ...receipt ? [receipt] : [],
     ], { trusted: true })
+    if (direct) options.tell?.(direct.parent)
   }
 
   // The tools a session of this Operator is offered beside its own: the
@@ -3022,6 +3070,7 @@ export let operating = (
         handoff: handing,
         member,
       }),
+      ...member ? [stopFork(g, space.eid)] : [],
       ...handing
         ? [
           handoffsTool(store, ctx.person),
@@ -3169,7 +3218,7 @@ export let operating = (
     },
     // The skills the space keeps, by title and description, for a session
     // offered skill_read: the same rule as the box's (@yaks/harness).
-    requestItems: async (_, entries, current) => {
+    requestItems: async (window, entries, current) => {
       let turn = entries.slice(-100)
       let input = turn.findLastIndex((row) =>
         kindOf(row) == 'input' && !row.notice
@@ -3191,6 +3240,17 @@ export let operating = (
           kind: 'instruction',
           text: serving(conversation, served.model, served.provider),
         },
+        ...current.tools.some((tool) =>
+            tool.name == 'fork' && !tool.withheld
+          ) &&
+            (comp(served.provider, 'provider')?.name == MACHINE ||
+              longForFork(window, entries, served))
+          ? [{
+            kind: 'instruction' as const,
+            text:
+              'If you delegate this request, use spawn with a concise brief. This conversation is long or uses a different model from its helpers.',
+          }]
+          : [],
       ]
     },
     // Where the person of the conversation is now, for them alone, sent
@@ -3374,7 +3434,15 @@ export let operating = (
         ).join('\n\n'),
       )
     },
-    each: (_, session) => void (session && options.tell?.(session)),
+    each: async (step, session) => {
+      if (!session) return
+      options.tell?.(session)
+      if (step.status != 'running') return
+      let draft = step.added.findLast((b) =>
+        b.output && !b.reasoning && !b.notice && textOf(b).trim()
+      )
+      if (draft) await answered(session, false, draft)
+    },
     report: (e, where) => caught(e, { request: 'operator', ...where }),
     // Each refusal a tool gave the conversation, with its space
     // (refusals.ts): a connector tool's is its own call's, heard here once.

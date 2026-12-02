@@ -293,7 +293,7 @@ test("a helper's end is the Operator's step in the conversation, never the perso
     assertEquals(all('.Transcript_Bubble'), ['The page is broken; fix it.'])
     assertEquals(
       all('.More:not(.Transcript_Error > *) > summary').at(-1),
-      refused ? 'A helper could not finish' : 'Heard back from a helper',
+      refused ? 'I couldn’t finish this work' : 'Work finished',
     )
     if (refused) {
       assertEquals(all('.More-no .Transcript_Error > p'), [

@@ -24,17 +24,20 @@ import {
   wordsOf,
 } from './react.ts'
 import { entryStatus, newestOf, openOf, usingOf } from './reach.ts'
-import { live, newestAsk, textOf, usingBefore } from './state.ts'
+import { live, newestAsk, seqOf, textOf, usingBefore } from './state.ts'
 import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
+import { forkRequest } from './fork.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
   taskDefaults?: (parent: Eid, child: Eid) => Promise<Record<string, unknown>>
   maxChildren?: number
   maxSessions?: number
+  /** Fork the current request with a harness-written instruction. */
+  forkLatest?: boolean
   /** Application-owned optional spawn parameters and preparation, applied when
    * the child is admitted. */
   childProperties?: Record<string, unknown>
@@ -141,49 +144,83 @@ let named = (g: Graph, title: unknown) =>
     ? { doc: { title: title.trim().replace(/\s+/g, ' ') } }
     : {}
 
+let FORK_LATEST =
+  'You are a fork of this conversation; do the work the latest message asks for, then report'
+
+let forkStarted = (
+  child: Eid,
+  request: Bundle,
+  title: unknown,
+) =>
+  `Fork ${child} started for message ${request.entity.eid}` +
+  (typeof title == 'string' ? ` (${title.trim()}).` : '.')
+
+let calledFrom = (ctx: ToolContext) => {
+  let source = comp(ctx.call, 'call')?.source
+  let ask = source
+    ? ctx.entries.find((b) => b.entity.eid == source)
+    : newestAsk(ctx.entries)
+  let through = comp(ask, 'ask')?.through
+  return { ask, anchor: ctx.entries.find((b) => b.entity.eid == through) }
+}
+
 /** One admission/write path for model delegation and user-created tasks. */
 let delegation = (
   g: Graph,
   limits: ChildLimits,
-  fork: boolean,
+  fork: boolean | 'latest',
   minted?: Bundle,
   submitted = false,
 ): Tool => ({
   name: fork ? 'fork' : 'spawn',
   ...fork ? { excludeFromForks: true } : {},
   step: { doing: 'Starting a helper…', done: 'Started a helper' },
-  description: fork
+  description: fork == 'latest'
+    ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction.'
+    : fork
     ? 'Fork your transcript before this tool turn with a prompt OR atomically claimed task (original title/body). Returns the concurrent child session id; completion is delivered automatically. For work of many steps or parts that run side by side; do what takes a call or two yourself.'
     : 'Start a fresh subagent with a prompt OR a task id. A task is claimed atomically and its title/body become the input. Returns a child ID immediately; a shared worker pool queues excess work durably and delivers completion automatically. For work of many steps or that needs a clean start; do what takes a call or two yourself.',
   parameters: {
     type: 'object',
     properties: {
-      ...limits.childProperties,
-      prompt: { type: 'string' },
+      ...fork != 'latest'
+        ? {
+          ...limits.childProperties,
+          prompt: { type: 'string' },
+          task: { type: 'string', description: 'task entity id or T-id' },
+          instructions: { type: 'string' },
+          model: {
+            type: 'string',
+            description: 'model name or existing model entity id',
+          },
+          effort: { type: 'string' },
+        }
+        : {},
       title: {
         type: 'string',
         description:
           'A short name for the job, 3 to 6 words, as a person would name it. Lists of helpers show it.',
       },
-      task: { type: 'string', description: 'task entity id or T-id' },
-      instructions: { type: 'string' },
-      report: {
-        type: 'string',
-        enum: ['resume', 'record'],
-        description:
-          'Record a successful report without starting a turn, or resume this conversation when it finishes. Failures and reports a turn is waiting for still reach it.',
-      },
-      model: {
-        type: 'string',
-        description: 'model name or existing model entity id',
-      },
-      effort: { type: 'string' },
+      ...fork != 'latest'
+        ? {
+          report: {
+            type: 'string',
+            enum: ['resume', 'record'],
+            description:
+              'Record a successful report without starting a turn, or resume this conversation when it finishes. Failures and reports a turn is waiting for still reach it.',
+          },
+        }
+        : {},
     },
+    ...fork == 'latest' ? { additionalProperties: false } : {},
   },
   run: async (args, context) => {
     let ctx = caller(context)
+    let latest = fork == 'latest'
+    // A cached offer or a replay can still send the earlier tool's fields.
+    if (latest) args = { title: args.title, report: 'record' }
     if (
-      (args.task != null) == (args.prompt != null)
+      !latest && (args.task != null) == (args.prompt != null)
     ) {
       throw new ToolError(
         'spawn',
@@ -196,13 +233,16 @@ let delegation = (
       throw new ToolError('task', 'a nonempty task id is required')
     }
     if (
-      args.task == null &&
+      !latest && args.task == null &&
       (typeof args.prompt != 'string' || !args.prompt.trim())
     ) {
       throw new ToolError('prompt', 'a nonempty prompt is required')
     }
     let eid = childOf(ctx.call.entity.eid)
-    if (await row(g, eid)) return eid
+    let at = latest ? calledFrom(ctx).anchor : undefined
+    let request = at && forkRequest(ctx.session, at, ctx.entries)
+    let started = at ? forkStarted(eid, request ?? at, args.title) : eid
+    if (await row(g, eid)) return started
     // An older request or a model guessing the tool name can still call it.
     if (fork && !minted && (await row(g, ctx.session))?.fork) {
       throw new ToolError(
@@ -212,7 +252,7 @@ let delegation = (
     }
     return admit(g, ctx.session, limits, async () => {
       // A concurrent replay may have waited behind the original admission.
-      if (await row(g, eid)) return eid
+      if (await row(g, eid)) return started
       let task = minted ??
         (args.task == null ? undefined : await taskRow(g, String(args.task)))
       let work = minted
@@ -220,7 +260,9 @@ let delegation = (
         : []
       let parents = work.length ? work.map((b) => b.entity.eid) : [ctx.session]
       let doc = comp(task, 'doc')
-      let prompt = minted
+      let prompt = latest
+        ? FORK_LATEST
+        : minted
         ? doc?.body || doc?.title || ''
         : task
         ? [doc?.title, doc?.body].filter(Boolean).join('\n\n')
@@ -229,7 +271,13 @@ let delegation = (
         args = { ...await limits.taskDefaults(ctx.session, eid), ...args }
       }
       if (minted) ctx = { ...ctx, entries: await transcript(g, ctx.session) }
-      let using: Comp = { ...usingBefore(ctx.entries) }
+      let { ask, anchor } = calledFrom(ctx)
+      let using: Comp = latest
+        ? {
+          ...comp(ask, 'using') ??
+            usingBefore(ctx.entries, anchor && seqOf(anchor)),
+        }
+        : { ...usingBefore(ctx.entries) }
       let models: Bundle[] = []
       if (args.model != null) {
         // A model is named by its id or by its own name. The provider in force
@@ -263,8 +311,6 @@ let delegation = (
       }
       if (limits.using) using = await limits.using(using)
       // Never inherit the unanswered delegation call (or any sibling calls).
-      let anchorId = comp(newestAsk(ctx.entries), 'ask')?.through
-      let anchor = ctx.entries.find((b) => b.entity.eid == anchorId)
       if (minted) {
         // User tasks reference a contiguous parent prefix. Only an active
         // attempt can still change it; terminal attempts must not pin future
@@ -304,7 +350,7 @@ let delegation = (
           content: { body: textOf(b) },
           prompt: { ...(b.prompt as Comp) },
         }))
-      if (fork) {
+      if (fork && !latest) {
         context.push({
           entity: { eid: derivedEid(eid + ':fork-context') },
           prompt: { scope: 'local', source: 'harness:fork' },
@@ -376,13 +422,29 @@ let delegation = (
               : {},
             ...minted || submitted ? {} : { call: ctx.call.entity.eid },
           },
-          ...fork && anchor ? { fork: { from: anchor.entity.eid } } : {},
+          ...fork && anchor
+            ? {
+              fork: {
+                from: anchor.entity.eid,
+                ...request ? { request: request.entity.eid } : {},
+              },
+            }
+            : {},
           ...named(g, args.title),
         },
         {
           entity: { eid: derivedEid(`${eid}:input`) },
-          entry: { session: eid, from: 'your parent session' },
+          entry: {
+            session: eid,
+            ...latest ? {} : { from: 'your parent session' },
+          },
           content: { body: prompt },
+          ...latest
+            ? {
+              prompt: { scope: 'local', source: 'harness:fork' },
+              system: {},
+            }
+            : {},
           using,
           // What a steered turn starts is steered: a call made where someone
           // else's words may be asking hands its child those words' mark, so
@@ -394,7 +456,7 @@ let delegation = (
             : {},
         },
       ], { trusted: true })
-      return eid
+      return started
     })
   },
 })
@@ -450,7 +512,9 @@ export let taskEntry = async (
 /** The model-facing tools use the same admission and spawn write as
  * taskEntry. */
 export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
-  return [delegation(g, limits, true), delegation(g, limits, false), {
+  let fork = delegation(g, limits, limits.forkLatest ? 'latest' : true)
+  let spawn = delegation(g, limits, false)
+  return [fork, spawn, {
     name: 'notice',
     description:
       'Append your words as passive context to a session without waking it, identified as coming from your session. Sequence is assigned atomically; do not guess entry.seq.',
@@ -618,6 +682,7 @@ export let stopAll = async (
   g: Graph,
   session: Eid,
   by: Eid,
+  via?: Eid,
 ): Promise<boolean> => {
   let helpers: Eid[] = []
   for (let parents = [session]; parents.length;) {
@@ -630,14 +695,15 @@ export let stopAll = async (
   let busy: Eid[] = [], idle: Eid[] = []
   for (let b of await g.get([session, ...helpers], ['session'])) {
     let status = comp(b, 'session')?.status
-    if (status == 'pending' || status == 'running') busy.push(b.entity.eid)
-    else if (status != 'stopped') idle.push(b.entity.eid)
+    if (status == 'pending' || status == 'running' || status == 'queued') {
+      busy.push(b.entity.eid)
+    } else if (status != 'stopped') idle.push(b.entity.eid)
   }
   let link = await spawnedOf(g, session)
   if (!busy.length && !link?.notice) return false
   // The person as the model knows them: the id their own words are labeled
   // with (@yaks/harness `senders`).
-  let person = link
+  let person = link && !via
     ? human(g.vocab)(await row(g, by) ?? { entity: { eid: by } })
     : ''
   let parent = String(link?.parent ?? '')
@@ -652,13 +718,14 @@ export let stopAll = async (
         notice: { child: session },
         delivery: { child: session, outcome: 'stopped' },
         content: {
-          body:
-            `The person (${person}) stopped helper ${session} ("${await askedOf(
+          body: via
+            ? `Your Operator stopped helper ${session} because the request changed.`
+            : `The person (${person}) stopped helper ${session} ("${await askedOf(
               g,
               session,
             )}"), which one of your helpers started, ${leave}`,
         },
-        $actor: { by, via: top },
+        $actor: { by, via: via ?? top },
       }]
       : [],
     ...[...busy, ...idle].map((s) => ({
@@ -666,15 +733,52 @@ export let stopAll = async (
       entry: { session: s },
       stop: {},
       content: {
-        body: link && s == session
+        body: via
+          ? 'Your Operator stopped this work because the request changed.'
+          : link && s == session
           ? `The person (${person}) stopped helper ${session}, ${leave}`
           : 'Stopped by the person watching.',
       },
-      $actor: { by, via: s },
+      $actor: { by, via: via ?? s },
     })),
   ], { trusted: true })
   return true
 }
+
+/** Stop a fork under the same conversation when its request changes. */
+export let stopFork = (g: Graph, by: Eid): Tool => ({
+  name: 'session_stop',
+  description:
+    'Stop an earlier fork of this conversation when the person changes what the work is for.',
+  parameters: {
+    type: 'object',
+    properties: {
+      session: {
+        type: 'string',
+        description: 'The earlier fork’s session id.',
+      },
+    },
+    required: ['session'],
+  },
+  run: async ({ session }, context) => {
+    let ctx = caller(context)
+    let id = String(session)
+    let [target] = await g.get([id], ['spawned', 'fork'])
+    if (
+      !target?.fork || id == ctx.session ||
+      comp(target, 'spawned')?.parent != await topOf(g, ctx.session)
+    ) {
+      throw new ToolError(
+        'session',
+        'Name an earlier fork of this conversation.',
+      )
+    }
+    return JSON.stringify({
+      session: id,
+      stopped: await stopAll(g, id, by, ctx.session),
+    })
+  },
+})
 
 // Whether any of a session's helpers, at any depth, has yet to end and be
 // told. A child's dispatch settles after its report is written, or held for

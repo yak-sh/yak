@@ -4,6 +4,7 @@ import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import type { Item, Request } from '@yaks/model'
 import type { Message } from '@yaks/mail'
+import { kindOf, textOf } from '@yaks/session'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { operatorMemory, operatorModel } from './operator-testing.ts'
@@ -39,26 +40,65 @@ let store = operatorMemory(undefined, {}, {
 })
 let asked: Request[] = []
 let reply = (text: string): Item[] => [{ kind: 'assistant', text }]
-let forked = (r: Request) => JSON.stringify(r.items).includes('fork of the')
+let instruction =
+  'You are a fork of this conversation; do the work the latest message asks for, then report'
+let forked = (r: Request) =>
+  r.items.some((i) => i.kind == 'instruction' && i.text.includes(instruction))
+let check = 'Tell my helper that the word is basil.'
+let follow = 'Add lemon to the helper’s work.'
+let call = (name: string, args: object): Item[] => [{
+  kind: 'call',
+  id: crypto.randomUUID(),
+  name,
+  args: JSON.stringify(args),
+}]
 let operator = operating(
   store,
   env,
   operatorModel((req) => {
     asked.push(req)
     let last = req.items.at(-1)
-    let items = forked(req)
-      ? reply('Added: dentist, Tuesday at 3.')
-      : last?.kind == 'user' && /Added: dentist/.test(last.text)
-      ? reply('Your dentist reminder is in, Tuesday at 3.')
+    let latest = req.items.filter((i) => i.kind == 'user').findLast((i) =>
+      i.text.includes(check) || i.text.includes(follow)
+    )
+    let previous = req.items.flatMap((i) => {
+      let body = i.kind == 'user' ? i.text : i.kind == 'result' ? i.output : ''
+      return body.match(/Fork (\S+) started for message (\S+)/)?.[1] ?? []
+    }).at(-1)
+    let items = forked(req) && latest?.text.includes(follow) &&
+        !latest.text.startsWith('From your session ')
+      ? req.items.some((i) => i.kind == 'call' && i.name == 'session_send')
+        ? reply('I’ll include lemon.')
+        : req.tools.some((t) => t.name == 'session_send')
+        ? call('session_send', { session: previous, say: follow })
+        : call('tool_load', { names: ['session_send'] })
+      : forked(req) &&
+          req.items.some((i) => i.kind == 'user' && i.text.includes(check))
+      ? reply(
+        latest?.text.includes('lemon')
+          ? 'The words are basil and lemon.'
+          : 'The word is basil.',
+      )
+      : forked(req)
+      ? last?.kind == 'result' ? reply('Added: dentist, Tuesday at 3.') : [
+        ...reply("I'm on it."),
+        ...call('graph_query', { self: true, q: '.task' }),
+      ]
       : last?.kind == 'user' && /(Wednesday|Thursday|Friday)/.test(last.text)
       ? reply(`Moving the dentist to ${RegExp.$1}.`)
-      : last?.kind == 'result'
-      ? reply('On it: adding a dentist reminder.')
+      : last?.kind != 'user'
+      ? reply('(listening)')
       : [{
         kind: 'call' as const,
         id: crypto.randomUUID(),
         name: 'fork',
-        args: JSON.stringify({ prompt: 'Add a dentist reminder, Tuesday 3pm' }),
+        args: JSON.stringify(
+          last?.kind == 'user' && last.text.includes(check)
+            ? { title: 'Check the word' }
+            : last?.kind == 'user' && last.text.includes(follow)
+            ? { title: 'Relay the addition' }
+            : { title: 'Add dentist reminder' },
+        ),
       }]
     return Promise.resolve({
       id: crypto.randomUUID(),
@@ -105,6 +145,8 @@ let listed = await workOf(store, space.eid, owner)
 let byRequest = await conversationOf(store, '/at', first)
 let wednesday = await conversationOf(store, '/at', byText)
 let ofFork = await conversationOf(store, '/at', fork.entity.eid)
+let opening = (await store.g.read(line`.entry.session=${fork.entity.eid}&*`))
+  .filter((b) => kindOf(b) == 'input')
 
 // Then by email, and on a call: the Operator reads each with all that came
 // before, and the page shows the four as one conversation.
@@ -139,17 +181,48 @@ let lines = [...page.querySelectorAll('.Transcript_Bubble')].map((p) => ({
   said: p.textContent,
   at: !!p.parentElement?.querySelector('.Transcript_When'),
 }))
+let checkRequest = await receive(
+  store,
+  { space: space.eid, person: owner, channel: 'chat' },
+  check,
+)
+await drain(store)
+let notices = await store.g.read(
+  line`.entry.session=${root} .notice .delivery *`,
+)
+let notice = notices.find((b) => textOf(b) == 'The word is basil.')!
+let started = await store.g.read(
+  line`.entry.session=${root} .result *`,
+)
+let checkFork = String((notice.notice as { child: string }).child)
+let [checkWords] = await store.g.read(line`.intake.item=${checkRequest}`)
+let sentBeforeFollow = sent.length
+await receive(
+  store,
+  { space: space.eid, person: owner, channel: 'chat' },
+  follow,
+)
+await drain(store)
+let [, , laterFork] = await store.g.read(
+  line`.fork .spawned.parent=${root} .order=created.at *`,
+)
+let sentToFirst = await store.g.read(
+  line`.entry.session=${checkFork} .system .content.body=${follow} *`,
+)
+let laterReplies = await store.g.read(
+  line`.entry.session=${root} .output .delivery.child=${checkFork} *`,
+)
 
-test("a person's message forks, and is answered at once and again when the fork comes back, where they asked", () => {
+test('the fork sends its acknowledgment and result directly on the original channel', () => {
   assertEquals(answered, [
     {
       channel: 'chat',
-      text: 'On it: adding a dentist reminder.',
+      text: "I'm on it.",
       to: undefined,
     },
     {
       channel: 'chat',
-      text: 'Your dentist reminder is in, Tuesday at 3.',
+      text: 'Added: dentist, Tuesday at 3.',
       to: undefined,
     },
   ])
@@ -165,7 +238,47 @@ test('the fork reads the conversation and can start a fresh helper', () => {
   assertEquals(root.includes('fork'), true)
   assertEquals(atFork.tools.map((t) => t.name), root.filter((n) => n != 'fork'))
   assertEquals(atFork.tools.some((t) => t.name == 'spawn'), true)
-  assertStringIncludes(JSON.stringify(atFork.items), 'dentist Tuesday at 3')
+  assertEquals(opening.map(textOf), [instruction])
+  assertEquals(opening[0].system, {})
+  assertEquals(
+    atFork.items.some((item) =>
+      item.kind == 'user' &&
+      item.text.endsWith('Remind me about the dentist Tuesday at 3')
+    ),
+    true,
+  )
+  let params = atRoot.tools.find((t) => t.name == 'fork')!.parameters
+  assertEquals(Object.keys(params.properties as object).sort(), [
+    'title',
+  ])
+})
+
+test('a fork can return its report as a passive notice', () => {
+  assertStringIncludes(textOf(notice), 'The word is basil.')
+  assertEquals(notice.output, {})
+  assertEquals(sentBeforeFollow, 1)
+})
+
+test('a later fork sees which fork took the original words and can relay the follow-up', () => {
+  assertEquals(
+    started.some((b) =>
+      textOf(b).includes(
+        `Fork ${checkFork} started for message ${checkWords.entity.eid}`,
+      )
+    ),
+    true,
+  )
+  assertEquals(sentToFirst.length, 1)
+  assertStringIncludes(
+    (sentToFirst[0].entry as { from: string }).from,
+    laterFork.entity.eid,
+  )
+  assertEquals(
+    laterReplies.some((b) =>
+      textOf(b) == `On “${check}”\n\nThe words are basil and lemon.`
+    ),
+    true,
+  )
 })
 
 test('the next message, by any channel, is the same conversation, and files no task', () => {
@@ -174,7 +287,10 @@ test('the next message, by any channel, is the same conversation, and files no t
     [root, fork.entity.eid].sort(),
   )
   assertEquals(tasks.length, 0)
-  assertStringIncludes(JSON.stringify(later.items), 'dentist reminder is in')
+  assertStringIncludes(
+    JSON.stringify(later.items),
+    'Added: dentist, Tuesday at 3.',
+  )
   assertEquals(texted, [{
     channel: 'text',
     text: 'Moving the dentist to Wednesday.',
@@ -184,7 +300,7 @@ test('the next message, by any channel, is the same conversation, and files no t
 
 test('the chat app lists the conversation first and the work it started, and opens either', () => {
   assertEquals(listed.map((w) => w.open), [root, fork.entity.eid])
-  assertEquals(listed[1].title, 'Add a dentist reminder, Tuesday 3pm')
+  assertEquals(listed[1].title, 'Add dentist reminder')
   assertEquals(listed[1].standing, 'done')
   assertEquals(byRequest.task, root)
   assertStringIncludes(byRequest.html, 'Remind me about the dentist')

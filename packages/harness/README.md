@@ -622,6 +622,11 @@ The default tool table includes `fork`, `spawn`, and `wait`:
 - `wait({process, timeout?})` still waits on a shell process. The tool table
   exposes one merged `wait`: choose exactly one of process, children, or tasks.
 
+A host that sets `forkLatest: true` in `sessionTools` offers `fork({title?})`.
+It inherits the prefix through the request that called the tool and starts with
+a single harness instruction. The hosted Operator uses this form when delegating
+the work the person just asked for.
+
 A child carries `spawned{parent, call}`; a fork additionally has `fork{from}`.
 `a.children(session)` reads that structure. When a child settles, the run that
 ended it writes a completion receipt into the parent: a result if the

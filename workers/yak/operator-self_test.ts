@@ -42,7 +42,7 @@ let ALVAREZ = /Dr Alvarez on Main Street/
 // fork reads its own store for what it is asked about.
 let script = (req: Request): Item[] => {
   let last = req.items.at(-1)!
-  let fork = JSON.stringify(req.items).includes('fork of the')
+  let fork = /fork of (?:the|this) conversation/.test(JSON.stringify(req.items))
   if (last.kind == 'result') {
     let tool = named.get(last.id)
     if (tool == 'fork') return say('On it.')
@@ -70,11 +70,12 @@ let script = (req: Request): Item[] => {
       )
     }
   }
-  let text = last.kind == 'user' ? last.text : ''
-  if (fork && /Find/.test(text)) {
+  let words = req.items.findLast((i) => i.kind == 'user')
+  let text = words?.text ?? ''
+  if (fork && /Who is my dentist/.test(text)) {
     return call('search', { words: 'dentist', self: true })
   }
-  if (fork && /Recall/.test(text)) {
+  if (fork && /remember about my dentist/.test(text)) {
     return call('memory_recall', { said: 'dentist' })
   }
   if (/Their dentist is Dr Alvarez/.test(text)) {
@@ -84,10 +85,10 @@ let script = (req: Request): Item[] => {
     return say('You told me: Dr Alvarez on Main Street.')
   }
   if (/Who is my dentist/.test(text)) {
-    return call('fork', { prompt: 'Find who their dentist is.' })
+    return call('fork', { title: 'Find who their dentist is' })
   }
   if (/remember about my dentist/.test(text)) {
-    return call('fork', { prompt: 'Recall what is kept about their dentist.' })
+    return call('fork', { title: 'Recall what is kept about their dentist' })
   }
   return say('Noted.')
 }

@@ -238,13 +238,15 @@ let service = operatorService(
   held,
   operatorModel((req) => {
     requests.push(req)
-    let forked = JSON.stringify(req.items).includes('fork of the')
+    let forked = /fork of (?:the|this) conversation/.test(
+      JSON.stringify(req.items),
+    )
     let last = req.items.at(-1)
     let done = req.items.filter((i) => i.kind == 'result').length
     let items = !forked
       ? last?.kind == 'user' && /calendar/.test(last.text)
         ? last.text.includes('dentist')
-          ? call('fork', { prompt: 'Book the dentist Tuesday at 3.' })
+          ? call('fork', { title: 'Book the dentist Tuesday at 3' })
           : reply('Connect it and I will.')
         : reply('Booked, and told the office.')
       : steps[done] ?? reply('Booked the dentist and emailed the office.')
@@ -294,7 +296,7 @@ test('connected from the page, each names its account, and the Operator uses bot
     'https://connect.nango.dev/?session_token=s',
   ])
   let fork = requests.find((r) =>
-    JSON.stringify(r.items).includes('fork of the')
+    /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
   )!
   assertStringIncludes(
     fork.instructions!,
@@ -312,7 +314,7 @@ test('connected from the page, each names its account, and the Operator uses bot
     [true, true, true, true],
   )
   let read = requests.filter((r) =>
-    JSON.stringify(r.items).includes('fork of the')
+    /fork of (?:the|this) conversation/.test(JSON.stringify(r.items))
   ).at(-1)!
   assertEquals(
     ['calendar_events', 'calendar_add', 'gmail_send'].map((n) =>

@@ -12,6 +12,7 @@
 import type { Bundle, Comp, Eid, Storage } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import { type Listed, MODEL, type Price, PROVIDER } from '@yaks/model'
+import { CONTEXT, estimateTokens, seqOf, textOf } from '@yaks/session'
 
 /** The persona every Operator is worn on, kept in the directory. */
 export let BASE: Eid = derivedEid('operator-persona|base')
@@ -25,6 +26,39 @@ export type Choice = { provider: string; model: string }
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined | null
+
+/** Guide delegation using the last provider count, including cached tokens,
+ * plus the text added since. A new checkpoint starts a new estimate. The cap
+ * is half the fallback window. On Sol, replaying 64,000 tokens costs $0.0064
+ * at the cached read rate and $0.128 at the ordinary input rate. */
+export let longForFork = (
+  window: Bundle[],
+  entries: Bundle[],
+  { model, provider }: { model?: Bundle; provider?: Bundle },
+): boolean => {
+  let held = comp(model, MODEL)
+  let context = Number(held?.context ?? comp(provider, PROVIDER)?.context) ||
+    CONTEXT
+  let cutoff = Math.min(
+    64_000,
+    context / 2,
+    (Number(held?.enforced) || context) / 2,
+  )
+  let last = entries.findLast((b) =>
+    b.checkpoint || b.ask && Number(comp(b, 'usage')?.input_tokens) > 0
+  )
+  let counted = Number(comp(last, 'usage')?.input_tokens) || 0
+  let after = last?.ask
+    ? entries.find((b) => b.entity.eid == comp(last, 'ask')?.through) ?? last
+    : undefined
+  return counted +
+      window.reduce(
+        (total, b) =>
+          total +
+          (!after || seqOf(b) > seqOf(after) ? estimateTokens(textOf(b)) : 0),
+        0,
+      ) >= cutoff
+}
 
 // What a model row says of the model itself, wherever it is kept: not what one
 // graph learned of serving it (`offered`, `enforced`).

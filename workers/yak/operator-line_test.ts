@@ -192,7 +192,9 @@ let service = operatorService(
   env,
   held,
   operatorModel((req) => {
-    let forked = JSON.stringify(req.items).includes('fork of the')
+    let forked = /fork of (?:the|this) conversation/.test(
+      JSON.stringify(req.items),
+    )
     let last = req.items.at(-1)
     let items = forked
       ? last?.kind == 'result'
@@ -214,7 +216,7 @@ let service = operatorService(
       ? reply('I texted Dr Alvarez; I will tell you what they say.')
       : last?.kind == 'result'
       ? reply('On it: texting Dr Alvarez.')
-      : call('fork', { prompt: 'Text Dr Alvarez about Tuesday at 3' })
+      : call('fork', { title: 'Text Dr Alvarez about Tuesday at 3' })
     return Promise.resolve({
       id: crypto.randomUUID(),
       model: req.model,
@@ -729,7 +731,7 @@ test("a text back is answered in its writer's own conversation, with only their 
     words,
   ], [
     'Reply to “Text Dr Alvarez at 269-555-0142 and ask if Tuesday at 3 works for my checkup”',
-    'I texted Dr Alvarez; I will tell you what they say.',
+    'Texted Dr Alvarez about Tuesday at 3.',
   ]])
   assertEquals(
     letters.filter((l) => l.text?.includes(words)).map((l) => l.to),

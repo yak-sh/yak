@@ -360,7 +360,9 @@ let replyOperator = operating(
   env,
   operatorModel((req) => {
     replySeen.push(req)
-    let forked = JSON.stringify(req.items).includes('fork of the')
+    let forked = /fork of (?:the|this) conversation/.test(
+      JSON.stringify(req.items),
+    )
     let last = req.items.at(-1)
     return Promise.resolve({
       id: mint(),
@@ -371,7 +373,7 @@ let replyOperator = operating(
             kind: 'call',
             id: mint(),
             name: 'fork',
-            args: JSON.stringify({ prompt: 'Check the reply tools' }),
+            args: JSON.stringify({ title: 'Check the reply tools' }),
           }]
           : [{ kind: 'assistant', text: 'Done.' }],
     })
