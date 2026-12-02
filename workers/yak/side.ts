@@ -111,7 +111,7 @@ export let shared = async (
   return [...each.values()]
     .filter(({ space, app }) =>
       !owned.has(space.eid) && !space.trashed && !app.trashed &&
-      !kernels(space.slug, app.slug)
+      !kernels(app)
     )
     .map(({ space, app }) => ({
       eid: app.eid,
@@ -149,7 +149,7 @@ export let pickable = async (
 
 /** The apps of `space` that `who` may open from the side. */
 export let appsFor = async (dir: Directory, space: Space, who: Who) =>
-  shelf(await dir.apps(space), space, who).mine
+  shelf(await dir.apps(space), who).mine
 
 /** What the side shows of each of `apps`. */
 export let sideApps = (apps: App[]) =>
@@ -312,7 +312,7 @@ export let listedApps = async (
   who: Who,
 ): Promise<Listed[]> => {
   let [{ all }, made] = await Promise.all([
-    dir.apps(space).then((apps) => shelf(apps, space, who)),
+    dir.apps(space).then((apps) => shelf(apps, who)),
     dir.provenance(walkTo(space.slug, space.eid)),
   ])
   let named = (s?: { at: string; by: string | null } | null) =>
@@ -478,7 +478,7 @@ let paymentRows = async (
   if (!seat) return []
   let { space } = seat
   if (part == 'allowances') {
-    let { all } = shelf(await dir.apps(space), space, { person, role: 'owner' })
+    let { all } = shelf(await dir.apps(space), { person, role: 'owner' })
     return [allowancesRow(eid, {
       limits: gauges(space, all.length),
       budget: budget(await dir.withBudget(space)),

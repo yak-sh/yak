@@ -999,7 +999,12 @@ export let cornerOf = (space: Space, app: App, env: Host, who: Who) => ({
 export let cornerAt = async (
   req: Request,
   env: Env,
-  at: { space: { slug: string }; app: { slug: string } },
+  target: (dir: Directory) => Promise<
+    {
+      space: { slug: string }
+      app: { slug: string }
+    } | null
+  >,
 ) => {
   let none = { edit: null }
   let person = await sessionPerson(req, env)
@@ -1009,11 +1014,14 @@ export let cornerAt = async (
     copy: copyOf(env),
     time: env.CLOCK,
   })
-  let [{ space, app, role }] = await Promise.all([
-    dir.page(at.space.slug, at.app.slug, person),
+  let [page] = await Promise.all([
+    target(dir).then((at) =>
+      at && dir.page(at.space.slug, at.app.slug, person)
+    ),
     sessionReading(req, env, dir),
   ])
-  if (!space || !app) return none
+  if (!page?.space || !page.app) return none
+  let { space, app, role } = page
   let who = await whoIs(
     req,
     env,
@@ -2848,8 +2856,8 @@ export let storeApi = async (
 // those), and the ones whoever is asking may open. An app before its first
 // release answers nothing at its address (facets/pages-graph.ts), so only
 // those who may write it are shown it.
-export let shelf = (apps: App[], space: Space, who: Who) => {
-  let here = apps.filter((a) => !kernels(space.slug, a.slug))
+export let shelf = (apps: App[], who: Who) => {
+  let here = apps.filter((a) => !kernels(a))
   let all = here.filter((a) =>
     !a.trashed && (writes(who.role) || !!a.version || !!a.publishing?.length)
   )
@@ -2883,7 +2891,7 @@ export let index = async (
       alone: null,
     }
   }
-  let { all, mine } = shelf(apps, space, who)
+  let { all, mine } = shelf(apps, who)
   let warming = warmable(mine).filter((app) => app.worker !== '')
   if (req.method == 'GET') { for (let app of warming) warmApp(env, space, app) }
   let alone = aloneOf(who)

@@ -7,7 +7,7 @@ import { after, each } from '@yaks/fp'
 import { type Bundle, type Comp, type Plugin, type Tx } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { isTestAddress, isTestNumber } from './bots.ts'
-import { PLATFORM_SPACE } from './names.ts'
+import { platformSpace } from './names.ts'
 
 let part = (r: Bundle | undefined, name: string) =>
   r?.[name] as Comp | undefined
@@ -200,7 +200,7 @@ let indexSpaces = (tx: Tx, spaces: string[], made: Bundle[]) =>
                       if (test != !!r.test) out.apps.push(...apps.map(id))
                       if (
                         order && part(r, 'directory_order')?.at != at &&
-                        part(r, 'space')?.slug != PLATFORM_SPACE
+                        !platformSpace(part(r, 'space'))
                       ) {
                         out.people.push(
                           ...seats.filter((s) =>
@@ -255,9 +255,7 @@ let indexPeople = (tx: Tx, people: string[], made: Bundle[]) =>
                 let at = latest(
                   used(r),
                   part(r, 'signed_in')?.at,
-                  ...spaces.filter((s) =>
-                    part(s, 'space')?.slug != PLATFORM_SPACE
-                  )
+                  ...spaces.filter((s) => !platformSpace(part(s, 'space')))
                     .map((s) => part(s, 'directory_order')?.at),
                 )
                 return write(

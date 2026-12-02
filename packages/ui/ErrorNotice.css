@@ -27,6 +27,7 @@
   flex: none;
 }
 .ErrorNotice-float {
+  inline-size: max-content;
   max-inline-size: min(27rem, calc(100vw - 1rem));
   box-shadow: var(--shadow);
 }
@@ -44,8 +45,11 @@
 }
 .ErrorNotice_Slot {
   position: relative;
+  flex: none;
+  inline-size: 100%;
   block-size: 0;
   min-inline-size: 0;
+  justify-self: stretch;
 }
 .ErrorNotice_Slot > .ErrorNotice {
   position: absolute;
@@ -61,6 +65,7 @@
   inset-block: auto .25rem;
 }
 .ErrorNotice_Slot-end {
+  flex: none;
   inline-size: 0;
   align-self: end;
   justify-self: end;
@@ -70,4 +75,17 @@
 }
 .ErrorNotice_Slot-end > .ErrorNotice:has(.ErrorNotice_Text:not(:empty)) {
   inline-size: min(19rem, 75vw);
+}
+
+/* A full-width space beside controls that have no room for an overlay. */
+.ErrorNotice_Slot-reserved {
+  block-size: auto;
+  block-size: calc(4lh + var(--gap));
+  font-size: var(--small);
+}
+.ErrorNotice_Slot-reserved > .ErrorNotice {
+  inset: 0 auto auto 0;
+  max-block-size: 100%;
+  overflow: auto;
+  box-shadow: none;
 }

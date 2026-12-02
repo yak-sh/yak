@@ -68,15 +68,10 @@ test('the rate reads the way a person says it', () => {
 // asked of `yak` and of no other space — a seller's row saying 500 would be a
 // seller choosing what they pay us.
 test('the fee is read off the platform’s own space row', async () => {
-  let asked: string[] = []
   let dir = (fee: number | null) => ({
-    space: (slug: string) => {
-      asked.push(slug)
-      return Promise.resolve(fee == null ? null : { fee } as Space)
-    },
+    platform: () => Promise.resolve(fee == null ? null : { fee } as Space),
   })
   assertEquals(await feeOf(dir(250)), 250)
-  assertEquals(asked, ['yak'])
   // Unset, and a directory with no platform row at all, both read as 0.
   assertEquals(await feeOf(dir(0)), 0)
   assertEquals(await feeOf(dir(null)), 0)

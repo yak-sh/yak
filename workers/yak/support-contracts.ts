@@ -27,7 +27,6 @@ import { operatorDoor } from './build-door.ts'
 import {
   type Directory,
   directoryOf,
-  META,
   type Space,
   stamp,
   type Walk,
@@ -258,7 +257,7 @@ export let supportDoor = async (req: Request, env: Env) => {
         },
       })
     }
-    let platform = await dir.space(META.space)
+    let platform = await dir.platform()
     let who = await adminWho(
       env,
       req,

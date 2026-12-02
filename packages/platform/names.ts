@@ -59,15 +59,18 @@ export let closestApps = (asked: string, names: string[]): string => {
   return close.length ? ` Closest app names: ${close.join(', ')}.` : ''
 }
 
-/** The store the directory lives in, named the way every app's store is. Its
- * slugs are the platform's own and never move, so the name is a constant.
+/** The directory's immutable app store handle.
  *
  * A store's name is addressing rather than vocabulary: consumers can name
  * the directory without importing its words or its store composition. */
 export let PLATFORM_STORE = 'yak/platform'
 
-/** The platform's own space, whose store {@link PLATFORM_STORE} is. */
+/** The immutable handle on the space that owns the directory. */
 export let PLATFORM_SPACE = 'yak'
+
+/** Whether a space is the directory's owner, independent of its address. */
+export let platformSpace = (space?: { store?: unknown } | null): boolean =>
+  space?.store == PLATFORM_SPACE
 
 /** Where a sign-in link is spent. Under `/login/`, so the platform routes it
  * with the rest of the sign-in surface. */

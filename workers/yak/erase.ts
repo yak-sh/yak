@@ -1,3 +1,4 @@
+import { platformSpace } from '@yaks/platform/names'
 import { declarationsPrefix, releasesPrefix } from '@yaks/platform/file-root'
 import { planSettings } from '@yaks/platform/routes'
 import { ownedPrefix } from '@yaks/platform/file-root'
@@ -20,7 +21,7 @@ import {
   expendable,
   idleSpaces,
   inactive,
-  PROTECTED,
+  protectedSpace,
   type Row,
 } from './idle-spaces.ts'
 import { KERNEL, meta } from './meta.ts'
@@ -42,7 +43,6 @@ import {
   draftStore,
   type Host,
   idOf,
-  META,
   type PhoneLine,
   ranked,
   type Row as DirRow,
@@ -207,7 +207,7 @@ export let doomed = async (
 // test accounts in it, a directory's next reviewer, so it takes the letter,
 // which only the fleet can read.
 export let nobodys = async (dir: Directory, d: Doomed) => {
-  if (PROTECTED.has(d.space.slug)) return false
+  if (protectedSpace(d.space)) return false
   for (let m of d.members) {
     if (!isTestAddress(await dir.emailAt(m.person) ?? '')) return false
   }
@@ -229,8 +229,8 @@ export let nobodys = async (dir: Directory, d: Doomed) => {
 //   subscription out of. Cancelling is the person's own, at their billing
 //   page, and it is one click away.
 export let refused = async (space: Space, env: HostEnv) =>
-  space.slug == META.space
-    ? `${META.space} is the platform itself`
+  platformSpace(space)
+    ? 'The platform space cannot be deleted.'
     : space.plan?.subscription &&
         (await plans(env)).standing(space.plan.status) != 'ended'
     ? `${space.slug} is subscribed to the Plus plan. ` +
@@ -1017,7 +1017,7 @@ export let collected = async (
     // Never the directory itself, whatever its row says: the app that holds
     // every space on the platform is not one a sweep may erase (`refused`
     // above and tools.ts app_delete hold the same line at the doors).
-    if (!idle.has(space.eid) || PROTECTED.has(space.slug)) continue
+    if (!idle.has(space.eid) || protectedSpace(space)) continue
     if (spent()) return more()
     // Other requests can write while an external read yields. Read the
     // present again before moving an abandoned space to the trash.
@@ -1138,7 +1138,7 @@ export let closing = async (
     for (let p of left) {
       if (!isTestAddress(await dir.emailAt(p) ?? '')) people.push(p)
     }
-    if (!people.length && !PROTECTED.has(space.slug)) {
+    if (!people.length && !protectedSpace(space)) {
       out.spaces.push(space)
       continue
     }
@@ -1179,7 +1179,7 @@ export let untrashAccount = (dir: Directory, person: string, who: Who) =>
 export let trashedAccount: Kind<Closing> = {
   kind: 'account',
   find: async (dir, space, target, env) =>
-    space.slug == META.space && await account(env, target)
+    platformSpace(space) && await account(env, target)
       ? await closing(env, dir, target)
       : null,
   typed: (c) => c.address,

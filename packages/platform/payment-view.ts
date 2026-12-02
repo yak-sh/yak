@@ -123,7 +123,7 @@ export let paymentView = (
   rows: PaymentRows,
   period?: Interval,
 ): Kids => [
-  h(ErrorNotice.Slot, { 'data-payment-status': '' }, h(ErrorNotice, null)),
+  h(ErrorNotice, { 'data-payment-status': '' }),
   view.view == 'selling' ? sellingPage(view, rows) : [
     planCard(view, rows.plan, rows.payer, period),
     rows.allowances ? allowances(view, rows.allowances) : null,

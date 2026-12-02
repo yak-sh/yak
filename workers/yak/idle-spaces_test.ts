@@ -74,9 +74,12 @@ test('use expires after seven days and missing evidence keeps the space', () => 
 })
 
 test('platform and reviewer spaces survive whatever their members', () => {
+  assertEquals(
+    selected((rows) => rows[0].space = { slug: 'renamed', store: 'yak' }),
+    [],
+  )
   for (
     let slug of [
-      'yak',
       'checks',
       'admin',
       'yourname',

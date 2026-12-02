@@ -1,3 +1,4 @@
+import { platformSpace } from './names.ts'
 import type { Bundle, Comp, Tx } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { after, together } from '@yaks/fp'
@@ -89,7 +90,7 @@ let offered = (
       }
       if (
         offer.from == offer.to || !live(target, 'space') ||
-        part(target, 'space')?.slug == 'yak'
+        platformSpace(part(target, 'space'))
       ) {
         throw new Refused('Choose a different active space.')
       }

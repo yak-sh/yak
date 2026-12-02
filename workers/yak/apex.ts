@@ -67,6 +67,20 @@ export let identity: Handler = async (req, env) =>
 let mcp: Handler = async (req, env) =>
   (await import('./mcp.ts')).fetch(req, env)
 
+// The apex routes the home app's files and API through its space's current address.
+let homeDoor = async (req: Request, env: Env, api = false) => {
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    copy: copyOf(env),
+    time: env.CLOCK,
+  })
+  let home = await site.homeTarget(dir)
+  return home
+    ? bound(env.APPS, apps.fetch, env).fetch(
+      aim(req, apex(env), api ? { ...home, app: null } : home, env),
+    )
+    : lost(env)
+}
+
 // The apex: the platform's own pages and doors.
 let atApex = async (req: Request, env: Env, path: string) => {
   if (
@@ -115,9 +129,7 @@ let atApex = async (req: Request, env: Env, path: string) => {
   // request is carried and served as any app's door is: the pencil's
   // drafts and saves, and every open tab's release check (public/release.js).
   if (path.startsWith(`${site.HOME_API}api/`)) {
-    return bound(env.APPS, apps.fetch, env).fetch(
-      aim(req, apex(env), { space: site.HOME.space, app: null }, env),
-    )
+    return homeDoor(req, env, true)
   }
   // A texted link approving one act its Operator was asked for by a number
   // alone (operator-approvals.ts).
@@ -292,9 +304,7 @@ let atApex = async (req: Request, env: Env, path: string) => {
     await logoDoor(env, path)
   if (said) return said
   if (installFile(path) && (req.method == 'GET' || req.method == 'HEAD')) {
-    return bound(env.APPS, apps.fetch, env).fetch(
-      aim(req, apex(env), site.HOME, env),
-    )
+    return homeDoor(req, env)
   }
   // The apex's public pages are cached behind a separate entrypoint; only
   // these paths reach it, without credentials or unbounded query strings.

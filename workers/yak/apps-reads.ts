@@ -22,7 +22,7 @@ export let brokenOf = async (
   space: Space,
   who: Who & { person: string },
 ): Promise<Bundle[]> => {
-  let { all } = shelf(await dir.apps(space), space, who)
+  let { all } = shelf(await dir.apps(space), who)
   if (!all.length) return []
   try {
     return brokenRows(

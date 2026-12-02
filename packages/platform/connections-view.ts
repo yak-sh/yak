@@ -1929,11 +1929,7 @@ export let connectionsView = (
       'data-connections': '',
       'data-bind-save': inspection ? undefined : '',
     }, [
-      h(
-        ErrorNotice.Slot,
-        { 'data-connections-status': '' },
-        h(ErrorNotice, null),
-      ),
+      h(ErrorNotice, { 'data-connections-status': '' }),
       missing
         ? h(
           ErrorNotice,

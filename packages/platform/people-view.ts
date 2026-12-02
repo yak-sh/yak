@@ -484,10 +484,7 @@ export let peopleView = (
 
 /** The server's People view and the status and content the page graph updates. */
 export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
-  h(ErrorNotice.Slot, {
-    key: 'status',
-    'data-people-status': '',
-  }, h(ErrorNotice, null)),
+  h(ErrorNotice, { key: 'status', 'data-people-status': '' }),
   h(Stack, {
     as: 'section',
     key: 'content',

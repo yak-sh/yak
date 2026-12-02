@@ -611,7 +611,7 @@ export let lately = async (store: Meta, person: string): Promise<number> => {
  * Nobody signed in is said plainly, so a reader knows there is no address to
  * answer. */
 export let signer = async (
-  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'space' | 'sitting'>,
+  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting'>,
   person: string | null | undefined,
 ) => {
   let by = person ? await dir.nameAt(person) : null
@@ -633,7 +633,7 @@ export let signer = async (
 /** Whether `person` is the platform's owner: an owner of its meta space
  * (tool.ts `admin`) who is a person, not the fleet's own admin account. */
 export let owns = async (
-  dir: Pick<Directory, 'space' | 'sitting'>,
+  dir: Pick<Directory, 'platform' | 'sitting'>,
   person: string | null | undefined,
   email: string | null,
 ) =>
@@ -645,7 +645,7 @@ export let owns = async (
 export let adding = async (
   store: Meta,
   env: Host,
-  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'space' | 'sitting'>,
+  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting'>,
   t: Thread,
   said: Said,
   headers: Record<string, string>,

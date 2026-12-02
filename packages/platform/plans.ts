@@ -2,6 +2,7 @@
 // answers to, its model and voice budget and what it costs. The space's month
 // is spent against these (./meter.ts) and said aloud (./standing.ts);
 // workers/yak counts it.
+import { platformSpace } from './names.ts'
 import type { Comp } from './comp.ts'
 
 export type Tier = 'free' | 'plus' | 'pro'
@@ -44,12 +45,17 @@ export let paid = (tier: Tier | null | undefined): boolean =>
 // These two platform spaces keep their unlimited app/data/visit exemption.
 // Operational comps are stamped comp{tier, reason, by} rows, managed through
 // the platform-only comp.ts door independently of Stripe's subscription.
-export let COMPED: string[] = ['yourname', 'yak']
+type SpacePlan = string | { slug: string; store?: unknown }
+
+export let compedSpace = (space: SpacePlan): boolean =>
+  typeof space == 'string'
+    ? space == 'yourname'
+    : space.slug == 'yourname' || platformSpace(space)
 
 /**
  * The tier a space is on. Paid features and usage allowances: `plus`
  * also applies to comps. Their separate app/data exemption is resolved by
- * `ceilings` from COMPED. A space given the Plus plan free until a day
+ * `ceilings` from the space’s identity. A space given the Plus plan free until a day
  * (`comped`: a month for each person its owner invited who built an app,
  * workers/yak referral.ts, or the day its trial runs through, ./trial.ts
  * `freeUntil`) is on it until then. Operational comps are granted through the
@@ -69,13 +75,13 @@ export let COMPED: string[] = ['yourname', 'yak']
  * ```
  */
 export let tierOf = (
-  slug: string,
+  space: SpacePlan,
   tier: Tier | null,
   comped: string | null = null,
   now: number = Date.now(),
   comp?: Pick<Comp, 'tier'> | null,
 ): Tier | null => {
-  let base = COMPED.includes(slug)
+  let base = compedSpace(space)
     ? 'plus'
     : !paid(tier) && comped && Date.parse(comped) > now
     ? 'plus'
@@ -139,14 +145,11 @@ export let FILES: Record<Tier, number> = {
 export let WARN: number = 0.8
 
 // Comped spaces retain their app/data/visit exemption independently of the Plus plan.
-export let ceilings = (tier: Tier | null, slug = ''): Ceilings | null =>
-  COMPED.includes(slug)
-    ? null
-    : tier == 'pro'
-    ? PRO
-    : tier == 'plus'
-    ? PLUS
-    : FREE
+export let ceilings = (
+  tier: Tier | null,
+  space: SpacePlan = '',
+): Ceilings | null =>
+  compedSpace(space) ? null : tier == 'pro' ? PRO : tier == 'plus' ? PLUS : FREE
 
 // The letters, both directions, a space may spend in a month — the one
 // allowance both tiers carry, because a letter costs money to carry however

@@ -3,11 +3,11 @@
 // Creation gives a new record its grace period, and used survives bookkeeping.
 import { type Line, line, sub } from '@yaks/query'
 import { isTestAddress } from '@yaks/platform/bots'
+import { platformSpace } from '@yaks/platform/names'
 
 // `checks` is the agents' own space for live checks, its Operator included
 // (checks@bot.yak.sh): a check runs there, never in a person's space.
 export let PROTECTED = new Set([
-  'yak',
   'checks',
   'admin',
   'yourname',
@@ -18,12 +18,15 @@ export let PROTECTED = new Set([
   'chata',
   'chatb',
 ])
+export let protectedSpace = (space: { slug: string; store?: unknown }) =>
+  platformSpace(space) || PROTECTED.has(space.slug)
+
 export let IDLE = 7 * 86_400_000
 
 type Ref = string | { eid: string }
 export type Row = {
   entity: { eid: string }
-  space?: { slug: string }
+  space?: { slug: string; store?: string | null }
   app?: { space: Ref }
   member?: { space: Ref; person: Ref; role?: string }
   grant?: { app: Ref; person: Ref }
@@ -60,7 +63,7 @@ export let idleSpaces = (rows: Row[], now = Date.now()): string[] => {
   )
   let test = (person: Ref) => isTestAddress(emails.get(id(person)) ?? '')
   return rows.filter((space) => {
-    if (!space.space || space.trashed || PROTECTED.has(space.space.slug)) {
+    if (!space.space || space.trashed || protectedSpace(space.space)) {
       return false
     }
     let eid = space.entity.eid
@@ -96,7 +99,7 @@ export let idleAccounts = (rows: Row[], now = Date.now()): string[] => {
   let test = (person: Ref) => isTestAddress(emails.get(id(person)) ?? '')
   let seats = rows.filter((r) => r.member)
   let kept = new Set(
-    rows.filter((r) => r.space && !PROTECTED.has(r.space.slug)).map((r) =>
+    rows.filter((r) => r.space && !protectedSpace(r.space)).map((r) =>
       r.entity.eid
     ).filter((eid) => {
       let seated = seats.filter((r) => id(r.member!.space) == eid)

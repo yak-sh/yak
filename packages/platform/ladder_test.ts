@@ -96,8 +96,11 @@ test('rung: a space that is not here is sent where it went', async () => {
 })
 
 test('rung: the directory and a trashed space answer nothing', async () => {
-  let yak = { space: { slug: 'yak', trashed: null } }
-  assertEquals(await stop('/platform/', yak, { host: 'yak.yaks.app' }), [
+  let yak = {
+    space: { slug: 'renamed', trashed: null },
+    app: { ...menu, slug: 'platform', store: 'yak/platform' },
+  }
+  assertEquals(await stop('/platform/', yak, { host: 'renamed.yaks.app' }), [
     'nothing',
     {},
   ])

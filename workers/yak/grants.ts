@@ -430,6 +430,10 @@ export let narrowed = (
   }
   let self: Directory = {
     ...dir,
+    platform: async () => {
+      let space = await dir.platform()
+      return space && (matches(space) || await past(space)) ? space : null
+    },
     space: async (want: string) => {
       if (!eid && want != slug && !(await letting).letIn.size) return null
       let space = await dir.space(want)

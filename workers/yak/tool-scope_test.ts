@@ -121,14 +121,12 @@ let fixture = () => {
           }
           : null
       },
-      space: async (slug: string) =>
-        slug == META.space
-          ? await read<boolean>('admin')
-            ? { ...space, eid: 'meta', slug: META.space }
-            : null
-          : (await read<Space>('space')).slug == slug
-          ? state.space
+      platform: async () =>
+        await read<boolean>('admin')
+          ? { ...space, eid: 'meta', slug: META.space }
           : null,
+      space: async (slug: string) =>
+        (await read<Space>('space')).slug == slug ? state.space : null,
       app: appIn,
       binned: appIn,
       seats: () => Promise.resolve([]),

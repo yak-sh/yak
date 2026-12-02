@@ -5,8 +5,8 @@
   inset-inline: var(--gap);
   bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--half-gap) var(--gap);
   width: fit-content;
@@ -24,7 +24,10 @@
 }
 .Save-inline {
   position: static;
+  width: 100%;
   max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
   padding: 0;
   border: 0;
   background: none;
@@ -32,15 +35,18 @@
 }
 .Save-inline > .Save_Actions {
   order: -1;
+  grid-column: 1;
 }
 .Save-inline > .Save_Count:empty {
   display: none;
 }
 .Save_Count {
-  flex: 1 1 auto;
+  min-inline-size: 0;
 }
 .Save_Actions {
+  grid-column: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--gap);
 }
@@ -63,8 +69,20 @@
   opacity: 1;
 }
 .Save_Notice {
-  position: absolute;
-  inset: 0 0 auto;
+  grid-column: 1 / -1;
+  order: -2;
+  inline-size: 100%;
+  contain: inline-size;
+}
+.Save_Notice:where(.ErrorNotice):has(.ErrorNotice_Text:empty) {
+  display: none;
+}
+.Save-inline > .Save_Notice {
+  order: 0;
+  justify-self: stretch;
+}
+.Save:where(:not(.Save-inline, .Save-sample)):has(> .ErrorNotice):not(:has(> .Save_Actions)) {
+  width: min(26rem, calc(100% - 2 * var(--gap)));
 }
 /* A save that worked says so, then fades before the bar goes. */
 .Save-done {

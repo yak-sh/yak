@@ -113,6 +113,7 @@ import { type Door, type Namespace } from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
   PLATFORM_STORE,
+  platformSpace,
   RESERVED as KEPT,
   ROOT,
   SLUG,
@@ -166,10 +167,8 @@ export let RESERVED: Set<string> = new Set([payments.via, ...KEPT])
 export let unspaced = (slug: string): boolean =>
   RESERVED.has(slug) || ROOT.has(slug)
 
-export let META = { space: PLATFORM_SPACE, app: 'platform' }
-// The meta space's own store, named the way every app's is. Its slugs are
-// the platform's own and never move, so the name is a constant — door.ts
-// builds it, beside the rest of what addresses a store.
+export let META = { space: 'yak', app: 'platform' }
+// The directory's immutable app handle (door.ts).
 export let META_STORE = PLATFORM_STORE
 
 // What a space pays and what the payment provider knows about it (platform.rs
@@ -1156,7 +1155,7 @@ export let seeding = (store: Meta) =>
 export let directorySeed = ({ read }: Pick<Tx, 'read'>) =>
   after(
     together([
-      read(line`.space.slug=${META.space}`),
+      read(line`.space.store=${PLATFORM_SPACE}`),
       read(line`.person&.email.address=${ADMIN}`),
     ]),
     ([[space], [admin]]) => {
@@ -1182,8 +1181,8 @@ let seedRows = (
       entity: { eid: spaceId },
       doc: { title: META.space },
       // Its handle is the bare slug, as every space from before handles
-      // wears its own (925e91572), since it never moves.
-      space: { slug: META.space, store: META.space },
+      // wears its original slug as its handle (925e91572).
+      space: { slug: META.space, store: PLATFORM_SPACE },
       operator: { name: pick(META.space) },
     }, {
       entity: { eid: mint() },
@@ -2534,7 +2533,7 @@ let paged = (
   over: boolean,
   every: boolean,
 ) => {
-  let meta = rows.find((row) => row.space?.slug == META.space)?.entity.eid
+  let meta = rows.find((row) => platformSpace(row.space))?.entity.eid
   let apps = rows.filter((row) => row.app).map(appOf)
   // The app living at the address, as `app` asks: not one that left it
   // (an app's slug falls back to the address it left, `appAbout`), and a
@@ -2561,7 +2560,7 @@ let paged = (
               row.member.role == 'owner' &&
               idOf(row.member.space) == meta
             ) ||
-              space?.space?.slug == META.space && member?.role == 'owner',
+              platformSpace(space?.space) && member?.role == 'owner',
           }
           : {}),
         grants: new Map(
@@ -2615,7 +2614,7 @@ export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
  * read, if one is. */
 export let ownOf = (rows: Row[], person: string): Space | undefined =>
   seatsOf(rows, person, 'owner')
-    .find((s) => s.own && s.space.slug != META.space)?.space
+    .find((s) => s.own && !platformSpace(s.space))?.space
 
 // Each seat, grant and invitation among the rows, as `held` answers them.
 let heldOf = (rows: ReadRow[]) =>
@@ -2705,7 +2704,7 @@ let placed = (at: Built, offers = true) => {
 // person's spaces is kept, and who is in a space, and what to call them, only
 // where they own it, since that is the owner's alone (people.ts).
 let listed = (rows: ReadRow[], person: string): Listing => {
-  let seats = seatsOf(rows, person).filter((s) => s.space.slug != META.space)
+  let seats = seatsOf(rows, person).filter((s) => !platformSpace(s.space))
   let spaces = new Set(seats.map((s) => s.space.eid))
   let apps = rows.filter((r) => r.app && spaces.has(idOf(r.app.space)))
     .map(appOf)
@@ -2719,7 +2718,7 @@ let listed = (rows: ReadRow[], person: string): Listing => {
   ])
   let held = heldOf(rows).filter((h) => theirs.has(h.on))
   let named = new Set(held.map((h) => h.person))
-  let platform = rows.find((row) => row.space?.slug == META.space)
+  let platform = rows.find((row) => platformSpace(row.space))
   return {
     ...platform ? { fee: platform.fee?.bps ?? 0 } : {},
     freeMonthly: freeBudgetOf(platform),
@@ -2986,7 +2985,7 @@ export let decisions = (
     seats: (person: string, role?: Role) =>
       after(
         self.seated(person, role),
-        (seats) => seats.filter((s) => s.space.slug != META.space),
+        (seats) => seats.filter((s) => !platformSpace(s.space)),
       ),
     // The name itself, else numbered until nothing answers to it.
     free: (base: string, n = 2, slug = base): string | Promise<string> =>
@@ -3331,6 +3330,12 @@ export let directoryRows = (rows: {
     stamp: (mutation: { entities: Bundle[] }, headers = {}) =>
       write(mutation, { ...headers, 'x-yak-kernel': '1' }),
     space: async (slug: string) => await decided.space(slug),
+    platform: async () => {
+      let row = await one(
+        line`.space.store=${PLATFORM_SPACE}&${sub(SPACE_ABOUT)}`,
+      )
+      return row ? spaceOf(row) : null
+    },
     freeBudget: async () => freeBudgetOf(await one(FREE_BUDGET_QUERY)),
     withBudget: async (space: Space): Promise<Space> =>
       usesFreeBudget(space)
@@ -3364,8 +3369,8 @@ export let directoryRows = (rows: {
           line`|(.entity.eid=${person}&?doc&?email)`,
           ...over
             ? [
-              line`|(.space.slug=${META.space})`,
-              line`|(.member.space.space.slug=${META.space}&.member.person=${person})`,
+              line`|(.space.store=${PLATFORM_SPACE})`,
+              line`|(.member.space.space.store=${PLATFORM_SPACE}&.member.person=${person})`,
             ]
             : [],
         ])
@@ -3448,8 +3453,8 @@ export let directoryRows = (rows: {
           line`|(.member.space=${eid}&.member.person=${person})`,
           ...over
             ? [
-              line`|(.space.slug=${META.space})`,
-              line`|(.member.space.space.slug=${META.space}&.member.person=${person})`,
+              line`|(.space.store=${PLATFORM_SPACE})`,
+              line`|(.member.space.space.store=${PLATFORM_SPACE}&.member.person=${person})`,
             ]
             : [],
         ]),
@@ -3491,12 +3496,12 @@ export let directoryRows = (rows: {
         }&${sub(ABOUT)})`,
         line`|(.member.person=${person})`,
         line`|(.grant.person=${person}&.grant.app.app.space.${sub(held)})`,
-        over ? line`|(.space.slug=${META.space})` : NONE,
+        over ? line`|(.space.store=${PLATFORM_SPACE})` : NONE,
       ]))
-      let meta = rows.find((row) => row.space?.slug == META.space)
+      let meta = rows.find((row) => platformSpace(row.space))
       let apps = rows.filter((row) => row.app).map(appOf)
       let holding = rows.filter((row) =>
-        row.space && row !== meta &&
+        row.space && !platformSpace(row.space) &&
         apps.some((one) =>
           one.slug == app && !one.trashed && one.space == row.entity.eid
         )
@@ -4763,15 +4768,15 @@ export let directoryRows = (rows: {
       `)
       let slugs = new Map(
         rows.flatMap((r) =>
-          r.space ? [[r.entity.eid, r.space.slug] as const] : []
+          r.space && !platformSpace(r.space)
+            ? [[r.entity.eid, r.space.slug] as const]
+            : []
         ),
       )
       return new Map(rows.flatMap(({ member }) => {
         if (!member) return []
         let slug = slugs.get(idOf(member.space))
-        return slug && slug != META.space
-          ? [[idOf(member.person), slug] as const]
-          : []
+        return slug ? [[idOf(member.person), slug] as const] : []
       }))
     },
     // How many invitations this person has sent in the hour it names. Fresh:
@@ -4978,7 +4983,9 @@ export let directoryRows = (rows: {
     freeSpaces: async (person: string): Promise<number> => {
       let them = await one(line`.entity.eid=${person}`)
       if (them?.free_spaces) return freeSpaces(them.free_spaces)
-      let meta = await one(line`.space.slug=${META.space}&?role_free_spaces`)
+      let meta = await one(
+        line`.space.store=${PLATFORM_SPACE}&?role_free_spaces`,
+      )
       let role = meta && await self.role({ eid: meta.entity.eid }, person)
       return freeSpaces(role && meta.role_free_spaces?.[role])
     },
@@ -4994,7 +5001,7 @@ export let directoryRows = (rows: {
     // The free spaces a seat of each role in the platform's own space may
     // own, where one was set (`role_free_spaces`).
     roleSpaces: async (): Promise<Partial<Record<Role, Allowance>>> =>
-      (await one(line`.space.slug=${META.space}&?role_free_spaces`))
+      (await one(line`.space.store=${PLATFORM_SPACE}&?role_free_spaces`))
         ?.role_free_spaces ?? {},
     // How this person keeps the panes of their pages: the side collapsed to
     // icons, and what sits at the right put away.
@@ -5136,7 +5143,7 @@ export let directoryRows = (rows: {
           line`.space&!trashed&.members_space.member.person=${people}&${
             sub(SPACE_ABOUT)
           }`,
-        )).map(spaceOf).filter((s) => s.slug != META.space)
+        )).map(spaceOf).filter((s) => !platformSpace(s))
           .map((s) => [s.eid, s]),
       )
       if (!spaces.size) return out
@@ -5210,7 +5217,7 @@ export let directoryRows = (rows: {
       // too, is what this request's `apps` of those spaces asks.
       keep(roles.keys(), apps, since)
       return [...spaces.values()].flatMap((space) => {
-        if (space.slug == META.space || space.trashed) return []
+        if (platformSpace(space) || space.trashed) return []
         let seat = roles.get(space.eid)
         return apps.filter((app) => app.space == space.eid && !app.trashed)
           .flatMap((app) => {

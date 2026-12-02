@@ -108,7 +108,7 @@ export let Save: ((props: SaveProps) => JSX.Element | null) & {
             }, label),
           )
           : null,
-        h(Paint.Notice, null, message),
+        h(Paint.Notice, { inline }, message),
       )
       : null,
   { Field, Slot },

@@ -2,10 +2,12 @@
 // the box's admin_budget and the platform admin's Operator (workers/yak
 // budget.ts).
 import { perUnit } from './price.ts'
+import { PLATFORM_SPACE } from './names.ts'
 import { line } from '@yaks/query'
 
 /** The Free plan's monthly allowance, as set by the platform's owner. */
-export let FREE_BUDGET_QUERY = line`.space.slug=yak&?free_ai_budget`
+export let FREE_BUDGET_QUERY =
+  line`.space.store=${PLATFORM_SPACE}&?free_ai_budget`
 
 export let freeBudgetOf = (
   row: { entity: object; free_ai_budget?: unknown } | undefined,

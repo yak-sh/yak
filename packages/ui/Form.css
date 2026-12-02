@@ -3,11 +3,13 @@
    field and its button share a line while they fit. */
 .Form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gap);
   margin: 0;
 }
 .Form_Field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--half-gap) / 2);
   min-width: 0;
   max-width: var(--measure);

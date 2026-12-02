@@ -64,7 +64,12 @@ import { MANAGE, movedFor, OURS, route, spaced } from './routes.ts'
 /** A space as the ladder reads it. */
 export type Spaced = { slug: string; trashed?: unknown }
 /** An app as the ladder reads it: whether it is its space's front page. */
-export type Apped = { slug: string; home: boolean; trashed?: unknown }
+export type Apped = {
+  slug: string
+  home: boolean
+  store?: string | null
+  trashed?: unknown
+}
 
 /** What the directory says of an address: the space its hostname names, the
  * app its first segment names, and the space's front page. */
@@ -175,13 +180,9 @@ export let webPath = (path: string): boolean =>
 export let appApi = (pathname: string): boolean =>
   /^(?:\/[^/]+)?\/(?:api\/|_web(?:\/|$))/.test(pathname)
 
-/** Whether `app` of `space` is the directory's own store: kernel data, not
- * an app, served at its address to nobody, owner included. The kernel's parts
- * read it directly, and its owner's door to it is the graph tier. */
-/// kernels('yak', 'platform') -> true
-/// kernels('yak', 'menu') -> false
-export let kernels = (space: string, app: string | null): boolean =>
-  `${space}/${app}` == PLATFORM_STORE
+/** The directory's store is private to the kernel and its graph tools. */
+export let kernels = (app?: Pick<Apped, 'store'> | null): boolean =>
+  app?.store == PLATFORM_STORE
 
 let reading = (method: string) => method == 'GET' || method == 'HEAD'
 
@@ -226,7 +227,7 @@ export let rung = async <R extends Reading>(
       )
       : { to: 'nothing', kept: true }
   }
-  if (kernels(space.slug, r.app)) return { to: 'nothing' }
+  if (kernels(read.app)) return { to: 'nothing' }
   let at = { space, read }
   // The whole space in the trash: every address of it answers nothing, and
   // its owner the page that brings it back.
@@ -287,7 +288,7 @@ export let rung = async <R extends Reading>(
   if (!app) {
     // No front page at all, the ordinary state of a space: rung 4 at the bare
     // address and the robots file, rung 5's 404 anywhere else.
-    if (!home || kernels(space.slug, home.slug)) {
+    if (!home || kernels(home)) {
       let word = last(pathname)
       return word == 'index'
         ? { to: 'index', ...at }

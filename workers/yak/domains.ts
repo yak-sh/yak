@@ -536,7 +536,7 @@ let renewalOf = async (
 }
 
 export let included = (space: Space) =>
-  paid(space.tier) || !ceilings(space.tier ?? null, space.slug)
+  paid(space.tier) || !ceilings(space.tier ?? null, space)
 
 let statusOf = async (env: Env, host: Hostname) => {
   if (host.trashed) return {}

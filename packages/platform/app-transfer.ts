@@ -1,3 +1,4 @@
+import { platformSpace } from './names.ts'
 import type { Bundle, Comp, Tx } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
@@ -71,7 +72,7 @@ let offered = (
     ([app, source, recipient, seats, target]): Bundle[] | Promise<Bundle[]> => {
       if (
         !live(app, 'app') || id(part(app, 'app')?.space) != asked.from ||
-        !live(source, 'space') || part(source, 'space')?.slug == 'yak' ||
+        !live(source, 'space') || platformSpace(part(source, 'space')) ||
         !seats.some((r) => id(part(r, 'member')?.space) == asked.from)
       ) {
         throw new Refused('Only an owner of this app’s space can offer it.')
@@ -79,7 +80,7 @@ let offered = (
       if (
         !live(recipient, 'person') || !target || !live(target, 'space') ||
         target.entity.eid == asked.from ||
-        part(target, 'space')?.slug == 'yak' ||
+        platformSpace(part(target, 'space')) ||
         asked.recipient == person
       ) {
         throw new Refused(
@@ -159,7 +160,7 @@ let changed = (
       }
       let cap = ceilings(
         part(target, 'plan')?.tier as Parameters<typeof ceilings>[0],
-        String(to.slug),
+        { slug: String(to.slug), store: to.store },
       )?.apps
       if (cap != null && apps.length >= cap) {
         throw new Refused(`${to.slug} has reached its plan’s app limit.`)

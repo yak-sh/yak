@@ -199,7 +199,7 @@ export let planned = (
     return `${space.slug}: ${trial}. ${PAUSED}: no new apps or versions ` +
       `until it subscribes to ${planName('plus')}.`
   }
-  let apps = ceilings(space.tier, space.slug)?.apps
+  let apps = ceilings(space.tier, space)?.apps
   return `${space.slug} is on ${planName(space.tier)}${
     trial ? ` (${trial})` : ''
   }: ${apps == null ? 'as many apps as it likes' : `${count(apps)} apps`}, ${
@@ -284,7 +284,7 @@ export let gauges = (
   now: Date = new Date(),
   held: Held = reading(spent(space, now)),
 ): Partial<Record<Ceiling, Gauge>> => {
-  let free = ceilings(space.tier, space.slug)
+  let free = ceilings(space.tier, space)
   let m = spent(space, now)
   return {
     ...(free?.apps == null ? {} : { apps: { used: apps, limit: free.apps } }),
@@ -464,7 +464,7 @@ export let atCeiling = (
   if (
     space.newcomer && what != 'apps' && what != 'connections' && budgeted(what)
   ) return UNKEPT
-  let free = ceilings(space.tier, space.slug)!
+  let free = ceilings(space.tier, space)!
   let said = {
     apps: () =>
       `${space.slug} is on ${
@@ -624,7 +624,7 @@ export let plans = (space: Metered, env: Host): string =>
  */
 export let connectionsFull = (space: Pick<Metered, 'slug' | 'tier'>): string =>
   `${space.slug} is on ${planName(space.tier)}, which is ${
-    ceilings(space.tier, space.slug)?.connections
+    ceilings(space.tier, space)?.connections
   } connections — disconnect one to connect another`
 
 /** The words that say building has paused, on every page and refusal that

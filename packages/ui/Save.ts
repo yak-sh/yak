@@ -8,12 +8,14 @@ import { Form } from './Form.ts'
 import { ErrorNotice } from './ErrorNotice.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-let Failed: Part = ({ children, ...props }) =>
-  h(
-    ErrorNotice.Slot,
-    { ...props, mod: 'above' },
-    h(ErrorNotice, null, children),
-  )
+let Failed: Part = ({ children, inline, ...props }) =>
+  inline
+    ? h(
+      ErrorNotice.Slot,
+      { ...props, mod: 'reserved' },
+      h(ErrorNotice, null, children),
+    )
+    : h(ErrorNotice, props, children)
 
 /** One fixed bar, with a changed field's mark beside its label. */
 export let Save:

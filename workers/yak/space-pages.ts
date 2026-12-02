@@ -102,7 +102,7 @@ let pageRows = async (
       logo: logoPath(space),
     })]
   }
-  let { here, all } = shelf(apps, space, who)
+  let { here, all } = shelf(apps, who)
   if (page == 'domains') {
     return domainRows(
       space.eid,

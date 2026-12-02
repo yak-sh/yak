@@ -145,6 +145,13 @@ export let Box = (
     },
     children,
     h(
+      ErrorNotice.Slot,
+      { mod: 'above' },
+      h(ErrorNotice, {
+        onDismiss: onDismissError,
+      }, error),
+    ),
+    h(
       Composer,
       { 'data-busy': busy ? '' : undefined, ...taking },
       top,
@@ -178,12 +185,5 @@ export let Box = (
       ),
     ),
     h(Composer.Status, { role: 'status' }, said),
-    h(
-      ErrorNotice.Slot,
-      { mod: 'above' },
-      h(ErrorNotice, {
-        onDismiss: onDismissError,
-      }, error),
-    ),
   )
 }

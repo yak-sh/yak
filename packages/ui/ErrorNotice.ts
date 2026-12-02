@@ -8,6 +8,7 @@ import close from 'lucide/dist/esm/icons/x.mjs'
 import { el, type Part, type Props } from './el.ts'
 import { Icon } from './Icon.ts'
 import { Button } from './Button.ts'
+import { Form } from './Form.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 let Frame = el('div', 'ErrorNotice')
@@ -17,7 +18,7 @@ let Slot: Part = el('div', 'ErrorNotice_Slot')
 
 type ErrorNoticeProps = Props & { onDismiss?: () => void }
 
-/** A banner by itself. In `ErrorNotice.Slot` it floats by the action. */
+/** A page banner or action feedback in a floating or reserved slot. */
 export let ErrorNotice: FunctionComponent<ErrorNoticeProps> & { Slot: Part } =
   Object.assign(
     (({ children, onDismiss, ...props }) =>
@@ -106,6 +107,22 @@ export let specimens = (): Specimen[] => [[
       ErrorNotice.Slot,
       null,
       h(ErrorNotice, null, 'The invitation could not be sent. Try again.'),
+    ),
+  ),
+], [
+  'Error at the foot of a dialog',
+  h(
+    Form,
+    null,
+    h(Form.Actions, null, h(Button, { type: 'button' }, 'Save')),
+    h(
+      ErrorNotice.Slot,
+      { mod: 'reserved' },
+      h(
+        ErrorNotice,
+        null,
+        'Changes could not be saved. Check the address and try again.',
+      ),
     ),
   ),
 ]]

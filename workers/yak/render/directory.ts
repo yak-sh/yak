@@ -12,7 +12,7 @@ import { parse } from '@yaks/query'
 import { NAMES as NAMED } from '@yaks/ui/navigate'
 import { type Days, sparkline } from '@yaks/ui/chart'
 import type { Child, Context, H, Renderer } from '@yaks/render'
-import { COMPED, NAMES } from '@yaks/platform/plans'
+import { compedSpace, NAMES } from '@yaks/platform/plans'
 import { time } from '@yaks/ui/parts'
 import {
   personName,
@@ -78,7 +78,10 @@ let stamped = <N>(
 ) => saying(h, stampOf(s), (ctx.writers ?? new Map()) as Writers) || 'never'
 // What a space pays: a paid plan, or the Plus plan given (a comp).
 let plan = (b: Record<string, unknown>) =>
-  COMPED.includes(str((b.space as Comp)?.slug))
+  compedSpace({
+      slug: str((b.space as Comp)?.slug),
+      store: (b.space as Comp)?.store,
+    })
     ? `${NAMES.plus}, comped`
     : str((b.plan as Comp)?.tier) == 'pro'
     ? NAMES.pro

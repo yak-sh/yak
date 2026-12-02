@@ -134,7 +134,7 @@ export let refsFor = async (
   person: string,
 ): Promise<Options> => {
   if (!await admin({ dir, person })) return {}
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   return opening((await listingOf(env, person, meta?.eid ?? '')).mentions)
 }
 

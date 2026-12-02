@@ -11,7 +11,7 @@ import { declared } from './directory-fixture.ts'
 import { directory, fetch as directoryDoor } from './directory.ts'
 import { listingAt } from '@yaks/platform/kept'
 import { ADA, ADA_OWNS as OWNS, as, platform } from './serving-probe.ts'
-import { fetch as siteFetch, forward, HOME, pencil } from './site.ts'
+import { fetch as siteFetch, forward, homeTarget, pencil } from './site.ts'
 import { answer } from './apex.ts'
 import { edged, fetch as appsFetch } from './apps.ts'
 import { unfound } from '@yaks/platform/asset-url'
@@ -88,7 +88,7 @@ let site = async (files?: Record<string, string>, ASSETS = deploy()) => {
       headers: got.headers,
       text: await got.text(),
     }
-  }, { env })
+  }, { env, dir })
 }
 
 let home = await site({
@@ -191,7 +191,12 @@ test("a page the home app has none of is the Worker's own", () => {
 // The browser's own reports go to the app's door at the address it asked,
 // which for a domain carried to the app is the domain's.
 let carried = await edged(
-  aim(new Request('https://her.com/'), 'her.com', HOME, home.env),
+  aim(
+    new Request('https://her.com/'),
+    'her.com',
+    (await homeTarget(home.dir))!,
+    home.env,
+  ),
   home.env,
 )
 let carriedText = await carried.text()

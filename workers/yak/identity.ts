@@ -114,7 +114,6 @@ import {
   type Directory,
   directory,
   idOf,
-  META,
   newcomerIs,
   type Row,
   type Space,
@@ -668,9 +667,6 @@ export let choose = async (
       error: `${want}.${apex(env)} is kept for yaks.app itself. Try another?`,
     }
   }
-  if (space.slug == META.space) {
-    return { error: `${META.space} is the platform itself, and stays put.` }
-  }
   if (await dir.space(want)) {
     return { error: `${want}.${apex(env)} is taken. Try another?` }
   }
@@ -766,7 +762,7 @@ export let settle = async (
 // write, did not do.
 let founding = async (env: Env, person: string) => {
   let dir = dirOf(env)
-  let platform = () => dir.space(META.space)
+  let platform = () => dir.platform()
   let space = await platform() ??
     await dirPart.seeding(meta(env)).then(platform)
   if (space && await dir.memberless(space)) {

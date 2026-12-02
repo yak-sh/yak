@@ -2161,7 +2161,7 @@ let chatParts = async (
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
       newcomer ? keepCard(here) : null,
-      h(ErrorNotice.Slot, { 'data-talk-error': '' }, h(ErrorNotice, null)),
+      h(ErrorNotice, { 'data-talk-error': '' }),
       talked.html ? column(talked.html) : column('', greeting),
       // the one menu every line's time opens
       h(EntryMenu, {}),

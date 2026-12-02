@@ -447,8 +447,10 @@ How the form keeps a draft:
 
 Use `ErrorNotice` from `@yaks/ui` for a page that fails to load. For a failed
 action, keep an `ErrorNotice.Slot` beside the control or inside its dialog. The
-slot floats the notice without moving the surrounding content. Use `mod="above"`
-for actions at the bottom of a dialog or composer.
+slot uses the width of its containing row. Place it below the action, or use
+`mod="above"` before the first control to float above it. Use `mod="reserved"`
+in a full-width row when adjacent controls need to stay clear of the notice,
+such as a dialog's footer.
 
 Name what failed and the next step, for example “The invitation could not be
 sent. Check the address and try again.” Send technical details to logging and

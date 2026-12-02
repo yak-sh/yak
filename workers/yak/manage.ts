@@ -424,7 +424,7 @@ export let manage = async (
     )
     let app = old.space && !old.space.trashed && old.role && writes(old.role) &&
         old.app
-      ? shelf([old.app], old.space, { role: old.role, person }).mine[0]
+      ? shelf([old.app], { role: old.role, person }).mine[0]
       : undefined
     destination = switchPage(
       {
@@ -652,7 +652,7 @@ export let manage = async (
   if (view == 'selling' && (reading || req.method == 'POST')) {
     if (donations != null && !SLUG.test(donations)) return nothingHere(env)
     let here = (await dir.apps(space)).filter((app) => app.space == space.eid)
-    let apps = shelf(here, space, who).all
+    let apps = shelf(here, who).all
     let legacy = donations == null
       ? undefined
       : apps.find((app) =>
@@ -1085,7 +1085,7 @@ let desk = async (
   // the apps it says something about.
   let appSpace = view == 'connections' ? walkTo(space.slug, space.eid) : space
   let shelved = dir.apps(appSpace).then((apps) =>
-    shelf(apps.filter((app) => app.space == space.eid), space, who)
+    shelf(apps.filter((app) => app.space == space.eid), who)
   )
   // The agents the person connected, for the pages that say how to make an
   // app with one: Apps and New app. They are drawn with them only if their

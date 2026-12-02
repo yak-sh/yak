@@ -155,7 +155,7 @@ let adminCaller = async (
   waitingOn: WaitingOn,
 ) => {
   waitingOn('Reading the platform space for the admin browser visit')
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   if (!meta || !env.SESSION_SECRET) {
     return json(
       503,

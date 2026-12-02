@@ -84,7 +84,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let said = (k: string) =>
     form ? form.get(k) : new URL(req.url).searchParams.get(k)
   let dir = dirOf(env)
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   if (!meta) {
     return json(503, 'no_platform', 'the directory has not seeded yet')
   }

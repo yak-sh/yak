@@ -130,7 +130,7 @@ let personActiveBefore = (owner: Expr): Expr =>
         eq(col('person', 'o'), owner),
         eq(col('role', 'o'), lit('owner')),
         not(has('space', col('space', 'o'), (s) =>
-          eq(col('slug', s), lit(PLATFORM_SPACE)))),
+          eq(col('store', s), lit(PLATFORM_SPACE)))),
       ),
     })),
   )

@@ -160,6 +160,7 @@ import {
   mailbox,
   type MailDomain,
   META,
+  META_STORE,
   MODES,
   NO_UPTAKE,
   type Preview,
@@ -4550,13 +4551,6 @@ let OURS: Row[] = [
       }
       let moving = to != null && to != space.slug
       if (drop != null) forgotten(space.slug, space.slugs, drop)
-      // The meta space is the platform. A space in the trash, whose address
-      // the trash holds, never gets here: `owns` refuses it. Anything else
-      // may move at any time, a paying one included — what stands in front of
-      // a delete (erase.ts `refused`) is no reason to keep an address.
-      if (space.slug == META.space) {
-        throw refuse('access', `${META.space} is the platform itself`)
-      }
       if (moving) {
         let taken = await ctx.dir.space(to!)
         if (taken) throw refuse('conflict', `space ${to} is taken`)
@@ -4947,7 +4941,7 @@ let OURS: Row[] = [
       // The plan's app ceiling (T-32758), at the one door that adds one.
       // An app costs money to keep, so this is a refusal and not a warning —
       // the warning came at 80%, on the unseen channel (unseen.ts `ceiling`).
-      let free = ceilings(space.tier, space.slug)
+      let free = ceilings(space.tier, space)
       // What the space has: an app in the trash is one the person has already
       // said they are done with, so it stands against nothing (erase.ts).
       // Being first claims nothing (T-33040). Until somebody says which app
@@ -7181,10 +7175,10 @@ let OURS: Row[] = [
       // The directory lives in the meta space's own app: deleting it would
       // take every space, app and membership with it, so it is not an app to
       // throw away, whoever owns `yak`.
-      if (space.slug == META.space && app.slug == META.app) {
+      if (app.store == META_STORE) {
         throw refuse(
           'access',
-          `${META.space}/${META.app} is the platform itself`,
+          'The platform directory cannot be deleted.',
         )
       }
       if (app.trashed) {
@@ -7794,7 +7788,7 @@ let OURS: Row[] = [
             `at https://${spaceHost(ctx.env, space.slug)}/`,
         )
       }
-      if (!paying(space.tier) && ceilings(space.tier, space.slug)) {
+      if (!paying(space.tier) && ceilings(space.tier, space)) {
         const settings = planSettings(space.slug, ctx.env)
         return {
           text:
@@ -8550,7 +8544,7 @@ let OURS: Row[] = [
       // An installed app costs what any other does, so it is counted like any
       // other (T-32758) — the same refusal app_new gives. A visit's store
       // waits for an install that fits.
-      let free = ceilings(space.tier, space.slug)
+      let free = ceilings(space.tier, space)
       let apps = (await ctx.dir.apps(space)).filter((a) => !a.trashed)
       if (free?.apps != null && apps.length >= free.apps) {
         throw refuse('limit', atCeiling(space, 'apps', ctx.env))

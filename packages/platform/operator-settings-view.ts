@@ -566,7 +566,7 @@ export let operatorSettingsView = (view: OperatorView, rows: OperatorRows) => {
   return h(
     Fragment,
     null,
-    h(ErrorNotice.Slot, { 'data-operator-status': '' }, h(ErrorNotice, null)),
+    h(ErrorNotice, { 'data-operator-status': '' }),
     about(view, operator),
     setting(at, 'name', h(NameCard, { name: operator })),
     setting(

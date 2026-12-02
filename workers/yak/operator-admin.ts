@@ -14,7 +14,7 @@ import type { Tool } from '@yaks/session'
 import { errors } from '@yaks/tracker/errors'
 import { type Options, read } from '@yaks/tracker/routes'
 import { bugsIn, everywhere } from '@yaks/tracker/everywhere'
-import { type Directory, META } from './directory.ts'
+import { type Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { freePlan, standing } from './budget.ts'
 import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
@@ -224,7 +224,7 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
     readOnly: true,
     run: async (args) => {
       let slug = text(args.space)
-      let space = await dir.space(slug || META.space)
+      let space = await (slug ? dir.space(slug) : dir.platform())
       if (!space) {
         throw refuse(
           'missing',

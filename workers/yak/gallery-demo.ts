@@ -1,10 +1,10 @@
-import { type App, type Directory, META, type Space } from './directory.ts'
+import { type App, type Directory, type Space } from './directory.ts'
 import type { Args, Ctx, Out } from './tool.ts'
 
 export let DEMO = 'yourname'
 
 export let ours = async (dir: Directory, space: Space) => {
-  let meta = await dir.space(META.space)
+  let meta = await dir.platform()
   if (!meta) return false
   let staff = new Set(await dir.owners(meta))
   return (await dir.owners(space)).some((person) => staff.has(person))

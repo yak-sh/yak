@@ -90,8 +90,10 @@ the trip: its composer is a kit `Say` holding a `Field`, its words are
 
 Use `ErrorNotice` from `@yaks/ui/parts` for a page failure. Put the same notice
 in `ErrorNotice.Slot` beside the action or inside its dialog to keep the page
-still when the action fails. Leave the person's edits available and tell them
-what failed and how to proceed. The kit guide shows both placements.
+still when the action fails. Place the slot in a full-width row, or use
+`mod="reserved"` when an overlay would cover nearby controls. Leave the person's
+edits available and tell them what failed and how to proceed. The kit guide
+shows both placements.
 
 ## Forms
 

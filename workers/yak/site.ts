@@ -144,13 +144,18 @@ let atDomain = async (
  * `aim`). So its page wears the platform's scripts, whose doors are the
  * apex's own (its reporter's `/api/report` is page-report.ts), and the copy
  * its release holds. */
-export let HOME = { space: { slug: 'yak' }, app: { slug: 'home' } }
+let HOME = { slug: 'home' }
+
+export let homeTarget = async (dir: Pick<dirPart.Directory, 'platform'>) => {
+  let space = await dir.platform()
+  return space && { space, app: HOME }
+}
 
 /** Where the home app's own `api/` is at the apex, the address it has on its
  * space's hostname: its pages are mounted at `/`, where `/api/` is the
  * apex's (apex.ts), so the pencil's doors are here (@yaks/platform/routes
  * `API_AT`), carried to the app as any `<space>.yaks.app/<app>/api/` is. */
-export let HOME_API = `/${HOME.app.slug}/`
+export let HOME_API = `/${HOME.slug}/`
 
 /** The pencil's tag (public/edit.js) for the person `req`'s session names,
  * where they may write the home app (apps.ts `cornerAt`): its attributes,
@@ -160,7 +165,7 @@ export let pencil = async (
   req: Request,
   env: Env,
 ): Promise<Record<string, string> | null> => {
-  let { edit } = await cornerAt(req, env, HOME)
+  let { edit } = await cornerAt(req, env, homeTarget)
   return edit
     ? {
       'data-yak-at': '/',
@@ -182,11 +187,13 @@ let fromHome = async (
   dir: dirPart.Directory,
   lang?: string,
 ) => {
+  let home = await homeTarget(dir)
+  if (!home) return { page: null, kept: true, status: undefined }
   let headers = new Headers({ [API_AT]: HOME_API })
   let address = new URL(url(env, path))
   if (lang) address.searchParams.set(LANGUAGE, lang)
   let page = await edged(
-    aim(new Request(address, { headers }), apex(env), HOME, env),
+    aim(new Request(address, { headers }), apex(env), home, env),
     env,
     dir,
   )

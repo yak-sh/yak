@@ -2,7 +2,7 @@ import { operatorTimingView } from '@yaks/platform/operator-timing-view'
 import { operatorTimings } from './operator-admin.ts'
 import { type Bundle, minted } from '@yaks/graph'
 import { askOf } from '@yaks/platform/connections-page'
-import { SLUG } from '@yaks/platform/names'
+import { PLATFORM_SPACE, platformSpace, SLUG } from '@yaks/platform/names'
 import {
   contractAdmin,
   supportHours,
@@ -67,7 +67,6 @@ import {
   directoryOf,
   fetch as directoryFetch,
   idOf,
-  META,
   newcomerIs,
   type Row,
   type Space,
@@ -397,7 +396,7 @@ export let gather = async (
       eids((shown.apps ?? []).filter((r) => !r.last_deploy)),
       (some) => line`.deploy.app=${some}&.fields=${TILES.deploys}`,
     ),
-    dir.read(line`.space.slug=${META.space}&.fields=${TILES.spaces}`),
+    dir.read(line`.space.store=${PLATFORM_SPACE}&.fields=${TILES.spaces}`),
     // Spend in a space the person never sat in counts under their work too.
     keyed(
       dir,
@@ -702,7 +701,7 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
     let owned = (seatsOf.get(r.entity.eid) ?? [])
       .filter((s) => s.member!.role == 'owner')
       .flatMap((s) => spaces.get(seatSpace(s)) ?? [])
-      .filter((s) => s.slug != META.space)
+      .filter((s) => !platformSpace(s))
     let theirs = people[r.entity.eid]
     out.set(r.entity.eid, {
       spend: { spent: inMonth(theirs, month) },
@@ -738,7 +737,7 @@ type Reading = {
 
 // What every space is given free each month: the platform space's word.
 let freeOf = (d: Reading) =>
-  freeBudgetOf(d.census.spaces.find((r) => r.space?.slug == META.space))
+  freeBudgetOf(d.census.spaces.find((r) => platformSpace(r.space)))
 
 export let read = (
   env: Host,
@@ -748,7 +747,7 @@ export let read = (
   ready = false,
 ): Reading => {
   let freeMonthly = freeBudgetOf(
-    census.spaces.find((r) => r.space?.slug == META.space),
+    census.spaces.find((r) => platformSpace(r.space)),
   )
   return {
     env,
@@ -2059,7 +2058,7 @@ export let funnelDoor = async (req: Request, env: Env): Promise<Response> => {
     return refused(405, 'method_not_allowed', 'get the funnel')
   }
   let dir = directory(bound(env.DIRECTORY, directoryFetch, env))
-  let meta = await dir.space(META.space)
+  let meta = await dir.platform()
   if (!meta) {
     return refused(503, 'no_platform', 'the directory has not seeded yet')
   }
@@ -2311,7 +2310,7 @@ export let answer = async (
   let who: string | null
   let via: string | undefined
   if (inspection && reading && req.headers.has('authorization')) {
-    let meta = await dir.space(META.space)
+    let meta = await dir.platform()
     let offered = meta &&
       await adminWho(env, req, (person) => dir.role(meta, person))
     who = offered?.role == 'owner' ? offered.person : ''

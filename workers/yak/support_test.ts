@@ -151,7 +151,7 @@ test("a person's letter goes to the public address, the owner's to TaskMaster, a
   let dir = (email: string, seat: 'owner' | 'editor' | null = null) => ({
     nameAt: () => Promise.resolve('Ann'),
     emailAt: () => Promise.resolve(email),
-    space: () => Promise.resolve({ eid: 'yak' } as never),
+    platform: () => Promise.resolve({ eid: 'yak' } as never),
     sitting: () => Promise.resolve(new Map(seat ? [['yak', seat]] : [])),
   })
   let to = async (email: string, seat?: 'owner' | 'editor') => {

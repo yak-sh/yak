@@ -287,7 +287,7 @@ let heldBy = async (
 // space's, and a space already holding more keeps every one.
 let admitted = async (env: Env, owner: string) => {
   let space = await dirOf(env).at(owner)
-  let limit = space && ceilings(space.tier, space.slug)?.connections
+  let limit = space && ceilings(space.tier, space)?.connections
   if (limit == null || await heldBy(env, owner) < limit) return
   throw refuse('limit', atCeiling(space!, 'connections', env))
 }
@@ -1000,7 +1000,7 @@ export let connectionsOf = async (
     ...at.open ? { open: at.open } : {},
     enable,
     ...asked ? { asked } : {},
-    ...ceilings(here.tier, here.slug)?.connections == null
+    ...ceilings(here.tier, here)?.connections == null
       ? {}
       : { plan: { tier: here.tier, held: holding(held, here.eid) } },
   })

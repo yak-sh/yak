@@ -11,6 +11,7 @@ import {
   accepted,
   commandsOf,
   connector,
+  fresh,
   kernel,
   letter,
   meta,
@@ -23,6 +24,48 @@ import {
 } from './probe.ts'
 import type { Listed } from './tools.ts'
 import { renamed } from './space_rename_fixture.ts'
+
+import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
+import { settingsEid } from '@yaks/platform/space-pages'
+
+test('the platform space can be renamed in Settings and keeps its admin seat and directory', async () => {
+  let k = await fresh()
+  let before = (await k.dir.platform())!
+  let title = 'Platform settings'
+  let edited = await k.at(k.host, `${REACH}/apply`, {
+    method: 'POST',
+    headers: {
+      cookie: k.owner.cookie,
+      [TAB_PERSON]: k.owner.person,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify([{
+      entity: { eid: settingsEid(before.eid) },
+      spaceSettings: { space: before.eid, title },
+    }]),
+  })
+  assertEquals(edited.status, 200, await edited.text())
+  assertEquals((await k.dir.platform())?.title, title)
+
+  let slug = 'moved-platform'
+  let owner = connector(k, k.owner.cookie)
+  await owner.tool('space_set', { space: before.slug, slug })
+  let after = (await k.dir.platform())!
+  assertEquals([after.eid, after.slug, after.tier], [before.eid, slug, 'plus'])
+  assertEquals(await k.dir.role(after, k.owner.person), 'owner')
+  assertEquals(
+    (await k.dir.seat(after.eid, k.owner.person, true)).administrative,
+    true,
+  )
+
+  let old = await k.at(`${before.slug}.yaks.app`, '/platform/?came=1')
+  assertEquals(old.status, 301)
+  assertEquals(
+    old.headers.get('location'),
+    `https://${slug}.yaks.app/platform/?came=1`,
+  )
+  assertEquals((await k.at(`${slug}.yaks.app`, '/platform/')).status, 404)
+})
 
 // Every app app_list answered as data, across its spaces.
 let appsIn = (said: { value: unknown }) =>

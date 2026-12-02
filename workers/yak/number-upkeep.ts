@@ -25,13 +25,14 @@
 // from where each stood, and nothing reports it: each step tallies what its
 // provider answered (phone-slow.ts `tally`), and the meter notes each
 // provider's hour once, so only one that stays slow is reported.
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { line as q } from '@yaks/query'
 import { type Bundle, token } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { Unsent } from '@yaks/host/senders'
 import { monthOf } from '@yaks/platform/meter'
 import { usage } from '@yaks/platform/numbers'
-import { idOf, META, type PhoneLine, stamp } from './directory.ts'
+import { idOf, type PhoneLine, stamp } from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './meta.ts'
 import { phoneNamed } from './phones.ts'
@@ -89,7 +90,7 @@ export let spendLine = async (
     let [payer] = await meta(env).query(q`.entity.eid=${line.space}&.space`, {
       live: true,
     })
-    payer ??= (await meta(env).query(q`.space.slug=${META.space}`, {
+    payer ??= (await meta(env).query(q`.space.store=${PLATFORM_SPACE}`, {
       live: true,
     }))[0]
     if (!payer) throw new Error('The platform space is missing')

@@ -36,7 +36,6 @@ import {
   appStore,
   type Directory,
   inTrash,
-  META,
   META_STORE,
   type Page,
   type Role,
@@ -637,12 +636,12 @@ let held = async (ctx: Ctx, app: string) => {
 // them too (directory.ts `sitting`).
 export let admin = async (
   { dir, person }: {
-    dir: Pick<Ctx['dir'], 'space' | 'sitting'>
+    dir: Pick<Ctx['dir'], 'platform' | 'sitting'>
     person: Ctx['person']
   },
 ): Promise<boolean> => {
   let [meta, seats] = await Promise.all([
-    dir.space(META.space),
+    dir.platform(),
     person ? dir.sitting(person) : new Map(),
   ])
   return !!meta && seats.get(meta.eid) == 'owner'

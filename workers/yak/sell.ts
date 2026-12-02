@@ -124,9 +124,9 @@ let MOST = 10_000
 /** A space's configured fee, or the platform default. A zero overrides the
  * default. The platform itself takes nothing when its rate is unset. */
 export let feeOf = async (
-  dir: { space: (slug: string) => Promise<Space | null> },
+  dir: Pick<Directory, 'platform'>,
   space?: Pick<Space, 'fee'>,
-) => space?.fee ?? (await dir.space(dirPart.META.space))?.fee ?? 0
+) => space?.fee ?? (await dir.platform())?.fee ?? 0
 
 /** The platform's cut, read through the kernel's own directory: a caller's
  * view may not reach the platform's row (an Operator's reads only its
@@ -1924,7 +1924,7 @@ export let fees = async (req: Request, env: Env, scoped = false) => {
 // owning the platform; else the refusal, saying what only an owner does.
 let owner = async (req: Request, env: Env, what: string) => {
   let dir = dirOf(env)
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   if (!meta) {
     return json(503, 'no_platform', 'the directory has not seeded yet')
   }

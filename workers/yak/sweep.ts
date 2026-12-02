@@ -141,6 +141,7 @@ let account = async (
     return json(404, 'no_account', `no account is ${address || '(nothing)'}`)
   }
   if (req.method == 'POST') await untrashAccount(dir, at.person, who)
+  let platform = await dir.platform()
   let result = req.method == 'DELETE'
     ? await closed(env, dir, address, who)
     : null
@@ -149,9 +150,15 @@ let account = async (
     erased: false,
     trashed: req.method == 'DELETE' || req.method == 'GET' && at.trashed,
     restored: req.method == 'POST',
-    ...(req.method == 'DELETE' || at.trashed
+    ...platform && (req.method == 'DELETE' || at.trashed
       ? {
-        purge: confirmationDoor('yak', 'account', at.person, undefined, env),
+        purge: confirmationDoor(
+          platform.slug,
+          'account',
+          at.person,
+          undefined,
+          env,
+        ),
       }
       : {}),
     ...(result?.pending ? { pending: true } : {}),
@@ -433,7 +440,7 @@ let using = async (
 
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let dir = dirOf(env)
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   if (!meta) return json(503, 'no_platform', 'the directory has not seeded yet')
   let who = await adminWho(
     env,

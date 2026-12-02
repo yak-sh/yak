@@ -42,7 +42,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     return typeof v == 'string' && v.trim() ? v.trim() : null
   }
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let platform = await dir.space(dirPart.META.space)
+  let platform = await dir.platform()
   if (!platform) {
     return no(503, 'no_platform', 'the directory has not seeded yet')
   }

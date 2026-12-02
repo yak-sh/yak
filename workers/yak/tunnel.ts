@@ -90,7 +90,7 @@ let keeping = (env: Env, req: Request): Keeping => {
     find: async (slug, person) => {
       let [space, meta] = await Promise.all([
         dir.space(slug),
-        dir.space(dirPart.META.space),
+        dir.platform(),
       ])
       if (!space) return null
       let [role, chief] = person

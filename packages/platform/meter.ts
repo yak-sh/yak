@@ -78,6 +78,7 @@ export type Credit = { cap: number; bought: number; spent: number }
  * is one of these and more. */
 export type Metered = {
   slug: string
+  store?: string | null
   // What this space pays (D-32751), a comp or a trial read as the plan it
   // gives (`tierOf`). Null for a space on no plan.
   tier: Tier | null
@@ -180,19 +181,20 @@ export let trialRow = (r: Pick<MeteredRow, 'plan_trial'>): Trial | null =>
  * a comped month does, and while nothing else gives it, the space is
  * `trialing`. */
 export let meteredOf = (r: MeteredRow, now: number = Date.now()): Metered => {
-  let slug = r.space!.slug
+  let space = r.space!
   let tier = r.plan?.tier ?? null
   let trial = trialRow(r)
   let comped = r.comped?.until ?? null
-  let without = tierOf(slug, tier, comped, now, r.comp)
+  let without = tierOf(space, tier, comped, now, r.comp)
   let until = freeUntil(trial, now)
   let given = until && (!comped || Date.parse(until) > Date.parse(comped))
     ? until
     : comped
   return {
     ...metered(r),
-    slug,
-    tier: tierOf(slug, tier, given, now, r.comp),
+    slug: space.slug,
+    ...(space.store ? { store: space.store } : {}),
+    tier: tierOf(space, tier, given, now, r.comp),
     trial,
     trialing: !paid(without) && !!until,
   }

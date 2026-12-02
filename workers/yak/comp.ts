@@ -25,7 +25,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   let said = (key: string) =>
     form ? form.get(key) : new URL(req.url).searchParams.get(key)
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  let meta = await dir.space(dirPart.META.space)
+  let meta = await dir.platform()
   if (!meta) return json(503, 'no_platform', 'the directory has not seeded yet')
   let who = await adminWho(env, req, (person) => dir.role(meta, person))
   if (who.role != 'owner') {
@@ -66,7 +66,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     ...space,
     comp,
     tier: tierOf(
-      space.slug,
+      space,
       space.plan?.tier ?? null,
       space.comped,
       Date.now(),

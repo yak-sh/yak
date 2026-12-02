@@ -7,11 +7,12 @@
 // `uses`): its people, its apps and their use. Test spaces and the platform's
 // own are left out, and so are the platform's own accounts' (admin, the demo
 // space); everyone else is in, pilots included.
+import { platformSpace } from '@yaks/platform/names'
 import type { Comp } from '@yaks/graph'
 import type { Facts } from '@yaks/platform/outreach'
 import { BOT } from '@yaks/platform/bots'
 import { type Census, fieldsOf, TILES, uses } from './admin.ts'
-import { idOf, META, spaceOf } from './directory.ts'
+import { idOf, spaceOf } from './directory.ts'
 import { calledOf } from './operator-name.ts'
 
 let str = (v: unknown) => typeof v == 'string' ? v : ''
@@ -34,7 +35,7 @@ export let factsOf = (c: Census, now: Date): Facts[] => {
           ?.address,
       ).endsWith(BOT)
     )
-    if (space.slug == META.space || used.get(space.eid)?.test || bots) {
+    if (platformSpace(space) || used.get(space.eid)?.test || bots) {
       return []
     }
     let apps = c.apps.filter((a) =>

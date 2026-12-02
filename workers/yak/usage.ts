@@ -554,7 +554,7 @@ export let full = async (
   extra = 0,
   now = new Date(),
 ) => {
-  let free = ceilings(space.tier, space.slug)
+  let free = ceilings(space.tier, space)
   if (!free) return ''
   if (spent(space, now).bytes + extra < free.bytes * WARN) return ''
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
