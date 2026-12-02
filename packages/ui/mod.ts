@@ -41,6 +41,7 @@ export { linen } from './linen.ts'
 export { rosepine } from './rosepine.ts'
 export {
   addresses,
+  buttonStylesheet,
   composition,
   gather,
   groups,

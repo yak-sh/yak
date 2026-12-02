@@ -3,7 +3,14 @@
 // layers, and the sheets of the kit's own guide (ui-guide.ts), with what they
 // point at under `_ui/`. The build writes them beside the rest of the site's
 // files (assets.ts), gitignored as `_client.js` is.
-import { type Composition, kit as parts, linen, pencil, sheets } from '@yaks/ui'
+import {
+  buttonStylesheet,
+  type Composition,
+  kit as parts,
+  linen,
+  pencil,
+  sheets,
+} from '@yaks/ui'
 import { dressed } from '@yaks/ui/routes'
 import { APP_SHELL_CSS } from '@yaks/platform/app-starter'
 import {
@@ -140,11 +147,13 @@ export let kit = async (): Promise<Asset[]> => {
     `@layer ${layer(piece)} {\n${css}\n}`
   )
   let css = filed(pieces.join('\n'))
+  let buttons = await buttonStylesheet()
   let guides = (await guide()).map(([name, sheet]) => {
     let body = filed(sheet)
     return { name, body: () => body }
   })
   return [
+    { name: '_button.css', body: () => buttons },
     {
       name: UI,
       body: () => `@layer tokens, base, components, sections;\n${css}\n`,

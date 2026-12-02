@@ -378,3 +378,16 @@ export let linenAddresses = (): string[] => urls(linenSheets)
 /** Every sheet a browser gets, in order, as one. */
 export let stylesheet = async (c: Composition): Promise<string> =>
   (await sheets(c)).map(([, css]) => css).join('\n')
+
+/** Dress native action controls in a plain HTML page. */
+export let buttonStylesheet = (): Promise<string> =>
+  stylesheet({
+    kits: {
+      base: {
+        Surface: kit.Surface,
+        Button: kit.Button,
+        IconButton: kit.IconButton,
+      },
+    },
+    theme: linen,
+  })

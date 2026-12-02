@@ -114,11 +114,11 @@ export let confirm = (m, group, body, { now, line, numbers, sending }) => {
           ? html`<p class="bad">This message is too long to send. Shorten it.</p>`
           : ''}
         <div class="actions">
-          <button class="btn primary big" type="button" data-act="send" ${to
+          <button class="Button Button-go send-action" type="button" data-act="send" ${to
               .length && !long && !sending
             ? ''
             : 'disabled'}>${sending ? 'Sending…' : 'Send now'}</button>
-          <button class="btn big" type="button" data-act="cancel" ${sending
+          <button class="Button send-action" type="button" data-act="cancel" ${sending
             ? 'disabled'
             : ''}>Not yet</button>
         </div>

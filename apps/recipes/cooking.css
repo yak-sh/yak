@@ -16,25 +16,8 @@
 .cooking .cooking_Heading {
   margin-bottom: .4rem;
 }
-.cooking .cooking_Button,
 .cooking .cooking_Input {
   font: inherit;
-}
-.cooking .cooking_Button {
-  min-height: 2.75rem;
-  padding: .5rem .85rem;
-  border: 1px solid #bcb9a8;
-  border-radius: .4rem;
-  background: #f6f4ea;
-  color: #292a25;
-  cursor: pointer;
-}
-.cooking .cooking_Button:hover:not(:disabled) {
-  background: #e9eddc;
-}
-.cooking .cooking_Button:disabled {
-  opacity: .55;
-  cursor: default;
 }
 .cooking :focus-visible {
   outline: 3px solid #6b8155;

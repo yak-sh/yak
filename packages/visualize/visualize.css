@@ -329,16 +329,9 @@
   width: 100%;
   min-height: 80px;
   padding: 7px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  color: var(--text);
-  background: none;
   text-align: left;
+  white-space: normal;
   font: 10px/1.4 var(--mono);
-}
-.Spine_Phase:hover {
-  background: var(--card);
-  border-color: var(--border2);
 }
 .Spine_Number {
   color: var(--dim);
@@ -1188,13 +1181,7 @@
   width: 100%;
   min-height: 62px;
   padding: 11px 20px;
-  color: var(--text);
-  background: none;
-  border: 0;
   text-align: left;
-}
-.Activity_Row:hover {
-  background: var(--card);
 }
 .Activity_Item[data-selected='true'] .Activity_Row {
   background: color-mix(in srgb, var(--link) 8%, var(--surface));
@@ -1390,14 +1377,7 @@
   width: 100%;
   min-height: 46px;
   padding: 6px 8px;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text);
   text-align: left;
-}
-.Cause_Span:hover {
-  background: var(--card);
 }
 .Cause_Span[data-selected='true'] {
   background: var(--card);

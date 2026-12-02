@@ -982,14 +982,6 @@
   .Dash_Suggest a {
     text-decoration: none;
   }
-  .Dash_Suggest button {
-    border: 0;
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-    font: inherit;
-    padding: 0 .35rem;
-  }
   .Dash_Panel {
     padding: 1rem;
     margin: 0;

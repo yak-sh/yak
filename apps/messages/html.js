@@ -48,7 +48,7 @@ let PATHS = {
 }
 export let icon = (name) =>
   raw(
-    `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${
+    `<svg class="i Icon" viewBox="0 0 24 24" aria-hidden="true">${
       PATHS[name] ?? ''
     }</svg>`,
   )

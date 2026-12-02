@@ -192,7 +192,8 @@ test('a pressed suggestion writes its longer request in the box, which sends to 
 test('a dismissed suggestion is written through the page graph and gone once held', () => {
   let { root, g, texts } = bound()
   let press = root.querySelector<HTMLElement>('[data-dismiss="people"]')!
-  press.dispatchEvent(
+  equal(press.textContent, 'Dismiss: Invite family to sign in to Strides')
+  press.querySelector('svg')!.dispatchEvent(
     new root.ownerDocument.defaultView!.Event('click', { bubbles: true }),
   )
   equal(g.wrote, [[dismissal(SPACE, 'people')]])

@@ -219,7 +219,7 @@ export function cookingHTML(rows, who, recipes = []) {
         }> ${escape(recipe.title)}</label>`
     }
     html +=
-      '<button class="cooking_Button" type="submit">Start cooking selected recipes</button></fieldset></form>'
+      '<button class="Button Button-go" type="submit">Start cooking selected recipes</button></fieldset></form>'
   }
   if (!sessions.length) {
     html +=
@@ -247,7 +247,7 @@ export function cookingHTML(rows, who, recipes = []) {
         }</time>`
         : ''
     }</p>
-      <button class="cooking_Button" type="button" data-cook-action="session" data-id="${
+      <button class="Button" type="button" data-cook-action="session" data-id="${
       escape(eid)
     }" ${
       !writable(who) ||
@@ -299,20 +299,19 @@ export function cookingHTML(rows, who, recipes = []) {
             ? ' · Paused'
             : ''
         }</output>`
-        html +=
-          `<button class="cooking_Button" type="button" data-cook-action="${
-            timer?.due ? 'pause' : 'start'
-          }" data-id="${escape(id)}" ${locked || done ? 'disabled' : ''}>${
-            timer?.due ? 'Pause' : timer?.remaining > 0 ? 'Resume' : 'Start'
-          }</button>
-          <button class="cooking_Button" type="button" data-cook-action="reset" data-id="${
-            escape(id)
-          }" ${locked || done ? 'disabled' : ''}>Reset</button>`
+        html += `<button class="Button" type="button" data-cook-action="${
+          timer?.due ? 'pause' : 'start'
+        }" data-id="${escape(id)}" ${locked || done ? 'disabled' : ''}>${
+          timer?.due ? 'Pause' : timer?.remaining > 0 ? 'Resume' : 'Start'
+        }</button>
+          <button class="Button" type="button" data-cook-action="reset" data-id="${
+          escape(id)
+        }" ${locked || done ? 'disabled' : ''}>Reset</button>`
       }
       html += '<div class="cook-seconds"><span>Set duration:</span>'
       for (const seconds of [30, 60, 300, 600, 1800, 3600]) {
         html +=
-          `<button class="cooking_Button" type="button" data-cook-action="duration" data-id="${
+          `<button class="Button" type="button" data-cook-action="duration" data-id="${
             escape(id)
           }" data-seconds="${seconds}" ${locked || done ? 'disabled' : ''}>${
             formatSeconds(seconds)
@@ -320,7 +319,7 @@ export function cookingHTML(rows, who, recipes = []) {
       }
       for (const delta of [-60, -10, 10, 60]) {
         html +=
-          `<button class="cooking_Button" type="button" data-cook-action="adjust" data-id="${
+          `<button class="Button" type="button" data-cook-action="adjust" data-id="${
             escape(id)
           }" data-delta="${delta}" ${locked || done ? 'disabled' : ''}>${
             delta > 0 ? '+' : ''

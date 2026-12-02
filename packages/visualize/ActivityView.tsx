@@ -209,9 +209,10 @@ let Cause = ({ model }: { model: AtlasModel }) => {
                   key={`${event.epoch}:${event.id}`}
                   style={{ '--depth': Math.min(5, depthOf(event, related)) }}
                 >
-                  <button
+                  <Button
                     type='button'
-                    className='Cause_Span Atlas_Button'
+                    className='Cause_Span'
+                    mod='quiet'
                     data-selected={event.id == selected.id}
                     data-outcome={event.outcome}
                     onClick={() => model.choose(event.id)}
@@ -224,7 +225,7 @@ let Cause = ({ model }: { model: AtlasModel }) => {
                       {event.name}
                     </span>
                     <span className='Cause_SpanTime'>{elapsed(event)}</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ol>
@@ -316,9 +317,10 @@ export let ActivityView = ({ model }: { model: AtlasModel }) => {
                       '--event': `var(--${tones[event.kind] ?? 'muted'})`,
                     }}
                   >
-                    <button
+                    <Button
                       type='button'
-                      className='Activity_Row Atlas_Button'
+                      className='Activity_Row'
+                      mod='quiet'
                       aria-pressed={model.state.cause == event.id}
                       aria-label={`${event.kind}: ${event.name}, ${
                         outcome(event)
@@ -351,7 +353,7 @@ export let ActivityView = ({ model }: { model: AtlasModel }) => {
                       <span className='Activity_Arrow' aria-hidden='true'>
                         ↗
                       </span>
-                    </button>
+                    </Button>
                   </Timeline.Item>
                 ))}
               </Timeline>

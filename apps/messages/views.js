@@ -141,12 +141,12 @@ export let thread = (m, number, who, ui) => {
         <textarea id="reply-text" name="body" rows="3" placeholder="Write a reply…"
           required></textarea>
         <div class="actions">
-                <button class="btn primary" type="submit">${icon(
+                <button class="Button Button-go" type="submit">${icon(
                   'send',
                 )}Send reply</button>
                 ${c.waiting
                   ? html`
-                    <button class="btn" type="button" data-act="done"
+                    <button class="Button" type="button" data-act="done"
                       data-id="${c.number}">${icon(
                         'check',
                       )}Mark as answered</button>
@@ -220,7 +220,7 @@ export let send = (m, who, ui) => {
       <p class="hint" id="broadcast-count">${count(m, ui.body)}</p>
       ${
       ui.confirm ? confirm(m, ui.confirm, ui.body, ui) : html`
-        <button class="btn primary big"
+        <button class="Button Button-go send-action"
           type="submit">${icon('send')}Review and send</button>
       `
     }
@@ -312,7 +312,7 @@ export let sent = (m, eid, who, ui) => {
               )
             )}</ul>
             ${retry
-              ? html`<p><button class="btn" type="button" data-act="again" data-id="${eid}">${
+              ? html`<p><button class="Button" type="button" data-act="again" data-id="${eid}">${
                 icon('send')
               }Send again to ${
                 b.numbers
@@ -357,7 +357,7 @@ export let sent = (m, eid, who, ui) => {
                 <label for="saved-group-name" class="label">Group name</label>
                 <div
                   class="field"><input class="field_Input" id="saved-group-name" name="list"
-                  placeholder="Like “Youth parents”" required autocomplete="off"><button class="btn" type="submit">Save group</button></div>
+                  placeholder="Like “Youth parents”" required autocomplete="off"><button class="Button" type="submit">Save group</button></div>
               </form>
             </details>
           `
@@ -395,7 +395,7 @@ export let lists = (m, who) => {
         <form class="inline" data-form="group">
           <label for="group-name" class="label">New list</label>
           <div
-            class="field"><input class="field_Input" id="group-name" name="list" placeholder="Like “Youth parents”" required autocomplete="off"><button class="btn" type="submit">${icon(
+            class="field"><input class="field_Input" id="group-name" name="list" placeholder="Like “Youth parents”" required autocomplete="off"><button class="Button" type="submit">${icon(
               'plus',
             )}Make list</button></div>
         </form>
@@ -420,7 +420,8 @@ export let list = (m, eid, who, ui) => {
         entry,
         who.writes
           ? html`
-            <button class="iconbtn" type="button" data-act="remove-number"
+            <button class="Button Button-quiet IconButton" type="button"
+              data-act="remove-number"
               data-id="${entry.number}"
               aria-label="Take ${shown(entry.number)} off the list">${icon(
                 'x',
@@ -441,8 +442,9 @@ export let list = (m, eid, who, ui) => {
             `
             : ''}</span></span>${who.writes
             ? html`
-              <button class="iconbtn" type="button" data-act="leave" data-id="${p
-                .eid}"
+              <button class="Button Button-quiet IconButton" type="button" data-act="leave"
+                data-id="${p
+                  .eid}"
                 aria-label="Take ${p.name} off the list">${icon('x')}</button>
             `
             : ''}</li>
@@ -472,7 +474,7 @@ export let list = (m, eid, who, ui) => {
                 · <span class="bad">texted STOP</span>
               `
               : ''}</span></span>${m.stopped.has(p.mobile) ? '' : html`
-              <button class="btn" type="button" data-act="join"
+              <button class="Button" type="button" data-act="join"
                 data-id="${p.eid}">${icon('plus')}Add</button>
             `}</li>
         `
@@ -486,7 +488,10 @@ export let list = (m, eid, who, ui) => {
     <ul class="people">${members}</ul>
     ${
     who.writes
-      ? html`<p><button class="link danger" type="button" data-act="drop" data-id="${eid}">Delete this list</button></p>`
+      ? html`
+        <p
+          class="delete-list"><button class="Button Button-quiet Button-danger" type="button" data-act="drop" data-id="${eid}">Delete this list</button></p>
+      `
       : ''
   }`
 }

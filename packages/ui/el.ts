@@ -164,7 +164,12 @@ let Linked = ({ href, props, names, elRef, children }: {
   )
 }
 
-let classes = (base: string, mod: Props['mod'], extra?: string) => {
+/** The classes a part wears for its variants. */
+export let classes = (
+  base: string,
+  mod: Props['mod'],
+  extra?: string,
+): string => {
   let names = base
   if (Array.isArray(mod)) {
     for (let m of mod) if (m) names += ` ${base}-${m}`

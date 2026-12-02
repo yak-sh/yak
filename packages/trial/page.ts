@@ -10,7 +10,7 @@
  *
  * @module
  */
-import { drawField } from '@yaks/ui/parts'
+import { drawButton, drawField } from '@yaks/ui/parts'
 import type { H } from '@yaks/render'
 import { next } from './rating.ts'
 import { draw } from './sides.ts'
@@ -193,8 +193,9 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
       h(
         'footer',
         {},
-        h('button', {
+        drawButton(h, {
           class: 'grab',
+          mod: 'quiet',
           type: 'button',
           'aria-pressed': String(!!p.grabbed),
           click: () => grab(p),
@@ -229,10 +230,10 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
       },
       h('p', { class: 'about' }, `Your own pitch for: ${c.title}`),
       ...fields,
-      h('button', { type: 'submit' }, 'Add it to the deck'),
-      h('button', {
+      drawButton(h, { type: 'submit', mod: 'go' }, 'Add it to the deck'),
+      drawButton(h, {
         type: 'button',
-        class: 'quiet',
+        mod: 'quiet',
         click: () => {
           composing = false
           paint()
@@ -247,8 +248,9 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
     let bar = h(
       'header',
       {},
-      h('button', {
+      drawButton(h, {
         class: 'back',
+        mod: 'quiet',
         type: 'button',
         'aria-label': 'Back',
         disabled: !trail.length,
@@ -259,8 +261,9 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
         { class: 'place' },
         c ? `${trail.length + 1} of ${cards.length} · ${c.deck.title}` : 'Done',
       ),
-      h('button', {
+      drawButton(h, {
         class: 'skip',
+        mod: 'quiet',
         type: 'button',
         'aria-label': 'Skip',
         disabled: !c,
@@ -292,7 +295,7 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
         !!c.question && h('h1', { class: 'question' }, c.question),
         pitch(c, c.first),
         pitch(c, c.second),
-        h('button', {
+        drawButton(h, {
           class: `neither${c.chose === null ? ' chosen' : ''}`,
           type: 'button',
           click: () => choose(c, null),
@@ -306,8 +309,9 @@ export let mount = async (root: Element, io: Io): Promise<void> => {
           change: (e: Event) =>
             explain(c, (e.target as HTMLInputElement).value),
         }),
-        !!c.title && h('button', {
-          class: 'quiet add',
+        !!c.title && drawButton(h, {
+          class: 'add',
+          mod: 'add',
           type: 'button',
           click: () => {
             composing = true

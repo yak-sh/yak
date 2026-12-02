@@ -1,24 +1,32 @@
 import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h, type FunctionComponent, useEffect } from 'react'
 import { Button } from './Button.ts'
-import { el, type Props } from './el.ts'
+import { classes, el, type Props } from './el.ts'
 import { tips } from './float.ts'
 import { Icon, type IconProps } from './Icon.ts'
 import type { Colors, Specimen } from './theme.ts'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
 
-let Press = el(Button, 'IconButton')
 let Label = el('span', 'IconButton_Label')
 
 /** An icon control whose label also appears on hover and keyboard focus. */
 export let IconButton: FunctionComponent<
   Props & { of: IconProps['of']; label: string }
-> = ({ of, label, ...props }) => {
+> = ({ of, label, className, class: named, ...props }) => {
   useEffect(() => tips(), [])
   return h(
-    Press,
-    { type: 'button', ...props, 'data-tip': label },
+    Button,
+    {
+      type: 'button',
+      ...props,
+      className: classes(
+        'IconButton',
+        props.mod,
+        [className, named].filter(Boolean).join(' '),
+      ),
+      'data-tip': label,
+    },
     h(Icon, { of }),
     h(Label, {}, label),
   )

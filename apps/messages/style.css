@@ -1,5 +1,6 @@
 /* Messages: every colour and font is a variable theme.js sets from the church's row. */
 :root {
+  color-scheme: light;
   --paper: #faf8f3;
   --card: #fdfcf9;
   --ink: #1d1b17;
@@ -9,6 +10,9 @@
   --accent-ink: #fff;
   --soft: #e5ebe5;
   --bad: #a33a2b;
+  --negative: var(--bad);
+  --text: var(--ink);
+  --tap: 48px;
   --hf: Georgia, serif;
   --bf: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --top: 64px;
@@ -53,7 +57,6 @@ p {
 a {
   color: inherit;
 }
-button,
 input,
 textarea {
   font: inherit;
@@ -226,55 +229,14 @@ main {
   }
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 18px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  cursor: pointer;
-  font-weight: 600;
-  text-decoration: none;
-}
-.btn.primary {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: transparent;
-}
-.btn.big {
+.send-action {
   width: 100%;
   min-height: 56px;
-  font-size: 18px;
 }
-.btn:disabled {
-  opacity: .5;
-  cursor: default;
+.Button-go {
+  --ink: var(--accent-ink);
 }
-.iconbtn {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  border-radius: 12px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.link {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.danger {
-  color: var(--bad);
+.delete-list {
   margin-top: 28px;
 }
 .actions {

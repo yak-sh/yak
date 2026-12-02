@@ -87,7 +87,7 @@ import {
 import { Wake, WakeTitle } from './views/Wake.tsx'
 import { openRun } from './Run.tsx'
 import { viaName } from '@yaks/kernel/Comments'
-import { block } from '@yaks/ui'
+import { Button, el } from '@yaks/ui'
 import { Ux } from '@yaks/ux'
 import { favoriteChange, favoriteLabel, newPath } from '../navigation.ts'
 import { TitleText } from './title.tsx'
@@ -556,7 +556,7 @@ defineActions([
 // its own slot: it is reported and painted as its failure, and the views
 // beside it and the page around it paint. One bad view costs one slot, never
 // the page.
-let Veil = block('section', 'Quarantine', { Reveal: 'button' })
+let Veil = el('section', 'Quarantine')
 type FaceProps = { eid: string; view?: string; [x: string]: unknown }
 type Reading = { e: Ent; visible: boolean }
 let Current = createContext<Reading | undefined>(undefined)
@@ -569,9 +569,9 @@ let draw = (
     return (
       <Veil>
         Quarantined content
-        <Veil.Reveal type='button' onClick={() => reveal(eid)}>
+        <Button type='button' onClick={() => reveal(eid)}>
           Reveal
-        </Veil.Reveal>
+        </Button>
       </Veil>
     )
   }

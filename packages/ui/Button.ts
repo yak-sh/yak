@@ -11,11 +11,34 @@
 import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
-import { el, type Part } from './el.ts'
+import { classes, el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
 /** A button. */
 export let Button: Part = el(Surface.Press, 'Button')
+
+/** A button for hosts that draw DOM nodes directly. */
+export let drawButton = <Node, Child>(
+  draw: (
+    tag: string,
+    props: Record<string, unknown>,
+    ...children: Child[]
+  ) => Node,
+  { mod, className, class: named, ...props }: Props,
+  ...children: Child[]
+): Node =>
+  draw(
+    'button',
+    {
+      ...props,
+      class: classes(
+        'Button',
+        mod,
+        ['Surface_Press', className, named].filter(Boolean).join(' '),
+      ),
+    },
+    ...children,
+  )
 
 /** What it is, in a line. */
 export let description = 'A word or a glyph that does something when pressed.'

@@ -157,9 +157,10 @@ export let Spine = ({ model }: { model: AtlasModel }) => {
                   data-observed={Boolean(event)}
                   data-path={node.detail.path}
                 >
-                  <button
+                  <Button
                     type='button'
-                    className='Spine_Phase Atlas_Button'
+                    className='Spine_Phase'
+                    mod='quiet'
                     onClick={() => {
                       model.select(node.id)
                       if (event) model.choose(event.id)
@@ -181,7 +182,7 @@ export let Spine = ({ model }: { model: AtlasModel }) => {
                         className='Spine_Pulse'
                       />
                     )}
-                  </button>
+                  </Button>
                 </li>
               )
             })}

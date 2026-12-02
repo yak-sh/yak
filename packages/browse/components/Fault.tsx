@@ -1,10 +1,10 @@
 /** @jsxImportSource react */
 import { Component, type ReactNode } from 'react'
-import { block } from '@yaks/ui'
+import { Button, el } from '@yaks/ui'
 import { failure } from '../failure.ts'
 import { problem } from '../live.ts'
 
-let Face = block('section', 'Fault', { Retry: 'button' })
+let Face = el('section', 'Fault')
 let said = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
@@ -30,12 +30,12 @@ export class Fault extends Component<Props, State> {
       ? (
         <Face>
           {this.props.place} could not be drawn: {said(caught.error)}
-          <Face.Retry
+          <Button
             type='button'
             onClick={() => this.setState({ failure: undefined })}
           >
             retry
-          </Face.Retry>
+          </Button>
         </Face>
       )
       : this.props.children

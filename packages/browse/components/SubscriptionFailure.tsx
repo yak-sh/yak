@@ -4,10 +4,9 @@
 // stable subscription identity so success replaces the failure normally.
 import { useState } from 'react'
 import { retrySubscription, type SubscriptionRead } from '../live.ts'
-import { block } from '@yaks/ui'
+import { Button, el } from '@yaks/ui'
 
-let Frame = block('p', 'SubscriptionFailure', { Retry: 'button' })
-let { Retry } = Frame
+let Frame = el('p', 'SubscriptionFailure')
 
 export let SubscriptionFailure = ({ read }: { read: SubscriptionRead }) => {
   let [retried, setRetried] = useState(false)
@@ -16,7 +15,7 @@ export let SubscriptionFailure = ({ read }: { read: SubscriptionRead }) => {
     <Frame>
       Query could not be loaded: {read.state.reason} [{read.state.reference}]
       {' '}
-      <Retry
+      <Button
         type='button'
         onClick={() => {
           setRetried(true)
@@ -24,7 +23,7 @@ export let SubscriptionFailure = ({ read }: { read: SubscriptionRead }) => {
         }}
       >
         {retried ? 'retry again' : 'retry'}
-      </Retry>
+      </Button>
       {retried && ' Retry requested.'}
     </Frame>
   )

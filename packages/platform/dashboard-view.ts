@@ -16,10 +16,13 @@ import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
+import { IconButton } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { MarkdownInline } from '@yaks/markdown'
 // @ts-types="@yaks/ui/lucide"
 import ArrowUpRight from 'lucide/dist/esm/icons/arrow-up-right.mjs'
+// @ts-types="@yaks/ui/lucide"
+import x from 'lucide/dist/esm/icons/x.mjs'
 import type { Bundle } from '@yaks/graph'
 import {
   type Did,
@@ -171,12 +174,12 @@ let suggestion = (view: DashboardView, s: Suggestion) =>
       href: `${view.chat}?${new URLSearchParams({ say: s.ask })}`,
       'data-ask': s.ask,
     }, s.says),
-    h('button', {
-      type: 'button',
+    h(IconButton, {
+      of: x,
+      label: `Dismiss: ${s.says}`,
+      mod: 'quiet',
       'data-dismiss': s.name,
-      'aria-label': `Dismiss: ${s.says}`,
-      title: 'Dismiss',
-    }, '×'),
+    }),
   )
 
 // The box to ask the Operator for something new, and what to try: sending

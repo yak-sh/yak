@@ -16,7 +16,7 @@ export function durationHTML(step, disabled) {
       data-cook-draft="${id}" autocomplete="off" ${
     disabled ? 'disabled' : ''
   }></label>
-    <button class="cooking_Button" type="submit" ${
+    <button class="Button Button-go" type="submit" ${
     disabled ? 'disabled' : ''
   }>Set duration</button>
   </form>`

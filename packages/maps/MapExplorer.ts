@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react'
 import type { Map as MapLibre } from 'maplibre-gl'
-import { AppShell, IconButton, Surface as Paint } from '@yaks/ui/parts'
+import { AppShell, Button, IconButton, Surface as Paint } from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
 import layersIcon from 'lucide/dist/esm/icons/layers.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -415,7 +415,7 @@ export let MapExplorer = <Group extends MapGroup, Image extends MapImage>(
             choosePerson(person)
           },
         }),
-        tracks && h('button', {
+        tracks && h(Button, {
           type: 'button',
           onClick: () => {
             if (!playing) setYear(null)

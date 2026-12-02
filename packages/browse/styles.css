@@ -2667,19 +2667,11 @@ a[data-ref]:hover {
   color: var(--muted);
 }
 
-.Quarantine_Reveal {
-  color: var(--text);
-}
-
 .Fault {
   display: flex;
   gap: 0.75rem;
   align-items: center;
   color: var(--negative);
-}
-
-.Fault_Retry {
-  color: var(--text);
 }
 
 /* New: a form to jot in, one column at reading width; what it will write

@@ -164,7 +164,9 @@ test('a broken destination reports and leaves its siblings usable in the termina
     )
     equal(reports, [[error, 'Test.Destination']])
     broken = false
-    await act(() => root.querySelector('.Fault_Retry')!.click())
+    let retry = root.querySelector('.Fault')!.querySelector('button')!
+    equal(retry.textContent, 'retry')
+    await act(() => retry.click())
     ok(root.textContent.includes('recovered destination'))
     equal(reports.length, 1)
   } finally {
