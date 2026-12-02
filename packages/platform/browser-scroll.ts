@@ -9,41 +9,42 @@ export type Scroll = {
 export let SCROLL_BUDGET = 100
 export let SCROLL_READ = 2500
 
-// Long Tasks count work of 50 ms or more. Charge only its overlap with the
-// scroll after the first 50 ms, so work before or after the sample is excluded.
-export let scrollTiming = (
-  distance: number,
-  start: number,
-  end: number,
-  tasks: readonly Pick<PerformanceEntry, 'startTime' | 'duration'>[],
-): Scroll => {
+/**
+ * The script that sums the main-thread work of a scroll: a function of the
+ * distance moved, the scroll's start and end, and the Long Tasks seen. Long
+ * Tasks count work of 50 ms or more; only its overlap with the scroll after
+ * the first 50 ms is charged, so work before or after the sample is excluded.
+ *
+ * The scripts here are written as the text they run, since a bundler's
+ * helpers would not come along with a function's own text.
+ */
+export let SCROLL_TIMING = `((distance, start, end, tasks) => {
   let seen = tasks.filter((task) =>
     task.startTime < end && task.startTime + task.duration > start
   )
-  let overlap = (from: number, to: number) =>
+  let overlap = (from, to) =>
     Math.max(0, Math.min(to, end) - Math.max(from, start))
   return {
     distance: Math.round(distance),
     tasks: seen.length,
-    longest: Math.round(
-      Math.max(
-        0,
-        ...seen.map((task) =>
-          overlap(task.startTime, task.startTime + task.duration)
-        ),
+    longest: Math.round(Math.max(
+      0,
+      ...seen.map((task) =>
+        overlap(task.startTime, task.startTime + task.duration)
       ),
-    ),
-    blocking: Math.round(
-      seen.reduce(
-        (ms, task) =>
-          ms + overlap(task.startTime + 50, task.startTime + task.duration),
-        0,
-      ),
-    ),
+    )),
+    blocking: Math.round(seen.reduce(
+      (ms, task) =>
+        ms + overlap(task.startTime + 50, task.startTime + task.duration),
+      0,
+    )),
   }
-}
+})`
 
-let measure = async (summarize: typeof scrollTiming) => {
+// Scroll the page down by up to four windows over 850 ms, watching Long
+// Tasks, then put it back. Null when the page cannot scroll that far or the
+// browser has no Long Tasks.
+let MEASURE = `(async (summarize) => {
   if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return null
   let root = document.scrollingElement
   if (!root || document.hidden) return null
@@ -53,16 +54,13 @@ let measure = async (summarize: typeof scrollTiming) => {
     root.clientHeight * 4,
   )
   if (distance < 32) return null
-  let set = (top: number) =>
-    root.scrollTo({ left: x, top, behavior: 'instant' })
-  let tasks: PerformanceEntry[] = []
-  let watch = new PerformanceObserver((list) =>
-    tasks.push(...list.getEntries())
-  )
+  let set = (top) => root.scrollTo({ left: x, top, behavior: 'instant' })
+  let tasks = []
+  let watch = new PerformanceObserver((list) => tasks.push(...list.getEntries()))
   watch.observe({ type: 'longtask' })
   let start = performance.now()
   try {
-    await new Promise<void>((done) => {
+    await new Promise((done) => {
       let frame = () => {
         let at = Math.min(1, (performance.now() - start) / 850)
         set(y + at * distance)
@@ -82,7 +80,7 @@ let measure = async (summarize: typeof scrollTiming) => {
     watch.disconnect()
     set(y)
   }
-}
+})`
 
 /** Evaluated inside the browser's isolated world after the preview capture. */
-export let SCROLL_SCRIPT = `(${measure})(${scrollTiming})`
+export let SCROLL_SCRIPT = `${MEASURE}(${SCROLL_TIMING})`

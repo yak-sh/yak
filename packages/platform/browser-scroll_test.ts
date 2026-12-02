@@ -1,5 +1,7 @@
 import { equal, test } from '@yaks/testing'
-import { scrollTiming } from './browser-scroll.ts'
+import { SCROLL_TIMING } from './browser-scroll.ts'
+
+let scrollTiming = (0, eval)(SCROLL_TIMING)
 
 test('scroll timing counts only blocking work inside the scroll', () => {
   equal(
