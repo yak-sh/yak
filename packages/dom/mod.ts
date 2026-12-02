@@ -282,6 +282,10 @@ export class TElement extends TNode {
   nodeType = 1
   /** Children in document order. */
   childNodes: TNode[] = []
+  /** The element children in document order. */
+  get children(): TElement[] {
+    return this.childNodes.filter((node) => node instanceof TElement)
+  }
   /** Present because Preact writes to it, a custom property through
    * `setProperty`; the painter reads none of it. */
   style: Record<string, unknown> & {
