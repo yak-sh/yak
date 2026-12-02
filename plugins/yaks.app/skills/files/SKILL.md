@@ -627,74 +627,26 @@ was deleted.
 
 ## The app's icon: `icon.png` and `icon.svg`
 
-The app's icon is the picture beside its name wherever yaks.app lists it (the
-space's apps, the Operator's sidebar) and on a home screen. It is the app's
-`icon.png`, served once the app is deployed. yaks.app generates an icon for
-released apps without artwork. While the icon is pending, app lists display the
-app's initial and home screens use the yaks.app icon.
+Give the app one square image beside `index.html`, such as `icon.svg`,
+`icon.png`, `icon.jpg` or `icon.webp`. yaks.app serves a favicon, a 180×180
+Apple touch icon, and 192×192 and 512×512 PNG manifest icons, including a padded
+maskable icon, from that image. The links and images are available without
+sign-in. The app uses the yaks.app mark until it has an icon.
 
-A PNG on the web is fetched there:
+Use `app_files` with `op: 'fetch'` to save a picture from a URL. When writing an
+SVG, give it the SVG namespace and a viewBox, and draw any lettering as paths so
+it renders without fonts.
 
-    app_files(app, op: 'fetch', path: 'icon.png', url: 'https://example.com/logo.png')
+The platform adds the install links to the served page. The home screen icon is
+independent of images in the app's header. For a public app with a release
+manifest, the platform carries over its settings and supplies the icon entries.
+The page can supply theme colours with `<meta name="theme-color">` or the
+`--theme-color` CSS custom property.
 
-Otherwise an **`icon.svg` beside `index.html`** is the app's icon. It is text,
-so it is written as `content`, like a page:
-
-    app_files(app, files: [{path: 'icon.svg', content:
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
-      '<rect width="24" height="24" fill="#4c773e"/>' +
-      '<circle cx="12" cy="12" r="6" fill="#fdf7ee"/></svg>'}])
-
-The platform renders it as `icon.png`, 512×512, which is the URL a home screen
-reads. The SVG is rendered when it is written, and refused with the reason if it
-cannot be an icon:
-
-- its `<svg>` has `xmlns="http://www.w3.org/2000/svg"`, as any SVG file needs;
-- its `viewBox` is square;
-- it has no `<text>`: there is no font to draw letters with, so a letter is a
-  `<path>`;
-- it parses.
-
-Fill the square with a background of your own, a `<rect>` the size of the
-`viewBox`. Transparent areas are rendered white, because iOS fills a transparent
-icon with solid black.
-
-Each page is served with the two links an installed app needs already in its
-`<head>`, at the app's own root:
-
-    <link rel="apple-touch-icon" href="/recipes/icon.png">
-    <link rel="manifest" href="/recipes/manifest.webmanifest" crossorigin="use-credentials">
-
-iOS reads only the first; it does not use an icon named only in a manifest.
-Other browsers and platforms read the second, a manifest generated from the app:
-its title as the `name`, its own address as `start_url` and `scope`,
-`display: standalone`, and the icon at 512 and 192. When the page loads, its
-computed background and theme supply the generated manifest's colours for the
-active scheme. The page can declare its theme with `<meta name="theme-color">`
-or the `--theme-color` CSS custom property.
-
-While an installed app opens, it shows a splash: its icon centred on its
-background. Android draws it from the manifest. For iOS, each release whose icon
-or background changed is drawn a splash for every iPhone and iPad screen, and
-its pages name them with `<link rel="apple-touch-startup-image">`. The
-background is the app's saved `background_color`, else its own manifest's, else
-what `index.html` and the stylesheets it links set on `html`, `body` or `--bg`;
-where they set a different one under `@media (prefers-color-scheme: dark)` or
-with `light-dark()`, a dark splash is drawn too. An app that names its own
-`apple-touch-startup-image` links keeps them and is given none.
-
-**The app's own links and files take precedence.** Each link is added only where
-the page has none, so an app that writes its own `apple-touch-icon` keeps it and
-still gets the manifest link. If the default link points to an app's own
-`manifest.webmanifest`, the file supplies its own fields and the platform fills
-any missing colour fields. A manifest link on the app's own address that names
-no `crossorigin` is given `crossorigin="use-credentials"`, so a private app's
-manifest is fetched with its member's sign-in and succeeds. An `icon.png` of the
-app's own is served instead of the rendered one: a picture fetched with
-`op: fetch`, or one `sandbox_ship` copies in. An image is decoded when it is
-written, as a browser would decode it, and one that does not decode is refused.
-A PNG's bytes cannot be written out by hand, so an icon an assistant makes is an
-SVG.
+An installed app can also show a splash while opening. Android uses the
+manifest. On iOS the platform serves startup images for the app's icon and
+background, including a dark version when the app specifies a dark background.
+An app can supply its own `apple-touch-startup-image` links.
 
 ## Uploading files from a page
 

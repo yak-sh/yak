@@ -274,6 +274,7 @@
     "./operator-graph": "./operator-graph.ts",
     "./monogram": "./monogram.ts",
     "./app-icon": "./app-icon.ts",
+    "./install-icons": "./install-icons.ts",
     "./operator-push": "./operator-push.tsx",
     "./interaction": "./interaction.ts",
     "./interaction-browser": "./interaction-browser.ts",

@@ -60,6 +60,7 @@ import { at, type Reach, vocabAt } from './reach.ts'
 import { told } from './memory.ts'
 import { generated, index, kindsOf } from '@yaks/platform/app-commands'
 import { meant, shapeOf, unwritten } from './vocab.ts'
+import { installWarning } from './installed-icons.ts'
 import { background, caught } from './defects.ts'
 import type { Ctx } from './tools.ts'
 import { sharing } from './lib/shared.ts'
@@ -365,10 +366,11 @@ export let appEntry = async (
   app: App,
   commands?: Command[],
 ): Promise<string> => {
-  let [vocab, all, notes] = await Promise.all([
+  let [vocab, all, notes, icon] = await Promise.all([
     vocabAt(ctx.env, space, app),
     commands ?? listCommands(ctx, commandAt(space, app)),
     notesOf(ctx.env, app),
+    installWarning(ctx.env, space, app),
   ])
   let components = Object.entries(vocab.$defs ?? {})
     .filter(([, schema]) => schema.component)
@@ -380,7 +382,10 @@ export let appEntry = async (
     k.is.join() != k.name || Object.keys(k.with).length ? [lines[i]] : []
   )
   // What its vocabulary leaves to guess, said until it is written (D-162751).
-  let warned = unwritten({ $defs: Object.fromEntries(components) })
+  let warned = [
+    ...unwritten({ $defs: Object.fromEntries(components) }),
+    ...icon ? [icon] : [],
+  ]
   // The add_ and find_ each component is given take its properties, which
   // the components above already say, so they are named and not repeated.
   let made = all.filter((one) => generated(one.name, one))

@@ -7,6 +7,7 @@ import { UPLOAD_PATH } from '@yaks/platform/connector-upload'
 // apex, so an isolate woken for a space's page never compiles them (T-148886).
 import * as apps from './apps.ts'
 import { packageAt } from '@yaks/platform/kept'
+import { installFile } from '@yaks/platform/install-icons'
 import * as billing from './billing.ts'
 import * as budget from './budget.ts'
 import * as comp from './comp.ts'
@@ -283,6 +284,11 @@ let atApex = async (req: Request, env: Env, path: string) => {
     await sell.callback({ env, req, path, space: null }) ??
     await logoDoor(env, path)
   if (said) return said
+  if (installFile(path) && (req.method == 'GET' || req.method == 'HEAD')) {
+    return bound(env.APPS, apps.fetch, env).fetch(
+      aim(req, apex(env), site.HOME, env),
+    )
+  }
   // The apex's public pages are cached behind a separate entrypoint; only
   // these paths reach it, without credentials or unbounded query strings.
   if ((req.method == 'GET' || req.method == 'HEAD') && isListing(path)) {

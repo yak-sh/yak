@@ -427,7 +427,7 @@ export let integrationLogo = (
 let SHA = /^[0-9a-f]{64}$/
 /** The name a web manifest answers at, under an app's mount or a space's
  * Operator. */
-export let MANIFEST = 'manifest.webmanifest'
+export const MANIFEST = 'manifest.webmanifest'
 /** The Operator's public icon. */
 export let OPERATOR_ICON = '/connector-512.png'
 /** What a space's Operator page installs from (operator-page.ts

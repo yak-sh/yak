@@ -136,7 +136,7 @@ test("the apex's pages are the home app's, kept and purged with it", () => {
 test("the manifest its pages link is the home app's, naming the apex's icons", () => {
   assertStringIncludes(
     front.text,
-    '<link rel="manifest" href="/manifest.webmanifest"',
+    '<link rel="manifest" href="/_web/install/manifest.webmanifest"',
   )
   assertEquals(manifest.status, 200)
   let icons = JSON.parse(manifest.text).icons as { src: string }[]

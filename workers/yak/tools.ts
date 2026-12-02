@@ -221,6 +221,7 @@ import { inspect as inspectStore } from './store-inspect.ts'
 // cycle through declared.ts, so nothing from there may be read while this
 // module's own body runs.
 import { appEntry, commandLine, tooLong } from './standing.ts'
+import { installWarning } from './installed-icons.ts'
 import { listable } from './shelf.ts'
 import { meta } from './meta.ts'
 import {
@@ -3304,8 +3305,8 @@ let iconed = async (env: Env, app: App, sent: Change[]) => {
 // What to send in place of a picture that does not decode.
 let instead = (path: string) =>
   path == 'icon.png'
-    ? `Write the icon as ${ICON_SVG} instead: a square SVG, sent as ` +
-      'content, which the platform draws as icon.png'
+    ? `Write the icon as ${ICON_SVG} instead. Send its markup as content ` +
+      'and the platform will draw each install size.'
     : mimeOf(path) == 'image/svg+xml'
     ? "Send the SVG's markup as content"
     : "Send the picture's own bytes (op: 'fetch' from its https URL, or " +
@@ -3712,10 +3713,7 @@ export let stored = (
   (/\.(json|yml)$/.test(path) && typeof bytes != 'number'
     ? `, ${parses(path, bytes)}`
     : '') +
-  (path == ICON_SVG
-    ? ', drawn as the 512×512 icon.png the app wears on yaks.app and a ' +
-      'home screen, unless the app has an icon.png of its own'
-    : '')
+  (path == ICON_SVG ? ', rendered by the platform at each install size' : '')
 
 /**
  * Where a file answers once a write has landed, in a sentence: its address,
@@ -7163,9 +7161,10 @@ let OURS: Row[] = [
         appAdminRead('app_errors', args),
       )
       let gone = done.length ? await archive(ctx.env, space, app, who, done) : 0
-      let [seen, words] = await Promise.all([
+      let [seen, words, icon] = await Promise.all([
         serve(ctx.env, space, who, app, true),
         vocabAt(ctx.env, space, app),
+        installWarning(ctx.env, space, app),
       ])
       let said = [
         ...(gone ? [`archived ${gone}`] : []),
@@ -7173,7 +7172,8 @@ let OURS: Row[] = [
       ]
       // Beside what broke, what the app's vocabulary leaves unsaid: an
       // agent sees it here every time it looks, until it is written.
-      let warned = unwritten(words).map((one) => `warning: ${one}`)
+      let warned = [...unwritten(words), ...icon ? [icon] : []]
+        .map((one) => `warning: ${one}`)
       return {
         text: [said.join('\n') || 'no open errors', ...warned].join('\n'),
         space,

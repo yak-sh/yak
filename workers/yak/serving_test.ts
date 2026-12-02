@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { sizeOf } from '@yaks/blob'
 import { blobPrefix } from './blob-key.ts'
 import {
   assert,
@@ -523,34 +524,60 @@ test('an app serves audio and video with byte ranges', async () => {
   await head.body?.cancel()
 })
 
-test('an app is installable: the five tags, the icon, the manifest', async () => {
+test('a private app exposes every install icon without opening the page', async () => {
   await using scenario = platform()
   let { env, files } = scenario
-  await seeded(env, 'public', scenario.dir)
+  await seeded(env, 'private', scenario.dir)
   files.held.set(
     'ada/cookbook/index.html',
     new TextEncoder().encode(
       '<!doctype html><head><meta name="theme-color" content="#1b3a2f">' +
+        '<link rel="apple-touch-icon-precomposed" href="missing.svg">' +
+        '<link rel="manifest" href="private.webmanifest">' +
         '</head><body>hi',
     ),
   )
-  let html = await (await apps.fetch(visit('/cookbook/'), env)).text()
-  // Named by what draws it, so the browser keeps it.
+  let stranger = (path: string) => apps.fetch(visit(path), env)
+  assertEquals((await stranger('/cookbook/')).status, 303)
+  let page = await apps.fetch(
+    visit('/cookbook/', { headers: { cookie: await as(ADA) } }),
+    env,
+  )
+  let html = await page.text()
   let touch =
-    /<link rel="apple-touch-icon" href="(\/cookbook\/icon\.png\?v=[^"]+)">/
-      .exec(html)
-  assert(touch, html)
+    /rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/.exec(html)![1]
+  let favicon = /rel="icon"[^>]+href="([^"]+)"/.exec(html)![1]
+  let manifestAt = /rel="manifest" href="([^"]+)"/.exec(html)![1]
+  assert(!html.includes('apple-touch-icon-precomposed'))
+  assert(!html.includes('href="private.webmanifest"'))
+  let manifest = await stranger(manifestAt)
   assertEquals(
-    (await apps.fetch(visit(touch[1]), env)).headers.get('cache-control'),
-    'public, max-age=31536000, immutable',
+    manifest.headers.get('content-type'),
+    'application/manifest+json',
   )
-  assert(
-    html.includes(
-      '<link rel="manifest" href="/cookbook/manifest.webmanifest" ' +
-        'crossorigin="use-credentials" data-yak-manifest>',
-    ),
-    html,
+  assertEquals(manifest.headers.get('set-cookie'), null)
+  let { icons } = await manifest.json()
+  assertEquals(
+    icons.map((i: { sizes: string; purpose: string }) => [i.sizes, i.purpose]),
+    [
+      ['192x192', 'any'],
+      ['512x512', 'any'],
+      ['512x512', 'maskable'],
+    ],
   )
+  for (
+    let [path, size] of [[favicon, 32], [touch, 180], [icons[0].src, 192], [
+      icons[1].src,
+      512,
+    ], [icons[2].src, 512]] as [string, number][]
+  ) {
+    let image = await stranger(path)
+    assertEquals([image.status, image.headers.get('content-type')], [
+      200,
+      'image/png',
+    ])
+    assertEquals(sizeOf(await image.bytes()), { w: size, h: size })
+  }
   // The page named its own theme-color, so the kernel defers rather than
   // injecting a second one — but it still gives the app the two Apple words,
   // which the page named neither of.
@@ -567,7 +594,12 @@ test('an app is installable: the five tags, the icon, the manifest', async () =>
     ),
     html,
   )
+})
 
+test('legacy app icon and manifest URLs still serve the app files', async () => {
+  await using scenario = platform()
+  let { env, files } = scenario
+  await seeded(env, 'public', scenario.dir)
   // The app wrote no icon, so the address the head names is the platform's
   // own tile rather than a 404 — an installed app is never blank.
   let icon = await apps.fetch(visit('/cookbook/icon.png'), env)
@@ -2593,15 +2625,17 @@ test('a worker storefront can install without opening its private files', async 
     let get = (path: string, init?: RequestInit) =>
       gateway.fetch(new Request(`https://${host}${path}`, init), k.env)
     let html = await (await get('/')).text()
-    assertStringIncludes(html, 'href="/manifest.webmanifest"')
+    assertStringIncludes(html, 'href="/_web/install/manifest.webmanifest"')
     assertStringIncludes(html, 'content="black-translucent"')
-    let touch = /rel="apple-touch-icon" href="([^"]+)"/.exec(html)![1]
+    let touch =
+      /rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/.exec(html)![1]
     let splash = /rel="apple-touch-startup-image" href="([^"]+)"/.exec(html)![1]
-    let manifest = await (await get(path)).json()
+    let live = '/_web/install' + path
+    let manifest = await (await get(live)).json()
     assertEquals(manifest.background_color, '#123456')
     assertEquals(manifest.theme_color, '#345678')
     assertEquals(manifest.start_url, '/')
-    assertEquals(manifest.icons[1].src, touch)
+    assertEquals(manifest.icons[2].purpose, 'maskable')
     for (
       let image of [touch, '/icon.png?display', splash, manifest.icons[0].src]
     ) {
@@ -2618,7 +2652,7 @@ test('a worker storefront can install without opening its private files', async 
       'image/png',
     ])
     await head.body?.cancel()
-    let manifestHead = await get(path, { method: 'HEAD' })
+    let manifestHead = await get(live, { method: 'HEAD' })
     assertEquals(
       [manifestHead.status, manifestHead.headers.get('content-type')],
       [200, 'application/manifest+json'],
@@ -2636,7 +2670,8 @@ test('a worker storefront can install without opening its private files', async 
   own = false
   open = false
   assertEquals((await k.at(path)).status, 404)
-  assertEquals((await k.at('/icon.png')).status, 303)
+  assertEquals((await k.at('/_web/install' + path)).status, 200)
+  assertEquals((await k.at('/_web/install/apple-touch-icon.png')).status, 200)
 })
 
 // Where Cloudflare refuses the hop to the cache in front of `Files`, as it

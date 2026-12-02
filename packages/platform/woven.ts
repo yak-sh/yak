@@ -7,6 +7,11 @@
 // serves (./files-routes.ts).
 import { holding } from '@yaks/blob'
 import { ICON_PNG } from './app-icon.ts'
+import {
+  installRel,
+  installTags,
+  withoutInstallLinks,
+} from './install-icons.ts'
 import { esc } from './escape.ts'
 import { apex, type Host, url } from './host.ts'
 import { free, type Metered } from './meter.ts'
@@ -147,15 +152,19 @@ export let pinned = (
   // The icon's address, named by what draws it where the caller knows
   // (@yaks/platform/routes `iconAt`), so a browser keeps it.
   icon = `${at}icon.png`,
+  hosted?: { at: string; version: string },
 ): string => {
+  if (hosted) page = withoutInstallLinks(page)
   let tags = pinTags(
     at,
     (tag, attr, value) => declares(page, tag, attr, value),
     app,
     cookies,
     icon,
+    hosted,
   )
-  return credentialed(tags ? intoHead(page, tags) : page, cookies)
+  let pinned = tags ? intoHead(page, tags) : page
+  return hosted ? pinned : credentialed(pinned, cookies)
 }
 
 /** The missing install tags, given the declarations the host saw. */
@@ -165,17 +174,21 @@ let pinTags = (
   app: Themed,
   cookies: boolean,
   icon: string,
+  hosted?: { at: string; version: string },
 ) => {
   let theme = safeColor(app.theme?.themeColor)
-  return (has('link', 'rel', 'apple-touch-icon')
-    ? ''
-    : `<link rel="apple-touch-icon" href="${icon}">`) +
-    (has('link', 'rel', 'manifest')
+  let links = hosted
+    ? installTags(hosted.at, hosted.version, cookies)
+    : (has('link', 'rel', 'apple-touch-icon')
       ? ''
-      : `<link rel="manifest" href="${at}${MANIFEST}" ` +
-        `crossorigin="${
-          cookies ? 'use-credentials' : 'anonymous'
-        }" data-yak-manifest>`) +
+      : `<link rel="apple-touch-icon" href="${icon}">`) +
+      (has('link', 'rel', 'manifest')
+        ? ''
+        : `<link rel="manifest" href="${at}${MANIFEST}" ` +
+          `crossorigin="${
+            cookies ? 'use-credentials' : 'anonymous'
+          }" data-yak-manifest>`)
+  return links +
     (has('meta', 'name', 'theme-color')
       ? ''
       : theme
@@ -318,6 +331,7 @@ type HTML = { html: boolean }
 type InstallElement = {
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
+  remove(): void
   before(s: string, o: HTML): void
   onEndTag(fn: (end: { before(s: string, o: HTML): void }) => void): void
 }
@@ -341,6 +355,7 @@ export let pinnedPage = (
   icon: string,
   cookies: boolean,
   rewrite: InstallRewriter,
+  hosted?: { at: string; version: string },
 ) => {
   let words = new Set<string>()
   let done = false
@@ -353,12 +368,18 @@ export let pinnedPage = (
       app,
       cookies,
       icon,
+      hosted,
     )
   }
   rewrite
     .on('link[rel]', {
       element: (link) => {
-        let rel = link.getAttribute('rel')!.toLowerCase().split(/\s+/)
+        let value = link.getAttribute('rel')!
+        if (hosted && installRel(value)) {
+          link.remove()
+          return
+        }
+        let rel = value.toLowerCase().split(/\s+/)
         for (let word of rel) {
           words.add('link:' + word)
           if (word == 'apple-touch-icon-precomposed') {

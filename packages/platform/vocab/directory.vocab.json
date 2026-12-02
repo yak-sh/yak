@@ -310,16 +310,13 @@
     "app_icon_draw": {
       "effect": true,
       "created": [
-        "app_icon",
-        "untrashed"
+        "app_icon"
       ],
       "changed": [
-        "app.source",
-        "app.space",
         "app_icon.requested"
       ],
-      "target": ".app.version>0&!trashed",
-      "description": "Draw an icon for a released app without artwork of its own."
+      "target": ".app.version>0&.app_icon.requested&!trashed",
+      "description": "Draw an app icon when requested by a platform operator."
     },
     "app_splash": {
       "$id": "urn:uuid:8f670216-f342-48f3-add1-e8ab2b55d5ea",

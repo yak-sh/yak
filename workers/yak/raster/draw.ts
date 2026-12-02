@@ -10,6 +10,7 @@
 // the kernel hands its author as a refusal (../raster.ts). Anything else that
 // goes wrong is this Worker's fault and answers 500.
 import { Resvg } from '@resvg/resvg-wasm'
+import { framedIcon } from '@yaks/platform/install-icons'
 
 let MAX = 2048
 // The largest screen a splash is drawn for is 2868 pixels tall.
@@ -45,9 +46,9 @@ let parsed = (svg: string, size: number, icon = true) => {
     return (e as Error).message
   }
   if (icon && Math.round(r.width) != Math.round(r.height)) {
-    let shape = `${r.width}×${r.height}`
     r.free()
-    return `it is ${shape}, and an icon is square: give it a square viewBox`
+    let art = { type: 'image/svg+xml', bytes: new TextEncoder().encode(svg) }
+    return parsed(framedIcon(art, size, false), size, icon)
   }
   return r
 }

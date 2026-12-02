@@ -57,6 +57,8 @@ import {
   releaseIndex,
 } from './lib/objects.ts'
 import { generatedIconKey } from '@yaks/platform/app-icon'
+import { installFile, isInstallPath } from '@yaks/platform/install-icons'
+import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
@@ -300,6 +302,7 @@ type Rewriter = {
       element(el: {
         getAttribute(name: string): string | null
         setAttribute(name: string, value: string): void
+        remove(): void
         prepend(s: string, o: Html): void
         before(s: string, o: Html): void
         onEndTag(fn: (end: { before(s: string, o: Html): void }) => void): void
@@ -1243,7 +1246,7 @@ let asset = async (
       base,
       req.headers.get(ADDRESS) ?? req.url,
       await copy,
-      await iconAddress(env, space, app, at),
+      installVersion(app),
     ))
   if (sandbox) {
     return new Response(page, {
@@ -1296,7 +1299,7 @@ export let woven = async (
   base = at,
   address = hostUrl(env, at),
   copy: Copy | null = null,
-  icon?: string,
+  hostedVersion?: string,
 ) => {
   let assets = await releaseAssets(env, app.source)
   let own = pinned(
@@ -1304,7 +1307,8 @@ export let woven = async (
     mapped(original, at, bare, app.source, base, undefined, assets),
     app,
     !local(app),
-    icon,
+    undefined,
+    hostedVersion == null ? undefined : { at: bare, version: hostedVersion },
   )
   let html = new Response(based(base, tags ? intoHead(own, tags) : own))
   let page = filled(
@@ -2882,7 +2886,8 @@ let appFetch = (
     let path = new URL(req.url).pathname
     let remember = !pagePath(path) && !bearing(req) &&
       !req.headers.has('authorization') && !fixed(path) && !uploaded(path) &&
-      !checking(path) && !path.endsWith(APP_WARM)
+      !checking(path) && !path.endsWith(APP_WARM) &&
+      !isInstallPath(path)
     let res = await browsing(
       req,
       env,
@@ -3611,6 +3616,30 @@ let served = async (
   let { front, bare } = step
   let app = step.app
   let path = step.path
+  let install = installFile(path)
+  if (install && (req.method == 'GET' || req.method == 'HEAD')) {
+    if (
+      edge && (install == MANIFEST ||
+        url.searchParams.get('v') != installVersion(app))
+    ) return passed()
+    let role = person
+      ? appStanding(routing.role, routing.grants?.get(app.eid)).role
+      : null
+    let answer = await installOut(
+      req,
+      env,
+      space,
+      app,
+      bare,
+      install,
+      reads(mode(app.access), role),
+    )
+    return edge && answer.headers.get('cache-control')?.includes('immutable')
+      ? marked(keep(answer, space, app))
+      : edge
+      ? passed()
+      : answer
+  }
   if (path == APP_WARM && (req.method == 'HEAD' || req.method == 'GET')) {
     if (edge) return passed()
     let { role } = appStanding(
@@ -3664,6 +3693,15 @@ let served = async (
       ))
   if (open) {
     if (open.headers.get('content-type')?.startsWith('text/html')) {
+      open = pinnedPage(
+        open,
+        bare,
+        app,
+        '',
+        !local(app),
+        new HTMLRewriter(),
+        { at: bare, version: installVersion(app) },
+      )
       open = await reported(
         env,
         bare,
@@ -4086,6 +4124,14 @@ let served = async (
   })
   if (answering == 'sign-in' || answering == 'shut') {
     await own?.body?.cancel()
+    if (!itself && (req.method == 'GET' || req.method == 'HEAD')) {
+      if (path == `/${MANIFEST}`) {
+        return installOut(req, env, space, app, bare, MANIFEST)
+      }
+      if (path == '/icon.png' && !url.searchParams.has('display')) {
+        return installOut(req, env, space, app, bare, 'icon-512.png')
+      }
+    }
     if (answering == 'sign-in') return redirect(signInAt(req.url, env), 303)
     return await shut(
       env,
@@ -4127,16 +4173,21 @@ let served = async (
     worker && page.body &&
     page.headers.get('content-type')?.startsWith('text/html')
   ) {
-    let [words, touch] = await Promise.all([
-      copy ?? copyFor(env, space, app),
-      !itself && page.status == 200 ? iconAddress(env, space, app, at) : null,
-    ])
+    let words = await (copy ?? copyFor(env, space, app))
     page = await reported(
       env,
       at,
       filled(
-        touch
-          ? pinnedPage(page, at, app, touch, !local(app), new HTMLRewriter())
+        !itself && page.status == 200
+          ? pinnedPage(
+            page,
+            at,
+            app,
+            '',
+            !local(app),
+            new HTMLRewriter(),
+            { at: bare, version: installVersion(app) },
+          )
           : page,
         words,
       ),
