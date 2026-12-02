@@ -551,6 +551,15 @@ test('a fetch with no answer the page logs is not filed', async () => {
   equal(await p.said(), [])
 })
 
+test('a fetch with no answer the page catches and reports is not filed', async () => {
+  let p = page({})
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  let error = await p.win.fetch(release).then(() => null, (e) => e)
+  report(error, 'app page update')
+  report(Error('no page', { cause: error }), 'app page update')
+  equal(await p.said(), [])
+})
+
 test('the page says it is reconnecting while the client waits', () => {
   let p = page({})
   let reconnecting = p.heard.get('yak-reconnecting')!

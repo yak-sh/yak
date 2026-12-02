@@ -339,7 +339,10 @@
 
   // A page that catches and shows a failure can file it with context the
   // fetch wrapper cannot see. Its UI already tells the person what happened.
+  // A fetch with no answer it caught is the same fetch, judged where it
+  // rejected.
   globalThis[Symbol.for('yaks.report-caught')] = (error, place, tags) => {
+    if (decided(error)) return
     send({
       message: `${place}: ${said(error)}`,
       stack: error?.stack,

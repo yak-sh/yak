@@ -491,9 +491,10 @@ export { FILED } from '@yaks/api/refuse'
 // or a copy the browser reopened from its cache, still runs the one that filed
 // it: untagged, or as the app logged or dropped the same rejection, where the
 // message is the browser's bare words and the wrapper's last crumb says which
-// request had no answer. The judgment is kept here too, where every reporter's
-// report arrives. An answer of any status is not this, and neither is a fetch
-// of another origin, which leaves no crumb.
+// request had no answer, or as the page caught it, after the place it names.
+// The judgment is kept here too, where every reporter's report arrives. An
+// answer of any status is not this, and neither is a fetch of another origin,
+// which leaves no crumb.
 let NO_ANSWER =
   /^\/\S*: (?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.)$/
 let unanswered = (b: Record<string, unknown>) => {
@@ -501,9 +502,14 @@ let unanswered = (b: Record<string, unknown>) => {
   if (b.mechanism == null || b.mechanism == 'wrapper') {
     return NO_ANSWER.test(message)
   }
+  let place = (b.tags as Record<string, unknown> | undefined)?.place
+  let own = b.mechanism == 'catch' && typeof place == 'string' &&
+      message.startsWith(`${place}: `)
+    ? message.slice(place.length + 2)
+    : message.replace(/^unhandled rejection: /, '')
   let last = crumbs(b.breadcrumbs)?.findLast((c) => c.category == 'fetch')
   return !!last && NO_ANSWER.test(last.message) &&
-    last.message.endsWith(`: ${message.replace(/^unhandled rejection: /, '')}`)
+    last.message.endsWith(`: ${own}`)
 }
 
 /** A no the page was answered on purpose: a 4xx status. */
@@ -576,6 +582,14 @@ export let meant = (_answer: string, status: number): boolean =>
  *   logged('/app/api/query: Failed to fetch'),
  *   logged('200 /app/api/query'),
  * ], [0, 1])
+ * let caught = (asked: string) =>
+ *   broken(JSON.stringify({
+ *     message: 'app page update: Failed to fetch',
+ *     mechanism: 'catch',
+ *     tags: { place: 'app page update' },
+ *     breadcrumbs: [{ at: '2026-12-02', category: 'fetch', message: asked }],
+ *   })).length
+ * equal([caught('/: Failed to fetch'), caught('200 /api/release')], [0, 1])
  * equal(broken('not json'), [])
  * ```
  */
