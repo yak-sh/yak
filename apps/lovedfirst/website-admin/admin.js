@@ -1,10 +1,13 @@
-import { me, syncStatus } from './api/client.js'
-import { modalHead } from './api/_client-modal.js'
+import { me, syncStatus } from './client.js'
 import { media } from './media.js'
 import { news } from './news.js'
 import { facebook } from './facebook.js'
 import { fundraisers } from './fundraisers.js'
 import { pageError } from './fields.js'
+
+let { modalHead } = await import(
+  new URL('api/_client-modal.js', document.baseURI).href
+)
 
 for (let id of ['editor', 'fundraiser-sales']) {
   let dialog = document.getElementById(id)

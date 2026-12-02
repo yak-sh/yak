@@ -1,5 +1,5 @@
 import { InputError } from './fields.js'
-import { mint, store, was } from './api/client.js'
+import { mint, store, was } from './client.js'
 import { fileState, photoHash, swapMedia, uploadedFile } from '/media-file.js'
 import { editor, el, field } from './fields.js'
 import { coarseJpeg } from './photo-quality.js'

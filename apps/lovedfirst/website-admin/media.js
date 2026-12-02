@@ -1,4 +1,4 @@
-import { query as adminQuery, videoCover } from './api/client.js'
+import { query as adminQuery, videoCover } from './client.js'
 import { mediaQuery, photoHash, uploadedFile } from '/media-file.js'
 import { checkFile, mime, replace, trash, website } from './replace-file.js'
 import { lowResolution } from './photo-quality.js'

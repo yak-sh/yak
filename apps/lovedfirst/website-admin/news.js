@@ -1,4 +1,4 @@
-import { apply, subscribe } from './api/client.js'
+import { apply, subscribe } from './client.js'
 import {
   actionError,
   button,
