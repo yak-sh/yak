@@ -263,7 +263,6 @@ import { addressed as sourceAt, integrationEid } from '@yaks/connections'
 // The gallery is its own part (gallery.ts): the two stamps, the letter that
 // carries the decision, and the listing every door here reads.
 import {
-  ask as askGallery,
   codeReviewLetter,
   decide as decideGallery,
   door as galleryDoor,
@@ -275,15 +274,11 @@ import {
   review as reviewCode,
   saying,
   searched,
+  submit as submitGallery,
   ticket as ticketFor,
   type Verdict,
 } from './gallery.ts'
-import {
-  reputation,
-  reputed,
-  type Standing,
-  standing as onGallery,
-} from './gallery-row.ts'
+import { reputation, reputed, standing as onGallery } from './gallery-row.ts'
 import type { Caller } from './asking.ts'
 import {
   DEFAULT,
@@ -1295,13 +1290,14 @@ let STORED_APP = str(
 // listing is not the app owner's to write, because the page it lands on is
 // ours (M-4522).
 //
-// Asking again while it is already listed changes nothing and says so: a
-// second letter about a decision already made is noise at the one mailbox this
-// whole mechanism depends on somebody reading.
+// An ordinary repeat keeps the pending review's original timestamp. A listed
+// app can still refresh its demo.
 //
 // `skip` is the platform admin listing the app with no letter, which an agent
 // does only when the platform's owner asks (`skipping`). It passes the same
 // checks an ask does, and writes the decision a review would.
+let waitingForGallery = (at: string) => `already waiting for review since ${at}`
+
 let toGallery = async (
   ctx: Ctx,
   space: Space,
@@ -1318,7 +1314,10 @@ let toGallery = async (
   }
   if (onGallery(app) == 'listed') {
     await demonstrate(ctx, space, app, call)
-    return onGallery(app)
+    return saying('listed', ctx.env)
+  }
+  if (!skip && app.gallery?.askedAt) {
+    return waitingForGallery(app.gallery.askedAt)
   }
   if (!await pictureOf(ctx.env, space, app)) {
     throw refuse(
@@ -1331,7 +1330,7 @@ let toGallery = async (
   if (skip) {
     await demonstrate(ctx, space, app, call)
     await decideGallery(ctx.env, app, true, skip, 'listed without review')
-    return 'listed' as const
+    return saying('listed', ctx.env)
   }
   let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
   let asking = await ours(ctx.dir, space)
@@ -1345,24 +1344,22 @@ let toGallery = async (
       name: app.published.name,
       version: app.published.version,
     })
-  // The letter first, the mark second: an ask nobody was told about is an app
-  // waiting on a decision no one was asked to make, and it would sit there
-  // saying so on the space page forever. A letter that will not be written
-  // leaves the row exactly as it was, and asking again is the whole retry;
-  // once written, the directory's pool sends it, waiting out a mail outage.
   try {
-    await mail(ctx.env)(asking)
+    await submitGallery(ctx.env, app, asking)
   } catch (e) {
+    if (
+      e instanceof Stale && e.comp == 'gallery' && typeof e.current == 'string'
+    ) {
+      if (e.prop == 'listed_at') return saying('listed', ctx.env)
+      if (e.prop == 'asked_at') return waitingForGallery(e.current)
+    }
     throw new Error(
       `${space.slug}/${app.slug} is published, but the gallery could not be ` +
-        'asked: the letter that carries the decision would not send. ' +
-        'Nothing was changed — ask again, or leave it offered without being ' +
-        'shown',
+        'asked: the submission and letter could not be recorded. Ask again to retry.',
       { cause: e },
     )
   }
-  await askGallery(ctx.env, app)
-  return 'asked' as const
+  return saying('asked', ctx.env)
 }
 
 // The platform owner's review letter (gallery.ts `letter`), with its two
@@ -6905,12 +6902,12 @@ let OURS: Row[] = [
       // The gallery, after the rest: what the letter names is the app as it
       // stands when the ask goes, title and address included, so a rename in
       // the same call is already in it.
-      let shown: Standing | null = null
+      let shown: string | null = null
       if (show) {
         shown = await toGallery(ctx, space, now, skip)
       } else if (show == false && onGallery(now) != 'no') {
         await unGallery(ctx.env, now)
-        shown = 'no'
+        shown = saying('no', ctx.env)
       }
       return {
         text: `app ${space.slug}/${now.slug}${
@@ -6941,7 +6938,7 @@ let OURS: Row[] = [
               now.first.join(', ')
             } before the apps that own them`
             : ' — it answers no path before the app that owns it'}${
-          shown ? ` — ${saying(shown, ctx.env)}` : ''
+          shown ? ` — ${shown}` : ''
         }${
           image == null
             ? ''
@@ -8113,7 +8110,7 @@ let OURS: Row[] = [
       // an existing listing refreshes its demo on republish. Read back first — the
       // letter names the offer as it now stands, and on a first publish the
       // app in hand has no offer on it at all.
-      let shown: Standing | null = null
+      let shown: string | null = null
       if (show || (show == null && onGallery(app) == 'listed')) {
         let now: App
         if (ctx.reopen) {
@@ -8125,7 +8122,7 @@ let OURS: Row[] = [
         shown = await toGallery(ctx, space, now, skip)
       } else if (show == false && onGallery(app) != 'no') {
         await unGallery(ctx.env, app)
-        shown = 'no'
+        shown = saying('no', ctx.env)
       }
       return {
         text: `published ${name} v${version} from ${space.slug}/${app.slug}` +
@@ -8135,7 +8132,7 @@ let OURS: Row[] = [
               'made; yaks.app has the error, and app_publish again retries it'
             : '') +
           `\nits page, to open it or make a copy: ${pageAt(name, ctx.env)}` +
-          (shown ? `\n${saying(shown, ctx.env)}` : ''),
+          (shown ? `\n${shown}` : ''),
         space,
       }
     },

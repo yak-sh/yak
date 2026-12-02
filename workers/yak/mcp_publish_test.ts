@@ -382,6 +382,21 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
       asked.body,
       `yak admin gallery ${mine}/recipes code-review`,
     )
+    let submitted = (l: { body: string }) => l.body.includes(address)
+    let ask = { space: mine, app: 'recipes', gallery: true }
+    let again = await agent.tool('app_set', ask)
+    let waiting = /already waiting for review since (\S+)/.exec(again)?.[0]
+    assert(waiting)
+    assertStringIncludes(
+      await agent.tool('app_publish', {
+        ...ask,
+        name: published,
+        about: 'Somewhere to keep recipes',
+      }),
+      waiting,
+    )
+    await k.settled()
+    assertEquals(letters(k, 'hello@bot.yak.sh').filter(submitted).length, 1)
     assertEquals(owed().length, 0)
     let reviewer = connector(k, k.owner.cookie)
     let code = {
@@ -630,11 +645,25 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
       app: 'recipes',
       name: published,
     })
-    await agent.tool('app_set', {
-      space: mine,
-      app: 'recipes',
-      gallery: true,
-    })
+    let sentBefore = letters(k, 'hello@bot.yak.sh').filter(submitted).length
+    let replies = await Promise.all([
+      agent.tool('app_set', ask),
+      agent.tool('app_set', ask),
+    ])
+    assertEquals(
+      replies.filter((s) => s.includes('awaiting gallery review')).length,
+      1,
+    )
+    assertEquals(
+      replies.filter((s) => s.includes('already waiting for review since'))
+        .length,
+      1,
+    )
+    await k.settled()
+    assertEquals(
+      letters(k, 'hello@bot.yak.sh').filter(submitted).length,
+      sentBefore + 1,
+    )
     await reviewer.tool('gallery_review', {
       ...review,
       decision: 'decline',

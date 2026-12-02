@@ -77,7 +77,7 @@ import {
 } from './gallery-row.ts'
 import { configOf, keyed, prefixOf } from './files.ts'
 import { rootOf } from '@yaks/platform/files'
-import type { Letter } from './mail.ts'
+import { type Letter, letterRows } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
 import type { Actor, Bundle } from '@yaks/graph'
 import { createElement as h, type ReactNode } from 'react'
@@ -121,7 +121,7 @@ export let CODE_REVIEW = INTERNAL
 // the app goes on being an app whether or not the letter is ever opened, and a
 // week is what makes a Monday letter still good on Friday. Unconfirmed it
 // simply lapses, and the app stays asked — the tool answer and the space page
-// both keep saying so, and asking again mints a fresh pair.
+// both keep saying so. Its review can still be decided with gallery_review.
 export let LIFE = 7 * 24 * 60 * 60_000
 
 // What the letter's links carry: which app, which answer, and the second it
@@ -767,22 +767,34 @@ let done = (env: Host, title: string, lead: string, status = 200) =>
 // door (directory.ts `stamp`) rather than a person's write — a listing is the
 // platform's word about what is shared, never its own about itself.
 
+let submission = (shared: Shared, at: string): Bundle => ({
+  entity: { eid: shared.eid },
+  gallery: {
+    asked_at: at,
+    listed_at: null,
+    reviewed_at: null,
+    decision: null,
+    by: null,
+    via: null,
+    reason: null,
+  },
+  code_review: null,
+})
+
 export let ask = (env: Env, shared: Shared, now = new Date()) =>
-  stamp(env, {
+  stamp(env, { entities: [submission(shared, now.toISOString())] })
+
+/** One directory transaction records the ask and queues its letter. The
+ * first caller to mark the app owns the letter, even across Worker retries. */
+export let submit = (env: Env, app: App, letter: Letter, now = new Date()) => {
+  let at = now.toISOString()
+  return stamp(env, {
     entities: [{
-      entity: { eid: shared.eid },
-      gallery: {
-        asked_at: now.toISOString(),
-        listed_at: null,
-        reviewed_at: null,
-        decision: null,
-        by: null,
-        via: null,
-        reason: null,
-      },
-      code_review: null,
-    }],
+      ...submission(app, at),
+      $was: { gallery: { listed_at: null, asked_at: null } },
+    }, ...letterRows(letter, env, at)],
   })
+}
 
 /** The decision every door writes: the review link, gallery_review, and an
  * ask that skips review. A decline clears the pending ask while retaining who
