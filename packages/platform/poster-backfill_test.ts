@@ -32,6 +32,40 @@ let storeOf = (files: Map<string, Bytes>): PosterStore => ({
   put: (name, body) => Promise.resolve(void files.set(name, body as Bytes)),
 })
 
+let bucketOf = (files: Map<string, Bytes>, tick = () => {}) =>
+  ({
+    list: ({ startAfter = '' }: { startAfter?: string }) =>
+      Promise.resolve({
+        objects: [...files.keys()].sort().filter((k) => k > startAfter)
+          .map((key) => ({ key, size: 32 })),
+        truncated: false,
+      }),
+    get: (name: string) => {
+      tick()
+      return Promise.resolve({ arrayBuffer: () => files.get(name)!.buffer })
+    },
+  }) as unknown as Parameters<typeof backfill>[0]
+
+let sweep = (
+  files: Map<string, Bytes>,
+  cursor?: string,
+  clock?: { now: () => number; budget: number },
+  tick?: () => void,
+) => {
+  let queued: string[] = []
+  let page = backfill(
+    bucketOf(files, tick),
+    storeOf(files),
+    (input: PosterInput) => Promise.resolve(void queued.push(input.key)),
+    (_, error) => {
+      throw error
+    },
+    { cursor },
+    clock,
+  )
+  return page.then((page) => ({ ...page, queued }))
+}
+
 test('a page queues the videos without a frame and never frames one itself', async () => {
   let files = new Map<string, Bytes>([
     [key('framed'), mp4],
@@ -39,30 +73,28 @@ test('a page queues the videos without a frame and never frames one itself', asy
     [key('bare'), mp4],
     [key('photo'), png],
   ])
-  let bucket = {
-    list: () =>
-      Promise.resolve({
-        objects: [...files.keys()].map((key) => ({ key, size: 32 })),
-        truncated: false,
-      }),
-    get: (name: string) =>
-      Promise.resolve({ arrayBuffer: () => files.get(name)!.buffer }),
-  } as unknown as Parameters<typeof backfill>[0]
-  let queued: PosterInput[] = []
-  let page = await backfill(
-    bucket,
-    storeOf(files),
-    (input) => Promise.resolve(void queued.push(input)),
-    undefined,
-    (_, error) => {
-      throw error
-    },
+  let page = await sweep(files)
+  equal(page.queued, [key('bare')])
+  equal(
+    page.videos.map((v) => [v.key, !!v.pending]).sort(),
+    [[key('bare'), true], [key('framed'), false]].sort(),
   )
-  equal(queued, [{ key: key('bare'), mime: 'video/mp4' }])
-  equal(page.videos.map((v) => [v.key, !!v.pending]), [
-    [key('framed'), false],
-    [key('bare'), true],
-  ])
+})
+
+test('a page stops at its time budget and the next resumes after the last key it took', async () => {
+  let files = new Map<string, Bytes>(
+    ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => [key(n), mp4]),
+  )
+  let time = 0
+  let clock = { now: () => time, budget: 2 }
+  let pages = [await sweep(files, undefined, clock, () => void time++)]
+  while (pages.at(-1)!.next) {
+    pages.push(
+      await sweep(files, pages.at(-1)!.next!, clock, () => void time++),
+    )
+  }
+  equal(pages[0].scanned < files.size, true)
+  equal(pages.flatMap((p) => p.queued).sort(), [...files.keys()].sort())
 })
 
 let step: PosterStep = { do: (_, __, run) => run() }

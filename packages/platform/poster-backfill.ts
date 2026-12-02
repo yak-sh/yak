@@ -10,7 +10,8 @@ import {
 export const VIDEO_POSTERS = '/api/video-posters'
 const sampleSize = 4100
 const compiled = '__packages/'
-const afterCompiled = '__packages0'
+// A cursor of ours resumes after a key; any other is the bucket's own.
+const after = (key: string) => '>' + key
 
 type Entry = {
   key: string
@@ -24,34 +25,35 @@ export type PosterPage = {
   scanned: number
   videos: Entry[]
 }
+export type Clock = { now: () => number; budget: number }
 
 // Media takes seconds to frame each video, so a request only queues the
-// page's videos without a frame and the poster workflow makes them.
+// page's videos without a frame and the poster workflow makes them. Bucket
+// reads can still be slow, so a request stops taking keys once its budget is
+// spent, well inside the gateway's deadline, and its next resumes after the
+// last key it took.
 export let backfill = async (
   bucket: Pick<Bucket, 'list' | 'get'>,
   store: PosterStore,
   queue: QueuePoster,
-  cursor: string | undefined,
   failed: (entry: Entry, error: unknown) => void,
-  pageSize = 96,
+  { cursor, limit = 96 }: { cursor?: string; limit?: number } = {},
+  clock: Clock = { now: Date.now, budget: 20_000 },
 ): Promise<PosterPage> => {
   let page = await patient(() =>
     bucket.list({
       prefix: '',
-      limit: Math.max(1, Math.min(96, Math.trunc(pageSize) || 96)),
-      ...cursor == afterCompiled ? { startAfter: afterCompiled } : { cursor },
+      limit: Math.max(1, Math.min(96, Math.trunc(limit) || 96)),
+      ...cursor?.startsWith('>') ? { startAfter: cursor.slice(1) } : { cursor },
     })
   )
-  // Compiled public modules occupy a contiguous range of keys.
-  let nextPage = page.objects.at(-1)?.key.startsWith(compiled)
-    ? afterCompiled
-    : page.cursor
+  let until = clock.now() + clock.budget
   let videos: Entry[] = []
   let entries = page.objects.filter(({ key }) => uploadKey.test(key))
   let next = 0
   let scan = async () => {
-    for (let item; (item = entries[next++]);) {
-      let { key, size } = item
+    while (next < entries.length && (next == 0 || clock.now() < until)) {
+      let { key, size } = entries[next++]
       let entry: Entry = { key, size }
       try {
         let sample = await patient(() =>
@@ -78,9 +80,17 @@ export let backfill = async (
     }
   }
   await Promise.all(Array.from({ length: 4 }, scan))
+  let last = page.objects.at(-1)?.key
   return {
-    next: page.truncated ? nextPage ?? null : null,
-    scanned: entries.length,
+    next: next < entries.length
+      ? after(entries[next - 1].key)
+      : !page.truncated
+      ? null
+      // Compiled public modules occupy a contiguous range of keys.
+      : last?.startsWith(compiled)
+      ? after('__packages0')
+      : page.cursor ?? null,
+    scanned: next,
     videos,
   }
 }

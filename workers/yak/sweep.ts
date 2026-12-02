@@ -462,10 +462,12 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         env.BLOBS,
         r2RawObjects(env.BLOBS),
         queue,
-        url.searchParams.get('after') ?? undefined,
         ({ key }, error) =>
           caught(error, { request: VIDEO_POSTERS, blob: key }),
-        Number(url.searchParams.get('limit') ?? 96),
+        {
+          cursor: url.searchParams.get('after') ?? undefined,
+          limit: Number(url.searchParams.get('limit') ?? 96),
+        },
       ),
       { headers: { 'cache-control': 'private, no-store' } },
     )
