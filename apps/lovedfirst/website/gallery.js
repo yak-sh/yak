@@ -1,4 +1,5 @@
 import { subscribe, videoCover } from './api/client.js'
+import { filmDate, filmPage, mediaPath } from './film-links.js'
 const target = document.querySelector('#gallery-items')
 const groups = [
   [
@@ -20,7 +21,7 @@ const groups = [
   [
     'Films',
     'films',
-    'Four films from the Loved First archive. The links open the foundation’s original film pages.',
+    'Watch films from the school’s opening and the work that led up to it.',
   ],
   [
     'Campus history',
@@ -39,13 +40,6 @@ const el = (tag, txt, cls) => {
   if (cls) e.className = cls
   return e
 }
-const path = (r, small = false) =>
-  r.admin_blob && /^[0-9a-f]{64}$/.test(r.admin_blob)
-    ? `/website-admin/gallery-media/${r.admin_blob}`
-    : r.blob_hash && /^[0-9a-f]{64}$/.test(r.blob_hash)
-    ? `api/blob/${r.blob_hash}`
-    : (small ? r.thumb || r.asset : r.asset) || ''
-
 const photoVariant = (src) =>
   /^(?:\.\/)?api\/blob\/|^\/website-admin\/gallery-media\//.test(src)
 const sizedPhoto = (src, width) => {
@@ -100,7 +94,7 @@ function openPhoto(r, b) {
   trigger = b
   const img = modal.querySelector('img')
   const width = matchMedia('(max-width: 615px)').matches ? 960 : 1600
-  img.src = sizedPhoto(path(r) || path(r, true), width)
+  img.src = sizedPhoto(mediaPath(r) || mediaPath(r, true), width)
   img.decoding = 'async'
   img.alt = r.alt || r.title
   modal.querySelector('h2').textContent = r.title
@@ -111,20 +105,29 @@ function openPhoto(r, b) {
   modal.showModal()
 }
 function caption(r) {
-  const figure = el('figcaption', r.title)
-  if (!r.at) return figure
-  const date = el(
-    'time',
-    new Intl.DateTimeFormat('en', {
-      dateStyle: 'medium',
-      timeZone: 'Africa/Kampala',
-    }).format(new Date(r.at)),
-  )
-  date.dateTime = r.at
-  figure.append(' · ', date)
-  if (r.caption) figure.append(el('p', r.caption))
+  const figure = el('figcaption')
+  const page = r.kind === 'Film' && filmPage(r.slug)
+  if (page) {
+    const link = el('a', r.title)
+    link.href = page
+    figure.append(link)
+  } else figure.textContent = r.title
+  if (r.at) {
+    const date = el(
+      'time',
+      r.kind === 'Film' ? filmDate(r.at) : new Intl.DateTimeFormat('en', {
+        dateStyle: 'medium',
+        timeZone: 'Africa/Kampala',
+      }).format(new Date(r.at)),
+    )
+    date.dateTime = r.at
+    figure.append(' · ', date)
+  }
+  if (r.caption && (r.kind === 'Film' || r.at)) {
+    figure.append(el('p', r.caption))
+  }
   const url = external(r.source)
-  if (url) {
+  if (url && r.section === 'Facebook updates') {
     const link = el('a', 'View on Facebook')
     link.href = url
     figure.append(link)
@@ -133,7 +136,7 @@ function caption(r) {
 }
 function card(r) {
   const figure = el('figure', null, 'media-card')
-  const src = path(r, true)
+  const src = mediaPath(r, true)
   if (src && r.kind === 'Photo') {
     const b = el('button')
     b.type = 'button'
@@ -141,23 +144,15 @@ function card(r) {
     b.append(thumbnail(src, r.alt || r.title))
     b.onclick = () => openPhoto(r, b)
     figure.append(b, caption(r))
-  } else if (src && r.kind === 'Film') {
+  } else if (r.kind === 'Film') {
+    if (!src) return null
+    if (filmPage(r.slug)) figure.id = r.slug
     figure.append(videoCover(src, r.title, { controls: true }), caption(r))
   } else {
     const a = el('a', r.title, 'document')
-    const url = external(r.source || r.original)
+    const url = src || external(r.source || r.original)
     if (!url) return null
     a.href = url
-    if (
-      r.kind === 'Film' &&
-      r.original?.endsWith('/school-opening-music-video-2026.mp4')
-    ) figure.id = 'opening-film'
-    a.append(
-      el(
-        'span',
-        r.kind === 'Film' ? 'Watch on the original site ↗' : 'View original ↗',
-      ),
-    )
     figure.append(a)
   }
   return figure

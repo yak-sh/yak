@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Films | Loved First</title>
+    <link rel="icon" href="icon.png">
+    <link rel="stylesheet" href="site.css">
+    <script type="module" src="film.js"></script>
+  </head>
+  <body>
+    <a class="skip" id="film-skip" href="#main" data-copy="nav.skip"></a>
+    <header class="wrap top">
+      <a class="brand" href="./">
+        <img
+          src="./api/blob/a39d69011a375acdab04e55ddf05c64b52d5d1bebf827ecb3553c769551292bc/fbee4298154b04d4ef532c8c7cccf8cb7fdc7c8ab7d86ae0bb2e4511f57ea1bb?width=240&amp;v=1"
+          alt="" width="63" height="58">
+        <span><strong data-copy="nav.brand"></strong><small data-copy="nav.secondary"></small></span>
+      </a>
+      <nav aria-label="Main">
+        <a href="about" data-copy="nav.about"></a>
+        <a href="gallery" data-copy="nav.gallery"></a>
+        <a href="news" data-copy="nav.news"></a>
+        <a href="events" data-copy="nav.events"></a>
+        <a href="contact" data-copy="nav.contact"></a>
+        <a href="./#give" class="pill small" data-copy="nav.give"></a>
+      </nav>
+    </header>
+    <main id="main" class="wrap editorial">
+      <a class="anchor" href="gallery#films">All films</a>
+      <h1 id="film-title">Loved First films</h1>
+      <p><time id="film-date"></time></p>
+      <p id="film-caption"></p>
+      <p id="film-status" role="status">Loading film…</p>
+      <div id="film-player"></div>
+    </main>
+    <template data-include="footer"></template>
+  </body>
+</html>

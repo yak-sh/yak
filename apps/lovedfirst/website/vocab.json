@@ -1,6 +1,6 @@
 {
   "blob": {
-    "maxLength": 104857600,
+    "maxLength": 536870912,
     "contentMediaType": [
       "image/jpeg",
       "image/png",
@@ -79,6 +79,10 @@
         "kind": {
           "type": "string",
           "title": "Media type"
+        },
+        "slug": {
+          "type": "string",
+          "description": "Stable address of a film’s own page."
         },
         "section": {
           "type": "string",
