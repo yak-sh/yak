@@ -312,6 +312,34 @@ test('a batched subscriber lands adjacent frames under one ACK', () => {
   assertEquals(take()[0].frames, [{ id: 's', gone: ['b'] }])
 })
 
+test('large adjacent answers travel as complete packets under separate ACKs', () => {
+  let sent: string[] = []
+  let q = queue({ send: (data) => void sent.push(data) })
+  let answer = (id: string) => ({
+    id,
+    bundles: [{
+      entity: { eid: id },
+      doc: { body: '🌳'.repeat(150_000) },
+    }],
+  })
+  let first = answer('first')
+  let second = answer('second')
+  q.enable(true)
+  q.send({ id: 'start', bundles: [] })
+  let start = JSON.parse(sent.shift()!)
+  q.send(first)
+  q.send(second)
+  q.ack(start.ack)
+  let one = JSON.parse(sent.shift()!)
+  assertEquals(one.frames.map((f: { id: string }) => f.id), ['first'])
+  assertEquals(one.frames, [first])
+  assertEquals(sent, [])
+  q.ack(one.ack)
+  let two = JSON.parse(sent.shift()!)
+  assertEquals(two.frames, [second])
+  assert(typeof two.ack == 'string' && two.ack != one.ack)
+})
+
 test('peer movement remains bounded behind an unacknowledged frame', () => {
   let graph = shopGraph()
   graph.apply([{ entity: { eid: 'b1' }, book: { price: 12 } }])

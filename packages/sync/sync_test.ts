@@ -301,6 +301,28 @@ test('a dropped socket resubscribes and catches up on what it missed', async () 
   b.wire.close()
 })
 
+test('an incomplete socket packet refetches open queries without clearing visible rows', async () => {
+  let srv = server()
+  srv.graph.apply([dal()])
+  let c = client(srv)
+  c.wire.subscribe('.recipe&*', 'recipes')
+  await c.idle()
+  let first = c.socket()!
+  let sent = first.sent.length
+  let bad = '{"frames":[{"id":"recipes","bundles":[{"doc":{"title":"incomplete'
+  first.emit('message', bad)
+  assertEquals(c.wire.connected(), false)
+  assertEquals(comp(at(c.graph, 'r1'), 'doc').title, 'Dal')
+  assertEquals(first.sent.length, sent)
+  srv.graph.apply([{ ...dal(), doc: { title: 'New dal' } }])
+  c.fire()
+  await c.idle()
+  assert(c.wire.connected())
+  assertEquals(comp(at(c.graph, 'r1'), 'doc').title, 'New dal')
+  assertEquals(c.trouble, [])
+  c.wire.close()
+})
+
 test('a connection that held is reopened at once, one that did not backs off', async () => {
   let srv = server()
   let c = client(srv)
@@ -535,6 +557,7 @@ let drops = () => {
   }
   let steps: Record<string, (n: number) => void | Promise<void>> = {
     drop: (code) => last().server.close(code),
+    unreadable: () => last().client.emit('message', '{"id":"q'),
     away: async (ms) => {
       away = true
       fail()
@@ -617,6 +640,17 @@ for (
     assertEquals(said.map((e) => e instanceof Dropped), Array(times).fill(true))
   })
 }
+
+test('a socket that cannot recover reports the unreadable packet with its outage', async () => {
+  let said = await drops()('unreadable back unreadable away:120000')
+  assertEquals(said.length, 1)
+  assert(said[0] instanceof Dropped)
+  assert(
+    String(said[0].cause).startsWith(
+      'received an unreadable WebSocket message',
+    ),
+  )
+})
 
 // A Dropped's cause says what the wire was waiting on.
 for (

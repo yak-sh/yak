@@ -278,6 +278,16 @@ export let backoff = (wait: number, most: number): number =>
 let httpUrl = (url: string): string => `${url.replace(/\/$/, '')}/ws`
 let wsUrl = (url: string): string => httpUrl(url).replace(/^http/, 'ws')
 
+let unpacked = (
+  data: unknown,
+): { value: unknown; text?: string; payload?: Uint8Array } => {
+  if (data instanceof ArrayBuffer || data instanceof Uint8Array) {
+    return unpack(data)
+  }
+  let text = String(data)
+  return { text, value: JSON.parse(text) }
+}
+
 // What a subscription says beside its query: acks, grouped frames, and in a
 // browser the page asking, which a failure its reads meet names.
 let asking = () => {
@@ -313,7 +323,13 @@ let browser = (): Network => {
 
 /** An outage: when it began, what closed it, the attempts made since, and
  * when a socket last opened during it, while that one is still open. */
-type Outage = { at: number; code?: number; tries: number; opened?: number }
+type Outage = {
+  at: number
+  code?: number
+  tries: number
+  opened?: number
+  unreadable?: boolean
+}
 
 /**
  * The socket half of a sync: subscriptions that survive a disconnection, one
@@ -444,13 +460,17 @@ export let wire = (opts: WireOpts): Wire => {
       if (!network.online()) return
       if (outage.opened === undefined && !await reaches()) {
         if (down !== outage || closed) return
-        down = { at: agreed.read(), code: outage.code, tries: 0 }
+        down = { ...outage, at: agreed.read(), tries: 0 }
         return overdue(down)
       }
       if (down !== outage || closed) return
       let ms = agreed.read() - outage.at
+      let waiting = waited(outage)
+      if (outage.unreadable) {
+        waiting = `received an unreadable WebSocket message; ${waiting}`
+      }
       opts.report(
-        new Dropped(wsUrl(opts.url), outage.code, ms, waited(outage)),
+        new Dropped(wsUrl(opts.url), outage.code, ms, waiting),
       )
     })
 
@@ -597,8 +617,8 @@ export let wire = (opts: WireOpts): Wire => {
     if (closed || !down) return
     let now = agreed.read()
     down = {
+      ...down,
       at: now,
-      code: down.code,
       tries: 0,
       opened: socket?.readyState == OPEN ? now : undefined,
     }
@@ -708,19 +728,28 @@ export let wire = (opts: WireOpts): Wire => {
       } else inbox.push(packet)
       drain()
     }
+    let unreadable = () => {
+      if (socket != s || closed) return
+      // A missing packet can carry the ACK and any of the subscriptions.
+      // Reconnect to ask for whole answers while keeping the painted rows.
+      lost(undefined, true)
+      s.close()
+    }
     let message = (data: unknown) => {
       if (socket != s || closed) return
+      let packet
       try {
-        let packed = data instanceof ArrayBuffer || data instanceof Uint8Array
-          ? unpack(data)
-          : undefined
-        let text = packed ? undefined : String(data)
-        let value = packed ? packed.value : JSON.parse(text!)
+        packet = unpacked(data)
+      } catch {
+        return unreadable()
+      }
+      let { text, value, payload } = packet
+      try {
         if (opts.decode) {
-          return after(opts.decode(value, packed?.payload, text), packetOf)
+          return after(opts.decode(value, payload, text), packetOf)
         }
         packetOf(
-          opts.vocab ? decode(opts.vocab, value, packed?.payload) : value,
+          opts.vocab ? decode(opts.vocab, value, payload) : value,
         )
       } catch (err) {
         opts.report(err)
@@ -731,9 +760,11 @@ export let wire = (opts: WireOpts): Wire => {
       if (socket == s) spoke = agreed.read(), words++
       if (e.data instanceof Blob || pending) {
         let data = e.data
-        pending = (pending ?? Promise.resolve()).then(async () => {
-          return message(data instanceof Blob ? await data.arrayBuffer() : data)
-        }).catch(opts.report).finally(() => {
+        pending = (pending ?? Promise.resolve()).then(() =>
+          data instanceof Blob
+            ? data.arrayBuffer().then(message, unreadable)
+            : message(data)
+        ).catch(opts.report).finally(() => {
           if (pending === next) pending = undefined
         })
         let next = pending
@@ -747,7 +778,7 @@ export let wire = (opts: WireOpts): Wire => {
       }
     })
     // The socket is gone: it closed, or it stopped answering and was given up.
-    let lost = (code?: number) => {
+    let lost = (code?: number, unreadable = false) => {
       if (socket != s) return
       socket = null
       // An open socket closing begins an outage, and so does a failed
@@ -759,6 +790,7 @@ export let wire = (opts: WireOpts): Wire => {
       }
       let begun = outage !== down
       outage.opened = undefined
+      if (unreadable) outage.unreadable = true
       down = outage
       stopClock()
       waiting = []

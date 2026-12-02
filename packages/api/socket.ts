@@ -54,7 +54,9 @@ let OPEN = 1
 let BUFFER = 8 * 1024
 let TICK = 16
 let BATCH = 32
+let BATCH_BYTES = 1024 * 1024
 let MAX_MESSAGE = 64 * 1024
+let utf8 = new TextEncoder()
 let gates = new WeakMap<
   Listening,
   WeakMap<Sink, ReturnType<typeof admission>>
@@ -106,7 +108,7 @@ export let decode = (data: unknown): Incoming => {
   let raw = typeof data == 'string' ? data : undefined
   let large = raw !== undefined
     ? raw.length > MAX_MESSAGE ||
-      new TextEncoder().encode(raw).byteLength > MAX_MESSAGE
+      utf8.encode(raw).byteLength > MAX_MESSAGE
     : data instanceof ArrayBuffer
     ? data.byteLength > MAX_MESSAGE
     : data instanceof Uint8Array
@@ -190,6 +192,30 @@ export let queue = (
   let frames = false
   let owed = resume.owed
   let relays = new WeakMap<Frame, ReturnType<typeof coalescer>>()
+  let size = (text: string) =>
+    text.length > BATCH_BYTES ? Infinity : utf8.encode(text).byteLength
+  let grouped = (frame: Frame, token: string) => {
+    let group = [frame]
+    if (!waiting.length) {
+      return { group, text: stringify({ frames: group, ack: token }) }
+    }
+    let parts = [stringify(frame)]
+    let head = '{"frames":['
+    let tail = `],"ack":${stringify(token)}}`
+    // Each answer stays whole. Keep large answers in their own messages
+    // so queued reads cannot combine into one oversized transport write.
+    let room = BATCH_BYTES - head.length - tail.length - size(parts[0])
+    while (room > 0 && group.length < BATCH && waiting.length) {
+      let next = waiting[0]
+      if (peerOnly(next) || resume.fits?.([...group, next]) === false) break
+      let text = stringify(next)
+      room -= 1 + size(text)
+      if (room < 0) break
+      group.push(waiting.shift()!)
+      parts.push(text)
+    }
+    return { group, text: head + parts.join(',') + tail }
+  }
   let schedule = () => {
     if (draining || closed) return
     draining = true
@@ -208,20 +234,11 @@ export let queue = (
       if (enabled && !peerOnly(frame)) {
         let token = crypto.randomUUID()
         owed = token
-        let group = [frame]
-        if (frames) {
-          while (
-            group.length < BATCH && waiting.length &&
-            !peerOnly(waiting[0]) &&
-            (resume.fits?.([...group, waiting[0]]) ?? true)
-          ) group.push(waiting.shift()!)
-        }
+        let { group, text } = frames
+          ? grouped(frame, token)
+          : { group: [frame], text: stringify({ ...frame, ack: token }) }
         resume.sent?.(group, token)
-        socket.send(
-          stringify(
-            frames ? { frames: group, ack: token } : { ...frame, ack: token },
-          ),
-        )
+        socket.send(text)
       } else {
         socket.send(stringify(frame))
       }
