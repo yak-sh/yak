@@ -27,7 +27,8 @@ import { Time } from '@yaks/ui/Time'
 import { markdown } from '@yaks/session/prose'
 import { actionKinds } from '@yaks/inbox/actions'
 import type { Choice } from '@yaks/task'
-import { chatPath, talkPath } from './routes.ts'
+import { chatPath, talkPath, taskEntityPath } from './routes.ts'
+import { entityLink } from '@yaks/ux/entity-popup'
 import type { Bundle } from '@yaks/graph'
 import {
   newsOrder,
@@ -77,7 +78,20 @@ let opening = ({ space, apex }: At, app: Apps[number]) =>
 let leads = (at: At, u: Update, apps: Apps) => {
   let chat = seeing(at.space, u)
   let app = apps.find((a) => a.eid == u.about)
-  return [chat, ...app ? [' · ', opening(at, app)] : []]
+  return [
+    chat,
+    ...app ? [' · ', opening(at, app)] : [],
+    ...u.about && u.aboutKind
+      ? [
+        ' · ',
+        h(
+          'a',
+          entityLink(taskEntityPath(at.space.slug, u.about)),
+          `View ${u.aboutKind}`,
+        ),
+      ]
+      : [],
+  ]
 }
 
 /** Where an update's card is drawn: its space, the zone its spaces answer
@@ -242,6 +256,11 @@ let needsCard = (at: At, u: Update, where: ReactNode = null) => {
     }, 'Needs you'),
     where,
     h('span', { className: 'Update_Meta' }, seeing(space, u)),
+    h(
+      'span',
+      { className: 'Update_Meta' },
+      h('a', entityLink(taskEntityPath(space.slug, u.eid)), 'View decision'),
+    ),
   )
   if (u.shown?.length) {
     return h(

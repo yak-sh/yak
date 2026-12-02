@@ -11,6 +11,8 @@
   "entries": [
     ".",
     "./keys",
+    "./entity-popup",
+    "./entity-popup-browser",
     "./save",
     "./sort",
     "./sending",

@@ -94,6 +94,8 @@
     "./edit-mode": "./edit-mode.ts",
     "./updates-day": "./updates-day.ts",
     "./updates-view": "./updates-view.ts",
+    "./tasks-view": "./tasks-view.ts",
+    "./task-rows": "./task-rows.ts",
     "./updates-list-browser": "./updates-list-browser.ts",
     "./talk-views": "./talk-views.ts",
     "./talk-views-browser": "./talk-views-browser.ts",

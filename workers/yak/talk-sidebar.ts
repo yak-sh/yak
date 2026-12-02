@@ -32,7 +32,7 @@ export let talkSide = (
   let owner = who.role == 'owner'
   // `updates` is the space's Updates, `all` every space's, and `dashboard`
   // its Dashboard.
-  let views = ['updates', 'all', 'dashboard']
+  let views = ['updates', 'all', 'dashboard', 'tasks']
   let reading = at.current.some((c) => views.includes(c))
   let open = at.current.find((c) => c && !views.includes(c)) ?? 'new'
   let view: SideView = {
@@ -81,6 +81,13 @@ export let talkSide = (
               current: !reading && !at.app,
               icon: icons['message-circle'],
               label: space.operator,
+            },
+            {
+              href: talkPath('tasks', space.slug),
+              current: at.current.includes('tasks'),
+              icon: icons['list-checks'],
+              label: 'Tasks',
+              names: 'Tasks',
             },
             {
               href: talkPath('updates', space.slug),

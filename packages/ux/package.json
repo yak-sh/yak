@@ -9,6 +9,8 @@
     "./ui": "./ui.ts",
     "./conversation": "./Conversation.ts",
     "./completion": "./completion.ts",
+    "./entity-popup": "./EntityPopup.ts",
+    "./entity-popup-browser": "./entity-popup-browser.ts",
     "./keys": "./keys.ts",
     "./save": "./save-browser.ts",
     "./sort": "./sort-browser.ts",

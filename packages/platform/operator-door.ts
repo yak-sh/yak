@@ -3,7 +3,7 @@
  * with a request ID keeps the message and its draft spend under that same ID
  * across sends. */
 export let replayableOperatorCall = (path: string, args: unknown): boolean => {
-  if (path == 'conversation') return true
+  if (path == 'conversation' || path == 'tasks') return true
   let call = args as {
     request?: { channel?: unknown }
     options?: { id?: unknown }

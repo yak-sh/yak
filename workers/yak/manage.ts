@@ -453,6 +453,11 @@ export let manage = async (
       'sidebar',
       () => beside(env, dir, space, who, apps().then(sideApps), contact),
     )
+  if (view == 'tasks') {
+    if (!who.role || space.trashed) return nothingHere(env)
+    let { tasksPage } = await import('./tasks.ts')
+    return tasksPage(req, env, space, who, () => sidebar(false), url)
+  }
   // Chat and Updates boot the Operator with their read, so its wake cannot
   // start owed work before that read. Their links warm once the page is
   // drawn, with only the app already asked for starting alongside it.

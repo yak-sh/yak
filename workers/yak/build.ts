@@ -641,7 +641,10 @@ export class Builder extends Durable {
     let space = access.space
     if (!space) return no(404, 'that space is gone')
     let role = access.administrative ? 'owner' as const : access.role ?? null
-    if (!writes(role)) return no(403, NOT_A_WRITER)
+    let tasks = new URL(request.url).pathname == '/operator/tasks'
+    if (!writes(role) && !(tasks && role == 'viewer')) {
+      return no(403, NOT_A_WRITER)
+    }
     if (new URL(request.url).pathname == '/operator/browser') {
       return this.#accept({
         browser: true,

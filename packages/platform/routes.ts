@@ -66,6 +66,7 @@ export type SpaceView =
   | 'operator'
   | 'dashboard'
   | 'updates'
+  | 'tasks'
   | 'matches'
   | 'people'
   | 'connections'
@@ -86,8 +87,13 @@ export type AccountView =
   | 'space'
 export type ManageView = SpaceView | AccountView
 /** A page of a space's Operator, at the space's own address. */
-export type Talk = 'updates' | 'matches' | 'dashboard'
-let TALK: string[] = ['updates', 'matches', 'dashboard'] satisfies Talk[]
+export type Talk = 'updates' | 'matches' | 'dashboard' | 'tasks'
+let TALK: string[] = [
+  'updates',
+  'matches',
+  'dashboard',
+  'tasks',
+] satisfies Talk[]
 let talks = (view: string): view is Talk => TALK.includes(view)
 /** A settings page: every page of a person's spaces but their Operator's
  * and an app's versions'. */
@@ -98,6 +104,7 @@ let SPACE_VIEWS: Exclude<SpaceView, 'versions'>[] = [
   'operator',
   'dashboard',
   'updates',
+  'tasks',
   'matches',
   'people',
   'connections',
@@ -171,6 +178,10 @@ export let talkPath = (view: Talk, space?: string): string =>
     : view == 'dashboard'
     ? dashboardPath(space)
     : `${home(space)}/${view}`
+
+/** The detail page an entity link can open over its current page. */
+export let taskEntityPath = (space: string, eid: string): string =>
+  `${talkPath('tasks', space)}?${new URLSearchParams({ item: eid })}`
 /** A settings page's path. A space's page without a space names the one the
  * person opens first, whichever that is when they follow it. */
 export let managePath = (

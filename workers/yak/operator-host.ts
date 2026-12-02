@@ -2239,6 +2239,10 @@ export let operatorRequest = async (
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
+  if (path == '/operator/tasks') {
+    let { tasksFromPage } = await import('./operator-tasks.ts')
+    return Response.json(await tasksFromPage(store, held, args, armed))
+  }
   await phoneTexts(store.g)
   await channeled(store.g, store.marks)
   let access = held

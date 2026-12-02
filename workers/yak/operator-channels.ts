@@ -2,11 +2,13 @@ import { possessive } from '@yaks/text'
 import { line } from '@yaks/query'
 import { HANDOFF, handoffTask } from '@yaks/platform/operator-handoff'
 import { addressed, type Bundle, type Comp } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { short } from '@yaks/id'
 import { decisionRequest } from '@yaks/platform/operator-decisions'
 import { topOf } from '@yaks/session'
 import { owns } from './operator-access.ts'
 import type { Choice } from '@yaks/task'
+import { breakTask } from '@yaks/platform/task-rows'
 import { cancel } from '@yaks/wake'
 import { base64 } from './bytes.ts'
 import { derivedEid } from '@yaks/graph/identity'
@@ -301,6 +303,8 @@ export let receive = async (
     mail?: Comp
     title?: string
     also?: Bundle[]
+    // Rows born with the request, left alone when the request is sent again.
+    first?: Bundle[]
     // Words that may be someone else's, as a wake's set in a steered turn
     // (operator-schedules.ts): they steer the turn they start.
     heard?: boolean
@@ -315,20 +319,31 @@ export let receive = async (
   if (!text.trim() && !request.files?.length) {
     throw refuse('arguments', 'Say what you want done or attach a document.')
   }
-  await store.g.apply([
-    {
-      entity: { eid: id },
-      operator_request: request,
-      doc: {
-        title: options.title ?? text.split('\n')[0].slice(0, 160),
-        body: text,
+  try {
+    await store.g.apply([
+      {
+        entity: { eid: id },
+        operator_request: request,
+        doc: {
+          title: options.title ?? text.split('\n')[0].slice(0, 160),
+          body: text,
+        },
+        ...(options.mail ? { mail: options.mail } : {}),
+        ...options.heard ? { heard: {} } : {},
+        ...options.first
+          ? { $was: { operator_request: { channel: null } } }
+          : {},
       },
-      ...(options.mail ? { mail: options.mail } : {}),
-      ...options.heard ? { heard: {} } : {},
-    },
-    ...attachmentRows(id, (request.files ?? []).map(attachedOf)),
-    ...options.also ?? [],
-  ], { trusted: true })
+      ...attachmentRows(id, (request.files ?? []).map(attachedOf)),
+      ...options.also ?? [],
+      ...options.first ?? [],
+    ], { trusted: true })
+  } catch (error) {
+    if (
+      !(options.first && error instanceof Stale && error.eid == id &&
+        error.comp == 'operator_request')
+    ) throw error
+  }
   return id
 }
 
@@ -1026,7 +1041,9 @@ let BY: Record<
   chat: (request) =>
     (request.rebuild ? REBUILDING + '\n\n' : '') +
     (request.stepped ? STEPPING(request.stepped) : '') +
-    (request.new_app
+    (request.task && request.task == request.about
+      ? `From the Tasks page. The person already filed task ${request.task}. Work from this task, update its status as the work moves, and reply here. If it is for a specific app, use that app's slug as the task's domain. `
+      : request.new_app
       ? NEW_APP
       : request.context && request.page
       ? fromApp(request.page, request.app, request.context)
@@ -1560,7 +1577,7 @@ export let UNASKED = new Set(['machine', 'app', 'wake', 'subscription'])
  * so a break that comes while it works joins the run under way, rather than
  * a second run fixing and deploying the same app beside it (T-3724), and a
  * later break takes it up with what it already did in view. */
-export let breakTask = (app: string) => derivedEid('operator-task|error|' + app)
+export { breakTask }
 
 export let HEARSAY = new Set(['subscription', 'error', THREAD, PAGE])
 

@@ -27,6 +27,13 @@ import { spawnDoc } from '@yaks/spawn/vocab'
 import { runs as spawnRuns } from '@yaks/spawn/tools'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { runs as commentRuns } from '@yaks/kernel/tools'
+import { derivedEid, minted } from '@yaks/graph/identity'
+import { line } from '@yaks/query'
+import { taskTitleLimit, taskWord } from '@yaks/platform/task-rows'
+import { writes } from '@yaks/member'
+import type { Held } from './build-door.ts'
+import type { OperatorStore } from './operator-store.ts'
+import { receive } from './operator-channels.ts'
 
 /** The declarations of the work the Operator's store keeps. */
 export let workDocs = [taskDoc, goalDoc, spawnDoc, kernelDoc]
@@ -120,4 +127,101 @@ export let working = async (
     )
   }
   return out
+}
+
+let OPEN_WORK =
+  line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed`
+
+let detailOf = async (store: OperatorStore, who: Held, item: string) => {
+  if (!minted(item)) return null
+  let reader = { person: who.person, member: true }
+  let graph = seenBy(store, reader)
+  let [row] = await graph.get([item], [
+    'task',
+    'doc',
+    'filed',
+    'decision',
+    'decided',
+    'goal',
+    'blocked',
+    'completed',
+    'cancelled',
+    'memory',
+    'entry',
+    'content',
+    'comment',
+    'prompt',
+    'notice',
+  ])
+  if (!row) return null
+  if (row.memory || row.entry || row.comment) {
+    if (!writes(who.role) || row.prompt || row.notice) return null
+  }
+  if (!row.task) return { row: (await store.readable([row]))[0] }
+  let [request] = await graph.read(
+    line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
+  )
+  let [answer] = request && !writes(who.role)
+    ? await graph.read(
+      line`.operator_answer.request=${request.entity.eid}&.fields=operator_answer.text&.order=-created.at&.limit=1`,
+    )
+    : []
+  return {
+    row: (await store.readable([row]))[0],
+    conversation: request && {
+      request: request.entity.eid,
+      answer: (answer?.operator_answer as Comp | undefined)?.text,
+    },
+  }
+}
+
+let addFromPage = async (store: OperatorStore, who: Held, given: unknown) => {
+  let form = given as { id?: unknown; title?: unknown }
+  let id = taskWord(form?.id)
+  let title = taskWord(form?.title)?.trim()
+  if (!id || !minted(id) || !title || title.length > taskTitleLimit) {
+    throw refuse('arguments', 'Enter a task title.')
+  }
+  if (who.administrative) throw refuse('access', 'Use your seat to add a task.')
+  let { space, person } = who
+  let request = derivedEid(
+    'tasks-page|' + JSON.stringify([space, person, id, title]),
+  )
+  let task = derivedEid(`tasks-page-task|${request}`)
+  await receive(
+    store,
+    { space, person, channel: 'chat', task, about: task },
+    title,
+    {
+      id: request,
+      first: [{
+        entity: { eid: task },
+        task: {},
+        doc: { title },
+        filed: { project: space },
+        $actor: { by: person },
+      }],
+    },
+  )
+  return { request, task }
+}
+
+export let tasksFromPage = async (
+  store: OperatorStore,
+  who: Held,
+  { item, add }: Record<string, unknown>,
+  armed: () => Promise<void> | undefined,
+) => {
+  if (add) {
+    let filed = await addFromPage(store, who, add)
+    await armed()
+    return filed
+  }
+  if (typeof item == 'string') return detailOf(store, who, item)
+  let graph = seenBy(store, { person: who.person, member: true })
+  let [tasks, goals] = await Promise.all([
+    graph.read(OPEN_WORK),
+    graph.read(line`.goal ?doc`),
+  ])
+  return [...goals, ...tasks]
 }

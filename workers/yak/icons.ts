@@ -21,6 +21,8 @@ import ChartNoAxesColumnIncreasing from 'lucide/dist/esm/icons/chart-no-axes-col
 // @ts-types="@yaks/ui/lucide"
 import Check from 'lucide/dist/esm/icons/check.mjs'
 // @ts-types="@yaks/ui/lucide"
+import ListChecks from 'lucide/dist/esm/icons/list-checks.mjs'
+// @ts-types="@yaks/ui/lucide"
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 // @ts-types="@yaks/ui/lucide"
 import ChevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
@@ -134,6 +136,7 @@ export let icons = {
   plus: Plus,
   'external-link': ExternalLink,
   check: Check,
+  'list-checks': ListChecks,
   download: Download,
   'chevron-left': ChevronLeft,
   'chevron-right': ChevronRight,

@@ -115,9 +115,17 @@ let updateOf = (
   shown: Shown[] = [],
   from?: Place,
   doc?: Update['doc'],
+  about?: Bundle,
 ): Update => {
   let decision = comp(row, 'decision')
   let note = comp(row, 'notification')
+  let aboutKind: Update['aboutKind'] = about?.decision
+    ? 'decision'
+    : about?.task
+    ? 'task'
+    : about?.memory
+    ? 'memory'
+    : undefined
   return {
     eid: t.eid,
     needs: t.lane == 'Needs you',
@@ -126,6 +134,7 @@ let updateOf = (
     dismissed: t.archived,
     ...wordsOf(row),
     ...note?.about ? { about: String(note.about) } : {},
+    ...aboutKind ? { aboutKind } : {},
     ...doc ? { doc } : {},
     ...from ? { from } : {},
     ...decision
@@ -407,6 +416,7 @@ export let updatesOf = async (
         shows.get(t.eid),
         places[i],
         madeFor(row, abouts),
+        abouts.get(String(comp(row, 'notification')?.about)),
       )
     ),
     waiting: waitingIn(kept),

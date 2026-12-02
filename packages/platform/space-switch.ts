@@ -51,7 +51,10 @@ export let switchPage = (
     return match ? aboutPath(slug, match.slug, 'new', tab) : chatPath(slug)
   }
   if (at.view == 'versions') return talkPath('dashboard', slug)
-  if (at.view == 'dashboard' || at.view == 'matches' || at.view == 'updates') {
+  if (
+    at.view == 'dashboard' || at.view == 'matches' || at.view == 'updates' ||
+    at.view == 'tasks'
+  ) {
     return talkPath(at.view, slug)
   }
   return managePath(

@@ -49,6 +49,8 @@ export type Update = {
   /** What it tells of: an app, the space, a task of the Operator's, or a
    * doc it made (`doc`). */
   about?: string
+  /** The related Operator entity a reader can open over this update. */
+  aboutKind?: 'task' | 'decision' | 'memory'
   /** The doc it points to, which the Operator made off the chat, such as a
    * call's notes (./operator-docs.ts). */
   doc?: { title: string; body: string }

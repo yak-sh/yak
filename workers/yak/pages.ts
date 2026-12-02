@@ -83,6 +83,7 @@ import { versionOf } from './running.ts'
 
 import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
+import { EntityPopup } from '@yaks/ux/entity-popup'
 import { type Preview, tags as previewTags } from './link-preview.ts'
 
 import { FILED } from '@yaks/api/refuse'
@@ -205,7 +206,7 @@ ${
 <body${layout ? ` class="${layout}"` : ''}><main class="${
     layouts.map((name) => name + '_Main').join(' ')
   }">${main}`
-  let close = `</main>${
+  let close = `</main>${framed ? markup(h(EntityPopup)) : ''}${
     dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
   }${
     main.includes('data-sort=')
