@@ -27,6 +27,7 @@ import {
   answerOf,
   type ChildLimits,
   forkAnswer,
+  forkProgress,
   forkReceipt,
   grafted,
   inputOf,
@@ -3437,11 +3438,8 @@ export let operating = (
     each: async (step, session) => {
       if (!session) return
       options.tell?.(session)
-      if (step.status != 'running') return
-      let draft = step.added.findLast((b) =>
-        b.output && !b.reasoning && !b.notice && textOf(b).trim()
-      )
-      if (draft) await answered(session, false, draft)
+      let progress = forkProgress(step)
+      if (progress) await answered(session, false, progress)
     },
     report: (e, where) => caught(e, { request: 'operator', ...where }),
     // Each refusal a tool gave the conversation, with its space

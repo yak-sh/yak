@@ -1,12 +1,29 @@
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { given } from './answer.ts'
+import { given, said } from './answer.ts'
 import { overheard } from './child-notice.ts'
-import { seqOf } from './state.ts'
+import type { Step } from './react.ts'
+import { seqOf, textOf } from './state.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
+
+/** Prose a model gave while its fork still has work. A tool step can carry
+ * an output with prose alongside its result, so only a model step speaks.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { forkProgress } from './fork.ts'
+ * let words = { entity: { eid: 'draft' }, output: {}, content: { body: 'On it.' } }
+ * equal(forkProgress({ did: 'asked', status: 'running', added: [words] }), words)
+ * equal(forkProgress({ did: 'ran', status: 'running', added: [words] }), undefined)
+ * ```
+ */
+export let forkProgress = (step: Step): Bundle | undefined =>
+  step.did == 'asked' && step.status == 'running'
+    ? step.added.findLast((b) => said(b) && !!textOf(b).trim())
+    : undefined
 
 /** The latest request inside a fork's frozen prefix. */
 export let forkRequest = (parent: Eid, anchor: Bundle, entries: Bundle[]) => {
