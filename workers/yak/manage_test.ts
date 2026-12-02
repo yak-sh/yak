@@ -29,6 +29,7 @@ import {
   LOGOUT,
   MANAGE,
   managePath,
+  type Setting,
   talkPath,
 } from '@yaks/platform/routes'
 import { WAKE } from './door.ts'
@@ -276,26 +277,32 @@ test('Manage uses the platform icons for a space that has a logo', async () => {
   }
 })
 
-test('Connections offers a loading frame for its other owned spaces', async () => {
-  let targets = ['connect-switch-a', 'connect-switch-b']
-  for (let target of targets) await owned(k, them.person, target)
-  let res = await get(managePath('connections', slug))
-  assertEquals(res.status, 200)
-  let { document } = parseHTML(await res.text())
-  let paths = targets.map((target) => managePath('connections', target))
-  for (let path of paths) {
-    assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
-    let loading = document.querySelector<HTMLTemplateElement>(
-      `template[${FRAME}~="${path}"]`,
-    )?.content
-    assertEquals(loading?.querySelector('h1')?.textContent, 'Connections')
-    assertEquals(
-      loading?.querySelector('[role="status"]')?.textContent,
-      'Loading connections…',
-    )
-    assert(!loading?.querySelector('[data-view="connections"]'))
-  }
-})
+// A space picker opens the same page in another owned space: its frame
+// draws at once, never the old space's rows.
+let switchFrames = (page: Setting, opens: Setting, title: string) =>
+  test(`${title} offers a loading frame for its other owned spaces`, async () => {
+    let targets = [`${page}-switch-a`, `${page}-switch-b`]
+    for (let target of targets) await owned(k, them.person, target)
+    let res = await get(managePath(page, slug))
+    assertEquals(res.status, 200)
+    let { document } = parseHTML(await res.text())
+    for (let target of targets) {
+      let path = managePath(opens, target)
+      assert(document.querySelector(`a[data-space-choice][href="${path}"]`))
+      let loading = document.querySelector<HTMLTemplateElement>(
+        `template[${FRAME}~="${path}"]`,
+      )?.content
+      assertEquals(loading?.querySelector('h1')?.textContent, title)
+      assertEquals(
+        loading?.querySelector('[role="status"]')?.textContent,
+        `Loading ${title.toLowerCase()}…`,
+      )
+      assert(!loading?.querySelector(`[data-view="${opens}"]`))
+    }
+  })
+switchFrames('connections', 'connections', 'Connections')
+switchFrames('settings', 'settings', 'Space settings')
+switchFrames('new', 'apps', 'Apps')
 
 test('the dashboard’s old addresses move to their pages', async () => {
   let billing = `/manage/${slug}/billing?paid=1`

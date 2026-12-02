@@ -462,17 +462,24 @@ export let desk = (
   let framed: DeskFrame[] = [
     { paths: [`${MANAGE}/${encodeURIComponent(at.space)}`], eyebrow: whose },
   ]
-  // Both pickers can open Connections in another owned space. Show loading
-  // immediately, without showing the old space's rows under the new URL.
-  if (view == 'connections' && !inspection) {
+  // The space pickers open this page in another owned space
+  // (@yaks/platform/space-switch `switchPage`). Show loading immediately,
+  // without showing the old space's rows under the new URL.
+  let other = space && !inspection ? view == 'new' ? 'apps' : view : null
+  if (other) {
     let paths = (at.spaces ?? [])
       .filter((s) => s.owner && s.slug != at.space)
-      .map((s) => managePath('connections', s.slug))
+      .map((s) => managePath(other, s.slug))
+    let title = titles[other]
     if (paths.length) {
       framed.push({
         paths,
-        title: titles.connections,
-        content: h(Loading, { state: 'connections' }, 'Loading connections…'),
+        title,
+        content: h(
+          Loading,
+          { state: other },
+          `Loading ${title.toLowerCase()}…`,
+        ),
       })
     }
   }
