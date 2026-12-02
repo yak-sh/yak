@@ -10,8 +10,6 @@ import {
 export const VIDEO_POSTERS = '/api/video-posters'
 const sampleSize = 4100
 const compiled = '__packages/'
-// A cursor of ours resumes after a key; any other is the bucket's own.
-const after = (key: string) => '>' + key
 
 type Entry = {
   key: string
@@ -31,20 +29,22 @@ export type Clock = { now: () => number; budget: number }
 // page's videos without a frame and the poster workflow makes them. Bucket
 // reads can still be slow, so a request stops taking keys once its budget is
 // spent, well inside the gateway's deadline, and its next resumes after the
-// last key it took.
+// last key it took. A page's next is always a key to resume after, never the
+// bucket's own cursor, so a caller can start anywhere and nothing it passes
+// is refused.
 export let backfill = async (
   bucket: Pick<Bucket, 'list' | 'get'>,
   store: PosterStore,
   queue: QueuePoster,
   failed: (entry: Entry, error: unknown) => void,
-  { cursor, limit = 96 }: { cursor?: string; limit?: number } = {},
+  { after, limit = 96 }: { after?: string; limit?: number } = {},
   clock: Clock = { now: Date.now, budget: 20_000 },
 ): Promise<PosterPage> => {
   let page = await patient(() =>
     bucket.list({
       prefix: '',
       limit: Math.max(1, Math.min(96, Math.trunc(limit) || 96)),
-      ...cursor?.startsWith('>') ? { startAfter: cursor.slice(1) } : { cursor },
+      ...after ? { startAfter: after } : {},
     })
   )
   let until = clock.now() + clock.budget
@@ -83,13 +83,13 @@ export let backfill = async (
   let last = page.objects.at(-1)?.key
   return {
     next: next < entries.length
-      ? after(entries[next - 1].key)
-      : !page.truncated
+      ? entries[next - 1].key
+      : !page.truncated || !last
       ? null
       // Compiled public modules occupy a contiguous range of keys.
-      : last?.startsWith(compiled)
-      ? after('__packages0')
-      : page.cursor ?? null,
+      : last.startsWith(compiled)
+      ? '__packages0'
+      : last,
     scanned: next,
     videos,
   }

@@ -35,12 +35,15 @@ let storeOf = (files: Map<string, Bytes>): PosterStore => ({
 
 let bucketOf = (files: Map<string, Bytes>, tick = () => {}) =>
   ({
-    list: ({ startAfter = '' }: { startAfter?: string }) =>
-      Promise.resolve({
-        objects: [...files.keys()].sort().filter((k) => k > startAfter)
-          .map((key) => ({ key, size: 32 })),
-        truncated: false,
-      }),
+    list: (
+      { startAfter = '', limit }: { startAfter?: string; limit: number },
+    ) => {
+      let keys = [...files.keys()].sort().filter((k) => k > startAfter)
+      return Promise.resolve({
+        objects: keys.slice(0, limit).map((key) => ({ key, size: 32 })),
+        truncated: keys.length > limit,
+      })
+    },
     get: (name: string) => {
       tick()
       return Promise.resolve({ arrayBuffer: () => files.get(name)!.buffer })
@@ -49,9 +52,10 @@ let bucketOf = (files: Map<string, Bytes>, tick = () => {}) =>
 
 let sweep = (
   files: Map<string, Bytes>,
-  cursor?: string,
+  after?: string,
   clock?: { now: () => number; budget: number },
   tick?: () => void,
+  limit?: number,
 ) => {
   let queued: string[] = []
   let page = backfill(
@@ -61,7 +65,7 @@ let sweep = (
     (_, error) => {
       throw error
     },
-    { cursor },
+    { after, limit },
     clock,
   )
   return page.then((page) => ({ ...page, queued }))
@@ -96,6 +100,22 @@ test('a page stops at its time budget and the next resumes after the last key it
   }
   equal(pages[0].scanned < files.size, true)
   equal(pages.flatMap((p) => p.queued).sort(), [...files.keys()].sort())
+})
+
+test("pages resume after a key, the last page's or one the caller names", async () => {
+  let names = ['a', 'b', 'c', 'd', 'e']
+  let files = new Map<string, Bytes>(names.map((n) => [key(n), mp4]))
+  let keys = [...files.keys()].sort()
+  let pages = [await sweep(files, undefined, undefined, undefined, 2)]
+  while (pages.at(-1)!.next) {
+    pages.push(await sweep(files, pages.at(-1)!.next!, undefined, undefined, 2))
+  }
+  equal(pages.map((p) => p.queued), [
+    keys.slice(0, 2),
+    keys.slice(2, 4),
+    keys.slice(4),
+  ])
+  equal((await sweep(files, keys[2].slice(0, 20))).queued, keys.slice(2))
 })
 
 let step: PosterStep = {

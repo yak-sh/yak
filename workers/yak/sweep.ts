@@ -472,7 +472,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         ({ key }, error) =>
           caught(error, { request: VIDEO_POSTERS, blob: key }),
         {
-          cursor: url.searchParams.get('after') ?? undefined,
+          after: url.searchParams.get('after') ?? undefined,
           limit: Number(url.searchParams.get('limit') ?? 96),
         },
       ),

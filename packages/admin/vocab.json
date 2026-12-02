@@ -522,7 +522,7 @@
       "input": {
         "after": {
           "type": "string",
-          "description": "the previous page's next cursor"
+          "description": "the bucket key to resume after, such as the previous page's next"
         },
         "limit": {
           "type": "integer",
