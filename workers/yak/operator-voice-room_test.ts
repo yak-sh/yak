@@ -128,8 +128,16 @@ let fixture = async () => {
   // The owner leaves the space: their seat's row is deleted.
   let unseat = async () => {
     let seat = (await dir.member(space, owner))!
+    let second = crypto.randomUUID()
     await meta(env).apply(
-      [{ entity: { eid: seat.eid }, $delete: true }],
+      [
+        { entity: { eid: second }, person: {} },
+        {
+          entity: { eid: crypto.randomUUID() },
+          member: { space: space.eid, person: second, role: 'owner' },
+        },
+        { entity: { eid: seat.eid }, $delete: true },
+      ],
       KERNEL,
     )
     equal(await dir.role(space, owner), null)

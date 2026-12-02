@@ -60,7 +60,8 @@ await run(async () => {
   await receive(store, { space, person: owner, channel: 'chat' }, 'Build it')
   await drain(store)
 })
-let tags = reports.map((r) => (r.error as Comp).tags as Record<string, string>)
+let errors = () => reports.filter((r) => r.error)
+let tags = errors().map((r) => (r.error as Comp).tags as Record<string, string>)
   .find((t) => t.request == 'operator conversation')!
 let [stall] = await stalled()
 broken = false
@@ -79,7 +80,7 @@ test("a conversation's report names its space, and the conversation keeps the fa
   assertEquals(stall, {
     session: tags.session,
     fault: faultOf(
-      reports.find((r) => (r.error as Comp).tags == tags as unknown)!,
+      errors().find((r) => (r.error as Comp).tags == tags as unknown)!,
     ),
   })
 })
@@ -183,7 +184,7 @@ test("a turn that threw is filed under its conversation, even with a refusal's s
     await drain(store)
   })
   threw = undefined
-  let filed = reports.filter((r) =>
+  let filed = errors().filter((r) =>
     ((r.error as Comp).tags as Record<string, string>).request ==
       'operator conversation' && JSON.stringify(r).includes(presence)
   )

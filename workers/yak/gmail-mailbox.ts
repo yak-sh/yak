@@ -160,13 +160,9 @@ let info = async (env: Env, space: Space, row: Bundle | undefined) => {
   }
 }
 
-export let gmailMailboxTool: Tool = {
+export let gmailMailboxTool: Omit<Tool, 'title' | 'description'> = {
   name: 'space_gmail_mailbox',
-  title: 'Connect a space mailbox through Gmail',
-  description: 'Choose a Gmail account to send and receive a space’s mail. ' +
-    'Give its address and receiving app, or omit the address to check the ' +
-    'connection. An owner signs in on the Connections page. Only new mail is ' +
-    'filed. The mailbox uses the addresses verified in Gmail’s Send mail as settings.',
+  destructive: false,
   idempotent: true,
   openWorld: true,
   role: 'owner',

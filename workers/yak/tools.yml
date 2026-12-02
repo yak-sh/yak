@@ -129,6 +129,13 @@ space_restore:
     return. The caller must still own it. No confirmation email is needed.
     Pass the space slug; returns its restored URL. Trash has no automatic
     expiry. Documentation: https://yaks.app/docs/errors.
+space_gmail_mailbox:
+  title: Connect a space mailbox through Gmail
+  description: >-
+    Choose a Gmail account to send and receive a space’s mail. Give its address
+    and receiving app, or omit the address to check the connection. An owner
+    signs in on the Connections page. Only new mail is filed. The mailbox uses
+    the addresses verified in Gmail’s Send mail as settings.
 space_sell:
   title: Connect Stripe to a space
   step:

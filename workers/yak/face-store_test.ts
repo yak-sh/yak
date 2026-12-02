@@ -801,10 +801,10 @@ test('only a current owner of the space turns recognition on, and only their acc
   equal(await lookup(), indexed)
   // An accepter who no longer owns the space is asked again by its owner.
   let held = (await dir.seated(ADA)).find((s) => s.space.eid == space.eid)!
+  await seat(bea, 'owner')
   await dir.apply({
     entities: [{ entity: { eid: held.seat }, member: { role: 'editor' } }],
   }, ADA_OWNS)
-  await seat(bea, 'owner')
   equal(await embeds(faces[2]), false)
   equal(await lookup(), { enabled: false, matches: [], clusters: [] })
   await set(bea, true)

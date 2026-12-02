@@ -9637,7 +9637,7 @@ let appBuildTools = new Set([
 
 /** The fixed public roster, named once per release (T-34541). */
 export let TOOLS: Tool[] = [
-  gmailMailboxTool,
+  worded(gmailMailboxTool),
   ...managedBrowserTools.map(worded),
   ...previewTools,
   worded(appTest),

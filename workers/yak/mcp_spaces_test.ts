@@ -794,7 +794,7 @@ test(
         assertStringIncludes(error.message, `${binspace50} is in the trash`)
         assertStringIncludes(
           error.message,
-          "ask the space's owner to restore it",
+          'ask an owner of the space to restore it',
         )
         assertNotMatch(error.message, /space_restore/)
         await assertRejects(() => restore(caller), Error, 'not an owner')

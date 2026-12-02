@@ -553,6 +553,7 @@ let savedFor = (server: string, owner: string, value = 'fixture key') => {
 let roster = directoryOf(notices.env.STORE)
 let sharingIn = async (name: string) => {
   let person = mint(), seat = mint(), at = mint(), away = mint()
+  let second = mint()
   let email = `${name}@example.test`
   let { read, apply } = ctxOf(notices.env).graph
   let server = (name: string, options = {}) => ({
@@ -580,6 +581,11 @@ let sharingIn = async (name: string) => {
     {
       entity: { eid: seat },
       member: { space: at, person, role: 'owner' },
+    },
+    { entity: { eid: second }, person: {} },
+    {
+      entity: { eid: mint() },
+      member: { space: at, person: second, role: 'owner' },
     },
     {
       entity: { eid: away },
