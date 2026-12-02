@@ -1,3 +1,4 @@
+import { resolvers } from '@yaks/fp'
 import { equal, test, throws } from '@yaks/testing'
 import { queryMemory } from './query-memory.ts'
 
@@ -50,4 +51,48 @@ test('queued reads get page space and a wide read can use it for its subpages', 
   ends.get(answer)!()
   equal(await (await next).text(), 'next')
   equal(started, ['wide', 'next'])
+})
+
+test('a disconnect frees the Store while its read or body is still held', async () => {
+  let connection = {}
+  let ended: (() => void) | undefined
+  let read = queryMemory(
+    () => connection,
+    (answer, release) => {
+      ended = release
+      return answer
+    },
+    10,
+    10,
+  )
+  let page = (signal?: AbortSignal) =>
+    read((spend) => {
+      spend(10)
+      return new Response('page')
+    }, { signal, admission: 'page' })
+
+  let disconnected = new AbortController()
+  await page(disconnected.signal)
+  let drained = ended!
+  disconnected.abort()
+  await read.value((spend) => spend(10), {})
+
+  let active = new AbortController()
+  let started = resolvers<void>()
+  let continueRead = resolvers<void>()
+  let pending = read(async (spend) => {
+    spend(10)
+    started.resolve()
+    await continueRead.promise
+    return new Response('abandoned')
+  }, { signal: active.signal, admission: 'page' })
+  await started.promise
+  drained()
+  active.abort()
+  await read.value((spend) => spend(10), {})
+  let next = await page()
+  continueRead.resolve()
+  await throws(() => pending, 'aborted')
+  equal(await next.text(), 'page')
+  ended!()
 })

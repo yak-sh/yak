@@ -164,6 +164,7 @@ export let queryMemory = (
       connection: at,
       active: true,
       spend: (size: number, limit?: number) => {
+        signal?.throwIfAborted()
         if (!reservation.active || bytes + size > page) {
           throw new QueryPage(page, bytes + size, limit)
         }
@@ -177,16 +178,21 @@ export let queryMemory = (
     let release = () => {
       if (!reservation.active) return
       reservation.active = false
+      signal?.removeEventListener('abort', release)
       used -= bytes
       bytes = 0
       leave?.()
     }
+    // A disconnected fetch can lose its continuation or response stream
+    // without calling the body's cancel hook. The request owns the allowance.
+    signal?.addEventListener('abort', release, { once: true })
     try {
       signal?.throwIfAborted()
       let answer = await spending.run(
         reservation,
         () => read(reservation.spend),
       )
+      signal?.throwIfAborted()
       return keep && bytes ? keep(answer, release) : (release(), answer)
     } catch (error) {
       release()
