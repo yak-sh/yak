@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { keep, type Window } from './keep.ts'
+import { keep, snapshot, type Window } from './keep.ts'
 import { BUILD, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 
@@ -86,6 +86,7 @@ let tab = (html: string, controlled = true, pending?: string) => {
   }
   return {
     document,
+    win,
     sent,
     registered,
     hide,
@@ -148,8 +149,7 @@ test('a saved page keeps the connection list, its build and closed menu triggers
     <button data-menu-trigger="actions" aria-expanded="true">Actions</button>
     <div id="actions" role="menu">Remove</div>
   </body></html>`)
-  t.load()
-  let [{ html, shell, build }] = t.sent
+  let { html, shell, build } = snapshot(t.win)
   assertEquals(build, 'v2')
   for (let copy of [html, shell!]) {
     let { document } = parseHTML(copy)
@@ -166,6 +166,30 @@ test('a saved page keeps the connection list, its build and closed menu triggers
     'Connections',
   )
   assertEquals(t.document.querySelector('dialog')?.hasAttribute('open'), true)
+})
+
+test('a dialog leaves the page kept as it was before opening', async () => {
+  let t = tab(
+    '<html><body><main>Connections</main><dialog></dialog></body></html>',
+  )
+  let main = t.document.querySelector('main')!
+  let dialog = t.document.querySelector('dialog')!
+  t.load()
+  dialog.setAttribute('open', '')
+  main.setAttribute('inert', '')
+  await t.wait()
+  t.leave()
+  assertEquals(t.sent.length, 1)
+  assertEquals(
+    parseHTML(t.sent[0].html).document.querySelector('[inert]'),
+    null,
+  )
+  dialog.removeAttribute('open')
+  main.removeAttribute('inert')
+  main.textContent = 'Connections updated'
+  await t.wait()
+  assertEquals(t.sent.length, 2)
+  assertEquals(t.sent[1].html.includes('Connections updated'), true)
 })
 
 test('a page is kept once it stands unchanged, so leaving it takes nothing, and never while hidden', async () => {

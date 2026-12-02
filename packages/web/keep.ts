@@ -76,7 +76,7 @@ let changing = (r: MutationRecord) => {
   // A part that is becoming hidden still changes the picture, unless it
   // was already inside a part the picture leaves out.
   if (at && r.type == 'attributes' && SHOWING.has(r.attributeName!)) {
-    return !at.matches(OVERLAYS) && !at.parentElement?.closest(STILL)
+    return !at.parentElement?.closest(STILL)
   }
   return !at?.closest(STILL)
 }
@@ -393,6 +393,11 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
   let changed = true
   let scheduled = false
   let visible = () => win.document.visibilityState != 'hidden'
+  // A dialog can also change the page behind it, such as making it inert.
+  // Keep the previous picture until the dialog and its effects are gone.
+  let ready = (root: Element) =>
+    !root.querySelector(`[${LIVE}], dialog[open]`) &&
+    !(pending && root.querySelector(pending))
   let changes = new win.MutationObserver((records) => {
     if (records.some(changing)) change()
   })
@@ -429,7 +434,7 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
     if (changes.takeRecords().some(changing)) changed = true
     if (
       !changed || !workers.controller || root.hasAttribute(KEPT) ||
-      root.querySelector(`[${LIVE}]`) || pending && root.querySelector(pending)
+      !ready(root)
     ) return
     workers.controller.postMessage(snapshot(win))
     seeded = true
@@ -454,7 +459,7 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
     let root = win.document.documentElement
     if (
       !worker || root.hasAttribute(KEPT) ||
-      pending && root.querySelector(pending)
+      !ready(root)
     ) return
     let { waitUntil } = (event as CustomEvent<{
       waitUntil: (work: Promise<void>) => void
