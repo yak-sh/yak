@@ -15,7 +15,6 @@ jobs:
           print(next(d["udid"] for d in devices[ios[-1]] if d["name"].startswith("iPhone")))')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-          xcrun simctl status_bar booted override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
       - name: Maestro
         run: |
           curl -fsSL https://get.maestro.mobile.dev | bash
