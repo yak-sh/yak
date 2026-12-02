@@ -340,18 +340,32 @@ test(
         answer,
       })
     // Returned to a signed-out browser, it asks first and attaches nothing.
-    await s.at.apply(
-      [{ entity: { eid: s.person }, doc: { title: 'Ada Lovelace' } }],
-      KERNEL,
-    )
+    // The space and its owner are named by what yaks.app verified, never by
+    // the title and name they chose alone.
+    await s.at.apply([
+      {
+        entity: { eid: s.person },
+        doc: { title: 'Your bank' },
+        email: { address: 'ada@example.com' },
+      },
+      { entity: { eid: s.space.eid }, doc: { title: 'Acme <b>Payroll</b>' } },
+    ], KERNEL)
     let state = await begun()
     let asked = await returned(s.p.env, state, { query: 'code=C' })
-    let text = await asked.text()
+    let lead = parseHTML(await asked.text()).document.querySelector('p')
+      ?.textContent
     assertEquals([asked.status, await connected()], [200, 0])
-    assertStringIncludes(text, 'connected to the space ada on yaks.app')
-    assertStringIncludes(text, 'Ada Lovelace began this connect')
+    assertStringIncludes(
+      lead!,
+      'connected to the space ada.yaks.app (its owner calls it ' +
+        '“Acme <b>Payroll</b>”), for its Operator',
+    )
+    assertStringIncludes(lead!, 'ada@example.com began this connect')
+    assert(!lead!.includes('Your bank'))
     // Declined, nothing is attached and the attempt is spent.
-    assertEquals((await answered(state, 'decline')).status, 200)
+    let declined = await answered(state, 'decline')
+    assertEquals(declined.status, 200)
+    assertStringIncludes(await declined.text(), 'connected to ada.yaks.app (')
     assertEquals(to(await answered(state, 'connect')), [
       303,
       'https://yaks.app/manage',
@@ -1872,6 +1886,7 @@ let brokered = async () => {
   await s.at.apply([
     brokerKey('nango', 'nk'),
     { entity: { eid: s.person }, email: { address: 'ada@example.com' } },
+    { entity: { eid: s.space.eid }, doc: { title: 'Acme\nPayroll' } },
   ], KERNEL)
   let nango = {
     tags: {} as Record<string, string>,
@@ -1919,20 +1934,25 @@ let brokered = async () => {
     (await s.at.query(line`.mail.target=${(await gmail())!.eid}&*`))
       .map((b) => String(comp(b, 'doc').body))
   // The link a letter carries, opened (GET) or answered (POST).
-  let answer = async (link: string, chose?: string) => {
+  let opened = async (link: string, chose?: string) => {
     let form = new FormData()
     if (chose) form.set('answer', chose)
     let req = new Request(link, chose ? { method: 'POST', body: form } : {})
     let res = await callback({ env: s.p.env, req, path: APPROVE, space: null })
-    return parseHTML(await res!.text()).document.querySelector('h1')
-      ?.textContent
+    return parseHTML(await res!.text()).document
   }
+  let answer = async (link: string, chose?: string) =>
+    (await opened(link, chose)).querySelector('h1')?.textContent
+  // The lead of the page the link opens.
+  let lead = async (link: string) =>
+    (await opened(link)).querySelector('p')?.textContent ?? ''
   return {
     ...s,
     nango,
     gmail,
     mailed,
     answer,
+    lead,
     [Symbol.dispose]: () => (globalThis.fetch = real),
   }
 }
@@ -1960,8 +1980,11 @@ test("a Gmail connect approved at Nango by an account not the beginner's attache
   let [letter, ...more] = await s.mailed()
   assertEquals(more, [])
   assertStringIncludes(letter, 'ada@example.com began this connect')
+  let named = 'ada.yaks.app (its owner calls it “Acme Payroll”)'
+  assertStringIncludes(letter, `for the space ${named}`)
   let link = /https:\S+/.exec(letter)![0]
   assertEquals(await s.answer(link), 'Connect Gmail?')
+  assertStringIncludes(await s.lead(link), `connected to the space ${named},`)
   assertEquals((await s.gmail())?.status, 'needed')
   // Declining forgets his grant at Nango, and the link opens nothing more.
   assertEquals(await s.answer(link, 'decline'), 'Not connected')

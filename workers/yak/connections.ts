@@ -131,7 +131,7 @@ import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { ceilings } from '@yaks/platform/plans'
 import { atCeiling } from '@yaks/platform/standing'
-import { apex, url } from '@yaks/platform/host'
+import { apex, spaceHost, url } from '@yaks/platform/host'
 import { KERNEL, meta, metaOf } from './meta.ts'
 import type { Answer } from './apps.ts'
 import type { Door } from '@yaks/platform/routes'
@@ -1973,6 +1973,17 @@ let PRIVATE = {
   'referrer-policy': 'no-referrer',
 }
 
+// A space as a person asked to give it their account reads it: by its
+// address, which its owner cannot make read as another's, and the title they
+// chose beside it as theirs, on one line.
+let spaceNamed = (env: Env, at: { slug: string; title?: string | null }) => {
+  let address = spaceHost(env, at.slug)
+  let title = at.title?.replace(/\s+/g, ' ').trim()
+  return title && title != at.slug
+    ? `${address} (its owner calls it “${title}”)`
+    : address
+}
+
 // A return that came back to a browser other than the one that began it
 // (`callback`): the page asking the person there whether to give their
 // account to the attempt's space, or what they answered. Declining takes the
@@ -1991,7 +2002,7 @@ let confirming = async (
   let chose = form?.get('answer')
   if (chose == 'connect') return null
   let { page } = await import('./pages.ts')
-  let space = at.title || at.slug
+  let space = spaceNamed(env, at)
   if (chose == 'decline') {
     await take(env, ATTEMPT, held.attempt.state)
     return page(env, {
@@ -2002,9 +2013,10 @@ let confirming = async (
     })
   }
   let name = integrationOf(b)
+  let dir = dirOf(env)
   let [i, beginner] = await Promise.all([
     known(readOf(env), name),
-    dirOf(env).nameAt(held.person),
+    dir.emailAt(held.person).then((e) => e ?? dir.phoneAt(held.person)),
   ])
   let service = i?.title || name
   let { approveConnect } = await import('@yaks/platform/connections-view')
@@ -2014,7 +2026,7 @@ let confirming = async (
     {
       title: `Connect ${service}?`,
       lead: `The ${service} account you just approved would be connected to ` +
-        `the space ${space} on yaks.app, for its Operator and apps to use. ` +
+        `the space ${space}, for its Operator and apps to use. ` +
         `${beginner ?? 'Someone'} began this connect in another browser. ` +
         'Connect it only if that was you, or you mean to give them your account.',
       headers: PRIVATE,
@@ -2045,9 +2057,7 @@ type Approval = { connection: string; id: string }
 let whose = async (env: Env, b: Bundle) => {
   let owner = String(comp(b, CONNECTION).owner)
   let at = await dirOf(env).at(owner)
-  return at
-    ? `the space ${at.title || at.slug} on yaks.app`
-    : 'an account on yaks.app'
+  return at ? `the space ${spaceNamed(env, at)}` : 'an account on yaks.app'
 }
 
 // A brokered grant held because the account that approved it is not the
