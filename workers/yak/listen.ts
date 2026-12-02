@@ -264,7 +264,9 @@ export let listen = async (
     )
   }
   let on = speechOf(env, DEEPGRAM)
-  let why = on ? await paused(env, DEEPGRAM) : 'Speech is not switched on here.'
+  let why = on
+    ? await paused(env, DEEPGRAM)
+    : 'Speech is unavailable on yaks.app.'
   if (why || !on) return failed('speech_off', why!)
   let chosen = meeting(on.provider.turns)
   meter = minutes(env, space, chosen, report)

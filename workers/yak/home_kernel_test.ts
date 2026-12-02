@@ -135,7 +135,7 @@ test('a space with no front page lists what you may open', async () => {
   // owner is told they can build here, a stranger is told nothing is open.
   let empty = await k.at(`${bare21Space}.yaks.app`, '/')
   assertEquals(empty.status, 200)
-  assertStringIncludes(await empty.text(), 'Nothing here is open')
+  assertStringIncludes(await empty.text(), 'No apps are open to visitors')
   let ready = await k.at(`${bare21Space}.yaks.app`, '/', {
     headers: { cookie: them.cookie },
     redirect: 'manual',
@@ -172,7 +172,7 @@ test('a space with no front page lists what you may open', async () => {
   // names nothing, and says so.
   let deep = await k.at(`${jeff21}.yaks.app`, '/nothing/at/all')
   assertEquals(deep.status, 404)
-  assertStringIncludes(await deep.text(), 'Nothing here yet')
+  assertStringIncludes(await deep.text(), 'No apps at this address')
   // A hostname nobody made is still nobody's.
   assertEquals((await k.at('nowhere.yaks.app', '/')).status, 404)
 })

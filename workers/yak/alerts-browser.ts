@@ -167,9 +167,12 @@ export let offer = async (root: Document = document, signal?: AbortSignal) => {
   card.querySelector('[data-not-now]')!.addEventListener(
     'click',
     pressed(async () => {
-      await choose({ declined: '1' }, 'That could not be saved. Try again.')
+      await choose(
+        { declined: '1' },
+        'Alert settings could not be saved. Try again.',
+      )
       leave('away')
-    }, 'That could not be saved. Try again.'),
+    }, 'Alert settings could not be saved. Try again.'),
     { signal },
   )
   if (asked != 'offer') return

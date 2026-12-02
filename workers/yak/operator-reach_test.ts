@@ -276,7 +276,7 @@ test("a space's Operator reaches no other space until that space lets it in", ()
   assertEquals(before.apps, [])
   assertStringIncludes(
     parseHTML(offered).document.body.textContent!,
-    "Let this space's Operator work here",
+    'Operator to admit to',
   )
   assertStringIncludes(offered, `value="${shopSpace.eid}"`)
 })

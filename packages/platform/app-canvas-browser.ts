@@ -297,7 +297,7 @@ let introduce = (doc: Document, operator: string, app?: CanvasRoot['app']) => {
   let [title, words] = JSON.parse(hello.dataset.canvasGreeting!) as string[]
   hello.querySelector('h2')!.textContent = app ? appQuestion(app) : title
   hello.querySelector('p')!.textContent = app
-    ? `Tell ${operator}, and watch it change beside this chat.`
+    ? `Ask ${operator} for a change and watch the app preview update beside the chat.`
     : words
   let slot = doc.querySelector<HTMLTemplateElement>('[data-talk-starts]')
   if (!slot) return

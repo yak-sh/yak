@@ -49,7 +49,7 @@ export let accountApply = async (
   for (let b of bundles) {
     if (b.account) {
       if (b.entity.eid != accountEid(person)) {
-        throw new CallError('access', 'That is someone else’s account.')
+        throw new CallError('access', 'The account belongs to someone else.')
       }
       let said = b.account as AccountWrite
       if (said.name !== undefined) {

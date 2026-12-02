@@ -95,7 +95,7 @@ for the component to be returned on the rows the rest of the filter selected:
 `?` is safe for a component this store does not declare: asking for one does not
 assert that it exists, so `.recipe&?loan` returns the recipes without a loan.
 `.loan` for a component this store does not declare is refused instead, because
-an empty answer would misreport what is there.
+an empty answer would misreport the store's contents.
 
 `*` returns every component of every row it selected. Use it to inspect data,
 not to render a page:

@@ -71,7 +71,7 @@ export let bindAgents = (
       said = { words: words ?? 'Disconnected.' }
     } catch (error) {
       said = {
-        words: refusal(error, 'That did not go through. Try again.'),
+        words: refusal(error, 'The request could not be completed. Try again.'),
         refused: true,
       }
     }

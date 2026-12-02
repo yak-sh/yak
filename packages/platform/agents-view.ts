@@ -135,7 +135,7 @@ export let agentsPage = (
       { className: 'Connect_Setup' },
       h(Group, state(true, n), 'Connect another agent'),
       pasteLink(view.agent),
-      h('p', null, 'Or connect it yourself, with the steps for your app:'),
+      h('p', null, 'Or follow the connection steps for your app.'),
       doors(view.env),
     ),
   ]
@@ -179,7 +179,7 @@ let asking = (space: string) =>
           'aria-label': 'What do you want to build?',
         }),
       ),
-      h(Button, { mod: 'go', type: 'submit' }, 'Build it'),
+      h(Button, { mod: 'go', type: 'submit' }, 'Build an app'),
     ),
   )
 
@@ -204,7 +204,12 @@ export let newAppPage = (view: AgentsView, agents?: Agent[]): Kids => {
         },
         links.map((a) => h('li', null, a)),
       ),
-      h(Form.Field, null, h(Form.Label, { as: 'p' }, 'Try this'), firstAsk()),
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { as: 'p' }, 'Example request'),
+        firstAsk(),
+      ),
     ),
     connectCard(n, view.agent),
     h(

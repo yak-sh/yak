@@ -470,7 +470,7 @@ test("an address new here keeps the newcomer's identity and chat with fresh cred
   assertEquals(danaRow.email, { address: 'dana@example.com' })
   assertEquals(danaRow.newcomer, undefined)
   assertEquals(chatAfter.status, 200)
-  assert(!chatAfterSaid.includes('This chat is not here'), chatAfterSaid)
+  assert(!chatAfterSaid.includes('Conversation unavailable'), chatAfterSaid)
   assert(!chatAfterSaid.includes('Keep this app'), 'nothing left to keep')
 })
 
@@ -507,7 +507,7 @@ test("an address with an account takes the newcomer's chat, signed in", () => {
     otherBack,
   )
   assertEquals(anaChat.status, 200)
-  assert(!anaChatSaid.includes('This chat is not here'), anaChatSaid)
+  assert(!anaChatSaid.includes('Conversation unavailable'), anaChatSaid)
   assert(anaChatSaid.includes('A chore chart'), anaChatSaid)
   assert(!anaChatSaid.includes('Keep this app'), 'nothing left to keep')
 })

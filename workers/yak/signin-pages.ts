@@ -313,10 +313,10 @@ export let askCode = (at: {
         'p',
         null,
         q
-          ? 'Enter it to finish connecting your assistant.'
+          ? 'Enter the code to finish connecting your assistant.'
           : back
-          ? 'Enter it to sign in and continue.'
-          : 'Enter it to land on your own space.',
+          ? 'Enter the code to sign in and continue.'
+          : 'Enter the code to open your space.',
       ),
       held('address', address),
       h(
@@ -392,7 +392,7 @@ export let askDelete = (at: {
       title: `Delete ${host}?`,
       lead: at.stop ?? at.why ??
         (at.forever
-          ? 'This cannot be undone, and nothing is kept.'
+          ? 'Permanent erasure deletes all space data and cannot be undone.'
           : 'It goes to recoverable trash. Nothing is erased, and you ' +
             'can bring it back until you separately confirm permanent erasure.'),
       status: at.status ?? 200,
@@ -404,7 +404,7 @@ export let askDelete = (at: {
         heading(
           at.forever
             ? 'What goes, for good'
-            : 'What stops until you restore it',
+            : 'What stops while the space is in the trash',
         ),
         h(
           'ol',
@@ -480,8 +480,8 @@ export let askConfirm = (at: {
       lead: at.stop ?? at.why ??
         `${
             at.reversible
-              ? 'It stays recoverable until restored or you confirm a purge.'
-              : 'This cannot be undone.'
+              ? 'The item stays in the trash until you restore the item or confirm permanent erasure.'
+              : 'Permanent erasure cannot be undone.'
           } ${at.until} Nothing changes until you press ` +
           'the button.',
       status: at.status ?? 200,
@@ -679,7 +679,9 @@ export let askConnect = (at: {
       about(at.face),
       howTo(at.face, at.status != 'connected'),
       said(at.say, at.no),
-      !at.on ? h(Card.Sub, null, "Keys can't be saved here yet.") : at.keyed
+      !at.on
+        ? h(Card.Sub, null, 'Saving connection keys is currently unavailable.')
+        : at.keyed
         ? h(
           Form,
           { method: 'post' },
@@ -741,7 +743,7 @@ export let askHandoff = (
     env,
     {
       title: `Sign in to ${host}`,
-      lead: 'This signs you in to this space only.',
+      lead: `The sign-in link grants access only to ${host}.`,
       headers: {
         'cache-control': 'private, no-store',
         'referrer-policy': 'no-referrer',

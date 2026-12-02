@@ -176,7 +176,8 @@ Vectorize and Durable Object bindings are unavailable in a draft preview.
 ### A preview that follows the draft
 
 Leave the preview URL open, on a laptop or a TV, and each write to the draft
-shows there as it lands, without calling `app_preview` again:
+appears in the open preview as the draft changes, without calling `app_preview`
+again:
 
 - stylesheets, markup and copy update in place, keeping the page's scroll
   position, focus, open dialogs and typed values;
@@ -408,7 +409,7 @@ Every HTML file is a page, at the URL a static host would give it:
     index.html          /<app>/
     about.html          /<app>/about
     docs/index.html     /<app>/docs/ (and /<app>/docs is sent there)
-    404.html            any page that is not there, answered 404
+    404.html            any missing page, answered 404
 
 Link to the page's URL without `.html` by default, for example `href="about"`
 from the app's front page. Old links such as `/<app>/about.html` permanently
@@ -441,8 +442,8 @@ stylesheet, script or picture is a 404, never a page.
 When it is unset, the default above applies: the root's `404.html`, else
 `index.html` for a route. An app whose config declares its worker's routes
 (`assets.run_worker_first`, [Backend Code](./code.md)) has no other routes:
-unset, a page that is not there answers as `"404-page"` does. A missing file
-with an extension is a 404 in every mode.
+unset, a missing page answers as `"404-page"` does. A missing file with an
+extension is a 404 in every mode.
 
 **Redirects.** A `_redirects` file beside `index.html`, in Cloudflare's own
 format, sends a page's old address to its new one. Each line is a rule,

@@ -149,8 +149,8 @@ let linkCard = (l: ChatLink) =>
       l.accounts.length
         ? `Linked as ${
           l.accounts.join(', ')
-        }. Your Operator knows it’s you there.`
-        : `Link your ${l.platform} account so your Operator knows it’s you there.`,
+        }. Your Operator can recognize messages from the linked account.`
+        : `Link your ${l.platform} account so your Operator can recognize messages from that account.`,
     ),
     h(
       Form,

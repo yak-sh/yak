@@ -267,7 +267,7 @@ let credentialFields = (face: Face, id: string) => [
 let any = (...kids: Kids[]) => kids.some(Boolean) ? kids : null
 
 // What a connection lacking scopes its integration now asks for says.
-let FULLER = 'Reconnect to give it full access.'
+let FULLER = 'Reconnect to grant full access.'
 
 // A connection signed in to, rather than given a key, that is connected or
 // was refused, signs in again in place: the same connection, the apps using
@@ -425,13 +425,13 @@ let connection = (
       { as: 'ul', className: 'Connection_Apps' },
       rows.map((a) => using(a, !!only)),
     )
-    : h(Card.Sub, null, 'No app uses it yet.')
+    : h(Card.Sub, null, 'No apps use the connection yet.')
   let attaching = c.status == 'connected' && !c.own && c.available.length > 0
   let attach = attaching
     ? form(
       labeled(
         id('attach'),
-        'Let an app use it',
+        'Grant app access',
         h(
           Form.Line,
           null,
@@ -869,14 +869,14 @@ let sourceAsk = (
       null,
       friends
         ? `Let ${ask.app.title} see your friends?`
-        : `${ask.app.title} asks to use what you connected`,
+        : `${ask.app.title} requests access to a connection`,
     ),
     h(
       Card.Sub,
       null,
       friends
         ? `${ask.app.title} can read your confirmed friends and their visible online status, and send play invitations on your behalf. You can remove access in Connections.`
-        : `Whenever you use ${ask.app.title}, its code may call the tools of what you allow here, as you. Nobody else who uses it reaches them.`,
+        : `${ask.app.title} can call the tools of an approved connection on your behalf only while you use the app. Other users cannot use your connection.`,
     ),
     ask.sources.length
       ? ask.sources.map((src) =>
@@ -893,7 +893,7 @@ let sourceAsk = (
       : h(
         Card.Sub,
         null,
-        'You have nothing of that kind connected yet: add it below, then allow it here.',
+        'No matching connection. Add a connection below before granting app access.',
       ),
     h(
       Card.Sub,
@@ -950,7 +950,7 @@ let mcpCredential = (
         ),
         keyBox(`mcp-key-${s.id}`, 'Its key', press('mcp-key', 'Save', false)),
       )
-      : h(Card.Sub, null, "Its key can't be saved here yet.")
+      : h(Card.Sub, null, 'Saving connection keys is currently unavailable.')
   }
   return s.connection
     ? [
@@ -1074,13 +1074,13 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
         Card.Sub,
         null,
         s.everyone
-          ? "This space's Operator uses it with everyone it works with, through your sign-in or key. "
-          : "This space's Operator uses it only with you. ",
+          ? 'The space Operator uses your sign-in or key when working with anyone in the space. '
+          : 'The space Operator uses the MCP server only when working with you. ',
         form(
           s.id,
           press(
             s.everyone ? 'mcp-mine' : 'mcp-everyone',
-            s.everyone ? 'Keep it to me' : 'Share with everyone',
+            s.everyone ? 'Use only with me' : 'Share with everyone',
           ),
           { class: 'Card_Form' },
         ),
@@ -1131,7 +1131,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
     live.length ? h(Cards, null, live.map(card)) : h(
       Card.Sub,
       null,
-      "An MCP server you add here offers its tools to this space's Operator, with you alone or with everyone it works with, and to the apps you allow.",
+      'An MCP server provides tools to the space Operator and any apps you allow. Choose whether the Operator uses the server only with you or with everyone the Operator works with.',
     ),
     h(
       More,
@@ -1156,15 +1156,15 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
               required: true,
               placeholder: 'https://example.com/mcp',
             }),
-            'Adding it finds out whether it takes a sign-in, a key or nothing, and names it.',
+            'yaks.app names the server and checks whether the server requires a sign-in or key.',
           ),
           labeled(
             'mcp-for-everyone',
-            "Who this space's Operator uses it with",
+            'Who can use the server through the space Operator',
             [
               [
                 'everyone',
-                'Everyone it works with, through your sign-in or key',
+                'Everyone the Operator works with, using your sign-in or key',
               ],
               ['me', 'Only me'],
             ].map(([value, label]) =>
@@ -1197,7 +1197,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
                   name: 'name',
                   placeholder: 'e.g. Calendar tools',
                 }),
-                'Left empty, it is called what it calls itself, or by its host.',
+                'Leave blank to use the server’s name or hostname.',
               ),
               labeled(
                 'mcp-client',
@@ -1234,7 +1234,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
                     type: 'password',
                     autocomplete: 'off',
                   }),
-                  'For a server that takes a key. Left empty, it is asked for if the server wants one.',
+                  'Enter the header for the server’s key. Leave blank to let yaks.app check whether the server requires a key.',
                 )
                 : null,
               labeled(
@@ -1256,7 +1256,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
                   id: 'mcp-machine',
                   value: 'here',
                 }),
-                "On this space's machine, through its tunnel: the address is then its path there, such as /mcp. It is for you alone and takes no key.",
+                'Connect to a server on the space’s machine through the tunnel. Enter the server path, such as /mcp. Only you can use the connection, and no key is required.',
               ),
             ),
           ),
@@ -1363,13 +1363,13 @@ export let connectionsView = (
         actions: close,
       }),
       detail(i.face, i.keyed),
-      to('It will be connected to', inspection ? undefined : addTo(i.name)),
+      to('Destination space', inspection ? undefined : addTo(i.name)),
       i.available === false
         ? [
           h(
             Notice,
             null,
-            `You can’t connect ${i.face.title} here yet.`,
+            `${i.face.title} connections are currently unavailable.`,
           ),
           h(Button, { type: 'button', disabled: true }, 'Connect'),
         ]
@@ -1654,7 +1654,7 @@ export let connectionsView = (
           (s) => other(s.slug),
           null,
           undefined,
-          'Which space should it be connected to?',
+          'Space for the connection',
         ),
       )
       : null,
@@ -1668,7 +1668,7 @@ export let connectionsView = (
       action,
       close,
       one.own ? null : to(
-        one.status == 'needed' ? 'It will be connected to' : 'Connected for',
+        one.status == 'needed' ? 'Destination space' : 'Connected for',
       ),
       env,
     )
@@ -1837,7 +1837,7 @@ export let connectionsView = (
         ? h(
           Notice,
           { role: 'status' },
-          'This connection is not on this page: it was removed, or it belongs to another space.',
+          'The requested connection was removed or belongs to another space.',
         )
         : null,
       c.plan ? full(view.space.slug, c.plan, !!inspection) : null,
@@ -1864,7 +1864,7 @@ export let connectionsView = (
           h(
             'p',
             null,
-            'Connections requested by your apps appear here.',
+            'No app connection requests yet.',
           ),
         ),
       c.on || trashOpen

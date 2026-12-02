@@ -42,6 +42,6 @@ export let sharedView = (view: SharedView, apps: Shared[]): Kids =>
       h(
         'p',
         null,
-        'An app someone invites you to, in a space of theirs, appears here.',
+        'Apps from other spaces appear under Shared with you after you accept an invitation.',
       ),
     )

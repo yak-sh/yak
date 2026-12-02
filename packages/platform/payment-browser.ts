@@ -117,7 +117,7 @@ export let bindPayment = (
     billed: watches.billed?.value ?? [],
     allowances: watches.allowances?.value ?? [],
   })
-  let lost = "That didn't go through. Try again?"
+  let lost = 'The billing request failed. Try again?'
   let capped = async (body: FormData) => {
     try {
       await graph.mutate([{
@@ -127,7 +127,10 @@ export let bindPayment = (
     } catch (error) {
       throw new CallError(
         'arguments',
-        refusal(error, 'Your cap could not be saved. It is kept here.'),
+        refusal(
+          error,
+          'Your monthly cap could not be saved. The form still has the amount you entered.',
+        ),
       )
     }
     return undefined

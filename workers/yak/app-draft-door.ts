@@ -7,7 +7,7 @@ import { openDraft } from './written.ts'
 
 let draftIn = async (ctx: Ctx, app: string, draft: string) => {
   let at = await ctx.dir.appAt(app)
-  if (!at) throw refuse('missing', 'This app is unavailable.')
+  if (!at) throw refuse('missing', 'The requested app is unavailable.')
   let found = await inApp(ctx, { space: at.space.slug, app }, true)
   return { ...found, of: await openDraft(ctx.dir, found.app, draft) }
 }

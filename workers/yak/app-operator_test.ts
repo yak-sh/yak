@@ -528,7 +528,7 @@ test('the app’s browser session opens its platform frame and sends into the sa
   })
   let recovery = await restored.text()
   assertStringIncludes(recovery, 'Chat couldn’t connect.')
-  assertStringIncludes(recovery, 'Open this chat on yaks.app')
+  assertStringIncludes(recovery, 'Open Operator chat on yaks.app')
   assertStringIncludes(recovery, "post(why == 'restore'")
   let { document } = parseHTML(recovery)
   let program = [...document.querySelectorAll('script[type=module]')].find(

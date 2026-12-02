@@ -70,7 +70,7 @@ export let settings = (root: Document = document) => {
         throw rejected(
           response,
           await refused(response) ??
-            'Your changes could not be saved. They are kept here. Try again.',
+            'Settings could not be saved. The form still has your changes. Try again.',
         )
       }
       if (response.redirected && new URL(response.url).pathname == '/login') {

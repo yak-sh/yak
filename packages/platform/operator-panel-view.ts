@@ -73,7 +73,7 @@ export let panelProblem = (signIn: boolean, chat?: string) =>
         hidden: !chat,
         target: '_blank',
         rel: 'noopener noreferrer',
-      }, 'Open this chat on yaks.app'),
+      }, 'Open Operator chat on yaks.app'),
     ),
   )
 
@@ -123,7 +123,7 @@ export let panelView = (
       h(
         'p',
         { className: 'OperatorPanel_Empty', 'data-panel-empty': '' },
-        'No messages about this app yet.',
+        `No messages about ${title} yet.`,
       ),
     ),
     h(

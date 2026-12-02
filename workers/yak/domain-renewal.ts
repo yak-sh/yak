@@ -72,7 +72,10 @@ export let chooseDomain = async (
     r.registered && r.order.name == name
   )
   if (!order) {
-    throw new CallError('missing', 'This space does not hold that domain.')
+    throw new CallError(
+      'missing',
+      'The domain does not belong to the selected space.',
+    )
   }
   await dir.stamp({
     entities: [{

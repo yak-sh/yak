@@ -319,7 +319,7 @@ let about = (space: Space) =>
   h(
     'p',
     { className: 'Note Update_About' },
-    `${space.operator} writes here when something happens in your apps, and asks here when something needs you. Ask about any of it, and the chat opens.`,
+    `${space.operator} posts app activity and requests that need your attention in Updates. Ask about an update to open the related chat.`,
   )
 
 /** The person's Updates from every space's Operator, at `/updates`. */
@@ -329,7 +329,7 @@ export let ALL = talkPath('updates')
 export let allUpdatesIntro = h(
   'p',
   { className: 'Note Update_About' },
-  'What the Operator of each of your spaces wrote or asked you, together. Ask about any of it, and its chat opens.',
+  'Updates and requests from the Operators of all your spaces. Ask about an update to open the related chat.',
 )
 
 /** Every space's Updates as a view on a page opened at another of its views
@@ -530,7 +530,10 @@ export let updatesApply = async (
       administrative,
     }
     if (!space || space.trashed || !writes(who.role)) {
-      throw new CallError('access', 'That Updates card is no longer available.')
+      throw new CallError(
+        'access',
+        'The requested update is no longer available.',
+      )
     }
     let inboxReceipt = await c.time(
       `updates_${action.kind}`,
@@ -605,7 +608,9 @@ export let fileAnswer = async (
   req?: Request,
 ) => {
   let kept = await env.BLOBS.get(attachmentKey(space, file.address))
-  if (!kept) return new Response('That file is missing.', { status: 404 })
+  if (!kept) {
+    return new Response('The requested file is missing.', { status: 404 })
+  }
   let shows = PICTURES.includes(file.media_type)
   return new Response(kept.body, {
     headers: {

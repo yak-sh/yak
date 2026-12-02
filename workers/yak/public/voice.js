@@ -57,9 +57,9 @@ let REFUSED = {
   'not-allowed':
     'The microphone is blocked for this page. Allow it in your browser’s settings to talk.',
   'service-not-allowed':
-    'This browser won’t listen here. Type instead, or try another browser.',
+    'The browser can’t record a voice message. Type your message or try another browser.',
   'audio-capture': 'No microphone was found.',
-  network: 'What you said could not be heard just now. Try again, or type it.',
+  network: 'Speech could not be transcribed. Try again or type your message.',
 }
 
 // A door's own words for what went wrong, or `fallback`.

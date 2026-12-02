@@ -698,9 +698,9 @@ What they do not guarantee:
     store_connection_list()  → what is connected in the selected space, and to which apps
 
 Look first with `store_connection_list`: a connection the space already holds,
-one another app here uses, is the space's to use. Give it to the app with
-`connection_attach`, naming the app, the connection id and the `binding`; the
-Operator does this without asking.
+one another app in the same space uses, is the space's to use. Give it to the
+app with `connection_attach`, naming the app, the connection id and the
+`binding`; the Operator does this without asking.
 
 An app never holds a key. `store_connection_need` declares what it needs (a
 built-in integration by name, or a name you choose with the hosts its key may be

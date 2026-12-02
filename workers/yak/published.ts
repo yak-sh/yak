@@ -192,7 +192,10 @@ let ROWS: Row[] = [
       let name = text(args.name, 'name')
       let value = text(args.value, 'value')
       if (!vaulted(ctx.env)) {
-        throw refuse('unavailable', "Keys can't be saved here yet.")
+        throw refuse(
+          'unavailable',
+          'Saving connection keys is currently unavailable.',
+        )
       }
       let c = ctxOf(ctx.env, who)
       let asked = await need(c.graph.read, {

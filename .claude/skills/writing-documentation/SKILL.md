@@ -80,6 +80,10 @@ written; in documentation they make the text vague.
 
 ## Defined terms
 
+Name the thing in UI copy and in the UI examples a guide teaches. Jeff's words
+in T-5185: "try not to use pronouns in UI; they're ambiguous". Use "Role" for a
+role field and name the affected app, space or record in an error message.
+
 A term in prose works like a name in code. It's bound once, where it's defined,
 and every later use refers to that binding. Rename it halfway through and the
 reader's program breaks: a reader who meets a second word assumes a second

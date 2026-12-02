@@ -83,11 +83,13 @@ export let digestOf = (a: Approval) =>
 
 // How a card's approval stands, in a line under what it would do.
 let CARD = {
-  waiting: 'Nothing happens until you approve it, here or in your Updates.',
+  waiting:
+    'The request is on hold until you approve the request card in chat or Updates.',
   approved: 'Approved.',
   approving: 'Approved in your Updates. Carrying it out…',
   declined: 'Declined. Nothing was done.',
-  expired: 'This waited too long. Ask again if you still want it.',
+  expired:
+    'The approval request expired. Ask the Operator to start a new request.',
   others: 'Waiting for someone whose role allows it to approve it.',
 }
 

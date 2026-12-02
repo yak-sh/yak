@@ -263,9 +263,9 @@ producing an answer or transcript entry. Defect reports are kept by the tracker;
 `app_errors` reads the app's tracked occurrences. A failed tool call in a
 session stays in that session's history.
 
-Not listed here: `edge`, which is a relation between two entities rather than a
-component on either one; see the last section, "Edges: relations between
-entities".
+Outside the component list: `edge`, which is a relation between two entities
+rather than a component on either one; see the last section, "Edges: relations
+between entities".
 
 ## Property types
 
@@ -345,7 +345,7 @@ explanation of how a new component is declared, never with what some other store
 has:
 
     unknown component: dayline — the app's vocab.json does not declare it.
-      Declare it there, like
+      Declare the component in vocab.json, like
       {"$defs": {"recipe": {"properties": {"serves": {"type": "number"}}}}},
       and deploy the app with app_deploy to install it · how to declare one:
       call guide with page components, or https://yaks.app/docs.md
@@ -436,8 +436,8 @@ with no description, and a reference or a flag with none, is a warning on the
 app: `app_deploy` says it, and `app_errors` and `commands` naming the app go on
 saying it until the description is written and deployed. Nothing is refused for
 one, but an agent that meets it knows only its name. How the app is built
-belongs here, not in `NOTES.md`, which holds the person's rules for their copy
-([App Notes](./notes.md)).
+belongs in the component description, not in `NOTES.md`, which holds the
+person's rules for their copy ([App Notes](./notes.md)).
 
 You can write it as `vocab.yml` instead, if you find YAML easier to read: it is
 the same manifest with fewer braces and quotes. An app that has both is deployed

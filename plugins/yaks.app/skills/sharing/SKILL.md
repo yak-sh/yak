@@ -98,8 +98,8 @@ Call `me()` when the page loads, not after a write is refused; that is what
 **`private`** — only members can read or write. The page itself is visible only
 to members: a signed-out person who requests it is redirected (303) to the login
 page, with that page as the return address, and a signed-in person who is not a
-member of the space gets the same "Nothing here yet." page as a wrong address,
-so the answer does not reveal whether the app exists. The app's `/api/`
+member of the space gets the same "No apps at this address." page as a wrong
+address, so the answer does not reveal whether the app exists. The app's `/api/`
 endpoints answer `not_a_reader` rather than a not-found answer.
 
 Two things are served before that redirect. A file the app published is served
@@ -132,11 +132,11 @@ permissions. Each owner can manage Billing, Selling and Stripe setup,
 Connections, membership, and deletion. Billing shows who the payment provider
 bills for the subscription.
 
-Choose **Owner**, **Editor**, or **Viewer** under **They can** on the People
-page. To add an owner to the space, choose **Every app here**. With
-`member_add`, pass `role: 'owner'` and omit `app`. Editors can read and write,
-and viewers can read. Inviting an address that is already a member changes their
-role immediately.
+Choose **Owner**, **Editor**, or **Viewer** for the invitation's role on the
+People page. To add an owner, choose **All of** followed by the space name. That
+choice grants access to the whole space. With `member_add`, pass `role: 'owner'`
+and omit `app`. Editors can read and write, and viewers can read. Inviting an
+address that is already a member changes their role immediately.
 
 An invitation is pending until the invited person accepts it by clicking the
 link in the invitation email while signed in with the address it was sent to. If
@@ -145,11 +145,11 @@ invited them to which app, and the address to sign in with. Until they accept,
 they have no access to the space: it is not in their listing, a bare app name
 never resolves to it, and their agent is told nothing about it. If they sign in
 with that address and open the app, they are told their invitation is waiting in
-the email, where anyone else would get "Nothing here yet." or a refusal; on a
-`public` app, `me()` returns `invited: true` to the page, so it can tell them
-before they type. Calling `member_add` again for them reports that they have not
-accepted yet and sends another email. `member_remove` withdraws a pending
-invitation the same way it removes a member.
+the email, where anyone else would get "No apps at this address." or a refusal;
+on a `public` app, `me()` returns `invited: true` to the page, so it can tell
+them before they type. Calling `member_add` again for them reports that they
+have not accepted yet and sends another email. `member_remove` withdraws a
+pending invitation the same way it removes a member.
 
 In each space the caller owns, `app_list` lists every invitation not yet
 accepted, with the date its latest email was sent, and counts everyone else.
@@ -287,7 +287,7 @@ by the installer’s space owner. Updating an installed copy preserves its owner
 policy.
 
 Somebody signed in with a listed address or number who opens the private app
-sees a Join button instead of "Nothing here yet." (or, when the app is
+sees a Join button instead of "No apps at this address." (or, when the app is
 published, instead of its sample); on a `public` app, where they can already
 read, `me()` returns `join` with the role pressing Join would give them (else
 `null`), so the page can offer it. Pressing it posts to the app's `api/join` and
@@ -712,14 +712,14 @@ store's slug in capitals unless `binding` names another) and passes it to
     let shop = store(env.SHOP)
     shop.subscribe('.order', drawOrders)
 
-The app reads and writes there as whoever is using it, with their own role in
-that app, never more. A sandboxed app reaches the store it is attached to, and
-nothing else of the space: its page token opens that store's rows, uploads,
-socket, commands and payments, never its connections (`./api/env`,
-`./api/fetch`), files or pages, and `store()` adds the token to the address by
-itself. An app out of the sandbox already reaches its siblings, so attaching
-only tells it which. `store_attach(app, store, detach: true)` takes the store
-away again, and the app is refused there at its next request.
+The app reads and writes to the source store as the signed-in person, with their
+own role in that app, never more. A sandboxed app reaches the store it is
+attached to, and nothing else of the space: its page token opens that store's
+rows, uploads, socket, commands and payments, never its connections
+(`./api/env`, `./api/fetch`), files or pages, and `store()` adds the token to
+the address by itself. An app out of the sandbox already reaches its siblings,
+so attaching only tells it which. `store_attach(app, store, detach: true)` takes
+the store away again, and the app is refused there at its next request.
 
 ## Version pinning
 

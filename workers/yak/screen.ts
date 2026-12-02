@@ -363,7 +363,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     )
     let no = await within(env.SIGNIN_RATE, place(req), failing('rate limit'))
       ? await pair(dir, secret, person, said, now)
-      : 'Too many codes have been tried from here just now. Wait a minute ' +
+      : 'Too many pairing attempts from your network. Wait a minute ' +
         'and try again.'
     if (!no) return redirect(`${PATH}/pair?paired`)
     return pairing(

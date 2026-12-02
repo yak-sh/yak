@@ -121,7 +121,7 @@ export let calendarOut = async (
   token?: string,
 ): Promise<Response> => {
   if (!token && !reads(mode(app.access), null)) {
-    return new Response('No public calendar here.', { status: 404 })
+    return new Response('Public calendar not found.', { status: 404 })
   }
   if (req.method != 'GET' && req.method != 'HEAD') {
     return new Response('Use GET to read the calendar.', {

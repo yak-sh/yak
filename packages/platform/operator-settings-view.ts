@@ -182,16 +182,18 @@ export let elsewhere = (beyond: Elsewhere[], pa: boolean) => {
     null,
     ...changes && looks
       ? [
-        'It can also change things in ',
+        'The Operator can also make changes in ',
         changes,
         ', and look at ',
         looks,
         ' without changing anything.',
       ]
       : changes
-      ? ['It can also work in ', changes, ', and change things there.']
-      : ['It can also look at ', looks, ', but not change anything there.'],
-    pa ? null : ' An owner of each space chooses this on its People page.',
+      ? ['The Operator can also make changes in ', changes, '.']
+      : ['The Operator can also read ', looks, ' with viewer access.'],
+    pa
+      ? null
+      : ' Space owners set Operator access on the People page of each space.',
   )
 }
 
@@ -287,7 +289,7 @@ export let alertsCard = (
       h(
         'p',
         null,
-        'How your Operator tells you something when you are not here: work you are waiting on finished, something needs you, or you asked to be told. It is always in your Updates too.',
+        'Choose how your Operator reaches you outside chat about finished work, requests for your attention, or news you asked to receive. The Operator also posts alerts in Updates.',
       ),
       choices(
         'alerts-channel',
@@ -499,7 +501,11 @@ export let chatCard = (
             h(
               Select,
               { id, name: 'room' },
-              h('option', { value: '' }, 'None, only what is said to it'),
+              h(
+                'option',
+                { value: '' },
+                'Only messages addressed to the Operator',
+              ),
               s.rooms.map((r) =>
                 h(
                   'option',
@@ -536,7 +542,7 @@ export let chatCard = (
         ? h(
           'p',
           null,
-          `In the channel you choose, ${operator} reads everything said and answers only what is for it. Everyone there is a guest to it, who can do only what anyone can in this space.`,
+          `${operator} reads all messages in the selected channel and answers messages addressed to ${operator}. Channel participants have guest access to the space.`,
         )
         : null,
       servers.map(hearing),
@@ -544,7 +550,7 @@ export let chatCard = (
         ? h(
           'p',
           null,
-          `Connect your own ${platform.title} account so ${operator} knows it is you. Anyone else who talks to it there is a guest, who can do only what anyone can in this space.`,
+          `Link your ${platform.title} account so ${operator} recognizes your messages. Other ${platform.title} users who message ${operator} have guest access to the space.`,
         )
         : null,
       kept || (user && connected)

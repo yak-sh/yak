@@ -126,7 +126,7 @@ test("a private app's page tells an invited friend it waits, and a stranger noth
   assertStringIncludes(await page.text(), 'Your invitation is waiting')
   assertStringIncludes(
     await (await at('bo')).text(),
-    'Nothing here yet',
+    'No apps at this address',
   )
 })
 

@@ -703,9 +703,10 @@ What `me()` returns:
   address. `null` once they are signed in. It is set even on an `open` app,
   where signing in is not needed to write but a page may still want a named
   guest.
-- `invited`: `true` when they are signed in, may not write here yet, and the
-  owner has invited them (`member_add`). The remaining step is the accept link
-  in the email yaks.app sent them, which no page can follow for them.
+- `invited`: `true` when they are signed in, may not write to the app store yet,
+  and the owner has invited them (`member_add`). The remaining step is the
+  accept link in the email yaks.app sent them, which no page can follow for
+  them.
 - `visit`: `null`, unless they are a stranger at a `private` published app,
   trying it out. They read its seed, and their first write gives them a store of
   their own, which only this browser reaches, for 90 days. Then it is `{kept}`:
@@ -997,7 +998,7 @@ sooner than its `pace` allows. So for an unknown property or component,
 `e.message` is:
 
     unknown property: doc.name — doc has title (string), body (string)
-    unknown component: recipy — the app's vocab.json does not declare it. Declare it there, like …
+    unknown component: recipy — the app's vocab.json does not declare it. Declare the component in vocab.json, like …
 
 Both messages explain how to fix the request: a bad property names the
 properties that do exist, and an undeclared component explains how to declare a

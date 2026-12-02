@@ -228,7 +228,7 @@ export let sourceActed = async (
   if (act != 'source-grant' && act != 'source-revoke') return null
   let c = ctxOf(env, who)
   let app = await granteeOf(dir, field('app'))
-  if (!app) throw refuse('missing', 'That app is not there anymore.')
+  if (!app) throw refuse('missing', 'The requested app is no longer available.')
   let at = field('at')
   if (at == FRIENDS_ACCESS) {
     if (!who.person) throw refuse('access', 'Sign in to change friends access.')

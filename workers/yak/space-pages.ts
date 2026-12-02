@@ -168,7 +168,10 @@ export let offersFor = async (env: Env, query: string): Promise<Bundle[]> => {
 // A refusal of what was asked, said as a sentence.
 let refused = (e: unknown): never => {
   if (e instanceof Stale) {
-    throw new CallError('arguments', 'This domain changed. Try again.')
+    throw new CallError(
+      'arguments',
+      'The domain settings changed. Reload Settings and try again.',
+    )
   }
   if (e instanceof CallError || e instanceof Refused) {
     throw new CallError('arguments', sentence(e.message))
@@ -224,7 +227,7 @@ let settle = async (
     if (set.faceRecognition && who.administrative) {
       throw new CallError(
         'access',
-        'Only an owner of this space turns on face recognition.',
+        'Only a space owner can turn on face recognition.',
       )
     }
     await dir.apply({
@@ -267,7 +270,10 @@ export let spaceApply = async (
 ): Promise<Bundle[]> => {
   let mine = await owned(dir, person, eid)
   if (!mine) {
-    throw new CallError('access', 'Only an owner of this space changes this.')
+    throw new CallError(
+      'access',
+      'Only a space owner can change the space settings.',
+    )
   }
   let as = { ...who, ...mine.who, via: who.via } as Who
   let space = mine.space
@@ -303,7 +309,10 @@ export let spaceApply = async (
         ? undefined
         : (await dir.lines(space)).find((l) => l.eid == item && l.trashed)
       if (!app && !line) {
-        throw new CallError('missing', 'That is no longer in the trash.')
+        throw new CallError(
+          'missing',
+          'The requested item is no longer in the trash.',
+        )
       }
       let said = 'Restored.'
       if (app) {

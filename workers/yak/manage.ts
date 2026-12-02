@@ -288,7 +288,11 @@ export let manage = async (
     caller?.space && !caller.spaceEid && 'space' in at &&
     caller.space != at.space
   ) {
-    return json(403, 'not_a_member', 'That token is for another space.')
+    return json(
+      403,
+      'not_a_member',
+      'The access token belongs to another space.',
+    )
   }
   let asked = url.searchParams.get('space')
   if (asked && !SLUG.test(asked)) return nothingHere(env)
@@ -366,7 +370,11 @@ export let manage = async (
   let { space, role, administrative } = reached('page_read', await paged)
   readSeat = true
   if (caller?.spaceEid && space && caller.spaceEid != space.eid) {
-    return json(403, 'not_a_member', 'That token is for another space.')
+    return json(
+      403,
+      'not_a_member',
+      'The access token belongs to another space.',
+    )
   }
   if (!space) {
     // A link written before the space moved to another name (T-34658).
@@ -1504,7 +1512,10 @@ let saved = async (
     let eid = String(form.get(trash ? 'trashApp' : 'restoreApp') ?? '')
     let { app } = await dir.target(space.eid, who.person, eid)
     if (!app) {
-      return refused('apps', { say: 'That app is no longer here.', no: true })
+      return refused('apps', {
+        say: `The requested app is no longer in ${space.title || space.slug}.`,
+        no: true,
+      })
     }
     let name = app.title || app.slug
     let call = pageTool(env, dir, who.person)

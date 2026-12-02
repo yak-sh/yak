@@ -713,7 +713,7 @@ test(
       let asking = await (await k.at('yaks.app', link[1], {
         headers: { cookie: them.cookie },
       })).text()
-      assertStringIncludes(asking, 'What stops until you restore it')
+      assertStringIncludes(asking, 'What stops while the space is in the trash')
       assertStringIncludes(asking, `Put ${binspace50}.yaks.app in the trash`)
       let gone = await k.at('yaks.app', `/space/${binspace50}/delete`, {
         method: 'POST',
@@ -734,7 +734,7 @@ test(
       for (let path of ['/', '/notes/', '/whatever']) {
         let out = await page(path)
         assertEquals(out.status, 404, path)
-        assertStringIncludes(await out.text(), 'Nothing here yet')
+        assertStringIncludes(await out.text(), 'No apps at this address')
       }
       // Except for its owner, who is told where it went and given it back.
       let mine = await k.at(`${binspace50}.yaks.app`, '/', {

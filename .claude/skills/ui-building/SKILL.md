@@ -37,6 +37,11 @@ in your own process, is `end-to-end-checks`; its tests are `testing`.
 Words a person reads say "click" with a mouse and "tap" on a touch screen
 (`(pointer: coarse)`), never "press", which is for a key, and end with a period.
 
+Name the thing in UI text. Jeff's words in T-5185: "try not to use pronouns in
+UI; they're ambiguous". Use "Role" for an invitation's role field and name the
+space in the option for access to the whole space. Labels, empty states and
+refusals should make sense when read on their own.
+
 ## Feel
 
 We want screens that feel instant and light, the way a great native app does.

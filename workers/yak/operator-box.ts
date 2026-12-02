@@ -79,7 +79,7 @@ export type AskProps = Held & {
 
 /** What a file the Operator cannot read says, held to send. */
 export let UNREAD =
-  "The Operator can't read this kind of file. It is kept with your message."
+  "The Operator can't read the attachment’s file type. The attachment stays with your message."
 
 /** Whether `kinds` (as `accept` names them) take `file`. */
 export let reads = (kinds: string[], file: { name: string; type: string }) => {
@@ -183,7 +183,7 @@ export let Ask = (
       tools: [
         h(
           Composer.Attach,
-          { title: 'Add images or documents, or paste or drop them here' },
+          { title: 'Choose, paste, or drop images or documents to attach' },
           h(Icon, { of: icons.plus }),
           'Add files',
           h(Composer.File, {

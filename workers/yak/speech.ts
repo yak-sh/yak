@@ -565,7 +565,7 @@ export let paused = async (
   env = await keyed(env)
   provider ??= defaultSpeech(env)
   let on = speechOf(env, provider)
-  if (!on) return 'Speech is not switched on here.'
+  if (!on) return 'Speech is unavailable on yaks.app.'
   let floor = Number(env.SPEECH_FLOOR)
   if (!provider.balance || !env.SPEECH_FLOOR || !Number.isFinite(floor)) {
     return null
@@ -645,7 +645,9 @@ export let speaking = async (
 ) => {
   env = await keyed(env)
   let on = voicing(env, provider, key ? { key } : undefined)
-  if (!on) throw new ModelError('speech_off', 'Speech is not switched on here.')
+  if (!on) {
+    throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
+  }
   if (on.own) return await speak({ ...on, ...o, text })
   return await charged(
     env,
@@ -672,7 +674,9 @@ export let hearing = async (
 ) => {
   env = await keyed(env)
   let on = selected ?? voicing(env)
-  if (!on) throw new ModelError('speech_off', 'Speech is not switched on here.')
+  if (!on) {
+    throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
+  }
   let work = () => hear({ ...on, audio, type, seconds })
   if (on.own) return await work()
   return await charged(

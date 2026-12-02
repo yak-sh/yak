@@ -105,6 +105,6 @@ test('a member picks between two drafts, and the page says where each stands', a
   let [tap] = await store.g.read('.preference *')
   equal((tap.created as { by: string }).by, ADA)
   let done = renderToString(matches(space, after))
-  ok(done.includes('Nothing left to pick here'), done)
+  ok(done.includes('Your choice settles the remaining options.'), done)
   ok(done.includes('So far'), done)
 })

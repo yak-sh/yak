@@ -33,20 +33,20 @@
       "kicker": "Build, host and share web apps",
       "title": "Build your ideas by asking.",
       "hint": "Type what you need, like “Make me a menu for my farmer’s market bakery”",
-      "go": "Build it",
+      "go": "Build my app",
       "note": "Free, no card: 5 apps and $20 of building credit for the AI. The Plus plan is %{price}.",
       "price": "$12 per month",
       "examples": "See examples"
     },
     "yak": {
-      "wave": "Oh! Hi there.",
+      "wave": "Oh, hi!",
       "thinking": "Got an idea? I love ideas.",
       "calculating": "Trying it is free. No card needed.",
       "plane": "You say it, I build it, and off it goes, online.",
-      "typing": "Here, I’ll start it for you.",
-      "typing-had": "Ooh, I like it. Press Build it!",
+      "typing": "I’ll start building your app.",
+      "typing-had": "Ready to start building your app.",
       "typing-type": "Make me an app that ",
-      "flag": "Your turn! Finish it and press Build it."
+      "flag": "Finish your app description, then choose Build my app."
     },
     "walk": {
       "title": "Watch an app get built, one request at a time",
@@ -69,7 +69,7 @@
               "go": "Ask for your own"
             },
             "2": {
-              "title": "Change it by asking again",
+              "title": "Ask for changes to the app",
               "body": "“Let guests add a photo.” Now each message can carry a picture, and the guestbook keeps them all.",
               "go": "Ask for your own"
             },
@@ -96,7 +96,7 @@
       "gallery": "See more in the gallery"
     },
     "does": {
-      "title": "Build it, host it and share it here",
+      "title": "Build, host and share web apps",
       "build": {
         "term": "Build an app by saying what you need",
         "detail": "Describe it in plain words, and an AI assistant builds it while you watch. For a new feature or a fix, ask it by chat or email, and it makes the change. In your account it is called your Operator."
@@ -206,7 +206,7 @@
     },
     "join": {
       "title": "What app would you like to build?",
-      "go": "Build it",
+      "go": "Build my app",
       "note": "Free to start."
     },
     "data": {
@@ -246,15 +246,15 @@
       "change": {
         "chat": {
           "name": "In chat",
-          "note": "Ask here, in Claude or in ChatGPT."
+          "note": "Ask on yaks.app, in Claude or in ChatGPT."
         },
         "discord": {
           "name": "In Discord",
-          "note": "Mention your assistant in your server, and it answers there."
+          "note": "Mention your assistant in your Discord server to get a reply in Discord."
         },
         "slack": {
           "name": "In Slack",
-          "note": "Mention your assistant in your Slack workspace, and it answers there."
+          "note": "Mention your assistant in Slack to get a reply in your workspace."
         },
         "mail": {
           "name": "By email",
@@ -535,7 +535,7 @@
       "try": "Free to try. yaks.app reads the site at that address and builds a preview of it that only you can open, marked on every page as a preview. It takes about 3 minutes, and the site you have now isn't changed. It goes online only once you sign up and connect your church's web address, which shows the site is yours. No website yet? Type what your church needs instead."
     },
     "how": {
-      "title": "It starts from your site, and you change it by asking",
+      "title": "Start from your website and ask for changes",
       "watch": {
         "name": "You watch your new site being built",
         "detail": "A chat opens and says what it is doing. Your new site shows as it is made, the page itself after a minute or two, and it is ready to open in about 3 minutes. The site you have now is only read. Nothing on it changes."
@@ -645,7 +645,7 @@
     },
     "together": {
       "title": "People type their details once",
-      "note": "A forms tool, a directory and a calendar bought separately each keep their own list of people. Here they are parts of one website:",
+      "note": "A forms tool, a directory and a calendar bought separately each keep their own list of people. On yaks.app, the forms, directory and calendar are part of one website.",
       "items": [
         "A member who is signed in and signs up for the picnic doesn't type their name and phone number again. The form already has them from the directory.",
         "A detail the directory didn't have yet, such as a phone number, is added from what they type on the form. What it already has is left alone.",
@@ -663,8 +663,8 @@
         "calendar": "Calendar"
       },
       "hint": "$ per month",
-      "private": "Nothing you type here is sent to us. Don't count accounting, online giving or a newsletter service: yaks.app doesn't do those.",
-      "less": "You pay %{paid} per month for these. They are %{plan} per month here, which is %{month} less per month and %{year} less per year.",
+      "private": "The calculator keeps your entries in your browser. Don't count accounting, online giving or a newsletter service: yaks.app doesn't do those.",
+      "less": "Your current tools cost %{paid} per month. The yaks.app plan costs %{plan} per month, saving %{month} per month and %{year} per year.",
       "same": "You pay %{paid} per month for these, which is no more than the %{plan} plan. It would not save you money."
     },
     "how": {
@@ -679,11 +679,11 @@
       },
       "online": {
         "name": "It goes online at your own web address",
-        "detail": "Until then only you can see the preview. When you are ready you choose a plan, and the assistant walks you through pointing your web address, like %{domain}, at the new site. It is the one technical step. Then the new site takes the old one's place there."
+        "detail": "Until then only you can see the preview. When you are ready you choose a plan, and the assistant walks you through pointing your web address, like %{domain}, at the new site. It is the one technical step. The new site replaces the old site at your web address."
       }
     },
     "behind": {
-      "title": "We watch for mistakes and fix them",
+      "title": "We monitor and fix website errors",
       "note": "The assistant is AI, and AI gets things wrong. This is what happens when it does.",
       "broken": {
         "term": "A broken page or form is recorded as it happens",
@@ -763,7 +763,7 @@
         "central": "Central"
       },
       "special": "It is a special meeting, or a regular one moved to a new date",
-      "hint": "Business days skip weekends and Michigan's legal holidays. These are the dates the township site works out on every meeting's page, by the same calculation, and nothing you type here is sent to us.",
+      "hint": "Business days skip weekends and Michigan's legal holidays. These are the dates the township site works out on every meeting's page, by the same calculation, and the date calculator keeps your entries in your browser.",
       "said": {
         "proposed": "Proposed minutes: available by %{day}, 8 business days after the meeting (MCL 15.269).",
         "approved": "Minutes this meeting approves: available by %{day}, 5 business days after it (MCL 15.269).",
@@ -881,7 +881,7 @@
           "body": "Your game is written in TypeScript and runs in the browser, with three.js for 3D. Read and change every file yourself, or ask your assistant. yaks.app saves the game and keeps every player in step, so there’s no server for you to run.",
           "point1": "Add packages from npm",
           "point2": "Ready-made parts for game controls, on-screen displays and 3D worlds",
-          "point3": "Build from Claude or ChatGPT as well as here"
+          "point3": "Build in Claude, ChatGPT or on yaks.app"
         },
         "domain": {
           "body": "Give your game its own web address on the Plus or Pro plan. Buy a domain through yaks.app and we’ll connect it for you. You can also connect a domain you already own."
@@ -1017,7 +1017,7 @@
     },
     "selling": {
       "title": "Sell from your apps on a paid plan",
-      "note": "Take payments on the Plus plan or the Pro plan. Connect your Stripe account to receive payments, and handle refunds and disputes there. %{terms}.",
+      "note": "Take payments on the Plus plan or the Pro plan. Connect your Stripe account to receive payments, and handle refunds and disputes in Stripe. %{terms}.",
       "terms": "Selling terms"
     },
     "start": {
@@ -1039,7 +1039,7 @@
       "start": "How do I start?",
       "ask": "How do I request changes?",
       "where": "Where are my apps and data?",
-      "who": "Who can see them?",
+      "who": "Who can open your apps?",
       "invite": "Inviting people",
       "broken": "Something's broken",
       "out": "Exporting and deleting",
@@ -1081,8 +1081,8 @@
       }
     },
     "who": {
-      "title": "Who can see them?",
-      "lead": "Set access separately for each app. You can change it later. There are three options:",
+      "title": "Who can open your apps?",
+      "lead": "Choose one of three access options for each app. You can change app access later.",
       "read": {
         "option": "Anyone with the link can read it.",
         "detail": "%{option} This is the default. Only you and invited members can make changes."
@@ -1386,10 +1386,10 @@
     },
     "children": {
       "title": "Children",
-      "under": "yaks.app isn't built for children, and it isn't for anyone under 13. If a child's information has ended up here, tell us and we'll remove it."
+      "under": "yaks.app isn't built for children, and it isn't for anyone under 13. If a child’s information has been stored on yaks.app, contact us to have the information removed."
     },
     "changes": {
-      "title": "Changes to this policy",
+      "title": "Changes to the privacy policy",
       "update": "If this policy changes, we'll update this page and the date at the top, and we'll email you if the change matters to you."
     }
   },
@@ -1495,7 +1495,7 @@
       "note": "No build step of ours, four declared layers — tokens, base, components, and sections. Later layers take precedence. Every part below is one of the @yaks/ui kit's, in its %{linen} theme and drawn by its %{pencil} skin: the deploy composes them as %{ui} (sheet-assets.ts names the parts the pages wear). %{site} adds the face and what only these pages paint. The management pages' %{pages} and the site's %{style} load both and lay out their pages. Follow these rules when adding a page or component:",
       "existing": {
         "name": "Use an existing part before writing new CSS.",
-        "rule": "%{name} A part a page lacks goes into the kit, drawn by pencil, with an example here. The available titles, notes, chips, buttons, fields, tabs, sidebars, bubbles, windows, cards, rows, forms, and prose styles are shown below, and the rules they follow are under One design language."
+        "rule": "%{name} A part a page lacks goes into the kit, drawn by pencil, with an example in the style guide. The available titles, notes, chips, buttons, fields, tabs, sidebars, bubbles, windows, cards, rows, forms, and prose styles are shown below, and the rules they follow are under One design language."
       },
       "roles": {
         "name": "Use colour roles, never a colour.",
@@ -1509,7 +1509,7 @@
         "name": "Keep page-specific layout in the sections layer.",
         "rule": "%{name} Reusable UI belongs in the components layer; layout used in one place does not."
       },
-      "complete": "When adding a component, add a working example here so this guide remains complete."
+      "complete": "Add a working style guide example for each new component."
     },
     "voice": {
       "title": "Layout and voice",
@@ -1555,7 +1555,7 @@
       },
       "head": {
         "name": "A card's head says what it is and holds what acts on it.",
-        "rule": "%{name} The head runs across the top: a mark, the title, its status, then its actions at the right. Disconnect, Restore, Manage billing and Connect go there, a size smaller than a form's button, so a head stays one line."
+        "rule": "%{name} The head runs across the top: a mark, the title, its status, then its actions at the right. Disconnect, Restore, Manage billing and Connect go at the right of the card header, a size smaller than a form's button, so a head stays one line."
       },
       "hierarchy": {
         "name": "Hierarchy is four steps of type.",

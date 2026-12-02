@@ -15,6 +15,11 @@ in `copy.json` rather than in its HTML and scripts. The person who owns the app
 can then change any word where they see it, on the page, without asking you, and
 a change of words never touches the markup.
 
+Name the thing in UI copy. As Jeff put it, “try not to use pronouns in UI;
+they're ambiguous”. A role field can say “Role”. An access option can say “All
+of %{space}”. A refusal can name the affected app, space or record. Read labels
+and messages on their own to check that the subject is clear.
+
 ## copy.json
 
 `copy.json` sits at the app's root, beside `index.html`. It is a JSON object of

@@ -283,7 +283,7 @@ test('the chat page and its polling door conceal foreign and unknown ids alike',
     )
     assertEquals(response!.status, 404)
     assertEquals(await response!.json(), {
-      message: 'That conversation is missing.',
+      message: 'The requested conversation is missing.',
     })
   }
   assertEquals((await chatPage(env, at, who(ada), root)).status, 200)

@@ -915,7 +915,7 @@ test('a named chat leaves its composer and missing page to the conversation read
   for (let address of [path, full]) {
     let missing = await get(address)
     assertEquals(missing.status, 404)
-    assertStringIncludes(await missing.text(), 'This chat is not here')
+    assertStringIncludes(await missing.text(), 'Conversation unavailable')
   }
 })
 

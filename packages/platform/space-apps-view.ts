@@ -151,7 +151,7 @@ export let operated = (e: Plain, space: string) => {
     Rows.Meta,
     null,
     `${said} `,
-    h('a', { href: chatPath(space, e.fix) }, 'See what it did'),
+    h('a', { href: chatPath(space, e.fix) }, 'Read the repair report'),
   )
 }
 
@@ -349,7 +349,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
         ),
       ),
       long && !shown.length
-        ? h(Rows.Note, null, 'No app here has that in its name or address.')
+        ? h(Rows.Note, null, 'No app name or address matches the search.')
         : null,
     ),
     shown.filter((a) => canTrash(view, a)).map(confirmTrash),
@@ -360,11 +360,11 @@ let listed = (view: AppsView, apps: Broken[]) => {
 // No app yet: what the page will hold, and how to make the first.
 let none = (view: AppsView, agents?: number) =>
   empty(
-    'Your apps will live here',
+    'No apps yet',
     h(
       'div',
       state(true, agents),
-      h('p', null, 'Ask your agent for your first app. Try this:'),
+      h('p', null, 'Ask your agent to make your first app.'),
       firstAsk(),
     ),
     h(

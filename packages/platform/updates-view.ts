@@ -143,7 +143,7 @@ let opened = (u: Update) =>
       h(
         More.Summary,
         {},
-        u.doc.title ? `Read ${lower(u.doc.title)}` : 'Read it',
+        u.doc.title ? `Read ${lower(u.doc.title)}` : 'Read the update',
       ),
       h(More.Body, {}, words(u.doc.body)),
     )
@@ -345,7 +345,7 @@ let replying = (at: At, u: Update) =>
   h(
     More,
     { mod: 'quiet', className: 'Update_Reply' },
-    h(More.Summary, {}, `Ask ${at.space.operator} about it`),
+    h(More.Summary, {}, `Ask ${at.space.operator} about the update`),
     h(
       More.Body,
       {},
@@ -672,9 +672,9 @@ export let cardsView = (
         'p',
         null,
         view.back
-          ? 'When an Operator finishes something, fixes an app, or someone joins one of your spaces, it shows here.'
+          ? 'Updates cover finished work, app fixes, and new members across your spaces.'
           : `When ${
             view.spaces[0]?.operator
-          } finishes something, fixes an app, or someone joins, it shows here.`,
+          } finishes work or fixes an app, Updates records the result. Updates also shows new members.`,
       ),
     )

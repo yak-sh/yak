@@ -125,7 +125,7 @@ test("each server's channels are offered to hear in full, the chosen one picked"
       option.hasAttribute('selected'),
     ]),
     [
-      ['', 'None, only what is said to it', false],
+      ['', 'Only messages addressed to the Operator', false],
       ['1', '#general', false],
       ['2', '#barn', true],
     ],

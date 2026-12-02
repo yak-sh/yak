@@ -67,7 +67,7 @@ export let replace = (row, status, preview) => {
         )
       let receipt = await website.upload(file)
       if (receipt.eid === photoHash(row.lovedfirst_media)) {
-        throw new Error('This file is already in use for this item.')
+        throw new Error('The selected replacement is already the current file.')
       }
       await swapMedia(graph, row, uploadedFile(receipt, photo), coarse)
       status.textContent = 'File replaced.'

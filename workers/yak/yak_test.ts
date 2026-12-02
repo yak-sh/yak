@@ -86,7 +86,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     // A space nobody made, and a space made through the meta store.
     let nowhere = await k.at('nowhere.yaks.app', '/')
     assertEquals(nowhere.status, 404)
-    assertMatch(await nowhere.text(), /Nothing here yet/)
+    assertMatch(await nowhere.text(), /No apps at this address/)
     let { person, cookie, eids, name: called } = await seed(k, [{
       slug: jeff69,
       apps: [],
@@ -120,7 +120,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     assertEquals(slash.headers.get('location'), '/recipes/')
     let empty = await k.at(`${jeff69}.yaks.app`, '/recipes/')
     assertEquals(empty.status, 404)
-    assertMatch(await empty.text(), /Nothing here yet/)
+    assertMatch(await empty.text(), /No apps at this address/)
     assertEquals((await k.at(`${jeff69}.yaks.app`, '/nope/')).status, 404)
 
     // The file door: nobody and a forgery are refused, the owner is not; the
@@ -343,7 +343,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
           await shut.text(),
           path.includes('/api/')
             ? /no app at that address/
-            : /Nothing here yet/,
+            : /No apps at this address/,
         )
       }
     }
@@ -352,7 +352,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     for (let path of ['%c0', '%', '%GG', '%E0%A4%A']) {
       let missing = await k.at(`${jeff69}.yaks.app`, `/recipes/${path}`)
       assertEquals(missing.status, 404)
-      assertMatch(await missing.text(), /Nothing here yet/)
+      assertMatch(await missing.text(), /No apps at this address/)
     }
     assertEquals(await owner.get('.exception'), [])
 
@@ -736,7 +736,7 @@ test('an app says who may read it and who may write it', async () => {
       redirect: 'manual',
     })
     assertEquals(gone.status, 404)
-    assertMatch(await gone.text(), /Nothing here yet/)
+    assertMatch(await gone.text(), /No apps at this address/)
     await assertRejects(
       () =>
         agent.tool('member_remove', {

@@ -413,7 +413,7 @@ let peoplePage = (at: DeskPage) => {
   if (!at.person || !at.spaceEid || !at.drawn) return null
   let view: PeopleView = {
     person: at.person,
-    space: { eid: at.spaceEid, slug: at.space },
+    space: { eid: at.spaceEid, slug: at.space, title: named(picked(at)) },
     invite: at.peopleInvite,
   }
   let rows = at.drawn

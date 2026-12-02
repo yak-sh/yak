@@ -278,15 +278,15 @@ test('the operator page says once where else it works and what it may do there',
   assertEquals(said(), null)
   assertEquals(
     said('editor', 'editor', 'owner'),
-    'It can also work in S0, S1, and S2, and change things there.',
+    'The Operator can also make changes in S0, S1, and S2.',
   )
   assertEquals(
     said('viewer'),
-    'It can also look at S0, but not change anything there.',
+    'The Operator can also read S0 with viewer access.',
   )
   assertEquals(
     said('editor', 'viewer', 'editor'),
-    'It can also change things in S0 and S2, and look at S1 without changing anything.',
+    'The Operator can also make changes in S0 and S2, and look at S1 without changing anything.',
   )
 })
 test('the operator page names its email address and the chat draws kept answers', () => {

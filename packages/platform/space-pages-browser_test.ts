@@ -156,12 +156,14 @@ test('a refused restore puts the row back and says why', async () => {
   let { root } = bound({
     on: 'trash',
     rows: trashed,
-    answer: refused('That is no longer in the trash.'),
+    answer: refused('The requested item is no longer in the trash.'),
   })
   root.querySelector<HTMLElement>('[data-restore]')!.click()
   await tick()
   equal(root.querySelectorAll('[data-restore]').length, 1)
-  equal(shown(root, '[data-said]'), ['That is no longer in the trash.'])
+  equal(shown(root, '[data-said]'), [
+    'The requested item is no longer in the trash.',
+  ])
 })
 
 test('a domain pointed or offered is written as its act, and what it came to said beside it', async () => {

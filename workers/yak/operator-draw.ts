@@ -214,7 +214,7 @@ let helper = (
   let outcome = delivery?.outcome ?? body.match(LEGACY)?.[1]
   let said = body.replace(/^.*\n/, '')
   let name = 'I couldn’t finish this work'
-  let problem = 'This work stopped before it was complete.'
+  let problem = 'The Operator stopped before finishing the request.'
   let steps = opens && delivery?.child != null
     ? h('a', { href: `${opens}/${delivery.child}` }, 'See each step it took')
     : null
@@ -1081,7 +1081,7 @@ let contact = (b: Bundle): Said => ({
   node: b.verified
     ? h(Notice, {}, 'Your contact is confirmed.')
     : b.cancelled
-    ? h(Notice, {}, 'This contact request is no longer active.')
+    ? h(Notice, {}, 'The contact verification request is no longer active.')
     : String(comp(b, 'operator_contact')?.address ?? '').includes('@')
     ? h(Notice, {}, 'Check your email for the contact verification code.')
     : contactCard(said(b)),

@@ -58,7 +58,7 @@ export let savesAccount = (
           'arguments',
           refusal(
             error,
-            'Your changes could not be saved. They are kept here. Try again.',
+            'Account settings could not be saved. The form still has your changes. Try again.',
           ),
         )
       }

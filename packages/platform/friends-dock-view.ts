@@ -280,7 +280,7 @@ let list = (
           ),
         )
         : empty(
-          'No friends here yet',
+          'No friends on yaks.app yet',
           h(
             'p',
             null,

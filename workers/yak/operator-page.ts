@@ -322,17 +322,17 @@ export let alertsOffer = (
     declined ? null : [
       asked(
         'offer',
-        'This may take a while. Want an alert on this device when it’s done?',
+        'Get an alert on this device when your Operator finishes the request?',
         h(Button, { type: 'button', mod: 'go' }, 'Turn on alerts'),
       ),
       asked(
         'install',
-        'This may take a while. To get an alert on this iPhone when it’s done, add this page to your Home Screen first: tap Share, then Add to Home Screen, and open it from there. Apple sends alerts only to a page on the Home Screen.',
+        'To get an iPhone alert when your Operator finishes, tap Share, then Add to Home Screen. Open the Operator from your Home Screen to enable alerts.',
       ),
       h(
         'p',
         { 'data-shows': 'on', hidden: true, role: 'status' },
-        'Alerts are on. You’ll get one on this device when it’s done.',
+        'Alerts are on. This device will get an alert when your Operator finishes the request.',
       ),
       h(
         'p',
@@ -364,9 +364,11 @@ export let conversation = (rows: Bundle[]) =>
     }
     let sent = files.length ? { message: asked.entity.eid, files } : undefined
     let kept =
-      'Your request is kept, but the Operator could not finish it. Send it again to try once more.'
-    let unsent = 'The answer could not be sent to you. It is kept here.'
-    let saved = 'Your request is saved. The Operator will start on it soon.'
+      'Your request is saved, but the Operator could not finish the work. Send the request again to retry.'
+    let unsent =
+      'The Operator’s answer could not be delivered. A copy is saved in the conversation.'
+    let saved =
+      'Your request is saved. The Operator will start the request soon.'
     let [node, text] = answer?.text
       ? [
         h(
@@ -491,7 +493,9 @@ export let operatorAnswer = async (
       | { name: string; mime: string; address: string }
       | null
     if (!file) {
-      return new Response('That attachment is missing.', { status: 404 })
+      return new Response('The requested attachment is missing.', {
+        status: 404,
+      })
     }
     // A picture opens in place, as the conversation draws it, and words as
     // plain text; anything else is saved. None is ever read as a page of
@@ -567,7 +571,7 @@ export let operatorAnswer = async (
       )
     } catch (e) {
       if (!(e instanceof CallError)) throw e
-      return new Response(`That answer was not taken: ${e.message}`, {
+      return new Response(`Your answer could not be saved: ${e.message}`, {
         status: 409,
         headers: { 'content-type': 'text/plain; charset=utf-8' },
       })
@@ -634,7 +638,10 @@ export let operatorAnswer = async (
     let form = await req.formData()
     try {
       if (who.role != 'owner') {
-        throw refuse('forbidden', "Only the space's owner chooses this.")
+        throw refuse(
+          'forbidden',
+          'Only the space owner can change the channel settings.',
+        )
       }
       let { choose } = await import('./chat.ts')
       await choose(
@@ -646,10 +653,13 @@ export let operatorAnswer = async (
       )
     } catch (e) {
       if (!(e instanceof CallError)) throw e
-      return new Response(`That channel was not saved: ${e.message}`, {
-        status: 400,
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
-      })
+      return new Response(
+        `The channel settings could not be saved: ${e.message}`,
+        {
+          status: 400,
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        },
+      )
     }
     return new Response(null, { status: 303, headers: { location: at } })
   }
@@ -941,7 +951,9 @@ export let operatorAnswer = async (
       ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
     })
     if (!talked.title && !panel) {
-      return Response.json({ message: 'That conversation is missing.' }, {
+      return Response.json({
+        message: 'The requested conversation is missing.',
+      }, {
         status: 404,
       })
     }
@@ -1585,7 +1597,11 @@ let partOf = (here: string, kids: Node) =>
 // What the page says where the lists that wait on the person could not be
 // read after it was drawn.
 let UNREAD = html(
-  h('p', null, 'Your lists could not be read. Open this page again to try.'),
+  h(
+    'p',
+    null,
+    'Operator lists could not be loaded. Reload the page to try again.',
+  ),
 )
 
 let addWaiting = (count: string, remember = false, appCount = count) => `
@@ -2121,13 +2137,13 @@ let chatParts = async (
   ]
   let greeting = !fresh
     ? hello(
-      'This chat is not here',
-      `It may have been removed. Your older chats are listed in Manage, with ${operator}’s settings.`,
+      'Conversation unavailable',
+      `The conversation may have been removed. Find older chats in Manage, with ${operator}’s settings.`,
     )
     : app
     ? hello(
       appQuestion(app),
-      `Tell ${operator}, and watch it change beside this chat.`,
+      `Ask ${operator} for a change and watch the app preview update beside the chat.`,
       welcome,
     )
     : hello(...welcome, welcome)
@@ -2166,7 +2182,9 @@ let chatParts = async (
   let agents = boxed && who.person && !who.visit && !talked.helper
     ? h(ConnectedAgents, null)
     : null
-  let title = fresh ? `Message ${operator}` : talked.title || 'Not here'
+  let title = fresh
+    ? `Message ${operator}`
+    : talked.title || 'Conversation unavailable'
   let skip: [string, string] = fresh || talked.title
     ? ['#ask', 'Skip to the message box']
     : ['#content', 'Skip to content']
@@ -2494,7 +2512,7 @@ export let allUpdatesPage = async (
     return html(h(
       'p',
       { className: 'Note', role: 'status', 'data-updates-unavailable': '' },
-      'Updates could not be read. Open this page again to try.',
+      'Updates could not be loaded. Reload Updates to try again.',
     ))
   })
   let beside = await side
@@ -3045,7 +3063,7 @@ document.addEventListener('submit', async (event) => {
       said.textContent = answer.message
       return
     }
-    said.textContent = 'Confirmed. Your Operator can text you here.'
+    said.textContent = 'Number confirmed. Your Operator can send texts to the confirmed number.'
     contact.querySelector('[type=submit]').disabled = true
   } catch (error) { if (!signal.aborted) said.textContent = error.message }
 }, { signal })

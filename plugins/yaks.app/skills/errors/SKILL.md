@@ -272,10 +272,10 @@ a request threw on the server, what the platform reported), whether or not you
 have already been told. Open means not archived.
 
 `fixed` accepts the ids you have fixed and archives them, which is what stops
-them showing here and in the unseen block. An id off a line (`#8c0ac745fe`) or a
-bare eid both work; a list, or a single one bare. If nothing matched, the call
-is refused and the message says so; that is how you learn an error was already
-archived.
+the errors visible in the list and in the unseen block. An id off a line
+(`#8c0ac745fe`) or a bare eid both work; a list, or a single one bare. If
+nothing matched, the call is refused and the message says so; that is how you
+learn an error was already archived.
 
 `seen` archives the same way, for errors you are done with whether or not you
 fixed them, and it also accepts a **bound**, so you do not have to list ids one
@@ -286,9 +286,9 @@ by one:
 - `2026-08-14`, or a whole instant off a line — everything at or before it. A
   bare day means the end of that day.
 
-Ids work there too, so one call can mix them. An error naming no version is
-covered by any version bound, and one naming no time by any time bound, since
-there is no way to tell whether those are still happening.
+The same argument accepts IDs, so one call can mix IDs and bounds. An error
+naming no version is covered by any version bound, and one naming no time by any
+time bound, since there is no way to tell whether those are still happening.
 
 Archiving is a write, so it needs write access. Reading the list does not: a
 viewer of the space can still see what is broken.

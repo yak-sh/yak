@@ -24,7 +24,7 @@ let END = encode('\r\n\r\n')
 let HEAD = 16 * 1024
 
 let cut = () =>
-  refuse('arguments', 'That upload stopped before it finished — try again.')
+  refuse('arguments', 'The file upload did not finish. Try again.')
 
 /// said('form-data; name="file"; filename="a.zip"', 'filename') -> 'a.zip'
 /// said('form-data; name="file"; filename="a.zip"', 'name') -> 'file'
@@ -41,7 +41,7 @@ export async function* parts(req: Request): AsyncGenerator<Part> {
   let boundary = quoted ?? bare
   let stream = req.body
   if (!boundary || !stream) {
-    throw refuse('arguments', 'That was not a form with a file in it.')
+    throw refuse('arguments', 'The form did not include a file.')
   }
   // Every delimiter but the first follows a line break; giving the first one
   // its own lets one search find them all.
@@ -72,7 +72,7 @@ export async function* parts(req: Request): AsyncGenerator<Part> {
         }
         if (held.length < n) throw cut()
         if (held.length > HEAD) {
-          throw refuse('arguments', 'That form is malformed.')
+          throw refuse('arguments', 'The submitted form is malformed.')
         }
         n = held.length
       }

@@ -172,7 +172,7 @@ export let visitsView = (
   !apps.length
     ? empty(
       'No visits yet',
-      h('p', null, 'Your app visits will appear here once you have an app.'),
+      h('p', null, 'App visit counts are available once you have an app.'),
     )
     : counts == null
     ? h(Form.Hint, null, NOT_ON)

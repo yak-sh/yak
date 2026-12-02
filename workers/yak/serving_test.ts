@@ -2221,7 +2221,7 @@ test('an app in the trash releases its address for visitors and its owner', asyn
   await trash(k.env, k.dir, k.space, garden, { person: ADA, role: 'owner' })
   let stranger = await k.at('/garden/')
   assertEquals(stranger.status, 404)
-  assertStringIncludes(await stranger.text(), 'Nothing here yet')
+  assertStringIncludes(await stranger.text(), 'No apps at this address')
   // Its files are not reachable underneath it either — the gate is the app,
   // not the page.
   assertEquals((await k.at('/garden/index.html')).status, 404)
@@ -2233,7 +2233,7 @@ test('an app in the trash releases its address for visitors and its owner', asyn
   )
   assertEquals(mine.status, 404)
   let said = await mine.text()
-  assertStringIncludes(said, 'Nothing here yet')
+  assertStringIncludes(said, 'No apps at this address')
   assertEquals(said.includes('Garden'), false)
 })
 
@@ -2316,7 +2316,7 @@ test('a space in the trash serves nothing, and its owner restores it', async () 
   for (let path of ['/', '/garden/', '/cookbook/index.html']) {
     let out = await k.at(path)
     assertEquals(out.status, 404, path)
-    assertStringIncludes(await out.text(), 'Nothing here yet')
+    assertStringIncludes(await out.text(), 'No apps at this address')
   }
   // Its store door is machine-facing even when the space is unavailable.
   let missing = await k.at('/garden/api/query')

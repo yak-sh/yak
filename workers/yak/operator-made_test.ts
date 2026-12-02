@@ -168,9 +168,10 @@ test('beside a newcomer’s chat, what their app keeps and can do as their Opera
     app: 'recipes',
     open: 'preview',
     keeps: ['Recipe'],
-    does: ['Plan week', 'Add and find what it keeps'],
+    does: ['Plan week', 'Add and find app records'],
     runs: [],
-    preview: `Recipe box shows here as ${space.operator} makes it.`,
+    preview:
+      `No preview for Recipe box yet. The preview opens when ${space.operator} writes the draft.`,
     frames: {},
     switch: [],
     said: 1,

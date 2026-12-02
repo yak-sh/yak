@@ -62,9 +62,9 @@ view closes.
 ## Recognition and consent
 
 Detection and portrait crops are available in every space. Recognition is off
-until a space owner enables it in Settings and accepts the terms shown there.
-Before processing photos for recognition, obtain and document any required
-notices, permissions and releases.
+until a space owner enables face recognition and accepts the terms in space
+Settings. Before processing photos for recognition, obtain and document any
+required notices, permissions and releases.
 [Terms of service](https://yaks.app/terms#face-recognition)
 
 An app whose owner directs it to match every uploaded photo can install

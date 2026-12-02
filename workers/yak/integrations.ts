@@ -161,7 +161,7 @@ export let page = async (all: Rated[], env: Host = {}) =>
           h(
             'p',
             { className: 'Note' },
-            "Outside services a yaks app can call. Add one to your space and your apps there can use it. yaks.app keeps the key, sends it only to the service's own address, and never hands it to an app.",
+            "Outside services a yaks app can call. Add a service to a space so apps in the space can use the service. yaks.app keeps the key, sends it only to the service's own address, and never hands it to an app.",
           ),
         ),
         all.length
@@ -183,7 +183,7 @@ export let page = async (all: Rated[], env: Host = {}) =>
         h(
           'p',
           { className: 'Note' },
-          "On your space's Connections page, add a key for any service, write how to get one, and list it here. Anyone can then add it to a space of theirs, with their own key.",
+          "On your space's Connections page, add a service key and write instructions for getting a key. List the service in the integrations catalog so others can connect the service to their own spaces with their own keys.",
         ),
         h(
           'p',

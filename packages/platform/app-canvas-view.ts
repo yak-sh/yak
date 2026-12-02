@@ -197,7 +197,11 @@ let preview = (
     return h(
       Empty,
       null,
-      h('p', null, `${title} shows here as ${operator} makes it.`),
+      h(
+        'p',
+        null,
+        `No preview for ${title} yet. The preview opens when ${operator} writes the draft.`,
+      ),
     )
   }
   let choices = [

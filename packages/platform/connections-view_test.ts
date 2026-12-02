@@ -48,7 +48,7 @@ test('a missing detail is reported beside the list on the server’s first paint
   equal(
     missing.querySelector('[data-connections] .Notice[role=status]')
       ?.textContent,
-    'This connection is not on this page: it was removed, or it belongs to another space.',
+    'The requested connection was removed or belongs to another space.',
   )
 })
 

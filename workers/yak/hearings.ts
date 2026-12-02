@@ -189,7 +189,7 @@ export let hearWhole = async (
     return await fail('The speech connection is unavailable.')
   }
   let on = voicing(env, provider, own)
-  if (!on) return await fail('Speech is not switched on here.')
+  if (!on) return await fail('Speech is unavailable on yaks.app.')
   let key = blobPrefix(found.space, found.app) + sha
   let [head, file] = await Promise.all([BLOBS.head(key), BLOBS.get(key)])
   if (!head || !file) return await fail('The recording is no longer kept.')

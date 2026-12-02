@@ -140,9 +140,10 @@ from the CNAME's, so they can coexist.
 
 The domain serves the space or app only after the TXT record is verified,
 Cloudflare accepts the hostname, and its certificate is ready. A CNAME already
-pointing here proves where traffic goes, not who owns the hostname. Existing
-active hostnames keep serving. After ownership is verified, the TXT record can
-be removed; keep the CNAME for as long as the domain should serve here.
+pointing to yaks.app proves where traffic goes, not who owns the hostname.
+Existing active hostnames keep serving. After ownership is verified, the TXT
+record can be removed; keep the CNAME for as long as the domain should serve on
+yaks.app.
 
 ## Mail at the domain
 

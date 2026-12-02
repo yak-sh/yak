@@ -131,7 +131,7 @@ let checked = async (
   if (!arrived) {
     throw refuse(
       'arguments',
-      'That code does not match, expired, or has no guesses left. Check it or request a new code.',
+      'The verification code is incorrect, expired, or out of attempts. Check the code or request a new one.',
     )
   }
 }
@@ -323,7 +323,7 @@ export let contactAdd = (
     if (!code) {
       throw refuse(
         'limit',
-        'That address has had three codes this hour. Use one already sent or try later.',
+        'Three verification codes have already been sent to the address this hour. Use one already sent or try later.',
       )
     }
     await supersede(store, ctx.person, session, id)
@@ -364,7 +364,7 @@ export let confirmTextContact = async (
     !mobile(c.address) ||
     c.address != mobile(number)
   ) {
-    throw refuse('missing', 'That contact request is missing.')
+    throw refuse('missing', 'The contact verification request is missing.')
   }
   if (!agreed) throw refuse('arguments', 'Tick the box to agree to texts.')
   if (row.verified) return { confirmed: c.address }

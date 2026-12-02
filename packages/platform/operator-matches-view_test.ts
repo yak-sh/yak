@@ -26,7 +26,7 @@ test('the rounds each link to their own page with what is left to pick, and none
   )
   equal(
     text(listed.querySelector('.Update_About')),
-    'Elihu asks you to pick between drafts here before one is released.',
+    'Elihu asks you to choose a draft before release.',
   )
   let none = page()
   equal(
@@ -81,7 +81,7 @@ test('a round with nothing left says the picks settle it, and where each side st
   equal(drawn.querySelector('form'), null)
   equal(
     text(drawn)!.includes(
-      'Nothing left to pick here: your pick settles the rest.',
+      'Your choice settles the remaining options.',
     ),
     true,
   )

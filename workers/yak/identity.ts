@@ -167,11 +167,11 @@ export let NO_MAIL = 'Sign-in mail is not switched on here yet: this deploy ' +
 // the address, so saying it tells nobody anything about an inbox.
 export let TOO_MANY = 'Too many codes have been asked for from here just ' +
   'now. Try again in a minute.'
-export let NOT_EMAIL = 'That is not an email address. Check it and try again.'
+export let NOT_EMAIL = 'Enter a valid email address.'
 // What the card says when the mail provider refused the address itself
 // (@yaks/mail `Undeliverable`): the person's to fix, so nobody was told.
 export let NO_MAILBOX = 'that address takes no mail. Check it and try again'
-export let NOT_ADDRESS = 'That is not an email address or a US mobile ' +
+export let NOT_ADDRESS = 'Enter a valid email address or US mobile ' +
   'number. Check it and try again.'
 import { KERNEL, type Meta, meta } from './meta.ts'
 import { lost } from './pages.ts'
@@ -1298,7 +1298,7 @@ export let codeCheck = async (
       q,
       back,
       why:
-        'That code has expired or was mistyped. Type it again, or send a new one.',
+        'The sign-in code expired or was mistyped. Re-enter the code or request a new one.',
       status: 400,
     }, env)
 
@@ -1415,7 +1415,7 @@ let followed = async (req: Request, env: Env, pass: Pass | null) => {
     return signCard(env, {
       q: once?.q,
       back: once?.back,
-      why: 'That link has expired or was already used. Ask for a fresh one?',
+      why: 'The sign-in link expired or was already used. Request a new link?',
       status: 400,
     })
   }

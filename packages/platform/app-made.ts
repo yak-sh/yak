@@ -201,7 +201,7 @@ export let keeps = (made: Made, { app, operator }: Whose): Node =>
       made.kinds.map((k) => row(k.name, capital(AND.format(k.holds)))),
     )
     : empty(
-      `The kinds of things ${app} keeps show here as ${operator} decides them.`,
+      `${operator} has not defined the data ${app} will keep.`,
     )
 
 /** Where an app's pages open: the preview frame they go to
@@ -227,8 +227,8 @@ export let does = (
             Notice,
             { mod: 'fine' },
             live
-              ? 'Ask for any of these in this chat, even with none of its pages open.'
-              : 'Once it is live, you can ask for any of these in this chat, even with none of its pages open.',
+              ? 'Ask the Operator to run any listed command without opening an app page.'
+              : 'After release, ask the Operator to run any listed command without opening an app page.',
           ),
           h(
             Rows,
@@ -236,7 +236,7 @@ export let does = (
             made.acts.map((act) => row(act.name, act.about)),
             made.finds.length
               ? row(
-                'Add and find what it keeps',
+                'Add and find app records',
                 capital(OR.format(made.finds.map(a))),
               )
               : null,
@@ -276,7 +276,7 @@ export let does = (
         ]
         : null,
     ]
-    : empty(`${app}’s commands and pages show here as ${operator} adds them.`)
+    : empty(`${operator} has not added commands or pages to ${app} yet.`)
 
 /** How an app runs on its own: the steps of its workflow (@yaks/builders
  * `workflow`), stage by stage, each saying what it waits for. The steps of

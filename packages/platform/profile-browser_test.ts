@@ -116,7 +116,9 @@ test('the Profile page draws again as its rows move: a name from another tab, a 
     name: 'Ada',
     first: ['home*', 'shop'],
     browsers: ['here', 'phone', 'all'],
-    links: ['Link your Discord account so your Operator knows it’s you there.'],
+    links: [
+      'Link your Discord account so your Operator can recognize messages from that account.',
+    ],
   })
   g.set(ACCOUNT, [accountRow(ADA, { ...ada, name: 'Ada L' })])
   g.set(SIDE_SPACES, spaceRows(ADA, [space('home'), space('shop', true)]))
@@ -126,7 +128,9 @@ test('the Profile page draws again as its rows move: a name from another tab, a 
     name: 'Ada L',
     first: ['home', 'shop*'],
     browsers: ['here', 'all'],
-    links: ['Linked as ada#1, ada#2. Your Operator knows it’s you there.'],
+    links: [
+      'Linked as ada#1, ada#2. Your Operator can recognize messages from the linked account.',
+    ],
   })
 })
 
@@ -175,7 +179,7 @@ test('a save the door refuses, or never hears, is said on the bar, not reported'
       ],
       [
         new WriteUnknown([], new Error('offline')),
-        'Your changes could not be saved. They are kept here. Try again.',
+        'Account settings could not be saved. The form still has your changes. Try again.',
       ],
     ] as const
   ) {

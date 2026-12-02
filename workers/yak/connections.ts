@@ -1247,11 +1247,11 @@ export let outsiders = async (
 
 let lent = (h: Hold) => h.link?.lender != null
 
-let GONE = 'That connection is not here any more.'
+let GONE = 'The requested connection is no longer available in the space.'
 let kept = (h: Hold) => h.kept ? undefined : GONE
 let here = (h: Hold) => h.here ? undefined : 'Choose a live app in this space.'
 let linked = (h: Hold) =>
-  h.link ? undefined : 'That app does not use it any more.'
+  h.link ? undefined : 'The requested app no longer uses the connection.'
 
 // Who may call out through a link is its app's space's to say, a copy's
 // borrowed link included.
@@ -1276,12 +1276,15 @@ let ACTS: Record<string, (h: Hold) => string | undefined> = {
     h.kept == 'space'
       ? here(h) ?? linked(h)
       : h.here && lent(h)
-      ? 'That app borrows it, and only the space lending it lends it on.'
+      ? 'The app borrows the connection. Only the lending space can share the connection with another app.'
       : h.kept
       ? 'Only a connection this space keeps can be lent.'
       : GONE,
   recall: (h) =>
-    kept(h) ?? (lent(h) ? undefined : 'That app does not borrow it.'),
+    kept(h) ??
+      (lent(h)
+        ? undefined
+        : 'The requested app does not borrow the connection.'),
   attach: (h) => kept(h) ?? here(h),
   open: setting,
   close: setting,
@@ -1505,11 +1508,11 @@ export let connecting = async (
     return no('Only an owner of this space can change its connections.')
   }
   if (['key', 'add', 'own'].includes(act) && !vaulted(env)) {
-    return no("Keys can't be saved here yet.")
+    return no('Saving connection keys is currently unavailable.')
   }
   if (act.startsWith('mcp-') || act.startsWith('source-')) {
     if (['mcp-add', 'mcp-key', 'mcp-client'].includes(act) && !vaulted(env)) {
-      return no("Keys can't be saved here yet.")
+      return no('Saving connection keys is currently unavailable.')
     }
     let { pageServers, sourceActed } = await import('./connected-mcp.ts')
     let { acted } = await import('@yaks/connections/mcp')
@@ -1547,7 +1550,9 @@ export let connecting = async (
         who.person ?? '',
         field('retained'),
       )
-      if (!one) return no('That saved credential is no longer available here.')
+      if (!one) {
+        return no('The saved credential is no longer available in the space.')
+      }
       return { say: await restoreCredential(env, dir, one, who), no: false }
     }
     let eid = field('connection')
@@ -2276,7 +2281,7 @@ export let own: Answer = async (
   let form = await req.formData().catch(() => new FormData())
   let given = givenOf(form, fieldsOf(i))
   if (keyed(i) && !vaulted(env)) {
-    return page(no("Keys can't be saved here yet."))
+    return page(no('Saving connection keys is currently unavailable.'))
   }
   if (keyed(i) && typeof given == 'string') return page(no(given))
   try {

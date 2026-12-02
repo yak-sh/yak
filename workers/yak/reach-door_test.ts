@@ -373,7 +373,7 @@ test('a tab reads and changes its space’s Settings, Trash and Domains through 
   }])
   equal(
     [pointed.status, pointed.body.message],
-    [400, 'This space does not hold that domain.'],
+    [400, 'The domain does not belong to the selected space.'],
   )
 })
 
@@ -467,7 +467,7 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   })
   equal([gone.status, gone.body.message], [
     400,
-    'That connection is not here any more.',
+    'The requested connection is no longer available in the space.',
   ])
   equal((await press(bea, { do: 'disconnect' })).status, 403)
 })
@@ -676,7 +676,7 @@ test('a plain People form writes through the same acts as the page graph', async
   let bad = await post({ invite: ada.email, note: 'Keep this note' })
   let refused = await bad.text()
   equal(refused.includes('Keep this note'), true)
-  equal(refused.includes('Nothing here yet'), false)
+  equal(refused.includes('No apps at this address'), false)
   let sent = await post({ invite: cy.email, role: 'viewer' })
   equal(sent.status, 303)
   equal((await k.dir.invite(adas.eid, cy.person))?.role, 'viewer')

@@ -306,9 +306,9 @@ let planCard = (
       ? h(
         Form.Hint,
         null,
-        'The Pro plan is not on sale here yet. Email ',
+        'The Pro plan is unavailable for online purchase. Email ',
         h('a', { href: 'mailto:hello@yaks.app' }, 'hello@yaks.app'),
-        ' to start on it.',
+        ' to arrange a Pro subscription.',
       )
       : null,
     h(Form.Hint, null, h('a', { href: url(env, '/pricing') }, 'Compare plans')),
@@ -407,7 +407,7 @@ let credit = (c: NonNullable<PlanCard['credit']>, space: string) =>
         }. ${dollars(c.left)} is left to spend this month, and ${
           dollars(c.drawn)
         } spent. Credit not spent carries to next month.`
-        : `Past its monthly AI budget, ${space} can spend credit you buy in $${BLOCK} blocks, up to a monthly cap in dollars you choose here. Nothing is ever charged past it.`,
+        : `Past its monthly AI budget, ${space} can spend credit you buy in $${BLOCK} blocks, up to the monthly cap you set. Charges never exceed the cap.`,
     ),
   )
 
@@ -520,7 +520,7 @@ let allowances = (view: PaymentView, month: Allowances) => {
 // the space's plan or connected account.
 let sellingPage = (view: PaymentView, rows: PaymentRows) => {
   let at = rows.selling
-  if (!at) return h('p', null, 'Selling is not available here yet.')
+  if (!at) return h('p', null, 'Selling is not available for this space yet.')
   return [
     paymentAccount(view, at, rows.plan),
     at.donations ? donationAccounts(at.donations) : null,
@@ -666,7 +666,7 @@ let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
         `Already have a ${by} account? `,
         leaving(
           'link',
-          at.state == 'setup' ? 'Connect it instead' : 'Connect it',
+          `Connect your ${by} account`,
           undefined,
           true,
         ),

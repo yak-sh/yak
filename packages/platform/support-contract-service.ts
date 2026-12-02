@@ -249,7 +249,7 @@ export let saveContract = async (
   }
   validateBilling(setup.terms, had, bill, sub, setup.to, today)
   if (!sub && !provider.offers('pro', 'year')) {
-    throw new CallError('billing', 'The yearly Pro plan is unavailable here.')
+    throw new CallError('billing', 'Yearly Pro plan billing is unavailable.')
   }
   let data = JSON.stringify(setup)
   if (pending && pending.data != data) {

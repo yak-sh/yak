@@ -8,7 +8,7 @@ export let websiteCommand = async (name, args) => {
     let reason = await res.json().catch(() => null)
     throw new Error(
       reason?.error?.message || reason?.error ||
-        'The website could not save this change.',
+        'The website could not save your changes.',
     )
   }
   return res

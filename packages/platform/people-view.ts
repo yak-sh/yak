@@ -52,7 +52,7 @@ import { managePath } from './routes.ts'
  * space's. */
 export type PeopleView = {
   person: string
-  space: { eid: string; slug: string }
+  space: { eid: string; slug: string; title?: string }
   invite?: PeopleFields
 }
 
@@ -104,7 +104,7 @@ export let peopleRows = (view: PeopleView, rows: Watched): PeopleRows => ({
   friends: invitableOf(rows.friends),
 })
 
-let named = (s: { slug: string; title: string }) => s.title || s.slug
+let named = (s: { slug: string; title?: string }) => s.title || s.slug
 
 // A label for what may be left empty.
 let optional = (label: Kids) => [
@@ -411,25 +411,27 @@ let operating = (at: PeopleView, rows: PeopleRows) => {
       {},
       labeled(
         'operator-space',
-        "Let this space's Operator work here",
+        `Operator to admit to ${named(at.space)}`,
         h(
           Select,
           { id: 'operator-space', name: 'operator' },
           offered.map((s, i) => option(s.eid, named(s), i == 0)),
         ),
-        'Whoever may ask that Operator can have it work here.',
+        `Anyone with access to the selected Operator can ask the Operator to work in ${
+          named(at.space)
+        }.`,
       ),
       labeled(
         'operator-role',
-        'It can',
+        'Role',
         h(
           Select,
           { id: 'operator-role', name: 'role' },
-          option('editor', 'Change things', true),
-          option('viewer', 'Only look', false),
+          option('editor', 'Editor · make changes', true),
+          option('viewer', 'Viewer · read only', false),
         ),
       ),
-      h(Form.Actions, null, send('Let it in')),
+      h(Form.Actions, null, send('Admit Operator')),
       said(),
     )
     : null
@@ -469,7 +471,7 @@ export let peopleView = (
       list(
         at,
         a.eid,
-        `${a.title || a.slug} · this app only`,
+        `${a.title || a.slug} · app-only access`,
         [...on(a.eid, 'grant'), ...on(a.eid, 'invite')],
         a.slug,
       )
@@ -490,6 +492,6 @@ export let peopleContent = (at: PeopleView, rows: PeopleRows): Kids => [
     as: 'section',
     key: 'content',
     'data-people-content': '',
-    'aria-label': 'People in this space',
+    'aria-label': `People in ${named(at.space)}`,
   }, peopleView(at, rows)),
 ]

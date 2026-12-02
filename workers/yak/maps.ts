@@ -13,7 +13,7 @@ export let MAPS = '/maps'
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (!env.MAPS) {
     caught(new Error('maps: the MAPS bucket is not bound'), { request: 'maps' })
-    return new Response('Maps are not set up here.\n', { status: 503 })
+    return new Response('Maps are unavailable on yaks.app.\n', { status: 503 })
   }
   let url = new URL(req.url)
   return await serve(req, url.pathname.slice(MAPS.length), {

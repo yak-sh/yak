@@ -635,13 +635,19 @@ export let pointDomain = async (
   let available = apps.filter((a) => !a.trashed)
   let host = hosts.find((h) => h.name == name && !h.trashed)
   if (!host) {
-    throw new CallError('missing', 'This space does not hold that domain.')
+    throw new CallError(
+      'missing',
+      'The domain does not belong to the selected space.',
+    )
   }
   let aim = destination == 'space' && host.serves == space.eid
     ? space.eid
     : available.find((a) => a.eid == destination)?.eid ?? null
   if (destination && !aim) {
-    throw new CallError('missing', 'This space does not have that app.')
+    throw new CallError(
+      'missing',
+      'The requested app does not belong to the selected space.',
+    )
   }
   if (aim && aim != host.serves && !included(space)) {
     throw new CallError(

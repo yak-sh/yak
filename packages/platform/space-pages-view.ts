@@ -406,7 +406,7 @@ let trashPage = (view: SpaceView, rows: SpaceRows) => {
         h(
           'p',
           null,
-          'Deleted apps and released phone numbers stay here until restored or you confirm permanent erasure.',
+          'The trash keeps deleted apps and released phone numbers until you restore the items or confirm permanent erasure.',
         ),
       ),
     ]

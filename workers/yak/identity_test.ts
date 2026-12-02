@@ -1529,7 +1529,7 @@ test('a link signs a person in, once or until it is revoked', async () => {
     let twice = await pressed()
     assertEquals(twice.status, 400)
     assertEquals(twice.headers.get('set-cookie'), null)
-    assertStringIncludes(await twice.text(), 'That link has expired')
+    assertStringIncludes(await twice.text(), 'The sign-in link expired')
 
     // And the person wears the mark of how they last got in, which is what
     // says whether a standing link was ever used at all.

@@ -59,7 +59,7 @@ test('the kinds of things an app keeps, each named as a person would, with what 
   // A draft halfway written, or none yet, keeps nothing so far.
   for (let none of ['{"$defs": {', '', null]) {
     equal(kept(none), [
-      'The kinds of things Recipe box keeps show here as Otto decides them.',
+      'Otto has not defined the data Recipe box will keep.',
     ])
   }
 })
@@ -84,7 +84,7 @@ test('what a kind keeps leaves out what the app keeps for itself', () => {
 test('what an app can do: its own commands, then adding and finding what it keeps', () => {
   let said = [
     'Plan week: Picks seven dinners from the recipes.',
-    'Add and find what it keeps: A recipe or a meal plan',
+    'Add and find app records: A recipe or a meal plan',
   ]
   equal(done(RECIPES), said)
   equal(done({ ...RECIPES, tools: false }), said.slice(0, 1))
@@ -97,10 +97,10 @@ test('what an app can do: its own commands, then adding and finding what it keep
         find_recipe: { tool: true, description: 'Finds some.' },
       },
     }).at(-1),
-    'Add and find what it keeps: A meal plan',
+    'Add and find app records: A meal plan',
   )
   equal(done({}), [
-    'Recipe box’s commands and pages show here as Otto adds them.',
+    'Otto has not added commands or pages to Recipe box yet.',
   ])
 })
 
@@ -113,11 +113,11 @@ test('what an app can do is asked for in the chat once it is live', () => {
   }
   equal(
     note(true),
-    'Ask for any of these in this chat, even with none of its pages open.',
+    'Ask the Operator to run any listed command without opening an app page.',
   )
   equal(
     note(false),
-    'Once it is live, you can ask for any of these in this chat, even with none of its pages open.',
+    'After release, ask the Operator to run any listed command without opening an app page.',
   )
 })
 

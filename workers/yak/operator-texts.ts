@@ -39,13 +39,13 @@ import { CONSENT } from '@yaks/platform/consent'
  * Operator page, and the answers to START, STOP and HELP. */
 export let REPLIES = {
   welcome:
-    "yaks.app: Welcome! Text your Operator here anytime. You'll get its answers and its alerts about your space; message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Terms: https://yaks.app/terms",
+    "yaks.app: Welcome! Text your Operator at this number anytime. You'll get its answers and its alerts about your space; message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help. Terms: https://yaks.app/terms",
   start:
     "yaks.app: You're subscribed to texts with your Operator: its answers and its alerts about your space. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.",
   stop:
     'yaks.app: You are unsubscribed and will get no more texts. Reply START to subscribe again.',
   help:
-    'yaks.app: Text your Operator anything here. For help, email hello@yaks.app. Msg & data rates may apply. Reply STOP to opt out.',
+    'yaks.app: Text your Operator at this number. For help, email hello@yaks.app. Msg & data rates may apply. Reply STOP to opt out.',
 }
 
 /** What the Operator's first answer to a text that signed someone up says
@@ -409,7 +409,7 @@ export let textDoor = async (
   if (req.method != 'POST') return new Response(null, { status: 405 })
   let said = await (await phoneNamed(env, via))?.hear(req)
   if (!said) {
-    return new Response('Texts are not switched on here.', { status: 404 })
+    return new Response('Operator texts are unavailable.', { status: 404 })
   }
   if ('refused' in said) {
     let message = said.refused

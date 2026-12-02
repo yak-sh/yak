@@ -236,7 +236,7 @@ test('a code no TV took up waits on the phone for ten minutes, then goes', async
   let list = await doc(await at('/tv/pair', { cookie: cy }))
   equal(
     list.querySelector('.Rows_Meta')!.textContent,
-    'Waiting for the screen to show it',
+    'Waiting for the paired screen to show the draft',
   )
   equal((await screens(dir, CY, Date.now() + LIFE)).length, 0)
   equal((await screens(dir, CY, Date.now())).length, 0)

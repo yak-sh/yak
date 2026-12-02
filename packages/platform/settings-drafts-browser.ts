@@ -54,7 +54,7 @@ export let settingsDrafts = (
             bundles.some((b) =>
                 credentialDraftPlace((b.draft as { place?: unknown })?.place)
               )
-              ? 'Your key draft could not sync. It is still here while this tab is open.'
+              ? 'Your key draft could not sync. The key draft is kept until you close the tab.'
               : 'Your settings draft could not sync. A recovery copy is kept on this device.',
           )
         }

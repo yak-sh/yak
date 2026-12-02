@@ -99,7 +99,7 @@ export let outside = async (
     if (!i || !await signsInWith(c.vault, c.graph.read, i)) {
       return startAgain(
         env,
-        'Slack is unavailable here right now. Try again later from Connections.',
+        'Slack connections are temporarily unavailable. Try again later from Connections.',
         503,
       )
     }

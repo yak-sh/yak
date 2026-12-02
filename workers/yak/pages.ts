@@ -444,8 +444,8 @@ export let lost = (env: Host = {}) =>
 
 export let nothingHere = (env: Host = {}) =>
   page(env, {
-    title: 'Nothing here yet.',
-    lead: "There are no apps at this address yet. If it's yours, ask your " +
+    title: 'No apps at this address.',
+    lead: 'If you own the space, ask your ' +
       'assistant to build one.',
     status: 404,
   }, home(env))
@@ -464,8 +464,8 @@ export let binned = (
     env,
     {
       title: `${at.title} is in the trash.`,
-      lead: `Nothing answers at this address until it is restored. It is ` +
-        'kept until you restore it or confirm permanent erasure.',
+      lead: `${at.title} stays offline until you restore the app. ` +
+        'App data is kept until you restore the app or confirm permanent erasure.',
       status: 404,
     },
     h(
@@ -474,7 +474,7 @@ export let binned = (
       h(Button, {
         mod: 'go',
         href: url(env, managePath('trash', at.space)),
-      }, 'Restore it from your apps'),
+      }, 'Open trash to restore the app'),
     ),
   )
 
@@ -495,8 +495,9 @@ export let spaceBinned = (at: {
     env,
     {
       title: `${at.title} is in the trash.`,
-      lead: `Nothing answers at ${host} until you restore it — no app ` +
-        'here, and no page. Everything is kept until you restore it or ' +
+      lead:
+        `Apps and pages at ${host} stay offline until you restore the space. ` +
+        'Space data is kept until you restore the space or ' +
         'confirm permanent erasure.',
       status: 404,
     },
@@ -573,8 +574,9 @@ export let dropped = (at: {
   page(
     env,
     {
-      title: at.why ? 'That did not go in' : `${at.slug ?? at.space} is live`,
-      lead: at.why ?? `Version ${at.version} is serving. Here is what went in.`,
+      title: at.why ? 'Upload failed' : `${at.slug ?? at.space} is live`,
+      lead: at.why ??
+        `Version ${at.version} is live. Uploaded files are listed below.`,
       status: at.status ?? 200,
     },
     at.url ? address(at.url) : null,
@@ -811,7 +813,7 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
   let mine = at.apps.length
     ? h(
       Chips,
-      { as: 'nav', 'aria-label': 'Apps here' },
+      { as: 'nav', 'aria-label': `Apps in ${at.title || at.space}` },
       at.apps.map((a) =>
         h(
           Chip,
@@ -827,8 +829,8 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
       'p',
       { className: 'Note' },
       `${
-        at.hidden == 1 ? 'One app here is' : `${at.hidden} apps here are`
-      } private. Ask whoever runs this space to let you in.`,
+        at.hidden == 1 ? 'One app is' : `${at.hidden} apps are`
+      } private. Ask a space owner for access.`,
     )
     : null
   let pitch = at.person ? home(env) : [
@@ -840,9 +842,9 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
       h(
         Card.Sub,
         null,
-        'Ask an assistant like Claude or ChatGPT for an app, and it builds one here — a page of your own you can send to anyone.',
+        'Ask an assistant like Claude or ChatGPT to build a yaks app you can share with anyone.',
       ),
-      h('p', null, h('a', { href: url(env, '/') }, 'Make one of your own')),
+      h('p', null, h('a', { href: url(env, '/') }, 'Build an app')),
     ),
   ]
   return page(
@@ -853,8 +855,8 @@ export let spaceIndex = (at: SpacePage, env: Host = {}) => {
       head: at.warm?.map((href) => `<link rel="prefetch" href="${esc(href)}">`)
         .join(''),
       lead: at.apps.length
-        ? 'Here is what you can open.'
-        : 'Nothing here is open to visitors yet.',
+        ? 'Apps you can open'
+        : 'No apps are open to visitors.',
     },
     mine,
     ask,
@@ -900,13 +902,12 @@ export let provisioning = (
     env,
     {
       title: stage == 'error'
-        ? 'This domain needs a fix'
-        : 'Setting up this domain',
+        ? 'Domain setup needs attention'
+        : 'Domain setup in progress',
       lead: stage == 'error'
-        ? `${host} needs attention before it can serve — here is what ` +
-          'Cloudflare says.'
-        : `${host} is being connected to yaks.app. This is usually a ` +
-          'matter of minutes, not hours.',
+        ? `Cloudflare reported a problem connecting ${host}.`
+        : `${host} is being connected to yaks.app. Domain setup usually takes ` +
+          'a few minutes.',
       status: 503,
       headers: { 'retry-after': '30' },
     },
@@ -1016,7 +1017,7 @@ export let screenCode = (code: string, left: number, env: Host = {}) => {
       h(
         'p',
         { className: 'Note' },
-        'This screen only shows what you are building. It can change nothing.',
+        'The paired display shows drafts and has read-only access.',
       ),
     ),
     run(TV),
@@ -1053,7 +1054,7 @@ export let watching = (
         : h(
           Empty,
           null,
-          'Nothing is being built right now. When your agent writes a draft, it shows here.',
+          'No draft is being built. The paired screen will show your agent’s next draft.',
         ),
     ),
     run(TV),
@@ -1131,7 +1132,7 @@ export let pairing = (
                   null,
                   s.at
                     ? ['Paired ', h(Time, { at: s.paired })]
-                    : 'Waiting for the screen to show it',
+                    : 'Waiting for the paired screen to show the draft',
                 ),
               ),
               h(
@@ -1217,7 +1218,7 @@ export let joinable = (
 // that is gone. Which one is nobody's business but the inviter's.
 export let closed = (env: Host = {}) =>
   page(env, {
-    title: 'This invitation is no longer open.',
+    title: 'The invitation is no longer open.',
     lead: 'Ask whoever invited you to send a new one.',
     status: 410,
   }, home(env))

@@ -177,7 +177,7 @@ export let matchesView = (view: MatchesView, read: Matches) => {
           h(
             'p',
             { className: 'Note Update_About' },
-            `${space.operator} asks you to pick between drafts here before one is released.`,
+            `${space.operator} asks you to choose a draft before release.`,
           ),
           h(
             'ul',
@@ -203,7 +203,7 @@ export let matchesView = (view: MatchesView, read: Matches) => {
           h(
             'p',
             null,
-            `When ${space.operator} makes several drafts to choose between, you pick between them here.`,
+            `No drafts from ${space.operator} are waiting for your choice.`,
           ),
         ),
     )
@@ -219,8 +219,8 @@ export let matchesView = (view: MatchesView, read: Matches) => {
         'p',
         { className: 'Update_Words' },
         read.picked == 1
-          ? 'Nothing left to pick here: your pick settles the rest.'
-          : `Nothing left to pick here: your ${read.picked} picks settle the rest.`,
+          ? 'Your choice settles the remaining options.'
+          : `Your ${read.picked} choices settle the remaining options.`,
       ),
     ),
     standing(read),

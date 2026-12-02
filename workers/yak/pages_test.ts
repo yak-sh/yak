@@ -510,7 +510,7 @@ test('connections: a page opened to add one from the directory offers it first, 
   let top = parseHTML(html).document.querySelector('#connect')!
   let card = top.querySelector('.Card')!
   assertEquals(card.querySelector('h2')?.textContent, 'Connect ESV API')
-  assertStringIncludes(top.textContent!, 'It will be connected to ada.yaks.fyi')
+  assertStringIncludes(top.textContent!, 'Destination space ada.yaks.fyi')
   assertEquals(how(card), { open: true, says: HOW })
   // Its site is its maker's word, linked as theirs.
   let site = card.querySelector('a[href="https://api.esv.org"]')!
@@ -827,11 +827,11 @@ test('a connection signed in to reconnects in place, from its card and its dialo
   let short = await drawn({ lacking: ['identify'] })
   assertStringIncludes(
     short.dialog.textContent!,
-    'Reconnect to give it full access.',
+    'Reconnect to grant full access.',
   )
   assertStringIncludes(
     short.tile.textContent!,
-    'Reconnect to give it full access.',
+    'Reconnect to grant full access.',
   )
   assert(short.button(short.dialog)!.className.includes('go'))
 
@@ -1048,7 +1048,7 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
         face.description,
         face.details,
         `Connects with ${keyed ? 'API key' : 'OAuth'} through Nango.`,
-        'It will be connected to ada.yaks.fyi',
+        'Destination space ada.yaks.fyi',
       ]
     ) {
       assertStringIncludes(modal.textContent!, text)

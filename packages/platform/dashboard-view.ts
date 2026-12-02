@@ -137,7 +137,7 @@ let appsPart = (view: DashboardView, { apps, pending }: Dashboard) =>
         'a',
         { className: 'Dash_EditAll', href: view.chat },
         `${
-          apps.length ? 'Change one' : 'Make one'
+          apps.length ? 'Change an app' : 'Make an app'
         } with ${view.space.operator}`,
       ),
     ),
@@ -147,7 +147,11 @@ let appsPart = (view: DashboardView, { apps, pending }: Dashboard) =>
         { className: 'Dash_AppGrid' },
         apps.map((a) => tile(view.at, a)),
       )
-      : h('p', { className: 'Dash_None' }, 'No apps here yet.'),
+      : h(
+        'p',
+        { className: 'Dash_None' },
+        `No apps in ${view.space.title || view.space.slug} yet.`,
+      ),
   )
 
 // A suggestion: its short line, which a press turns into its longer request
@@ -283,7 +287,9 @@ let workPart = (view: DashboardView, read: Dashboard) => {
       : h(
         'p',
         { className: 'Dash_None' },
-        `What ${view.space.operator} and your other agents do here shows up here.`,
+        `No recent activity from ${view.space.operator} or other agents in ${
+          view.space.title || view.space.slug
+        }.`,
       ),
   )
 }

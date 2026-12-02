@@ -158,7 +158,7 @@ export let replyViews = (
       mod: all ? 'quiet' : undefined,
       'aria-pressed': String(!all),
       onClick: () => change(false),
-    }, app.title || 'This app'),
+    }, app.title || app.slug),
   )
 
 export let replyStyle = h(

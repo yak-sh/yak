@@ -49,6 +49,10 @@ footers, once under `_partials/`. Include `_partials/footer.html` with
 `<template data-include="footer"></template>`. Use `data-copy` for its words as
 on any page. See the guide's Copy and On-Page Editing page.
 
+Name the thing in UI text. Jeff's words: "try not to use pronouns in UI; they're
+ambiguous". Use "Role" for a role field and name the app, space or record in a
+label or error that needs the name to stand on its own.
+
 Use `app_files` and `sandbox_ship` for code and interface assets. Put photos,
 PDFs, archives and other source data in uploads at `./api/blob` and keep
 structured records as app rows. Save the blob eid in any row that needs the

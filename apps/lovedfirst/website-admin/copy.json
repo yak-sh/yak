@@ -41,7 +41,7 @@
   "fundraisers.shareImage": "Share image",
   "fundraisers.defaultShare": "Use the event cover or Loved First logo",
   "fundraisers.photoHelp": "Choose Media Library photos. Event photos appear after the event.",
-  "fundraisers.noPhotos": "Add photos in the Media Library to use them here.",
+  "fundraisers.noPhotos": "Add photos to the Media Library before choosing photos for an event or fundraiser.",
   "fundraisers.registration": "Registration",
   "fundraisers.hasTickets": "Accept sign-ups or sell tickets",
   "fundraisers.ticketName": "Ticket or sign-up name",
@@ -85,7 +85,7 @@
   "fundraisers.publishGoalMissing": "Add a fundraising goal before publishing.",
   "facebook": {
     "title": "Facebook imports",
-    "intro": "Review each Facebook post and what the Operator created from it.",
+    "intro": "Review Facebook posts and the website entries the Operator created from those posts.",
     "loading": "Loading imports…",
     "listedPrice": "Price mentioned on Facebook",
     "raised": "Fundraising purpose or amount mentioned"

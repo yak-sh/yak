@@ -36,7 +36,7 @@ test('the People page lists members and app guests with their available actions'
       'bo | Remove',
       'cy | Send again | Withdraw',
     ],
-    ['Diary · this app only', 'ann | Remove'],
+    ['Diary · app-only access', 'ann | Remove'],
   ])
   let cy = [...root.querySelectorAll('li')][2]
   equal(cy.textContent!.includes('not accepted yet'), true)

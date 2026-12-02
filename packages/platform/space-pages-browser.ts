@@ -166,7 +166,8 @@ export let bindSpace = (
     let { [key]: _, ...rest } = state.notes
     state.notes = rest
   }
-  let lost = 'Your changes could not be saved. They are kept here. Try again.'
+  let lost =
+    'Space settings could not be saved. The form still has your changes. Try again.'
   let write = async (bundles: Bundle[], unreached: string) => {
     try {
       return await graph.mutate(bundles)
@@ -189,7 +190,10 @@ export let bindSpace = (
   // An act on the page, said where it was pressed under `key`.
   let act = async (key: string, bundle: Bundle, word: string) => {
     unsay(key)
-    let [done] = await write([bundle], 'That did not go through. Try again.')
+    let [done] = await write(
+      [bundle],
+      'The request could not be completed. Try again.',
+    )
     let said = (done?.[word] as { said?: string } | undefined)?.said
     say(key, said ?? 'Saved.')
   }
@@ -299,11 +303,11 @@ export let bindSpace = (
       }
       say(
         'search',
-        out.error?.message ?? 'That did not go through. Try again.',
+        out.error?.message ?? 'Checkout could not be opened. Try again.',
         true,
       )
     } catch {
-      say('search', 'That did not go through. Try again.', true)
+      say('search', 'Checkout could not be opened. Try again.', true)
     }
     button.disabled = false
     pressed?.cancel()

@@ -29,6 +29,9 @@ Jeff, in his own words:
   keywords and you can't just swap in synonyms.”
 - **Consistent names.** Use the same name on the screen, in error messages, and
   in the docs. “it's a basic design principle: use consistent names for things.”
+- **Name the thing in UI text.** Use “Role”, name the space in access options,
+  and name the app or record in a refusal. “try not to use pronouns in UI;
+  they're ambiguous”.
 - **World-class design and speed.** Make it beautiful, lightning fast, and a
   pleasure to use, including when you build it from scratch.
 

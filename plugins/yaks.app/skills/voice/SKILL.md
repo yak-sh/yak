@@ -42,7 +42,7 @@ page closes.
 - `call.leave()` ends the call and clears `rtc`.
 - `join({ change })` calls `change` when the call's state changes: `live`,
   `lost` while it reconnects, `limit` when the allowance is spent, `refused`
-  when this person may not speak here.
+  when the person lacks permission to speak in the voice room.
 
 ## Receiving and playing voices
 

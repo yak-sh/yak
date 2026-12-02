@@ -95,7 +95,7 @@ test('each plan has one action and checkout uses an available price', () => {
   has(
     yearly.textContent!,
     cost('plus', 'year'),
-    'The Pro plan is not on sale here yet',
+    'The Pro plan is unavailable for online purchase',
   )
   equal(
     yearly.querySelector('[data-plan="plus"]')?.getAttribute('data-per'),
@@ -257,14 +257,14 @@ test('selling names the provider it sells through, and its buttons say what they
   equal(
     selling(shop({ state: 'setup', linkable: true }))
       .querySelector('[data-door="link"]')?.textContent,
-    'Connect it instead',
+    'Connect your Paybox account',
   )
   equal(
     selling(shop(), 'free').querySelector('[data-door="checkout"]')
       ?.textContent,
     `Subscribe — $${PRICE.plus} per month`,
   )
-  has(selling().textContent!, 'Selling is not available here yet.')
+  has(selling().textContent!, 'Selling is not available for this space yet.')
 })
 
 test('selling links to the space’s donation funds', () => {

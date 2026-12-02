@@ -140,7 +140,8 @@ export let bindSettings = (
     }
     return undefined
   }
-  let lost = 'Your changes could not be saved. They are kept here. Try again.'
+  let lost =
+    'Operator settings could not be saved. The form still has your changes. Try again.'
   // The settings a form changes, on the row the page is drawn from.
   let setting = (body: FormData): Bundle => ({
     entity: { eid: settingsEid(space) },
@@ -214,7 +215,7 @@ export let bindSettings = (
       if (!response.ok) {
         throw new Error(
           (await response.json().catch(() => null))?.message ??
-            'That voice could not be played. Try again.',
+            'The voice sample could not be played. Try again.',
         )
       }
       playing ??= new Audio()

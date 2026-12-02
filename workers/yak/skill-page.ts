@@ -237,10 +237,10 @@ export let page = (
           : shown.length
           ? shown.map(round)
           : note(
-            'Not measured yet. A skill shows results here once a person has picked between outputs written with it and without it.',
+            'No trial results yet. A trial asks someone to choose between outputs written with and without the skill.',
           ),
         small(
-          'Writers in these trials are offered no tools, so what a skill does for an agent that uses tools is not measured here.',
+          'The trials measure how the skill affects agents writing without tools.',
         ),
         became.length
           ? [

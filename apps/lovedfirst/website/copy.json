@@ -24,9 +24,9 @@
   },
   "school": {
     "label": "The school today",
-    "title": "The first class is here.",
+    "title": "The first class has started school.",
     "body": "Loved First Christian Primary School opened on January 31, 2026. Today, our first Primary 1 pupils are learning, sharing meals and making friends. Our Christian faith shapes the way we teach and care for each child.",
-    "next": "We’re preparing to welcome the next class while continuing to support the children and teachers who are already here.",
+    "next": "We’re preparing to welcome the next class while continuing to support the children and teachers at the school.",
     "mission": "Get to know the foundation",
     "where": "Nakasongola, Uganda",
     "photo": "Lunch together at Loved First"
@@ -146,7 +146,7 @@
     "securityExample": "CVC",
     "nameLabel": "Name on card",
     "nameExample": "Full name",
-    "empty": "Choose an amount on the giving form to see how your gift will appear here."
+    "empty": "Choose an amount on the giving form to preview your gift."
   },
   "map.explore": "Explore map",
   "map.directions": "Directions",
@@ -160,7 +160,7 @@
   "events.past": "Past events",
   "events.campaigns": "Ongoing fundraisers",
   "events.noUpcoming": "There are no upcoming events.",
-  "events.noPast": "Past events will appear here.",
+  "events.noPast": "No past events to show.",
   "events.noCampaigns": "There are no ongoing fundraisers.",
   "events.where": "Location",
   "events.back": "Back to events and fundraisers",

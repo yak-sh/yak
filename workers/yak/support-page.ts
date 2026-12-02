@@ -40,9 +40,9 @@ export let PATH = SUPPORT
 /** How a thread stands, in a sentence. */
 export let standing = (t: Thread) =>
   t.completed
-    ? 'yaks.app marked this done.'
+    ? 'yaks.app closed the support request.'
     : t.messages.some((m) => m.from == 'platform')
-    ? 'yaks.app answered; it is still open.'
+    ? 'yaks.app replied. The support request is still open.'
     : 'Waiting for an answer from yaks.app.'
 
 // Who said one message, to `me` reading it.

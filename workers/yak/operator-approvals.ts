@@ -995,22 +995,22 @@ let PAGE = {
     lead: `${say}: this link was answered already. It works once.`,
   }),
   expired: (say: string, { operator }: Whose) => ({
-    title: 'This link has expired',
+    title: 'Approval link expired',
     lead:
       `${say}: it waited ${lasting}. Ask ${operator} again if you still want it.`,
   }),
   gone: (_: string, { operator }: Whose) => ({
-    title: 'This link opens nothing',
+    title: 'Approval request unavailable',
     lead: `What it was for changed or is gone. Ask ${operator} again.`,
   }),
   failed: (say: string, { operator }: Whose, why?: string) => ({
-    title: 'It could not be done',
+    title: 'Approved action failed',
     lead: `${say}: it did not go through.${
       why ? ` ${why.replace(/\s*$/, '').replace(/([^.!?])$/, '$1.')}` : ''
     } ${operator} knows why.`,
   }),
   theirs: () => ({
-    title: 'This link is for someone else',
+    title: 'Approval link belongs to another person',
     lead: 'Sign in as the person it was given to, then open it again.',
   }),
   forbidden: () => ({ title: 'You can’t answer this approval', lead: NO_SEAT }),

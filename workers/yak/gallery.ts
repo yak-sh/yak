@@ -959,8 +959,8 @@ export let answer = async (
   if (!at && !skill) {
     return done(
       env,
-      'That is no longer on offer.',
-      'It has been unpublished, deleted, or is in the trash, so there is ' +
+      'The app is no longer available.',
+      'The app was unpublished, deleted, or moved to the trash, so there is ' +
         'nothing to list. Nothing was changed.',
       409,
     )

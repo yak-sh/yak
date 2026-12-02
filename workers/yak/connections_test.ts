@@ -205,7 +205,7 @@ test('without a vault no key is taken, and the page says so', async () => {
       hosts: 'api.weather.test',
       key: 'k',
     }),
-    { say: "Keys can't be saved here yet.", no: true },
+    { say: 'Saving connection keys is currently unavailable.', no: true },
   )
   assertEquals((await s.shown()).on, false)
 })
@@ -493,7 +493,10 @@ test('a connection elsewhere is not this page to change', async () => {
   }], KERNEL)
   assertEquals(
     await s.post({ do: 'disconnect', connection: eid }),
-    { say: 'That connection is not here any more.', no: true },
+    {
+      say: 'The requested connection is no longer available in the space.',
+      no: true,
+    },
   )
 })
 

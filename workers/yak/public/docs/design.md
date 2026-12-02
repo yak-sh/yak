@@ -26,7 +26,7 @@ side of an app's pages. The data, files and deploy steps are in the map at
 
 When the person has said how the app should look (a color, a style, a site to
 match), do what they said, even where it is one of the defaults listed below.
-Everything here applies where they have left it to you.
+Use the design guidance for choices the person leaves to you.
 
 Work as a designer whose client has already turned down proposals that looked
 templated: make deliberate choices of color, type and layout that belong to this
@@ -180,9 +180,11 @@ The words on a page are part of its design. They go in `copy.json`
   management".
 - A button says what it does: "Save recipe", not "Submit". The message after it
   uses the same word: "Recipe saved".
-- An error says what went wrong and what to do next, without apologizing: "That
-  email is already signed up. Sign in instead?"
-- An empty list invites the first action: "No recipes yet. Add your first one."
+- Name the thing in UI text. Jeff's words: "try not to use pronouns in UI;
+  they're ambiguous". Use labels such as "Role" and "All of %{space}".
+- An error names the problem and the next action. “An account already uses the
+  entered email address. Sign in?”
+- An empty list invites the first action. “No recipes yet. Add a recipe.”
 - When the person gave no text, write real text for their subject, never lorem
   ipsum.
 
