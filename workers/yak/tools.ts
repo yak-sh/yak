@@ -323,7 +323,7 @@ import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
-import { appStarter } from '@yaks/platform/app-starter'
+import { appStarter, kitStarter } from '@yaks/platform/app-starter'
 import { mailFrom } from '@yaks/platform/host'
 import {
   apex as platformHost,
@@ -4918,6 +4918,11 @@ let OURS: Row[] = [
           description:
             'Include a full-screen starter index.html (default true).',
         },
+        kit: {
+          type: 'boolean',
+          description:
+            'Use true for interactive apps. Stage a working @yaks/ui and @yaks/ux starter with routing and styles already wired. Omit for a plain HTML page.',
+        },
       },
       required: ['slug', 'title'],
     },
@@ -4995,15 +5000,18 @@ let OURS: Row[] = [
       if (!apps.length) {
         step(ctx.env, 'first_app', undefined, await stepper(ctx))
       }
+      let seed = args.kit === true
+        ? kitStarter(app.title)
+        : { 'index.html': appStarter(app.title, ctx.env) }
       let starter = args.starter === false ? null : await wroteAt(
         ctx.env,
         space,
         app,
         who,
-        [{
-          path: 'index.html',
-          bytes: new TextEncoder().encode(appStarter(app.title, ctx.env)),
-        }],
+        Object.entries(seed).map(([path, content]) => ({
+          path,
+          bytes: new TextEncoder().encode(content),
+        })),
         ctx.clock,
         toolDraft(
           (draft) =>
@@ -5035,7 +5043,9 @@ let OURS: Row[] = [
               : ''
           }${
             starter
-              ? '\nA full-screen index.html with a toolbar is staged.' +
+              ? (args.kit === true
+                ? '\nThe UI kit starter is staged. Edit main.tsx and see guide with page kits for shared controls.'
+                : '\nA full-screen HTML starter is staged.') +
                 landedIn(app, who, starter.draft, starter.drafts)
               : ''
           }`,

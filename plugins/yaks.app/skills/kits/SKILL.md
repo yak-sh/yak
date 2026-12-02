@@ -1,6 +1,6 @@
 ---
 name: kits
-description: "UI Kits (yaks.app). Building an app's screens from the platform's kits: @yaks/ui's parts (Card, Form, Button, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, dressing the page with wear(), giving the parts the app's own colours and type in the theme's custom property names, words from copy.json, and the visitors' book, a whole working example."
+description: "UI Kits (yaks.app). Start an interactive app with app_new and kit: true. Build its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts (Card, Form, Button, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, dressing the page with wear(), giving the parts the app's own colours and type in the theme's custom property names, words from copy.json, and the visitors' book, a whole working example."
 ---
 
 # UI Kits
@@ -8,11 +8,38 @@ description: "UI Kits (yaks.app). Building an app's screens from the platform's 
 Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
 connector, use `guide` with `page: 'culture'`.
 
+## Start an app
+
+For an interactive app, call `app_new` with `kit: true`. Its draft already
+contains `index.html`, `main.tsx` and `package.json`. Edit `main.tsx` to build
+the views in `AppShell`. The starter imports the kit, loads its styles and uses
+`router()` from the app client for direct links and Back and Forward. Use the
+plain HTML starter for pages that are mostly reading.
+
+## Component lookup
+
+The [style guide](https://yaks.app/ui) shows the shared parts and their
+variants. Import parts from `@yaks/ui` and build the app's own layout from them.
+
+| Building                 | Use                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anchored popover         | `Float` positions a panel at a trigger. `Popover` supplies the summary trigger and panel's appearance.                                                                       |
+| Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |
+| Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
+| Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |
+| Card                     | `Card` with `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                        |
+| Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |
+| Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
+| Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
+| Feedback                 | `Notice` beside the action. `Dock.Toast` is the dock's message preview.                                                                                                      |
+
+## Packages
+
 A **kit** is a set of ready-made interface parts. yaks.app supplies two, as
 platform dependencies (named `"platform"` in `package.json` instead of a
 version):
 
-- **@yaks/ui**: the parts a screen is drawn from, each a Preact component with
+- **@yaks/ui**: the parts a screen is drawn from, each a React component with
   its own stylesheet: `AppShell`, `IconButton`, `Card`, `Form`, `Button`,
   `Notice`, `Rows`, `Tile`, `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more,
   and `@yaks/ui/chart` for sparklines and columns.
@@ -73,14 +100,15 @@ too.
 
 ## The files
 
-`package.json` names the kits and Preact:
+`package.json` names the kits and the React runtime:
 
 ```json
 {
   "dependencies": {
     "@yaks/ui": "platform",
     "@yaks/ux": "platform",
-    "preact": "^10.29.1"
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
   }
 }
 ```
@@ -198,7 +226,8 @@ module at this code. The host page supplies the styles, the client and its
 drafts. Use a stable `place` for each queue page.
 
 ```ts ignore
-import { h, render } from 'preact'
+import { createElement as h } from 'react'
+import { createRoot } from 'react-dom/client'
 import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
@@ -206,13 +235,13 @@ import { WorkQueue } from '@yaks/workflow/queue'
 let { default: app, apply, drafts, me } = await import(
   new URL('api/client.js', document.baseURI).href
 )
-let root = document.querySelector('#app')!
+let root = createRoot(document.querySelector('#app')!)
 let desk = drafts()
 let identity = me()
 await wear(composition)
 
 let draw = (actor?: string) => {
-  render(h(WorkQueue, { app, apply, drafts: desk, place: 'work', actor }), root)
+  root.render(h(WorkQueue, { app, apply, drafts: desk, place: 'work', actor }))
 }
 draw()
 let who = await identity
@@ -231,8 +260,8 @@ so far, newest first. It runs at <https://yourname.yaks.app/signbook/>. Its
 holds the words the module names.
 
 ```ts ignore
-import { h, render } from 'preact'
-import { useState } from 'preact/hooks'
+import { createElement as h, useState } from 'react'
+import { createRoot } from 'react-dom/client'
 import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import { kits, themes } from '@yaks/ui/ui'
@@ -383,9 +412,8 @@ let Book = () => {
   )
 }
 
-render(
+createRoot(document.getElementById('app')!).render(
   h('div', {}, h(Card, {}, h(Sign, {})), h(Book, {})),
-  document.getElementById('app')!,
 )
 ```
 

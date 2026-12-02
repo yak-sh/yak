@@ -5,6 +5,23 @@ Preact. Use the same parts in a browser and [@yaks/tui](../tui/README.md),
 compose kits with themes and skins, and inspect their specimens in the style
 guide.
 
+## Component lookup
+
+| Building                 | Use                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anchored popover         | `Float` for viewport positioning. `Popover` is the painted summary trigger and panel.                                                                                        |
+| Action menu              | `Menu` and `Menu.Item`. Use `menus()` to bind a `data-menu-trigger` to a server-rendered menu.                                                                               |
+| Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |
+| Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |
+| Card                     | `Card` and `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                         |
+| Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                     |
+| Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |
+| Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
+| Feedback                 | `Notice` for feedback next to the action. `Dock.Toast` is the dock's message preview.                                                                                        |
+
+Open `/ui` or run `yak ui` to see parts and variants. See the
+[yaks.app UI Kits guide](https://yaks.app/docs/kits.md) for the app starter.
+
 ## Parts and rendering
 
 A **part** is a React component with a named CSS class, such as `Dot`, rendering

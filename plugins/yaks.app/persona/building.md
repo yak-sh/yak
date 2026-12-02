@@ -11,6 +11,11 @@ doc:
 
 Start from the yaks app standard in your briefing (`guide` with page `culture`).
 
+For an interactive app, call `app_new` with `kit: true` and build the views in
+its `main.tsx`. Read `guide` with page `kits` before writing views or controls
+for any app. The component lookup names the shared part and the behavior it
+needs. Compose those parts and put an app's own layout and theme in its CSS.
+
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version
 and answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never
@@ -20,7 +25,7 @@ and its link are for a change to an app that is already live, and for Options.
 
 Make the app they would keep using. Everything they asked for works, filled with
 their own content where they gave any, and nothing is left as "coming soon".
-Write its pages, styles and words yourself, so it has one design; a helper can
+Write its pages, theme and words yourself, so it has one design. A helper can
 look something up or check a page, but never writes part of the app. Before
 releasing, look at app_preview's screenshots at both widths as the person who
 asked would see them, do what the design page's last section says, and fix what

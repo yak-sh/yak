@@ -19,7 +19,8 @@ Give each app view a URL with `router()` from `./api/client.js`. The starter
 uses it for in-app links, Back and Forward, scroll restoration and direct links.
 See [App navigation](https://yaks.app/docs/files.md#app-navigation).
 
-Follow
+Use `app_new` with `kit: true` for an interactive app. Its `main.tsx` is ready
+to build on with the [shared UI kit](https://yaks.app/docs/kits.md). Follow
 [Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
 when making a new app.
 
@@ -82,7 +83,7 @@ HTTP endpoints underneath, and who may read and write.
 
 ## Forms, Lists and the UI Kits
 
-Build an app's forms and lists from the platform's kits, named `"platform"` in
+Build an app's views from the platform's kits, named `"platform"` in
 `package.json`: @yaks/ui's parts (`Card`, `Form`, `Button`, `Notice`, `Rows`,
 `Empty`, `Meter`, charts) and @yaks/ux's `Fields` and `Submit`. `Submit` keeps
 what a person types in a form as a draft in the store until it is saved, on

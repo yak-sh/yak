@@ -9,6 +9,8 @@ import { type Ctx, type Listed, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { draftsOf, theirs } from './written.ts'
+import { making } from './canvas-read.ts'
+import { makingOf } from '@yaks/platform/app-canvas'
 import { parseHTML } from 'linkedom'
 
 let runtime = platform(SECRET)
@@ -78,6 +80,36 @@ test('a new app has an editable workspace waiting in its first draft', async () 
   let wrote = await run('app_files', { app, path: 'index.html', content })
   equal(wrote.value?.draft, made.value?.draft)
   equal((await read()).value?.content, content)
+})
+
+test('the UI kit starter stages a module page and its dependencies in one draft', async () => {
+  let app = 'starter-kit'
+  let title = 'Plans <&> work'
+  let made = await run('app_new', { slug: app, title, kit: true })
+  let draft = made.value?.draft
+  let eid = made.value?.eid
+  if (typeof draft != 'string' || typeof eid != 'string') {
+    throw new Error('app_new did not return an app and draft')
+  }
+  let read = async (path: string) => {
+    let file = await run('app_files', { app, draft, op: 'read', path })
+    return String(file.value?.content)
+  }
+  let { document } = parseHTML(await read('index.html'))
+  equal(document.querySelector('title')?.textContent, title)
+  let module = document.querySelector('script[type="module"]')!
+  let entry = module.getAttribute('src')!.replace(/^\.\//, '')
+  let source = await read(entry)
+  ok(source.includes("from '@yaks/ui'"))
+  let { dependencies } = JSON.parse(await read('package.json'))
+  equal(dependencies['@yaks/ui'], 'platform')
+  equal(dependencies['@yaks/ux'], 'platform')
+  let pages = async () =>
+    makingOf(await making(env, dir, { person: ADA, role: 'owner' }, eid), eid)
+      ?.pages.map((p) => p.title)
+  equal(await pages(), [])
+  await run('app_files', { app, draft, path: entry, content: source + '\n' })
+  equal(await pages(), [title])
 })
 
 // Files as the tool takes them, and as a read answers them: path to sha.

@@ -7,6 +7,7 @@
 // its drafts stand, which the directory answers as a read of the person
 // (@yaks/platform/app-canvas `appDrafted`), and its builders and their edges in its own store.
 import type { Bundle } from '@yaks/graph'
+import { digest } from '@yaks/graph/sha256'
 import { type Built, line } from '@yaks/query'
 import { workflow } from '@yaks/builders/workflow'
 import {
@@ -18,7 +19,7 @@ import {
 } from '@yaks/platform/app-canvas'
 import { editedAt } from '@yaks/platform/draft-choice'
 import { madeOf, pagesOf } from '@yaks/platform/app-made'
-import { appStarter } from '@yaks/platform/app-starter'
+import { appStarter, kitStarter } from '@yaks/platform/app-starter'
 import { VOCABS } from '@yaks/platform/manifest'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { CallError } from '@yaks/tools/errors'
@@ -147,16 +148,25 @@ let makingOf = async (
   // The starter stays editable in the draft. Show the app's data and commands
   // first, then open Preview when the builder writes a page.
   let starter = app.version ? null : appStarter(app.title, env)
+  let kit = app.version || !draft.files['main.tsx']
+    ? null
+    : kitStarter(app.title)
+  let kitPage = kit && draft.files['main.tsx'] === await digest(kit['main.tsx'])
+    ? kit['index.html']
+    : null
   let pages = pagesOf(
     (await Promise.all(
       Object.keys(draft.files).filter((p) => p.endsWith('.html')).map(
-        async (p) =>
-          [p, decoded(await draft.view.read(`${draft.root}/${p}`))] as [
-            string,
-            string,
-          ],
+        async (
+          p,
+        ): Promise<[string, string]> => [
+          p,
+          decoded(await draft.view.read(`${draft.root}/${p}`)),
+        ],
       ),
-    )).filter(([path, html]) => path != 'index.html' || html != starter),
+    )).filter(([path, html]) =>
+      path != 'index.html' || (html != starter && html != kitPage)
+    ),
   )
   let shown = !!pages.length && draft.unreleased && !!env.SESSION_SECRET &&
     draft.of

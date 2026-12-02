@@ -1267,17 +1267,6 @@ html {
   margin: 0;
   font-size: 1rem;
 }
-.Keybindings_Close {
-  padding: 0 var(--half-gap);
-  color: var(--muted);
-  background: none;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
-}
-.Keybindings_Close:hover {
-  color: var(--text);
-}
 .Keybindings_List {
   margin: 0;
   padding: var(--half-gap) 0;

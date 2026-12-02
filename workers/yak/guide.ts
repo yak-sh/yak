@@ -71,6 +71,14 @@ none of that.
 
 ${hosted(APP_CULTURE, env)}
 
+For an interactive app, call app_new with kit: true. Edit its main.tsx using
+the shared UI kit. Open guide with page kits before writing views. It shows
+which components to use for menus, popovers, autocomplete, dialogs, cards,
+headers, buttons, tabs and notices (${
+    url(env, '/docs/kits.md#component-lookup')
+  }).
+For a page that is mostly reading, use the plain HTML starter.
+
 Before making a new app, call guide with page sharing and follow
 "Building an installable app" (${
     url(env, '/docs/sharing.md#building-an-installable-app')
@@ -113,7 +121,8 @@ Five steps:
 
 1. app_new — the app. Leave the space argument out: signing in gave them
    one, and every tool uses it unless they have several. It stages a
-   full-screen app with a toolbar (${url(env, '/docs/kits.md#app-shell')}).
+   full-screen app with a toolbar. Pass kit: true for an interactive app
+   (${url(env, '/docs/kits.md#start-an-app')}).
    Its address serves nothing until step 4, so say nothing to the person
    about the app yet.
 2. app_files — adapt index.html, and write any css, js or images beside it; the

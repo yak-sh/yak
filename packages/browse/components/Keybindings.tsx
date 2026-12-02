@@ -7,7 +7,7 @@ import { signal } from '@preact/signals-core'
 import { useEffect, useRef } from 'react'
 import { capable, mode } from '../live.ts'
 import { webKeys } from '../keybindings.ts'
-import { block } from '@yaks/ui'
+import { block, Button } from '@yaks/ui'
 
 export let keybindingsOpen = signal(false)
 
@@ -30,13 +30,12 @@ let Frame = block('div', 'Keybindings', {
   Box: 'section',
   Head: 'header',
   Title: 'h2',
-  Close: 'button',
   List: 'dl',
   Row: 'div',
   Keys: 'dt',
   About: 'dd',
 })
-let { Box, Head, Title, Close, List, Row, Keys, About } = Frame
+let { Box, Head, Title, List, Row, Keys, About } = Frame
 
 export let Keybindings = () => {
   let box = useRef<HTMLElement>(null)
@@ -80,13 +79,14 @@ export let Keybindings = () => {
       >
         <Head>
           <Title id='keybindings-title'>Keybindings</Title>
-          <Close
+          <Button
             type='button'
+            mod='quiet'
             aria-label='Close keybindings'
             onClick={() => keybindingsOpen.value = false}
           >
             ×
-          </Close>
+          </Button>
         </Head>
         <List>
           {webKeys.filter((b) => !b.plugin || capable(b.plugin)).map((

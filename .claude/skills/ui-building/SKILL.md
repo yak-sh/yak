@@ -9,8 +9,16 @@ description: >
 
 # Building UI
 
+Start with the
+[component lookup](../../../packages/ui/README.md#component-lookup) and the
+specimens in `/ui` or `yak ui`. Use `Combobox` for autocomplete and
+`@yaks/ux/token-picker` for multiple values. For a floating panel use `Float` or
+the kit's `overlay` prop on a part such as `Choices` or `Menu`.
+
 Before designing or building a yaks app, read
-[the yaks app standard](../../../workers/yak/public/docs/culture.md).
+[the yaks app standard](../../../workers/yak/public/docs/culture.md) and
+[UI Kits](../../../workers/yak/public/docs/kits.md). Start a new interactive app
+with `app_new` and `kit: true`.
 
 Everything a person sees here is drawn twice: once in a browser, once in a
 terminal, from the same Preact tree. That only works because interface is three
