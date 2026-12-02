@@ -182,8 +182,8 @@ export let browseStream = async (
         {
           ...where,
           browse_stage: last,
-          browse_headers_ms: headersAt,
-          browse_elapsed_ms: time.now() - began,
+          browse_headers_ms: String(headersAt),
+          browse_elapsed_ms: String(time.now() - began),
         },
       ),
   )
