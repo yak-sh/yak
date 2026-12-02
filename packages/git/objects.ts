@@ -77,7 +77,11 @@ export type History = Objects & {
 }
 
 type IndexedHistory = History & {
-  commits: (tip: string) => Promise<Map<string, Uint8Array>>
+  /** The bodies of a tip and its ancestors, except those `held` names. */
+  commits: (
+    tip: string,
+    held?: { has: (oid: string) => boolean },
+  ) => Promise<Map<string, Uint8Array>>
 }
 
 // How many ids go into one query's any-of list.
@@ -254,8 +258,9 @@ export let objects = (
   }
 
   return {
-    commits: async (tip) => {
+    commits: async (tip, held) => {
       let ids = [...new Set([tip, ...await ancestors(tip)])]
+        .filter((oid) => !held?.has(oid))
       let found = new Map<string, Uint8Array>()
       let i = 0
       for await (let object of read(ids)) found.set(ids[i++], object.bytes)

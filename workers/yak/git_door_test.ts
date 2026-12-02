@@ -1,7 +1,6 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
-import { system } from '@yaks/fp'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -631,65 +630,82 @@ test('a history still holding an app erased before erasure rewrote it is pruned 
   assertEquals(await pruneGit(env, space), { paths: 0, snapshots: 0 })
 })
 
-for (let phase of ['rewrite', 'pack'] as const) {
-  test(`a push during prune's ${phase} survives and the prune finishes on retry`, async () => {
-    let now: number | undefined
-    let p = platform(SECRET, {
-      CLOCK: { ...system, now: () => now ?? system.now() },
-    })
-    let { env } = p
-    let { dir, space, app } = await standing(env, 'private')
-    await dir.apply({
-      entities: [{
-        entity: { eid: '$notes' },
-        app: {
-          slug: 'notes',
-          space: space.eid,
-          version: 0,
-          access: 'private',
-          store: 'ada/notes.aaa222',
-        },
-      }],
-    }, by)
-    let gone = 'Erased recipe'
-    let page = 'Pushed notes'
-    let token = await tokenFor(env, ADA)
-    let m = meta(env)
-    let tip = () => refAt(held(m, true), space.eid)
-    await deploy(p, app, 1, { 'index.html': gone }, true)
+// A space whose history holds a retired app, with a notes app pushed beside
+// it, and a writer that pushes notes again after each of the first `times`
+// writes `at` picks while the prune or erasure runs. The app is removed as
+// erasure did before it rewrote history, or trashed to be erased.
+let busy = async (
+  at: (key: string) => boolean,
+  times: number,
+  { trashed = false, ...vars }: Partial<Env> & { trashed?: boolean } = {},
+) => {
+  let p = platform(SECRET, vars)
+  let { env } = p
+  let { dir, space, app } = await standing(env, 'private')
+  await dir.apply({
+    entities: [{
+      entity: { eid: '$notes' },
+      app: {
+        slug: 'notes',
+        space: space.eid,
+        version: 0,
+        access: 'private',
+        store: 'ada/notes.aaa222',
+      },
+    }],
+  }, by)
+  let gone = 'Erased recipe'
+  let token = await tokenFor(env, ADA)
+  let m = meta(env)
+  let tip = () => refAt(held(m, true), space.eid)
+  await deploy(p, app, 1, { 'index.html': gone }, true)
+  if (trashed) await trash(env, dir, space, app, WHO)
+  else {
     await dir.apply(
       { entities: [{ entity: { eid: app.eid }, tombstone: {} }] },
       by,
     )
-    await pushNotes(env, token, (await tip())!, 'First notes')
-    await p.settled()
-
-    let ref = refEid(space.eid, MAIN)
-    let marks = () => m.query(line`.entity.eid=${ref}&.history_pruned`)
-    let runs = () =>
-      m.query(line`.effect.handler=git_prune&.effect.target=${ref}`)
-    let rewrites = (origin: string) =>
-      m.query(line`.commit.target=${space.eid}&.commit.origin=${origin}`)
-    let old = (await tip())!
-    let pushed: string | undefined
-    let put = env.BLOBS.put
-    env.BLOBS.put = async (...args) => {
-      let at = phase == 'rewrite'
-        ? args[0].startsWith(BODY)
-        : args[0] == packKey(space)
-      if (!at) return put.apply(env.BLOBS, args)
-      env.BLOBS.put = put
-      let saved = await put.apply(env.BLOBS, args)
-      let parent = (await tip())!
-      assertEquals(parent == old, phase == 'rewrite')
-      pushed = await pushNotes(env, token, parent, page)
-      now = system.now()
-      return saved
+  }
+  await pushNotes(env, token, (await tip())!, 'First notes')
+  await p.settled()
+  let old = (await tip())!
+  let pushed: string[] = []
+  let pushing = false
+  let put = env.BLOBS.put
+  env.BLOBS.put = async (...args) => {
+    let saved = await put.apply(env.BLOBS, args)
+    if (at(args[0]) && !pushing && pushed.length < times) {
+      // The writer's own push writes too, and pushes nothing more.
+      pushing = true
+      let page = `Pushed ${pushed.length}`
+      pushed.push(await pushNotes(env, token, (await tip())!, page))
+      pushing = false
     }
-
-    let run = effectInvocation('git_prune', ref)
-    run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
-    try {
+    return saved
+  }
+  let ref = refEid(space.eid, MAIN)
+  return {
+    p,
+    env,
+    dir,
+    space,
+    app,
+    token,
+    tip,
+    ref,
+    old,
+    pushed,
+    erased: await oid('blob', utf8.encode(gone)),
+    stop: () => env.BLOBS.put = put,
+    marks: () => m.query(line`.entity.eid=${ref}&.history_pruned`),
+    runs: () => m.query(line`.effect.handler=git_prune&.effect.target=${ref}`),
+    rewrites: (origin: string) =>
+      m.query(line`.commit.target=${space.eid}&.commit.origin=${origin}`),
+    // Owe the ref a prune, as a deploy finds one made before erasure
+    // rewrote history, and run it once.
+    prune: async () => {
+      let run = effectInvocation('git_prune', ref)
+      run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
       await m.apply(
         [{ entity: { eid: ref }, history_pruned: null }, run],
         KERNEL,
@@ -697,38 +713,84 @@ for (let phase of ['rewrite', 'pack'] as const) {
       let store = storeOf(env.STORE, PLATFORM_STORE)
       assertEquals(await retryEffects(store, run.entity.eid), 1)
       await p.settled()
-    } finally {
-      env.BLOBS.put = put
-    }
-    assert(pushed, JSON.stringify((await runs())[0]?.effect))
-    assertEquals(await tip(), pushed)
-    assertEquals(await marks(), [])
-    let preserved = await loadPack(env, token, pushed)
-    let erased = await oid('blob', utf8.encode(gone))
-    assertEquals(preserved.has(erased), phase == 'rewrite')
-    if (phase == 'rewrite') assertEquals(await rewrites(old), [])
-    let [pending] = await runs()
-    let effect = pending?.effect as Comp | undefined
-    assertEquals(effect?.state, 'pending')
-    assertEquals(effect?.error ?? null, null)
-    assertEquals(effect?.attempts, 0)
+    },
+  }
+}
 
-    let next = Date.parse(String(effect?.next))
-    assert(next > now!)
-    now = next
-    await p.settled()
-    let head = (await tip())!
-    assertEquals((await marks()).length, 1)
-    assertEquals(await runs(), [])
-    assertEquals(await packHead(env, space), head)
+let rewriting = (key: string) => key.startsWith(BODY)
+
+for (let phase of ['rewrite', 'pack'] as const) {
+  test(`a push during prune's ${phase} survives and the prune finishes onto it`, async () => {
+    let s = await busy(
+      (key) => phase == 'rewrite' ? rewriting(key) : key == packKey(s.space),
+      1,
+    )
+    try {
+      await s.prune()
+    } finally {
+      s.stop()
+    }
+    let [pushed] = s.pushed
+    assert(pushed)
+    let head = (await s.tip())!
+    assertEquals((await s.marks()).length, 1)
+    assertEquals(await s.runs(), [])
+    assertEquals(await packHead(s.env, s.space), head)
     if (phase == 'rewrite') {
-      assertEquals((await rewrites(pushed)).map((row) => row.entity.eid), [
+      assertEquals((await s.rewrites(pushed)).map((row) => row.entity.eid), [
         head,
       ])
     } else assertEquals(head, pushed)
-    let clone = await loadPack(env, token, head)
-    assertEquals(clone.has(erased), false)
-    assert(clone.has(await oid('blob', utf8.encode(page))))
+    let clone = await loadPack(s.env, s.token, head)
+    assertEquals(clone.has(s.erased), false)
+    assert(clone.has(await oid('blob', utf8.encode('Pushed 0'))))
     assertEquals(commitParts(clone.get(head)!.bytes).message, 'Edit notes\n')
   })
 }
+
+test('a prune that main keeps moving under finishes in its run', async () => {
+  let s = await busy(rewriting, 3)
+  try {
+    await s.prune()
+  } finally {
+    s.stop()
+  }
+  assertEquals(s.pushed.length, 3)
+  let head = (await s.tip())!
+  assertEquals((await s.marks()).length, 1)
+  assertEquals(await s.runs(), [])
+  assertEquals((await s.rewrites(s.pushed[2])).map((row) => row.entity.eid), [
+    head,
+  ])
+  let clone = await loadPack(s.env, s.token, head)
+  assertEquals(clone.has(s.erased), false)
+  for (let n of [0, 1, 2]) {
+    assert(clone.has(await oid('blob', utf8.encode(`Pushed ${n}`))))
+  }
+})
+
+test('pushes during an erasure survive it, and the erasure finishes onto them', async () => {
+  let s = await busy(rewriting, 2, { trashed: true })
+  try {
+    await erased(
+      s.env,
+      s.dir,
+      s.space,
+      (await s.dir.binned(s.space, s.app.eid))!,
+      WHO,
+    )
+  } finally {
+    s.stop()
+  }
+  assertEquals(s.pushed.length, 2)
+  assertEquals(await s.dir.binned(s.space, s.app.eid), null)
+  let head = (await s.tip())!
+  assertEquals((await s.rewrites(s.pushed[1])).map((row) => row.entity.eid), [
+    head,
+  ])
+  let clone = await loadPack(s.env, s.token, head)
+  assertEquals(clone.has(s.erased), false)
+  for (let n of [0, 1]) {
+    assert(clone.has(await oid('blob', utf8.encode(`Pushed ${n}`))))
+  }
+})

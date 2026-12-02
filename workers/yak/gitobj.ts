@@ -273,12 +273,14 @@ export let eraseAppGit = <T>(
 export let pruneGit = (
   env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK' | 'APEX'>,
   space: Space,
+  lost?: (pass: number) => void,
 ) =>
   pruneHistory(
     { ...objectsOf(env), refs: writes(held(meta(env), true)) },
     space.eid,
     repository(`https://${spaceHost(env, space.slug)}/.git`),
     spacePacks(env, space),
+    lost,
   )
 
 /** Why a space push would bring back history an erasure removed, if it

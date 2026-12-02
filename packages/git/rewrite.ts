@@ -11,7 +11,7 @@ export type Snapshot = {
   entries: Entry[]
 }
 
-type Revision = ReturnType<typeof commitParts> & { bytes: Uint8Array }
+export type Revision = ReturnType<typeof commitParts> & { bytes: Uint8Array }
 type Rewritten = ReturnType<typeof commitParts> & {
   before: string
   oid: string
@@ -36,6 +36,27 @@ let ordered = function* (tip: string, history: Map<string, Revision>) {
   }
 }
 
+/** What rewrites of one branch have read and written. Passed to a rewrite of
+ * a later tip, it reads and writes only the commits that landed since, so a
+ * rewrite that lost its ref to a push can be made again onto the new tip at
+ * the cost of what the push brought. What a rewrite wrote is read back from
+ * here only by a tip that reaches it, which only a stored object can be. */
+export type Rewrites = {
+  history: Map<string, Revision>
+  trees: Map<string, Entry[]>
+  named: Map<string, Oids>
+  rooted: Map<string, string>
+  made: Map<string, string>
+}
+
+export let rewrites = (): Rewrites => ({
+  history: new Map(),
+  trees: new Map(),
+  named: new Map(),
+  rooted: new Map(),
+  made: new Map(),
+})
+
 /** Remove selected entries from one root directory throughout a branch.
  * The selector sees the original snapshots in parent order. Commits whose
  * tree and parents stand keep their exact object IDs. */
@@ -44,13 +65,13 @@ export let rewriteDirectory = async (
   tip: string,
   folder: string,
   remove: (snapshot: Snapshot) => Set<string>,
+  memo: Rewrites = rewrites(),
 ): Promise<{ tip: string; rewritten: Rewritten[] }> => {
   let from = objects(repo.objects, repo.bytes)
-  let history = new Map<string, Revision>()
-  for (let [oid, bytes] of await from.commits(tip)) {
+  let { history, trees } = memo
+  for (let [oid, bytes] of await from.commits(tip, history)) {
     history.set(oid, { ...commitParts(bytes), bytes })
   }
-  let trees = new Map<string, Entry[]>()
   let read = async (ids: string[]) => {
     let at = 0
     for await (let obj of from.read(ids)) {
@@ -60,7 +81,7 @@ export let rewriteDirectory = async (
   let roots = [...new Set([...history.values()].map((rev) => rev.tree))]
   let atFolder = (entries: Entry[]) =>
     entries.find((entry) => entry.name == folder && entry.mode == DIR)
-  await read(roots)
+  await read(roots.filter((oid) => !trees.has(oid)))
   let folders = [
     ...new Set(roots.flatMap((oid) => {
       let child = atFolder(trees.get(oid)!)
@@ -69,7 +90,7 @@ export let rewriteDirectory = async (
   ]
   await read(folders.filter((oid) => !trees.has(oid)))
 
-  let named = new Map<string, Oids>()
+  let named = new Map(memo.named)
   let known = async (ids: string[]) => {
     for (
       let [oid, oid256] of await names(
@@ -85,7 +106,8 @@ export let rewriteDirectory = async (
   }
   let rewritten: Rewritten[] = []
   let moved = new Map<string, string>()
-  let rooted = new Map<string, string>()
+  let rooted = new Map(memo.rooted)
+  let made = new Map(memo.made)
   await preparing(repo, async (git) => {
     let treeOf = async (entries: Entry[]) => {
       let ids = await known(entries.map((entry) => entry.oid))
@@ -94,6 +116,7 @@ export let rewriteDirectory = async (
         ...ids[i],
       })))
       named.set(tree.oid, tree)
+      trees.set(tree.oid, entries)
       return tree.oid
     }
     let filtered = async (tree: string, discard: Set<string>) => {
@@ -121,21 +144,30 @@ export let rewriteDirectory = async (
       if (tree == rev.tree && parents.every((p, i) => p == rev.parents[i])) {
         continue
       }
-      let ids = await known([tree, ...parents])
-      let commit = await git.receive({
-        type: 'commit',
-        bytes: rewrittenCommit(rev.bytes, tree, parents),
-      }, new Map(ids.map((id) => [id.oid, id])))
-      named.set(commit.oid, commit)
-      moved.set(oid, commit.oid)
+      let key = [oid, tree, ...parents].join(' ')
+      let commit = made.get(key)
+      if (!commit) {
+        let ids = await known([tree, ...parents])
+        let bytes = rewrittenCommit(rev.bytes, tree, parents)
+        let receipt = await git.receive(
+          { type: 'commit', bytes },
+          new Map(ids.map((id) => [id.oid, id])),
+        )
+        named.set(receipt.oid, receipt)
+        made.set(key, commit = receipt.oid)
+        // A later tip that builds on this one walks it as read.
+        history.set(commit, { ...commitParts(bytes), bytes })
+      }
+      moved.set(oid, commit)
       rewritten.push({
         before: oid,
-        oid: commit.oid,
+        oid: commit,
         tree,
         parents,
         message: rev.message,
       })
     }
   })
+  Object.assign(memo, { named, rooted, made })
   return { tip: moved.get(tip) ?? tip, rewritten }
 }

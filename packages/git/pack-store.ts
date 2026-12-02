@@ -54,6 +54,7 @@ class RefMoved extends Error {}
 
 export type StoredPacks = {
   refresh: (tip: string) => Promise<void>
+  /** Drop the stored pack, and rebuild it for `tip` while the ref is there. */
   repack: (tip: string | null) => Promise<void>
   objects: (failed?: (error: unknown) => void) => Objects
 }
@@ -113,10 +114,11 @@ export let storedPacks = (
       let prior = await saved()
       if (prior?.tip != tip) await refresh(tip, prior)
     },
+    // Drop the stored pack, whatever tip it was made for, and make it again
+    // while `tip` is still the ref's: a moved ref builds its own when asked.
     async repack(tip: string | null) {
-      if (await current() != tip) return
       await bucket.delete(key)
-      if (tip) await refresh(tip, null)
+      if (tip && await current() == tip) await refresh(tip, null)
     },
     objects: (failed?: (error: unknown) => void): Objects => ({
       ...from,

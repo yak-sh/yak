@@ -8,6 +8,8 @@ import {
   refMoved,
   type Repo,
   rewriteDirectory,
+  type Rewrites,
+  rewrites,
   type StoredPacks,
 } from '@yaks/git'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
@@ -232,8 +234,9 @@ let rewritten = async (
   tip: string,
   originals: Map<string, string>,
   remove: (snapshot: Snapshot) => Set<string>,
+  memo: Rewrites,
 ) => {
-  let changed = await rewriteDirectory(repo, tip, 'apps', remove)
+  let changed = await rewriteDirectory(repo, tip, 'apps', remove, memo)
   if (tip == changed.tip) return tip
   // Keep the release records attached to the original snapshots. The
   // directory links rewritten commits to those records for a later erasure.
@@ -255,49 +258,79 @@ let rewritten = async (
   return changed.tip
 }
 
-let withoutApp = async (
+/** Rewrite a space's history without what `remove` picks from it, rebuild
+ * its clone pack, and finish with `done`, a write guarded on the tip it left.
+ * A push or release that moves the ref meanwhile loses no work, neither the
+ * writer's nor this one's: the next pass rewrites onto the tip that landed,
+ * reading and writing only the objects that landed, and rebuilds the pack
+ * only when that pass changed the history. A pass after the first costs those
+ * objects, the directory reads and one guarded write, so passes end once one
+ * fits between two writers' pushes.
+ * `done` is also given the tip, null where the ref is gone. `landed` hears
+ * each pass whose rewrite moved the ref, `lost` each pass that lost it to
+ * another writer. */
+let cleaning = async <T>(
   repo: Repo,
   space: Eid,
-  app: Eid,
   address: Bundle,
-  tip: string,
-) => {
-  let ledger = await ledgerOf(repo, space)
-  return await rewritten(
-    repo,
-    space,
-    address,
-    tip,
-    ledger.originals,
-    erasedPaths(app, ledger),
-  )
+  packs: Pick<StoredPacks, 'repack'>,
+  remove: (ledger: Ledger) => (snapshot: Snapshot) => Set<string>,
+  done: (guard: Bundle, tip: string | null) => Promise<T>,
+  { landed, lost }: { landed?: () => void; lost?: (pass: number) => void } = {},
+): Promise<T> => {
+  let eid = refEid(space, MAIN)
+  let memo = rewrites()
+  let packed = false
+  for (let pass = 1;; pass++) {
+    try {
+      let was = await refAt(repo.refs, space)
+      let tip = was
+      if (was) {
+        let ledger = await ledgerOf(repo, space)
+        tip = await rewritten(
+          repo,
+          space,
+          address,
+          was,
+          ledger.originals,
+          remove(ledger),
+          memo,
+        )
+        if (tip != was) landed?.()
+      }
+      if (tip != was || !packed) {
+        await packs.repack(tip)
+        packed = true
+      }
+      return await done({
+        entity: { eid },
+        $was: { ref: { commit: token(tip) } },
+      }, tip)
+    } catch (error) {
+      if (!refMoved(error, eid)) throw error
+      lost?.(pass)
+    }
+  }
 }
 
 /** Clean the space repo before its app release records disappear. The
  * erasure and the cleaned ref are compared in the same directory write. */
-export let eraseAppHistory = async <T>(
+export let eraseAppHistory = <T>(
   repo: Repo,
   space: Eid,
   app: Eid,
   address: Bundle,
   packs: Pick<StoredPacks, 'repack'>,
   erase: (guard: Bundle) => Promise<T>,
-): Promise<T> => {
-  let eid = refEid(space, MAIN)
-  for (;;) {
-    try {
-      let was = await refAt(repo.refs, space)
-      let tip = was && await withoutApp(repo, space, app, address, was)
-      await packs.repack(tip)
-      return await erase({
-        entity: { eid },
-        $was: { ref: { commit: token(tip) } },
-      })
-    } catch (error) {
-      if (!refMoved(error, eid)) throw error
-    }
-  }
-}
+): Promise<T> =>
+  cleaning(
+    repo,
+    space,
+    address,
+    packs,
+    (ledger) => erasedPaths(app, ledger),
+    erase,
+  )
 
 let PRUNED = 'history_pruned'
 
@@ -307,49 +340,53 @@ export let unpruned =
   line`.ref.name=${MAIN}&.ref.app.space&!${PRUNED}&.effects!.effect.handler=git_prune&.fields=entity.eid`
 
 /** Remove paths of formerly erased apps and refresh the pack before marking
- * the guarded ref finished. A moved ref returns null and leaves pruning owed. */
+ * the guarded ref finished. A ref that moves meanwhile is pruned onto its new
+ * tip in the same call (`cleaning`); `lost` hears each pass that lost it. */
 export let pruneHistory = async (
   repo: Repo,
   space: Eid,
   address: Bundle,
   packs: Pick<StoredPacks, 'repack'>,
-): Promise<{ paths: number; snapshots: number } | null> => {
+  lost?: (pass: number) => void,
+): Promise<{ paths: number; snapshots: number }> => {
   let eid = refEid(space, MAIN)
   let [row] = await repo.refs.read(
     line`.entity.eid=${eid}&!${PRUNED}&.fields=ref.commit`,
   )
-  let tip = idOf((row?.ref as { commit?: unknown } | undefined)?.commit)
-  if (!tip) return { paths: 0, snapshots: 0 }
-  let ledger = await ledgerOf(repo, space)
-  let unheld = unheldPaths(ledger)
+  if (!idOf((row?.ref as { commit?: unknown } | undefined)?.commit)) {
+    return { paths: 0, snapshots: 0 }
+  }
   let gone = new Set<string>()
   let snapshots = 0
-  try {
-    let next = await rewritten(
-      repo,
-      space,
-      address,
-      tip,
-      ledger.originals,
-      (snapshot) => {
+  let pass = { paths: new Set<string>(), snapshots: 0 }
+  await cleaning(
+    repo,
+    space,
+    address,
+    packs,
+    (ledger) => {
+      let unheld = unheldPaths(ledger)
+      pass = { paths: new Set(), snapshots: 0 }
+      return (snapshot) => {
         let paths = unheld(snapshot)
-        for (let path of paths) gone.add(path)
-        if (paths.size) snapshots++
+        for (let path of paths) pass.paths.add(path)
+        if (paths.size) pass.snapshots++
         return paths
+      }
+    },
+    // A space erased meanwhile has no ref left to mark.
+    async (guard, tip) => {
+      if (tip) await repo.refs.apply([{ ...guard, [PRUNED]: {} }])
+    },
+    {
+      landed: () => {
+        for (let path of pass.paths) gone.add(path)
+        snapshots += pass.snapshots
       },
-    )
-    // A previous attempt can already have moved the ref before its pack failed.
-    await packs.repack(next)
-    await repo.refs.apply([{
-      entity: { eid },
-      [PRUNED]: {},
-      $was: { ref: { commit: token(next) } },
-    }])
-    return { paths: gone.size, snapshots }
-  } catch (error) {
-    if (!refMoved(error, eid)) throw error
-    return null
-  }
+      lost,
+    },
+  )
+  return { paths: gone.size, snapshots }
 }
 
 /** What a push carries: the ref's tip before it, every commit in it, its

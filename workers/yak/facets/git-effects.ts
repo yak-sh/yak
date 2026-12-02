@@ -7,6 +7,11 @@ import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
 import type { Row } from '../directory.ts'
+import { defect } from '../defects.ts'
+
+/** How long a prune of an erased app's history may stay owed, while pushes
+ * and releases keep winning its passes, before it is filed as a bug (ms). */
+let PRUNE_LATE = 60 * 60_000
 
 export let effects = (_host: unknown, options: Options): Handlers => {
   let at = options.store
@@ -57,7 +62,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         )
       }
     },
-    git_prune: async (event, tx, _write, attempt) => {
+    git_prune: async (event, tx) => {
       let { STORE, BLOBS, META, APEX, CLOCK } = at.env
       if (!STORE || !BLOBS) return
       let [row] = await tx.get([event.entity.eid])
@@ -68,14 +73,29 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let { spaceOf } = await import('../directory.ts')
       let { pruneGit } = await import('../gitobj.ts')
       let held = spaceOf(space as Row)
-      let pruned = await pruneGit({ STORE, BLOBS, META, APEX, CLOCK }, held)
-      if (!pruned) {
-        await attempt?.defer?.(
-          1_000,
-          'The space’s main ref moved during pruning',
+      let now = () => CLOCK?.now() ?? Date.now()
+      let since = event.at ? Date.parse(event.at) : now()
+      let late = false
+      // Pushes and releases that keep moving main only make the prune redo
+      // onto them; one still owed past its bound is a bug, filed once a run.
+      let lost = (pass: number) => {
+        let owed = now() - since
+        if (late || owed < PRUNE_LATE) return
+        late = true
+        defect(
+          new Error(
+            `${held.slug}: pruning erased apps from its Git history is still ` +
+              `owed after ${Math.round(owed / 60_000)} minutes and ` +
+              `${pass} passes lost to pushes and releases`,
+          ),
+          { request: 'git_prune', ref: event.entity.eid },
         )
-        return
       }
+      let pruned = await pruneGit(
+        { STORE, BLOBS, META, APEX, CLOCK },
+        held,
+        lost,
+      )
       // The report the production count is read from.
       if (pruned.paths) {
         console.log(
