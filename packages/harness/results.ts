@@ -1,7 +1,7 @@
 /** Narrow snapshots at the harness door; direct tool calls return complete data. */
 import type { Comp, Graph } from '@yaks/graph'
 import { outputValue } from '@yaks/context'
-import { jqOver } from '@yaks/context/result'
+import { jqOver, jqRegex } from '@yaks/context/result'
 import type { Tool } from '@yaks/session'
 import { ToolError } from '@yaks/session'
 
@@ -16,7 +16,10 @@ export let resultTool = (g: Graph): Tool => ({
     'Run a jq filter against a complete tool result kept by id. Returns {values: [...]} for the jq output stream. Use .result for graph rows, or .result[:3] for the first three rows. Third-party MCP replies retain .structuredContent and .content. Plain text is a jq string.',
   parameters: {
     type: 'object',
-    properties: { id: { type: 'string' }, query: { type: 'string' } },
+    properties: {
+      id: { type: 'string' },
+      query: { type: 'string', description: jqRegex },
+    },
     required: ['id', 'query'],
   },
   readOnly: true,

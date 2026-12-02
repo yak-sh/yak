@@ -13,6 +13,13 @@ export let RESULT_MAX: number = 33_554_432
 let BAD_ESCAPE = /^Invalid escape sequence "(\\[\s\S])"$/
 let LIMITS = { maxSteps: 1_000_000, maxDepth: 128 }
 
+let DOT_TEST = 'test("\\\\.")'
+
+/** Regex escaping as it appears in a result_query JSON argument. */
+export let jqRegex: string = 'For a literal dot in a regular expression, ' +
+  'use ' + JSON.stringify({ query: DOT_TEST }) +
+  ' in JSON (four backslashes), or use test("[.]") in the jq filter.'
+
 let object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value == 'object' && !Array.isArray(value)
 let names = (value: Record<string, unknown>) =>
@@ -117,7 +124,7 @@ let jqFailure = (error: Error, filter: string, value: Value): Error => {
     let fixed = escaped(filter, error)
     return new Error(
       said +
-        ' To match a literal dot, use `test("\\\\.")` in jq.' +
+        ' ' + jqRegex +
         (fixed
           ? ' To retry your filter, send this JSON argument with the same id:' +
             '\n\n```json\n' + JSON.stringify({ query: fixed }) + '\n```'

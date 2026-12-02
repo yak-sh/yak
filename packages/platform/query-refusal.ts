@@ -54,6 +54,26 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (
+    at == PLATFORM_STORE &&
+    (word == 'name' || /^\.name is a property, not a component/.test(message))
+  ) {
+    return explain(
+      'To find a space by its slug, use .space.slug, for example ' +
+        'q: ".space.slug=yak&.in=yak/platform". For display titles, use .doc.title. ' +
+        'To sort, use .order=space.slug or .order=doc.title.',
+    )
+  }
+  if (
+    at == PLATFORM_STORE &&
+    /unknown propert(?:y|ies): [^—]*\bapp\.title\b/.test(message)
+  ) {
+    return explain(
+      'An app’s display title is doc.title on the same entity as app. ' +
+        'Use .app&.doc.title~=Recipes to filter, .app&.fields=app.slug,doc.title ' +
+        'to return the title and slug, or .app&.order=doc.title to sort.',
+    )
+  }
   if (/unknown property: deploy\.at\b/.test(message)) {
     return explain(
       'Release time is created.at on the same entity as deploy. Replace deploy.at ' +

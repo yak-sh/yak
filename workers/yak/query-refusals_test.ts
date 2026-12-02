@@ -101,6 +101,46 @@ test('graph_query refusals in a checks app speak its words', async () => {
     )
     let admin = connector(k, k.owner.cookie)
     let app = 'yak/platform'
+    await assertRejects(
+      () => admin.tool('graph_query', { q: '.name .in=yak/platform' }),
+      Error,
+      'use .space.slug',
+    )
+    let title = await assertRejects(
+      () =>
+        admin.tool('graph_query', {
+          app,
+          q: '.app .fields=app.slug,app.title',
+        }),
+      Error,
+      'An app’s display title is doc.title',
+    )
+    let display =
+      /\.app&\.fields=app\.slug,doc\.title\b/.exec(title.message)![0]
+    assertEquals(
+      Array.isArray(JSON.parse(
+        await admin.tool('graph_query', { app, q: display }),
+      )),
+      true,
+    )
+
+    let wide = await assertRejects(
+      () =>
+        admin.tool('graph_query', {
+          q: '.app ?created .fields=entity.eid,app.slug .limit=50000&.in=yak/platform',
+        }),
+      Error,
+      'exceeds the graph_query limit of 10000',
+    )
+    let [first, next] = Array.from(
+      wide.message.matchAll(/graph_query (\{"q":".+?"\})/g),
+      (match) => JSON.parse(match[1]) as { q: string },
+    )
+    let apps = JSON.parse(await admin.tool('graph_query', first))
+    assertEquals(apps.length > 0, true)
+    next.q = next.q.replace('<last entity.eid>', apps.at(-1).entity.eid)
+    assertEquals(JSON.parse(await admin.tool('graph_query', next)), [])
+
     let screenshot = await assertRejects(
       () => admin.tool('graph_query', { app, q: '.app.screenshot' }),
       Error,

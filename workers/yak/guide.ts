@@ -597,7 +597,10 @@ export let NARROW =
   "app, add .in=<app> to the query ('.recipe&.in=recipes'), or " +
   '.in=<space>/<app> where two of your spaces have an app by that name. ' +
   '.in says only which app: the query still names a component the app ' +
-  'declares. To find a person by email in the platform directory, use ' +
+  'declares. In the platform directory, use .space.slug for a space’s address ' +
+  'and .app&.fields=app.slug,doc.title for app slugs and display titles. ' +
+  'Use graph_schema with app: "yak/platform" for directory fields. ' +
+  'To find a person by email there, use ' +
   'q ".person&.email.address=ada@example.com&.in=yak/platform". The ' +
   'person marker and email{address} belong to the same entity. ' +
   `${TRASH_QUERY} To check a deleted ` +

@@ -22,13 +22,22 @@ export class Refused extends Error {
   declare eid?: Eid
   declare comp?: string
   declare prop?: string
+  #summary?: string
+
+  /** The refusal report groups by this message without the caller's data. */
+  get summary(): string | undefined {
+    return this.#summary
+  }
+
   /**
    * @param message what prevented the requested operation
    * @param at the field it is about, when one is
+   * @param detail caller-only recovery instructions
    */
-  constructor(message: string, at: Where = {}) {
-    super(message)
+  constructor(message: string, at: Where = {}, detail?: string) {
+    super(detail ? `${message}\n${detail}` : message)
     this.name = 'Refused'
+    if (detail) this.#summary = message
     for (let [k, v] of Object.entries(at)) {
       if (v != null) Object.assign(this, { [k]: v })
     }
@@ -55,16 +64,9 @@ export let knownOptions = (value: object, names: readonly string[]): void => {
  * value a schema bounds). It is still a `Refused`, answered as one. */
 export class Misfit extends Refused {
   misfit = true
-  #summary: string
 
-  constructor(summary: string, at: Where = {}, detail?: string) {
-    super(detail ? `${summary}\n${detail}` : summary, at)
-    this.#summary = summary
-  }
-
-  /** The refusal report groups by this message without the caller's data. */
-  get summary(): string {
-    return this.#summary
+  override get summary(): string {
+    return super.summary ?? this.message
   }
 }
 

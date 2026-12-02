@@ -25,8 +25,9 @@ import manifest from './package.json' with { type: 'json' }
 export const MOST = 10_000
 
 export const queryPages: string =
-  `.limit= accepts up to ${MOST.toLocaleString('en-US')} rows per page. ` +
-  `For the next page, repeat the query with .after=<id> set to the last entity's id.`
+  `Use .limit=${MOST} or smaller for each page. For a single store, keep the ` +
+  'same filters, fields, and order and set .after to the last row’s entity.eid. ' +
+  'Use .count for the total.'
 
 let query = doc.$defs.graph_query
 
@@ -37,7 +38,7 @@ export let graphDoc: VocabDoc = {
     ...doc.$defs,
     graph_query: {
       ...query,
-      description: `${query.description} ${queryPages}`,
+      description: `${queryPages} ${query.description}`,
       input: {
         ...query.input,
         limit: { ...query.input.limit, description: queryPages },

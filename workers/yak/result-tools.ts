@@ -1,3 +1,4 @@
+import { jqRegex } from '@yaks/context/result'
 import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
 import { valued } from '@yaks/tools/value'
 import { KEPT, PATIENCE } from '@yaks/tools/outlast'
@@ -136,7 +137,9 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
       id: { type: 'string', description: 'The kept result entity id.' },
       query: {
         type: 'string',
-        description: 'A jq filter, for example .result[:3] | map(.entity.eid)',
+        description:
+          'A jq filter, for example .result[:3] | map(.entity.eid). ' +
+          jqRegex,
       },
     },
     required: ['id', 'query'],

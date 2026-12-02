@@ -426,13 +426,13 @@ test('result_query carries the kept result refusal through the connector', async
       Error,
       'Input root is an object with keys ["count","names"]',
     )
-    let example = /To match a literal dot, use `([^`]+)` in jq\./.exec(
+    let example = /use (\{"query":.+?\}) in JSON/.exec(
       bad.message,
     )?.[1]
-    assertEquals(example, String.raw`test("\\.")`)
+    assertEquals(typeof example, 'string')
     for (
       let query of [
-        `.names | map(select(${example}))`,
+        `.names | map(select(${JSON.parse(example!).query}))`,
         JSON.parse(bad.message.split('```json\n')[1].split('\n```')[0]).query,
       ]
     ) {

@@ -73,6 +73,15 @@ in `.recipe.serves>=4`. Each store has its own vocabulary. For example, the
 space's Operator reads its session rows with
 `graph_query(self: true, q: '.session')`.
 
+When querying the platform directory, call `graph_schema` with
+`{"app":"yak/platform"}` to look up its fields. A space's address uses
+`space.slug`. An app's address uses `app.slug` and its display title comes from
+`doc.title` on the same entity. Use those qualified names in filters, `.fields`,
+and `.order`.
+
+    graph_query {"q":".space.slug=yak&.in=yak/platform"}
+    graph_query {"q":".app&.fields=app.slug,doc.title&.in=yak/platform"}
+
 An empty filter selects nothing. There is no filter for "everything":
 `readOnce('')` and a bare `readOnce('limit=50')` both return `[]`. To list what
 you saved, name a component those rows have: `.doc`, `.recipe`.
@@ -402,6 +411,14 @@ bound is refused rather than ignored:
 
 A window without a filter selects nothing: `limit=50` alone returns `[]`,
 because an empty filter selects nothing.
+
+For `graph_query`, use at most 10,000 rows per page. Scope the query to one
+store when paging, and keep its filters, fields, and order for each call.
+Replace `<last-eid>` with the last row's `entity.eid` and stop when a page has
+fewer rows than requested. For a count of all matches, use `.count`.
+
+    graph_query {"q":".app&.fields=app.slug,doc.title&.limit=1000&.in=yak/platform"}
+    graph_query {"q":".app&.fields=app.slug,doc.title&.limit=1000&.in=yak/platform&.after=<last-eid>"}
 
 ## Store read budget
 

@@ -32,6 +32,7 @@
 import { BARE, parse as human, SHORT, unnamed } from '@yaks/id'
 import {
   adopt,
+  after,
   and,
   conjoin,
   directive,
@@ -148,21 +149,36 @@ export let BEST = 20
 // Why a query would answer more than `MOST` entities, if it would: its window
 // is wider, or it has none and nothing on it filters, so it selects every
 // entity the graph holds (`*` alone). A query that filters is read as asked.
-let past = (ast: Query): string | undefined => {
+let past = (ast: Query, args: Record<string, unknown>): Refused | undefined => {
   let n = ast.clauses.find((c) => c.kind == 'limit')?.n
-  if (n != null) {
-    return n > MOST
-      ? `.limit=${n} asks for more than ${MOST}, the most one graph_query answers`
-      : undefined
-  }
+  if (n != null) return n > MOST ? tooWide(ast, args) : undefined
   let filters = ast.clauses.some((c) =>
     c.kind == 'near' || c.kind == 'text' || !directive(c) &&
       !(c.kind == 'pred' && c.op == '?')
   )
-  return filters
-    ? undefined
-    : `it filters nothing, so it selects every entity the graph holds, and ` +
-      `one graph_query answers at most ${MOST}`
+  return filters ? undefined : new Refused(
+    `The query selects every entity without a filter or page size. ${queryPages}`,
+  )
+}
+
+let tooWide = (ast: Query, args: Record<string, unknown>): Refused => {
+  let { q: _, limit: _limit, fields: _fields, filters: _filters, ...scope } =
+    args
+  let clauses = ast.clauses.filter((c) => c.kind != 'limit')
+  let call = (q: Query) =>
+    `graph_query ${JSON.stringify({ ...scope, q: stringify(q) })}`
+  let page = call(and(...clauses, limit(MOST)))
+  let next = call(and(
+    ...clauses.filter((c) => c.kind != 'after'),
+    limit(MOST),
+    after('<last entity.eid>'),
+  ))
+  return new Refused(
+    `Requested page exceeds the graph_query limit of ${MOST} rows.`,
+    {},
+    `Read a page with ${page}. In the same store, continue with ${next}, ` +
+      'replacing <last entity.eid> with the last row’s entity.eid. Use .count for the total.',
+  )
 }
 
 /**
@@ -556,13 +572,8 @@ export let runs = (seams: Seams = {}): Runs => {
       if (ask) throw new Refused(asksOnly(ast, ask))
       let op = aggregate(ast)
       if (!op) {
-        let wide = past(ast)
-        if (wide) {
-          throw new Refused(
-            `${q}: ${wide}. Name a filter or read in pages. ${queryPages} ` +
-              `.count says how many there are`,
-          )
-        }
+        let wide = past(ast, args)
+        if (wide) throw wide
         let said = words(ast)
         let windowed = ast.clauses.some((c) => c.kind == 'limit')
         let rows = await graph.read(
