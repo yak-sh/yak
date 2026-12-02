@@ -6,7 +6,8 @@ import { within } from './defects.ts'
 import { manage } from './manage.ts'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 
-let time = clock(Date.now())
+// Give the retries a fixed window between the directory's scheduled sweeps.
+let time = clock(Date.UTC(2026, 0, 1, 12, 30))
 let reports: Bundle[] = []
 let tracker = {
   ERRORS: {
@@ -52,7 +53,7 @@ await dir.apply({
   entities: [
     ...others.flatMap((eid, i) => [{
       entity: { eid },
-      space: { slug: `other-${i}` },
+      space: { slug: `other-${i}`, store: `other-${i}` },
     }, {
       entity: { eid: mint() },
       member: { space: eid, person: ADA, role: 'owner' },

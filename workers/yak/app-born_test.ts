@@ -3,7 +3,7 @@
 // purges its space; and its store is made behind the answer, so the first
 // write or deploy finds it standing. Its object starts while the directory
 // writes the row (T-143307), and starting it keeps nothing.
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { connector, fresh, recording, signIn } from './probe.ts'
 import { Store } from './graph.ts'
@@ -96,7 +96,7 @@ test('a woken store is up for the request behind it, unless it is in the trash',
     let ctx = state(name)
     using _db = ctx.storage
     if (trashed) await ctx.storage.put('dormant', true)
-    let store = new Store(ctx)
+    let store = new Store(ctx, { CLOCK: clock() })
     let send = (path: string) =>
       store.fetch(
         new Request(`http://store${path}`, {

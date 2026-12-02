@@ -292,7 +292,7 @@ import {
   sleeper,
   watch as watchEmbedding,
 } from '@yaks/embedding'
-import { after, type Clock, isPromise, system, together } from '@yaks/fp'
+import { after, type Clock, isPromise, sleep, system, together } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { setImmediate } from 'node:timers'
 import {
@@ -2680,12 +2680,10 @@ export class Store extends Durable {
   // `BEAT`, `onceRead`), so the answer never waits on that work's CPU or for
   // its writes to be confirmed.
   #behind(work: () => void | Promise<void>) {
+    let beat = this.#ctx.beat ?? BEAT
     this.#ctx.waitUntil?.(
-      new Promise<void>((done, failed) =>
-        clockOf(this.#time).after(this.#ctx.beat ?? BEAT, () => {
-          Promise.resolve().then(work).then(done, failed)
-        })
-      ),
+      (beat ? sleep(beat, undefined, clockOf(this.#time)) : Promise.resolve())
+        .then(work),
     )
   }
 
