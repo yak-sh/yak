@@ -155,6 +155,16 @@ space_sell:
     this space. Their Stripe account and everything in it stays theirs. Disconnecting returns a confirmation that this space can
     no longer charge through the account. Documentation:
     https://yaks.app/docs/selling.
+space_donation_account:
+  title: Share a donation account
+  description: >-
+    As a space owner, list grants to use its payment account for donations.
+    To grant access, name the borrowing space. The account must be ready to
+    accept payments. The fund designation defaults to the borrowing space
+    name. Pass withdraw: true with the borrowing space to stop new checkouts
+    on this account. Gifts from existing checkouts and monthly donations
+    continue to be recorded. With no borrower, list the space's grants and
+    whether it borrows an account.
 app_new:
   title: Create an app
   step:

@@ -84,6 +84,10 @@
         "fee": {
           "$id": "urn:uuid:ac3018a4-79ed-4e6b-8679-de156f0f0931",
           "type": "integer"
+        },
+        "donations": {
+          "$id": "urn:uuid:37c0cf7c-414e-4f1d-8a1b-1fc9544db620",
+          "type": "object"
         }
       },
       "required": [
@@ -226,6 +230,33 @@
       "required": [
         "space",
         "door"
+      ]
+    },
+    "donationLoan": {
+      "$id": "urn:uuid:9a8486b2-f8ce-466e-bf81-e65d671f9f43",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:59b96f07-d0b7-4df1-97d3-9e47bb16513d",
+          "type": "string"
+        },
+        "borrower": {
+          "$id": "urn:uuid:181f2faf-4e5a-487c-aac4-65ca39982d41",
+          "type": "string"
+        },
+        "withdraw": {
+          "$id": "urn:uuid:2826ef92-d226-4361-ac0b-ab34d7a8e2c9",
+          "type": "boolean"
+        },
+        "designation": {
+          "$id": "urn:uuid:dd08ebd3-367f-4d6d-bf44-6cfe88c8e36e",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "borrower"
       ]
     }
   }

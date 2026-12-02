@@ -29,6 +29,8 @@ import {
 import { day } from '@yaks/ui/relative'
 import { size } from '@yaks/fp'
 import type { Costs } from '@yaks/host/payments'
+import { possessive } from '@yaks/text'
+import type { Donations } from './donation-loans.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { kept, rate } from './fee.ts'
 import { BLOCK } from './meter.ts'
@@ -447,10 +449,91 @@ let sellingPage = (view: PaymentView, rows: PaymentRows) => {
   if (!at) return h('p', null, 'Selling is not available here yet.')
   return [
     paymentAccount(view, at, rows.plan),
+    at.donations ? donationAccounts(at.donations) : null,
     offered(view, at.provider, rows.apps),
     at.costs ? costing(view, at, at.costs) : null,
   ]
 }
+
+let donationAccounts = ({ borrowed, canLend, lent }: Donations) =>
+  borrowed || canLend || lent.length
+    ? h(
+      Card,
+      { className: 'Bill' },
+      heading('Shared donation accounts'),
+      borrowed
+        ? h(
+          'p',
+          null,
+          borrowed.active
+            ? `Donations go to ${
+              possessive(borrowed.lender)
+            } account, designated ${borrowed.designation}.`
+            : `${borrowed.lender} has granted this space a donation account for ${borrowed.designation}. The grant is currently unused.`,
+        )
+        : null,
+      lent.length
+        ? h(
+          Rows,
+          { as: 'ul' },
+          lent.map((loan) =>
+            h(
+              Rows.Item,
+              { key: loan.borrower, as: 'li' },
+              h(
+                Rows.Main,
+                null,
+                h(Rows.Name, { as: 'span' }, loan.title),
+                h(Rows.Meta, null, `Designated: ${loan.designation}`),
+              ),
+              h(Button, {
+                type: 'button',
+                'data-donation-withdraw': loan.borrower,
+                'aria-label': `Withdraw donation access for ${loan.title}`,
+              }, 'Withdraw'),
+            )
+          ),
+        )
+        : null,
+      lent.length
+        ? h(
+          Form.Hint,
+          null,
+          'Withdrawal stops new checkouts. Open checkouts and existing monthly gifts continue on this account.',
+        )
+        : null,
+      canLend
+        ? h(
+          Form,
+          { 'data-donation-loan': '' },
+          labeled(
+            'donation-borrower',
+            'Borrowing space slug',
+            h(Field, {
+              id: 'donation-borrower',
+              name: 'borrower',
+              placeholder: 'e.g. community-fund',
+              required: true,
+              maxlength: 63,
+            }),
+          ),
+          labeled(
+            'donation-designation',
+            'Fund designation',
+            h(Field, {
+              id: 'donation-designation',
+              name: 'designation',
+              maxlength: 200,
+              placeholder: 'Borrowing space name',
+            }),
+          ),
+          h(Button, { type: 'submit' }, 'Grant donation access'),
+          said(),
+        )
+        : null,
+      saying(),
+    )
+    : null
 
 let paymentAccount = (view: PaymentView, at: Selling, plan: PlanCard) => {
   let by = at.provider

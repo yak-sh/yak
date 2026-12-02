@@ -2373,6 +2373,58 @@
         "terms"
       ],
       "additionalProperties": false
+    },
+    "donation_loan": {
+      "$id": "urn:uuid:4c1993c5-23f8-4ba5-a390-cc5f7ab09bdf",
+      "component": true,
+      "type": "object",
+      "description": "An owner lets another space take donations on this connected account.",
+      "properties": {
+        "lender": {
+          "$id": "urn:uuid:10e3b401-fe77-4f99-972f-cba63cbc3f19",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        },
+        "borrower": {
+          "$id": "urn:uuid:58c50029-c7f3-4043-ba24-a61b723e31e7",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "stamped": true
+        },
+        "by": {
+          "$id": "urn:uuid:16da208b-c82a-4cd1-9d87-16b1aa5f0c56",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        },
+        "account": {
+          "$id": "urn:uuid:1a869069-0020-4d62-89b8-54e3a4632136",
+          "type": "string",
+          "stamped": true
+        },
+        "at": {
+          "$id": "urn:uuid:60bf7972-34dd-4376-9dc7-91fbf4a54727",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true
+        },
+        "designation": {
+          "$id": "urn:uuid:1f0e307a-1eb4-49e5-8772-b34487c72548",
+          "type": "string",
+          "stamped": true
+        }
+      },
+      "required": [
+        "lender",
+        "borrower",
+        "by",
+        "account",
+        "at"
+      ]
     }
   }
 }

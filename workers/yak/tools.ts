@@ -316,7 +316,8 @@ import {
   selling,
 } from './sell.ts'
 import { rate } from '@yaks/platform/fee'
-import { payments, plans } from './payments.ts'
+import { payments, plans, via as paymentProvider } from './payments.ts'
+import { changeDonationLoan, donationsOf } from '@yaks/platform/donation-loans'
 import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
@@ -4743,6 +4744,60 @@ let OURS: Row[] = [
               `use, they connect it on ${sellingAt(space, ctx.env)} instead.`
             : ''),
         space,
+      }
+    },
+  },
+  {
+    name: 'space_donation_account',
+    role: 'owner',
+    destructive: false,
+    idempotent: true,
+    input: {
+      type: 'object',
+      properties: {
+        space: SPACE,
+        borrower: str('the borrowing space slug or eid; omit to list grants'),
+        designation: str(
+          'the fund designation; defaults to the borrowing space name',
+        ),
+        withdraw: {
+          type: 'boolean',
+          description: 'true to withdraw the grant for this borrower',
+        },
+      },
+    },
+    run: async (ctx, args) => {
+      let { space, who } = await owns(ctx, args)
+      let withdraw = args.withdraw == null
+        ? false
+        : flag(args.withdraw, 'withdraw')
+      if (args.borrower != null || withdraw || args.designation != null) {
+        await changeDonationLoan(ctx.dir, space, ctx.person, paymentProvider, {
+          borrower: text(args.borrower, 'borrower'),
+          withdraw,
+          designation: args.designation == null
+            ? undefined
+            : text(args.designation, 'designation'),
+        }, vouched(who))
+      }
+      let { lent, borrowed } = await donationsOf(
+        ctx.dir,
+        space,
+        paymentProvider,
+      )
+      return {
+        text: [
+          borrowed?.active
+            ? `Donations go to ${borrowed.lender}’s account, designated ${borrowed.designation}.`
+            : borrowed
+            ? `The grant from ${borrowed.lender} for ${borrowed.designation} is currently unused.`
+            : '',
+          lent.length
+            ? lent.map((loan) =>
+              `- ${loan.slug} — designated ${loan.designation}`
+            ).join('\n')
+            : 'No spaces have a grant to use this account.',
+        ].filter(Boolean).join('\n\n'),
       }
     },
   },

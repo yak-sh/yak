@@ -187,6 +187,12 @@
           "type": "string",
           "format": "date-time",
           "stamped": true
+        },
+        "designation": {
+          "$id": "urn:uuid:7cf0e534-e148-4369-9a8b-9c0d0ba60fca",
+          "type": "string",
+          "stamped": true,
+          "description": "The fund designation on the connected account when the gift was made."
         }
       },
       "$comment": "sell.ts `gave`; written by the shops webhook as `order` is."

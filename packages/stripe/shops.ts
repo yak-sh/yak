@@ -292,6 +292,7 @@ let once = (sale: Sale, house: boolean) => {
     payment_intent_data: {
       ...(fee > 0 ? { application_fee_amount: fee } : {}),
       ...(suffix ? { statement_descriptor_suffix: suffix } : {}),
+      ...(sale.description ? { description: sale.description } : {}),
       metadata: house ? marked(sale.tags) : sale.tags,
       ...(sale.destination ? { shipping: sale.destination } : {}),
     },
@@ -308,6 +309,7 @@ let renewing = (sale: Sale) => ({
     ...(sale.bps > 0
       ? { application_fee_percent: Math.min(100, sale.bps / 100) }
       : {}),
+    ...(sale.description ? { description: sale.description } : {}),
     metadata: sale.tags,
   },
 })

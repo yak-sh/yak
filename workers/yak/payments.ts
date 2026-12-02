@@ -5,10 +5,11 @@
 // and reward.ts moves an invite's month through the plans it lends, and
 // sell.ts connects a seller and opens their checkouts through its shops.
 import type { Payments, Plans, Shops } from '@yaks/host/payments'
+import { borrowedDonation, donationSeller } from '@yaks/platform/donation-loans'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { sharing } from './lib/shared.ts'
-import type { Space } from './directory.ts'
-import type { Env } from './env.ts'
+import { directory, fetch, type Space } from './directory.ts'
+import { bound, type Env } from './env.ts'
 
 // One lending per environment. Its options read the environment as they are
 // used, so a key put after the first call is used by the next.
@@ -37,18 +38,29 @@ export let donationAccount = async (
   env: Env,
   space: Space,
   test: boolean,
-) => {
+): Promise<{ shops: Shops; account: string; designation?: string } | null> => {
   let primary = await shops(env)
+  let borrowed = () =>
+    borrowedDonation(directory(bound(env.DIRECTORY, fetch, env)), space, via)
   if (test && primary.mode() != 'test') {
     let sandbox = (await sandboxPayments(env)).shops
     return sandbox.mode() == 'test' && env.STRIPE_SANDBOX_ACCOUNT
-      ? { shops: sandbox, account: env.STRIPE_SANDBOX_ACCOUNT }
+      ? {
+        shops: sandbox,
+        account: env.STRIPE_SANDBOX_ACCOUNT,
+        designation: (await borrowed())?.designation,
+      }
       : null
   }
-  let seller = space.seller
-  return primary.on() && seller?.account && seller.ready && !seller.house
-    ? { shops: primary, account: seller.account }
-    : null
+  if (!primary.on()) return null
+  let own = donationSeller(space, via)
+  if (own) return { shops: primary, account: own }
+  let loan = await borrowed()
+  return loan && {
+    shops: primary,
+    account: loan.account,
+    designation: loan.designation,
+  }
 }
 
 /** The plans it sells a space. */

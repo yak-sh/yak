@@ -704,10 +704,16 @@ export let reachDoor = async (
                 let row = frame.bundles?.find((b) => b.paymentAccount)
                 ownedSpace(dir, person, eid).then(async (space) =>
                   space && row
-                    ? await paymentRead(env, dir, {
-                      ...space,
-                      ...row.paymentAccount as Partial<typeof space>,
-                    }, part)
+                    ? await paymentRead(
+                      env,
+                      dir,
+                      {
+                        ...space,
+                        ...row.paymentAccount as Partial<typeof space>,
+                      },
+                      part,
+                      row.donations as Parameters<typeof paymentRead>[4],
+                    )
                     : []
                 ).then(
                   (bundles) => mine == asked && sink({ bundles, reset: true }),

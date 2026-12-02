@@ -18,6 +18,11 @@ import {
 } from '@yaks/platform/payment-rows'
 import { CallError } from '@yaks/tools/errors'
 import {
+  changeDonationLoan,
+  type Donations,
+  donationsOf,
+} from '@yaks/platform/donation-loans'
+import {
   billedTo,
   buy,
   checkout,
@@ -30,7 +35,7 @@ import { caught, defect } from './defects.ts'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
 import { sentence } from './html.ts'
-import { payments } from './payments.ts'
+import { payments, via } from './payments.ts'
 import {
   connect,
   disconnect,
@@ -58,6 +63,7 @@ export let paymentRead = async (
   dir: Directory,
   space: Space,
   part: Exclude<Part, 'allowances'>,
+  donationAccounts?: Donations,
 ): Promise<Bundle[]> => {
   let pay = await payments(env)
   if (part == 'planCard') {
@@ -70,9 +76,10 @@ export let paymentRead = async (
     // Only where the provider can be asked at all, since a button that
     // cannot work is worse than no block.
     if (!pay.shops.on()) return []
-    let [linked, fee] = await Promise.all([
+    let [linked, fee, donations] = await Promise.all([
       linkable(env, space),
       feeOf(dir),
+      donationAccounts ?? donationsOf(dir, space, via),
     ])
     return [sellingRow(space.eid, {
       state: selling(space),
@@ -81,6 +88,7 @@ export let paymentRead = async (
       provider: pay.name,
       ...pay.shops.costs ? { costs: pay.shops.costs } : {},
       fee,
+      donations,
     })]
   }
   // A read that fails is reported, and the page says only that it bills.
@@ -138,6 +146,17 @@ export let paymentApply = async (
       act,
       ...await paymentRead(env, dir, { ...space, seller: null }, 'selling'),
     ]
+  }
+  if (act.donationLoan) {
+    let { borrower, withdraw, designation } = act.donationLoan
+    if (
+      typeof borrower != 'string' || typeof withdraw != 'boolean' ||
+      (designation != null && typeof designation != 'string')
+    ) {
+      throw new CallError('arguments', 'Choose a space to grant or withdraw.')
+    }
+    await changeDonationLoan(dir, space, person, via, act.donationLoan)
+    return [act, ...await paymentRead(env, dir, space, 'selling')]
   }
   if (!act.leave) return []
   let { door, tier, per } = act.leave

@@ -28,6 +28,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { Budget } from './meter.ts'
 import type { Tier } from './plans.ts'
 import type { Ceiling, Gauge } from './standing.ts'
+import type { Donations } from './donation-loans.ts'
 import paymentJson from './vocab/payment.vocab.json' with { type: 'json' }
 
 /** A plan a person can buy, and how often it is paid for. */
@@ -68,6 +69,7 @@ export type Selling = {
   costs?: Costs
   /** what the platform takes from each sale, in basis points */
   fee: number
+  donations?: Donations
 }
 
 /** Whom a space is billed to, as the provider holds its payer. */
@@ -175,10 +177,16 @@ export type PaymentAct = Bundle & {
   creditCap?: { space: string; cap: number }
   invoiceAsk?: { space: string; email: string; name: string }
   sellStop?: { space: string }
+  donationLoan?: {
+    space: string
+    borrower: string
+    withdraw: boolean
+    designation?: string
+  }
   leave?: { space: string; door: Door; tier?: string; per?: string }
 }
 
-let ACTS = ['creditCap', 'invoiceAsk', 'sellStop', 'leave']
+let ACTS = ['creditCap', 'invoiceAsk', 'sellStop', 'donationLoan', 'leave']
 
 /** Where the provider's page a button leaves for is, as `space`'s owner
  * writes its `leave` through `graph`: the button says its `door`, and the

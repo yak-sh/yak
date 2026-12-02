@@ -3,6 +3,7 @@
 // year-end statement say. Pure: the door reads the fund row and the provider's
 // costs and hands them here, and writes what comes back.
 import { type Costs, covering } from '@yaks/host/payments'
+import { markdown } from '@yaks/text'
 import { perUnit } from './price.ts'
 
 /** A fund as its row carries it (`fund{holder, amounts_cents, statement}`
@@ -145,7 +146,7 @@ export type Received = {
  */
 export let receipt = (
   fund: Fund,
-  gift: Received & { test?: boolean },
+  gift: Received & { test?: boolean; designation?: string },
   cancel?: string,
 ) => ({
   title: `${gift.test ? 'Test receipt: ' : ''}Your gift to ${fund.title}`,
@@ -156,6 +157,9 @@ export let receipt = (
     }gift of **${money(gift.total)}** on ${day(gift.at)}${
       fund.holder == fund.title ? '' : `, for ${fund.title}`
     }.`,
+    ...(gift.designation
+      ? ['', markdown(`Designated: ${gift.designation}`)]
+      : []),
     ...(gift.covered
       ? ['', `It includes ${money(gift.covered)} you added to cover the fee.`]
       : []),

@@ -74,6 +74,8 @@ import { offersIn } from './updates.ts'
 import { shelf } from './apps.ts'
 import { kernels } from '@yaks/platform/ladder'
 import { allowancesRow, paymentPart } from '@yaks/platform/payment-rows'
+import { donationsOf } from '@yaks/platform/donation-loans'
+import { via as paymentProvider } from './payments.ts'
 import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace } from '@yaks/platform/connections-page'
@@ -480,7 +482,13 @@ let paymentRows = async (
       read: spent(space).at || null,
     })]
   }
-  return [{ entity: { eid }, paymentAccount: accountOf(space) }]
+  return [{
+    entity: { eid },
+    paymentAccount: accountOf(space),
+    ...(part == 'selling'
+      ? { donations: await donationsOf(dir, space, paymentProvider) }
+      : {}),
+  }]
 }
 
 /** What a space's payments are read of its directory row: its plan,

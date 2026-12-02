@@ -144,11 +144,11 @@ export let bindPayment = (
     }
     button.disabled = false
   }
-  let stop = async (button: HTMLButtonElement) => {
+  let change = async (button: HTMLButtonElement, act: Partial<Bundle>) => {
     button.disabled = true
     say(button, view, '')
     try {
-      await graph.mutate([{ entity: { eid: mint() }, sellStop: { space } }])
+      await graph.mutate([{ ...act, entity: { eid: mint() } }])
     } catch (error) {
       say(button, view, refusal(error, lost), true)
     }
@@ -159,16 +159,37 @@ export let bindPayment = (
     let door = target.closest<HTMLButtonElement>('.Bill_Go')
     if (door) return await leave(door)
     let off = target.closest<HTMLButtonElement>('[data-sell-stop]')
-    if (off) return await stop(off)
+    if (off) return await change(off, { sellStop: { space } })
+    let withdraw = target.closest<HTMLButtonElement>('[data-donation-withdraw]')
+    if (withdraw) {
+      return await change(withdraw, {
+        donationLoan: {
+          space,
+          borrower: withdraw.dataset.donationWithdraw!,
+          withdraw: true,
+        },
+      })
+    }
   }
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
-    if (!form.matches('[data-invoice]')) return
+    let grant = form.matches('[data-donation-loan]')
+    if (!grant && !form.matches('[data-invoice]')) return
     e.preventDefault()
     let field = (name: string) =>
       form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value.trim() ??
         ''
     let send = form.querySelector<HTMLButtonElement>('[type=submit]')
+    if (grant && send) {
+      return await change(send, {
+        donationLoan: {
+          space,
+          borrower: field('borrower'),
+          designation: field('designation'),
+          withdraw: false,
+        },
+      })
+    }
     if (send) send.disabled = true
     tell(form, '')
     try {

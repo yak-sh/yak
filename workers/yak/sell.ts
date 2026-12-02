@@ -69,6 +69,7 @@ import {
   url as appUrl,
 } from './directory.ts'
 import { paid } from '@yaks/platform/plans'
+import { signDonation, verifiedDonation } from '@yaks/platform/donation-loans'
 import {
   charge,
   type Fund,
@@ -871,6 +872,16 @@ export let receipt = (
 export let apply = async (env: Env, heard: Shopped): Promise<string> => {
   let on = heard.account
   let dir = dirOf(env)
+  let gift = giftTags(heard)
+  if (gift?.donation_route || gift?.designation) {
+    if (!on || !await verifiedDonation(env.SESSION_SECRET, on, gift)) {
+      return 'not a platform donation route'
+    }
+    let borrower = await dir.at(gift.space)
+    return borrower
+      ? await recordGift(env, borrower, on, heard)
+      : 'no space for this gift'
+  }
   let payment = heard.about == 'payment' ? await heard.payment() : null
   let space = on
     ? await dir.seller(via, on)
@@ -950,6 +961,22 @@ let giftInvoice = (
     invoice: invoice.id,
   })
 
+let giftTags = (heard: Shopped) => {
+  let tags = heard.about == 'sale'
+    ? heard.sale.tags
+    : heard.about == 'term'
+    ? heard.invoice?.tags
+    : undefined
+  return tags?.fund ? tags : undefined
+}
+
+let recordGift = (env: Env, space: Space, account: string, heard: Shopped) =>
+  heard.about == 'sale'
+    ? sold(env, space, account, heard.sale)
+    : heard.about == 'term' && heard.invoice
+    ? giftInvoice(env, space, account, heard.invoice)
+    : 'not a gift payment'
+
 /** The sandbox carries only test gifts. Its signed checkout or invoice names
  * the destination space, since the test account can stand in for many spaces. */
 export let sandboxGift = async (env: Env, heard: Shopped) => {
@@ -959,16 +986,18 @@ export let sandboxGift = async (env: Env, heard: Shopped) => {
   }
   let sale = heard.about == 'sale' ? heard.sale : undefined
   let bill = heard.about == 'term' ? heard.invoice : undefined
-  let tags = sale?.tags ?? bill?.tags
+  let tags = giftTags(heard)
   if (!tags?.fund || !tags.space || tags.gift_mode != 'test') {
     return 'not a test gift'
   }
   if ((sale?.gift?.live ?? bill?.live) !== false) return 'not a test payment'
+  if (
+    (tags.donation_route || tags.designation) &&
+    !await verifiedDonation(env.SESSION_SECRET, account, tags)
+  ) return 'not a platform donation route'
   let space = await dirOf(env).at(tags.space)
   if (!space) return 'no space for this gift'
-  return sale
-    ? await sold(env, space, account, sale)
-    : await giftInvoice(env, space, account, bill!)
+  return await recordGift(env, space, account, heard)
 }
 
 // What an event about a sale carries: the checkout's tags, a refund's, or
@@ -1195,7 +1224,7 @@ let settled = async (
 // ---- gifts (T-3630) --------------------------------------------------------
 //
 // A gift is a sale of nothing: the donor gives to one of the app's `fund`
-// rows, on the space's own account like any sale, with no platform fee. A
+// rows, on its own or a lent account, with no platform fee. A
 // one-time gift is a payment-mode checkout; a monthly one a subscription,
 // each month of which arrives as a paid invoice. Each payment is one `gift`
 // row and one receipt letter, written when the provider says it was paid
@@ -1244,7 +1273,7 @@ export let giving = async (
       return json(
         409,
         'not_connected',
-        'This fund needs its own connected payment account.',
+        'This fund needs a connected payment account.',
       )
     }
     target = connection
@@ -1260,11 +1289,16 @@ export let giving = async (
     )
     if ('refused' in priced) throw refuse('arguments', priced.refused)
     let email = String(asked.email ?? '').trim()
+    let { designation } = target
+    let description = designation && `Designated: ${designation}`
+    let name = `${
+      priced.asked.monthly ? 'Monthly gift' : 'Gift'
+    } to ${fund.title}`
     made = {
       lines: [{
-        name: `${
-          priced.asked.monthly ? 'Monthly gift' : 'Gift'
-        } to ${fund.title}`,
+        name: description && priced.asked.monthly
+          ? Array.from(`${description} · ${name}`).slice(0, 250).join('')
+          : name,
         cents: priced.charge.total,
         qty: 1,
       }],
@@ -1274,6 +1308,7 @@ export let giving = async (
       bps: 0,
       ...(email ? { email } : {}),
       descriptor: at.space.title || at.space.slug,
+      ...(description ? { description } : {}),
       done: backAt(at.root, asked.success),
       cancel: backAt(at.root, asked.cancel),
       tags: {
@@ -1282,9 +1317,20 @@ export let giving = async (
         fund: id,
         ...mode ? { gift_mode: mode } : {},
         covered: String(priced.charge.covered),
+        ...(designation ? { designation, gift_app: app.eid } : {}),
         ...(at.buyer ? { buyer: at.buyer } : {}),
         ...(at.via ? { via: at.via } : {}),
       },
+    }
+    if (designation) {
+      if (!env.SESSION_SECRET) {
+        throw new Error('Donation signing is unavailable')
+      }
+      made.tags.donation_route = await signDonation(
+        env.SESSION_SECRET,
+        target.account,
+        made.tags,
+      )
     }
     if (typeof asked.key == 'string' && /^[0-9a-f-]{36}$/i.test(asked.key)) {
       made.key = sha256(
@@ -1363,8 +1409,10 @@ let gave = async (env: Env, space: Space, account: string, g: Given) => {
     return 'gift payment mode does not match checkout'
   }
   let slug = String(g.tags.app ?? '')
-  let app = await inApp(env, space, slug)
-  if (!app) return `no app ${slug || '?'} in ${space.slug}`
+  let app = g.tags.donation_route
+    ? await dirOf(env).appId(g.tags.gift_app, space)
+    : await inApp(env, space, slug)
+  if (!app || app.trashed) return `no app ${slug || '?'} in ${space.slug}`
   let store = asApp(env, space, app)
   let eid = giftEid(g.key)
   let [existing] = await store.query(line`.entity.eid=${eid}`)
@@ -1386,7 +1434,14 @@ let gave = async (env: Env, space: Space, account: string, g: Given) => {
     : undefined
   let letter = giftReceipt(
     fund,
-    { total: g.total, covered, at: g.at, monthly, test },
+    {
+      total: g.total,
+      covered,
+      at: g.at,
+      monthly,
+      test,
+      designation: g.tags.designation,
+    },
     cancel,
   )
   await store.apply(protectedSale([
@@ -1403,6 +1458,7 @@ let gave = async (env: Env, space: Space, account: string, g: Given) => {
         total_cents: g.total,
         covered_cents: covered,
         test,
+        ...(g.tags.designation ? { designation: g.tags.designation } : {}),
         holder: fund.holder,
         statement: fund.statement,
         email: g.email,

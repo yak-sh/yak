@@ -337,6 +337,8 @@ export type Sale = {
    * host's on a sale on the host's own account; a seller's own account
    * already names them there */
   descriptor?: string
+  /** The description in the provider's payment or subscription records. */
+  description?: string
   /** where the provider hands the buyer back when they paid, and when they
    * did not: addresses the host checked as `URL` writes them, so a
    * placeholder the provider fills in on the way back arrives

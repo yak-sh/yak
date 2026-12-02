@@ -224,13 +224,13 @@ let sold = async (env: Env) =>
 
 // A button on that page, as it writes `act` through the page graph's door
 // (reach-door.ts), which reaches nothing that needs the kernel whole.
-let pressed = async (env: Env, act: Record<string, unknown>) =>
+let pressed = async (env: Env, act: Record<string, unknown>, person = ADA) =>
   await apps.fetch(
     new Request(`https://yaks.app${REACH}/apply`, {
       method: 'POST',
       headers: {
-        cookie: await as(ADA),
-        [TAB_PERSON]: ADA,
+        cookie: await as(person),
+        [TAB_PERSON]: person,
         'content-type': 'application/json',
       },
       body: JSON.stringify([{ entity: { eid: crypto.randomUUID() }, ...act }]),
@@ -1201,4 +1201,234 @@ test('a buyer subscribes, renews and manages their paid term', async () => {
   let rows = await store.query(line`.order.subscription=${'sub_shop'}`)
   assertEquals(rows.length, 1)
   assertEquals((rows[0].order as { until: string }).until, iso(stopped))
+})
+
+test('an owner lends a donation account and withdrawals preserve issued gifts', async () => {
+  await using k = await shopping()
+  await k.deploy()
+  let owner = crypto.randomUUID()
+  let lender = crypto.randomUUID()
+  let account = 'acct_lender'
+  let sandbox = 'acct_sandbox'
+  let env = {
+    ...k.env,
+    STRIPE_KEY: 'rk_live_fixture',
+    STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
+    STRIPE_SANDBOX_KEY: 'rk_test_fixture',
+    STRIPE_SANDBOX_WEBHOOK_SECRET: WHSEC,
+    STRIPE_SANDBOX_ACCOUNT: sandbox,
+  }
+  await stamp(env, {
+    entities: [
+      { entity: { eid: owner }, person: {} },
+      {
+        entity: { eid: lender },
+        doc: { title: 'Community Trust' },
+        space: { slug: 'trust', store: 'trust' },
+        seller: { via: 'stripe', account, ready: true },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { space: lender, person: owner, role: 'owner' },
+      },
+      {
+        entity: { eid: k.space.eid },
+        doc: { title: 'Community Pantry' },
+        comped: { until: '2100-01-01T00:00:00.000Z' },
+      },
+    ],
+  })
+  let store = metaOf(appStore(env.STORE, k.space, k.app, env), {
+    ...KERNEL,
+    'x-yak-person': k.app.eid,
+    'x-yak-role': 'editor',
+  })
+  let fund = crypto.randomUUID()
+  let testFund = crypto.randomUUID()
+  await store.apply([{
+    entity: { eid: fund },
+    doc: { title: 'Food relief' },
+    fund: { amounts_cents: '2500' },
+    fund_receipt: { holder: 'Community Trust' },
+  }, {
+    entity: { eid: testFund },
+    doc: { title: 'Sandbox food relief' },
+    fund: { amounts_cents: '2500', test: true },
+  }])
+  let grant = { space: lender, borrower: 'ada', withdraw: false }
+  assertEquals((await pressed(env, { donationLoan: grant })).status, 403)
+  let grantAsOwner = { env, dir: k.dir, person: owner } as Ctx
+  let listed = await call(grantAsOwner, 'space_donation_account', {
+    space: 'trust',
+    borrower: 'ada',
+  })
+  assertStringIncludes(listed.text!, 'ada — designated Community Pantry')
+  let selling = async (slug: string, person: string) =>
+    await (await apps.fetch(
+      new Request('https://yaks.app/manage/' + slug + '/selling', {
+        headers: { cookie: await as(person) },
+      }),
+      env,
+    )).text()
+  assertStringIncludes(
+    await selling('trust', owner),
+    'Withdraw donation access for Community Pantry',
+  )
+  assertStringIncludes(
+    await selling('ada', ADA),
+    'Donations go to Community Trust’s account, designated Community Pantry.',
+  )
+
+  let requests: { account: string | null; form: URLSearchParams }[] = []
+  let real = globalThis.fetch
+  using _ = stub(globalThis, 'fetch', (url, init) => {
+    if (String(url) != 'https://api.stripe.com/v1/checkout/sessions') {
+      return real(url, init)
+    }
+    requests.push({
+      account: new Headers(init?.headers).get('stripe-account'),
+      form: new URLSearchParams(String(init?.body)),
+    })
+    return Promise.resolve(
+      Response.json({ url: 'https://checkout.stripe.com/test' }),
+    )
+  })
+  let checkout = (id: string, monthly = false) =>
+    apps.fetch(
+      visit('/shop/api/pay/give', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fund: id, cents: 2500, monthly }),
+      }),
+      env,
+    )
+  let metadata = (form: URLSearchParams) =>
+    Object.fromEntries([...form].flatMap(([key, value]) => {
+      let match = /^metadata\[(.+)\]$/.exec(key)
+      return match ? [[match[1], value]] : []
+    }))
+
+  let live = await checkout(fund)
+  assertEquals(live.status, 200, await live.text())
+  let once = requests.at(-1)!
+  assertEquals(once.account, account)
+  assertEquals(
+    once.form.get('payment_intent_data[description]'),
+    'Designated: Community Pantry',
+  )
+  assertEquals(
+    once.form.get('payment_intent_data[metadata][designation]'),
+    'Community Pantry',
+  )
+  let monthly = await checkout(fund, true)
+  assertEquals(monthly.status, 200, await monthly.text())
+  let recurring = requests.at(-1)!
+  assertEquals(
+    recurring.form.get('subscription_data[description]'),
+    'Designated: Community Pantry',
+  )
+  assertEquals(
+    recurring.form.get('subscription_data[metadata][designation]'),
+    'Community Pantry',
+  )
+
+  let trial = await checkout(testFund)
+  assertEquals(trial.status, 200, await trial.text())
+  let trialRequest = requests.at(-1)!
+  assertEquals(trialRequest.account, sandbox)
+
+  let withdraw = await pressed(
+    env,
+    { donationLoan: { space: lender, borrower: k.space.eid, withdraw: true } },
+    owner,
+  )
+  assertEquals(withdraw.status, 200, await withdraw.text())
+  assertEquals((await checkout(fund)).status, 409)
+  let completed = (
+    id: string,
+    tags: Record<string, string>,
+    livemode: boolean,
+  ) => ({
+    id,
+    payment_status: 'paid',
+    amount_total: 2500,
+    livemode,
+    customer_details: { email: 'donor@example.invalid' },
+    metadata: tags,
+  })
+  let heard = connected(env)
+  let tags = metadata(once.form)
+  let paid = completed('cs_lent', tags, true)
+  assertEquals(
+    await heard('checkout.session.completed', {
+      ...paid,
+      metadata: { ...tags, space: lender },
+    }, account),
+    'not a platform donation route',
+  )
+  assertEquals(
+    await heard('checkout.session.completed', paid, sandbox),
+    'not a platform donation route',
+  )
+  assertEquals(
+    await heard('checkout.session.completed', paid, account),
+    'shop: gift 2500',
+  )
+  assertEquals(
+    await heard('checkout.session.completed', paid, account),
+    'unchanged',
+  )
+  assertEquals(
+    await heard('invoice.paid', {
+      id: 'in_lent',
+      customer: 'cus_lent',
+      customer_email: 'donor@example.invalid',
+      amount_paid: 2500,
+      livemode: true,
+      parent: {
+        subscription_details: {
+          subscription: 'sub_lent',
+          metadata: metadata(recurring.form),
+        },
+      },
+    }, account),
+    'shop: gift 2500',
+  )
+
+  assertEquals(
+    await connected(env, '/stripe/connect-test', WHSEC)(
+      'checkout.session.completed',
+      completed('cs_sandbox_lent', metadata(trialRequest.form), false),
+      sandbox,
+    ),
+    'shop: gift 2500',
+  )
+  let gifts = await store.query(line`.gift`)
+  assertEquals(gifts.length, 3)
+  assertEquals(
+    gifts.map((row) => (row.gift as { designation: string }).designation),
+    Array(3).fill('Community Pantry'),
+  )
+  let receipts = await store.query(line`.mail&?doc`)
+  assertEquals(receipts.length, 3)
+  for (let row of receipts) {
+    assertStringIncludes(
+      (row.doc as { body: string }).body,
+      'Designated: Community Pantry',
+    )
+  }
+
+  await call(grantAsOwner, 'space_donation_account', {
+    space: 'trust',
+    borrower: 'ada',
+  })
+  await stamp(env, {
+    entities: [{
+      entity: { eid: k.space.eid },
+      seller: { via: 'stripe', account: 'acct_own', ready: true },
+    }],
+  })
+  assertEquals((await checkout(fund)).status, 200)
+  assertEquals(requests.at(-1)!.account, 'acct_own')
+  assertEquals(requests.at(-1)!.form.get('metadata[designation]'), null)
 })

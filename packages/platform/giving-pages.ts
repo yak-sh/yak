@@ -202,7 +202,7 @@ export let donationSettings = async (
       canLive ? null : h(
         Form.Hint,
         null,
-        `You can set up test funds here. Live gifts require a paid plan and your own live ${at.provider} account.`,
+        `You can set up test funds here. Live gifts require a paid plan and a live ${at.provider} account connected to your space or shared for donations.`,
       ),
       ...configured.map(({ fund, eid }) =>
         fundForm(fund, eid, manage, `${at.link}?fund=${eid}`, canLive)
@@ -242,7 +242,7 @@ export let donationSettings = async (
   let test = body.get('mode') != 'live'
   if (!test && !canLive) {
     return view(
-      'Connect your own live account before enabling live gifts.',
+      'Connect a live account or get a donation account grant before enabling live gifts.',
       409,
     )
   }

@@ -199,6 +199,7 @@ export let personChanges = (bundles: Bundle[]) => {
     bundles.filter((b) => 'meter' in b || 'credit' in b)
       .map((b) => b.entity.eid),
   )
+  let loans = bundles.some((b) => 'donation_loan' in b)
   let presence = [
     ...new Set(
       bundles.flatMap((b) =>
@@ -239,7 +240,8 @@ export let personChanges = (bundles: Bundle[]) => {
         (movedOwner || scope?.person && scope.owners.has(scope.person))
       ) return true
       let payment = paymentPart(line)
-      return other || !!payment && spending.has(payment.space)
+      return other || !!payment &&
+          (spending.has(payment.space) || payment.part == 'selling' && loans)
     },
   }
 }
