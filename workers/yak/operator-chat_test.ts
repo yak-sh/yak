@@ -9,7 +9,7 @@ import { settingsAt } from './build-door.ts'
 import { checked } from './operator-persona.ts'
 import type { Settings } from './operator-settings.ts'
 import { CallError } from '@yaks/tools/errors'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -29,7 +29,7 @@ import { CONVERSATION } from './operator-host.ts'
 import { asideDrawn } from './operator-rows.ts'
 import { notification } from './operator-updates.ts'
 import { toolEid } from '@yaks/tools/result'
-import { identityEid } from '@yaks/graph'
+import { type Comp, identityEid } from '@yaks/graph'
 import {
   aboutPath,
   chatPage,
@@ -52,6 +52,8 @@ import {
   talkPath,
 } from '@yaks/platform/routes'
 import { listedRows } from '@yaks/platform/space-apps'
+import { draftEid } from '@yaks/draft'
+import { line } from '@yaks/query'
 
 let p = platform('operator-chat')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
@@ -804,6 +806,71 @@ test('Stop from the page reaches the Operator', () => {
 test('a conversation read again carries its title and its lines', () => {
   assertEquals(talk.task, task)
   assertStringIncludes(talk.html, 'Transcript_Reply')
+})
+
+test('a lost chat receipt preserves the message and newer typing', async () => {
+  let time = clock()
+  let request = crypto.randomUUID()
+  let writer = crypto.randomUUID()
+  let place = `operator:${task}`
+  let draft = draftEid(person, place)
+  let say = 'Keep this message through a reset.'
+  let writeDraft = (text: string, over: string, order: number) =>
+    service.store.g.apply([{
+      entity: { eid: draft },
+      draft: { by: person, place, text },
+      typed: { over, writer, order },
+      $actor: { by: person },
+    }])
+  await writeDraft(say, '', 1)
+  let sends = 0
+  let lost = Promise.withResolvers<void>()
+  let BUILDER: Env['BUILDER'] = {
+    idFromName: (name) => name,
+    get: (name) => ({
+      fetch: async (req: Request) => {
+        let response = await service.binding.get(name).fetch(req)
+        if (new URL(req.url).pathname != '/operator/receive') return response
+        if (++sends != 1) return response
+        assertEquals(response.status, 202)
+        await response.body?.cancel()
+        await writeDraft('New words', '', 3)
+        lost.resolve()
+        throw Object.assign(new Error('Network connection lost.'), {
+          remote: true,
+          retryable: true,
+        })
+      },
+    }),
+  }
+  let body = new FormData()
+  body.set('request', request)
+  body.set('say', say)
+  body.set(
+    'draft',
+    JSON.stringify([{
+      draft: { place, text: '' },
+      typed: { over: say, writer, order: 2, confirmed: 1 },
+    }]),
+  )
+  let sent = operatorAnswer(
+    new Request(`https://yaks.app${at}`, { method: 'POST', body }),
+    { ...p.env, BUILDER, CLOCK: time },
+    space,
+    who,
+  )
+  let receipt = sent.then((r) => r!.json())
+  await Promise.race([lost.promise, receipt])
+  await time.advance(100)
+  assertEquals((await receipt).request, request)
+  assertEquals(sends, 2)
+  let [kept, next] = await service.store.g.get([request, draft])
+  assertEquals((kept?.doc as Comp | undefined)?.body, say)
+  assertEquals((next?.draft as Comp | undefined)?.text, 'New words')
+  assertEquals(
+    (await service.store.g.read(line`.effect.target=${request}`)).length,
+    1,
+  )
 })
 
 let broke = await receive(service.store, {

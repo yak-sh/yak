@@ -2,7 +2,7 @@
 // before failing, and each new stub permits only one call.
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { WALKED, WALKTHROUGH, wiped } from './build-door.ts'
+import { operatorDoor, WALKED, WALKTHROUGH, wiped } from './build-door.ts'
 import type { Space } from './directory.ts'
 import { space as spaceOf } from './directory-fixture.ts'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -162,15 +162,44 @@ let deployed = () =>
     new Error('Durable Object reset because a newer deploy reached it: b'),
     { durableObjectReset: true, remote: true },
   )
-let interrupted = () =>
+let interrupted = (error: Error = deployed()) =>
   new Response(
     new ReadableStream({
       start(out) {
         out.enqueue(new TextEncoder().encode('{"partial":'))
-        out.error(deployed())
+        out.error(error)
       },
     }),
   )
+
+test('the Operator conversation survives a remote reset and a cut-off reply', async () => {
+  let lost = Object.assign(new Error('Network connection lost.'), {
+    remote: true,
+    retryable: true,
+  })
+  let ns = namespace([lost, interrupted(lost), Response.json({ root: 'chat' })])
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  let args = { open: 'chat', updates: true }
+  let answer = operatorDoor(env, space, who, 'conversation', args)
+  assertEquals(await settled(answer), { root: 'chat' })
+  assertEquals(ns.sent.map((s) => s.body), Array(3).fill(JSON.stringify(args)))
+  assertEquals(ns.gets.length, 3)
+})
+
+test('Operator chat intake without a request ID is sent once after a remote reset', async () => {
+  let ns = namespace([deployed(), Response.json({ request: 'another' })])
+  let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+  await assertRejects(
+    () =>
+      settled(operatorDoor(env, space, who, 'receive', {
+        request: { channel: 'chat' },
+        say: 'hello',
+      })),
+    Error,
+    'newer deploy',
+  )
+  assertEquals(ns.sent.length, 1)
+})
 
 test('walkthrough POST reads receive their whole answer across a deploy reset', async () => {
   for (let path of [WALKTHROUGH, WALKED]) {

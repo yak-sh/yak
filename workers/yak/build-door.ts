@@ -12,6 +12,7 @@ import type { Env } from './env.ts'
 import { vouched, type Who } from './session.ts'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
+import { replayableOperatorCall } from '@yaks/platform/operator-door'
 import { answered } from './meta.ts'
 import { type Call, type Door, finite } from '@yaks/durable-object/door'
 import { system, within } from '@yaks/fp'
@@ -410,16 +411,19 @@ export let operatorDoor = async (
       ...target ? { target } : {},
     })
   }
-  let response = await builderOf(env, space.eid)(() =>
-    new Request(`https://builder/operator/${path}`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...seated(space, who),
-        ...path == 'requests' ? { 'x-yak-kernel': '1' } : {},
-      },
-      body: JSON.stringify(args),
-    })
+  let body = JSON.stringify(args)
+  let response = await builderOf(env, space.eid)(
+    () =>
+      new Request(`https://builder/operator/${path}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...seated(space, who),
+          ...path == 'requests' ? { 'x-yak-kernel': '1' } : {},
+        },
+        body,
+      }),
+    replayableOperatorCall(path, args) ? { replayable: true } : undefined,
   )
   if (!response.ok) throw await answered(response)
   return response.json()

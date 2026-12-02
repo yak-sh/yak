@@ -40,6 +40,7 @@
     "./friends-view": "./friends-view.ts",
     "./update-rows": "./update-rows.ts",
     "./consent": "./consent.ts",
+    "./operator-door": "./operator-door.ts",
     "./operator-drafts": "./operator-drafts.ts",
     "./operator-talk": "./operator-talk.ts",
     "./operator-record": "./operator-record.ts",
