@@ -73,8 +73,8 @@ export type Open = {
   parsed?: number
   frame?: number
   unseen?: boolean
-  // The server's own time on the page (Server-Timing `gateway`), within
-  // `server`.
+  // The server's own time on the page (Server-Timing `gateway`, or `front`
+  // when the front Worker held it longer), within `server`.
   gateway?: number
 }
 export type Batch = { id: string; at: number; points: Point[]; open?: Open }

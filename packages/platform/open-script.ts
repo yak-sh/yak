@@ -92,9 +92,13 @@ let OPENING = `(endpoint, source) => {
       if (open.usable != null) open.usable = Math.max(open.usable, open.paint ?? 0)
       if (!id) return
       open.navigation = navigation()
-      // A page from the network says the server's own time on it.
-      let timed = !picture && nav?.serverTiming?.find((t) => t.name == 'gateway')
-      if (timed && open.gateway == null) open.gateway = timed.duration
+      // A page from the network says the server's own time on it: the
+      // gateway's, or the front's when the front answered or passed it on.
+      let timed = picture ? [] : (nav?.serverTiming ?? [])
+        .filter((t) => t.name == 'gateway' || t.name == 'front')
+      if (timed.length && open.gateway == null) {
+        open.gateway = Math.max(...timed.map((t) => t.duration))
+      }
       let body = JSON.stringify({ id, at, points: [], open })
       if (!navigator.sendBeacon?.(endpoint, body)) {
         void fetch(endpoint, { method: 'POST', body, keepalive: true }).catch(() => {})

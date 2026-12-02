@@ -179,9 +179,19 @@ let requestOffset = (open: Open): number => {
     : 0
 }
 
+// The document's wait the server did not spend: the round trips between the
+// visitor and the edge. Known only when the answer said the server's time.
+let networkWait = (open: Open): number | undefined =>
+  open.picture || open.server == null || open.gateway == null
+    ? undefined
+    : open.server - open.gateway
+
 // An open begun hidden (a tab opened behind the one in front) paints only
 // once it is shown: its times are how long it stood unseen, which nobody
-// waited for, so they are counted but never judged against a budget.
+// waited for, so they are counted but never judged against a budget. So is
+// a milestone whose budget the visitor's network spent alone before the
+// first byte arrived: every byte after it waits as long, and no page paints
+// before its first byte.
 let slowOpen = (
   seen: Batch,
   { sink, commit, environment, opened, app }: Reporting,
@@ -189,8 +199,9 @@ let slowOpen = (
   let open = seen.open
   if (!open || !opened || open.unseen) return []
   let offset = requestOffset(open)
+  let network = networkWait(open) ?? 0
   return openMilestones(open).flatMap(({ name, ms: elapsed, budget }) => {
-    if (elapsed == null) return []
+    if (elapsed == null || network > budget) return []
     let ms = elapsed - offset
     if (ms <= budget) return []
     let kind = openName(opened.page, open, name)

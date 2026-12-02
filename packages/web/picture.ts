@@ -158,11 +158,13 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
   }).then((r) => {
     step('read')
     let wait = r.headers.get('${FRESH_WAIT}')
-    // The server's own time on it, beside the wait (Server-Timing).
-    let gateway = /(?:^|,)\\s*gateway;dur=([\\d.]+)/.exec(r.headers.get('server-timing') || '')
+    // The server's own time on it, beside the wait: the gateway's or the
+    // front's, whichever held it longer (Server-Timing).
+    let own = [...(r.headers.get('server-timing') || '')
+      .matchAll(/(?:^|,)\\s*(?:gateway|front);dur=([\\d.]+)/g)].map((m) => Number(m[1]))
     try {
       opened?.waited(wait == null ? performance.now() - began : Number(wait),
-        gateway ? Number(gateway[1]) : undefined)
+        own.length ? Math.max(...own) : undefined)
     } catch {}
     let page = (r.headers.get('content-type') || '').includes('text/html')
     ${

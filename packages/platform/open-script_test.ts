@@ -207,7 +207,9 @@ let coldHome = (
   responseStart: number,
   paint: number,
   usable: number,
-  changes: Partial<typeof navigation> = {},
+  changes: Partial<typeof navigation> & {
+    serverTiming?: { name: string; duration: number }[]
+  } = {},
 ) => {
   let b = browser('https://yaks.app/', undefined, {
     workerStart: 0,
@@ -268,6 +270,23 @@ test('a cold Home open still files slow responses after the request starts', asy
       ['error', 7624],
     ],
   )
+})
+
+test('a cold open whose network alone spent the budget before the first byte is counted, not filed', async () => {
+  let timing = (duration: number, name = 'front') => [
+    { name: 'site_login', duration: 0 },
+    { name, duration },
+  ]
+  let graded = async (serverTiming: { name: string; duration: number }[]) => {
+    let b = coldHome(11045.8, 12100, 14000, { serverTiming })
+    let rows = await reported(b, { page: 'login' })
+    equal(rows.filter((row) => row.timing).length, 2)
+    return incidents(rows).map(({ tags }) => Math.round(tags.ms))
+  }
+  equal(await graded(timing(20)), [])
+  equal(await graded(timing(30, 'gateway')), [])
+  equal(await graded([...timing(20), ...timing(4600, 'gateway')]), [5724, 7624])
+  equal(await graded(timing(4600)), [5724, 7624])
 })
 
 test('a cold open with a redirect, worker, or missing request time keeps the full budget interval', async () => {
