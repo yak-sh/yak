@@ -6,7 +6,13 @@ import { loadVocab } from '@yaks/vocab'
 import { ram } from '@yaks/ram'
 import { matcher } from '@yaks/match'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
-import { pageAdvice, scope, unasked } from './query-line.ts'
+import {
+  confirmedRefusal,
+  pageAdvice,
+  readable,
+  scope,
+  unasked,
+} from './query-line.ts'
 import { asking, screened } from '@yaks/platform/listing'
 
 // A line naming only its app reads nothing, and an empty answer reads as an
@@ -27,6 +33,20 @@ chores.apply([{
 let argsOf = (said: string) =>
   [...said.matchAll(/graph_query (\{"q":"[^"]+"\})/g)]
     .map(([, json]) => JSON.parse(json).q as string)
+
+// A store answers words and `.near` from its indexes; the vocabulary check
+// compiles them too, so it confirms the word the store refused beside them.
+for (let q of ['sweep .pick', '.near=c .pick', '.pick']) {
+  test(`the current code confirms ${q} refuses .pick`, () => {
+    let old = { error: 'Unknown', prop: 'pick' } as const
+    assertEquals(confirmedRefusal(q, choresVocab, old)?.name, 'Unknown')
+    assertEquals(readable(q, choresVocab), false)
+  })
+}
+
+test('a line of words and .near over known words is readable', () => {
+  assertEquals(readable('sweep .near=c&.chore', choresVocab), true)
+})
 
 test('an app-only query suggests a bounded read of the same app', async () => {
   let [retry] = argsOf(unasked('chores'))

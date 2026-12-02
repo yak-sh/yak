@@ -9,7 +9,7 @@ import {
   untokens,
 } from '@yaks/query'
 import { projection } from '@yaks/graph/read'
-import { compile, Unsupported } from '@yaks/sql'
+import { compile, type Extension, lit, Unsupported } from '@yaks/sql'
 import { Unknown, type Vocab } from '@yaks/vocab'
 import type { Refusal } from '@yaks/api'
 
@@ -26,12 +26,23 @@ export let scope = (line: string) => {
   return { said, line: untokens(segs.filter((s) => !/^\.in=/.test(s))) }
 }
 
+// A store answers words from its search index (@yaks/fts) and `.near` from its
+// vectors (@yaks/embedding). Checking a line's vocabulary needs neither, only
+// that they compile, so the check reaches the same words the store's
+// compiler reaches.
+let indexed: Extension = {
+  name: 'indexed',
+  compile: { text: () => lit(true), near: () => lit(true) },
+}
+
 /** Check a vocabulary refusal against the current code using no store data.
  * A newly readable query must keep its retry, including projections whose
  * syntax the older compiler refused. */
 let compileLine = (line: string, vocab: Vocab) => {
   let query = kinded(vocab, parse(line))
-  compile(projection(vocab, query)?.query ?? query, vocab)
+  compile(projection(vocab, query)?.query ?? query, vocab, {
+    extend: [indexed],
+  })
 }
 
 export let readable = (line: string, vocab: Vocab): boolean => {
