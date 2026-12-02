@@ -48,6 +48,8 @@ test('the in-page form displays Stripe’s total and uses the checkout email', a
     })
     let changed = (_session: ReturnType<typeof checkout>) => {}
     let confirmed: unknown
+    let elementOptions: unknown
+    let method = saved ? 'card' : 'us_bank_account'
     let succeed = () => Promise.resolve({ type: 'success' as const })
     await mountPayment(
       form,
@@ -74,12 +76,18 @@ test('the in-page form displays Stripe’s total and uses the checkout email', a
                     },
                   },
                 }),
-              createPaymentElement: () => ({
-                on: (event, notify) => {
-                  if (event == 'ready') notify(undefined as never)
-                },
-                mount: () => {},
-              }),
+              createPaymentElement: (options) => {
+                elementOptions = options
+                return {
+                  on: (event, notify) => {
+                    if (event == 'ready') notify(undefined as never)
+                    if (event == 'change') {
+                      notify({ value: { type: method } } as never)
+                    }
+                  },
+                  mount: () => {},
+                }
+              },
               createExpressCheckoutElement: () => ({
                 on: () => {},
                 mount: () => {},
@@ -95,11 +103,28 @@ test('the in-page form displays Stripe’s total and uses the checkout email', a
     changed(checkout('$6.00'))
     equal(form.querySelector('output')?.textContent, '$6.00')
     equal(form.querySelector('button')?.disabled, false)
+    equal(elementOptions, {
+      fields: {
+        billingDetails: { name: 'never', email: 'never' },
+        us_bank_account: {
+          billingDetails: {
+            name: 'never',
+            email: 'never',
+            address: { country: 'never' },
+          },
+        },
+      },
+    })
     form.dispatchEvent(new Event('submit', { cancelable: true }))
     await completed.promise
     equal(confirmed, {
       redirect: 'if_required',
       ...(saved ? {} : { email: 'entered@example.com' }),
+      ...(method == 'us_bank_account'
+        ? {
+          billingAddress: { name: 'Ticket Buyer', address: { country: 'US' } },
+        }
+        : {}),
     })
   }
 })

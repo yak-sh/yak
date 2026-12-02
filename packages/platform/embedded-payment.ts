@@ -22,6 +22,7 @@ type Actions = {
   confirm: (options: {
     redirect: 'if_required'
     email?: string
+    billingAddress?: { name: string; address: { country: 'US' } }
     expressCheckoutConfirmEvent?: unknown
   }) => Promise<Outcome>
 }
@@ -47,6 +48,7 @@ type Stripe = (
     >
     createPaymentElement: (options: object) => Element<{
       ready: unknown
+      change: { value: { type?: string } }
       loaderror: { error: { message?: string } }
     }>
     createExpressCheckoutElement: () => Element<{
@@ -215,14 +217,16 @@ export let mountPayment = async (
     checkout.on('change', showTotal)
     let active = false
     let entered = false
+    let method: string | undefined
     let pay = async (wallet?: unknown) => {
       if (entered) return
       entered = true
       submit.disabled = true
       status.textContent = options.copy?.processing || 'Processing payment…'
       try {
+        let donor = name.value.trim()
         if (!wallet) {
-          let result = await actions.updateIndividualName(name.value.trim())
+          let result = await actions.updateIndividualName(donor)
           if (result.type == 'error') throw new Error(result.error.message)
         }
         let result = await actions.confirm({
@@ -232,6 +236,9 @@ export let mountPayment = async (
             : saved.email
             ? {}
             : { email: email.value.trim() }),
+          ...(!wallet && method == 'us_bank_account'
+            ? { billingAddress: { name: donor, address: { country: 'US' } } }
+            : {}),
         })
         if (result.type == 'error') throw new Error(result.error.message)
         complete()
@@ -242,13 +249,20 @@ export let mountPayment = async (
       entered = false
       submit.disabled = !active
     }
+    let contact = { name: 'never', email: 'never' }
     let payment = checkout.createPaymentElement({
-      fields: { billingDetails: { name: 'never', email: 'never' } },
+      fields: {
+        billingDetails: contact,
+        us_bank_account: {
+          billingDetails: { ...contact, address: { country: 'never' } },
+        },
+      },
       ...(options.bankFirst
         ? { paymentMethodOrder: ['us_bank_account', 'card', 'link'] }
         : {}),
     })
     if (options.bankFirst) cards.after(wallets)
+    payment.on('change', ({ value }) => method = value.type)
     confirm = () => {
       if (active) void pay()
     }
