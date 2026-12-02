@@ -108,13 +108,15 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
 let jqFailure = (error: Error, filter: string, value: Value): Error => {
   let said = 'jq query failed: ' + error.message + '. Input root is ' +
     root(value) + '.'
-  let fixed = error instanceof LexError && escaped(filter, error)
-  if (fixed) {
+  if (error instanceof LexError && BAD_ESCAPE.test(error.message)) {
+    let fixed = escaped(filter, error)
     return new Error(
       said +
-        ' Copy this JSON query argument into result_query with the same id. ' +
-        'It escapes the backslash for both JSON and jq.\n\n' +
-        JSON.stringify({ query: fixed }),
+        ' To match a literal dot, use `test("\\\\.")` in jq.' +
+        (fixed
+          ? ' To retry your filter, send this JSON argument with the same id:' +
+            '\n\n```json\n' + JSON.stringify({ query: fixed }) + '\n```'
+          : ''),
     )
   }
   let operand = error instanceof RuntimeError && nullOperand(filter, error)

@@ -76,7 +76,9 @@ test('a jq escape refusal gives a JSON argument the caller can replay', async ()
   equal(error.code, 'arguments')
   ok(error.message.includes('Input root is an object with keys ["result"]'))
   ok(error.message.includes('Invalid escape sequence'))
-  let { query: fixed } = JSON.parse(error.message.split('\n\n')[1])
+  let { query: fixed } = JSON.parse(
+    error.message.split('```json\n')[1].split('\n```')[0],
+  )
   equal(
     fixed,
     query.replace('row \\.', 'row \\\\.').replace('\\d', '\\\\d'),

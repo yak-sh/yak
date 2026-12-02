@@ -405,7 +405,10 @@ test('result_query carries the kept result refusal through the connector', async
           'x-space-eid': eid,
           'x-yak-kernel': '1',
         },
-        body: JSON.stringify({ value: { count: 7 }, reader: owner.person }),
+        body: JSON.stringify({
+          value: { count: 7, names: ['a.b', 'axb'] },
+          reader: owner.person,
+        }),
       }),
     )
     assertEquals(kept.status, 200)
@@ -417,6 +420,28 @@ test('result_query carries the kept result refusal through the connector', async
       arguments: args,
     })
     assertEquals(answer.structuredContent, { values: [7] })
+    let query = String.raw`.names | map(select(test("\.")))`
+    let bad = await assertRejects(
+      () => caller.tool('result_query', { ...args, query }),
+      Error,
+      'Input root is an object with keys ["count","names"]',
+    )
+    let example = /To match a literal dot, use `([^`]+)` in jq\./.exec(
+      bad.message,
+    )?.[1]
+    assertEquals(example, String.raw`test("\\.")`)
+    for (
+      let query of [
+        `.names | map(select(${example}))`,
+        JSON.parse(bad.message.split('```json\n')[1].split('\n```')[0]).query,
+      ]
+    ) {
+      let retried = await caller.call('tools/call', {
+        name: 'result_query',
+        arguments: { ...args, query },
+      })
+      assertEquals(retried.structuredContent, { values: [['a.b']] })
+    }
     await assertRejects(
       () => caller.tool('result_query', { ...args, id: crypto.randomUUID() }),
       Error,

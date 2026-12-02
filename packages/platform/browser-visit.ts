@@ -65,10 +65,11 @@ export type View = {
 }
 
 let size = { minimum: 240, maximum: 2560 }
+export let PREVIEW_WAIT = { minimum: 0, maximum: 3000 }
 export let PREVIEW_VIEW = {
   width: { ...size, default: 1280 },
   height: { ...size, default: 900 },
-  wait: { minimum: 0, maximum: 3000, default: 1000 },
+  wait: { ...PREVIEW_WAIT, default: 1000 },
 }
 
 /** Chrome DevTools' own mobile presets: round trip in ms, and bytes a
@@ -134,19 +135,30 @@ export type Step =
   | { eval: string }
 
 export let PREVIEW_STEPS = 6
-export let PREVIEW_WAIT = {
-  minimum: 0,
-  maximum: 3000,
-}
 export let PREVIEW_WAIT_EXAMPLE = 500
+let waitRange = `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
 export let PREVIEW_WAIT_RANGE =
-  `A wait step takes a whole number from ${PREVIEW_WAIT.minimum} through ` +
-  `${PREVIEW_WAIT.maximum} milliseconds.`
+  `A wait step takes ${waitRange} in whole numbers.`
 export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
+  ` Longer waits use ${PREVIEW_WAIT.maximum} ms.` +
   ` For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
-export let PREVIEW_STEPS_HELP =
-  `Use steps with 0 to ${PREVIEW_STEPS} actions. ` +
-  `For example, "steps": [{"wait": ${PREVIEW_WAIT_EXAMPLE}}].`
+export let PREVIEW_STEPS_HELP = `steps takes 0–${PREVIEW_STEPS} actions.`
+
+/** A preview's capture delay and wait steps use the same bounds. */
+export let previewDelay = (value: unknown, at = 'wait'): number => {
+  if (
+    typeof value == 'number' && Number.isInteger(value) &&
+    value >= PREVIEW_WAIT.minimum
+  ) {
+    return Math.min(value, PREVIEW_WAIT.maximum)
+  }
+  throw new CallError(
+    'arguments',
+    `${at} takes ${waitRange} in whole numbers. You sent ${
+      String(JSON.stringify(value)).slice(0, 200)
+    }.`,
+  )
+}
 
 /** The interaction steps accepted by an app preview. */
 export let previewSteps = (value: unknown): Step[] => {
@@ -164,9 +176,7 @@ export let previewSteps = (value: unknown): Step[] => {
   if (value.length > PREVIEW_STEPS) {
     throw new CallError(
       'arguments',
-      PREVIEW_STEPS_HELP +
-        ` Keep the first ${PREVIEW_STEPS} actions you want to run.`,
-      `Received ${value.length} actions for steps.`,
+      `${PREVIEW_STEPS_HELP} You sent ${value.length}.`,
     )
   }
   let word = (v: unknown) => typeof v == 'string' && v.length > 0
@@ -187,15 +197,7 @@ export let previewSteps = (value: unknown): Step[] => {
       return step
     }
     if (key == 'wait') {
-      if (
-        Number.isInteger(step.wait) && step.wait >= PREVIEW_WAIT.minimum &&
-        step.wait <= PREVIEW_WAIT.maximum
-      ) return step
-      throw new CallError(
-        'arguments',
-        PREVIEW_WAIT_HELP,
-        `Received ${JSON.stringify(step.wait)} for steps[${i}].wait.`,
-      )
+      return { wait: previewDelay(step.wait, `steps[${i}].wait`) }
     }
     throw invalid()
   })

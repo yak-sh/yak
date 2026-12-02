@@ -5,10 +5,12 @@
 // handed, so what it reads is what the address answers them.
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertRejects, assertStringIncludes } from '@std/assert'
+import { system } from '@yaks/fp'
 import {
   answer,
   type Browsing,
   FIND,
+  PREVIEW_WAIT,
   type Visit,
 } from '@yaks/platform/browser-visit'
 import { FIT } from '@yaks/platform/preview-fit'
@@ -76,7 +78,11 @@ let browsing: Browsing = {
   release: () => Promise.resolve(),
   axe: { source: '', version: 'test' },
 }
-let rendering = answer(browsing)
+let rendering = answer(browsing, {
+  ...system,
+  after: (ms, callback) =>
+    system.after(ms <= PREVIEW_WAIT.maximum ? 0 : ms, callback),
+})
 k = await fresh({}, (env) => {
   env.BROWSER = {
     fetch: async (req: Request) => {
@@ -180,24 +186,35 @@ test('a preview refuses addresses outside the app path format', async () => {
   }
 })
 
-test('a refused preview step names the input and explains how to write a wait', async () => {
+test('a preview names the invalid wait and its range', async () => {
   for (
-    let [steps, sent, example] of [
-      [[{ pause: 800 }], '{"pause":800}', '{"wait": 500}'],
-      [[{ wait: 3001 }], '3001 is greater than 3000', 'For example, use 500'],
-      [[{ wait: -1 }], '-1 is less than 0', 'For example, use 500'],
-      [[{ wait: 1.5 }], '1.5', 'For example, use 500'],
+    let [args, field, wait] of [
+      [{ wait: -1 }, 'wait', -1],
+      [{ steps: [{ wait: -1 }] }, 'steps[0].wait', -1],
+      [{ steps: [{ wait: 1.5 }] }, 'steps[0].wait', 1.5],
     ] as const
   ) {
-    let refusal = await assertRejects(
-      () => agent.answer('app_preview', { space, app: 'shut', steps }),
+    await assertRejects(
+      () => agent.answer('app_preview', { space, app: 'shut', ...args }),
       Error,
+      `${field} takes 0–3000 ms in whole numbers. You sent ${wait}.`,
     )
-    assertStringIncludes(refusal.message, '0 through 3000 milliseconds')
-    assertStringIncludes(refusal.message, sent)
-    assertStringIncludes(refusal.message, example)
   }
-  let refusal = await assertRejects(
+})
+
+test('a preview names an invalid action or step count', async () => {
+  let action = await assertRejects(
+    () =>
+      agent.answer('app_preview', {
+        space,
+        app: 'shut',
+        steps: [{ pause: 800 }],
+      }),
+    Error,
+    'Received {"pause":800} for steps[0].',
+  )
+  assertStringIncludes(action.message, '{"wait": 500}')
+  await assertRejects(
     () =>
       agent.answer('app_preview', {
         space,
@@ -205,9 +222,21 @@ test('a refused preview step names the input and explains how to write a wait', 
         steps: Array.from({ length: 7 }, () => ({ wait: 0 })),
       }),
     Error,
+    'steps takes 0–6 actions. You sent 7.',
   )
-  assertStringIncludes(refusal.message, '0 to 6 actions')
-  assertStringIncludes(refusal.message, '500')
+})
+
+test('a preview caps long waits before sending the visit to the browser', async () => {
+  await agent.answer('app_preview', {
+    space,
+    app: 'shut',
+    released: true,
+    wait: 20_000,
+    steps: [{ wait: 3001 }, { wait: 500 }],
+  })
+  let visit = visits.at(-1)!
+  equal(visit.view.wait, 3000)
+  equal(visit.steps, [{ wait: 3000 }, { wait: 500 }])
 })
 
 test('an expired preview step shows what was on the page and stops later steps', async () => {

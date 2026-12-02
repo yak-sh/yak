@@ -5,13 +5,9 @@ import { type Row, worded } from './tool-words.ts'
 import {
   FIND,
   MOST,
-  PREVIEW_STEPS,
   PREVIEW_STEPS_HELP,
   PREVIEW_VIEW,
-  PREVIEW_WAIT,
-  PREVIEW_WAIT_EXAMPLE,
   PREVIEW_WAIT_HELP,
-  PREVIEW_WAIT_RANGE,
   RENDER,
   STEP,
 } from '@yaks/platform/browser-visit'
@@ -53,13 +49,11 @@ export let tools = [worded(
             "The screenshot shows this window only. To see further down a taller page, add a step such as {press: 'PageDown'} or {press: 'End'}.",
         },
         wait: {
-          type: 'integer',
-          ...bounds(wait),
+          type: 'number',
           description:
-            `milliseconds to capture logs and render after DOMContentLoaded, ${
+            `whole milliseconds to capture logs and render after DOMContentLoaded, ${
               range(wait)
-            }, default ${wait.default}. For example, use ${PREVIEW_WAIT_EXAMPLE} to capture for half a second.`,
-          examples: [PREVIEW_WAIT_EXAMPLE],
+            }, default ${wait.default}. Longer waits use ${wait.maximum} ms.`,
         },
         screenshot: {
           type: 'boolean',
@@ -68,8 +62,6 @@ export let tools = [worded(
         },
         steps: {
           type: 'array',
-          maxItems: PREVIEW_STEPS,
-          examples: [[{ wait: PREVIEW_WAIT_EXAMPLE }]],
           items: {
             type: 'object',
             properties: {
@@ -85,16 +77,13 @@ export let tools = [worded(
                 description: 'traverse the browser history',
               },
               wait: {
-                type: 'integer',
-                ...PREVIEW_WAIT,
-                description: PREVIEW_WAIT_RANGE,
-                examples: [PREVIEW_WAIT_EXAMPLE],
+                type: 'number',
+                description: PREVIEW_WAIT_HELP,
               },
             },
           },
           description: PREVIEW_STEPS_HELP +
             ' Use tap, type (optionally with into), press, history, or wait. ' +
-            PREVIEW_WAIT_HELP + ' ' +
             "{press: 'PageDown'} or {press: 'End'} scrolls a tall page. Released actions run with your live permissions.",
         },
         draft: {
@@ -126,6 +115,7 @@ export let tools = [worded(
       heightMax: String(height.maximum),
       captureRange: range(wait),
       captureDefault: String(wait.default),
+      captureMax: String(wait.maximum),
       wait: PREVIEW_WAIT_HELP,
       render: seconds(RENDER),
       step: seconds(STEP),

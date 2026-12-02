@@ -140,7 +140,7 @@ import type { Objects } from '@yaks/blob'
 import {
   type Cookie,
   PREVIEW_VIEW,
-  PREVIEW_WAIT_EXAMPLE,
+  previewDelay,
   previewSteps,
   previewTime,
   type Step,
@@ -169,16 +169,13 @@ let no = (status = 404) =>
   privateResponse(new Response('Preview unavailable', { status }))
 
 export let viewport = (args: Args) => {
-  let dimension = (name: keyof typeof PREVIEW_VIEW) => {
+  let dimension = (name: 'width' | 'height') => {
     let { minimum, maximum, default: fallback } = PREVIEW_VIEW[name]
     let value = args[name] ?? fallback
     if (!integerIn(value, PREVIEW_VIEW[name])) {
       throw refuse(
         'arguments',
-        `${name}: an integer from ${minimum} to ${maximum}` +
-          (name == 'wait'
-            ? ` milliseconds. For example, use ${PREVIEW_WAIT_EXAMPLE}.`
-            : ''),
+        `${name}: an integer from ${minimum} to ${maximum}`,
       )
     }
     return value
@@ -186,7 +183,7 @@ export let viewport = (args: Args) => {
   return {
     width: dimension('width'),
     height: dimension('height'),
-    wait: dimension('wait'),
+    wait: previewDelay(args.wait ?? PREVIEW_VIEW.wait.default),
   }
 }
 

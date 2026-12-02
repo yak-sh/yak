@@ -39,13 +39,11 @@ test('tool discovery exposes the numeric bounds callers must satisfy', async () 
     let grant = fits('grant')
     for (let visitors of [0, 100]) assert(space({ visitors }))
     for (let visitors of [-1, 101]) assert(!space({ visitors }))
-    for (let wait of [0, 3000]) {
+    for (let wait of [0, 3000, 3001]) {
       assert(preview({ app: 'preview', wait, steps: [{ wait }] }))
     }
-    for (let wait of [-1, 3001]) {
-      assert(!preview({ app: 'preview', wait }))
-      assert(!preview({ app: 'preview', steps: [{ wait }] }))
-    }
+    assert(!preview({ app: 'preview', wait: '500' }))
+    assert(!preview({ app: 'preview', steps: [{ wait: '500' }] }))
     assert(grant({ hours: 0.5 }))
     assert(grant({ hours: 24 }))
     assert(!grant({ hours: 0 }))
