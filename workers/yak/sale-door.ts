@@ -7,7 +7,7 @@ import { type Built, joined, type Line, line, sub } from '@yaks/query'
 import { orderSubscription, subscriptionStatus } from '@yaks/platform/sales'
 import { mode, reads } from '@yaks/member'
 import type { Answer, Asked } from './apps.ts'
-import { appStore, url as appUrl } from './directory.ts'
+import { type App, appStore, url as appUrl } from './directory.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { blobPrefix } from './blob-key.ts'
 import { blobBytes } from './files.ts'
@@ -384,14 +384,12 @@ type GivingAt = Pick<Asked, 'req' | 'env' | 'space' | 'app'> & {
   who: Pick<Asked['who'], 'person'>
 }
 
-let givingOf = async (at: GivingAt) => {
-  let { req, env, space, app, who } = at
+let givingTerms = async (
+  { req, env, space }: Omit<GivingAt, 'app' | 'who'>,
+) => {
   let { name: provider, shops } = await payments(env)
-  let root = appUrl(space, app, env)
-  let store = storeOf(at)
   return {
     request: req,
-    link: new URL('api/pay/give', root).href,
     provider,
     mode: shops.mode(),
     connected: async (test: boolean) => {
@@ -404,11 +402,24 @@ let givingOf = async (at: GivingAt) => {
       recurring: shops.costs.recurring,
       minimum: shops.minimum('usd'),
     },
+  }
+}
+
+let givingSource = (at: GivingAt) => {
+  let { env, space, app, who } = at
+  let store = storeOf(at)
+  return {
+    slug: app.slug,
+    title: app.title || app.slug,
+    public: app.access != 'private',
+    link: new URL('api/pay/give', appUrl(space, app, env)).href,
     store: {
       read: store.query,
       write: (rows: Parameters<typeof store.apply>[0]) =>
         store.apply(rows, { 'x-yak-person': who.person ?? app.eid }),
     },
+    tally: store.tally,
+    letters: (year: number) => statements(env, at, { year }),
   }
 }
 
@@ -437,7 +448,11 @@ let givingFrame = (env: Asked['env']) =>
 
 export let showGiving = async (at: Asked) =>
   givingPage(
-    { ...await givingOf(at), page: givingFrame(at.env) },
+    {
+      ...await givingTerms(at),
+      ...givingSource(at),
+      page: givingFrame(at.env),
+    },
     (body) =>
       giving(at.env, {
         space: at.space,
@@ -450,17 +465,32 @@ export let showGiving = async (at: Asked) =>
   )
 
 export let fundSettings = async (
-  at: GivingAt,
+  at: Omit<GivingAt, 'app'> & {
+    apps: App[]
+    legacy?: string
+    back?: URL
+    create?: () => Promise<App | { refused: string }>
+  },
   action: URL,
   draw: (status: number, parts: ReactNode[]) => Response | Promise<Response>,
-) =>
-  donationSettings(
-    await givingOf(at),
+) => {
+  let { create } = at
+  return donationSettings(
+    {
+      ...await givingTerms(at),
+      apps: at.apps.map((app) => () => givingSource({ ...at, app })),
+      legacy: at.legacy,
+      back: at.back,
+      create: create && (async () => {
+        let app = await create()
+        return 'refused' in app ? app : givingSource({ ...at, app })
+      }),
+    },
     action,
     at.env.CLOCK?.now() ?? Date.now(),
-    (year) => statements(at.env, at, { year }),
     draw,
   )
+}
 
 export let saleDoor: Answer = async (at) => {
   if (at.path == '/pay/donations') {
@@ -483,7 +513,7 @@ export let saleDoor: Answer = async (at) => {
       })
     }
     return fundSettings(
-      at,
+      { ...at, apps: [at.app], legacy: at.app.slug },
       new URL(requested.pathname, requested),
       (status, parts) =>
         givingFrame(at.env)(

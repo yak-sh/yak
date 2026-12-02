@@ -97,7 +97,7 @@ import {
   SHARED_APPS,
   SIGNED_IN,
 } from '@yaks/platform/account-rows'
-import { SIDE_SPACES, sideApps as sideAppsLine } from '@yaks/platform/side-rows'
+import { SIDE_SPACES } from '@yaks/platform/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
 import { pageTool, spaceHeld } from './space-pages.ts'
@@ -639,25 +639,41 @@ export let manage = async (
     return numberLogin(req, env, dir, space, person, softphone)
   }
   let donations = url.searchParams.get('donations')
-  if (view == 'selling' && donations != null) {
-    if (
-      role != 'owner' || (!reading && req.method != 'POST') ||
-      !SLUG.test(donations)
-    ) {
-      return nothingHere(env)
-    }
-    let app = await dir.app(space, donations)
-    if (!app || !shelf([app], space, who).all.length) return nothingHere(env)
+  if (view == 'selling' && (reading || req.method == 'POST')) {
+    if (donations != null && !SLUG.test(donations)) return nothingHere(env)
+    let here = (await dir.apps(space)).filter((app) => app.space == space.eid)
+    let apps = shelf(here, space, who).all
+    let legacy = donations == null
+      ? undefined
+      : apps.find((app) =>
+        app.slug == donations || app.slugs.includes(donations)
+      )?.slug
+    if (donations != null && !legacy) return nothingHere(env)
     let { fundSettings } = await import('./sale-door.ts')
-    let action = new URL(donationPath(space.slug, app.slug), url)
+    let action = new URL(donationPath(space.slug), url)
     return fundSettings(
-      { req, env, space, app, who },
+      {
+        req,
+        env,
+        space,
+        apps,
+        legacy,
+        back: legacy
+          ? new URL(donationPath(space.slug, legacy), url)
+          : undefined,
+        who,
+        create: () =>
+          createGivingApp(
+            env,
+            dir,
+            space,
+            person,
+            here.flatMap((app) => [app.slug, ...app.slugs]),
+          ),
+      },
       action,
-      (status, parts) =>
-        desk(req, env, dir, space, who, view, {
-          status,
-          donation: { app: app.slug, title: app.title || app.slug, parts },
-        }),
+      (status, donation) =>
+        desk(req, env, dir, space, who, view, { status, donation }),
     )
   }
   if (req.method == 'POST') return saved(req, env, dir, space, who, view, c)
@@ -678,6 +694,36 @@ export let manage = async (
     }
   }
   return desk(req, env, dir, space, who, view)
+}
+
+let createGivingApp = async (
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  space: Space,
+  person: string,
+  slugs: string[],
+) => {
+  let slug = 'give'
+  for (let n = 2; slugs.includes(slug); n++) slug = `give-${n}`
+  let make = pageTool(env, dir, person)
+  try {
+    await make('app_new', {
+      space: space.slug,
+      slug,
+      title: 'Giving',
+      access: 'public',
+      starter: false,
+    })
+  } catch (error) {
+    if (!(error instanceof CallError)) throw error
+    let made = await dir.app(space, slug)
+    return made?.slug == slug && !made.trashed && made.access == 'public'
+      ? made
+      : { refused: error.message }
+  }
+  let app = await dir.app(space, slug)
+  if (!app) throw new Error('Giving app creation returned no app')
+  return app
 }
 
 // Which space the side's selector holds on a page of the person's own: the
@@ -1183,7 +1229,7 @@ let desk = async (
 }
 
 // The rows Selling or Billing of `space` is drawn from: its plan card, and
-// on Selling where it stands and its apps, on Billing its month. The
+// on Selling where it stands, on Billing its month. The
 // payer joins through the page graph after paint, since that read goes to
 // the payment provider.
 let paymentDrawn = async (
@@ -1196,9 +1242,7 @@ let paymentDrawn = async (
   let parts: Exclude<Part, 'allowances'>[] = view == 'selling'
     ? ['planCard', 'selling']
     : ['planCard']
-  let lines = [
-    view == 'selling' ? sideAppsLine(space.eid) : allowancesLine(space.eid),
-  ]
+  let lines = view == 'billing' ? [allowancesLine(space.eid)] : []
   return (await Promise.all([
     ...parts.map((part) => paymentRead(env, dir, space, part)),
     ...lines.map((line) => personRows(dir, person, line)),

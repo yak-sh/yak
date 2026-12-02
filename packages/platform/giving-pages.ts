@@ -3,6 +3,7 @@ import { Card, Form, Notice } from '@yaks/ui/parts'
 import { bodyOf, holding } from '@yaks/blob'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
+import { lanes } from '@yaks/fp'
 import type { PaymentSession } from '@yaks/host/payments'
 import {
   type Choice,
@@ -15,9 +16,11 @@ import {
 } from './giving.ts'
 import {
   donorForm,
-  fundForm,
+  type FundSummary,
+  fundsView,
   paymentForm,
   reviewForm,
+  type Tally,
   totalsView,
 } from './giving-view.ts'
 
@@ -33,15 +36,15 @@ type Page = {
   controls?: boolean
 }
 
-type Giving = {
+type GivingTerms = {
   request: Request
-  store: Store
-  link: string
   provider: string
   mode: 'test' | 'live' | undefined
   connected: (test: boolean) => Promise<{ embedded: boolean } | null>
   rates: Rates
 }
+
+type Giving = GivingTerms & { store: Store; link: string }
 
 let form = async (request: Request) => {
   if (!request.body) return null
@@ -206,22 +209,87 @@ let totals = async (store: Store, year: number) => {
   return { live, test }
 }
 
+type FundSource = {
+  slug: string
+  title: string
+  public: boolean
+  link: string
+  store: Store
+  tally: (line: Line) => Promise<Record<string, number>>
+  letters: (year: number) => Promise<Response>
+}
+
+let giftCounts = (source: FundSource) =>
+  Promise.all([
+    source.tally(
+      line`.gift.fund&(.gift.test=false|!gift.test)&.tally=gift.fund`,
+    ),
+    source.tally(line`.gift.fund&.gift.test=true&.tally=gift.fund`),
+  ])
+
+let sum = (counts: Tally[]): Tally => ({
+  gifts: counts.reduce((n, count) => n + count.gifts, 0),
+  cents: counts.reduce((n, count) => n + count.cents, 0),
+})
+
 export let donationSettings = async (
-  at: Giving,
+  at: GivingTerms & {
+    apps: (() => FundSource)[]
+    legacy?: string
+    back?: URL
+    create?: () => Promise<FundSource | { refused: string }>
+  },
   action: URL,
   now: number,
-  letters: (year: number) => Promise<Response>,
   draw: (status: number, parts: ReactNode[]) => Response | Promise<Response>,
 ) => {
-  let { request, store, rates } = at
+  let { request, rates, legacy } = at
   let search = new URL(request.url).searchParams
   let manage = action.pathname + action.search + action.hash
-  let configured = await funds(store)
   let today = new Date(now).getUTCFullYear()
   let year = yearOf(search.get('year'), today)
-  let canLive = at.mode == 'live' && !!await at.connected(false)
+  let body = request.method == 'POST' ? await form(request) : null
+  let act = body?.get('act')
+  let eid = body?.get('fund') ?? ''
+  let app = (eid && body?.get('app')) || legacy
+  let sources: {
+    source: FundSource
+    rows: Awaited<ReturnType<typeof funds>>
+  }[] = []
+  let [live] = await Promise.all([
+    at.mode == 'live' ? at.connected(false) : null,
+    lanes(4)(at.apps, async (open) => {
+      let source = open()
+      sources.push({ source, rows: await funds(source.store) })
+    }),
+  ])
+  let canLive = !!live
+  sources.sort((a, b) => a.source.slug.localeCompare(b.source.slug))
+  let used = sources.filter(({ rows }) => rows.length)
   let view = async (say?: string, status = 200) => {
-    let tally = configured.length ? await totals(store, year) : null
+    let rows: FundSummary[] = []
+    let counts: Awaited<ReturnType<typeof totals>>[] = []
+    await lanes(4)(used, async ({ source, rows: entries }) => {
+      let [[paid, test], byYear] = await Promise.all([
+        giftCounts(source),
+        totals(source.store, year),
+      ])
+      counts.push(byYear)
+      for (let entry of entries) {
+        rows.push({
+          ...entry,
+          app: source.slug,
+          appTitle: used.length > 1 ? source.title : undefined,
+          link: source.link,
+          gifts: paid[entry.eid] ?? 0,
+          testGifts: test[entry.eid] ?? 0,
+        })
+      }
+    })
+    rows.sort((a, b) =>
+      a.fund.title.localeCompare(b.fund.title) || a.app.localeCompare(b.app) ||
+      a.eid.localeCompare(b.eid)
+    )
     return draw(status, [
       say
         ? h(Notice, {
@@ -232,53 +300,74 @@ export let donationSettings = async (
       canLive ? null : h(
         Form.Hint,
         null,
-        `You can set up test funds here. Live gifts require a paid plan and a live ${at.provider} account connected to your space or shared for donations.`,
+        `Live gifts require a paid plan and a live ${at.provider} account connected to your space or shared for donations.`,
       ),
-      ...configured.map(({ fund, eid }) =>
-        fundForm(fund, eid, manage, `${at.link}?fund=${eid}`, canLive)
-      ),
-      fundForm(null, '', manage, at.link, canLive),
-      tally ? totalsView(action, year, today, tally.live, tally.test) : null,
+      fundsView(rows, manage, canLive, status >= 400 && act == 'save' && !eid),
+      counts.length
+        ? totalsView(
+          action,
+          year,
+          today,
+          sum(counts.map((n) => n.live)),
+          sum(counts.map((n) => n.test)),
+        )
+        : null,
     ])
   }
   if (request.method != 'POST') {
+    return view(search.has('saved') ? 'Fund saved.' : undefined)
+  }
+  if (act == 'statements') {
+    year = yearOf(body!.get('year'), today)
+    if (year >= today) return view('Choose a completed calendar year.', 400)
+    let targets = legacy
+      ? sources.filter(({ source }) => source.slug == legacy)
+      : used
+    let count = 0
+    for (let { source } of targets) {
+      let response = await source.letters(year)
+      let { letters } = await response.json() as { letters?: number }
+      if (!response.ok) {
+        return view(
+          'Year-end statements are unavailable. Please try again.',
+          response.status,
+        )
+      }
+      count += letters ?? 0
+    }
     return view(
-      search.has('saved') ? 'Fund saved.' : undefined,
+      count ? `${count} statements queued.` : 'No new statements to send.',
     )
   }
-  let body = await form(request)
-  if (body?.get('act') == 'statements') {
-    year = yearOf(body.get('year'), today)
-    if (year >= today) return view('Choose a completed calendar year.', 400)
-    let response = await letters(year)
-    let { letters: count } = await response.json() as { letters?: number }
-    return response.ok
-      ? view(
-        count ? `${count} statements queued.` : 'No new statements to send.',
-      )
-      : view(
-        'Year-end statements are unavailable. Please try again.',
-        response.status,
-      )
-  }
-  if (body?.get('act') != 'save') {
-    return view('Enter the fund details again.', 400)
-  }
-  let title = body.get('title')?.trim() ?? ''
-  let holder = body.get('holder')?.trim() ?? ''
-  let statement = body.get('statement')?.trim() || NOTHING_GIVEN
-  let amounts = suggested(body.get('amounts') ?? '', rates.minimum)
-  let eid = body.get('fund') ?? ''
-  let test = body.get('mode') != 'live'
-  if (!test && !canLive) {
+  let found = (!legacy || app == legacy)
+    ? sources.find(({ source }) => source.slug == app)
+    : undefined
+  let existing = eid ? found?.rows.find((row) => row.eid == eid) : undefined
+  if (eid && !existing) return view('Fund unavailable.', 404)
+  let mode = body?.get('mode')
+  if (mode == 'live' && !canLive) {
     return view(
       'Connect a live account or get a donation account grant before enabling live gifts.',
       409,
     )
   }
-  if (eid && !configured.some((row) => row.eid == eid)) {
-    return view('Fund unavailable.', 404)
+  let saved = new URL(at.back ?? action)
+  saved.searchParams.set('saved', '1')
+  let done = () => move(saved.pathname + saved.search + saved.hash)
+  if (
+    act == 'mode' && found && existing && (mode == 'test' || mode == 'live')
+  ) {
+    await found.source.store.write([{
+      entity: { eid },
+      fund: { test: mode == 'test' },
+    }])
+    return done()
   }
+  if (act != 'save' || !body) return view('Enter the fund details again.', 400)
+  let title = body.get('title')?.trim() ?? ''
+  let holder = body.get('holder')?.trim() ?? ''
+  let statement = body.get('statement')?.trim() || NOTHING_GIVEN
+  let amounts = suggested(body.get('amounts') ?? '', rates.minimum)
   if (
     !title || !holder || /[\r\n]/.test(title + holder) || title.length > 120 ||
     holder.length > 120 || statement.length > 400 || !amounts
@@ -288,18 +377,27 @@ export let donationSettings = async (
       400,
     )
   }
-  await store.write([{
+  let choose = ({ source }: typeof sources[number]) => source.public
+  let target = found?.source ??
+    used.find(({ source }) => source.public && source.slug == 'give')?.source ??
+    used.find(choose)?.source ??
+    used.at(0)?.source ??
+    sources.find(({ source }) => source.public && source.slug == 'give')
+      ?.source ??
+    sources.find(choose)?.source ??
+    await at.create?.()
+  if (!target) return view('A giving page is unavailable here.', 409)
+  if ('refused' in target) return view(target.refused, 409)
+  await target.store.write([{
     entity: { eid: eid || mint() },
     doc: { title },
     fund: {
       holder: null,
       statement: null,
       amounts_cents: amounts.join(','),
-      test,
+      ...(!existing || mode ? { test: mode != 'live' } : {}),
     },
     fund_receipt: { holder, statement },
   }])
-  let saved = new URL(action)
-  saved.searchParams.set('saved', '1')
-  return move(saved.pathname + saved.search + saved.hash)
+  return done()
 }

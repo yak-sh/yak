@@ -6,7 +6,7 @@ import { KERNEL, meta, metaOf } from './meta.ts'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { stub } from '@std/testing/mock'
-import { graph } from '@yaks/graph'
+import { type Comp, graph, mint } from '@yaks/graph'
 import { aliases } from '@yaks/alias'
 import { keys } from '@yaks/key'
 import { ram } from '@yaks/ram'
@@ -798,21 +798,28 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
     visit(settings, { headers: { cookie: owner } }),
     env,
   )
-  let selling = 'https://yaks.app/manage/ada/selling?donations=shop'
+  let selling = 'https://yaks.app/manage/ada/selling'
+  let legacy = '?donations=shop'
   assertEquals(moved.status, 303)
-  assertEquals(moved.headers.get('location'), selling + '#donation-funds')
+  assertEquals(
+    moved.headers.get('location'),
+    selling + legacy + '#donation-funds',
+  )
   let settingsPage = (init: RequestInit = {}, query = '') =>
     apps.fetch(
       new Request(selling + query, { headers: { cookie: owner }, ...init }),
       env,
     )
-  let ready = await settingsPage({}, '&year=2020')
+  let ready = await settingsPage({}, legacy + '&year=2020')
   assertEquals(ready.status, 200, await ready.clone().text())
   let funds = await ready.text()
   assertStringIncludes(funds, 'id="donation-funds"')
   assertStringIncludes(funds, 'The Roof')
   assertStringIncludes(funds, 'Giving totals')
-  assertStringIncludes(funds, 'name="donations" value="shop"')
+  assertStringIncludes(funds, 'Add a fund')
+  assertStringIncludes(funds, 'Test · 0 gifts')
+  assert(!funds.includes('App for donation funds'))
+  assert(!funds.includes('Used in The Shop'))
   assertStringIncludes(funds, 'Email year-end statements')
   let changed = await settingsPage({
     method: 'POST',
@@ -824,21 +831,57 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
       amounts: '25, 75',
       mode: 'test',
     }),
-  })
+  }, legacy)
   assertEquals(changed.status, 303, await changed.clone().text())
   assertEquals(
     changed.headers.get('location'),
     '/manage/ada/selling?donations=shop&saved=1#donation-funds',
   )
-  let afterSave = await (await settingsPage({}, '&saved=1')).text()
+  let afterSave = await (await settingsPage({}, legacy + '&saved=1')).text()
   assertStringIncludes(afterSave, 'Fund saved.')
   assertStringIncludes(afterSave, 'value="25, 75"')
   let statements = await settingsPage({
     method: 'POST',
     body: new URLSearchParams({ act: 'statements', year: '2020' }),
-  })
+  }, legacy)
   assertEquals(statements.status, 200)
   assertStringIncludes(await statements.text(), 'No new statements to send.')
+
+  let submit = (fields: Record<string, string>) =>
+    settingsPage({ method: 'POST', body: new URLSearchParams(fields) })
+  let switchTo = (mode: string) =>
+    submit({ act: 'mode', app: 'shop', fund: FUND, mode })
+  assertEquals((await switchTo('live')).status, 303)
+  let switched = await (await settingsPage()).text()
+  assertStringIncludes(switched, 'Live · 0 gifts')
+  assertStringIncludes(switched, 'Switch The Roof to Test')
+  assertEquals((await switchTo('test')).status, 303)
+  assertEquals(
+    (await submit({
+      act: 'save',
+      title: 'General Fund',
+      holder: 'Grace Hall Inc.',
+      amounts: '25, 75',
+    })).status,
+    303,
+  )
+  assertEquals(
+    ((await store.query(line`.fund&.doc.title=${'General Fund'}`))[0]
+      .fund as Comp)?.test,
+    true,
+  )
+
+  let cookbook = (await k.dir.app(k.space, 'cookbook'))!
+  let second = metaOf(appStore(env.STORE, k.space, cookbook, env), KERNEL)
+  await second.apply([{
+    entity: { eid: mint() },
+    doc: { title: 'Kitchen Fund' },
+    fund: { test: true },
+  }])
+  let several = await (await settingsPage()).text()
+  assertStringIncludes(several, 'Kitchen Fund')
+  assertStringIncludes(several, 'Used in Cookbook')
+  assertStringIncludes(several, 'Used in The Shop')
 
   let blocked = await sell.giving(live, {
     space,
@@ -959,6 +1002,12 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
       .sort(),
     [[10330, 330, undefined], [2500, 0, 'month']],
   )
+  let received = await (await settingsPage()).text()
+  assertStringIncludes(
+    received,
+    'Test · Used in The Shop · 0 gifts · 2 test gifts',
+  )
+  assertStringIncludes(received, 'Test · Used in Cookbook · 0 gifts')
   let letters = (await store.query(line`.mail&?doc`) as unknown as {
     doc: { title: string; body: string }
   }[]).map((l) => l.doc)
@@ -1014,6 +1063,53 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   }[]).find((l) => l.doc.title.startsWith('Your 2026'))!
   assertStringIncludes(statement.doc.body, 'February 1, 2026: $25.00')
   assertStringIncludes(statement.doc.body, '**Total for 2026: $128.30**')
+})
+
+test('Selling adds a test fund when a space has no public app', async () => {
+  await using k = platform()
+  let { dir, space } = await seeded(k.env, 'private', k.dir)
+  let owner = await as(ADA)
+  let env = { ...k.env, STRIPE_KEY: 'rk_test_probe' }
+  let selling = (body?: URLSearchParams) =>
+    apps.fetch(
+      new Request('https://yaks.app/manage/ada/selling', {
+        headers: { cookie: owner },
+        ...(body && { method: 'POST', body }),
+      }),
+      env,
+    )
+  let empty = await selling()
+  assertEquals(empty.status, 200)
+  assertStringIncludes(await empty.text(), 'No donation funds yet.')
+  assertEquals(await dir.app(space, 'give'), null)
+  let made = await selling(
+    new URLSearchParams({
+      act: 'save',
+      title: 'Garden Fund',
+      holder: 'Example Inc.',
+      amounts: '10, 20',
+    }),
+  )
+  assertEquals(made.status, 303, made.status == 303 ? '' : await made.text())
+  let give = (await dir.app(space, 'give'))!
+  let store = metaOf(appStore(env.STORE, space, give, env), KERNEL)
+  let [fund] = await store.query(line`.fund&?doc`)
+  assertEquals((fund.fund as Comp)?.test, true)
+  let link = '/give/api/pay/give?fund=' + fund.entity.eid
+  let donor = await apps.fetch(visit(link), env)
+  assertEquals(donor.status, 200)
+  assertStringIncludes(await donor.text(), 'Garden Fund')
+  let refused = await selling(
+    new URLSearchParams({
+      act: 'mode',
+      app: 'give',
+      fund: fund.entity.eid,
+      mode: 'live',
+    }),
+  )
+  assertEquals(refused.status, 409)
+  assertStringIncludes(await refused.text(), 'before enabling live gifts')
+  assertEquals(((await store.query(line`.fund`))[0].fund as Comp)?.test, true)
 })
 
 test('a page reads what covering the fee adds before the donor chooses', async () => {

@@ -32,7 +32,6 @@ import {
 } from './payment-rows.ts'
 import { paymentOf, type PaymentView, paymentView } from './payment-view.ts'
 import { type Interval, INTERVALS } from './price.ts'
-import { sideApps, sideWords } from './side-rows.ts'
 
 /** The Selling and Billing views. */
 export let VIEW = '[data-view="payment"]'
@@ -49,7 +48,6 @@ export type Held = {
   selling: Bundle[]
   billed: Bundle[]
   allowances: Bundle[]
-  apps: Bundle[]
 }
 
 /** Draw `root` again from the rows its graph holds; nothing until the plan
@@ -60,7 +58,7 @@ export let drawPayment = (
   held: Held,
   period?: Interval,
 ): void => {
-  let rows = paymentOf(view.space.eid, Object.values(held).flat())
+  let rows = paymentOf(Object.values(held).flat())
   if (!rows) return
   let next = root.cloneNode(false) as HTMLElement
   next.append(fragment(root.ownerDocument, paymentView(view, rows, period)))
@@ -101,7 +99,6 @@ export let bindPayment = (
     ...view.view == 'selling'
       ? {
         selling: graph.watch(sellingLine(space)),
-        apps: graph.watch(sideApps(space)),
       }
       : {
         billed: graph.watch(billedLine(space)),
@@ -114,7 +111,6 @@ export let bindPayment = (
     selling: watches.selling?.value ?? [],
     billed: watches.billed?.value ?? [],
     allowances: watches.allowances?.value ?? [],
-    apps: watches.apps?.value ?? [],
   })
   let lost = "That didn't go through. Try again?"
   let capped = async (body: FormData) => {
@@ -247,7 +243,7 @@ let start = (doc: Document = document) => {
       if (bound.has(root)) continue
       bound.add(root)
       let { person } = JSON.parse(root.dataset.paymentView!) as PaymentView
-      let stop = bindPayment(root, pageGraph([paymentWords, sideWords], person))
+      let stop = bindPayment(root, pageGraph([paymentWords], person))
       leaving(doc).addEventListener('abort', () => {
         bound.delete(root)
         stop()

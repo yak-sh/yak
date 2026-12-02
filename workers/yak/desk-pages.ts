@@ -395,10 +395,9 @@ let payment = (at: DeskPage, env: Host, view: 'selling' | 'billing') => {
     view,
     space: { eid: at.spaceEid ?? '', slug: at.space, title: named(picked(at)) },
     apex: apex(env),
-    donationApp: at.donation?.app,
     loading: markup(h(Yak, { pose: 'calculating' })),
   }
-  let drawn = paymentOf(shown.space.eid, rows)
+  let drawn = paymentOf(rows)
   return deskView(
     'payment',
     shown,
@@ -508,9 +507,9 @@ export let desk = (
           h(
             'h2',
             { id: 'funds-title' },
-            `Donation funds for ${at.donation.title}`,
+            'Donation funds',
           ),
-          at.donation.parts,
+          at.donation,
         )
         : null,
     ]

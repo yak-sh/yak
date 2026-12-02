@@ -693,7 +693,7 @@ export type DeskPage = {
   support?: import('react').ReactNode
   supportAvailable?: boolean
   renewals?: Domain[]
-  donation?: { app: string; title: string; parts: Kids[] }
+  donation?: Kids[]
   status?: number
   /** on a paid plan, which is what taking payments needs */
   paying?: boolean

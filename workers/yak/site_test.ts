@@ -395,7 +395,6 @@ let planCard = (tier: Tier) =>
       },
       {
         plan: { tier, ends: '', known: tier != 'free', sold: UNSOLD },
-        apps: [],
       },
     ),
   )))

@@ -162,51 +162,19 @@ export let metaOf = (
   store: Door,
   base: Record<string, string> = {},
   named?: string,
-): Meta => ({
-  door: store,
-  trash: (eids, page) =>
-    eids && !eids.length ? Promise.resolve([]) : store.consume(
-      `/trash?${trashSearch(eids, page)}`,
-      async (r) => {
-        if (!r.ok) throw await answered(r)
-        return await r.json() as Trash[]
-      },
-      {},
-      { ...base, ...KERNEL },
-    ),
-  restoreTrash: (id, eids, headers = {}) =>
-    store.consume(
-      '/trash/restore',
-      restored,
-      { method: 'POST', body: JSON.stringify({ id, eids }) },
-      { ...base, ...headers, ...KERNEL },
-    ),
-  purgeTrash: (id, eids) =>
-    store.consume(
-      '/trash/purge',
-      async (r) => {
-        if (!r.ok) throw await answered(r)
-      },
-      { method: 'POST', body: JSON.stringify({ id, eids }) },
-      { ...base, ...KERNEL },
-    ),
-  purgeTrashEntities: (eids) =>
-    !eids.length ? Promise.resolve() : store.consume(
-      '/trash/purge-entities',
-      async (r) => {
-        if (!r.ok) throw await answered(r)
-      },
-      { method: 'POST', body: JSON.stringify({ eids }) },
-      { ...base, ...KERNEL },
-    ),
-  query: (line, opts) => {
+): Meta & {
+  tally: <Q extends string>(
+    line: Q & Asked<Q>,
+  ) => Promise<Record<string, number>>
+} => {
+  let read = <T>(line: string, opts?: Parameters<Meta['query']>[1]) => {
     let path = `/query?q=${encodeURIComponent(line)}${
       opts?.names ? '' : '&names=0'
     }${opts?.live ? '&live=1' : ''}${opts?.listing ? '&listing=1' : ''}${
       opts?.trusted ? '&trusted=1' : ''
     }${opts?.graves ? '&graves=1' : ''}`
     // The Store requires the kernel header for a trusted read.
-    let read = () =>
+    let fetch = () =>
       store.consume(
         path,
         async (r) => {
@@ -217,28 +185,69 @@ export let metaOf = (
         opts?.trusted ? { ...base, ...KERNEL } : base,
       )
     // Each caller parses its own rows from the text the request kept.
-    let rows = (text: string) => JSON.parse(text) as Bundle[]
+    let rows = (text: string) => JSON.parse(text) as T
     return named && !opts?.live && !opts?.signal
-      ? recall(named, `meta ${path}`, read, true, rows)
-      : read().then(rows)
-  },
-  apply: (bundles, headers = {}, opts = {}) => {
-    knownOptions(opts, ['stamp', 'check'])
-    let asked = new URLSearchParams({
-      ...opts.stamp === false ? { stamp: '0' } : {},
-      ...opts.check ? { check: '1' } : {},
-    })
-    return applyBatches(
-      bundles,
-      { ...base, ...headers },
-      (body, sent) =>
-        store.consume(`/apply${asked.size ? `?${asked}` : ''}`, written, {
-          method: 'POST',
-          body,
-        }, sent),
-    )
-  },
-})
+      ? recall(named, `meta ${path}`, fetch, true, rows)
+      : fetch().then(rows)
+  }
+  return {
+    door: store,
+    trash: (eids, page) =>
+      eids && !eids.length ? Promise.resolve([]) : store.consume(
+        `/trash?${trashSearch(eids, page)}`,
+        async (r) => {
+          if (!r.ok) throw await answered(r)
+          return await r.json() as Trash[]
+        },
+        {},
+        { ...base, ...KERNEL },
+      ),
+    restoreTrash: (id, eids, headers = {}) =>
+      store.consume(
+        '/trash/restore',
+        restored,
+        { method: 'POST', body: JSON.stringify({ id, eids }) },
+        { ...base, ...headers, ...KERNEL },
+      ),
+    purgeTrash: (id, eids) =>
+      store.consume(
+        '/trash/purge',
+        async (r) => {
+          if (!r.ok) throw await answered(r)
+        },
+        { method: 'POST', body: JSON.stringify({ id, eids }) },
+        { ...base, ...KERNEL },
+      ),
+    purgeTrashEntities: (eids) =>
+      !eids.length ? Promise.resolve() : store.consume(
+        '/trash/purge-entities',
+        async (r) => {
+          if (!r.ok) throw await answered(r)
+        },
+        { method: 'POST', body: JSON.stringify({ eids }) },
+        { ...base, ...KERNEL },
+      ),
+    query: (line, opts) => read<Bundle[]>(line, opts),
+    tally: async (line) =>
+      (await read<{ tally: Record<string, number> }>(line)).tally,
+    apply: (bundles, headers = {}, opts = {}) => {
+      knownOptions(opts, ['stamp', 'check'])
+      let asked = new URLSearchParams({
+        ...opts.stamp === false ? { stamp: '0' } : {},
+        ...opts.check ? { check: '1' } : {},
+      })
+      return applyBatches(
+        bundles,
+        { ...base, ...headers },
+        (body, sent) =>
+          store.consume(`/apply${asked.size ? `?${asked}` : ''}`, written, {
+            method: 'POST',
+            body,
+          }, sent),
+      )
+    },
+  }
+}
 
 // Keep each directory's adapter stable within its binding. The directory's
 // seed and its isolate's route invalidation both follow that binding. A write

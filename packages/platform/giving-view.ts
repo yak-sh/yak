@@ -5,8 +5,9 @@ import {
   Check,
   Field,
   Form,
+  More,
   Notice,
-  Select,
+  Rows,
 } from '@yaks/ui/parts'
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
 import { labeled } from './page-parts.ts'
@@ -244,96 +245,176 @@ export let paymentForm = (
     ),
   )
 
-export let fundForm = (
+let fundForm = (
   fund: Fund | null,
   eid: string,
+  app: string,
   manage: string,
-  give: string,
-  canLive: boolean,
 ) => {
-  let id = (name: string) => `fund-${eid || 'new'}-${name}`
+  let id = (name: string) => `fund-${app}-${eid || 'new'}-${name}`
   return h(
-    Card,
-    null,
-    h('h2', null, fund ? fund.title : 'New donation fund'),
-    fund ? h('p', null, h('a', { href: give }, 'Open giving page')) : null,
+    Form,
+    { method: 'post', action: manage },
+    h(Form.Hidden, { name: 'fund', value: eid }),
+    app ? h(Form.Hidden, { name: 'app', value: app }) : null,
+    labeled(
+      id('title'),
+      'Fund name',
+      h(Field, {
+        id: id('title'),
+        name: 'title',
+        placeholder: '',
+        defaultValue: fund?.title ?? '',
+        required: true,
+        maxLength: 120,
+      }),
+    ),
+    labeled(
+      id('holder'),
+      'Recipient’s legal name',
+      h(Field, {
+        id: id('holder'),
+        name: 'holder',
+        placeholder: '',
+        defaultValue: fund?.holder ?? '',
+        required: true,
+        maxLength: 120,
+      }),
+    ),
     h(
-      Form,
-      { method: 'post', action: manage },
-      h(Form.Hidden, { name: 'fund', value: eid }),
-      labeled(
-        id('title'),
-        'Fund name',
-        h(Field, {
-          id: id('title'),
-          name: 'title',
-          placeholder: '',
-          defaultValue: fund?.title ?? '',
-          required: true,
-          maxLength: 120,
-        }),
+      Form.Field,
+      null,
+      h(Form.Label, { htmlFor: id('amounts') }, 'Suggested amounts'),
+      h(Field, {
+        id: id('amounts'),
+        'aria-describedby': id('amounts-hint'),
+        name: 'amounts',
+        placeholder: '25, 50, 100',
+        defaultValue: fund?.amounts.map((n) => n / 100).join(', ') ||
+          '25, 50, 100',
+        required: true,
+      }),
+      h(
+        Form.Hint,
+        { id: id('amounts-hint') },
+        'Enter USD amounts separated by commas.',
       ),
-      labeled(
-        id('holder'),
-        'Recipient’s legal name',
-        h(Field, {
-          id: id('holder'),
-          name: 'holder',
-          placeholder: '',
-          defaultValue: fund?.holder ?? '',
-          required: true,
-          maxLength: 120,
-        }),
+    ),
+    labeled(
+      id('statement'),
+      'Receipt statement',
+      h(Field, {
+        id: id('statement'),
+        name: 'statement',
+        placeholder: '',
+        defaultValue: fund?.statement ?? '',
+        lines: true,
+        maxLength: 400,
+      }),
+    ),
+    h(Button, { type: 'submit', name: 'act', value: 'save' }, 'Save fund'),
+  )
+}
+
+export type FundSummary = {
+  fund: Fund
+  eid: string
+  app: string
+  appTitle?: string
+  link: string
+  gifts: number
+  testGifts: number
+}
+
+let giftCount = (n: number, label: string) =>
+  `${n.toLocaleString('en-US')} ${label}${n == 1 ? '' : 's'}`
+
+let fundRow = (row: FundSummary, manage: string, canLive: boolean) => {
+  let { fund, eid, app, appTitle, link, gifts, testGifts } = row
+  let switchTo = fund.test ? 'Live' : 'Test'
+  let give = new URL(link)
+  give.searchParams.set('fund', eid)
+  return h(
+    Rows.Item,
+    { as: 'li', key: `${app}/${eid}` },
+    h(
+      Rows.Line,
+      null,
+      h(
+        Rows.Main,
+        null,
+        h(Rows.Name, null, fund.title),
+        h(
+          Rows.Meta,
+          null,
+          [
+            fund.test ? 'Test' : 'Live',
+            appTitle && `Used in ${appTitle}`,
+            giftCount(gifts, 'gift'),
+            testGifts ? giftCount(testGifts, 'test gift') : null,
+          ].filter(Boolean).join(' · '),
+        ),
       ),
       h(
-        Form.Field,
+        Rows.Actions,
         null,
-        h(Form.Label, { htmlFor: id('amounts') }, 'Suggested amounts'),
-        h(Field, {
-          id: id('amounts'),
-          'aria-describedby': id('amounts-hint'),
-          name: 'amounts',
-          placeholder: '25, 50, 100',
-          defaultValue: fund?.amounts.map((n) => n / 100).join(', ') ||
-            '25, 50, 100',
-          required: true,
-        }),
         h(
-          Form.Hint,
-          { id: id('amounts-hint') },
-          'Enter USD amounts separated by commas.',
+          Form,
+          { method: 'post', action: manage },
+          h(Form.Hidden, { name: 'act', value: 'mode' }),
+          h(Form.Hidden, { name: 'app', value: app }),
+          h(Form.Hidden, { name: 'fund', value: eid }),
+          h(
+            Button,
+            {
+              type: 'submit',
+              name: 'mode',
+              value: switchTo.toLowerCase(),
+              disabled: fund.test && !canLive,
+              'aria-label': `Switch ${fund.title} to ${switchTo}`,
+            },
+            `Switch to ${switchTo}`,
+          ),
         ),
       ),
-      labeled(
-        id('statement'),
-        'Receipt statement',
-        h(Field, {
-          id: id('statement'),
-          name: 'statement',
-          placeholder: '',
-          defaultValue: fund?.statement ?? '',
-          lines: true,
-          maxLength: 400,
-        }),
+    ),
+    h(
+      More,
+      null,
+      h(More.Summary, null, 'Fund settings'),
+      h(
+        More.Body,
+        null,
+        h('p', null, h('a', { href: give.href }, 'Open giving page')),
+        fundForm(fund, eid, app, manage),
       ),
-      labeled(
-        id('mode'),
-        'Payment mode',
-        h(
-          Select,
-          {
-            id: id('mode'),
-            name: 'mode',
-            defaultValue: canLive && fund && !fund.test ? 'live' : 'test',
-          },
-          h('option', { value: 'test' }, 'Test'),
-          canLive ? h('option', { value: 'live' }, 'Live') : null,
-        ),
-      ),
-      h(Button, { type: 'submit', name: 'act', value: 'save' }, 'Save fund'),
     ),
   )
 }
+
+export let fundsView = (
+  rows: FundSummary[],
+  manage: string,
+  canLive: boolean,
+  addOpen: boolean,
+) =>
+  h(
+    Card,
+    null,
+    rows.length
+      ? h(
+        Rows,
+        { as: 'ul', mod: 'ruled' },
+        rows.map((row) => fundRow(row, manage, canLive)),
+      )
+      : h('p', null, 'No donation funds yet.'),
+    h(
+      More,
+      { open: addOpen },
+      h(More.Summary, null, 'Add a fund'),
+      h(More.Body, null, fundForm(null, '', '', manage)),
+    ),
+  )
 
 export let totalsView = (
   action: URL,

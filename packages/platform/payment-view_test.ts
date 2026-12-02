@@ -255,29 +255,14 @@ test('selling names the provider it sells through, and its buttons say what they
   has(selling().textContent!, 'Selling is not available here yet.')
 })
 
-test('selling opens fund management for the selected app', () => {
-  let apps = ['Shop', 'Books'].map((title, n) => ({
-    eid: `a${n}`,
-    slug: title.toLowerCase(),
-    title,
-  }))
+test('selling links to the space’s donation funds', () => {
   let selling = page(
-    paymentShown({ view: 'selling', donationApp: 'books' }),
-    paymentRows({ plan: plan({ tier: 'plus' }), selling: shop(), apps }),
-  )
-  let picker = selling.querySelector('select[name="donations"]')!
-  equal(
-    picker.closest('form')?.getAttribute('action'),
-    '/manage/ada/selling#donation-funds',
+    paymentShown({ view: 'selling' }),
+    paymentRows({ plan: plan({ tier: 'plus' }), selling: shop() }),
   )
   equal(
-    picker.querySelector('option[selected]')?.getAttribute('value'),
-    'books',
-  )
-  equal(
-    [...picker.querySelectorAll('option[value]:not([disabled])')]
-      .map((option) => option.getAttribute('value')),
-    ['shop', 'books'],
+    selling.querySelector('a[href="#donation-funds"]')?.textContent,
+    'Donation funds for one-time or monthly gifts',
   )
 })
 

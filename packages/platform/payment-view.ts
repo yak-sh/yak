@@ -25,7 +25,6 @@ import {
   Plan,
   Plans,
   Rows,
-  Select,
   Stack,
   Table,
 } from '@yaks/ui/parts'
@@ -66,10 +65,9 @@ import type {
   Selling,
   Want,
 } from './payment-rows.ts'
-import { donationPath, managePath, type MarkedApp } from './routes.ts'
+import { managePath } from './routes.ts'
 import type { Bundle } from '@yaks/graph'
 import { allowancesOf, payerOf, planOf, sellingOf } from './payment-rows.ts'
-import { appsOf } from './side-rows.ts'
 
 /** What the page says beside the rows: whose it is, which page of which
  * space, the zone the space answers under, and what the page shows while a
@@ -79,7 +77,6 @@ export type PaymentView = {
   view: 'selling' | 'billing'
   space: { eid: string; slug: string; title: string }
   apex: string
-  donationApp?: string
   loading?: string
 }
 
@@ -89,13 +86,11 @@ export type PaymentRows = {
   selling?: Selling
   payer?: Payer
   allowances?: Allowances
-  apps: MarkedApp[]
 }
 
 /** What the rows of the space `space` a page graph holds draw; nothing until
  * its plan is in. */
 export let paymentOf = (
-  space: string,
   rows: Bundle[],
 ): PaymentRows | undefined => {
   let plan = planOf(rows)
@@ -104,7 +99,6 @@ export let paymentOf = (
     selling: sellingOf(rows),
     payer: payerOf(rows),
     allowances: allowancesOf(rows),
-    apps: appsOf(rows, space),
   }
 }
 
@@ -509,14 +503,14 @@ let allowances = (view: PaymentView, month: Allowances) => {
 }
 
 // Selling reads from the same rows on first paint and after a change to
-// the space's plan, connected account, or apps.
+// the space's plan or connected account.
 let sellingPage = (view: PaymentView, rows: PaymentRows) => {
   let at = rows.selling
   if (!at) return h('p', null, 'Selling is not available here yet.')
   return [
     paymentAccount(view, at, rows.plan),
     at.donations ? donationAccounts(at.donations) : null,
-    offered(view, at.provider, rows.apps),
+    offered(at.provider),
     at.costs ? costing(view, at, at.costs) : null,
   ]
 }
@@ -680,44 +674,7 @@ let fact = (name: Kids, meta: Kids) =>
     ),
   )
 
-let donationPicker = (view: PaymentView, apps: MarkedApp[]) => {
-  if (!apps.length) {
-    return h(Form.Hint, null, 'Create an app to add a donation fund.')
-  }
-  let id = 'donation-app'
-  return h(
-    Form,
-    { method: 'get', action: donationPath(view.space.slug) },
-    labeled(
-      id,
-      'App for donation funds',
-      h(
-        Form.Line,
-        null,
-        h(
-          Select,
-          {
-            id,
-            name: 'donations',
-            required: true,
-            defaultValue: view.donationApp ?? '',
-          },
-          h('option', { value: '', disabled: true }, 'Choose an app'),
-          apps.map((app) =>
-            h(
-              'option',
-              { key: app.eid, value: app.slug },
-              app.title || app.slug,
-            )
-          ),
-        ),
-        h(Button, { type: 'submit' }, 'Manage funds'),
-      ),
-    ),
-  )
-}
-
-let offered = (view: PaymentView, by: string, apps: MarkedApp[]) =>
+let offered = (by: string) =>
   h(
     Card,
     null,
@@ -733,9 +690,15 @@ let offered = (view: PaymentView, by: string, apps: MarkedApp[]) =>
         'Subscriptions',
         `Charge customers monthly or yearly. Customers can manage or cancel their subscription in ${by}.`,
       ),
-      fact('Donations', 'Take donations in an app: one-time or monthly gifts.'),
+      fact(
+        'Donations',
+        h(
+          'a',
+          { href: '#donation-funds' },
+          'Donation funds for one-time or monthly gifts',
+        ),
+      ),
     ),
-    donationPicker(view, apps),
     h(
       More,
       null,

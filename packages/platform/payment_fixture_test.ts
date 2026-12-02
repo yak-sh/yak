@@ -18,7 +18,6 @@ import {
   sellingLine,
   sellingRow,
 } from './payment-rows.ts'
-import { appRows, sideApps } from './side-rows.ts'
 
 export let SPACE = 'space-ada'
 export let ADA = 'person-ada'
@@ -43,7 +42,6 @@ export let paymentShown = (
 /** The rows a page is drawn from: a free space nothing bills. */
 export let paymentRows = (over: Partial<PaymentRows> = {}): PaymentRows => ({
   plan: { tier: 'free', ends: '', known: false, sold: SOLD },
-  apps: [],
   ...over,
 })
 
@@ -78,5 +76,4 @@ export let lines = (rows = paymentRows()): [string, Bundle[]][] => [
     allowancesLine(SPACE),
     rows.allowances ? [allowancesRow(SPACE, rows.allowances)] : [],
   ],
-  [sideApps(SPACE), appRows(ADA, SPACE, rows.apps)],
 ]
