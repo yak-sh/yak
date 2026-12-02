@@ -1,4 +1,8 @@
 import { equal, ok, test } from '@yaks/testing'
+import { assertRejects } from '@std/assert'
+import { mint } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
+import { rows } from './directory-rows-probe.ts'
 import type { Env } from './env.ts'
 import type { Ctx } from './tool.ts'
 import { operatorMemory } from './operator-testing.ts'
@@ -26,19 +30,61 @@ let env = {
     }),
   },
 } as unknown as Env
-let space = { eid: crypto.randomUUID(), slug: 'checks' }
-let app = { eid: crypto.randomUUID(), slug: 'sample', access: 'public' }
-let privateApp = { ...app, access: 'private' }
-let directory = {
-  space: () => Promise.resolve(space),
-  app: () => Promise.resolve(app),
-  page: () => Promise.resolve({ space, role: 'viewer' }),
-  role: () => Promise.resolve('viewer'),
-  sitting: () => Promise.resolve(new Map([[space.eid, 'viewer']])),
+let { graph, dir } = rows()
+let space = { eid: mint(), slug: 'checks' }
+let app = { eid: mint(), slug: 'sample' }
+let home = { eid: mint(), slug: 'home' }
+let anonymous: Ctx = { env, dir, person: '' }
+let viewer = { ...anonymous, person: mint() }
+let unscoped = { ...anonymous, person: mint() }
+let outsider = { ...anonymous, person: mint() }
+let source = { entity: { eid: mint() } }
+await graph.apply([
+  ...[space, home].map(({ eid, slug }) => ({
+    entity: { eid },
+    space: { slug, store: slug },
+  })),
+  {
+    entity: { eid: app.eid },
+    app: { space: space.eid, slug: app.slug, access: 'public' },
+  },
+  ...[viewer, unscoped, outsider].map(({ person }) => ({
+    entity: { eid: person },
+    person: {},
+  })),
+  {
+    entity: { eid: mint() },
+    member: { space: space.eid, person: viewer.person, role: 'viewer' },
+  },
+  {
+    entity: { eid: mint() },
+    member: { space: space.eid, person: unscoped.person, role: 'owner' },
+  },
+  {
+    entity: { eid: mint() },
+    member: {
+      space: home.eid,
+      person: unscoped.person,
+      role: 'owner',
+      own: true,
+    },
+  },
+], { trusted: true })
+let setAccess = (access: 'public' | 'private') =>
+  graph.apply([{ entity: { eid: app.eid }, app: { access } }], {
+    trusted: true,
+  })
+let refusesPrivate = async (
+  store: ReturnType<typeof resultStore>,
+  id: string,
+) => {
+  await setAccess('private')
+  try {
+    await assertRejects(() => store.read(id), CallError, 'is private')
+  } finally {
+    await setAccess('public')
+  }
 }
-let anonymous = { env, dir: directory, person: '' } as unknown as Ctx
-let viewer = { ...anonymous, person: crypto.randomUUID() }
-let source = { entity: { eid: crypto.randomUUID() } }
 let data = {
   result: Array.from({ length: 100 }, (_, n) => ({ n, body: 'a'.repeat(500) })),
 }
@@ -55,41 +101,11 @@ let catalogue = await catalogueStore.keep(data, source) as {
   id: string
   scope: string
 }
-let home = { eid: crypto.randomUUID(), slug: 'home' }
-let unscoped = {
-  env,
-  person: crypto.randomUUID(),
-  dir: {
-    ...directory,
-    narrowedTo: () => Promise.resolve(null),
-    own: () => Promise.resolve(home),
-    seats: () =>
-      Promise.resolve([{ space: home, role: 'owner' }, {
-        space,
-        role: 'owner',
-      }]),
-    page: (slug: string) =>
-      Promise.resolve({
-        space: slug == home.slug ? home : space,
-        role: 'owner',
-      }),
-  },
-} as unknown as Ctx
 let unscopedStore = resultStore(unscoped)
 let unscopedResult = await unscopedStore.keep(data, source) as {
   id: string
   space: string
 }
-let outsider = {
-  ...anonymous,
-  person: crypto.randomUUID(),
-  dir: {
-    ...directory,
-    page: () => Promise.resolve({ space, role: null }),
-    role: () => Promise.resolve(null),
-    seats: () => Promise.resolve([]),
-  },
-} as unknown as Ctx
 let outsiderStore = resultStore(outsider, { space: space.slug, app: app.slug })
 let outsiderResult = await outsiderStore.keep(data, source) as { id: string }
 
@@ -102,19 +118,7 @@ test('anonymous public results retain their app scope and can be narrowed', asyn
 })
 
 test('a public app becoming private denies access to its kept results', async () => {
-  let changed = {
-    ...anonymous,
-    dir: { ...directory, app: () => Promise.resolve(privateApp) },
-  } as unknown as Ctx
-  let error
-  try {
-    await resultStore(changed, { space: space.slug, app: app.slug }).read(
-      publicResult.id,
-    )
-  } catch (e) {
-    error = e
-  }
-  ok(error)
+  await refusesPrivate(publicStore, publicResult.id)
 })
 
 test('read-only space members can keep and query their own results', async () => {
@@ -148,17 +152,5 @@ test('signed-in nonmembers can retain and narrow public app results', async () =
   equal(await outsiderStore.query(outsiderResult.id, '.result[-1].n', source), {
     values: [99],
   })
-  let closed = {
-    ...outsider,
-    dir: { ...outsider.dir, app: () => Promise.resolve(privateApp) },
-  } as unknown as Ctx
-  let error
-  try {
-    await resultStore(closed, { space: space.slug, app: app.slug }).read(
-      outsiderResult.id,
-    )
-  } catch (e) {
-    error = e
-  }
-  ok(error)
+  await refusesPrivate(outsiderStore, outsiderResult.id)
 })

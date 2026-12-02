@@ -1,6 +1,7 @@
 // The platform owner's setting changes the Free plan once for all its spaces.
 import { mint } from '@yaks/graph'
 import { budget } from '@yaks/platform/meter'
+import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { equal, test } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import { rows } from './directory-rows-probe.ts'
@@ -45,7 +46,10 @@ test('the Free plan changes at the UTC month boundary and retains building credi
     ...extra,
   })
   await graph.apply([
-    put(meta, 'yak'),
+    {
+      entity: { eid: meta },
+      space: { slug: 'platform-home', store: PLATFORM_SPACE },
+    },
     put(free, 'first', {
       starter: { dollars: 100 },
       meter: { month: '2026-11', drawn: 75, models: 5 },

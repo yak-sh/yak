@@ -235,6 +235,7 @@ test('a space in the trash is told what stops, not what is destroyed', () => {
 
 test('the platform and a paying space refuse to be deleted', async () => {
   assertEquals(await refused(space(), {}), '')
+  assertEquals(await refused(space({ slug: 'yak' }), {}), '')
   assertStringIncludes(
     await refused(space({ slug: 'renamed-platform', store: 'yak' }), {}),
     'platform space',
