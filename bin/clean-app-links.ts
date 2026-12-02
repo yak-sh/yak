@@ -21,8 +21,17 @@ let yak = async (...args: string[]): Promise<Row[]> => {
   let result = await new Deno.Command('yak', {
     args: [...args, '--as', 'admin', '--json'],
     stdout: 'piped',
+    stderr: 'piped',
   }).output()
-  let rows = JSON.parse(new TextDecoder().decode(result.stdout)).result as Row[]
+  let decode = new TextDecoder()
+  let output = decode.decode(result.stdout).trim()
+  if (!output) {
+    throw Error(
+      decode.decode(result.stderr).trim() ||
+        `yak exited ${result.code} without a reply`,
+    )
+  }
+  let rows = JSON.parse(output).result as Row[]
   let refusal = rows.find((row) => row.refusal)
   if (refusal || !result.success) {
     throw Error(refusal?.content?.body ?? `yak exited ${result.code}`)
