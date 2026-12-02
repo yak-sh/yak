@@ -2,6 +2,8 @@
 // reads them, extracted text otherwise. Neither belongs in stored prose.
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
+import { smallObject } from '@yaks/blob'
+import { sleep } from '@yaks/fp'
 import { type Item, type Model, modelReads } from '@yaks/model'
 import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
@@ -95,11 +97,19 @@ export let fileContext = (
   let bytes = new Map<string, Promise<Uint8Array>>()
   let texts = new Map<string, Promise<string>>()
   let bytesOf = (file: File) => {
-    let held = bytes.get(file.key) ?? env.BLOBS.get(file.key).then((kept) => {
-      if (!kept) {
-        throw new Error('Operator attachment is missing: ' + file.name)
+    let held = bytes.get(file.key) ?? smallObject(
+      env.BLOBS,
+      file.key,
+      file.size!,
+      (ms) => sleep(ms, undefined, env.CLOCK),
+    ).then((kept) => {
+      if (kept === undefined) {
+        throw Error(
+          'Operator attachment exceeds its recorded size: ' + file.name,
+        )
       }
-      return kept.arrayBuffer().then((body) => new Uint8Array(body))
+      if (!kept) throw Error('Operator attachment is missing: ' + file.name)
+      return kept
     })
     bytes.set(file.key, held)
     held.catch(() => bytes.delete(file.key))

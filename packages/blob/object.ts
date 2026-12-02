@@ -298,6 +298,21 @@ export let wholeObject = async (
   }
 }
 
+/** Read an object up to the caller's byte limit. Missing objects return null;
+ * objects above the limit return undefined. */
+export let smallObject = (
+  bucket: Pick<Bucket, 'get'>,
+  key: string,
+  most: number,
+  pause: Pause = sleep,
+): Promise<Uint8Array<ArrayBuffer> | null | undefined> =>
+  patient(async () => {
+    let object = await bucket.get(key)
+    if (!object) return null
+    if (object.size <= most) return new Uint8Array(await object.arrayBuffer())
+    await object.body.cancel()
+  }, pause)
+
 let open = async (
   bucket: Pick<Bucket, 'head' | 'get'>,
   key: string,

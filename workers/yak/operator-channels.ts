@@ -21,7 +21,8 @@ import { envelope, signed, signedFor } from '@yaks/platform/letters'
 import { sha256 } from '@yaks/graph/sha256'
 import { attachments } from './attachments.ts'
 import { attachmentKey } from './attachment-key.ts'
-import { type Put, stage } from '@yaks/blob'
+import { type Put, smallObject, stage } from '@yaks/blob'
+import { sleep } from '@yaks/fp'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf, type File } from './operator-files.ts'
 import { type Ctx, inApp, refuse } from './tool.ts'
@@ -259,16 +260,20 @@ let UNREAD_PICTURE =
   'The original is kept, but this picture format cannot be read. Ask the sender for a PNG, JPEG, GIF or WebP.'
 
 export let fileText = async (env: Env, space: Space, file: File) => {
-  if ((file.size ?? (await env.BLOBS.head(file.key))?.size ?? 0) > READ_BYTES) {
-    return UNREAD_SIZE
-  }
-  let kept = await env.BLOBS.get(file.key)
+  if ((file.size ?? 0) > READ_BYTES) return UNREAD_SIZE
+  let kept = await smallObject(
+    env.BLOBS,
+    file.key,
+    READ_BYTES,
+    (ms) => sleep(ms, undefined, env.CLOCK),
+  )
+  if (kept === undefined) return UNREAD_SIZE
   if (!kept) throw new Error('Operator attachment is missing: ' + file.name)
-  let body = await kept.arrayBuffer()
+  let body = kept.buffer
   if (file.mime.startsWith('image/')) {
     // A picture is read by what its bytes are, not the type it was sent
     // with, and one the vision model can't take is converted first.
-    let seen = await legible(env, new Uint8Array(body))
+    let seen = await legible(env, kept)
     if (!seen) return UNREAD_PICTURE
     return extractor(
       env,

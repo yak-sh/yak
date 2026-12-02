@@ -4,7 +4,8 @@
 // they are; and drawn in the person's message.
 
 import { line } from '@yaks/query'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
+import { system } from '@yaks/fp'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import {
@@ -420,10 +421,40 @@ let textBytes = new TextEncoder().encode(
   'Project selection follows the current model.',
 )
 let note = await keepFile(p.env, space, 'note.txt', 'text/plain', textBytes)
+let retryClock = clock(Date.now())
+let retrying = Promise.withResolvers<void>()
+let retryDocx = false
+let readsOfDocx = 0
+let getFile = p.env.BLOBS.get.bind(p.env.BLOBS)
+p.env.BLOBS.get = (key, options) => {
+  if (key == docx.key && ++readsOfDocx == 1) {
+    retryDocx = true
+    return Promise.reject(
+      Error('get: We encountered an internal error. Please try again. (10001)'),
+    )
+  }
+  return getFile(key, options)
+}
+let priorClock = p.env.CLOCK
+p.env.CLOCK = {
+  ...priorClock ?? system,
+  after: (ms, wake) => {
+    if (!retryDocx) return (priorClock ?? system).after(ms, wake)
+    retryDocx = false
+    let cancel = retryClock.after(ms, wake)
+    retrying.resolve()
+    return cancel
+  },
+}
 await operator.ask(who, space, { say: 'Keep these files.' }, {
   files: [docx, note],
 })
-await drain(store)
+let keepingFiles = drain(store)
+await Promise.race([retrying.promise, keepingFiles])
+await retryClock.advance(150)
+await keepingFiles
+p.env.BLOBS.get = getFile
+p.env.CLOCK = priorClock
 let fileRun = await chatted(operator, who, space, {
   provider: 'openai',
   model: 'files',
@@ -445,8 +476,9 @@ let textRun = await chatted(operator, who, space, {
 })
 let textAsk = nativeAsks.at(-1)!
 
-test('a run on another provider sends its DOCX as a document with its original filename', async () => {
+test('a run retries a transient attachment read and sends the original DOCX to its provider', async () => {
   assertEquals(fileRun.status, 'settled', fileRun.text)
+  assertEquals(readsOfDocx, 2)
   let document = fileAsk.items.find((i) => i.kind == 'document')!
   assertEquals(document, {
     kind: 'document',
