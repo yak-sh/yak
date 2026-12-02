@@ -64,6 +64,66 @@ export let drawn = (
   return page?.person == person ? page : undefined
 }
 
+/**
+ * What a page graph does with a view that threw drawing an answer
+ * (@yaks/client `failed`). A page drawn by an older deploy than the one
+ * answering now runs code that may not read what the newer deploy answers (a
+ * release changed a page row's shape, bug 1e9609fc): it moves onto the newer
+ * deploy at once (`move`), as it otherwise would at its next link, rather
+ * than staying broken. Any other failure is reported.
+ *
+ * ```ts
+ * import { recovering } from '@yaks/platform/page-graph'
+ * import { equal } from '@yaks/testing'
+ *
+ * let did: string[] = []
+ * let fail = (outlived: boolean) =>
+ *   recovering(
+ *     async () => outlived,
+ *     () => did.push('moved'),
+ *     (e) => did.push(`reported ${(e as Error).message}`),
+ *   )
+ * let old = fail(true)
+ * old(new Error('a'))
+ * old(new Error('b'))
+ * fail(false)(new Error('c'))
+ * await new Promise((done) => setTimeout(done))
+ * equal(did, ['moved', 'reported c'])
+ * ```
+ */
+export let recovering = (
+  outlived: () => Promise<boolean>,
+  move: () => void,
+  report: (error: unknown) => void,
+): (error: unknown) => void => {
+  let moving = false
+  return (error) => {
+    if (moving) return
+    outlived().then((old) => {
+      if (!old) return report(error)
+      if (!moving) move()
+      moving = true
+    }, () => report(error))
+  }
+}
+
+// The page's own: whether a newer deploy answers (yaks.app's deploy.js), and
+// a reload onto it, stamped for the reloaded page's telemetry
+// (./interaction-browser.ts `reloaded`).
+let OUTLIVED = Symbol.for('yaks.outlived')
+let failed = recovering(
+  () =>
+    (globalThis as { [OUTLIVED]?: () => Promise<boolean> })[OUTLIVED]?.() ??
+      Promise.resolve(false),
+  () => {
+    try {
+      sessionStorage.setItem('yak-reload', 'deploy')
+    } catch { /* a sandboxed page is counted without its cause */ }
+    location.reload()
+  },
+  (e) => reportError(e),
+)
+
 /** The tab's page graph, drawn for `person`, declaring at least `words`. */
 export let pageGraph = (words: VocabDoc[], person: string): Client => {
   let start = drawn(person)
@@ -85,6 +145,7 @@ export let pageGraph = (words: VocabDoc[], person: string): Client => {
         return new WebSocket(socket)
       },
       outboxScope: `${REACH}:${person}`,
+      failed,
     },
   )
 }

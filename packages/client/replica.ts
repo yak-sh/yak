@@ -91,6 +91,10 @@ export type ClientOpts = {
   /** where a refusal or a network failure is reported (default: a console
    * warning) */
   report?: Report
+  /** where a watch's listener that throws sends its error, with the query it
+   * watched (default: `reportError`). One listener's failure neither stops the
+   * others nor fails the write that changed their answer. */
+  failed?: (error: unknown, query: string) => void
   /** where this browser's own components are stored: a {@link Vault}, or
    * `false` for none. Default: IndexedDB where the browser has it, nothing
    * where it does not. */
@@ -321,6 +325,7 @@ export let replica = (
   let shared = new Map<string, Shared>()
   let handles = new Set<() => void>()
   let closed = false
+  let failed = opts.failed ?? ((e: unknown) => reportError(e))
 
   // Watches are shared by exact query text, deliberately: normalizing quoted
   // text, projection order or relative dates would silently merge two
@@ -478,7 +483,13 @@ export let replica = (
         if (!active) return () => {}
         // Wrap even identical callbacks: another handle may have registered
         // the same function.
-        let off = own.watch.subscribe((value) => fn(value))
+        let off = own.watch.subscribe((value) => {
+          try {
+            fn(value)
+          } catch (e) {
+            failed(e, query)
+          }
+        })
         let stop = () => {
           off()
           stops.delete(stop)

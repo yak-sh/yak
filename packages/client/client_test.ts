@@ -114,6 +114,23 @@ test('a client with no server is a whole graph on its own', () => {
   c.close()
 })
 
+test('a listener that throws reaches `failed` and stops no other', () => {
+  let failures: [string, string][] = []
+  let c = boxClient(undefined, {
+    failed: (e, q) => failures.push([(e as Error).message, q]),
+  })
+  let q = '.recipe.course=dinner&?doc'
+  let heard: string[][] = []
+  c.watch(q).subscribe(() => {
+    throw new Error('drawn by newer code')
+  })
+  c.watch(q).subscribe((rows) => heard.push(titles(rows)))
+  c.mutate([dal()])
+  assertEquals(heard, [['Dal']])
+  assertEquals(failures, [['drawn by newer code', q]])
+  c.close()
+})
+
 test('a page writes a name already held outside its cache', async () => {
   let vocab = loadVocab([keyDoc, aliasDoc, {
     $defs: {

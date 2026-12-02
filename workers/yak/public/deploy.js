@@ -11,23 +11,36 @@
 // holds the page (`data-stays`), so the navigator (@yaks/ui/navigate) loads
 // that page whole from the new deploy instead of laying it over this one in
 // place. Until then the page carries on as drawn; nothing reloads it.
+//
+// Whether a newer deploy answers is also the page's to ask
+// (`Symbol.for('yaks.outlived')`): a view that fails to draw what the newer
+// deploy answered moves onto it at once (@yaks/platform/page-graph).
 {
   let script = document.currentScript
   let mine = script?.dataset.deploy
   let drawn = Date.parse(script?.dataset.deployAt ?? '')
 
+  let newer = async () => {
+    if (!mine) return false
+    if (script.hasAttribute('data-stays')) return true
+    let response = await fetch('/login/who', { cache: 'no-store' })
+      .catch(() => null)
+    if (!response?.ok) return false
+    let now = (await response.json()).deploy
+    if (!now?.id || now.id == mine || !(Date.parse(now.at) > drawn)) {
+      return false
+    }
+    script.setAttribute('data-stays', '')
+    return true
+  }
+  self[Symbol.for('yaks.outlived')] = newer
+
   let asking = false
   let ask = async () => {
-    if (!mine || asking || script.hasAttribute('data-stays')) return
+    if (asking) return
     asking = true
     try {
-      let response = await fetch('/login/who', { cache: 'no-store' })
-        .catch(() => null)
-      if (!response?.ok) return
-      let now = (await response.json()).deploy
-      if (now?.id && now.id != mine && Date.parse(now.at) > drawn) {
-        script.setAttribute('data-stays', '')
-      }
+      await newer()
     } finally {
       asking = false
     }

@@ -27,7 +27,7 @@ let browser = (answer = NEW) => {
   let on: Record<string, ((e: { persisted?: boolean }) => void)[]> = {}
   let asks: string[] = []
   let reloads = 0
-  let w = {
+  let w: Record<string | symbol, unknown> = {
     document,
     Date: { now: () => clock, parse: Date.parse },
     location: { reload: () => reloads++ },
@@ -38,11 +38,13 @@ let browser = (answer = NEW) => {
     addEventListener: (kind: string, fn: () => void) =>
       (on[kind] ??= []).push(fn),
   }
+  w.self = w
   d.addEventListener = w
     .addEventListener as unknown as typeof d.addEventListener
   new Function('w', `with (w) {${code}}`)(w)
   return {
     asks,
+    outlived: w[Symbol.for('yaks.outlived')] as () => Promise<boolean>,
     held: () => stays(d),
     reloads: () => reloads,
     fire: async (kind: string, e = {}) => {
@@ -92,4 +94,11 @@ test('coming back into view asks at most once a minute', async () => {
   b.pass(60_000)
   await b.fire('visibilitychange')
   assertEquals([b.asks.length, b.held()], [1, true])
+})
+
+test('the page asks whether a newer deploy answers, and is held once one does', async () => {
+  let [newer, same] = [browser(), browser(OLD)]
+  assertEquals([await newer.outlived(), await same.outlived()], [true, false])
+  assertEquals([newer.held(), same.held()], [true, false])
+  assertEquals([await newer.outlived(), newer.asks.length], [true, 1])
 })
