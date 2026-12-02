@@ -492,7 +492,7 @@ test('a subscription refused by the server is reported, not applied', async () =
 // network, or keep one that reaches nothing (`cut`). Its server tells the
 // time, as a live one does, and answers a GET. It holds one query,
 // answered and held a second before each script begins.
-let drops = () => {
+let drops = (attemptId?: () => string) => {
   let now = 0
   let due: { at: number; fn: () => void }[] = []
   let sockets: ReturnType<typeof pair>[] = []
@@ -503,6 +503,7 @@ let drops = () => {
   let said: unknown[] = []
   wire({
     url: 'http://drop.test',
+    attemptId,
     connect: () => {
       let p = pair()
       sockets.push(p)
@@ -655,10 +656,13 @@ test('a socket that cannot recover reports the unreadable packet with its outage
 // A Dropped's cause says what the wire was waiting on.
 for (
   let [script, cause] of [
-    ['drop:1006 away:120000', 'it has not reopened: 7 attempts'],
+    [
+      'drop:1006 away:120000',
+      'it has not reopened: 7 attempts; HTTP probe returned 200',
+    ],
     [
       'drop:1006 offline pass:60000 online',
-      'it has not reopened: 3 attempts, the last still connecting',
+      'it has not reopened: 3 attempts, the last still connecting; HTTP probe returned 200',
     ],
     [
       'drop:1001 back',
@@ -671,6 +675,14 @@ for (
     assertEquals((said as Error).cause, cause)
   })
 }
+
+test('a failed reconnect reports its browser attempt and handshake outcome', async () => {
+  let id = crypto.randomUUID()
+  let [error] = await drops(() => id)('drop:1006 away:30000')
+  assert(error instanceof Dropped)
+  assert(String(error.cause).includes(id))
+  assert(String(error.cause).includes('handshake, closed (1006)'))
+})
 
 test('an oversized subscribe refuses once, never reopens, and does not erase painted rows', async () => {
   let srv = server()

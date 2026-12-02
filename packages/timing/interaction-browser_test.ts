@@ -4,6 +4,7 @@ import { type Batch } from './interaction.ts'
 import { interactions } from './interaction-browser.ts'
 
 type Browser = Parameters<typeof interactions>[0]
+let ray = 'a63be04889f5bd31-DFW'
 let browser = (
   path: string,
   origin: number,
@@ -141,7 +142,7 @@ test('the event clock follows a keyboard-activated link through loading to its r
   page.change()
   page.frame(20)
   page.at(140)
-  result.drawn(110)
+  result.drawn(110, ray)
   page.frame(147)
   page.leave()
   equal(page.seen(), [{
@@ -152,6 +153,7 @@ test('the event clock follows a keyboard-activated link through loading to its r
     server: 110,
     script: 21,
     render: 7,
+    ray,
   }])
 })
 
@@ -174,6 +176,7 @@ let crossing = (origin: number) => {
     fetchStart: 90,
     responseEnd: 125,
     domInteractive: 130,
+    serverTiming: [{ name: 'yak-ray', description: ray, duration: 0 }],
   })
   after.observe({
     entryType: 'paint',
@@ -195,6 +198,8 @@ test('native navigation finishes at the next document’s contentful paint, its 
     server: 125,
     script: 15,
     render: 14,
+    ray,
+    navigation: { fetchStart: 90, responseEnd: 125, domInteractive: 130 },
   }])
 })
 

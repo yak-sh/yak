@@ -41,6 +41,7 @@ import { mask } from '@yaks/query'
 import { decode, stringify, unpack } from '@yaks/vocab/wire'
 import type { Vocab } from '@yaks/vocab'
 import { coalesced } from '@yaks/graph/bundle'
+import { rayOf, SOCKET_ATTEMPT } from '@yaks/trace/browser'
 import type { Coverage } from './coverage.ts'
 import { clock } from './clock.ts'
 import { type Revision, revisions, type Verdict } from './revision.ts'
@@ -157,6 +158,8 @@ export type WireOpts = {
   url: string
   /** the socket constructor (default: the global `WebSocket`) */
   connect?: Connect
+  /** Supply reconnect IDs when the socket is provided by the caller. */
+  attemptId?: () => string | undefined
   /** Local epoch milliseconds for clock measurements (default: a monotonic epoch). */
   time?: () => number
   /** how a reconnect is scheduled (default: `setTimeout`) */
@@ -329,6 +332,14 @@ type Outage = {
   tries: number
   opened?: number
   unreadable?: boolean
+  recent?: Attempt[]
+}
+
+type Attempt = {
+  id: string
+  at: number
+  opened?: number
+  ended?: string
 }
 
 /**
@@ -338,6 +349,10 @@ type Outage = {
  */
 export let wire = (opts: WireOpts): Wire => {
   let connect = opts.connect ?? global()
+  let identify = opts.attemptId ??
+    (!opts.connect && typeof document != 'undefined'
+      ? () => globalThis.crypto?.randomUUID?.()
+      : undefined)
   let timer = opts.timer ?? ((fn, ms) => setTimeout(fn, ms))
   let first = opts.wait ?? 250
   let steady = opts.held ?? 10_000
@@ -458,7 +473,8 @@ export let wire = (opts: WireOpts): Wire => {
   let overdue = (outage: Outage) =>
     within(most, () => down === outage && !closed, async () => {
       if (!network.online()) return
-      if (outage.opened === undefined && !await reaches()) {
+      let http = outage.opened === undefined ? await reaches() : undefined
+      if (http === false) {
         if (down !== outage || closed) return
         down = { ...outage, at: agreed.read(), tries: 0 }
         return overdue(down)
@@ -469,22 +485,33 @@ export let wire = (opts: WireOpts): Wire => {
       if (outage.unreadable) {
         waiting = `received an unreadable WebSocket message; ${waiting}`
       }
+      let attempts = outage.recent?.map(({ id, at, opened, ended }) =>
+        `${id} at ${secs(at - outage.at)}: ${
+          opened == null ? 'handshake' : `open after ${secs(opened - at)}`
+        }, ${ended ?? 'waiting'}`
+      )
       opts.report(
-        new Dropped(wsUrl(opts.url), outage.code, ms, waiting),
+        new Dropped(
+          wsUrl(opts.url),
+          outage.code,
+          ms,
+          [waiting, http, ...(attempts ?? [])].filter(Boolean).join('; '),
+        ),
       )
     })
 
   // Whether the server answers this machine over HTTP within `quiet`: any
   // answer, a refusal included, says it is there. A runtime with no `fetch`
   // cannot ask, and takes the server to be there.
-  let reaches = async (): Promise<boolean> => {
-    if (!fetch) return true
+  let reaches = async (): Promise<false | string | undefined> => {
+    if (!fetch) return
     try {
       let res = await fetch(
         new Request(httpUrl(opts.url), { signal: AbortSignal.timeout(quiet) }),
       )
+      let ray = rayOf(res.headers.get('cf-ray'))
       await res.body?.cancel()
-      return true
+      return `HTTP probe returned ${res.status}${ray ? ` (ray ${ray})` : ''}`
     } catch {
       return false
     }
@@ -633,18 +660,28 @@ export let wire = (opts: WireOpts): Wire => {
     if (closed || !connect) return
     if (socket && socket.readyState <= OPEN) return
     if (down) down.tries++
-    let s = connect(wsUrl(opts.url))
+    let id = down && identify?.()
+    let attempt = id ? { id, at: agreed.read() } as Attempt : undefined
+    let address = wsUrl(opts.url)
+    if (attempt && down) {
+      let url = new URL(address)
+      url.searchParams.set(SOCKET_ATTEMPT, attempt.id)
+      address = url.href
+      down.recent = [...(down.recent ?? []).slice(-3), attempt]
+    }
+    let s = connect(address)
     socket = s
     let opened: number | undefined
     s.addEventListener('open', () => {
       if (socket != s || closed) return
       opened = agreed.read()
+      if (attempt) attempt.opened = opened
       if (down) down.opened = opened
       waiting = []
       spoke = opened
       hangUp = () => {
         if (socket != s) return
-        lost()
+        lost(undefined, 'clock response timed out')
         s.close()
       }
       agreed.reset()
@@ -732,7 +769,7 @@ export let wire = (opts: WireOpts): Wire => {
       if (socket != s || closed) return
       // A missing packet can carry the ACK and any of the subscriptions.
       // Reconnect to ask for whole answers while keeping the painted rows.
-      lost(undefined, true)
+      lost(undefined, 'unreadable message')
       s.close()
     }
     let message = (data: unknown) => {
@@ -778,8 +815,9 @@ export let wire = (opts: WireOpts): Wire => {
       }
     })
     // The socket is gone: it closed, or it stopped answering and was given up.
-    let lost = (code?: number, unreadable = false) => {
+    let lost = (code?: number, ended?: string) => {
       if (socket != s) return
+      if (attempt) attempt.ended = ended ?? `closed (${code ?? 'no code'})`
       socket = null
       // An open socket closing begins an outage, and so does a failed
       // attempt, which is its first.
@@ -790,7 +828,7 @@ export let wire = (opts: WireOpts): Wire => {
       }
       let begun = outage !== down
       outage.opened = undefined
-      if (unreadable) outage.unreadable = true
+      if (ended == 'unreadable message') outage.unreadable = true
       down = outage
       stopClock()
       waiting = []
@@ -812,7 +850,7 @@ export let wire = (opts: WireOpts): Wire => {
     // socket says it failed: one still connecting `quiet` after it was made
     // is given up as a failed attempt, and the next is made after its wait.
     within(quiet, () => socket == s && s.readyState == 0, () => {
-      lost()
+      lost(undefined, 'handshake timed out')
       s.close()
     }, later)
   }

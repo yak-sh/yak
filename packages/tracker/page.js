@@ -76,6 +76,19 @@
   }
 
   let said = (e) => (e && e.message) || String(e)
+  // Preserve the reason a handled, thrown, or rejected error wraps.
+  let causes = (error) => {
+    let out = []
+    let seen = new Set([error])
+    for (let c = error?.cause; c != null && !seen.has(c) && out.length < 5;) {
+      seen.add(c)
+      out.push(
+        c instanceof Error ? c.stack || `${c.name}: ${c.message}` : said(c),
+      )
+      c = c instanceof Error ? c.cause : undefined
+    }
+    return out.join('\nCaused by: ').slice(0, 4000) || undefined
+  }
   let lastError
   let remember = ({ message, stack }) => {
     lastError = {
@@ -299,6 +312,7 @@
     broke({
       message: (e.error == null && e.message) || said(e.error),
       stack: muted(e) ? mutedStack() : placed(e),
+      cause: causes(e.error),
       url: e.filename || location.href,
       line: e.lineno,
       mechanism: 'onerror',
@@ -315,27 +329,13 @@
     ;(status < 500 ? send : broke)({
       message: `unhandled rejection: ${said(e.reason)}`,
       stack: e.reason && e.reason.stack,
+      cause: causes(e.reason),
       url: location.href,
       status,
       mechanism: 'onunhandledrejection',
     })
   }
   addEventListener('unhandledrejection', rejection)
-
-  // What an error was wrapped around, down its `cause` chain, as the server's
-  // reporter keeps it (report.ts `causes`): each link's stack, else its value.
-  let causes = (error) => {
-    let out = []
-    let seen = new Set([error])
-    for (let c = error.cause; c != null && !seen.has(c) && out.length < 5;) {
-      seen.add(c)
-      out.push(
-        c instanceof Error ? c.stack || `${c.name}: ${c.message}` : said(c),
-      )
-      c = c instanceof Error ? c.cause : undefined
-    }
-    return out.join('\nCaused by: ').slice(0, 4000)
-  }
 
   // A page that catches and shows a failure can file it with context the
   // fetch wrapper cannot see. Its UI already tells the person what happened.

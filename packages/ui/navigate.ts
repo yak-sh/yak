@@ -33,6 +33,7 @@
  */
 
 import { type Clock, system } from '@yaks/fp'
+import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
 import { type Result, result } from './interaction.ts'
 
@@ -509,6 +510,7 @@ type Answer = {
   again: boolean
   status: number
   received: number
+  ray?: string
 }
 /** A page held: its answer, or null where it cannot be swapped in, when it
  * was asked for, whether it was only looked ahead at, whether a click has
@@ -692,6 +694,7 @@ export let start = (
       again,
       status: answer.status,
       received,
+      ray: rayOf(answer.headers.get('cf-ray')),
     }
     if (!signal.aborted && win.prepare && enterable(held)) {
       try {
@@ -900,7 +903,7 @@ export let start = (
           from,
           began,
           wait,
-          drawn: pressed && (() => pressed.drawn(wait)),
+          drawn: pressed && (() => pressed.drawn(wait, answer.ray)),
         })
       } catch (error) {
         globalThis.reportError?.(error)
@@ -915,7 +918,7 @@ export let start = (
       pressed?.leaving()
       return load(answer ? new URL(answer.url) : to, pop)
     }
-    pressed?.drawn(wait)
+    pressed?.drawn(wait, answer.ray)
     if (!held || (fresh(held) && !(held.ahead && answer.again))) return
     let again = now()
     let newer = await ask(to).answer

@@ -2,10 +2,12 @@
 // controls need only their native input or DOM change. An asynchronous
 // result takes its input with @yaks/ui/interaction before doing any work.
 import { RESULT, type ResultEvent } from '@yaks/ui/interaction'
+import { navigationRay } from '@yaks/trace/browser'
 import {
   type Batch,
   MAX_MS,
   MAX_POINTS,
+  NAVIGATION_DETAILS,
   phases,
   type Point,
 } from './interaction.ts'
@@ -159,11 +161,21 @@ let crossed = (
     // much the server's as the page they lead to.
     let server = nav && !restored ? nav.responseEnd : 0
     let ready = restored ? end : nav?.domInteractive || end
+    let ray = !restored && navigationRay(nav?.serverTiming)
+    let navigation = nav && !restored
+      ? Object.fromEntries(
+        NAVIGATION_DETAILS.flatMap((key) =>
+          typeof nav[key] == 'number' ? [[key, nav[key]]] : []
+        ),
+      )
+      : undefined
     record({
       page: held.page,
       target: held.target,
       ms,
       ...phases(ms, 0, server, end - ready),
+      ...ray ? { ray } : {},
+      ...navigation ? { navigation } : {},
     })
   }
   if (restored) painted(win, finish)
@@ -223,7 +235,13 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
       e.name == input.event.type && Math.abs(e.startTime - input.began) < 1
     )
   }
-  let finish = (input: Input, end: number, ready?: number, server = 0) => {
+  let finish = (
+    input: Input,
+    end: number,
+    ready?: number,
+    server = 0,
+    ray?: string,
+  ) => {
     if (input.done || doc.visibilityState == 'hidden') return
     input.done = true
     let heard = timing(input)
@@ -233,6 +251,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
       page: input.page,
       target: input.target,
       ms,
+      ...ray ? { ray } : {},
       ...phases(
         ms,
         heard ? heard.processingStart - began : 0,
@@ -326,9 +345,9 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     if (!input || input.done || input.owned) return
     input.owned = true
     take({
-      drawn: (server) => {
+      drawn: (server, ray) => {
         let ready = perf.now()
-        painted(win, (end) => finish(input, end, ready, server))
+        painted(win, (end) => finish(input, end, ready, server, ray))
       },
       leaving: () => crossing = { input },
       cancel: () => input.done = true,

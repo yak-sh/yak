@@ -1,4 +1,3 @@
-import * as disk from '@yaks/file/io'
 // A web or worker host reads through a bounded pool of read-only workers, each
 // started once and kept. A worker is never ended to cancel a read: Deno keeps part of
 // every worker that ends (7 to 14 MB of the modules it loaded, measured on
@@ -26,6 +25,7 @@ import { type Context, context, type Event, forward } from '@yaks/trace'
 import { how, own, since, type Spent, spent } from './stall.ts'
 import { cpuStarvation } from './cpu_starvation.ts'
 import { readActivity } from './read_activity.ts'
+import { waitLog, waits, watchWait } from './stall_wait.ts'
 import { type Found, searching } from './searching.ts'
 import type { Hit } from '@yaks/fts'
 import type { Stmt } from '@yaks/sql'
@@ -107,16 +107,6 @@ let asked = (call: Call): string =>
 let shut = (said: string, call: Call, by = asker()): Error =>
   new Error(`${said}: ${asked(call)}${by ? ` (asked by ${by.door})` : ''}`)
 
-let blocked = (thread: string): string => {
-  try {
-    return `worker kernel wait: ${
-      disk.readTextFileSync(`/proc/${thread}/wchan`).trim()
-    }`
-  } catch {
-    return ''
-  }
-}
-
 /** Independent reads share at most two workers, started when needed or by
  * `ready`, and kept for the reader's life. Each worker owns one read at a time. A read
  * cancelled while it runs is rejected at once and its answer dropped when it
@@ -141,6 +131,7 @@ export let readThread = (
     now = Date.now,
     measure = spent,
     starved = cpuStarvation,
+    observe = watchWait,
   }: {
     grace?: number
     slow?: number
@@ -151,6 +142,7 @@ export let readThread = (
     /** what a worker's thread has spent, by where it is */
     measure?: (thread: string) => Spent | undefined
     starved?: (evidence: string, report: (error: Error) => void) => void
+    observe?: typeof watchWait
   } = {},
 ): Reader & {
   ready: () => Promise<void>
@@ -174,12 +166,14 @@ export let readThread = (
     sent?: number
     spent?: Spent
     starved?: boolean
+    waitLog?: ReturnType<typeof waitLog>
   }
   type Lane = {
     worker: Worker
     job?: Job
     overdue?: () => void
     long?: () => void
+    unwatch?: () => void
     /** its worker has composed its graph, or failed to */
     started?: boolean
     /** its worker has answered a read */
@@ -197,6 +191,7 @@ export let readThread = (
   let stop = (lane: Lane) => {
     lane.overdue?.()
     lane.long?.()
+    lane.unwatch?.()
     lane.worker.terminate()
     lanes.delete(lane)
   }
@@ -213,6 +208,7 @@ export let readThread = (
     lane.heard = true
     lane.overdue?.()
     lane.long?.()
+    lane.unwatch?.()
     job.off()
     if (job.dropped) return drain()
     if (job.trace && answer.spans) {
@@ -274,11 +270,15 @@ export let readThread = (
   // What a read past `slow` waited on, as far as this thread can see: how its
   // worker spent the time, a worker that never answered was still loading,
   // and the other lane's read and the queue are what it ran beside.
-  let waited = (lane: Lane, ran: number, s?: Spent): string =>
+  let waited = (lane: Lane, job: Job, ran: number, s?: Spent): string =>
     [
       how('its worker', ran, s),
       doing(lane),
-      lane.thread ? blocked(lane.thread) : '',
+      job.waitLog
+        ? waits(job.waitLog.read(), job.sent!, job.sent! + ran)
+        : lane.thread
+        ? 'kernel wait sampling did not start'
+        : '',
       lane.heard ? '' : 'its worker had not answered a read yet',
       ...[...lanes].flatMap((l) =>
         l == lane || !l.job
@@ -318,12 +318,13 @@ export let readThread = (
         new Error(
           `a read has run ${slow / 1000} s and is still running: ` +
             asked(job.call),
-          { cause: new Error(waited(lane, ran, s)) },
+          { cause: new Error(waited(lane, job, ran, s)) },
         ),
         { name: 'SlowRead' },
       ),
       job.asker,
     )
+    lane.unwatch?.()
   }
   // A read its caller left that still runs `grace` ms on ends its worker.
   let overdue = (lane: Lane, job: Job) =>
@@ -337,6 +338,13 @@ export let readThread = (
   let begin = (lane: Lane, job: Job) => {
     job.sent = now()
     job.spent = spentBy(lane)
+    lane.unwatch = timer(() => {
+      if (lane.job !== job || lane.activity.completed(job.id) || !lane.thread) {
+        return
+      }
+      job.waitLog = waitLog()
+      lane.unwatch = observe(lane.thread, job.waitLog, { now })
+    }, Math.min(1000, slow))
     lane.long = timer(check(lane, job, job.sent + slow), slow)
     if (job.dropped) overdue(lane, job)
   }

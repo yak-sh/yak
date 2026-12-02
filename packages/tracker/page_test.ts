@@ -155,6 +155,22 @@ test("the page's own script failing past its first line is filed", async () =>
 test("a script file of the page's failing on its first line is filed", async () =>
   equal(await threw(`${at}app.js`, 1), ["Can't find variable: __firefox__"]))
 
+test('a reported error includes the cause the page observed', async () => {
+  let p = page({})
+  let error = new Error('Socket did not recover', {
+    cause: 'Handshake closed with code 1006',
+  })
+  await p.heard.get('error')!({
+    target: p.win,
+    error,
+    filename: at,
+    lineno: 25,
+  })
+  equal((await p.bodies()).map((body) => [body.message, body.cause]), [
+    ['Socket did not recover', 'Handshake closed with code 1006'],
+  ])
+})
+
 test('a browser older than pages support files nothing', async () => {
   // Chrome before 110 and Safari before 16 have no Array's toSorted.
   let p = page({}, [], { Array: { prototype: {} } })

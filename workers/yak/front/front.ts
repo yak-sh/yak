@@ -79,6 +79,7 @@ import { workerWaits } from '@yaks/platform/app-worker'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
 import type { Namespace } from '@yaks/durable-object/door'
+import { rayOf, rayTiming, socketAttempt } from '@yaks/trace/browser'
 
 /** The header the front's own deploy is said in, beside the kernel's. */
 export let FRONT_VERSION = 'x-yak-front-version'
@@ -166,6 +167,7 @@ let SITE_WAIT = 60
 let CONNECTIONS_GRACE = 650
 let finished = (
   res: Response,
+  req: Request,
   env: Host,
   at: number,
   cold: boolean,
@@ -183,10 +185,16 @@ let finished = (
       ...said,
       `front;dur=${Date.now() - at}`,
       cold ? 'cold;dur=1' : null,
+      htmlRay(req, out),
     ].filter(Boolean).join(', '),
   )
   return out
 }
+
+let htmlRay = (req: Request, res: Response) =>
+  res.headers.get('content-type')?.includes('text/html')
+    ? rayTiming(req)
+    : undefined
 
 // The front Worker keeps no per-request clock of its own: what it says of a
 // page is what Site said of rendering it.
@@ -442,7 +450,15 @@ let serving = async (
   }
   let at = Date.now(), cold = served++ == 0, said: string[] = []
   let host = hostOf(req, env)
-  let path = new URL(req.url).pathname
+  let url = new URL(req.url), path = url.pathname
+  let socket = req.headers.get('upgrade') == 'websocket' && socketAttempt(url)
+  if (socket) {
+    console.log({
+      message: 'Browser socket reconnect reached the front',
+      socket,
+      ray: rayOf(req.headers.get('cf-ray')),
+    })
+  }
   let manageRequest = host == apex(env) && shareable(req, path)
     ? collapsed(req)
     : null
@@ -467,19 +483,28 @@ let serving = async (
     if (host == apex(env) && packagePath(path)) {
       waiting('site_package_wait')
       let asset = await shared(req, env.SITE, path)
-      if (asset) return finished(asset, env, at, cold, said)
+      if (asset) return finished(asset, req, env, at, cold, said)
     }
     if (
       manageRequest && manage && !('moved' in manage) && !('door' in manage) &&
       !routedCookie(req, env)
     ) {
-      return finished(signInReturn(manageRequest, env), env, at, cold, said)
+      return finished(
+        signInReturn(manageRequest, env),
+        req,
+        env,
+        at,
+        cold,
+        said,
+      )
     }
     waiting('site_wait')
     let page = appLoad
       ? await glance(req, env, ctx, said)
       : await kept(req, env, ctx, said)
-    if (page instanceof Response) return finished(page, env, at, cold, said)
+    if (page instanceof Response) {
+      return finished(page, req, env, at, cold, said)
+    }
     refused = page
   } catch (error) {
     report(error, env, ctx, 'front fetch', req)
@@ -525,6 +550,14 @@ let serving = async (
     )
     : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
   routed(req, res, env, ctx, query ? 'query' : 'kernel')
+  if (socket) {
+    console.log({
+      message: 'Browser socket reconnect answered',
+      socket,
+      status: res.status,
+      ms: Date.now() - at,
+    })
+  }
   if (path == VERSION) {
     let out = new Response(res.body, res)
     out.headers.set(FRONT_VERSION, env.CF_VERSION_METADATA?.id ?? '')
@@ -555,6 +588,7 @@ let serving = async (
     out.headers.get('server-timing'),
     ...said,
     `front;dur=${Date.now() - at}`,
+    htmlRay(req, out),
   ]
   out.headers.set('server-timing', timing.filter(Boolean).join(', '))
   return out

@@ -1,4 +1,5 @@
 import { NAVIGATION_DETAILS } from '@yaks/timing/interaction'
+import { RAY_TIMING } from '@yaks/trace/browser'
 
 // The picture and its replacement share this state across document.open().
 // The small inline observer starts before either one's first frame.
@@ -92,6 +93,7 @@ let OPENING = `(endpoint, source) => {
       if (open.usable != null) open.usable = Math.max(open.usable, open.paint ?? 0)
       if (!id) return
       open.navigation = navigation()
+      open.ray ??= nav?.serverTiming?.findLast((t) => t.name == '${RAY_TIMING}')?.description
       // A page from the network says the server's own time on it: the
       // gateway's, or the front's when the front answered or passed it on.
       let timed = picture ? [] : (nav?.serverTiming ?? [])
@@ -146,9 +148,10 @@ let OPENING = `(endpoint, source) => {
       // How far a picture's bootstrap came (@yaks/web/picture).
       step: (stage) => open.stage = stage,
       swapping: () => replaced = performance.now(),
-      waited: (ms, gateway) => {
+      waited: (ms, gateway, ray) => {
         open.server = ms
         if (gateway != null) open.gateway = gateway
+        if (ray) open.ray = ray
         performance.mark('yak-open-server', { detail: ms })
       },
       ready: (painted = false) => {

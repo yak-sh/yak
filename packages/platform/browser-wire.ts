@@ -5,6 +5,7 @@ export let WIRE = 'application/vnd.yaks.browse'
 // The client requests progress frames, and the browser echoes the header
 // when it will keep the stream active. Either side can deploy first.
 export let PROGRESS = 'x-yak-browse-progress'
+export let BROWSE_ID = 'x-yak-browse-id'
 export let BROWSE_BEAT = 2_000
 export let BROWSE_IDLE = 4 * BROWSE_BEAT
 export let HTML_LIMIT = 4_000_000
@@ -137,6 +138,7 @@ export let mapped = <H extends { kind: string }>(
         if (file) yield* file
         else if (head.kind == 'result') return
       }
+      throw new IncompleteBrowse('browse stream ended before its result')
     } catch (e) {
       failed?.(e)
       throw e

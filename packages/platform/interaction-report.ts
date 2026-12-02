@@ -17,6 +17,7 @@ import {
   type Point,
 } from '@yaks/timing/interaction'
 import { capture, type Context, type Sink } from '@yaks/tracker/report'
+import { rayOf } from '@yaks/trace/browser'
 import {
   ANSWERS,
   budgetOf,
@@ -84,6 +85,7 @@ let opening = (value: unknown): Open | undefined => {
     paint != null && usable != null && usable < paint
   ) return
   let navigation = navigationOf(value.navigation)
+  let ray = rayOf(value.ray)
   return {
     source,
     picture,
@@ -95,6 +97,7 @@ let opening = (value: unknown): Open | undefined => {
     estimated,
     ...controlled == null ? {} : { controlled },
     ...navigation ? { navigation } : {},
+    ...ray ? { ray } : {},
     ...stage == null ? {} : { stage },
     ...left ? { left } : {},
     ...hidden ? { hidden } : {},
@@ -115,7 +118,19 @@ let point = (value: unknown): Point | undefined => {
     !duration(script) || !duration(render) ||
     Math.abs(ms - input - server - script - render) > 1
   ) return
-  return { page, target, ms, input, server, script, render }
+  let ray = rayOf(value.ray)
+  let navigation = navigationOf(value.navigation)
+  return {
+    page,
+    target,
+    ms,
+    input,
+    server,
+    script,
+    render,
+    ...ray ? { ray } : {},
+    ...navigation ? { navigation } : {},
+  }
 }
 
 let batch = (
@@ -243,6 +258,7 @@ let slowOpen = (
         ...open.frame == null ? {} : { frame: open.frame },
         ...open.unseen ? { unseen: true } : {},
         ...open.navigation,
+        ...open.ray ? { ray: open.ray } : {},
         ...open.controlled == null ? {} : { controlled: open.controlled },
         ...open.usable == null ? { usable: null } : {},
         ...open.stage == null ? {} : { stage: open.stage },
@@ -288,7 +304,15 @@ let rows = (
       fault: `interaction|${name}`,
       during: { kind: 'browser interaction' },
       tags: {
-        ...p,
+        page: p.page,
+        target: p.target,
+        ms: p.ms,
+        input: p.input,
+        server: p.server,
+        script: p.script,
+        render: p.render,
+        ...p.ray ? { ray: p.ray } : {},
+        ...p.navigation,
         ...app ? { app } : {},
         account: 'person',
         entrypoint: 'browser interaction',

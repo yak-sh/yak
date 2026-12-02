@@ -343,19 +343,27 @@ test('a cold document opened from a notification records paint, readiness and th
 })
 
 test('a slow network open reports the browser navigation timestamps with the incident', async () => {
-  let b = browser()
+  let ray = 'a63be04889f5bd31-DFW'
+  let nav = {
+    ...navigation,
+    serverTiming: [{ name: 'yak-ray', description: ray, duration: 0 }],
+  }
+  let b = browser(undefined, undefined, nav)
   b.run()
   b.parsed(4000)
   b.frame(4100)
   let rows = await reported(b, { page: 'updates' })
   let tags = rows.flatMap((row) =>
-    row.error ? [(row.error as { tags: typeof navigation }).tags] : []
+    row.error
+      ? [(row.error as { tags: typeof navigation & { ray: string } }).tags]
+      : []
   )
   let names = Object.keys(navigation) as (keyof typeof navigation)[]
   equal(tags.map((tag) => names.map((name) => tag[name])), [
     Object.values(navigation),
     Object.values(navigation),
   ])
+  equal(tags.map((tag) => tag.ray), [ray, ray])
 })
 
 test('a slow open of an app page names its app', async () => {

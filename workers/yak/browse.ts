@@ -38,6 +38,7 @@ import { adminWho } from './asking.ts'
 import { caught } from './defects.ts'
 import { system } from '@yaks/fp'
 import { CallError, refused } from '@yaks/tools/errors'
+import { browserRequestId } from '@yaks/trace/browser'
 import {
   bounded,
   type BrowseVisit,
@@ -55,6 +56,7 @@ import {
 } from '@yaks/platform/browser-mockup'
 import { browseStream, seen, timedOut } from './browser.ts'
 import {
+  BROWSE_ID,
   browsePage,
   HTML_BYTES,
   HTML_LIMIT,
@@ -335,7 +337,12 @@ export let fetch = async (
   if (req.method != 'POST') {
     return json(405, 'method_not_allowed', 'post a visit')
   }
-  let where = { request: `POST ${path}` }
+  let id = browserRequestId(req.headers.get(BROWSE_ID))
+  let where = {
+    request: `POST ${path}`,
+    ...id ? { browse_id: id } : {},
+  }
+  if (id) console.log({ message: 'Browse reached the kernel', browse_id: id })
   let stage = 'Preparing the browser visit'
   try {
     let asked = await bounded(

@@ -273,6 +273,7 @@ import {
 } from './visit.ts'
 import { born } from './visit-birth.ts'
 import { MOVED } from '@yaks/sync'
+import { SOCKET_ATTEMPT, socketAttempt } from '@yaks/trace/browser'
 import { full } from './usage.ts'
 import { scheduleBy, wake } from './used.ts'
 import { seen } from './views.ts'
@@ -2604,7 +2605,12 @@ export let storeApi = async (
       return json(426, 'expected_websocket')
     }
     if (!mayRead) return refused('not_a_reader')
-    return store('/ws', req, headers)
+    let attempt = socketAttempt(new URL(req.url))
+    return store(
+      attempt ? `/ws?${SOCKET_ATTEMPT}=${attempt}` : '/ws',
+      req,
+      headers,
+    )
   }
   if (path == '/choose') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')

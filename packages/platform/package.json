@@ -365,6 +365,7 @@
     "@yaks/text": "0.2.24",
     "@yaks/timing": "0.2.23",
     "@yaks/tools": "0.2.30",
+    "@yaks/trace": "0.2.23",
     "@yaks/tracker": "0.2.33",
     "@yaks/ui": "0.2.30",
     "@yaks/ux": "0.2.23",

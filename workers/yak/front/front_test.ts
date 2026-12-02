@@ -241,7 +241,8 @@ test("a local dev run's apex answers the sandbox CLI from this Worker's assets",
 
 test('a kept page answers from the edge with no kernel, counted once', async () => {
   let f = front(() => page())
-  let res = await f.go(at)
+  let ray = 'a63be04889f5bd31-DFW'
+  let res = await f.go(at, { headers: { 'cf-ray': ray } })
   assertEquals(await res.text(), '<body>kept</body>')
   assertEquals(f.asked, [pageAt('ada.yaks.app', '/cookbook/', null)])
   assertEquals(f.forwarded.length, 0)
@@ -251,6 +252,10 @@ test('a kept page answers from the edge with no kernel, counted once', async () 
   }
   assertStringIncludes(res.headers.get('strict-transport-security')!, 'max-age')
   assertStringIncludes(res.headers.get('server-timing')!, 'front;dur=')
+  assertStringIncludes(
+    res.headers.get('server-timing')!,
+    `yak-ray;desc="${ray}"`,
+  )
   assertEquals(res.headers.get('server-timing')!.includes('site_old'), false)
   assertStringIncludes(
     res.headers.get('content-security-policy')!,

@@ -22,7 +22,9 @@ import {
 } from '@yaks/platform/browser-visit'
 
 import {
+  BROWSE_ID,
   type Frame,
+  IncompleteBrowse,
   mapped,
   packet,
   PROGRESS,
@@ -119,9 +121,12 @@ export let browseStream = async (
     throw new Error('Cloudflare Browser Rendering is not configured')
   }
   let transfer = visit.size != null
+  let id = where.browse_id
+  let time = env.CLOCK ?? system
+  let began = time.now()
   let browser = env.BROWSER
   let r = await bounded(
-    env.CLOCK ?? system,
+    time,
     BROWSE_REPLY + waitRoom(visit.head),
     () => 'Waiting for the browser service to open its stream',
     (signal) =>
@@ -132,6 +137,7 @@ export let browseStream = async (
             accept: WIRE,
             'content-type': transfer ? WIRE : 'application/json',
             ...progress ? { [PROGRESS]: '1' } : {},
+            ...id ? { [BROWSE_ID]: id } : {},
           },
           body: transfer ? packet(visit) : JSON.stringify(visit.head),
           signal,
@@ -144,15 +150,43 @@ export let browseStream = async (
       'The browser service did not return a browse stream. Try again.',
     )
   }
-  let body = mapped<BrowseFrame>(r.body, (frame) => {
-    if (frame.kind == 'result') {
-      let { faults: _faults, ...result } = frame.result
-      report(frame.result, where)
-      if ('failed' in result && !result.refusal) caught(relayed(result), where)
-      return { kind: 'result', result }
-    }
-    return frame
-  }, (e) => caught(e, where))
+  let headersAt = time.now() - began
+  let last = 'headers'
+  let body = mapped<BrowseFrame>(
+    r.body,
+    (frame) => {
+      last = frame.kind == 'progress' ? frame.stage : frame.kind
+      if (frame.kind == 'result') {
+        if (id) {
+          console.log({
+            message: 'Browse kernel received the result',
+            browse_id: id,
+            headers_ms: headersAt,
+            result_ms: time.now() - began,
+          })
+        }
+        let { faults: _faults, ...result } = frame.result
+        report(frame.result, where)
+        if ('failed' in result && !result.refusal) {
+          caught(relayed(result), where)
+        }
+        return { kind: 'result', result }
+      }
+      return frame
+    },
+    (e) =>
+      caught(
+        new IncompleteBrowse('Browse result was lost at the browser binding', {
+          cause: e,
+        }),
+        {
+          ...where,
+          browse_stage: last,
+          browse_headers_ms: headersAt,
+          browse_elapsed_ms: time.now() - began,
+        },
+      ),
+  )
   let headers = new Headers({ 'content-type': WIRE })
   if (r.headers.get(PROGRESS) == '1') headers.set(PROGRESS, '1')
   return new Response(body, { headers })

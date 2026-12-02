@@ -146,6 +146,10 @@ let attempt = async (
   let stop = new AbortController()
   let signal = stop.signal
   let start = time.now()
+  let id = crypto.randomUUID()
+  let headersAt: number | undefined
+  let lastByte: number | undefined
+  let bytes = 0
   let stage = 'waiting for browse response headers'
   let replay = replayBrowse(asked)
   let cancel = time.after(
@@ -165,7 +169,8 @@ let attempt = async (
   }
   let response: Response | undefined
   try {
-    response = await browse(session, asked, file, signal, fetch)
+    response = await browse(session, asked, file, signal, fetch, id)
+    headersAt = time.now()
     await browseAnswer(response)
     stage = 'waiting for the first browse frame'
     // A gap in progress is enough to try a read on a new connection.
@@ -176,6 +181,8 @@ let attempt = async (
     let source = response.body?.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {
+          bytes += chunk.byteLength
+          lastByte = time.now()
           if (retryOnIdle) heard()
           controller.enqueue(chunk)
         },
@@ -205,7 +212,24 @@ let attempt = async (
             ? 'Try the visit again.'
             : 'The browser may have taken the requested steps. Check the page before retrying.'
         }`,
-        { cause: reason },
+        {
+          cause: new Error(
+            [
+              `Browse request ${id}`,
+              session.startsWith(FORWARDED)
+                ? 'through admin forwarder'
+                : 'direct',
+              headersAt == null
+                ? 'no headers'
+                : `headers at ${headersAt - start} ms`,
+              `${bytes} reply bytes`,
+              lastByte == null
+                ? 'no body bytes'
+                : `last byte at ${lastByte - start} ms`,
+            ].join('; '),
+            { cause: reason },
+          ),
+        },
       ),
       { fault: 'browse lost its answer' },
     )

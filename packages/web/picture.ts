@@ -172,7 +172,7 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
       .matchAll(/(?:^|,)\\s*(?:gateway|front);dur=([\\d.]+)/g)].map((m) => Number(m[1]))
     try {
       opened?.waited(wait == null ? performance.now() - began : Number(wait),
-        own.length ? Math.max(...own) : undefined)
+        own.length ? Math.max(...own) : undefined, r.headers.get('cf-ray'))
     } catch {}
     let page = (r.headers.get('content-type') || '').includes('text/html')
     ${

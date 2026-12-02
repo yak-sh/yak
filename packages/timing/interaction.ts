@@ -20,6 +20,8 @@ export type Point = {
   server: number
   script: number
   render: number
+  ray?: string
+  navigation?: Navigation
 }
 export let OPEN_PATH: string = INTERACTION_PATH + '?open=1'
 export let OPEN_SOURCES = [
@@ -44,6 +46,10 @@ export let NAVIGATION_DETAILS = [
   'secureConnectionStart',
   'connectEnd',
   'responseEnd',
+  'domInteractive',
+  'domContentLoadedEventStart',
+  'domContentLoadedEventEnd',
+  'loadEventStart',
 ] as const
 
 // Each a browser gives: WebKit leaves some out.
@@ -76,6 +82,7 @@ export type Open = {
   // The server's own time on the page (Server-Timing `gateway`, or `front`
   // when the front Worker held it longer), within `server`.
   gateway?: number
+  ray?: string
 }
 export type Batch = { id: string; at: number; points: Point[]; open?: Open }
 export type Phases = Pick<Point, 'input' | 'server' | 'script' | 'render'>

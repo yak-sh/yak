@@ -7,6 +7,7 @@
 // process without a local browser.
 import { type Clock, type Hold, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
+import { browserRequestId } from '@yaks/trace/browser'
 import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
@@ -14,6 +15,7 @@ import { tracing } from './browser-trace.ts'
 import { type Scroll, SCROLL_READ, SCROLL_SCRIPT } from './browser-scroll.ts'
 import { recording } from './browser-record.ts'
 import {
+  BROWSE_ID,
   HTML_BYTES,
   HTML_LIMIT,
   PROGRESS,
@@ -1792,11 +1794,26 @@ export let answer = (
 ): (req: Request) => Promise<Response> =>
 async (req: Request): Promise<Response> => {
   if (req.headers.get('accept') == WIRE) {
+    let id = browserRequestId(req.headers.get(BROWSE_ID))
+    if (id) {
+      console.log({
+        message: 'Browse service received the visit',
+        browse_id: id,
+      })
+    }
     return streamBrowse(
       req.headers.get(PROGRESS) == '1',
       time,
       async (screens) => {
         let said = await run(req, browsing, time, hold, screens)
+        if (id) {
+          console.log({
+            message: 'Browse service prepared the result',
+            browse_id: id,
+            browser_ms: said.duration,
+            failed: 'failed' in said,
+          })
+        }
         if ('failed' in said) return said
         let { image: _image, shots: _shots, ...result } = said
         return result

@@ -65,6 +65,7 @@
     "@yaks/api": "0.2.29",
     "@yaks/markdown": "0.2.30",
     "@yaks/render": "0.2.24",
+    "@yaks/trace": "0.2.23",
     "@yaks/tui": "0.2.24",
     "lucide": "1.31.0",
     "preact": "10.29.7",

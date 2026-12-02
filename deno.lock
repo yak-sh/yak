@@ -5307,6 +5307,7 @@
             "npm:@yaks/text@0.2.24",
             "npm:@yaks/timing@0.2.23",
             "npm:@yaks/tools@0.2.30",
+            "npm:@yaks/trace@0.2.23",
             "npm:@yaks/tracker@0.2.33",
             "npm:@yaks/ui@0.2.30",
             "npm:@yaks/ux@0.2.23",
@@ -5315,8 +5316,8 @@
             "npm:@yaks/yaml@0.2.24",
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
-            "npm:idiomorph@0.8.0",
             "npm:html2canvas-pro@2.6.6",
+            "npm:idiomorph@0.8.0",
             "npm:isbot@5.2.4",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",
@@ -5781,6 +5782,7 @@
             "npm:@yaks/ram@0.2.24",
             "npm:@yaks/sqlite@0.2.30",
             "npm:@yaks/testing@0.2.30",
+            "npm:@yaks/trace@0.2.23",
             "npm:@yaks/vocab@0.2.32"
           ]
         }
@@ -6105,6 +6107,7 @@
             "npm:@yaks/react@0.2.33",
             "npm:@yaks/render@0.2.24",
             "npm:@yaks/testing@0.2.30",
+            "npm:@yaks/trace@0.2.23",
             "npm:@yaks/tui@0.2.24",
             "npm:lucide@1.31.0",
             "npm:preact-render-to-string@6.7.0",

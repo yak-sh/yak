@@ -4,7 +4,7 @@ export let RESULT = 'yak-interaction-result'
 
 export type Result = {
   /** Milliseconds spent waiting for a response, exclusive of drawing it. */
-  drawn: (server?: number) => void
+  drawn: (server?: number, ray?: string) => void
   /** The result will be drawn by the next document. */
   leaving: () => void
   /** A newer action took its place, or there will be no visible result. */

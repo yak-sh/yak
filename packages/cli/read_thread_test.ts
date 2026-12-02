@@ -251,9 +251,11 @@ let watching = async (
   {
     starting = false,
     starved = () => {},
+    waitState,
   }: {
     starting?: boolean
     starved?: (evidence: string) => void
+    waitState?: string
   } = {},
 ) => {
   let { workers, restore } = fakes({ starting })
@@ -263,6 +265,10 @@ let watching = async (
     now: () => clock,
     measure: () => ({ ...spent }),
     starved,
+    observe: (_thread, log) => {
+      if (waitState) log.add({ at: clock, state: waitState })
+      return () => {}
+    },
     timer: (fn, ms) => {
       let timer = { at: clock + ms, fn }
       due.push(timer)
@@ -325,7 +331,7 @@ test('a read is told when its own time passes slow', async () => {
     [['5000', 'answer', '30000'], []],
     [['10000 9 0.5', '11000 9.5 0.5', '30000'], [
       slow + '(in 11.0 s its worker ran 9.5 s on a CPU, waited 0.5 s for one ' +
-      'and was off one 1.0 s; worker operation: waiting in a read operation, for 11.0 s; its worker had not answered a read yet)',
+      'and was off one 1.0 s; worker operation: waiting in a read operation, for 11.0 s; kernel wait sampling: no observations during the gap; its worker had not answered a read yet)',
     ]],
     // The main thread came free just before an on-time check; the answer was
     // waiting behind it.
@@ -334,16 +340,25 @@ test('a read is told when its own time passes slow', async () => {
     [['15800 0 0', 'answer', '30000'], []],
     [['15800 9 0', '16800 9.5 0'], [
       slow + '(in 16.8 s its worker ran 9.5 s on a CPU, waited 0.0 s for one ' +
-      'and was off one 7.3 s; worker operation: waiting in a read operation, for 16.8 s; its worker had not answered a read yet)',
+      'and was off one 7.3 s; worker operation: waiting in a read operation, for 16.8 s; kernel wait sampling: no observations during the gap; its worker had not answered a read yet)',
     ]],
     // The box kept the worker waiting for a CPU: slow only on its own time.
     [['10000 2 7', 'answer', '30000'], []],
     [['10000 2 7', '17000 4 7'], [
       slow + '(in 17.0 s its worker ran 4.0 s on a CPU, waited 7.0 s for one ' +
-      'and was off one 6.0 s; worker operation: waiting in a read operation, for 17.0 s; its worker had not answered a read yet)',
+      'and was off one 6.0 s; worker operation: waiting in a read operation, for 17.0 s; kernel wait sampling: no observations during the gap; its worker had not answered a read yet)',
     ]],
   ]
   for (let [steps, told] of cases) assertEquals(await watched(...steps), told)
+})
+
+test('a slow read reports a kernel wait sampled before its deadline', async () => {
+  let [report] = await watching(undefined, [
+    '1000 0.2 0',
+    '10000 0.3 0',
+    '11000 0.4 0',
+  ], { waitState: 'D/io_schedule' })
+  assertMatch(report, /1 observations 1\.0 s–1\.0 s: D\/io_schedule/)
 })
 
 test('a CPU-delayed read below its own deadline reports the scheduler delay', async () => {
@@ -372,7 +387,7 @@ test('a read is timed from its worker starting', async () => {
     [
       'a read has run 10 s and is still running: .memory.scope=? ' +
       '(in 11.0 s its worker ran 9.3 s on a CPU, waited 0.0 s for one ' +
-      'and was off one 1.7 s; worker operation: waiting in a read operation, for 22.0 s; its worker had not answered a read yet)',
+      'and was off one 1.7 s; worker operation: waiting in a read operation, for 22.0 s; kernel wait sampling: no observations during the gap; its worker had not answered a read yet)',
     ],
   )
 })
