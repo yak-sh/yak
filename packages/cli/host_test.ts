@@ -2310,7 +2310,10 @@ test("a call through the tunnel writes as the tunnel's persona through its conve
       name: 'graph_apply',
       arguments: { bundles: [{ entity: { eid: '$b' }, book: {} }] },
     }, through(first))
-    assertEquals(refused.error.message, 'Tool graph_apply not found')
+    assertEquals(
+      refused.error.message,
+      'Tool graph_apply not found\nTry book_add, book_list. Call tools/list for the full list.',
+    )
 
     // A request that did not come through the tunnel is offered every tool
     // and names its own run, as it always did.

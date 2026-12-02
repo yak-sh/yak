@@ -613,6 +613,26 @@ zone with staging's `CF_HOSTNAMES_TOKEN`: the account token
 1Password under the same title. Observability is on; staging has no tail
 consumer.
 
+### Staging admin requests
+
+For a billing check, sign in to `https://yaks.fyi` with the staging platform
+admin account and use that session on the staging apex. These operations are
+served over the admin HTTP API. The matching tools run through the box's local
+tasks MCP or the local `yak admin` CLI.
+
+| Operation                                | Staging read                     | Local tasks MCP | Local CLI                  |
+| ---------------------------------------- | -------------------------------- | --------------- | -------------------------- |
+| Free-space allowance                     | `GET /api/spaces?person=<email>` | `admin_spaces`  | `yak admin spaces <email>` |
+| Comped plan                              | `GET /api/comp?space=<slug>`     | `admin_comp`    | `yak admin comp <slug>`    |
+| Selling on the platform's Stripe account | `GET /api/house?space=<slug>`    | `admin_house`   | `yak admin house <slug>`   |
+
+For an authorized staging change, send a form-encoded `POST` to the same path
+with the same selector, the staging session cookie, and
+`Origin: https://yaks.fyi`. Send `spaces` for an allowance, `tier` and `reason`
+for a comp, or `house=true` or `house=false` for the selling account. Use the
+connector's `tools/list` to discover tools for app and space operations such as
+`space_sell`.
+
 ## Migration passes: expand, then contract
 
 A yaks.app version that adds a column or index never removes or re-indexes what
@@ -1038,9 +1058,10 @@ Then, from `workers/yak`:
 npx wrangler secret put STRIPE_CONNECT_WEBHOOK_SECRET   # paste the whsec_
 ```
 
-**The house.** A space `yak admin house <space> on` marks sells on the
-platform's own account instead (sell.ts `houses`): the platform is the merchant,
-its fee credit pays Stripe's fees, and no fee is taken. Its events arrive at
+**The house.** On the box, `yak admin house <space> on` marks a space to sell on
+the platform's own account (sell.ts `houses`). For staging, use the
+[staging admin request](#staging-admin-requests). The platform is the merchant,
+its fee credit pays Stripe's fees, and it takes no fee. Its events arrive at
 `POST /stripe/webhook`, naming no account, and sell.ts finds the space by the
 `space` tag and believes it only for a space marked as the house.
 

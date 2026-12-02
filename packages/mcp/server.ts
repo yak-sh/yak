@@ -1,6 +1,7 @@
 import type { NamedTool } from '@yaks/graph'
 import { mint } from '@yaks/graph/identity'
 import { offered, toolName } from '@yaks/graph/call'
+import { nearest } from '@yaks/vocab'
 import { errorsText, legacyOptions, toolCheck } from '@yaks/vocab/tools'
 // The server: a graph, its tools, and the protocol (./protocol.ts) that lists
 // and calls them. Everything transport-specific lives in ./mount.ts; this file
@@ -650,7 +651,6 @@ export let server = (
     }
   }
   let call = async (name: string, args: Record<string, unknown>) => {
-    let names = tools().map((t) => t.name)
     let started = Date.now()
     let out: CallToolResult
     let id = mint()
@@ -668,9 +668,12 @@ export let server = (
       let refusal = { code: 'tool', said: err.message }
       await hear(err, refusal, asked, name)
       let warned = await advice(asked, name, refusal)
-      throw warned
-        ? new ProtocolError(-32602, `${err.message}\n${warned}`)
-        : err
+      let near = nearest(name, tools().map(toolName), 3, { fallback: true })
+      let hint = near.length
+        ? `Try ${near.join(', ')}. Call tools/list for the full list.`
+        : undefined
+      err.message = [err.message, hint, warned].filter(Boolean).join('\n')
+      throw err
     }
     // The news is asked for beside the tool, not after it, and the answer
     // never waits for it (Options.roster). A refusal carries it too: an agent
@@ -680,7 +683,7 @@ export let server = (
     let notice: Notice | undefined
     let invocation = { call: asked, started, tool: t }
     ;(async () => {
-      notice = await opts.roster?.(names, invocation)
+      notice = await opts.roster?.(tools().map(toolName), invocation)
     })().catch((err) => report(err, asked, t.name))
     let outcome: Outcome
     let refusal: Refusal | undefined

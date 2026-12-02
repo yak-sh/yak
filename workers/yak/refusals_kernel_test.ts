@@ -15,8 +15,11 @@ let agent = connector(k, them.cookie)
 // Its digit makes it a token whatever hex `unique` draws (refusals.ts VALUES).
 let nobody = unique('no_such_tool_0')
 // A tool nobody offers, and one admitted to the space that refuses there.
-await agent.call('tools/call', { name: nobody, arguments: {} })
-  .catch(() => {})
+let unknown = await agent.call('tools/call', { name: nobody, arguments: {} })
+  .catch((err: Error) => err.message)
+let { tools: listed } = await agent.call('tools/list') as {
+  tools: { name: string }[]
+}
 let missing = await agent.call('tools/call', {
   name: 'app_files',
   arguments: { space, app: unique('gone'), op: 'list' },
@@ -64,7 +67,13 @@ let heard = async (tool: string) =>
   (await meta(k).query('.tool_refusal *') as unknown as Row[])
     .filter((r) => r.tool_refusal.tool == tool)
 
-test('a tool nobody offers is kept as one occurrence', async () => {
+test('an unknown tool suggests listed names and is kept as one occurrence', async () => {
+  let suggestions = /^Try (.+)\. Call tools\/list/m.exec(unknown)?.[1]
+  ok(
+    suggestions?.split(', ').every((name) =>
+      listed.some((t) => t.name == name)
+    ),
+  )
   let rows = (await heard(nobody)) as Row[]
   equal(rows.map((r) => [r.refusal.code, r.content.body]), [[
     'tool',

@@ -164,8 +164,8 @@ A game or app you build to link Jeff to is built where he can open it signed
 in as himself: `yourname`, where checks is an editor (`app_new space=yourname`,
 `operator_chat --space yourname --as checks`). Never make a space for it:
 checks.yaks.app and every space checks owns are closed to him, and a clean
-slate is not a reason for `space_new` or for raising checks' allowance with
-`admin_spaces`. Leave a linked build in place when the run ends; the cleanup
+slate is not a reason to create another space or raise checks' free-space
+allowance. Leave a linked build in place when the run ends; the cleanup
 above is for apps nobody was linked to.
 
 An Operator's model varies from run to run, so one run of a behavior proves little:
@@ -217,7 +217,9 @@ admin as an anonymous visitor:
 - **Staging first.** Check the home page, its variants (/churches), the box,
   sign-up and the funnel as a stranger on staging, `https://yaks.fyi`. It
   deploys the same commit right after production, and nothing a check leaves
-  there reaches production's admin or funnel.
+  there reaches production's admin or funnel. For payment setup or space
+  allowances, use the [staging admin HTTP routes](../../../workers/yak/README.md#staging-admin-requests)
+  with a staging sign-in.
 - **On yaks.app, send it with curl or Deno's fetch, as they are.** Their user
   agents name them as scripts. The newcomer the box opens for a script, and
   every step, failure and app error after it, is counted apart from people

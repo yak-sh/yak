@@ -64,6 +64,39 @@ test('each refusal of a tool call is heard once, with its code and tool', async 
   }
 })
 
+test('an unknown tool suggests listed tools and keeps the retry warning', async () => {
+  let names = ['book_list', 'book_add', 'books_list']
+  let hidden = names.at(-1)!
+  let refusals: string[] = []
+  let door = server({
+    graph: shopGraph(),
+    core: false,
+    tools: names.map((name) => ({ ...echo, name })),
+    only: names.filter((name) => name != hidden),
+    refused: (r) => {
+      refusals.push(r.said)
+    },
+    advise: () => 'Stop retrying this call.',
+  })
+  let { reply } = await door.answer({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: hidden, arguments: {} },
+  }, 'legacy')
+  equal(reply, {
+    jsonrpc: '2.0',
+    id: 1,
+    error: {
+      code: -32602,
+      message: 'Tool books_list not found\n' +
+        'Try book_list. Call tools/list for the full list.\n' +
+        'Stop retrying this call.',
+    },
+  })
+  equal(refusals, ['Tool books_list not found'])
+})
+
 test('a call to a read-only tool tells the door it only reads', async () => {
   let told = 0
   let tools: Tool[] = [echo, { ...echo, name: 'save', readOnly: false }]
