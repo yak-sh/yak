@@ -1271,13 +1271,15 @@ export let previewRead = (req: Request): boolean => {
 
 export let previewWait = { kernel: 10_000, front: 12_000 }
 
-export let previewWaiting = (req: Request): Response =>
+export let previewWaiting = (req: Request, preparing = false): Response =>
   new Response(
     req.method == 'HEAD'
       ? null
-      : 'This preview is still preparing. Try again shortly.',
+      : preparing
+      ? 'This preview is still preparing. Try again shortly.'
+      : 'This preview is temporarily unavailable. Try again shortly.',
     {
-      status: 503,
+      status: preparing ? 202 : 503,
       headers: {
         'cache-control': 'private, no-store',
         'referrer-policy': 'no-referrer',

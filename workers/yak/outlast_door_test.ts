@@ -640,7 +640,7 @@ test('parallel Operator previews return handles and keep each viewport and scree
   }
 })
 
-test('a private preview link returns a retryable response while draft files build', async () => {
+test('a private preview link reports preparation while draft files build', async () => {
   let time = clock(Date.now())
   let compiling = Promise.withResolvers<void>()
   let compiled = Promise.withResolvers<void>()
@@ -703,7 +703,7 @@ test('a private preview link returns a retryable response while draft files buil
     ])
     await time.advance(previewWait.kernel)
     let waiting = await opening
-    assertEquals(waiting.status, 503)
+    assertEquals(waiting.status, 202)
     assertEquals(waiting.headers.get('retry-after'), '2')
     assertEquals(waiting.headers.get('referrer-policy'), 'no-referrer')
     compiled.resolve()
@@ -712,6 +712,7 @@ test('a private preview link returns a retryable response while draft files buil
     let retried = await read()
     assertEquals(retried.status, 200)
     assertStringIncludes(await retried.text(), '<h1>Updated</h1>')
+    assertEquals(k.reported.some((row) => row.error), false)
   } finally {
     compiled.resolve()
     await k.stop()

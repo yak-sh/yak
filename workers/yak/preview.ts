@@ -67,7 +67,7 @@ import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
 import { ModelError } from '@yaks/model'
-import { system } from '@yaks/fp'
+import { system, within as waitWithin } from '@yaks/fp'
 import { mint } from '@yaks/graph/identity'
 import { filesIn, staged } from './release.ts'
 import { loaded, pinned } from './seed.ts'
@@ -416,15 +416,16 @@ let built = async (
   }
   let keys = Object.keys(start)
   ctx.doing?.('the draft is building its preview files')
-  let made = await compiled(
-    ctx,
-    space,
-    previewing(app, link, source, mount, branch),
-    parsed.config,
-    keys,
-    files.files,
-    files.manifest,
-  )
+  let made = await previewStage(ctx, 'preview_compile', () =>
+    compiled(
+      ctx,
+      space,
+      previewing(app, link, source, mount, branch),
+      parsed.config,
+      keys,
+      files.files,
+      files.manifest,
+    ))
   let main = sourceOf(parsed.config, (path) => keys.includes(path))
   let modules = made.worker?.modules ??
     (keys.includes(main) ? await carried(read, main) : null)
@@ -439,7 +440,7 @@ let built = async (
     }
     ctx.doing?.('the draft worker is being uploaded')
     let send = () => upload(ctx.env, scriptOf(app.eid, link), modules, config)
-    await (ctx.clock ? ctx.clock.time('worker_upload', send) : send())
+    await previewStage(ctx, 'worker_upload', send)
   }
   ctx.doing?.('the draft preview files are being published')
   let record: Built = { worker, previous: before == source ? null : before }
@@ -823,7 +824,7 @@ let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
 }
 
 let previewStage = <T>(ctx: Ctx, name: string, run: () => Promise<T>) =>
-  ctx.clock ? ctx.clock.time(name, run) : run()
+  waiting(name, () => ctx.clock ? ctx.clock.time(name, run) : run())
 
 // How long the sign-in a private app is opened with lasts, in seconds: past
 // the longest render, and no longer.
@@ -1167,7 +1168,7 @@ let serve = async (
   }
   let app: App
   try {
-    let build = waiting('preview_build', () =>
+    let build = waiting('preview_prepare', () =>
       following(
         { env, dir, person: found.person },
         space,
@@ -1181,13 +1182,22 @@ let serve = async (
       ))
     // A slow build can finish for the next visit. A timed-out page no longer
     // needs to call the draft worker or read the files the build published.
-    let finish = () =>
-      background(build.then(() => {}, (error) => {
-        caught(error, {
-          request: 'finish a preview build',
-          app: found.app.slug,
-        })
-      }))
+    let finish = () => {
+      let tags = {
+        request: 'finish a preview build',
+        space: space.slug,
+        app: found.app.slug,
+      }
+      // Report a build that still has no result before the runtime could
+      // abandon the detached work. A build finishing here needs no incident.
+      background(
+        waitWithin(build, 25_000, env.CLOCK).then((ready) => {
+          if (!ready) {
+            caught(Error('The detached preview build did not finish'), tags)
+          }
+        }, (error) => caught(error, tags)),
+      )
+    }
     signal?.addEventListener('abort', finish, { once: true })
     try {
       app = await build
@@ -1271,6 +1281,9 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
       (signal) => serve(req, env, signal),
       previewWait.kernel,
       (elapsed, waits) => {
+        if (waits.some(({ name }) => name == 'preview_prepare')) {
+          return privateResponse(previewWaiting(req, true))
+        }
         caught(Error('The preview link missed its response deadline'), {
           request: 'preview link',
           elapsed_ms: String(elapsed),
