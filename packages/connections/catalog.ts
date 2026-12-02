@@ -17,7 +17,12 @@
 
 import { cmp } from '@yaks/fp'
 import type { Listing } from './brokers.ts'
-import { type Integration, type Marked, standIn } from './integrations.ts'
+import {
+  type Integration,
+  type Marked,
+  standIn,
+  visitorPolicy,
+} from './integrations.ts'
 
 /** A service as the catalog offers it: the integration it is or would be,
  * the kinds of service it is, the address of its logo where it has no SVG of
@@ -74,7 +79,7 @@ export let keyGuide = (l?: Listing): string => {
  * in to through the broker, a pasted key where it is reached with one. */
 export let offerOf = (l: Listing, broker: string): Offer => {
   let instructions = keyGuide(l)
-  return {
+  let i: Offer = {
     name: l.name,
     title: l.title,
     tagline: l.categories.slice(0, 3).map(kind).join(' · '),
@@ -88,6 +93,7 @@ export let offerOf = (l: Listing, broker: string): Offer => {
     ...l.logo ? { image: l.logo } : {},
     ...l.popular ? { featured: true } : {},
   }
+  return { ...i, visitors: visitorPolicy(i) }
 }
 
 /** The catalog: the built integrations a person may be offered unasked (none
@@ -112,13 +118,18 @@ export let catalogue = (
     !i.built && !i.owner && !i.testing && i.hosts.length &&
     Array.isArray(i.categories) && !taken(i.name) &&
     (i.broker?.name != broker || by.has(i.broker.integration))
-  ).map((i): Offer => ({ ...i, categories: i.categories ?? [] }))
+  ).map((i): Offer => ({
+    ...i,
+    visitors: visitorPolicy(i),
+    categories: i.categories ?? [],
+  }))
   let described = new Set(pending.map((i) => i.name))
   return [
     ...built.filter((i) => !i.testing).map((i): Offer => {
       let l = standing(i)
       return {
         ...i,
+        visitors: visitorPolicy(i),
         categories: i.categories ?? l?.categories ?? [],
         ...!i.logo && !i.image && l?.logo ? { image: l.logo } : {},
         featured: true,

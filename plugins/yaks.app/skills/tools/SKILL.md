@@ -194,10 +194,10 @@ source:
 
 - **The connections its space connected it to**, with `connection_need` or
   `connection_attach` (Backend Code, API keys and connections). They reach it
-  for the same callers as `./api/fetch`: someone with a role on the app, or
-  everyone signed in where the space opened the connection to anyone. Each call
-  counts on the app's link, and a link at its monthly cap refuses it with
-  `access`.
+  for the same callers as `./api/fetch`: someone with a role on the app, or app
+  visitors where the integration allows visitor access and it is enabled.
+  Account integrations are available only to app members. Each call counts on
+  the app's link, and a link at its monthly cap refuses it with `access`.
 - **What the person using it allowed it**: their MCP servers and their own
   connections. Nobody else who uses the app reaches what they connected. Until
   they allow a source, its list is empty and a call to it is refused with

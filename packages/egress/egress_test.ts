@@ -17,6 +17,7 @@ import {
   connectionsDoc,
   install,
   type Integration,
+  integrationEid,
   need,
   registration,
   resolve,
@@ -308,6 +309,34 @@ test('a key the app opened to anyone goes out for a caller holding nothing', asy
   )
   assertEquals(res.status, 200)
   assertEquals(seen[0].url, 'https://api.texts.example/?k=sk-live')
+})
+
+test('visitor policy applies to shared credentials and respects the owner’s choice', async () => {
+  let caller = { app: 'widget', level: null, person: null }
+  let ask = () => new Request(`https://api.texts.example/?k=${KEY}`)
+  let apply = (visitors: 'never' | 'on' | null, anyone: boolean | null) =>
+    g.apply([
+      { entity: { eid: integrationEid('texts') }, integration: { visitors } },
+      { ...link('widget', USES, texts), [USES]: { anyone } },
+    ], { trusted: true })
+  try {
+    answering([200])
+    await apply('never', true)
+    await assertRejects(() => forward(c, caller, ask()), Refused)
+    assertEquals(seen.length, 0)
+    assertEquals(
+      (await forward(c, { ...caller, level: 'viewer' }, ask())).status,
+      200,
+    )
+
+    await apply('on', false)
+    await assertRejects(() => forward(c, caller, ask()), Refused)
+    await apply('on', null)
+    answering([200])
+    assertEquals((await forward(c, caller, ask())).status, 200)
+  } finally {
+    await apply(null, true)
+  }
 })
 
 test('a person’s own key goes out for them, whatever they hold on the app', async () => {

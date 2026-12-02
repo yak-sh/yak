@@ -1,5 +1,6 @@
 {
   "name": "google-search-console",
+  "visitors": "never",
   "title": "Google Search Console",
   "tagline": "Your sites in Google Search: their queries, clicks and sitemaps.",
   "site": "https://search.google.com/search-console",

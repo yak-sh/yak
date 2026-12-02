@@ -109,6 +109,8 @@ import {
   type Status,
   USES,
   using,
+  visitorPolicy,
+  visitorsAllowed,
 } from '@yaks/connections'
 import { edgeEid } from '@yaks/edge'
 import { sandboxed } from '@yaks/platform/installs'
@@ -223,6 +225,7 @@ let faceOf = async (
   docs: i?.docs ?? '',
   connects: i?.connects ?? (i?.token || i?.broker ? 'signin' : 'key'),
   broker: i?.broker?.name ?? '',
+  visitors: visitorPolicy(i),
   site: i?.site ?? '',
   name,
   logo: i?.logo ?? '',
@@ -871,7 +874,7 @@ export let connectionsOf = async (
     ...loans.filter((b) => b[CONNECTION])
       .map((b) => String(comp(b, CONNECTION).owner)),
   ])
-  let usingOf = (l: Bundle): Using => {
+  let usingOf = (l: Bundle, i?: Integration): Using => {
     let app = String(comp(l, 'edge').from)
     let u = comp(l, USES)
     return {
@@ -880,7 +883,7 @@ export let connectionsOf = async (
       slug: roster.find((one) => one.eid == app)?.slug ?? '',
       binding: String(u.binding ?? ''),
       direct: u.direct == true,
-      anyone: u.anyone == true,
+      anyone: visitorsAllowed(visitorPolicy(i), u.anyone),
       each: u.each == true,
       calls: spent(l, month),
       cap: capOf(l),
@@ -916,7 +919,7 @@ export let connectionsOf = async (
           listed.has(integrationEid(String(c.integration))),
         scopes: strs(c.scopes).length ? strs(c.scopes) : i?.scopes ?? [],
         lacking: i && c.status == 'connected' ? lacking(i, strs(c.scopes)) : [],
-        apps: to.map(usingOf),
+        apps: to.map((link) => usingOf(link, i)),
         binding: bindingOf(String(c.integration)),
         available: (c.owner == here.eid ? available : [])
           .filter((app) => !to.some((l) => comp(l, 'edge').from == app.app)),
@@ -990,7 +993,7 @@ export let connectionsOf = async (
           keyed: !i || keyed(i),
           hosts: i?.hosts ?? [],
           lender: names.get(String(c.owner)) ?? 'another space',
-          app: usingOf(l),
+          app: usingOf(l, i),
         }
       }),
     ),
@@ -1757,12 +1760,14 @@ export let connecting = async (
     // members again, is the person's act on one link (@yaks/member
     // `callsOut`); what the app's code reads does not move.
     if (act == 'open' || act == 'close') {
+      let i = await known(c.graph.read, integrationOf(b))
+      let anyone = visitorsAllowed(visitorPolicy(i), act == 'open')
       await c.graph.apply([{
         entity: { eid: edgeEid(app, USES, eid) },
-        [USES]: { anyone: act == 'open' },
+        [USES]: { anyone },
       }])
       return {
-        say: act == 'open'
+        say: anyone
           ? 'Anyone who can open the app can now use this connection.'
           : 'Only app members can use this connection now.',
         no: false,

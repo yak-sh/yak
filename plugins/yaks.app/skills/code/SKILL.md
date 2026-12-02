@@ -697,9 +697,13 @@ choose the app and the binding name its code reads, and click **Attach to app**.
 Use this when `store_connection_need` is not among your tools: tell the person
 the binding name the code reads and the hosts, and they do the rest. A
 connection the space already has is attached the same way, or with
-`connection_attach`. Attaching is an owner’s grant: at first only the app's
-members can use the connection, and the app receives a sentinel. An owner can
-separately allow the app's visitors to use it, on the same page.
+`connection_attach`. Attaching gives the app a sentinel. The integration's
+visitor policy determines who can use the shared connection. Account
+integrations such as Facebook and Gmail are available only to app members. Most
+API keys start with visitor access off. Some public-data integrations, including
+maps and weather, start with it on. An owner can change visitor access where the
+integration permits it, under **Advanced** in the connection dialog. Use a
+per-person connection when each person needs their own account.
 
 A connection that is made or attached is available to the app immediately,
 whatever release it is running: there is nothing to redeploy.

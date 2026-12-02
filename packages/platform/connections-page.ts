@@ -25,6 +25,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
+import type { VisitorPolicy } from '@yaks/connections'
 import type { Tier } from './plans.ts'
 
 /** One thing a person gives to connect a pasted-key service, and the one a
@@ -49,6 +50,7 @@ export type Face = {
   details?: string
   docs?: string
   connects?: 'key' | 'signin' | 'client'
+  visitors?: VisitorPolicy
   broker?: string
   site: string
   /** its integration's name, which a logo kept elsewhere is served by */

@@ -23,7 +23,7 @@ import { token } from '@yaks/graph/sha256'
 import type { Scheme } from '@yaks/hook'
 import { CallError } from '@yaks/tools/errors'
 import { INTEGRATION, integrationEid } from './identity.ts'
-import { type Field, fieldsOf, KEY } from './field.ts'
+import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 
 export { type Field, fieldsOf, KEY }
 import anthropic from './anthropic.json' with { type: 'json' }
@@ -46,6 +46,9 @@ import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
+import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
+
+export type VisitorPolicy = 'never' | 'off' | 'on'
 
 /** An outside service, as data. */
 export type Integration = {
@@ -62,6 +65,7 @@ export type Integration = {
   details?: string
   docs?: string
   connects?: 'key' | 'signin' | 'client'
+  visitors?: VisitorPolicy
   categories?: string[]
   image?: string
   /** its mark, as an SVG document, drawn as an image */
@@ -178,19 +182,22 @@ let SEEDS: Integration[] = [
   discordAccount,
   discordBot,
   elevenlabs,
-  { ...facebook, connects: 'signin' },
+  { ...facebook, connects: 'signin' as const },
   gmail,
   gmailMailbox,
   googleCalendar,
   googleDrive,
   googleSearchConsole,
   lulu,
-  { ...openai, refresh_encoding: 'json' },
+  { ...openai, refresh_encoding: 'json' as const },
   openaiApi,
-  { ...openrouter, answers: 'key' },
+  { ...openrouter, answers: 'key' as const },
   { ...slack, scope_separator: slack.scope_separator as ',' },
   voipms,
-]
+].map((seed): Integration => ({
+  ...seed,
+  visitors: seed.visitors as VisitorPolicy,
+}))
 
 /** The integrations this package builds, as shipped: what `install` writes,
  * read here with no graph, for a host that only needs to know them. */
@@ -199,6 +206,24 @@ export let seeds = (): Integration[] => SEEDS
 /** Whether a person connects it by pasting a key rather than signing in:
  * one with no token endpoint and no broker to sign in through. */
 export let keyed = (i: Integration): boolean => !i.token && !i.broker
+
+/** The policy for older rows and catalog entries before they are added. */
+export let visitorPolicy = (i?: Integration): VisitorPolicy => {
+  if (!i) return 'off'
+  if (i.visitors) return i.visitors
+  if (
+    !keyed(i) || i.connects == 'signin' || i.connects == 'client' ||
+    loginFields(fieldsOf(i))
+  ) return 'never'
+  return (visitorDefaults as Record<string, VisitorPolicy>)[i.name] ?? 'off'
+}
+
+/** The policy limits the app's choice, and supplies its default. */
+export let visitorsAllowed = (
+  policy: VisitorPolicy,
+  anyone: unknown,
+): boolean =>
+  policy != 'never' && (typeof anyone == 'boolean' ? anyone : policy == 'on')
 
 /** Whether a person can connect it here: by pasting a key, through a sign-in
  * that answers a key to any caller (OpenRouter), or through what it signs in
@@ -280,6 +305,7 @@ let CARRIED = [
   'tagline',
   'site',
   'connects',
+  'visitors',
   'categories',
   'image',
   'logo',

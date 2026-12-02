@@ -1,5 +1,6 @@
 {
   "name": "openai",
+  "visitors": "never",
   "title": "OpenAI",
   "tagline": "OpenAI models through your ChatGPT account.",
   "site": "https://chatgpt.com",

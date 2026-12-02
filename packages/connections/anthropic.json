@@ -1,5 +1,6 @@
 {
   "name": "anthropic",
+  "visitors": "off",
   "title": "Anthropic",
   "tagline": "Claude models, on your own Anthropic API key.",
   "site": "https://www.anthropic.com",

@@ -1,5 +1,6 @@
 {
   "name": "google-calendar",
+  "visitors": "never",
   "title": "Google Calendar",
   "tagline": "Your Google calendars, and the events on them.",
   "site": "https://calendar.google.com",

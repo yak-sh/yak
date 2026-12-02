@@ -1,5 +1,6 @@
 {
   "name": "elevenlabs",
+  "visitors": "off",
   "title": "ElevenLabs",
   "tagline": "Lifelike voices: speech from text, voices designed from a description, and clones of your own.",
   "site": "https://elevenlabs.io",

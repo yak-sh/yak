@@ -1,5 +1,6 @@
 {
   "name": "discord-bot",
+  "visitors": "never",
   "title": "Your own Discord bot",
   "tagline": "A Discord app you made, with its own name and picture, for your Operator and your apps to talk through.",
   "site": "https://discord.com/developers/applications",

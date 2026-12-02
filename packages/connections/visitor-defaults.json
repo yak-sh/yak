@@ -1,0 +1,8 @@
+{
+  "accuweather": "on",
+  "google-maps": "on",
+  "mapbox": "on",
+  "openweathermap": "on",
+  "stripe-api-key": "never",
+  "weatherapi": "on"
+}

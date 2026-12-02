@@ -1,5 +1,6 @@
 {
   "name": "google-drive",
+  "visitors": "never",
   "title": "Google Drive",
   "tagline": "Your Google Drive: its files and folders found, read, made and shared.",
   "site": "https://drive.google.com",

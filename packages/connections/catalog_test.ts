@@ -152,6 +152,7 @@ test('the catalog is direct first: a built integration stands in for its listing
   // Written once connected: built, its logo the SVG fetched, and never
   // featured, which is the platform's mark rather than the row's.
   assertEquals(adopted(at.hubspot, '<svg/>'), {
+    visitors: 'never',
     name: 'hubspot',
     title: 'Hubspot',
     tagline: 'CRM',

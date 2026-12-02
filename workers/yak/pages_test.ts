@@ -424,7 +424,7 @@ let fold = (within: ParentNode, title: string) =>
     d.firstElementChild?.textContent == title
   )!
 
-test('connections: the API key and its Save come before app access and advanced instructions', async () => {
+test('connections: the key instructions and fields are visible before app access', async () => {
   let card = async (status: 'needed' | 'connected') =>
     parseHTML(await listing(status)).document
       .querySelector('[data-connection="w"]')!
@@ -447,7 +447,8 @@ test('connections: the API key and its Save come before app access and advanced 
   )
   let advanced = fold(needed, 'Advanced')
   assert(!advanced.hasAttribute('open'))
-  assertEquals(how(advanced), { open: false, says: HOW })
+  assertEquals(how(needed), { open: true, says: HOW })
+  assertEquals(how(advanced), undefined)
   assertEquals(advanced.textContent!.includes('api.weather.test'), false)
   assert(
     !fold(await card('connected'), 'Replace the API key').hasAttribute('open'),
@@ -587,12 +588,13 @@ let buttons = async (
   }
 }
 
-test('connections: a site login can be saved before a separate, deliberate visitor-access confirmation', async () => {
+test('connections: a site login can be saved and stays available only to app members', async () => {
   let { card } = await buttons('data-connection=', {
     list: [{
       ...added('needed'),
       face: {
         ...named('Archive'),
+        visitors: 'never',
         theirs: true,
         fields: [
           { name: 'username', label: 'Username', shown: true },
@@ -615,25 +617,11 @@ test('connections: a site login can be saved before a separate, deliberate visit
   let apps = credentials.nextElementSibling!
   assertEquals(apps.querySelector('h3')?.textContent, 'Used by Notes')
   assertStringIncludes(apps.textContent!, 'Only app members can make requests')
-  let change = fold(apps, 'Visitor access')
-  assert(!change.hasAttribute('open'))
-  assertStringIncludes(
-    change.textContent!,
-    'including people who aren’t members',
-  )
-  assertStringIncludes(
-    change.textContent!,
-    'access account data, use up quota, or incur charges',
-  )
-  assertEquals(pressed(change, 'open'), 'Allow visitors')
-  assertEquals(
-    change.querySelector('form [name=app]')?.getAttribute('value'),
-    'notes',
-  )
+  assertEquals(card.querySelector('button[value="open"]'), null)
   assertEquals(apps.querySelector('code'), null)
   let advanced = fold(card, 'Advanced')
   assert(!advanced.hasAttribute('open'))
-  assertEquals(advanced.textContent!.includes('env.WEATHER'), false)
+  assertStringIncludes(advanced.textContent!, 'env.WEATHER')
   assertEquals(advanced.textContent!.includes('calls this month'), false)
   assertEquals(advanced.querySelector('[name=binding]'), null)
 })
@@ -797,6 +785,14 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
       account: '81384788765712384',
       title: 'Yak Barn',
       scopes: ['bot'],
+      face: {
+        ...named('Weather'),
+        tagline: 'Local forecasts',
+        description: 'Look up the forecast for a place.',
+        details: 'Uses the regional forecast API.',
+        site: 'https://weather.example/',
+        docs: 'https://weather.example/docs',
+      },
       ...over,
     } as Shown
     let html = await desk({
@@ -864,6 +860,21 @@ test('an OAuth card opens its dialog for maintenance or a needed reconnect', asy
     'Connect Weather to give Ada Website access through the account you choose.',
   )
   assertEquals(needed.dialog.querySelector('.Modal_Actions'), null)
+  let main = needed.dialog.querySelector('.Modal_Main')!
+  let advanced = fold(main, 'Advanced')
+  assertStringIncludes(main.firstElementChild!.textContent!, 'Local forecasts')
+  assertStringIncludes(
+    connect.closest('.Form_Line')!.previousElementSibling!.textContent!,
+    'Website · Documentation',
+  )
+  assertStringIncludes(advanced.textContent!, 'Uses the regional forecast API.')
+  assert(!advanced.textContent!.includes('Look up the forecast for a place.'))
+  assert(!advanced.querySelector('a[href="https://weather.example/docs"]'))
+  assertEquals(
+    fold(advanced, 'Visitor access').querySelector('button[value="open"]')
+      ?.textContent,
+    'Allow visitors',
+  )
   assertStringIncludes(
     needed.dialog.textContent!,
     'Available to apps in Ada Studio once connected.',

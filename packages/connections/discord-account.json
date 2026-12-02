@@ -1,5 +1,6 @@
 {
   "name": "discord-account",
+  "visitors": "never",
   "title": "Your Discord account",
   "tagline": "You as a Discord user, so your Operator knows it is you when you talk to it on Discord.",
   "site": "https://discord.com",

@@ -148,6 +148,12 @@
           },
           "description": "the broker new connections through it are made through: a service that signs a person in through its own app and hands back a fresh access token, which still goes only to `hosts`. None is direct. Changing it moves no connection: each keeps the broker it was made through"
         },
+        "visitors": {
+          "$id": "urn:uuid:7d809385-4898-46e9-98dc-36c5a069f55b",
+          "type": "string",
+          "enum": ["never", "off", "on"],
+          "description": "whether app visitors may use a shared connection through this integration. Never forbids it, off allows an owner to enable it, and on enables it until an owner turns it off"
+        },
         "hosts": {
           "$id": "urn:uuid:c09942a8-5981-43ae-bb30-49e9e37a77cb",
           "type": "array",

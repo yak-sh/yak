@@ -1,5 +1,6 @@
 {
   "name": "gmail",
+  "visitors": "never",
   "title": "Gmail",
   "tagline": "Your Gmail account: its mail read, sent, drafted and labelled.",
   "site": "https://mail.google.com",

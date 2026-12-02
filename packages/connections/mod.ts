@@ -82,6 +82,9 @@ export {
   set,
   standIn,
   told,
+  type VisitorPolicy,
+  visitorPolicy,
+  visitorsAllowed,
 } from './integrations.ts'
 export { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
 export { connectionHistory } from './history.ts'

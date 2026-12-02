@@ -23,6 +23,8 @@ import {
   type Read,
   used,
   USES,
+  visitorPolicy,
+  visitorsAllowed,
 } from '@yaks/connections'
 import type { Bundle, Comp, NamedTool } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -490,10 +492,16 @@ let CONNECTIONS: Row[] = [
         line`.entity.eid=${edgeEid(app.eid, USES, eid)}&.${USES}&*`,
       )
       let status = comp(b, CONNECTION).status
-      let u = comp(l, USES)
-      let how = howTo(
-        await instructionsOf(ctx.env, await known(read, integrationOf(b))),
-      )
+      let original = comp(l, USES)
+      let integration = await known(read, integrationOf(b))
+      let policy = visitorPolicy(integration)
+      let u = {
+        binding: original.binding,
+        each: original.each,
+        direct: original.direct,
+        anyone: visitorsAllowed(policy, original.anyone),
+      }
+      let how = howTo(await instructionsOf(ctx.env, integration))
       if (u.each) {
         let at = `https://${space.slug}.${apex(ctx.env)}/${app.slug}`
         return {
@@ -524,8 +532,11 @@ let CONNECTIONS: Row[] = [
             'the key on the way out, only to the hosts the connection names. ' +
             `A page needs no worker for it: it reads ${u.binding} from ` +
             './api/env and sends the call through ./api/fetch?url=….') +
-          (u.anyone ? '' : ' Only a member of the app may call out ' +
-            'through it until the person opens it to anyone on that page.') +
+          (u.anyone
+            ? ''
+            : policy == 'never'
+            ? ' Only app members may use this integration.'
+            : ' Only app members may use this connection until its owner allows visitors under Advanced.') +
           (status == 'connected' ? '' : how),
       }
     },

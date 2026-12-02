@@ -1,5 +1,6 @@
 {
   "name": "openrouter",
+  "visitors": "never",
   "title": "OpenRouter",
   "tagline": "AI models from many makers, through one account.",
   "site": "https://openrouter.ai",

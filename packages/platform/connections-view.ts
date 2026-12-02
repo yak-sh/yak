@@ -61,16 +61,17 @@ import {
   status,
 } from './page-parts.ts'
 import {
-  about,
   credentialHelp,
   credentialLabel,
   detail,
   howTo,
   keyBox,
-  links,
   logo,
+  overview,
+  resources,
   signingIn,
   siteLogin,
+  technical,
 } from './connect-parts.ts'
 import type {
   Borrowed,
@@ -214,14 +215,7 @@ let STATUS = {
 let press = (value: string, label: string, quiet = true) =>
   h(Button, { mod: !quiet && 'go', type: 'submit', name: 'do', value }, label)
 
-// The app's access to this connection is separate from its own visibility.
-// Expanding the choice does not write anything. The form inside confirms it.
-let access = (
-  a: Using,
-  credential: string,
-  form: (kids: Kids) => Kids,
-  personal = false,
-) => [
+let appAccess = (a: Using, credential: string, personal: boolean) =>
   h(
     Section.Sub,
     null,
@@ -230,11 +224,22 @@ let access = (
       : a.anyone
       ? `Anyone who can open the app can make requests using ${credential}.`
       : `Only app members can make requests using ${credential}.`,
-  ),
-  personal ? null : h(
+  )
+
+let visitorAccess = (
+  a: Using,
+  credential: string,
+  form: (kids: Kids) => Kids,
+  named = false,
+) =>
+  h(
     More,
     { 'data-key': `access-${a.app}-${a.anyone}`, 'data-save-fold': '' },
-    h(More.Summary, null, 'Visitor access'),
+    h(
+      More.Summary,
+      null,
+      named ? `Visitor access for ${a.title}` : 'Visitor access',
+    ),
     h(
       More.Body,
       null,
@@ -253,8 +258,7 @@ let access = (
           : press('open', 'Allow visitors'),
       )),
     ),
-  ),
-]
+  )
 
 let accessCredential = (c: Pick<Shown, 'face' | 'keyed'>) =>
   c.keyed ? credentialLabel(c.face) : 'connected account'
@@ -264,9 +268,6 @@ let credentialFields = (face: Face, id: string) => [
   keyBox(id, 'API key', null, '', face.fields),
   h(Save.Slot, { label: 'Save' }),
 ]
-
-// The kids given, or nothing where none of them is anything.
-let any = (...kids: Kids[]) => kids.some(Boolean) ? kids : null
 
 // What a connection lacking scopes its integration now asks for says.
 let FULLER = 'Reconnect to grant full access.'
@@ -346,33 +347,34 @@ let connection = (
     )
     : null
   let connecting = !ask && !c.keyed && open && !signsInAgain
-  let connect = connecting
+  let purpose = c.apps.length
+    ? `Connect ${c.face.title} to give ${
+      APP_NAMES.format(c.apps.map((app) => app.title))
+    } access through the account you choose.`
+    : c.own
+    ? `Sign in to ${c.face.title} to use your own account.`
+    : `Connect ${c.face.title} so you can grant apps access.`
+  let connect = connecting || needsReconnect
     ? h(
       Form.Line,
       null,
       h(
         Section.Sub,
         null,
-        c.apps.length
-          ? `Connect ${c.face.title} to give ${
-            APP_NAMES.format(c.apps.map((app) => app.title))
-          } access through the account you choose.`
-          : c.own
-          ? `Sign in to ${c.face.title} to use your own account.`
-          : `Connect ${c.face.title} so you can grant apps access.`,
+        connecting
+          ? purpose
+          : c.lacking.length
+          ? FULLER
+          : 'Sign in again to restore this connection.',
       ),
-      form(signingIn(c.face, 'Connect', 'signin'), { class: 'Card_Form' }),
-      disconnect,
+      form(
+        connecting
+          ? signingIn(c.face, 'Connect', 'signin')
+          : signingIn(c.face, 'Reconnect', 'reconnect'),
+        { class: 'Card_Form' },
+      ),
     )
     : null
-  let actions = any(
-    needsReconnect
-      ? form(signingIn(c.face, 'Reconnect', 'reconnect'), {
-        class: 'Card_Form',
-      })
-      : null,
-    connecting || keying || menu ? null : disconnect,
-  )
   let stands = ask ? status('Each person connects their own') : status(
     login
       ? c.status == 'needed'
@@ -387,8 +389,6 @@ let connection = (
     ? noticed(sentence(c.failed), true)
     : c.saving
     ? noticed(sentence(c.saving))
-    : c.lacking.length && needsReconnect
-    ? noticed(FULLER)
     : null
   let fields = keying
     ? form(
@@ -437,12 +437,7 @@ let connection = (
         Section,
         { as: 'li' },
         only ? null : h(Rows.Name, null, a.title),
-        access(
-          a,
-          `your ${accessCredential(c)}`,
-          (kids) => forApp(a, kids),
-          c.each,
-        ),
+        appAccess(a, `your ${accessCredential(c)}`, c.each),
       )
   // The space's own apps first, then the copies borrowing it.
   let rows = [...c.apps].sort((a, b) =>
@@ -483,7 +478,9 @@ let connection = (
           ),
           press('attach', 'Attach', false),
         ),
-        'Only app members can use this connection by default.',
+        c.face.visitors == 'on'
+          ? 'App visitors can use this connection by default.'
+          : 'Only app members can use this connection by default.',
       ),
       { class: 'Connection_Attach' },
     )
@@ -638,14 +635,36 @@ let connection = (
     ? c.apps.filter((a) => a.borrower == null && !a.direct).map(lend)
     : []
   let folded = [
-    howTo(c.face, false),
-    ...about(c.face),
-    ...links(c.face),
+    c.scopes.length
+      ? h(Section.Sub, null, 'Scopes ', h('code', null, c.scopes.join(', ')))
+      : null,
+    ...rows.filter((app) => !c.each && app.binding && app.borrower == null).map(
+      (app) =>
+        h(
+          Section.Sub,
+          { key: app.app },
+          `${app.title} reads this connection as `,
+          h('code', null, `env.${app.binding}`),
+          '.',
+        ),
+    ),
+    ...c.each || c.face.visitors == 'never' ? [] : rows
+      .filter((app) => app.borrower == null)
+      .map((app) =>
+        visitorAccess(
+          app,
+          `your ${accessCredential(c)}`,
+          (kids) => forApp(app, kids),
+          !only,
+        )
+      ),
+    keying && open ? null : howTo(c.face, false),
+    technical(c.face),
     ...lent,
     listing,
     told,
     icon,
-    keying ? disconnect : null,
+    menu ? null : disconnect,
   ]
   let as = c.title || c.account
   let usage = h(
@@ -673,20 +692,24 @@ let connection = (
     h(
       Modal.Main,
       null,
+      ...overview(c.face),
+      resources(c.face),
       connect,
-      actions ? h(Modal.Actions, { 'aria-label': 'Actions' }, actions) : null,
       notice,
       as && c.status == 'connected'
         ? h(Section.Sub, null, 'Connected as ', h('strong', null, as))
         : null,
+      keying && open ? howTo(c.face, true) : null,
       paste,
       usage,
-      h(
-        More,
-        { className: 'Connection_Section', 'data-save-fold': '' },
-        h(More.Summary, null, 'Advanced'),
-        h(More.Body, null, folded),
-      ),
+      folded.some(Boolean)
+        ? h(
+          More,
+          { className: 'Connection_Section', 'data-save-fold': '' },
+          h(More.Summary, null, 'Advanced'),
+          h(More.Body, null, folded),
+        )
+        : null,
     ),
   )
 }
@@ -756,13 +779,15 @@ let borrowing = (
       status: status(`Borrowed from ${b.lender}`, 'positive'),
       close,
     }),
+    ...overview(b.face),
+    resources(b.face),
     actions ? h(Card.Actions, null, actions) : null,
     own,
     h(
       Section,
       { className: 'Connection_Section', 'aria-labelledby': id },
       h(Section.Title, { as: 'h3', id }, `Used by ${b.app.title}`),
-      access(b.app, `${b.lender}’s ${accessCredential(b)}`, form),
+      appAccess(b.app, `${b.lender}’s ${accessCredential(b)}`, false),
     ),
     h(
       More,
@@ -776,9 +801,11 @@ let borrowing = (
           null,
           `This app can make up to ${b.app.cap} requests per month with this connection.`,
         ),
+        b.face.visitors == 'never'
+          ? null
+          : visitorAccess(b.app, `${b.lender}’s ${accessCredential(b)}`, form),
         howTo(b.face, false),
-        ...about(b.face),
-        ...links(b.face),
+        technical(b.face),
       ),
     ),
   )

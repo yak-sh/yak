@@ -1,5 +1,6 @@
 {
   "name": "openai-api",
+  "visitors": "off",
   "title": "OpenAI API",
   "tagline": "OpenAI models on an API project key.",
   "site": "https://platform.openai.com",

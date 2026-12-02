@@ -1,5 +1,6 @@
 {
   "name": "gmail-mailbox",
+  "visitors": "never",
   "title": "Gmail mailbox",
   "tagline": "Send and receive new mail for a space through a dedicated Gmail account.",
   "site": "https://mail.google.com",

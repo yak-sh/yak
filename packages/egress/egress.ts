@@ -40,6 +40,8 @@ import {
   type Resolved,
   used,
   USES,
+  visitorPolicy,
+  visitorsAllowed,
 } from '@yaks/connections'
 import { calling, capOf, monthOf, spent } from './calls.ts'
 
@@ -159,9 +161,14 @@ let destination = (hosts: readonly string[], url: URL, name: string) => {
 // Whether the caller may call out through a link: a person's own connection
 // is theirs to spend (`used` found it for them alone); a shared one asks what
 // the caller holds on the app.
-let may = (r: Resolved, caller: Caller) => {
+let may = (
+  r: Resolved,
+  caller: Caller,
+  i: Awaited<ReturnType<typeof known>>,
+) => {
   let l = comp(r.link, USES)
-  return l.each == true || callsOut(l.anyone == true, caller.level)
+  return l.each == true ||
+    callsOut(visitorsAllowed(visitorPolicy(i), l.anyone), caller.level)
 }
 
 // One connection the app uses, checked for a call by the caller: whether they
@@ -174,10 +181,10 @@ let admitted = async (
   url?: URL,
 ) => {
   let name = String(comp(r.connection, CONNECTION).integration)
-  if (!may(r, caller)) {
+  let i = await known(c.graph.read, name)
+  if (!may(r, caller, i)) {
     throw new Refused(`the caller may not call out through ${name}`)
   }
-  let i = await known(c.graph.read, name)
   let hosts = i?.hosts ?? []
   if (url) destination(hosts, url, name)
   let cap = capOf(r.link)

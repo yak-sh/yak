@@ -39,7 +39,7 @@ let link = (face: Face, at: string | undefined, label: string) =>
     : null
 
 let paragraphs = (text?: string) =>
-  text?.split(/\n\s*\n/).filter(Boolean).map((p) => h('p', null, p))
+  (text ?? '').split(/\n\s*\n/).filter(Boolean).map((p) => h('p', null, p))
 
 /** The links to the service's homepage and its integration docs. */
 export let links = (face: Face) =>
@@ -60,20 +60,35 @@ export let credentialHelp = (face: Face): Kids => {
     : ['Use the credentials from your ', service, ' account.']
 }
 
-/** What the service is: its line, its pitch and what the integration reaches. */
-export let about = (face: Face) =>
+/** What a person needs to know about the integration before connecting. */
+export let overview = (face: Face) =>
   [
     face.tagline ? h(Card.Sub, null, face.tagline) : null,
-    paragraphs(face.description),
-    face.details
-      ? h(
-        'section',
-        { 'aria-label': `About ${face.title}` },
-        h('h4', null, `About ${face.title}`),
-        paragraphs(face.details),
-      )
-      : null,
-  ].flat().filter(Boolean)
+    ...paragraphs(face.description),
+  ].filter(Boolean)
+
+/** The developer details of what an integration reaches. */
+export let technical = (face: Face) =>
+  face.details
+    ? h(
+      'section',
+      { 'aria-label': `About ${face.title}` },
+      h('h4', null, `About ${face.title}`),
+      paragraphs(face.details),
+    )
+    : null
+
+/** The service's overview followed by its developer details. */
+export let about = (face: Face) =>
+  [...overview(face), technical(face)].filter(Boolean)
+
+/** The website and documentation links on their own line. */
+export let resources = (face: Face) => {
+  let to = links(face)
+  return to.length
+    ? h('p', null, to.flatMap((a, n) => [n ? ' · ' : null, a]))
+    : null
+}
 
 /** How it connects: by signing in or with a key, directly or through a
  * broker. */
@@ -93,16 +108,11 @@ export let connects = (face: Face, keyed: boolean) => {
 }
 
 /** The service's pitch, integration access and limits, and the way it connects. */
-export let detail = (face: Face, keyed: boolean) => {
-  let to = links(face)
-  return [
-    about(face),
-    h(Card.Sub, null, connects(face, keyed)),
-    to.length
-      ? h('p', null, to.flatMap((a, n) => [n ? ' · ' : null, a]))
-      : null,
-  ]
-}
+export let detail = (face: Face, keyed: boolean) => [
+  about(face),
+  h(Card.Sub, null, connects(face, keyed)),
+  resources(face),
+]
 
 /** Markup we made ourselves (a service's instructions, drawn from its
  * Markdown) put into a tree as it is. Never what a person typed. */
