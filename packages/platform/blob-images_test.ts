@@ -1,6 +1,7 @@
 import { mint } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import { equal, test } from '@yaks/testing'
+import { posterKey, type PosterStore, videoPoster } from './blob-posters.ts'
 import {
   imageSource,
   imageVariant,
@@ -107,31 +108,32 @@ test('an oversized image uses a signed, app-scoped Cloudflare source', async () 
 })
 
 test('video widths reuse a stored frame and keep playback and downloads untouched', async () => {
-  let { videoPoster } = await import('./blob-posters.ts')
   let prefix = 'album/blobs/'
-  let objects = new Map([[prefix + sha, new Blob(['video'])]])
+  let encode = (text: string) => new TextEncoder().encode(text)
+  let files = new Map([[prefix + sha, encode('video')]])
+  let objects: PosterStore = {
+    open: (key) => {
+      let bytes = files.get(key)
+      return Promise.resolve(
+        bytes
+          ? {
+            size: bytes.length,
+            version: sha256(bytes),
+            read: () => Promise.resolve(new Blob([bytes]).stream()),
+          }
+          : null,
+      )
+    },
+    put: (key, bytes) => {
+      return Promise.resolve(
+        void files.set(key, bytes as Uint8Array<ArrayBuffer>),
+      )
+    },
+  }
   let frames = 0
   let sizes = 0
   let poster = videoPoster(
-    {
-      open: (key) => {
-        let held = objects.get(key)
-        return Promise.resolve(
-          held
-            ? {
-              size: held.size,
-              version: '',
-              read: () => Promise.resolve(held.stream()),
-            }
-            : null,
-        )
-      },
-      put: (key, bytes) => {
-        return Promise.resolve(
-          void objects.set(key, new Blob([bytes as Uint8Array<ArrayBuffer>])),
-        )
-      },
-    },
+    objects,
     prefix,
     {
       input: (stream) => ({
@@ -157,10 +159,10 @@ test('video widths reuse a stored frame and keep playback and downloads untouche
         transform: ({ width }) => ({
           output: async () => {
             sizes++
-            equal(await new Response(stream).text(), 'frame')
+            let frame = await new Response(stream).text()
             return {
               response: () =>
-                new Response(String(width), {
+                new Response(`${frame} at ${width}`, {
                   headers: { 'content-type': 'image/webp' },
                 }),
             }
@@ -176,11 +178,18 @@ test('video widths reuse a stored frame and keep playback and downloads untouche
   let wide = (await variant(request('?width=960'), sha, video, read))!
   let again = (await variant(request('?width=360'), sha, video, read))!
   equal([await narrow.text(), await wide.text(), await again.text()], [
-    '360',
-    '960',
-    '360',
+    'frame at 360',
+    'frame at 960',
+    'frame at 360',
   ])
-  equal([frames, sizes], [1, 2])
+  let conditional = request('?width=360', {
+    headers: { 'if-none-match': narrow.headers.get('etag')! },
+  })
+  equal((await variant(conditional, sha, video, read))?.status, 304)
+  files.set(posterKey(prefix, sha) + '/frame.jpg', encode('replacement'))
+  let refreshed = (await variant(conditional, sha, video, read))!
+  equal([refreshed.status, await refreshed.text()], [200, 'replacement at 360'])
+  equal([frames, sizes], [1, 3])
   equal(await variant(request(''), sha, video, read), null)
   equal(
     await variant(request('?width=360&download'), sha, {

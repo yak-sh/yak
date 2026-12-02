@@ -190,12 +190,13 @@ export let imageReply = async (
   width: number,
   tag: string | null | undefined,
   transform: () => Promise<Response>,
+  cache = 'private, max-age=31536000, immutable',
 ): Promise<Response> => {
   let etag = tag
     ? `W/"${tag.replaceAll('"', '')}-webp-${width}-${quality}"`
     : null
   let headers = new Headers({
-    'cache-control': 'private, max-age=31536000, immutable',
+    'cache-control': cache,
     'vary': 'Cookie, Authorization',
     'content-type': format,
     'content-security-policy': "sandbox; script-src 'none'",

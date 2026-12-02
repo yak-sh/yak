@@ -1,5 +1,6 @@
 import type { Objects, Opened } from '@yaks/blob/object'
 import { holding } from '@yaks/blob/stream'
+import { sha256 } from '@yaks/graph/sha256'
 import {
   IMAGE_INPUT_LIMIT,
   imageReply,
@@ -59,10 +60,9 @@ let kept = async (
     throw new Error('Poster exceeded the image input limit')
   }
   await store.put(key, bytes)
-  return {
-    size: bytes.byteLength,
-    read: () => Promise.resolve(new Blob([bytes]).stream()),
-  }
+  let saved = await store.open(key)
+  if (!saved) throw new Error(`Missing stored poster ${key}`)
+  return saved
 }
 
 // Under the upload's own prefix, so permanent erasure removes its derivatives too.
@@ -165,29 +165,35 @@ export let videoPoster = (
 async (request, sha, width, mime) => {
   let key = posterKey(prefix, sha)
   try {
-    return await imageReply(request, width, `poster-v1-${sha}`, async () => {
-      if (!images || !media) throw new Error('Missing video poster bindings')
-      let resized = await kept(
-        store,
-        `${key}/${width}.webp`,
-        'image/webp',
-        async () => {
-          let frame = await posterFrame(
-            store,
-            { key: prefix + sha, mime },
-            media,
-            queue,
-          )
-          return await transformImage(await frame.read(), width, images)
-        },
-      )
-      return new Response(await resized.read(), {
-        headers: {
-          'content-type': 'image/webp',
-          'content-length': String(resized.size),
-        },
-      })
-    })
+    if (!images || !media) throw new Error('Missing video poster bindings')
+    let frame = await posterFrame(
+      store,
+      { key: prefix + sha, mime },
+      media,
+      queue,
+    )
+    let version = sha256(frame.version)
+    // The frame can be replaced independently of the video and its address.
+    return await imageReply(
+      request,
+      width,
+      `poster-${sha}-${version}`,
+      async () => {
+        let resized = await kept(
+          store,
+          `${key}/${version}/${width}.webp`,
+          'image/webp',
+          async () => await transformImage(await frame.read(), width, images),
+        )
+        return new Response(await resized.read(), {
+          headers: {
+            'content-type': 'image/webp',
+            'content-length': String(resized.size),
+          },
+        })
+      },
+      'private, no-cache',
+    )
   } catch (error) {
     if (error instanceof PosterTooLarge) {
       return json(415, 'poster_size', error.message)
