@@ -452,7 +452,14 @@ let reached = async (
       entries: [...entries, ...await hostRoots(s, entries, roots)],
     }
   }))
-  return { roots, hosted, survey: s }
+  // Shared source a Preact app loads is checked under Preact too, as a host's
+  // is under its globals: `--all` reports it from the Preact program.
+  let preact = await hostRoots(
+    s,
+    hostEntries(s, all.filter(usesPreact), changed),
+    roots,
+  )
+  return { roots, hosted, survey: s, preact }
 }
 
 /// beside('a/b.ts', 3, 'tsx') -> `a/.b.ts.t3.${Deno.pid}.example.tsx`
@@ -880,13 +887,15 @@ export let programs = async (
 
 /** Check `roots` in Deno's program and each host's entries in its own, at
  * once, each after the generated modules it imports are made: those `survey`
- * says it reaches, or without one every generator's. */
+ * says it reaches, or without one every generator's. `preact` are roots a
+ * Preact app loads, checked under both renderers. */
 let check = async (
   roots: string[],
   hosted: Host[],
   run: Run,
   snapshot?: Survey,
   all = false,
+  preact: string[] = [],
 ) => {
   let made = (roots: string[]) =>
     snapshot
@@ -895,7 +904,7 @@ let check = async (
         .map(([generator]) => generator)
       : Object.keys(MADE)
   let local = roots.filter((root) => !usesPreact(root))
-  let legacy = roots.filter(usesPreact)
+  let legacy = [...new Set([...roots.filter(usesPreact), ...preact])]
   return await programs(
     [
       ...roots.length
@@ -935,13 +944,13 @@ export let types = async (
       checked(p) || entry(p) || /\/(browser|workers)\.json$/.test(p)
     )
   ) return true
-  let { roots, hosted, survey } = await reached(
+  let { roots, hosted, survey, preact } = await reached(
     changed,
     on,
     snapshot,
     bodiesOnly,
   )
-  return await check(roots, hosted, run, survey)
+  return await check(roots, hosted, run, survey, false, preact)
 }
 
 if (import.meta.main) {
