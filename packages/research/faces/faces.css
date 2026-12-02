@@ -260,22 +260,15 @@
   color: #2e5141;
 }
 .FaceReview_Popover {
-  position: absolute;
-  left: var(--face-editor-left, 12px);
-  top: var(--face-editor-top, 12px);
-  z-index: 2;
   box-sizing: border-box;
-  width: min(19rem, calc(100% - 24px));
-  max-height: max(88px, calc(100% - 24px));
+  width: min(19rem, calc(var(--face-width, 100vw) - 12px));
+  max-height: calc(var(--face-height, 100dvh) * .55);
   overflow: auto;
   display: grid;
   gap: .4rem;
   padding: .6rem;
   color: var(--face-ink);
-  background: var(--face-panel);
-  border: 1px solid var(--face-line);
-  border-radius: 13px;
-  box-shadow: 0 12px 34px #03080678, 0 3px 7px #03080650;
+  --card: var(--face-panel);
   font-size: .85rem;
 }
 .FaceReview_PopContent {
@@ -455,7 +448,6 @@
     padding: .3rem .6rem;
   }
   .FaceReview_Popover {
-    position: static;
     width: auto;
     min-width: 0;
     max-height: min(19rem, 65cqh);
@@ -463,6 +455,10 @@
     margin: 0 .6rem .3rem;
     padding: .35rem .55rem;
     overflow: hidden;
+  }
+  .FaceReview .Choices[role=listbox] {
+    box-sizing: border-box;
+    max-block-size: min(22rem, max(3rem, var(--float-space-below, 45dvh)));
   }
   .FaceReview_PopContent {
     min-height: 0;

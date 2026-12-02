@@ -7,12 +7,27 @@ let viewport = (el: HTMLElement) => {
   if (
     typeof view?.innerWidth != 'number' || typeof view.innerHeight != 'number'
   ) return
-  return { width: view.innerWidth, height: view.innerHeight }
+  let visible = view.visualViewport
+  return visible
+    ? new DOMRect(
+      visible.offsetLeft,
+      visible.offsetTop,
+      visible.width,
+      visible.height,
+    )
+    : new DOMRect(0, 0, view.innerWidth, view.innerHeight)
 }
+
+let clamp = (at: number, start: number, end: number, size: number) =>
+  Math.max(start + MARGIN, Math.min(at, end - size - MARGIN))
+
+let fits = (frame: DOMRect, top: number, height: number) =>
+  top >= frame.top + MARGIN && top + height <= frame.bottom - MARGIN
 
 /** Place a fixed element centered on the anchor rect's chosen edge, clamped
  * into the viewport and flipped when only the other side has room: a
- * `Float`, and the tooltip. */
+ * `Float`, and the tooltip. The overlay can cap its height using the room
+ * available below the anchor (`--float-space-below`). */
 export let place = (
   el: HTMLElement,
   rect: DOMRect,
@@ -20,16 +35,27 @@ export let place = (
 ): void => {
   let frame = viewport(el)
   if (!frame) return
+  let below = rect.bottom + GAP
+  el.style.setProperty(
+    '--float-space-below',
+    `${Math.max(0, Math.floor(frame.bottom - below - MARGIN))}px`,
+  )
   let w = el.offsetWidth
   let h = el.offsetHeight
-  let left = rect.left + rect.width / 2 - w / 2
-  left = Math.max(MARGIN, Math.min(left, frame.width - w - MARGIN))
+  let left = clamp(
+    rect.left + rect.width / 2 - w / 2,
+    frame.left,
+    frame.right,
+    w,
+  )
   let above = rect.top - h - GAP
-  let below = rect.bottom + GAP
-  let fits = (top: number) => top >= MARGIN && top + h <= frame.height - MARGIN
   let [first, second] = side == 'above' ? [above, below] : [below, above]
-  let top = fits(first) ? first : fits(second) ? second : first
-  top = Math.max(MARGIN, Math.min(top, frame.height - h - MARGIN))
+  let y = fits(frame, first, h)
+    ? first
+    : fits(frame, second, h)
+    ? second
+    : first
+  let top = clamp(y, frame.top, frame.bottom, h)
   el.style.left = `${Math.round(left)}px`
   el.style.top = `${Math.round(top)}px`
 }
@@ -47,11 +73,9 @@ export let placeAt = (
   if (!frame) return
   let w = el.offsetWidth
   let h = el.offsetHeight
-  let left = align == 'right' ? x - w : x
-  left = Math.max(MARGIN, Math.min(left, frame.width - w - MARGIN))
-  let fits = (top: number) => top >= MARGIN && top + h <= frame.height - MARGIN
-  let top = fits(y) ? y : fits(y - h) ? y - h : y
-  top = Math.max(MARGIN, Math.min(top, frame.height - h - MARGIN))
+  let left = clamp(align == 'right' ? x - w : x, frame.left, frame.right, w)
+  let at = fits(frame, y, h) ? y : fits(frame, y - h, h) ? y - h : y
+  let top = clamp(at, frame.top, frame.bottom, h)
   el.style.left = `${Math.round(left)}px`
   el.style.top = `${Math.round(top)}px`
 }

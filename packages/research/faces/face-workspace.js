@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { AppShell, Button, Card, Modal } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
@@ -27,48 +27,16 @@ const boxStyle = ({ x, y, w, h }) => ({
   height: h * 100 + '%',
 })
 
-function position(canvas, image, panel, box) {
-  const area = canvas.getBoundingClientRect()
-  const photo = image.getBoundingClientRect()
-  const center = photo.left - area.left + (box.x + box.w / 2) * photo.width
-  const top = photo.top - area.top + box.y * photo.height
-  const bottom = top + box.h * photo.height
-  const width = panel.offsetWidth
-  const height = panel.offsetHeight
-  const gutter = 12
-  const edge = center - width / 2
-  const below = bottom + gutter
-  const above = top - height - gutter
-  const y = below + height < area.height
-    ? below
-    : above >= gutter
-    ? above
-    : area.height - bottom > top
-    ? below
-    : above
-  panel.style.setProperty(
-    '--face-editor-left',
-    Math.max(gutter, Math.min(edge, area.width - width - gutter)) + 'px',
-  )
-  panel.style.setProperty(
-    '--face-editor-top',
-    Math.max(gutter, Math.min(y, area.height - height - gutter)) + 'px',
-  )
-}
-
-function usePosition(canvas, image, panel, active) {
-  useLayoutEffect(() => {
-    if (!active || !panel.current || !image.current || !canvas.current) return
-    const rect = active.face.box
-    const sync = () =>
-      position(canvas.current, image.current, panel.current, rect)
-    const observer = new ResizeObserver(sync)
-    for (const element of [canvas.current, image.current, panel.current]) {
-      observer.observe(element)
-    }
+const useCompactEditor = () => {
+  const [media] = useState(() => matchMedia('(max-width: 560px)'))
+  const [compact, setCompact] = useState(media.matches)
+  useEffect(() => {
+    const sync = () => setCompact(media.matches)
+    media.addEventListener('change', sync)
     sync()
-    return () => observer.disconnect()
-  }, [active?.entity.eid])
+    return () => media.removeEventListener('change', sync)
+  }, [media])
+  return compact
 }
 
 function FaceStrip({ rows, api, pick, selected, label, title }) {
@@ -183,9 +151,7 @@ export function FaceWorkspace(
   const [details, setDetails] = useState(() =>
     !!archive && matchMedia('(min-width: 840px)').matches
   )
-  const canvas = useRef(null)
-  const image = useRef(null)
-  const panel = useRef(null)
+  const compact = useCompactEditor()
   const trigger = useRef(null)
   const swipe = useRef(null)
   const rows = useRows(options.store, photo.eid ? faces(photo.eid) : '')
@@ -215,7 +181,6 @@ export function FaceWorkspace(
       : 'Unnamed'
   }
   const editing = missing ? undefined : active
-  usePosition(canvas, image, panel, editing)
   const pick = (eid) => {
     if (busy) return
     select(eid)
@@ -315,7 +280,10 @@ export function FaceWorkspace(
     if (event.key === 'Escape' && selected && !busy) {
       event.preventDefault()
       close()
-    } else if (['ArrowLeft', 'ArrowRight'].includes(event.key) && !busy) {
+    } else if (
+      ['ArrowLeft', 'ArrowRight'].includes(event.key) && !busy &&
+      !event.target.matches('[role=combobox]')
+    ) {
       const direction = event.key === 'ArrowLeft' ? -1 : 1
       if (
         selected || !archive
@@ -439,7 +407,6 @@ export function FaceWorkspace(
         AppShell.Canvas,
         {
           className: 'FaceReview_Canvas',
-          elRef: canvas,
           'aria-label': 'Photo canvas',
           onPointerDown: swipeStart,
           onPointerUp: swipeEnd,
@@ -462,7 +429,6 @@ export function FaceWorkspace(
               'div',
               {
                 className: 'FaceReview_Image',
-                ref: image,
                 style: aspect && { '--face-aspect': aspect },
               },
               h('img', {
@@ -514,7 +480,9 @@ export function FaceWorkspace(
           photo,
           group,
           anchor: anchorPerson,
-          panel,
+          trigger,
+          compact,
+          onKeyDown: compact ? undefined : keys,
           person: editing.identified && label(editing),
           run,
           busy,

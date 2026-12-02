@@ -9,7 +9,7 @@ let el = (h: number) => ({
   ownerDocument: { defaultView: { innerWidth: 1000, innerHeight: 800 } },
   offsetWidth: 340,
   offsetHeight: h,
-  style: { left: '', top: '' },
+  style: parseHTML('<div></div>').document.querySelector('div')!.style,
 })
 
 let put = (side: 'above' | 'below', h: number) => {
@@ -19,13 +19,24 @@ let put = (side: 'above' | 'below', h: number) => {
     new DOMRect(492, 392, 16, 16),
     side,
   )
-  return node.style
+  return { left: node.style.left, top: node.style.top }
 }
 
 test('a growing overlay stays inside the viewport', () => {
   assertEquals(put('above', 120), { left: '330px', top: '268px' })
   assertEquals(put('above', 480), { left: '330px', top: '6px' })
   assertEquals(put('below', 480), { left: '330px', top: '314px' })
+})
+
+test('an overlay flips into the area left visible by a phone keyboard', () => {
+  let node = el(160)
+  Object.assign(node.ownerDocument.defaultView, {
+    visualViewport: { offsetLeft: 10, offsetTop: 80, width: 390, height: 420 },
+  })
+  place(node as unknown as HTMLElement, new DOMRect(20, 440, 80, 32), 'below')
+  assertEquals(node.style.left, '16px')
+  assertEquals(node.style.top, '276px')
+  assertEquals(node.style.getPropertyValue('--float-space-below'), '18px')
 })
 
 // A tip shown on focus opens in the task after the focus move.

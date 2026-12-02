@@ -1,6 +1,13 @@
 import { Fragment, h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Button, Choices, Combobox, IconButton } from '@yaks/ui/parts'
+import {
+  Button,
+  Choices,
+  Combobox,
+  Float,
+  IconButton,
+  Surface,
+} from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
   faceSuggestions,
@@ -125,7 +132,9 @@ export function FaceEditor({
   person,
   group,
   anchor,
-  panel,
+  trigger,
+  compact,
+  onKeyDown,
   run,
   busy,
   save,
@@ -146,7 +155,7 @@ export function FaceEditor({
   const automatic = active.identified?.score != null
   useEffect(() => {
     field.current?.focus({ preventScroll: true })
-  }, [])
+  }, [compact])
   useEffect(() => {
     if (!active.face_embedded || automatic) return
     const abort = new AbortController()
@@ -230,11 +239,6 @@ export function FaceEditor({
   }
   const keys = (event) => {
     if (event.isComposing) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      close()
-      return
-    }
     if (busy) return
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -265,12 +269,16 @@ export function FaceEditor({
     input(value)
     field.current?.focus({ preventScroll: true })
   }
-  return h(
-    'section',
+  const editor = h(
+    Surface.Raised,
     {
+      as: 'section',
       className: 'FaceReview_Popover',
-      ref: panel,
+      role: 'dialog',
       'aria-label': 'Identify face',
+      overlay: { blur: false, opener: null },
+      onCancel: (event) => busy ? event.preventDefault() : close(),
+      onKeyDown,
     },
     h(
       'div',
@@ -470,4 +478,5 @@ export function FaceEditor({
       answers.error && h('small', { role: 'status' }, answers.error),
     ),
   )
+  return compact ? editor : h(Float, { anchor: trigger, side: 'below' }, editor)
 }

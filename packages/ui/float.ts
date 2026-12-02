@@ -38,6 +38,8 @@ import { openOverlay } from './overlays.ts'
 import { place, placeAt } from './placement.ts'
 export { place, placeAt } from './placement.ts'
 
+let moved = 'yak-float-move'
+
 /** `placeAt` as a hook: placed after mount, and again whenever the box
  * resizes, since a popover's height is not known until it renders. */
 export let usePlaceAt = (
@@ -84,8 +86,15 @@ export let Float: FunctionComponent<FloatProps> = (
     host.current.className = 'Overlay'
   }
 
-  let put = (el: HTMLElement) =>
-    anchor.current && place(el, anchor.current.getBoundingClientRect(), side)
+  let put = (el: HTMLElement) => {
+    if (!anchor.current) return
+    let { left, top } = el.style
+    place(el, anchor.current.getBoundingClientRect(), side)
+    if (left != el.style.left || top != el.style.top) {
+      let Event = el.ownerDocument.defaultView?.Event ?? globalThis.Event
+      el.dispatchEvent(new Event(moved))
+    }
+  }
 
   // Live for the life of the component: attach on mount, tear the portal
   // down on unmount. A ResizeObserver re-places when the children resize —
@@ -94,21 +103,31 @@ export let Float: FunctionComponent<FloatProps> = (
   useLayoutEffect(() => {
     let el = host.current
     if (!el) return
-    let layer = anchor.current?.closest('dialog[open], [popover]') ??
+    let trigger = anchor.current
+    let parent = trigger?.closest('.Overlay')
+    let layer = trigger?.closest('dialog[open], [popover]') ??
       document.body
+    let visible = el.ownerDocument.defaultView?.visualViewport
     layer.appendChild(el)
     let follow = () => put(el)
     let ro = new ResizeObserver(follow)
     ro.observe(el)
+    if (trigger) ro.observe(trigger)
+    parent?.addEventListener(moved, follow)
+    visible?.addEventListener('resize', follow)
+    visible?.addEventListener('scroll', follow)
     addEventListener('resize', follow)
     addEventListener('scroll', follow, { capture: true, passive: true })
     return () => {
       ro.disconnect()
+      parent?.removeEventListener(moved, follow)
+      visible?.removeEventListener('resize', follow)
+      visible?.removeEventListener('scroll', follow)
       removeEventListener('resize', follow)
       removeEventListener('scroll', follow, true)
       el.remove()
     }
-  }, [])
+  }, [anchor, side])
 
   // Every commit: re-place, so an anchor that moved is tracked immediately.
   useLayoutEffect(() => {
