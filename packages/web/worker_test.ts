@@ -19,7 +19,11 @@ let key = (r: RequestInfo | URL) =>
 // A site's worker over caches held in memory, and a network that answers
 // each address with what `site` says of it now: a page, or an answer of its
 // own. `more` is what else the site keeps by.
-let worker = (files = 2, more: Partial<Keeping> = {}) => {
+let worker = (
+  files = 2,
+  more: Partial<Keeping> = {},
+  beforePut?: (name: string) => Promise<void>,
+) => {
   let stores = new Map<string, Map<string, Response>>()
   let cache = (name: string): Cache => {
     let held = stores.get(name) ?? new Map<string, Response>()
@@ -28,6 +32,7 @@ let worker = (files = 2, more: Partial<Keeping> = {}) => {
       match: (r: RequestInfo | URL) =>
         Promise.resolve(held.get(key(r))?.clone()),
       put: async (r: RequestInfo | URL, res: Response) => {
+        if (beforePut) await beforePut(name)
         held.set(key(r), new Response(await res.arrayBuffer(), res))
       },
       delete: (r: RequestInfo | URL) => Promise.resolve(held.delete(key(r))),
@@ -317,6 +322,7 @@ test('a file named by its bytes is answered from what was kept, the newest few o
   for (let n of [1, 2, 3]) {
     assertEquals(await w.ask(`/_yak/f${n}.js`), `file ${n}`)
   }
+  await w.settled()
   // Counted as a page is left, not as a loading page asks for each.
   await w.leave('/checks', page('seen'))
   w.site.clear()
@@ -327,6 +333,29 @@ test('a file named by its bytes is answered from what was kept, the newest few o
   assertEquals([...w.stores.get(FILES)!.keys()].length, 2)
   // Everything else is the network's alone.
   assertEquals(await w.ask('/api/query'), null)
+})
+
+test('a cold stylesheet starts streaming while its cache write is pending', async () => {
+  let writing = Promise.withResolvers<void>()
+  let release = Promise.withResolvers<void>()
+  let w = worker(2, {}, () => {
+    writing.resolve()
+    return release.promise
+  })
+  let path = '/_yak/pages.css'
+  w.site.set(path, 'body{color:red}')
+  let answer = w.respond(path)!
+  try {
+    await writing.promise
+    let response = await Promise.race([answer, Promise.resolve(null)])
+    assertEquals(await response?.text(), 'body{color:red}')
+  } finally {
+    release.resolve()
+    await answer
+    await w.settled()
+  }
+  w.site.clear()
+  assertEquals(await w.ask(path), 'body{color:red}')
 })
 
 test("a file is kept only as its own bytes, never a redirect's or bytes said not to be kept", async () => {
@@ -344,6 +373,7 @@ test("a file is kept only as its own bytes, never a redirect's or bytes said not
     answered('current', { headers: { 'cache-control': 'no-store' } }),
   )
   for (let name of ['own', 'sent', 'old']) await w.ask(`/_yak/${name}.css`)
+  await w.settled()
   assertEquals([...w.stores.get(FILES)!.keys()], [
     'https://yaks.app/_yak/own.css',
   ])

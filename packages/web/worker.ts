@@ -549,12 +549,23 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
   let whole = (res: Response) =>
     res.ok && !res.redirected &&
     !/\bno-store\b/.test(res.headers.get('cache-control') ?? '')
-  let file = async (req: Request) => {
+  let file = async (req: Request, event?: FetchLike) => {
     let files = await caches.open(FILES)
     let kept = await files.match(req, { ignoreVary: true })
     if (kept) return kept
     let got = await scope.fetch(req)
-    if (whole(got)) await files.put(req, got.clone())
+    if (whole(got)) {
+      let saved = files.put(req, got.clone())
+      // Cache Storage consumes the whole body. Let the browser read its
+      // branch of the stream while the worker keeps the other one.
+      if (event) {
+        event.waitUntil(
+          saved.catch((error) =>
+            tell(error, 'The worker could not keep a release file')
+          ),
+        )
+      } else await saved
+    }
     return got
   }
   scope.addEventListener('fetch', (e) => {
@@ -569,7 +580,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     } else if (how == 'page') {
       e.respondWith(pictures ? page(e) : reached(requested(e)))
     } else if (how == 'fresh') e.respondWith(fresh(e.request))
-    else if (how == 'file') e.respondWith(file(e.request))
+    else if (how == 'file') e.respondWith(file(e.request, e))
   })
   // Beside showing the notification, never before it: what was pushed is
   // read again here, and a page that cannot be had leaves the last picture.
