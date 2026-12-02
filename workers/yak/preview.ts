@@ -27,6 +27,7 @@ import { declarationOf } from './declaration.ts'
 import {
   copyFor,
   pageLinksAt,
+  partialsFor,
   storeApi,
   storing,
   unwritten,
@@ -1434,6 +1435,7 @@ let serve = async (
       await copyFor(env, space, app, req, mount),
       undefined,
       app.source,
+      internal ? undefined : partialsFor(env, space, app),
     )
     // The URL already grants this preview. Its opaque-origin document
     // reads the same HTML with no credentials when a draft write arrives.

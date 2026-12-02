@@ -39,6 +39,11 @@ Use extensionless links by default when you give a page its address. Write
 `href="news"` for `news.html`, and `href="docs/"` for `docs/index.html`. Use the
 same addresses in sitemaps, page metadata, and language alternates.
 
+Write markup that repeats across pages, including headers, navigation and
+footers, once under `_partials/`. Include `_partials/footer.html` with
+`<template data-include="footer"></template>`. Use `data-copy` for its words as
+on any page. See the guide's Copy and On-Page Editing page.
+
 Use `app_files` and `sandbox_ship` for code and interface assets. Put photos,
 PDFs, archives and other source data in uploads at `./api/blob` and keep
 structured records as app rows. Save the blob eid in any row that needs the

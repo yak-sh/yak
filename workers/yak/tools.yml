@@ -304,6 +304,9 @@ app_files:
     app's root, a key per snippet, and an element names the one it shows,
     <h1 data-copy="hero.title"></h1>, which the platform fills as it serves
     the page; leave the text out of the element (https://yaks.app/docs/copy).
+    Write shared page markup once under _partials/. Include
+    _partials/footer.html on any page with <template data-include="footer"></template>.
+    Mark the shared words with data-copy too.
     Move an existing app's text into copy.json only when its owner asks.
     The app's icon, wherever yaks.app lists it and on a home screen, is its
     icon.png: a PNG fetched there with op: fetch, or else an icon.svg

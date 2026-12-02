@@ -37,7 +37,7 @@ import {
   slots,
 } from '@yaks/copy'
 import type { Env } from './env.ts'
-import { fileBytes, ofRelease } from './files.ts'
+import { fileText, ofRelease } from './files.ts'
 
 export { COPY }
 export type { Copy }
@@ -74,25 +74,6 @@ export type PageCopy = {
 let read$ = new Map<string, { source: Copy; config: Locales | null } | null>()
 let language$ = new Map<string, Map<string, Copy>>()
 
-let file = async (
-  env: Env,
-  eid: string,
-  prefix: string,
-  source: string,
-  path: string,
-) => {
-  let got = await fileBytes(env, eid, prefix, `/${path}`, source)
-  if (got.status == 404) {
-    await got.body?.cancel()
-    return ''
-  }
-  if (!got.ok) {
-    await got.body?.cancel()
-    throw new Error(`${path} answered ${got.status}`)
-  }
-  return await got.text()
-}
-
 /** The copy of the release or draft in the request's language or the app's default. */
 export let appCopy = async (
   env: Env,
@@ -103,7 +84,8 @@ export let appCopy = async (
   mount = '/',
 ): Promise<PageCopy | null> => {
   let library = await ofRelease(read$, prefix, async () => {
-    let text = await file(env, eid, prefix, source, COPY)
+    let text = await fileText(env, eid, prefix, source, COPY)
+    if (text == null) return null
     let copy: Copy
     try {
       copy = parse(text)
@@ -111,7 +93,9 @@ export let appCopy = async (
       return null
     }
     if (!Object.keys(copy).length) return null
-    let config = locales(await file(env, eid, prefix, source, LOCALES))
+    let config = locales(
+      await fileText(env, eid, prefix, source, LOCALES) ?? '',
+    )
     return { source: copy, config }
   })
   if (!library) return null
@@ -131,7 +115,7 @@ export let appCopy = async (
     let path = localeFile(lang)
     words = localized(
       original,
-      parse(await file(env, eid, prefix, source, path), path),
+      parse(await fileText(env, eid, prefix, source, path) ?? '', path),
     )
     copy.set(lang, words)
   }

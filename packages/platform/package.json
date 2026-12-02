@@ -3,6 +3,7 @@
   "version": "0.2.30",
   "type": "module",
   "exports": {
+    "./partials": "./partials.ts",
     "./app-starter": "./app-starter.ts",
     "./app-outbound": "./app-outbound.ts",
     "./app-tests": "./app-tests.ts",

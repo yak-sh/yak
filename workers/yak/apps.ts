@@ -87,6 +87,7 @@ import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { parse as parseRedirects, sentOn } from './redirects.ts'
 import { prefixOf, VERSION } from './files.ts'
 import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
+import { included, type ReadPartial } from '@yaks/platform/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
 import { door as publicDoor, served as publicFile } from './public-files.ts'
 import {
@@ -1260,6 +1261,8 @@ let asset = async (
       req.headers.get(ADDRESS) ?? req.url,
       words,
       installVersion(app),
+      app.source,
+      bearing(req) ? undefined : partialsFor(env, space, app),
     ))
   if (sandbox) {
     return new Response(page, {
@@ -1311,6 +1314,27 @@ export let copyFor = (
     },
   )
 
+let partials = new Map<string, string | null>()
+
+export let partialsFor = (env: Env, space: Space, app: App): ReadPartial => {
+  let prefix = prefixOf(space, app)
+  return (path) =>
+    files.ofRelease(
+      partials,
+      prefix,
+      () => files.fileText(env, app.eid, prefix, app.source ?? '', path),
+      `${prefix}/${path}`,
+    ).catch((e) => {
+      defect(e, { request: 'page partial', space: space.slug, app: app.slug })
+      return null
+    })
+}
+
+let pageWithPartials = (page: Response, read: ReadPartial) =>
+  page.body && page.headers.get('content-type')?.startsWith('text/html')
+    ? included(page, read)
+    : page
+
 // A page as the browser gets it: the app's address before its own first
 // relative URL, the tags a home screen needs, its release's asset addresses,
 // any tags the caller adds, its copy filled in (page-copy.ts), and the
@@ -1331,7 +1355,11 @@ export let woven = async (
   copy: PageCopy | null = null,
   hostedVersion?: string,
   linkSource = app.source,
+  readPartial?: ReadPartial,
 ) => {
+  if (readPartial && /data-include/i.test(original)) {
+    original = await included(new Response(original), readPartial).text()
+  }
   let assets = await releaseAssets(env, app.source)
   let links = /\.html/i.test(original)
     ? await pageLinksAt(
@@ -3608,7 +3636,7 @@ let aheadOfApp = async (
         env,
         '/',
         copyPage(
-          page,
+          included(page, partialsFor(env, space, early.app)),
           await copyFor(env, space, early.app, req, '/'),
           req.headers.get(ADDRESS) ?? req.url,
           early.app.version ?? undefined,
@@ -3863,7 +3891,7 @@ let served = async (
   if (open) {
     if (open.headers.get('content-type')?.startsWith('text/html')) {
       open = pinnedPage(
-        open,
+        pageWithPartials(open, partialsFor(env, space, app)),
         bare,
         app,
         '',
@@ -4351,6 +4379,7 @@ let served = async (
       )
       page = fence.sitemapResponse(path, page, links)
     }
+    if (!itself) page = pageWithPartials(page, partialsFor(env, space, app))
     page = await kept(req, env, app, at, bare, page)
     if (!itself && path == `/${MANIFEST}` && req.method == 'GET') {
       page = await paintedManifest(req, page, app)

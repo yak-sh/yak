@@ -135,8 +135,8 @@ export let ofRelease = <T>(
   kept: Map<string, T>,
   prefix: string,
   read: () => Promise<T>,
-): Promise<T> =>
-  RELEASED.test(prefix) ? sharing(kept, prefix, read, KEPT) : read()
+  key = prefix,
+): Promise<T> => RELEASED.test(prefix) ? sharing(kept, key, read, KEPT) : read()
 
 // What serving reads of an app's wrangler config: its server source (`main`,
 // never served) and the folder its addresses serve (`assets.directory`). Both
@@ -280,6 +280,32 @@ export let fileBytes = (
   return range || method == 'HEAD'
     ? fetch(req, env).then(relayed)
     : door(env).fetch(req)
+}
+
+/** Text at an exact path in the served files, or null when absent. */
+export let fileText = async (
+  env: Env,
+  eid: string,
+  prefix: string,
+  source: string,
+  path: string,
+): Promise<string | null> => {
+  let got = await fileBytes(
+    env,
+    eid,
+    prefix,
+    `/${path}`,
+    source,
+    null,
+    'GET',
+    true,
+  )
+  if (!got.ok) {
+    await got.body?.cancel()
+    if (got.status == 404) return null
+    throw new Error(`${path} answered ${got.status}`)
+  }
+  return await got.text()
 }
 
 // The request for one of an app's files at the Files door. A folder's
