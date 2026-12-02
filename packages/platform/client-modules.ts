@@ -10,6 +10,7 @@ export let CLIENT_MODULES = {
   blobs: '_client-blobs.js',
   review: '_client-review.js',
   modal: '_client-modal.js',
+  error: '_client-error.js',
 } as const
 
 /** Compatibility entries share the same code as the app's bound client.

@@ -1,17 +1,8 @@
-import { createElement as h } from 'react'
-import { createRoot } from 'react-dom/client'
-import { ErrorNotice, Float } from '@yaks/ui/parts'
-import icon from '@yaks/ui/Icon.css' with { type: 'text' }
-import overlay from '@yaks/ui/Overlay.css' with { type: 'text' }
-import errorNotice from '@yaks/ui/ErrorNotice.css' with { type: 'text' }
-
-let errorStyles = () => {
-  if (document.head.querySelector('[data-error-styles]')) return
-  let style = document.createElement('style')
-  style.dataset.errorStyles = ''
-  style.textContent = [icon, overlay, errorNotice].join('\n')
-  document.head.append(style)
-}
+import {
+  actionError as actionNotice,
+  clearError as clearActionError,
+  pageError as pageNotice,
+} from './api/_client-error.js'
 
 export let el = (tag, { text, cls, ...props } = {}, ...kids) => {
   let node = Object.assign(document.createElement(tag), props)
@@ -74,54 +65,13 @@ let words = (error, fallback) => {
   return fallback
 }
 
-let banners = new WeakMap()
+export { clearActionError }
 
-export let pageError = (status, error, fallback) => {
-  errorStyles()
-  status.textContent = ''
-  let host = banners.get(status)
-  if (!host) {
-    let mount = el('div')
-    status.after(mount)
-    host = createRoot(mount)
-    banners.set(status, host)
-  }
-  host.render(h(ErrorNotice, null, words(error, fallback)))
-}
+export let pageError = (status, error, fallback) =>
+  pageNotice(status, words(error, fallback))
 
-let floating = new WeakMap()
-
-export let clearActionError = (action) => floating.get(action)?.()
-
-export let actionError = (action, error, fallback) => {
-  clearActionError(action)
-  if (!action.isConnected) return
-  errorStyles()
-  let host = el('div')
-  host.style.display = 'contents'
-  let root = createRoot(host)
-  let message = words(error, fallback)
-  let dismiss = () => {
-    root.unmount()
-    host.remove()
-    floating.delete(action)
-    document.removeEventListener('scroll', dismiss, true)
-    globalThis.removeEventListener('hashchange', dismiss)
-    action.closest('dialog')?.removeEventListener('close', dismiss)
-  }
-  floating.set(action, dismiss)
-  document.addEventListener('scroll', dismiss, true)
-  globalThis.addEventListener('hashchange', dismiss)
-  action.closest('dialog')?.addEventListener('close', dismiss)
-  action.after(host)
-  root.render(
-    h(
-      Float,
-      { anchor: { current: action }, side: 'above' },
-      h(ErrorNotice, { mod: 'float', onDismiss: dismiss }, message),
-    ),
-  )
-}
+export let actionError = (action, error, fallback) =>
+  actionNotice(action, words(error, fallback))
 
 export let runAction = (work, fallback) => async ({ currentTarget }) => {
   clearActionError(currentTarget)

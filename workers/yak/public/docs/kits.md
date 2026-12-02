@@ -461,6 +461,11 @@ pass user-facing copy to the notice. A DOM view can update the mounted notice
 with `showError(scope, message)` and clear it on retry with `showError(scope)`.
 Keep unsaved input available for the retry.
 
+Static HTML apps can import `actionError(control, message)`,
+`clearError(control)`, and `pageError(status, message)` from
+`./api/_client-error.js`. The module draws the same kit notice and loads the
+styles it needs.
+
 ## Parts for a list
 
 A list of entries is `Rows`, one `Rows.Item` each: `Rows.Main` holding the

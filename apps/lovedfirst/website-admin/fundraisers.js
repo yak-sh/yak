@@ -1,4 +1,4 @@
-import { store as graph } from './client.js'
+import { store as graph } from './api/client.js'
 import {
   button,
   el,
