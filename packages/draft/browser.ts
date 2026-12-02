@@ -279,6 +279,10 @@ export let browserDrafts = (
     type: (place: string, text: string) => drafts().type(place, text),
     restore: (place: string, text: string, over?: string) =>
       drafts().restore(place, text, over),
+    flush: async (place: string) => {
+      await ready
+      return await current.value?.flush(place) ?? false
+    },
     spend: async (
       place: string,
       also: Bundle[] = [],

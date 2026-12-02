@@ -2,7 +2,11 @@
 import { writes } from '@yaks/member'
 import { apex, url } from '@yaks/platform/host'
 import { ADDRESS, hostOf, type StoreDoor } from '@yaks/platform/routes'
-import { PANEL, PANEL_START } from '@yaks/platform/operator-panel'
+import {
+  PANEL,
+  PANEL_START,
+  type PanelProblem,
+} from '@yaks/platform/operator-panel'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sandboxed } from '@yaks/platform/installs'
 import type { Answer } from './apps.ts'
@@ -12,6 +16,7 @@ import { opened, seal } from './lib/token.ts'
 import { carried } from './protocol.ts'
 import { sessionAt, type Who } from './session.ts'
 import { held, sessionId } from './browser-sessions.ts'
+import { caught } from './defects.ts'
 
 type Ticket = {
   person: string
@@ -23,26 +28,47 @@ type Ticket = {
   app: string
 }
 
-let navigation = (req: Request) =>
-  req.method == 'GET' && req.headers.get('sec-fetch-mode') == 'navigate' &&
-  req.headers.get('sec-fetch-dest') == 'iframe'
+let privatePage = {
+  'cache-control': 'private, no-store',
+  'referrer-policy': 'no-referrer',
+}
+
+let navigation = (req: Request) => {
+  let mode = req.headers.get('sec-fetch-mode')
+  let dest = req.headers.get('sec-fetch-dest')
+  return req.method == 'GET' && (!mode || mode == 'navigate') &&
+    (!dest || dest == 'iframe' || dest == 'frame')
+}
 
 let denied = (status = 403) =>
-  new Response('Open the chat from the signed-in app page.', {
-    status,
-    headers: { 'cache-control': 'private, no-store' },
+  new Response(null, { status, headers: privatePage })
+
+let launch = (env: Env, words: Record<string, string>) => {
+  let to = new URL(url(env, PANEL))
+  to.search = new URLSearchParams(words).toString()
+  return new Response(null, {
+    status: 303,
+    headers: { ...privatePage, location: to.href },
   })
+}
 
 /** The browser follows this redirect into the platform's origin. The Location
  * of a navigation redirect is opaque to fetch and app service workers. */
 export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
   if (path != PANEL_START) return null
-  if (
-    !navigation(req) || !who.person || !writes(who.role) || who.guest ||
-    who.visit || sandboxed(app) || !env.SESSION_SECRET
-  ) return denied()
+  if (!navigation(req)) return denied()
+  if (!who.person) return launch(env, { problem: 'signin' })
+  if (!writes(who.role) || who.guest || who.visit || sandboxed(app)) {
+    return launch(env, { problem: 'connect' })
+  }
+  if (!env.SESSION_SECRET) {
+    caught(new Error('Operator panel cannot sign a ticket'), { app: app.eid })
+    return launch(env, { problem: 'connect' })
+  }
   let claims = await sessionAt(req, env, space.eid)
-  if (!claims || claims.person != who.person) return denied()
+  if (!claims || claims.person != who.person) {
+    return launch(env, { problem: 'signin' })
+  }
   let address = req.headers.get(ADDRESS) ?? req.url
   let origin = new URL(address).origin
   let ticket = await seal(
@@ -58,16 +84,7 @@ export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
     } satisfies Ticket,
     env.SESSION_SECRET,
   )
-  let to = new URL(url(env, PANEL))
-  to.searchParams.set('ticket', ticket)
-  return new Response(null, {
-    status: 303,
-    headers: {
-      location: to.href,
-      'cache-control': 'private, no-store',
-      'referrer-policy': 'no-referrer',
-    },
-  })
+  return launch(env, { ticket })
 }
 
 let route = (path: string): StoreDoor | '' | null =>
@@ -89,28 +106,40 @@ export let answerPanel = async (
   let address = new URL(req.url)
   let door = route(address.pathname)
   if (door == null || hostOf(req, env) != apex(env)) return null
-  let origin = req.headers.get('origin')
-  if (origin && origin != url(env) || !env.SESSION_SECRET) return denied()
   let opening = door == '' && navigation(req)
-  let bearer = opening
-    ? address.searchParams.get('ticket')
-    : carried(req) ?? req.headers.get('authorization')?.replace(/^Bearer /, '')
-  if (!bearer || bearer.length > 4096) return denied()
+  let credential = carried(req) ??
+    req.headers.get('authorization')?.replace(/^Bearer /, '')
+  let bearer = credential ??
+    (opening ? address.searchParams.get('ticket') : null)
+  opening &&= !credential
+  let problem = async (why: PanelProblem, status = 403) =>
+    opening
+      ? (await import('./operator-page.ts')).panelProblemPage(env, why)
+      : denied(status)
+  let origin = req.headers.get('origin')
+  if (!opening && origin && origin != url(env)) return denied()
+  if (!env.SESSION_SECRET) return problem('connect')
+  if (!bearer) {
+    let why = address.searchParams.get('problem')
+    return problem(why == 'signin' || why == 'connect' ? why : 'restore')
+  }
+  if (bearer.length > 4096) return problem('connect')
   let ticket = await opened<Ticket>(
     'operator-panel',
     bearer,
     env.SESSION_SECRET,
   )
-  if (!ticket || ticket.exp <= Date.now() / 1000) return denied(401)
+  if (!ticket || ticket.exp <= Date.now() / 1000) return problem('restore', 401)
   let dir = dirPart.directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let [{ space, app, role }, signed] = await Promise.all([
     dir.target(ticket.space, ticket.person, ticket.app),
     held(env, ticket.person, ticket.via, ticket.session, dir),
   ])
+  if (!signed) return problem('signin', 401)
   if (
-    !signed || !writes(role) || !space || !app || app.space != space.eid ||
+    !writes(role) || !space || !app || app.space != space.eid ||
     space.trashed || app.trashed || sandboxed(app)
-  ) return denied()
+  ) return problem('connect')
   let who: Who = {
     person: ticket.person,
     role: role ?? null,
@@ -122,7 +151,18 @@ export let answerPanel = async (
     './operator-page.ts'
   )
   let scope = { app: app.slug, origin: ticket.origin }
-  if (opening) return panelPage(env, space, who, app, bearer, scope.origin)
+  if (opening) {
+    try {
+      return await panelPage(env, space, who, app, bearer, scope.origin)
+    } catch (error) {
+      caught(error, {
+        request: 'operator panel',
+        space: space.slug,
+        app: app.slug,
+      })
+      return problem('connect')
+    }
+  }
   if (door) return storeAnswer(req, env, space, who, door)
   let headers = new Headers(req.headers)
   headers.delete('authorization')

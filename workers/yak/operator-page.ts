@@ -1,5 +1,14 @@
-import { pageContext, PANEL } from '@yaks/platform/operator-panel'
-import { panelStyles, panelView } from '@yaks/platform/operator-panel-view'
+import {
+  pageContext,
+  PANEL,
+  PANEL_MESSAGE,
+  type PanelProblem,
+} from '@yaks/platform/operator-panel'
+import {
+  panelProblem,
+  panelStyles,
+  panelView,
+} from '@yaks/platform/operator-panel-view'
 import { browserPart } from '@yaks/platform/operator-timing'
 import { fromOurs } from './page-report.ts'
 import { recordTurn } from './operator-timing.ts'
@@ -1835,6 +1844,43 @@ let askingAt = (
   reads: READ,
 })
 
+/** A frame restored from history can have lost its scrubbed ticket. Its
+ * parent can start it again using the app's browser session. */
+export let panelProblemPage = (env: Env, why: PanelProblem): Response =>
+  shell(
+    env,
+    'Operator chat',
+    null,
+    200,
+    html(panelProblem(why == 'signin')) + `<script type="module">
+const name = ${script(PANEL_MESSAGE)}
+const why = ${script(why)}
+const post = (type) => parent.postMessage({ name, type }, '*')
+document.querySelector('[data-panel-retry]').onclick = () => post(why == 'signin' ? 'signin' : 'renew')
+addEventListener('keydown', (event) => {
+  if (event.key == 'Escape' && !event.isComposing && !event.repeat) post('escape')
+})
+addEventListener('message', (event) => {
+  if (event.source != parent || event.data?.name != name || event.data.type != 'view') return
+  const link = document.querySelector('[data-panel-fallback]')
+  const chat = URL.parse(event.data.chat)
+  if (link && chat?.origin == location.origin && chat.pathname.startsWith('/manage/')) {
+    link.href = chat.href
+    link.hidden = false
+  }
+})
+post(why == 'restore' ? 'restore' : 'problem')
+</script>`,
+    {
+      'cache-control': 'private, no-store',
+      'referrer-policy': 'no-referrer',
+      'content-security-policy': "form-action 'none'; base-uri 'none'",
+      'x-robots-tag': 'noindex',
+    },
+    'OperatorPanel',
+    `<style>${panelStyles}</style>`,
+  )
+
 /** The app's thread, drawn in the frame without the dashboard around it. */
 export let panelPage = async (
   env: Env,
@@ -1857,6 +1903,7 @@ export let panelPage = async (
   let given = {
     at: PANEL,
     ticket,
+    chat: here,
     app: asking.app,
     operator: space.operator,
     parentOrigin,

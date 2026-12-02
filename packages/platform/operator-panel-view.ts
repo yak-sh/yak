@@ -40,8 +40,42 @@ body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Preview[hidden] { display: none; }
 .OperatorPanel_Status { margin: 0; padding: 0 .25rem; }
 .OperatorPanel_Status:empty { display: none; }
+.OperatorPanel_Problem { padding: 1rem; }
+.OperatorPanel_Problem[hidden] { display: none; }
+.OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .OperatorPanel .Transcript_Meta-actions > .Menu_Trigger { display: none; }
 `
+
+export let panelProblem = (signIn: boolean, chat?: string) =>
+  h(
+    'div',
+    {
+      className: 'OperatorPanel_Problem',
+      'data-panel-problem': '',
+      hidden: !!chat,
+    },
+    h(
+      'p',
+      { role: 'status' },
+      signIn ? 'Your chat session ended.' : 'Chat couldn’t connect.',
+    ),
+    h(
+      'div',
+      { className: 'OperatorPanel_Actions' },
+      h(
+        Button,
+        { type: 'button', 'data-panel-retry': '' },
+        signIn ? 'Sign in' : 'Retry',
+      ),
+      !signIn && h('a', {
+        'data-panel-fallback': '',
+        href: chat,
+        hidden: !chat,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      }, 'Open this chat on yaks.app'),
+    ),
+  )
 
 export type PanelView = {
   operator: string
@@ -84,6 +118,7 @@ export let panelView = (
     h(
       'div',
       { className: 'OperatorPanel_History', id: 'panel-history' },
+      panelProblem(false, chat),
       h('div', { 'data-conversation': '', hidden: true }, content),
       h(
         'p',

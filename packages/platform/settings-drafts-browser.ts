@@ -84,6 +84,7 @@ export let settingsDrafts = (
     text: (key) => desk.text(place(key)),
     type: (key, text) => desk.type(place(key), text),
     restore: (key, text, over) => desk.restore(place(key), text, over),
+    flush: (key) => desk.flush(place(key)),
     spend: (key, also) => desk.spend(place(key), also),
     bind: (field, key) => desk.bind(field, place(key)),
     close: () => {

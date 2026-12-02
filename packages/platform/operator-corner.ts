@@ -74,6 +74,7 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
   )
   let open = false
   let ready = false
+  let restored = false
   let page = context()
   let off: (() => void) | undefined
   let post = () =>
@@ -82,7 +83,12 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
       type: 'view',
       open,
       page,
+      chat: ask,
     }, platform)
+  let launch = () => {
+    ready = false
+    frame.src = api + 'api' + PANEL_START
+  }
   let show = (next: boolean, at = page) => {
     page = at
     open = next
@@ -132,7 +138,19 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
     ) return
     switch (event.data.type) {
       case 'ready':
+        restored = false
         ready = true
+        post()
+        break
+      case 'restore':
+        if (!restored) {
+          restored = true
+          launch()
+          break
+        }
+        post()
+        break
+      case 'problem':
         post()
         break
       case 'escape':
@@ -160,9 +178,14 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
         }
         break
       case 'renew':
-        ready = false
-        frame.src = api + 'api' + PANEL_START
+        launch()
         break
+      case 'signin': {
+        let signIn = new URL('/login', platform)
+        signIn.searchParams.set('return', win.location.href)
+        win.location.assign(signIn.href)
+        break
+      }
     }
   }
   let moved = () => {
@@ -216,6 +239,6 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
   doc.documentElement.append(host)
   show(open)
   resize()
-  frame.src = api + 'api' + PANEL_START
+  launch()
   return { toggle: (at: PageContext) => show(!open, at) }
 }

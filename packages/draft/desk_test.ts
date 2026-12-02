@@ -67,7 +67,7 @@ test('typing in one interface appears in another', async () => {
 
 // A watched optimistic replica, with the receipt controlled independently.
 // This is the same distinction an ordinary connected client makes.
-let pending = (s: Client, kept: Stash) => {
+let pending = (s: Client, kept: Stash, pace = 0) => {
   let receipts: { accept: () => void; reject: (err: Error) => void }[] = []
   let line: Client = {
     watch: s.watch,
@@ -78,7 +78,7 @@ let pending = (s: Client, kept: Stash) => {
       })
     },
   }
-  let d = desk(line, { by: () => jo, stash: kept, pace: 0 })
+  let d = desk(line, { by: () => jo, stash: kept, pace })
   let answer = async (error?: Error) => {
     let next = receipts.shift()!
     if (error) next.reject(error)
@@ -91,6 +91,25 @@ let pending = (s: Client, kept: Stash) => {
 
 // One store for the tests that need no fresh one, each in a place of its own.
 let shared = store()
+test('flushing a draft shares the newest words before the next autosave', async () => {
+  let first = pending(shared, stash(), 60_000)
+  let second = open(shared)
+  let place = 'leaving'
+  try {
+    first.type(place, 'Keep these words')
+    first.type(place, 'Keep these words in the next tab')
+    let saved = first.flush(place)
+    await first.answer()
+    await tick()
+    await first.answer()
+    assertEquals(await saved, true)
+    assertEquals(second.text(place), 'Keep these words in the next tab')
+  } finally {
+    first.close()
+    second.close()
+  }
+})
+
 test('optimistic draft visibility keeps its stash until the receipt accepts', async () => {
   let kept = stash()
   let a = pending(shared, kept)

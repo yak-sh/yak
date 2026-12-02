@@ -91,6 +91,8 @@ export type Drafts = {
 export interface Desk extends Drafts {
   /** Whether the restored draft is durable across reload. */
   restore: (place: string, text: string, over?: string) => boolean
+  /** Settle the current draft with the store before opening another surface. */
+  flush: (place: string) => Promise<boolean>
   close: () => void
 }
 
@@ -364,6 +366,24 @@ export let desk = (
     }
   }
 
+  let saving = new Map<string, Promise<boolean>>()
+  let save = (place: string) => {
+    let pending = send(place).finally(() => {
+      if (saving.get(place) == pending) saving.delete(place)
+    })
+    saving.set(place, pending)
+    return pending
+  }
+  let flush = async (place: string): Promise<boolean> => {
+    let pending: Promise<boolean> | undefined
+    while ((pending = saving.get(place))) {
+      if (!await pending) return false
+    }
+    let h = get(place)
+    if (closed || !opts.by() || h.flying != null) return false
+    return h.local == h.base || await save(place)
+  }
+
   // Write a draft when the store is behind it: at once after a quiet spell,
   // else once the pace since the last write runs out. One flies at a time;
   // its answer schedules the next.
@@ -371,8 +391,8 @@ export let desk = (
     let h = get(place)
     if (closed || !due(h) || timers.has(place) || !opts.by()) return
     let wait = h.left + pace - Date.now()
-    if (wait <= 0) return send(place)
-    timers.set(place, setTimeout(() => send(place), wait))
+    if (wait <= 0) return save(place)
+    timers.set(place, setTimeout(() => save(place), wait))
   }
 
   let word = (d: { text?: string; rev?: number }): Word => ({
@@ -432,6 +452,7 @@ export let desk = (
     text: (place) => seen(place).value,
     type: (place, text) =>
       step(place, (h) => ({ ...h, local: text, stuck: false })),
+    flush,
     spend: (place, also = []) => {
       let h = get(place)
       if (!behind(h) && !h.local) {

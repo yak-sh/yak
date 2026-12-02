@@ -4,6 +4,8 @@ export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
 export let PANEL_MESSAGE = 'yaks:operator-panel'
 
+export type PanelProblem = 'signin' | 'connect' | 'restore'
+
 export type PageContext = {
   page: string
   title: string

@@ -131,6 +131,7 @@ export let mountPanel = (
   let info = element('[data-panel-detail]')
   let preview = element<HTMLImageElement>('[data-panel-preview]')
   let status = element('[data-panel-status]')
+  let problem = element('[data-panel-problem]')
   let form = element<HTMLFormElement>('#ask')
   let ask = element('[data-ask]')
   let seenKey = `yaks:operator-panel-read:${space}:${person}:${app.slug}`
@@ -221,12 +222,21 @@ export let mountPanel = (
   let say = (error: Error) => {
     status.textContent = error.message
   }
+  let disconnected = (error: Error) => {
+    if (signal.signal.aborted) return
+    problem.hidden = false
+    globalThis.reportError?.(error)
+  }
+  let renewed = false
   let sendTo = async (url: string | Request, init: RequestInit = {}) => {
     let response = await fetchPanel(ticket, url, {
       signal: signal.signal,
       ...init,
     })
-    if (response.status == 401) post('renew')
+    if (response.status == 401 && !renewed) {
+      renewed = true
+      post('renew')
+    }
     return response
   }
   let turns = turnClock((part) => {
@@ -283,13 +293,12 @@ export let mountPanel = (
         let query = readLine()
         let response = await sendTo(at + '?' + query)
         if (!response.ok) {
-          throw new Error(
-            'Chat could not be refreshed. Reopen it to try again.',
-          )
+          throw new Error('Operator chat read: ' + response.status)
         }
         let got = await response.json()
         standing = got.standing
         if (got.html) talk.read(got.html)
+        problem.hidden = true
         newest()
       } while (again || changed.some((at) => !covers(standing, at)))
     })()
@@ -299,7 +308,7 @@ export let mountPanel = (
       reading = undefined
     }
   }
-  let readAgain = () => read().catch(say)
+  let readAgain = () => read().catch(disconnected)
   let talk = mountTalk({
     box,
     words,
@@ -307,10 +316,7 @@ export let mountPanel = (
     graph,
     pane: () => pane,
     unfold,
-    onError: (error) => {
-      say(error)
-      globalThis.reportError?.(error)
-    },
+    onError: disconnected,
     older: (requested) => {
       take = requested
       void readAgain()
@@ -354,7 +360,7 @@ export let mountPanel = (
       by: person,
       line: pageGraph.line,
       writer: crypto.randomUUID(),
-      report: say,
+      report: disconnected,
     },
   )
   let write = async (bundle: Bundle) => {
@@ -402,6 +408,26 @@ export let mountPanel = (
     place,
     drafts,
     onSend: write,
+  })
+  problem.querySelector('button')!.addEventListener('click', () => {
+    void readAgain()
+    void drafts.flush(place)
+  })
+  let fallback = problem.querySelector('a')!
+  let leaving = false
+  fallback.addEventListener('click', async (event) => {
+    if (leaving || !drafts.text(place)) return
+    event.preventDefault()
+    leaving = true
+    try {
+      await Promise.race([
+        drafts.flush(place),
+        new Promise((done) => setTimeout(done, 750)),
+      ])
+    } finally {
+      fallback.click()
+      leaving = false
+    }
   })
   let conversation = pageTalk(space, person, root, {
     graph: graph([operatorTalkWords]),
@@ -485,7 +511,7 @@ export let mountPanel = (
       chip.title = page.page
     }
     if (shown && !was) {
-      if (status.textContent) void readAgain()
+      if (!problem.hidden) void readAgain()
       requestAnimationFrame(() => {
         pane.scrollTop = pane.scrollHeight
       })

@@ -483,14 +483,28 @@ test('old notes open the app’s Operator chat', async () => {
 })
 
 test('the app’s browser session opens its platform frame and sends into the same chat', async () => {
-  assertEquals((await launch({ cookie })).status, 403)
-  assertEquals((await launch(embedded)).status, 403)
-  let redirect = await launch({ cookie, ...embedded })
+  assertEquals(
+    (await launch({
+      cookie,
+      'sec-fetch-mode': 'cors',
+      'sec-fetch-dest': 'empty',
+    })).status,
+    403,
+  )
+  let lapsed = await launch(embedded)
+  assertEquals(lapsed.status, 303)
+  let signIn = new URL(lapsed.headers.get('location')!)
+  assertEquals(signIn.search, '?problem=signin')
+  let problem = await k.at(signIn.hostname, signIn.pathname + signIn.search, {
+    headers: embedded,
+  })
+  assertStringIncludes(await problem.text(), 'Your chat session ended.')
+  let redirect = await launch({ cookie })
   assertEquals(redirect.status, 303)
   let frame = new URL(redirect.headers.get('location')!)
   assertEquals(frame.origin, 'https://yaks.app')
   let seen = await k.at(frame.hostname, frame.pathname + frame.search, {
-    headers: embedded,
+    headers: { ...embedded, origin: 'null' },
   })
   assertEquals(seen.status, 200)
   assertStringIncludes(
@@ -498,6 +512,13 @@ test('the app’s browser session opens its platform frame and sends into the sa
     'frame-ancestors https://' + appHost,
   )
   assertStringIncludes(await seen.text(), 'data-panel-context')
+  let restored = await k.at(frame.hostname, frame.pathname, {
+    headers: embedded,
+  })
+  let recovery = await restored.text()
+  assertStringIncludes(recovery, 'Chat couldn’t connect.')
+  assertStringIncludes(recovery, 'Open this chat on yaks.app')
+  assertStringIncludes(recovery, "post(why == 'restore'")
   let request = crypto.randomUUID()
   let form = new FormData()
   let page = `https://${appHost}/township/dues`
