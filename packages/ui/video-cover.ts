@@ -7,6 +7,8 @@ export let posterUrl = (
   let url = new URL(src, base)
   url.searchParams.delete('download')
   url.searchParams.set('width', String(width))
+  // Older poster responses were immutable even when their stored frame changed.
+  url.searchParams.set('poster', '2')
   url.hash = ''
   return url.href
 }
@@ -59,7 +61,6 @@ export let videoCover = (
     media.addEventListener('ended', () => play.style.display = 'grid')
   } else if (media instanceof HTMLImageElement) {
     media.alt = ''
-    media.loading = 'lazy'
     media.decoding = 'async'
     media.addEventListener('error', () => media.remove(), { once: true })
     media.src = poster
