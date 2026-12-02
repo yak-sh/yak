@@ -128,6 +128,17 @@ mkdir -p -- "$run"
 printf '%s' ${quote(base64(diff))} | base64 -d > "$run/work.diff"
 printf '%s' "$run"`
 
+// A checkout owns its compiled modules and SQLite caches. Only downloads
+// are shared, so dropping a checkout never takes a lock on another run's
+// module cache. The warm tree keeps its cache under the same checkout lock.
+let cache =
+  `downloads=${'$'}{DENO_DIR:-${'$'}{XDG_CACHE_HOME:-$HOME/.cache}/deno}
+export DENO_DIR="${'$'}{tree%/*}/deno"
+mkdir -p -- "$DENO_DIR" "$downloads/npm" "$downloads/remote"
+for name in npm remote; do
+  ln -sfn -- "$downloads/$name" "$DENO_DIR/$name"
+done`
+
 let checkout = (from: string) =>
   `{
   flock 9
@@ -152,6 +163,7 @@ if test "$reuse" = 1 &&
    ! git diff --cached --quiet "$previous" -- package.json ':(glob)**/package.json' pnpm-workspace.yaml .npmrc patches; then
   rm -f node_modules/.pnpm/lock.yaml
 fi
+${cache}
 bin/workspace-dependencies > "$run/dependencies.log" 2>&1 ||
   { cat "$run/dependencies.log" >&2; exit 1; }`
 
@@ -187,24 +199,14 @@ touch "$run/prepared"
 
 /** The control script removing run `id` and its worktree, in the background:
  * a run's tree is hundreds of megabytes, and its caller need not wait. The
- * clone's housekeeping runs here, under the lock a run's fetch and worktree
- * take, never inside a fetch beside another run's checkout: a gc that saw a
- * worktree half made failed, and git said so on every run after it. Deno
- * keys its caches by a module's path, and every run's path is new, so the
- * entries under it go too: its emitted files and its rows in the code and
- * analysis caches, whose freed pages the next runs reuse. */
+ * run's private Deno caches go with it. The clone's housekeeping shares
+ * the lock used for creating and fetching worktrees. */
 export let tidy = (id: string) =>
   `${place(id)}
 setsid bash -c '
 rm -rf -- "$1"
 flock "$2/runs.lock" sh -c '"'"'git -C "$1" worktree prune && git -C "$1" gc --auto --quiet'"'"' gc "$2"
-for dir in "$HOME"/.cache/deno*/; do
-  rm -rf -- "$dir/gen/file$1"
-  for db in v8_code_cache_v2:codecache dep_analysis_cache_v2:moduleinfocache; do
-    test -f "$dir/\${db%%:*}" && sqlite3 -cmd ".timeout 60000" "$dir/\${db%%:*}" \\
-      "DELETE FROM \${db#*:} WHERE specifier LIKE '"'"'file://$1/%'"'"'"
-  done
-done' tidy "$run" "$repo" </dev/null >/dev/null 2>&1 &`
+' tidy "$run" "$repo" </dev/null >/dev/null 2>&1 &`
 
 /// command(['deno', 'task', 'test', 'a b'], { A: '1' }) -> "A='1' exec 'deno' 'task' 'test' 'a b'"
 /** `argv` as one command line, with `env` set for it. */
@@ -242,6 +244,22 @@ export let roomy = (out: string) =>
  * minutes, so their admission still accounts for recently started runs. */
 export let hasRoom = async (transport: ComputerTransport, whole: boolean) =>
   whole ? roomy(await transport.execute(ROOM)) : fits(await room(transport))
+
+/** Reconnect a status or output read. Reads can be replayed without starting
+ * another run or advancing the output offset. */
+export let readAgain = async <T>(
+  read: () => Promise<T>,
+  pause: (ms: number) => Promise<void>,
+): Promise<T> => {
+  for (let attempt = 0;; attempt++) {
+    try {
+      return await read()
+    } catch (error) {
+      if (attempt == 2) throw error
+      await pause(250 * (attempt + 1))
+    }
+  }
+}
 
 /** The connectors a clone's machine may be reached by. Their options come
  * from the box's ssh configuration, never from the address. */
@@ -339,11 +357,20 @@ export let elsewhere = async (
       },
     )
     if (interrupted) return 130
-    let cmd = command(argv, env)
+    let cmd = command(argv, whole ? { ...env, DENO_DIR: `${dir}/deno` } : env)
     let process = await workspace.start(whole ? cmd : scoped(id, at, cmd))
     end = () => workspace.kill(process, 'SIGTERM').catch(() => {})
     if (interrupted) await end()
-    let ended = await follow(workspace, process, write)
+    let ended = await follow(
+      {
+        poll: workspace.poll,
+        look: (id) => readAgain(() => workspace.look(id), pause),
+        output: (id, offset) =>
+          readAgain(() => workspace.output(id, offset), pause),
+      },
+      process,
+      write,
+    )
     let code = ended?.exit?.code
     if (interrupted) return 130
     if (

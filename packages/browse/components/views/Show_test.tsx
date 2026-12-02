@@ -703,24 +703,31 @@ let linking = await (async () => {
   let { root, free } = mount(h(resolve(e, 'Relate').Render, { e }))
   let doc = root.ownerDocument
   let { Event } = doc.defaultView!
-  let offered = () =>
-    [...doc.querySelectorAll('[role=listbox] [role=option]')].map((r) =>
+  let find = () => root.querySelector<HTMLInputElement>('[role=combobox]')!
+  let offered = () => {
+    let list = doc.getElementById(find().getAttribute('aria-controls') ?? '')
+    return [...list?.querySelectorAll('[role=option]') ?? []].map((r) =>
       r.textContent
     )
-  let find = () => root.querySelector<HTMLInputElement>('[role=combobox]')!
+  }
   try {
-    root.querySelector('.Relate_Verb')!
-      .dispatchEvent(new Event('click', { bubbles: true }))
-    await tick()
+    await act(() => {
+      root.querySelector('.Relate_Verb')!
+        .dispatchEvent(new Event('click', { bubbles: true }))
+    })
     let all = offered()
-    find().value = 'satisf'
-    find().dispatchEvent(new Event('input', { bubbles: true }))
-    await tick()
+    await act(() => {
+      find().value = 'satisf'
+      find().dispatchEvent(new Event('input', { bubbles: true }))
+    })
     let narrowed = offered()
-    find().dispatchEvent(
-      Object.assign(new Event('keydown', { bubbles: true }), { key: 'Enter' }),
-    )
-    await tick()
+    await act(() => {
+      find().dispatchEvent(
+        Object.assign(new Event('keydown', { bubbles: true }), {
+          key: 'Enter',
+        }),
+      )
+    })
     return {
       all: ['requires', 'required by', 'satisfies', 'contains', 'cites']
         .filter((s) => !all.includes(s)),

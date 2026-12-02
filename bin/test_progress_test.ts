@@ -5,39 +5,48 @@ let progress = (): Progress => ({
   name: 'loading tests',
   phase: 'loading',
   at: 0,
+  wall: 0,
   count: 0,
   failed: [],
 })
-let says = (text: string, p: Progress, at: number) =>
-  observe([new TextEncoder().encode(text)], p, () => at)
+let says = (text: string, p: Progress, at: number, wall = at) =>
+  observe([new TextEncoder().encode(text)], p, () => at, () => wall)
+
+let late = (p: Progress, at: number, wall = at) =>
+  stalled(p, at, wall, 300, 1_000)
 
 test('loading leaves the first test its full idle allowance', async () => {
   let p = progress()
-  equal(stalled(p, 500, 300), false)
+  equal(late(p, 500), false)
   await says('loading a_test.ts\n', p, 500)
-  equal(stalled(p, 1_200, 300), false)
+  equal(late(p, 1_200), false)
   await says('first ... ', p, 1_200)
-  equal(stalled(p, 1_499, 300), false)
-  equal(stalled(p, 1_500, 300), true)
+  equal(late(p, 1_499), false)
+  equal(late(p, 1_500), true)
 })
 
-test('completed tests renew idle but beginning another does not', async () => {
+test('each test gets its own allowance', async () => {
   let p = progress()
   await says('first ... ok (1ms)\n', p, 50)
   await says('second ... ', p, 299)
-  equal(stalled(p, 349, 300), false)
-  equal(stalled(p, 350, 300), true)
-  await says('second ... ok (1ms)\n', p, 350)
-  equal(stalled(p, 649, 300), false)
-  equal(stalled(p, 650, 300), true)
+  equal(late(p, 598), false)
+  equal(late(p, 599), true)
 })
 
-test('a hung startup or subsequent fixture load still expires', async () => {
+test('a hung startup or fixture load expires even under scheduler contention', async () => {
   let p = progress()
-  equal(stalled(p, 59_999, 300), false)
-  equal(stalled(p, 60_000, 300), true)
+  equal(late(p, 999), false)
+  equal(late(p, 1_000), true)
   await says('first ... ok (1ms)\n', p, 50)
-  await says('loading b_test.ts\n', p, 1_000)
-  equal(stalled(p, 60_999, 300), false)
-  equal(stalled(p, 61_000, 300), true)
+  await says('loading b_test.ts\n', p, 500, 700)
+  equal(late(p, 600, 60_699), false)
+  equal(late(p, 600, 60_700), true)
+  equal(p.name, 'loading b_test.ts')
+})
+
+test('a hung cleanup is named separately from the test that passed', async () => {
+  let p = progress()
+  await says('first ... ok (1ms)\nsettling a_test.ts ends\n', p, 50)
+  equal(late(p, 350), true)
+  equal([p.name, p.count], ['settling a_test.ts ends', 1])
 })

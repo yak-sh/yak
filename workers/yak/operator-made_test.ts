@@ -9,12 +9,11 @@
 
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import type { Item } from '@yaks/model'
-import { appStore, directoryOf } from './directory.ts'
+import { appStore } from './directory.ts'
 import { toolEid } from '@yaks/tools'
-import { platform } from './testing.ts'
+import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
-import { receive } from './operator-channels.ts'
+import { TOOLS } from './tools.ts'
 import { chatPage } from './operator-page.ts'
 import { making } from './canvas-read.ts'
 import { drawCanvas } from '@yaks/platform/app-canvas-browser'
@@ -22,7 +21,7 @@ import { DRAWN } from '@yaks/platform/page-graph'
 
 let p = platform('operator-made')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
-let dir = directoryOf(p.env.STORE)
+let { dir } = p
 await dir.apply({
   entities: [
     {
@@ -40,38 +39,26 @@ await dir.apply({
 let space = (await dir.at(eid))!
 let who = { person, role: 'owner' as const, space: eid }
 
-let call = (name: string, args: object): Item => ({
-  kind: 'call',
-  id: crypto.randomUUID(),
-  name,
-  args: JSON.stringify(args),
-})
+let call = (name: string, args: Record<string, unknown>) => () =>
+  TOOLS.find((tool) => tool.name == name)!.run(
+    { env: p.env, dir, person },
+    args,
+  )
 let file = (path: string, content: unknown) => ({
   path,
   content: typeof content == 'string' ? content : JSON.stringify(content),
 })
-// What the Operator does for each message: a step a turn, then its reply.
-let turns: Item[][] = []
-let service = operatorService(
+// The chat reads an empty conversation. The app's writes go through the
+// same tools the Operator calls, without a model turn for each write.
+p.env.BUILDER = operatorService(
   p.env,
   who,
-  operatorModel((req) =>
-    Promise.resolve({
-      id: crypto.randomUUID(),
-      model: req.model,
-      items: turns.shift() ?? [{ kind: 'assistant', text: 'Done.' }],
-      cost: 0.001,
-    })
-  ),
-)
-p.env.BUILDER = service.binding
+  operatorModel(() => Promise.reject(new Error('unexpected model turn'))),
+).binding
 
-// The newcomer's chat, at an address naming `chosen`, once the Operator has
-// taken `steps`.
-let at = (chosen: string | null) => async (...steps: Item[]) => {
-  turns.push(...steps.map((s) => [s]))
-  await receive(service.store, { space: eid, person, channel: 'chat' }, 'Go on')
-  await service.drain()
+// Draw the newcomer’s chat after applying the app edits.
+let at = async (chosen: string | null, ...steps: ReturnType<typeof call>[]) => {
+  for (let step of steps) await step()
   let apps = (await dir.apps(space)).map((a) => ({
     eid: a.eid,
     slug: a.slug,
@@ -128,7 +115,7 @@ let at = (chosen: string | null) => async (...steps: Item[]) => {
   }
 }
 
-let after = at('recipes')
+let after = (...steps: ReturnType<typeof call>[]) => at('recipes', ...steps)
 
 let words = {
   $defs: {
@@ -226,10 +213,13 @@ await dir.apply({
 }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
 test('an address naming no app opens none beside the chat, whatever its Operator made there', async () => {
   equal(
-    (await at(null)(call('app_files', { app: 'recipes', op: 'list' }))).app,
+    (await at(null, call('app_files', { app: 'recipes', op: 'list' }))).app,
     undefined,
   )
-  equal((await at(null)(call('app_new', { slug: 'shelf' }))).app, undefined)
+  equal(
+    (await at(null, call('app_new', { slug: 'shelf', title: 'Shelf' }))).app,
+    undefined,
+  )
 })
 
 // A workflow in its store: two steps reading a text that arrived, and a third

@@ -63,6 +63,9 @@ let platform = flag('platform').at(-1) ?? ''
 let tags = flag('tag').flatMap((t) => t.split(','))
   .filter((t) => t && t != platform)
 let timeout = Number(flag('timeout').at(-1) ?? 50_000)
+if (!Number.isFinite(timeout) || timeout < 1) {
+  throw new Error('invalid test timeout')
+}
 let all = system.args.includes('--all')
 let verbose = system.args.includes('--verbose')
 let paths = system.args.filter((a) => !a.startsWith('--'))
@@ -161,6 +164,7 @@ let { outcomes, loading, loads, took, rest: unreached } = await drive(
 // What a file kept for those after it ends with the runtime's files, as it
 // would have ended with the runtime's memory.
 outcomes.push(...releases, ...await release(timeout, verbose))
+console.log('recording test results')
 
 // A file passed when every test it declared ran and passed; a run that
 // picked by tag ran only some. Its pass is kept by its proof: its key, and

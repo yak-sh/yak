@@ -21,7 +21,7 @@ import { type Item, ModelError } from '@yaks/model'
 import { directoryOf } from './directory.ts'
 import { desk } from './desk-pages.ts'
 import type { Env } from './env.ts'
-import { platform } from './testing.ts'
+import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService, released } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
@@ -57,7 +57,8 @@ import { line } from '@yaks/query'
 
 let p = platform('operator-chat')
 let person = crypto.randomUUID(), eid = crypto.randomUUID()
-await directoryOf(p.env.STORE).apply({
+let dir = directoryOf(p.env.STORE)
+await dir.apply({
   entities: [
     {
       entity: { eid: person },
@@ -76,14 +77,10 @@ await directoryOf(p.env.STORE).apply({
     },
   ],
 }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
-let space = (await directoryOf(p.env.STORE).at(eid))!
+let space = (await dir.at(eid))!
 let who = { person, role: 'owner' as const, space: eid }
-// The one of their apps the person opens beside the chat.
-await released(
-  { env: p.env, dir: directoryOf(p.env.STORE), person },
-  'app1',
-  'Holdfast',
-)
+// The app beside the chat has a release whose files the Operator can read.
+await released({ env: p.env, dir, person }, 'app1', 'Holdfast')
 
 let call = (name: string, args: unknown): Item[] => [{
   kind: 'call',
@@ -898,7 +895,6 @@ test('a conversation the provider refused reads as ended: no Stop, nothing under
   assertEquals(reread.html.includes('data-pending'), false)
 })
 
-let dir = directoryOf(p.env.STORE)
 let headers = { 'x-yak-person': person, 'x-yak-role': 'owner' }
 let orchard =
   (await dir.at(await dir.mint(person, 'orchard', 'Orchard', headers)))!

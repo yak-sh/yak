@@ -10,6 +10,7 @@ import {
   hasRoom,
   machine,
   prepare,
+  readAgain,
   ROOM,
   scoped,
   stage,
@@ -65,7 +66,7 @@ let status = await say(local, 'status', '--porcelain')
 let machineHere = await localConnector(async (command, args, input) => {
   let child = new Deno.Command(command, {
     args,
-    env: { HOME: home },
+    env: { HOME: home, DENO_DIR: `${home}/downloads` },
     stdin: 'piped',
     stdout: 'piped',
     stderr: 'piped',
@@ -94,6 +95,7 @@ test('a run there starts from the checkout as it stands, fetching the commit it 
   equal(await Deno.readFile(`${tree}/untracked.bin`), binary)
   await throws(() => Deno.stat(`${tree}/gone.txt`))
   equal(await Deno.readTextFile(`${run}/dependencies.log`), 'installed\n')
+  equal(await Deno.readLink(`${run}/deno/npm`), `${home}/downloads/npm`)
 })
 
 test('making the run there leaves the checkout and its index as they were', async () => {
@@ -112,12 +114,17 @@ test('a scoped run reuses its checkout with a fresh patch and no leftover files'
   equal(await Deno.readTextFile(warm + '/kept.txt'), 'one\ntwo\n')
   equal(await Deno.readTextFile(first + '/dependencies.log'), 'installed\n')
   await put(warm + '/leftover.txt', 'scratch')
+  await put(`${home}/scoped-run/deno/compiled`, 'warm cache')
 
   await machineHere.execute(stage('scoped-2', new Uint8Array()))
   let reused = (await machineHere.execute(scoped('scoped-2', from, 'pwd')))
     .trim()
   equal(reused, warm)
   equal(await Deno.readTextFile(reused + '/kept.txt'), 'one\n')
+  equal(
+    await Deno.readTextFile(`${home}/scoped-run/deno/compiled`),
+    'warm cache',
+  )
   await throws(() => Deno.stat(reused + '/leftover.txt'))
   await throws(() => Deno.stat(reused + '/untracked.bin'))
 })
@@ -126,10 +133,12 @@ test('a scoped run with the shared checkout in use starts in its own tree', asyn
   let dir = await machineHere.execute(stage('scoped-elsewhere', diff))
   let tree = await machineHere.execute(
     'mkdir -p "$HOME/scoped-run"\nexec 7>"$HOME/scoped-run/lock"\nflock 7\n' +
-      scoped('scoped-elsewhere', from, 'pwd'),
+      scoped('scoped-elsewhere', from, 'printf "%s\\n" "$PWD" "$DENO_DIR"'),
   )
-  equal(tree.trim(), dir + '/tree')
-  equal(await Deno.readTextFile(tree.trim() + '/kept.txt'), 'one\ntwo\n')
+  let [path, cache] = tree.trim().split('\n')
+  equal(path, dir + '/tree')
+  equal(cache, dir + '/deno')
+  equal(await Deno.readTextFile(path + '/kept.txt'), 'one\ntwo\n')
 })
 
 let config = (named?: string): Git => (args) =>
@@ -158,6 +167,16 @@ test('scoped work can start beside recent runs while measured memory has room', 
     false,
   )
   equal(await hasRoom(counts(memory.replace('0.00', '25.00')), false), false)
+})
+
+test('a remote run receipt can be read after a dropped connection', async () => {
+  let attempts = 0
+  let paused: number[] = []
+  let value = await readAgain(() => {
+    if (++attempts < 3) return Promise.reject(new Error('connection lost'))
+    return Promise.resolve('receipt')
+  }, (ms) => Promise.resolve(void paused.push(ms)))
+  equal([value, attempts, paused], ['receipt', 3, [250, 500]])
 })
 
 // Anything short of a started run is said once, and leaves the run here. The

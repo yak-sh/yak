@@ -1455,10 +1455,11 @@ test('a code lands somebody on their own space in one trip', async () => {
   let k = await kernel()
   let email = `${unique('back')}@yaks.app`
   let code = async () => {
+    let received = letters(k, email).length
     await (await form(k, '/login', { email })).body?.cancel()
     let inn = await form(k, '/login/code', {
       email,
-      code: await mailed(k, email),
+      code: await mailed(k, email, received),
     })
     await inn.body?.cancel()
     await k.settled()

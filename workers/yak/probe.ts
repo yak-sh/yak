@@ -225,7 +225,6 @@ export type Kernel = Door & {
   ceiling: (store: string) => Ceiling
 }
 
-/** What reading a letter needs: the log, and what to wait on when there is one. */
 type Mailbox = Pick<Kernel, 'log'> & Partial<Pick<Kernel, 'deliveries'>>
 
 let owning = <K extends Door>(k: K, close = () => Promise.resolve()) => ({
@@ -724,7 +723,6 @@ let posted = async <T>(
   find: () => T,
   label: string,
 ): Promise<NonNullable<T>> => {
-  await k.deliveries?.()
   let existing = find()
   if (existing) return existing
   let log = logs.get(k.log)
@@ -737,6 +735,9 @@ let posted = async <T>(
   log.delivered.addEventListener(to, found)
   let deadline = setTimeout(() => reject(new Error(`No ${label}`)), 20_000)
   try {
+    // The observer can start delivery. The letter can arrive while it is
+    // still waiting on other requests.
+    if (k.deliveries) void Promise.resolve().then(k.deliveries).catch(reject)
     return await promise
   } finally {
     clearTimeout(deadline)

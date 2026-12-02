@@ -245,8 +245,7 @@ export let file = async (
 }
 
 /** Ends the file `file` ran last (./suite.ts `afterAll`) as one more test of
- * it, `<path> ends`, said only when it fails: a file that ends cleanly reads
- * as it did before it asked. */
+ * it, `<path> ends`. The watchdog sees the active cleanup before it starts. */
 export let end = async (
   path: string,
   timeout: number,
@@ -255,6 +254,7 @@ export let end = async (
   let body = left()
   if (!body) return []
   let name = `${path} ends`
+  say(`settling ${name}\n`)
   let o = await one({ name, body, tags: [], skip: false, file: path }, timeout)
   if (o.ok) return []
   say(`${name} ... ${how(o)}${told(o, verbose)}\n`)
@@ -263,7 +263,7 @@ export let end = async (
 
 /** Ends what the runtime kept across files (./suite.ts `kept`), as one more
  * test of the file that asked last, `<path> releases`, said only when it
- * fails. */
+ * fails. The watchdog sees the active cleanup before it starts. */
 export let release = async (
   timeout: number,
   verbose = false,
@@ -271,6 +271,7 @@ export let release = async (
   let asked = unkept()
   if (!asked) return []
   let name = `${asked.file} releases`
+  say(`settling ${name}\n`)
   let o = await one(
     { name, body: asked.body, tags: [], skip: false, file: asked.file },
     timeout,

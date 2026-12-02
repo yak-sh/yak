@@ -3,7 +3,7 @@
 // assistant's connector, an invitation, a letter and the home page's box,
 // and a person's invite link (T-3445) followed to the sign-in page and to the
 // box, then one read listing them since a time.
-import { cleanup, equal, ok, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
 import type { Funnel } from '@yaks/platform/funnel'
@@ -29,7 +29,6 @@ let env!: Env
 let k = await fresh({}, (e) => {
   env = e
 })
-cleanup(() => k.stop())
 
 let BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'

@@ -23,7 +23,10 @@ test('a delivered letter does not wait for an unrelated shared-kernel alarm', as
   let to = 'delivery@example.test'
   try {
     await cf.binding.send({ to, subject: 'Code 654321' })
-    let k = { log, settled: () => new Promise<void>(() => {}) }
+    let k = {
+      log,
+      deliveries: () => Promise.reject(new Error('unrelated delivery failed')),
+    }
     equal(await mailed(k, to), '654321')
   } finally {
     await cf.stop()
@@ -35,18 +38,21 @@ test('a delivery observer waits for this request without waiting for platform al
   let cf = cloudflare(log)
   let to = 'invite@example.test'
   let seen = 0
+  let release = Promise.withResolvers<void>()
   try {
     let k = {
       log,
       settled: () => new Promise<void>(() => {}),
-      deliveries: () => {
+      deliveries: async () => {
         seen++
-        return cf.binding.send({ to, subject: 'Code 777777' }).then(() => {})
+        await cf.binding.send({ to, subject: 'Code 777777' })
+        await release.promise
       },
     }
     equal(await mailed(k, to), '777777')
     equal(seen, 1)
   } finally {
+    release.resolve()
     await cf.stop()
   }
 })

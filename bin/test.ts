@@ -189,12 +189,12 @@ export let runtime = (shared: string = denoDir()) => ({
 // deno-lint-ignore no-control-regex -- ESC starts the reporter's color codes
 let ansi = /\x1b\[[0-9;]*m/g
 
-/** What a platform's runtime has said so far: the test or file it is on,
- * its phase, when that phase began or a test last ended (by the clock
- * `observe` is given), how many tests ended, and each that failed. */
+/** The active step, when it began by the runtime's own and wall clocks,
+ * how many tests ended, and each that failed. */
 export type Progress = {
   name: string
   at: number
+  wall: number
   phase: 'loading' | 'testing'
   count: number
   failed: string[]
@@ -203,23 +203,30 @@ export type Progress = {
 export let observe = async (
   stream: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
   progress: Progress,
-  now: () => number = () => Date.now(),
+  now: () => number = () => performance.now(),
+  wall: () => number = () => performance.now(),
 ) => {
   let decoder = new TextDecoder()
   let pending = ''
   let running = false
+  let touch = () => {
+    progress.at = now()
+    progress.wall = wall()
+  }
   let read = (line: string, done = false) => {
     line = line.replace(ansi, '')
-    let loading = line.match(/^loading (.+)$/)
-    if (loading && done) {
-      progress.name = `loading ${loading[1]}`
-      progress.phase = 'loading'
-      progress.at = now()
+    let test = line.match(/^(.+?) \.\.\./)
+    if (
+      !test && done &&
+      /^(loading |settling |recording test results$)/.test(line)
+    ) {
+      progress.name = line
+      progress.phase = line.startsWith('settling ') ? 'testing' : 'loading'
+      touch()
       running = false
     }
-    let test = line.match(/^(.+?) \.\.\./)
-    if (test) {
-      if (progress.phase == 'loading') progress.at = now()
+    if (test && (!running || progress.name != test[1])) {
+      touch()
       progress.phase = 'testing'
       progress.name = test[1]
       running = true
@@ -230,7 +237,7 @@ export let observe = async (
       /^(?:.+? \.\.\. )?(ok|FAILED|ignored) \(\d+(?:µs|ms|s|m\d+s)\)$/,
     )
     if (done && running && result) {
-      progress.at = now()
+      touch()
       progress.count++
       if (result[1] == 'FAILED') progress.failed.push(progress.name)
       running = false
@@ -263,15 +270,24 @@ export let news = (
 ): string | undefined =>
   p.count > p.said && since >= (verbose ? 15_000 : 60_000)
     ? `test ${name}: ${p.count} tests completed; now ${p.name}`
-    : idle >= 30_000 && since >= 30_000
+    : idle >= 10_000 && since >= 10_000
     ? `test ${name}: waiting ${Math.floor(idle / 1000)}s on ${p.name}`
     : undefined
 
-/** Loading a runtime or fixture has its own allowance. A short test idle
- * limit begins only once the file's tests start; a load that hangs still
- * ends, by the same own-time clock as a test. */
-export let stalled = (progress: Progress, now: number, limit = 60_000) =>
-  now - progress.at >= (progress.phase == 'loading' ? 60_000 : limit)
+/** Imports have longer to finish than individual cases. Scheduler waits
+ * count toward the outer wall deadline, which bounds a runtime that cannot
+ * make progress under sustained contention. */
+export let stalled = (
+  progress: Progress,
+  now: number,
+  wall: number,
+  testLimit = 15_000,
+  loadLimit = 30_000,
+) => {
+  let limit = progress.phase == 'loading' ? loadLimit : testLimit
+  return now - progress.at >= limit ||
+    wall - progress.wall >= Math.max(60_000, 2 * limit)
+}
 
 /** Each chunk `stream` says, kept in `into` as it passes. */
 export async function* kept(
@@ -290,16 +306,18 @@ export async function* kept(
 export let reported = (out: string) =>
   /^(?:ok|FAILED) \| \d+ passed \|/m.test(out.replace(ansi, ''))
 
-/// died({ name: 'b', at: 0, phase: 'testing', count: 9, failed: [] }) -> ' during b, after 9 tests'
-/// died({ name: 'c', at: 0, phase: 'testing', count: 1, failed: ['a'] }) -> ' during c, after 1 test; failed before it: a'
-/// died({ name: 'd', at: 0, phase: 'testing', count: 9, failed: ['a', 'b'] }) -> ' during d, after 9 tests; failed before it: a; b'
+/// died({ name: 'b', count: 9, failed: [] }) -> ' during b, after 9 tests'
+/// died({ name: 'c', count: 1, failed: ['a'] }) -> ' during c, after 1 test; failed before it: a'
+/// died({ name: 'd', count: 9, failed: ['a', 'b'] }) -> ' during d, after 9 tests; failed before it: a; b'
 /**
  * What a runtime that ended before its closing report was doing, from what
  * it said as it ran: the test or file it was on, how many tests had ended,
  * and each that failed. Their errors are in what it said (./run.ts `file`);
  * the report that would have listed them never came.
  */
-export let died = ({ name, count, failed }: Progress) =>
+export let died = (
+  { name, count, failed }: Pick<Progress, 'name' | 'count' | 'failed'>,
+) =>
   ` during ${name}, after ${count} test${count == 1 ? '' : 's'}${
     failed.length ? `; failed before it: ${failed.join('; ')}` : ''
   }`
@@ -578,7 +596,11 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   let flags = args.filter((a) => a.startsWith('--'))
   let paths = args.filter((a) => !a.startsWith('--'))
   let verbose = flags.includes('--verbose')
-  let idleLimit = Number(Deno.env.get('TASKS_TEST_IDLE_MS') ?? 60_000)
+  let timeout = flags.findLast((f) => f.startsWith('--timeout='))?.slice(10)
+  let idleLimit = Number(
+    Deno.env.get('TASKS_TEST_IDLE_MS') ??
+      (timeout == null ? 15_000 : Number(timeout) + 5_000),
+  )
   if (!Number.isFinite(idleLimit) || idleLimit < 1) {
     throw new Error('invalid test idle limit')
   }
@@ -637,6 +659,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       now,
       name: 'loading tests',
       at: now(),
+      wall: performance.now(),
       phase: 'loading' as Progress['phase'],
       count: 0,
       failed: [] as string[],
@@ -695,7 +718,7 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
   }
   // How long ended platforms have to end and say what they said; one still
   // going after it is said as it stands.
-  let GRACE = 10_000
+  let GRACE = 2_000
   let parent = Deno.ppid
   let ending = false
   // Ends the run: every platform ends, then each says what it said, so the
@@ -727,18 +750,19 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
       if (p.done) continue
       let name = runs[i].name
       let now = p.now()
-      let idle = now - p.at
+      let wall = performance.now()
+      let idle = wall - p.wall
       let told = news(name, p, idle, Date.now() - p.reported, verbose)
       if (told) {
         console.error(told)
         p.said = p.count
         p.reported = Date.now()
       }
-      if (stalled(p, now, idleLimit)) {
+      if (stalled(p, now, wall, idleLimit)) {
         end(
-          `test ${name}: no test completed for ${
+          `test ${name}: timed out after ${
             Math.ceil(idle / 1000)
-          }s; last: ${p.name}`,
+          }s on ${p.name}`,
         )
         return
       }
@@ -762,12 +786,17 @@ if (import.meta.main && Deno.args[0] === '--bulk') {
         let child = spawn(name, files, rest, part)
         p.now = own(child.pid, { every: pulse / 2 })
         p.at = p.now()
+        p.wall = performance.now()
         p.phase = 'loading'
         p.name = `loading ${files[0]}`
         let [ended] = await Promise.all([
           child.status,
           observe(kept(child.stdout, out), p, p.now),
-          observe(kept(child.stderr, err), p, p.now),
+          child.stderr.pipeTo(
+            new WritableStream({
+              write: (chunk) => void err.push(chunk),
+            }),
+          ),
         ])
         children.delete(child)
         status = ended.success && status ? status : ended

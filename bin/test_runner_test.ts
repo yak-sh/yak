@@ -39,6 +39,7 @@ test('colored test results count as completed', async () => {
   let progress = {
     name: 'loading tests',
     at: 0,
+    wall: 0,
     phase: 'loading' as Progress['phase'],
     count: 0,
     failed: [] as string[],
@@ -67,6 +68,7 @@ test('test results after console output count once and only while a test runs', 
   let progress = {
     name: 'loading tests',
     at: 0,
+    wall: 0,
     phase: 'loading' as Progress['phase'],
     count: 0,
     failed: [] as string[],

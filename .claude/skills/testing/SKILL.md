@@ -168,8 +168,9 @@ yak.machine`, bin/elsewhere.ts): your checkout as it stands is copied there, the
 run's output streams back, and its exit code is yours. Changed files are still
 formatted in your checkout. Scoped runs use the VM's measured memory headroom.
 A scoped run can reuse one warm worktree under a lock held for the command's
-lifetime. A concurrent run gets its own worktree immediately. Full runs also
-reserve room for recent starts. Where the VM cannot be reached the run goes on
+lifetime. A concurrent run gets its own worktree immediately. Each checkout
+has its own Deno compiler caches and shares dependency downloads. Full runs
+also reserve room for recent starts. Where the VM cannot be reached the run goes on
 here, having said why. `YAK_MACHINE= deno task test` runs here on purpose.
 A run here takes the box's one local check slot, and one waiting for it says
 which process holds it. While the run works on the VM your own process sits
@@ -207,9 +208,11 @@ loads modules through an injected boundary can supply statically imported
 modules there; their dependencies then remain visible before the first run.
 
 The runner reports failures and one closing result line. A run past a minute
-says how many tests have completed each minute, so a long run is not taken for
-a hung one; a test that stops progressing is named after 30 seconds, and the
-run ends after 60. `--verbose` expands the output when diagnosing a failure. Piping a run eats its exit code: read
+says how many tests have completed each minute. It names the active step
+after 10 seconds without progress. By default the watchdog gives a test or
+cleanup 15 seconds of its own time and a load 30 seconds. Both have a
+60-second wall-clock backstop.
+`--verbose` expands the output when diagnosing a failure. Piping a run eats its exit code: read
 `${pipestatus[1]}` before acting. Budget behavior belongs to
 bin/test-budget.ts and bench/test-budget.json; avoid copying its implementation
 into a test or adding a timing assertion beside it.

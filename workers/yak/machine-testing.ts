@@ -4,7 +4,8 @@
 // request as @yaks/tunnel's own does. Ada owns the space `adas` and is the
 // person whose own acts the machine takes; Bob is an editor there.
 import { mint } from '@yaks/graph'
-import { compose, every } from '@yaks/cli/host'
+import { compose } from '@yaks/cli/host'
+import { cleanup } from '@yaks/testing'
 import { HEADER } from '@yaks/tunnel'
 import { platform } from './directory-probe.ts'
 import { directoryOf, stamp } from './directory.ts'
@@ -40,7 +41,8 @@ export let machineOf = async (name: string, tools: string[]) => {
       },
     ],
   }
-  let box = await compose(config, every(config))
+  let box = await compose(config, ['graph', 'web'])
+  cleanup(() => box.close())
   await box.graph.apply([
     { entity: { eid: person }, person: {}, doc: { title: 'Ada, at her box' } },
     { entity: { eid: persona }, persona: {}, doc: { title: 'the Operator' } },
