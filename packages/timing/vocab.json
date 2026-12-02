@@ -2,6 +2,104 @@
   "$id": "urn:uuid:3f0430a0-a8d1-4d85-9d11-1a8db80746f1",
   "title": "timing",
   "$defs": {
+    "turn_part": {
+      "$id": "urn:uuid:8b78de5d-ccf3-4276-a03f-f95a10b583ca",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "embed": false,
+      "wire": false,
+      "description": "One measured part of an Operator turn. The request id joins parts across browser, Builder and session effects.",
+      "properties": {
+        "turn": {
+          "$id": "urn:uuid:485bd3e0-37ef-45a0-ac32-349ca549c233",
+          "type": "string",
+          "index": true,
+          "stamped": true,
+          "description": "The Operator request id."
+        },
+        "phase": {
+          "$id": "urn:uuid:1562b709-23d4-486a-b217-d01abb2c8fab",
+          "type": "string",
+          "index": true,
+          "stamped": true,
+          "description": "The measured step."
+        },
+        "name": {
+          "$id": "urn:uuid:29050f3f-7af8-4f19-b541-e7beeee34615",
+          "type": "string",
+          "stamped": true,
+          "description": "The name of the tool or provider."
+        },
+        "at": {
+          "$id": "urn:uuid:e5a99219-7aed-4045-aae6-fd41e4751282",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "stamped": true,
+          "description": "When the part began."
+        },
+        "ms": {
+          "$id": "urn:uuid:9b5c8d39-7be5-4518-a60b-d7a506a90a81",
+          "type": "number",
+          "stamped": true,
+          "description": "Time in milliseconds."
+        },
+        "model": {
+          "$id": "urn:uuid:7f2648f9-cf27-4c3d-bd2f-35f542b89159",
+          "type": "string",
+          "stamped": true,
+          "description": "The provider-reported model."
+        },
+        "first": {
+          "$id": "urn:uuid:5a5f029e-271c-4ea0-ab3b-b2b172c1968d",
+          "type": "number",
+          "description": "Milliseconds to the first model output, when observed."
+        },
+        "last": {
+          "$id": "urn:uuid:79aea05f-6ade-4be7-bb83-fb5244d266ad",
+          "type": "number",
+          "description": "Milliseconds to the last streamed text delta, when observed."
+        },
+        "cache": {
+          "$id": "urn:uuid:cc081c52-ad57-45ce-9c10-0b933bf75237",
+          "type": "string",
+          "description": "Whether the provider reported reading from its input cache."
+        },
+        "cached": {
+          "$id": "urn:uuid:b9fef9e2-6d8e-44d8-aad8-940ec3acb65f",
+          "type": "integer",
+          "description": "Input tokens read from the cache, when reported."
+        },
+        "uncached": {
+          "$id": "urn:uuid:7b16863d-6049-491a-a313-36192994a375",
+          "type": "integer",
+          "description": "Input tokens that missed the cache, when known."
+        },
+        "budget": {
+          "$id": "urn:uuid:725f0cc9-1f0a-451e-9253-52dd1ad809ff",
+          "type": "number",
+          "description": "The budget in milliseconds, where one applies."
+        },
+        "space": {
+          "$id": "urn:uuid:c58a89ca-67f9-403f-8e24-3360d1dbad45",
+          "type": "string",
+          "stamped": true,
+          "description": "The space id."
+        },
+        "session": {
+          "$id": "urn:uuid:2b14ffe3-c42d-4979-be13-df21feccbd74",
+          "type": "string",
+          "stamped": true,
+          "description": "The session id."
+        },
+        "commit": {
+          "$id": "urn:uuid:02cbb18b-a66e-40fb-855b-16bbe1922dfc",
+          "type": "string",
+          "description": "The deployment that measured the part."
+        }
+      }
+    },
     "timing": {
       "$id": "urn:uuid:7df4903e-4ba7-44b4-b1c3-9b6363ca53e0",
       "component": true,

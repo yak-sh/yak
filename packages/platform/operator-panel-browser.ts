@@ -9,6 +9,7 @@ import { BROWSER_ZONE } from './local-time.ts'
 import { pageDrafts } from './operator-drafts-browser.ts'
 import type { ChatMark } from './operator-replies.ts'
 import { pageTalk } from './operator-talk-browser.ts'
+import { turnClock } from './operator-timing-browser.ts'
 import { covers, operatorTalkWords } from './operator-talk.ts'
 import {
   type PageContext,
@@ -51,7 +52,7 @@ type Talk = {
   latestReply: (app: string) => string | undefined
   heard: (step: ReplyStep) => void
   read: (html: string) => string[]
-  typed: (text: string, mark?: ChatMark) => void
+  typed: (text: string, mark?: ChatMark, shown?: () => void) => void
   sent: (request: string, text: string, files: string[]) => () => void
   close: () => void
 }
@@ -228,6 +229,16 @@ export let mountPanel = (
     if (response.status == 401) post('renew')
     return response
   }
+  let turns = turnClock((part) => {
+    void sendTo(at + '?turn-timing=1', {
+      method: 'POST',
+      body: JSON.stringify(part),
+      keepalive: true,
+    }).catch((error) => {
+      if (!signal.signal.aborted) globalThis.reportError?.(error)
+    })
+  })
+  let visible = () => shown && !signal.signal.aborted
   let graph = (docs: VocabDoc[]) =>
     shared(new URL(at, location.origin).href, docs, {
       vault: false,
@@ -334,6 +345,7 @@ export let mountPanel = (
               'Your message could not be sent. Your draft is kept.',
           )
         }
+        turns.received(String(sent.get('request')))
         return response.json()
       },
     },
@@ -347,6 +359,7 @@ export let mountPanel = (
   )
   let write = async (bundle: Bundle) => {
     let request = bundle.entity.eid
+    turns.start(request)
     let body = String((bundle.content as Comp | undefined)?.body ?? '')
     submission = new FormData(form)
     submission.set('request', request)
@@ -360,7 +373,10 @@ export let mountPanel = (
     try {
       let captured = await attach(submission, request)
       let saved = await drafts.spend(place, [{ entity: { eid: request } }])
-      if (!saved) return void undo()
+      if (!saved) {
+        turns.forget(request)
+        return void undo()
+      }
       lastCapture = captured
       if (captured) {
         try {
@@ -369,8 +385,11 @@ export let mountPanel = (
       }
       boxed.hold([])
       boxed.set({ request: crypto.randomUUID() })
+      status.textContent = 'Message saved.'
+      void turns.visible(request, 'acknowledgment', visible)
       void readAgain()
     } catch (error) {
+      turns.forget(request)
       undo()
       say(error as Error)
     } finally {
@@ -410,8 +429,11 @@ export let mountPanel = (
     if (mark.root != root || mark.app != app.slug || told.typing == writing) {
       return
     }
-    writing = told.typing
-    talk.typed(writing, mark)
+    let text = writing = told.typing
+    talk.typed(text, mark, () => {
+      if (!text.trim()) return
+      for (let id of told.turns ?? []) void turns.visible(id, 'reply', visible)
+    })
   })
   overlays(doc)
   globalThis.addEventListener('keydown', (event) => {

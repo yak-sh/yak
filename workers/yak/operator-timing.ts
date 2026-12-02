@@ -1,0 +1,139 @@
+import { type Part, type Turn, turnRows } from '@yaks/platform/operator-timing'
+import { minted } from '@yaks/graph/identity'
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Model, Reply } from '@yaks/model'
+import { background, caught } from './defects.ts'
+import type { Env } from './env.ts'
+import { ambient, since, type Tally } from './lib/hops.ts'
+
+export let recording = (env: Env) =>
+  !!env.ERRORS && env.ENVIRONMENT != 'staging'
+
+export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]) => {
+  if (!recording(env)) return
+  let rows = parts.flatMap((part) =>
+    turnRows(turn, part, env.CF_VERSION_METADATA?.id)
+  )
+  if (!rows.length) return
+  background(
+    env.ERRORS!.send(rows).catch((error) =>
+      caught(error, { request: 'operator turn timing' })
+    ),
+  )
+}
+
+export let partOf = (
+  row: Bundle | undefined,
+  space?: string,
+  session?: string,
+): Turn | undefined => {
+  let turn = (row?.intake as Comp | undefined)?.item ?? row?.entity.eid
+  return typeof turn == 'string' && minted(turn)
+    ? { turn, space, session }
+    : undefined
+}
+
+export let turnAt = (row: Bundle) =>
+  Date.parse(String((row.created as Comp | undefined)?.at ?? ''))
+
+export let turnEnded = (env: Env, turn: Turn, at: number, end = Date.now()) => {
+  if (Number.isFinite(at)) {
+    recordTurn(env, turn, { phase: 'turn end', at, ms: Math.max(0, end - at) })
+  }
+}
+
+type Step = { turns: Turn[]; at: number }
+let steps = new WeakMap<object, Step>()
+
+export let modelStarting = (turns: Turn[], at: number) => {
+  let tally = ambient()
+  if (tally && turns.length) steps.set(tally, { turns, at })
+}
+
+let tokensOf = (reply: Reply | undefined): Pick<
+  Part,
+  'cache' | 'cached' | 'uncached'
+> => {
+  let input = reply?.usage?.input_tokens
+  let cached = reply?.usage?.cached_tokens
+  return {
+    ...cached == null ? {} : { cached, cache: cached > 0 ? 'warm' : 'cold' },
+    ...input == null || cached == null ? {} : {
+      uncached: Math.max(0, input - cached),
+    },
+  }
+}
+
+let prepared = (
+  tally: Tally,
+  phase: string,
+  from: string,
+  to: string,
+): Part[] => {
+  let start = tally.get('at_' + from), end = tally.get('at_' + to)
+  let elapsed = since(tally)
+  if (start == null || end == null || elapsed == null || end < start) return []
+  return [{ phase, at: Date.now() - elapsed + start, ms: end - start }]
+}
+
+// Measure at the provider boundary, before the accounting wrapper settles.
+export let measuredModel = (
+  env: Env,
+  base: Model,
+  provider: string,
+): Model =>
+  Object.assign(async (req: Parameters<Model>[0]) => {
+    let tally = ambient()
+    let step = tally && steps.get(tally)
+    if (!step || !req.call) return await base(req)
+    let started = Date.now(), sent: number | undefined
+    let first: number | undefined, last: number | undefined
+    let reply: Reply | undefined
+    let mark = () => first ??= Date.now()
+    try {
+      return reply = await base({
+        ...req,
+        onSubmit: async () => {
+          await req.onSubmit?.()
+          sent = Date.now()
+        },
+        onFirst: () => {
+          mark()
+          req.onFirst?.()
+        },
+        onText: req.onText && ((delta) => {
+          mark()
+          last = Date.now()
+          req.onText?.(delta)
+        }),
+      })
+    } finally {
+      let at = sent ?? started
+      let end = Date.now()
+      let key = `${req.call}|${provider}|${req.model}|${started}`
+      let costs = tally
+        ? [
+          ...prepared(tally, 'count model input', 'counting', 'counted'),
+          ...prepared(tally, 'reserve model spend', 'reserving', 'reserved'),
+        ]
+        : []
+      for (let turn of step.turns) {
+        recordTurn(env, turn, {
+          phase: 'provider preparation',
+          at: step.at,
+          ms: at - step.at,
+          key: 'prepare|' + key,
+        }, {
+          phase: 'model',
+          name: provider,
+          model: reply?.model || req.model,
+          at,
+          ms: end - at,
+          ...first == null ? {} : { first: Math.max(0, first - at) },
+          ...last == null ? {} : { last: Math.max(0, last - at) },
+          ...tokensOf(reply),
+          key,
+        }, ...costs.map((part) => ({ ...part, key: part.phase + '|' + key })))
+      }
+    }
+  }, base)

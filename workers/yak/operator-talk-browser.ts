@@ -387,7 +387,7 @@ export let mountTalk = (
       put(o.lines.entries, () => draw())
     },
     /** a reply's words as written so far, until the step lands */
-    typed: (text: string, chat?: ChatMark) => {
+    typed: (text: string, chat?: ChatMark, shown?: () => void) => {
       if (!held) return
       let eid = typingAt(held.task)
       let entry = {
@@ -412,7 +412,10 @@ export let mountTalk = (
         pending: true,
         doing: 'writing',
       }
-      put([entry], () => draw())
+      put([entry], () => {
+        draw()
+        shown?.()
+      })
     },
     /** the whole conversation read again, as the `?talk=` answer drew it;
      * what it answers is the person's words it left out */

@@ -8,6 +8,7 @@
     "./request": "./request.ts",
     "./vocab": "./vocab.ts",
     "./views": "./views.ts",
+    "./operator": "./operator.ts",
     "./interaction": "./interaction.ts",
     "./interaction-browser": "./interaction-browser.ts"
   },

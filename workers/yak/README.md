@@ -1640,6 +1640,67 @@ steps), and 1293 ms for the first step after `yak serve` starts, which finds
 none waiting. The model's own time varies by more than the 0.25–0.3 s saved; the
 fastest steps show it, 612 ms against 858.
 
+#### Operator turn timings
+
+The platform admin's [Operator timings](https://yaks.app/admin/operator-timings)
+page joins
+`turn_part{turn, phase, at, ms, name, model, first, last, cache,
+cached, uncached, budget, space, session, commit}`
+by the accepted request ID. The browser clocks Send to the store's receipt and
+the first painted reply text or “Message saved.”, whichever it draws first. The
+server records edge intake, the Builder round trip and store wake, time waiting
+to take up the request, context assembly, session admission, the `fork` tool's
+admission, and each tool invocation. It records model input counting, spend
+reservation, provider submission to first output, last streamed text and
+completion, and store acceptance to the turn's end. Model-only tool responses
+have first output and completion but no last text delta. Cache status is known
+when the provider reports its cached input count.
+
+Server and browser durations use their own clocks. Browser first-word
+measurements require the conversation to be visible. The trace keeps model and
+tool names, timings and token counts. The browser sends one small report per
+observed Send, and timing uses the existing tracker queue and no model tokens. A
+budget breach files a `Slow turn: …` occurrence with the turn ID and its admin
+trace address. The tracker groups it by phase or tool so the same issue reaches
+the fixer as one bug.
+
+Before turn traces, `operator_wait` in Server-Timing measured requests to the
+Builder, such as the page open in C-1303. The session's `fixed{parts}` splits
+the fixed input token estimate by persona and tool. The ask records the
+provider's usage and allocates it across context in `context_parts{parts}`.
+`result{call, ms}` records an individual tool result. The `yak operator ask` log
+proved T-154482's machine-side comparison and T-155323's Worker-side breakdown.
+The first moved Claude process startup off the path and kept more of the prompt
+cached. The second batched the early directory reads. The browser interaction
+tracker had budgets for presses, saves and page opens with a timing digest,
+while T-127095's broader benchmark work remains open.
+
+On December 2, two hosted `gpt-6.2-sol` steps in Jeff's space reached their
+first provider output in 2,971 and 6,277 ms from the step start. Pre-submit took
+1,582 and 4,421 ms, of which 964 and 2,683 ms elapsed before entering provider
+accounting. Pricing to submission took another 533 and 1,630 ms. The first step
+was a `tool_load` call and sent no reply text. The two steps used 27,976
+uncached input tokens and 15,504 cached plus 14,354 uncached tokens,
+respectively. Five one-word requests sent directly to the same model on the
+Operator's OpenAI project reached first text in 1,128–1,846 ms with a 1,175 ms
+median. Those requests used 4,449 input tokens each. The hosted steps took 1,389
+and 1,856 ms from submission to first output.
+
+Six November 24 browser requests in Jeff's space spent 1.46–41.36 s from store
+acceptance to the message entering the harness. That interval mixes queue delay
+and intake. The new trace measures each separately, and the browser acknowledges
+acceptance before either finishes. Model preparation reuses the payer and seat
+reads and overlaps counting input with finding the payer's visitor share.
+
+The first visible word has an initial 2,200 ms budget, using the earlier
+two-second target and the fast end of Jeff's intake samples as reference. The
+100 latest recorded tool results in that space had a 567 ms median and 14,422 ms
+p95. Most tools get 2,000 ms. The observed slower tools start at 4,000 ms for
+`app_errors` and `app_files`, 5,000 ms for `graph_query`, 6,000 ms for
+`app_deploy` and 12,000 ms for `app_preview`. The `sandbox_ship` and
+`sandbox_wait` tools get 120,000 ms for their external work. These are initial
+allowances for the traced operations.
+
 What the Operator is told is two personas, worn through @yaks/persona
 (operator-persona.ts). The yaks.app Operator persona is kept in the directory:
 its own text is the general guidance, written by the code only where there is

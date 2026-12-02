@@ -1861,6 +1861,7 @@ export let operatorFrames = (
       task: string
       text: string
       writingChat?: Told['writingChat']
+      turns?: string[]
     }
   >()
   let held = new Map<Sink, Map<string, Watch>>()
@@ -1903,6 +1904,7 @@ export let operatorFrames = (
     return {
       writing: reply.task,
       writingChat: reply.writingChat,
+      turns: reply.turns ?? [],
       transient: [...end, typed(w, 'begin', reply.text)],
     }
   }
@@ -1972,7 +1974,11 @@ export let operatorFrames = (
         bundles: [row(w, {
           ...stands == null ? {} : { standing: stands },
           ...hearing
-            ? { writing: hearing.writing, writingChat: hearing.writingChat }
+            ? {
+              writing: hearing.writing,
+              writingChat: hearing.writingChat,
+              turns: hearing.turns,
+            }
             : {},
         })],
         reset: true,
@@ -2058,7 +2064,7 @@ export let operatorFrames = (
         }
       }),
     /** words of a reply written in a session, stored, until its step lands */
-    typing: (session: string, text: string) =>
+    typing: (session: string, text: string, turns?: string[]) =>
       inOrder(async () => {
         let reply = replies.get(session)
         if (!reply) {
@@ -2076,6 +2082,7 @@ export let operatorFrames = (
             person: owner.person,
             task: await keyOf(store, session),
             text: '',
+            turns,
             ...mark?.app && typeof parent == 'string'
               ? {
                 writingChat: {
@@ -2095,8 +2102,8 @@ export let operatorFrames = (
             send(w, { transient: [typed(w, 'append', text)] })
             continue
           }
-          let { writing, writingChat, transient } = begin(w, session)
-          send(w, { bundles: [row(w, { writing, writingChat })], transient })
+          let { transient, ...writing } = begin(w, session)
+          send(w, { bundles: [row(w, writing)], transient })
         }
       }),
   }

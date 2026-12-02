@@ -21,7 +21,7 @@ import type { Refusal } from '@yaks/tools'
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { sleep } from '@yaks/fp'
+import { type Clock, sleep } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldRow } from './told.ts'
@@ -275,6 +275,18 @@ export type Served = {
   executor?: Executor
 }
 
+/** The measured work a transcript's host can associate with its inputs. */
+export type WorkTiming =
+  & {
+    session: Eid
+    inputs: Bundle[]
+    at: number
+  }
+  & (
+    | { phase: 'context'; ms: number; ask: Eid }
+    | { phase: 'tool'; ms: number; call: Eid; name: string }
+  )
+
 /** What `react` is handed beside the graph. */
 export type Deps = {
   /** Experimental durable request admission with transient text. */
@@ -294,13 +306,15 @@ export type Deps = {
   /** How long a call's answer waits for its Pending entry's write
    * ({@link HELD} where absent). */
   held?: number
+  observe?: (timing: WorkTiming) => void
+  clock?: Clock
   streaming?: boolean
   /** How long streamed text may stand unstored ({@link CHECKPOINT} where
    * absent); zero stores it only when the reply ends. */
   checkpointMs?: number
   /** Each piece of streamed text, once it is stored: what a page shows of a
    * reply being written is never more than what survives the process. */
-  typed?: (session: Eid, text: string) => void
+  typed?: (session: Eid, text: string, inputs?: Bundle[]) => void
   /** The pooled run taking this step (@yaks/effects): a model request the
    * provider failed but may yet answer is recorded and thrown, for the pool to
    * ask again after its backoff, unless this attempt is the run's last. A step
@@ -514,6 +528,7 @@ export type Reading = {
   inheritedElision?: number
   session?: Eid
   anchored?: Eid
+  began?: number
 }
 
 /** A step's {@link Reading}, which a runner judges before handing it to
@@ -526,6 +541,7 @@ export let reading = async (
   deps: Deps,
   whole = false,
 ): Promise<Reading> => {
+  let began = deps.observe ? deps.clock?.now() ?? Date.now() : undefined
   let prose = !!(deps.contextItems || deps.requestItems ||
     deps.compactModel)
   let [row] = await g.rows(
@@ -563,6 +579,7 @@ export let reading = async (
     ended: row?.['session.ended'] === true,
     forked: row?.[`${FORK}.from`] != null,
     inheritedElision: Number(row?.[`${FORK}.elided_before`] ?? 0),
+    began,
     ...anchored ? { anchored } : {},
   }
 }
@@ -1048,6 +1065,7 @@ export let react = async (
   // The step retaken after a drop: it drops nothing more.
   dropped = false,
 ): Promise<Step> => {
+  let began = deps.observe ? deps.clock?.now() ?? Date.now() : 0
   session = read?.session ?? session
   let stands = read &&
     !await moved(g, session, ownNewest(read.entries, session))
@@ -1059,6 +1077,7 @@ export let react = async (
     inheritedElision = 0,
     session: receiver,
     anchored,
+    began: readAt,
   } = stands ? read! : await reading(g, session, deps)
   // A turn that reached only from an ask it cannot continue from after all
   // is taken again on the whole transcript.
@@ -1071,6 +1090,13 @@ export let react = async (
   // (tools, instructions, the skills it lists) and the conversation, whole
   // even where an anchor leaves the provider holding its start.
   let sent: { fixed: Part[]; lines: Line[] } | undefined
+  let now = () => deps.clock?.now() ?? Date.now()
+  let inputsAt = (through: Bundle | undefined) => {
+    let end = through ? entries.indexOf(through) + 1 : entries.length
+    let inputs = origins(entries, end, new Map())
+    let last = entries.slice(0, end).findLast(given)
+    return inputs?.length ? inputs : last ? [last] : []
+  }
   let newest = entries.at(-1)
   let seen = ownNewest(entries, session)
   let asked = newestAsk(entries)
@@ -1690,13 +1716,32 @@ export let react = async (
           call,
           await unless(
             deps.signal,
-            patient(call, tool, () =>
-              tool.run(argsOf(call), {
-                session,
-                call,
-                entries,
-                signal: halting(deps),
-              })),
+            patient(call, tool, async () => {
+              let at = deps.observe ? now() : 0
+              try {
+                return await tool.run(argsOf(call), {
+                  session,
+                  call,
+                  entries,
+                  signal: halting(deps),
+                })
+              } finally {
+                let ask = deps.observe &&
+                  entries.find((b) => b.entity.eid == comp(call, CALL)?.source)
+                let through = ask
+                  ? entries.find((b) => b.entity.eid == comp(ask, ASK)?.through)
+                  : undefined
+                deps.observe?.({
+                  phase: 'tool',
+                  session,
+                  inputs: inputsAt(through),
+                  at,
+                  ms: now() - at,
+                  call: call.entity.eid,
+                  name: tool.name,
+                })
+              }
+            }),
           ),
         )]
       },
@@ -2362,12 +2407,13 @@ export let react = async (
   // Streamed text is stored within checkpointMs of arriving, though the
   // provider fall silent, and only stored text is told: words a person saw
   // are words the transcript keeps.
+  let typedInputs: Bundle[] | undefined
   const store = async () => {
     due = undefined
     for (const item of stream.values()) {
       if (item.stored == item.text.length) continue
       await item.writer.checkpoint()
-      deps.typed?.(session, item.text.slice(item.stored))
+      deps.typed?.(session, item.text.slice(item.stored), typedInputs)
       item.stored = item.text.length
     }
   }
@@ -2455,6 +2501,15 @@ export let react = async (
     }
   }
   req.call = ask.entity.eid
+  if (deps.observe) typedInputs = inputsAt(newest)
+  deps.observe?.({
+    phase: 'context',
+    session,
+    inputs: typedInputs!,
+    at: readAt ?? began,
+    ms: now() - (readAt ?? began),
+    ask: ask.entity.eid,
+  })
   let submitted = false
   if (deps.retry) {
     let started = () => void (submitted = true)

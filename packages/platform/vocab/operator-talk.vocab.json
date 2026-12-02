@@ -38,6 +38,11 @@
           "$id": "urn:uuid:d2c94cee-074e-451d-b981-0a350d23b4db",
           "type": "object"
         },
+        "turns": {
+          "$id": "urn:uuid:e3a8c9a5-ac44-4c19-b911-e250ba3556d0",
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "writing": {
           "$id": "urn:uuid:0731dacc-2ae3-4c60-a807-20d949468788",
           "type": "string"

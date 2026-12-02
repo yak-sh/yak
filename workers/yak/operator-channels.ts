@@ -1,3 +1,4 @@
+import { recordTurn, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { line } from '@yaks/query'
 import { HANDOFF, handoffTask } from '@yaks/platform/operator-handoff'
@@ -1743,6 +1744,7 @@ export let handleChannels = (
     operator_receive: async (event) => {
       let [row] = await g.get([event.entity.eid])
       let request = part<Request>(row, 'operator_request')
+      let began = Date.now()
       let dir = directoryOf(env.STORE)
       let space = await dir.at(request.space)
       if ((!space || space.trashed) && request.channel != HANDOFF) {
@@ -1850,6 +1852,7 @@ export let handleChannels = (
             'The conversation to take up again is missing.',
           )
         }
+        let starting = Date.now()
         let given = await operator.ask(
           { person: request.person, administrative: access.administrative },
           space,
@@ -1897,6 +1900,35 @@ export let handleChannels = (
               : {},
           },
         )
+        let stored = turnAt(row)
+        let turn = {
+          turn: row.entity.eid,
+          space: space.eid,
+          session: given.session,
+        }
+        let fork = request.channel == 'chat' &&
+          (request.threaded || request.resume)
+        recordTurn(
+          env,
+          turn,
+          {
+            phase: 'intake context',
+            at: began,
+            ms: starting - began,
+          },
+          {
+            phase: fork ? 'conversation admission' : 'session admission',
+            at: starting,
+            ms: Date.now() - starting,
+          },
+          ...Number.isFinite(stored)
+            ? [{
+              phase: 'wake queued turn',
+              at: stored,
+              ms: Math.max(0, began - stored),
+            }]
+            : [],
+        )
         // Its answers are written as its turns end (operator.ts `answered`).
         if (request.channel != HANDOFF) {
           await g.apply([{
@@ -1924,6 +1956,7 @@ export let handleChannels = (
             ...(task ? { task } : {}),
           },
         }], { trusted: true })
+        turnEnded(env, { turn: row.entity.eid, space: space.eid }, turnAt(row))
       }
     },
     // The Operator's name, set on its persona by its people or itself, is

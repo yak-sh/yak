@@ -1,5 +1,8 @@
 import { pageContext, PANEL } from '@yaks/platform/operator-panel'
 import { panelStyles, panelView } from '@yaks/platform/operator-panel-view'
+import { browserPart } from '@yaks/platform/operator-timing'
+import { fromOurs } from './page-report.ts'
+import { recordTurn } from './operator-timing.ts'
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
@@ -414,9 +417,29 @@ export let operatorAnswer = async (
   who: Who,
   panel?: { app: string; origin: string },
 ): Promise<Response | undefined> => {
+  let arrived = Date.now()
   let url = new URL(req.url)
   let q = url.searchParams
   let at = managePath('operator', space.slug)
+  if (q.has('turn-timing') && req.method == 'POST') {
+    let empty = new Response(null, { status: 204 })
+    if (!env.ERRORS || !who.person || !req.body || !fromOurs(req, env)) {
+      return empty
+    }
+    let body = await holding({ stream: req.body }, 512)
+    if (!(body instanceof Uint8Array)) {
+      await body.stream.cancel()
+      return empty
+    }
+    let part
+    try {
+      part = browserPart(JSON.parse(new TextDecoder().decode(body)))
+    } catch {
+      return empty
+    }
+    if (part) await operatorDoor(env, space, who, 'turn-timing', part)
+    return empty
+  }
   if (
     panel && !(req.method == 'GET' && q.has('talk') &&
         [...q.keys()].every((key) =>
@@ -811,6 +834,7 @@ export let operatorAnswer = async (
     )
     // Whichever page it is sent from, it goes to the person's conversation.
     await location
+    let sent = Date.now()
     let received = await operatorDoor(env, space, who, 'receive', {
       say: String(form.get('say') ?? ''),
       request: {
@@ -827,6 +851,15 @@ export let operatorAnswer = async (
       ...(form.has('draft')
         ? { draft: JSON.parse(String(form.get('draft'))) }
         : {}),
+    })
+    recordTurn(env, { turn: request, space: space.eid }, {
+      phase: 'edge intake',
+      at: arrived,
+      ms: sent - arrived,
+    }, {
+      phase: 'store round trip',
+      at: sent,
+      ms: Date.now() - sent,
     })
     if (panel || form.has('draft')) return Response.json(received)
     let to = thread && SLUG.test(app)
@@ -2693,7 +2726,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showing, sleep, takeEarlyDraft, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -2785,6 +2818,9 @@ let unheard = page.connected((open) => {
 // A draft sent with the words it holds is spent by the same request that
 // takes the words in.
 let submission
+let turns = turnClock((part) => {
+  navigator.sendBeacon?.('${at}?turn-timing=1', JSON.stringify(part))
+})
 let draftClient = {
   ...page.store,
   apply: async (bundles) => {
@@ -2802,6 +2838,7 @@ let draftClient = {
       let refused = answer?.error?.message ?? answer?.message
       throw new Error((refused ? refused + ' ' : 'Your message was not sent. ') + 'Your words are back in the box; send them again.')
     }
+    turns.received(String(sent.get('request')))
     return response.json()
   },
 }
@@ -3249,6 +3286,7 @@ let hear = (o) => {
 // conversation stands; then each step (\`n\` one more; one skipped reads the
 // page again), and a reply's words as written so far, drawn as a settled
 // reply until the step that wrote it lands.
+let chatShowing = () => !signal.aborted && !box.closest('[hidden], [inert]')
 let answer, stepped = 0, replying = ''
 let unhear = conversation.hear((told) => {
   if (told.opened != answer) {
@@ -3264,8 +3302,11 @@ let unhear = conversation.hear((told) => {
   if (!told.typing) return void (replying = '')
   let mark = told.writingChat
   if (told.typing == replying || talk.task() != (mark?.root ?? told.writing) && talk.task() != told.writing) return
-  replying = told.typing
-  talk.typed(replying, mark?.root == talk.task() ? mark : undefined)
+  let text = replying = told.typing
+  talk.typed(text, mark?.root == talk.task() ? mark : undefined, () => {
+    if (!text.trim()) return
+    for (let id of told.turns ?? []) turns.visible(id, 'reply', chatShowing)
+  })
   doing('writing')
 })
 // While the page graph's socket is closed the page reads its conversation
@@ -3297,6 +3338,7 @@ known = true
 // conversation sent from another page open it once the door has them.
 let send = async (b) => {
   let request = b.entity.eid
+  turns.start(request)
   submission = new FormData(form)
   submission.set('request', request)
   // The tab of the app beside the chat in front of them, and which preview.
@@ -3315,16 +3357,21 @@ let send = async (b) => {
     let saved = await drafts.spend(place, [{ entity: { eid: request } }])
     if (signal.aborted) return
     if (!saved) {
+      turns.forget(request)
       if (back) back(), boxed.hold(files)
       if (!boxed.said() || boxed.said() == 'Sending…') said(new Error('Your message was not sent. Your words are back in the box; send them again.'))
       return
     }
     boxed.hold([])
-    boxed.set({ request: crypto.randomUUID(), said: '' })
+    boxed.set({ request: crypto.randomUUID(), said: 'Message saved.' })
+    let seen = turns.visible(request, 'acknowledgment', chatShowing)
     if (here) return void (read().catch(said), poll())
+    await Promise.race([seen, sleep(100)])
+    if (signal.aborted) return
     let app = canvas()
     location.assign(chats + request + (app ? '?app=' + encodeURIComponent(app.dataset.app) : ''))
   } catch (error) {
+    turns.forget(request)
     if (back) back(), boxed.hold(files)
     said(error)
   } finally { if (!signal.aborted) boxed.set({ sending: false }) }

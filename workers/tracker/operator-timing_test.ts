@@ -1,0 +1,62 @@
+import { line } from '@yaks/query'
+import { equal, ok, test } from '@yaks/testing'
+import type { Comp } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { turnRows } from '@yaks/platform/operator-timing'
+import { options, platform, store, vocab } from './core.ts'
+import { consume } from './queue.ts'
+
+let tracker = store(ram(vocab, options), { sink: () => {}, store: platform })
+let turn = { turn: crypto.randomUUID(), space: crypto.randomUUID() }
+let at = Date.parse('2026-12-02T12:00:00Z')
+let parts = [
+  turnRows(turn, { at, phase: 'wake store', ms: 85 }),
+  turnRows(turn, { at, phase: 'first word', ms: 3000, name: 'acknowledgment' }),
+  turnRows(turn, { at, phase: 'fork start', ms: 35, name: 'fork' }),
+  turnRows(turn, { at, phase: 'tool', ms: 2500, name: 'read_open' }),
+  turnRows(turn, {
+    at,
+    phase: 'model',
+    ms: 2300,
+    first: 1000,
+    last: 2250,
+    model: 'model',
+    cache: 'warm',
+    cached: 1000,
+    uncached: 100,
+  }),
+]
+await consume(
+  [...parts, ...parts].map((body) => ({
+    body,
+    ack: () => {},
+    retry: () => {
+      throw Error('Operator timing did not reach the tracker')
+    },
+  })),
+  (scope) => {
+    equal(scope, platform)
+    return tracker
+  },
+  (error) => Promise.reject(error),
+  (_, error) => Promise.reject(error),
+)
+await tracker.drain()
+
+test('turn parts can be read as one trace and only over-budget parts file bugs', async () => {
+  let rows = await tracker.graph.read(line`.turn_part.turn=${turn.turn} *`)
+  equal(rows.length, 5)
+  let model = rows.find((row) => (row.turn_part as Comp).phase == 'model')!
+  equal((model.turn_part as Comp).cached, 1000)
+  let bugs = await tracker.bugs()
+  equal(bugs.length, 2)
+  for (let row of bugs) {
+    let bug = row.bug as Comp
+    equal(bug.hits, 1)
+    ok(String((row.doc as Comp).title).includes('Slow turn'))
+  }
+  let errors = await tracker.graph.read(
+    line`.during.entity=${turn.turn} .error *`,
+  )
+  equal(errors.length, 2)
+})

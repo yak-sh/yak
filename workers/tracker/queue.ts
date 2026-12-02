@@ -92,7 +92,7 @@ export let batch = (body: unknown): { scope: string; rows: Bundle[] } => {
       scopes.add(space)
     } else if (row.error) {
       scopes.add(typeof space == 'string' ? space : platform)
-    } else if (timing == INTERACTION || timing == OPEN) {
+    } else if (timing == INTERACTION || timing == OPEN || row.turn_part) {
       scopes.add(platform)
     } else if (!errors) {
       throw Error(

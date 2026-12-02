@@ -1,3 +1,5 @@
+import { browserPart } from '@yaks/platform/operator-timing'
+import { recording, recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
 // eid, holding the Operator's store (operator-store.ts) and running its work
 // (operator.ts), with the pages watching it on WebSockets. The class keeps
@@ -6,7 +8,7 @@
 import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from './operator-store.ts'
 import type { Press } from './operator-approvals.ts'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import type { Hibernation, Wire } from '@yaks/durable-object'
 import { type DurableStorage, freely } from '@yaks/durable-object/sql'
 import { type Alarms, RETRY } from '@yaks/durable-object/alarm'
@@ -626,6 +628,7 @@ export class Builder extends Durable {
     let person = request.headers.get('x-yak-person')
     let spaceId = request.headers.get(SPACE)
     if (!person || !spaceId) return no(401, NOBODY)
+    let arrived = Date.now()
     let reading = this.#stored()
     reading.catch(() => {})
     // The space and the person's seat in it, as the kernel read them; read
@@ -654,6 +657,7 @@ export class Builder extends Durable {
       }, request)
     }
     let read = await reading
+    let awake = Date.now()
     if (new URL(request.url).pathname == '/operator/record-status') {
       let { threads } = await request.json() as { threads: string[] }
       let { recordStatuses } = await import('@yaks/platform/operator-record')
@@ -695,6 +699,33 @@ export class Builder extends Durable {
       )
     }
     let args = await request.json() as Record<string, unknown>
+    let path = new URL(request.url).pathname
+    if (path == '/operator/turn-timing') {
+      let part = browserPart(args)
+      if (part && recording(this.#env)) {
+        let [row] = await read.store.g.get([part.turn], ['operator_request'])
+        let saved = row?.operator_request as Comp | undefined
+        if (saved?.person == person && saved.channel == 'chat') {
+          let receipt = part.name == 'received' ? part.ms : part.received
+          recordTurn(
+            this.#env,
+            { turn: part.turn, space: spaceId },
+            ...receipt == null ? [] : [{
+              phase: 'send to store',
+              at: part.at,
+              ms: receipt,
+            }],
+            ...part.name == 'received' ? [] : [{
+              phase: 'first word',
+              name: part.name,
+              at: part.at,
+              ms: part.ms,
+            }],
+          )
+        }
+      }
+      return Response.json({})
+    }
     let { operatorRequest } = await import('./operator-host.ts')
     let held = {
       person,
@@ -712,7 +743,23 @@ export class Builder extends Durable {
       request.headers.get('x-yak-kernel') == '1',
       threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
     )
-    if (response) return response
+    if (response) {
+      if (path == '/operator/receive' && response.status == 202) {
+        let id = (args.options as { id?: string } | undefined)?.id
+        if (id) {
+          recordTurn(this.#env, { turn: id, space: spaceId }, {
+            phase: 'wake store',
+            at: arrived,
+            ms: awake - arrived,
+          }, {
+            phase: 'store intake',
+            at: awake,
+            ms: Date.now() - awake,
+          })
+        }
+      }
+      return response
+    }
     // Its steps run on the pool, as every other Operator session's do: words
     // given while it works land in it.
     let operator = await this.#work()
@@ -982,8 +1029,8 @@ export class Builder extends Durable {
               moved(store, session)
             ).catch((e) => caught(e, { request: 'operator call' }))
           },
-          typing: (session, text) => {
-            void frames.typing(session, text).catch((e) =>
+          typing: (session, text, turns) => {
+            void frames.typing(session, text, turns).catch((e) =>
               caught(e, { request: 'operator socket' })
             )
             void import('./operator-calls.ts').then(({ typed }) =>

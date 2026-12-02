@@ -1,3 +1,5 @@
+import { operatorTimingView } from '@yaks/platform/operator-timing-view'
+import { operatorTimings } from './operator-admin.ts'
 import { type Bundle, minted } from '@yaks/graph'
 import { askOf } from '@yaks/platform/connections-page'
 import { SLUG } from '@yaks/platform/names'
@@ -1149,6 +1151,7 @@ let desk = (
     | List
     | 'sessions'
     | 'spending'
+    | 'operator-timings'
     | 'support-contracts'
     | 'funnel'
     | 'visits'
@@ -1198,6 +1201,12 @@ let desk = (
       `${PATH}/spending${tested(d)}`,
       'receipt',
       'Spending',
+    ),
+    link(
+      'operator-timings',
+      `${PATH}/operator-timings`,
+      'message-square',
+      'Operator timings',
     ),
     link(
       'support-contracts',
@@ -2106,6 +2115,7 @@ let NAMED = new Set([
   'sessions',
   'support-contracts',
   'spending',
+  'operator-timings',
   'letters',
   'funnel',
   'visits',
@@ -2373,6 +2383,32 @@ export let answer = async (
         )
         : empty('No support contracts'),
     )
+  }
+  if (rest == 'operator-timings') {
+    let turn = asked.searchParams.get('turn') ?? undefined
+    let title = 'Operator timings'
+    if (turn && !minted(turn)) {
+      return desk(d, title, rest, empty('That turn is missing.'), null, 404)
+    }
+    try {
+      let parts = await operatorTimings(env, turn)
+      return desk(
+        d,
+        title,
+        rest,
+        operatorTimingView(parts, `${PATH}/${rest}`, turn),
+      )
+    } catch (error) {
+      caught(error, { request: 'operator timings' })
+      return desk(
+        d,
+        title,
+        rest,
+        empty('Operator timings are unavailable.'),
+        null,
+        503,
+      )
+    }
   }
   if (rest == 'spending') return await spendingPage(d, dir, env, who)
   if (rest == 'visits') {

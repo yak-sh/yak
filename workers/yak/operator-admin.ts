@@ -1,3 +1,7 @@
+import { request } from '@yaks/tracker/remote'
+import type { TurnPart } from '@yaks/timing/operator'
+import { line } from '@yaks/query'
+import type { Bundle } from '@yaks/graph'
 // What the platform admin's Operator reads of the platform (T-146331): its
 // errors and bugs in the platform tracker and every space's, a space's budget
 // and spend, and
@@ -33,6 +37,31 @@ let trackerOf = (env: Env): { options: Options; go: typeof fetch } => {
     },
     go: (input, init) => tracker.fetch(new Request(input, init)),
   }
+}
+
+/** Bounded turn traces read from the platform tracker with its admin ticket. */
+export let operatorTimings = async (
+  env: Env,
+  turn?: string,
+): Promise<TurnPart[]> => {
+  let { options, go } = trackerOf(env)
+  let q = turn
+    ? line`.turn_part.turn=${turn}&.order=turn_part.at&.limit=100`
+    : line`.turn_part.phase=${[
+      'first word',
+      'turn end',
+      'edge intake',
+    ]}&.order=-turn_part.at&.limit=100`
+  let answer = await request(
+    options.remote!,
+    'query',
+    new URLSearchParams({ q }),
+    {},
+    go,
+  )
+  if (!answer.ok) throw Error('Tracker could not read Operator timings')
+  let rows: Bundle[] = await answer.json()
+  return rows.map((row) => row.turn_part as TurnPart)
 }
 
 let bugs = async (env: Env, params: Record<string, string>) => {

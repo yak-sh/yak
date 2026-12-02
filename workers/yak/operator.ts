@@ -1,3 +1,12 @@
+import {
+  measuredModel,
+  modelStarting,
+  partOf,
+  recording,
+  recordTurn,
+  turnAt,
+  turnEnded,
+} from './operator-timing.ts'
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from './operator-recall.ts'
 import { url as hostUrl } from '@yaks/platform/host'
@@ -286,7 +295,7 @@ export type Options = {
   // page watching it hears at once (the Builder object's socket).
   tell?: (session: string) => void
   // Told each piece of a reply as the model writes it, once it is stored.
-  typing?: (session: string, text: string) => void
+  typing?: (session: string, text: string, turns?: string[]) => void
   // Told when a model's step ends, its words written (before a tool call it
   // asked for, or its answer).
   stepped?: (session: string) => void
@@ -1628,22 +1637,22 @@ let conversed = async ({ g }: Store, session: string) =>
 // session is sourced by a call from an entry of the one it compacts), that
 // session.
 let payerOf = async ({ g }: Store, ask?: string) => {
+  let asking: string | undefined
   for (let eid = ask, hops = 0; eid && hops < 4; hops++) {
     let [row] = await g.get([eid], ['entry'])
     let session = comp(row, 'entry')?.session
-    let [held] = session
-      ? await g.read(
-        q`.entity.eid=${
-          String(session)
-        }&.fields=operator_session.space,session.source`,
-      )
-      : []
+    if (typeof session != 'string') break
+    asking ??= session
+    let [held] = await g.read(
+      q`.entity.eid=${session}&.fields=operator_session.space,session.source`,
+    )
     let o = comp(held, 'operator_session') as Working | undefined
-    if (o) return { space: o.space, session: String(session) }
+    if (o) return { asking, paying: { space: o.space, session } }
     let source = comp(held, 'session')?.source
     let [call] = source ? await g.get([String(source)], ['call']) : []
     eid = comp(call, 'call')?.source as string | undefined
   }
+  return { asking }
 }
 let working = async (
   env: Env,
@@ -2235,9 +2244,8 @@ export let operating = (
     Object.assign(
       async (req: Parameters<Model>[0]) => {
         reached('request', req)
-        let [price, [ask], paying] = await Promise.all([
+        let [price, { asking: session, paying }] = await Promise.all([
           free ? undefined : priced(req.model, from),
-          req.call ? g.get([req.call]) : [],
           payerOf(store, req.call),
         ])
         let space = paying?.space
@@ -2257,11 +2265,11 @@ export let operating = (
         // A newcomer's Operator reads only the site they gave (newcomer.ts
         // `fetchable`).
         let sites = payer ? fetchable(payer) : undefined
-        let session = comp(ask, 'entry')?.session
-        let charged = free ? base : accounted(
+        let measured = recording(env) ? measuredModel(env, base, from) : base
+        let charged = free ? measured : accounted(
           env,
-          (dir) => space ? dir.at(space) : Promise.resolve(null),
-          rowed(base),
+          () => Promise.resolve(payer),
+          rowed(measured),
           () => Promise.resolve(price),
           async () => paying ? await whoseIn(paying.session) : {},
           from,
@@ -2525,7 +2533,7 @@ export let operating = (
     let requests = direct
       ? (await g.get([...givenRequests])).filter((b) => b.operator_request)
       : (await g.read(
-        q`.operator_request.session=${session} .order=created.at`,
+        q`.operator_request.session=${session} .fields=entity.eid,operator_request,created.at .order=created.at`,
       ))
         .filter((r) =>
           givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
@@ -2736,6 +2744,19 @@ export let operating = (
       ...sent,
       ...receipt ? [receipt] : [],
     ], { trusted: true })
+    if (!draft && recording(env)) {
+      let now = Date.now()
+      let measured = new Map(words.flatMap((input) => {
+        let turn = partOf(input, space, session)
+        return turn ? [[turn.turn, turnAt(input)] as const] : []
+      }))
+      for (let request of requests) {
+        measured.set(request.entity.eid, turnAt(request))
+      }
+      for (let [turn, at] of measured) {
+        turnEnded(env, { turn, space, session }, at, now)
+      }
+    }
     if (direct) options.tell?.(direct.parent)
   }
 
@@ -3234,7 +3255,16 @@ export let operating = (
     streaming: true,
     elideCold: true,
     background: (entry) => UNASKED.has(cameBy(entry).name ?? ''),
-    typed: options.typing,
+    typed: options.typing &&
+      ((session, text, inputs) =>
+        options.typing?.(
+          session,
+          text,
+          inputs?.flatMap((input) => {
+            let turn = partOf(input)
+            return turn ? [turn.turn] : []
+          }),
+        )),
     context: shown,
     inputSource,
     inputBody,
@@ -3328,8 +3358,7 @@ export let operating = (
       ])
       let member = async () => {
         if (o.administrative) return true
-        let seat = await dir().seat(o.space, o.person)
-        return !!seat.administrative || writes(seat.role ?? null)
+        return writes((await ctx).role)
       }
       let texts = await Promise.all([
         space.then((s) =>
@@ -3486,6 +3515,37 @@ export let operating = (
   })
   fx.handle(stepwise(running(g, {
     ...runner,
+    observe: recording(env)
+      ? (work) => {
+        let turns = work.inputs.flatMap((input) => {
+          let turn = partOf(input, undefined, work.session)
+          return turn ? [turn] : []
+        })
+        if (work.phase == 'context') {
+          modelStarting(turns, work.at + work.ms)
+        }
+        for (let turn of turns) {
+          recordTurn(
+            env,
+            turn,
+            work.phase == 'context'
+              ? {
+                phase: work.phase,
+                at: work.at,
+                ms: work.ms,
+                key: 'context|' + work.ask,
+              }
+              : {
+                phase: work.name == 'fork' ? 'fork start' : 'tool',
+                at: work.at,
+                ms: work.ms,
+                name: work.name,
+                key: `tool|${work.call}|${work.at}`,
+              },
+          )
+        }
+      }
+      : undefined,
     retry: (error, session, phase) => {
       if (!overloaded(error)) return
       caught(error, { request: `operator ${phase}`, session })

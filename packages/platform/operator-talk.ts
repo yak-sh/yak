@@ -56,6 +56,7 @@ export type Told = {
   step?: Record<string, unknown>
   writing?: string
   writingChat?: ChatMark & { root: string }
+  turns?: string[]
 }
 
 /** The eid of `person`'s row for the line `talk`. */

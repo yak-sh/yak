@@ -1,0 +1,94 @@
+import type { SeenTurnPart } from './operator-timing-browser.ts'
+import { derivedEid, minted } from '@yaks/graph/identity'
+import type { Bundle } from '@yaks/graph'
+import { type TurnPart, turnPart } from '@yaks/timing/operator'
+import { capture } from '@yaks/tracker/report'
+
+export type Turn = Pick<TurnPart, 'turn' | 'space' | 'session'>
+export type Part = Omit<TurnPart, keyof Turn | 'at' | 'commit' | 'budget'> & {
+  at: number
+  key?: string
+}
+
+// Initial budgets from the hosted Operator baseline on Jeff's spaces.
+export let FIRST_WORD = 2200
+export let TOOL = 2000
+let TOOL_BUDGETS: Readonly<Record<string, number>> = {
+  app_deploy: 6000,
+  app_errors: 4000,
+  app_files: 4000,
+  app_preview: 12_000,
+  graph_query: 5000,
+  sandbox_ship: 120_000,
+  sandbox_wait: 120_000,
+}
+
+export let budgetOf = ({ phase, name }: Part): number | undefined =>
+  phase == 'first word'
+    ? FIRST_WORD
+    : phase == 'tool' || phase == 'fork start'
+    ? (name && Object.hasOwn(TOOL_BUDGETS, name) ? TOOL_BUDGETS[name] : TOOL)
+    : undefined
+
+export let turnRows = (
+  turn: Turn,
+  { key, at, ...part }: Part,
+  commit?: string,
+): Bundle[] => {
+  if (!minted(turn.turn)) return []
+  let budget = budgetOf({ ...part, at })
+  let started = new Date(at).toISOString()
+  let row = turnPart({
+    ...turn,
+    ...part,
+    at: started,
+    ...commit ? { commit } : {},
+    ...budget == null ? {} : { budget },
+  }, key)
+  if (budget == null || part.ms <= budget) return [row]
+  let name = part.name ? `${part.phase} ${part.name}` : part.phase
+  return [
+    row,
+    ...capture({
+      name: 'Slow turn',
+      message: `${name} took ${Math.round(part.ms)} ms (budget ${budget} ms)`,
+    }, {
+      sink: () => {},
+      environment: 'production',
+      commit,
+      at: new Date(at + part.ms).toISOString(),
+      eid: derivedEid(`slow|${row.entity.eid}`),
+      during: { entity: turn.turn, kind: 'operator turn' },
+      level: 'error',
+      fault: `operator turn|${name}`,
+      tags: {
+        trace: `/admin/operator-timings?turn=${turn.turn}`,
+        turn: turn.turn,
+        space_id: turn.space,
+        session: turn.session,
+        phase: part.phase,
+        ms: part.ms,
+        budget,
+      },
+    }),
+  ]
+}
+
+let duration = (value: unknown): value is number =>
+  typeof value == 'number' && Number.isSafeInteger(value) &&
+  value >= 0 && value <= 10 * 60_000
+
+export let browserPart = (
+  value: unknown,
+  now = Date.now(),
+): SeenTurnPart | undefined => {
+  if (!value || typeof value != 'object') return
+  let { turn, ms, at, name, received } = value as Record<string, unknown>
+  if (
+    typeof turn == 'string' && minted(turn) && duration(ms) &&
+    typeof at == 'number' && Number.isSafeInteger(at) &&
+    Math.abs(now - at) <= 24 * 60 * 60_000 &&
+    (name === 'acknowledgment' || name === 'reply' || name === 'received') &&
+    (received === undefined || duration(received))
+  ) return { turn, ms, at, name, received }
+}

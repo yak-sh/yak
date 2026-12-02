@@ -207,7 +207,7 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   checkpointMs?: number
   /** each piece of a streamed reply, once it is stored (@yaks/session
    * `Deps.typed`) */
-  typed?: (session: Eid, text: string) => void
+  typed?: Runner['typed']
   /** The system prompt every ask carries, or what reads each transcript's:
    * read again for every ask, so what it reads (a name, the apps in reach)
    * is current in a transcript that runs for weeks. */

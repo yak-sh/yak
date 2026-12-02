@@ -328,8 +328,15 @@ export let accounted = (
       let unbounded = !own && unboundable(req, tariff, window)
       if (unbounded) throw new ModelError('limit', unbounded)
       let call = req.call ?? mint()
-      let { visitor, person } = await whose?.(req) ?? {}
-      let counted = own ? 0 : await inputOf(model, req, window!)
+      reached('counting', null)
+      let [who, counted] = await Promise.all([
+        whose?.(req),
+        own
+          ? 0
+          : inputOf(model, req, window!).then((n) => reached('counted', n)),
+      ])
+      let { visitor, person } = who ?? {}
+      reached('reserving', null)
       let hold = await reserved(
         { STORE: ns },
         space,
