@@ -125,6 +125,14 @@ let still = (url: string, token: string) => {
   return target
 }
 
+const STALL_POLLS = 8
+const INGEST_ATTEMPTS = 3
+
+/**
+ * Stream copies the video from a signed URL. An ingest whose percent stops
+ * moving is stalled: it is deleted and started again, and when every attempt
+ * stalls the poster fails loudly so the workflow's failure reports it.
+ */
 export let streamPoster = async (
   step: PosterStep,
   stream: Stream,
@@ -133,42 +141,72 @@ export let streamPoster = async (
   secret: string,
   apex: string = PLATFORM,
 ) => {
-  let id = await step.do('Ingest private video', retry(2, 5_000), async () => {
-    let url = await sourceUrl(input, secret, apex)
-    let video = await stream.upload(url, {
-      requireSignedURLs: true,
-      scheduledDeletion: new Date(Date.now() + 31 * 86400_000).toISOString(),
-    })
-    return video.id
-  })
-  let video = stream.video(id)
-  try {
-    await step.do('Keep video frame', retry(36, 5_000, 'linear'), async () => {
-      let details = await video.details()
-      let { state, pctComplete, errorReasonCode } = details.status
-      if (state == 'error') return errorReasonCode ?? 'unknown'
-      if (!details.readyToStream) {
-        let progress = pctComplete == null ? '' : ` at ${pctComplete}%`
-        throw new Error(`Stream is ${state}${progress}`)
-      }
-      await keepPosterFrame(
-        store,
-        input.key,
-        async () =>
-          await fetch(still(details.thumbnail, await video.generateToken())),
+  let last = ''
+  for (let attempt = 1; attempt <= INGEST_ATTEMPTS; attempt++) {
+    let id = await step.do(
+      `Ingest private video ${attempt}`,
+      retry(2, 5_000),
+      async () => {
+        let url = await sourceUrl(input, secret, apex)
+        let video = await stream.upload(url, {
+          requireSignedURLs: true,
+          scheduledDeletion: new Date(Date.now() + 31 * 86400_000)
+            .toISOString(),
+        })
+        return video.id
+      },
+    )
+    let video = stream.video(id)
+    let same = 0
+    let seen = ''
+    last = ''
+    try {
+      let outcome = await step.do(
+        `Keep video frame ${attempt}`,
+        retry(36, 5_000, 'linear'),
+        async () => {
+          let details = await video.details()
+          let { state, pctComplete, errorReasonCode } = details.status
+          if (state == 'error') return errorReasonCode ?? 'unknown'
+          if (!details.readyToStream) {
+            let progress = pctComplete == null ? '' : ` at ${pctComplete}%`
+            last = `${state}${progress}`
+            same = last == seen ? same + 1 : 0
+            seen = last
+            if (state == 'downloading' && same >= STALL_POLLS) {
+              return 'stalled'
+            }
+            throw new Error(`Stream is ${last}`)
+          }
+          await keepPosterFrame(
+            store,
+            input.key,
+            async () =>
+              await fetch(
+                still(details.thumbnail, await video.generateToken()),
+              ),
+          )
+          return true
+        },
       )
-      return true
-    }).then((saved) => {
-      if (saved !== true) {
-        throw new Error(`Stream could not encode the video (${saved})`)
+      if (outcome === true) return
+      if (outcome !== 'stalled') {
+        throw new Error(`Stream could not encode the video (${outcome})`)
       }
-    })
-  } finally {
-    await step.do('Remove temporary video', retry(5, 5_000), async () => {
-      await video.delete()
-      return true
-    })
+    } finally {
+      await step.do(
+        `Remove temporary video ${attempt}`,
+        retry(5, 5_000),
+        async () => {
+          await video.delete()
+          return true
+        },
+      )
+    }
   }
+  throw new Error(
+    `Stream ingest stalled ${INGEST_ATTEMPTS} times (last ${last}) for ${input.key}`,
+  )
 }
 
 /**

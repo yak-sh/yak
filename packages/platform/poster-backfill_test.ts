@@ -6,6 +6,7 @@ import {
   type PosterInput,
   type PosterStep,
   type Stream,
+  streamPoster,
   workPoster,
 } from './stream-posters.ts'
 
@@ -162,4 +163,44 @@ test('short videos seek to an earlier frame and Media timeouts fall through to S
     },
   }
   equal(await work(timedOut), [false, 1, 'stop at Stream'])
+})
+
+test('a Stream ingest that stops moving is deleted and started again, then fails loudly', async () => {
+  let uploads = 0
+  let deleted: string[] = []
+  let stuck = {
+    upload: () => Promise.resolve({ id: `v${++uploads}` }),
+    video: (id: string) => ({
+      details: () =>
+        Promise.resolve({
+          id,
+          thumbnail: '',
+          readyToStream: false,
+          status: { state: 'downloading', pctComplete: '0' },
+        }),
+      generateToken: () => Promise.resolve('t'),
+      delete: () => Promise.resolve(void deleted.push(id)),
+    }),
+  } as unknown as Stream
+  let retrying: PosterStep = {
+    do: async (_, settings, run) => {
+      for (let n = 0;; n++) {
+        try {
+          return await run()
+        } catch (e) {
+          if (n >= settings.retries.limit) throw e
+        }
+      }
+    },
+  }
+  let error = await streamPoster(
+    retrying,
+    stuck,
+    storeOf(new Map()),
+    { key: key('big'), mime: 'video/mp4' },
+    'secret',
+  ).catch((e: Error) => e.message)
+  equal(uploads, 3)
+  equal(deleted, ['v1', 'v2', 'v3'])
+  equal(String(error).startsWith('Stream ingest stalled 3 times'), true)
 })
