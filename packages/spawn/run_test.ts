@@ -586,10 +586,12 @@ let ending = async (
   err: string,
   asked = false,
   lines: unknown[] = [],
+  reason?: 'disk_full' | 'exit_write_failed',
 ) => {
   let { g, dir, close } = await logged(lines, code)
   Deno.writeTextFileSync(`${dir}/S1.err`, err)
   if (asked) await g.apply([{ entity: { eid: 'S1' }, stop: {} }])
+  if (reason) await g.apply([{ entity: { eid: 'S1' }, exit: { reason } }])
   let told: string[] = []
   try {
     await follow(g, 'S1', claude.read, { dir, report: heard(told) })
@@ -599,12 +601,19 @@ let ending = async (
   }
 }
 
-test('runs killed with no exit code are told alike, whatever each last printed', async () => {
-  let killed =
-    'the provider and its wrapper were killed, so no exit code was written'
+test('runs without an exit record are told alike, whatever each last printed', async () => {
+  let missing = 'the provider and its wrapper ended without an exit record'
   assertEquals(await ending(null, 'Exit code 2 ls: a.ts'), [
-    `${killed}: Exit code 2 ls: a.ts`,
-    [`run ended: Error: a spawned run ended: ${killed} / Exit code 2 ls: a.ts`],
+    `${missing}: Exit code 2 ls: a.ts`,
+    [`run ended: Error: a spawned run ended: ${missing} / Exit code 2 ls: a.ts`],
+  ])
+})
+
+test('an exit record recovered after disk exhaustion names the disk failure', async () => {
+  let how = 'the provider exited 101 during a disk-full incident: last line'
+  assertEquals(await ending(101, 'last line', false, [], 'disk_full'), [
+    how,
+    [`process exit record: Error: Disk full during a spawned process exit / ${how}`],
   ])
 })
 

@@ -122,6 +122,12 @@
           "$id": "urn:uuid:4b64c05b-9f35-44e8-8bcd-34ccdf908cb4",
           "type": "integer",
           "description": "how many of the run's processes the kernel's OOM killer ended at its memory limit while it ran (Linux, its scope's memory.events); absent when none were or nothing counts them"
+        },
+        "reason": {
+          "$id": "urn:uuid:26a89f9a-39de-422c-94ca-2ac17687d57d",
+          "type": "string",
+          "enum": ["disk_full", "exit_write_failed"],
+          "description": "a storage failure observed while the process was ending"
         }
       }
     }

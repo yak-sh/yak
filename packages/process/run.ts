@@ -1,4 +1,6 @@
 import * as disk from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
 import * as system from './system.ts'
 import { detached } from './detached.ts'
 import { trash } from './trash.ts'
@@ -92,6 +94,13 @@ export type Opts = {
   os?: string
   /** whether a pid is running (default: `kill -0`) */
   running?: (pid: number) => Promise<boolean>
+  /** Stop retrying a failed exit write when the supervisor is shutting down. */
+  signal?: AbortSignal
+  /** Where to report a disk-full graph write while the observation waits. */
+  report?: (
+    error: unknown,
+    context?: { tags?: Record<string, string> },
+  ) => unknown
 }
 
 /** What a caller holds of a tracked process. */
@@ -145,6 +154,15 @@ let files = (dir: string, eid: string) => ({
   started: `${dir}/${eid}.started`,
 })
 
+// The Linux user manager keeps this directory on tmpfs across yak restarts.
+// Only failed disk writes leave a receipt there. Scope names by the log
+// directory as well as by eid, so independent stores can use the same eid.
+let recoveryOf = (dir: string, eid: string, o: Opts) => {
+  if ((o.os ?? system.build.os) != 'linux') return undefined
+  let key = createHash('sha256').update(resolve(dir)).digest('hex')
+  return `${bus(system.uid() ?? 0).XDG_RUNTIME_DIR}/yak-exit-${key}/${eid}`
+}
+
 /**
  * The files one run keeps, named after the entity it is recorded on: its
  * stdout and stderr files, the pidfile the wrapper writes its pid to, the
@@ -177,12 +195,19 @@ export let paths = (
 // line, comes what the platform counts of how the child ended (`count`).
 let wrapper = (count: string) =>
   '"$@" >> "$TASKS_OUT" 2>> "$TASKS_ERR" & trap "" INT TERM; ' +
-  `echo "$$ $!" > "$TASKS_PID"; wait $!; c=$?; echo $c${count} > "$TASKS_CODE"`
+  `echo "$$ $!" > "$TASKS_PID"; wait $!; c=$?; oom="${count}"; ` +
+  'if ! printf "%s %s\\n" "$c" "${oom:-0}" > "$TASKS_CODE"; then ' +
+  'reason=exit_write_failed; dir=${TASKS_CODE%/*}; ' +
+  'if [ "$(df -Pk "$dir" | awk \'NR == 2 { print $4 }\')" = 0 ] || ' +
+  '[ "$(df -Pi "$dir" | awk \'NR == 2 { print $4 }\')" = 0 ]; then ' +
+  'reason=disk_full; fi; ' +
+  '[ -n "$TASKS_RECOVERY" ] && ' +
+  'printf "%s %s %s\\n" "$c" "${oom:-0}" "$reason" > "$TASKS_RECOVERY"; fi'
 
 // How many processes the kernel's OOM killer has ended in the wrapper's own
 // cgroup, the run's scope: its memory.events, under the cgroup v2 path
 // /proc/self/cgroup names. Nothing when the run has no memory controller.
-let OOM = ' $(sed -n "s/^oom_kill //p" ' +
+let OOM = '$(sed -n "s/^oom_kill //p" ' +
   '"/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup)/memory.events" ' +
   '2>/dev/null)'
 
@@ -289,6 +314,7 @@ let spawn = async (
   env: Record<string, string>,
   dir: string,
   platform: Platform,
+  recovery?: string,
 ) => {
   let f = files(dir, eid)
   let script = `${dir}/wrapper.sh`
@@ -298,6 +324,7 @@ let spawn = async (
     TASKS_ERR: f.err,
     TASKS_PID: f.pid,
     TASKS_CODE: f.code,
+    TASKS_RECOVERY: recovery ?? '',
   }
   let p = platform({
     unit: unit(eid),
@@ -377,8 +404,14 @@ let codeOf = async (path: string) => numberIn(await textOf(path))
 let endingIn = async (path: string): Promise<Exit | null> => {
   let text = await textOf(path)
   if (!text.endsWith('\n')) return null
-  let [code, oom] = text.trim().split(/\s+/).map(numberIn)
-  return code == null ? null : { code, ...oom ? { oom } : {} }
+  let [status, count, reason] = text.trim().split(/\s+/)
+  let code = numberIn(status ?? '')
+  let oom = numberIn(count ?? '')
+  return code == null ? null : {
+    code,
+    ...oom ? { oom } : {},
+    ...reason == 'disk_full' || reason == 'exit_write_failed' ? { reason } : {},
+  }
 }
 
 let exitIn = async (path: string) => (await endingIn(path))?.code ?? null
@@ -476,6 +509,8 @@ let clear = async (path: string) => {
  */
 export let clean = async (eid: string, o: Opts = {}): Promise<void> => {
   let dir = dirOf(o)
+  let recovery = recoveryOf(dir, eid, o)
+  if (recovery) await clear(recovery)
   for (let path of Object.values(files(dir, eid))) {
     let info = await fileInfo(path)
     if (info?.isDirectory()) {
@@ -642,18 +677,41 @@ export let tail = async (
 // files are ours; a caller that adopted a process and keeps its own exit code
 // reads that once, with no delay to wait out.
 let WRITE = 10_000
-let reported = (f: ReturnType<typeof files>, o: Opts) => async () => {
+let reported = (
+  f: ReturnType<typeof files>,
+  o: Opts,
+  recovery?: string,
+) =>
+async () => {
+  let read = async () =>
+    await endingIn(f.code) ?? (recovery ? await endingIn(recovery) : null)
+  let withDisk = async (exit: Exit): Promise<Exit> => {
+    if (exit.code === 0 || exit.reason == 'disk_full') return exit
+    let started = await codeOf(f.started)
+    let last = await mtimeOf(f.err)
+    if (
+      started != null && last != null && last >= started &&
+      (await ending(f.err, 32)).some(diskFull)
+    ) return { ...exit, reason: 'disk_full' }
+    return exit
+  }
   let wrapper = await groupOf(f.pid)
   for (let i = 0, end = Date.now() + WRITE;; i++) {
-    let ending = await endingIn(f.code)
-    if (ending) return ending
+    let exit = await read()
+    if (exit) return await withDisk(exit)
     let over = wrapper ? !(await alive(o)(wrapper)) : i >= 20
     if (over || Date.now() >= end) {
-      return await endingIn(f.code) ?? { code: null }
+      return await withDisk(await read() ?? { code: null })
     }
     await sleep(beat(o))
   }
 }
+
+/** Whether a write failed because the filesystem or SQLite was out of space. */
+let diskFull = (error: unknown): boolean =>
+  /\b(?:ENOSPC|SQLITE_FULL|no space left on device|database or disk is full)\b/i
+    .test(String(error)) ||
+  (error as NodeJS.ErrnoException | undefined)?.code == 'ENOSPC'
 
 // The one loop: watch the pid, record how it ended.
 let follow = async (
@@ -666,7 +724,25 @@ let follow = async (
   let poll = o.poll ?? 1000
   while (pid && await alive(o)(pid)) await sleep(poll)
   let ended = await ending()
-  await store.apply([{ entity: { eid }, [EXIT]: ended }])
+  let told = false
+  while (!o.signal?.aborted) {
+    try {
+      await store.apply([{ entity: { eid }, [EXIT]: ended }])
+      break
+    } catch (error) {
+      if (!diskFull(error)) throw error
+      if (!told) {
+        told = true
+        let report = o.report ?? console.error
+        void Promise.resolve().then(() =>
+          report(error, {
+            tags: { package: '@yaks/process', step: 'record process exit' },
+          })
+        ).catch(console.error)
+      }
+      await sleep(5000)
+    }
+  }
   return ended.code ?? null
 }
 
@@ -694,6 +770,7 @@ export let launch = async (
   let dir = dirOf(o)
   await disk.mkdir(dir, { recursive: true })
   let f = files(dir, eid)
+  let recovery = recoveryOf(dir, eid, o)
   let argv = [spec.command, ...(spec.args ?? [])]
   let cwd = spec.cwd ?? system.cwd()
   // Deal with everything the last attempt on this row left behind before this
@@ -702,8 +779,12 @@ export let launch = async (
   // alive and already finished. The output files are appended to.
   await clear(f.pid)
   await clear(f.code)
+  if (recovery) {
+    await disk.mkdir(resolve(recovery, '..'), { recursive: true, mode: 0o700 })
+    await clear(recovery)
+  }
   await disk.writeFile(f.started, String(Date.now()))
-  await spawn(eid, argv, cwd, spec.env ?? {}, dir, platform)
+  await spawn(eid, argv, cwd, spec.env ?? {}, dir, platform, recovery)
   let pid = 0
   for (let end = Date.now() + (o.birth ?? 10_000); !pid && Date.now() < end;) {
     pid = await pidOf(f.pid)
@@ -717,12 +798,14 @@ export let launch = async (
     ...(o.eid ? { [EXIT]: null } : {}),
   }])
   let timing = await elapsedOf(dir, eid)
-  let done = follow(store, eid, pid, reported(f, o), o).then(async (code) => {
-    // Cache the ending before a caller cleans its file away, so a held Run
-    // keeps reporting the whole elapsed time after cleanup.
-    await timing.finish()
-    return code
-  })
+  let done = follow(store, eid, pid, reported(f, o, recovery), o).then(
+    async (code) => {
+      // Cache the ending before a caller cleans its file away, so a held Run
+      // keeps reporting the whole elapsed time after cleanup.
+      await timing.finish()
+      return code
+    },
+  )
   return { eid, pid, done, elapsed: timing.elapsed }
 }
 
@@ -789,10 +872,11 @@ export let watch = async (store: Store, o: Opts = {}): Promise<Run[]> => {
       eid,
       pid,
       elapsed: timing.elapsed,
-      done: follow(store, eid, pid, reported(f, o), o).then(async (code) => {
-        await timing.finish()
-        return code
-      }),
+      done: follow(store, eid, pid, reported(f, o, recoveryOf(dir, eid, o)), o)
+        .then(async (code) => {
+          await timing.finish()
+          return code
+        }),
     })
   }
   return runs

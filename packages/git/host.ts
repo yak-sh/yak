@@ -944,9 +944,26 @@ export let reclaim = async (
   if (!common) return 'failed'
   return locked(common, await canonical(path), async () => {
     let { held, branch } = await holding(path, landed, base)
-    if (held) return held
+    if (held == 'busy') return held
+    let scratch = path + '/.scratch'
+    let disposable = await exists(scratch) &&
+      await quiet(path, [
+          'ls-files',
+          '--others',
+          '--ignored',
+          '--exclude-standard',
+          '--directory',
+          '-z',
+          '--',
+          '.scratch/',
+        ]) == '.scratch/\0'
+    if (held && !disposable) return held
     if (!await free()) return 'taken'
     if (await busy(path)) return 'busy'
+    // Scratch may include full database copies. Release it even when Git
+    // work keeps the checkout.
+    if (disposable) await io.remove(scratch, { recursive: true })
+    if (held) return held
     await keepIgnored(path)
     if (await quiet(path, ['worktree', 'remove', path]) == null) {
       return 'failed'

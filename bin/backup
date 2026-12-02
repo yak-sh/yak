@@ -59,9 +59,11 @@ export PATH="${PATH:+$PATH:}$HOME/.deno/bin:/home/linuxbrew/.linuxbrew/bin:/usr/
 # (a night took 25 minutes, the first 37 with every image to upload), and
 # reports a failure. A restore is a person's, and runs unbounded and
 # unreported.
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+# Deno discovers the frozen workspace from the config's canonical path.
+config="${here%/*}/deno.json"
 if [ -z "${YAK_BACKUP_BOUND:-}" ]; then
-  exec deno run -A --config "$here/../deno.json" "$here/backup-run.ts" "$@"
+  exec deno run -A --config "$config" "$here/backup-run.ts" "$@"
 fi
 
 data="${YAK_DATA:-$HOME/.yak}"
@@ -171,10 +173,13 @@ check_copy() {
 }
 
 compress_copy() {
-  kept "$3" zstd -q -T2 -c "$2" || die "$1: compressing the copy failed"
+  partial="$3.partial"
+  kept "$partial" zstd -q -T2 -c "$2" || die "$1: compressing the copy failed"
   # One decode checks zstd's frame checksum and that every page came back.
-  decoded=$(zstd -dcq "$3" | wc -c) && [ "$decoded" -eq "$(stat -c %s "$2")" ] ||
+  decoded=$(zstd -dcq "$partial" | wc -c) && [ "$decoded" -eq "$(stat -c %s "$2")" ] ||
     die "$1: the compressed copy could not be decoded in full"
+  # Recovery can only discard the raw copy when this verified name exists.
+  mv "$partial" "$3"
   lap "compress $1"
 }
 
@@ -256,7 +261,7 @@ cleanup() {
   if [ "$1" -eq 0 ] && [ "${finished:-0}" -eq 1 ]; then
     rm -rf "$work"
   else
-    deno run -q -A --config "$here/../deno.json" "$here/backup-trash.ts" \
+    deno run -q -A --config "$config" "$here/backup-trash.ts" \
       "$data/trash/backups" "$work"
   fi
 }
@@ -275,6 +280,9 @@ backup() {
     say "another backup holds $data/backup.lock and takes this night"
     exit 0
   fi
+  if [ "$data" = "$HOME/.yak" ]; then
+    deno run -q -A --config "$config" "$here/storage-upkeep.ts"
+  fi
 
   # The compressed copies go where YAK_BACKUP_SNAPSHOT_DIR says, by default
   # the system's temporary directory, one at a time: each is uploaded and
@@ -288,7 +296,7 @@ backup() {
   # A killed run cannot clean up. Retain its possibly unique snapshot in
   # private local trash before measuring space; it is never automatically purged.
   find "$dir" -maxdepth 1 -type d -name 'yak-backup.*' -mmin +120 \
-    -exec deno run -q -A --config "$here/../deno.json" "$here/backup-trash.ts" \
+    -exec deno run -q -A --config "$config" "$here/backup-trash.ts" \
       "$data/trash/backups" {} +
   room > /dev/null
 

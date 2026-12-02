@@ -98,8 +98,10 @@ import { retained } from '@yaks/git/workspace'
 import {
   createWorktree,
   discover,
+  inUse,
   keepSpare,
   locate,
+  processPaths,
   reclaim,
 } from '@yaks/git/host'
 import { owed } from '@yaks/persona'
@@ -728,6 +730,7 @@ export let start = async (
     )
   }
   let through = String(job.ask.through)
+  run.done.catch(told(o))
   loose(
     o,
     follow(g, session, reading(adapter, job, o), o, { through, tail: t }),
@@ -1028,7 +1031,8 @@ let ended = async (
   if (await answered(g, session, request)) return undefined
   let seq = (b?: Bundle) => Number(comp(b, 'entry')?.seq ?? 0)
   let row = await ran(g, session)
-  let code = comp(row, EXIT)?.code as number | null | undefined
+  let exit = comp(row, EXIT) as Exit | undefined
+  let code = exit?.code
   // A shell or service manager can ask the provider to stop without writing
   // through session_stop. These signals request termination; SIGKILL and
   // crash signals still report a failure.
@@ -1041,7 +1045,7 @@ let ended = async (
     !await retried(g, request)
   let end = code === 0
     ? undefined
-    : no
+    : no && !exit?.reason
     ? { how: no.why, last: said!.body, own: true }
     : await cause(session, row, o, said?.body)
   let why = end
@@ -1059,10 +1063,12 @@ let ended = async (
     stop: {},
     ...(code === 0 ? {} : {
       failed: {
-        reason: no
-          ? no.reason
-          : stopped
+        reason: stopped
           ? 'Asked to stop'
+          : exit?.reason == 'disk_full'
+          ? 'Disk full'
+          : no
+          ? no.reason
           : code == null
           ? 'Provider exit was not observed'
           : `Provider exited ${code}`,
@@ -1075,7 +1081,17 @@ let ended = async (
   // told where it is seen. One its provider declined ended as the provider
   // chose, and its starter hears why (./completion.ts); one that played a
   // recording ended as it was chosen to; one that is retried goes on.
-  if (
+  if (exit?.reason) {
+    failure(
+      o,
+      session,
+      'process exit record',
+      exit.reason == 'disk_full'
+        ? 'Disk full during a spawned process exit'
+        : 'Could not write a spawned process exit to disk',
+      why || undefined,
+    )
+  } else if (
     code !== 0 && !stopped && !again &&
     (!no || no == DECLINED.server_error) &&
     !(await asked(g, session).catch(() => null))?.recorded
@@ -1212,8 +1228,13 @@ let cause = async (
       ? `the provider was ended by ${signal} (exit ${code})${cap}`
       : `the provider exited ${code}`
     : reported
-    ? 'the provider and its wrapper were killed, so no exit code was written'
+    ? 'the provider and its wrapper ended without an exit record'
     : 'the provider never started: its wrapper reported no pid'
+  if (exit?.reason) {
+    how += exit.reason == 'disk_full'
+      ? ' during a disk-full incident'
+      : ' and the wrapper could not write its exit record to disk'
+  }
   let last = said ?? (await text(f.err).catch(() => undefined))
     ?.split('\n').map((l) => l.trim()).filter(Boolean).at(-1)
   return {
@@ -1248,7 +1269,9 @@ let taken = async (g: Graph, session: string, path: string): Promise<void> => {
       path,
       'refs/heads/main',
       base == null ? undefined : String(base),
-      over,
+      async () =>
+        !inUse(path, await processPaths()) && await over() &&
+        !await retained(g, tree.entity.eid),
     )
   }
 }

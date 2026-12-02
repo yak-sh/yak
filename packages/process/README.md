@@ -48,12 +48,18 @@ files are stored under `opts.dir`, then `$PROCESS_DIR`, then
 instead of changing `HOME` so Deno can reuse its module cache. This changes
 supervisor file locations, not the child environment.
 
+On Linux, if the wrapper cannot write the exit record beside the logs, it writes
+the provider's exit code and the failed write's reason to the systemd user
+manager's runtime filesystem. A replacement watcher can recover that record. The
+watcher retries a graph write that runs out of disk space.
+
 `@yaks/process/trash` supplies the host filesystem's shared `trash(path, root?)`
 and `restore(record)` operations. Each private record retains `source.json` with
 its original path and time plus `data` with the original bytes. The default root
 is `~/.yak/trash/files`, including files made in temporary directories.
-`restore` returns the restored path; a taken path receives a free name. No
-background job purges this trash.
+`restore` returns the restored path. If the original path is occupied, it
+chooses a free name. The box's nightly backup evicts older records above its
+local trash budgets.
 
 ## Launching and adopting processes
 

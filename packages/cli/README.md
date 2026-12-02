@@ -933,9 +933,14 @@ move to `trash/snapshots/`, which is never automatically purged.
 `bin/backup restore <new dir> trash/<night>` restores a completed trashed night.
 Failed and interrupted local snapshot work moves into private
 `~/.yak/trash/backups/` records with its original path, time and bytes. The
-filesystem `restore(record)` operation recovers it. This local trash is never
-automatically purged or uploaded. Successful runs remove only scratch whose
-bytes were verified in the remote backup.
+filesystem `restore(record)` operation recovers it. Interrupted runs discard raw
+database copies when the retained compressed copy decodes to the same bytes.
+Unique local snapshots are kept.
+
+Before copying databases, the nightly job trims local filesystem trash to 8 GiB,
+process output trash to 2 GiB, and the selected build and download caches to 8
+GiB combined. It evicts older entries first and preserves entries modified
+within the last day.
 
 The existing cron command invoking `bin/backup` needs no change. It reads the
 box config (`$YAK_CONFIG`, otherwise `$HOME/.yak/yak.json`) only for reporting,
