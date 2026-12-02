@@ -3,7 +3,7 @@ import { sleep } from '@yaks/fp'
 // The Worker is a fetch double whose first answers fail the way a connection
 // on a lossy path does.
 import { cleanup, clock, equal, test } from '@yaks/testing'
-import { delivery, request, Unavailable } from './remote.ts'
+import { delivery, request, Stopped, Unavailable } from './remote.ts'
 
 let remote = { url: 'https://tracker.example', secret: 'test' }
 let timeout = () => new DOMException('timed out', 'TimeoutError')
@@ -27,9 +27,13 @@ let worker = (...failures: Error[]) => {
   return { go, clients }
 }
 // What a request answered, or how it failed: `Unavailable` where the tracker
-// could not answer for now.
+// could not answer for now, `Stopped` where it said how long to wait.
 let failure = (error: unknown) =>
-  error instanceof Unavailable ? `Unavailable: ${error.message}` : String(error)
+  error instanceof Stopped
+    ? String(error)
+    : error instanceof Unavailable
+    ? `Unavailable: ${error.message}`
+    : String(error)
 let bugs = (go: typeof fetch, init?: RequestInit) =>
   request(remote, 'bugs', new URLSearchParams(), init, go)
     .then((r) => r.json(), failure)
@@ -264,8 +268,11 @@ test('a mark conflict and a refused read are answered once', async () => {
 
 // A delivery the tracker could not answer for now is `Unavailable`, which
 // the next pass rides out; any other failure is a bug.
-let delivered = (status: number, at = remote) =>
-  delivery(at, () => Promise.resolve(new Response(null, { status })))([])
+let delivered = (status: number, at = remote, headers = {}) =>
+  delivery(
+    at,
+    () => Promise.resolve(new Response(null, { status, headers })),
+  )([])
     .then(() => 'sent', failure)
 
 test('a delivery the tracker could not answer for now is unavailable, and any other failure is not', async () => {
@@ -273,12 +280,14 @@ test('a delivery the tracker could not answer for now is unavailable, and any ot
     await Promise.all([
       delivered(503),
       delivered(429),
+      delivered(429, remote, { 'retry-after': '42' }),
       delivered(400),
       delivered(200, { ...remote, url: 'http://tracker.example' }),
     ]),
     [
       'Unavailable: Remote tracker refused intake (503)',
       'Unavailable: Remote tracker refused intake (429)',
+      'Stopped: Remote tracker refused intake (429); stopped for 42 s',
       'Error: Remote tracker refused intake (400)',
       'Error: Remote tracker address is invalid',
     ],

@@ -7,6 +7,9 @@
 // answering again another; the next pass tries again. Only a tracker that has
 // not answered for OUTAGE is reported, once, with the last failure as its
 // cause, since the box is the witness when the platform tracker is down. A
+// tracker that answered `Stopped` (past its rows, ./remote.ts) is not down:
+// it said how long to wait, and its stop was reported where it happened, so
+// no pass goes until the wait is over, and nothing is reported. A
 // pass that has not finished in OUTAGE has hung on this side, and reports
 // that, once. A pass this side could not set up (`Misconfigured`: no
 // address, no secret, a bad address) reports at once, and once until a pass
@@ -18,7 +21,7 @@
 // outage has lasted OUTAGE, and only a hang needs a timer.
 import { failing, type Outage } from '@yaks/effects/outage'
 import { type Clock, system } from '@yaks/fp'
-import { Misconfigured, Unavailable } from './remote.ts'
+import { Misconfigured, Stopped, Unavailable } from './remote.ts'
 
 /** How long the platform tracker may go unanswered before a pass reports it,
  * in ms: five minutes, ten polls at the default pace. Each request already
@@ -37,8 +40,8 @@ export type Watching = {
    * once (`Misconfigured` once until a pass ends otherwise), the tracker not
    * answering for OUTAGE, once, and a pass running for OUTAGE, once */
   report?: (error: unknown) => void
-  /** a pass the tracker could not answer, and its answering again or being
-   * set up again (default: `console.warn`) */
+  /** a pass the tracker could not answer or answered `Stopped`, and its
+   * answering again or being set up again (default: `console.warn`) */
   log?: (line: string) => void
   /** what time it is and how a wait is set (default: the runtime's), so a
    * test can hold the clock */
@@ -74,9 +77,13 @@ export let outage = (
   // The setup failure already reported, its message the cause, while passes
   // keep failing by it.
   let unset: Outage | undefined
+  // The stop the tracker last answered, and when its wait is over: a pass
+  // before then fails by it again, without asking.
+  let held: { stop: Stopped; until: number } | undefined
   let pass = async <T>(
     run: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> => {
+    if (held && clock.now() < held.until) throw held.stop
     // Each pass sets a clock as it starts. A pass still running when it rings
     // has hung: each request to the tracker ends within a minute
     // (./remote.ts), so the hold-up is this side's. It is reported as that,
@@ -91,26 +98,38 @@ export let outage = (
       report(error)
       hung.reject(error)
     })
-    try {
-      let value = await Promise.race([
-        run(signal ? AbortSignal.any([signal, hang.signal]) : hang.signal),
-        hung.promise,
-      ])
-      cancel()
-      if (unset) log(`${name}: Remote tracker is set up again`)
-      unset = undefined
+    // The tracker answered: an outage it was in is over.
+    let back = () => {
       if (down) {
         log(
           `${name}: Remote tracker answered again after ${failed(down.failed)}`,
         )
       }
       down = undefined
+    }
+    try {
+      let value = await Promise.race([
+        run(signal ? AbortSignal.any([signal, hang.signal]) : hang.signal),
+        hung.promise,
+      ])
+      cancel()
+      if (held) log(`${name}: Remote tracker takes passes again`)
+      held = undefined
+      if (unset) log(`${name}: Remote tracker is set up again`)
+      unset = undefined
+      back()
       return value
     } catch (error) {
       cancel()
       if (hang.signal.aborted || signal?.aborted) throw error
       if (!(error instanceof Misconfigured)) unset = undefined
-      if (error instanceof Unavailable) {
+      let was = held
+      held = undefined
+      if (error instanceof Stopped) {
+        back()
+        if (!was) log(`${name}: ${error.message}; waiting it out`)
+        held = { stop: error, until: clock.now() + error.retry.after }
+      } else if (error instanceof Unavailable) {
         let { outage, fresh, stayed } = failing(down, began, { limit: OUTAGE })
         if (fresh) {
           log(`${name}: ${error.message}; trying again every ${every / 1000} s`)

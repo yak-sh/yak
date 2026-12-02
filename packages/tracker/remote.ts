@@ -51,6 +51,36 @@ export let unavailable = (status: number) =>
  * on this side. */
 export class Unavailable extends Error {}
 
+/** A refusal that says how long to wait, a 429 with `retry-after`: the
+ * tracker answered, stopped past its rows (@yaks/durable-object `Stopped`),
+ * and takes nothing until `retry.after` milliseconds have run. The stop was
+ * reported where it happened, as the runaway that caused it, so a caller
+ * waits it out and reports nothing. */
+export class Stopped extends Unavailable {
+  override name = 'Stopped'
+  retry: { after: number }
+  constructor(message: string, after: number) {
+    super(message)
+    this.retry = { after }
+  }
+}
+
+/// refused(new Response(null, { status: 503 }), 'No') instanceof Unavailable -> true
+/// refused(new Response(null, { status: 429, headers: { 'retry-after': '42' } }), 'No').message -> 'No; stopped for 42 s'
+/// refused(new Response(null, { status: 400 }), 'No') instanceof Unavailable -> false
+/** The failure a refused answer is: `Stopped` where it says how long to
+ * wait, `Unavailable` where its status says the tracker cannot answer for
+ * now, else a refusal of what was asked. */
+export let refused = (response: Response, refusal: string): Error => {
+  let wait = Number(response.headers.get('retry-after'))
+  if (response.status == 429 && wait > 0) {
+    return new Stopped(`${refusal}; stopped for ${wait} s`, wait * 1000)
+  }
+  return unavailable(response.status)
+    ? new Unavailable(refusal)
+    : Error(refusal)
+}
+
 /** A request this side cannot set up: no address, no secret, or an address it
  * does not send to. It is a failure to fix now, never the tracker being down;
  * the remote is read at each use, so the request after a fix goes out. */
@@ -206,10 +236,10 @@ export let delivery =
     })
     await response.body?.cancel()
     if (!response.ok) {
-      let refusal = `Remote tracker refused intake (${response.status})`
-      throw unavailable(response.status)
-        ? new Unavailable(refusal)
-        : Error(refusal)
+      throw refused(
+        response,
+        `Remote tracker refused intake (${response.status})`,
+      )
     }
   }
 
@@ -303,11 +333,10 @@ export let spaces = async (
     return []
   }
   if (!response.ok) {
-    let refusal =
-      `Remote tracker refused its list of spaces (${response.status})`
-    throw unavailable(response.status)
-      ? new Unavailable(refusal)
-      : Error(refusal)
+    throw refused(
+      response,
+      `Remote tracker refused its list of spaces (${response.status})`,
+    )
   }
   let scopes = answer?.scopes
   if (!Array.isArray(scopes) || scopes.some((s) => typeof s != 'string')) {
