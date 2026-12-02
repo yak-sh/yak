@@ -25,6 +25,7 @@ import { mailDoc } from '@yaks/mail/vocab'
 import { notifyDoc } from '@yaks/notify/vocab'
 import { modelDoc } from '@yaks/model'
 import { processDoc } from '@yaks/process'
+import { adminDoc } from '../admin/vocab.ts'
 import { watches } from '@yaks/client'
 import { api, subscriptions } from '@yaks/api'
 import { apiDoc } from '@yaks/api/vocab'
@@ -79,6 +80,7 @@ let vocab = loadVocab([
   pick(modelDoc, 'provider', 'model'),
   pick(processDoc, 'process', 'exit'),
   pick(healDoc, 'fixer', 'nofix'),
+  pick(adminDoc, 'deployed'),
   pick(notifyDoc, 'knock'),
 ], [kernelKeywords, edgeKeywords])
 
@@ -530,7 +532,9 @@ let floodHits = 7
 let floodStop = new AbortController()
 await service({ ...flood.host, graph: watchedFlood }, {
   ...flood.config,
-  wait: async () => {
+  now: () => 0,
+  wait: async (ms) => {
+    if (ms != 60_000) return
     if (++floodHits == 12) return floodStop.abort()
     await put(flood.tracker, [{
       entity: { eid: bug },
@@ -541,9 +545,9 @@ await service({ ...flood.host, graph: watchedFlood }, {
 let asked = (b: string) => floodRead.filter((eid) => eid == taskEid(b)).length
 // The completed replay is the fixture; timed checks inspect its observations.
 flood.close()
-test('occurrence-only hits replay no unchanged work, and closed bugs cost no read', () => {
+test('new reports replay only their own bugs, and closed bugs cost no read', () => {
   equal(gone.map(asked), [2, 0, 0])
-  equal(asked(bug), 2)
+  equal(asked(bug), 6)
 })
 
 let outage = await off()
@@ -1364,6 +1368,7 @@ let settledCase = async () => {
   let result = await nativeCase(false, true)
   let { f, holder } = result
   await put(f.g, [
+    { entity: { eid: holder }, fixer: { hits: 7 } },
     {
       entity: { eid: crypto.randomUUID() },
       entry: { session: holder },
@@ -1378,11 +1383,80 @@ let settledCase = async () => {
   ])
   return result
 }
+let report = (f: Awaited<ReturnType<typeof fixture>>, hits = 8) =>
+  put(f.tracker, [{ entity: { eid: bug }, bug: { hits } }])
+
+let parked = await settledCase()
+test('a settled fixer stays quiet across service restarts and wakes for a new report once', async () => {
+  let { f, holder } = parked
+  let before = await count(f.g, 'entry')
+  await f.run()
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  await report(f)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  await put(f.g, [{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: holder },
+    output: {},
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 2)
+  await report(f, 9)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 3)
+  f.close()
+})
+
+let shipping = await settledCase()
+test('a live deploy wakes a waiting fixer once even with an unchanged tracker', async () => {
+  let { f, holder } = shipping
+  let before = await count(f.g, 'entry')
+  await put(f.g, [{
+    entity: { eid: 'a'.repeat(40) },
+    deployed: { began: '2026-10-02T00:00:00Z' },
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  await put(f.g, [{
+    entity: { eid: 'a'.repeat(40) },
+    deployed: { live: '2026-10-02T00:00:10Z' },
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  await put(f.g, [{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: holder },
+    output: {},
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+
+let legacy = await settledCase()
+await put(legacy.f.g, [{
+  entity: { eid: legacy.holder },
+  fixer: { hits: null },
+}])
+test('existing fixers adopt current evidence silently and can wake on a later report', async () => {
+  let { f } = legacy
+  let before = await count(f.g, 'entry')
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  await report(f)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  f.close()
+})
+
 let nativeSettled = await settledCase()
 let continuedScenario = await (async () => {
   try {
     let { f, holder } = nativeSettled
     let before = await count(f.g, 'entry')
+    await report(f)
     await f.replay()
     equal(await count(f.g, 'fixer'), 1)
     equal(await count(f.g, 'entry'), before + 1)
@@ -1393,7 +1467,7 @@ let continuedScenario = await (async () => {
     equal(comp(last, 'using').model, model)
     ok(
       String(comp(last, 'content').body).includes(
-        'continue until its cause is fixed and live',
+        'The tracker received new reports for this bug.',
       ),
     )
     // Its pending next turn prevents a second continuation on replay.
@@ -1432,6 +1506,7 @@ for (
   ]
 ) {
   let { f, holder } = await settledCase()
+  await report(f)
   if (gate == 'managed') {
     await put(f.g, [{ entity: { eid: holder }, native: null }])
   }
@@ -1477,7 +1552,7 @@ for (let changed of ['claim', 'completed', 'cancelled']) {
           entity: task.entity,
           [changed]: changed == 'claim' ? { session: 'racing-worker' } : {},
         }])
-        return { task, bug, last: 'Resolve the bug explained.' }
+        return { task, bug, hits: 8, last: 'Resolve the bug explained.' }
       }), changed == 'claim' ? 'claim.session' : `${changed}.at`)
     equal(await count(f.g, 'entry'), before)
     equal(await count(f.g, 'fixer'), 1)
@@ -1492,6 +1567,7 @@ for (let changed of ['claim', 'completed', 'cancelled']) {
 // Completion belongs to the tracker: a local completion cannot strand an open
 // bug, even when no newer regression was recorded.
 let completedNative = await settledCase()
+await report(completedNative.f)
 await put(completedNative.f.g, [{
   entity: { eid: taskEid(bug) },
   completed: {},
@@ -1551,6 +1627,7 @@ for (let completed of [false, true]) {
 
 for (let stale of [false, true]) {
   let { f, holder } = await settledCase()
+  await report(f)
   await put(f.g, [
     {
       entity: { eid: 'foreign' },
@@ -1599,6 +1676,7 @@ test('exited managed continuation retains cooldown and local completion while he
 for (let managed of [false, true]) {
   for (let stale of [false, true]) {
     let { f, holder } = await settledCase()
+    await report(f)
     await put(f.g, [
       ...(managed
         ? [{
@@ -1635,6 +1713,7 @@ for (let managed of [false, true]) {
 
 for (let closed of ['resolved', 'archived']) {
   let { f, holder } = await settledCase()
+  await report(f)
   await f.replay()
   await put(f.g, [{
     entity: { eid: 'another-settled-turn' },

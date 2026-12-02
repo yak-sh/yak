@@ -380,12 +380,12 @@ export let service = async (
           let due = [
             ...watch.value.flatMap((bug) => {
               let key = `${name} ${bug.entity.eid}`
-              // Occurrence counts and last-seen timestamps change on every
-              // hit; they do not change the work or a fixer gate. A
-              // regression, mark or changed evidence does, and the periodic
-              // pass retries gates.
+              // Each new report can wake this bug's waiting fixer. The
+              // periodic pass retries outstanding work and sees live deploys.
+              let tracked = bug.bug as Record<string, unknown>
               let row = JSON.stringify([
-                (bug.bug as Record<string, unknown>).fault,
+                tracked.fault,
+                tracked.hits,
                 bug.doc,
                 bug.regressed,
                 bug.taken,

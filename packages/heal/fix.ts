@@ -7,7 +7,16 @@ import { addressed } from '@yaks/graph/call'
 import { token } from '@yaks/graph/sha256'
 import { defaultUsing } from '@yaks/harness/default'
 import { human } from '@yaks/id'
-import { absent, and, eq, fields, list, present } from '@yaks/query'
+import {
+  absent,
+  and,
+  eq,
+  fields,
+  limit,
+  list,
+  order,
+  present,
+} from '@yaks/query'
 import { requested } from '@yaks/session'
 
 /** What config can set. A fixer asks the native harness's default model
@@ -74,6 +83,7 @@ let serially = () => {
 export type Work = {
   task: Bundle
   bug: string
+  hits: number
   writes?: Bundle[]
   /** The knocks telling of this opening, which also tell whether a fixer
    * starts on it, so whoever hears one knows whether the work waits for them. */
@@ -135,6 +145,8 @@ export let atWork = async (g: Graph, eid: string): Promise<boolean> => {
 
 /** What one pass's decisions share, each read once. */
 type Pass = {
+  /** the latest live platform deploy recorded by the deploy catch-up */
+  deployed: () => Promise<string>
   /** the home project */
   home: () => Promise<string | undefined>
   /** whether a project wears `nofix` */
@@ -153,6 +165,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
   // A pass reads many bugs' fixers at once, each naming its bug.
   let lifecycle = [
     'fixer.bug',
+    'fixer.hits',
+    'fixer.deployed',
     'session.ended',
     'process.pid',
     'created.at',
@@ -195,6 +209,16 @@ export let fixing = (g: Graph, options: Options = {}) => {
     )
   }
   let unexited = and(present('fixer'), absent('exit'))
+  let deployed = async () => {
+    if (!g.vocab.prop('deployed', 'live')) return ''
+    let [latest] = await g.read(and(
+      present('deployed.live'),
+      order('-deployed.live'),
+      limit(1),
+      fields('deployed.live'),
+    ))
+    return str(comp(latest, 'deployed')?.live)
+  }
   // The gate that holds a fixer back, as a line for the bug's knock.
   let blocked = async ({ task }: Work, history: Bundle[], pass: Pass) => {
     let project = str(comp(task, 'filed')?.project)
@@ -223,7 +247,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     pass: Pass,
   ): Promise<{ asked: Bundle[]; said?: string }> => {
     let none = { asked: [] }
-    let { task, bug, reopen, opening, open, last, handed } = work
+    let { task, bug, hits, reopen, opening, open, last, handed } = work
     if (handed || task.cancelled || (!reopen && !open && task.completed)) {
       return none
     }
@@ -233,9 +257,8 @@ export let fixing = (g: Graph, options: Options = {}) => {
         str(comp(b, 'created')?.at).localeCompare(str(comp(a, 'created')?.at))
       )[0]
     let holder = comp(task, 'claim')?.session
-    // A normal completed turn is not a completed bug. Keep its context and
-    // take back a released or terminal claim, but never a live worker's or an
-    // explicit stop. Cooldown is for new starts, not this session's next turn.
+    // Keep a settled fixer's context until its bug is resolved. A released
+    // or terminal claim can be reclaimed, and a live worker keeps its own.
     // A claim is stale only with terminal evidence. Unknown or empty foreign
     // sessions are held conservatively, including a managed start in flight.
     if (holder && holder != latest?.entity.eid) {
@@ -255,17 +278,47 @@ export let fixing = (g: Graph, options: Options = {}) => {
       // get a fresh request after cooldown; their stopped transcript stays put.
       if (!open && (history.length || task.claim)) return none
     }
+    let seen = continuing ? comp(latest, 'fixer') : undefined
+    let previousHits = Number(seen?.hits ?? hits)
+    let previousDeploy = str(seen?.deployed)
+    let live = await pass.deployed()
+    let report = hits > previousHits
+    let deploy = live > previousDeploy
+    let receipt = {
+      fixer: {
+        bug,
+        hits: Math.max(hits, previousHits),
+        ...(live || previousDeploy
+          ? { deployed: deploy ? live : previousDeploy }
+          : {}),
+      },
+      ...(continuing
+        ? {
+          $was: {
+            fixer: {
+              hits: token(seen?.hits),
+              deployed: token(seen?.deployed),
+            },
+          },
+        }
+        : {}),
+    }
+    if (continuing && seen?.hits == null) {
+      // Existing transcripts lack a receipt. Adopt today's evidence silently.
+      return { asked: [{ entity: latest.entity, ...receipt }] }
+    }
+    if (continuing && !report && !deploy) return none
     let held = await blocked(work, continuing ? [] : history, pass)
     if (held) return { asked: [], said: held }
     let using = await defaultUsing(g)
     let session = continuing ? latest.entity.eid : uuid()
     let title = str(comp(task, 'doc')?.title)
     let asked = [
-      ...continuing ? [] : [{
+      {
         entity: { eid: session },
-        session: { operator: false },
-        fixer: { bug },
-      }],
+        ...continuing ? {} : { session: { operator: false } },
+        ...receipt,
+      },
       {
         entity: { eid: uuid() },
         entry: { session },
@@ -275,7 +328,12 @@ export let fixing = (g: Graph, options: Options = {}) => {
             last,
             ...(continuing
               ? [
-                'Tracker still reports the bug open; continue until its cause is fixed and live, then resolve it.',
+                [
+                  report
+                    ? 'The tracker received new reports for this bug.'
+                    : '',
+                  deploy ? 'A new yaks.app deployment went live.' : '',
+                ].filter(Boolean).join(' '),
               ]
               : []),
           ].filter(Boolean).join('\n\n'),
@@ -310,7 +368,9 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let held = new Map<string, Bundle[]>()
     let together: Promise<void> | undefined
     let running: Promise<Bundle[]> | undefined
+    let lastDeploy: Promise<string> | undefined
     let pass: Pass = {
+      deployed: () => lastDeploy ??= deployed(),
       home: () => homed ??= home(g, options),
       muted: (project) => {
         if (!mutes.has(project)) {

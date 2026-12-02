@@ -363,6 +363,7 @@ export let follow = (
           return {
             task,
             bug: evidence,
+            hits: Number(comp(bug, 'bug')?.hits ?? 0),
             reopen,
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
@@ -415,6 +416,7 @@ export let follow = (
         return {
           task,
           bug: evidence,
+          hits: Number(comp(bug, 'bug')?.hits ?? 0),
           handed: !!session,
           last: last(evidence, url, scope),
           writes: [task, link(eid, 'about', evidence)],

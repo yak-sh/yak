@@ -20,6 +20,19 @@
           "death": "keep",
           "stamped": true,
           "description": "the tracker bug's global eid (or a legacy bug task) — kept as fixer history across stores and deletion"
+        },
+        "hits": {
+          "$id": "urn:uuid:97dc800c-9315-41a9-8fd3-1a1d292d34d3",
+          "type": "number",
+          "stamped": true,
+          "description": "the tracker occurrence count when this fixer was last prompted or first observed after upgrade"
+        },
+        "deployed": {
+          "$id": "urn:uuid:8a2c5115-9b71-4398-ba2d-76a6b5c3827d",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the latest yaks.app deployment known at that observation went live"
         }
       }
     },

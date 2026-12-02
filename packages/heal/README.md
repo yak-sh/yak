@@ -17,9 +17,12 @@ deno add jsr:@yaks/heal
   is archived with `bug_archive` and its reason when the app's own code did,
   which archives the platform's record and leaves the owner's. The count and
   stack belong to the tracker alone.
-- `fixer{bug}` sits on a requested fixer session. `bug` is the tracker bug's
-  global eid, kept across stores and deletion. Legacy fixers may still name
-  their box bug tasks.
+- `fixer{bug, hits, deployed}` sits on a requested fixer session. `bug` is the
+  tracker bug's global eid, kept across stores and deletion. `hits` and
+  `deployed` record the report count and the latest yaks.app deployment time
+  known when the fixer was prompted. Existing sessions with no receipt record
+  both on their first settled reconciliation. Legacy fixers may still name their
+  box bug tasks.
 - `nofix{}` sits on a project. Its tasks start no fixer; on the home project
   (config `project`), no task starts one.
 
@@ -117,27 +120,29 @@ Three gates precede the request; a gate refusing it still leaves the task filed:
   minutes old;
 - cooling down: a fixer for the bug started within `cooldown`.
 
-A native fixer remains active beyond five minutes without a process. A normal
-`settled` turn with its tracker bug still open receives a continuation input in
-the same session, with the default model and the configured effort. It reclaims
-a released task in the same guarded apply. A claim held by another session is
-reclaimed only with terminal evidence (`exit`, an explicit stop/end, or a
-terminal transcript status); a live or unknown holder keeps its claim. The
-continuation observes the cap and `nofix`, but not cooldown, which limits new
-fixer starts. Stopped, failed or explicitly ended native sessions are not
-resumed: an open bug receives a replacement after cooldown. A managed fixer that
-exited, or whose bounded start expired without a process, receives a fresh fixer
-request after cooldown rather than input to its old session. Managed history
-alone never prevents a retry.
+A native fixer remains active beyond five minutes without a process. A `settled`
+fixer with an open bug waits for another tracker report or a newer
+`deployed{live}` record from the yaks.app deploy catch-up. Heal sends the
+continuation to the same session with the default model and configured effort.
+The report count and deployment time advance in the same guarded apply that
+appends the prompt and reclaims a released task, so replays and restarts leave a
+quiet fixer waiting. A claim held by another session is reclaimed only with
+terminal evidence (`exit`, an explicit stop/end, or a terminal transcript
+status); a live or unknown holder keeps its claim. The continuation observes the
+cap and `nofix`, but not cooldown, which limits new fixer starts. Stopped,
+failed or explicitly ended native sessions are not resumed: an open bug receives
+a replacement after cooldown. A managed fixer that exited, or whose bounded
+start expired without a process, receives a fresh fixer request after cooldown
+rather than input to its old session. Managed history alone never prevents a
+retry.
 
 The follower retries held tasks each pass while the tracker bug is open, even
 when the local task was completed without a newer regression. The continuation
 or fresh request and removal of `completed` land atomically; if a gate refuses,
 completion stays until a later pass can continue. For example, a settled native
-fixer that completed its task but left the tracker bug open gets another turn in
-the same session on the next pass. A newer tracker regression still requests a
-fresh fixer rather than resuming the previous opening's session. Cancelled tasks
-remain cancelled.
+fixer that completed its task can reopen it when the next report or deployment
+arrives. A newer tracker regression still requests a fresh fixer rather than
+resuming the previous opening's session. Cancelled tasks remain cancelled.
 
 A task's state never marks its bug: cancelling, reopening or completing a task
 leaves the bug as it was. A completed task resolves nothing: a resolution needs
