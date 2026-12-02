@@ -359,6 +359,8 @@ export let sockets = (
      * refused request, since a socket's refusals come after its handshake was
      * answered. */
     refused?: (refusal: { error: string; message: string }) => void
+    /** The subprotocol the host selected for this upgrade, if it uses one. */
+    protocol?: (request: Request) => string | undefined
     /** The alarm-backed scheduler used by this registry's timed watches. */
     renewals?: Renewals
     /** How a burst of watch changes is put off until its stored map is
@@ -773,7 +775,7 @@ export let sockets = (
   }
 
   let adapter: LiveSockets = {
-    accept: (request, opts, writer, socket) => {
+    accept: (request, read, writer, socket) => {
       if ((request.headers.get('upgrade') ?? '').toLowerCase() != 'websocket') {
         return json(
           { error: 'NotAllowed', message: 'this is a WebSocket endpoint' },
@@ -784,17 +786,24 @@ export let sockets = (
       // Accepted for hibernation: the runtime holds this socket while the
       // object is evicted and wakes the object with the next frame, so an idle
       // client costs nothing.
-      if (opts || writer) {
-        pair[1].serializeAttachment({ read: opts, writer })
+      if (read || writer) {
+        pair[1].serializeAttachment({ read, writer })
       }
       ctx.acceptWebSocket(pair[1], socket?.tags)
       accepted.add(pair[1])
       socket?.opened(pair[1])
       // The 101 carries the other end; `webSocket` is the runtime's own
       // ResponseInit field, which no standard declares.
+      let protocol = opts.protocol?.(request)
       return new Response(
         null,
-        { status: 101, webSocket: pair[0] } as
+        {
+          status: 101,
+          webSocket: pair[0],
+          ...protocol
+            ? { headers: { 'sec-websocket-protocol': protocol } }
+            : {},
+        } as
           & ResponseInit
           & { webSocket: unknown },
       )

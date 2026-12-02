@@ -946,7 +946,13 @@ let pair = () => ({ 0: 'client', 1: wire() })
 
 test('accept answers the upgrade, and refuses a plain request', () => {
   let ctx = hibernation()
-  let [, live] = instance(store(), ctx)
+  let g = graph({ storage: store(), vocab: shop })
+  let live = sockets(subscriptions(g), ctx, undefined, {
+    protocol: (req) =>
+      req.headers.get('sec-websocket-protocol')?.split(', ').includes('yaks')
+        ? 'yaks'
+        : undefined,
+  })
   let made = pair()
   ;(globalThis as Record<string, unknown>).WebSocketPair = function () {
     return made
@@ -958,10 +964,14 @@ test('accept answers the upgrade, and refuses a plain request', () => {
 
   let yes = live.accept(
     new Request('https://shop.example/ws', {
-      headers: { upgrade: 'websocket' },
+      headers: {
+        upgrade: 'websocket',
+        'sec-websocket-protocol': 'yaks, another',
+      },
     }),
   )
   assertEquals(yes.status, 101)
+  assertEquals(yes.headers.get('sec-websocket-protocol'), 'yaks')
   // Handed to the runtime, not accepted in this isolate: that is hibernation.
   assertEquals(ctx.live.length, 1, "the server half is the runtime's to hold")
   assertEquals(ctx.live[0], made[1])

@@ -2,6 +2,8 @@
 // page's code sends words into its signed-in reader's own conversation as the
 // app's, and the corner's note, yaks.app's own page, sends theirs as them.
 import { present } from './whereabouts.ts'
+import { draftEid } from '@yaks/draft'
+import { draftRows } from '@yaks/platform/operator-drafts'
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -505,6 +507,18 @@ test('the app’s browser session opens its platform frame and sends into the sa
   form.set('page', page)
   form.set('context', JSON.stringify({ title: 'Dues', section: 'Meetings' }))
   let headers = { authorization: 'Bearer ' + frame.searchParams.get('ticket') }
+  let [owner] = await k.dir.owners(space)
+  let place = 'operator:new'
+  let draft = {
+    entity: { eid: draftEid(owner, place) },
+    draft: { by: owner, place, text: 'Words in the panel' },
+  }
+  let saved = await k.at(frame.hostname, frame.pathname + '/apply', {
+    method: 'POST',
+    headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify(draftRows(space.eid, [draft])),
+  })
+  assertEquals(saved.status, 200, await saved.text())
   let forged = await k.at(frame.hostname, frame.pathname, {
     method: 'POST',
     body: form,

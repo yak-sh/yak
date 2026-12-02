@@ -25,7 +25,11 @@ import { after, type Clock, system } from '@yaks/fp'
 import { type Level, writes } from '@yaks/member'
 import { UPDATE_WAITING, waitingBundle } from '@yaks/platform/update-waiting'
 import { cardsSpace, updateRows } from '@yaks/platform/update-rows'
-import { draftRows, draftsSpace } from '@yaks/platform/operator-drafts'
+import {
+  draftRows,
+  draftsSpace,
+  operatorWrite,
+} from '@yaks/platform/operator-drafts'
 import { settingsRow, settingsSpace } from '@yaks/platform/operator-settings'
 import { talkAsked } from '@yaks/platform/operator-talk'
 import {
@@ -41,6 +45,7 @@ import { mayWrite, sight } from './operator-access.ts'
 import { spaceOf } from './operator-root.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { paged } from './build-door.ts'
+import { PROTOCOL, protocolled } from './protocol.ts'
 import { updatesOf, waitingUntil } from './operator-updates.ts'
 
 /** How long a socket's held seat stands unread: older, it is read again on
@@ -328,6 +333,7 @@ export let operatorApi = (
     report,
     {
       renewals,
+      protocol: (request) => protocolled(request) ? PROTOCOL : undefined,
       // A socket keeps who opened it, and is read with their sight as their
       // seat stands.
       read: (read) => {
@@ -349,8 +355,10 @@ export let operatorApi = (
   let writing = (who: Asker): Graph => ({
     ...store.g,
     apply: async (bundles, opts) => {
-      await mayWrite(store, who, bundles)
-      return store.g.apply(bundles, opts)
+      let routed = operatorWrite(bundles)
+      let rows = routed?.space == who.space ? routed.bundles : bundles
+      await mayWrite(store, who, rows)
+      return store.g.apply(rows, opts)
     },
   })
   let as = (who: Asker): Handler =>
