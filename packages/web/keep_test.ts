@@ -292,18 +292,20 @@ test('a kept picture registers nothing and sends nothing', () => {
 let transcript =
   `<html><head></head><body><main ${SCROLL}="end"><p id="row-a">First</p><p>Newest</p></main></body></html>`
 
-let scrolls = (html: string, hash = '') => {
+let scrolls = (html: string, hash = ''): number[] => {
   let { document } = parseHTML(picture(html, 1))
   let pane = document.querySelector('main')!
   let row = document.getElementById('row-a')!
-  Object.assign(pane, { scrollHeight: 900, scrollTop: 0, clientHeight: 400 })
+  let offsets: number[] = []
+  Object.defineProperty(pane, 'scrollTop', { set: (at) => offsets.push(at) })
+  Object.assign(pane, { scrollHeight: 900, clientHeight: 400 })
   row.scrollIntoView = (opts) => {
     assertEquals(opts, { block: 'center' })
     pane.scrollTop = 80
   }
   let scroller = [...document.querySelectorAll('script')].at(-1)!.textContent
   new Function('document', 'location', scroller)(document, { hash })
-  return pane.scrollTop
+  return offsets
 }
 
 test('the kept picture of a scrolled conversation restores the saved pane position', () => {
@@ -311,12 +313,18 @@ test('the kept picture of a scrolled conversation restores the saved pane positi
   let pane = t.document.querySelector('main')!
   Object.assign(pane, { scrollTop: 150, scrollHeight: 900, clientHeight: 400 })
   t.load()
-  assertEquals(scrolls(t.sent[0].html), 150)
+  assertEquals(scrolls(t.sent[0].html), [150])
 })
 
 test('a fresh picture starts at the newest line or centers the line its link opens', () => {
-  assertEquals(scrolls(transcript), 900)
-  assertEquals(scrolls(transcript, '#row-a'), 80)
+  assertEquals(scrolls(transcript), [900])
+  assertEquals(scrolls(transcript, '#row-a'), [80])
+})
+
+test('a kept pane at the top paints without forcing layout to set its offset', () => {
+  let atTop = transcript.replace(`${SCROLL}="end"`, `${SCROLL}="0"`)
+  assertEquals(scrolls(atTop), [])
+  assertEquals(scrolls(atTop, '#row-a'), [80])
 })
 
 // A conversation's pane, 700 high at 100, scrolled to `at`, and the ids of

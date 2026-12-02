@@ -273,7 +273,9 @@ let SCROLLING = `(() => {
   for (let pane of document.querySelectorAll('[${SCROLL}]')) {
     if (anchor && pane.contains(anchor)) continue
     let at = pane.getAttribute('${SCROLL}')
-    pane.scrollTop = at == 'end' ? pane.scrollHeight : Number(at) || 0
+    // A new pane starts at zero. Setting even that offset forces layout.
+    let offset = at == 'end' ? pane.scrollHeight : Number(at)
+    if (offset) pane.scrollTop = offset
   }
   if (anchor?.id.startsWith('row-')) anchor.scrollIntoView({ block: 'center' })
 })()`
