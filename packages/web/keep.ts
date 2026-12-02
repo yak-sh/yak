@@ -10,7 +10,18 @@
  *
  * @module
  */
-import { KEPT, LIVE, MOVES, OWN, RECOVER, SCROLL, TURNS } from './picture.ts'
+import {
+  BUILD,
+  FOLDS,
+  KEPT,
+  LIVE,
+  MOVES,
+  OVERLAYS,
+  OWN,
+  RECOVER,
+  SCROLL,
+  TURNS,
+} from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 import type { Snapshot } from './worker.ts'
 import { absolute } from './picture-sheets.ts'
@@ -52,9 +63,9 @@ export type Window = {
   reportError?: (error: unknown) => void
 }
 
-// What a page holds that nobody sees: a picture of it would only be slower
-// to draw, and its scripts never run in one (./picture.ts).
-let UNSEEN = `script, template, [hidden], dialog:not([open]), [${TURNS}][inert]`
+// A picture keeps the page underneath its overlays and omits invisible parts.
+let UNSEEN = `script, template, [hidden], [${TURNS}][inert], ${OVERLAYS}`
+let CLOSED = `:is(${FOLDS})[open], [data-menu-trigger][aria-expanded=true]`
 
 // What a change to the page is: anything but what happens in a part nobody
 // sees or one that moves by itself, unless it shows or hides that part.
@@ -65,7 +76,7 @@ let changing = (r: MutationRecord) => {
   // A part that is becoming hidden still changes the picture, unless it
   // was already inside a part the picture leaves out.
   if (at && r.type == 'attributes' && SHOWING.has(r.attributeName!)) {
-    return !at.parentElement?.closest(STILL)
+    return !at.matches(OVERLAYS) && !at.parentElement?.closest(STILL)
   }
   return !at?.closest(STILL)
 }
@@ -280,6 +291,7 @@ let copyPicture = (
   omitted: ReadonlySet<Node>,
   positions = new Map<Element, string>(),
   sources = new Set<Element>(),
+  closed = new Set<Element>(),
 ) => {
   let shallow = new Set<Element>()
   let path = (e: Element | null) => {
@@ -288,6 +300,7 @@ let copyPicture = (
   for (let e of omitted) path(e.parentElement)
   for (let e of positions.keys()) path(e)
   for (let e of sources) path(e)
+  for (let e of closed) path(e)
   let sheets: [Element, Element][] = []
   let copy = (e: Element): Element => {
     if (!shallow.has(e)) return e.cloneNode(true) as Element
@@ -295,6 +308,12 @@ let copyPicture = (
     let at = positions.get(e)
     if (at != null) shown.setAttribute(SCROLL, at)
     if (sources.has(e)) sheets.push([e, shown])
+    if (closed.has(e)) {
+      shown.removeAttribute('open')
+      if (shown.hasAttribute('data-menu-trigger')) {
+        shown.setAttribute('aria-expanded', 'false')
+      }
+    }
     for (let node of e.childNodes) {
       if (omitted.has(node)) continue
       shown.appendChild(
@@ -311,6 +330,7 @@ let copyPicture = (
 export let snapshot = (win: Window): Snapshot => {
   let { documentElement: root, scrollingElement: page } = win.document
   let omitted = new Set(root.querySelectorAll(UNSEEN))
+  let closed = new Set(root.querySelectorAll(CLOSED))
   let positions = new Map<Element, string>()
   let at = page?.scrollTop ? scroll(page) : root.getAttribute(SCROLL)
   if (at != null) positions.set(root, at)
@@ -340,6 +360,7 @@ export let snapshot = (win: Window): Snapshot => {
     omitted,
     positions,
     new Set(root.querySelectorAll(SHEETS)),
+    closed,
   )
   carry(win, shown, sheets)
   let doc = (e: Element) => '<!doctype html>' + e.outerHTML
@@ -352,6 +373,7 @@ export let snapshot = (win: Window): Snapshot => {
     keep: win.location.href,
     html: doc(shown),
     ...shell ? { shell: doc(shell) } : {},
+    build: root.getAttribute(BUILD) ?? undefined,
     at: Date.now(),
     since: win.performance.timeOrigin,
   }

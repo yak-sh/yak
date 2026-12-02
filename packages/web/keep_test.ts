@@ -2,13 +2,14 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { keep, type Window } from './keep.ts'
-import { KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
+import { BUILD, KEPT, LIVE, OWN, picture, SCROLL } from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
 
 // A page in a browser with a worker, and what it sent the worker.
 let tab = (html: string, controlled = true, pending?: string) => {
   let { document, window } = parseHTML(html)
-  let sent: { keep: string; html: string; shell?: string }[] = []
+  let sent: { keep: string; html: string; shell?: string; build?: string }[] =
+    []
   let registered: string[] = []
   let shown = 'visible'
   let workers = {
@@ -137,6 +138,34 @@ test('a page registers its worker once loaded and sends visible changes when lef
     t.sent[0].html,
     '<!doctype html><html><body><p>Seen last</p></body></html>',
   )
+})
+
+test('a saved page keeps the connection list, its build and closed menu triggers', () => {
+  let t = tab(`<html ${BUILD}="v2"><body>
+    <main ${OWN}><p>Connections</p><dialog open><p>Facebook</p></dialog></main>
+    <details data-menu open><summary>Space</summary><div role="menu">Switch</div></details>
+    <div popover>Friends</div>
+    <button data-menu-trigger="actions" aria-expanded="true">Actions</button>
+    <div id="actions" role="menu">Remove</div>
+  </body></html>`)
+  t.load()
+  let [{ html, shell, build }] = t.sent
+  assertEquals(build, 'v2')
+  for (let copy of [html, shell!]) {
+    let { document } = parseHTML(copy)
+    assertEquals(document.querySelector('dialog, [popover], [role=menu]'), null)
+    assertEquals(document.querySelector('details')?.hasAttribute('open'), false)
+    assertEquals(document.querySelector('summary')?.textContent, 'Space')
+    assertEquals(
+      document.querySelector('button')?.getAttribute('aria-expanded'),
+      'false',
+    )
+  }
+  assertEquals(
+    parseHTML(html).document.querySelector('main')?.textContent,
+    'Connections',
+  )
+  assertEquals(t.document.querySelector('dialog')?.hasAttribute('open'), true)
 })
 
 test('a page is kept once it stands unchanged, so leaving it takes nothing, and never while hidden', async () => {

@@ -98,6 +98,7 @@ import type { Domain } from '@yaks/platform/domain-pages'
 import type { Held, SpaceView } from '@yaks/platform/space-pages-view'
 import { importMap } from './page-imports.ts'
 import { type Stage, staged } from '@yaks/web/stage'
+import { BUILD, BUILD_HEADER } from '@yaks/web/picture'
 
 export type Kids = ReactNode
 
@@ -163,8 +164,9 @@ let documented = (
   let module = (name: string) => (scripts.add(name), file(name))
   let layouts = layout.split(/\s+/).filter(Boolean)
   let framed = layouts.includes(FRAMED)
+  let build = env.CF_VERSION_METADATA?.id
   let open = `<!doctype html>
-<html lang="en">
+<html lang="en"${build ? ` ${BUILD}="${esc(build)}"` : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content${
@@ -345,6 +347,7 @@ ${
 </html>`
   let responseHeaders = new Headers({
     'content-type': 'text/html; charset=utf-8',
+    ...build ? { [BUILD_HEADER]: build } : {},
     ...headers,
   })
   responseHeaders.append('link', styleHint(file('pages.css')))

@@ -38,7 +38,14 @@
  *
  * @module
  */
-import { FRESH, FRESH_URL, FRESH_WAIT, NETWORK, picture } from './picture.ts'
+import {
+  BUILD_HEADER,
+  FRESH,
+  FRESH_URL,
+  FRESH_WAIT,
+  NETWORK,
+  picture,
+} from './picture.ts'
 import { carried, pictureSheets } from './picture-sheets.ts'
 import { keptReports } from './kept-reports.ts'
 import type { Failure } from './opening.ts'
@@ -74,6 +81,8 @@ export type Keeping = {
   report?: string
   broke?: string
   pictures?: boolean
+  /** Check the live build before painting a saved page while online. */
+  currentBuild?: () => Promise<string | null>
   failed?: (why: Failure) => string
   drew?: (html: string) => boolean
 }
@@ -85,6 +94,7 @@ export type Snapshot = {
   keep: string
   html: string
   shell?: string
+  build?: string
   at: number
   since: number
 }
@@ -294,7 +304,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     }).catch(() => {})
   }
   scope.addEventListener('install', (e) => {
-    if (!pictures || !e.addRoutes) return
+    if (!pictures || opts.currentBuild || !e.addRoutes) return
     e.waitUntil(
       e.addRoutes(routes(opts.forget, shells.map(([path]) => path))).catch((
         error,
@@ -351,19 +361,23 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     )
     if (reports) await reports.forget()
   }
-  let stored = (html: string) =>
+  let stored = (html: string, build?: string) =>
     new Response(html, {
       headers: {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
         [DRAWN]: '1',
+        ...build ? { [BUILD_HEADER]: build } : {},
       },
     })
   let keep = async (
-    { keep: url, html, shell, at, since }: Snapshot,
+    { keep: url, html, shell, at, since, build }: Snapshot,
     source: 'picture' | 'push' = 'picture',
   ) => {
-    if (!pictures || shellAt(url) != null) return
+    if (
+      !pictures || shellAt(url) != null ||
+      opts.currentBuild && !build
+    ) return
     let atUrl = new URL(url)
     if (atUrl.origin != location.origin) return
     let sheets = new Map<string, Promise<string>>()
@@ -404,7 +418,9 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
           picture(page, at, {
             opening: opts.opening?.(source),
             door: opts.broke,
+            fromServer: source == 'push',
           }),
+          build,
         ),
       )
     }
@@ -417,6 +433,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
             door: opts.broke,
             shell: true,
           }),
+          build,
         ),
       )
     }
@@ -455,7 +472,10 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     let pages = await caches.open(PAGES)
     let draw = async (key: string) => {
       let res = await pages.match(key)
-      if (res?.headers.has(DRAWN)) return res
+      if (
+        res?.headers.has(DRAWN) &&
+        (!opts.currentBuild || res.headers.has(BUILD_HEADER))
+      ) return res
       await res?.body?.cancel()
     }
     let shell = document && opts.shelled?.(key)
@@ -503,6 +523,22 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       return undefined
     })
     if (!drawn) return reached(now)
+    if (
+      opts.currentBuild && shellAt(key) == null &&
+      scope.navigator?.onLine !== false
+    ) {
+      let build = drawn.headers.get(BUILD_HEADER)
+      // Ask for the current build beside the full page, which may still be
+      // reading data. If the page arrives first, send it straight through.
+      let agrees = await Promise.race([
+        now.then(() => false, () => false),
+        opts.currentBuild().then((current) => current == build, () => false),
+      ])
+      if (!agrees) {
+        void drawn.body?.cancel()
+        return reached(now)
+      }
+    }
     // A navigation preserves redirects for the browser to follow. The
     // bootstrap needs the page at the final address.
     let fresh = timed(
@@ -535,7 +571,13 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     })
     let html = (now.headers.get('content-type') ?? '').includes('text/html')
     if (!now.ok || !html || (now.url && pageKey(now.url) != key)) return
-    await keep({ keep: key, html: await now.text(), at: since, since }, 'push')
+    await keep({
+      keep: key,
+      html: await now.text(),
+      build: now.headers.get(BUILD_HEADER) ?? undefined,
+      at: since,
+      since,
+    }, 'push')
   }
   let fresh = (req: Request) => {
     let key = keyOf(req.url)
@@ -610,7 +652,8 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     }
     if (
       typeof said?.keep == 'string' && typeof said.html == 'string' &&
-      (said.shell == null || typeof said.shell == 'string')
+      (said.shell == null || typeof said.shell == 'string') &&
+      (said.build == null || typeof said.build == 'string')
     ) {
       e.waitUntil(
         keep(said as Snapshot)

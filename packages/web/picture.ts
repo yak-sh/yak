@@ -34,6 +34,14 @@ export let SHELL = 'data-kept-shell'
 /** A document part that is read live and must never be kept in a picture. */
 export let LIVE = 'data-kept-live'
 
+/** The version of the site that drew a page, in markup and response headers. */
+export let BUILD = 'data-kept-build'
+export let BUILD_HEADER = 'x-yak-page-build'
+
+/** Overlays that are absent from a picture, and menus that start folded. */
+export let OVERLAYS = 'dialog, [popover], [role=menu]'
+export let FOLDS = 'details[data-menu], details.Menu_Fold'
+
 /** A pane's starting scroll position in a picture, in pixels or at its end. */
 export let SCROLL = 'data-kept-scroll'
 
@@ -303,7 +311,9 @@ let SCROLLING = `(() => {
 export let picture = (
   snapshot: string,
   at: number,
-  { shell = false, ...said }: Boot & { shell?: boolean } = {},
+  { shell = false, fromServer = false, ...said }:
+    & Boot
+    & { shell?: boolean; fromServer?: boolean } = {},
 ): string =>
   snapshot
     .replace(SCRIPT, '')
@@ -323,5 +333,9 @@ export let picture = (
     )
     .replace(
       /<head\b[^>]*>/i,
-      (head) => `${head}<script>${boot(said)}</script>`,
+      (head) =>
+        head + (fromServer
+          ? `<style>${OVERLAYS}, :is(${FOLDS}) > :not(summary){display:none!important}</style>`
+          : '') +
+        `<script>${boot(said)}</script>`,
     )

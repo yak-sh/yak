@@ -144,9 +144,17 @@ let worker = (
     html: string,
     since = Date.now(),
     shell?: string,
+    build?: string,
   ) => {
     hear.get('message')!({
-      data: { keep: 'https://yaks.app' + path, html, shell, at: 1, since },
+      data: {
+        keep: 'https://yaks.app' + path,
+        html,
+        shell,
+        build,
+        at: 1,
+        since,
+      },
       waitUntil: (p: Promise<unknown>) => void waiting.push(p),
     })
     await settled()
@@ -189,6 +197,63 @@ let worker = (
 
 let page = (said: string) =>
   `<!doctype html><html><head><script type="module" src="/_yak/a.js"></script></head><body><p>${said}</p></body></html>`
+
+test('a warm open draws its picture only while that build is live', async () => {
+  let build = 'v1'
+  let checked = Promise.withResolvers<void>()
+  let w = worker(2, {
+    currentBuild: () => {
+      checked.resolve()
+      return Promise.resolve(build)
+    },
+  })
+  let path = '/manage/checks/connections'
+  await w.leave(
+    path,
+    page('as last seen'),
+    Date.now(),
+    page('space frame'),
+    build,
+  )
+  let network = Promise.withResolvers<Response>()
+  w.site.set(path, () => network.promise)
+  let held = await w.open(path)
+  equal(held?.includes('as last seen'), true)
+  equal(held?.includes(KEPT), true)
+  network.resolve(new Response(page('now')))
+  equal(await w.ask(path, { fresh: true }), page('now'))
+  await w.settled()
+
+  build = 'v2'
+  for (let address of [path, '/manage/checks/apps']) {
+    checked = Promise.withResolvers()
+    network = Promise.withResolvers()
+    w.site.set(address, () => network.promise)
+    let opened = w.open(address)
+    await checked.promise
+    network.resolve(new Response(page('new build')))
+    equal(await opened, page('new build'))
+  }
+  let routes: Route[] = []
+  await w.install((entries) => (routes.push(...entries), Promise.resolve()))
+  equal(routes, [])
+})
+
+test('an upgraded worker ignores unversioned pictures, even offline', async () => {
+  let w = worker(2, { currentBuild: () => Promise.resolve('v2') })
+  let path = '/manage/checks/connections'
+  let pages = await w.scope.caches.open(PAGES)
+  await pages.put(
+    'https://yaks.app' + path,
+    new Response(page('old dialog'), { headers: { 'x-yak-picture': '1' } }),
+  )
+  w.navigator.onLine = false
+  w.site.set(path, page('from the network'))
+  equal(await w.open(path), page('from the network'))
+  await w.leave(path, page('last seen'), Date.now(), undefined, 'v2')
+  equal((await w.open(path))?.includes('last seen'), true)
+  await w.settled()
+})
 
 test('a page left is drawn again at once as a kept picture, and its bootstrap gets the page as it is now', async () => {
   let w = worker()

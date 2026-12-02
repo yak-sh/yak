@@ -79,21 +79,29 @@ more-specific routes.
 A **kept page** is drawn at once when its person opens it again, before the
 network answers. A **snapshot** is a page's document as its person last saw it,
 which the page (`keep`) sends its site's service worker while visible and when
-leaving in place. A full navigation reuses the latest saved picture. It holds
-what showed and a screen's height either side of it, in the window and in each
-scrolled pane, and only the rules of the page's sheets that something in it
-matches, so the picture made of it paints at once however long the page is. The
-worker (`keeping`) keeps the **picture** of each (`picture`): a snapshot whose
-scripts and frames never run and which says it is kept, `data-kept` on its root
-and a status line over it. Opening the page again answers the picture at once
-while the worker asks for the page as it is now, and the picture's one script
-writes that page over it when it comes, whose scripts then run once as on any
-load; a page that cannot be had leaves the picture, saying it is offline. The
-worker also answers files named by their bytes from what it kept. A push naming
-the page its notification opens (`opens`) keeps a picture of that page as it is
-when the push arrives, so opening it from the notification, or offline, shows
-what the push was about at once. Visiting an address it is told to forget at
-(signing out) forgets every kept page.
+leaving in place. A full navigation can reuse the latest saved picture. It keeps
+the page underneath its dialogs, popovers, and menus. It holds what showed and a
+screen's height either side of it, in the window and in each scrolled pane, and
+only the rules of the page's sheets that something in it matches, so the picture
+made of it paints at once however long the page is. The worker (`keeping`) keeps
+the **picture** of each (`picture`): a snapshot whose scripts and frames never
+run and which says it is kept, `data-kept` on its root and a status line over
+it. Opening the page again answers the picture at once while the worker asks for
+the page as it is now, and the picture's one script writes that page over it
+when it comes, whose scripts then run once as on any load; a page that cannot be
+had leaves the picture, saying it is offline. The worker also answers files
+named by their bytes from what it kept. A push naming the page its notification
+opens (`opens`) keeps a picture of that page as it is when the push arrives, so
+opening it from the notification, or offline, shows what the push was about at
+once. Visiting an address it is told to forget at (signing out) forgets every
+kept page.
+
+A site can set `currentBuild` on `keeping` to verify the live build before
+showing a picture online. The document root's `data-kept-build` attribute and
+the response's `x-yak-page-build` header identify the build for browser
+snapshots and pushed pages, respectively. The build check runs alongside the
+page request. If the page arrives first or the build differs, the worker serves
+the page. Offline, a versioned picture can still draw.
 
 A page **opening** (`opening`) wears its site's background from its first frame,
 and its head's inline script shows the site's mark with a quiet bar when nothing
