@@ -3,7 +3,7 @@
 // vault and nowhere else, a seal's state reaches the page, an app calls out
 // with it only as its link allows, and a webhook lands in the app's store only
 // when its signature holds.
-import { pageRow } from '@yaks/platform/connections-page'
+import { pageOf, pageRow } from '@yaks/platform/connections-page'
 import { integrationLogo } from '@yaks/platform/routes'
 import { type Line, line } from '@yaks/query'
 import { test } from '@yaks/testing'
@@ -35,6 +35,7 @@ import {
   comp,
   connecting,
   connectionsOf,
+  connectionsRow,
   ctxOf,
   type Hold,
   hook as receiveHook,
@@ -1879,6 +1880,83 @@ test('the Connections page restores a chosen old key after its connection was re
     (await s.shown()).list.find((one) => one.eid == recoveredEid)?.status,
     'connected',
   )
+})
+
+let personalTrash = await setup()
+let personalWho = { person: personalTrash.person, role: 'owner' } as const
+let [homeSeat] = await personalTrash.dir.seats(personalWho.person, 'owner')
+await personalTrash.at.apply([
+  { entity: { eid: homeSeat.seat }, member: { own: true } },
+  {
+    entity: { eid: '$sibling' },
+    doc: { title: 'Sibling' },
+    space: { slug: 'sibling', store: 'sibling' },
+  },
+  {
+    entity: { eid: '$seat' },
+    member: { space: '$sibling', person: personalWho.person, role: 'owner' },
+  },
+], KERNEL)
+let sibling = (await personalTrash.dir.space('sibling'))!
+let personalDoor = await asks(personalTrash, 'Weather', ['api.weather.test'])
+assertEquals(
+  (await personalDoor.door(personalWho, posted({ key: 'personal-key' })))
+    .status,
+  303,
+)
+let personalPage = async (space: typeof sibling) =>
+  pageOf([
+    await connectionsRow(
+      personalTrash.p.env,
+      personalTrash.dir,
+      personalWho,
+      space,
+      'trash=1',
+    ),
+  ])!
+let personalEid = (await personalPage(personalTrash.space)).list
+  .find((one) => one.own)!.eid
+await personalTrash.post({ do: 'disconnect', connection: personalEid })
+let personalVersion = (await vaultOf(personalTrash.p.env).trash()).find((one) =>
+  one.eid == personalEid
+)!
+
+test('a personal credential can only be found and restored in its owner’s home space', async () => {
+  let { p: { env }, dir, post, space } = personalTrash
+  let form = { do: 'restore-credential', retained: personalVersion.id }
+  assertEquals((await personalPage(space)).trash?.map((one) => one.id), [
+    personalVersion.id,
+  ])
+  assertEquals((await personalPage(sibling)).trash, [])
+  assertEquals(
+    await connecting(
+      new Request('https://yaks.app/manage/sibling/connections'),
+      env,
+      sibling,
+      personalWho,
+      posted(form).body,
+    ),
+    {
+      say: 'The saved credential is no longer available in the space.',
+      no: true,
+    },
+  )
+  assertEquals(
+    await trashedCredential.find(
+      dir,
+      sibling,
+      personalVersion.id,
+      env,
+      personalWho.person,
+    ),
+    null,
+  )
+  assertEquals((await post(form) as Said).no, false)
+  assertEquals(
+    (await personalPage(space)).list.find((one) => one.eid == personalEid)?.own,
+    true,
+  )
+  assertEquals((await personalPage(sibling)).list, [])
 })
 
 // Nango, as far as a Gmail connect asks it: the session it makes, tagged as

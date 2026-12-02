@@ -21,12 +21,22 @@ export type Credential = Trashed & {
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
 
+/** Whether this space shows the person's private connections. */
+export let personalSpace = async (
+  dir: Directory,
+  space: Space,
+  person: string,
+) =>
+  (await dir.seats(person, 'owner')).some((s) =>
+    s.own && s.space.eid == space.eid
+  )
+
 /** Metadata only. Current ownership wins over historical ownership. */
 export let retainedCredentials = async (
   env: Env,
   dir: Directory,
   space: Space,
-  person: string,
+  personal?: string,
 ): Promise<Credential[]> => {
   if (!vaulted(env)) return []
   let saved = await vaultOf(env).trash()
@@ -42,7 +52,7 @@ export let retainedCredentials = async (
     let row = current.get(one.eid) ?? previous.get(one.eid)
     let c = comp(row, 'connection')
     let owner = c?.owner && idOf(c.owner as string)
-    return row && (owner == space.eid || owner == person)
+    return row && owner && (owner == space.eid || owner == personal)
       ? [{
         ...one,
         integration: String(c?.integration ?? one.name ?? 'Connection'),
@@ -60,9 +70,12 @@ export let credentialAt = async (
   person: string,
   id: string,
 ) =>
-  (await retainedCredentials(env, dir, space, person)).find((one) =>
-    one.id == id
-  ) ?? null
+  (await retainedCredentials(
+    env,
+    dir,
+    space,
+    await personalSpace(dir, space, person) ? person : undefined,
+  )).find((one) => one.id == id) ?? null
 
 /** Restore its connection and chosen value without disturbing later app bindings. */
 export let restoreCredential = (

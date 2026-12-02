@@ -1,6 +1,7 @@
 import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 import {
   credentialAt,
+  personalSpace,
   restoreCredential,
   retainedCredentials,
 } from './credential-trash.ts'
@@ -962,7 +963,12 @@ export let connectionsOf = async (
     on: vaulted(env),
     ...at.trash
       ? {
-        trash: (await retainedCredentials(env, dir, here, person)).map((
+        trash: (await retainedCredentials(
+          env,
+          dir,
+          here,
+          own ? person : undefined,
+        )).map((
           { id, integration, at },
         ) => ({ id, integration, at })),
       }
@@ -1029,9 +1035,7 @@ export let connectionsRow = async (
     catalog: wantsCatalog(q),
     servers: true,
     by: walkTo(space.slug, space.eid).path,
-    own: dir.seats(person, 'owner').then((seats) =>
-      seats.some((s) => s.own && s.space.eid == space.eid)
-    ),
+    own: personalSpace(dir, space, person),
     // Asked beside the directory's reads, and kept only on their own.
     services: import('./identity.ts').then((part) =>
       part.services(env, person, dir, readOnly)

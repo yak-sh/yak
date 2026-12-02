@@ -34,6 +34,7 @@ let setup = async (refused = false) => {
   let writes: Bundle[] = []
   let purges: string[][] = []
   let dir = {
+    seats: () => Promise.resolve([{ space, own: true }]),
     read: () => Promise.resolve(live),
     trash: () =>
       Promise.resolve([{
@@ -69,7 +70,7 @@ test('credential trash follows current ownership and private archived ownership'
     ['gone', 'live', 'personal'],
   )
   assertEquals(
-    (await retainedCredentials(env, dir, space, 'stranger')).map((c) => c.eid)
+    (await retainedCredentials(env, dir, space)).map((c) => c.eid)
       .sort(),
     ['gone', 'live'],
   )
