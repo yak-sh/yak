@@ -3,8 +3,10 @@ import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { given, said } from './answer.ts'
 import { overheard } from './child-notice.ts'
+import { context, lines } from './compact.ts'
+import { elide, elidedBefore } from './pruning.ts'
 import type { Step } from './react.ts'
-import { seqOf, textOf } from './state.ts'
+import { pastCache, seqOf, textOf } from './state.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -32,6 +34,40 @@ export let forkRequest = (parent: Eid, anchor: Bundle, entries: Bundle[]) => {
     given(b) && !b.prompt
   )
   return request?.system || request?.delivery ? undefined : request
+}
+
+/** The inherited prompt for a fork that began on a confirmed cold turn.
+ * Judge expiry at the first ask for the input, before that ask warms it. */
+export let coldFork = (
+  entries: Bundle[],
+  parent: Eid,
+  request: Bundle,
+  anchor: Bundle,
+) => {
+  let seqs = new Map(entries.map((b) => [b.entity.eid, seqOf(b)]))
+  let first = entries.find((b) =>
+    b.ask && part(b, 'entry')?.session == parent &&
+    (seqs.get(String(part(b, 'ask')?.through)) ?? 0) >= seqOf(request)
+  )
+  let at = Date.parse(String(part(first, 'created')?.at ?? ''))
+  if (
+    !first || !Number.isFinite(at) || !pastCache(
+      entries.filter((b) => seqOf(b) < seqOf(first)),
+      parent,
+      at,
+    )
+  ) return
+  let inherited = entries.filter((b) => seqOf(b) <= seqOf(anchor))
+  let before = Number(
+    part(first, 'ask')?.elided_before ??
+      elidedBefore(inherited, parent),
+  )
+  return {
+    before,
+    visible: new Set(
+      lines(elide(context(inherited), before)).map((b) => b.entity.eid),
+    ),
+  }
 }
 
 /** Where a fork's answer goes: the parent session, the request it answers,

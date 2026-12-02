@@ -15,6 +15,7 @@
 // again, each with its own host. It imports no server, so it bundles for a
 // browser and for the shell alike.
 import type { Bundle, Comp } from '@yaks/graph/bundle'
+import type { ChatMark } from '@yaks/platform/operator-replies'
 import { HUMAN } from '@yaks/id'
 import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import {
@@ -92,6 +93,7 @@ let comp = (b: Bundle | undefined, name: string) =>
 export type Line = {
   id: string
   node: Node
+  chat?: ChatMark
   text?: string
   of?: string[]
   uses: string[]
@@ -577,6 +579,7 @@ export type Seen = {
   /** that a fault stopped it, and its fix takes it up again
    * (operator-rerun.ts) */
   stalled?: boolean
+  chat?: Record<string, ChatMark>
 } & Naming
 
 // What a helper was told, all its asks', in one place.
@@ -644,7 +647,10 @@ export let framed = (
     ...line,
     node: h(
       Transcript.Entry,
-      { mod: [line.is, archived.length > 0 && 'hidden'] },
+      {
+        mod: [line.is, archived.length > 0 && 'hidden'],
+        'data-chat': line.chat ? JSON.stringify(line.chat) : undefined,
+      },
       aside
         ? h(Annotated, {}, h(Annotated.Content, {}, line.node), aside)
         : line.node,
@@ -779,6 +785,7 @@ let drawing = (
     calls: began,
     whole,
     stalled,
+    chat,
   }: Seen = {},
   view: View,
 ) => {
@@ -862,7 +869,14 @@ let drawing = (
         ...b.system ? { alone: true } : {},
       }]
       : []
-    let these = unwrapped.map((l) => frame(l, result ? [b, result] : [b]))
+    let these = unwrapped.map((l) =>
+      frame(
+        chat?.[id] && (l.is == 'theirs' || l.is == null)
+          ? { ...l, chat: chat[id] }
+          : l,
+        result ? [b, result] : [b],
+      )
+    )
     // A room the words came from, as one line of its own just before them.
     if (rooms[id]) {
       these.unshift(frame({ ...roomed(rooms[id], called), uses: [id] }, [b]))
@@ -1365,6 +1379,7 @@ let named = (name: string) => (b: Bundle) => {
 /** A line as {@link Lines} sends it: a helper's row says whether it is live. */
 export type Sending = {
   id: string
+  chat?: ChatMark
   uses: string[]
   of?: string[]
   live?: boolean
@@ -1430,9 +1445,10 @@ export let wire = (
   let files = Object.entries(seen.files ?? {}).filter(([eid]) => used.has(eid))
   let calls = Object.entries(seen.calls ?? {}).filter(([eid]) => used.has(eid))
   return {
-    lines: drawn.map(({ id, uses, of, live }) => ({
+    lines: drawn.map(({ id, uses, of, live, chat }) => ({
       id,
       uses,
+      ...chat ? { chat } : {},
       ...of ? { of } : {},
       ...live ? { live } : {},
     })),
@@ -1479,7 +1495,7 @@ export let drawLines = (
     instructions: new Map(Object.entries(sent.instructions ?? {})),
   }
   let names = namer(sent)
-  return sent.lines.flatMap(({ id, uses, of = [] }) => {
+  return sent.lines.flatMap(({ id, uses, of = [], chat }) => {
     let reads = new Set(uses)
     let helpers = (sent.helpers ?? []).filter((h) =>
       h.call && reads.has(h.call) ||
@@ -1489,7 +1505,7 @@ export let drawLines = (
     let { drawn, gather } = drawing(
       entries,
       names,
-      { ...seen, helpers },
+      { ...seen, helpers, ...chat ? { chat: { [id]: chat } } : {} },
       person,
     )
     let line = drawn.find((l) => l.id == id) ??
@@ -1500,6 +1516,7 @@ export let drawLines = (
       id,
       uses,
       node: called(sent.ids, line.node),
+      ...chat ? { chat } : {},
       ...is ? { is } : {},
       ...tone ? { tone } : {},
       ...line.of ? { of: line.of } : {},

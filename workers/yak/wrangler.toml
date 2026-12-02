@@ -132,6 +132,8 @@ queue = "yak-builds"
 [vars]
 CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
 APEX = "yaks.app"
+# Operator thread pilot in Jeff's spaces, keyed by their stable IDs.
+OPERATOR_THREAD_SPACES = "0538988d-d6f4-49db-bbad-75f62d46d128,15614493-95e2-4a23-a0d9-4bf5a846bcc0,07367292-8fd3-427c-9e9b-1fa4ef9a9273,648c6d3a-425f-4ebd-82a2-51ef169439d5,e7f3a4a5-bf3a-43d5-a3d4-8489aa47495d,c1d4cbe3-7246-4c22-8420-7b46bcf029b8,f9e359e0-37cc-4f80-bcc8-0973f06765fb,812705bb-146c-40a7-bca3-ef689807ea55,548e74d2-54ec-4b9e-8396-334c657e0d40,d7087183-f70d-4a5d-a56e-fd3ead53d729,0974550d-1727-42d1-a0d7-f9d78f372c03,c586768d-68f0-4fe0-a945-c96b7b300648"
 # The REST APIs and app service bindings must name the same resources as the
 # bindings below; a separate deployment changes both sides together.
 WORKER_NAME = "yak"

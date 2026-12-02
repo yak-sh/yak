@@ -390,6 +390,11 @@
           "type": "string",
           "description": "The model that answers it, where not the Operator's own: a call's."
         },
+        "threaded": {
+          "$id": "urn:uuid:2a38a264-b647-4dfa-875c-df80bb8be5d4",
+          "type": "boolean",
+          "description": "The space used threaded Operator chat when it accepted this request."
+        },
         "app": {
           "$id": "urn:uuid:08d821f8-f311-4dd0-82e9-bf53975eccf4",
           "type": "string",
@@ -934,6 +939,20 @@
           "type": "string",
           "ref": "entity",
           "death": "keep"
+        }
+      }
+    },
+    "operator_reply": {
+      "$id": "urn:uuid:585fcf9f-a7fa-4659-9b51-d38f198ff7de",
+      "component": true,
+      "description": "A visible Operator reply, linked to the person's chat entry it answers.",
+      "properties": {
+        "to": {
+          "$id": "urn:uuid:bf7dfc0e-fe3c-43e2-b330-f32f0820304f",
+          "type": "string",
+          "ref": "entry",
+          "death": "keep",
+          "index": true
         }
       }
     },

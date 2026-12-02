@@ -1,3 +1,4 @@
+import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -1937,6 +1938,14 @@ export let operating = (
   let machined = identityEid('provider', [MACHINE])
   let children: ChildLimits = {
     forkLatest: true,
+    forkRecap: (request, visible) =>
+      appRecap(g, request, visible).catch((error) => {
+        defect(error, {
+          request: 'operator app recap',
+          input: request.entity.eid,
+        })
+        return undefined
+      }),
     using: async (u) => {
       if (u.provider != machined) return u
       let hosted = await current()
@@ -2504,8 +2513,23 @@ export let operating = (
     let task = await taskOf(store, session)
     let space = (await workingOf(store, session))?.space
     let words = direct ? [direct.input] : reply.given
+    let given = new Set(words.map((b) => b.entity.eid))
+    let givenRequests = new Set(words.flatMap((b) => {
+      let item = comp(b, 'intake')?.item
+      return typeof item == 'string' ? [item] : []
+    }))
+    let requests = direct
+      ? (await g.get([...givenRequests])).filter((b) => b.operator_request)
+      : (await g.read(
+        q`.operator_request.session=${session} .order=created.at`,
+      ))
+        .filter((r) =>
+          givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
+        )
     let text = direct?.mark.stop ? '(listening)' : reply.text
-    if (direct?.earlier && !passes(text) && text.trim()) {
+    let threaded = direct &&
+      requests.some((r) => comp(r, 'operator_request')?.threaded === true)
+    if (direct?.earlier && !threaded && !passes(text) && text.trim()) {
       let about = quoted(textOf(direct.input))
       if (about) text = `On “${about}”\n\n${text}`
     }
@@ -2525,19 +2549,23 @@ export let operating = (
           : 'settled',
       )
       : undefined
-    let given = new Set(words.map((b) => b.entity.eid))
-    let givenRequests = new Set(words.flatMap((b) => {
-      let item = comp(b, 'intake')?.item
-      return typeof item == 'string' ? [item] : []
-    }))
-    let requests = direct
-      ? (await g.get([...givenRequests])).filter((b) => b.operator_request)
-      : (await g.read(
-        q`.operator_request.session=${session} .order=created.at`,
-      ))
-        .filter((r) =>
-          givenRequests.has(r.entity.eid) || given.has(inputOf(r.entity.eid))
-        )
+    if (receipt && direct && threaded && !passes(text) && text.trim()) {
+      receipt.entry = {
+        session: direct.parent,
+        from:
+          `your work in conversation ${session} on message ${direct.input.entity.eid}`,
+      }
+      Object.assign(
+        receipt,
+        await replyNotice(
+          g,
+          direct.parent,
+          session,
+          direct.input.entity.eid,
+          !draft,
+        ),
+      )
+    }
     let comment = task
       ? derivedEid('operator-answer|' + mark.entity.eid)
       : undefined

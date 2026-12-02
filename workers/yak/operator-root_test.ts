@@ -1,4 +1,5 @@
 import { line } from '@yaks/query'
+import { appRecap } from '@yaks/platform/operator-replies'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
@@ -45,6 +46,12 @@ let instruction =
 let forked = (r: Request) =>
   r.items.some((i) => i.kind == 'instruction' && i.text.includes(instruction))
 let check = 'Tell my helper that the word is basil.'
+let photo = 'Move the recipe photo.'
+let plan = 'I’ll check the recipe layout.'
+let progress = 'I found the photo.'
+let report = 'I moved it above the ingredients.'
+let note = 'The photo affects the ingredients layout.'
+let photoSteps = 0
 let follow = 'Add lemon to the helper’s work.'
 let call = (name: string, args: object): Item[] => [{
   kind: 'call',
@@ -65,8 +72,29 @@ let operator = operating(
       let body = i.kind == 'user' ? i.text : i.kind == 'result' ? i.output : ''
       return body.match(/Fork (\S+) started for message (\S+)/)?.[1] ?? []
     }).at(-1)
-    let items = forked(req) && latest?.text.includes(follow) &&
-        !latest.text.startsWith('From your session ')
+    let aboutPhoto = last?.kind == 'user' && last.text.includes(photo)
+    let photoFork = forked(req) && req.items.some((i) =>
+      i.kind == 'user' && i.text.includes(photo)
+    ) &&
+      !req.items.some((i) => i.kind == 'assistant' && i.text.includes(report))
+    let items = photoFork
+      ? photoSteps++ == 0
+        ? [...reply(plan), ...call('graph_query', { self: true, q: '.task' })]
+        : photoSteps == 2
+        ? [
+          ...reply(progress),
+          ...call('tool_load', { names: ['session_send'] }),
+        ]
+        : photoSteps == 3
+        ? call('session_send', { session: 'parent', say: note })
+        : reply(report)
+      : !forked(req) && aboutPhoto
+      ? call('fork', { title: 'Move the recipe photo' })
+      : last?.kind == 'user' &&
+          last.text.includes('What happened with the photo?')
+      ? reply('It is above the ingredient list.')
+      : forked(req) && latest?.text.includes(follow) &&
+          !latest.text.startsWith('From your session ')
       ? req.items.some((i) => i.kind == 'call' && i.name == 'session_send')
         ? reply('I’ll include lemon.')
         : req.tools.some((t) => t.name == 'session_send')
@@ -348,4 +376,89 @@ test('texts, chat, email and calls are one conversation, read whole by the Opera
     { via: 'By email', said: 'Or Thursday', at: true },
     { via: 'By phone', said: 'Friday', at: true },
   ])
+})
+
+let photoRequest = await receive(store, {
+  space: space.eid,
+  person: owner,
+  channel: 'chat',
+  app: 'recipes',
+  threaded: true,
+}, photo)
+await drain(store)
+let [photoInput] = await store.g.read(line`.intake.item=${photoRequest}`)
+let photoReplies = await store.g.read(
+  line`.entry.session=${root}&.operator_reply.to=${photoInput.entity.eid}&.order=entry.seq&*`,
+)
+let photoPage = await conversationOf(
+  store,
+  '/at',
+  root,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  root,
+  true,
+)
+let next = asked.length
+let followPhoto = await receive(store, {
+  space: space.eid,
+  person: owner,
+  channel: 'chat',
+  app: 'recipes',
+  threaded: true,
+}, 'What happened with the photo?')
+await drain(store)
+let [followInput] = await store.g.read(line`.intake.item=${followPhoto}&*`)
+let recalled = await appRecap(
+  store.g,
+  followInput,
+  new Set([photoInput.entity.eid]),
+)
+let held = await appRecap(
+  store.g,
+  followInput,
+  new Set([
+    photoInput.entity.eid,
+    photoReplies.at(-1)!.entity.eid,
+  ]),
+)
+
+test('threaded replies retain each message and give the root only the plan, parent note and report', () => {
+  assertEquals(photoReplies.map(textOf), [plan, progress, report])
+  let context = JSON.stringify(asked[next].items)
+  for (let text of [plan, note, report]) assertStringIncludes(context, text)
+  assertEquals(context.includes(progress), false)
+  assertEquals(
+    photoPage.lines()?.lines.filter((l) => l.chat?.to == photoInput.entity.eid)
+      .map((l) => l.chat?.app),
+    ['recipes', 'recipes', 'recipes'],
+  )
+})
+
+test('an app recap uses the original request and missing report from that root', () => {
+  assertStringIncludes(recalled ?? '', 'Earlier in recipes')
+  assertStringIncludes(
+    recalled ?? '',
+    `Person:
+${photo}`,
+  )
+  assertStringIncludes(
+    recalled ?? '',
+    `Operator report:
+${report}`,
+  )
+  assertEquals(held, undefined)
+})
+
+test('app recaps leave archived requests out of model context', async () => {
+  await store.g.apply([{ entity: photoInput.entity, archived: {} }], {
+    trusted: true,
+  })
+  assertEquals(await appRecap(store.g, followInput, new Set()), undefined)
 })

@@ -521,6 +521,11 @@
           "ref": "entry",
           "death": "keep",
           "description": "the original request this fork is working on"
+        },
+        "elided_before": {
+          "$id": "urn:uuid:135ef309-a37e-4df5-b9b9-c3dddac872c0",
+          "type": "integer",
+          "description": "The parent's cold elision boundary when this fork was started."
         }
       }
     },
@@ -595,6 +600,11 @@
           "$id": "urn:uuid:bd22b257-c16a-45f1-88c7-e6d105ea5de8",
           "type": "boolean",
           "description": "words spoken outside this model's turn by its voice on a call; prompt assembly labels the voice as their source rather than presenting them as this model's output"
+        },
+        "display_only": {
+          "$id": "urn:uuid:93ce1b0d-474b-4b19-9aec-5d843c1142c0",
+          "type": "boolean",
+          "description": "The entry is visible in chat and omitted from model context."
         },
         "moved_from": {
           "$id": "urn:uuid:2d1f4f67-72ec-4455-a69a-fc36bae5317a",

@@ -1,3 +1,4 @@
+import { chatMarks } from '@yaks/platform/operator-replies'
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
@@ -1348,6 +1349,7 @@ let arriving = async (
   let lines = requests.map((r): Bundle => ({
     entity: { eid: inputOf(r.entity.eid) },
     content: { body: String(comp(r, 'doc')?.body) },
+    intake: { item: r.entity.eid },
     created: { at: String(comp(r, 'created')?.at) },
     channel: { name: String(comp(r, 'operator_request')!.channel) },
   }))
@@ -1467,6 +1469,7 @@ export let conversationOf = async (
   take?: number,
   wanted?: true | string,
   root?: string,
+  threaded = false,
 ): Promise<{
   task: string
   begun: string
@@ -1528,7 +1531,8 @@ export let conversationOf = async (
     // Words sent and not yet taken in are the turn under way: the newest
     // input, which the Operator answers next.
     let working = [...entries, ...newest(arrived.waiting, entries, eid)]
-    let drawn = drawnLines(shown, names, seen, view)
+    let chat = threaded && !helper ? await chatMarks(store.g, shown) : undefined
+    let drawn = drawnLines(shown, names, { ...seen, chat }, view)
     await opening(store, seen, drawn, shown, wanted, named, called, opens)
     let [page, self] = helper
       ? await Promise.all([
@@ -1651,6 +1655,7 @@ export let frameOf = async (
   named: Named = nameless,
   called?: string,
   opens?: string,
+  threaded = false,
 ) => {
   let [row] = await store.g.read(
     q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet`,
@@ -1690,6 +1695,7 @@ export let frameOf = async (
         ...await roomsBy(store, changed),
         ...await askedOf(store, withHelpers(entries, helpers)),
         files: await drawnFiles(store, changed),
+        ...threaded ? { chat: await chatMarks(store.g, entries) } : {},
         calls: await drawnCalls(store, changed),
         called,
         opens,
@@ -1754,7 +1760,7 @@ let hushed = <F extends { operator: { said: string[] } }>(
 
 /** Where the Operator's conversations are drawn from: its name, and where a
  * conversation opens by its id (build.ts). */
-export type Opens = { called?: string; opens?: string }
+export type Opens = { called?: string; opens?: string; threaded?: boolean }
 
 // One watch of a conversation (@yaks/platform/operator-talk): whose, what its
 // line asks, its answer's `opened` and steps since (`n`), whether that answer
@@ -1963,7 +1969,7 @@ export let operatorFrames = (
         replies.delete(session)
         let watches = await ownersOf(session)
         if (!watches.length) return
-        let { called, opens } = await place()
+        let { called, opens, threaded } = await place()
         let made = await frameOf(
           store,
           session,
@@ -1971,6 +1977,7 @@ export let operatorFrames = (
           named,
           called,
           opens,
+          threaded,
         )
         if (!made) return
         told.set(session, made.seq)
@@ -2228,6 +2235,7 @@ export let operatorRequest = async (
   args: Record<string, unknown>,
   armed: () => Promise<void> | undefined,
   kernel = false,
+  threaded = false,
 ): Promise<Response | null> => {
   let { person, space: spaceId } = held
   let { store } = operator
@@ -2359,6 +2367,8 @@ export let operatorRequest = async (
       space: spaceId,
       administrative: access.administrative === true,
     }
+    if (threaded && intake.channel == 'chat') intake.threaded = true
+    else delete intake.threaded
     if (intake.channel == 'chat' && intake.resume) {
       let open = intake.resume
       if (!await own(open)) return missing()
@@ -2780,6 +2790,7 @@ export let operatorRequest = async (
       typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
       typeof args.line == 'string' ? args.line : args.lines ? true : undefined,
       root,
+      threaded && root == open,
     )
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {

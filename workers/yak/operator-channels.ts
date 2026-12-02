@@ -109,6 +109,7 @@ export type Request = {
   // `app` channel (app-operator.ts); the app whose page's code sent the
   // words, on the `page` channel.
   app?: string
+  threaded?: boolean
   // The address of the page the words were written on, on the `chat`
   // channel: of yaks.app, or of the app's page for its corner's note; of
   // the app's page whose code sent them, on the `page` channel.

@@ -511,6 +511,7 @@ export type Reading = {
   bodies: boolean
   ended: boolean
   forked?: boolean
+  inheritedElision?: number
   session?: Eid
   anchored?: Eid
 }
@@ -531,7 +532,7 @@ export let reading = async (
     query`.entity.eid=${session}&.fields=${[
       'entity.eid',
       'session.ended',
-      ...g.vocab.comp(FORK) ? [`${FORK}.from`] : [],
+      ...g.vocab.comp(FORK) ? [`${FORK}.from`, `${FORK}.elided_before`] : [],
     ]}`,
   )
   session = String(row?.['entity.eid'] ?? session)
@@ -561,6 +562,7 @@ export let reading = async (
     bodies: prose && !anchored,
     ended: row?.['session.ended'] === true,
     forked: row?.[`${FORK}.from`] != null,
+    inheritedElision: Number(row?.[`${FORK}.elided_before`] ?? 0),
     ...anchored ? { anchored } : {},
   }
 }
@@ -1049,9 +1051,15 @@ export let react = async (
   session = read?.session ?? session
   let stands = read &&
     !await moved(g, session, ownNewest(read.entries, session))
-  let { entries, bodies, ended, forked, session: receiver, anchored } = stands
-    ? read!
-    : await reading(g, session, deps)
+  let {
+    entries,
+    bodies,
+    ended,
+    forked,
+    inheritedElision = 0,
+    session: receiver,
+    anchored,
+  } = stands ? read! : await reading(g, session, deps)
   // A turn that reached only from an ask it cannot continue from after all
   // is taken again on the whole transcript.
   let whole = async () =>
@@ -1931,7 +1939,10 @@ export let react = async (
   let previousElision = elidedBefore(entries, session)
   let coldTurn = deps.elideCold && !(unfinished && executor) &&
     pastCache(entries, session)
-  let elision = coldTurn ? nextElision(entries, session) : previousElision
+  let elision = Math.max(
+    inheritedElision,
+    coldTurn ? nextElision(entries, session) : previousElision,
+  )
   // Once the provider's cache is cold a request pays for its whole context
   // whatever it sends, so a session that drops (`drops`) leaves out what it
   // has replied past at no cost in cache and with no model call. The step is

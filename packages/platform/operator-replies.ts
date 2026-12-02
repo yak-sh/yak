@@ -1,0 +1,206 @@
+import type { Bundle, Comp, Graph } from '@yaks/graph'
+import { line } from '@yaks/query'
+import { appendEntry, textOf } from '@yaks/session'
+import { inputOf } from '@yaks/session/intake'
+
+let part = (b: Bundle | undefined, name: string) =>
+  b?.[name] as Comp | undefined
+
+/** Which spaces opted into Operator reply threads. */
+export let threadChat = (spaces: string | undefined, space: string): boolean =>
+  spaces?.split(',').some((id) => id.trim() == space) ?? false
+
+/** A person-facing reply is model context when it opens or closes the work. */
+export let replyNotice = async (
+  g: Graph,
+  parent: string,
+  child: string,
+  input: string,
+  final: boolean,
+): Promise<Pick<Bundle, 'notice' | 'operator_reply'>> => {
+  let previous = final ? [] : await g.read(
+    line`.entry.session=${parent}&.delivery.child=${child}&.operator_reply.to=${input}&.limit=1&.fields=entity.eid`,
+  )
+  return {
+    operator_reply: { to: input },
+    notice: {
+      child,
+      ...previous.length ? { display_only: true } : {},
+    },
+  }
+}
+
+export let chatRequest = async (g: Graph, input: Bundle) => {
+  let item = part(input, 'intake')?.item
+  if (typeof item != 'string') return
+  let [row] = await g.get([item], ['operator_request', 'doc', 'created'])
+  return part(row, 'operator_request')?.channel == 'chat' ? row : undefined
+}
+
+/** Earlier app exchanges omitted from the fork's inherited model window.
+ * Newer requests or replies may have arrived while the fork was being started. */
+export let appRecap = async (
+  g: Graph,
+  input: Bundle,
+  visible: ReadonlySet<string>,
+): Promise<string | undefined> => {
+  let request = await chatRequest(g, input)
+  let asked = part(request, 'operator_request')
+  let app = asked?.app
+  let parent = part(input, 'entry')?.session
+  let seq = Number(part(input, 'entry')?.seq)
+  if (!asked?.threaded || typeof app != 'string' || typeof parent != 'string') {
+    return
+  }
+  let requests = await g.read(
+    line`.operator_request.session=${parent}&.operator_request.person=${
+      String(asked.person)
+    }&.operator_request.channel=chat&.operator_request.app=${app}&.created.at<=${
+      String(part(request, 'created')?.at)
+    }&.order=-created.at&.limit=12&?doc&?created`,
+  )
+  if (!requests.length) return
+  let byInput = new Map(requests.map((b) => [inputOf(b.entity.eid), b]))
+  let inputs = await g.get([...byInput.keys()], ['entry', 'archived'])
+  let allowed = inputs.filter((b) =>
+    !b.archived && part(b, 'entry')?.session == parent &&
+    Number(part(b, 'entry')?.seq) < seq
+  )
+  if (!allowed.length) return
+  let forks = await g.read(
+    line`.spawned.parent=${parent}&.fork.request=${
+      allowed.map((b) => b.entity.eid)
+    }&.fields=fork.request`,
+  )
+  if (!forks.length) return
+  let from = new Map(
+    forks.map((b) => [b.entity.eid, String(part(b, 'fork')?.request)]),
+  )
+  let reports = await g.read(
+    line`.entry.session=${parent}&.entry.seq<${seq}&.delivery.child=${[
+      ...from.keys(),
+    ]}&.delivery.outcome=settled&!archived&.order=-entry.seq&.fields=delivery.child,content.body`,
+  )
+  let latest = new Map<string, Bundle>()
+  for (let report of reports) {
+    let id = from.get(String(part(report, 'delivery')?.child))
+    if (id && !latest.has(id)) latest.set(id, report)
+  }
+  let recaps: string[] = []
+  let budget = 8_000
+  for (let [id, past] of byInput) {
+    let report = latest.get(id)
+    if (!report || visible.has(id) && visible.has(report.entity.eid)) continue
+    let said = part(past, 'doc')?.body
+    let result = part(report, 'content')?.body
+    if (
+      typeof said != 'string' || typeof result != 'string' || !result.trim()
+    ) {
+      continue
+    }
+    let date = String(part(past, 'created')?.at ?? '').slice(0, 16) + 'Z'
+    let child = String(part(report, 'delivery')?.child)
+    let recap =
+      `${date} · conversation ${child}\nPerson:\n${said}\n\nOperator report:\n${result}`
+    if (recap.length > budget) continue
+    recaps.push(recap)
+    budget -= recap.length
+    if (recaps.length == 4) break
+  }
+  return recaps.length
+    ? `Earlier in ${app}\n\n${recaps.reverse().join('\n\n')}`
+    : undefined
+}
+
+export type ChatMark = { app?: string; to?: string; quote?: string }
+
+/** Message and reply labels for a bounded read of one conversation. */
+export let chatMarks = async (
+  g: Graph,
+  entries: Bundle[],
+): Promise<Record<string, ChatMark>> => {
+  let byId = new Map(entries.map((b) => [b.entity.eid, b]))
+  let deliveries = entries.filter((b) => b.delivery && b.output)
+  let childIds = [
+    ...new Set(deliveries.flatMap((b) => {
+      let child = part(b, 'delivery')?.child
+      return b.operator_reply || typeof child != 'string' ? [] : [child]
+    })),
+  ]
+  let children = new Map(
+    (await g.get(childIds, ['fork'])).map((
+      b,
+    ) => [b.entity.eid, part(b, 'fork')?.request]),
+  )
+  let replies = new Map<string, string>()
+  for (let b of deliveries) {
+    let to = part(b, 'operator_reply')?.to ??
+      children.get(String(part(b, 'delivery')?.child))
+    if (typeof to == 'string') replies.set(b.entity.eid, to)
+  }
+  // A short request can be answered by the root itself. Its ask tells which
+  // inputs had arrived when the answer started.
+  let through = new Map<string, string>()
+  let last: string | undefined
+  for (let b of entries) {
+    if (b.intake && !b.system && !b.notice) last = b.entity.eid
+    if (last) through.set(b.entity.eid, last)
+    if (!b.output || b.notice || b.reasoning) continue
+    let ask = byId.get(String(part(b, 'output')?.source))
+    let to = through.get(String(part(ask, 'ask')?.through))
+    if (to) replies.set(b.entity.eid, to)
+  }
+  let outside = [...new Set(replies.values())].filter((id) => !byId.has(id))
+  let inputs = [...entries, ...await g.get(outside, ['intake', 'content'])]
+  let items = inputs.flatMap((b) => {
+    let item = part(b, 'intake')?.item
+    return typeof item == 'string' ? [item] : []
+  })
+  let requests = new Map(
+    (await g.get([...new Set(items)], ['operator_request', 'doc'])).map((
+      b,
+    ) => [b.entity.eid, b]),
+  )
+  let marks: Record<string, ChatMark> = {}
+  for (let b of inputs) {
+    let asked = requests.get(String(part(b, 'intake')?.item))
+    let request = part(asked, 'operator_request')
+    if (!b.intake || b.system || b.notice) continue
+    let app = request?.channel == 'chat' ? request.app : undefined
+    let body = String(part(asked, 'doc')?.body ?? textOf(b))
+    let first = body.trim().split('\n', 1)[0]
+    marks[b.entity.eid] = {
+      ...typeof app == 'string' ? { app } : {},
+      quote: first.length > 96 ? first.slice(0, 95) + '…' : first,
+    }
+  }
+  for (let [reply, to] of replies) {
+    if (marks[to]) marks[reply] = { ...marks[to], to }
+  }
+  return marks
+}
+
+/** A direct chat fork reports progress to its root without asking it to speak. */
+export let noteToRoot = async (
+  g: Graph,
+  child: string,
+  parent: string,
+  eid: string,
+  body: string,
+): Promise<boolean> => {
+  let [fork] = await g.get([child], ['spawned', 'fork'])
+  let input = part(fork, 'fork')?.request
+  if (part(fork, 'spawned')?.parent != parent || typeof input != 'string') {
+    return false
+  }
+  let [row] = await g.get([input], ['entry', 'intake'])
+  if (!row || part(row, 'entry')?.session != parent) return false
+  let request = await chatRequest(g, row)
+  if (part(request, 'operator_request')?.threaded !== true) return false
+  await appendEntry(g, parent, body, {
+    eid,
+    notice: true,
+    from: `your session ${child}`,
+  })
+  return true
+}

@@ -371,6 +371,8 @@ export type Env = {
   SERVING_COPY?: ServingCopies
   /** Comma-separated rollout spaces. Unset admits every eligible space. */
   REGIONAL_ROUTE_SPACES?: string
+  /** Comma-separated space IDs using experimental Operator reply threads. */
+  OPERATOR_THREAD_SPACES?: string
   DIRECTORY?: Fetcher
   APPS?: Fetcher
   // Release warming and older objects' reads reach the named Files

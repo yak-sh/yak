@@ -1,3 +1,4 @@
+import { threadChat } from '@yaks/platform/operator-replies'
 import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
 import { Loading, Notice, Transcript } from '@yaks/ui/parts'
@@ -2121,6 +2122,7 @@ let chatParts = async (
       mentions,
       primary,
       deferUpdates ? talked.task : undefined,
+      threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
     ),
     chat,
     app,
@@ -2643,6 +2645,7 @@ let chatScript = (
   mentions?: string,
   primary = false,
   counts?: string,
+  threaded = false,
 ) =>
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
@@ -2790,6 +2793,7 @@ boxed = given && mountAsk({
 if (selection) field.setSelectionRange(...selection)
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
+  talk?.focus?.(e.detail.app)
 }, { signal })
 let form = document.querySelector('#ask')
 let taking = 0
@@ -2800,6 +2804,12 @@ let talk = mountTalk({
   mentions,
   pane: () => content,
   older: (take) => { taking = take; read().catch(said) },
+  threaded: ${
+    threaded
+      ? '{ ...' + script({ root, operator: space.operator }) +
+        ', app: given?.asking.app }'
+      : 'undefined'
+  },
   unfold: async (line, reading) => {
     let start = talk.from()
     let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + '&line=' + encodeURIComponent(line) + (start == null ? '' : '&from=' + encodeURIComponent(start)), AbortSignal.any([signal, reading]))

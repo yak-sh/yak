@@ -18,6 +18,7 @@
 // A stranger's turn wakes only the other threads of the rooms it was
 // addressed in, the ones it is told of.
 import type { Bundle } from '@yaks/graph'
+import { noteToRoot } from '@yaks/platform/operator-replies'
 import { derivedEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
 import { parentOf, type Tool, type ToolContext, topOf } from '@yaks/session'
@@ -49,6 +50,9 @@ let toOwn = async (
   say: string,
 ) => {
   let id = derivedEid(`session-send|${context.call.entity.eid}`)
+  if (await noteToRoot(store.g, context.session, session, id, say)) {
+    return { session, status: 'sent' }
+  }
   await take(
     store.g,
     {

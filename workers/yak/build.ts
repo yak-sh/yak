@@ -3,6 +3,7 @@
 // (operator.ts), with the pages watching it on WebSockets. The class keeps
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
+import { threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from './operator-store.ts'
 import type { Press } from './operator-approvals.ts'
 import type { Bundle } from '@yaks/graph'
@@ -706,6 +707,7 @@ export class Builder extends Durable {
       args,
       () => this.#arming,
       request.headers.get('x-yak-kernel') == '1',
+      threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
     )
     if (response) return response
     // Its steps run on the pool, as every other Operator session's do: words
@@ -897,6 +899,7 @@ export class Builder extends Durable {
             ? {
               called: space.operator,
               opens: managePath('operator', space.slug),
+              threaded: threadChat(this.#env.OPERATOR_THREAD_SPACES, space.eid),
             }
             : {}
         }

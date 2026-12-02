@@ -4,6 +4,8 @@
 // what the server draws with the runtime's globals, which have no DOM, so the
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
+import type { AppView } from '@yaks/platform/operator-reply-view'
+import type { ChatMark } from '@yaks/platform/operator-replies'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
 import { pageGraph } from '@yaks/platform/page-graph'
@@ -59,6 +61,7 @@ export let parsed = (at: ParentNode): Held | null => {
     ...d.more != null ? { more: true } : {},
     lines: rows.map((r) => ({
       id: r.id.slice('row-'.length),
+      ...chatMark(r),
       html: r.innerHTML,
       ...r.querySelector('.Transcript_Bubble') ? { mine: true } : {},
       // a helper's row while the helper works (operator-draw.ts `put`)
@@ -69,6 +72,11 @@ export let parsed = (at: ParentNode): Held | null => {
     })),
     beside: { tools: {}, helpers: [], offers: {} },
   }
+}
+
+let chatMark = (row: Element): { chat?: ChatMark } => {
+  let text = row.querySelector('[data-chat]')?.getAttribute('data-chat')
+  return text ? { chat: JSON.parse(text) as ChatMark } : {}
 }
 
 /** The page graph's words: the store's (operator-words.ts `pageDocs`), and
@@ -104,6 +112,7 @@ export let mountTalk = (
     unfold,
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
+    threaded,
   }: {
     box: HTMLElement
     words: VocabDoc[]
@@ -114,8 +123,10 @@ export let mountTalk = (
     unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
     clock?: () => string
+    threaded?: { root: string; operator: string; app?: AppView }
   },
 ) => {
+  let app = threaded?.app
   let front = pageGraph(pageWords(words), person)
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
@@ -165,12 +176,12 @@ export let mountTalk = (
   // Each line a step sent, drawn from its entries as the server draws it.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
-      let { id, of, live, transient, html } = line
-      let props = { id, of, transient: live || transient }
+      let { id, of, live, transient, html, chat } = line
+      let props = { id, of, chat, transient: live || transient }
       if (!line.uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
-        lines: [{ id: line.id, uses: line.uses, of: line.of }],
+        lines: [{ id: line.id, uses: line.uses, of: line.of, chat }],
         entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
       })
       return { ...props, node: drawn?.node ?? null }
@@ -178,14 +189,14 @@ export let mountTalk = (
   // The person's words this page sent, drawn at once as the line the store
   // gives them (@yaks/session `inputOf` of the request the page chose) until
   // a step or a read brings that line, or the send fails (`sent`).
-  let going: string[] = []
+  let going: Held['lines'] = []
   let sending = (talk: Held): Held => {
     let ids = new Set(talk.lines.map((l) => l.id))
-    going = going.filter((id) => !ids.has(id))
+    going = going.filter((line) => !ids.has(line.id))
     if (!going.length) return talk
     return {
       ...talk,
-      lines: [...talk.lines, ...going.map((id) => ({ id, uses: [id] }))],
+      lines: [...talk.lines, ...going],
       ...talk.now ? {} : { now: 'Sending…', pending: true },
     }
   }
@@ -197,6 +208,11 @@ export let mountTalk = (
         ...talk,
         lines: shown({ lines: talk.lines, beside }),
         e: state(talk.task),
+        ...talk.task == threaded?.root
+          ? {
+            threaded: { operator: threaded.operator, app },
+          }
+          : {},
         onChange: change,
         state: (eid: string) => front.ent(eid),
         pane,
@@ -210,6 +226,7 @@ export let mountTalk = (
     if (fresh) render(null, box), box.replaceChildren(), mounted = false
     if (mounted) return render(tree(sending(held)), box)
     mounted = true
+    if (threaded?.root == held.task) box.replaceChildren()
     ;(box.firstChild ? hydrate : render)(tree(sending(held)), box)
   }
   draw()
@@ -302,6 +319,11 @@ export let mountTalk = (
       render(null, box)
       box.replaceChildren(...drawn)
     },
+    focus: (next?: AppView) => {
+      if (!threaded) return
+      app = next
+      draw()
+    },
     /** the task the page shows, once it shows one */
     task: () => held?.task,
     /** whether the conversation is at work */
@@ -381,6 +403,7 @@ export let mountTalk = (
     sent: (request: string, text: string, files: string[] = []) => {
       if (!held) return () => {}
       let eid = inputOf(request), back = false
+      let chat = threaded?.root == held.task ? { app: app?.slug } : undefined
       put([{
         entity: { eid },
         entry: { session: held.task },
@@ -390,12 +413,16 @@ export let mountTalk = (
         },
       }], () => {
         if (back) return
-        going = [...going.filter((id) => id != eid), eid]
+        going = [...going.filter((line) => line.id != eid), {
+          id: eid,
+          uses: [eid],
+          ...chat ? { chat } : {},
+        }]
         draw()
       })
       return () => {
         back = true
-        going = going.filter((id) => id != eid)
+        going = going.filter((line) => line.id != eid)
         draw()
       }
     },

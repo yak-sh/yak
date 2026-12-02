@@ -128,6 +128,8 @@ export type ConversationProps = {
    * `onChange` too; without it every fold is drawn closed */
   state?: (eid: string) => Bundle | undefined
   lines: Line[]
+  display?: (lines: Line[], row: (line: Line) => ReactNode) => ReactNode
+  beforeLines?: ReactNode
   /** what the conversation is doing now, said under its lines */
   now?: ReactNode
   /** how many lines came before these, that its owner can bring */
@@ -324,8 +326,19 @@ export let fit = (doc: Document): () => void => {
 export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   Box: (p: BoxProps) => JSX.Element
 } = Object.assign((
-  { e, onChange, state, lines, now, earlier, more, pane, ...rest }:
-    ConversationProps,
+  {
+    e,
+    onChange,
+    state,
+    lines,
+    display,
+    beforeLines,
+    now,
+    earlier,
+    more,
+    pane,
+    ...rest
+  }: ConversationProps,
 ): JSX.Element => {
   let { take = TAKE, away = false } = conversingOf(e)
   let previous = useRef<
@@ -590,10 +603,13 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
           more ? 'Show earlier' : `Show ${drawn.hidden} earlier`,
         )
         : null,
+      beforeLines,
       h(
         Transcript.Lines,
         {},
-        drawn.lines.map((line) => transcriptRow(line)),
+        display
+          ? display(drawn.lines, transcriptRow)
+          : drawn.lines.map((line) => transcriptRow(line)),
       ),
       h(
         Transcript.Activity,

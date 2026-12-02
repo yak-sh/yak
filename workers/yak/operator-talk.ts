@@ -15,12 +15,20 @@
 //
 // `Talk`, `heard` and `reread` are pure; operator-talk-browser.ts reads what
 // the server drew (`parsed`) and mounts it (`mountTalk`).
-import { createElement as h } from 'react'
+import { createElement as h, Fragment } from 'react'
+import type { ChatMark } from '@yaks/platform/operator-replies'
+import {
+  type AppView,
+  displayReplies,
+  replyStyle,
+  replyViews,
+} from '@yaks/platform/operator-reply-view'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   Conversation,
   conversationAt,
+  type ConversationProps,
   conversingOf,
   type Line,
   TAKE,
@@ -37,6 +45,7 @@ export type Kept = {
   /** the entries it draws when it draws more than its own */
   of?: string[]
   html?: string
+  chat?: ChatMark
   mine?: boolean
   /** a helper's row while the helper works (operator-draw.ts `put`) */
   live?: boolean
@@ -79,6 +88,7 @@ export type TalkProps = {
   /** the page graph's state, where its folds are open or closed */
   state?: (eid: string) => Bundle | undefined
   pane?: () => HTMLElement | null
+  threaded?: { operator: string; app?: AppView }
 }
 
 /** The page entity holding where `task`'s reader is. */
@@ -89,14 +99,50 @@ export let readerAt = (task: string): string => conversationAt('operator', task)
  * `TurnNow`); the yak beside the box shows it too. How many lines came
  * before those drawn is said on it (`data-earlier`), for the page. */
 export let Talk = (
-  { task, lines, now, pending, doing, from, earlier = 0, more, ...rest }:
-    TalkProps,
+  {
+    task,
+    lines,
+    now,
+    pending,
+    doing,
+    from,
+    earlier = 0,
+    more,
+    threaded,
+    ...rest
+  }: TalkProps,
 ) => {
   let take = conversingOf(rest.e).take ?? TAKE
   let before = earlier +
     Math.max(0, lines.filter((l) => !l.transient).length - take)
+  let app = threaded?.app
+  let focus = app &&
+    rest.state?.(derivedEid(['All messages', task, app.slug].join('|')))
+  let all = (focus?.Disclosure as { open?: boolean } | undefined)?.open === true
+  let select = (open: boolean) => {
+    if (!app) return
+    rest.onChange({
+      entity: { eid: derivedEid(['All messages', task, app.slug].join('|')) },
+      Disclosure: { open },
+    })
+  }
+  let display: ConversationProps['display'] = threaded
+    ? (shown, row) =>
+      displayReplies(shown, row, threaded.operator, all ? undefined : app?.slug)
+    : undefined
   return h(Conversation, {
     ...rest,
+    ...threaded
+      ? {
+        beforeLines: h(
+          Fragment,
+          null,
+          replyStyle,
+          app ? replyViews(app, all, select) : null,
+        ),
+        display,
+      }
+      : {},
     lines,
     earlier,
     more,
@@ -136,12 +182,13 @@ let kept = <K extends 'person' | 'called' | 'opens'>(
 export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
-  for (let { id, uses, of, live } of sent.lines) {
+  for (let { id, uses, of, live, chat } of sent.lines) {
     let theirs = drawn.get(id)?.is == 'theirs'
     let had = lines.find((l) => l.id == id)?.mine || theirs
     let line: Kept = {
       id,
       uses,
+      ...chat ? { chat } : {},
       ...of ? { of } : {},
       ...had ? { mine: true } : {},
       ...live ? { live } : {},

@@ -29,7 +29,7 @@ import { type Clock, system } from '@yaks/fp'
 import { changes } from './wait.ts'
 import { calledIn, childNotice, overheard } from './child-notice.ts'
 import { askedFor, steered } from './answer.ts'
-import { forkRequest } from './fork.ts'
+import { coldFork, forkRequest } from './fork.ts'
 
 export type ChildLimits = {
   /** Defaults for user-created tasks, resolved before durable queue admission. */
@@ -38,6 +38,11 @@ export type ChildLimits = {
   maxSessions?: number
   /** Fork the current request with a harness-written instruction. */
   forkLatest?: boolean
+  /** Return a historical recap for a cold fork, scoped to its request. */
+  forkRecap?: (
+    request: Bundle,
+    visible: ReadonlySet<Eid>,
+  ) => Promise<string | undefined>
   /** Application-owned optional spawn parameters and preparation, applied when
    * the child is admitted. */
   childProperties?: Record<string, unknown>
@@ -378,6 +383,12 @@ let delegation = (
             : {},
         },
       }))
+      let cold = latest && request && anchor && limits.forkRecap
+        ? coldFork(ctx.entries, ctx.session, request, anchor)
+        : undefined
+      let recap = cold && request
+        ? await limits.forkRecap?.(request, cold.visible)
+        : undefined
       let order = await tail(g)
       await g.apply([
         ...minted
@@ -429,11 +440,21 @@ let delegation = (
               fork: {
                 from: anchor.entity.eid,
                 ...request ? { request: request.entity.eid } : {},
+                ...recap && cold?.before ? { elided_before: cold.before } : {},
               },
             }
             : {},
           ...named(g, args.title),
         },
+        ...recap
+          ? [{
+            entity: { eid: derivedEid(`${eid}:recap`) },
+            entry: { session: eid },
+            content: { body: recap },
+            prompt: { scope: 'recap', source: 'harness:recap' },
+            system: {},
+          }]
+          : [],
         {
           entity: { eid: derivedEid(`${eid}:input`) },
           entry: {

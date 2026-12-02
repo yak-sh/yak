@@ -12,7 +12,7 @@
         "scope": {
           "$id": "urn:uuid:fae8f2ee-0638-4e0d-b8ab-add00002f6dc",
           "type": "string",
-          "description": "shared instructions copied to fresh children, local instructions for this transcript, or turn: a note held for its turn alone, which a checkpoint drops"
+          "description": "shared instructions copied to fresh children, local instructions for this transcript, recap placed before its conversation history, or turn: a note held for its turn alone, which a checkpoint drops"
         },
         "source": {
           "$id": "urn:uuid:94148668-84c2-4d22-8ed3-8c11b8a56707",

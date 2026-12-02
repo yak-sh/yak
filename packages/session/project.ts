@@ -253,6 +253,14 @@ export let project = (
     }),
     byId,
   )
+  let recaps = logical.filter((b) => comp(b, 'prompt')?.scope == 'recap')
+  if (recaps.length) {
+    logical = logical.filter((b) => !recaps.includes(b))
+    let at = logical.findIndex((b) =>
+      !b.prompt && !b.checkpoint && !b.task_context
+    )
+    logical.splice(at < 0 ? logical.length : at, 0, ...recaps)
+  }
   // A final that follows a Pending some request sent: the call was answered.
   let late = (b: Bundle, call: string) =>
     !!b.result &&
@@ -300,9 +308,17 @@ export let project = (
           ),
         )
       }
-      let items = comp(b, 'prompt')?.scope == 'turn' && opts.turnItems
-        ? opts.turnItems
-        : out
+      let scope = comp(b, 'prompt')?.scope
+      if (scope == 'recap') {
+        out.push(
+          message(
+            { kind: 'user', text: textOf(b) },
+            'earlier in this conversation',
+          ),
+        )
+        return
+      }
+      let items = scope == 'turn' && opts.turnItems ? opts.turnItems : out
       items.push(message({ kind: 'instruction', text: textOf(b) }, source(b)))
     } else if (kind == 'input') {
       let input = opts.inputText?.(b) ?? textOf(b)

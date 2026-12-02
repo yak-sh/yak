@@ -173,7 +173,8 @@ export let ceiling = (text: string): number | undefined => {
 export let lines = (entries: Bundle[], asking?: Bundle): Bundle[] =>
   entries.filter((b) =>
     b == asking ||
-    !(b.notice && b.output && !b.checkpoint && !b.delivery) &&
+    !(b.notice as Comp | undefined)?.display_only &&
+      !(b.notice && b.output && !b.checkpoint && !b.delivery) &&
       !(QUESTIONS in b || ANSWER in b) &&
       ['input', 'output', 'call', 'result'].includes(kindOf(b) ?? '')
   )

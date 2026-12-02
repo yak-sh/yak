@@ -6,6 +6,7 @@
 import { equal, test } from '@yaks/testing'
 import { act } from '@yaks/react/testing'
 import type { Bundle } from '@yaks/graph'
+import type { ChatMark } from '@yaks/platform/operator-replies'
 import { parseHTML } from 'linkedom'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
@@ -62,10 +63,11 @@ let page = (
   take?: number,
   unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
+  chat?: Record<string, ChatMark>,
 ) => {
   let { document, Event } = parseHTML(
     `<html><body><main id="content"><div data-conversation>${
-      talk(task, entries, names, {}, { take })
+      talk(task, entries, names, { chat }, { take })
     }</div></main></body></html>`,
   )
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -86,6 +88,15 @@ let page = (
     unfold,
     onError: (e) => void errors.push(e.message),
     clock: () => at,
+    ...chat
+      ? {
+        threaded: {
+          root: task.entity.eid,
+          operator: 'Operator',
+          app: { slug: 'recipes', title: 'Recipe Box' },
+        },
+      }
+      : {},
   })
   return {
     box,
@@ -364,4 +375,36 @@ test('retrying a stuck fold replaces its pending read and ignores its late failu
   await t.answer()
   equal(t.p.errors, [])
   equal(t.shown(), { open: true, says: 'Base' })
+})
+
+test('the app view opens its replies and folds other messages in place', () => {
+  let lines = [
+    asked,
+    entry('aside', 2, { content: { body: 'Can I share the garden?' } }),
+    entry('progress', 3, { output: {}, content: { body: 'I found it.' } }),
+    answer,
+  ]
+  let to = { to: asked.entity.eid, quote: 'Find the recipe', app: 'recipes' }
+  using p = page(lines, [], undefined, undefined, 'new', {
+    asked: { app: 'recipes' },
+    aside: { app: 'garden' },
+    progress: to,
+    answer: to,
+  })
+  let fold = (name: string) =>
+    [...p.box.querySelectorAll('summary')].find((s) =>
+      s.textContent?.includes(name)
+    )?.closest('details')
+  equal(fold('1 message about other things')?.hasAttribute('open'), false)
+  equal(fold('2 replies')?.hasAttribute('open'), true)
+  equal(
+    p.box.querySelector('.OperatorReply_Quote')?.getAttribute('href'),
+    '#row-asked',
+  )
+  let all = Array.from(p.box.querySelectorAll('button')).find((button) =>
+    button.textContent == 'All messages'
+  )!
+  act(() => void all.dispatchEvent(new p.Event('click', { bubbles: true })))
+  equal(fold('1 message about other things'), undefined)
+  equal(fold('2 replies')?.hasAttribute('open'), false)
 })
