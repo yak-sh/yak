@@ -852,7 +852,7 @@ The complete list of reserved names:
     call_ready call_woken called calls cancel cancelled chat_account
     chat_hears chat_message chat_post chat_private chat_room chat_serves
     checkout chosen cites clear_face_templates cli_grant code_review comment
-    commit comp compat completed connection connection_given
+    commit comp compat completed connection connection_given connection_gone
     connection_hold_lapse connection_holds contains content conversation
     cost counted created credit credit_block decided decision decision_ask
     delegates delete_retired_files delete_upload deliver delivered demo

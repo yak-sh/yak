@@ -85,6 +85,8 @@ export type Broker = {
   ): Promise<string>
   /** the newest sign-in made for `eid`, once one finished */
   found(integration: string, eid: string): Promise<Found | undefined>
+  /** every sign-in it holds for `eid`, newest first */
+  grants(integration: string, eid: string): Promise<Found[]>
   /** the grant's current token, refreshed by the broker when it is due, or
    * at once with `fresh` */
   grant(integration: string, id: string, fresh?: boolean): Promise<Grant>
@@ -270,7 +272,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
   }
   let of = (integration: string) =>
     `provider_config_key=${encodeURIComponent(integration)}`
-  return {
+  let broker: Broker = {
     catalog: async () => {
       let [{ data }, managed] = await Promise.all([
         ask('/providers') as Promise<{ data?: Provider[] }>,
@@ -328,7 +330,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
       }
       return link
     },
-    found: async (integration, eid) => {
+    grants: async (integration, eid) => {
       let q = new URLSearchParams({
         'tags[end_user_id]': eid,
         integrationId: integration,
@@ -338,18 +340,21 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
       }
       let tags = (c: Record<string, unknown>) =>
         (c.tags ?? {}) as Record<string, unknown>
-      let [newest] = (connections ?? [])
+      return (connections ?? [])
         .filter((c) =>
           c.provider_config_key == integration && tags(c).end_user_id == eid
         )
         .sort((a, b) => String(b.created).localeCompare(String(a.created)))
-      if (!newest) return undefined
-      let began = tags(newest).end_user_email
-      return {
-        id: String(newest.connection_id),
-        ...typeof began == 'string' ? { began: began.toLowerCase() } : {},
-      }
+        .map((c) => {
+          let began = tags(c).end_user_email
+          return {
+            id: String(c.connection_id),
+            ...typeof began == 'string' ? { began: began.toLowerCase() } : {},
+          }
+        })
     },
+    found: async (integration, eid) =>
+      (await broker.grants(integration, eid))[0],
     grant: async (integration, id, fresh) => {
       let c = await ask(
         `/connections/${encodeURIComponent(id)}?${of(integration)}${
@@ -388,6 +393,7 @@ export let nango = (key: string, fetcher: Fetch = fetch): Broker => {
       }
     },
   }
+  return broker
 }
 
 /** The brokers this package implements, by the name an integration gives. */

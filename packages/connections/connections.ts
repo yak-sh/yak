@@ -1650,6 +1650,62 @@ export let lapse = async (c: Ctx, connection: Eid): Promise<number> => {
   return Math.max(rest, 0)
 }
 
+/** Forget at the broker what a connection that died held there: the run its
+ * death owes (`connection_gone`, ./effects.ts), whether a disconnect or the
+ * space or person that owned it took it. `was` is its `connection` as it
+ * died. Every grant the broker holds for it goes, the one held for an
+ * approver among them, but the grant it kept while it can still be restored:
+ * while its owner stands and the vault retains its credential. Nothing for a
+ * connection brought back since, and nothing is asked of a broker whose key
+ * is not kept. */
+export let ended = async (
+  c: Ctx,
+  connection: Eid,
+  was: Comp,
+): Promise<void> => {
+  let { read } = c.graph
+  if ((await read(line`.entity.eid=${connection}&.${CONNECTION}`)).length) {
+    return
+  }
+  let at = (await known(read, String(was.integration)))?.broker
+  let kept = await retained(c.vault, connection)
+  let owned = (await read(line`.entity.eid=${String(was.owner)}`)).length > 0
+  let keep = owned ? kept?.id : undefined
+  // Without the broker's key, nothing can be asked of it: a grant the vault
+  // kept says one is there, and asks with the key it lacks, which is reported.
+  let broker = at && await brokerOf(c.vault, at.name, c.fetch)
+  let found = at && broker
+    ? (await broker.grants(at.integration, connection))
+      .map(({ id }) => ({ ...at, id }))
+    : []
+  let all = kept?.id && kept.broker && kept.integration
+    ? [...found, {
+      name: kept.broker,
+      integration: kept.integration,
+      id: kept.id,
+    }]
+    : found
+  let seen = new Set<string>()
+  for (let g of all) {
+    let key = `${g.name} ${g.integration} ${g.id}`
+    if (g.id == keep || seen.has(key)) continue
+    seen.add(key)
+    await (await brokering(c, g.name)).forget(g.integration, g.id)
+  }
+}
+
+// What the vault retains of a dead connection's brokered grant: the newest
+// version of its credential that names one.
+let retained = async (vault: Vault, eid: Eid): Promise<Kept | undefined> => {
+  for (let t of await vault.trash()) {
+    if (t.eid != eid) continue
+    let value = (await vault.past(t.id))?.value
+    if (!value?.trimStart().startsWith('{')) continue
+    let kept = JSON.parse(value) as Kept
+    if (kept.id) return kept
+  }
+}
+
 // How long the hold `waiting` has left at `now`, in ms.
 let left = (waiting: Comp, now: number) =>
   Date.parse(String(waiting.at)) + HOLD - now
@@ -1973,8 +2029,10 @@ let reasked = async (b: Bundle, was: Bundle[], owners?: Owners) => {
   return out
 }
 
-/** Forget any grant held for its approver, then trash the connection. Its
- * attached credential and broker grant stay available for restoration. The
+/** Forget any grant held for its approver, then trash the connection. A
+ * broker that does not answer stops neither: the run the connection's death
+ * owes (`ended`) forgets what is left. Its attached credential and kept broker
+ * grant stay available for restoration. The
  * apps that shared it are linked to a new connection. A copy that borrowed
  * it is linked to one in its own space, which `owners` says. An app that asks
  * each person for their own connection continues to ask them. */
@@ -1987,13 +2045,9 @@ export let disconnect = async (
   let was = (await links(c.graph.read, 'to', connection))
     .filter((l) => !comp(l, USES).each)
   let asks = await reasked(b, was, owners)
-  if (b[APPROVING]) await forgetting(c, b)
+  if (b[APPROVING]) await forgetting(c, b).catch(c.report ?? (() => {}))
   return c.graph.apply([
-    {
-      entity: { eid: connection },
-      tombstone: {},
-      $was: { [APPROVING]: { '': null } },
-    },
+    { entity: { eid: connection }, tombstone: {} },
     ...asks,
   ])
 }

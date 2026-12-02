@@ -15,26 +15,38 @@
 // is a day old (`HOLD`), then forgets the grant at the broker (`lapse`).
 // `connection_holds` owes it at start-up for each hold already standing, so
 // one written before it was declared lapses too.
+//
+// `connection_gone` is owed with every connection's death, a disconnect's or
+// its owner's, and forgets at the broker what it held there (`ended`): the row
+// is gone when it runs, so it asks the broker by the connection's eid.
 
 import { effectInvocation, type Handlers } from '@yaks/effects'
-import type { Graph } from '@yaks/graph'
+import type { Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { install } from './integrations.ts'
 import { given, type Host as Giving } from './given.ts'
-import { lapse } from './connections.ts'
+import { ended, lapse } from './connections.ts'
 import { APPROVING, CONNECTION } from './identity.ts'
 
 /** What the handlers are given: the graph, its vault, the keepers the host
  * lends, and its clock. */
 export type Host = Giving & { graph: Graph; now?: () => number }
 
-// How long a broker that did not answer a lapsed hold's forgetting waits
-// before it is asked again, in ms.
+// How long a broker that did not answer a forgetting waits before it is asked
+// again, in ms.
 let AGAIN = 3_600_000
 
+// A broker's failure, to be tried again after `AGAIN`.
+let again = (e: unknown) => {
+  throw Object.assign(e instanceof Error ? e : new Error(String(e)), {
+    retry: { after: AGAIN },
+  })
+}
+
 /** The built integrations installed, whenever a process starts working the
- * effects, a given key kept, checked and its asks completed, and a grant held
- * for its approver forgotten once its day is out. */
+ * effects, a given key kept, checked and its asks completed, a grant held
+ * for its approver forgotten once its day is out, and what a connection held
+ * at the broker forgotten once it dies. */
 export let effects = (host: Host): Handlers => ({
   integration_install: async () => {
     let bundles = await install(host.graph.read)
@@ -43,12 +55,14 @@ export let effects = (host: Host): Handlers => ({
   connection_given: given(host),
   connection_hold_lapse: async (event, _tx, write, attempt) => {
     let c = { ...host, graph: { read: host.graph.read, apply: write } }
-    let left = await lapse(c, event.entity.eid).catch((e) => {
-      throw Object.assign(e instanceof Error ? e : new Error(String(e)), {
-        retry: { after: AGAIN },
-      })
-    })
+    let left = await lapse(c, event.entity.eid).catch(again)
     if (left) await attempt?.defer?.(left, 'held for its approver')
+  },
+  connection_gone: async (event, _tx, write) => {
+    let was = event.before?.[CONNECTION] as Comp | undefined
+    if (!was) return
+    let c = { ...host, graph: { read: host.graph.read, apply: write } }
+    await ended(c, event.entity.eid, was).catch(again)
   },
   connection_holds: async (_event, _tx, write) => {
     let holds = await host.graph.read(line`.${CONNECTION}&.${APPROVING}`)

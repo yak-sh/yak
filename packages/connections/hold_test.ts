@@ -191,3 +191,52 @@ test('a hold answered within the day connects', async () => {
   assert((await approve(c, eid, 'n1')).length)
   assertEquals(await status(), 'connected')
 })
+
+// A connection that goes for good takes what the broker holds for it: the
+// held grant whenever its row dies, the kept one once nothing can restore it.
+let erased = (g: Awaited<ReturnType<typeof held>>['g']) =>
+  g.apply([{ entity: { eid: 'space' }, tombstone: {} }])
+let forgot = (asked: string[]) => asked.filter((a) => a == FORGOT).length
+
+test('erasing the space forgets the grant held for its approver', async () => {
+  let { g, work, broker } = await held()
+  await erased(g)
+  await work()
+  await work()
+  assert(broker.asked.includes(FORGOT))
+})
+
+test('erasing the space forgets the grant its connection kept', async () => {
+  let { g, c, eid, work, broker } = await held()
+  assert((await approve(c, eid, 'n1')).length)
+  await erased(g)
+  await work()
+  await work()
+  assert(broker.asked.includes(FORGOT))
+})
+
+test('a disconnect keeps the grant its connection kept, for restoring', async () => {
+  let { c, eid, work, broker } = await held()
+  assert((await approve(c, eid, 'n1')).length)
+  let since = broker.asked.length
+  await disconnect(c, eid)
+  await work()
+  await work()
+  let asked = broker.asked.slice(since)
+  assert(asked.some((a) => a.startsWith('GET /connections?')))
+  assert(!asked.includes(FORGOT))
+})
+
+test('a broker down during a disconnect forgets the held grant once it answers', async () => {
+  let { g, c, eid, time, work, broker } = await held()
+  broker.at.down = true
+  await disconnect(c, eid)
+  assertEquals(await g.read(line`.entity.eid=${eid}&.connection`), [])
+  await work()
+  await work()
+  broker.at.down = false
+  await time.advance(3_600_000)
+  await work()
+  await work()
+  assertEquals(forgot(broker.asked), 2)
+})

@@ -746,6 +746,14 @@
       "tries": 24,
       "description": "owed with every brokered grant held for the account that approved it: it waits until the hold is a day old, then forgets the grant at the broker and clears the mark, whether or not anyone read the connection. A broker that does not answer is tried again an hour later"
     },
+    "connection_gone": {
+      "effect": true,
+      "removed": [
+        "connection"
+      ],
+      "tries": 24,
+      "description": "owed with every connection that dies, by a disconnect or with the space or person that owned it: forgets at the broker every grant it holds for the connection, the one held for an approver among them, but the grant the connection kept while it can still be restored, that is while its owner stands and the vault retains its credential. Nothing for a connection brought back since. A broker that does not answer is tried again an hour later"
+    },
     "connection_holds": {
       "effect": true,
       "start": true,
