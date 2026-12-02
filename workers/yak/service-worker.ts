@@ -18,7 +18,6 @@ import { OPEN_PATH } from '@yaks/timing/interaction'
 import { openScript, plainAddress } from '@yaks/platform/open-script'
 import { keptDraftScript } from '@yaks/platform/operator-early-draft'
 import { ADMIN, framed, LOGOUT } from '@yaks/platform/routes'
-import { WHO } from '@yaks/platform/site-nav'
 
 // @yaks/platform's page report door (workers/yak/page-report.ts `PATH`).
 let BROKE = '/api/report'
@@ -32,10 +31,6 @@ keeping(globalThis as unknown as Scope, {
   address: plainAddress,
   shelled: (url) => framed(new URL(url).pathname),
   shellOnly: { [ADMIN]: openingShell(look) },
-  currentBuild: async () => {
-    let check = await fetch(WHO, { cache: 'no-store', credentials: 'omit' })
-    return check.ok ? (await check.json()).deploy?.id ?? null : null
-  },
   opening: (source) =>
     `(${keptDraftScript()}, ${openScript(OPEN_PATH, source)})`,
   report: OPEN_PATH,

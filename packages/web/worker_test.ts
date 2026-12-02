@@ -10,7 +10,7 @@ import {
   routes,
   type Scope,
 } from './worker.ts'
-import { FRESH, FRESH_URL, KEPT, SHELL } from './picture.ts'
+import { BUILD_HEADER, FRESH, FRESH_URL, KEPT, SHELL } from './picture.ts'
 
 // The address a request names, a Request or a string.
 let key = (r: RequestInfo | URL) =>
@@ -200,61 +200,46 @@ let worker = (
 let page = (said: string) =>
   `<!doctype html><html><head><script type="module" src="/_yak/a.js"></script></head><body><p>${said}</p></body></html>`
 
-test('a warm open draws its picture only while that build is live', async () => {
-  let build = 'v1'
-  let checked = Promise.withResolvers<void>()
-  let w = worker(2, {
-    currentBuild: () => {
-      checked.resolve()
-      return Promise.resolve(build)
-    },
+// A page from the network, as the build `build` drew it.
+let built = (said: string, build: string) =>
+  new Response(page(said), {
+    headers: { 'content-type': 'text/html', [BUILD_HEADER]: build },
   })
+
+test("a picture draws without waiting on its build, and a new build's page drops every picture another drew", async () => {
+  let w = worker()
   let path = '/manage/checks/connections'
-  await w.leave(
-    path,
-    page('as last seen'),
-    Date.now(),
-    page('space frame'),
-    build,
+  await w.leave(path, page('as last seen'), Date.now(), page('frame'), 'v1')
+  await w.leave('/checks', page('checks'), Date.now(), undefined, 'v1')
+  await (await w.scope.caches.open(PAGES)).put(
+    'https://yaks.app/old',
+    new Response(page('unversioned'), { headers: { 'x-yak-picture': '1' } }),
   )
   let network = Promise.withResolvers<Response>()
   w.site.set(path, () => network.promise)
-  let held = await w.open(path)
-  equal(held?.includes('as last seen'), true)
-  equal(held?.includes(KEPT), true)
-  network.resolve(new Response(page('now')))
+  equal((await w.open(path))?.includes('as last seen'), true)
+  network.resolve(built('now', 'v2'))
   equal(await w.ask(path, { fresh: true }), page('now'))
   await w.settled()
-
-  build = 'v2'
-  for (let address of [path, '/manage/checks/apps']) {
-    checked = Promise.withResolvers()
-    network = Promise.withResolvers()
-    w.site.set(address, () => network.promise)
-    let opened = w.open(address)
-    await checked.promise
-    network.resolve(new Response(page('new build')))
-    equal(await opened, page('new build'))
+  for (let address of [path, '/checks', '/old', '/manage/checks/apps']) {
+    w.site.set(address, page(address))
+    equal(await w.open(address), page(address))
   }
-  let routes: Route[] = []
-  await w.install((entries) => (routes.push(...entries), Promise.resolve()))
-  equal(routes, [])
+  await w.settled()
+  await w.leave(path, page('an old tab'), Date.now(), undefined, 'v1')
+  equal(await w.open(path), page(path))
+  await w.leave(path, page('this build'), Date.now(), undefined, 'v2')
+  equal((await w.open(path))?.includes('this build'), true)
 })
 
-test('an upgraded worker ignores unversioned pictures, even offline', async () => {
-  let w = worker(2, { currentBuild: () => Promise.resolve('v2') })
-  let path = '/manage/checks/connections'
-  let pages = await w.scope.caches.open(PAGES)
-  await pages.put(
-    'https://yaks.app' + path,
-    new Response(page('old dialog'), { headers: { 'x-yak-picture': '1' } }),
-  )
-  w.navigator.onLine = false
-  w.site.set(path, page('from the network'))
-  equal(await w.open(path), page('from the network'))
-  await w.leave(path, page('last seen'), Date.now(), undefined, 'v2')
-  equal((await w.open(path))?.includes('last seen'), true)
+test('a picture opened without the worker teaches it the build when its bootstrap asks for the page', async () => {
+  let w = worker()
+  await w.leave('/checks', page('as last seen'), Date.now(), undefined, 'v1')
+  w.site.set('/checks', () => Promise.resolve(built('now', 'v2')))
+  equal(await w.ask('/checks', { fresh: true }), page('now'))
   await w.settled()
+  w.site.set('/checks', page('network'))
+  equal(await w.open('/checks'), page('network'))
 })
 
 test('a page left is drawn again at once as a kept picture, and its bootstrap gets the page as it is now', async () => {

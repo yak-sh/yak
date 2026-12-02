@@ -7,6 +7,7 @@ import {
   type Batch,
   MAX_MS,
   MAX_POINTS,
+  type Navigation,
   NAVIGATION_DETAILS,
   phases,
   type Point,
@@ -151,8 +152,9 @@ let crossed = (
   // input. One that started later (back from another site's sign-in page)
   // would count the time the person spent there.
   if (!restored && perf.timeOrigin > held.left + SLACK) return
+  // Chromium's static routing timings are not in the DOM's types yet.
   let nav = perf.getEntriesByType('navigation')[0] as
-    | PerformanceNavigationTiming
+    | PerformanceNavigationTiming & Navigation
     | undefined
   let finish = (end: number) => {
     let ms = perf.timeOrigin + end - held.began

@@ -34,6 +34,10 @@ export let OPEN_SOURCES = [
 export let DEVICES = ['iphone-compact', 'phone', 'tablet', 'desktop'] as const
 export let NAVIGATION_DETAILS = [
   'workerStart',
+  // Chromium's static routing: when it began matching the worker's routes (0
+  // with none), and when a matched route began reading the cache.
+  'workerRouterEvaluationStart',
+  'workerCacheLookupStart',
   'fetchStart',
   'requestStart',
   'responseStart',

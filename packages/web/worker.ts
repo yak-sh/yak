@@ -26,6 +26,11 @@
  *   page opened while the worker is stopped is answered from the kept
  *   pictures without starting it, which took 300 ms of a desktop open. The
  *   paths that forget always come to the worker, and every open while it runs.
+ * - A page the site sends names the build that drew it (`BUILD_HEADER`). Once
+ *   the worker sees a build, it drops every picture another build drew and
+ *   keeps none from one, so an open never waits on a check: only the first open
+ *   after a release can draw the previous build's picture, which its page
+ *   replaces as always.
  * - A picture that cannot be replaced by its page sends its address
  *   (`NETWORK`) before it loads again, and that next open of it comes from
  *   the network; one the worker cannot draw does too. The browser can
@@ -81,8 +86,6 @@ export type Keeping = {
   report?: string
   broke?: string
   pictures?: boolean
-  /** Check the live build before painting a saved page while online. */
-  currentBuild?: () => Promise<string | null>
   failed?: (why: Failure) => string
   drew?: (html: string) => boolean
 }
@@ -149,10 +152,11 @@ export let pageKey = (url: string): string => {
   return at.href
 }
 
-// Where the time the pages were last forgotten is kept, beside them, and
-// the shell.
+// Where the time the pages were last forgotten is kept, beside them, the
+// shell, and the build the site's newest page came from.
 export let FORGOT = '/.forgot'
 let SHELL = '/.shell'
+let BUILT = '/.built'
 let DRAWN = 'x-yak-picture'
 
 /** What a service worker needs of its global scope. */
@@ -279,7 +283,9 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
   let asked = new Map<string, Promise<Response>>()
   // The pages whose next open comes from the network: their picture failed.
   let unpictured = new Set<string>()
-  let own = [FORGOT, SHELL].map((path) => location.origin + path)
+  let own = [FORGOT, SHELL, BUILT].map((path) => location.origin + path)
+  // What the worker notes beside the pictures, which no build drew.
+  let marks = [FORGOT, BUILT].map((path) => location.origin + path)
   let trim = async (cache: Cache, keep: number) => {
     let keys = (await cache.keys()).filter((r) => !own.includes(r.url))
     await Promise.all(keys.slice(0, -keep).map((r) => cache.delete(r)))
@@ -311,7 +317,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     }).catch(() => {})
   }
   scope.addEventListener('install', (e) => {
-    if (!pictures || opts.currentBuild || !e.addRoutes) return
+    if (!pictures || !e.addRoutes) return
     e.waitUntil(
       e.addRoutes(routes(opts.forget, shells.map(([path]) => path))).catch((
         error,
@@ -377,14 +383,38 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
         ...build ? { [BUILD_HEADER]: build } : {},
       },
     })
+  let built = async (pages: Cache) =>
+    await (await pages.match(location.origin + BUILT))?.text()
+  // A page's answer names the build that drew it: the first of a new one
+  // drops the pictures any other drew, before a browser can open one
+  // without the worker.
+  let learn = async (res: Response) => {
+    let build = res.headers.get(BUILD_HEADER)
+    if (!pictures || !build) return
+    let pages = await caches.open(PAGES)
+    if (await built(pages) == build) return
+    await pages.put(location.origin + BUILT, new Response(build))
+    await Promise.all(
+      (await pages.keys()).filter((r) => !marks.includes(r.url)).map(
+        async (r) => {
+          let held = await pages.match(r)
+          await held?.body?.cancel()
+          if (held?.headers.get(BUILD_HEADER) != build) await pages.delete(r)
+        },
+      ),
+    )
+  }
+  let hear = (e: FetchLike, answer: Promise<Response>) =>
+    e.waitUntil(
+      answer.then(learn, () => {}).catch((error) =>
+        tell(error, "The worker could not learn its site's build")
+      ),
+    )
   let keep = async (
     { keep: url, html, shell, at, since, build }: Snapshot,
     source: 'picture' | 'push' = 'picture',
   ) => {
-    if (
-      !pictures || shellAt(url) != null ||
-      opts.currentBuild && !build
-    ) return
+    if (!pictures || shellAt(url) != null) return
     let atUrl = new URL(url)
     if (atUrl.origin != location.origin) return
     let sheets = new Map<string, Promise<string>>()
@@ -416,6 +446,9 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     ])
     let pages = await caches.open(PAGES)
     if (since < await forgotAt(pages)) return
+    // A page an earlier build drew is not kept once a later one is seen.
+    let live = await built(pages)
+    if (live != null && build != live) return
     let key = pageKey(url)
     await pages.delete(key)
     if (page != null) {
@@ -475,10 +508,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     let pages = await caches.open(PAGES)
     let draw = async (key: string) => {
       let res = await pages.match(key)
-      if (
-        res?.headers.has(DRAWN) &&
-        (!opts.currentBuild || res.headers.has(BUILD_HEADER))
-      ) return res
+      if (res?.headers.has(DRAWN)) return res
       await res?.body?.cancel()
     }
     let shell = opts.shelled?.(key)
@@ -519,29 +549,13 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     let key = keyOf(req.url)
     let began = performance.now()
     let now = scope.fetch(req)
+    hear(e, now)
     if (unpictured.delete(key)) return reached(now)
-    now.catch(() => {})
     let drawn = await kept(key).catch((e) => {
       tell(e)
       return undefined
     })
     if (!drawn) return reached(now)
-    if (
-      opts.currentBuild && shellAt(key) == null &&
-      scope.navigator?.onLine !== false
-    ) {
-      let build = drawn.headers.get(BUILD_HEADER)
-      // Ask for the current build beside the full page, which may still be
-      // reading data. If the page arrives first, send it straight through.
-      let agrees = await Promise.race([
-        now.then(() => false, () => false),
-        opts.currentBuild().then((current) => current == build, () => false),
-      ])
-      if (!agrees) {
-        void drawn.body?.cancel()
-        return reached(now)
-      }
-    }
     // A navigation preserves redirects for the browser to follow. The
     // bootstrap needs the page at the final address.
     let fresh = timed(
@@ -573,6 +587,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       signal: AbortSignal.timeout(PUSHED),
     })
     let html = (now.headers.get('content-type') ?? '').includes('text/html')
+    await learn(now)
     if (!now.ok || !html || (now.url && pageKey(now.url) != key)) return
     await keep({
       keep: key,
@@ -582,11 +597,14 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       since,
     }, 'push')
   }
-  let fresh = (req: Request) => {
-    let key = keyOf(req.url)
+  let fresh = (e: FetchLike) => {
+    let key = keyOf(e.request.url)
     let held = asked.get(key)
     asked.delete(key)
-    return held ?? timed(scope.fetch(req), performance.now())
+    if (held) return held
+    let now = scope.fetch(e.request)
+    hear(e, now)
+    return timed(now, performance.now())
   }
   // A file named by its bytes is kept only as its own bytes: never another
   // address's it was sent on to, nor bytes its site says not to keep (an
@@ -624,7 +642,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       if (!pictures && e.request.method == 'GET') e.respondWith(requested(e))
     } else if (how == 'page') {
       e.respondWith(pictures ? page(e) : reached(requested(e)))
-    } else if (how == 'fresh') e.respondWith(fresh(e.request))
+    } else if (how == 'fresh') e.respondWith(fresh(e))
     else if (how == 'file') e.respondWith(file(e.request, e))
   })
   // Beside showing the notification, never before it: what was pushed is

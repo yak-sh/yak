@@ -96,12 +96,13 @@ opening it from the notification, or offline, shows what the push was about at
 once. Visiting an address it is told to forget at (signing out) forgets every
 kept page.
 
-A site can set `currentBuild` on `keeping` to verify the live build before
-showing a picture online. The document root's `data-kept-build` attribute and
-the response's `x-yak-page-build` header identify the build for browser
-snapshots and pushed pages, respectively. The build check runs alongside the
-page request. If the page arrives first or the build differs, the worker serves
-the page. Offline, a versioned picture can still draw.
+A site names the build that drew a page: `data-kept-build` on its document root
+for the snapshots its pages send, and the `x-yak-page-build` header on the page
+itself. The first page the worker sees from a new build drops every picture
+another build drew, and the worker keeps no snapshot from one after that. An
+open never waits on a check, so a picture still paints without starting a
+stopped worker; only the first open after a release can show the previous
+build's picture, which its page replaces as always.
 
 A page **opening** (`opening`) wears its site's background from its first frame,
 and its head's inline script shows the site's mark with a quiet bar when nothing
