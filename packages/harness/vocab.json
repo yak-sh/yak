@@ -26,6 +26,19 @@
         }
       }
     },
+    "isolated_sandbox": {
+      "$id": "urn:uuid:aced83e7-e552-4d99-98d1-e80277759207",
+      "component": true,
+      "type": "object",
+      "description": "the replacement reserved for an isolated run whose provider released its previous sandbox",
+      "properties": {
+        "replacement": {
+          "$id": "urn:uuid:db016818-1503-472d-a997-6fe15a8066da",
+          "type": "string",
+          "description": "the provider sandbox id to request after release"
+        }
+      }
+    },
     "session_list": {
       "tool": true,
       "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",

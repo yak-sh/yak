@@ -15,11 +15,15 @@ export type SandboxConnection = {
 }
 /** One exported file, read inside the sandbox, not through a host symlink. */
 export type SandboxFile = { path: string; bytes: Uint8Array }
+/** The provider retained this id in trash. A fresh request needs another id. */
+export class SandboxReleased extends Error {}
+
 /** Configured sandbox lifecycle on an explicit computer (or a backend that
  * cannot disclose placement). connect never creates a replacement resource.
  * dispose retains writable storage in recoverable trash; restore returns it.
  * Neither operation purges storage. Both tolerate repeated calls with the same id. */
 export type SandboxProvider = {
+  /** A provider may report a retained, released id with {@link SandboxReleased}. */
   request?: (request: SandboxRequest) => Promise<SandboxConnection>
   connect(ref: SandboxRef): Promise<SandboxConnection>
   dispose(ref: SandboxRef): Promise<void>

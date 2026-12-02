@@ -14,6 +14,7 @@ import type {
   SandboxProvider,
   SandboxRef,
 } from './provider.ts'
+import { SandboxReleased } from './provider.ts'
 import { sandboxRunner } from './sandbox-runner.ts'
 
 /** Limits for the whole sandbox, including its supervisor and all commands.
@@ -371,7 +372,9 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
       }
       return await locked(request, async () => {
         if (await exists(`${root}/.${request.id}.released`)) {
-          throw new Error('sandbox: sandbox was disposed; request a new id')
+          throw new SandboxReleased(
+            'sandbox: sandbox was disposed; request a new id',
+          )
         }
         if (!await exists(dir)) {
           let staging = await io.makeTempDir({

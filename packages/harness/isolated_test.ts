@@ -4,6 +4,7 @@ import { equal, ok, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import type { Comp, Graph } from '@yaks/graph'
 import type { Proc, Workspace } from '@yaks/machine'
+import { SandboxReleased } from '@yaks/sandbox'
 import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
 import type { Runner, Tool } from '@yaks/session'
 import { line } from '@yaks/query'
@@ -45,12 +46,22 @@ let office = async (diff = 'diff --git a/x b/x\n+fixed') => {
   let ran: string[] = []
   let requested: SandboxRequest[] = []
   let disposed: string[] = []
+  let workspaces = new Map<string, Workspace>()
   let sandbox: SandboxProvider = {
     request: (r) => {
       requested.push(r)
-      return Promise.resolve({
-        workspace: machine(diff, ran),
-      })
+      if (disposed.includes(r.id)) return Promise.reject(new SandboxReleased())
+      let workspace = workspaces.get(r.id)
+      if (!workspace) {
+        let files = new Map<string, string>()
+        workspace = {
+          ...machine(diff, ran),
+          read: (path) => Promise.resolve(files.get(path) ?? ''),
+          write: (path, text) => Promise.resolve(void files.set(path, text)),
+        }
+        workspaces.set(r.id, workspace)
+      }
+      return Promise.resolve({ workspace })
     },
     connect: () => Promise.reject(new Error('unused')),
     dispose: (r) => {
@@ -73,7 +84,7 @@ let office = async (diff = 'diff --git a/x b/x\n+fixed') => {
     resolveInstructions: () => 'The persona.',
   } as Runner
   let scope = isolate(g, { sandbox })
-  return { host, g, runner, scope, ran, requested, disposed }
+  return { host, g, runner, scope, sandbox, ran, requested, disposed }
 }
 
 test('a fixer, a helper and what they start are exposed; a lander and a person’s session are not', async () => {
@@ -188,6 +199,65 @@ test('submit_patch hands the patch and the task’s claim to a lander; a sandbox
     }], { trusted: true })
     await shell('c4')
     equal(o.requested.at(-1)!.id, o.requested.at(-2)!.id)
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a knock after release opens one fresh sandbox across workers and hands off that workspace', async () => {
+  let o = await office()
+  let tools = async () => {
+    let r = await isolate(o.g, { sandbox: o.sandbox })('fixer', o.runner)
+    let call = (
+      name: string,
+      args: Record<string, unknown>,
+    ) =>
+      r.tools.find((t) => t.name == name)!.run(args, {
+        session: 'fixer',
+        call: { entity: { eid: crypto.randomUUID() } },
+        entries: [],
+      })
+    return { r, call }
+  }
+  try {
+    await o.g.apply([{
+      entity: { eid: 'asked' },
+      entry: { session: 'fixer' },
+      using: { provider: 'openai' },
+      content: { body: 'Fix the bug' },
+    }], { trusted: true })
+    let first = await tools()
+    await first.call('write', { path: 'draft', content: 'first run' })
+    let original = o.requested.at(-1)!.id
+    await first.r.ended!('fixer')
+    await o.g.apply([{
+      entity: { eid: 'knock' },
+      entry: { session: 'fixer' },
+      intake: { item: 'followup' },
+      content: { body: 'A task comment arrived' },
+    }], { trusted: true })
+
+    let [one, two] = await Promise.all([tools(), tools()])
+    await Promise.all([
+      one.call('write', { path: 'x', content: 'one' }),
+      two.call('write', { path: 'y', content: 'two' }),
+    ])
+    let replacement = o.requested.at(-1)!.id
+    ok(replacement != original)
+    let resumed = await tools()
+    equal(await resumed.call('read', { path: 'draft' }), '')
+    equal(await resumed.call('read', { path: 'x' }), 'one')
+    equal(await resumed.call('read', { path: 'y' }), 'two')
+    await resumed.call('submit_patch', { summary: 'Fixed.' })
+    await resumed.r.ended!('fixer')
+    equal(o.disposed, [original, replacement, replacement])
+
+    let next = await tools()
+    equal(await next.call('read', { path: 'x' }), '')
+    let nextId = o.requested.at(-1)!.id
+    ok(nextId != original && nextId != replacement)
+    await next.r.ended!('fixer')
+    equal(o.disposed.at(-1), nextId)
   } finally {
     await o.host.close()
   }

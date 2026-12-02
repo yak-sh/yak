@@ -12,15 +12,20 @@
 // model wrote after reading outside words, and lands it.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
 import { human } from '@yaks/id'
-import { type Machine, settle, type Workspace } from '@yaks/machine'
+import { settle, type Workspace } from '@yaks/machine'
 import { machineTools } from '@yaks/machine/tools'
 import { command } from '@yaks/process/command'
 import { line } from '@yaks/query'
-import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
+import {
+  type SandboxProvider,
+  SandboxReleased,
+  type SandboxRequest,
+} from '@yaks/sandbox'
 import type { Layer } from '@yaks/sandbox/bubblewrap'
 import type { Runner, Tool } from '@yaks/session'
 
@@ -345,21 +350,52 @@ export let snapshot = (
  * carrying `using`, as heal's and a helper's do), let go when the transcript
  * ends or hands off its patch. A later run starts from a fresh snapshot. Every
  * ask in a run carries `using` too, and is no new run: keyed by one, each turn
- * would open a sandbox of its own, without the files the turn before wrote. */
+ * would open a sandbox of its own, without the files the turn before wrote.
+ * An input without `using` can resume a released run. Reserve its replacement
+ * in the graph before provisioning so workers and retries share that sandbox. */
 export let sandboxed = (g: Graph, sandbox: SandboxProvider) => {
-  let ref = async (session: Eid): Promise<SandboxRequest> => {
+  let seed = async (session: Eid): Promise<Eid> => {
     let [asked] = await g.read(
       line`.entry.session=${session}&.using&!ask&.order=-entry.seq&.limit=1&.fields=entity.eid`,
     )
-    return {
-      id: derivedEid(`isolated ${session} ${asked?.entity.eid ?? ''}`),
-      from: 'HEAD',
+    return derivedEid(`isolated ${session} ${asked?.entity.eid ?? ''}`)
+  }
+  let current = async (id: Eid): Promise<string | undefined> => {
+    let [row] = await g.get([id], ['isolated_sandbox'])
+    return comp(row, 'isolated_sandbox')?.replacement as string | undefined
+  }
+  let request = (id: string): SandboxRequest => ({ id, from: 'HEAD' })
+  let replace = async (seed: Eid, id: string, previous: string | undefined) => {
+    try {
+      await g.apply([{
+        entity: { eid: seed },
+        isolated_sandbox: { replacement: derivedEid(`isolated after ${id}`) },
+        $was: { isolated_sandbox: { replacement: token(previous) } },
+      }], { trusted: true })
+    } catch (error) {
+      if (!(error instanceof Stale)) throw error
+    }
+  }
+  let open = async (session: Eid) => {
+    let root = await seed(session)
+    for (;;) {
+      let previous = await current(root)
+      let at = request(previous ?? root)
+      try {
+        let { workspace } = await sandbox.request!(at)
+        return { at, workspace }
+      } catch (error) {
+        if (!(error instanceof SandboxReleased)) throw error
+        await replace(root, at.id, previous)
+      }
     }
   }
   return {
-    ref,
-    open: async (session: Eid): Promise<Machine> =>
-      (await sandbox.request!(await ref(session))).workspace,
+    ref: async (session: Eid): Promise<SandboxRequest> => {
+      let root = await seed(session)
+      return request(await current(root) ?? root)
+    },
+    open,
     dispose: (at: SandboxRequest) => sandbox.dispose(at),
   }
 }
@@ -422,9 +458,9 @@ export let submitPatch = (
   },
   run: async (args, ctx) => {
     let session = ctx!.session
-    let at = await box.ref(session)
+    let { at, workspace } = await box.open(session)
     let patch = await run(
-      await box.open(session),
+      workspace,
       `${git} add -A && ${git} diff --cached --binary HEAD`,
     )
     let [owner] = await g.get(
@@ -539,9 +575,10 @@ export let isolate = (g: Graph, isolation: Isolation = {}) => {
     let tools: Tool[] = [
       ...box
         ? [
-          ...machineTools((ctx) => box.open(ctx?.session ?? session), {
-            cwd: () => '/workspace',
-          }),
+          ...machineTools(
+            async (ctx) => (await box.open(ctx?.session ?? session)).workspace,
+            { cwd: () => '/workspace' },
+          ),
           submitPatch(g, box, isolation.landing),
         ]
         : [],
