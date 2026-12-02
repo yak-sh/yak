@@ -17,8 +17,21 @@ export let forkRequest = (parent: Eid, anchor: Bundle, entries: Bundle[]) => {
   return request?.system || request?.delivery ? undefined : request
 }
 
+/** Where a fork's answer goes: the parent session, the request it answers,
+ * the child's last entry, and whether the parent has spoken since. */
+export type ForkAnswer = {
+  parent: Eid
+  input: Bundle
+  mark: Bundle
+  earlier: boolean
+}
+
 /** A fork's answer is a passive receipt in the same conversation as its request. */
-export let forkAnswer = async (g: Graph, child: Bundle, output?: Bundle) => {
+export let forkAnswer = async (
+  g: Graph,
+  child: Bundle,
+  output?: Bundle,
+): Promise<ForkAnswer | undefined> => {
   let request = part(child, 'fork')?.request
   if (typeof request != 'string') return
   let session = child.entity.eid
@@ -42,7 +55,7 @@ export let forkAnswer = async (g: Graph, child: Bundle, output?: Bundle) => {
 export let forkReceipt = async (
   g: Graph,
   child: Eid,
-  { parent, mark }: NonNullable<Awaited<ReturnType<typeof forkAnswer>>>,
+  { parent, mark }: ForkAnswer,
   text: string,
   by: Eid,
   outcome?: 'settled' | 'failed' | 'stopped',
