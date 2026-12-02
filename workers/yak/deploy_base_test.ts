@@ -90,7 +90,7 @@ test('file reads and lists say which live version the draft was read against', (
   assertEquals((pending.value as { version: number }).version, 2)
   assertEquals((pending.value as { unreleased: boolean }).unreleased, true)
   // The words say it too, since some hosts show their model only the words.
-  assertStringIncludes(initial.text, 'These are live v1;')
+  assertStringIncludes(initial.text, 'These are live v1.')
   assertStringIncludes(pending.text, 'differs from live v2')
   assertStringIncludes(pending.text, 'base: 2)')
   assertEquals((pending.value as { base: number }).base, 2)

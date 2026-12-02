@@ -614,7 +614,7 @@ test('a remake that writes a new lock leaves nothing unreleased', async () => {
   )
   assertStringIncludes(
     await s.tool('app_files', { op: 'list' }),
-    'These are live v1; this conversation has no draft',
+    'These are live v1. A write opens a draft.',
   )
   assertStringIncludes(
     await s.tool('app_deploy', { base: 0 }),
