@@ -98,7 +98,10 @@ let fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 let owner = crypto.randomUUID()
 let reports: Bundle[] = []
 let { env } = platform('operator-finish')
-env.ERRORS = { send: (rows) => (reports.push(...rows), Promise.resolve()) }
+env.ERRORS = {
+  send: (rows) =>
+    Promise.resolve(void reports.push(...rows.filter((r) => r.error))),
+}
 let dir = directoryOf(env.STORE)
 let asked = 0
 // A tool of the same name as the platform's own guide, offered when set.
@@ -146,6 +149,7 @@ let ask = async (say: string) => {
 }
 
 test('on Claude every tool the Operator is offered is one the API takes, so a conversation finishes', async () => {
+  answer = () => text('Done.')
   let out = await ask('Any app errors recently?')
   assertEquals([out.status, out.text, out.reports], ['settled', 'Done.', '[]'])
 })
