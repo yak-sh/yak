@@ -191,6 +191,7 @@ export let translateFiles = async (
           }
         }
         return [lang, {
+          ...locale.label ? { label: locale.label } : {},
           sources: result.sources,
           ...preferences.length ? { preferences } : {},
         }]

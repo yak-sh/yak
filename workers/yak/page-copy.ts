@@ -158,7 +158,8 @@ export let copyPage = (
       escapeAttr(absolute.href)
     }">`
   let options = langs.map((tag) => {
-    let name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag
+    let name = config.languages[tag]?.label ??
+      new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag
     let url = languageAt(address, tag)
     return `<a href="${
       escapeAttr(url.pathname + url.search + url.hash)

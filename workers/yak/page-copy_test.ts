@@ -127,7 +127,11 @@ test('localized page links to each language and exposes a suggestion on the tran
     {
       copy: { title: 'Välkommen' },
       lang: 'sv',
-      config: { default: 'en', languages: { sv: {} }, suggestions: true },
+      config: {
+        default: 'en',
+        languages: { sv: { label: 'Svenska' } },
+        suggestions: true,
+      },
       source: original,
     },
     'https://space.yaks.app/book/?lang=sv',
@@ -145,6 +149,7 @@ test('localized page links to each language and exposes a suggestion on the tran
     '<link rel="alternate" hreflang="en" href="https://space.yaks.app/book/?lang=en">',
   )
   assertStringIncludes(page, '<a href="/book/?lang=sv" lang="sv"')
+  assertStringIncludes(page, '>Svenska</a>')
   assertStringIncludes(page, '<h1 data-copy="title">Välkommen</h1>')
   assertStringIncludes(
     page,

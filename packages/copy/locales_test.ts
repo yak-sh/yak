@@ -67,7 +67,7 @@ test('one release writes new and stale translations and remembers feedback', asy
   let source = (title: string, note: string) => JSON.stringify({ title, note })
   let files = {
     'copy.json': source('Hello', 'Edit'),
-    [file]: '{"default":"en","languages":{"es":{},"lg":{}}}',
+    [file]: '{"default":"en","languages":{"es":{},"lg":{"label":"Luganda"}}}',
   }
   let calls: Parameters<Translate>[0][] = []
   let machine: Translate = (job) => {
@@ -82,6 +82,7 @@ test('one release writes new and stale translations and remembers feedback', asy
     })
   }
   let first = { ...files, ...await translateFiles({}, files, machine) }
+  equal(locales(first[file])?.languages.lg.label, 'Luganda')
   equal(calls.map(({ to, source }) => [to, Object.keys(source)]), [['es', [
     'title',
     'note',

@@ -37,6 +37,7 @@ export let isCopyFile = (path: string): boolean =>
 export type Snippets = Record<string, Value>
 export type Origin = { source: Value; human?: boolean }
 export type Locale = {
+  label?: string
   sources?: Record<string, Origin>
   preferences?: string[]
 }
@@ -86,7 +87,12 @@ export let locales = (text: string): Locales | null => {
         typeof part == 'string'
       )
       : []
-    return [tag, { sources, ...preferences.length ? { preferences } : {} }]
+    let label = typeof held.label == 'string' ? held.label.trim() : ''
+    return [tag, {
+      ...label ? { label } : {},
+      sources,
+      ...preferences.length ? { preferences } : {},
+    }]
   })
   return {
     default: base,
