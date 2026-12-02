@@ -114,6 +114,7 @@ export let reloadState = (win, at) => {
   let url = new URL(win.location.href)
   let key = `yak-draft:${url.pathname}${url.search}:${at.pathname}:`
   let opaque = win.origin == 'null'
+  let unmatched = new Map()
   let put = (value) => {
     if (opaque) {
       win.name = key + value
@@ -150,9 +151,11 @@ export let reloadState = (win, at) => {
     for (let [id, value] of held.fields) {
       let el = now.get(id)
       if (el && !sensitive(el)) set(el, value)
+      else unmatched.set(id, value)
     }
+    if (unmatched.size) put(JSON.stringify({ fields: [...unmatched] }))
     focus(now.get(held.active), held.range)
-    scroll(win, held.x, held.y)
+    if (held.x != null && held.y != null) scroll(win, held.x, held.y)
   }
   if (doc.readyState == 'complete') restore()
   else win.addEventListener('load', restore, { once: true })
@@ -164,9 +167,14 @@ export let reloadState = (win, at) => {
       y: win.scrollY,
       active: all.find(([, el]) => el == doc.activeElement)?.[0],
       range: selection(doc.activeElement),
-      fields: all.filter(([, el]) => !sensitive(el)).map((
-        [id, el],
-      ) => [id, value(el)]),
+      fields: [
+        ...new Map([
+          ...unmatched,
+          ...all.filter(([, el]) => !sensitive(el)).map((
+            [id, el],
+          ) => [id, value(el)]),
+        ]),
+      ],
     }))
     return true
   }

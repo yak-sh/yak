@@ -155,3 +155,21 @@ test('a module opted in on both pages loads from the new release exactly once', 
   equal(await pending, true)
   equal(doc.querySelectorAll('script[src]').length, 1)
 })
+
+test('a draft for a missing field survives until that field returns', () => {
+  let original = fixture(page(1, 'Before'), '')
+  let withoutField = fixture(
+    page(2, 'Between').replace(/<textarea.*?<\/textarea>/, ''),
+    '',
+  )
+  let restored = fixture(page(3, 'After'), '')
+  let storage = original.world.sessionStorage
+  original.doc.querySelector('textarea')!.value = 'My draft'
+  ok(reloadState(original.world, at)())
+  for (let page of [withoutField, restored]) {
+    page.world.sessionStorage = storage
+    reloadState(page.world, at)
+    page.doc.defaultView!.dispatchEvent(new page.doc.defaultView!.Event('load'))
+  }
+  equal(restored.doc.querySelector('textarea')!.value, 'My draft')
+})

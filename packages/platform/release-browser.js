@@ -142,6 +142,7 @@ export let listen = (win, updater = pageUpdates) => {
   door.searchParams.set('hot', '1')
   let socketDoor = new URL('api/ws', api)
   let latest = version
+  let announced
   let busy = false
   let again = false
   let retry
@@ -237,7 +238,6 @@ export let listen = (win, updater = pageUpdates) => {
         signal: stop.signal,
       })
       failed = res.status >= 500 || res.status == 408 || res.status == 429
-      if (!failed) delay = 1000
       if (!res.ok) return
       let release = await res.json()
       if (!Number.isSafeInteger(release.version) || release.version == latest) {
@@ -252,14 +252,17 @@ export let listen = (win, updater = pageUpdates) => {
       if (release.reload != 'optional' && release.reload != 'required') {
         return accept()
       }
-      let event = new win.CustomEvent('yak-release', {
-        detail: release,
-        cancelable: true,
-      })
-      event.reload = () => reload('release')
-      if (!win.dispatchEvent(event)) {
-        latest = release.version
-        return
+      if (announced != release.version) {
+        announced = release.version
+        let event = new win.CustomEvent('yak-release', {
+          detail: release,
+          cancelable: true,
+        })
+        event.reload = () => reload('release')
+        if (!win.dispatchEvent(event)) {
+          latest = release.version
+          return
+        }
       }
       if (release.update && release.reload == 'optional') {
         await new Promise(ready)
@@ -285,6 +288,7 @@ export let listen = (win, updater = pageUpdates) => {
         again = false
         check()
       } else if (failed) later()
+      else delay = 1000
     }
   }
   let Native = win.WebSocket

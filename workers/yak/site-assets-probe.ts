@@ -17,7 +17,7 @@ let scripts: Record<string, string> = {
   '/_edit-query.js': 'export const editPlanner = () => {}\n',
   '/_uploads.js': 'export const uploads = () => ({})\n',
   '/data.js': 'export const open = () => {}\n',
-  '/release.js': 'void 0\n',
+  '/release.js': "void 'release'\n",
   '/_install.js': 'void 0\n',
 }
 let catalog = '{}'
