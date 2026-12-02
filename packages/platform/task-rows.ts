@@ -5,6 +5,10 @@ export let taskTitleLimit = 160
 export let breakTask = (app: string): string =>
   derivedEid('operator-task|error|' + app)
 
+/** The task used as the anchor of a standalone Operator conversation. */
+export let conversationTask = (session: string): string =>
+  derivedEid('operator-chat|' + session)
+
 export type TaskApp = { eid: string; slug: string; title: string }
 export type TaskItem = {
   eid: string

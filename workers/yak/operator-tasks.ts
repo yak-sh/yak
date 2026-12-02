@@ -29,7 +29,11 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { runs as commentRuns } from '@yaks/kernel/tools'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import { taskTitleLimit, taskWord } from '@yaks/platform/task-rows'
+import {
+  conversationTask,
+  taskTitleLimit,
+  taskWord,
+} from '@yaks/platform/task-rows'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -132,6 +136,12 @@ export let working = async (
 let OPEN_WORK =
   line`.task.status=open,wip&(!decision|!decided)&.fields=doc.title,task.status,decision.question,blocked.on,filed`
 
+let conversationTasks = (links: Bundle[]) =>
+  new Set(links.flatMap((link) => {
+    let { from, to } = link.edge as { from: string; to: string }
+    return from == conversationTask(to) ? [from] : []
+  }))
+
 let detailOf = async (store: OperatorStore, who: Held, item: string) => {
   if (!minted(item)) return null
   let reader = { person: who.person, member: true }
@@ -150,6 +160,7 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
     'entry',
     'content',
     'comment',
+    'created',
     'prompt',
     'notice',
   ])
@@ -158,6 +169,12 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
     if (!writes(who.role) || row.prompt || row.notice) return null
   }
   if (!row.task) return { row: (await store.readable([row]))[0] }
+  if ((row.created as Comp | undefined)?.by != who.person) {
+    let links = await store.g.read(
+      line`.contains&.edge.from=${item}&.fields=edge.from,edge.to`,
+    )
+    if (conversationTasks(links).has(item)) return null
+  }
   let [request] = await graph.read(
     line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
   )
@@ -219,9 +236,17 @@ export let tasksFromPage = async (
   }
   if (typeof item == 'string') return detailOf(store, who, item)
   let graph = seenBy(store, { person: who.person, member: true })
-  let [tasks, goals] = await Promise.all([
+  let [tasks, goals, links] = await Promise.all([
     graph.read(OPEN_WORK),
     graph.read(line`.goal ?doc`),
+    // A private conversation can have an older task anchor with no owner mark.
+    store.g.read(
+      line`.contains&.edge.to.operator_session&.fields=edge.from,edge.to`,
+    ),
   ])
-  return [...goals, ...tasks]
+  let conversations = conversationTasks(links)
+  return [
+    ...goals,
+    ...tasks.filter((task) => !conversations.has(task.entity.eid)),
+  ]
 }

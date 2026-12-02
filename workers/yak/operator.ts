@@ -99,6 +99,7 @@ import { ORACLE } from '@yaks/topic'
 import { runs as memoryRuns } from '@yaks/memory/tools'
 import { memoryAudience } from '@yaks/platform/operator-memory'
 import { held, workNames } from './operator-tasks.ts'
+import { conversationTask } from '@yaks/platform/task-rows'
 import { worded } from '@yaks/tools'
 import { keepResult, resultValue } from './results.ts'
 import { outputView } from '@yaks/context'
@@ -4055,7 +4056,7 @@ export let operating = (
         }
       },
       start: async (_, { words: { session }, said: body }) => {
-        let task = derivedEid('operator-chat|' + session)
+        let task = conversationTask(session)
         await g.apply([{
           entity: { eid: task },
           task: {},

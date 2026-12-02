@@ -11,7 +11,8 @@ import { operatorStore, operatorVocab } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { askOf, waiting } from './operator-approvals.ts'
 import { seenBy } from './operator-access.ts'
-import { working } from './operator-tasks.ts'
+import { tasksFromPage, working } from './operator-tasks.ts'
+import { conversationTask } from '@yaks/platform/task-rows'
 import { handedOf, registeredMachines } from '@yaks/spawn/machines'
 import { MEMORY_OWNERS } from '@yaks/platform/operator-memory'
 import { OWNERS } from '@yaks/platform/operator-owner'
@@ -29,6 +30,46 @@ let work = (name: string, args: Record<string, unknown>) =>
   working(store, { person, member: true }, name, args)
 let titles = (rows: Bundle[]) => rows.map((b) => (b.doc as Comp).title)
 let id = human(operatorVocab)
+
+test('Tasks leaves conversation anchors in their chats and keeps shared work', async () => {
+  let work = operatorMemory()
+  let [space, person, other, session, task, edge] = Array.from(
+    { length: 6 },
+    () => crypto.randomUUID(),
+  )
+  let anchor = conversationTask(session)
+  await work.g.apply([
+    { entity: { eid: person }, person: {} },
+    { entity: { eid: other }, person: {} },
+    {
+      entity: { eid: session },
+      session: {},
+      operator_session: { person, space },
+    },
+    {
+      entity: { eid: anchor },
+      task: {},
+      doc: { title: 'One old chat' },
+      $actor: { by: person },
+    },
+    {
+      entity: { eid: edge },
+      edge: { from: anchor, to: session },
+      contains: {},
+    },
+    { entity: { eid: task }, task: {}, doc: { title: 'Shared work' } },
+  ], { trusted: true })
+  let read = (person: string, args: Record<string, unknown> = {}) =>
+    tasksFromPage(
+      work,
+      { person, space, role: 'editor' },
+      args,
+      () => undefined,
+    )
+  equal(titles(await read(other) as Bundle[]), ['Shared work'])
+  equal(await read(other, { item: anchor }), null)
+  equal(!!await read(person, { item: anchor }), true)
+})
 
 let [task] = await work('task_new', { title: 'Order the hymnals' })
 let [goal] = await work('goal_new', {
