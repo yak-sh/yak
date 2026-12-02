@@ -475,10 +475,9 @@ test('files and previews use a lone draft and offer recovery when a draft closes
       message,
     )
   }
-  await throws(
-    () => show(),
-    'An app_files write without draft opens a new draft.',
-  )
+  let preview = await show()
+  equal(preview.value, (await show(undefined, true)).value)
+  ok(preview.text.includes('No current draft is open.'), preview.text)
   equal(
     await held(app),
     await shas({ ...OWN[0], 'notes.txt': 'mine', 'next.txt': 'next' }),
