@@ -9,6 +9,7 @@ import { h, type VNode } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
 import { Button, Field, Notice, Transcript } from '@yaks/ui'
 import { look, mount, type Node } from '@yaks/native'
+import { DatedRows } from '@yaks/ux/conversation'
 import {
   drawLines,
   type Lines,
@@ -26,14 +27,21 @@ let looks = (() => {
 
 // Each line drawn, by the id it is put by, in the order the page shows them,
 // each put where the web page puts it (operator-draw.ts `put`).
-type Drawn = { id: string; node: VNode; of?: string[]; live?: boolean }[]
+type Drawn = {
+  id: string
+  at?: string
+  node: VNode
+  of?: string[]
+  live?: boolean
+}[]
 let drawnOf = (sent: Lines | null | undefined, into: Drawn = []) =>
   (sent ? drawLines(sent) : []).reduce(
-    (held, { id, node, of, live, is }) =>
+    (held, { id, at, node, of, live, is }) =>
       put(
         held,
         {
           id,
+          at,
           node: node as VNode,
           ...of ? { of } : {},
           ...live ? { live } : {},
@@ -167,7 +175,11 @@ let Talk = ({ space }: { space: Space }) => {
         }
       },
     },
-    lines.map(({ id, node }) => h('div', { key: id }, node)),
+    h(DatedRows<Drawn[number]>, {
+      lines,
+      row: ({ id, node }, divider) =>
+        h(Transcript.Row, { key: id }, divider, node),
+    }),
     typing ? h(Transcript.Reply, { as: 'p' }, typing) : null,
     now ? h(Transcript.Status, {}, now) : null,
     trouble ? h(Notice, { mod: 'negative' }, trouble) : null,

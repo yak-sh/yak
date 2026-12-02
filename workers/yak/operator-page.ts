@@ -1,4 +1,4 @@
-import { threadChat } from '@yaks/platform/operator-replies'
+import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import { ELEVENLABS } from '@yaks/speech'
 import { possessive } from '@yaks/text'
 import { Loading, Notice, Transcript } from '@yaks/ui/parts'
@@ -676,7 +676,9 @@ export let operatorAnswer = async (
   if (q.has('handled') && req.method == 'POST') {
     let tags = await req.json().catch(() => null)
     if (!Array.isArray(tags)) {
-      return Response.json({ message: 'Send the tags shown.' }, { status: 400 })
+      return Response.json({ message: 'Send the tags shown.' }, {
+        status: 400,
+      })
     }
     return Response.json(
       await operatorDoor(env, space, who, 'updates', { handled: tags }),
@@ -1828,7 +1830,10 @@ export let openingChat = (
         script(html)
       }</script>`
     }).catch((error) => {
-      caught(error, { request: 'Operator conversation open', space: space.eid })
+      caught(error, {
+        request: 'Operator conversation open',
+        space: space.eid,
+      })
       return ''
     })
   return openingFrame(args, later)
@@ -1843,7 +1848,13 @@ let askingAt = (
   at: managePath('operator', space.slug),
   here,
   operator: space.operator,
-  ...(app && { app: { slug: app.slug, title: app.title } }),
+  ...(app && {
+    app: {
+      slug: app.slug,
+      title: app.title,
+      origin: chatApp(env, space.slug, app),
+    },
+  }),
   base: url(env),
   request: crypto.randomUUID(),
   count: COUNT,
@@ -2355,7 +2366,10 @@ export let allUpdatesPage = async (
     updatesAcross(env, seats, { seen: opened, filter, dir }),
     history
       ? updatesOf(env, space, who, false, dir).catch((error) => {
-        caught(error, { request: 'all updates inbox count', space: space.slug })
+        caught(error, {
+          request: 'all updates inbox count',
+          space: space.slug,
+        })
         return undefined
       })
       : undefined,
@@ -2825,7 +2839,8 @@ let talk = mountTalk({
   older: (take) => { taking = take; read().catch(said) },
   threaded: ${
     threaded
-      ? '{ ...' + script({ root, operator: space.operator }) +
+      ? '{ ...' +
+        script({ root, operator: space.operator, space: space.slug }) +
         ', app: given?.asking.app }'
       : 'undefined'
   },
@@ -3075,8 +3090,8 @@ document.addEventListener('click', (e) => {
   let start = e.target.closest('[data-say]')
   if (start && boxed) typing(start.dataset.say)
 }, { signal })
-// The one menu every line's time opens (operator-draw.ts \`EntryMenu\`),
-// filled from the time that opened it: the line's id, its words, and the
+// The one menu every line opens (operator-draw.ts \`EntryMenu\`),
+// filled from the trigger: the line's id, its words, and the
 // entries Hide or Restore changes, which a line of none goes without.
 let entry = {}
 let actions = document.getElementById('entry-menu')

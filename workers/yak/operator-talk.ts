@@ -41,6 +41,7 @@ import { drawLines, type Lines, put } from './operator-draw.ts'
  * person's own words, which the page never takes off. */
 export type Kept = {
   id: string
+  at?: string
   uses?: string[]
   /** the entries it draws when it draws more than its own */
   of?: string[]
@@ -127,8 +128,14 @@ export let Talk = (
     })
   }
   let display: ConversationProps['display'] = threaded
-    ? (shown, row) =>
-      displayReplies(shown, row, threaded.operator, all ? undefined : app?.slug)
+    ? (shown, row, now) =>
+      displayReplies(
+        shown,
+        row,
+        threaded.operator,
+        now,
+        all ? undefined : app?.slug,
+      )
     : undefined
   return h(Conversation, {
     ...rest,
@@ -187,6 +194,7 @@ export let heard = (was: Held, sent: Lines): Held => {
     let had = lines.find((l) => l.id == id)?.mine || theirs
     let line: Kept = {
       id,
+      at: drawn.get(id)?.at,
       uses,
       ...chat ? { chat } : {},
       ...of ? { of } : {},
@@ -208,6 +216,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       instructions: { ...b.instructions, ...sent.instructions },
       threads: { ...b.threads, ...sent.threads },
       rooms: { ...b.rooms, ...sent.rooms },
+      recall: { ...b.recall, ...sent.recall },
       helpers: [...helpers.values()],
       ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},
       ...kept('person', sent, b),

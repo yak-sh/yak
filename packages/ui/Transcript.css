@@ -54,29 +54,106 @@
 .Transcript_Entry-hidden {
   opacity: .5;
 }
+.Transcript_Entry-actions {
+  position: relative;
+  padding-inline-end: 1.8rem;
+}
+.Transcript_Meta-actions {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  margin: 0;
+  gap: 0;
+}
+.Transcript_Meta-actions > .Menu_Trigger {
+  display: grid;
+  place-items: center;
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+  border-radius: var(--radius);
+}
+.Transcript_Meta-actions > .Menu_Trigger:hover,
+.Transcript_Meta-actions > .Menu_Trigger:focus-visible,
+.Transcript_Meta-actions > .Menu_Trigger[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.Transcript_Divider {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block-end: .7rem;
+  color: var(--muted);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+.Transcript_Divider::before,
+.Transcript_Divider::after {
+  content: '';
+  flex: 1;
+  border-block-start: 1px solid var(--border);
+}
+.Transcript_Step {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-inline-size: 0;
+  font-weight: 500;
+}
+.Transcript_Step > .Icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.Transcript_StepText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.Transcript_Note {
+  display: grid;
+  gap: .25rem;
+  padding: .55rem .75rem;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.Transcript_Source {
+  color: var(--muted);
+  font-weight: 600;
+}
+.Transcript_Origin {
+  margin-block-end: .3rem;
+  color: var(--muted);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.Transcript_Origin-mine {
+  text-align: end;
+}
+.Transcript_App {
+  color: var(--link);
+  font-weight: 600;
+}
+.Transcript_AppIcon {
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: .25em;
+  vertical-align: -.13em;
+  border-radius: .2em;
+  object-fit: cover;
+}
 .Transcript_Reply {
   margin: 0;
   color: var(--text);
   overflow-wrap: anywhere;
 }
 .Transcript_Lines[data-rows] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .35rem .9rem;
-}
-/* A closed step flows beside the steps around it; anything else, and a step
-   opened, takes the row. */
-.Transcript_Lines[data-rows] > :not(:has(> .Transcript_Entry-step)),
-.Transcript_Lines[data-rows] > :has(> .Transcript_Entry-step [open]) {
-  flex-basis: 100%;
-  margin-block: .325rem;
-}
-.Transcript_Lines[data-rows] > :first-child {
-  margin-top: 0;
-}
-.Transcript_Lines[data-rows] > :last-child {
-  margin-bottom: 0;
+  gap: .5rem;
 }
 .Transcript_Status {
   margin: .5rem 0 0;

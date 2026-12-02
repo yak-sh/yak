@@ -5,7 +5,8 @@
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
 import type { AppView } from '@yaks/platform/operator-reply-view'
-import type { ChatMark } from '@yaks/platform/operator-replies'
+import { chatApp, type ChatMark } from '@yaks/platform/operator-replies'
+import type { MarkedApp } from '@yaks/platform/routes'
 import { hydrate, render } from '@yaks/react/draw'
 import { Host } from '@yaks/markdown'
 import { pageGraph } from '@yaks/platform/page-graph'
@@ -61,8 +62,11 @@ export let parsed = (at: ParentNode): Held | null => {
     ...d.more != null ? { more: true } : {},
     lines: rows.map((r) => ({
       id: r.id.slice('row-'.length),
+      at: r.getAttribute('data-line-at') ?? undefined,
+      of: r.getAttribute('data-line-of')?.split(','),
       ...chatMark(r),
-      html: r.innerHTML,
+      html: r.querySelector(':scope > .Transcript_Content')?.innerHTML ??
+        r.innerHTML,
       ...r.querySelector('.Transcript_Bubble') ? { mine: true } : {},
       // a helper's row while the helper works (operator-draw.ts `put`)
       ...r.querySelector('.Transcript_Entry-helper [data-going]')
@@ -123,7 +127,12 @@ export let mountTalk = (
     unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
     clock?: () => string
-    threaded?: { root: string; operator: string; app?: AppView }
+    threaded?: {
+      root: string
+      operator: string
+      app?: AppView
+      space?: string
+    }
   },
 ) => {
   let app = threaded?.app
@@ -176,15 +185,15 @@ export let mountTalk = (
   // Each line a step sent, drawn from its entries as the server draws it.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
-      let { id, of, live, transient, html, chat } = line
-      let props = { id, of, chat, transient: live || transient }
+      let { id, of, live, transient, html, chat, at } = line
+      let props = { id, of, chat, at, transient: live || transient }
       if (!line.uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
         lines: [{ id: line.id, uses: line.uses, of: line.of, chat }],
         entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
       })
-      return { ...props, node: drawn?.node ?? null }
+      return { ...props, at: drawn?.at ?? at, node: drawn?.node ?? null }
     })
   // The person's words this page sent, drawn at once as the line the store
   // gives them (@yaks/session `inputOf` of the request the page chose) until
@@ -319,9 +328,20 @@ export let mountTalk = (
       render(null, box)
       box.replaceChildren(...drawn)
     },
-    focus: (next?: AppView) => {
+    focus: (next?: AppView | MarkedApp) => {
       if (!threaded) return
-      app = next
+      app = next && 'eid' in next && threaded.space
+        ? {
+          ...next,
+          origin: chatApp(
+            {
+              APEX: box.ownerDocument.defaultView?.location?.hostname,
+            },
+            threaded.space,
+            next,
+          ),
+        }
+        : next
       draw()
     },
     /** the task the page shows, once it shows one */
@@ -403,7 +423,9 @@ export let mountTalk = (
     sent: (request: string, text: string, files: string[] = []) => {
       if (!held) return () => {}
       let eid = inputOf(request), back = false
-      let chat = threaded?.root == held.task ? { app: app?.slug } : undefined
+      let chat = threaded?.root == held.task
+        ? { app: app?.slug, origin: app?.origin }
+        : undefined
       put([{
         entity: { eid },
         entry: { session: held.task },

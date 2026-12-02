@@ -721,7 +721,8 @@ test("a text back is answered in its writer's own conversation, with only their 
     answeredBack.get('message'),
     `Thank you; I will tell Jeff.\n\n${textedFor(space, 'Jeff Peterson')}`,
   )
-  assertStringIncludes(root.html, 'A reply to a text: +12695550142 replied')
+  assertStringIncludes(root.html, 'A reply to a text')
+  assertStringIncludes(root.html, '+12695550142 replied')
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
   assertEquals(root.html.includes('Thank you; I will tell Jeff.'), false)
   let words = 'Tuesday at 3 works for us.'

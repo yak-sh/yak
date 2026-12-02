@@ -149,8 +149,13 @@ export let channelOf = (name: string, framing = '') => ({
 export type Row = { id: string; html: string }
 
 /** Every line of a transcript worth showing, drawn as HTML, in order. */
-export let rows = (entries: Bundle[], names: Names, seen: Seen = {}): Row[] =>
-  lines(entries, names, seen).map(({ id, node }) => ({
+export let rows = (
+  entries: Bundle[],
+  names: Names,
+  seen: Seen = {},
+  view?: View,
+): Row[] =>
+  lines(entries, names, seen, view).map(({ id, node }) => ({
     id,
     html: renderToString(
       h(
@@ -671,10 +676,11 @@ export let talk = (
       seen.ids,
       h(Talk, {
         task: eid,
-        lines: drawn.map(({ id, node, of, live, tone }) => ({
+        lines: drawn.map(({ id, node, of, at, live, tone }) => ({
           id,
           node,
           of,
+          at,
           transient: live || tone == 'on',
         })),
         now: working,

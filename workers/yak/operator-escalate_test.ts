@@ -286,8 +286,8 @@ test("each side's words name where they came from", async () => {
   )
   let shown = async (session: string) =>
     (await conversationOf(store, '/at', session)).html
-  assert((await shown(mine)).includes('Raised from another conversation: '))
-  assert((await shown(theirs)).includes('From another conversation: '))
+  assert((await shown(mine)).includes('Raised from another conversation'))
+  assert((await shown(theirs)).includes('From another conversation'))
 })
 
 test("the person's side acts with the person's permissions: it writes back on the thread, copying them", () => {

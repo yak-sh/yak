@@ -2,6 +2,11 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { appendEntry, textOf } from '@yaks/session'
 import { inputOf } from '@yaks/session/intake'
+import type { MessageApp } from '@yaks/ui/parts'
+import { type Host, spaceHost, url } from './host.ts'
+import { monogram } from './monogram.ts'
+import { appMark, type MarkedApp } from './routes.ts'
+import { aboutPath } from './space-switch.ts'
 
 let part = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -112,12 +117,32 @@ export let appRecap = async (
     : undefined
 }
 
-export type ChatMark = { app?: string; to?: string; quote?: string }
+export type ChatMark = {
+  app?: string
+  origin?: MessageApp
+  to?: string
+  quote?: string
+}
+
+export let chatApp = (
+  env: Host,
+  space: string,
+  app: MarkedApp,
+): MessageApp => ({
+  title: app.title,
+  href: url(env, aboutPath(space, app.slug) + '#app'),
+  icon: app.source == null
+    ? `data:image/svg+xml,${encodeURIComponent(monogram(app.title, app.eid))}`
+    : appMark(`https://${spaceHost(env, space)}/${app.slug}`, app),
+})
+
+export type ChatApps = () => Promise<Map<string, MessageApp>>
 
 /** Message and reply labels for a bounded read of one conversation. */
 export let chatMarks = async (
   g: Graph,
   entries: Bundle[],
+  apps?: ChatApps,
 ): Promise<Record<string, ChatMark>> => {
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
   let deliveries = entries.filter((b) => b.delivery && b.output)
@@ -176,6 +201,14 @@ export let chatMarks = async (
   }
   for (let [reply, to] of replies) {
     if (marks[to]) marks[reply] = { ...marks[to], to }
+  }
+  let messages = Object.values(marks)
+  if (apps && messages.some((m) => m.app)) {
+    let named = await apps()
+    for (let mark of messages) {
+      let app = mark.app ? named.get(mark.app) : undefined
+      if (app?.title) mark.origin = app
+    }
   }
   return marks
 }

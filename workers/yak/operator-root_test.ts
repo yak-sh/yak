@@ -1,7 +1,7 @@
 import { line } from '@yaks/query'
 import { appRecap } from '@yaks/platform/operator-replies'
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import type { Item, Request } from '@yaks/model'
 import type { Message } from '@yaks/mail'
@@ -207,7 +207,6 @@ let lines = [...page.querySelectorAll('.Transcript_Bubble')].map((p) => ({
   via: p.closest('.Transcript_Entry')!
     .querySelector('.Transcript_Via')?.getAttribute('data-tip'),
   said: p.textContent,
-  at: !!p.parentElement?.querySelector('.Transcript_When'),
 }))
 let checkRequest = await receive(
   store,
@@ -268,7 +267,10 @@ test('the fork reads the conversation and can start a fresh helper', () => {
   assertEquals(atFork.instructions, atRoot.instructions)
   let root = atRoot.tools.map((t) => t.name)
   assertEquals(root.includes('fork'), true)
-  assertEquals(atFork.tools.map((t) => t.name), root.filter((n) => n != 'fork'))
+  assertEquals(
+    atFork.tools.map((t) => t.name),
+    root.filter((n) => n != 'fork'),
+  )
   assertEquals(atFork.tools.some((t) => t.name == 'spawn'), true)
   assertEquals(opening.map(textOf), [instruction])
   assertEquals(opening[0].system, {})
@@ -345,7 +347,7 @@ test('the chat app lists the conversation first and the work it started, and ope
   assertStringIncludes(ofFork.html, 'Added: dentist, Tuesday at 3.')
 })
 
-test('texts, chat, email and calls are one conversation, read whole by the Operator and shown in order, each with its icon and time', () => {
+test('texts, chat, email and calls are one conversation with their channel icons and a shared time', () => {
   let items = JSON.stringify(atCall.items)
   for (
     let said of ['dentist Tuesday at 3', 'Make it Wednesday', 'Or Thursday']
@@ -370,12 +372,16 @@ test('texts, chat, email and calls are one conversation, read whole by the Opera
     {
       via: undefined,
       said: 'Remind me about the dentist Tuesday at 3',
-      at: true,
     },
-    { via: 'By text', said: 'Make it Wednesday', at: true },
-    { via: 'By email', said: 'Or Thursday', at: true },
-    { via: 'By phone', said: 'Friday', at: true },
+    { via: 'By text', said: 'Make it Wednesday' },
+    { via: 'By email', said: 'Or Thursday' },
+    { via: 'By phone', said: 'Friday' },
   ])
+  let dates = [...page.querySelectorAll(
+    '.Transcript > .Transcript_Lines > .Transcript_Row > .Transcript_Divider',
+  )].map((d) => d.textContent)
+  assert(dates.length > 0)
+  assertEquals(dates.filter((day, i) => day == dates[i - 1]), [])
 })
 
 let photoRequest = await receive(store, {

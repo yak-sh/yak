@@ -298,7 +298,7 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
   )
 })
 
-test('every line is a row under its id with its time and menu, inside a fold as at the top, and a step says it is one', () => {
+test('each folded line keeps its row id and menu under the shared date', () => {
   let { document } = parseHTML(
     `<main>${
       rows(
@@ -329,9 +329,12 @@ test('every line is a row under its id with its time and menu, inside a fold as 
   )
   let inner = [...document.querySelectorAll('.More_Body .Transcript_Row')]
   assertEquals(inner.map((r) => r.id), ['row-call', 'row-a'])
+  assertEquals(
+    inner.map((r) => r.getAttribute('data-line-at')),
+    Array(2).fill('2026-11-13T15:00:00.000Z'),
+  )
   for (let r of inner) {
-    let entry = r.querySelector(':scope > .Transcript_Entry')!
-    assert(entry.querySelector(':scope > .Transcript_Meta time[datetime]'))
+    let entry = r.querySelector('.Transcript_Entry')!
     assertEquals(
       entry.querySelector('[data-entry-id]')!.getAttribute('data-entry-id'),
       r.id.slice('row-'.length),
@@ -339,7 +342,7 @@ test('every line is a row under its id with its time and menu, inside a fold as 
   }
   assertEquals(
     inner.map((r) =>
-      r.querySelector(':scope > .Transcript_Entry')!.classList.contains(
+      r.querySelector('.Transcript_Entry')!.classList.contains(
         'Transcript_Entry-step',
       )
     ),
@@ -348,7 +351,7 @@ test('every line is a row under its id with its time and menu, inside a fold as 
   assert(document.querySelector('.Transcript_Entry-theirs > details.More'))
 })
 
-test("words the platform wrote read as the system's in one closed line, never as the person's", () => {
+test('words the platform wrote are a notice with their source', () => {
   let recovery = 'System recovery: the previous response was interrupted.'
   let doc = parseHTML(
     `<main>${
@@ -369,11 +372,16 @@ test("words the platform wrote read as the system's in one closed line, never as
     [...doc.querySelectorAll('.Transcript_Bubble')].map((p) => p.textContent),
     ['Make it blue'],
   )
-  let system = [...doc.querySelectorAll('details.More')]
-  assertEquals(system.map((d) => d.hasAttribute('open')), [false])
-  assertEquals(system.map((d) => d.querySelector('summary')!.textContent), [
-    'From an error: Fix this error in recipes: x is undefined',
-  ])
+  let system = [...doc.querySelectorAll('.Transcript_Note')]
+  assertEquals(system.length, 1)
+  assertEquals(
+    system[0].querySelector('.Transcript_Source')?.textContent,
+    'From an error',
+  )
+  assertStringIncludes(
+    system[0].textContent!,
+    'Fix this error in recipes: x is undefined',
+  )
   assertStringIncludes(system[0].textContent!, 'It happened.')
 })
 

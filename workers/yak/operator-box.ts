@@ -17,6 +17,7 @@
 // words however the form is sent.
 import { createElement as h } from 'react'
 import { appQuestion } from '@yaks/platform/app-canvas-view'
+import type { AppView } from '@yaks/platform/operator-reply-view'
 import type { Bundle } from '@yaks/graph'
 import type { Drafts } from '@yaks/ux'
 import { Conversation } from '@yaks/ux/conversation'
@@ -33,7 +34,7 @@ export type Asking = {
   here: string
   operator: string
   /** the app open beside the chat */
-  app?: { slug: string; title?: string }
+  app?: AppView
   thread?: string
   /** on a helper's page, the person's conversation, where the words go */
   to?: string

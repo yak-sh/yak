@@ -1,4 +1,5 @@
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
+import { RECALL_SOURCE } from './operator-recall.ts'
 import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -1227,7 +1228,9 @@ export let operatorRoster = async (
           watch: ({ self: reads, ...args }: Record<string, unknown>) => {
             let { space: _, app: __, ...mine } = args
             let watch = reads ? overOwn : overApps
-            if (!watch) throw new CallError('arguments', UNSUBSCRIBABLE(t.name))
+            if (!watch) {
+              throw new CallError('arguments', UNSUBSCRIBABLE(t.name))
+            }
             return watch(reads ? mine : args)
           },
         },
@@ -3610,7 +3613,7 @@ export let operating = (
       ? [{
         entity: { eid: crypto.randomUUID() },
         entry: { session },
-        prompt: { scope: 'turn', source: 'operator:earlier' },
+        prompt: { scope: 'turn', source: RECALL_SOURCE },
         content: { body },
         $actor: { by: space.eid, via: session },
       }]

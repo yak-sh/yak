@@ -1116,7 +1116,9 @@ test('sending before the draft save lands spends the words in every tab', async 
     await until(() => delayed.started, { label: 'an in-flight autosave' })
     here.type('Ask about the park entrance and parking')
     here.enter()
-    let sent = await until(() => delayed.sent, { label: 'the message receipt' })
+    let sent = await until(() => delayed.sent, {
+      label: 'the message receipt',
+    })
     assertEquals(sent.status, 200)
     await until(() => !here.status().includes('Sending'))
     delayed.release.resolve()
@@ -1552,10 +1554,10 @@ test('a helper’s line landing before the conversation is answered is read, onc
   await landed.pass(60_000, () => landed.talks() > 0)
   await landed.received()
   assertEquals([still, landed.talks()], [0, 1])
-  // what it was told closed, its words fetched as it opens
-  assertStringIncludes(
-    box.innerHTML,
-    'The context the helper was given changed here',
+  // A context change does not add a line to the person's conversation.
+  assertEquals(
+    box.textContent!.includes('The context the helper was given changed here'),
+    false,
   )
   landed.leave()
 })
@@ -1798,7 +1800,11 @@ test('a reply shows as it is written, once across a reconnect, until its step la
   assertStringIncludes(again, 'It is the lentil soup. With bread.')
   assertEquals(again.split('It is the').length, 2, 'drawn once')
   assertEquals(page.talks(), talks, 'nothing read again')
-  assertEquals(landed.includes('With bread.'), false, 'the step took its place')
+  assertEquals(
+    landed.includes('With bread.'),
+    false,
+    'the step took its place',
+  )
   assertEquals(page.sockets.length, 0)
 })
 

@@ -36,6 +36,7 @@ import {
   More,
   Notice,
   Pairs,
+  StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
 import { Fold } from '@yaks/ux/conversation'
@@ -63,13 +64,11 @@ let cut = (text: string, most: number) =>
   text.length > most ? text.slice(0, most) + '…' : text
 
 /** A line as it is drawn: its parts, the words it says when copied where they
- * are not its entries' own (`text`), whether it is a step, which flows
- * beside the steps around it while closed, or the person's own words, which
- * sit on their side (`is`), and a step's tone: under way, or failed. */
+ * are not its entries' own (`text`), the kind of row and a step's tone. */
 export type Said = {
   node: Node
   text?: string
-  is?: 'step' | 'theirs'
+  is?: 'step' | 'notice' | 'theirs'
   tone?: Tone
 }
 
@@ -327,7 +326,11 @@ export let step = (
   mod: '' | Tone,
   ...inside: Node[]
 ): ReactElement =>
-  h(Fold, { mod: ['quiet', mod], summary: name }, ...inside) as ReactElement
+  h(
+    Fold,
+    { mod: ['quiet', 'step', mod], summary: h(StepLabel, {}, name) },
+    ...inside,
+  ) as ReactElement
 
 /** A {@link step} whose inside is drawn only once it is opened (@yaks/ux
  * `Disclosure` `lazy`): what a model was told, say, which runs to tens of
@@ -339,7 +342,11 @@ export let lazyStep = (
 ): ReactElement =>
   h(
     Fold,
-    { mod: ['quiet', mod], summary: name, lazy: true },
+    {
+      mod: ['quiet', 'step', mod],
+      summary: h(StepLabel, {}, name),
+      lazy: true,
+    },
     ...inside,
   ) as ReactElement
 

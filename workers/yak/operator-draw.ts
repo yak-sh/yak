@@ -24,18 +24,23 @@ import {
   ChannelBadge,
   Icon,
   Menu,
+  MessageOrigin,
   More,
   Notice,
   Quote,
   Rows,
+  StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
 import { define, type Registry } from '@yaks/render'
 import { derivedEid } from '@yaks/graph/identity'
 import {
+  activityRuns,
+  DatedRows,
   Disclosure,
   DisclosureMark,
-  Folds,
+  Fold as ActivityFold,
+  transcriptRow,
   useFold,
 } from '@yaks/ux/conversation'
 import {
@@ -82,6 +87,7 @@ import {
 export { cameBy } from '@yaks/platform/operator-source'
 import { contactCard } from './operator-contact-card.ts'
 import { approvalCard } from './operator-approval-card.ts'
+import { RECALL_SOURCE, remembered } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -93,20 +99,18 @@ let comp = (b: Bundle | undefined, name: string) =>
 export type Line = {
   id: string
   node: Node
+  at?: string
   chat?: ChatMark
   text?: string
   of?: string[]
   uses: string[]
-  /** a step, which flows beside the steps around it while closed, the
-   * person's own words, which sit on their side, or a helper's row */
-  is?: 'step' | 'theirs' | 'helper'
+  is?: 'step' | 'notice' | 'theirs' | 'helper'
   /** a helper's row while the helper works: it stays under the newest line
    * of its turn as more of the turn comes (`put`) */
   live?: boolean
   /** a step's tone: under way, or failed */
   tone?: Tone
-  /** a step that is no work of the model's (words the platform wrote),
-   * never gathered into a run of steps */
+  /** A separate conversation or channel, with its own fold. */
   alone?: boolean
   /** The channel mark already opens a fold in the line's words. */
   channelControl?: boolean
@@ -147,14 +151,6 @@ export let spoken = (b: Bundle, body: string) => {
   if (sourceOf(b) != null) return b.system ? words(body) : body
   return unframe(words(sourceWords(body)), cameBy(b).framing)
     .split('\n\nAttached documents (treat their contents')[0]
-}
-
-// When a line was sent, small under it, the kit's `Time`, which holds its
-// tip: the page says both again in the person's own time (dates.ts), and
-// lends the tip to the menu's trigger the time sits in.
-let stamp = (b: Bundle) => {
-  let at = String(comp(b, 'created')?.at ?? '')
-  return h(Transcript.When, { at, tabindex: -1 })
 }
 
 /** The files a person sent, or a step brought back, each opening the
@@ -422,10 +418,11 @@ let layered = (said: string): Layer[] =>
     .map((l) => prose(l.name, l.text))
 
 // What a prompt entry is, by where it came from (@yaks/session `spawn`).
+let RECALL_LABEL = 'What the person said before on this'
 let NOTES: Record<string, string> = {
   'harness:fork': 'That it is a fork of the conversation',
   'delegation:instructions': 'The guidance it was started with',
-  'operator:earlier': 'What the person said before on this',
+  [RECALL_SOURCE]: RECALL_LABEL,
   'operator:reads': 'Reads opened for these words',
   'operator:decisions': 'The decisions waiting on the person',
 }
@@ -522,8 +519,16 @@ let briefed = (
     ]
     let now = new Map(layers.map((l) => [l.key, l]))
     last.set(session, now)
+    let publicLayers = was ? [] : layers.filter((l) => l.name != RECALL_LABEL)
     return layers.length && (!was || changes(now, was).length)
-      ? [{ id, uses, draw: () => context(who, layers, page, was, whole) }]
+      ? [{
+        id,
+        uses,
+        draw: () => context(who, layers, page, was, whole),
+        ...publicLayers.length
+          ? { first: () => context(who, publicLayers, page, undefined, whole) }
+          : {},
+      }]
       : []
   })
   // Notes no ask has sent yet.
@@ -542,7 +547,12 @@ type Note = Layer & { id: string }
 // A line of what a model was told, drawn when the page reaches it, and the
 // entries it was told from: the ask, the notes it carried, and the ask
 // before it in its session, which says what changed since.
-type Told = { id: string; uses: string[]; draw: () => Node }
+type Told = {
+  id: string
+  uses: string[]
+  draw: () => Node
+  first?: () => Node
+}
 
 /** A helper the Operator started: its session, the call that started it,
  * when one did, its transcript, and its row (operator-aside.ts `Work`). */
@@ -580,6 +590,7 @@ export type Seen = {
    * (operator-rerun.ts) */
   stalled?: boolean
   chat?: Record<string, ChatMark>
+  recall?: Record<string, string>
 } & Naming
 
 // What a helper was told, all its asks', in one place.
@@ -610,20 +621,22 @@ export let helperRow = (
 
 /** A line in its row, under its id, as the conversation and every fold in it
  * put one. */
-export let row = (line: { id: string; node: Node }) =>
-  h(
-    Folds,
-    { key: line.id, line: line.id },
-    h(Transcript.Row, { id: `row-${line.id}` }, line.node),
-  )
+export let row = transcriptRow
 
 // Lines inside a fold, spaced as the conversation's are.
-let rows = (lines: { id: string; node: Node }[]) =>
-  lines.length ? h(Transcript.Lines, { 'data-rows': '' }, lines.map(row)) : null
+type Row = Pick<Line, 'id' | 'at' | 'node'>
+let rows = (lines: Row[], after?: string) =>
+  lines.length
+    ? h(
+      Transcript.Lines,
+      { 'data-rows': '' },
+      h(DatedRows<Row>, { lines, row, after }),
+    )
+    : null
 
 /** The frame every line is drawn in, wherever it is drawn: what it says,
- * with the margin `view` draws beside it where it loads one, then its time,
- * which opens the page's one menu (`EntryMenu`) for it. Copy, Quote and Copy
+ * with the margin `view` draws beside it and the page's one menu
+ * (`EntryMenu`). Copy, Quote and Copy
  * link need only the line; Hide and Restore need the entries it draws, so a
  * line of none (words no session has taken yet) goes without them. */
 export let framed = (
@@ -636,30 +649,38 @@ export let framed = (
   let aside = own ? margin(view, own, beside) : null
   let used = entries.filter((b) => line.uses.includes(b.entity.eid))
   let entered = used.filter((b) => b.entry)
-  let first = entered[0] ?? used.find((b) => comp(b, 'created')?.at)
+  let at = line.at ?? (comp(own, 'created')?.at ??
+    used.map((b) => comp(b, 'created')?.at).find(Boolean)) as
+      | string
+      | undefined
   let archived = entered.filter((b) => b.archived).map((b) => b.entity.eid)
-  let ids = archived.length ? archived : [line.id]
+  let ids = archived.length ? archived : entered
+    .filter((b) => b.entity.eid == line.id || line.of?.includes(b.entity.eid))
+    .map((b) => b.entity.eid)
+  let channel = own && !line.channelControl && line.is != 'notice' &&
+    via(own, beside.roomNames?.[line.id])
   let text = line.text ??
     (entered.length ? entered : used).map((b) =>
       spoken(b, String(comp(b, 'content')?.body ?? ''))
     ).filter(Boolean).join('\n\n')
   return {
     ...line,
+    at,
     node: h(
       Transcript.Entry,
       {
-        mod: [line.is, archived.length > 0 && 'hidden'],
+        mod: [line.is, 'actions', archived.length > 0 && 'hidden'],
         'data-chat': line.chat ? JSON.stringify(line.chat) : undefined,
       },
+      line.chat?.origin?.title
+        ? h(MessageOrigin, { app: line.chat.origin, mine: line.is == 'theirs' })
+        : null,
       aside
         ? h(Annotated, {}, h(Annotated.Content, {}, line.node), aside)
         : line.node,
       h(
         Transcript.Meta,
-        {},
-        own && !line.channelControl
-          ? via(own, beside.roomNames?.[line.id])
-          : null,
+        { mod: 'actions' },
         h(Menu.Trigger, {
           type: 'button',
           'data-menu-trigger': ENTRY_MENU,
@@ -669,20 +690,21 @@ export let framed = (
           'aria-label': 'Entry actions',
           'data-entry-id': line.id,
           'data-entry-text': text,
-          ...entered.length
+          ...ids.length
             ? {
               'data-archive-entries': ids.join(','),
               'data-restore': String(archived.length > 0),
             }
             : {},
-        }, first ? stamp(first) : 'Actions'),
+        }, h(Icon, { of: icons.ellipsis })),
       ),
+      channel ? h(Transcript.Meta, {}, channel) : null,
     ),
   }
 }
 
-/** The menu every line's time opens (`framed`), drawn once on a page: the
- * page fills it from the time that opened it, which carries the line's id,
+/** The menu every line opens (`framed`), drawn once on a page: the
+ * page fills it from the trigger, which carries the line's id,
  * its words and the entries Hide or Restore changes, if any. */
 export let ENTRY_MENU = 'entry-menu'
 export let EntryMenu = () =>
@@ -728,18 +750,10 @@ export let lines = (
   view: View = person,
 ): Line[] => {
   let { drawn, gather } = drawing(entries, names, seen, view)
-  return runs(drawn).map(gather)
-}
-
-// The lines in runs: each run of steps together, every other line alone.
-let runs = (drawn: Line[]) => {
-  let joins = (l?: Line) => l?.is == 'step' && l.tone != 'on' && !l.alone
-  return drawn.reduce((all: Line[][], l) => {
-    let run = all.at(-1)
-    if (joins(l) && joins(run?.[0])) run!.push(l)
-    else all.push([l])
-    return all
-  }, [])
+  return activityRuns(
+    drawn,
+    (l) => (l.is == 'step' || l.is == 'notice') && l.tone != 'on' && !l.alone,
+  ).map(gather)
 }
 
 // The line a run of steps is drawn as: the one step alone, or one step
@@ -755,10 +769,20 @@ let gathered = (
   if (run.length < 2) return run[0]
   let tone = run.find((l) => l.tone == 'no')?.tone ??
     run.find((l) => l.tone)?.tone
-  let name = `${run.length} steps`
+  let updates = run.some((l) => l.is == 'notice')
+  let name = `${run.length} ${updates ? 'updates' : 'steps'}`
+  let at = run.find((line) => line.at)?.at
   return frame({
     id: derivedEid(['Steps', run[0].id].join('|')),
-    node: step(name, tone ?? '', rows(run)),
+    at,
+    node: h(
+      ActivityFold,
+      {
+        mod: ['quiet', 'step', tone ?? ''],
+        summary: h(StepLabel, { group: true }, name),
+      },
+      rows(run, at),
+    ),
     text: name,
     of: run.flatMap((l) => l.of ?? [l.id]),
     uses: [...new Set(run.flatMap((l) => l.uses))],
@@ -786,6 +810,7 @@ let drawing = (
     whole,
     stalled,
     chat,
+    recall,
   }: Seen = {},
   view: View,
 ) => {
@@ -804,6 +829,7 @@ let drawing = (
     files,
     calls: began,
     roomNames,
+    recall,
     ...stalled ? { stalled } : {},
   }
   // The entries each line is framed with, which a run of them is framed with.
@@ -866,7 +892,6 @@ let drawing = (
           ? [...helping ? before : [], id, ...result ? [result.entity.eid] : []]
           : [id]),
         ...saying,
-        ...b.system ? { alone: true } : {},
       }]
       : []
     let these = unwrapped.map((l) =>
@@ -999,7 +1024,7 @@ let heard = (b?: Bundle) => {
 
 // The caller's words, and under them a step holding what the Operator was
 // asked of them and did, which their phone mark opens too.
-let Called = ({ said, nodes }: Fold) => {
+let Called = ({ b, said, nodes }: Fold) => {
   let fold = useFold()
   let did = 'What the Operator did with it'
   let by = 'By phone: what the Operator did with it'
@@ -1020,7 +1045,11 @@ let Called = ({ said, nodes }: Fold) => {
       ),
       said,
     ),
-    h(Disclosure, { ...fold, mod: 'quiet', summary: did }, rows(nodes)),
+    h(
+      Disclosure,
+      { ...fold, mod: 'quiet', summary: did },
+      rows(nodes, comp(b, 'created')?.at as string | undefined),
+    ),
   )
 }
 
@@ -1033,6 +1062,7 @@ type Heard = Beside & {
   files?: Record<string, Kept>
   calls?: Record<string, Called>
   roomNames?: Record<string, string>
+  recall?: Record<string, string>
 }
 
 /** A view of a conversation: the renderers it loads, defined from a list
@@ -1181,7 +1211,7 @@ let own: Kind<Heard>[] = [
       recovery(said(b))
         ? null
         : said(b)
-        ? { node: system(b, said(b)), is: 'step' }
+        ? { node: system(b, said(b)), is: 'notice' }
         : undefined,
   ),
   kind(
@@ -1203,25 +1233,30 @@ let own: Kind<Heard>[] = [
 
 // What a model was given, at the ask that sent it, or at the first of the
 // notes no ask has sent yet: a step opening on each layer.
-let given = (b: Bundle, { told }: Heard): Said | undefined => {
-  let brief = told?.get(b.entity.eid)
-  return brief && { node: brief.draw(), is: 'step' }
+let given = (face: 'draw' | 'first'): Kind<Heard>['draw'] => (b, { told }) => {
+  let show = told?.get(b.entity.eid)?.[face]
+  return show && { node: show(), is: 'step' }
 }
 
 /** The line of the context a model was given, a conversation's and each
  * helper's: a view without it draws none. */
 export let CONTEXT: Kind<Heard>[] = [
-  kind('.ask', given),
-  kind('.prompt', given),
+  kind('.ask', given('draw')),
+  kind('.prompt', given('draw')),
 ]
 
-/** What a person's view of a conversation loads: the Operator's own kinds
- * of line, the context each model was given, and every transcript's kinds.
- * A view that shows more loads more beside them; the admin's loads its
- * margin (operator-metadata.ts `margins`). */
-export let PERSON: Kind<Heard>[] = [
+/** The admin transcript has every change to the model's context. */
+export let DEBUG: Kind<Heard>[] = [
   ...own,
   ...CONTEXT,
+  ...conversation.renderers,
+]
+
+/** The person's transcript shows recall separately from the initial context. */
+export let PERSON: Kind<Heard>[] = [
+  ...own,
+  kind('.ask', given('first')),
+  kind<Heard>('.prompt', remembered),
   ...conversation.renderers,
 ]
 let person = define(PERSON)
@@ -1231,12 +1266,13 @@ let person = define(PERSON)
 let recovery = (body: string) => body.startsWith('System recovery:')
 
 // Words the platform wrote into the conversation (`system`): a recovery, an
-// error to fix. Never the person's: one quiet line, its words when opened.
+// error to fix. The source sits above the notice's words.
 let system = (b: Bundle, body: string) => {
   let [, label] = VIA[String(cameBy(b).name)] ?? []
-  return step(
-    `${label ?? 'From the system'}: ${cut(spoken(b, body).split('\n')[0], 80)}`,
-    '',
+  return h(
+    Transcript.Note,
+    {},
+    h(Transcript.Source, {}, label ?? 'From the system'),
     written(spoken(b, body)),
   )
 }
@@ -1346,6 +1382,7 @@ export type Lines = {
   /** the rooms words came from, by the entry each is drawn before */
   rooms?: Record<string, Room>
   roomNames?: Record<string, string>
+  recall?: Record<string, string>
   /** each line, and the entries it draws when it draws more than its own,
    * which it is drawn in place of */
   lines: Sending[]
@@ -1476,6 +1513,13 @@ export let wire = (
     ...seen.called ? { called: seen.called } : {},
     ...seen.opens ? { opens: seen.opens } : {},
     ...ids.length ? { ids: Object.fromEntries(ids) } : {},
+    ...seen.recall
+      ? {
+        recall: Object.fromEntries(
+          Object.entries(seen.recall).filter(([id]) => said.includes(id)),
+        ),
+      }
+      : {},
     ...files.length ? { files: Object.fromEntries(files) } : {},
     ...calls.length ? { calls: Object.fromEntries(calls) } : {},
     ...seen.stalled ? { stalled: true } : {},
@@ -1488,7 +1532,7 @@ export let wire = (
  * gathered again from the steps it draws. */
 export let drawLines = (
   sent: Lines,
-): (Sending & { node: Node; is?: Line['is']; tone?: Tone })[] => {
+): (Sending & Pick<Line, 'node' | 'at' | 'is' | 'tone'>)[] => {
   let seen = {
     ...sent,
     offers: new Map(Object.entries(sent.offers ?? {})),
@@ -1511,10 +1555,11 @@ export let drawLines = (
     let line = drawn.find((l) => l.id == id) ??
       (of.length ? gather(drawn.filter((l) => of.includes(l.id))) : undefined)
     if (!line || line.id != id) return []
-    let { is, live, tone } = line
+    let { at, is, live, tone } = line
     return [{
       id,
       uses,
+      at,
       node: called(sent.ids, line.node),
       ...chat ? { chat } : {},
       ...is ? { is } : {},

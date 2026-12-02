@@ -1,4 +1,5 @@
 import { chatMarks } from '@yaks/platform/operator-replies'
+import { recallLinks } from './operator-recall.ts'
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
@@ -91,10 +92,12 @@ import { define } from '@yaks/render'
 import { TAKE } from '@yaks/ux/conversation'
 import {
   type Asked,
+  DEBUG,
   type Helper,
   type Lines,
   lines as drawnLines,
   PERSON,
+  type Seen,
   type Thread,
   wire,
 } from './operator-draw.ts'
@@ -226,8 +229,7 @@ let metadataOf = async (store: Store, entries: Bundle[]) => {
 // admin, what each entry cost and where it sits, in the margin beside it.
 let viewOf = async (store: Store, entries: Bundle[], admin: boolean) =>
   define([
-    ...PERSON,
-    ...admin ? [margins(await metadataOf(store, entries))] : [],
+    ...(admin ? [...DEBUG, margins(await metadataOf(store, entries))] : PERSON),
   ])
 
 // A conversation's lines and its helpers', whose steps it names too.
@@ -563,15 +565,19 @@ let historyOf = async (
 
 // The tool offers and instructions these transcripts' asks name, by their
 // sha, each read once.
-let askedOf = async (store: Store, entries: Bundle[]): Promise<Asked> => {
+let askedOf = async (
+  store: Store,
+  entries: Bundle[],
+): Promise<Asked & Pick<Seen, 'recall'>> => {
   let named = (name: string) =>
     new Set(entries.flatMap((b) => {
       let sha = comp(b, 'sending')?.[name]
       return b.ask && typeof sha == 'string' ? [sha] : []
     }))
-  let [rows, instructions] = await Promise.all([
+  let [rows, instructions, recall] = await Promise.all([
     store.g.get([...named('offer')], ['offer']),
     toldOf(store.g, named('told')),
+    recallLinks(store.g, entries),
   ])
   return {
     offers: new Map(
@@ -581,6 +587,7 @@ let askedOf = async (store: Store, entries: Bundle[]): Promise<Asked> => {
       ]),
     ),
     instructions,
+    recall,
   }
 }
 
@@ -672,7 +679,11 @@ let threadsOf = async (
     let session = child(notice)
     if (!full(notice.entity.eid)) {
       let who = speakers.get(session) ?? 'An outside agent'
-      return [[notice.entity.eid, { session, who: named_(who, person), opens }]]
+      return [[notice.entity.eid, {
+        session,
+        who: named_(who, person),
+        opens,
+      }]]
     }
     let row = rows.get(session)!
     let own = (await linesOf(store, session, SHOWN))
@@ -1358,7 +1369,10 @@ let arriving = async (
     waiting: lines.filter((_, i) => !answered.has(requests[i].entity.eid)),
   }
 }
-let NOTHING: { lines: Bundle[]; waiting: Bundle[] } = { lines: [], waiting: [] }
+let NOTHING: { lines: Bundle[]; waiting: Bundle[] } = {
+  lines: [],
+  waiting: [],
+}
 // The channels whose words never become a line of the person's conversation.
 let NOT_SAID = new Set(['error', 'app'])
 
@@ -1531,7 +1545,9 @@ export let conversationOf = async (
     // Words sent and not yet taken in are the turn under way: the newest
     // input, which the Operator answers next.
     let working = [...entries, ...newest(arrived.waiting, entries, eid)]
-    let chat = threaded && !helper ? await chatMarks(store.g, shown) : undefined
+    let chat = threaded && !helper
+      ? await chatMarks(store.g, shown, store.chatApps)
+      : undefined
     let drawn = drawnLines(shown, names, { ...seen, chat }, view)
     await opening(store, seen, drawn, shown, wanted, named, called, opens)
     let [page, self] = helper
@@ -1695,7 +1711,9 @@ export let frameOf = async (
         ...await roomsBy(store, changed),
         ...await askedOf(store, withHelpers(entries, helpers)),
         files: await drawnFiles(store, changed),
-        ...threaded ? { chat: await chatMarks(store.g, entries) } : {},
+        ...threaded && changed.some((b) => b.intake || b.output && !b.reasoning)
+          ? { chat: await chatMarks(store.g, entries, store.chatApps) }
+          : {},
         calls: await drawnCalls(store, changed),
         called,
         opens,
@@ -1953,7 +1971,9 @@ export let operatorFrames = (
       else for (let o of openings) open(o.sink, o.id, String(o.query), o.opts)
     },
     resume: () => {
-      for (let o of quiet.splice(0)) open(o.sink, o.id, String(o.query), o.opts)
+      for (let o of quiet.splice(0)) {
+        open(o.sink, o.id, String(o.query), o.opts)
+      }
     },
     close,
     drop: (sink) => void held.delete(sink),
@@ -2341,7 +2361,9 @@ export let operatorRequest = async (
   // door takes it (operator-api.ts).
   if (path == '/operator/apply') {
     let bundles = Array.isArray(args.bundles) ? args.bundles as Bundle[] : []
-    if (!bundles.length) throw refuse('arguments', 'Name the bundles to write.')
+    if (!bundles.length) {
+      throw refuse('arguments', 'Name the bundles to write.')
+    }
     let mine = signed(bundles, { by: person })
     await mayWrite(store, held, mine)
     return Response.json(await store.g.apply(mine))
@@ -2794,7 +2816,7 @@ export let operatorRequest = async (
       typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
       typeof args.line == 'string' ? args.line : args.lines ? true : undefined,
       root,
-      threaded && root == open,
+      threaded && (root == open || !!everyone),
     )
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {

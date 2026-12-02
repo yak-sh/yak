@@ -102,7 +102,14 @@ export { Time, time, type TimeProps } from './Time.ts'
 export { menus } from './menus.ts'
 export { Identity } from './Identity.ts'
 export { Toolbar } from './Toolbar.ts'
-export { ChannelBadge, Transcript, transcriptLook } from './Transcript.ts'
+export {
+  ChannelBadge,
+  type MessageApp,
+  MessageOrigin,
+  StepLabel,
+  Transcript,
+  transcriptLook,
+} from './Transcript.ts'
 export { Attachments, wordsPage } from './Attachments.ts'
 export { Annotated } from './Annotated.ts'
 export { Preview } from './Preview.ts'

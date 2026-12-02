@@ -168,7 +168,8 @@ test('a reply as it is written is drawn as a settled reply, until its step lands
   p.talk.typed('It is the **lentil** soup.')
   let typed = p.box.querySelector('.Transcript_Activity .Transcript_Row')!
   equal(typed.querySelector('.Transcript_Reply strong')?.textContent, 'lentil')
-  equal(typed.querySelector('time') != null, true)
+  equal(typed.querySelector('[aria-label="Entry actions"]') != null, true)
+  equal(typed.querySelector('time'), null)
   equal(p.box.querySelector('[data-now]')?.textContent, 'Typing…')
   p.talk.heard(frame('task-1', [asked, answer], names, 1).operator)
   equal(p.rows(), rowsOf(talk(task, [asked, answer], names)))
@@ -384,9 +385,19 @@ test('the app view opens its replies and folds other messages in place', () => {
     entry('progress', 3, { output: {}, content: { body: 'I found it.' } }),
     answer,
   ]
-  let to = { to: asked.entity.eid, quote: 'Find the recipe', app: 'recipes' }
+  let origin = {
+    title: 'Recipe Box',
+    icon: 'https://ada.yaks.app/recipes/icon.png?display',
+    href: 'https://yaks.app/ada?app=recipes',
+  }
+  let to = {
+    to: asked.entity.eid,
+    quote: 'Find the recipe',
+    app: 'recipes',
+    origin,
+  }
   using p = page(lines, [], undefined, undefined, 'new', {
-    asked: { app: 'recipes' },
+    asked: { app: 'recipes', origin },
     aside: { app: 'garden' },
     progress: to,
     answer: to,
@@ -407,4 +418,56 @@ test('the app view opens its replies and folds other messages in place', () => {
   act(() => void all.dispatchEvent(new p.Event('click', { bubbles: true })))
   equal(fold('1 message about other things'), undefined)
   equal(fold('2 replies')?.hasAttribute('open'), false)
+  let label = p.box.querySelector('#row-asked .Transcript_Origin')!
+  let link = label.querySelector('a')!
+  equal(label.textContent, 'You, in Recipe Box')
+  equal(link.getAttribute('href'), origin.href)
+  equal(link.querySelector('img')?.getAttribute('src'), origin.icon)
+  equal(p.box.querySelector('#row-aside .Transcript_Origin'), null)
+})
+
+test('steps and sourced notices share a fold that stays open as updates arrive', () => {
+  let notice = entry('notice', 4, {
+    system: {},
+    channel: { name: 'support' },
+    content: { body: 'A release is available.\n\n[Read more](/release).' },
+  })
+  let entries = [asked, call, result, notice]
+  using p = page(entries)
+  let list = p.box.querySelector('.Transcript_Lines')!
+  let group = () => list.querySelector('details')!
+  let divider = () => list.querySelectorAll('.Transcript_Divider')
+  equal(group().querySelector('summary')?.textContent, '2 updates')
+  equal(group().hasAttribute('open'), false)
+  equal(divider().length, 1)
+  act(() =>
+    void group().querySelector('summary')!.dispatchEvent(
+      new p.Event('click', { bubbles: true, cancelable: true }),
+    )
+  )
+  equal(group().hasAttribute('open'), true)
+  equal(group().querySelector('.Transcript_Step svg') != null, true)
+  let note = group().querySelector('.Transcript_Note')!
+  equal(
+    note.querySelector('.Transcript_Source')?.textContent,
+    'From TaskMaster, who runs yaks.app',
+  )
+  equal(note.querySelector('a')?.getAttribute('href'), '/release')
+  let another = entry('another', 5, {
+    system: {},
+    content: { body: 'It is live.' },
+  })
+  let reply = {
+    ...answer,
+    entry: { ...answer.entry as object, seq: 6 },
+    created: { at: '2027-09-01T12:00:00Z' },
+  }
+  p.talk.heard(
+    frame('task-1', [...entries, another, reply], names, 4).operator,
+  )
+  equal(group().querySelector('summary')?.textContent, '3 updates')
+  equal(group().hasAttribute('open'), true)
+  equal(group().querySelectorAll('.Transcript_Note').length, 2)
+  equal(divider().length, 2)
+  equal(p.box.querySelector('#row-answer > .Transcript_Divider') != null, true)
 })

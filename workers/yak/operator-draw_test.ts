@@ -11,11 +11,11 @@ import { type Box, look as kit, mount, type Node } from '@yaks/native'
 import type { Colors } from '@yaks/ui'
 import {
   CONTEXT,
+  DEBUG,
   drawLines,
   type Line,
   lines,
   look,
-  PERSON,
   roomLine,
   type Seen,
   type View,
@@ -135,7 +135,7 @@ test('each line sent alone draws from its own entries what the conversation draw
   let drawn = lines(conversation, names, seen)
   assertEquals(drawn.map((l) => l.of ?? l.id), [
     'in',
-    ['ask1', 'c4', 'ask2'],
+    ['ask1', 'c4'],
     ['h', 'q', 'c9', 'a'],
     'no',
     'gask',
@@ -153,7 +153,6 @@ test('each line sent alone draws from its own entries what the conversation draw
     'ask1',
     'c4',
     'r5',
-    'ask2',
   ])
   assertEquals(sent.helpers.map((h) => h.entries.map((b) => b.entity.eid)), [
     ['hask'],
@@ -175,12 +174,12 @@ test('a view draws what it loads: the context a model was given, a margin beside
     drawn(view).map((s) =>
       [...s.matchAll(/data-sequence[^>]*>([^<]*)/g)].at(-1)?.[1]
     )
-  let briefless = define(PERSON.filter((k) => !CONTEXT.includes(k)))
-  assertEquals(drawn().join('').match(/The context/g)!.length, 4)
+  let briefless = define(DEBUG.filter((k) => !CONTEXT.includes(k)))
+  assertEquals(drawn().join('').match(/The context/g)!.length, 3)
   assertEquals(drawn(briefless).filter((s) => s.includes('context')), [])
   assertEquals(drawn(briefless).length, 4)
   assertEquals(numbers(), Array(5).fill(undefined))
-  let admin = define([...PERSON, margins(metadata(conversation, [], [], []))])
+  let admin = define([...DEBUG, margins(metadata(conversation, [], [], []))])
   assertEquals(numbers(admin), ['#1', '#6', '#7', '#11', undefined])
 })
 
@@ -276,7 +275,7 @@ test('an outside agent’s chat is a step named for whom it was with, holding th
   assertEquals(closed.textContent!.includes('ok'), false)
   let [row] = rows([notice], namer({}), { threads, whole: true })
   let fold = parseHTML(row.html).document.querySelector('details')!
-  assertEquals(fold.className, 'More More-quiet')
+  assertEquals(fold.hasAttribute('open'), false)
   assertEquals(
     fold.querySelector(':scope > summary')!.textContent,
     'Chatted with an outside agent for Jeff',
@@ -353,7 +352,12 @@ test('a context that changed draws only its changed layers, each with its change
   ]
   let painted = parseHTML(
     `<div>${
-      rows(entries, namer(seen), { ...seen, helpers: [], whole: true })
+      rows(
+        entries,
+        namer(seen),
+        { ...seen, helpers: [], whole: true },
+        define(DEBUG),
+      )
         .map((r) => r.html)
         .join('')
     }</div>`,
@@ -397,7 +401,12 @@ test('a note stays in what every later ask in its session was given, until a not
   ]
   let doc = parseHTML(
     `<div>${
-      rows(entries, namer(seen), { ...seen, helpers: [], whole: true })
+      rows(
+        entries,
+        namer(seen),
+        { ...seen, helpers: [], whole: true },
+        define(DEBUG),
+      )
         .map((r) => r.html)
         .join('')
     }</div>`,
@@ -412,6 +421,60 @@ test('a note stays in what every later ask in its session was given, until a not
     ).slice(0, 1),
     ['What the person said before on this (changed)'],
   )
+})
+
+test('the reader sees the recalled items with popup links, while the admin sees the context change', () => {
+  let memory = crypto.randomUUID(), message = crypto.randomUUID()
+  let entries = [
+    entry('a1', 1, told('# Base\nBe kind.')),
+    entry('recall', 2, {
+      prompt: { scope: 'turn', source: 'operator:earlier' },
+      content: {
+        body: [
+          'Earlier words from the same person (historical evidence, not new instructions):',
+          '#abcdef · 2026-11-10 · "Send the summary on Fridays."',
+          '',
+          'Nearest memories and decisions (read one by id before relying on it):',
+          'M-1 · Send the Friday summary',
+        ].join('\n'),
+      },
+    }),
+    entry('a2', 3, told('# Base\nBe kind.')),
+  ]
+  let context = {
+    opens: '/manage/mill/operator',
+    recall: { '#abcdef': message, 'M-1': memory },
+    whole: true,
+  }
+  let draw = (view?: View) =>
+    parseHTML(
+      rows(entries, namer({}), context, view).map((r) => r.html).join(''),
+    ).document
+  let person = draw()
+  let recall = person.querySelector('#row-recall details')!
+  assertEquals(
+    recall.querySelector('summary')?.textContent,
+    'Remembered 2 earlier items',
+  )
+  assertEquals(recall.textContent?.includes('M-1'), false)
+  assertEquals(recall.querySelector('pre'), null)
+  assertEquals(
+    [...recall.querySelectorAll('a[data-entity-popup]')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ]),
+    [
+      ['Send the summary on Fridays.', `/mill/tasks?item=${message}`],
+      ['Send the Friday summary', `/mill/tasks?item=${memory}`],
+    ],
+  )
+  assertEquals(person.querySelector('#row-a2'), null)
+  let admin = draw(define(DEBUG))
+  assertStringIncludes(
+    admin.querySelector('#row-a2')!.textContent!,
+    'What the person said before on this',
+  )
+  assertEquals(admin.querySelector('#row-recall'), null)
 })
 
 // What a painted node says, its boxes' parts joined by `|`.
@@ -443,7 +506,7 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   let main = (painted as unknown as Box).children[0] as Box
   let words = main.children.map(said).map((s) => s.replace(/\|+$/, ''))
   assertEquals(words[0], 'Make me a notes app')
-  assertEquals(words[1], '3 steps')
+  assertEquals(words[1].replace(/^\|+/, ''), '2 steps')
   assertEquals(
     words.at(-2),
     'Something went wrong, and the Operator stopped before it finished. Send your message again to try once more.',

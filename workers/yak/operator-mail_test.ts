@@ -220,10 +220,8 @@ test("a reply to the letter is answered in its writer's own conversation and in 
   assertEquals(answeredBack.headers?.['In-Reply-To'], '<alvarez-1>')
   assertStringIncludes(answeredBack.text!, 'Thank you; I will tell Jeff.')
   assertEquals(answeredBack.cc, undefined)
-  assertStringIncludes(
-    root.html,
-    'A reply to a letter: alvarez@clinic.example replied',
-  )
+  assertStringIncludes(root.html, 'A reply to a letter')
+  assertStringIncludes(root.html, 'alvarez@clinic.example replied')
   assertStringIncludes(root.html, 'Tuesday at 3 works for us.')
   assertEquals(root.html.includes('Thank you; I will tell Jeff.'), false)
   let alert = letters.find((l) =>

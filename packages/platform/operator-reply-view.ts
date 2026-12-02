@@ -1,10 +1,10 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, More } from '@yaks/ui/parts'
-import type { Line } from '@yaks/ux/conversation'
+import { Button, type MessageApp, More } from '@yaks/ui/parts'
+import { type DatedRow, datedRows, type Line } from '@yaks/ux/conversation'
 import type { ChatMark } from './operator-replies.ts'
 
 export type ChatLine = Line & { chat?: ChatMark }
-export type AppView = { slug: string; title?: string }
+export type AppView = { slug: string; title?: string; origin?: MessageApp }
 
 let quote = ({ to, quote }: ChatMark) =>
   to && quote
@@ -28,9 +28,11 @@ let who = (name: string) =>
 
 let drawThread = (
   lines: ChatLine[],
-  row: (line: Line) => ReactNode,
+  row: DatedRow<Line>,
   name: string,
   focused: boolean,
+  now: number,
+  divider?: ReactNode,
 ) => {
   let latest = lines.at(-1)!
   let { chat } = latest
@@ -40,8 +42,8 @@ let drawThread = (
       key: `reply-${chat?.to ?? latest.id}`,
       className: 'OperatorReply',
     },
+    divider,
     chat ? quote(chat) : null,
-    !focused && chat?.app ? h('small', null, chat.app) : null,
     lines.length > 1
       ? h(
         More,
@@ -50,8 +52,11 @@ let drawThread = (
         h(
           More.Body,
           null,
-          lines.slice(0, -1).map((b) =>
-            h('div', { key: b.id }, who(name), row(b))
+          datedRows(
+            lines.slice(0, -1),
+            (b, time) => h('div', { key: b.id }, time, who(name), row(b)),
+            now,
+            latest.at,
           ),
         ),
       )
@@ -64,8 +69,9 @@ let drawThread = (
 /** Thread and app grouping over the visible transcript, in display order. */
 export let displayReplies = (
   shown: Line[],
-  row: (line: Line) => ReactNode,
+  row: DatedRow<Line>,
   name: string,
+  now: number,
   app?: string,
 ): ReactNode[] => {
   let lines: ChatLine[] = shown
@@ -77,44 +83,56 @@ export let displayReplies = (
     thread.push(b)
     byRequest.set(to, thread)
   }
-  let out: ReactNode[] = []
-  let other: { id: string; node: ReactNode; count: number }[] = []
-  let flush = () => {
-    if (!other.length) return
-    let count = other.reduce((sum, b) => sum + b.count, 0)
-    if (count) {
-      out.push(
-        h(
-          More,
-          { key: 'other-' + other[0].id, mod: 'quiet' },
-          h(
-            More.Summary,
-            null,
-            `${count} message${count == 1 ? '' : 's'} about other things`,
-          ),
-          h(More.Body, null, other.map((b) => b.node)),
-        ),
-      )
-    } else out.push(...other.map((b) => b.node))
-    other = []
-  }
+  type Item = { line: ChatLine; thread?: ChatLine[]; at?: string }
+  let groups: { at?: string; items: Item[]; other: boolean }[] = []
   for (let b of lines) {
     let thread = b.chat?.to ? byRequest.get(b.chat.to) : undefined
     if (thread && thread.at(-1) != b) continue
-    let node = thread
-      ? drawThread(thread, row, name, !!app)
-      : !app && b.chat?.app
-      ? h('div', { key: b.id }, h('small', null, b.chat.app), row(b))
-      : row(b)
-    if (app && b.chat?.app != app) {
-      other.push({ id: b.id, node, count: thread?.length ?? (b.chat ? 1 : 0) })
-    } else {
-      flush()
-      out.push(node)
-    }
+    let item = { line: b, thread, at: b.at }
+    let other = !!app && b.chat?.app != app
+    let last = groups.at(-1)
+    if (other && last?.other) last.items.push(item)
+    else groups.push({ at: b.at, items: [item], other })
   }
-  flush()
-  return out
+  let draw = ({ line, thread }: Item, divider?: ReactNode) =>
+    thread
+      ? drawThread(thread, row, name, !!app, now, divider)
+      : row(line, divider)
+  let shownGroups = groups.flatMap(({ at, items, other }) => {
+    let count = other
+      ? items.reduce(
+        (sum, b) => sum + (b.thread?.length ?? Number(!!b.line.chat)),
+        0,
+      )
+      : 0
+    return count ? [{ at, items, count }] : items.map((item) => ({
+      at: item.at,
+      items: [item],
+      count: 0,
+    }))
+  })
+  return datedRows(
+    shownGroups,
+    ({ at, items, count }, time) =>
+      count
+        ? h(
+          'div',
+          { key: 'other-' + items[0].line.id },
+          time,
+          h(
+            More,
+            { mod: 'quiet' },
+            h(
+              More.Summary,
+              null,
+              `${count} message${count == 1 ? '' : 's'} about other things`,
+            ),
+            h(More.Body, null, datedRows(items, draw, now, at)),
+          ),
+        )
+        : draw(items[0], time),
+    now,
+  )
 }
 
 export let replyViews = (
@@ -140,7 +158,7 @@ export let replyViews = (
       mod: all ? 'quiet' : undefined,
       'aria-pressed': String(!all),
       onClick: () => change(false),
-    }, app.title || app.slug),
+    }, app.title || 'This app'),
   )
 
 export let replyStyle = h(

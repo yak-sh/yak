@@ -3,7 +3,7 @@
 // (operator.ts), with the pages watching it on WebSockets. The class keeps
 // its first name, Builder, which the Worker's binding and every object
 // already made are known by.
-import { threadChat } from '@yaks/platform/operator-replies'
+import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from './operator-store.ts'
 import type { Press } from './operator-approvals.ts'
 import type { Bundle } from '@yaks/graph'
@@ -891,10 +891,26 @@ export class Builder extends Durable {
         let named = (person: string) =>
           dirPart.directoryOf(this.#env.STORE).nameAt(person)
         let { spaceOf } = await import('./operator-root.ts')
+        let spaceId = () => this.ctx.id?.name ?? spaceOf(store)
+        store.chatApps = async () => {
+          let eid = await spaceId()
+          let dir = dirPart.directoryOf(this.#env.STORE)
+          let space = eid ? await dir.at(eid) : null
+          if (!space) return new Map()
+          let { appsFor } = await import('./side.ts')
+          let apps = await appsFor(dir, space, {
+            person: null,
+            role: 'editor',
+          })
+          return new Map(apps.map((app) => [
+            app.slug,
+            chatApp(this.#env, space.slug, app),
+          ]))
+        }
         // Its conversations as their pages watch them, drawn with the
         // Operator's name and where a conversation opens.
         let opens = async () => {
-          let eid = this.ctx.id?.name ?? await spaceOf(store)
+          let eid = await spaceId()
           let space = eid
             ? await dirPart.directoryOf(this.#env.STORE).at(eid)
             : null
@@ -1171,7 +1187,9 @@ export class Builder extends Durable {
           // Recall and decision notes kept before they were turn notes,
           // made turn notes (@yaks/platform/operator-notes).
           notes: async () => {
-            let { noteBackfill } = await import('@yaks/platform/operator-notes')
+            let { noteBackfill } = await import(
+              '@yaks/platform/operator-notes'
+            )
             return backfill(noteBackfill(store))
           },
           // A call's notes kept only as an Update's words, each moved into a

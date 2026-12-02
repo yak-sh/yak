@@ -416,18 +416,14 @@ test('the margin reveals request details in the kit tooltip on keyboard focus', 
   }
 })
 
-test('an entry says when it was sent once, by the kit time on its line', () => {
+test('an entry keeps its sent time under a shared divider without repeating it in the margin', () => {
   let row = metered.document.querySelector(`#row-${afterCompact}`)!
   assertEquals(
     margin(afterCompact).getAttribute('data-tip')!.includes(atTime),
     false,
   )
-  assertEquals(
-    [...row.querySelectorAll('time.Time')].map((t) =>
-      t.getAttribute('datetime')
-    ),
-    [atTime],
-  )
+  assertEquals(row.getAttribute('data-line-at'), atTime)
+  assertEquals(row.querySelector('time:not(.Transcript_When)'), null)
 })
 
 test('admin page and tool reads record the administrator and their requested conversation', async () => {

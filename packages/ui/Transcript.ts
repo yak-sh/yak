@@ -1,4 +1,4 @@
-import { native as more } from './More.ts'
+import { More, native as more } from './More.ts'
 import { native as pairs } from './Pairs.ts'
 import { native as attachments } from './Attachments.ts'
 import { native as notice } from './Notice.ts'
@@ -11,12 +11,23 @@ import { native as body } from './Body.ts'
  * @module
  */
 import type { Sheet } from '@yaks/tui/theme'
-import { createElement as h, type FunctionComponent } from 'react'
+import {
+  createElement as h,
+  type FunctionComponent,
+  type ReactNode,
+} from 'react'
 import { block, type Part } from './el.ts'
 import { discord, Icon, type IconProps } from './Icon.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Time } from './Time.ts'
 import { Button } from './Button.ts'
+import { Menu } from './Menu.ts'
+// @ts-types="./lucide.d.ts"
+import wrench from 'lucide/dist/esm/icons/wrench.mjs'
+// @ts-types="./lucide.d.ts"
+import layers from 'lucide/dist/esm/icons/layers.mjs'
+// @ts-types="./lucide.d.ts"
+import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 
 /** Messages, their replies and the marks describing each entry. */
 export let Transcript:
@@ -24,11 +35,20 @@ export let Transcript:
   & Record<
     | 'Lines'
     | 'Row'
+    | 'Content'
     | 'Bubble'
     | 'Via'
     | 'Entry'
     | 'Meta'
     | 'When'
+    | 'Divider'
+    | 'Step'
+    | 'StepText'
+    | 'Note'
+    | 'Source'
+    | 'Origin'
+    | 'App'
+    | 'AppIcon'
     | 'Reply'
     | 'Activity'
     | 'Jump'
@@ -39,11 +59,20 @@ export let Transcript:
   > = block('div', 'Transcript', {
     Lines: 'div',
     Row: 'div',
+    Content: 'div',
     Bubble: 'p',
     Via: 'span',
     Entry: 'div',
     Meta: 'div',
     When: Time as Part,
+    Divider: 'div',
+    Step: 'span',
+    StepText: 'span',
+    Note: 'aside',
+    Source: 'div',
+    Origin: 'div',
+    App: 'a',
+    AppIcon: 'img',
     Reply: 'div',
     Activity: 'div',
     Jump: 'div',
@@ -51,6 +80,36 @@ export let Transcript:
     Status: 'p',
     Error: 'div',
   })
+
+/** The app in which a message was sent. */
+export type MessageApp = { title: string; href: string; icon: string }
+
+export let MessageOrigin: FunctionComponent<
+  { app: MessageApp; mine?: boolean }
+> = ({ app, mine }) =>
+  h(
+    Transcript.Origin,
+    { mod: mine ? 'mine' : undefined },
+    mine ? 'You, in ' : 'In ',
+    h(
+      Transcript.App,
+      { href: app.href },
+      h(Transcript.AppIcon, { src: app.icon, alt: '', loading: 'lazy' }),
+      app.title,
+    ),
+  )
+
+/** The one-line label of a step or an activity fold. */
+export let StepLabel: FunctionComponent<{
+  children?: ReactNode
+  group?: boolean
+}> = ({ children, group }) =>
+  h(
+    Transcript.Step,
+    {},
+    h(Icon, { of: group ? layers : wrench }),
+    h(Transcript.StepText, {}, children),
+  )
 /** The channel a message came through, named on hover and keyboard focus. */
 export let ChannelBadge: FunctionComponent<{
   of: IconProps['of']
@@ -71,6 +130,11 @@ export let sheet = (c: Colors): Sheet => ({
   Transcript_Lines: { col: true, gap: true },
   Transcript_Bubble: { fg: c.text, bg: c.surface, wrap: true },
   Transcript_Meta: { fg: c.muted, row: true },
+  Transcript_Divider: { fg: c.muted },
+  Transcript_Step: { fg: c.muted, row: true },
+  Transcript_Note: { fg: c.text, bg: c.surface, col: true },
+  Transcript_Source: { fg: c.muted },
+  Transcript_Origin: { fg: c.muted, row: true },
   Transcript_Reply: { wrap: true },
   Transcript_Status: { fg: c.muted },
 })
@@ -117,6 +181,14 @@ export let specimens = (): Specimen[] => [
         Transcript.Lines,
         {},
         h(
+          Transcript.Divider,
+          {},
+          h(Transcript.When, {
+            at: '2026-11-06T15:42:00Z',
+            now: 1794238920000,
+          }),
+        ),
+        h(
           Transcript.Entry,
           { mod: 'theirs' },
           h(Transcript.Bubble, {}, 'Can you help?'),
@@ -132,13 +204,41 @@ export let specimens = (): Specimen[] => [
         ),
         h(
           Transcript.Entry,
-          { mod: 'step' },
-          h(Transcript.Meta, {}, 'Read the recipes app'),
+          { mod: ['step', 'actions'] },
+          h(
+            More,
+            { mod: ['quiet', 'step'] },
+            h(More.Summary, {}, h(StepLabel, {}, 'Read the recipes app')),
+            h(More.Body, {}, 'Found the recipe.'),
+          ),
+          h(
+            Transcript.Meta,
+            { mod: 'actions' },
+            h(
+              Menu.Trigger,
+              { type: 'button', 'aria-label': 'Entry actions' },
+              h(Icon, { of: ellipsis }),
+            ),
+          ),
+        ),
+        h(
+          Transcript.Note,
+          {},
+          h(Transcript.Source, {}, 'From the system'),
+          'The recipe box is available again.',
         ),
         h(Transcript.Reply, {}, 'Yes. What would you like to do?'),
         h(
           Transcript.Entry,
           { mod: 'other' },
+          h(MessageOrigin, {
+            mine: true,
+            app: {
+              title: 'Recipe Box',
+              href: 'https://yourname.yaks.app/recipes/',
+              icon: '/favicon-32.png',
+            },
+          }),
           h(Transcript.Bubble, {}, 'Lunch at noon?'),
         ),
         h(Transcript.Error, {}, 'The recipes app did not answer.'),
@@ -165,6 +265,13 @@ export let native = (c: Colors): Native => ({
   'Transcript_Entry-hidden': { opacity: 0.5 },
   Transcript_Meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   Transcript_When: { fontSize: 12, color: c.dim },
+  Transcript_Divider: { alignItems: 'center' },
+  Transcript_Step: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  Transcript_Note: { padding: 10, borderRadius: 8, backgroundColor: c.surface },
+  Transcript_Source: { fontWeight: '600', fontSize: 13, color: c.muted },
+  Transcript_Origin: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  'Transcript_Origin-mine': { justifyContent: 'flex-end' },
+  Transcript_AppIcon: { height: 16, width: 16, borderRadius: 4 },
   Transcript_Reply: { gap: 8, fontSize: 16, color: c.text },
   Transcript_Error: { gap: 6 },
   Transcript_Status: { fontSize: 15, color: c.muted, paddingHorizontal: 16 },

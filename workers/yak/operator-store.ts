@@ -1,4 +1,5 @@
 import type { Stmt } from '@yaks/sql'
+import type { ChatApps } from '@yaks/platform/operator-replies'
 // The space's private work stays beside its builder, put back apart from any
 // app's store (store_restore with `operator`, build.ts `/restore`).
 // Its store is composed from its config (config.ts `operatorConfig`) through
@@ -297,6 +298,8 @@ export type OperatorStore = ReturnType<typeof operatorGraph> & {
   /** where the logo of each integration named is drawn from, as the
    * platform keeps it (connections.ts `logosOf`), where the object lends it */
   logos?: (named: string[]) => Promise<Record<string, string | null>>
+  /** The display names and locations of apps a chat can be sent from. */
+  chatApps?: ChatApps
 }
 
 /** What a composition of the Operator's store is bound to: its storage, given

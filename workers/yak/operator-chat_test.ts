@@ -256,17 +256,11 @@ test('a conversation opens in the chat app: its words, each step in plain words,
       '.Transcript_Lines .More:not(.Transcript_Error > *, .More_Body .More_Body *) > summary',
     ),
     [
-      '7 steps',
+      '4 steps',
       'The context the Operator was given',
       'Checked what the data looks like',
-      // graph_schema, called, is sent from then on
-      'The context the Operator was given changed here',
       'Tried listing the files of notices',
-      // app_files, called, is sent from then on
-      'The context the Operator was given changed here',
       'Tried texting Jeff',
-      // text_send, called, is sent from then on
-      'The context the Operator was given changed here',
     ],
   )
   assertEquals(
@@ -274,12 +268,13 @@ test('a conversation opens in the chat app: its words, each step in plain words,
     'posted',
   )
   assertEquals(text('.Transcript_Reply li'), ['Thursday at 7'])
-  // Every entry keeps its action beside its own time, including steps and
-  // the run that holds them.
+  // These entries share one time, above the first message.
   assertEquals(
     text('.Transcript_Lines .Transcript_When'),
-    Array(10).fill('just now'),
+    ['just now'],
   )
+  assert(page.document.querySelector('.Transcript_Row')!.firstElementChild!
+    .matches('.Transcript_Divider'))
   // A step opens on what it asked for in words; what its error said shows
   // only inside its closed Details, and what the model was told only in its
   // own frame.
@@ -535,7 +530,10 @@ test('the page lists every way to reach the Operator below its helpers, each one
     ),
     { do: 'add', integration: 'talk-bot', back: chatPath('clerk') },
   )
-  assertEquals(form.querySelector('button')?.textContent?.trim(), 'Add to Talk')
+  assertEquals(
+    form.querySelector('button')?.textContent?.trim(),
+    'Add to Talk',
+  )
 })
 
 test('a space with no chat connection is reached by its address, and offers no platform to anyone but its owner', async () => {
@@ -1148,7 +1146,10 @@ test('a helper’s page is zoomed in: one line in the bar, the way back out, its
   )
   // Their conversation is not zoomed and says nothing of where words go.
   let root = (await sided('owner')).document
-  assertEquals(root.querySelector('.Talk_Out, [data-self], .Composer_To'), null)
+  assertEquals(
+    root.querySelector('.Talk_Out, [data-self], .Composer_To'),
+    null,
+  )
   assert(!root.querySelector('.Talk')!.classList.contains('Talk-zoomed'))
 })
 

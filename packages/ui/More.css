@@ -61,6 +61,10 @@
 .More-quiet[open] > .More_Summary::after {
   transform: rotate(90deg);
 }
+.More-step > .More_Summary {
+  max-inline-size: 100%;
+  align-items: center;
+}
 .More-on > .More_Summary {
   color: var(--accent);
 }

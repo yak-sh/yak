@@ -160,7 +160,7 @@ test('a sub-thread appears once at its closing notice, a step named for whom it 
   )
   assertEquals(fold.textContent!.includes(closed), false)
   assertEquals(
-    !!document.querySelector(`#row-${notice} .Transcript_Meta time[datetime]`),
+    !!document.querySelector(`#row-${notice}[data-line-at] [data-entry-id]`),
     true,
   )
   assertEquals(fold.hasAttribute('data-lazy'), true)

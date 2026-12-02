@@ -10,6 +10,7 @@ import type { Sheet } from '@yaks/tui/theme'
 import { type Props } from './el.ts'
 import { type Face, said, tip } from './relative.ts'
 import type { Colors, Specimen } from './theme.ts'
+export { useNow } from './clock.ts'
 
 /** The moment and, for a controlled rendering, the clock it is read against.
  * `written` says its day instead of its age, and `lasting` how long it has

@@ -43,6 +43,14 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Button, Transcript } from '@yaks/ui/parts'
+import { useNow } from '@yaks/ui/Time'
+import { type DatedRow, datedRows, type Timed } from './ConversationLines.ts'
+export {
+  activityRuns,
+  type DatedRow,
+  DatedRows,
+  datedRows,
+} from './ConversationLines.ts'
 import { Box, type BoxProps } from './ConversationBox.ts'
 import {
   type Disclosed,
@@ -68,7 +76,7 @@ export let NEAR = 120
 /** A line, by the id it is put under (`#row-<id>`): drawn here (`node`), or
  * as it was drawn elsewhere, the server's page (`html`), kept as it is until
  * it is given drawn. */
-export type Line = {
+export type Line = Timed & {
   id: string
   node?: ReactNode
   html?: string
@@ -128,7 +136,7 @@ export type ConversationProps = {
    * `onChange` too; without it every fold is drawn closed */
   state?: (eid: string) => Bundle | undefined
   lines: Line[]
-  display?: (lines: Line[], row: (line: Line) => ReactNode) => ReactNode
+  display?: (lines: Line[], row: DatedRow<Line>, now: number) => ReactNode
   beforeLines?: ReactNode
   /** what the conversation is doing now, said under its lines */
   now?: ReactNode
@@ -227,9 +235,15 @@ let scrollToBottom = (pane: HTMLElement, slide: boolean) => {
   } else pane.scrollTop = pane.scrollHeight
 }
 
-let transcriptRow = (line: Line, before?: string) => {
+export let transcriptRow = (
+  line: Line,
+  divider?: ReactNode,
+  before?: string,
+): JSX.Element => {
   let props = {
     id: `row-${line.id}`,
+    'data-line-at': line.at,
+    'data-line-of': line.of?.join(','),
     'data-transient': line.transient ? '' : undefined,
     'data-before': before,
   }
@@ -237,13 +251,16 @@ let transcriptRow = (line: Line, before?: string) => {
     ? h(
       Folds,
       { key: line.id, line: line.id },
-      h(Transcript.Row, props, line.node),
+      h(Transcript.Row, props, divider, h(Transcript.Content, {}, line.node)),
     )
-    : h(Transcript.Row, {
-      ...props,
-      key: line.id,
-      dangerouslySetInnerHTML: { __html: line.html },
-    })
+    : h(
+      Transcript.Row,
+      { ...props, key: line.id },
+      divider,
+      h(Transcript.Content, {
+        dangerouslySetInnerHTML: { __html: line.html },
+      }),
+    )
 }
 
 let activityRows = (lines: Line[], visible: Set<string>) => {
@@ -251,7 +268,7 @@ let activityRows = (lines: Line[], visible: Set<string>) => {
   let before: string | undefined
   for (let i = lines.length - 1; i >= 0; i--) {
     let line = lines[i]
-    if (line.transient) rows.push(transcriptRow(line, before))
+    if (line.transient) rows.push(transcriptRow(line, undefined, before))
     else if (visible.has(line.id)) before = line.id
   }
   return rows.reverse()
@@ -341,6 +358,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   }: ConversationProps,
 ): JSX.Element => {
   let { take = TAKE, away = false } = conversingOf(e)
+  let clock = useNow()
   let previous = useRef<
     {
       visible: Set<string>
@@ -469,6 +487,23 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     let opened = () => {
       let line = addressed(el)
       if (!line || !el.contains(line)) return void newest(false, true)
+      // A copied link can name an entry within an activity fold.
+      for (
+        let fold = line.closest('details');
+        fold;
+        fold = fold.parentElement?.closest('details') ?? null
+      ) {
+        if (fold.open) continue
+        fold.open = true
+        let eid = fold.getAttribute('data-disclosure')
+        if (eid) {
+          queueMicrotask(() => {
+            if (!root.current) return
+            let was = at.current.state?.(eid) ?? { entity: { eid } }
+            if (!isOpen(was)) at.current.onChange(disclosed(was, true))
+          })
+        }
+      }
       line.scrollIntoView({ block: 'center', behavior: 'instant' })
       at.current.y = p.scrollTop
       say(true)
@@ -608,8 +643,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
         Transcript.Lines,
         {},
         display
-          ? display(drawn.lines, transcriptRow)
-          : drawn.lines.map((line) => transcriptRow(line)),
+          ? display(drawn.lines, transcriptRow, clock)
+          : datedRows(drawn.lines, transcriptRow, clock),
       ),
       h(
         Transcript.Activity,

@@ -82,19 +82,19 @@ test('a person archives a span in one write without losing its words or search h
   equal(glance.includes('Pruning canary'), false)
 })
 
-test('timestamps offer entry actions, and hiding preserves readable words and restoration', () => {
+test('entry actions are available for hiding and restoring entries', () => {
   equal(doc.querySelectorAll('.Transcript_Entry-hidden').length, 2)
   equal(restored.every((b) => !b.archived && !!b.content), true)
   equal(restoredDoc.querySelectorAll('.Transcript_Entry-hidden').length, 0)
   for (
     let [page, restore] of [[doc, 'true'], [restoredDoc, 'false']] as const
   ) {
-    let times = [...page.querySelectorAll('[data-archive-entries]')]
-    equal(times.length, 2)
-    for (let time of times) {
-      equal(time.getAttribute('data-restore'), restore)
-      equal(time.getAttribute('data-menu-trigger'), ENTRY_MENU)
-      equal(!!time.querySelector('time[data-tip][data-relative]'), true)
+    let actions = [...page.querySelectorAll('button[data-archive-entries]')]
+    equal(actions.length, 2)
+    for (let action of actions) {
+      equal(action.getAttribute('data-restore'), restore)
+      equal(action.getAttribute('data-menu-trigger'), ENTRY_MENU)
+      equal(action.getAttribute('aria-label'), 'Entry actions')
     }
   }
 })

@@ -13,7 +13,8 @@
  *
  * @module
  */
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
+import { datedRows } from '@yaks/ux/conversation'
 import type { IconNode } from 'lucide'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
@@ -291,37 +292,38 @@ let list = (
   ]
 }
 
-// One message: mine at the right, theirs at the left, and under the last of
-// a run, when, and whether an Operator wrote it.
+// One message: mine at the right, theirs at the left, with its author if an
+// Operator wrote it.
 let line = (
   m: Held,
-  next: Held | undefined,
   me: string,
   name: string,
-  now: number,
+  divider?: ReactNode,
 ) => {
   let mine = m.from == me
-  let end = !next || next.from != m.from ||
-    Date.parse(next.at) - Date.parse(m.at) > 10 * 60_000
   return h(
-    Transcript.Entry,
-    { mod: mine ? 'theirs' : 'other', 'data-key': m.eid },
+    Transcript.Row,
+    { key: m.eid, 'data-key': m.eid },
+    divider,
     h(
-      Transcript.Bubble,
-      null,
-      m.words,
-      m.invite
-        ? [' ', h('a', { href: m.invite, rel: 'noreferrer' }, 'Join game')]
+      Transcript.Entry,
+      { mod: mine ? 'theirs' : 'other' },
+      h(
+        Transcript.Bubble,
+        null,
+        m.words,
+        m.invite
+          ? [' ', h('a', { href: m.invite, rel: 'noreferrer' }, 'Join game')]
+          : null,
+      ),
+      m.operator
+        ? h(
+          Transcript.Meta,
+          null,
+          `${mine ? 'Your' : possessive(name)} Operator`,
+        )
         : null,
     ),
-    end || m.operator
-      ? h(
-        Transcript.Meta,
-        null,
-        m.operator ? `${mine ? 'Your' : possessive(name)} Operator · ` : null,
-        h(Transcript.When, { at: m.at, now } as never),
-      )
-      : null,
   )
 }
 
@@ -398,7 +400,7 @@ let conversation = (
         ? h(
           Transcript.Lines,
           null,
-          talk.map((m, i) => line(m, talk[i + 1], view.person, f.name, now)),
+          datedRows(talk, (m, time) => line(m, view.person, f.name, time), now),
         )
         : h(
           Identity.Note,
