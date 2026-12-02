@@ -28,7 +28,7 @@ test('about draws base parts and working actions inside a retained page body', (
     equal(actions.map((a) => a.getAttribute('href')), [
       'https://yaks.app/login',
       'https://github.com/yak-sh/yak/tree/main/apps/vale',
-      './guide.html',
+      './guide',
     ])
     for (let action of actions) {
       ok(action.classList.contains('Button'))
