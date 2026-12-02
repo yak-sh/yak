@@ -230,7 +230,8 @@ let request = await receive(service.store, {
   person,
   channel: 'chat',
 }, 'Post a special meeting Thursday at 7 about the road millage.')
-await service.drain()
+// The first alarm runs out of time before it can work the conversation.
+await service.drain(0)
 let page = await drawn('new')
 let own = await chatPage(p.env, space, who, task)
 let byRequest = await drawn(request)

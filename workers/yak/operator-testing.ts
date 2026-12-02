@@ -307,8 +307,13 @@ export let operatorService = (
     binding,
     frames,
     store,
-    drain: async () => {
-      await drain(store, undefined, operator.watching)
+    drain: async (until?: number) => {
+      // An alarm slice can end with work due. Finish those slices before
+      // the test reads the conversation.
+      let next = await drain(store, until, operator.watching)
+      while (next != null && next <= Date.now()) {
+        next = await drain(store, undefined, operator.watching)
+      }
       await Promise.all(pending.splice(0))
     },
     // Tap Approve on every act waiting for a tap, as its person signed in
