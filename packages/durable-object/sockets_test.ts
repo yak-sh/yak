@@ -23,7 +23,7 @@ import type { Frame } from '@yaks/api'
 import { durable, shop, store } from './testing.ts'
 import { socketRenewals, type Sockets, sockets, type Wire } from './sockets.ts'
 import { clock } from './alarm.ts'
-import { holds } from './holds.ts'
+import { checkpoints, holds } from './holds.ts'
 
 let PERSON = derivedEid('fixture:person')
 let TAB = derivedEid('fixture:tab')
@@ -66,7 +66,9 @@ let wire = () => {
     },
     serializeAttachment: (value: unknown) => {
       writes++
-      held = JSON.parse(JSON.stringify(value))
+      let json = JSON.stringify(value)
+      assert(new TextEncoder().encode(json).length <= 2048)
+      held = JSON.parse(json)
     },
     deserializeAttachment: () => held,
   }
@@ -562,22 +564,33 @@ test('a batched socket wakes without replaying snapshots already on the wire', (
   assertEquals(ws.sent[2].frames?.[0].reset, true)
 })
 
-test('a batch stops where the socket attachment cannot remember more snapshots', () => {
+test('an oversized batch preserves its snapshot proofs across hibernation', () => {
   let storage = store(), ctx = hibernation(), ws = wire()
   ctx.live.push(ws)
   let [, live] = instance(storage, ctx)
-  for (let n = 0; n < 30; n++) {
-    let id = `${n}-${'x'.repeat(90)}`
+  let ids = Array.from({ length: 30 }, (_, n) => `${n}-${'x'.repeat(90)}`)
+  for (let id of ids) {
     send(live, ws, { subscribe: '.kind=product', id, acks: true, frames: true })
   }
   send(live, ws, { ack: ws.sent[0].ack })
   let group = ws.sent[1]
-  assert((group.frames?.length ?? 0) > 1)
-  assert((group.frames?.length ?? 0) < 29)
-  assertEquals(
-    (ws.deserializeAttachment() as { seen: string[] }).seen,
-    group.frames?.map((f) => f.id),
-  )
+  assertEquals(group.frames?.map((f) => f.id), ids.slice(1))
+
+  let [g, woken] = instance(storage, ctx)
+  woken.wake()
+  assertEquals(ws.sent.length, 2)
+  g.apply([{ entity: { eid: 'p1' }, product: { price: 3 } }])
+  send(woken, ws, { ack: group.ack })
+  let [reset, ...updates] = ws.sent[2]?.frames ?? []
+  assertEquals(reset.id, ids[0])
+  assertEquals(reset.reset, true)
+  assertEquals(updates.map((f) => f.id), ids)
+  assert(updates.every((f) => f.bundles?.[0].entity.eid === 'p1'))
+  for (let [n, frame] of updates.slice(1).entries()) {
+    assertEquals(frame.since, group.frames?.[n].revision)
+    assert(!frame.reset)
+  }
+  assertEquals(checkpoints(ctx.storage).read(group.ack!), undefined)
 })
 
 test('an idle area subscriber hears a mover after hibernation', async () => {
@@ -656,6 +669,56 @@ test('repointing a subscription invalidates its earlier snapshot', () => {
   send(woken, ws, { ack: old.ack })
   assertEquals(ws.sent.length, 2)
   assertEquals(ws.sent.at(-1)?.reset, true)
+})
+
+test('enabling ACKs on a full legacy attachment preserves both watches after wake', () => {
+  let storage = store(), ctx = hibernation(), ws = wire()
+  ctx.live.push(ws)
+  let [, first] = instance(storage, ctx)
+  let title = 'x'.repeat(1970)
+  ws.serializeAttachment({ subs: { old: `.doc.title="${title}"` } })
+  first.wake()
+  send(first, ws, { subscribe: '.kind=product', id: 'new', acks: true })
+  let delivery = ws.sent.at(-1)!
+  assertEquals(delivery.id, 'new')
+  assert(typeof delivery.ack == 'string')
+
+  let [g, woken] = instance(storage, ctx)
+  ws.sent.length = 0
+  woken.wake()
+  g.apply([{ entity: { eid: 'p1' }, product: { price: 3 } }])
+  assertEquals(ws.sent, [])
+  send(woken, ws, { ack: delivery.ack })
+  assertEquals(ws.sent[0]?.id, 'old')
+  send(woken, ws, { ack: ws.sent[0].ack })
+  assertEquals(ws.sent[1]?.bundles?.map((b) => b.entity.eid), ['p1'])
+})
+
+test('unsubscribing on a full legacy attachment leaves the other watch live', () => {
+  let storage = store(), ctx = hibernation(), ws = wire()
+  ctx.live.push(ws)
+  let [, first] = instance(storage, ctx)
+  let id = 'later-' + 'a'.repeat(90)
+  let title = 'x'.repeat(1730)
+  let owed = crypto.randomUUID()
+  ws.serializeAttachment({
+    subs: { short: '.kind=product', [id]: `.doc.title="${title}"` },
+    acks: true,
+    frames: true,
+    owed,
+    seen: ['short'],
+    tab: { visible: true, focused: true, idle: false },
+  })
+  send(first, ws, { unsubscribe: 'short' })
+
+  let [g, woken] = instance(storage, ctx)
+  woken.wake()
+  assertEquals(ws.sent, [])
+  send(woken, ws, { ack: owed })
+  assertEquals(ws.sent[0]?.frames?.map((f) => f.id), [id])
+  g.apply([{ entity: { eid: 'd1' }, doc: { title } }])
+  send(woken, ws, { ack: ws.sent[0].ack })
+  assertEquals(ws.sent[1]?.frames?.[0].bundles?.[0].entity.eid, 'd1')
 })
 
 test('unsubscribing forgets it here and on the socket', () => {

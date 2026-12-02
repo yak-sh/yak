@@ -328,14 +328,16 @@ hibernation lifecycle.
 Attachments have a 2 KB runtime limit. Small subscription maps use the `subs`
 field, preserving other application fields. When queries exceed that limit, the
 adapter keeps them in the object's SQLite and holds their key in `subref`. The
-socket still holds its serial ACK and up to 16 temporary relay keys, so ACKs and
-relays do not write the subscription row. Closing the socket removes the row.
-The relay values themselves remain in memory. Components declaring `save` also
-keep a durable snapshot through the graph's `apply()`. Pass the handshake's
-authenticated writer and vocabulary versions as `accept`'s third argument; the
-attachment retains them across hibernation. Unsaved values keep a timer until
-their save is due; a quiet saved value leaves no timer. Legacy sockets reconnect
-before their first saved relay to obtain the writer's vouch.
+socket holds its outstanding ACK and up to 16 temporary relay keys. Snapshot
+proofs that outgrow the attachment go to SQLite under the outstanding ACK token.
+They are released as the ACK advances or the socket closes. The subscription row
+is removed when the socket closes. The relay values themselves remain in memory.
+Components declaring `save` also keep a durable snapshot through the graph's
+`apply()`. Pass the handshake's authenticated writer and vocabulary versions as
+`accept`'s third argument; the attachment retains them across hibernation.
+Unsaved values keep a timer until their save is due; a quiet saved value leaves
+no timer. Legacy sockets reconnect before their first saved relay to obtain the
+writer's vouch.
 
 ## What the runtime is strict about
 
