@@ -142,6 +142,7 @@ export let QuickAdd = (
               t.value = ''
             }
           } else if (ev.key == 'Escape') {
+            ev.preventDefault()
             spend()
             close()
           }

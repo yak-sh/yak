@@ -119,7 +119,10 @@ export let Composer = ({
       post()
       return
     }
-    if (e.key == 'Escape') return box.current?.blur()
+    if (e.key == 'Escape') {
+      e.preventDefault()
+      return box.current?.blur()
+    }
     if (!hints.length) return
     if (e.key == 'Tab') {
       e.preventDefault()

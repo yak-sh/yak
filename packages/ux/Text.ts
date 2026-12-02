@@ -115,6 +115,7 @@ export let Text = (
       ev.preventDefault()
       t.blur() // what is typed is emitted on leaving: one path
     } else if (ev.key == 'Escape') {
+      ev.preventDefault()
       t.textContent = value
       t.blur()
     }

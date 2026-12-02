@@ -148,7 +148,6 @@ export let Search = ({ open, clock = system }: {
   let href = (h: Hit) => entityPath(idOf(h))
   // The field's list took its keys (Escape included) before these.
   let key = (e: KeyboardEvent) => {
-    if (e.key == 'Escape') return close()
     if (e.key == 'Enter') {
       // ⌘/Ctrl+Enter is cmd-click on the selected hit: a new tab, the
       // palette left standing — same as cmd-clicking the row anchor.
@@ -182,7 +181,13 @@ export let Search = ({ open, clock = system }: {
       // to the shell beneath (Menu does the same).
       onPointerDown={(e: PointerEvent) => e.stopPropagation()}
     >
-      <Box role='dialog' aria-label='Search' aria-modal='true'>
+      <Box
+        role='dialog'
+        aria-label='Search'
+        aria-modal='true'
+        onCancel={close}
+        overlay={{ blur: false }}
+      >
         <Line>
           <Icon name='search' />
           <fields.Filter

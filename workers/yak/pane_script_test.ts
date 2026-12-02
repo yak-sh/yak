@@ -1,19 +1,16 @@
-// The layers a page opens by its address (public/pane.js), pressed as a
+// The layers a page opens by its address (@yaks/ui/panes-browser), pressed as a
 // person would on a dashboard page: the menu opens and closes by replacing
 // the address's fragment, so no press adds a history entry, and coming Back
 // to a page whose address names a layer takes the layer off.
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
+import { panes } from '@yaks/ui/panes-browser'
 import { desk } from './desk-pages.ts'
-
-let code = await Deno.readTextFile(
-  new URL('./public/pane.js', import.meta.url),
-)
 
 let page = async (hash = '', how = 'navigate') => {
   let html = await desk({ space: 'dana', apps: [], name: 'dana' }, {}).text()
-  let { document } = parseHTML(html)
+  let { document, Event } = parseHTML(html)
   let on: Record<string, (e: unknown) => void> = {}
   let base = 'https://yaks.app/dana'
   let replaced: string[] = []
@@ -28,30 +25,32 @@ let page = async (hash = '', how = 'navigate') => {
     },
   }
   let performance = { getEntriesByType: () => [{ type: how }] }
-  new Function('document', 'addEventListener', 'location', 'performance', code)(
-    document,
-    (type: string, fn: (e: unknown) => void) => on[type] = fn,
-    location,
-    performance,
+  panes(
+    document as unknown as Document,
+    {
+      addEventListener: (type: string, fn: (e: unknown) => void) =>
+        on[type] = fn,
+      location,
+      performance,
+    } as unknown as Parameters<typeof panes>[1],
   )
-  let press = (sel: string, keys = {}) => {
-    let prevented = false
-    on.click({
-      target: document.querySelector(sel),
-      button: 0,
-      defaultPrevented: false,
-      preventDefault: () => void (prevented = true),
-      ...keys,
-    })
-    return prevented
-  }
+  let fire = (node: Element, type: string, props: object) =>
+    node.dispatchEvent(Object.assign(
+      new Event(type, {
+        bubbles: true,
+        cancelable: true,
+      }),
+      props,
+    ))
+  let press = (sel: string, keys = {}) =>
+    !fire(document.querySelector(sel)!, 'click', { button: 0, ...keys })
   let show = (persisted = false) => on.pageshow({ persisted })
-  let key = (key: string) => on.keydown({ key })
+  let key = (key: string) => fire(document.body, 'keydown', { key })
   return { html, location, replaced, press, show, key }
 }
 
 test('a page with a layer loads its script', async () => {
-  assert((await page()).html.includes('/pane.js'))
+  assert((await page()).html.includes('/_overlays.js'))
 })
 
 test('the menu opens and closes in place, adding no history entry', async () => {

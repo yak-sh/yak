@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { frontOverlay } from '@yaks/ui/overlays'
 import { drafts } from '@yaks/draft/input'
 import { useDerived } from './read.ts'
 import { entityPath } from '../url.ts'
@@ -300,6 +301,9 @@ export let Status = () => {
 
   useEffect(() => {
     let key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.key == 'Escape' && frontOverlay(document)) {
+        return
+      }
       if (mode.value == 'command') {
         commandFocus(e, input.current)
         return // the command input owns every other key
@@ -406,6 +410,7 @@ export let Status = () => {
       exec(v)
       close()
     } else if (e.key == 'Escape') {
+      e.preventDefault()
       close()
     } else if (e.key == 'Tab') {
       // completion is the PICKED hint's name (0 = best match)

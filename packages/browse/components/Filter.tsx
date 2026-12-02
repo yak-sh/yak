@@ -12,6 +12,7 @@
 // switching tabs (Board ⇄ List) keeps the glance, and what is typed is the
 // person's draft, so a reload, another tab and the terminal keep it too.
 import type { SubscriptionRead } from '../live.ts'
+import { frontOverlay } from '@yaks/ui/overlays'
 import { parseQuery } from '../query.ts'
 import { useQueryResult } from './useQuery.ts'
 import { block } from '@yaks/ui'
@@ -94,6 +95,7 @@ export let FilterInput = (
           if (e.key != 'Escape') return
           let el = e.currentTarget as HTMLInputElement
           if (el.value) e.stopPropagation() // consumed by the clear
+          if (el.value || frontOverlay(el.ownerDocument)) e.preventDefault()
           fields.set(id, '')
           el.blur()
         }}

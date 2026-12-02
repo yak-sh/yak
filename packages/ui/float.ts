@@ -11,8 +11,8 @@
  * viewport coordinates, so a node portaled into document.body and fixed at
  * that rect lands on the trigger from anywhere in the plane, and renders at
  * 1:1 whatever the zoom, which is the feature (a picker at zoom 0.4 stays
- * readable). We portal into a body-mounted `Overlay`, which carries the
- * context of the tree it springs from, so what floats reads the same
+ * readable). We portal into an `Overlay` within the anchor's native layer
+ * or the body. What floats reads the same
  * providers as what stayed.
  *
  * - `Float`: children floated beside an anchor.
@@ -33,6 +33,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { type Clock, system } from '@yaks/fp'
+import { openOverlay } from './overlays.ts'
 
 let MARGIN = 6 // keep this many px off every viewport edge
 let GAP = 4 // between the trigger and the overlay
@@ -104,8 +105,8 @@ export type FloatProps = {
 }
 
 /**
- * `<Float anchor={ref} side>{…}</Float>` renders its children into a fixed
- * `Overlay` on document.body, positioned on the anchor's live rect. The
+ * `<Float anchor={ref} side>{…}</Float>` positions a fixed `Overlay` on the
+ * anchor's live rect. The
  * anchor is a ref, not an element: the child that owns it may mount in the
  * same commit as this Float, so `.current` is read in the layout effect,
  * after the DOM exists. The children keep their own focus, keys and state,
@@ -133,7 +134,9 @@ export let Float: FunctionComponent<FloatProps> = (
   useLayoutEffect(() => {
     let el = host.current
     if (!el) return
-    document.body.appendChild(el)
+    let layer = anchor.current?.closest('dialog[open], [popover]') ??
+      document.body
+    layer.appendChild(el)
     let ro = new ResizeObserver(() => put(el))
     ro.observe(el)
     let onResize = () => put(el)
@@ -174,7 +177,10 @@ export let tips = (
   tip.setAttribute('popover', 'manual')
   let host: Element | null = null
   let cancel: (() => void) | undefined
+  let drop: (() => void) | undefined
   let hide = () => {
+    drop?.()
+    drop = undefined
     cancel?.()
     tip.remove()
     if (host) {
@@ -196,6 +202,7 @@ export let tips = (
       // the top layer.
       let layer = next.closest('dialog[open], [popover]') ?? doc.body
       layer.appendChild(tip)
+      drop = openOverlay(tip, hide, { opener: null })
       tip.showPopover?.()
       let ids = next.getAttribute('aria-describedby')
       next.setAttribute(
@@ -229,7 +236,4 @@ export let tips = (
   doc.addEventListener('focusin', (e) => show(target(e), 0))
   doc.addEventListener('focusout', hide)
   doc.addEventListener('pointerdown', hide, true)
-  doc.addEventListener('keydown', (e) => {
-    if ((e as KeyboardEvent).key == 'Escape') hide()
-  })
 }

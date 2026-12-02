@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
+  useRef,
   useState,
 } from 'react'
 
@@ -26,6 +27,7 @@ export let TokenPicker = (
   { id, name, initial = '', placeholder, choices, tokens, onTokens, typed }:
     Props,
 ): ReactElement => {
+  let field = useRef<HTMLInputElement>(null)
   let [text, setText] = useState(initial)
   let [open, setOpen] = useState(false)
   let [active, setActive] = useState(0)
@@ -47,10 +49,7 @@ export let TokenPicker = (
     setActive(0)
   }
   let press = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key == 'Escape' && open) {
-      e.preventDefault()
-      setOpen(false)
-    } else if (matches.length && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+    if (matches.length && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
       e.preventDefault()
       setActive(
         (active + matches.length + (e.key == 'ArrowDown' ? 1 : -1)) %
@@ -87,6 +86,7 @@ export let TokenPicker = (
     h(Field, {
       id,
       name,
+      elRef: field,
       value: text,
       placeholder,
       autoComplete: 'off',
@@ -109,7 +109,12 @@ export let TokenPicker = (
     matches.length
       ? h(
         Choices,
-        { id: id + '-choices', role: 'listbox' },
+        {
+          id: id + '-choices',
+          role: 'listbox',
+          onCancel: () => setOpen(false),
+          overlay: { opener: field.current, blur: false },
+        },
         matches.map((token, i) =>
           h(
             Choices.Item,

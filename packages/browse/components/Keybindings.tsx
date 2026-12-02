@@ -44,6 +44,7 @@ export let Keybindings = () => {
 
   useEffect(() => {
     let key = (e: KeyboardEvent) => {
+      if (e.key == 'Escape') return
       if (keybindingsOpen.value) {
         e.preventDefault()
         e.stopPropagation()
@@ -74,6 +75,7 @@ export let Keybindings = () => {
         role='dialog'
         aria-modal='true'
         aria-labelledby='keybindings-title'
+        onCancel={() => keybindingsOpen.value = false}
         tabIndex={-1}
       >
         <Head>

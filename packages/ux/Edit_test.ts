@@ -426,21 +426,24 @@ test('a well offers the values seen so far, and what is typed', async () => {
   assertEquals(p.emitted, [{ entity: { eid: T }, task: { domain: 'ops' } }])
 })
 
-// Whether a picker is still up after Esc in its search, as vim's keys leave
-// the field or not, observed at load.
-let escaped = await (async () => {
+test("Escape leaves a picker's focused field before closing the picker", async () => {
   using p = page()
   p.draw(value('domain'))
-  let esc = async (taken: boolean) => {
-    await press(p)
-    await p.fire(p.$('.Overlay .Prop_Find'), 'keydown', 'Escape', taken)
-    return !!p.root.ownerDocument.querySelector('.Overlay')
-  }
-  return [await esc(false), await esc(true)]
-})()
+  await press(p)
+  let find = p.$<HTMLInputElement>('.Overlay .Prop_Find')
+  let doc = p.root.ownerDocument
+  let focused: Element | null = find
+  Object.defineProperty(doc, 'activeElement', { get: () => focused })
+  find.blur = () => void (focused = null)
 
-test("Esc in a picker's search closes it, unless vim's keys took it to leave the field", () => {
-  assertEquals(escaped, [false, true])
+  await p.fire(find, 'keydown', 'Escape', true)
+  assertEquals(focused, find)
+  assert(p.$('.Overlay'))
+  await p.fire(find, 'keydown', 'Escape')
+  assertEquals(focused, null)
+  assert(p.$('.Overlay'))
+  await p.fire(doc.body, 'keydown', 'Escape')
+  assertEquals(p.$('.Overlay'), null)
 })
 
 test("a number is typed over in place, in the host's language", async () => {

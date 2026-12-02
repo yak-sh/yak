@@ -207,7 +207,12 @@ let Line = ({ io, eid, subject, heading }: Said) => {
       name: 'note',
       'aria-label': `note on ${heading || subject}`,
       placeholder: 'a note: what is wrong here, or could be better…',
-      onKeyDown: (ev: KeyboardEvent) => ev.key == 'Escape' && close(),
+      onKeyDown: (ev: KeyboardEvent) => {
+        if (ev.key == 'Escape') {
+          ev.preventDefault()
+          close()
+        }
+      },
     }),
     h(Button, { type: 'submit' }, 'note'),
   )

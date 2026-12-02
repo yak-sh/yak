@@ -90,6 +90,7 @@ let popout = (E: Control): Control => (p) => {
 let layer = (p: ControlProps) => ({
   role: 'dialog',
   onCancel: () => p.edit.end(),
+  overlay: { opener: p.anchor.current },
 })
 
 // A choice made: emitted, its draft spent, and the control closed.
@@ -136,6 +137,7 @@ let QueryEdit = (p: ControlProps) => {
         let el = ev.currentTarget as HTMLInputElement
         if (ev.key == 'Enter') el.blur()
         else if (ev.key == 'Escape') {
+          ev.preventDefault()
           el.value = was // the blur below reads it before the repaint
           el.blur()
         }
@@ -205,13 +207,6 @@ let Search = (
       p.edit.search((ev.currentTarget as HTMLInputElement).value),
     onKeyDown: (ev: KeyboardEvent) => {
       if (ev.key == 'Enter') enter((p.edit.row?.query ?? '').trim())
-      // Esc closes the picker, unless a page's vim keys took it to leave the
-      // field (@yaks/ux/keys), where the next Esc closes it. They hear it
-      // after the field does, so whether they took it is known once it has
-      // gone by.
-      if (ev.key == 'Escape') {
-        queueMicrotask(() => ev.defaultPrevented || p.edit.end())
-      }
     },
   })
 

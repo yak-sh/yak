@@ -1,3 +1,4 @@
+import { openOverlay } from '@yaks/ui/overlays'
 import { day as written } from '@yaks/ui/relative'
 // The one listener behind every chart on a page (@yaks/ui/chart): what a
 // pointer rests on, a finger drags over or an arrow key steps to is said in one
@@ -13,6 +14,7 @@ let DAY = 86_400_000
 export let charts = (document, listen = globalThis.addEventListener) => {
   let tip
   let on
+  let drop
 
   let day = (from, i) =>
     written(new Date(Date.parse(from) + i * DAY).toISOString(), 'UTC')
@@ -39,6 +41,8 @@ export let charts = (document, listen = globalThis.addEventListener) => {
       : Math.round(x * (n - 1))
 
   let hide = () => {
+    drop?.()
+    drop = undefined
     if (tip) tip.hidden = true
     if (on) delete on.dataset.on
     on = undefined
@@ -60,6 +64,7 @@ export let charts = (document, listen = globalThis.addEventListener) => {
       document.body.append(tip)
     }
     tip.hidden = false
+    drop ??= openOverlay(tip, hide, { opener: null })
     tip.textContent = `${day(chart.dataset.from, i)}: ${said(chart, values[i])}`
     let width = tip.offsetWidth
     let left = box.left + x * box.width - width / 2
@@ -97,7 +102,6 @@ export let charts = (document, listen = globalThis.addEventListener) => {
   listen('keydown', (e) => {
     let chart = e.target.closest?.('[data-chart]')
     if (!chart) return
-    if (e.key == 'Escape') return hide()
     let step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     if (!step) return
     e.preventDefault()

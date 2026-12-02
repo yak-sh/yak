@@ -1,3 +1,4 @@
+import { overlays } from '@yaks/ui/overlays'
 import type { appClient } from './app-client.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -82,6 +83,7 @@ export let review = (
   apply: (bundles: Bundle[]) => Promise<unknown>,
 ): { open: () => void; close: () => void } => {
   let dialog = doc.createElement('dialog')
+  overlays(doc)
   dialog.setAttribute('aria-label', 'Unsaved changes')
   let action = (text: string, run: () => void) => {
     let button = doc.createElement('button')

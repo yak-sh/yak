@@ -345,7 +345,10 @@ let Outline = (
       put({ ...s, outline: (ev.currentTarget as HTMLTextAreaElement).value })}
     onKeyDown={(ev: KeyboardEvent) => {
       let el = ev.currentTarget as HTMLTextAreaElement
-      if (ev.key == 'Escape') return el.blur()
+      if (ev.key == 'Escape') {
+        ev.preventDefault()
+        return el.blur()
+      }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return
       let to = press(el.value, el.selectionStart ?? 0, ev.key, ev.shiftKey)
       if (!to) return

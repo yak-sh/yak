@@ -1,3 +1,4 @@
+import { overlays } from '@yaks/ui/overlays'
 /**
  * A space's Connections page in the browser (D-475 step 5). The page is drawn
  * from its `connectionsPage` row (./connections-view.ts), and here it is drawn
@@ -136,6 +137,7 @@ export let bindConnections = (
     & Partial<Pick<Window, 'removeEventListener'>> = globalThis,
 ): () => void => {
   let view = JSON.parse(root.dataset.connectionsView!) as ConnectionsView
+  overlays(root.ownerDocument)
   let placed = (id: string) => !!root.ownerDocument.getElementById(id)
   let space = view.space.eid
   let path = win.location.pathname

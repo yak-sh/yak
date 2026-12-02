@@ -1233,13 +1233,13 @@ test('what needs the person is counted once, in the side the settings pages shar
       'Menu2',
     ])
     assert(menu.querySelector('svg.Icon'), 'Menu wears the kit’s icon')
-    // each layer opens and closes without a history entry (public/pane.js)
+    // each layer opens and closes without a history entry (@yaks/ui/panes-browser)
     for (let sel of ['.Frame_Menu', '#menu .Sidebar_Close']) {
       assert(document.querySelector(sel)?.hasAttribute('data-pane'), sel)
     }
     assert(
-      document.querySelector('script[src*="pane.js"]'),
-      'the page loads pane.js',
+      document.querySelector('script[src*="_overlays.js"]'),
+      'the page loads its overlay behavior',
     )
     assert(
       document.querySelector('#menu.Sidebar .Sidebar_Close'),

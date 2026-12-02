@@ -1,4 +1,6 @@
 /** @jsxImportSource react */
+import { useLayoutEffect, useRef } from 'react'
+import { openOverlay } from '@yaks/ui/overlays'
 import { useObserved } from '@yaks/ux'
 import { useDerived } from './read.ts'
 // The sidebar: search at the top, then a line per place (home, each
@@ -93,6 +95,19 @@ let brand = () => hosting().page.split('/').filter(Boolean)[0] ?? 'Tasks'
 
 export let Navigation = () => {
   let path = useObserved(route)
+  let expanded = useObserved(open)
+  let side = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    let node = side.current
+    if (expanded && node) {
+      let phone = node.ownerDocument.defaultView?.matchMedia?.(
+        '(max-width: 44rem)',
+      )
+      return openOverlay(node, () => openSidebar(false), {
+        shown: () => phone?.matches ?? true,
+      })
+    }
+  }, [expanded])
   let places = useDerived(allPlaces, [])
   let lit = placeAt(path, places)?.path
   let go = (path: string) => (ev: MouseEvent) => {
@@ -102,7 +117,7 @@ export let Navigation = () => {
   let actor = useObserved(owner)
   let home = homeOffer()
   return (
-    <Shell.Side aria-label='Navigation'>
+    <Shell.Side aria-label='Navigation' elRef={side}>
       <Brand href={pagePath('/')} onClick={go('/')}>
         {brand()}
       </Brand>

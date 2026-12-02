@@ -272,7 +272,10 @@ export let completion = (front: Front, opts: Opts): Controller => {
       { anchor },
       h(
         Choices,
-        {},
+        {
+          onCancel: () => dismiss(id),
+          overlay: { opener: anchor.current, blur: false },
+        },
         r.cands.map((c, i) =>
           h(
             Choices.Item,

@@ -1,5 +1,6 @@
 /** Delegated browser menu behavior for kit menus and their triggers. @module */
 import { place } from './float.ts'
+import { openOverlay, overlays } from './overlays.ts'
 
 let installed = new WeakSet<Document>()
 
@@ -11,8 +12,13 @@ let installed = new WeakSet<Document>()
 export let menus = (doc: Document = document, signal?: AbortSignal): void => {
   if (installed.has(doc) || signal?.aborted) return
   installed.add(doc)
-  let active: { trigger: HTMLElement; panel: HTMLElement; home: Node } | null =
-    null
+  overlays(doc)
+  let active: {
+    trigger: HTMLElement
+    panel: HTMLElement
+    home: Node
+    drop?: () => void
+  } | null = null
   let items = () => [
     ...active!.panel.querySelectorAll<HTMLElement>(
       '[role=menuitem]:not(:disabled)',
@@ -20,7 +26,8 @@ export let menus = (doc: Document = document, signal?: AbortSignal): void => {
   ]
   let close = (focus = false) => {
     if (!active) return
-    let { trigger, panel, home } = active
+    let { trigger, panel, home, drop } = active
+    drop?.()
     active = null
     panel.hidden = true
     trigger.setAttribute('aria-expanded', 'false')
@@ -36,9 +43,11 @@ export let menus = (doc: Document = document, signal?: AbortSignal): void => {
     active = { trigger, panel, home: panel.parentNode }
     let { CustomEvent } = doc.defaultView ?? globalThis
     panel.dispatchEvent(new CustomEvent('menu-open', { detail: trigger }))
-    doc.body.appendChild(panel)
+    let layer = trigger.closest('dialog[open], [popover]') ?? doc.body
+    layer.appendChild(panel)
     panel.hidden = false
     trigger.setAttribute('aria-expanded', 'true')
+    active.drop = openOverlay(panel, close, { opener: trigger })
     place(panel, trigger.getBoundingClientRect(), 'below')
     items()[0]?.focus()
   }
@@ -62,11 +71,7 @@ export let menus = (doc: Document = document, signal?: AbortSignal): void => {
       e.preventDefault()
       return open(trigger)
     }
-    if (!active) return
-    if (e.key == 'Escape') {
-      e.preventDefault()
-      return close(true)
-    }
+    if (!active || !active.panel.contains(e.target as Node)) return
     let list = items(), at = list.indexOf(e.target as HTMLElement)
     let next = e.key == 'Home'
       ? 0

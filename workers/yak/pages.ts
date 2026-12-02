@@ -313,8 +313,8 @@ ${
       ? `<script type="module" src="${module('_sending.js')}"></script>`
       : ''
   }${
-    main.includes('data-menu')
-      ? `<script src="${file('menu.js')}" defer></script>`
+    framed || /data-menu|data-pane|[ <]popover[ =]|<dialog/.test(main)
+      ? `<script type="module" src="${module('_overlays.js')}"></script>`
       : ''
   }${
     main.includes('data-idle')
@@ -323,10 +323,6 @@ ${
   }${
     main.includes('data-side')
       ? `<script src="${file('side.js')}" defer></script>`
-      : ''
-  }${
-    main.includes('data-pane')
-      ? `<script src="${file('pane.js')}" defer></script>`
       : ''
   }${
     main.includes('data-note=')

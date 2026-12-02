@@ -1,5 +1,6 @@
 /** Vim's keys walk a page: where a move lands, read from boxes, and the walk
  * over a document, here the terminal's, painted and measured. */
+import { openOverlay } from '@yaks/ui/overlays'
 import { equal, ok, test } from '@yaks/testing'
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
@@ -181,9 +182,9 @@ test('the layer in front takes the keys; Esc closes it, the cursor back where it
     let row = menu.appendChild(new TElement('div'))
     row.appendChild(new TElement('button')).appendChild(new TText(label))
   }
-  menu.addEventListener('cancel', () => menu.remove())
   point('a[href="/2"]')
   root.appendChild(menu)
+  openOverlay(menu as unknown as HTMLElement, () => menu.remove())
   paint()
   equal(walked('j', 'j', 'k', 'G', 'h'), [
     'Open',

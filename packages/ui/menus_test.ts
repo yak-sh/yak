@@ -40,7 +40,9 @@ let click = (node: Element) =>
   node.dispatchEvent(new Event('click', { bubbles: true }))
 let key = (node: Element, key: string) =>
   node.dispatchEvent(
-    Object.assign(new Event('keydown', { bubbles: true }), { key }),
+    Object.assign(new Event('keydown', { bubbles: true, cancelable: true }), {
+      key,
+    }),
   )
 menus(document as unknown as Document)
 

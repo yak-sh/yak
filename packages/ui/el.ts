@@ -44,6 +44,12 @@ import {
 } from 'react'
 import { away } from '@yaks/markdown/away'
 import { Site } from '@yaks/markdown/site'
+import {
+  openOverlay,
+  type OverlayOptions,
+  overlays,
+  requestCancel,
+} from './overlays.ts'
 
 type Mod = string | false | null | undefined
 
@@ -64,6 +70,8 @@ export type Props = {
    * part to draw this one as */
   as?: string | Part
   children?: ReactNode
+  /** Escape behavior for a part that takes onCancel. */
+  overlay?: Pick<OverlayOptions, 'opener' | 'blur'>
   [x: string]: unknown
 }
 
@@ -90,13 +98,16 @@ type Cancel = (event: Event) => void
 
 // Layers dispatch cancel on their own element, including those using an
 // element other than dialog. Listen there so both renderers hear the event.
-let Cancelable = ({ tag, attrs, cancel }: {
+let OverlayPart = ({ tag, attrs, cancel, overlay }: {
   tag: string
   attrs: Attrs
-  cancel: Cancel
+  cancel?: Cancel
+  overlay?: Props['overlay']
 }) => {
-  let node = useRef<Element | null>(null)
-  let ref = useMemo(() => (at: Element | null) => {
+  let node = useRef<HTMLElement | null>(null)
+  let current = useRef({ cancel, overlay })
+  current.current = { cancel, overlay }
+  let ref = useMemo(() => (at: HTMLElement | null) => {
     node.current = at
     let given = attrs.ref
     if (typeof given == 'function') return given(at)
@@ -104,16 +115,37 @@ let Cancelable = ({ tag, attrs, cancel }: {
   }, [attrs.ref])
   useLayoutEffect(() => {
     let at = node.current
-    at?.addEventListener('cancel', cancel)
-    return () => at?.removeEventListener('cancel', cancel)
-  }, [tag, cancel])
+    if (!at) return
+    overlays(at.ownerDocument, at)
+    let handle = (e: Event) => {
+      if (e.target == at) current.current.cancel?.(e)
+    }
+    at.addEventListener('cancel', handle)
+    let drop = cancel && tag != 'dialog' && attrs.popover == null &&
+        !attrs.hidden
+      ? openOverlay(at, () => requestCancel(at), current.current.overlay)
+      : undefined
+    return () => {
+      drop?.()
+      at.removeEventListener('cancel', handle)
+    }
+  }, [tag, !!cancel, attrs.popover, attrs.hidden])
   return h(tag, { ...attrs, ref })
 }
 
 let element = (tag: string, attrs: Attrs) => {
-  if (typeof attrs.onCancel != 'function') return h(tag, attrs)
-  let { onCancel, ...rest } = attrs
-  return h(Cancelable, { tag, attrs: rest, cancel: onCancel as Cancel })
+  let { onCancel, overlay, ...rest } = attrs
+  let cancel = typeof onCancel == 'function' ? onCancel as Cancel : undefined
+  return cancel || tag == 'dialog' || rest.popover != null ||
+      tag == 'details' &&
+        String(rest.className).split(' ').includes('Menu_Fold')
+    ? h(OverlayPart, {
+      tag,
+      attrs: rest,
+      cancel,
+      overlay: overlay as Props['overlay'],
+    })
+    : h(tag, rest)
 }
 
 let Linked = ({ href, props, names, elRef, children }: {

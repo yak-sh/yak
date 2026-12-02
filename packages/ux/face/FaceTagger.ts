@@ -139,7 +139,11 @@ let choose = (
 ) =>
   h(
     Choices,
-    { className: 'FaceTagger_People' },
+    {
+      className: 'FaceTagger_People',
+      onCancel: close,
+      overlay: { blur: false },
+    },
     h(
       Form.Field,
       null,
@@ -160,7 +164,6 @@ let choose = (
         onInput: (event: FormEvent<HTMLInputElement>) =>
           change(event.currentTarget.value),
         onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-          if (event.key == 'Escape') close()
           if (event.key == 'Enter' && people[active]) {
             event.preventDefault()
             void pick(people[active].entity.eid)

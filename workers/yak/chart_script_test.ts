@@ -26,8 +26,17 @@ let page = (kind: string, attrs = 'data-noun="visit"') => {
     at: (x: number) => listeners.pointermove({ target: chart, clientX: x }),
     away: () =>
       listeners.pointermove({ target: document.getElementById('away') }),
-    key: (key: string) =>
-      listeners.keydown({ target: chart, key, preventDefault() {} }),
+    key: (key: string) => {
+      if (key == 'Escape') {
+        chart.dispatchEvent(Object.assign(
+          new window.Event('keydown', {
+            bubbles: true,
+            cancelable: true,
+          }),
+          { key },
+        ))
+      } else listeners.keydown({ target: chart, key, preventDefault() {} })
+    },
     focus: () => listeners.focusin({ target: chart }),
   }
 }

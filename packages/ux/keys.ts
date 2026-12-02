@@ -44,6 +44,8 @@
  * @module
  */
 
+import { dismissOverlay, escapeOverlay, frontOverlay } from '@yaks/ui/overlays'
+
 /** Where an item sits, in its platform's units: pixels, or a terminal's
  * cells. */
 export type Box = { left: number; top: number; right: number; bottom: number }
@@ -208,7 +210,7 @@ let reach = [
   '[role=menuitem]',
   '[role=textbox]',
 ].join(', ')
-let layers = '[role=dialog], [role=menu], [aria-modal=true]'
+let layers = 'dialog[open], [role=dialog], [role=menu], [aria-modal=true]'
 let mark = 'data-cursor'
 let buttons = [
   'checkbox',
@@ -247,9 +249,13 @@ export let items = (root: Element): Element[] =>
     n.getAttribute('contenteditable') != 'false' && shown(n)
   )
 
-/** The front-most layer in `surface`'s document: the last shown in reading
- * order, as what opens later floats over what opened before. */
+/** The front-most layer for the cursor, using the shared overlay stack. */
 export let front = (surface: Element): Element | undefined => {
+  let overlay = frontOverlay(
+    surface.ownerDocument,
+    (node) => node.matches(layers),
+  )
+  if (overlay) return overlay
   let top = surface
   while (top.parentElement) top = top.parentElement
   return [...top.querySelectorAll(layers)].filter(shown).at(-1)
@@ -354,6 +360,15 @@ export let walk = (o: {
 
   let key = (e: KeyboardEvent) => {
     if (held.includes(e.key)) return
+    let surface = o.surface()
+    if (surface && e.key == 'Escape') {
+      let closed = escapeOverlay(surface.ownerDocument, e)
+      if (closed && stack.at(-1)?.layer == closed) put(stack.pop()?.opener)
+      if (e.defaultPrevented && typing(e.target) && !closed) {
+        put(e.target as Element)
+        setTimeout(heal)
+      }
+    }
     let mine = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey
     if (!mine || typing(e.target)) {
       pending = ''
@@ -374,17 +389,16 @@ export let walk = (o: {
       e.preventDefault()
       return o[way]?.()
     }
-    let surface = way && o.surface()
     if (!way || !surface) return
     let top = settle(surface)
     let root = top ?? surface
     let list = items(root)
     let i = current(list)
     if (way == 'close') {
-      if (!top) return
+      if (e.key == 'Escape' || !frontOverlay(surface.ownerDocument)) return
       e.preventDefault()
-      send(top, 'cancel', { cancelable: true })
-      return put(stack.pop()?.opener)
+      if (dismissOverlay(surface.ownerDocument) == top) put(stack.pop()?.opener)
+      return
     }
     if (way == 'open') {
       if (i < 0) return

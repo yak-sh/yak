@@ -57,7 +57,11 @@ test('a kit tooltip follows keyboard focus, describes the control and dismisses 
   assertEquals(tip.textContent, 'Hide')
   assertEquals(tip.className, 'Overlay Tip')
   assertEquals(button.getAttribute('aria-describedby'), 'help yak-tip')
-  document.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+  document.dispatchEvent(
+    Object.assign(new Event('keydown', { cancelable: true }), {
+      key: 'Escape',
+    }),
+  )
   assertEquals(document.querySelector('[role=tooltip]'), null)
   assertEquals(button.getAttribute('aria-describedby'), 'help')
   // Focus that leaves before the move settles never opens its tip.

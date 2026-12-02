@@ -69,6 +69,7 @@ export let Relate = ({ e }: { e: Ent }) => {
   // The Find input doubles as the picker's anchor; focus it when a verb
   // opens it (it only mounts then), the way Search takes the palette.
   let find = useRef<HTMLInputElement>(null)
+  let trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (picked) find.current?.focus()
   }, [picked])
@@ -127,10 +128,6 @@ export let Relate = ({ e }: { e: Ent }) => {
     close()
   }
   let key = (ev: KeyboardEvent) => {
-    if (ev.key == 'Escape') {
-      spend()
-      return close()
-    }
     if (ev.key == 'Enter') {
       ev.preventDefault()
       if (choosing) return options[pick] && choose(options[pick])
@@ -150,16 +147,24 @@ export let Relate = ({ e }: { e: Ent }) => {
   if (!verb && !choosing) {
     return (
       <Frame>
-        <Verb type='button' onClick={() => setVerb('choose')}>+ link</Verb>
+        <Verb elRef={trigger} type='button' onClick={() => setVerb('choose')}>
+          + link
+        </Verb>
       </Frame>
     )
   }
   return (
     <Frame>
-      <Verb mod={verb?.type} type='button' onClick={close}>
+      <Verb elRef={trigger} mod={verb?.type} type='button' onClick={close}>
         {verb ? said(verb) : '+ link'}
       </Verb>
-      <Anchor>
+      <Anchor
+        onCancel={() => {
+          spend()
+          close()
+        }}
+        overlay={{ opener: trigger.current }}
+      >
         <Field
           className='Relate_Find'
           elRef={find}

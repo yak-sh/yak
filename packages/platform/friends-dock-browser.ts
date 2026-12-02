@@ -1,3 +1,4 @@
+import { overlays } from '@yaks/ui/overlays'
 /**
  * The friends dock in the browser (T-3528): drawn from the tab's page graph
  * (./page-graph.ts) as its rows move and as the person moves in it, over
@@ -82,6 +83,7 @@ export type Docking = {
  * answer lets go. */
 export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let doc = root.ownerDocument
+  overlays(doc)
   let view = JSON.parse(root.dataset.friendsDock!) as DockView
   let me = view.person
   let now = o.now ?? Date.now
@@ -268,7 +270,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  // Enter sends; Shift+Enter starts a new line; Escape closes the panel.
+  // Enter sends; Shift+Enter starts a new line.
   let key = (e: KeyboardEvent) => {
     let t = e.target as HTMLElement
     if (
@@ -277,7 +279,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     ) {
       e.preventDefault()
       t.closest('form')?.requestSubmit()
-    } else if (e.key == 'Escape' && shown()) panel()?.hidePopover()
+    }
   }
 
   let toggled = (e: Event) => {
