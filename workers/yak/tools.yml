@@ -550,9 +550,10 @@ app_deploy:
     op: discard drops them.
     Options wait for the person to choose one (decision_new); release only
     the one they chose.
-    Pass a nonblank Git commit message in message for every release. Describe what changed and why in the
-    person's terms, including what they can now do or see. The person and
-    the next agent see the full note in version history. Before releasing,
+    If you pass a Git commit message in message, describe what changed and
+    why in the person's terms, including what they can now do or see. If you
+    omit message, the release summarizes the file changes. The full message
+    appears in version history. Before releasing,
     check the private draft with app_preview at
     widths 390 and 1280 and fix what its screenshots, accessibility
     problems, console messages and page errors show. No local computer or

@@ -13,41 +13,54 @@ let space = unique('deploy-message')
 let { cookie, eids } = await seed(k, [{ slug: space, apps: ['church'] }])
 let agent = connector(k, cookie)
 let app = { space, app: 'church' }
+let releaseWithoutMessage = async () => {
+  let reply = await agent.call('tools/call', {
+    name: 'app_deploy',
+    arguments: app,
+  })
+  assert(!reply.isError, reply.content[0].text)
+  return reply.content[0].text
+}
 let deploy = async (page: string, message?: string) => {
   await agent.tool('app_files', {
     ...app,
     files: [{ path: 'index.html', content: page }],
   })
-  await agent.tool('app_deploy', { ...app, ...message && { message } })
+  if (message === undefined) await releaseWithoutMessage()
+  else await agent.tool('app_deploy', { ...app, message })
 }
-let first = 'Adds the home page with the service times.'
+let generatedFirst = 'First release with index.html.'
 let second = 'Adds a Christmas services page.\n\nThe church asked for one ' +
   'page listing the Christmas Eve and Day services.'
-await deploy('<h1>Locust Grove</h1>', first)
+await deploy('<h1>Locust Grove</h1>')
 let name = unique('church')
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_install', { space, name, as: 'copy' })
 await deploy('<h1>Locust Grove Christmas</h1>', second)
-let absent = await agent.call('tools/call', {
-  name: 'app_deploy',
-  arguments: app,
-})
 let blank = await agent.call('tools/call', {
   name: 'app_deploy',
   arguments: { ...app, message: ' \n ' },
 })
-let guessed = await agent.call('tools/call', {
-  name: 'app_deploy',
-  arguments: { ...app, note: 'Adds the Christmas services page.' },
-})
 let third = '!'
 await deploy('<h1>Locust Grove</h1>', third)
+await agent.tool('app_files', {
+  ...app,
+  files: [
+    { path: 'index.html', content: '<h1>Locust Grove Services</h1>' },
+    { path: 'services.html', content: '<h1>Services</h1>' },
+  ],
+})
+let generated = 'Added services.html. Changed index.html.'
+let release = await releaseWithoutMessage()
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_update', { space, app: 'copy' })
 let versions = await agent.tool('app_versions', app)
 let list = await agent.answer('app_files', { ...app, op: 'list' })
 let read = await agent.answer('app_files', { ...app, op: 'read' })
 let copy = await agent.tool('app_versions', { space, app: 'copy' })
+await agent.tool('app_rollback', { ...app, version: 1 })
+let reissued = await releaseWithoutMessage()
+let afterRollback = await agent.tool('app_versions', app)
 let releases = await meta(k).query(line`.deploy.app=${eids[`${space}/church`]}`)
 let [latest] = releases.filter((row) =>
   (row.deploy as Comp | undefined)?.version == 3
@@ -69,15 +82,18 @@ let advertisement = await members.text()
 await guests.body?.cancel()
 await k.stop()
 
-test('missing and blank release messages are refused with guidance', () => {
-  for (let reply of [absent, blank, guessed]) {
-    assert(reply.isError)
-    assertStringIncludes(
-      reply.content[0].text,
-      'Pass a nonblank string in message.',
-    )
-    assertStringIncludes(reply.content[0].text, 'Write what changed and why')
-  }
+test('an omitted message produces a release note with the changed files', () => {
+  assertStringIncludes(release, 'v4')
+  assertStringIncludes(versions, `  ${generated}`)
+})
+
+test('an omitted message describes the change from the version live after a rollback', () => {
+  assertStringIncludes(reissued, 'v5')
+  assertStringIncludes(afterRollback, '  Released again with no file changes.')
+})
+
+test('a blank release message is refused', () => {
+  assert(blank.isError)
 })
 
 test('a release points to its SHA-keyed commit with a tree and parent', () => {
@@ -99,7 +115,7 @@ test('the space clone uses the authenticated Git door', () => {
 
 test('app_versions shows each release with its message whole', () => {
   assertStringIncludes(versions, `v1 `)
-  assertStringIncludes(versions, `  ${first}`)
+  assertStringIncludes(versions, `  ${generatedFirst}`)
   assertStringIncludes(versions, `  ${third}`)
   assertStringIncludes(
     versions,
@@ -111,20 +127,21 @@ test('an agent reading the app reads what the latest releases changed', () => {
   for (let said of [list, read]) {
     assertStringIncludes(said.text, `v2 `)
     assertStringIncludes(said.text, second)
-    assertStringIncludes(said.text, first)
+    assertStringIncludes(said.text, generated)
     let releases = (said.value as {
       releases: { version: number; message: string }[]
     }).releases
     assertEquals(releases.map((r) => [r.version, r.message]), [
+      [4, generated],
       [3, third],
       [2, second],
-      [1, first],
     ])
   }
 })
 
 test("a copy's releases say what its publisher's said", () => {
-  assertStringIncludes(copy, `  ${first}`)
+  assertStringIncludes(copy, `  ${generatedFirst}`)
   assertStringIncludes(copy, '  v2:\n  Adds a Christmas services page.')
   assertStringIncludes(copy, `  v3:\n  ${third}`)
+  assertStringIncludes(copy, `  v4:\n  ${generated}`)
 })

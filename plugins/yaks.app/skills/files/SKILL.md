@@ -424,14 +424,14 @@ it.
 
 ## Releases and reload notices for open pages
 
-`app_deploy` makes the draft a new release. Send `message` with every release.
-Describe everything you changed and why in the person's terms, including what
-they can now do or see. Before changing an existing app, read its recent release
-notes in `app_files` with `op: 'read'` or `op: 'list'`. `app_versions` shows the
-version history, and the app's Git history uses each note as its commit message.
-The release requires a nonblank message and records it in the space’s Git
-commit. Sign in with `yak auth yaks.app` to set up the Git credential helper for
-your yaks.app spaces. Then clone the space with Git.
+`app_deploy` makes the draft a new release. Use the optional `message` to
+describe what you changed and why in the person's terms, including what they can
+now do or see. If you omit it, the release summarizes the file changes. Before
+changing an existing app, read its recent release notes in `app_files` with
+`op: 'read'` or `op: 'list'`. `app_versions` shows the version history, and the
+app's Git history uses each note as its commit message. Sign in with
+`yak auth yaks.app` to set up the Git credential helper for your yaks.app
+spaces. Then clone the space with Git.
 
 ```sh
 yak auth yaks.app

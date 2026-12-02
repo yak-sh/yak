@@ -399,6 +399,7 @@ import {
 import {
   addressed,
   backTo,
+  changeNote,
   crossed,
   deployedOver,
   type Files,
@@ -2238,6 +2239,13 @@ let published = async (
   // app's live pointer and its move record commit together, once the
   // declaration and the release's index sent above have landed.
   let [, { files: pinned, index }] = await Promise.all([declare, snapshot])
+  if (!target && message == null) {
+    let live = standing.version
+      ? (standing.version == head.newest ? head.files : undefined) ??
+        await served(r2RawObjects(ctx.env.BLOBS), standing, ctx.env)
+      : null
+    message = changeNote(live, pinned)
+  }
   let view = index && stagedApp.access != 'private'
     ? await releaseView(release, index, parsed.config)
     : null
@@ -2562,7 +2570,7 @@ export let released = async (
     deferred?: DeferredRelease
   } = {},
 ): Promise<Released> => {
-  if (!target) message = releaseMessage(message)
+  if (!target && message != null) message = releaseMessage(message)
   let c = ctx.clock ?? clock()
   if (ctx.reopen) {
     let current = await reacquire(ctx, space, app, true, !!who.administrative)
@@ -2770,7 +2778,9 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!integerIn(base, SAFE_POSITIVE)) {
     throw refuse('arguments', 'base is the live version to repair')
   }
-  let message = releaseMessage(args.message, 'message')
+  let message = args.message === undefined
+    ? undefined
+    : releaseMessage(args.message, 'message')
   let source = repairManifest(text(args.repair_vocab, 'repair_vocab'))
   let { space, app, who, store } = await inApp(ctx, args, true, true)
   let raw = r2RawObjects(ctx.env.BLOBS)
@@ -2930,7 +2940,8 @@ let copyMessage = async (
     ctx.dir.reread()
     releases = await ctx.dir.deploys(app, to)
   }
-  return releaseMessage(crossed(releases, was, to))
+  let note = crossed(releases, was, to)
+  return note.trim() ? note : undefined
 }
 
 // The files a copy of a release takes.
@@ -5965,7 +5976,7 @@ let OURS: Row[] = [
         app: APP,
         reload: { type: 'string', enum: ['optional', 'required'] },
         repair_vocab: str(
-          'platform admin only: the missing vocab.json, applied to live files with base and message',
+          'platform admin only: the missing vocab.json, applied to live files with base',
         ),
         base: {
           ...SAFE_NONNEGATIVE,
@@ -5979,9 +5990,10 @@ let OURS: Row[] = [
         },
         message: {
           type: 'string',
+          pattern: '\\S',
           description:
-            'The full Git commit message, required and nonblank for a release. ' +
-            'Describe what changed and why in the person’s terms.',
+            'Optional full Git commit message. Describe what changed and why in ' +
+            'the person’s terms. If omitted, the release summarizes the file changes.',
         },
         draft: str(
           'the id of the draft to release, from app_files. Left out, this ' +
@@ -6056,7 +6068,9 @@ let OURS: Row[] = [
           },
         }
       }
-      let message = releaseMessage(args.message, 'message')
+      let message = args.message === undefined
+        ? undefined
+        : releaseMessage(args.message, 'message')
       paused(ctx, space)
       let drafts = await draftsOf(ctx.dir, app)
       if (
@@ -8262,7 +8276,7 @@ let OURS: Row[] = [
         space: SPACE,
         name: str('the published name, from app_published'),
         message: str(
-          'the release message for this copy. Defaults to the publisher’s commit message',
+          'the release message for this copy. Defaults to the publisher’s commit message or a summary of the file changes',
         ),
         as: str(
           "the new app slug; defaults to the source app's slug if free, " +
@@ -8558,7 +8572,7 @@ let OURS: Row[] = [
         app: APP,
         skill: shared.SKILL_ARG,
         message: str(
-          'the release message for this update. Defaults to the publisher’s commit messages',
+          'the release message for this update. Defaults to the publisher’s commit messages or a summary of the file changes',
         ),
       },
     },
