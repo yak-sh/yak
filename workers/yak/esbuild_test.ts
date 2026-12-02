@@ -790,31 +790,31 @@ let privateDraft = await (async () => {
     'main.ts': 'let n: number = 2',
   })
   let draft = {
-    served: (await s.served('index.html')).body,
+    served: (await s.served('')).body,
     file: await s.tool('app_files', { op: 'read', path: 'index.html' }),
   }
   await s.tool('app_deploy')
   broken = true
   await s.write({ 'index.html': page('candidate'), 'main.ts': 'let n number' })
-  let candidate = (await s.served('index.html')).body
+  let candidate = (await s.served('')).body
   let refusal = await s.tool('app_deploy').then(
     () => null,
     (error: unknown) => error,
   )
   let refused = {
-    served: (await s.served('index.html')).body,
+    served: (await s.served('')).body,
     script: (await s.served('main.ts')).body,
     versions: await s.tool('app_versions'),
   }
   broken = false
   await s.tool('app_deploy')
   let accepted = {
-    served: (await s.served('index.html')).body,
+    served: (await s.served('')).body,
     versions: await s.tool('app_versions'),
   }
   await s.tool('app_rollback', { version: 2 })
   let rolledBack = {
-    served: (await s.served('index.html')).body,
+    served: (await s.served('')).body,
     versions: await s.tool('app_versions'),
   }
   return { page, draft, candidate, refusal, refused, accepted, rolledBack }
@@ -853,9 +853,9 @@ test('concurrent first edits share one private draft', async () => {
     await s.tool('app_files', { op: 'read', path: 'main.ts' }),
     'let n = 2',
   )
-  assert((await s.served('index.html')).body.includes('<h1>old</h1>'))
+  assert((await s.served('')).body.includes('<h1>old</h1>'))
   await s.tool('app_deploy')
-  assert((await s.served('index.html')).body.includes('<h1>new</h1>'))
+  assert((await s.served('')).body.includes('<h1>new</h1>'))
 })
 
 // Another release takes the fence between a deploy's read of the app and its
@@ -936,7 +936,7 @@ test('a released app stages changed files over its source', async () => {
     'no file',
   )
   await s.tool('app_deploy')
-  assert((await s.served('index.html')).body.includes('new'))
+  assert((await s.served('')).body.includes('new'))
   assertEquals(
     (await apps.fetch(visit('/cookbook/style.css'), s.env)).status,
     404,
@@ -969,13 +969,13 @@ test('an edit crossing deployment is replayed into the next draft', async () => 
     resume.resolve()
   }
   await edit
-  assert((await s.served('index.html')).body.includes('<h1>old</h1>'))
+  assert((await s.served('')).body.includes('<h1>old</h1>'))
   assertEquals(
     await s.tool('app_files', { op: 'read', path: 'index.html' }),
     '<h1>late</h1>',
   )
   await s.tool('app_deploy')
-  assert((await s.served('index.html')).body.includes('<h1>late</h1>'))
+  assert((await s.served('')).body.includes('<h1>late</h1>'))
 })
 
 test('a page that no longer needs compiling serves as written', async () => {

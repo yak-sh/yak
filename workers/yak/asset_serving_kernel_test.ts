@@ -299,7 +299,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
     let docs = await (await at('/page/docs/')).text()
     assertStringIncludes(docs, '<base href="/page/docs/">')
     assertStringIncludes(docs, `href="${css1}"`)
-    let custom = await (await at('/page/custom.html')).text()
+    let custom = await (await at('/page/custom')).text()
     assertStringIncludes(custom, '<base href="https://cdn.example/">')
     assertStringIncludes(custom, '<script src="./scripts/main.js">')
     let css = await at(css1)

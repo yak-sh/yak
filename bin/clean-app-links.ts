@@ -1,14 +1,14 @@
-#!/usr/bin/env -S deno run --allow-run=yak
+#!/usr/bin/env -S deno run --allow-net=127.0.0.1:5176 --allow-env=YAKS_ZONE,YAKS_TIMING
 // Report by default. Pass --release to publish changes as regular versions.
 // With no target, scan every live app. A target is written as space/app.
+
+import { FORWARDED } from '@yaks/cli/account-forward'
+import { rpc, storeQuery, valueOf } from '../packages/admin/api.ts'
 
 type Row = {
   entity: { eid: string }
   app?: { slug: string; space: string; version?: number }
   space?: { slug: string }
-  content?: { body: string }
-  refusal?: { code: string }
-  output?: { value?: Report }
 }
 type Report = {
   deployed: boolean
@@ -17,42 +17,22 @@ type Report = {
   skipped: { path: string; href: string; reason: string }[]
 }
 
-let yak = async (...args: string[]): Promise<Row[]> => {
-  let result = await new Deno.Command('yak', {
-    args: [...args, '--as', 'admin', '--json'],
-    stdout: 'piped',
-    stderr: 'piped',
-  }).output()
-  let decode = new TextDecoder()
-  let output = decode.decode(result.stdout).trim()
-  if (!output) {
-    throw Error(
-      decode.decode(result.stderr).trim() ||
-        `yak exited ${result.code} without a reply`,
-    )
-  }
-  let rows = JSON.parse(output).result as Row[]
-  let refusal = rows.find((row) => row.refusal)
-  if (refusal || !result.success) {
-    throw Error(refusal?.content?.body ?? `yak exited ${result.code}`)
-  }
-  return rows
-}
+// The private service supplies the platform-admin standing without giving this
+// process a token, and the connector stays open across the inventory and app calls.
+let admin = FORWARDED + 'http://127.0.0.1:5176'
+let ask = rpc(admin)
 
 let census = async (kind: 'app' | 'space') => {
   let rows: Row[] = [], after = ''
   let limit = 250
   do {
-    let page = await yak(
-      'admin',
-      'query',
-      'yak/platform',
+    let page = await storeQuery(admin, 'yak/platform', [
       `.${kind}&!trashed`,
       `.fields=${kind}`,
       `.limit=${limit}`,
       '.order=entity.eid',
       ...after ? [after] : [],
-    )
+    ]) as Row[]
     rows.push(...page)
     after = page.length < limit ? '' : `.after=${page.at(-1)!.entity.eid}`
   } while (after)
@@ -71,23 +51,27 @@ let inventory = async () => {
 let checked = async (target: string, release: boolean) => {
   let [space, app, extra] = target.split('/')
   if (!space || !app || extra != null) throw Error('expected space/app')
-  let at = [`space=${space}`, `app=${app}`]
-  let run = async (mode: string, ...args: string[]) => {
-    let [row] = await yak(
-      'app_deploy',
-      ...at,
-      `clean_page_links=${mode}`,
-      ...args,
-    )
-    let result = row?.output?.value
-    if (!result?.files) {
+  let run = async (mode: string, base?: number) => {
+    let call = () =>
+      ask('tools/call', {
+        name: 'app_deploy',
+        arguments: {
+          space,
+          app,
+          clean_page_links: mode,
+          ...base == null ? {} : { base },
+        },
+      })
+    let result = valueOf(await call())
+    while (result?.running === true) result = valueOf(await call())
+    if (!Array.isArray(result?.files)) {
       throw Error('the platform did not return a page-link report')
     }
-    return result
+    return result as Report
   }
   let report = await run('report')
   if (release && report.files.length) {
-    report = await run('release', `base=${report.version}`)
+    report = await run('release', report.version)
   }
   console.log(JSON.stringify({ target, ...report }))
 }
