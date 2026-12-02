@@ -29,7 +29,7 @@ body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
   align-items: center;
   max-width: 100%;
   gap: .25rem;
-  padding: 0 .25rem .25rem;
+  padding: 0 .25rem 1.25rem;
 }
 .OperatorPanel_Context[hidden] { display: none; }
 .OperatorPanel_PageTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }

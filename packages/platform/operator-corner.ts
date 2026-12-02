@@ -28,12 +28,14 @@ let css = `
   background: #fffbf5;
   box-shadow: 0 8px 36px rgb(50 33 25 / 0.25);
 }
-@media (max-width: 620px), (max-height: 440px) {
+@media (max-width: 620px), (max-height: 440px), (max-device-width: 620px) {
   :host {
-    right: 0 !important;
+    right: var(--operator-right, 0px) !important;
     bottom: var(--operator-keyboard, 0px) !important;
-    width: 100% !important;
-    height: min(38rem, 85dvh, var(--operator-height, 85dvh)) !important;
+    width: var(--operator-width, 100%) !important;
+    height: min(38rem, var(--operator-height, 85dvh)) !important;
+    transform: scale(var(--operator-scale, 1)) !important;
+    transform-origin: bottom right !important;
   }
   .Frame { border-radius: 16px 16px 0 0 }
 }
@@ -172,12 +174,23 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
   }
   let resize = () => {
     let view = win.visualViewport
-    if (!view || view.scale != 1) return
+    if (!view) return
+    // Some apps leave their layout viewport zoomed out on a phone. Size the
+    // sheet in screen pixels while leaving the app and its viewport alone.
+    let scale = Math.min(view.scale, 1)
+    if (view.scale > 1) return
     let covered = Math.max(0, win.innerHeight - view.height - view.offsetTop)
+    let right = Math.max(0, win.innerWidth - view.width - view.offsetLeft)
+    host.style.setProperty('--operator-right', right + 'px')
+    host.style.setProperty(
+      '--operator-width',
+      Math.round(view.width * scale) + 'px',
+    )
+    host.style.setProperty('--operator-scale', String(1 / scale))
     host.style.setProperty('--operator-keyboard', covered + 'px')
     host.style.setProperty(
       '--operator-height',
-      Math.round(view.height * .85) + 'px',
+      Math.round(view.height * scale * .85) + 'px',
     )
   }
   win.addEventListener('message', tell)

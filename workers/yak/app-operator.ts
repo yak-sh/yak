@@ -8,9 +8,8 @@
 // live: the Operator reads and answers them in the person's chat, and its
 // turn holds only what a turn on words that are not the person's own does
 // (operator-channels.ts `HEARSAY`). The person's own note, which speaks as
-// them, comes from the corner of the page, whose sheet is yaks.app's own
-// page (operator-page.ts `notePage`) that page code can neither fill nor
-// press. The Operator talks with the space's owners and editors, so a reader
+// them, comes from the platform's Operator frame (operator-panel.ts).
+// The Operator talks with the space's owners and editors, so a reader
 // who is neither is refused, and a signed-out one is answered where to sign
 // in.
 //

@@ -109,7 +109,9 @@ svg { width: 18px; height: 18px }
   let script = document.currentScript
   let at = script?.dataset.yakAt || '/'
   let api = script?.dataset.yakApi || at
-  let version = script?.dataset.yakVersion
+  let version = () =>
+    document.documentElement.dataset.yakVersion ||
+    script?.dataset.yakVersion
   let ask = script?.dataset.yakEdit || 'https://yaks.app/'
   let KEPT = 'yaks:editing:' + at
   let host = document.createElement('yaks-edit')
@@ -155,6 +157,7 @@ svg { width: 18px; height: 18px }
       }
     }
     let picked = mode?.picked()
+    let release = version()
     return {
       page: location.href,
       title: document.title.slice(0, 200),
@@ -169,7 +172,7 @@ svg { width: 18px; height: 18px }
             picked.id || picked.tagName.toLowerCase(),
         }
         : {},
-      ...version ? { release: Number(version) } : {},
+      ...release ? { release: Number(release) } : {},
     }
   }
   let chatReady, heldContext

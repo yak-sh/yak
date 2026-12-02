@@ -247,6 +247,7 @@ export let listen = (win, updater = pageUpdates) => {
       }
       let accept = () => {
         latest = version = release.version
+        document.documentElement.dataset.yakVersion = String(version)
         door.searchParams.set('version', String(version))
         box?.remove()
         box = undefined

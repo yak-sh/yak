@@ -100,10 +100,8 @@ let tabOf = (pane?: string) => {
     : ''
 }
 
-/** How the person's note from the corner of an app's page reaches the
- * Operator (operator-page.ts `notePage`): written on yaks.app beside that
- * page, with what the page gave as its context, which is the app's and says
- * what the words are about. */
+/** Frame the person's message from the app panel with the context the app
+ * supplied about the page they are on. */
 export let fromApp = (
   page: string,
   app: string | undefined,
