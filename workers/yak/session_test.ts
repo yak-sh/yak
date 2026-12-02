@@ -35,6 +35,7 @@ import { instrumentEid } from '@yaks/platform/instrument'
 import { KERNEL, meta } from './meta.ts'
 import { platform } from './testing.ts'
 import { browsers, endAll } from './browser-sessions.ts'
+import { gateway } from './gateway.ts'
 
 let SECRET = 'a-probe-secret'
 let { env: ENV } = platform(SECRET, { APEX: 'yaks.app' })
@@ -87,12 +88,23 @@ let asked = (cookie: string) =>
   })
 
 let value = (set: string) => set.slice(`${COOKIE}=`.length, set.indexOf(';'))
+let cookieSet = (response: Response) =>
+  response.headers.getSetCookie().find((c) => c.startsWith(`${COOKIE}=`)) ??
+    null
 
-test('a session past half its life is renewed; one still young is not', async () => {
+// The gateway applies renewal after any route answers.
+let through = (cookie: string) =>
+  gateway(
+    new Request('https://yaks.app/', { headers: { cookie } }),
+    ENV,
+    () => Promise.resolve(new Response('ok')),
+  )
+
+test('the gateway renews a session past half its life and leaves a young one alone', async () => {
   // Day 46, a day past the half way mark: another ninety days, same person.
   let day46 = await aged(46)
-  let renewed = await slid(asked(day46), ENV, new Response('ok'))
-  let set = renewed.headers.get('set-cookie') ?? ''
+  let renewed = await through(day46)
+  let set = cookieSet(renewed) ?? ''
   assertMatch(set, new RegExp(`^${COOKIE}=`))
   assertStringIncludes(set, `Max-Age=${SESSION}`)
   assertStringIncludes(set, 'Domain=yaks.app')
@@ -102,9 +114,10 @@ test('a session past half its life is renewed; one still young is not', async ()
   assert((claims?.exp ?? 0) - Date.now() / 1000 > SESSION - DAY)
   assertEquals(await renewed.text(), 'ok')
 
-  // Day 30, two thirds of it still to run: nothing is set at all.
-  let young = await slid(asked(await aged(30)), ENV, new Response('ok'))
-  assertEquals(young.headers.get('set-cookie'), null)
+  // Day 30, two thirds of the session still to run: no renewal.
+  let young = await through(await aged(30))
+  assertEquals(cookieSet(young), null)
+  assertEquals(await young.text(), 'ok')
 })
 
 // The youngest cookie the old code could have minted; the case is gone once it
@@ -134,8 +147,9 @@ test('a session ninety days idle renews nothing', async () => {
   // Day 91: the token fails its own expiry, so there is nobody to renew for
   // (identity.ts `asking` reads the same `verify`) and the browser is signed
   // out.
-  let r = await slid(asked(await aged(91)), ENV, new Response('ok'))
-  assertEquals(r.headers.get('set-cookie'), null)
+  let r = await through(await aged(91))
+  assertEquals(cookieSet(r), null)
+  assertEquals(await r.text(), 'ok')
 })
 
 test('a renewal never speaks over an answer that sets the cookie itself', async () => {

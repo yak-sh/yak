@@ -36,7 +36,7 @@ import {
   spaceAct,
   unique,
 } from './probe.ts'
-import { COOKIE, cookieValue, sign, verify } from './lib/token.ts'
+import { COOKIE, cookieValue, verify } from './lib/token.ts'
 import { SENDS } from './signin.ts'
 import { NO_MAILBOX, NOT_EMAIL } from './identity.ts'
 import { ours } from './asking.ts'
@@ -1733,40 +1733,6 @@ test('a token is only ever for yaks.app', async () => {
     await k.stop()
   }
 })
-
-// The renewal, wired (session.ts `slid`, T-35380): every answer leaves the
-// router past it, so a cookie past half its life comes back fresh from a door
-// that knows nothing about sessions — here the apex's own home page.
-test(
-  'an answer to a request past half a session renews the cookie',
-  async () => {
-    let k = await kernel()
-    try {
-      let aged = async (days: number) =>
-        `${COOKIE}=${await sign(
-          {
-            person: k.owner.person,
-            space: null,
-            exp: Math.floor(Date.now() / 1000) + (90 - days) * 24 * 60 * 60,
-          },
-          k.secret,
-        )}`
-      let home = async (cookie: string) => {
-        let r = await k.at('yaks.app', '/', {
-          headers: { cookie },
-        })
-        await r.body?.cancel()
-        return r.headers.getSetCookie()
-          .find((c) => c.startsWith(`${COOKIE}=`)) ?? null
-      }
-      assertMatch((await home(await aged(46))) ?? '', /^yak_session=/)
-      assertEquals(await home(await aged(30)), null)
-      assertEquals(await home(await aged(91)), null)
-    } finally {
-      await k.stop()
-    }
-  },
-)
 
 // The site's island asks whether this browser is signed in, and
 // the answer is the browser's alone: never cached, true only with a session.
