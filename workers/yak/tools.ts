@@ -91,7 +91,7 @@ import {
   staged,
   viewOf,
 } from './release.ts'
-import { releaseView } from '@yaks/platform/release-index'
+import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
@@ -2701,6 +2701,8 @@ export let released = async (
         files: r2Objects(ctx.env.BLOBS),
         manifest: () => kept.files,
         finish: async (_config?: unknown, previous?: string | null) => {
+          let index = await atRelease(blobs, kept.source!)
+          if (index) await checkedIndex(blobs, index)
           await departed(
             blobs,
             releasesPrefix(space, standing),
@@ -2709,7 +2711,7 @@ export let released = async (
           )
           return {
             files: kept.files,
-            index: await atRelease(blobs, kept.source!),
+            index,
           }
         },
       }

@@ -12,12 +12,14 @@ import { slotsOf } from './store-schema.ts'
 import { platform } from './deploy-probe.ts'
 import { call, type Ctx, recompileRelease, releaseNotice } from './tools.ts'
 import * as apps from './apps.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { record, releaseOf } from './versions.ts'
-import { pins } from '@yaks/platform/versions'
+import { addressed, pins } from '@yaks/platform/versions'
+import { decode, encode, META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
 import type { Reload } from '@yaks/platform'
 import { staged } from './release.ts'
+import { CallError } from '@yaks/tools'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let fixture = async (env: Env, dir: Directory) => {
@@ -85,6 +87,66 @@ let fixture = async (env: Env, dir: Directory) => {
   }
   return { ctx, dir, args, write, history, kept }
 }
+
+test('a conflicted file stays in its draft and leaves the serving release in place', async () => {
+  await using scenario = platform('conflicted-draft')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.kept(1, 'one')
+  let before = await f.history()
+  let file = { ...f.args, path: 'style.css' }
+  let content = '<<<<<<< Buttons\nh1 { color: red }\n=======\n' +
+    'h1 { color: blue }\n>>>>>>> Current release\n'
+  await call(f.ctx, 'app_files', { ...file, content })
+  await assertRejects(
+    () => call(f.ctx, 'app_deploy', f.args),
+    CallError,
+    'style.css:1 has an unresolved Git merge',
+  )
+  assertEquals(await f.history(), before)
+  let draft = await call(f.ctx, 'app_files', { ...file, op: 'read' })
+  assertEquals(draft.value?.content, content)
+
+  await call(f.ctx, 'app_files', { ...file, content: 'h1 { color: red }' })
+  await call(f.ctx, 'app_deploy', f.args)
+  assertEquals((await f.history()).map((v) => v.version), [2, 1])
+})
+
+test('rollback leaves a historical release with an unresolved merge inactive', async () => {
+  await using scenario = platform('conflicted-rollback')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.kept(1, 'one')
+  await f.kept(2, 'two')
+  let historical = (await f.history())[1]
+  await f.dir.stamp({
+    entities: [{
+      entity: { eid: historical.eid },
+      deploy: { script: 'historical-release' },
+    }],
+  })
+  let before = await f.history()
+  let indexKey = before[1].source! + META
+  let raw = r2RawObjects(scenario.env.BLOBS)
+  let index = decode(await raw.get(indexKey))
+  let text = '<<<<<<< a\n<h1>one</h1>\n=======\n<h1>two</h1>\n>>>>>>> b\n'
+  let sha = await digest(text)
+  let key = addressed(sha)
+  await raw.put(key, new TextEncoder().encode(text))
+  await raw.put(
+    indexKey,
+    encode({ ...index, 'index.html': { key, sha, text } }),
+  )
+
+  await assertRejects(
+    () => call(f.ctx, 'app_rollback', { ...f.args, version: 1 }),
+    CallError,
+    'index.html:1 has an unresolved Git merge',
+  )
+  assertEquals(await f.history(), before)
+  assertEquals(
+    (await f.dir.app((await f.dir.space('ada'))!, 'recipes'))!.version,
+    2,
+  )
+})
 
 test('deploy reload marks survive recording, and pointer notices follow the commit', async () => {
   await using scenario = platform('reload-secret')

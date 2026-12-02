@@ -16,6 +16,8 @@ import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from './lib/hops.ts'
 import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
 import {
+  checkedIndex,
+  conflictLine,
   decode,
   encode,
   type File,
@@ -279,22 +281,22 @@ let withAssets = async (
   files: Files,
   config: Serving,
   previous: Index | null,
-): Promise<Index> => {
+) => {
   let prior = previous ? assetsOf(previous) : {}
   let pinned = new Set(Object.values(prior).map(({ sha }) => sha))
+  let scans = new Map<string, Promise<number | null>>()
+  let read = async (sha: string) => {
+    let text = await sourceText(raw, sha)
+    if (text != null) scans.set(addressed(sha), conflictLine([text]))
+    return text
+  }
   let write = async (text: string) => {
     let bytes = new TextEncoder().encode(text)
     let sha = await digest(bytes)
     if (!pinned.has(sha)) await raw.put(addressed(sha), bytes)
     return sha
   }
-  let assets = await fingerprints(
-    files,
-    config,
-    (sha) => sourceText(raw, sha),
-    write,
-    prior,
-  )
+  let assets = await fingerprints(files, config, read, write, prior)
   let folder = rootOf('', config)
   let index: Index = Object.fromEntries(
     Object.entries(files).map((
@@ -308,7 +310,7 @@ let withAssets = async (
         : `${folder}/${path}`.slice(1)
     index[key].asset = { ...asset, path }
   }
-  return index
+  return { index, scans }
 }
 
 /** The files a release names, refused for one with no index. */
@@ -490,12 +492,15 @@ export let staged = (raw: Objects, from: Files, prefix: string) => {
     texts?: Record<string, string>,
   ): Promise<{ files: Files; index: Index | null }> => {
     let prior = previous ? await atRelease(raw, previous) : null
-    let index = await withAssets(raw, files, config, prior)
-    let [finished] = await Promise.all([
-      packed(raw, index, prior, texts).then(async (next) => {
-        await written(raw, prefix, next)
-        return next
-      }),
+    let assets = await withAssets(raw, files, config, prior)
+    let index = await checkedIndex(
+      raw,
+      await packed(raw, assets.index, prior, texts),
+      prior,
+      assets.scans,
+    )
+    await Promise.all([
+      written(raw, prefix, index),
       departed(
         raw,
         prefix.slice(0, prefix.lastIndexOf('/') + 1),
@@ -503,7 +508,7 @@ export let staged = (raw: Objects, from: Files, prefix: string) => {
         assetsOf(index),
       ),
     ])
-    return { files: manifest(), index: finished }
+    return { files: manifest(), index }
   }
   return { files: view, manifest, finish }
 }

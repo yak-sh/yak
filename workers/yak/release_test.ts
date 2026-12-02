@@ -116,6 +116,7 @@ test('a release names the shas it is made of, and copies none', async () => {
 test('an erasure asked again counts a release it already swept as empty', async () => {
   let { files } = memory()
   let source = 'alice/.releases/app/live'
+  await files.put(addressed(PAGE), page)
   await staged(files, { 'index.html': PAGE }, source).finish()
   let app = { source, draft: null } as unknown as App
   let dir = { drafts: () => Promise.resolve([]) } as unknown as Directory
