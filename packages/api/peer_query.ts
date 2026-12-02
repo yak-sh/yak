@@ -143,13 +143,14 @@ export let peerPlan = (q: And, v: Vocab): {
   }
 }
 
-/** Targets needed by the in-memory backlink matcher beside candidate rows. */
+/** Targets needed by the in-memory matcher beside candidate rows. */
 export let peerTargets = (q: And): string[] => {
   let targets = new Set<string>()
   let walk = (clauses: Clause[]) => {
     for (let c of clauses) {
       if (c.kind == 'and' || c.kind == 'or') walk(c.clauses)
       else if (c.kind == 'refs' && c.op == '=' && c.value) targets.add(c.value)
+      else if (c.kind == 'after' && 'eid' in c) targets.add(c.eid)
     }
   }
   walk(q.clauses)

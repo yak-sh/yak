@@ -7,10 +7,11 @@ import { BINARY } from '@yaks/vocab/wire'
 import { assert, assertEquals } from '@std/assert'
 import { stub } from '@std/testing/mock'
 import type { Bundle } from '@yaks/graph'
-import { token } from '@yaks/graph'
+import { sha256, token } from '@yaks/graph'
 import { asking, type Authenticate } from './actor.ts'
 import { api } from './route.ts'
 import { Unauthorized } from './refuse.ts'
+import { type Frame, subscriptions } from './subs.ts'
 import { comp, post, req, shopGraph } from './testing.ts'
 
 let ada = { eid: 'm1' }
@@ -27,6 +28,85 @@ let shop = (authenticate: Authenticate = () => hers) => {
 
 let body = async (r: Response) => await r.json()
 let ask = (line: string) => req(`/query?q=${encodeURIComponent(line)}`)
+
+let paging = shopGraph()
+// These two hashes share their first six digits.
+let anchor = sha256('4163')
+let later = sha256('8864')
+paging.apply([
+  { entity: { eid: 'earlier' }, book: { price: 5 } },
+  { entity: { eid: anchor }, book: { price: 10 } },
+  { entity: { eid: later }, book: { price: 20 } },
+])
+let page = (cursor: string) =>
+  `.book.price!=10 .order=book.price .limit=1 .after=${cursor}`
+let handler = api({ graph: paging })
+let subs = subscriptions(paging)
+let watched = async (q: string) => {
+  let frames: Frame[] = []
+  let sink = (frame: Frame) => {
+    frames.push(frame)
+  }
+  try {
+    await subs.open(sink, 'page', q)
+    assertEquals(frames.length, 1)
+    return frames[0]
+  } finally {
+    subs.drop(sink)
+  }
+}
+let eids = (rows: Bundle[]) => rows.map((row) => row.entity.eid)
+
+test('HTTP and subscriptions continue past the same anchor in the requested order', async () => {
+  let [{ entity: { num } }] = await paging.get([anchor])
+  for (
+    let cursor of [
+      anchor,
+      anchor.slice(0, 8),
+      `#${anchor.slice(0, 8)}`,
+      String(num),
+      `X-${num}`,
+    ]
+  ) {
+    let q = page(cursor)
+    let response = await handler(ask(q))
+    assertEquals(response.status, 200)
+    assertEquals(eids(await body(response)), [later])
+    assertEquals(eids((await watched(q)).bundles ?? []), [later])
+  }
+})
+
+test('live queries retain cursor anchors outside their durable candidates', async () => {
+  let q = `(.browsing|.book) ${page(anchor.slice(0, 8))}`
+  let response = await handler(req(`/query?live=1&q=${encodeURIComponent(q)}`))
+  assertEquals(response.status, 200)
+  assertEquals(eids(await body(response)), [later])
+  assertEquals(eids((await watched(q)).bundles ?? []), [later])
+})
+
+test('HTTP and subscriptions refuse cursors that name no single anchor', async () => {
+  let examples: [string, string[]][] = [
+    ['invalid?', ['entity number', 'full eid']],
+    [sha256('absent').slice(0, 8), ['names nothing', 'full eid']],
+    [sha256('absent'), ['names nothing', 'full eid']],
+    ['999999', ['names nothing', 'full eid']],
+    [`#${anchor.slice(0, 6)}`, [anchor, later, 'full eid']],
+  ]
+  for (let [cursor, hints] of examples) {
+    let q = page(cursor)
+    let response = await handler(ask(q))
+    assertEquals(response.status, 400)
+    let { message } = await body(response)
+    for (let hint of hints) assert(message.includes(hint), message)
+    assertEquals((await watched(q)).refused?.message, message)
+  }
+})
+
+test('a count ignores a cursor and counts the whole selection', async () => {
+  let response = await handler(ask(`${page('absent')} .count`))
+  assertEquals(response.status, 200)
+  assertEquals(await body(response), { count: 2 })
+})
 
 for (let async of [false, true]) {
   for (let method of ['GET', 'POST']) {

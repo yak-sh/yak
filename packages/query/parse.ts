@@ -755,8 +755,10 @@ export let parseDot = (
   // entity, including one with no human number. Evaluation locates its place
   // in the requested order.
   if (pathStr == 'after') {
-    if (op != '=' || !val) {
-      throw new SyntaxIssue('.after takes an entity number or eid')
+    if (op != '=' || !val.trim()) {
+      throw new SyntaxIssue(
+        '.after takes an entity number or eid. Use .after=T-13882 or .after=<full eid>.',
+      )
     }
     let n = cursor(val)
     return [n == null ? { kind: 'after', eid: val } : { kind: 'after', n }]

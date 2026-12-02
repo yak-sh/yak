@@ -342,19 +342,19 @@ for a particular reference.
 | `.fields=pin.x,pin.z~`   | selected properties; `~` excludes that property from subscription notifications |
 | `*` / `?*`               | every component of each selected entity                                         |
 | `.limit=200`             | at most 200 entities; `0` requests none                                         |
-| `.after=13882`           | continue past one entity, by number, human id, or eid                           |
+| `.after=13882`           | continue past one entity, by number, human id, eid, or unique eid prefix        |
 
 `.with=` is an alias for `.fields=`. `.sort=` is an alias for `.order=`,
 including the `[last]` qualifier. `.take=` is an alias for `.limit=`. Write
 filters directly, as in `.task.status=open`.
 
 A property path through a reference in `.fields` requests what it reaches as its
-own bundle. See [graph projections](../graph/README.md#projections). The parser
-records raw directive values; the evaluator validates their paths and rankings
-and locates the entity named by `.after` in the requested order. `cursor()`
-recognizes entity numbers and human ids; other nonempty `.after` values become
-eids. An aggregate uses every match and ignores `.order`, `.limit`, and
-`.after`, which shape entity lists.
+own bundle. See [graph projections](../graph/README.md#projections). The graph
+locates the entity named by `.after` in the requested order, even if the entity
+is outside the query's filter. A short eid prefix must name one visible entity.
+Use `#` before a prefix of six or seven hex digits or a prefix that would be
+read as an entity number. A missing or ambiguous anchor produces an error. An
+aggregate uses every match and ignores `.order`, `.limit`, and `.after`.
 
 An entity with no value for the ordered property sorts first ascending and last
 descending, as SQL's `ORDER BY` puts NULL. The `[last]` qualifier puts it last

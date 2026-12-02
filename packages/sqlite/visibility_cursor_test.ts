@@ -1,5 +1,6 @@
 import { whole } from '@yaks/query'
 import { equal, test } from '@yaks/testing'
+import { assertThrows } from '@std/assert'
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { preparedStore } from './testing.ts'
@@ -46,12 +47,6 @@ let pages = [
     storageOrder: false,
     ids: ['c'],
   },
-  {
-    name: 'hidden anchor',
-    query: '.note .after=hidden',
-    storageOrder: false,
-    ids: ['c', 'b', 'a'],
-  },
 ]
 for (let page of pages) {
   let rows = () =>
@@ -60,3 +55,11 @@ for (let page of pages) {
   test(`scoped ${page.name} cursor pages only visible rows`, () =>
     equal(rows(), page.ids.map((eid) => ({ eid }))))
 }
+
+test('a hidden cursor anchor is refused as missing', () => {
+  assertThrows(
+    () => g.rows(whole('.note .after=hidden')),
+    Error,
+    '.after=hidden names nothing',
+  )
+})

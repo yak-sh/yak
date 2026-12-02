@@ -1354,10 +1354,14 @@ export let subscriptions = (graph: Graph, opts: {
               })
             }))
         }
+        let parsed = parse(line)
         return after(
-          graph.rewrites(readOpts) ? graph.ask(line, readOpts) : line,
+          graph.rewrites(readOpts) ||
+            parsed.clauses.some((c) => c.kind == 'after')
+            ? graph.ask(line, readOpts)
+            : line,
           (q) => {
-            let ast = typeof q == 'string' ? parse(q) : q
+            let ast = typeof q == 'string' ? parsed : q
             if (typeof q != 'string') sub.ast = ast
             sub.reads = dependencies(
               interest(ast, graph.vocab, graph.worn),
@@ -2027,7 +2031,7 @@ export let subscriptions = (graph: Graph, opts: {
         },
       )
     if (sub.opts?.now != null || moving(sub.durable)) return read()
-    let key = JSON.stringify([sub.durable, sub.opts ?? null])
+    let key = JSON.stringify([sub.durable, sub.opts ?? null, targets])
     let found = durableCandidates.get(key)
     if (
       found && (!isPromise(found.rows) ||

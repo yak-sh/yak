@@ -1,6 +1,7 @@
 // Query projection, name resolution and caller views over committed storage.
 // A read-only graph and the writable graph use the same read pipeline.
 import {
+  type After,
   and,
   type Clause,
   eq,
@@ -13,7 +14,7 @@ import {
 } from '@yaks/query/core'
 import { matcher, rows as matchRows } from '@yaks/match'
 import type { Vocab } from '@yaks/vocab'
-import { BARE, unnamed } from '@yaks/id'
+import { BARE, SHORT, unnamed } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
 import { type Context, context, during, live, peek, scope } from '@yaks/trace'
 import { after, each, isPromise } from '@yaks/fp'
@@ -33,6 +34,7 @@ import type { Graph, GraphBranches, Options } from './graph.ts'
 import { Refused } from './errors.ts'
 import { minted } from './mint.ts'
 import { addressing } from './said.ts'
+import { aggregate } from './aggregate.ts'
 import { flat, named, only, projection } from './projection.ts'
 
 /** The committed storage a reader needs, without any mutation methods. */
@@ -74,7 +76,8 @@ export let fits = (id: string, eids: Eid[]): string =>
   `${id} names ${eids.length} entities (${eids.slice(0, 3).join(', ')}` +
   `${eids.length > 3 ? ', …' : ''}); give more of it`
 
-let handled = (id: string): boolean => BARE.test(id) && !minted(id)
+let handled = (id: string): boolean =>
+  SHORT.test(id) || BARE.test(id) && !minted(id)
 
 let titled = (
   tx: ReadTx,
@@ -98,19 +101,28 @@ export let bareHandles = (
   each(
     [...new Set(ids.filter(handled))],
     new Map<string, Eid | Eid[]>(),
-    (at, id) =>
-      after(starting(tx, id.toLowerCase()), (eids) =>
+    (at, id) => {
+      let explicit = id.startsWith('#')
+      let hex = (explicit ? id.slice(1) : id).toLowerCase()
+      return after(starting(tx, hex), (eids) =>
         !eids.length || eids.includes(id) ? at : after(
-          titled(tx, vocab, id),
+          !explicit && titled(tx, vocab, id),
           (held) =>
             held ? at : at.set(id, eids.length == 1 ? eids[0] : eids),
-        )),
+        ))
+    },
   )
 
 /** How strictly an address holds an id to naming one entity: `one` refuses
  * an id naming nothing or several; `query` keeps one naming nothing as
- * written and refuses several; `words` leaves out both. */
-type Strict = 'one' | 'query' | 'words'
+ * written and refuses several; `cursor` adds cursor syntax to an ambiguity;
+ * `words` leaves out both. */
+type Strict = 'one' | 'query' | 'words' | 'cursor'
+
+let cursorRefusal = (message: string): Refused =>
+  new Refused(
+    `${message}. Use .after=<full eid>, an entity number, a human id, or a unique eid prefix.`,
+  )
 
 /** How many addressed ids a reader keeps for one revision of its store. */
 let ANSWERED = 10_000
@@ -286,7 +298,7 @@ export let reader = (opts: {
     )
     let all = continuing(asked, (at) =>
       continuing(
-        bareHandles(outside, vocab, ids.filter((id) => at.get(id) == null)),
+        bareHandles(reader, vocab, ids.filter((id) => at.get(id) == null)),
         (more) => new Map([...at, ...more]),
       ))
     return continuing(all, (at) => {
@@ -301,7 +313,10 @@ export let reader = (opts: {
       }
       refusals.unshift(...nothing.map((id) => unnamed(id, vocab)))
       if (refusals.length && strict != 'words') {
-        throw new Refused(refusals.join('; '))
+        let message = refusals.join('; ')
+        throw strict == 'cursor'
+          ? cursorRefusal(`The .after value ${message}`)
+          : new Refused(message)
       }
       return found
     })
@@ -323,12 +338,69 @@ export let reader = (opts: {
     )
   }
 
+  // The anchor belongs to the reader's visible graph, even when it is outside
+  // the query's filter or the candidate ids supplied for this page.
+  let anchor = (cursor: After, opts: ReadOpts): After | Promise<After> => {
+    let id = 'n' in cursor ? String(cursor.n) : cursor.eid
+    let missing = (): never => {
+      throw cursorRefusal(`.after=${id} names nothing`)
+    }
+    let exact = (eid: Eid) => storage.get([eid], ['entity'], opts)
+    if ('n' in cursor) {
+      if (!vocab.prop('entity', 'num')) {
+        throw cursorRefusal('This store does not number its entities')
+      }
+      return continuing(
+        storage.read(
+          and(eq('entity.num', cursor.n)),
+          { ...opts, graves: true },
+          ['entity'],
+        ),
+        (rows) => {
+          let live = rows.filter((row) => !row.tombstone)
+          let eids = (live.length ? live : rows).map((row) => row.entity.eid)
+          if (!eids.length) return missing()
+          if (eids.length > 1) {
+            throw cursorRefusal(`The .after value ${fits(id, eids)}`)
+          }
+          return { kind: 'after', eid: eids[0] }
+        },
+      )
+    }
+    return continuing(exact(id), (rows) =>
+      rows.length ? cursor : continuing(
+        address([id], undefined, opts, 'cursor'),
+        (found) => {
+          let eid = found.get(id)
+          return eid
+            ? continuing(exact(eid), (rows) =>
+              rows.length ? { kind: 'after', eid } : missing())
+            : missing()
+        },
+      ))
+  }
+
+  let paged = (query: Query, readOpts?: ReadOpts): Query | Promise<Query> => {
+    let ast = typeof query == 'string' ? parse(query) : query
+    let cursor = ast.clauses.find((c) => c.kind == 'after')
+    if (!cursor || aggregate(ast)) return query
+    let { eids: _eids, ...opts } = readOpts ?? {}
+    return continuing(
+      anchor(cursor, opts),
+      (resolved) =>
+        resolved === cursor ? query : {
+          ...ast,
+          clauses: ast.clauses.map((c) => c === cursor ? resolved : c),
+        },
+    )
+  }
+
   // A query with its ids addressed as its reader may (`address`), and its
   // words searched for as prose is stored (`worded`).
   let aimed = (query: Query, readOpts?: ReadOpts) =>
     continuing(
       aim(query, (ids: string[]) => address(ids, undefined, readOpts, 'query')),
-      worded,
+      (q) => continuing(paged(q, readOpts), worded),
     )
 
   // Words that type an id prose stores as an eid (`T-12`) are searched for
@@ -628,7 +700,7 @@ export let reader = (opts: {
     scope: scoped,
     ask: (q, o) => ask(q, scoped(o)),
     answer,
-    view,
+    view: (q, o) => view(q, scoped(o)),
     rewrites,
     read: (q, o) => read(q, scoped(o)),
     rows: (q, o) => {
