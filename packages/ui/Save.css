@@ -74,6 +74,10 @@
   inline-size: 100%;
   contain: inline-size;
 }
+.Save_Notice:where(.ErrorNotice) {
+  max-block-size: min(12rem, 35dvh);
+  overflow: auto;
+}
 .Save_Notice:where(.ErrorNotice):has(.ErrorNotice_Text:empty) {
   display: none;
 }

@@ -308,6 +308,26 @@
     padding: 0;
     text-align: left;
   }
+  /* The viewport Save bar has its own space below the scrolling frame. */
+  .Framed:has(> [data-save-mounted] > .Save) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-block-end: 0;
+  }
+  .Framed:has(> [data-save-mounted] > .Save) > .Framed_Main {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+  .Framed:has(> [data-save-mounted] > .Save) .Frame {
+    height: 100%;
+  }
+  .Framed > [data-save-mounted] > .Save {
+    position: static;
+    inline-size: min(30rem, calc(100% - 2 * var(--gap)));
+    margin-block: var(--gap) calc(var(--gap) + env(safe-area-inset-bottom,
+      0px));
+  }
   /* What the column holds is sized to it: the yak beside the Operator's
      box (operator-page.ts `composer`), and what its bar opens. */
   .Frame_Column {
