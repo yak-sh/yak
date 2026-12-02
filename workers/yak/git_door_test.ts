@@ -19,7 +19,7 @@ import type { Env } from './env.ts'
 import { erased, trash } from './erase.ts'
 import { answer } from './git_door.ts'
 import { ledger, mint } from './grants.ts'
-import { platform } from './testing.ts'
+import { deployDirectory, platform } from './testing.ts'
 import type { Who } from './session.ts'
 import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
@@ -52,7 +52,7 @@ import {
   refEid,
 } from './gitobj.ts'
 import { KERNEL, meta } from './meta.ts'
-import { storeOf } from './door.ts'
+import { PLATFORM_OBJECT, storeOf } from './door.ts'
 import { retryEffects } from './write-log.ts'
 import { unpack } from '../../packages/git/unpack.ts'
 
@@ -747,6 +747,22 @@ for (let phase of ['rewrite', 'pack'] as const) {
     assertEquals(commitParts(clone.get(head)!.bytes).message, 'Edit notes\n')
   })
 }
+
+// Before 8c6224e39 a push that moved main through every try left the run
+// failed, and no deployment owed the ref a prune again (T-5087).
+test('a deployment puts a failed prune of an unpruned ref back, and it finishes', async () => {
+  let s = await busy(() => false, 0)
+  let run = effectInvocation('git_prune', s.ref)
+  run.effect = { ...run.effect as Comp, state: 'failed', attempts: 3 }
+  let m = meta(s.env)
+  await m.apply([{ entity: { eid: s.ref }, history_pruned: null }, run], KERNEL)
+  await deployDirectory(s.p.object(PLATFORM_OBJECT))
+  await s.p.settled()
+  assertEquals((await s.marks()).length, 1)
+  assertEquals(await s.runs(), [])
+  let clone = await loadPack(s.env, s.token, (await s.tip())!)
+  assertEquals(clone.has(s.erased), false)
+})
 
 test('a prune that main keeps moving under finishes in its run', async () => {
   let s = await busy(rewriting, 3)

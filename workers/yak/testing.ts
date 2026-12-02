@@ -335,7 +335,9 @@ export let preparedPlatform = (secret: string, vars: Partial<Env> = {}) => {
 /** All standard probe kernels serve the same version of this checkout. */
 export const PROBE_DEPLOY = '00000000-0000-4000-8000-000000000001'
 
-let deployDirectory = (store: Store) =>
+/** Deploy the directory again, as each commit on main does: its deployment
+ * pass, with its start-up effects. */
+export let deployDirectory = (store: Store) =>
   store.fetch(
     new Request('http://store/vocab', {
       method: 'POST',

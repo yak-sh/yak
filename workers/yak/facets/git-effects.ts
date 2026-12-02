@@ -2,7 +2,7 @@
 import { type Line } from '@yaks/query'
 import { MAIN, minting } from '@yaks/git'
 import type { Bundle } from '@yaks/graph'
-import { effectInvocation, type Handlers } from '@yaks/effects'
+import { effectInvocation, effectRetry, type Handlers } from '@yaks/effects'
 import type { Options } from './store.ts'
 import { gitSweep } from '../jobs.ts'
 import { STEP } from '../wake.ts'
@@ -54,13 +54,16 @@ export let effects = (_host: unknown, options: Options): Handlers => {
         .refresh(ref.commit)
     },
     git_prunes: async (_event, tx, write) => {
-      let { unpruned } = await import('@yaks/platform/git-history')
-      let refs = await tx.read(unpruned)
-      if (refs.length) {
-        await write(
-          refs.map((r) => effectInvocation('git_prune', r.entity.eid)),
-        )
-      }
+      let { stalled, unpruned } = await import('@yaks/platform/git-history')
+      let [refs, failed] = await Promise.all([
+        tx.read(unpruned),
+        tx.read(stalled),
+      ])
+      let owed = [
+        ...refs.map((r) => effectInvocation('git_prune', r.entity.eid)),
+        ...failed.map((r) => effectRetry(r.entity.eid)),
+      ]
+      if (owed.length) await write(owed)
     },
     git_prune: async (event, tx) => {
       let { STORE, BLOBS, META, APEX, CLOCK } = at.env

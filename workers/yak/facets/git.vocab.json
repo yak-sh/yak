@@ -15,7 +15,7 @@
     "git_prunes": {
       "effect": true,
       "start": true,
-      "description": "On deployment, owe git_prune for each space's main branch with neither history_pruned nor an existing prune run."
+      "description": "On deployment, owe git_prune for each space's main branch without history_pruned: a run where it has none, and its failed run back to pending."
     },
     "git_prune": {
       "effect": true,

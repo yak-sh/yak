@@ -36,6 +36,7 @@ import { CallError } from '@yaks/tools/errors'
 import { checked } from '@yaks/tools/check'
 import { said } from '@yaks/tools/result'
 import { effectsIn, type Vocab } from '@yaks/vocab'
+import { effectRetry } from './enqueue.ts'
 import { EFFECT } from './pool.ts'
 import { firstPending } from './ready.ts'
 
@@ -93,19 +94,6 @@ let named = async (
   return row && owed(row) ? [row] : []
 }
 
-// Pending with a full allowance, as a run no one has started: the pool claims
-// it, counts attempts and backs off exactly as it does a new one.
-let RETRIED: Comp = {
-  state: 'pending',
-  attempts: 0,
-  next: null,
-  error: null,
-  waiting: null,
-  lease_owner: null,
-  lease_token: null,
-  lease_expiry: null,
-}
-
 /**
  * The write that retries (failed runs back to pending with a fresh allowance)
  * or drops (failed runs, and pending ones no handler is declared for, deleted)
@@ -121,13 +109,15 @@ export let settling = async (
   act: 'retry' | 'drop',
   of: string,
 ): Promise<Bundle[]> => {
-  let patch = act == 'retry' ? RETRIED : null
   let rows = await named(graph, of, dead(vocab)[act])
-  return rows.map((b) => ({
-    entity: { eid: b.entity.eid },
-    ...(patch ? { [EFFECT]: patch } : { $delete: true }),
-    $was: { [EFFECT]: { state: token(String(comp(b)?.state)) } },
-  }))
+  return rows.map((b) => {
+    let state = String(comp(b)?.state)
+    return act == 'retry' ? effectRetry(b.entity.eid, state) : {
+      entity: { eid: b.entity.eid },
+      $delete: true,
+      $was: { [EFFECT]: { state: token(state) } },
+    }
+  })
 }
 
 // Settle the runs named by the call, and say how many.

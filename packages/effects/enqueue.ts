@@ -9,6 +9,7 @@ import {
 } from '@yaks/graph'
 import type { HookContext } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { effectsIn } from '@yaks/vocab'
 
 /** Owe one fresh invocation independently of a component transition. */
@@ -42,6 +43,28 @@ export let effectInvocation = (
     at: new Date().toISOString(),
     ...next ? { next } : {},
   },
+})
+
+// Pending with a full allowance, as a run no one has started: the pool claims
+// it, counts attempts and backs off exactly as it does a new one.
+let RETRIED = {
+  state: 'pending',
+  attempts: 0,
+  next: null,
+  error: null,
+  waiting: null,
+  lease_owner: null,
+  lease_token: null,
+  lease_expiry: null,
+}
+
+/** The patch that puts a run back to pending with a fresh allowance, guarded
+ * on the state it was read in (`was`, failed unless said), so a run a worker
+ * has since touched is left alone. */
+export let effectRetry = (run: Eid, was = 'failed'): Bundle => ({
+  entity: { eid: run },
+  effect: RETRIED,
+  $was: { effect: { state: token(was) } },
 })
 
 // The transactions a hook owed a run in (`owe`), whose commit wakes the pool

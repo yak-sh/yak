@@ -335,9 +335,16 @@ export let eraseAppHistory = <T>(
 let PRUNED = 'history_pruned'
 
 /** Space refs that still need a prune run, including on deployment. The
- * effect pool owns retries once a run exists, including exhausted runs. */
+ * effect pool owns retries while a run is owed; one it left failed is
+ * `stalled`. */
 export let unpruned =
   line`.ref.name=${MAIN}&.ref.app.space&!${PRUNED}&.effects!.effect.handler=git_prune&.fields=entity.eid`
+
+/** Prune runs the pool left failed on a space ref still not pruned, which a
+ * deployment puts back to pending: a push that kept moving main through every
+ * try, say, before a prune redid its passes onto the tip that landed. */
+export let stalled =
+  line`.effect.handler=git_prune&.effect.state=failed&.effect.target.ref.name=${MAIN}&.effect.target.ref.app.space&!effect.target.${PRUNED}&.fields=effect.state`
 
 /** Remove paths of formerly erased apps and refresh the pack before marking
  * the guarded ref finished. A ref that moves meanwhile is pruned onto its new
