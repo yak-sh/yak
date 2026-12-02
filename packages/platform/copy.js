@@ -1,4 +1,4 @@
-import { modalHead } from '@yaks/ui/modal-head'
+import { bindModal } from '@yaks/ui/modal-browser'
 
 // The optional language switch and translation suggestion on an app page.
 export let copyControls = (win, at, api) => {
@@ -8,7 +8,6 @@ export let copyControls = (win, at, api) => {
     let title = document.createElement('h2')
     title.textContent = 'Suggest a better translation'
     dialog.setAttribute('aria-label', title.textContent)
-    let header = modalHead(title, () => dialog.close())
     let form = document.createElement('form')
     let label = document.createElement('label')
     let input = document.createElement('textarea')
@@ -21,11 +20,12 @@ export let copyControls = (win, at, api) => {
     )
     input.required = true
     input.maxLength = 1000
-    input.rows = 3
+    input.autofocus = true
     send.textContent = 'Send'
     status.setAttribute('role', 'status')
     form.append(label, status, send)
-    dialog.append(header, form)
+    dialog.append(form)
+    bindModal(dialog, title)
     document.body.append(dialog)
     dialog.addEventListener('close', () => dialog.remove())
     return { dialog, form, input, send, status }

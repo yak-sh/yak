@@ -144,7 +144,7 @@ let { Mark, Title, Sub } = Card
 export let specimens = (): Specimen[] => [
   [
     'Card.Frame',
-    h(Card.Frame, { href: '#card-frame', mod: 'link' }, 'Open a collection'),
+    h(Card.Frame, { href: '#', mod: 'link' }, 'Open a collection'),
   ],
   [
     'Card, variants',

@@ -11,11 +11,11 @@
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: var(--gap);
+  padding: var(--gap, 1rem);
   border: 0;
   background: transparent;
   pointer-events: none;
-  color: var(--text);
+  color: var(--modal-text, var(--text, CanvasText));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -23,7 +23,7 @@
   display: grid;
   align-items: start;
   justify-items: center;
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  background: color-mix(in srgb, var(--bg, Canvas) 80%, transparent);
   pointer-events: auto;
 }
 .Modal::backdrop {

@@ -1,30 +1,28 @@
-.FaceReview {
+.Modal.FaceReview {
   --face-canvas: #202624;
   --face-panel: #f8f6ee;
   --face-ink: #202a25;
   --face-muted: #506257;
   --face-line: #d8dfd6;
   --face-accent: #a5ebc4;
-  box-sizing: border-box;
   inset: var(--face-top, 0) auto auto var(--face-left, 0);
-  position: fixed;
-  margin: 0;
   width: var(--face-width, 100%);
-  max-width: none;
   height: var(--face-height, 100dvh);
-  max-height: none;
+  padding: 0;
+  overflow: hidden;
+}
+.Modal.FaceReview[open] {
+  display: block;
+  background: var(--face-canvas);
+}
+.FaceReview > .FaceReview_Root {
+  display: block;
+  width: 100%;
+  height: 100%;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: var(--face-canvas);
-  color: #f9f8f1;
-  overflow: hidden;
-}
-.FaceReview::backdrop {
-  background: #19201d;
-}
-.FaceReview_Root {
-  height: 100%;
 }
 .FaceReview .FaceReview_Workspace {
   display: grid;
@@ -49,15 +47,16 @@
   align-items: center;
   gap: inherit;
 }
-.FaceReview_Title {
-  min-width: 0;
-  flex: 1;
-  display: grid;
-  gap: .12rem;
-  align-content: center;
-  line-height: 1.2;
-  font-size: .95rem;
-  text-wrap: pretty;
+.FaceReview .FaceReview_Head {
+  margin: 0;
+  padding: max(.2rem, env(safe-area-inset-top))
+    max(.6rem, env(safe-area-inset-right)) .2rem
+    max(.6rem, env(safe-area-inset-left));
+  background: #292f2b;
+  color: inherit;
+}
+.FaceReview_Head :is(.Modal_Title, .Modal_Close) {
+  color: inherit;
 }
 .FaceReview_Meta {
   color: #c0cbc3;
@@ -440,9 +439,6 @@
       max(.6rem, env(safe-area-inset-right)) .2rem
       max(.6rem, env(safe-area-inset-left));
   }
-  .FaceReview_Bar .FaceReview_Title {
-    overflow-wrap: anywhere;
-  }
   .FaceReview_Actions {
     flex: 1 0 100%;
     flex-wrap: wrap;
@@ -483,9 +479,6 @@
     padding: .2rem max(.6rem, env(safe-area-inset-right))
       max(.2rem, env(safe-area-inset-bottom))
       max(.6rem, env(safe-area-inset-left));
-  }
-  .FaceReview_Title {
-    font-size: .87rem;
   }
   .FaceReview_Tile .FaceReview_Avatar {
     width: 34px;

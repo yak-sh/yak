@@ -1,5 +1,5 @@
 import { overlays } from '@yaks/ui/overlays'
-import { modalHead } from '@yaks/ui/modal-head'
+import { bindModal } from '@yaks/ui/modal-browser'
 import type { appClient } from './app-client.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -80,7 +80,7 @@ let correction = (form: HTMLFormElement, entry: Write) => {
 /** Open the fields retained on a refused write so they can be corrected. */
 export let review = (
   doc: Document,
-  outbox: Outbox,
+  outbox: Pick<Outbox, 'pending' | 'forget'>,
   apply: (bundles: Bundle[]) => Promise<unknown>,
 ): { open: () => void; close: () => void } => {
   let dialog = doc.createElement('dialog')
@@ -88,7 +88,8 @@ export let review = (
   dialog.setAttribute('aria-label', 'Unsaved changes')
   let title = doc.createElement('h2')
   title.textContent = 'Unsaved changes'
-  let header = modalHead(title, () => dialog.close())
+  let main = bindModal(dialog, title)
+  let forms = new Map<string, HTMLFormElement>()
   let action = (text: string, run: () => void) => {
     let button = doc.createElement('button')
     button.type = 'button'
@@ -97,9 +98,15 @@ export let review = (
     return button
   }
   let open = () => {
-    dialog.replaceChildren(header)
-    for (let entry of outbox.pending()) {
-      if (entry.state !== 'refused') continue
+    let entries = outbox.pending().filter((entry) => entry.state === 'refused')
+    let keys = new Set(entries.map((entry) => entry.key))
+    for (let [key, form] of forms) {
+      if (keys.has(key)) continue
+      form.remove()
+      forms.delete(key)
+    }
+    for (let entry of entries) {
+      if (forms.has(entry.key)) continue
       let form = doc.createElement('form')
       let reason = doc.createElement('p')
       reason.setAttribute('role', 'status')
@@ -115,6 +122,7 @@ export let review = (
           await apply(bundles)
           await outbox.forget(entry.key)
           form.remove()
+          forms.delete(entry.key)
         }
         void save().catch((error) => {
           send.disabled = false
@@ -126,10 +134,19 @@ export let review = (
         send.click()
       }
       form.append(send)
-      dialog.append(form)
+      main.append(form)
+      forms.set(entry.key, form)
     }
-    if (!dialog.open) dialog.showModal()
+    if (dialog.open) return
+    dialog.showModal()
+    main.querySelector('textarea')?.focus()
   }
   doc.body.append(dialog)
-  return { open, close: () => dialog.remove() }
+  return {
+    open,
+    close: () => {
+      if (dialog.open) dialog.close()
+      dialog.remove()
+    },
+  }
 }

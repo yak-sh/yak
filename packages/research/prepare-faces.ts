@@ -17,8 +17,8 @@ const tools = `<details class="face-workflow" id="face-tools" hidden>
   <div id="face-queue"></div>
 </details>`
 const dialog =
-  `<dialog class="FaceReview" id="face-photo-review" aria-label="Face review">
-  <div class="FaceReview_Root" id="face-photo-tagger"></div>
+  `<dialog class="Layer Modal FaceReview" id="face-photo-review" aria-label="Face review">
+  <div class="Modal_Body Card FaceReview_Root" id="face-photo-tagger"></div>
 </dialog>`
 
 const replace = (

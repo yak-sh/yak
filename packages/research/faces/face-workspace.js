@@ -1,6 +1,6 @@
 import { h } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { AppShell, Button, Card } from '@yaks/ui/parts'
+import { AppShell, Button, Card, Modal } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
   asideFaces,
@@ -158,7 +158,16 @@ function NotableFinds({ photo, options, markedAt }) {
 }
 
 export function FaceWorkspace(
-  { options, photo, firstFace, anchorPerson, afterReview, back, archive },
+  {
+    options,
+    photo,
+    firstFace,
+    anchorPerson,
+    afterReview,
+    back,
+    close: closeReview,
+    archive,
+  },
 ) {
   const [selected, select] = useState(firstFace)
   const currentFace = useRef(selected)
@@ -340,86 +349,87 @@ export function FaceWorkspace(
       archive.move(dx > 0 ? -1 : 1)
     }
   }
+  const scanStatus = aside
+    ? 'Faces set aside'
+    : rows.length || scan?.photo_scanned
+    ? rows.length + (rows.length === 1 ? ' face' : ' faces')
+    : scan?.face_import
+    ? 'Finding faces…'
+    : photo.eid
+    ? 'Waiting for photo scan'
+    : ''
   return h(
     AppShell,
     { mod: 'fill', className: 'FaceReview_Workspace', onKeyDown: keys },
     h(
-      AppShell.Bar,
-      {
-        as: 'div',
-        className: 'FaceReview_Bar',
-        'data-archive': archive ? '' : undefined,
-      },
-      h(FaceAction, {
-        icon: 'back',
-        label: anchorPerson ? 'Back to person suggestions' : 'Back to archive',
-        onClick: back,
+      'div',
+      { className: 'FaceReview_Header' },
+      h(Modal.Head, {
+        title: photo.alt || 'Photo',
+        subtitle: h('small', { className: 'FaceReview_Meta' }, scanStatus),
+        className: 'FaceReview_Head',
+        close: { onClick: closeReview },
+        leading: back && h(FaceAction, {
+          icon: 'back',
+          label: 'Back to person suggestions',
+          onClick: back,
+        }),
       }),
       h(
-        'div',
-        { className: 'FaceReview_Title' },
-        h('strong', null, photo.alt || 'Photo'),
+        AppShell.Bar,
+        {
+          as: 'div',
+          className: 'FaceReview_Bar',
+          'data-archive': archive ? '' : undefined,
+        },
+        h(FaceAction, {
+          icon: 'left',
+          label: archive ? 'Previous photo' : 'Previous face',
+          disabled: busy || (archive ? !archive.previous : !next(-1, false)),
+          onClick: () => turn(-1),
+        }),
+        h(FaceAction, {
+          icon: 'right',
+          label: archive ? 'Next photo' : 'Next face',
+          disabled: busy || (archive ? !archive.next : !next(1, false)),
+          onClick: () => turn(1),
+        }),
         h(
-          'small',
-          { className: 'FaceReview_Meta' },
-          aside
-            ? 'Faces set aside'
-            : rows.length || scan?.photo_scanned
-            ? rows.length + (rows.length === 1 ? ' face' : ' faces')
-            : scan?.face_import
-            ? 'Finding faces…'
-            : photo.eid
-            ? 'Waiting for photo scan'
-            : '',
-        ),
-      ),
-      h(FaceAction, {
-        icon: 'left',
-        label: archive ? 'Previous photo' : 'Previous face',
-        disabled: busy || (archive ? !archive.previous : !next(-1, false)),
-        onClick: () => turn(-1),
-      }),
-      h(FaceAction, {
-        icon: 'right',
-        label: archive ? 'Next photo' : 'Next face',
-        disabled: busy || (archive ? !archive.next : !next(1, false)),
-        onClick: () => turn(1),
-      }),
-      h(
-        'div',
-        { className: 'FaceReview_Actions' },
-        archive && h(FaceAction, {
-          icon: 'info',
-          label: details ? 'Hide photo details' : 'Show photo details',
-          'aria-pressed': details,
-          onClick: () => setDetails(!details),
-        }),
-        archive && options.writable && h(FaceAction, {
-          icon: 'edit',
-          label: 'Edit photo',
-          onClick: () => archive.act('photoedit'),
-        }),
-        archive && options.writable && h(FaceAction, {
-          icon: 'link',
-          label: 'Link a person to the photo',
-          onClick: () => archive.act('photolink'),
-        }),
-        archive &&
-          h(FaceAction, {
-            icon: 'share',
-            label: 'Copy photo link',
-            onClick: copy,
+          'div',
+          { className: 'FaceReview_Actions' },
+          archive && h(FaceAction, {
+            icon: 'info',
+            label: details ? 'Hide photo details' : 'Show photo details',
+            'aria-pressed': details,
+            onClick: () => setDetails(!details),
           }),
-        photo.eid && options.writable && h(Button, {
-          type: 'button',
-          className: 'FaceReview_SetAside',
-          onClick: () => {
-            select(undefined)
-            say('')
-            void options.store.apply([asideFaces(photo.eid, !aside)])
-              .catch((error) => say(message(error)))
-          },
-        }, aside ? 'Restore faces' : 'Set aside faces'),
+          archive && options.writable && h(FaceAction, {
+            icon: 'edit',
+            label: 'Edit photo',
+            onClick: () => archive.act('photoedit'),
+          }),
+          archive && options.writable && h(FaceAction, {
+            icon: 'link',
+            label: 'Link a person to the photo',
+            onClick: () => archive.act('photolink'),
+          }),
+          archive &&
+            h(FaceAction, {
+              icon: 'share',
+              label: 'Copy photo link',
+              onClick: copy,
+            }),
+          photo.eid && options.writable && h(Button, {
+            type: 'button',
+            className: 'FaceReview_SetAside',
+            onClick: () => {
+              select(undefined)
+              say('')
+              void options.store.apply([asideFaces(photo.eid, !aside)])
+                .catch((error) => say(message(error)))
+            },
+          }, aside ? 'Restore faces' : 'Set aside faces'),
+        ),
       ),
     ),
     h(
@@ -517,7 +527,13 @@ export function FaceWorkspace(
         }),
       ),
       archive && details &&
-        h(PhotoDetails, { archive, options, faces: rows, photo, close: back }),
+        h(PhotoDetails, {
+          archive,
+          options,
+          faces: rows,
+          photo,
+          close: closeReview,
+        }),
     ),
     aside && options.writable && h(NotableFinds, {
       photo: photo.eid,
@@ -581,17 +597,16 @@ export function PersonSuggestions({ options, person, open, close }) {
   return h(
     AppShell,
     { mod: 'fill', className: 'FaceReview_Workspace' },
-    h(
-      AppShell.Bar,
-      { as: 'div', className: 'FaceReview_Bar' },
-      h(FaceAction, { icon: 'back', label: 'Back to archive', onClick: close }),
-      h(
-        'div',
-        { className: 'FaceReview_Title' },
-        h('strong', null, options.name(options.person(person))),
-        h('small', { className: 'FaceReview_Meta' }, 'Suggested photos'),
+    h(Modal.Head, {
+      title: options.name(options.person(person)),
+      subtitle: h(
+        'small',
+        { className: 'FaceReview_Meta' },
+        'Suggested photos',
       ),
-    ),
+      className: 'FaceReview_Head',
+      close: { onClick: close },
+    }),
     h(
       'div',
       { className: 'FaceReview_Collection' },

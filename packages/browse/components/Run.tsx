@@ -14,10 +14,17 @@ import {
 } from '../providers.ts'
 import { sessionFrames, type SpawnAsk, spawnPlan } from '../client.ts'
 import { type Change, idOf, vocab } from '../types.ts'
-import { block } from '@yaks/ui'
+import {
+  block,
+  Button,
+  Card,
+  Modal,
+  Overlay,
+  Select,
+  usePlaceAt,
+} from '@yaks/ui'
 import { HARNESS } from '@yaks/harness/default'
 import { menu, navigate, screenTarget } from './nav.tsx'
-import { usePlaceAt } from '@yaks/ui'
 
 // The Run door: a task's "run session…" verb opens this over the point
 // the menu stood on — model, effort; the provider is never asked, it is
@@ -45,10 +52,9 @@ export let choose = async (pick: Pick): Promise<string> =>
 let Frame = block('div', 'Run', {
   Row: 'label',
   Name: 'span',
-  Select: 'select',
-  Go: 'button',
 })
-let { Row, Name, Go } = Frame
+let { Row, Name } = Frame
+let close = () => run.value = null
 
 // The table, read once per page from the graph: the providers, their
 // models, and the `serves` edges between them (providers.ts tableOf).
@@ -138,8 +144,21 @@ let spot = (a: Ask) => {
 let Form = ({ a }: { a: Ask }) => {
   let [choice, setChoice] = useState('')
   let [effort, setEffort] = useState('')
-  let root = useRef<HTMLDivElement>(null)
+  let root = useRef<HTMLElement>(null)
   usePlaceAt(root, a)
+  useEffect(() => {
+    let node = root.current
+    let opener = node?.ownerDocument.activeElement as HTMLElement | null
+    node?.querySelector<HTMLElement>('select')?.focus()
+    return () => {
+      if (
+        opener?.isConnected &&
+        node?.contains(opener.ownerDocument.activeElement)
+      ) {
+        opener.focus()
+      }
+    }
+  }, [])
   useEffect(() => {
     if (!providers.value.length) load()
   }, [])
@@ -191,16 +210,24 @@ let Form = ({ a }: { a: Ask }) => {
   }
 
   return (
-    <Frame
+    <Overlay
+      as={Card}
+      className='Run'
       elRef={root}
       role='dialog'
-      aria-label='run'
-      onCancel={() => run.value = null}
+      aria-labelledby='run-title'
+      onCancel={close}
+      overlay={{ blur: false }}
       onPointerDown={(e: Event) => e.stopPropagation()}
     >
+      <Modal.Head
+        title='Run session'
+        titleId='run-title'
+        close={{ onClick: close }}
+      />
       <Row>
-        <Name>model</Name>
-        <Frame.Select
+        <Name>Model</Name>
+        <Select
           value={m?.model}
           onChange={(e: Event) =>
             setChoice((e.target as HTMLSelectElement).value)}
@@ -208,23 +235,23 @@ let Form = ({ a }: { a: Ask }) => {
           {ms.map((x) => (
             <option key={x.model} value={x.model}>{x.label}</option>
           ))}
-        </Frame.Select>
+        </Select>
       </Row>
       {/* effort is a provider's own axis — claude has none, so no row */}
       {!!m?.efforts.length && (
         <Row>
-          <Name>effort</Name>
-          <Frame.Select
+          <Name>Effort</Name>
+          <Select
             value={ef}
             onChange={(e: Event) =>
               setEffort((e.target as HTMLSelectElement).value)}
           >
             {m.efforts.map((x) => <option key={x} value={x}>{x}</option>)}
-          </Frame.Select>
+          </Select>
         </Row>
       )}
-      <Go type='button' disabled={!m} onClick={go}>▶ start</Go>
-    </Frame>
+      <Button type='button' mod='go' disabled={!m} onClick={go}>Start</Button>
+    </Overlay>
   )
 }
 

@@ -1,0 +1,23 @@
+/* A plain HTML app can wear the dialog without dressing the whole page. */
+.Modal-dom > .Modal_Body {
+  --card-pad: var(--gap, 1rem);
+  --card-gap: var(--half-gap, .5rem);
+  width: min(100%, var(--modal-width, 42rem));
+  padding: var(--card-pad);
+  background: var(--modal-card, var(--card, Canvas));
+  border: 1px solid var(--modal-border, var(--border2, ButtonBorder));
+  border-radius: var(--radius, .5rem);
+}
+.Modal-dom .Modal_Head {
+  margin: 0 0 var(--card-gap);
+}
+.Modal-dom .Modal_Close {
+  border: 0;
+  border-radius: var(--radius, .5rem);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.Modal-dom .Modal_Close:hover {
+  background: var(--hover, color-mix(in srgb, currentColor 8%, transparent));
+}

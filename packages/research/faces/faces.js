@@ -125,7 +125,8 @@ const photoView = (
       firstFace,
       anchorPerson,
       afterReview,
-      back: anchorPerson ? () => reviewPerson(anchorPerson) : close,
+      back: anchorPerson ? () => reviewPerson(anchorPerson) : undefined,
+      close,
     }),
   )
 
@@ -209,7 +210,7 @@ export function syncPhotoRoute(id) {
   show(h(FaceWorkspace, {
     key: id,
     options,
-    back: close,
+    close,
     photo: {
       eid,
       url,

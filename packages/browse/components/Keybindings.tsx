@@ -1,13 +1,12 @@
 /** @jsxImportSource react */
-// The web keybinding card and its global `?` door. While the card is open its
-// capture listener owns every key, so canvas and mode handlers beneath it
-// cannot act on a hidden surface.
+// The web keybinding card and its global `?` door.
 import { useObserved } from '@yaks/ux'
 import { signal } from '@preact/signals-core'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { capable, mode } from '../live.ts'
 import { webKeys } from '../keybindings.ts'
-import { block, Button } from '@yaks/ui'
+import { block, Modal } from '@yaks/ui'
+import { frontOverlay } from '@yaks/ui/overlays'
 
 export let keybindingsOpen = signal(false)
 
@@ -27,27 +26,21 @@ export let keybindingKey = (
 }
 
 let Frame = block('div', 'Keybindings', {
-  Box: 'section',
-  Head: 'header',
-  Title: 'h2',
   List: 'dl',
   Row: 'div',
   Keys: 'dt',
   About: 'dd',
 })
-let { Box, Head, Title, List, Row, Keys, About } = Frame
+let { List, Row, Keys, About } = Frame
+let close = () => keybindingsOpen.value = false
 
 export let Keybindings = () => {
-  let box = useRef<HTMLElement>(null)
+  let dialog = useRef<HTMLDialogElement>(null)
   let opened = useObserved(keybindingsOpen)
 
   useEffect(() => {
     let key = (e: KeyboardEvent) => {
-      if (e.key == 'Escape') return
-      if (keybindingsOpen.value) {
-        e.preventDefault()
-        e.stopPropagation()
-        keybindingKey(e.key, e.repeat)
+      if (e.key != '?' || (!keybindingsOpen.value && frontOverlay(document))) {
         return
       }
       let typing = e.target instanceof HTMLElement &&
@@ -58,36 +51,34 @@ export let Keybindings = () => {
     return () => removeEventListener('keydown', key, true)
   }, [])
 
-  useEffect(() => {
-    if (opened) box.current?.focus()
+  useLayoutEffect(() => {
+    let node = dialog.current
+    if (!opened || !node) return
+    node.showModal?.()
+    return () => {
+      if (node.open) node.close()
+    }
   }, [opened])
 
   if (!opened) return null
   return (
-    <Frame
-      onMouseDown={(e: MouseEvent) =>
-        e.target == e.currentTarget && (keybindingsOpen.value = false)}
+    <Modal
+      className='Keybindings'
+      elRef={dialog}
+      aria-labelledby='keybindings-title'
+      onCancel={close}
+      onClose={close}
+      onMouseDown={(e: MouseEvent) => {
+        if (e.target == e.currentTarget) close()
+      }}
       onPointerDown={(e: PointerEvent) => e.stopPropagation()}
     >
-      <Box
-        elRef={box}
-        role='dialog'
-        aria-modal='true'
-        aria-labelledby='keybindings-title'
-        onCancel={() => keybindingsOpen.value = false}
-        tabIndex={-1}
-      >
-        <Head>
-          <Title id='keybindings-title'>Keybindings</Title>
-          <Button
-            type='button'
-            mod='quiet'
-            aria-label='Close keybindings'
-            onClick={() => keybindingsOpen.value = false}
-          >
-            ×
-          </Button>
-        </Head>
+      <Modal.Body className='Keybindings_Body'>
+        <Modal.Head
+          title='Keybindings'
+          titleId='keybindings-title'
+          close={{ onClick: close }}
+        />
         <List>
           {webKeys.filter((b) => !b.plugin || capable(b.plugin)).map((
             binding,
@@ -103,7 +94,7 @@ export let Keybindings = () => {
             </Row>
           ))}
         </List>
-      </Box>
-    </Frame>
+      </Modal.Body>
+    </Modal>
   )
 }

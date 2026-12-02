@@ -21,6 +21,8 @@
     "./Identity": "./Identity.ts",
     "./Menu": "./Menu.ts",
     "./Modal": "./Modal.ts",
+    "./modal-browser": "./modal-browser.ts",
+    "./palette-browser": "./palette-browser.ts",
     "./modal-head": "./modal-head.ts",
     "./SideNav": "./SideNav.ts",
     "./Rows": "./Rows.ts",
