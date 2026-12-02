@@ -379,6 +379,26 @@ gets its permanent address.
 Choose paths without file extensions. The host serves the app's `index.html` for
 these paths using the rules below, so opening or reloading a view works.
 
+## Visitor location
+
+Read the visitor's approximate country and continent from the page's navigation
+timing entry. The values come from Cloudflare's IP geolocation and are available
+without a permission prompt or an additional request.
+
+```js
+let navigation = performance.getEntriesByType('navigation')[0]
+let location = navigation?.serverTiming?.findLast(({ name }) =>
+  name === 'yak-location'
+)
+let [country, continent] = (location?.description ?? '-').split('-')
+```
+
+Each value is a two-letter code, such as `UG` for Uganda and `AF` for Africa.
+Either value can be an empty string. Provide a default for visitors whose
+location is unknown. The platform adds the location to each navigation response
+after the shared edge cache is read, so every visitor can use the same cached
+HTML.
+
 ## Page URLs and 404 handling
 
 Every HTML file is a page, at the URL a static host would give it:

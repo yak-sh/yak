@@ -244,7 +244,7 @@ test('a kept page answers from the edge with no kernel, counted once', async () 
   assertEquals(await res.text(), '<body>kept</body>')
   assertEquals(f.asked, [pageAt('ada.yaks.app', '/cookbook/', null)])
   assertEquals(f.forwarded.length, 0)
-  assertEquals(res.headers.get('cache-control'), 'public, no-cache')
+  assertEquals(res.headers.get('cache-control'), 'private, no-cache')
   for (let name of [SEEN, 'cf-cache-status', 'cache-tag', 'age']) {
     assertEquals(res.headers.get(name), null)
   }
@@ -363,6 +363,63 @@ test('a revalidation is a 304 and a HEAD has no body', async () => {
   let head = await f.go(at, { method: 'HEAD' })
   assertEquals(head.status, 200)
   assertEquals(await head.text(), '')
+})
+
+test('visitors get their own location from one kept page, including on revalidation', async () => {
+  let f = front(() => page())
+  let go = (
+    cf: { country?: string; continent?: string },
+    headers?: HeadersInit,
+  ) =>
+    serve(Object.assign(new Request(at, { headers }), { cf }), f.env, {
+      waitUntil: () => {},
+    })
+  let uganda = await go({ country: 'UG', continent: 'AF' })
+  let us = await go({ country: 'US', continent: 'NA' }, {
+    'x-yak-test-location': 'UG-AF',
+  })
+  let unknown = await go({ country: 'XX' }, { 'if-none-match': '"v1"' })
+  assertStringIncludes(
+    uganda.headers.get('server-timing')!,
+    'yak-location;desc="UG-AF"',
+  )
+  assertStringIncludes(
+    us.headers.get('server-timing')!,
+    'yak-location;desc="US-NA"',
+  )
+  assertStringIncludes(
+    unknown.headers.get('server-timing')!,
+    'yak-location;desc="-"',
+  )
+  assertEquals(await uganda.text(), await us.text())
+  assertEquals(unknown.status, 304)
+  assertEquals(
+    f.asked,
+    Array(3).fill(pageAt('ada.yaks.app', '/cookbook/', null)),
+  )
+  assertEquals(f.forwarded.length, 0)
+})
+
+test('a marked agent check can force a location on a page served by the kernel', async () => {
+  let f = front(
+    () => new Response(null),
+    () =>
+      new Response('<body>kernel</body>', {
+        headers: {
+          'content-type': 'text/html',
+          'cache-control': 'private, no-store',
+        },
+      }),
+  )
+  let answer = await f.go(`${at}?utm_source=agent-check`, {
+    headers: { 'x-yak-test-location': 'UG-AF' },
+  })
+  assertStringIncludes(
+    answer.headers.get('server-timing')!,
+    'yak-location;desc="UG-AF"',
+  )
+  assertEquals(answer.headers.get('cache-control'), 'private, no-store')
+  assertEquals(await answer.text(), '<body>kernel</body>')
 })
 
 test('what no kept page may answer goes to the kernel without asking Site', async () => {

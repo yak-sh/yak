@@ -16,6 +16,7 @@
     "./store-listing": "./store-listing.ts",
     "./cookie": "./cookie.ts",
     "./bots": "./bots.ts",
+    "./visitor-location": "./visitor-location.ts",
     "./budget": "./budget.ts",
     "./funnel": "./funnel.ts",
     "./firsts": "./firsts.ts",

@@ -77,6 +77,7 @@ import { VERSION } from '@yaks/workerd/worker'
 import { answerBy, hedged, resending } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
 import { wakeStore } from '@yaks/platform/store-wake'
+import { visitorLocation } from '@yaks/platform/visitor-location'
 import type { Namespace } from '@yaks/durable-object/door'
 
 /** The header the front's own deploy is said in, beside the kernel's. */
@@ -565,7 +566,8 @@ export let serve = (
   ctx: Lent,
 ): Promise<Response> => {
   let waiting = 'front fetch'
-  let preview = previewRead(req) && hostOf(req, env) != apex(env)
+  let onSpace = hostOf(req, env) != apex(env)
+  let preview = onSpace && previewRead(req)
   return answerBy(
     (signal) =>
       serving(req, env, ctx, (name) => waiting = name, signal, preview),
@@ -590,5 +592,5 @@ export let serve = (
       return preview ? previewWaiting(req) : timedOut(req)
     },
     env.CLOCK,
-  )
+  ).then((answer) => onSpace ? visitorLocation(req, answer) : answer)
 }
