@@ -292,7 +292,7 @@ test('an expired preview step shows what was on the page and stops later steps',
   assertStringIncludes(refusal.message, 'Step 2 waited')
   assertStringIncludes(refusal.message, 'visible element matching "#missing"')
   assertStringIncludes(refusal.message, 'The shut release')
-  assertStringIncludes(refusal.message, 'insert {"wait": 500}')
+  assertStringIncludes(refusal.message, 'In steps[1], replace "#missing"')
   equal(did.slice(start), [])
 })
 
