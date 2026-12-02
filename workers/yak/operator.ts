@@ -547,9 +547,11 @@ let mine = new Set([
 // memory_recall are its own memories (the space's are store_memory_save and
 // store_memory_recall), the tasks and goals are its own store's
 // (operator-tasks.ts), mail_send is its own letter for the person it works
-// for (an app's is store_mail_send), and operator_chat and operator_read reach
-// the Operator itself, whose fork, spawn and reads with self are its own of
-// them.
+// for (an app's is store_mail_send), and operator_chat, operator_read and the
+// conversation tools reach the Operator itself, whose fork, spawn and reads
+// with self are its own of them: held through the connector, a read of its
+// own conversation would leave its object and come back in through the
+// kernel's door.
 let connectorConversations = [
   'operator_chat',
   'operator_run',
@@ -557,6 +559,8 @@ let connectorConversations = [
   'helper_spawn',
   'conversation_start',
   'conversation_send',
+  'conversation_read',
+  'conversation_recent',
 ]
 let ownNamed = new Set([
   ...mine,

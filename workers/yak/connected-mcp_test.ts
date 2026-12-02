@@ -96,8 +96,9 @@ let turn = async (person: string, at = space) => {
       call: { entity: { eid: mint() }, call: { to: toolEid(name), args } },
       entries: [],
     })
-  let named = tools.map((t) => t.name).filter((n) => n.startsWith('tasks__'))
-  return { ctx, run, named }
+  let names = tools.map((t) => t.name)
+  let named = names.filter((n) => n.startsWith('tasks__'))
+  return { ctx, run, named, names }
 }
 let tasks = { name: 'tasks', url: '/mcp', machine: 'adas' }
 let owner = await turn(ada)
@@ -106,6 +107,19 @@ let made = await mcpConnect.run(owner.ctx, {
   allow: ['publish_mockup'],
 })
 let at = `mcp:${made.value!.server}`
+
+test('the Operator reads its own conversations as its own, never through the connector', async () => {
+  let { names } = await turn(ada)
+  for (
+    let name of [
+      'operator_read',
+      'conversation_start',
+      'conversation_send',
+      'conversation_read',
+      'conversation_recent',
+    ]
+  ) assertEquals(names.includes(name), false, name)
+})
 
 test('the owner’s turn lists and calls a tool on their machine as their Operator, naming its conversation and signing in nowhere', async () => {
   let { run, named } = await turn(ada)
