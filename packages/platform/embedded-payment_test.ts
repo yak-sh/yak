@@ -29,3 +29,77 @@ test('payment details stay on the page when Stripe cannot load', async () => {
   )
   equal(form.querySelector('button')?.disabled, true)
 })
+
+test('the in-page form displays Stripe’s total and uses the checkout email', async () => {
+  for (let saved of ['buyer@example.com', null]) {
+    let { document, Event } = parseHTML(`
+      <form>
+        <input name="name" value="Ticket Buyer">
+        <input name="email" value="entered@example.com">
+        <div data-payment-element></div><div data-wallets></div>
+        <p data-payment-status></p><button type="submit" disabled>Pay</button>
+      </form>
+    `)
+    let form = document.querySelector('form') as unknown as HTMLFormElement
+    let completed = Promise.withResolvers<void>()
+    let checkout = (amount: string) => ({
+      email: saved,
+      total: { total: { amount } },
+    })
+    let changed = (_session: ReturnType<typeof checkout>) => {}
+    let confirmed: unknown
+    let succeed = () => Promise.resolve({ type: 'success' as const })
+    await mountPayment(
+      form,
+      {
+        clientSecret: 'test',
+        publishableKey: 'test',
+      },
+      completed.resolve,
+      {
+        appearance: { theme: 'stripe' },
+        load: () =>
+          Promise.resolve(() => ({
+            initCheckoutElementsSdk: () => ({
+              on: (_event, update) => changed = update,
+              loadActions: () =>
+                Promise.resolve({
+                  type: 'success',
+                  actions: {
+                    getSession: () => checkout('$5.00'),
+                    updateIndividualName: succeed,
+                    confirm: (input) => {
+                      confirmed = input
+                      return succeed()
+                    },
+                  },
+                }),
+              createPaymentElement: () => ({
+                on: (event, notify) => {
+                  if (event == 'ready') notify(undefined as never)
+                },
+                mount: () => {},
+              }),
+              createExpressCheckoutElement: () => ({
+                on: () => {},
+                mount: () => {},
+              }),
+            }),
+          })),
+      },
+    )
+    let email = form.querySelector<HTMLInputElement>('[name=email]')!
+    equal(email.value, saved ?? 'entered@example.com')
+    equal(!!email.readOnly, !!saved)
+    equal(form.querySelector('output')?.textContent, '$5.00')
+    changed(checkout('$6.00'))
+    equal(form.querySelector('output')?.textContent, '$6.00')
+    equal(form.querySelector('button')?.disabled, false)
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    await completed.promise
+    equal(confirmed, {
+      redirect: 'if_required',
+      ...(saved ? {} : { email: 'entered@example.com' }),
+    })
+  }
+})

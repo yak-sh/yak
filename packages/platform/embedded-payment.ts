@@ -10,7 +10,13 @@ type Outcome = { type: 'success' } | {
   error: { message: string }
 }
 
+type Checkout = {
+  email: string | null
+  total: { total: { amount: string } }
+}
+
 type Actions = {
+  getSession: () => Checkout
   updateIndividualName: (name: string) => Promise<Outcome>
   confirm: (options: {
     redirect: 'if_required'
@@ -33,6 +39,7 @@ type Stripe = (
     clientSecret: string
     elementsOptions?: { appearance?: Appearance }
   }) => {
+    on: (name: 'change', update: (session: Checkout) => void) => void
     loadActions: () => Promise<
       | { type: 'success'; actions: Actions }
       | { type: 'error'; error: { message: string } }
@@ -85,8 +92,6 @@ export let mountPayment = async (
   let wallets = form.querySelector<HTMLElement>('[data-wallets]')!
   let status = form.querySelector<HTMLElement>('[data-payment-status]')!
   let submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
-  let field = (name: string) =>
-    form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value.trim()
   let failed = options.copy?.failed ||
     'Payment is unavailable. Please try again.'
   let confirm: (() => void) | undefined
@@ -112,6 +117,21 @@ export let mountPayment = async (
     let ready = await checkout.loadActions()
     if (ready.type == 'error') throw new Error(ready.error.message)
     let { actions } = ready
+    let saved = actions.getSession()
+    let email = form.querySelector<HTMLInputElement>('[name="email"]')!
+    let name = form.querySelector<HTMLInputElement>('[name="name"]')!
+    if (saved.email) {
+      email.value = saved.email
+      email.readOnly = true
+    }
+    let total = form.querySelector<HTMLElement>('[data-payment-total]') ??
+      form.ownerDocument.createElement('output')
+    if (!total.parentNode) submit.before(total)
+    let showTotal = ({ total: price }: Checkout) => {
+      total.textContent = price.total.amount
+    }
+    showTotal(saved)
+    checkout.on('change', showTotal)
     let active = false
     let entered = false
     let pay = async (wallet?: unknown) => {
@@ -121,14 +141,16 @@ export let mountPayment = async (
       status.textContent = options.copy?.processing || 'Processing payment…'
       try {
         if (!wallet) {
-          let result = await actions.updateIndividualName(field('name'))
+          let result = await actions.updateIndividualName(name.value.trim())
           if (result.type == 'error') throw new Error(result.error.message)
         }
         let result = await actions.confirm({
           redirect: 'if_required',
           ...(wallet
             ? { expressCheckoutConfirmEvent: wallet }
-            : { email: field('email') }),
+            : saved.email
+            ? {}
+            : { email: email.value.trim() }),
         })
         if (result.type == 'error') throw new Error(result.error.message)
         complete()

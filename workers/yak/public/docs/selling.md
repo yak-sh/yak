@@ -141,7 +141,8 @@ with.
   to the webhook as one Stripe metadata value, and a metadata value holds 500
   characters. A larger cart is refused, with how many lines fit, rather than
   truncated.
-- **`email`** is optional and only prefills the email field on Stripe's page.
+- **`email`** is optional. It prefills Stripe's checkout page. An in-page
+  payment form displays the Checkout Session's email when it is already set.
 - **`success`** and **`cancel`** are relative to the app's own root, so nothing
   in your page hard-codes the app's name and an installed copy redirects its
   buyers back to itself. `{CHECKOUT_SESSION_ID}` is a literal that Stripe
@@ -183,6 +184,7 @@ with `POST ./api/pay/give` for donations. Import `mountPayment` from
   <div data-wallets hidden></div>
   <div data-payment-element></div>
   <p data-payment-status role="status"></p>
+  <output data-payment-total></output>
   <button type="submit" disabled>Pay</button>
 </form>
 ```
