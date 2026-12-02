@@ -87,60 +87,64 @@ export let Sidebar = (at: Sidebar) => {
       { className: 'Sidebar_Scroll', 'data-fit-scroll': '' },
       h(
         'div',
-        { className: 'Sidebar_Top' },
+        { className: 'Sidebar_Paper' },
         h(
-          'a',
-          { className: 'Sidebar_Brand', href: at.home, [HOLD]: '' },
-          h(Idle, { base: at.base, size: 36 }),
-          worded('yaks.app'),
-        ),
-        at.fold ? fold(at.fold) : null,
-        h(
-          Button,
-          { className: 'Sidebar_Close', href: '#', 'data-pane': '' },
-          glyph('x'),
-          'Close',
-        ),
-      ),
-      at.back
-        ? h(
-          Button,
-          {
-            mod: 'go',
-            className: 'Sidebar_Back',
-            href: at.back.href,
-            [HOLD]: '',
-            title: `Back to ${at.back.name}`,
-            'aria-label': `Back to ${at.back.name}`,
-          },
-          glyph('chevron-left'),
+          'div',
+          { className: 'Sidebar_Top' },
           h(
-            'span',
-            { className: 'Sidebar_Label Sidebar_Way' },
-            h('span', { className: 'Sidebar_To' }, at.back.name),
-            h('span', { className: 'Sidebar_Before' }, 'Back to'),
+            'a',
+            { className: 'Sidebar_Brand', href: at.home, [HOLD]: '' },
+            h(Idle, { base: at.base, size: 36 }),
+            worded('yaks.app'),
           ),
-        )
-        : null,
-      at.title ? h('h2', { className: 'Sidebar_Title' }, at.title) : null,
-      at.personal ? draw(at.personal) : null,
-      at.space
-        ? h(
-          'div',
-          { className: 'Sidebar_Space' },
-          h('div', { className: 'Sidebar_Whose' }, at.space.picker),
-          at.space.sections.map(draw),
-        )
-        : null,
-      at.sections?.map(draw),
-      at.footer?.length
-        ? h(
-          'div',
-          { className: 'Sidebar_Foot' },
-          h(SideNav.Rule, { className: 'Sidebar_Rule' }),
-          at.footer.map(draw),
-        )
-        : null,
+          at.fold ? fold(at.fold) : null,
+          h(
+            Button,
+            { className: 'Sidebar_Close', href: '#', 'data-pane': '' },
+            glyph('x'),
+            'Close',
+          ),
+        ),
+        at.back
+          ? h(
+            Button,
+            {
+              mod: 'go',
+              className: 'Sidebar_Back',
+              href: at.back.href,
+              [HOLD]: '',
+              title: `Back to ${at.back.name}`,
+              'aria-label': `Back to ${at.back.name}`,
+            },
+            glyph('chevron-left'),
+            h(
+              'span',
+              { className: 'Sidebar_Label Sidebar_Way' },
+              h('span', { className: 'Sidebar_To' }, at.back.name),
+              h('span', { className: 'Sidebar_Before' }, 'Back to'),
+            ),
+          )
+          : null,
+        at.title ? h('h2', { className: 'Sidebar_Title' }, at.title) : null,
+        at.personal ? draw(at.personal) : null,
+        at.space
+          ? h(
+            'div',
+            { className: 'Sidebar_Space' },
+            h('div', { className: 'Sidebar_Whose' }, at.space.picker),
+            at.space.sections.map(draw),
+          )
+          : null,
+        at.sections?.map(draw),
+        at.footer?.length
+          ? h(
+            'div',
+            { className: 'Sidebar_Foot' },
+            h(SideNav.Rule, { className: 'Sidebar_Rule' }),
+            at.footer.map(draw),
+          )
+          : null,
+      ),
     ),
   )
 }

@@ -4,6 +4,7 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { bindConnections } from './connections-browser.ts'
+import { CATALOG_ACTION } from './connections-view.ts'
 import {
   actedRow,
   type Connections,
@@ -133,7 +134,8 @@ let bound = (
         { button: 0 },
       ),
     )
-  return { root, g, held, asked, went, win, shownBody, press, click }
+  let catalog = () => click(doc.querySelector(`[${CATALOG_ACTION}]`)!)
+  return { root, g, held, asked, went, win, shownBody, press, click, catalog }
 }
 let ok = (b: Bundle[]) =>
   Promise.resolve([actedRow(b[0].entity.eid, { say: 'Saved.' })])
@@ -164,9 +166,9 @@ test('the hash opens what the row holds at once, and asks the server for the res
 })
 
 test('the catalog is read when the New connection dialog opens', () => {
-  let { root, asked, click, held, shownBody } = bound({ seeded: true })
+  let { root, asked, catalog, held, shownBody } = bound({ seeded: true })
   equal(asked, [connectionsPage(SPACE, '')])
-  click(root.querySelector('.Toolbar a')!)
+  catalog()
   equal(shownBody(), 'New connection')
   equal(asked.at(-1), connectionsPage(SPACE, 'catalog=1'))
   equal(
@@ -275,7 +277,7 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
 })
 
 test('New connection opens search and the custom form in the same dialog', () => {
-  let { asked, click, root, shownBody, win } = bound({
+  let { asked, click, root, shownBody, win, catalog } = bound({
     c: connections({
       catalog: {
         q: '',
@@ -287,7 +289,7 @@ test('New connection opens search and the custom form in the same dialog', () =>
       },
     }),
   })
-  click(root.querySelector('.Toolbar a')!)
+  catalog()
   equal(shownBody(), 'New connection')
   let dialog = root.querySelector('dialog')!
   equal(dialog.querySelector<HTMLInputElement>('[name=q]')?.value, '')

@@ -69,6 +69,20 @@ a.Head_Title {
   color: var(--muted);
   font-size: var(--fine, var(--small));
 }
+.Head_Row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--half-gap);
+  min-width: 0;
+}
+.Head_Actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--half-gap);
+  max-width: 100%;
+}
 .Head_Title-page {
   font-size: 1.75rem;
   line-height: 1.2;

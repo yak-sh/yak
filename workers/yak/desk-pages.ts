@@ -131,16 +131,11 @@ export let deskFrame = (
         h(
           'template',
           { key: paths[0], [FRAME]: paths.join(' ') },
-          h(
-            'header',
-            { className: 'Desk_Head' },
-            h(
-              'div',
-              null,
-              eyebrow == null ? null : h(Head.Eyebrow, {}, eyebrow),
-              h(Head.Title, { mod: 'page', [TITLE]: '' }, title),
-            ),
-          ),
+          h(Head.Page, {
+            className: 'Desk_Head',
+            eyebrow,
+            title: h('span', { [TITLE]: '' }, title),
+          }),
           h(
             Shell.Content,
             {
@@ -151,7 +146,7 @@ export let deskFrame = (
           ),
         )
       ),
-      h('header', { className: 'Desk_Head' }, at.head),
+      at.head,
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {
         as: Stack,
@@ -281,12 +276,15 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
     ask: row.ask,
     inspection,
   }
-  if (inspection) {
-    let opened = c.open ?? c.asked?.name ??
-      (new URLSearchParams(row.ask).has('catalog') ? NEW_CONNECTION : null)
-    return connectionsView(view, c, opened)
+  let opened = c.open ?? c.asked?.name ??
+    (inspection && new URLSearchParams(row.ask).has('catalog')
+      ? NEW_CONNECTION
+      : null)
+  let { catalog, content } = connectionsView(view, c, opened)
+  return {
+    catalog,
+    content: inspection ? content : deskView('connections', view, at, content),
   }
-  return deskView('connections', view, at, connectionsView(view, c))
 }
 
 // Friends (Your account): what the person sets about friends, drawn from
@@ -525,7 +523,10 @@ export let desk = (
       at.member ? null : domainRenewals(at.space, at.renewals ?? []),
     ]
   }
-  if (view == 'connections') body = connectionsPage(at, env, inspection?.path)
+  let connections = view == 'connections'
+    ? connectionsPage(at, env, inspection?.path)
+    : null
+  if (connections) body = connections.content
   if (view == 'people') body = peoplePage(at)
   // The Operator's page is drawn by operator-page.ts, as markup.
   if (view == 'operator') body = at.operator ? raw(at.operator) : null
@@ -557,35 +558,34 @@ export let desk = (
       // A press on another of the space's pages draws its heading at once,
       // and the page under it as it comes.
       framed,
-      head: [
-        h(
-          'div',
-          null,
-          h(Head.Eyebrow, {}, whose),
-          h(Head.Title, { mod: 'page' }, titles[view]),
-          inspection
-            ? h('p', null, `Read-only view as ${inspection.name}.`)
-            : null,
-          view == 'visits'
-            ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`)
-            : null,
-        ),
-        view == 'apps'
-          ? h(
-            Button,
-            { mod: 'go', href: managePath('new', at.space) },
-            '+ New app',
-          )
+      head: h(
+        Head.Page,
+        {
+          className: 'Desk_Head',
+          eyebrow: whose,
+          title: titles[view],
+          actions: view == 'apps'
+            ? h(
+              Button,
+              { mod: 'go', href: managePath('new', at.space) },
+              '+ New app',
+            )
+            : view == 'operator'
+            ? h(
+              Button,
+              { mod: 'go', href: chatPath(at.space) },
+              h(Icon, { of: icons['message-circle'] }),
+              'Open chat',
+            )
+            : connections?.catalog,
+        },
+        inspection
+          ? h(Head.Sub, null, `Read-only view as ${inspection.name}.`)
           : null,
-        view == 'operator'
-          ? h(
-            Button,
-            { mod: 'go', href: chatPath(at.space) },
-            h(Icon, { of: icons['message-circle'] }),
-            'Open chat',
-          )
+        view == 'visits'
+          ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`)
           : null,
-      ],
+      ),
       content: [said(at.say, at.no), body],
     }),
   )

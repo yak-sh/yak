@@ -5,6 +5,7 @@ import { pageRow } from '@yaks/platform/connections-page'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { D1Like } from '@yaks/d1'
+import { parseHTML } from 'linkedom'
 import { d1 } from '../../packages/d1/testing.ts'
 import { fixture } from '../../packages/mcp-client/testing.ts'
 import { connecting } from './connections.ts'
@@ -203,20 +204,29 @@ let detail = async (open: string) => {
       },
     })],
   })).text()
-  return html.slice(html.indexOf('<dialog'), html.indexOf('</dialog>'))
+  return parseHTML(html).document
 }
 
 test('a server waiting on its sign-in opens as a dialog that starts it', async () => {
-  let drawn = await detail('mcp:s-1')
-  assertStringIncludes(drawn, 'data-modal-key="mcp:s-1"')
-  assertStringIncludes(drawn, 'name="connection" value="c-1"')
-  assertStringIncludes(drawn, 'value="signin"')
+  let dialog = (await detail('mcp:s-1'))
+    .querySelector('dialog[open][data-modal-key="mcp:s-1"]')
+  assert(dialog)
+  assert(dialog.querySelector('input[name="connection"][value="c-1"]'))
+  assert(dialog.querySelector('button[value="signin"]'))
 })
 
-test('a dialog asked for what the page does not hold says why', async () => {
+test('a missing detail says why beside the list and leaves the page usable', async () => {
   let drawn = await detail('gone')
-  assertStringIncludes(drawn, 'data-modal-key="gone"')
-  assertStringIncludes(drawn, 'it was removed, or it belongs to another space')
+  assertEquals(
+    drawn.querySelector('dialog[open], [data-connections][inert]'),
+    null,
+  )
+  assertStringIncludes(
+    drawn.querySelector('[data-connections] .Notice[role=status]')
+      ?.textContent ??
+      '',
+    'it was removed, or it belongs to another space',
+  )
 })
 
 // A server that takes a sign-in, its login answering `login` at /authorize.

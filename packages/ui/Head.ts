@@ -10,13 +10,15 @@
  */
 
 import type { Sheet } from '@yaks/tui/theme'
-import { Children, createElement as h } from 'react'
+import { Children, createElement as h, type ReactNode } from 'react'
 import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 
 let Base = block('header', 'Head', {
   Eyebrow: 'p',
+  Row: 'div',
+  Actions: 'div',
   Period: 'p',
   Address: 'a',
   Title: 'h1',
@@ -30,9 +32,18 @@ let Base = block('header', 'Head', {
 
 let { Facts: Line, Sep } = Base
 
+type PageHead = {
+  className?: string
+  eyebrow?: ReactNode
+  title?: ReactNode
+  actions?: ReactNode
+  children?: ReactNode
+}
+
 /** A page's head. */
 export let Head:
   & Part
+  & { Page: (p: PageHead) => ReactNode }
   & Record<
     | 'Title'
     | 'Link'
@@ -48,6 +59,19 @@ export let Head:
     .assign(
       Base,
       {
+        Page: ({ className, eyebrow, title, actions, children }: PageHead) =>
+          h(
+            Base,
+            { className },
+            eyebrow == null ? null : h(Base.Eyebrow, null, eyebrow),
+            h(
+              Base.Row,
+              null,
+              h(Base.Title, { mod: 'page' }, title),
+              actions == null ? null : h(Base.Actions, null, actions),
+            ),
+            children,
+          ),
         Facts: ({ children, ...p }: Props) =>
           h(
             Line,
@@ -70,6 +94,8 @@ export let sheet = (c: Colors): Sheet => ({
   Head_Title: { fg: c.heading, spaced: true },
   Head_Id: { fg: c.muted, bold: false },
   Head_Kind: { fg: c.muted, bold: false },
+  Head_Row: { spaced: true },
+  Head_Actions: { spaced: true },
   Head_Sub: { fg: c.muted, wrap: true },
   'Head_Sub-refused': { fg: c.negative },
   Head_Facts: { fg: c.muted, spaced: true },
@@ -86,7 +112,12 @@ export let specimens = (): Specimen[] => [
       Head,
       {},
       h(Head.Eyebrow, {}, 'Your workspace'),
-      h(Head.Title, { as: 'h2', mod: 'page' }, 'Overview'),
+      h(
+        Base.Row,
+        null,
+        h(Head.Title, { as: 'h2', mod: 'page' }, 'Overview'),
+        h(Base.Actions, null, h(Button, { mod: 'go', href: '#' }, 'New app')),
+      ),
       h(Head.Period, {}, 'Last 30 days'),
       h(Head.Address, { href: '#' }, 'example.com'),
     ),

@@ -72,14 +72,20 @@ export let connectionsViewOf = (ask = ''): ConnectionsView => ({
 
 /** The page as the server draws it, in a document of its own. */
 export let page = (view = connectionsViewOf(), c = connections()) => {
+  let { catalog, content } = connectionsView(view, c)
   let html = renderToString(
     h(
       'div',
-      {
-        'data-view': 'connections',
-        'data-connections-view': JSON.stringify(view),
-      },
-      connectionsView(view, c),
+      null,
+      catalog,
+      h(
+        'div',
+        {
+          'data-view': 'connections',
+          'data-connections-view': JSON.stringify(view),
+        },
+        content,
+      ),
     ),
   )
   let { document } = parseHTML(`<html><body>${html}</body></html>`)

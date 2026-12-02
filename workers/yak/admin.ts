@@ -1243,8 +1243,8 @@ let desk = (
       title,
       sub: 'Admin',
       head: h(
-        'div',
-        { [LIVE]: '' },
+        Head,
+        { [LIVE]: '', className: 'Desk_Head' },
         kicker,
         h(Head.Title, { mod: 'page' }, title),
       ),

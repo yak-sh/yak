@@ -628,6 +628,28 @@ test('a connection detail fetch returns the service modal at the existing page d
   assertStringIncludes(dialog.textContent!, 'OpenRouter')
 })
 
+test('the Manage pages put their primary actions beside the page title', async () => {
+  for (
+    let [view, title, action] of [
+      ['apps', 'Apps', '+ New app'],
+      ['connections', 'Connections', 'New connection'],
+      ['operator', 'Operator', 'Open chat'],
+      ['billing', 'Billing', null],
+    ] as const
+  ) {
+    let response = await get(managePath(view, slug))
+    assertEquals(response.status, 200)
+    let { document } = parseHTML(await response.text())
+    let heading = document.querySelector('.Desk_Head')!
+    assert(heading.querySelector('.Head_Eyebrow')?.textContent?.trim())
+    assertEquals(heading.querySelector('.Head_Row h1')?.textContent, title)
+    assertEquals(
+      heading.querySelector('.Head_Row .Head_Actions a')?.textContent ?? null,
+      action,
+    )
+  }
+})
+
 test('an app chat switch follows the chosen space’s installed copy', async () => {
   let target = 'copied-site'
   await owned(k, them.person, target)

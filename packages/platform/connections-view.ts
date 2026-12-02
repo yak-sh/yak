@@ -38,7 +38,7 @@ import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
-import { Section, Select, Stack, Toolbar } from '@yaks/ui/parts'
+import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Save } from '@yaks/ux'
 import { type Host, spaceHost } from './host.ts'
@@ -1295,6 +1295,7 @@ let mcpServers = (m: McpPage, on: boolean, action: string) => {
 }
 
 export let NEW_CONNECTION = 'new:connection'
+export let CATALOG_ACTION = 'data-connection-catalog'
 let CUSTOM_CONNECTION = 'new:custom'
 
 /** Whether `c` holds what `opened` names, or was read for it: a dialog the
@@ -1805,7 +1806,20 @@ export let connectionsView = (
     ),
     showing ? told() : null,
   )
-  return h(
+  let catalog = h(
+    Button,
+    {
+      mod: 'go',
+      href: inspection
+        ? opening(base, NEW_CONNECTION)
+        : openedOn('', NEW_CONNECTION),
+      [CATALOG_ACTION]: '',
+      'aria-controls': 'connect',
+      'aria-haspopup': 'dialog',
+    },
+    'New connection',
+  )
+  let content = h(
     Inspection.Provider,
     { value: !!inspection },
     h(Stack, {
@@ -1821,15 +1835,6 @@ export let connectionsView = (
           'This connection is not on this page: it was removed, or it belongs to another space.',
         )
         : null,
-      h(
-        Toolbar,
-        { as: 'div', mod: 'plain', 'aria-label': 'Connection actions' },
-        h(
-          Button,
-          { mod: 'go', href: opening(base, NEW_CONNECTION) },
-          'New connection',
-        ),
-      ),
       c.plan ? full(view.space.slug, c.plan, !!inspection) : null,
       c.mcp?.ask ? sourceAsk(c.mcp.ask, action, env) : null,
       c.mcp?.friends?.length ? friendsAccess(c.mcp.friends, action) : null,
@@ -1869,4 +1874,5 @@ export let connectionsView = (
     ]),
     modal,
   )
+  return { catalog, content }
 }

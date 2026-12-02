@@ -497,15 +497,7 @@
     }
   }
   .Desk_Head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
     max-width: 52rem;
-  }
-  .Desk_Head .Button {
-    flex: none;
   }
   .Desk_Content {
     max-width: 52rem;
@@ -1560,30 +1552,28 @@
     font-weight: 800;
     text-decoration: none;
   }
-  /* The brand, navigation and footer scroll together, and the side's paper
-     with them: the scroller fills the side to every edge, its insets (the
-     safe area's too) its own padding, so the texture reaches the edge and
-     moves with the links. Its padding is the paint room past the active
-     tab's wandering pencil line; on the right, where the tab opens into the
-     page, it reaches past the side by a clear border, so overflow cannot
-     clip the tab and the texture stops at the edge rather than laying a
-     second tile, and a seam, over the page beside it. */
+  /* The paper scrolls with the links. The scroller extends beyond it so
+     the current tab can cross the pencil line within its scrollport. */
   .Sidebar_Scroll {
     --overlap: calc(var(--stroke) + 6px);
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: .75rem;
     min-height: 0;
     margin-right: calc(-1 * var(--overlap));
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  .Sidebar_Paper {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: .75rem;
+    margin-right: var(--overlap);
     padding: calc(1rem + env(safe-area-inset-top, 0px))
       var(--sidebar-padding) calc(1rem + env(safe-area-inset-bottom, 0px))
       calc(var(--sidebar-padding) + env(safe-area-inset-left, 0px));
-    border-right: var(--overlap) solid transparent;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
     background: var(--surface-fill);
-    background-clip: padding-box;
   }
   .Sidebar_Nav {
     flex: none;
@@ -1765,6 +1755,7 @@
   @media (max-width: 700px) {
     .Frame {
       --layer-width: min(20rem, 100vw - 4rem);
+      overflow: clip;
     }
     .Frame_Column {
       background: var(--floor);

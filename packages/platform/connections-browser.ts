@@ -45,6 +45,7 @@ import {
   wantsCatalog,
 } from './connections-page.ts'
 import {
+  CATALOG_ACTION,
   type ConnectionsView,
   connectionsView,
   holds,
@@ -111,7 +112,7 @@ export let drawConnections = (
   let doc = root.ownerDocument
   let next = root.cloneNode(false) as HTMLElement
   next.append(
-    fragment(doc, connectionsView(view, c, opened)),
+    fragment(doc, connectionsView(view, c, opened).content),
   )
   let opening = !!next.querySelector('#connect[open]')
   let dialog = root.querySelector<HTMLDialogElement>('#connect')
@@ -343,6 +344,8 @@ export let bindConnections = (
     if (within(asked.to)) asked.draw = () => go(asked.to, false)
   }
   root.ownerDocument.addEventListener(DRAW, drawing)
+  let catalog = root.ownerDocument.querySelector(`[${CATALOG_ACTION}]`)
+  catalog?.addEventListener('click', click)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
   root.addEventListener('input', typed)
@@ -354,6 +357,7 @@ export let bindConnections = (
   return () => {
     clearTimeout(timer)
     root.removeEventListener('click', click)
+    catalog?.removeEventListener('click', click)
     root.removeEventListener('cancel', cancel, true)
     root.removeEventListener('input', typed)
     root.removeEventListener('submit', sent)
