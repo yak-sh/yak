@@ -208,7 +208,7 @@ ${
 <body${layout ? ` class="${layout}"` : ''}><main class="${
     layouts.map((name) => name + '_Main').join(' ')
   }">${main}`
-  let close = `</main>${framed ? markup(h(EntityPopup)) : ''}${
+  let close = `</main>${framed ? markup(h(EntityPopup, null)) : ''}${
     dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
   }${
     main.includes('data-sort=')

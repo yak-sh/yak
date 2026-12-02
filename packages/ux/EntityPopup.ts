@@ -17,8 +17,13 @@ export let entityLink = (href: string): {
 export let EntityDetail = ({ title, children }: {
   title: string
   children: ReactNode
-}): ReactElement =>
-  h('div', { 'data-entity-detail': '', 'data-entity-title': title }, children)
+}): ReactElement => {
+  let attrs: Record<string, string> = {
+    'data-entity-detail': '',
+    'data-entity-title': title,
+  }
+  return h('div', attrs, children)
+}
 
 /** The popup shell shared by all entity links in a document. */
 export let EntityPopup = (): ReactElement =>
