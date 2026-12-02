@@ -83,6 +83,22 @@ let waits = (e, r) => {
 // a read asked after it is its own, so it sees the write.
 let door = (base, fetch) => {
   let flying = new Map()
+  // Foreground reads and cold subscription fills share the same Store.
+  // Queue the excess before sending it so its request deadline starts when
+  // there is room, and release the slot before a retry backs off.
+  let reading = 0
+  let waiting = /** @type {Array<() => void>} */ ([])
+  let query = async (path) => {
+    if (reading < 3) reading++
+    else await new Promise((start) => waiting.push(() => start(undefined)))
+    try {
+      return await send(path)
+    } finally {
+      let next = waiting.shift()
+      if (next) next()
+      else reading--
+    }
+  }
   let send = async (path, init) => {
     let version = pageVersion(base)
     if (version != null) {
@@ -97,8 +113,8 @@ let door = (base, fetch) => {
     if (init) return send(path, init).finally(() => flying.clear())
     let held = flying.get(path)
     if (!held) {
-      held = send(path).finally(() =>
-        flying.get(path) == held && flying.delete(path)
+      held = (path.startsWith('query?') ? query(path) : send(path)).finally(
+        () => flying.get(path) == held && flying.delete(path),
       )
       flying.set(path, held)
     }

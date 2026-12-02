@@ -9,6 +9,66 @@ import * as engine from './_client-replica.js'
 import { appClient } from './app-client.ts'
 import { morph, store } from './client.js'
 
+test('a page paces Store reads and still shares identical queries', async () => {
+  let requested: string[] = []
+  let responses = new Map<string, PromiseWithResolvers<Response>>()
+  let fifth = Promise.withResolvers<void>()
+  let page = store(new URL('https://archive.test/api/'), {
+    clock: clock(),
+    events: new EventTarget(),
+    fetch: (url: URL) => {
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(Response.json({ person: 'reader' }))
+      }
+      let query = url.search.slice(1)
+      requested.push(query)
+      let answer = Promise.withResolvers<Response>()
+      responses.set(query, answer)
+      if (query === '.fifth') fifth.resolve()
+      return answer.promise
+    },
+  })
+  let first = page.query('.first')
+  let second = page.query('.second')
+  let third = page.query('.third')
+  let fourth = page.query('.fourth')
+  let sameFourth = page.query('.fourth')
+  let last = page.query('.fifth')
+  let reads = Promise.allSettled([
+    first,
+    second,
+    third,
+    fourth,
+    sameFourth,
+    last,
+  ])
+  try {
+    equal(requested, ['.first', '.second', '.third'])
+    equal((await page.me()).person, 'reader')
+    responses.get('.second')!.resolve(Response.json({ message: 'bad query' }, {
+      status: 400,
+    }))
+    await throws(() => second, 'bad query')
+    equal(requested, ['.first', '.second', '.third', '.fourth'])
+    responses.get('.fourth')!.resolve(Response.json([4]))
+    await fifth.promise
+    equal(await Promise.all([fourth, sameFourth]), [[4], [4]])
+    for (let query of ['.first', '.third', '.fifth']) {
+      responses.get(query)!.resolve(Response.json([]))
+    }
+    equal((await reads).map((result) => result.status), [
+      'fulfilled',
+      'rejected',
+      'fulfilled',
+      'fulfilled',
+      'fulfilled',
+      'fulfilled',
+    ])
+  } finally {
+    page.close()
+  }
+})
+
 test('a cold watch paints its fill before the replica and hands off without a redraw', async () => {
   let rows = [{ entity: { eid: mint() }, recipe: { title: 'Dal' } }]
   let clockAt = clock()
