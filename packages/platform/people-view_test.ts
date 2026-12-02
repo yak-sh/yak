@@ -21,7 +21,7 @@ let cards = (root: HTMLElement) =>
     ),
   ])
 
-test('the People page lists members, then each app with a guest or an invitation, each with what the owner may do', () => {
+test('the People page lists members and app guests with their available actions', () => {
   let { root } = page(watched({
     holders: roster(
       holder('bo', 'editor'),
@@ -32,7 +32,7 @@ test('the People page lists members, then each app with a guest or an invitation
   equal(cards(root).slice(1), [
     [
       'Members · every app',
-      'ada',
+      'ada | Remove',
       'bo | Remove',
       'cy | Send again | Withdraw',
     ],
@@ -49,6 +49,7 @@ test('the People page lists members, then each app with a guest or an invitation
     [...f.querySelectorAll('input')].map((i) => i.getAttribute('value'))
   )
   equal(off, [
+    ['ada@example.com'],
     ['bo@example.com'],
     ['cy@example.com'],
     ['ann@example.com', DIARY.slug],

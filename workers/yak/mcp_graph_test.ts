@@ -2423,7 +2423,7 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
       assertStringIncludes(error.message, `not a member of ${space}`)
       assertStringIncludes(
         error.message,
-        'ask its owner to invite you with member_add',
+        'ask an owner to invite you with member_add',
       )
     }
     let malformed = await assertRejects(

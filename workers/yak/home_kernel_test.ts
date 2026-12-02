@@ -614,7 +614,7 @@ test("a space's listing reads the directory in one trip", async () => {
   }
 })
 
-test("the selector names whose space each one you're a member of is", async () => {
+test('the selector tells an editor they are a member of the shared space', async () => {
   let { k, at: { whose: slug }, them, agent } = await world()
   let guest = await signIn(k)
   await agent.tool('member_add', {
@@ -628,14 +628,10 @@ test("the selector names whose space each one you're a member of is", async () =
     let page = await k.at('yaks.app', managePath('profile'), {
       headers: { cookie },
     })
-    return [...parseHTML(await page.text()).document.querySelectorAll('small')]
-      .map((note) => note.textContent ?? '')
+    return parseHTML(await page.text()).document
+      .querySelector(`[data-space-choice="${slug}"]`)?.textContent ?? ''
   }
-  let owner = them.email.split('@')[0]
-  // The owner's own row says nothing under its name; the member's names the
-  // owner.
-  assert(!(await rows(them.cookie)).some((r) => r.includes('member')))
-  assert(
-    (await rows(guest.cookie)).includes(`${owner}’s space · you’re a member`),
-  )
+  assert((await rows(them.cookie)).includes(slug))
+  assert(!(await rows(them.cookie)).includes('You’re a member'))
+  assert((await rows(guest.cookie)).includes('You’re a member'))
 })

@@ -185,10 +185,10 @@ test('the People page invites and takes people off the way member_add and member
       !(await connector(k, bo.cookie).tool('app_list')).includes('notes'),
     )
 
-    // Refused, the answer says why.
+    // The last owner cannot become an editor until another owner is in place.
     let refused = await press('memberAdd', { email: jeff.email })
-    assertEquals(refused.status, 400)
-    assertStringIncludes(refused.said, `${jeff.email} is you`)
+    assertEquals(refused.status, 409)
+    assertStringIncludes(refused.said, 'Add or promote another owner')
   } finally {
     await k.stop()
   }

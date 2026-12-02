@@ -213,6 +213,7 @@ test('each row button writes its act, naming the row', async () => {
         space: SPACE.eid,
         invite: holder('cy', 'viewer', 'invite').place,
       }],
+      ['memberRemove', { space: SPACE.eid, email: 'ada@example.com' }],
       ['memberRemove', { space: SPACE.eid, email: 'cy@example.com' }],
       ['memberRemove', {
         space: SPACE.eid,

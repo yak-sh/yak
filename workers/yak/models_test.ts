@@ -822,7 +822,7 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
 // T-144737: what visitors spend together is a share of the space's month,
 // which its owner sets; past it a visitor is told plainly, on both doors, and
 // a member goes on.
-test("visitors spend only the owner's share of the space's budget", async () => {
+test('visitors spend only the share an owner sets for them', async () => {
   let v = await vale(() => ({
     response: 'hello',
     usage: { prompt_tokens: 1_000, completion_tokens: 100 },
@@ -835,7 +835,7 @@ test("visitors spend only the owner's share of the space's budget", async () => 
       }],
     })
   await share(0)
-  let plain = "This app's visitors have spent what its owner sets aside"
+  let plain = "This app's visitors have spent what an owner sets aside"
   let guest = crypto.randomUUID(), s = crypto.randomUUID()
   assertEquals(
     (await v.send('/apply', asking(s, FLASH), null, guest)).status,

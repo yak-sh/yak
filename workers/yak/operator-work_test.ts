@@ -180,8 +180,16 @@ let removedHistory = (await store.g.get([
 
 let revoked = await setting({ tool: 'work_write', args: {} })
 let memberships = await dir.read(line`.member.person=${person}`)
+let successor = crypto.randomUUID()
 await dir.apply({
-  entities: memberships.map((b) => ({ entity: b.entity, $delete: true })),
+  entities: [
+    { entity: { eid: successor }, person: {} },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { space: eid, person: successor, role: 'owner' },
+    },
+    ...memberships.map((b) => ({ entity: b.entity, $delete: true })),
+  ],
 }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
 let revokedRun = await ring(revoked)
 let [revokedWake] = await store.g.get([revoked.entity.eid])

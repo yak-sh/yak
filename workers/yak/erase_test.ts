@@ -936,9 +936,12 @@ test('the sweep trashes an idle space nobody is seated in', async () => {
   await using _ = scenario
   let { env } = scenario
   let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
-  let space = await makes(dir, 'seatless')
-  let seat = (await dir.member(space, ADA))!
-  await meta(env).apply([{ entity: { eid: seat.eid }, tombstone: {} }], KERNEL)
+  // A directory row from before a space had to retain an owner.
+  await meta(env).apply([{
+    entity: { eid: '$seatless' },
+    space: { slug: 'seatless', store: 'seatless' },
+  }], KERNEL)
+  let space = (await dir.space('seatless'))!
   assertEquals(await dir.members(space), [])
   await collected(env)
   assert(await dir.space('seatless'))

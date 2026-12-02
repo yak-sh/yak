@@ -13,8 +13,15 @@ let old = `yak_session=${await sign({
   space: null,
   exp: Math.floor(Date.now() / 1000) + 3600,
 }, k.secret)}`
+let spaces = await k.dir.spaces(gone.person, 'owner')
 await k.dir.stamp({
-  entities: [{ entity: { eid: gone.person }, $delete: true }],
+  entities: [
+    ...spaces.map(({ eid }) => ({
+      entity: { eid: crypto.randomUUID() },
+      member: { space: eid, person: live.person, role: 'owner' },
+    })),
+    { entity: { eid: gone.person }, $delete: true },
+  ],
 })
 
 test('an absent person’s cookies, grants and connector tokens cannot authenticate or recreate them', async () => {
