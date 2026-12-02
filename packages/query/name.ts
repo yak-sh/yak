@@ -9,6 +9,8 @@
 // The grammar only reads which of them is written; what each one means is the
 // vocabulary's to say.
 
+import { SHORT } from '@yaks/id'
+
 // A bare label: a letter or underscore and then letters, digits or
 // underscores (the names vocab.json allows, `sol62_book`), with a hyphen only
 // before a letter, so `.requires->x` ends its name before the arrow.
@@ -22,6 +24,15 @@ let NS = '@?[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*'
 // it may only begin the walk's `->`.
 let UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' +
   '(?![A-Za-z0-9_]|-(?!>))'
+let HASH_UUID = new RegExp(`^#${UUID}$`, 'i')
+
+/** The eid operand of a hash-prefixed identity in a read. */
+export let handleEid = (token: string): string | undefined =>
+  SHORT.test(token)
+    ? token
+    : HASH_UUID.test(token)
+    ? token.slice(1).toLowerCase()
+    : undefined
 
 // One name. The identity and the full label are tried first, since a bare
 // label would read only their first part (`yourname`, `abcdef12`).

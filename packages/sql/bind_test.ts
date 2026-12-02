@@ -344,7 +344,10 @@ test('a rule sigil throws Unsupported rather than compiling, naming the filter t
       ['$t', '.order.total=5'],
     ]
   ) {
-    let e = assertThrows(() => compile(parse(q), v), Unsupported)
+    let e = assertThrows(
+      () => compile(parse(q, { text: false }), v),
+      Unsupported,
+    )
     assertStringIncludes(e.message, `cannot compile a rule instruction: ${q} `)
     assertStringIncludes(e.message, `as ${filter}`)
   }

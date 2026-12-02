@@ -30,6 +30,7 @@ import {
   Clause,
   Dir,
   directive,
+  eq,
   every,
   Op,
   or,
@@ -42,7 +43,7 @@ import {
 import { BACKLINKS, OPERATORS } from './teach.ts'
 import { frozen } from '@yaks/fp'
 import { parse as parseId } from '@yaks/id'
-import { NAME, SEG, WORD } from './name.ts'
+import { handleEid, NAME, SEG, WORD } from './name.ts'
 
 // ---- values ----
 
@@ -429,17 +430,19 @@ export let cursor = (val: string): number | undefined => parseId(val)?.num
 // them: absence is a question about a row, a removal is a question about the
 // write that took it away, and no amount of reading the stored rows tells them
 // apart.
-let sigil = (token: string): Clause[] | null => {
+let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   let plain = token.match(PLAIN)
   if (plain) return [PRESENCE[plain[1]] ?? pres(plain[1])]
   if (token.startsWith('.')) return null
   let dot = token.match(DOTTED)
   if (dot) throw spelled(token, dot[1] + dot[2])
-  // An eid fragment is a singleton resource too; unlike a component name it
-  // may contain (or consist entirely of) digits. A read takes it as the
-  // entity's own eid it starts (@yaks/graph said.ts).
-  if (/^#[0-9a-f]{6,64}$/i.test(token)) {
-    return [{ kind: 'resource', comp: token.slice(1) }]
+  // Reads take a hash-prefixed id as an identity predicate. A strict rule match
+  // takes the same spelling as a singleton resource.
+  let eid = handleEid(token)
+  if (eid) {
+    return opts.text === false
+      ? [{ kind: 'resource', comp: token.slice(1) }]
+      : [eq('entity.eid', eid)]
   }
   let m = token.match(SIGIL)
   if (!m) return null
@@ -522,7 +525,7 @@ export let parseDot = (
     )
   }
   if (RIDER.test(token)) return []
-  let marked = sigil(token)
+  let marked = sigil(token, opts)
   if (marked) return marked
   // `$x=5` — a variable and the value bound to it. A query consisting of
   // nothing but these is a set of bindings, which is what the arguments to a
@@ -935,9 +938,8 @@ export let untokens = (segs: string[]): string =>
 
 /** How `parse` should read the query it is given. */
 export type ParseOpts = {
-  /** whether a bare word is a full-text term (default true). A rule, or a saved
-   * filter that must not quietly change meaning, passes `false`: a stray word
-   * is then refused rather than becoming a search term nobody asked for. */
+  /** Whether a bare word is a full-text term (default true). Strict matches
+   * pass `false`, which also keeps hash-prefixed identities as rule resources. */
   text?: boolean
   /** Require an operand after `~=`. An explicit empty string tests presence,
    * and app reads and stored queries can omit the operand for the same test. */

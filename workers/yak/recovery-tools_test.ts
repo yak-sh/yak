@@ -485,6 +485,18 @@ test('graph_query reads a standalone handle within its app and filters', async (
     let [q, app] of [[handle, undefined], [handle, shelf], [
       handle.slice(1),
       shelf,
+    ], [
+      `${handle} .in=${shelf}`,
+      undefined,
+    ], [
+      `${handle} .doc`,
+      shelf,
+    ], [
+      `#${eid}`,
+      shelf,
+    ], [
+      `#${eid} .in=${shelf}`,
+      undefined,
     ]]
   ) {
     let { rows } = await owner.answer('graph_query', {

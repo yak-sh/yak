@@ -252,7 +252,7 @@ async <A extends App, D extends AppDraft>(
   let live = app.version ? '' : ' The app has no live version yet.'
   throw new CallError(
     'arguments',
-    `${app.slug} has ${drafts.length} open drafts.${live}`,
+    `${app.slug} has ${drafts.length} open drafts.${live} Set draft to one of the listed IDs.`,
     next,
   )
 }

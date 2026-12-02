@@ -205,6 +205,21 @@ test("an app with a live version keeps what live holds in every draft, and each 
       ids.map((id, i) => [id, Object.keys(OWN[i])]),
     )
     ok(refusal.includes(`author session ${instrument} · base v1`), refusal)
+    if (args.op == 'read') {
+      let summary = refusal.split('\n')[0]
+      ok(summary.includes('Set draft to one of the listed IDs'), summary)
+      ok(!summary.includes('read takes path'), summary)
+      let retry = recovery(refusal, 'app_files')
+      let selected = String(retry.draft)
+      equal(
+        await held(app, selected),
+        await shas({
+          ...live,
+          ...SHARED,
+          ...OWN[ids.indexOf(selected)],
+        }),
+      )
+    }
     if (args.op != 'list') continue
     ok(!refusal.includes('list takes nothing more'), refusal)
     let retry = recovery(refusal, 'app_files')

@@ -51,6 +51,10 @@ space selector, `.slug` reads the selected kind's slug, as in
 `.app .slug=recipes`. If the selector leaves the kind ambiguous, use `.app.slug`
 or `.space.slug`.
 
+A read can use a short handle such as `#3b5bc70420` or prefix a full UUID with
+`#`. Both forms are identity predicates and can be combined with filters. In a
+strict rule match, the same spellings bind singleton resources.
+
 A **name** in a path is a bare label (`cost`), a full label, which is a
 namespace's label, a colon and the word (`yourname/trip:cost`,
 `@yaks/model:cost`), or an identity, a canonical UUID. Any of them may head a

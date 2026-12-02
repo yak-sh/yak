@@ -72,20 +72,6 @@ let value = (v: Value, f: Says): Value => {
   return v
 }
 
-/** A handle alone (`#47e9678bdf`) as the entity's own eid it starts: the
- * parser keeps it a resource clause, which only a rule's write gives meaning
- * to, so a read says what it means, `.entity.eid=#47e9678bdf`. */
-let handles = (c: Clause): Clause =>
-  map(c, (c) =>
-    c.kind == 'resource' && /^[0-9a-f]{6,64}$/i.test(c.comp)
-      ? {
-        kind: 'pred',
-        path: ['entity', 'eid'],
-        op: '=',
-        value: { kind: 'scalar', raw: `#${c.comp}` },
-      }
-      : c)
-
 /** One clause with every id that names an entity mapped through `f`. */
 let mapped = (vocab: Vocab, c: Clause, f: Says): Clause =>
   map(c, (c) => {
@@ -127,7 +113,7 @@ export let addressing = (vocab: Vocab) =>
   let parsed: Ast = typeof query == 'string' ? parse(query) : query
   // A kind named where a component goes reads as what the kind is, before
   // anything reads which components the query names.
-  let ast = kinded(vocab, handles(parsed)) as Ast
+  let ast = kinded(vocab, parsed) as Ast
   let held = ast === parsed ? query : ast
   let said: string[] = []
   mapped(vocab, ast, (id) => (said.push(id), id))

@@ -211,11 +211,10 @@ let str = (v: unknown): string => typeof v == 'string' ? v : ''
 let num = (v: unknown): number | undefined =>
   typeof v == 'number' && Number.isFinite(v) ? v : undefined
 
-/** A standalone handle in graph_query names an entity. Expand it before
- * adding filters so the same predicate reaches every store. */
+/** graph_query accepts a standalone hex handle without its leading #. */
 export let queryHead = (q: unknown): string => {
   let line = str(q).trim()
-  return SHORT.test(line) || BARE.test(line) ? `.entity.eid=${line}` : line
+  return BARE.test(line) ? `.entity.eid=${line}` : line
 }
 
 // Whether a row read by id is an entity: it holds a component, or is the

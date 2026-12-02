@@ -795,8 +795,8 @@ let opless = (args: Args) => {
     `.${unused}`
 }
 
-// An app_files refusal of an argument ends with the whole shape its op takes
-// (T-1031): a write refused for its path learns what else a write may send.
+// Give a terse argument refusal the shape its op takes (T-1031).
+// A refusal with its own recovery already says what to send.
 let fileReadAdvice = (run: Tool['run']): Tool['run'] => async (ctx, args) => {
   try {
     return await run(ctx, args)
@@ -841,7 +841,9 @@ let shaped = <T extends Pick<Tool, 'run'>>(tool: T): T => ({
       return await tool.run(ctx, args)
     } catch (e) {
       let op = opOf(args)
-      if (!(e instanceof CallError) || e.code != 'arguments') throw e
+      if (!(e instanceof CallError) || e.code != 'arguments' || e.detail) {
+        throw e
+      }
       if (!OPS.includes(op) || e.summary.includes(TAKES[op])) throw e
       throw new CallError(
         'arguments',

@@ -98,8 +98,11 @@ let cases: [string, ReturnType<typeof and>][] = [
   ['.task -claim', and(present('task'), gone('claim'))],
   // a resource is capitalized: it binds beside the components, not among them
   ['#Clock', and(resource('Clock'))],
-  ['#3f9a1c2e7b', and(resource('3f9a1c2e7b'))],
-  ['#1234567890', and(resource('1234567890'))],
+  ['#3f9a1c2e7b', and(eq('entity.eid', '#3f9a1c2e7b'))],
+  [
+    '#1234567890 .doc',
+    and(eq('entity.eid', '#1234567890'), present('doc')),
+  ],
   ['$e', and(variable('e'))],
   ['.entity,+!created', and(present('entity'), gate('created'))],
   ['.entity, +!created', and(present('entity'), gate('created'))],
@@ -445,6 +448,13 @@ test('text: false refuses a bare word', () => {
   assertThrows(() => parse('.doc hello', { text: false }), Error, 'not words')
   // quoting is how a strict query still asks for a word
   assertEquals(parse('"hello"', { text: false }), and(text('hello')))
+})
+
+test('strict rules can bind a resource by handle', () => {
+  assertEquals(
+    parse('#1234567890', { text: false }),
+    and(resource('1234567890')),
+  )
 })
 
 // A list of ranges, one value.
