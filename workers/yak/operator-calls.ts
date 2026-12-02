@@ -425,6 +425,8 @@ export type Talking = Around & {
   /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
    * are written once it ends */
   notes?: () => Promise<void>
+  /** Pass the words heard in the browser through to its chat tools. */
+  verbatim?: boolean
   activity?: (state: VoiceState) => void
   failed?: () => void
 }
@@ -911,7 +913,7 @@ export let talking = (o: Talking): Call => {
       talker?.close()
     },
   )
-  let asking = false
+  let asking = false, latest = ''
   let activity = (state: VoiceState) => {
     if (!c.over()) o.activity?.(state)
   }
@@ -931,6 +933,7 @@ export let talking = (o: Talking): Call => {
   // What the caller asked, in their words, put to the Operator: its answer
   // comes through `answered`.
   let ask = async (request: string) => {
+    let input = o.verbatim && latest ? latest : request
     c.acked()
     asking = true
     let answer!: (text: string) => void
@@ -938,7 +941,7 @@ export let talking = (o: Talking): Call => {
     pending.push(answer)
     try {
       await keep()
-      await o.ask(request)
+      await o.ask(input)
     } catch (error) {
       let at = pending.indexOf(answer)
       if (at >= 0) pending.splice(at, 1)
@@ -954,7 +957,10 @@ export let talking = (o: Talking): Call => {
       c.stopped(ago)
       activity('working')
     },
-    heard: (text) => line(who ? `${who}: ${text}` : text, false),
+    heard: (text) => {
+      latest = text
+      line(who ? `${who}: ${text}` : text, false)
+    },
     said: (text) => line(text, true),
     done: () => {
       void keep()
@@ -1440,6 +1446,7 @@ export let calling = async (
       return talking({
         ...around,
         ...more,
+        verbatim: !!ticket.browser,
         activity: o.activity,
         failed: o.failed,
         looks: looked,

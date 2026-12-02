@@ -772,12 +772,13 @@ test('browser voice carries audio and the shared tool turn, and keeps the final 
   let c = talkingCall(false, {
     time,
     drain: 1000,
+    verbatim: true,
     activity: (state) => void activity.push(state),
   }, browserLine)
   c.frame(btoa('ab'.repeat(960)))
   equal(c.heard[0].length, 1920)
   c.told().heard?.('Find my open tasks.')
-  let answer = c.told().call('ask', '{"request":"Find my open tasks."}')
+  let answer = c.told().call('ask', '{"request":"Find my past tasks."}')
   await Promise.resolve()
   equal(c.noted, [['Find my open tasks.', false]])
   equal(c.asked, ['Find my open tasks.'])
