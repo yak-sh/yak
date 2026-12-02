@@ -21,6 +21,15 @@ body.Ancestry {
   align-items: center;
 }
 
+.Ancestry_WorkspaceTabs {
+  --radius: 10px;
+  --tap: 36px;
+  --border2: var(--line);
+  --soft: color-mix(in srgb, var(--text) 10%, var(--surface-fill));
+  flex: none;
+  flex-wrap: nowrap;
+}
+
 .Ancestry_Tab,
 .Ancestry_Search {
   flex: none;

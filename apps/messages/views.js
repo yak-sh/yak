@@ -28,12 +28,14 @@ let TABS = [
 export let frame = (m, tab, waiting) => {
   let tabs = TABS.map(([k, label]) =>
     html`
-      <a href="${k}" class="tabs_Link ${tab == k ? 'on' : ''}"
+      <a href="${k}" class="Tabs_Tab MessageTab${tab == k
+        ? ' Tabs_Tab-on'
+        : ''}"
         ${tab == k ? html`aria-current="page"` : ''}>${icon(
           k,
-        )}<span>${label}</span>${k == 'inbox' && waiting
-          ? html`<b class="count">${waiting}</b>`
-          : ''}</a>
+        )}<span class="MessageTab_Label">${label}${k == 'inbox' && waiting
+          ? html`<b class="Tabs_Badge">${waiting}</b>`
+          : ''}</span></a>
     `
   )
   return {
@@ -41,7 +43,7 @@ export let frame = (m, tab, waiting) => {
       <a class="brand"
         href="inbox"><b class="brand_Name">${m.church?.name ||
           'Church'}</b><small class="brand_Label">Messages</small></a><nav
-        class="tabs">${tabs}</nav>
+        class="Tabs MessageTabs" aria-label="Sections">${tabs}</nav>
     `,
     bottom: html`${tabs}`,
   }

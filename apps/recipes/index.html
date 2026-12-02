@@ -23,7 +23,6 @@
       --rule-blue: #B9C9D8;
       --ink: #2B2A26;
       --ink-soft: #6E6A5E;
-      --tab: #D9C79A;
       --tab-active: #F0E3BE;
       --mono: 'Courier New', Courier, monospace;
       --serif: Georgia, 'Times New Roman', serif;
@@ -66,30 +65,13 @@
       margin: 4px 0 0;
     }
 
-    nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      align-items: flex-end;
-      margin-top: 16px;
+    #tabs {
+      --muted: var(--ink);
+      --text: var(--ink);
+      --surface-fill: #D9C79A;
+      --card-fill: var(--tab-active);
+      margin-block: 16px;
     }
-    nav button {
-      font-family: var(--mono);
-      font-size: 12px;
-      cursor: pointer;
-      background: var(--tab);
-      color: var(--ink);
-      border: none;
-      border-radius: 6px 6px 0 0;
-      padding: 6px 12px 5px;
-      box-shadow: inset 0 -3px 4px rgba(0,0,0,.15);
-    }
-    nav button.active {
-      background: var(--tab-active);
-      padding: 9px 14px 7px;
-      box-shadow: 0 -2px 4px rgba(0,0,0,.15);
-    }
-    nav button:focus-visible,
     .cardbtn:focus-visible,
     button:focus-visible,
     input:focus-visible,
@@ -98,13 +80,6 @@
       outline: 2px solid #F0E3BE;
       outline-offset: 2px;
     }
-    .shelf {
-      height: 3px;
-      background: var(--tab-active);
-      border-radius: 1px;
-      margin-bottom: 16px;
-    }
-
     .banner {
       background: var(--tab-active);
       border-radius: 3px;
@@ -330,8 +305,8 @@
         <p class="Head_Sub count" id="count">Opening the box&hellip;</p>
         <p class="warn" id="warn" hidden></p>
       </header>
-      <nav id="tabs" aria-label="Card tabs"></nav>
-      <div class="shelf"></div>
+      <div id="tabs" class="Tabs" role="group"
+        aria-label="Card categories"></div>
       <main id="main"></main>
       <div id="cooking"></div>
     </div>
@@ -378,6 +353,13 @@
     ]
     const LOCAL_KEY = 'recipebox-recipes-v1'
     const $ = (id) => document.getElementById(id)
+    $('tabs').innerHTML = ['All', ...CATS].map((c) =>
+      `<button type="button" class="Tabs_Tab" data-tab="${c}">${c}</button>`
+    ).join('')
+    const categoryTabs = $('tabs').querySelectorAll('[data-tab]')
+    for (const tab of categoryTabs) {
+      tab.onclick = () => nav(tabPath(tab.dataset.tab))
+    }
 
     let recipes = [] // from the shared store
     let synced = false // first snapshot arrived
@@ -679,11 +661,11 @@
     }
 
     function renderTabs() {
-      $('tabs').innerHTML = ['All', ...CATS].map((c) =>
-        `<button data-tab="${c}" class="${
-          route.tab === c && !route.card ? 'active' : ''
-        }">${c}</button>`
-      ).join('')
+      for (const tab of categoryTabs) {
+        const selected = tab.dataset.tab === route.tab && !route.card
+        tab.classList.toggle('Tabs_Tab-on', selected)
+        tab.setAttribute('aria-pressed', String(selected))
+      }
     }
 
     function listHTML() {
@@ -862,9 +844,6 @@
     }
 
     function wire() {
-      document.querySelectorAll('[data-tab]').forEach((b) =>
-        b.onclick = () => nav(tabPath(b.dataset.tab))
-      )
       document.querySelectorAll('[data-open]').forEach((b) =>
         b.onclick = () => nav(b.dataset.open)
       )

@@ -2,7 +2,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { gather, NUMBERS } from './model.js'
-import { screen } from './views.js'
+import { frame, screen } from './views.js'
 
 let rows = [
   { entity: { eid: 'church' }, congregation: { name: 'Locust Grove Church' } },
@@ -57,6 +57,26 @@ let text = (d: Document, sel: string) =>
   [...d.querySelectorAll(sel)].map((e) =>
     e.textContent!.replace(/\s+/g, ' ').trim()
   )
+
+test('deep links select their section in both navigation bars', () => {
+  for (
+    let [path, section] of [
+      ['inbox/+12695550142', 'inbox'],
+      ['sent/b1', 'send'],
+      ['lists/prayer', 'lists'],
+    ]
+  ) {
+    let { tab } = screen(m, path, office, { now })
+    let { top, bottom } = frame(m, tab, 1)
+    let { document } = parseHTML(`${top}<nav>${bottom}</nav>`)
+    assertEquals(
+      [...document.querySelectorAll('nav a[aria-current="page"]')].map((a) =>
+        a.getAttribute('href')
+      ),
+      [section, section],
+    )
+  }
+})
 
 test('the inbox lists who wrote, waiting first, their words escaped', () => {
   let d = at('')

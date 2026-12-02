@@ -152,37 +152,18 @@ textarea {
   text-transform: uppercase;
   color: var(--muted);
 }
-.tabs {
-  display: flex;
-  gap: 4px;
+.MessageTabs {
   margin-left: auto;
 }
-.tabs .tabs_Link,
-.bottom .tabs_Link {
-  position: relative;
-  display: flex;
+.MessageTab {
+  --bg: var(--accent-ink);
+  --border2: var(--line);
+  padding-inline: 14px;
+}
+.MessageTab_Label {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  text-decoration: none;
-  color: var(--muted);
-}
-.tabs .tabs_Link.on,
-.bottom .tabs_Link.on {
-  color: var(--ink);
-  background: var(--soft);
-}
-.count {
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 11px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-size: 13px;
-  display: grid;
-  place-items: center;
+  gap: 3px;
 }
 .bottom {
   display: none;
@@ -196,7 +177,7 @@ main {
 }
 
 @media (max-width: 700px) {
-  .tabs {
+  .MessageTabs {
     display: none;
   }
   .bottom {
@@ -212,17 +193,12 @@ main {
     -webkit-backdrop-filter: blur(12px);
     border-top: 1px solid var(--line);
   }
-  .bottom .tabs_Link {
+  .MessageTab {
     flex: 1;
     flex-direction: column;
     gap: 2px;
     padding: 8px 4px;
     font-size: 13px;
-  }
-  .bottom .count {
-    position: absolute;
-    top: 2px;
-    left: calc(50% + 6px);
   }
   main {
     padding-bottom: 120px;

@@ -15,7 +15,7 @@ let replace = (
   return updated
 }
 
-let page = (html: string) => {
+let shellPage = (html: string) => {
   html = html
     .replace(
       /<div class="brand">(?:<span class="mark">✳<\/span>)?<div><h1>Ancestry<\/h1><small>THE FAMILY ARCHIVE<\/small><\/div><\/div>/,
@@ -54,6 +54,23 @@ let page = (html: string) => {
   import { paintRoute } from './navigation.js'
   paintRoute()
 </script></head>`,
+  )
+}
+
+let page = (html: string) => {
+  html = shellPage(html)
+  if (html.includes('Ancestry_WorkspaceTabs')) return html
+  html = replace(
+    html,
+    '<link rel="stylesheet" href="./navigation.css">',
+    '<link rel="stylesheet" href="https://yaks.app/_tabs.css"><link rel="stylesheet" href="./navigation.css">',
+  )
+  return replace(
+    html,
+    /<button data-tab="tree" class="Ancestry_Tab">Tree<\/button><button data-tab="map" class="Ancestry_Tab">Map<\/button>/,
+    '<div class="Tabs Ancestry_WorkspaceTabs" role="group" aria-label="Workspace view">' +
+      '<button type="button" data-tab="tree" class="Tabs_Tab Ancestry_Tab">Tree</button>' +
+      '<button type="button" data-tab="map" class="Tabs_Tab Ancestry_Tab">Map</button></div>',
   )
 }
 

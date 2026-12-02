@@ -155,6 +155,10 @@ export let kit = async (): Promise<Asset[]> => {
   return [
     { name: '_button.css', body: () => buttons },
     {
+      name: '_tabs.css',
+      file: new URL(import.meta.resolve('@yaks/ui/Tabs.css')),
+    },
+    {
       name: UI,
       body: () => `@layer tokens, base, components, sections;\n${css}\n`,
     },
