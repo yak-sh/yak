@@ -1,11 +1,16 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
-import { island, signedIn } from './site-nav.ts'
+import { createElement as h } from 'react'
+import { markup } from '@yaks/html'
+import { SiteOpen } from './site-header.ts'
+import { island } from './site-nav.ts'
 
 let page = (prerendering = false, who: unknown = null, pencil?: string) => {
   let { document, Event } = parseHTML(
-    `<html><head><script data-yak-at="/" data-yak-version="7"></script></head><body>${signedIn}</body></html>`,
+    `<html><head><script data-yak-at="/" data-yak-version="7"></script></head><body>${
+      markup(h(SiteOpen))
+    }</body></html>`,
   )
   Object.assign(document, { prerendering })
   let module = Promise.withResolvers<{

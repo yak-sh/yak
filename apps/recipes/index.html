@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Recipe Box</title>
+    <link rel="stylesheet" href="https://yaks.app/_ui.css">
     <link rel="stylesheet" href="https://yaks.app/_surface.css">
     <link rel="stylesheet" href="./photos.css">
     <link rel="stylesheet" href="./cooking.css">
@@ -40,18 +41,18 @@
       max-width: 640px;
       margin: 0 auto;
     }
-    h1 {
+    .RecipeHead {
+      --heading: #F4EEDD;
+      --h1: 30px;
+      --muted: #C9CFB9;
+    }
+    .RecipeHead_Title {
       font-family: var(--serif);
-      font-size: 30px;
-      color: #F4EEDD;
-      margin: 0;
       letter-spacing: .5px;
     }
     .count {
       font-family: var(--mono);
       font-size: 12px;
-      color: #C9CFB9;
-      margin: 4px 0 0;
     }
     .count .count_Link {
       color: #F0E3BE;
@@ -384,9 +385,9 @@
   </head>
   <body>
     <div class="wrap">
-      <header>
-        <h1>Recipe Box</h1>
-        <p class="count" id="count">Opening the box&hellip;</p>
+      <header class="Head RecipeHead">
+        <h1 class="Head_Title RecipeHead_Title">Recipe Box</h1>
+        <p class="Head_Sub count" id="count">Opening the box&hellip;</p>
         <p class="warn" id="warn" hidden></p>
       </header>
       <nav id="tabs" aria-label="Card tabs"></nav>

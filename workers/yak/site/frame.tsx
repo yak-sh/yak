@@ -10,6 +10,7 @@
 // leaves with it (sheets.ts `sheeted`). The mark in both is the seated yak,
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactNode } from 'react'
+import { SiteHeader } from '@yaks/platform/site-header'
 import { Address } from '@yaks/ui'
 import { url } from '@yaks/platform/host'
 import {
@@ -113,58 +114,6 @@ let Head = (
   </head>
 )
 
-let NAV = [
-  ['/#how', 'how'],
-  ['/gallery', 'gallery'],
-  ['/pricing', 'pricing'],
-  ['/docs', 'docs'],
-]
-
-let HOME_NAV = [
-  ['/gallery', 'gallery'],
-  ['#cost', 'pricing'],
-  ['/docs', 'docs'],
-]
-
-// The nav of a page of sections: each of HOME_NAV's jumps to a section the
-// page has, and its other links.
-let jumps = (sections: string[]) =>
-  HOME_NAV.filter(([href]) =>
-    !href.startsWith('#') || sections.includes(href.slice(1))
-  )
-
-let Top = ({ path, sections }: { path: string; sections?: string[] }) => {
-  let home = path == '/'
-  return (
-    <header className='Top'>
-      <a
-        className='Top_Name'
-        href='/'
-        aria-current={home ? 'page' : undefined}
-        {...attr('aria-label', 'frame.top.home')}
-      >
-        {!home && <SiteYak className='Yak Yak-small' />}
-        <span {...text('frame.top.name')} />
-      </a>
-      <nav className='Nav' {...attr('aria-label', 'frame.nav.label')}>
-        {(sections ? jumps(sections) : NAV).map(([href, key]) => (
-          <a
-            className='Nav_Link'
-            href={href}
-            aria-current={href == path ? 'page' : undefined}
-            {...text(`frame.nav.${home && key == 'how' ? 'how-home' : key}`)}
-          />
-        ))}
-        <a
-          className='Nav_SignIn Nav_Link'
-          href='/login'
-          {...text('frame.nav.sign-in')}
-        />
-      </nav>
-    </header>
-  )
-}
-
 let FOOT = [
   'help',
   'docs',
@@ -236,7 +185,13 @@ export let Page = (
     </Head>
     <body className={kind}>
       {before}
-      <Top path={path} sections={sections} />
+      <SiteHeader
+        path={path}
+        sections={sections}
+        mark={<SiteYak className='Yak Yak-small' />}
+        text={text}
+        attr={attr}
+      />
       <main className={kind ? 'Page' : 'Page Prose'}>{children}</main>
       {foot ?? <Foot />}
       {dates && <script type='module' src='_dates.js' />}

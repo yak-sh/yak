@@ -28,6 +28,7 @@
     "./gmail-mailbox": "./gmail-mailbox.ts",
     "./letters": "./letters.ts",
     "./routes": "./routes.ts",
+    "./site-header": "./site-header.ts",
     "./site-nav": "./site-nav.ts",
     "./page-graph": "./page-graph.ts",
     "./updates-browser": "./updates-browser.ts",

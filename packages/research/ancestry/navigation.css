@@ -5,9 +5,14 @@ body.Ancestry {
 }
 
 .Ancestry_Header {
-  --gap: 1rem;
-  --half-gap: .5rem;
-  height: auto;
+  --border: var(--line);
+  --surface-fill: var(--archive-panel, #fffdf8);
+  gap: .625rem;
+  justify-content: space-between;
+  min-height: 77px;
+  padding-block: calc(.75rem + env(safe-area-inset-top)) .75rem;
+  padding-inline: max(1.5rem, env(safe-area-inset-left))
+    max(1.5rem, env(safe-area-inset-right));
 }
 
 .Ancestry_Nav {
@@ -31,7 +36,10 @@ body.Ancestry {
 
 @media (max-width: 720px) {
   .AppShell_Bar.Ancestry_Header {
+    min-height: 3rem;
     flex-wrap: nowrap;
+    padding-inline: max(.75rem, env(safe-area-inset-left))
+      max(.75rem, env(safe-area-inset-right));
     padding-block: max(.15rem, env(safe-area-inset-top)) .15rem;
   }
 

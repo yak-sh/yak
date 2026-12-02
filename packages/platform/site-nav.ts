@@ -8,10 +8,6 @@ export let CHAT = 'chat'
  * which the page then draws (public/edit.js at `pencil`). */
 export let PENCIL = 'pencil'
 
-/** The link shown beside Sign in once the browser knows it is signed in. */
-export let signedIn =
-  `<a class="Nav_Link Nav_Open" href="${MANAGE}">Open yaks.app</a>`
-
 /** The site's cached pages paint and warm the remembered link first. For a
  * newly recognized session, the check supplies the chat directly. A Home
  * that the browser prerenders waits for activation before starting either

@@ -4,7 +4,7 @@
  */
 
 import { type KeyboardEvent, useRef } from 'react'
-import { Button, Chip, Field } from '@yaks/ui'
+import { AppShell, Button, Chip, Field } from '@yaks/ui'
 import { useObserved } from '@yaks/ux'
 import type { AtlasModel } from './model.ts'
 import { ActivityView } from './ActivityView.tsx'
@@ -172,11 +172,11 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
       <a href='#atlas-workspace' className='Atlas_Skip Atlas_Link'>
         Skip to anatomy
       </a>
-      <header className='Atlas_Header' data-ready={Boolean(state.host)}>
+      <AppShell.Bar className='Atlas_Header' data-ready={Boolean(state.host)}>
         <div className='Atlas_Brand'>
           <Mark />
           <div>
-            <strong className='Atlas_Brand_Strong'>visualize</strong>
+            <AppShell.Label as='strong'>visualize</AppShell.Label>
             <span className='Atlas_Brand_Text'>@yaks / system MRI</span>
           </div>
         </div>
@@ -240,7 +240,7 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
             <span aria-hidden='true'>{state.scheme == 'dark' ? '☼' : '◐'}</span>
           </Button>
         </div>
-      </header>
+      </AppShell.Bar>
       <main className='Atlas_Main'>
         <section className='Atlas_Intro' aria-labelledby='atlas-title'>
           <div className='Atlas_Heading'>

@@ -120,14 +120,14 @@ textarea {
   top: 0;
   z-index: 3;
   height: var(--top);
-  display: flex;
-  align-items: center;
+  min-height: 0;
+  flex-wrap: nowrap;
   gap: 16px;
   padding: 0 max(18px, calc((100vw - 760px) / 2));
   background: color-mix(in srgb, var(--paper) 90%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  --border: var(--line);
 }
 .brand {
   display: flex;

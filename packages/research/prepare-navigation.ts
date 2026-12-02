@@ -77,6 +77,9 @@ let app = (js: string) => {
   )
 }
 
+let style = (css: string) =>
+  css.replace(/(^|[{}])(\s*)header(?: small)?\s*\{[^{}]*\}/gm, '$1$2')
+
 let workspace = (css: string) =>
   css.replace(
     /^ *body:has\(#treepage:not\(\[hidden\]\)\) (?:> header|\.brand|\.mark)[^{}]*\{[^{}]*\}\n/gm,
@@ -89,6 +92,7 @@ export let navigationFiles = (shell: string): Promise<File[]> =>
     ([
       ['index.html', page],
       ['app.js', app],
+      ['style.css', style],
       ['tree-workspace.css', workspace],
       ['navigation.js', undefined],
       ['navigation.css', undefined],

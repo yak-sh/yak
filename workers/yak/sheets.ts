@@ -3,7 +3,10 @@
 // states the content-made names (assets.ts `planned`); without one, in a test or
 // under `wrangler dev`, the sources answer instead.
 import { type Host, url } from '@yaks/platform/host'
-import { island, signedIn } from '@yaks/platform/site-nav'
+import { createElement as h } from 'react'
+import { markup } from '@yaks/html'
+import { SiteOpen } from '@yaks/platform/site-header'
+import { island } from '@yaks/platform/site-nav'
 import { DATA_TIMING } from '@yaks/platform/ladder'
 import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
 import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
@@ -177,8 +180,11 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
           )
         }`,
     ).replace(
-      /<a\b[^>]*\sclass="[^"]*\bNav_SignIn\b[^"]*"[^>]*>Sign in<\/a>/,
-      (a) => a + signedIn,
+      '<header class="Top">',
+      '<header class="AppShell_Bar Top">',
+    ).replace(
+      /<a\b[^>]*\sclass="[^"]*\bNav_SignIn\b[^"]*"[^>]*>[^<]*<\/a>/,
+      (a) => html.includes('Nav_Open') ? a : a + markup(h(SiteOpen)),
     )
     .replace(
       NAMING,

@@ -3,6 +3,7 @@
  * arbitrary objects. Schemas expose field names/types, never defaults/examples.
  */
 
+import { SectionHead } from './SectionHead.tsx'
 import { Button, Chip } from '@yaks/ui'
 import type { AtlasModel, Edge, Node } from './model.ts'
 import { colorOf, elapsed, groupName, statusOf } from './Topology.tsx'
@@ -385,9 +386,9 @@ export let Detail = ({ model }: { model: AtlasModel }) => {
       tabIndex={-1}
       aria-label='Selected anatomy detail'
     >
-      <header className='Detail_Header'>
-        <span className='Atlas_Eyebrow'>Anatomy detail</span>
-        {model.state.selected && (
+      <SectionHead
+        title='Anatomy detail'
+        actions={model.state.selected && (
           <Button
             className='Atlas_Button'
             type='button'
@@ -398,7 +399,7 @@ export let Detail = ({ model }: { model: AtlasModel }) => {
             ×
           </Button>
         )}
-      </header>
+      />
       <div className='Detail_Body'>
         {node
           ? <NodeDetail model={model} node={node} />

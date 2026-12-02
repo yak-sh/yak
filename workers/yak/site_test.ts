@@ -44,6 +44,7 @@ import { GET_PLAN, installAt } from '@yaks/platform/routes'
 import { DEEPGRAM } from '@yaks/speech'
 import * as townships from './site/townships.tsx'
 import { sheeted } from './sheets.ts'
+import { top } from './shell.ts'
 import { kitSheets, WORN } from './sheet-assets.ts'
 import { CAP } from './invite.ts'
 import { CODE_NOTE } from './signin.ts'
@@ -327,11 +328,20 @@ test('the style guide demonstrates every shared component', async () => {
 // reads "Open yaks.app" where "Sign in" was, on every page as it leaves.
 test('the home nav links to its sections and other pages share their nav', () => {
   let want = ['/#how', '/gallery', '/pricing', '/docs', '/login', '/manage']
+  let drawn = [...parseHTML(top).document.querySelectorAll('.Nav a')]
+  assertEquals(drawn.map((a) => a.getAttribute('href')), want)
   for (let page of branded) {
     let { document } = parseHTML(sheeted(read(page), {}).body)
     let nav = [...document.querySelectorAll('.Nav a')]
     assert(nav.length, `${page} has no nav`)
     let home = ['/gallery', '#cost', '/docs', '/login', '/manage']
+    let current = document.querySelector('.Top [aria-current="page"]')
+    if (page == 'index.html' || page == 'pricing.html') {
+      assertEquals(
+        current?.getAttribute('href'),
+        page == 'index.html' ? '/' : '/pricing',
+      )
+    }
     assertEquals(
       nav.map((a) => a.getAttribute('href')),
       page == 'index.html' ? home : want,
@@ -343,6 +353,18 @@ test('the home nav links to its sections and other pages share their nav', () =>
       page,
     )
   }
+})
+
+test('an older home release still offers the signed-in link', () => {
+  let previous = read('index.html')
+    .replace('class="AppShell_Bar Top"', 'class="Top"')
+    .replace(/<a class="Nav_Link Nav_Open"[^>]*>[^<]*<\/a>/, '')
+  let { document } = parseHTML(sheeted(previous, {}).body)
+  assertEquals(document.querySelectorAll('.Nav_Open').length, 1)
+  assertEquals(
+    document.querySelector('.Nav_Open')?.getAttribute('href'),
+    '/manage',
+  )
 })
 
 // One rule says how wide a page is (T-37785): the header, the document and

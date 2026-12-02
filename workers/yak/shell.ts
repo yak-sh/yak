@@ -11,7 +11,9 @@ import { createElement as h, type ReactElement } from 'react'
 import { esc, markup } from './html.ts'
 import { apex, type Host } from '@yaks/platform/host'
 import { asset, links } from './sheets.ts'
-import { island, signedIn } from '@yaks/platform/site-nav'
+import { island } from '@yaks/platform/site-nav'
+import { SiteHeader } from '@yaks/platform/site-header'
+import { said } from './site/copy.ts'
 import { Idle } from './mascot.ts'
 import { tags as previewTags } from './link-preview.ts'
 
@@ -47,17 +49,11 @@ ${island(asset(env, '_ready.js'))}`
 // The yak at the site's top and foot (mascot.ts `Idle`).
 let yak = markup(h(Idle, { className: 'Yak Yak-small' }))
 
-export let top = `<header class="Top">
-<a class="Top_Name" href="/" aria-label="yaks.app, home">${yak}<span>yaks.app</span></a>
-<nav class="Nav" aria-label="Site">
-<a class="Nav_Link" href="/#how">How it works</a>
-<a class="Nav_Link" href="/gallery">Gallery</a>
-<a class="Nav_Link" href="/pricing">Pricing</a>
-<a class="Nav_Link" href="/docs">Documentation</a>
-<a class="Nav_Link Nav_SignIn" href="/login">Sign in</a>
-${signedIn}
-</nav>
-</header>`
+export let top = markup(h(SiteHeader, {
+  mark: h(Idle, { className: 'Yak Yak-small' }),
+  text: (key) => ({ children: said(key) }),
+  attr: (name, key) => ({ [name]: said(key) }),
+}))
 
 export let foot = `<footer class="Foot">
 ${yak}

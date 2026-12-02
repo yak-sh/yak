@@ -68,24 +68,14 @@
   transform: none;
 }
 .Atlas_Header {
-  display: flex;
-  align-items: center;
   gap: 32px;
   min-height: 80px;
   padding: 16px clamp(18px, 3vw, 48px);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
 }
 .Atlas_Brand {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.Atlas_Brand_Strong {
-  display: block;
-  color: var(--heading);
-  font-size: 20px;
-  letter-spacing: -.04em;
 }
 .Atlas_Brand_Text {
   display: block;
@@ -525,22 +515,9 @@
   border-radius: var(--radius);
   background: var(--surface);
 }
-.Map_Header,
-.Activity_Header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  min-height: 74px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.Map_Header_Title,
-.Activity_Header_Title {
-  margin-top: 4px;
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -.02em;
+.Atlas_SectionHead {
+  --card-pad: var(--gap);
+  margin: 0;
 }
 .Map_Count {
   color: var(--text);
@@ -751,14 +728,6 @@
   max-height: 870px;
   overflow: auto;
   scroll-margin-top: 18px;
-}
-.Detail_Header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--border);
 }
 .Detail_Body {
   padding: 20px 18px;
@@ -1551,9 +1520,6 @@
     top: 12px;
     bottom: auto;
   }
-  .Map_Header {
-    align-items: start;
-  }
   .Map_Count {
     white-space: normal;
     text-align: right;
@@ -1616,10 +1582,6 @@
     width: 100%;
     max-width: none;
   }
-  .Map_Header {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
   .Map_Count {
     text-align: left;
   }
@@ -1642,11 +1604,6 @@
   .Activity {
     grid-template-columns: minmax(0, 1fr) minmax(280px, .8fr);
     gap: 12px;
-  }
-  .Activity_Header {
-    padding: 14px 16px;
-    flex-wrap: wrap;
-    gap: 8px;
   }
   .Activity_Summary {
     text-align: left;
@@ -1682,9 +1639,6 @@
   }
   .Atlas_Brand_Text {
     font-size: 8px;
-  }
-  .Atlas_Brand_Strong {
-    font-size: 18px;
   }
   .Atlas_Mark {
     width: 32px;
@@ -1744,12 +1698,6 @@
   .Map_Viewport {
     height: 540px;
   }
-  .Map_Header {
-    flex-wrap: nowrap;
-  }
-  .Map_Header_Title {
-    font-size: 15px;
-  }
   .Detail {
     position: static;
     max-height: none;
@@ -1778,9 +1726,6 @@
   }
   .Cause {
     max-height: none;
-  }
-  .Activity_Header {
-    flex-wrap: nowrap;
   }
   .AnatomyList_Pager {
     padding-inline: 16px;
@@ -1831,9 +1776,6 @@
   .Atlas_Shortcuts_List {
     right: auto;
     left: 0;
-  }
-  .Map_Header {
-    flex-wrap: wrap;
   }
   .Map_Viewport {
     height: 440px;

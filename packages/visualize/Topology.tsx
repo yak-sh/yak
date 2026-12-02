@@ -3,6 +3,7 @@
  * event-driven pulses. Pointer captures are resources; the camera is graph data.
  */
 
+import { SectionHead } from './SectionHead.tsx'
 import { type KeyboardEvent, type PointerEvent, useRef } from 'react'
 import { Button } from '@yaks/ui'
 import type { Activity, AtlasModel, Edge, Node } from './model.ts'
@@ -337,18 +338,16 @@ export let Topology = ({ model }: { model: AtlasModel }) => {
   let pickEdge = (edge: Edge) => model.select(edge.id)
   return (
     <section className='Map' aria-label='System anatomy map'>
-      <header className='Map_Header'>
-        <div>
-          <span className='Atlas_Eyebrow'>Anatomy</span>
-          <h2 className='Atlas_Reset Map_Header_Title'>
-            The shape of this runtime
-          </h2>
-        </div>
-        <span className='Map_Count'>
-          {placed.length} of {nodes.length} parts
-          <span className='Map_Count_Text'>· {edges.length} relations</span>
-        </span>
-      </header>
+      <SectionHead
+        eyebrow='Anatomy'
+        title='The shape of this runtime'
+        actions={
+          <span className='Map_Count'>
+            {placed.length} of {nodes.length} parts
+            <span className='Map_Count_Text'>· {edges.length} relations</span>
+          </span>
+        }
+      />
       {!nodes.length && (
         <div className='Map_NoMatches' role='status'>
           <strong className='Map_NoMatches_Strong'>

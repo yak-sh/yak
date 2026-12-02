@@ -3,6 +3,7 @@
  * filters and selection are graph-owned; the map's caps never cap the list.
  */
 
+import { SectionHead } from './SectionHead.tsx'
 import { Button, Chip, Tile } from '@yaks/ui'
 import type { AtlasModel } from './model.ts'
 import { colorOf, filtered, groupName, statusOf } from './Topology.tsx'
@@ -32,18 +33,16 @@ export let AnatomyList = ({ model }: { model: AtlasModel }) => {
   let names = new Map(model.nodes.map((node) => [node.id, node.name]))
   return (
     <section className='AnatomyList' aria-label='Complete anatomy list'>
-      <header className='Map_Header'>
-        <div>
-          <span className='Atlas_Eyebrow'>Complete anatomy</span>
-          <h2 className='Atlas_Reset Map_Header_Title'>
-            {relations ? 'Every declared connection' : 'Every reported part'}
-          </h2>
-        </div>
-        <span className='Map_Count'>
-          {total ? start + 1 : 0}–{Math.min(total, start + PAGE_SIZE)}
-          <span className='Map_Count_Text'>of {total}</span>
-        </span>
-      </header>
+      <SectionHead
+        eyebrow='Complete anatomy'
+        title={relations ? 'Every declared connection' : 'Every reported part'}
+        actions={
+          <span className='Map_Count'>
+            {total ? start + 1 : 0}–{Math.min(total, start + PAGE_SIZE)}
+            <span className='Map_Count_Text'>of {total}</span>
+          </span>
+        }
+      />
       <div className='AnatomyList_Head' aria-hidden='true'>
         <span>{relations ? 'From → to' : 'Name / provenance'}</span>
         <span>{relations ? 'Relationship' : 'Group / state'}</span>

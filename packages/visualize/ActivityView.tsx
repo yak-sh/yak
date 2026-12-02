@@ -3,6 +3,7 @@
  * identity; a selected cause is that span identity, never a graph row id.
  */
 
+import { SectionHead } from './SectionHead.tsx'
 import { Button, Chip, Timeline } from '@yaks/ui'
 import type { Activity, AtlasModel } from './model.ts'
 import { elapsed } from './Topology.tsx'
@@ -95,12 +96,10 @@ let Cause = ({ model }: { model: AtlasModel }) => {
       tabIndex={-1}
       aria-label='Selected causal path'
     >
-      <header className='Activity_Header'>
-        <div>
-          <span className='Atlas_Eyebrow'>Causality</span>
-          <h2 className='Atlas_Reset Activity_Header_Title'>Follow the work</h2>
-        </div>
-        {model.state.cause && (
+      <SectionHead
+        eyebrow='Causality'
+        title='Follow the work'
+        actions={model.state.cause && (
           <Button
             className='Atlas_Button'
             type='button'
@@ -111,7 +110,7 @@ let Cause = ({ model }: { model: AtlasModel }) => {
             ×
           </Button>
         )}
-      </header>
+      />
       {!selected
         ? (
           <div className='Cause_Empty'>
@@ -258,22 +257,20 @@ export let ActivityView = ({ model }: { model: AtlasModel }) => {
   return (
     <section className='Activity' aria-label='Process activity and causality'>
       <div className='Activity_Stream'>
-        <header className='Activity_Header'>
-          <div>
-            <span className='Atlas_Eyebrow'>Live flow</span>
-            <h2 className='Atlas_Reset Activity_Header_Title'>
-              Process activity
-            </h2>
-          </div>
-          <div className='Activity_Summary'>
-            <span>
-              {events.length} spans · {model.events.length}/256 records
-            </span>
-            {failed > 0 && (
-              <span className='Activity_Failed'>{failed} non-ok</span>
-            )}
-          </div>
-        </header>
+        <SectionHead
+          eyebrow='Live flow'
+          title='Process activity'
+          actions={
+            <div className='Activity_Summary'>
+              <span>
+                {events.length} spans · {model.events.length}/256 records
+              </span>
+              {failed > 0 && (
+                <span className='Activity_Failed'>{failed} non-ok</span>
+              )}
+            </div>
+          }
+        />
         <div className='Activity_Guide'>
           <span>Newest first · offsets from latest record</span>
           <span>
