@@ -512,7 +512,8 @@ app_preview:
     built privately, before app_deploy, or with released: true the released
     app at its own address with its live data, to check what people see after
     app_deploy or after rows were written. Pass draft with an open draft id
-    when several drafts are open. Omit it to show the only open draft.
+    to choose a draft. Omit it to show this conversation's only current
+    draft or the app's only current draft.
     Released or discarded draft ids are closed. Pass draft: null or
     released: true to see the live app. When no draft is open, an app_files write without draft
     opens one. Returns the address, a PNG
@@ -532,7 +533,9 @@ app_preview:
     taller page, scroll before the capture with a step such as {press:
     'PageDown'} or {press: 'End'}, or call again with more of them. Use up
     to six steps to tap a control, type into a field, press a key or wait
-    in the same browser before capturing it. {{wait}} The browser gives the page
+    in the same browser. Set screenshot: false to run steps and read diagnostics
+    without a PNG. With no steps, screenshot: false returns just the preview
+    link. {{wait}} The browser gives the page
     {{render}} seconds to load and be captured and {{step}} more for each
     step, {{most}} seconds at most; wait and wait steps get time of their own
     besides. A selector step waits up to {{find}} seconds for a visible match.
@@ -552,8 +555,8 @@ app_preview:
     for; several drafts preview side by side: a page open
     on one shows each file written to that draft, and once app_deploy
     releases it, what was released. A new app's first draft is released
-    with app_deploy and its address handed over, not this link. screenshot: false returns only the URL without
-    browser cost. Browser use costs $0.09 per hour from the space's monthly
+    with app_deploy and its address handed over, not this link. Browser use
+    costs $0.09 per hour from the space's monthly
     budget; the result reports the estimated cost. External database, bucket
     and Durable Object bindings are not available in a draft preview.
     A draft worker's external service calls still reach those services.

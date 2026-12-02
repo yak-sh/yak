@@ -20,6 +20,14 @@ plain HTML starter for pages that are mostly reading.
 
 The [style guide](https://yaks.app/ui) shows the shared parts and their
 variants. Import parts from `@yaks/ui` and build the app's own layout from them.
+The
+[@yaks/ui manifest](https://github.com/yak-sh/yak/blob/main/packages/ui/deno.json)
+and
+[@yaks/ux manifest](https://github.com/yak-sh/yak/blob/main/packages/ux/deno.json)
+list the module paths. The
+[@yaks/ui/parts entry point](https://github.com/yak-sh/yak/blob/main/packages/ui/parts.ts)
+lists named parts. For example, use
+`import { ErrorNotice } from '@yaks/ui/parts'`.
 
 | Building                 | Use                                                                                                                                                                          |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

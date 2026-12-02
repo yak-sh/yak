@@ -117,16 +117,17 @@ version serves at `https://<space>.yaks.app/<app>/`, private to the space when
 `app_new` made it `access: 'private'`. A draft's link is for a change to an app
 that is already live, and for Options.
 
-Pass `draft` with an open draft id when several are open. Omit it to preview the
-only open draft. Use `released: true` to preview the live app. A released or
-discarded draft id is closed. When no draft is open, an `app_files` write
-without `draft` opens a new one.
+Pass an open draft id as `draft` to choose a draft. Omit it to preview this
+conversation's only current draft or the app's only current draft. Use
+`released: true` to preview the live app. A released or discarded draft id is
+closed. When no draft is open, an `app_files` write without `draft` opens a new
+one.
 
 `path: 'about/'` opens another page. `wait` is milliseconds after
 DOMContentLoaded to capture asynchronous rendering and diagnostics, from 0 to
-3000 (default 1000). `screenshot: false` gives only the private preview URL
-without running a browser. Screenshots run on Cloudflare at the requested
-viewport size, and return as an image the connector client displays.
+3000 (default 1000). `screenshot: false` omits the PNG. With `steps`, the
+browser still runs the steps and returns page diagnostics. With no steps, it
+returns only the preview URL and skips the browser.
 
 Use `steps` to interact with the page before capturing it. For example,
 `steps: [{type: 'Basil', into: '#name'}, {press: 'Enter'}]` fills and submits a

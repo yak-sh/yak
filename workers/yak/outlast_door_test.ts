@@ -227,8 +227,9 @@ test('a code_mode result handle waits for the original invocation', async () => 
   let started = Promise.withResolvers<void>()
   let ready = Promise.withResolvers<void>()
   let runs = 0
+  let restart = () => {}
   let k = await fresh({ ESBUILD: compiler() }, (env) => {
-    outlasts(env, undefined, time)
+    restart = outlasts(env, undefined, time)
     env.CODE_MODE = async (...args) => {
       runs++
       started.resolve()
@@ -249,7 +250,12 @@ test('a code_mode result handle waits for the original invocation', async () => 
       }),
     ])
     await time.advance(PATIENCE)
-    let pending = (await result).structuredContent.result_handle
+    let returned = await result
+    let pending = returned.structuredContent.result_handle
+    assertStringIncludes(
+      returned.content[0].text,
+      JSON.stringify({ result_handle: pending }),
+    )
     let missing = await assertRejects(
       () => agent.answer('result_wait', { result_handle: 'unknown' }),
       Error,
@@ -260,6 +266,9 @@ test('a code_mode result handle waits for the original invocation', async () => 
     ready.resolve()
     let answer = await agent.answer('result_wait', { result_handle: pending })
     assertEquals(answer.value?.value, 42)
+    restart()
+    let picked = await agent.answer('result_wait', { result_handle: pending })
+    assertEquals(picked.value?.value, 42)
     assertEquals(runs, 1)
   } finally {
     ready.resolve()

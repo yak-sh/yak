@@ -22,6 +22,7 @@ import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
+import { reported } from './defects.ts'
 import { opened, seal } from './lib/token.ts'
 
 export type OperatorScope = {
@@ -175,13 +176,15 @@ export let outlasted = async (
     let wait = `it waits up to ${
       Math.round((asked.patience ?? PATIENCE) / 1000)
     } seconds for the answer, so call it now without waiting first.`
+    let next = handle &&
+      `result_wait ${JSON.stringify({ result_handle: handle })}`
     return said(
       (doing
         ? `${name} asked at ${running} is still running: ${doing}.`
         : progress ??
           `${name} asked at ${running} is still running, and goes on.`) +
         (handle
-          ? ` Call result_wait with the result_handle: ${wait}`
+          ? ` Call result_wait with the result_handle. Send ${next}; ${wait}`
           : ` Call ${name} again with the same arguments: ${wait}`),
       {
         running: true,
@@ -194,12 +197,18 @@ export let outlasted = async (
   }
   if (heard.timing) include?.(heard.timing)
   let before = heard.late ? earlier(name, heard.asked) : ''
+  if ('failed' in heard) {
+    let failure = Error(before + heard.failed)
+    reported(failure)
+    throw failure
+  }
   if ('refused' in heard) {
     let { code, text, summary } = heard.refused
     throw new CallError(
       code,
-      before + (summary ?? text),
-      summary ? text.slice(summary.length + 1) : undefined,
+      summary ?? text,
+      (summary ? text.slice(summary.length + 1) : '') +
+          (before ? '\n' + before.trimEnd() : '') || undefined,
     )
   }
   return heard.said.map((b) => {
@@ -222,7 +231,7 @@ export let resultOf = async (
   time?: Clock,
 ): Promise<Bundle[]> => {
   let result = secret && person &&
-    await opened<Result>('tool-result', handle, secret)
+    await opened<Result>('tool-result', handle.trim(), secret)
   if (
     !objects || !result || result.person != person ||
     result.scope != scopeOf(who)

@@ -541,6 +541,19 @@ test('a visit that asks for no audit reads its text and runs no check', async ()
   assertEquals(result.text, 'Meetings\nAgenda')
 })
 
+test('a preview can run steps and return diagnostics without taking a screenshot', async () => {
+  let p = page()
+  let rendered = await render(bound(p.browsing), {
+    url: 'https://x.invalid/',
+    view,
+    steps: [{ press: 'Enter' }],
+    screenshot: false,
+  })
+  assertEquals(rendered.image, '')
+  assertStringIncludes(p.log.join('\n'), 'press Enter')
+  assertEquals(rendered.status, 200)
+})
+
 test("a step that fails ends the steps, is the visit's error, and the page is still pictured", async () => {
   let p = page({ missing: '#send' })
   let result = await capture(p.browsing, {
@@ -1630,11 +1643,13 @@ test('the visit deadline while waiting for step 7 names the missing element', as
         'document',
         'CSS',
         'getComputedStyle',
+        'location',
         'return ' + expression,
       )(
         document,
         { escape: (value: string) => value },
         () => ({ visibility: 'visible' }),
+        { pathname: '/' },
       ),
   })
   let time = clock()
@@ -1671,8 +1686,8 @@ test('the visit deadline while waiting for step 7 names the missing element', as
   assertStringIncludes(body.failed, 'Still loading')
   assertStringIncludes(body.failed, 'body.loading')
   assertStringIncludes(body.failed, 'button.retry')
-  assertStringIncludes(body.refusalSummary, 'Run just the preceding steps')
-  assertStringIncludes(body.failed, 'insert {"wait":')
+  assertStringIncludes(body.failed, 'Page path: /')
+  assertStringIncludes(body.failed, 'In steps[6], replace')
   assertStringIncludes(body.failed, 'Step 8 (press) was not run.')
   assertStringIncludes(body.failed, 'Step 9 (type) was not run.')
   assertEquals(body.failed.includes('private input'), false)

@@ -229,6 +229,7 @@ export let toolDraft = (
   clock: Clock = system,
   hint = 'Choose a draft by calling:',
   owns?: (draft: AppDraft) => boolean,
+  live?: { onAmbiguity?: boolean; retry: string },
 ) =>
 async <A extends App, D extends AppDraft>(
   history: History<A>,
@@ -236,7 +237,10 @@ async <A extends App, D extends AppDraft>(
   drafts: D[],
 ) => {
   let picked = pick(drafts, asked, owns)
-  if (picked || !asked && !current(drafts).length) return picked ?? null
+  if (
+    picked || !asked && (!current(drafts).length ||
+        (!!app.version && live?.onAmbiguity))
+  ) return picked ?? null
   let [released, options] = await Promise.all([
     asked ? history.draftRelease(app, asked) : null,
     Promise.all(drafts.map(async (draft) => ({
@@ -244,20 +248,24 @@ async <A extends App, D extends AppDraft>(
       writes: await history.written(app, draft.eid),
     }))),
   ])
-  let next = options.length
+  let choices = options.length
     ? `${hint}\n${draftOptions(options, retry, clock.now())}`
     : 'There are no open drafts. Omit draft to read live files with app_files. ' +
       WRITE_DRAFT
+  let next = app.version && live?.retry
+    ? `${choices}\nTo see the current release, send:\n${live.retry}`
+    : choices
   if (asked) {
     throw new CallError(
       'missing',
-      `${closed(app.slug, asked, app.version, released)}\n${next}`,
+      closed(app.slug, asked, app.version, released),
+      next,
     )
   }
-  let live = app.version ? '' : ' The app has no live version yet.'
+  let unreleased = app.version ? '' : ' The app has no live version yet.'
   throw new CallError(
     'arguments',
-    `${app.slug} has ${drafts.length} open drafts.${live} Set draft to one of the listed IDs.`,
+    `${app.slug} has ${drafts.length} open drafts.${unreleased} Set draft to one of the listed IDs.`,
     next,
   )
 }

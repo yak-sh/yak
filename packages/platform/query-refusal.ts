@@ -54,6 +54,13 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (/unknown property: deploy\.at\b/.test(message)) {
+    return explain(
+      'Release time is created.at on the same entity as deploy. Replace deploy.at ' +
+        'with created.at in filters, .fields, and .order. For example, send ' +
+        'q: ".deploy .fields=deploy.version,created.at .order=-created.at .limit=10".',
+    )
+  }
   if (
     at == PLATFORM_STORE && /unknown property: app\.screenshot\b/.test(message)
   ) {

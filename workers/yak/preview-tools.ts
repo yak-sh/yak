@@ -58,7 +58,7 @@ export let tools = [worded(
         screenshot: {
           type: 'boolean',
           description:
-            'default true; false returns the address without running a browser',
+            'default true; false omits the PNG. Steps still run and return page diagnostics. Without steps, false returns the address only.',
         },
         steps: {
           type: 'array',

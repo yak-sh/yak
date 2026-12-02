@@ -203,6 +203,13 @@ test("an app with a live version keeps what live holds in every draft, and each 
   for (let [i, id] of ids.entries()) {
     equal(await held(app, id), await shas({ ...live, ...SHARED, ...OWN[i] }))
   }
+  let listing = (await run('app_files', { app, op: 'list' })).value!
+  equal(listing.draft, null)
+  equal(listing.version, 1)
+  equal(
+    (listing.drafts as { draft: string }[]).map((d) => d.draft).sort(),
+    [...ids].sort(),
+  )
   let { message } = await throws(
     () => run('app_deploy', { app, base: 1 }),
     `has ${ids.length} open drafts`,
@@ -227,7 +234,6 @@ test("an app with a live version keeps what live holds in every draft, and each 
   }
   for (
     let args of [
-      { op: 'list' },
       { op: 'read' },
       { path: 'a.txt', content: 'a' },
     ]
@@ -252,20 +258,6 @@ test("an app with a live version keeps what live holds in every draft, and each 
         }),
       )
     }
-    if (args.op != 'list') continue
-    ok(!refusal.includes('list takes nothing more'), refusal)
-    let retry = recovery(refusal, 'app_files')
-    let selected = String(retry.draft)
-    let listed = (await run('app_files', retry)).value!
-    equal(listed.draft, selected)
-    equal(
-      Object.fromEntries(
-        (listed.files as { path: string; sha: string }[]).map((
-          f,
-        ) => [f.path, f.sha]),
-      ),
-      await shas({ ...live, ...SHARED, ...OWN[ids.indexOf(selected)] }),
-    )
   }
 })
 

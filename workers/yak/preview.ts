@@ -146,6 +146,7 @@ import {
   newest,
   openDraft,
   overlaid,
+  ownBy,
   previewed,
   served,
   type Tell,
@@ -936,17 +937,28 @@ let shownDraft = async (
   space: Space,
   app: App,
   asked?: string | null,
+  options: Args = {},
 ) => {
-  let retry = (draft: string) =>
+  let retry = (draft: string | null) =>
     `app_preview ${
       JSON.stringify({
+        ...options,
         space: space.slug,
         app: app.slug,
-        released: false,
+        released: draft == null,
         draft,
+        ...(draft == null ? { steps: undefined } : {}),
       })
     }`
-  let d = await toolDraft(retry, asked, ctx.env.CLOCK)(
+  let who = ctx.entered?.who
+  let d = await toolDraft(
+    retry,
+    asked,
+    ctx.env.CLOCK,
+    undefined,
+    who && ownBy(who),
+    { retry: retry(null) },
+  )(
     ctx.dir,
     app,
     await draftsOf(ctx.dir, app),
@@ -1009,7 +1021,7 @@ let preparedDraft = async (
     space = now.space
     app = now.app!
     who = now.who
-    of = await shownDraft(ctx, space, app, of.eid)
+    of = await shownDraft(ctx, space, app, of.eid, args)
   }
 }
 
@@ -1063,7 +1075,9 @@ let rendering = async (
     png: image,
     cost: browserDollars(rendered.duration),
     diagnostics,
-    images: [{ data: image, mime_type: 'image/png' }],
+    images: visit.screenshot === false || !image
+      ? []
+      : [{ data: image, mime_type: 'image/png' }],
     said: (where: string) =>
       `${where}\n${visit.view.width} × ${visit.view.height}; HTTP ${rendered.status}.\n${
         rendered.loading == 'document'
@@ -1164,7 +1178,7 @@ let released = async (
     cost: 0,
   }
   let where = `Released ${space.slug}/${app.slug} v${app.version}: ${at}`
-  if (!screenshot) {
+  if (!screenshot && !steps.length) {
     return {
       text:
         `${where}\napp_preview with released: true and screenshot: true opens it in a browser.`,
@@ -1181,6 +1195,7 @@ let released = async (
     view,
     cookies,
     steps,
+    screenshot,
     scroll: !steps.length,
   }, true)
   let scroll = shot.diagnostics.scroll
@@ -1227,9 +1242,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   }
   let screenshot = args.screenshot !== false
   let steps = previewSteps(args.steps)
-  if (!screenshot && steps.length) {
-    throw refuse('arguments', 'Browser steps require a screenshot.')
-  }
+  let browser = screenshot || steps.length > 0
   if (!ctx.env.SESSION_SECRET) {
     throw refuse('unavailable', 'Draft previews are not configured')
   }
@@ -1251,7 +1264,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       ),
     )
   }
-  if (screenshot && !ctx.env.BROWSER) {
+  if (browser && !ctx.env.BROWSER) {
     throw refuse(
       'unavailable',
       'Cloudflare Browser Rendering is not configured',
@@ -1264,7 +1277,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   if (draftId !== undefined && typeof draftId != 'string') {
     throw refuse('arguments', "draft: the id of one of the app's drafts")
   }
-  let of = await shownDraft(ctx, space, app, draftId)
+  let of = await shownDraft(ctx, space, app, draftId, args)
   let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
     ctx,
     space,
@@ -1294,7 +1307,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
     `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link opens for at least ${
       LASTS / 3600
     } hours; app_preview again gives a new one once it has expired, and anyone holding it can open it, so hand it only to whom it is for. Each draft of the app has its own link and branch; discarding the draft drops its branch.${first}`
-  if (!screenshot) {
+  if (!browser) {
     return {
       text:
         `Private draft preview: ${url}\n${follows} Worker calls to external services still reach those services. app_preview with screenshot: true renders it on Cloudflare.`,
@@ -1306,6 +1319,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
     url,
     view,
     steps,
+    screenshot,
     scroll: !steps.length,
   })
   Object.assign(value, shot.diagnostics, { cost: shot.cost })

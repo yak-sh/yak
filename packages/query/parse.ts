@@ -1271,6 +1271,12 @@ let described = (
   let end = q.indexOf('\n', first.at)
   let source = q.slice(start, end < 0 ? undefined : end)
   let indent = source.slice(0, first.at - start).replace(/[^\t]/g, ' ')
+  if (!suggestion) {
+    suggestion =
+      '\nWrite each filter as .component or .component.property=value. ' +
+      'Separate clauses with spaces, and use .fields=component.property to choose returned fields. ' +
+      'For example, q: ".doc.title~=cake .fields=doc.title .limit=10".'
+  }
   let position = `(character ${first.at + 1})`
   let message = q[first.at] == '，'
     ? first.message.replace(

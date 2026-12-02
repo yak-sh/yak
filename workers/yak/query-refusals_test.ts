@@ -110,6 +110,21 @@ test('graph_query refusals in a checks app speak its words', async () => {
     assertEquals(sent, '".deploy.screenshot"')
     let rows = await admin.tool('graph_query', { app, q: JSON.parse(sent!) })
     assertEquals(Array.isArray(JSON.parse(rows)), true)
+    let date = await assertRejects(
+      () => admin.tool('graph_query', { app, q: '.deploy .order=-deploy.at' }),
+      Error,
+      'Release time is created.at on the same entity as deploy',
+    )
+    let correctedDate = /q: ("[^"]+")/.exec(date.message)?.[1]
+    assertEquals(
+      Array.isArray(JSON.parse(
+        await admin.tool('graph_query', {
+          app,
+          q: JSON.parse(correctedDate!),
+        }),
+      )),
+      true,
+    )
     let handler = await assertRejects(
       () =>
         admin.tool('graph_query', {

@@ -738,5 +738,9 @@ export let tooManySpaces = (
       extra == 1 ? 'one' : 'them'
     } (space_delete) to make another. A space on a paid plan does not ` +
     `count, and neither does a space somebody else invited you into. ` +
+    `To use an existing space, call app_list ${
+      JSON.stringify({ space: held[0].slug })
+    } ` +
+    `and pass space: "${held[0].slug}" to app_new. ` +
     `Compare paid plans in its settings: ${planSettings(held[0].slug, env)}`
 }

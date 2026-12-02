@@ -2934,7 +2934,12 @@ export let operatorRequest = async (
     )
     if (!ids.length) throw refuse('arguments', 'Name what to remove in ids.')
     let mine = await Promise.all(ids.map(own))
-    if (!access.administrative && mine.some((m) => !m)) return missing()
+    if (!access.administrative && mine.some((m) => !m)) {
+      return Response.json({
+        message:
+          'One or more IDs are unavailable in this space. Call operator_read with this space and no task, then pass only IDs of your own tasks, sessions or lines as ids. To remove a subscription, pass its ID from subscription_list.',
+      }, { status: 404 })
+    }
     return Response.json({ removed: await remove(store, ids) })
   }
   // A conversation tool that only reads runs here, as the person; one that

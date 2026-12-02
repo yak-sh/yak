@@ -42,9 +42,9 @@ let runs = () => {
 }
 
 // The object's calls, on a clock the test advances.
-let calls = (keep: Keep, patience: number) => {
+let calls = <Replay = never>(keep: Keep, patience: number) => {
   let c = clock()
-  let records = new Map<string, KeptRun>()
+  let records = new Map<string, KeptRun<Replay>>()
   let reopen = () =>
     outlasting(keep, {
       get: (id) => Promise.resolve(records.get(id)),
@@ -148,6 +148,43 @@ for (let replay of [undefined, true]) {
   })
 }
 
+test('a pending reply links its handle before the receipt can be lost', async () => {
+  let { c, call, reopen } = calls<boolean>(memory(), 10)
+  let held = new Map<string, Receipt>()
+  let records = {
+    get: (key: string) => Promise.resolve(held.get(key)),
+    put: (key: string, receipt: Receipt) =>
+      'heard' in receipt && 'running' in receipt.heard
+        ? Promise.reject(Error('The reply was lost'))
+        : Promise.resolve(void held.set(key, receipt)),
+  }
+  let begin = () => receipting(records, () => {}, c.now)
+  let original = runs()
+  let first = begin().ask(
+    'one invocation',
+    ({ before }) => call(original.run, 10, true, before),
+  )
+  await c.advance(10)
+  let pending = await first
+  if (!('running' in pending)) throw Error('Expected a pending result')
+  original.end(body('the saved answer'))
+  equal(await call.read(zero, 10, pending.run), {
+    ...body('the saved answer'),
+    asked: zero,
+  })
+  let replacement = reopen()
+  equal(
+    await begin().ask(
+      'one invocation',
+      () => {
+        throw Error('The invocation ran twice')
+      },
+      (handle) => replacement.recover(handle),
+    ),
+    { ...body('the saved answer'), asked: zero },
+  )
+})
+
 test('a call within patience is answered with its own answer', async () => {
   let { call } = calls(memory(), 50)
   let heard = await call(() => Promise.resolve(body('deployed v42')))
@@ -237,10 +274,8 @@ test('a reset before completion leaves an interrupted result behind the handle',
   let stopped = await reopen().read(zero, 10, run)
   equal(stopped, {
     asked: zero,
-    refused: {
-      code: 'unavailable',
-      text: 'The tool execution restarted before recording an answer.',
-    },
+    failed:
+      'The tool execution restarted before recording an answer. Check what changed before asking again.',
   })
   equal(r.begun(), 1)
 })

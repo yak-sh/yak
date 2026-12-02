@@ -90,7 +90,11 @@ export let cause = (said: string): string =>
     .replace(/\s+/g, ' ').trim().slice(0, 300)
 
 /** Where a refusal happened, as far as its boundary knows. */
-export type Where = { space?: string | null; session?: string | null }
+export type Where = {
+  space?: string | null
+  session?: string | null
+  release?: string
+}
 
 /** Where a connector call was refused: the space it was admitted to, or
  * else the one its arguments name, where there is one. Only the space's eid
@@ -124,7 +128,7 @@ export let occurrence = (
     source: call.entity.eid,
     space: where.space ?? null,
     session: where.session ?? who(call)?.via ?? null,
-    release: VERSION,
+    release: where.release ?? VERSION,
     at,
   },
   refusal: { code: refusal.code },
@@ -140,14 +144,17 @@ export let occurrence = (
  * asked of each call as it is heard, since a call admits its space as it
  * runs. */
 export let hearing = (
-  env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
+  env: Pick<Env, 'STORE' | 'META' | 'CLOCK' | 'CF_VERSION_METADATA'>,
   where: (call: Bundle) => Where | Promise<Where> = () => ({}),
 ): Refused =>
 (refusal, call, tool) => {
   let now = new Date(env.CLOCK?.now() ?? Date.now()).toISOString()
   background(
     (async () => {
-      let row = occurrence(refusal, call, tool, await where(call), now)
+      let row = occurrence(refusal, call, tool, {
+        release: env.CF_VERSION_METADATA?.id,
+        ...await where(call),
+      }, now)
       await meta(env).apply([row], KERNEL)
     })().catch((e) => caught(e, { request: 'tool refusal', tool: tool ?? '' })),
   )

@@ -20,6 +20,7 @@ export type Ended =
   & { timing?: string }
   & (
     | { said: Bundle[] }
+    | { failed: string }
     | { refused: { code: string; text: string; summary?: string } }
   )
 
@@ -164,10 +165,7 @@ export let receipting = (
       report(error)
       let heard: Heard = {
         asked: record.started,
-        refused: {
-          code: 'unavailable',
-          text: error.message + ' Check what changed before asking again.',
-        },
+        failed: error.message + ' Check what changed before asking again.',
       }
       await results.put(key, { heard })
       return heard
@@ -368,10 +366,7 @@ export let outlasting = <Replay = never>(
             report(error)
             if (!j.issued) return out
             out = {
-              refused: {
-                code: 'unavailable',
-                text: 'The tool finished, but its answer could not be stored.',
-              },
+              failed: 'The tool finished, but its answer could not be stored.',
             }
             await results.put(id, { asked: j.asked, ended: now(), out })
           }
@@ -472,7 +467,9 @@ export let outlasting = <Replay = never>(
     }
     let j = await job
     if (link && replay === undefined) await linkRun(j, link)
-    return hear(j, wait)
+    let heard = await hear(j, wait)
+    if (link && 'running' in heard) await linkRun(j, link)
+    return heard
   }
   let pickup = async (
     asked: string,
@@ -506,7 +503,9 @@ export let outlasting = <Replay = never>(
         'The tool execution restarted before recording an answer.',
       )
       report(error)
-      let out = { refused: { code: 'unavailable', text: error.message } }
+      let out = {
+        failed: error.message + ' Check what changed before asking again.',
+      }
       await results.put(id, { asked, ended: now(), out })
       return { ...out, asked }
     }

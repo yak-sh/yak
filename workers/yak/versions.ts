@@ -1,3 +1,4 @@
+import { CallError } from '@yaks/tools/errors'
 import { releasesPrefix } from '@yaks/platform/file-root'
 // An app's versions as yaks.app's directory keeps them: the `deploy` row each
 // release writes and the `switched` row each move of the live pointer writes,
@@ -135,7 +136,17 @@ export let waiting = async (
       } catch { /* another request moved the fence */ }
     }
     if (Date.now() > until) {
-      throw refuse('unavailable', `release in progress for ${app.slug}; retry`)
+      throw new CallError(
+        'conflict',
+        `A release is in progress for ${space.slug}/${app.slug}.`,
+        `Call app_files ${
+          JSON.stringify({ space: space.slug, app: app.slug, op: 'list' })
+        } ` +
+          'to see the live version and open drafts. ' +
+          (draft === undefined
+            ? 'After the release, retry app_deploy with an open draft ID.'
+            : 'After the release, retry the edit with the same draft if it is still open, or set draft to "new" to apply the edit to a new draft.'),
+      )
     }
     await new Promise((done) => setTimeout(done, 250))
   }

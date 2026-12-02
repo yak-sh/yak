@@ -506,6 +506,9 @@ export let compiled = async (
     throw refuse(
       'arguments',
       `could not compile ${named(ask)}:\n${answer.errors.join('\n')}\n` +
+        (/@yaks\/(?:ui|ux)\b/.test(answer.errors.join('\n'))
+          ? 'For shared parts and their import paths, call guide {"page":"kits"} or open https://yaks.app/docs/kits.md#component-lookup.\n'
+          : '') +
         'The draft remains private; the last release still serves.',
     )
   }

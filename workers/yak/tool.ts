@@ -300,16 +300,33 @@ let listed = (names: string[]) => [...names].sort().join(', ')
  * do, so the next call names one of them. It says nothing of the space they
  * named, so a stranger learns no more than before. */
 export let notMember = async (
-  ctx: Pick<Ctx, 'dir' | 'person'>,
+  ctx: Pick<Ctx, 'dir' | 'person' | 'who'>,
   space: Space,
   seats?: Seat[],
-) =>
-  new CallError(
+  target?: { app: string; write: boolean },
+) => {
+  let choices = target && !ctx.who?.space && !ctx.who?.spaceEid
+    ? (await ctx.dir.reachable(ctx.person)).filter((
+      { space: other, app, role },
+    ) =>
+      other.eid != space.eid && !other.trashed &&
+      (!target.write || writes(role)) &&
+      !app.trashed &&
+      (app.slug == target.app || fileAppMatches([app], target.app).length > 0)
+    ).map(({ space, app }) =>
+      JSON.stringify({ space: space.slug, app: app.slug })
+    )
+    : []
+  return new CallError(
     'access',
     `not a member of ${space.slug}`,
-    `${await yours(ctx, seats)} If you need that space, ask an owner to ` +
-      'invite you with member_add or use an account that already belongs.',
+    (choices.length
+      ? `Retry with ${choices.sort().join(' or ')} as the target. `
+      : '') +
+      `${await yours(ctx, seats)} If you need ${space.slug}, ask an owner to ` +
+      'invite you with member_add or sign in with an account that already belongs.',
   )
+}
 
 // The spaces the caller holds a seat in and the next call naming one, or,
 // holding none, how to get one.
@@ -774,6 +791,7 @@ let callerIn = async (
   administrative?: boolean,
   app?: App | null,
   appGrant?: () => Promise<Role | null | undefined>,
+  target?: string,
 ) => {
   if (
     ctx.who?.spaceEid
@@ -806,7 +824,14 @@ let callerIn = async (
     }
   }
   if (write == 'owner') owner({ space, who })
-  if (!who.role) throw await notMember(ctx, space)
+  if (!who.role) {
+    throw await notMember(
+      ctx,
+      space,
+      undefined,
+      target ? { app: target, write: !!write } : undefined,
+    )
+  }
   if (
     write &&
     !(app && appGrant ? edits(mode(app.access), who.role) : writes(who.role))
@@ -1127,6 +1152,7 @@ async function reached(
               ? page.grants.get(target.eid)
               : (await scope.dir.grant(target, scope.person))?.access
           : undefined,
+        slug,
       )
       if (refused) throw refused
       if (!app || app.space != space.eid) {

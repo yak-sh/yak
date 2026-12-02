@@ -12,6 +12,7 @@ import { Durable, type State } from '@yaks/durable-object/object'
 import { job } from '@yaks/durable-object'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Clock } from '@yaks/fp'
+import { evicted } from '@yaks/durable-object/resets'
 import { answered, running } from './agent.ts'
 import { caught, toolTags } from './defects.ts'
 import { copyOf } from './directory-copy.ts'
@@ -134,15 +135,13 @@ let ran = async (
         timing: c.header('tool_'),
       }
     }
+    if (evicted(e) && options.beforeEffect) throw e
     caught(e, toolTags(asked.tool, asked.args))
     return {
       timing: c.header('tool_'),
-      refused: {
-        code: 'unavailable',
-        text: `${asked.tool} failed on our side, and we have been told: ${
-          e instanceof Error ? e.message : String(e)
-        }`,
-      },
+      failed: `${asked.tool} failed on our side, and we have been told: ${
+        e instanceof Error ? e.message : String(e)
+      }`,
     }
   }
 }

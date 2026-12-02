@@ -220,6 +220,8 @@ export type Visit = {
   audit?: boolean
   /** Sample a scripted scroll after taking the screenshot. */
   scroll?: boolean
+  /** Skip the final image while still running steps and reading diagnostics. */
+  screenshot?: boolean
   /** The document `url` answers with, in place of the one its site serves:
    * a page as a checkout renders it, seen before it deploys. Only the first
    * load of the page is answered so; everything the document asks for, and
@@ -967,7 +969,10 @@ let pageAtWait = `(() => {
   ].join('').slice(0, 120)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
-  let elements = document.querySelectorAll('nav, main, h1, a[href], button, input, select, textarea, [role="button"]')
+  let elements = [
+    ...document.querySelectorAll('button, input, select, textarea, [role="button"]'),
+    ...document.querySelectorAll('a[href], h1, nav, main')
+  ]
   for (let i = 0; i < Math.min(elements.length, 100); i++) {
     let el = elements[i]
     if (!el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') continue
@@ -975,7 +980,9 @@ let pageAtWait = `(() => {
     if (hints.size >= 12) break
   }
   let text = (${pageText(600)}).trim()
+  let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
   return [
+    'Page path: ' + route,
     hints.size ? 'Page elements (sample)\\n' + [...hints].join('\\n') : '',
     text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
   ].filter(Boolean).join('\\n')
@@ -1007,13 +1014,16 @@ let missing = async (
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }. Run just the preceding steps to inspect the page, then retry with a visible selector or a wait before this step.`,
+    }. Check the page path and visible selectors below before retrying.`,
     `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
-      `If the control appears later, insert {"wait": ${PREVIEW_WAIT_EXAMPLE}} before the failed step. ` +
-      PREVIEW_WAIT_RANGE,
+      `In steps[${at - 1}], replace ${
+        JSON.stringify(selector)
+      } with a selector for the intended control from the rendered page. ` +
+      'If the control is on another page, set path to its app-relative route. ' +
+      'To inspect a page without repeating actions, omit steps and set screenshot: true.',
   )
 }
 
@@ -1221,7 +1231,8 @@ let answered = async (
 
 let loaded = async (
   browser: Browser,
-  { url, view, cookies = [], steps = [], allow = [], audit, html }: Visit,
+  { url, view, cookies = [], steps = [], allow = [], audit, html, screenshot }:
+    Visit,
   ms: number,
   time: Clock,
   report: (error: unknown) => void,
@@ -1528,10 +1539,14 @@ let loaded = async (
         if (screens) await screens.shot(frame.name, frame.image)
         else shots.push(frame)
       }
-      let image = await shoot('taking the final screenshot')
+      let image = screenshot === false
+        ? ''
+        : await shoot('taking the final screenshot')
       signal.throwIfAborted()
-      waitingFor('sending the final screenshot')
-      if (screens) await screens.shot('end', image)
+      if (screens && image) {
+        waitingFor('sending the final screenshot')
+        await screens.shot('end', image)
+      }
       return {
         page,
         image: screens ? '' : image,

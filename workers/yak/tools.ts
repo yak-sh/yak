@@ -336,7 +336,7 @@ import {
   url as hostUrl,
 } from '@yaks/platform/host'
 import { foreign, manageAt, pageAt, planSettings } from '@yaks/platform/routes'
-import { SLUG } from '@yaks/platform/names'
+import { fileAppMatches, SLUG } from '@yaks/platform/names'
 import { globs, platformPath } from './router.ts'
 import { vocabAt } from './reach.ts'
 import { applying, seeding, seedPath } from './release-seed.ts'
@@ -657,6 +657,7 @@ let FILES_INPUT: Shape = {
       'Pass an open draft id when several drafts are open, or to choose ' +
         'the draft to discard or use as the base for drafts. Omit draft ' +
         "to use this conversation's only current draft or the app's only current draft. " +
+        'If several current drafts match, an op: list shows live files and all draft IDs when the app has a release. ' +
         'With none current, a read sees the live ' +
         'files and a write opens a draft. Released or discarded ids are ' +
         'closed. Use an open id or write without draft if none are open. ' +
@@ -5145,6 +5146,7 @@ let OURS: Row[] = [
             ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
             : undefined,
           ownBy(who),
+          !write ? { onAmbiguity: op == 'list', retry: retry(NEW) } : undefined,
         )
       let asked = id == NEW
         ? anew(NEW, ctx.fileDraftCall ?? ctx.call)
@@ -5215,7 +5217,7 @@ let OURS: Row[] = [
           path,
           own(Object.keys(d.files)),
           tree,
-          { space: space.slug, app: app.slug, ...draft ? { draft } : {} },
+          { space: space.slug, app: app.slug, draft: draft ?? NEW },
           where,
         )
       }
@@ -5324,8 +5326,10 @@ let OURS: Row[] = [
                   ? `These are live v${version}.`
                   : 'Nothing is released yet.'
                 : live
-                ? `These are live v${version}; this conversation has no ` +
-                  'draft of the app, and its first write opens one.'
+                ? `These are live v${version}.` +
+                  (others.length
+                    ? ' Pass a draft ID below to open its files.'
+                    : ' A write opens a draft.')
                 : 'Nothing is released yet, and this conversation has no ' +
                   'draft of the app; its first write opens one.'
               : !live
@@ -5409,7 +5413,7 @@ let OURS: Row[] = [
           let create = {
             space: space.slug,
             app: app.slug,
-            ...draft ? { draft } : {},
+            draft: draft ?? NEW,
             op: 'write',
             path,
             content: '<file text>',
@@ -7419,7 +7423,17 @@ let OURS: Row[] = [
         : listing.seats
       let held = new Set(seats.map((s) => s.space.eid))
       let whole = listing.apps.filter((a) => held.has(a.space))
-      let every = named == null ? whole : whole.filter((a) => a.slug == named)
+      let exact = named == null ? whole : whole.filter((a) => a.slug == named)
+      let every = exact.length || named == null
+        ? exact
+        : fileAppMatches(whole, named)
+      if (!exact.length && every.length > 1) {
+        throw refuse(
+          'arguments',
+          'Several apps match. Retry app_list with one of these app slugs: ' +
+            every.map((a) => a.slug).sort().join(', '),
+        )
+      }
       if (named != null && !every.length) {
         throw await noApp(ctx, seats[0]!.space, named, listing.apps)
       }
