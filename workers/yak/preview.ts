@@ -1016,11 +1016,20 @@ let preparedDraft = async (
 // A page as yak-browser rendered it, held on the space's budget for the most
 // browser time a load and its check can take (@yaks/platform/browser-visit),
 // refused there in the directory's own transaction, and charged
-// the time it took, failing or not (model-spend.ts `onHold`).
-let rendering = async (ctx: Ctx, space: Space, app: App, visit: Visit) => {
+// the time it took, failing or not (model-spend.ts `onHold`). Opening a page
+// is safe to repeat, as a reload is, and a draft's steps write to its own
+// branch; only steps on the released app act on live rows, so only they
+// keep a restart from opening the page again.
+let rendering = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  visit: Visit,
+  live = false,
+) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
-  await ctx.beforeEffect?.()
+  if (live && visit.steps?.length) await ctx.beforeEffect?.()
   let rendered = await onHold(
     ctx.env,
     space,
@@ -1173,7 +1182,7 @@ let released = async (
     cookies,
     steps,
     scroll: !steps.length,
-  })
+  }, true)
   let scroll = shot.diagnostics.scroll
   if (scroll && scroll.blocking > SCROLL_BUDGET) {
     let page = new URL(at).pathname.slice(0, 250)

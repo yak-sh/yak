@@ -450,6 +450,68 @@ test('a preview refusal is readable by the same handle after the host restarts',
   }
 })
 
+test('a draft preview handle opens its page again after a restart cuts the browser', async () => {
+  let time = clock(Date.now())
+  let opening = Promise.withResolvers<void>()
+  let cut = Promise.withResolvers<void>()
+  let visits = 0
+  let restart = () => {}
+  let k = await fresh({
+    BROWSER: {
+      fetch: async () => {
+        if (++visits == 1) {
+          opening.resolve()
+          await cut.promise
+        }
+        return Response.json({
+          image: 'shot',
+          shots: [],
+          text: 'New post',
+          status: 200,
+          duration: 100,
+          console: [],
+          errors: [],
+          dialogs: [],
+          accessibility: { problems: [], review: [] },
+        })
+      },
+    },
+  }, (env) => restart = outlasts(env, undefined, time))
+  try {
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    await agent.tool('app_files', {
+      space,
+      app: 'site',
+      files: [{ path: 'index.html', content: '<button id="new">New</button>' }],
+    })
+    let first = agent.answer('app_preview', {
+      space,
+      app: 'site',
+      steps: [{ tap: '#new' }],
+    })
+    await Promise.race([
+      opening.promise,
+      first.then((out) => {
+        throw new Error(out.text)
+      }),
+    ])
+    await time.advance(PATIENCE)
+    let { value } = await first
+    restart()
+    let shown = await agent.answer('result_wait', {
+      result_handle: value?.result_handle,
+    })
+    assertStringIncludes(shown.text, 'Private draft preview')
+    assertEquals(visits, 2)
+    assertEquals(k.reported.some((row) => row.error), false)
+  } finally {
+    cut.resolve()
+    await k.stop()
+  }
+})
+
 test('app_deploy through the door runs in its object, one per arguments, and answers its release', async () => {
   let keys: string[] = []
   let k = await fresh({}, (env) => outlasts(env, (key) => keys.push(key)))
