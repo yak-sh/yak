@@ -1632,11 +1632,14 @@ for (let audit of [false, undefined]) {
 test('the visit deadline while waiting for step 7 names the missing element', async () => {
   let { document } = parseHTML(
     '<html><body class="loading"><h1 id="status">Still loading</h1>' +
-      '<button class="retry">Refresh</button></body></html>',
+      '<button class="retry" data-retry>Refresh</button>' +
+      '<input data-not-now></body></html>',
   )
   for (let el of document.querySelectorAll('h1, button')) {
     el.getClientRects = () => [{}] as unknown as DOMRectList
   }
+  document.querySelector('input')!.getClientRects = () =>
+    [] as unknown as DOMRectList
   let p = page({
     world: (expression) =>
       new Function(
@@ -1685,7 +1688,8 @@ test('the visit deadline while waiting for step 7 names the missing element', as
   )
   assertStringIncludes(body.failed, 'Still loading')
   assertStringIncludes(body.failed, 'body.loading')
-  assertStringIncludes(body.failed, 'button.retry')
+  assertStringIncludes(body.failed, 'button.retry[data-retry] — "Refresh"')
+  assertStringIncludes(body.failed, 'matched 1 hidden element')
   assertStringIncludes(body.failed, 'Page path: /')
   assertStringIncludes(body.failed, 'In steps[6], replace')
   assertStringIncludes(body.failed, 'Step 8 (press) was not run.')

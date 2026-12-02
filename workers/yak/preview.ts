@@ -1041,7 +1041,6 @@ let rendering = async (
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
-  if (live && visit.steps?.length) await ctx.beforeEffect?.()
   let rendered = await onHold(
     ctx.env,
     space,
@@ -1051,11 +1050,15 @@ let rendering = async (
       previewStage(
         ctx,
         'preview_browser',
-        () =>
-          render(ctx.env, visit, (duration) => {
+        async () => {
+          if (live && visit.steps?.some((step) => !('wait' in step))) {
+            await ctx.beforeEffect?.()
+          }
+          return await render(ctx.env, visit, (duration) => {
             spent(browserDollars(duration))
             return Promise.resolve()
-          }, { space: space.slug, app: app.slug }),
+          }, { space: space.slug, app: app.slug })
+        },
       ),
     { source: 'browser', person: ctx.person },
   ).catch((e) => {

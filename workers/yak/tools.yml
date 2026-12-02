@@ -283,8 +283,10 @@ app_files:
     A restore is itself a write;
     discard: closes an open draft and requires its draft id when several
     drafts are open.
-    Pass draft with an open draft id when several drafts are open. Omit it
-    to use the only open draft. With none open, reads see the live files and
+    Pass draft with an open draft id to pick a specific draft. Without one,
+    the tool uses this conversation's only current draft or the app's only
+    current draft. When several match, op: list shows the live files if
+    released and names the open draft IDs. With none open, reads see the live files and
     writes open a draft. Released or discarded draft ids are closed. Use
     an open id, or write without draft to open a new one when none are open.
     Every write returns its draft id. Use draft: new to list or read the live
@@ -539,8 +541,10 @@ app_preview:
     {{render}} seconds to load and be captured and {{step}} more for each
     step, {{most}} seconds at most; wait and wait steps get time of their own
     besides. A selector step waits up to {{find}} seconds for a visible match.
-    If it expires, the refusal names the step and selector and includes an excerpt
-    of the page's visible text when available. A released preview of a private
+    If it expires, the refusal names the step and includes the rendered path,
+    visible control selectors and a page text excerpt when available.
+    To read the page before choosing a step, send steps: [{wait: 0}] and
+    screenshot: false. A released preview of a private
     app signs the browser in as you. Steps on a release can change live data.
     The browser runs on Cloudflare; no local files, CLI or computer is needed.
     A draft build or browser check still in progress after 40 seconds

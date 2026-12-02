@@ -2425,6 +2425,14 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
         error.message,
         'ask an owner to invite you with member_add',
       )
+      assertStringIncludes(
+        error.message,
+        JSON.stringify({
+          space,
+          email: '<your sign-in email>',
+          role: 'viewer',
+        }),
+      )
     }
     let malformed = await assertRejects(
       () =>

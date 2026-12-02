@@ -945,6 +945,7 @@ type Finding = {
   steps: Step[]
   at: number
   selector: string
+  path: string
   since: number
   problems: string[]
 }
@@ -960,53 +961,80 @@ class ElementWaitExpired extends Error {}
 
 // Runs in the isolated world, like pageText. Return selector hints without
 // copying markup, form values or link destinations.
-let pageAtWait = `(() => {
+let pageAtWait = (selector: string) =>
+  `(() => {
+  let wanted = ${JSON.stringify(selector)}
+  let control = 'button, input, select, textarea, [role="button"], [role="combobox"]'
+  let visible = (el) => el.getClientRects().length &&
+    getComputedStyle(el).visibility === 'visible'
   let name = (el) => [
     el.localName,
     el.id ? '#' + CSS.escape(el.id) : '',
     ...Array.from(el.classList).slice(0, 4).map(c => '.' + CSS.escape(c)),
-    el.hasAttribute('data-route') ? '[data-route]' : ''
+    ...el.getAttributeNames().filter(a => a.startsWith('data-'))
+      .slice(0, 4).map(a => '[' + CSS.escape(a) + ']')
   ].join('').slice(0, 120)
+  let label = (el) => (el.getAttribute('aria-label') ||
+    el.getAttribute('placeholder') || el.innerText || '').trim()
+    .replace(/\\s+/g, ' ').slice(0, 80)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
+  let region = document.querySelector('[role="dialog"], dialog[open], main, [role="main"]')
   let elements = [
-    ...document.querySelectorAll('button, input, select, textarea, [role="button"]'),
+    ...Array.from(region?.querySelectorAll(control) ?? []).slice(0, 100),
+    ...Array.from(document.querySelectorAll(control)).slice(0, 100),
     ...document.querySelectorAll('a[href], h1, nav, main')
   ]
-  for (let i = 0; i < Math.min(elements.length, 100); i++) {
-    let el = elements[i]
-    if (!el.getClientRects().length || getComputedStyle(el).visibility !== 'visible') continue
-    hints.add(name(el))
-    if (hints.size >= 12) break
+  for (let el of elements.slice(0, 220)) {
+    if (!visible(el)) continue
+    let target = name(el)
+    let parent = el.parentElement?.closest('[id], [class]')
+    if (target === el.localName && parent && parent !== document.body) {
+      target = name(parent) + ' ' + target
+    }
+    let text = label(el)
+    hints.add(text ? target + ' — ' + JSON.stringify(text) : target)
+    if (hints.size >= 16) break
+  }
+  let hidden = ''
+  try {
+    let matches = document.querySelectorAll(wanted)
+    if (matches.length && !Array.from(matches).some(visible)) {
+      hidden = 'The selector matched ' + matches.length + ' hidden element(s).'
+    }
+  } catch {
+    // Puppeteer also accepts selectors beyond CSS.
   }
   let text = (${pageText(600)}).trim()
   let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
   return [
     'Page path: ' + route,
+    hidden,
     hints.size ? 'Page elements (sample)\\n' + [...hints].join('\\n') : '',
     text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
   ].filter(Boolean).join('\\n')
 })()`
 
 let missing = async (
-  { page, steps, at, selector, since, problems }: Finding,
+  { page, steps, at, selector, path, since, problems }: Finding,
   ended: number,
   time: Clock,
   report: (error: unknown) => void,
 ) => {
   let seconds = Math.min(FIND, ended - since) / 1000
-  let seen = 'The page snapshot was unavailable.'
+  let seen =
+    `Last requested path: ${path}\nThe rendered page snapshot was unavailable.`
   try {
     seen = await bounded(
       time,
       READ,
       () => 'Reading the page after a wait',
       async (signal) => {
-        let world = await isolated(page)
+        let world = await isolated(page, signal)
         signal.throwIfAborted()
-        return String(await world.evaluate(pageAtWait) ?? '').trim()
+        return String(await world.evaluate(pageAtWait(selector)) ?? '').trim()
       },
-    )
+    ) || seen
   } catch (e) {
     if (!(e instanceof BrowserTimeout)) report(e)
   }
@@ -1014,7 +1042,7 @@ let missing = async (
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }. Check the page path and visible selectors below before retrying.`,
+    }. Check the page diagnostics before retrying.`,
     `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
@@ -1022,8 +1050,9 @@ let missing = async (
       `In steps[${at - 1}], replace ${
         JSON.stringify(selector)
       } with a selector for the intended control from the rendered page. ` +
+      'If the selector matched a hidden control, add the step that opens it first. ' +
       'If the control is on another page, set path to its app-relative route. ' +
-      'To inspect a page without repeating actions, omit steps and set screenshot: true.',
+      'To read the page without repeating actions or taking a screenshot, send steps: [{wait: 0}], screenshot: false.',
   )
 }
 
@@ -1338,6 +1367,7 @@ let loaded = async (
       waitingFor('waiting for the page to reach DOMContentLoaded')
       let status = 0
       let partial = false
+      let path = sameOriginPath(origin, url) ?? '/'
       openingDocument = true
       try {
         status = await navigation.go(() =>
@@ -1443,12 +1473,14 @@ let loaded = async (
         }
         if ('open' in step) {
           waitingFor(`opening ${step.open}`)
+          let address = new URL(step.open, url).href
           status = await navigation.go(() =>
-            page.goto(new URL(step.open, url).href, {
+            page.goto(address, {
               waitUntil: 'domcontentloaded',
               timeout: LOAD,
             })
           )
+          path = sameOriginPath(origin, address) ?? path
           continue
         }
         if ('push' in step) {
@@ -1490,6 +1522,7 @@ let loaded = async (
                 steps,
                 at: i + 1,
                 selector,
+                path,
                 since: time.now(),
                 problems,
               }

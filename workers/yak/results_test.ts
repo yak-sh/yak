@@ -89,13 +89,13 @@ test('a jq escape refusal gives a JSON argument the caller can replay', async ()
   )
 })
 
-test('a jq slice refusal names the input root and the sliced path and type', async () => {
+test('a jq slice refusal supplies a query that can read the sliced target', async () => {
   for (
-    let [query, path, type] of [
-      ['.[:3]', '.', 'object'],
-      ['.result[0][:3]', '.result[0]', 'object'],
-      ['.result[0].id | .[:3]', '.result[0].id', 'number'],
-    ]
+    let [query, path, type, values] of [
+      ['.[:3]', '.', 'object', [['result']]],
+      ['.result[0][:3]', '.result[0]', 'object', [['body', 'id', 'name']]],
+      ['.result[0].id | .[:3]', '.result[0].id', 'number', [0]],
+    ] as const
   ) {
     let error = await assertRejects(
       () => queryResult(g, summary.id, query, source, person),
@@ -109,6 +109,12 @@ test('a jq slice refusal names the input root and the sliced path and type', asy
       error.message,
     )
     ok(!error.message.includes('row 0'))
+    let { query: next } = JSON.parse(
+      error.message.split('same id and ')[1].slice(0, -1),
+    )
+    equal(await queryResult(g, summary.id, next, source, person), {
+      values: [...values],
+    })
   }
 })
 

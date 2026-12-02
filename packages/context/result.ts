@@ -95,7 +95,12 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
         { limits: { ...LIMITS, maxOutputs: RESULT_MAX } },
       )
       if (typeof type == 'string') {
-        return ' Slice target ' + path + ' has type ' + type + '.'
+        let next = type == 'object' ? path + ' | keys' : path
+        return ' Slice target ' + path + ' has type ' + type + '. ' +
+          (type == 'object'
+            ? 'To list its keys, '
+            : 'To read that value without slicing, ') +
+          'retry with the same id and ' + JSON.stringify({ query: next }) + '.'
       }
     }
   } catch {

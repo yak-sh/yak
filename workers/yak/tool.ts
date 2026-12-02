@@ -302,28 +302,36 @@ export let notMember = async (
   ctx: Pick<Ctx, 'dir' | 'person' | 'who'>,
   space: Space,
   seats?: Seat[],
-  target?: { app: string; write: boolean },
+  write: boolean | 'owner' = false,
+  target?: string,
 ) => {
   let choices = target && !ctx.who?.space && !ctx.who?.spaceEid
     ? (await ctx.dir.reachable(ctx.person)).filter((
       { space: other, app, role },
     ) =>
       other.eid != space.eid && !other.trashed &&
-      (!target.write || writes(role)) &&
+      (!write || writes(role)) &&
       !app.trashed &&
-      (app.slug == target.app || fileAppMatches([app], target.app).length > 0)
+      (app.slug == target || fileAppMatches([app], target).length > 0)
     ).map(({ space, app }) =>
       JSON.stringify({ space: space.slug, app: app.slug })
     )
     : []
   return new CallError(
     'access',
-    `not a member of ${space.slug}`,
+    `not a member of ${space.slug}. Use app_list to find a space you can open, or ask an owner to invite you with member_add.`,
     (choices.length
       ? `Retry with ${choices.sort().join(' or ')} as the target. `
       : '') +
-      `${await yours(ctx, seats)} If you need ${space.slug}, ask an owner to ` +
-      'invite you with member_add or sign in with an account that already belongs.',
+      `${await yours(
+        ctx,
+        seats,
+      )} To get access to ${space.slug}, ask an owner to send member_add ` +
+      JSON.stringify({
+        space: space.slug,
+        email: '<your sign-in email>',
+        role: write == 'owner' ? 'owner' : write ? 'editor' : 'viewer',
+      }) + '. Accept the invitation, then retry the original call.',
   )
 }
 
@@ -828,7 +836,8 @@ let callerIn = async (
       ctx,
       space,
       undefined,
-      target ? { app: target, write: !!write } : undefined,
+      write,
+      target,
     )
   }
   if (
