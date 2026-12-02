@@ -110,6 +110,34 @@ test('a whole read streams the object using the GET metadata', async () => {
   assertEquals(gets, 1)
 })
 
+test('a whole read resumes at the last byte after the bucket connection drops', async () => {
+  let bucket = fake()
+  await bucket.put('key', encode('saved'))
+  let get = bucket.get, ranges: unknown[] = []
+  let lost = Object.assign(Error('Network connection lost.'), {
+    retryable: true,
+  })
+  bucket.get = async (key, options) => {
+    ranges.push(options?.range)
+    let object = (await get(key, options))!
+    if (options) return object
+    let first = true
+    return {
+      ...object,
+      body: new ReadableStream<Uint8Array>({
+        pull: (controller) => {
+          if (!first) return controller.error(lost)
+          first = false
+          controller.enqueue(encode('sa'))
+        },
+      }),
+    }
+  }
+  let file = await wholeObject(bucket, 'key', immediate)
+  assertEquals(await new Response(file?.body).text(), 'saved')
+  assertEquals(ranges, [undefined, { offset: 2, length: 3 }])
+})
+
 test('an object-store read fetches only the requested byte span', async () => {
   let bucket = fake()
   let calls: { offset: number; length: number }[] = []

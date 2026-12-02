@@ -92,9 +92,10 @@ export let bucketCode = (e: unknown): number | undefined => {
 /** Whether the bucket failed on its own side, including the Workers binding
  * which carries R2's code in its message rather than on the Error. */
 export let busy = (e: unknown): boolean => {
-  let { status, statusCode, message } = Object(e)
+  let { status, statusCode, message, retryable } = Object(e)
   let http = Number(status ?? statusCode)
   return BUSY.includes(bucketCode(e) ?? 0) ||
+    retryable === true && message === 'Network connection lost.' ||
     // workerd uses this fallback when the HTTP error has no CF-R2-Error
     // header. Uploading the same numbered part can safely be sent again.
     message === 'uploadPart: Unspecified error (0)' ||
