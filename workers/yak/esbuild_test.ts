@@ -49,10 +49,9 @@ let catalog: Catalog = {
   },
 }
 
-// An app of these files deployed, with a compiler that answers `answer`, or
-// the response it gives instead, and Cloudflare's API answering every upload.
+// A deployed app backed by `compile` and a Cloudflare API that accepts uploads.
 let scenario = async (
-  answer: (ask: Ask) => Partial<Answer> | Response = () => ({}),
+  compile: (ask: Ask) => Partial<Answer> | Response = () => ({}),
   compiler = true,
 ) => {
   let asks: Ask[] = []
@@ -69,7 +68,7 @@ let scenario = async (
       assertEquals(job.origin, 'https://yaks.app')
       let ask = job.ask
       asks.push(ask)
-      let out = answer(ask)
+      let out = compile(ask)
       return out instanceof Response ? out : Response.json({
         pages: {},
         assets: {},
@@ -88,13 +87,15 @@ let scenario = async (
   } as Partial<Env>, catalog)
   let { dir } = await seeded(p.env, 'public', p.dir)
   let ctx = { env: p.env, dir, person: ADA } as Ctx
-  let tool = async (name: string, args: Record<string, unknown> = {}) =>
-    (await call(ctx, name, {
+  let answer = (name: string, args: Record<string, unknown> = {}) =>
+    call(ctx, name, {
       space: 'ada',
       app: 'cookbook',
       ...name == 'app_deploy' ? { message: 'Release the built cookbook.' } : {},
       ...args,
-    })).text
+    })
+  let tool = async (name: string, args?: Record<string, unknown>) =>
+    (await answer(name, args)).text
   let write = (files: Record<string, string>) =>
     tool('app_files', {
       files: Object.entries(files).map(([path, content]) => ({
@@ -135,6 +136,7 @@ let scenario = async (
     dir,
     asks,
     uploads,
+    answer,
     tool,
     write,
     served,
@@ -612,10 +614,14 @@ test('a remake that writes a new lock leaves nothing unreleased', async () => {
     await s.tool('app_files', { op: 'read', path: 'package-lock.json' }),
     '{"lockfileVersion": 2}\n',
   )
-  assertStringIncludes(
-    await s.tool('app_files', { op: 'list' }),
-    'These are live v1. A write opens a draft.',
-  )
+  let { value } = await s.answer('app_files', { op: 'list' })
+  let { version, draft, drafts, unreleased } = value!
+  assertEquals({ version, draft, drafts, unreleased }, {
+    version: 1,
+    draft: null,
+    drafts: [],
+    unreleased: false,
+  })
   assertStringIncludes(
     await s.tool('app_deploy', { base: 0 }),
     'Would replace: (none)',

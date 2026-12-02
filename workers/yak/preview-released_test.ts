@@ -7,6 +7,7 @@ import { cleanup, equal, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { assertRejects, assertStringIncludes } from '@std/assert'
 import { system } from '@yaks/fp'
+import { parseHTML } from 'linkedom'
 import {
   answer,
   type Browsing,
@@ -27,7 +28,8 @@ let browsing: Browsing = {
   acquire: () => Promise.resolve('session'),
   connect: () => {
     let visit = visits.at(-1)!
-    let text = ''
+    let location = new URL(visit.url)
+    let document: ReturnType<typeof parseHTML>['document']
     let input = actions((line) => did.push(line))
     return Promise.resolve({
       newPage: () =>
@@ -44,11 +46,19 @@ let browsing: Browsing = {
           emulateMediaFeatures: () => Promise.resolve(),
           setCookie: () => Promise.resolve(),
           goto: async (url: string) => {
-            let { host, pathname } = new URL(url)
+            location = new URL(url)
             let cookie = (visit.cookies ?? [])
               .map((c) => `${c.name}=${c.value}`).join('; ')
-            let r = await k.at(host, pathname, { headers: { cookie } })
-            text = await r.text()
+            let r = await k.at(location.host, location.pathname, {
+              headers: { cookie },
+            })
+            document = parseHTML(await r.text()).document
+            for (let el of document.querySelectorAll('script, style')) {
+              el.remove()
+            }
+            for (let el of document.querySelectorAll('h1, button')) {
+              el.getClientRects = () => [{}] as unknown as DOMRectList
+            }
             return { status: () => r.status }
           },
           createCDPSession: () =>
@@ -58,7 +68,18 @@ let browsing: Browsing = {
                 let expression = params?.expression
                 let width = visit.view.width
                 let value = expression?.includes('innerText')
-                  ? text
+                  ? new Function(
+                    'document',
+                    'location',
+                    'CSS',
+                    'getComputedStyle',
+                    'return ' + expression,
+                  )(
+                    document,
+                    location,
+                    { escape: (value: string) => value },
+                    () => ({ visibility: 'visible' }),
+                  )
                   : expression?.startsWith(FIT)
                   ? { page: width, window: width, past: [] }
                   : expression?.includes('axe.run(document')
@@ -112,7 +133,8 @@ for (let app of ['shut', 'open']) {
     space,
     app,
     path: 'index.html',
-    content: `<html><body>The ${app} release</body></html>`,
+    content:
+      `<html><head></head><body><h1>The ${app} release</h1><button id="refresh">Refresh</button></body></html>`,
   })
   await agent.tool('app_deploy', { space, app })
 }
@@ -292,6 +314,8 @@ test('an expired preview step shows what was on the page and stops later steps',
   )
   assertStringIncludes(refusal.message, 'Step 2 waited')
   assertStringIncludes(refusal.message, 'visible element matching "#missing"')
+  assertStringIncludes(refusal.message, 'Page path: /shut/')
+  assertStringIncludes(refusal.message, 'button#refresh')
   assertStringIncludes(refusal.message, 'The shut release')
   assertStringIncludes(refusal.message, 'In steps[1], replace "#missing"')
   assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')
