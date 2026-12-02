@@ -140,7 +140,7 @@ export let resized =
 export let admitted = (
   send: Fetch,
   clock: Pick<Clock, 'now'> = system,
-) => {
+): { fetch: Fetch; idle: (stop: () => Promise<void>) => Promise<void> } => {
   let active: { until: number } | undefined
   let stopping: Promise<void> | undefined
   let current = (now: number) => active && active.until > now
