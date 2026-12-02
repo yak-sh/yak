@@ -450,6 +450,8 @@ type Ctx = {
   walk?: { comp: string; index: string } | null
   /** A mandatory stored value filter narrows the root rows (`narrowed`). */
   narrowed?: boolean
+  /** the components every row the query admits holds (`wornBy`) */
+  worn?: readonly string[]
   /** A mandatory derived equality whose owners are few (`DerivedProp.few`):
    * its selection drives, and every other clause tests the owners it names. */
   few?: Pred
@@ -3396,6 +3398,7 @@ let beginning = (
   ctx.bounded = finite != null || named(ctx, ast)
   ctx.narrowed = narrowed(ctx, ast.clauses)
   ctx.few = few(ctx, ast.clauses)
+  ctx.worn = wornBy(ast.clauses)
   for (let e of ctx.ext) {
     let preparing = false
     let view = (read: (e: Extension) => Raw | null): Screen => {
@@ -4465,10 +4468,23 @@ let grams = (ctx: Ctx, p: Pred): Found | undefined => {
   ) return
   let needle = flat(p.value)
   for (let e of ctx.ext) {
-    let found = e.contains?.(p.path[0], p.path[1], needle)
+    let found = e.contains?.(p.path[0], p.path[1], needle, ctx.worn)
     if (found) return found
   }
 }
+
+// The components every row a query admits holds: those it requires by name
+// (`.entry`), and those whose property a mandatory test needs a value of.
+let wornBy = (cs: Clause[]): string[] => [
+  ...new Set(
+    flattened(cs).flatMap((c) =>
+      c.kind == 'pred' && !c.not && !c.where && c.path[0] != 'entity' &&
+        (c.path.length == 1 ? opOf(c) == EXISTS : needs(opOf(c), c.value))
+        ? [c.path[0]]
+        : []
+    ),
+  ),
+]
 
 // The owners a substring index finds for a `~=` test, when they are few
 // enough to drive a read, else undefined.

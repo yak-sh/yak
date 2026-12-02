@@ -132,3 +132,21 @@ export let grammed = (needle: string, most = GRAMS): string | null => {
     .map((i) => `"${chars.slice(i, i + 3).join('').replaceAll('"', '""')}"`)
     .join(' AND ')
 }
+
+// An ASCII `~=` needle as a phrase of a word index: its whole words in order,
+// as FTS5's default tokenizer splits them (runs of letters and digits), less a
+// first or last one it may have cut from a longer word. A text holding the
+// needle holds those words one after another, so a word index that keeps where
+// each word stands finds every such text, and few others. Null for a needle
+// with no whole word inside it.
+///
+/// phrased('apps shows the new button') -> '"shows the new"'
+/// phrased(' the new') -> '"the"'
+/// phrased('on-the hoard.') -> '"the hoard"'
+/// phrased('wyrmling') -> null
+export let phrased = (needle: string): string | null => {
+  let words = needle.match(/[a-z0-9]+/gi) ?? []
+  let from = Number(/^[a-z0-9]/i.test(needle))
+  let to = words.length - Number(/[a-z0-9]$/i.test(needle))
+  return from < to ? `"${words.slice(from, to).join(' ')}"` : null
+}

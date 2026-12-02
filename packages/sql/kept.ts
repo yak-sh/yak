@@ -340,8 +340,12 @@ let view = (e: Extension, begins: boolean): Extension => {
         get contains() {
           let contains = e.contains
           return contains &&
-            ((comp: string, prop: string, needle: string) =>
-              mark(contains(comp, prop, needle)))
+            ((
+              comp: string,
+              prop: string,
+              needle: string,
+              within?: readonly string[],
+            ) => mark(contains(comp, prop, needle, within)))
         },
       },
     )

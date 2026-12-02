@@ -160,12 +160,15 @@ export type Ranks = (q: And) => string | null
 // the property but cannot name them yet (it is still being filled, or this
 // file does not hold it), so the read goes in its own order and tests every
 // text. Null declines: no index covers the property, or the needle is too
-// short for it. @yaks/fts answers from its trigram indexes; the binder keeps
-// the test either way, so what it answers changes only how a read is planned.
+// short for it. `within` are the components every row the read keeps holds,
+// so an index of only their owners' texts can answer for the rest. @yaks/fts
+// answers from its trigram and word indexes; the binder keeps the test either
+// way, so what it answers changes only how a read is planned.
 export type Contains = (
   comp: string,
   prop: string,
   needle: string,
+  within?: readonly string[],
 ) => Found | null
 export type Found = { owners?: Query; few: boolean }
 

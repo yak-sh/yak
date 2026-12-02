@@ -34,6 +34,7 @@ import {
   and,
   as,
   col,
+  type Compound,
   count,
   type Driver,
   eq,
@@ -48,6 +49,7 @@ import {
   type Query,
   type Raw,
   type Screen,
+  type Select,
   select,
   type Selection,
   type Site,
@@ -66,7 +68,7 @@ import {
   withinOwners,
 } from './search.ts'
 import { type Field, indexes, tableOf, tailOf, trim, worded } from './fields.ts'
-import { grammed, named, term } from './term.ts'
+import { grammed, named, phrased, term } from './term.ts'
 import { DONE, type Filler, PAST, PIECES, SPAN } from './ddl.ts'
 import { type And, type Clause, map, words as wordsIn } from '@yaks/query/core'
 
@@ -326,7 +328,16 @@ export let search = (
     // first SPAN characters lie whole in the first CUT or in one piece, so
     // its trigrams are those characters'. A file without the tail index
     // (an older writer's) holds the marker, and every longer text with it.
-    contains: (comp, prop, needle) => {
+    //
+    // More than FEW_TEXTS of them, the texts a word index finds holding the
+    // needle's whole words in order (`phrased`) take their place where those
+    // are few: one that covers the property for every owner the read keeps,
+    // its text's own or one of a component the read requires (`within`). A
+    // phrase of common words is in every long text's trigrams, and few of
+    // their words: `.entry & .content.body~="apps shows the new button"`
+    // found 18,841 texts holding 1.1 GB, and walked the box's every entity
+    // to test them, 11 s (bug 14fa2b99); "shows the new" is in 117.
+    contains: (comp, prop, needle, within = []) => {
       // SQLite's trigram tokenizer and Unicode lowercasing can disagree.
       // Only use its candidates for the ASCII LIKE path.
       if (/\P{ASCII}/u.test(needle)) return null
@@ -376,17 +387,37 @@ export let search = (
       // answered rather than declined, is built again next time rather than
       // kept (@yaks/sql kept.ts).
       if (!db || !stands(fts) || fill?.pending(fts)) return { few: false }
-      let key = `${fts}\0${m}`
+      let phrase = phrased(needle)
+      let words = phrase
+        ? indexes(worded(fields), db.stored?.v).find((w) =>
+          w.comp == comp && w.props.includes(prop) &&
+          (!w.on || within.includes(w.on)) && stands(tableOf(w)) &&
+          !fill?.pending(tableOf(w))
+        )
+        : undefined
+      let key = `${fts}\0${m}\0${words ? tableOf(words) : ''}`
       let known = found.get(key)
       if (known) return known
       // Only a caller's read begins, so a compile that never does (a rule's
       // patterns) keeps no more than a few.
       if (found.size >= 64) found.clear()
-      let [{ n }] = db.query(select({
-        cols: [as(count(), 'n')],
-        from: from({ ...owners, limit: lit(FEW_TEXTS + 1) }, 'r'),
-      }))
-      let answer = { owners, few: Number(n) <= FEW_TEXTS }
+      let few = (q: Select | Compound) =>
+        Number(
+          db.query(select({
+            cols: [as(count(), 'n')],
+            from: from({ ...q, limit: lit(FEW_TEXTS + 1) }, 'r'),
+          }))[0].n,
+        ) <= FEW_TEXTS
+      let said = words && select({
+        cols: [col('rowid')],
+        from: table(tableOf(words)),
+        where: match(tableOf(words), phrase!),
+      })
+      let answer = few(owners)
+        ? { owners, few: true }
+        : said && few(said)
+        ? { owners: said, few: true }
+        : { owners, few: false }
       found.set(key, answer)
       return answer
     },

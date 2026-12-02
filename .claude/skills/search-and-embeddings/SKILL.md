@@ -33,11 +33,13 @@ another.
   comes first. `.order=search` orders by it, and so does a window (`.limit`,
   `.after`) of any query with words that states no other order. Hits carry a computed `rank` and snippets marked
   `\x01…\x02`, never HTML.
-- **Substrings:** `~=` matches a substring, which no word index finds. A
+- **Substrings:** `~=` matches a substring, which no word index finds alone. A
   property marked `contains: true` (`content.body`) keeps an FTS5 trigram index
   (@yaks/fts "Substring indexes"); a needle it finds in at most 4,000 rows reads
-  only those, and a commoner one reads in order and stops at its page, reading
-  only the rows the index found.
+  only those. Past that, a word index on the property finds the texts holding
+  the needle's whole words in order, and reads only those where they are few
+  (an `entry`-scoped one only for a read requiring `.entry`). A commoner needle
+  reads in order and stops at its page, reading only the rows the index found.
 - **Meaning:** `.near=<entity>` ranks entities by cosine similarity of stored
   vectors to that entity's vector, among whatever the rest of the query admits;
   `.order=similar` orders by it (packages/embedding/README.md, "How `.near`

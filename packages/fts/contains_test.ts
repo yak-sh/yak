@@ -16,6 +16,7 @@ import {
   FEW_TEXTS,
   grams,
   heal,
+  indexed,
   pieces,
   search,
   SPAN,
@@ -272,4 +273,67 @@ test('an indexed property still finds Unicode matches the tokenizer can miss', (
     })).map((r) => r.eid),
     ['n1'],
   )
+})
+
+test('a needle whose trigrams more texts hold reads the texts its words are in, in order', () => {
+  // An entry's note is found by its words (`search`) and its substrings. Each
+  // decoy entry holds every trigram of "sat on the hoard" and its words, but
+  // never "on" and "the" one after the other; a note on no entry holds the
+  // phrase.
+  let vocab = loadVocab([{
+    $defs: {
+      entity: { component: true },
+      entry: { component: true, search: ['note.text'] },
+      note: {
+        component: true,
+        properties: { text: { type: 'string', contains: true } },
+      },
+      tombstone: { component: true },
+    },
+  }])
+  let decoys = FEW_TEXTS + 100
+  let texts = [
+    'a wyrm sat on the hoard',
+    'a drake sat on the hoard',
+    ...Array.from(
+      { length: decoys },
+      (_, i) => `${i}: sat on a hoard, then the hoard on it`,
+    ),
+  ]
+  let db = new Database(':memory:'), d = driver(db)
+  let store = storage(d, vocab)
+  store.install()
+  store.raise()
+  let ids = texts.map((_, n) => n + 1)
+  d.query(insert('entity', ...ids.map((i) => ({ id: i, eid: `n${i}` }))))
+  d.query(
+    insert('entry', ...ids.filter((i) => i != 2).map((entity) => ({ entity }))),
+  )
+  d.query(
+    insert('note', ...ids.map((i) => ({ entity: i, text: texts[i - 1] }))),
+  )
+  let fields = indexed(vocab)
+  adopt(d, fields)
+  let tested = 0
+  db.function('like', (pattern: string, value: string, _escape: string) => {
+    tested++
+    let needle = pattern.slice(1, -1).replace(/\\(.)/g, '$1')
+    return Number(value.toLowerCase().includes(needle.toLowerCase()))
+  })
+  let read = (q: string) => {
+    tested = 0
+    let s = render(
+      compile(parse(q), vocab, { extend: [search(fields, d)] }),
+    )
+    let eids = db.prepare(s.sql).all(...s.params).map((r) => String(r.eid))
+    return { eids, tested }
+  }
+  // Only entries are in the word index, so only a read of entries asks it.
+  equal(read('.entry & .note.text~="sat on the hoard"'), {
+    eids: ['n1'],
+    tested: 1,
+  })
+  let { eids, tested: n } = read('.note.text~="sat on the hoard"')
+  equal(eids.sort(), ['n1', 'n2'])
+  ok(n > decoys, `${n} texts tested`)
 })

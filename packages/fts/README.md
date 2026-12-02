@@ -103,11 +103,18 @@ by key and their shape tested, not picked out of every owner of the shape. A
 needle more rows hold reads in its own order and stops at its page, as it does
 without an index, but tests only the texts the index found: a phrase of common
 words has its trigrams in many texts and its substring in few, and testing every
-text for it read them all. Beside a shape, the walk of the archetype index tests
-each owner of the shape for being one of them before any of its rows is read. A
-needle shorter than three characters, and a test while `fill` says the index is
-still being filled, test every text. Bare words never read a substring index
-(`worded(fields)`).
+text for it read them all. More than `FEW_TEXTS`, a word index that covers the
+property finds the texts holding the needle's whole words in order (`phrased`),
+and where those are few they take the trigrams' place: an index scoped to a
+component (`entry` for `content.body`) only for a read that requires it, which
+@yaks/sql says as `within`.
+`.entry & .content.body~="apps shows the new
+button"` found 18,841 texts by
+their trigrams, 1.1 GB of them, and 117 by "shows the new". Beside a shape, the
+walk of the archetype index tests each owner of the shape for being one of them
+before any of its rows is read. A needle shorter than three characters, and a
+test while `fill` says the index is still being filled, test every text. Bare
+words never read a substring index (`worded(fields)`).
 
 ## The four pieces
 
