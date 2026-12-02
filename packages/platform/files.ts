@@ -7,6 +7,7 @@
 // workers/yak files.ts; this machine's from the release directory,
 // ./files-routes.ts).
 import type { Loaded } from '@yaks/blob'
+import { cleanPageHref, cleanPagePath } from '@yaks/client/router'
 
 /** Cloudflare's `assets.not_found_handling`, what answers a path with no
  * file. */
@@ -29,6 +30,8 @@ export type Assets = {
   /** Worker routes eligible for signed-out edge caching. Unset allows every
    * worker route. `false` disables caching of worker responses. */
   cache_worker?: false | string[]
+  /** Exact app paths whose HTML filename remains a public address. */
+  html_redirect_exclude?: string[]
 }
 
 /** What serving reads of an app's wrangler config: its server source
@@ -126,6 +129,15 @@ export let cacheWorkerPaths = (value: unknown): false | string[] | null => {
     : null
 }
 
+export let htmlRedirectPaths = (value: unknown): string[] | null =>
+  Array.isArray(value) &&
+    value.every((path) =>
+      typeof path == 'string' && path.startsWith('/') &&
+      !/[?#*]/.test(path) && /\.html$/i.test(path) && decoded(path) != null
+    )
+    ? value.map((path) => decoded(path)!)
+    : null
+
 /** What answers a page with no file (`resolve`): the config's own
  * `not_found_handling`, and where it says none but declares the app's routes,
  * the nearest 404.html, since a path no route names is no page of the app. */
@@ -150,7 +162,8 @@ export let entryPages = (config: Serving, paths: string[]): string[] => {
   if (paths.includes(index)) return [index]
   return paths.filter((path) => {
     let at = servedAt(config, path)
-    return at != null && /^[^/]+\.html$/.test(at) && at != '404.html'
+    return at != null && !at.includes('/') && /\.html$/i.test(path) &&
+      at != '404.html'
   }).sort()
 }
 
@@ -167,7 +180,108 @@ export let servedAt = (config: Serving, path: string): string | null => {
   let root = rootOf('', config)
   let inside = `/${path}`
   if (!inside.startsWith(`${root}/`)) return null
-  return inside.slice(root.length + 1).replace(/(^|\/)index\.html$/, '$1')
+  let relative = inside.slice(root.length + 1)
+  return pageAlias(`/${relative}`, config.assets)?.slice(1) ?? relative
+}
+
+/** The clean path an ordinary page can use, before checking for a collision. */
+export let pageAlias = (path: string, assets?: Assets): string | null => {
+  if (
+    !/\.html$/i.test(path) || /(?:^|\/)404\.html$/i.test(path) ||
+    assets?.html_redirect_exclude?.includes(path)
+  ) return null
+  let clean = cleanPagePath(path)
+  let leaf = clean.slice(clean.lastIndexOf('/') + 1)
+  return clean != path && pretty(clean) && leaf != '.' && leaf != '..'
+    ? clean
+    : null
+}
+
+/** A relative redirect holds at the app's mount, including a domain or preview. */
+export let aliasLocation = (clean: string): string =>
+  encodeURIComponent(clean.slice(clean.lastIndexOf('/') + 1)) || './'
+
+export type PageHref = (href: string, base?: string) => string
+
+/** Normalize an app's page metadata using the same exceptions as its routes. */
+export let pageHrefs = (
+  address: string,
+  mount: string,
+  assets?: Assets,
+  has: (path: string) => boolean = () => false,
+): PageHref => {
+  let here = new URL(address)
+  let root = new URL(mount, here)
+  return (href, base = here.href) => {
+    let clean = cleanPageHref(href)
+    if (clean == href) return href
+    let to = URL.parse(href, base)
+    if (
+      !to || to.origin != root.origin ||
+      !to.pathname.startsWith(root.pathname) ||
+      to.pathname == here.pathname
+    ) return href
+    let path = decoded('/' + to.pathname.slice(root.pathname.length))
+    let alias = path && pageAlias(path, assets)
+    return alias && !has(alias.slice(1)) ? clean : href
+  }
+}
+
+export let pageMove = (req: Request, to: string | null): string | null => {
+  if (!to || !['GET', 'HEAD'].includes(req.method)) return null
+  let { search, hash } = new URL(req.url)
+  return to + search + hash
+}
+
+/** A sitemap or sitemap index supplied by the app. */
+export let sitemapPath = (path: string): boolean =>
+  /(?:^|\/)sitemap[^/]*\.xml$/i.test(path)
+
+/** Keep the XML and its entity references intact while changing its URLs. */
+export let cleanSitemap = (xml: string, link = cleanPageHref): string =>
+  xml.replace(
+    /(<loc>)([^<]*)(<\/loc>)/g,
+    (_, open, href, close) =>
+      open + href.replace(/\S+/g, (ref: string) => link(ref)) + close,
+  ).replace(
+    /(<xhtml:link\s[^>]*?\shref\s*=\s*)(["'])([^"']*)(\2)/g,
+    (_, name, quote, href) => name + quote + link(href) + quote,
+  )
+
+export let sitemapResponse = (
+  path: string,
+  page: Response,
+  link?: PageHref,
+): Response => {
+  if (
+    !sitemapPath(path) || page.status != 200 ||
+    !page.headers.get('content-type')?.includes('xml')
+  ) return page
+  let headers = new Headers(page.headers)
+  headers.delete('content-length')
+  headers.delete('etag')
+  let pending = ''
+  let xml = page.body?.pipeThrough(new TextDecoderStream()).pipeThrough(
+    new TransformStream<string, string>({
+      transform(chunk, out) {
+        pending += chunk
+        let end = pending.lastIndexOf('>') + 1
+        let open = pending.lastIndexOf('<loc>')
+        if (open > pending.lastIndexOf('</loc>')) end = open
+        // A malformed tag cannot keep the rest of the response in memory.
+        if (pending.length - end > 64 * 1024) end = pending.length
+        if (end) out.enqueue(cleanSitemap(pending.slice(0, end), link))
+        pending = pending.slice(end)
+      },
+      flush(out) {
+        if (pending) out.enqueue(cleanSitemap(pending, link))
+      },
+    }),
+  ).pipeThrough(new TextEncoderStream())
+  return new Response(xml ?? null, {
+    status: page.status,
+    headers,
+  })
 }
 
 /** A file that answered a path: its path in the served folder, its bytes,
@@ -387,18 +501,21 @@ export let serving = (text: string): Serving => {
     public: paths,
     run_worker_first,
     cache_worker,
+    html_redirect_exclude,
   } = value.assets ?? {}
   let dir = folder(directory)
   let handling = NOT_FOUND.find((n) => n == not_found_handling)
   let open = publicAssets(paths)
   let first = firsts(run_worker_first)
   let shared = cacheWorkerPaths(cache_worker)
+  let exact = htmlRedirectPaths(html_redirect_exclude)
   let assets: Assets = {
     ...(dir ? { directory: dir } : {}),
     ...(handling ? { not_found_handling: handling } : {}),
     ...(open?.length ? { public: open } : {}),
     ...(first ? { run_worker_first: first } : {}),
     ...(shared != null ? { cache_worker: shared } : {}),
+    ...(exact?.length ? { html_redirect_exclude: exact } : {}),
   }
   if (Object.keys(assets).length) config.assets = assets
   return config

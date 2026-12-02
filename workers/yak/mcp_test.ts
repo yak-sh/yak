@@ -103,6 +103,81 @@ test('a platform vocabulary repair preserves the live app and its owner’s draf
   ])
 })
 
+test('the platform releases clean app links from live files and keeps the open draft', async () => {
+  let k = await kernel()
+  let owner = await signIn(k)
+  let space = unique('clean-links')
+  await owned(k, owner.person, space)
+  let agent = connector(k, owner.cookie)
+  let platform = connector(k, k.owner.cookie)
+  let at = { space, app: 'paper' }
+  await agent.tool('app_new', {
+    space,
+    slug: at.app,
+    title: 'Paper',
+    access: 'public',
+  })
+  let draft = (await agent.answer('app_files', {
+    ...at,
+    files: [
+      {
+        path: 'index.html',
+        content: '<a href="news.html?lang=en&amp;from=home#lead">News</a>' +
+          '<a href="https://outside.example/news.html">External</a>',
+      },
+      { path: 'news.html', content: '<h1 id="lead">News</h1>' },
+      {
+        path: 'nav.js',
+        content: `link.href = 'news.html#lead'`,
+      },
+    ],
+  })).value?.draft
+  await agent.tool('app_deploy', { ...at, draft })
+  let privateDraft = (await agent.answer('app_files', {
+    ...at,
+    path: 'index.html',
+    content: '<h1>Private draft</h1>',
+  })).value?.draft
+  let report = { ...at, clean_page_links: 'report' }
+  await assertRejects(
+    () => agent.tool('app_deploy', report),
+    Error,
+    'platform admin required',
+  )
+  assertEquals((await platform.answer('app_deploy', report)).value?.files, [
+    { path: 'index.html', count: 1 },
+    { path: 'nav.js', count: 1 },
+  ])
+  assertEquals((await platform.answer('app_deploy', report)).value?.skipped, [{
+    path: 'index.html',
+    href: 'https://outside.example/news.html',
+    reason: 'outside this app',
+  }])
+  let released = await platform.answer('app_deploy', {
+    ...at,
+    clean_page_links: 'release',
+    base: 1,
+  })
+  assertEquals(released.value?.version, 2)
+  let identity = (await k.dir.app((await k.dir.space(space))!, at.app))!
+  assertEquals((await k.dir.drafts(identity)).map((d) => d.eid), [privateDraft])
+  let live = await agent.answer('app_files', {
+    ...at,
+    op: 'read',
+    path: 'index.html',
+    draft: 'new',
+  })
+  assertStringIncludes(
+    String(live.value?.content),
+    'href="news?lang=en&amp;from=home#lead"',
+  )
+  assertStringIncludes(
+    String(live.value?.content),
+    'href="https://outside.example/news.html"',
+  )
+  assertEquals((await platform.answer('app_deploy', report)).value?.files, [])
+})
+
 test(
   'the connector: tools, a space made, an app served, errors seen',
   async () => {
@@ -677,7 +752,7 @@ test(
       )
       assertEquals(
         one.words,
-        `wrote index.html → https://${jeff54}.yaks.app/recipes/index.html — ` +
+        `wrote index.html → https://${jeff54}.yaks.app/recipes/ — ` +
           `${page.length} bytes, sha256 ${await digest(
             new TextEncoder().encode(page),
           )}; staged for app_deploy`,
@@ -854,7 +929,7 @@ test(
           find: 'Our recipe box',
           replace: 'The recipe box',
         }),
-        `patched index.html → https://${jeff54}.yaks.app/recipes/index.html — `,
+        `patched index.html → https://${jeff54}.yaks.app/recipes/ — `,
       )
       assertEquals(
         await agent.tool('app_files', {

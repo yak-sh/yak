@@ -112,7 +112,7 @@ import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from './running.ts'
 import { prompted, type Standing, standing } from './standing.ts'
-import { appAdminRead, type Ctx, TOOLS } from './tools.ts'
+import { appAdminStanding, type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
 import {
@@ -560,7 +560,7 @@ let ahead = async (
     let target = { ...input }
     apart(target)
     let app = String(target.app)
-    let over = appAdminRead(name, target)
+    let over = appAdminStanding(name, target)
     await (typeof target.space == 'string'
       ? dir.page(target.space, app, who.person, over, true)
       : dir.holding(app, who.person, over, true))

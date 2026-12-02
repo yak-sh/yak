@@ -25,6 +25,7 @@ import { type Host, hosted, replyTo, spaceHost, url } from '@yaks/platform/host'
 import { PITCH, PLATFORM } from '@yaks/platform/names'
 import { VERSION } from './running.ts'
 import { publicPage } from '@yaks/platform/kept'
+import { cleanPageHref } from '@yaks/client/router'
 
 export let SITE_URL = url({})
 
@@ -125,7 +126,7 @@ export let addresses = (env: Host = {}, listed: string[] = []) => [
   ...RENDERED.map((p) => at(p.path, env)),
   ...DRAWN.map((path) => at(path, env)),
   ...MARKDOWN.map((path) => at(path, env)),
-  ...listed,
+  ...listed.map(cleanPageHref),
 ]
 
 export let ADDRESSES = addresses()

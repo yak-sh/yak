@@ -4,6 +4,7 @@ import { type Host, url } from '@yaks/platform/host'
 import { APP, fields, type Preview, tag } from './link-preview.ts'
 import { esc } from '@yaks/platform/escape'
 import { decodeHTML } from 'entities'
+import type { PageHref } from '@yaks/platform/files'
 
 type Html = { html: boolean }
 type End = { before(s: string, o: Html): void }
@@ -30,11 +31,16 @@ export let previewed = (
   page: Response,
   at: string,
   fallback: Preview = APP,
+  hrefOf: PageHref = (href) => href,
 ) => {
   let held: Record<string, string> = {}
   let seen = new Set<string>()
   let title = '', sent = false, titled = false
   let base = new URL(at, url(env, '/')).href, based = false
+  let pathname = new URL(base).pathname
+  let keep = /\.html$/i.test(pathname)
+    ? `<meta name="yak-keep-html" content="${esc(pathname)}">`
+    : ''
   let absolute = (ref: string) => {
     return URL.canParse(ref, base)
       ? new URL(ref, base).href
@@ -55,7 +61,7 @@ export let previewed = (
     if (held['twitter:image']) {
       all['twitter:image'] = absolute(held['twitter:image'])
     }
-    return (titled ? '' : `<title>${esc(of.title)}</title>`) +
+    return keep + (titled ? '' : `<title>${esc(of.title)}</title>`) +
       Object.entries(all).filter(([k]) => !seen.has(k))
         .map(([k, v]) => tag(k, v)).join('\n')
   }
@@ -83,12 +89,30 @@ export let previewed = (
         title += text.text
       },
     })
+    .on('link[href]', {
+      element: (el) => {
+        let rel = el.getAttribute('rel')?.toLowerCase().split(/\s+/) ?? []
+        if (
+          !rel.includes('canonical') &&
+          !(rel.includes('alternate') && el.getAttribute('hreflang') != null)
+        ) {
+          return
+        }
+        let href = decodeHTML(el.getAttribute('href')!)
+        let clean = hrefOf(href.trim(), base)
+        if (clean != href.trim()) el.setAttribute('href', esc(clean))
+      },
+    })
     .on('meta', {
       element: (el) => {
         let name =
           (el.getAttribute('property') || el.getAttribute('name') || '')
             .toLowerCase()
         let content = decodeHTML(el.getAttribute('content') || '')
+        if (name == 'og:url') {
+          let clean = hrefOf(content.trim(), base)
+          if (clean != content.trim()) el.setAttribute('content', esc(clean))
+        }
         if (!content) {
           if (
             name == 'description' || name.startsWith('og:') ||

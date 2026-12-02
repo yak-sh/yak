@@ -171,7 +171,10 @@ export let fileAt = (
   generation(
     `https://files.invalid/${eid}${path.startsWith('/') ? '' : '/'}${path}` +
       (source ? `?source=${encodeURIComponent(source)}` : '') +
-      (asset ? `${source ? '&' : '?'}asset=1` : ''),
+      (asset ? `${source ? '&' : '?'}asset=1` : '') +
+      (/\.html$/i.test(decoded(path) ?? path)
+        ? `${source || asset ? '&' : '?'}page=clean`
+        : ''),
   )
 
 /** Where Files keeps a blob's bytes. A blob has no mutable file path, so its
@@ -406,7 +409,9 @@ export let pageAt = (
     : ''
   return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${session ? `&who=${heldBy(session)}` : ''}${
+  }${/\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''}${
+    session ? `&who=${heldBy(session)}` : ''
+  }${
     read == 'query'
       ? `&q=${encodeURIComponent(search)}${version}`
       : read == 'vocab'

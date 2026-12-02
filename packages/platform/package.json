@@ -238,6 +238,7 @@
     "./meter-graph": "./meter-graph.ts",
     "./file-root": "./file-root.ts",
     "./files": "./files.ts",
+    "./page-links": "./page-links.ts",
     "./facebook": "./facebook.ts",
     "./asset-bytes": "./asset-bytes.ts",
     "./asset-url": "./asset-url.ts",

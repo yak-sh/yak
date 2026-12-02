@@ -429,7 +429,7 @@ telling them to drag it to the bookmarks bar:
     <p>Drag this to your bookmarks bar:
       <a id="tool">Clip to my recipe box</a> — then click it on any page.</p>
     <script type="module">
-      let at = new URL('./clip.html', location.href).href
+      let at = new URL('./clip', location.href).href
       document.getElementById('tool').href =
         'javascript:void(open(' + JSON.stringify(at) +
         '+"?url="+encodeURIComponent(location.href)' +

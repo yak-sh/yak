@@ -384,9 +384,19 @@ these paths using the rules below, so opening or reloading a view works.
 Every HTML file is a page, at the URL a static host would give it:
 
     index.html          /<app>/
-    about.html          /<app>/about, and /<app>/about.html
+    about.html          /<app>/about
     docs/index.html     /<app>/docs/ (and /<app>/docs is sent there)
     404.html            any page that is not there, answered 404
+
+Link to the page's URL without `.html` by default, for example `href="about"`
+from the app's front page. Old links such as `/<app>/about.html` permanently
+redirect to `/<app>/about`. Keep `.html` on source filenames. Use clean URLs in
+sitemaps, canonical and Open Graph tags, and links to translations.
+
+An existing file at the clean address takes precedence. To keep an ordinary
+page's `.html` address as well, list its exact path in `wrangler.jsonc` using
+`{"assets":{"html_redirect_exclude":["/receipt.html"]}}`. Paths start at the app
+root, including when the app is mounted under a space or preview.
 
 A path with no file behind it and no extension, `/<app>/recipes/42`, is a route:
 without a `404.html` the app's `index.html` answers it, so a page that renders

@@ -85,6 +85,13 @@ let app = (await dir.app(space, 'draft'))!
 let request = (path = '', init: RequestInit = {}) =>
   kernel(new Request(new URL(path, url), init), env)
 
+test('a legacy page filename redirects within its draft preview', async () => {
+  let res = await request('about/index.html?lang=en#title')
+  equal(res.status, 308)
+  equal(res.headers.get('location'), './?lang=en#title')
+  equal((await request('about/?lang=en')).status, 200)
+})
+
 for (let q of ['.draft_note%7C.draft_image', '(.draft_note%7C.draft_image)']) {
   test(`a preview answers an escaped OR query: ${q}`, async () => {
     let res = await request('api/query?' + q)

@@ -91,6 +91,10 @@ it in the sandbox, ship the output into a folder, and name that folder in a
 wrangler.jsonc, {"assets": {"directory": "dist"}}
 (${url(env, '/docs/code.md')}).
 
+Link pages without .html by default, including navigation, sitemaps, canonical and
+Open Graph URLs, and language alternates. Folder index pages use a trailing
+slash: docs/index.html serves at docs/.
+
 Use router() from ./api/client.js for an app's views. The starter uses it so
 each view has a path, opens from a direct link, and works with Back and Forward.
 See ${url(env, '/docs/files.md#app-navigation')}.

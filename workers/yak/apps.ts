@@ -605,8 +605,9 @@ export let reported = async (
   scripts: Scripts,
   preview: Preview = APP,
   address = hostUrl(env, at),
+  links?: fence.PageHref,
 ) => {
-  page = previewed(env, page, address, preview)
+  page = previewed(env, page, address, preview, links)
   let policy = page.headers.get('content-security-policy')
   let { tags, hashes } = await pageScript(env.ASSETS, at, version, {
     ...scripts,
@@ -1180,6 +1181,15 @@ let asset = async (
     await got.body?.cancel()
     return folderMove(to, new URL(req.url).search, keeping(app))
   }
+  let clean = got.status == 200 && !bearing(req) && !assetAtPage(req, path) &&
+    fence.pageMove(req, got.headers.get(files.CLEAN_PAGE))
+  if (clean) {
+    await got.body?.cancel()
+    return new Response(null, {
+      status: 308,
+      headers: { location: clean, 'cache-control': keeping(app) },
+    })
+  }
   // The app's own 404.html answering a page that is not there. With none,
   // the files hold nothing here, and the answer is the caller's: null.
   let lost = got.status == 404 && got.headers.has(files.FILE)
@@ -1197,6 +1207,17 @@ let asset = async (
       (got.status == 404 ? null : nothingHere(env))
   }
   let type = got.headers.get('content-type') ?? 'application/octet-stream'
+  if (fence.sitemapPath(path) && type.includes('xml')) {
+    let links = await pageLinksAt(
+      env,
+      app,
+      at,
+      req.headers.get(ADDRESS) ?? req.url,
+    )
+    let page = fence.sitemapResponse(path, got, links)
+    page.headers.set('cache-control', keeping(app))
+    return page
+  }
   if (!type.startsWith('text/html')) {
     if (path == `/${MANIFEST}` && req.method == 'GET') {
       got = await paintedManifest(req, got, app)
@@ -1309,8 +1330,18 @@ export let woven = async (
   address = hostUrl(env, at),
   copy: PageCopy | null = null,
   hostedVersion?: string,
+  linkSource = app.source,
 ) => {
   let assets = await releaseAssets(env, app.source)
+  let links = /\.html/i.test(original)
+    ? await pageLinksAt(
+      env,
+      { source: linkSource },
+      at,
+      address,
+      linkSource == app.source ? assets : undefined,
+    )
+    : undefined
   let own = pinned(
     at,
     mapped(original, at, bare, app.source, base, undefined, assets),
@@ -1338,8 +1369,9 @@ export let woven = async (
       scripts,
       appPreview(app, bare),
       address,
+      links,
     )
-  } else page = previewed(env, page, address, appPreview(app, bare))
+  } else page = previewed(env, page, address, appPreview(app, bare), links)
   return await page.text()
 }
 
@@ -1364,6 +1396,33 @@ let releaseServing = (env: Env, source: string) =>
     releaseIndex(env),
     env.RELEASE_VIEWS?.get(source),
   )
+
+export let pageLinksAt = async (
+  env: Env,
+  app: Pick<App, 'source'>,
+  mount: string,
+  address: string,
+  assets?: Assets,
+): Promise<fence.PageHref> => {
+  let [serving, files] = await Promise.all([
+    app.source ? releaseServing(env, app.source) : {} as fence.Serving,
+    assets ??
+      (app.source
+        ? assetsIn(
+          r2RawObjects(env.BLOBS),
+          app.source,
+          releaseIndex(env),
+          env.RELEASE_VIEWS?.get(app.source),
+        )
+        : {}),
+  ])
+  return fence.pageHrefs(
+    address,
+    mount,
+    serving.assets,
+    (name) => Object.hasOwn(files, name),
+  )
+}
 
 /** What an app's release says of the paths its worker is asked about
  * (@yaks/platform/files `workerFirst`): read only for an app with a worker,
@@ -4243,7 +4302,8 @@ let served = async (
     )
   }
   let page = answering == 'files'
-    ? await (edgeWorker ? readFile() : file) ?? own ?? nothingHere(env)
+    ? await (edgeWorker ? readFile() : file) ?? own ??
+      nothingHere(env)
     : own!
   if (page != own) await own?.body?.cancel()
   // File pages already pass through woven(). Worker pages use the same
@@ -4264,6 +4324,15 @@ let served = async (
   // kept() rewrites CSS and gives it a validator of its own.
   if (!itself) page = await releasedAlias(req, env, app, at, path, page)
   if (worker) {
+    if (fence.sitemapPath(path)) {
+      let links = await pageLinksAt(
+        env,
+        app,
+        at,
+        req.headers.get(ADDRESS) ?? req.url,
+      )
+      page = fence.sitemapResponse(path, page, links)
+    }
     page = await kept(req, env, app, at, bare, page)
     if (!itself && path == `/${MANIFEST}` && req.method == 'GET') {
       page = await paintedManifest(req, page, app)
@@ -4297,6 +4366,7 @@ let served = async (
       wearing(req, space, app, env, who),
       appPreview(app, bare),
       req.headers.get(ADDRESS) ?? req.url,
+      await pageLinksAt(env, app, at, req.headers.get(ADDRESS) ?? req.url),
     )
   }
   mutable(req, app, page)
@@ -4322,7 +4392,7 @@ let served = async (
         reporting(page, req, at, app),
         space,
         app,
-        undefined,
+        !worker && page.status == 308 ? [308] : undefined,
         aloneOf(who) ?? undefined,
         undefined,
         workerAge || undefined,

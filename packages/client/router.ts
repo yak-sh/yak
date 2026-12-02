@@ -18,6 +18,8 @@ export type RouterOptions = {
   base?: string | URL
   /** Translate a recognized legacy fragment, without its leading #. */
   legacy?: (fragment: string) => string | undefined
+  /** App-relative page paths deliberately published with their HTML suffix. */
+  keepHtml?: string[]
   /** Use the app's scroll container when the document itself does not scroll. */
   scroll?: () => Scroll | null
   window?: Window
@@ -40,6 +42,29 @@ let top: Point = [0, 0]
 
 let inside = (url: URL, base: URL) =>
   url.origin == base.origin && url.pathname.startsWith(base.pathname)
+
+/** The public path of an HTML page, also usable on a link with a query or fragment. */
+export let cleanPagePath = (path: string): string =>
+  path.replace(/(^|\/)index\.html$/i, '$1').replace(/([^/])\.html$/i, '$1')
+
+export let cleanPageHref = (href: string): string => {
+  let end = href.search(/[?#]/)
+  let path = end < 0 ? href : href.slice(0, end)
+  // An authority without a path may itself have an .html suffix.
+  let prefix = /^(?:[a-z][a-z0-9+.-]*:)?\/\/[^/]*/i.exec(path)?.[0] ?? ''
+  let local = path.slice(prefix.length)
+  if (!local || /^[a-z][a-z0-9+.-]*:/i.test(local)) return href
+  let clean = cleanPagePath(local)
+  return prefix + (clean || './') + (end < 0 ? '' : href.slice(end))
+}
+
+let clean = (to: URL) => {
+  let path = cleanPagePath(to.pathname)
+  if (path == to.pathname) return to
+  let next = new URL(to)
+  next.pathname = path
+  return next
+}
 
 let address = (base: URL, path: string) => {
   let to = URL.parse(path.replace(/^\/(?!\/)/, ''), base)
@@ -66,6 +91,14 @@ export let router = (options: RouterOptions = {}): Router => {
   if (!base.pathname.endsWith('/')) base.pathname += '/'
   base.search = base.hash = ''
   let here = () => new URL(win.location.href)
+  let optedOut = doc.querySelector?.('meta[name="yak-keep-html"]')
+    ?.getAttribute('content')
+  let keep = new Set(
+    (options.keepHtml ?? []).map((path) => address(base, path).pathname),
+  )
+  if (optedOut) keep.add(optedOut)
+  let normalize = (to: URL) => keep.has(to.pathname) ? to : clean(to)
+  let resolve = (path: string) => normalize(address(base, path))
   let read = here
   let view = (to: URL): Route => ({
     path: to.pathname.slice(base.pathname.length),
@@ -74,8 +107,8 @@ export let router = (options: RouterOptions = {}): Router => {
   })
   let canonical = (to: URL) => {
     let legacy = to.hash ? options.legacy?.(to.hash.slice(1)) : undefined
-    if (legacy == null) return to
-    let route = address(base, legacy)
+    if (legacy == null) return normalize(to)
+    let route = resolve(legacy)
     let supplied = new Set(route.searchParams.keys())
     for (let [key, value] of to.searchParams) {
       if (!supplied.has(key)) route.searchParams.append(key, value)
@@ -86,11 +119,11 @@ export let router = (options: RouterOptions = {}): Router => {
     let to = read()
     if (inside(to, base)) return view(canonical(to))
   }
-  let href = (path = '') => relative(address(base, path))
+  let href = (path = '') => relative(resolve(path))
   let active: ((to: URL, move: Move) => boolean) | undefined
 
   let go = (path = '', move: Move = {}) => {
-    let to = address(base, path)
+    let to = resolve(path)
     if (active) return active(to, move)
     win.location.assign(to.href)
     return true
@@ -241,7 +274,7 @@ export let router = (options: RouterOptions = {}): Router => {
       let to = URL.parse(link.getAttribute('href')!, base)
       if (!to || !inside(to, base)) return
       event.preventDefault()
-      move(to, {})
+      move(normalize(to), {})
     }
 
     active = move

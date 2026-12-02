@@ -6,9 +6,11 @@ import { binnedDomain, trashedDomain } from './domain-trash.ts'
 import { permit } from './newcomer.ts'
 import { hostedFeedback } from './feedback.ts'
 import { base64 } from './bytes.ts'
+import { decodeHTML } from 'entities'
 import { appTest } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { groupBy, size } from '@yaks/fp'
+import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
 import { tell } from './operator-updates.ts'
 import { operatorTools } from './operator-tools.ts'
@@ -952,11 +954,12 @@ let errorsToArchive = (
   args: Args,
 ) => [...list(args.fixed, 'fixed'), ...list(args.seen, 'seen')]
 
-/** The app reads that can use platform-admin standing. The connector's
+/** The app calls that can use platform-admin standing. The connector's
  * early lookup must ask with the same standing as the tool. */
-export let appAdminRead = (name: string, args: Args): boolean => {
+export let appAdminStanding = (name: string, args: Args): boolean => {
   if (name == 'app_files') return !writesFiles(opOf(args))
   if (name == 'app_errors') return !errorsToArchive(args).length
+  if (name == 'app_deploy') return args.clean_page_links != null
   return name == 'app_versions'
 }
 
@@ -2820,6 +2823,91 @@ let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
     text: `repaired ${space.slug}/${app.slug} v${version}${said}`,
     space,
     value: { deployed: true, version },
+  }
+}
+
+declare let HTMLRewriter: { new (): LinkRewriter }
+
+let cleanLinks = async (ctx: Ctx, args: Args): Promise<Out> => {
+  if (!await admin(ctx)) throw refuse('access', 'platform admin required')
+  let { space, app, who, store } = await inApp(ctx, args, true, true)
+  let base = app.version ?? 0
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  let live = await served(raw, app, ctx.env)
+  let paths = own(Object.keys(live))
+  let read = async (path: string) =>
+    live[path] ? await raw.read(addressed(live[path])) : null
+  let { config } = await configured(read)
+  let mount = url(space, app, ctx.env)
+  let slug = `${app.slug}/`
+  let hosts = paths.some((p) => /\.html$/i.test(p))
+    ? await ctx.dir.hosts(space)
+    : []
+  let mounts = [
+    mount,
+    ...app.home ? [mount + slug] : [],
+    ...hosts.flatMap((host) =>
+      host.trashed || host.to
+        ? []
+        : host.serves == app.eid
+        ? [`https://${host.name}/`]
+        : host.serves == space.eid
+        ? [`https://${host.name}/${app.home ? '' : slug}`]
+        : []
+    ),
+  ]
+  let { changes, skipped } = await pageLinks(
+    paths,
+    config,
+    mounts,
+    !!app.rooted,
+    async (path) => {
+      let bytes = await read(path)
+      return bytes && decoded(bytes)
+    },
+    () => new HTMLRewriter(),
+    decodeHTML,
+  )
+  let files = changes.map(({ path, count }) => ({ path, count }))
+  let target = `${space.slug}/${app.slug}`
+  if (!files.length || args.clean_page_links == 'report') {
+    return {
+      text: `${target} v${base}: ${files.length} files with legacy page links`,
+      space,
+      value: { deployed: false, version: base, files, skipped },
+    }
+  }
+  if (args.base != base) {
+    throw refuse('stale', `v${args.base} is no longer live`)
+  }
+  let writes = await hashed(changes.map(({ path, content }) => ({
+    path,
+    bytes: new TextEncoder().encode(content),
+  })))
+  let { version, said } = await released(ctx, space, app, who, store, {
+    expectedVersion: base,
+    message: 'Use extensionless links to app pages',
+    patience: TURN,
+    repair: true,
+    over: async (current) => {
+      if (writes.some(({ path }) => current[path] != live[path])) {
+        throw refuse('stale', 'the live files changed; read the report again')
+      }
+      let full = await fullAt(ctx.env, space, writes)
+      if (full) throw refuse('space_full', full)
+      await Promise.all(
+        writes.map(({ sha, bytes }) => raw.put(addressed(sha), bytes)),
+      )
+      return {
+        ...current,
+        ...Object.fromEntries(writes.map(({ path, sha }) => [path, sha])),
+      }
+    },
+  })
+  return {
+    text: `updated ${target} v${version}${said}`,
+    space,
+    value: { deployed: true, version, files, skipped },
   }
 }
 
@@ -6039,6 +6127,12 @@ let OURS: Row[] = [
         repair_vocab: str(
           'platform admin only: the missing vocab.json, applied to live files with base',
         ),
+        clean_page_links: {
+          type: 'string',
+          enum: ['report', 'release'],
+          description:
+            'Platform admin only. Report obsolete internal page links or release their replacements over the named live base.',
+        },
         base: {
           ...SAFE_NONNEGATIVE,
           description:
@@ -6077,6 +6171,7 @@ let OURS: Row[] = [
     },
     run: async (ctx, args) => {
       if (args.repair_vocab != null) return await repairVocab(ctx, args)
+      if (args.clean_page_links != null) return await cleanLinks(ctx, args)
       let c = ctx.clock ?? clock()
       let { space, app, who, store } = await c.time(
         'inApp',
@@ -6335,7 +6430,7 @@ let OURS: Row[] = [
         ctx,
         args,
         false,
-        appAdminRead('app_versions', args),
+        appAdminStanding('app_versions', args),
       )
       let all = await versions(ctx.dir, app)
       if (!all.length) {
@@ -7221,7 +7316,7 @@ let OURS: Row[] = [
         ctx,
         args,
         write,
-        appAdminRead('app_errors', args),
+        appAdminStanding('app_errors', args),
       )
       let gone = done.length ? await archive(ctx.env, space, app, who, done) : 0
       let [seen, words, icon] = await Promise.all([

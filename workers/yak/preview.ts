@@ -24,7 +24,14 @@
 import { stated } from './vocab.ts'
 import { ACCEPTED } from './door.ts'
 import { declarationOf } from './declaration.ts'
-import { copyFor, storeApi, storing, unwritten, woven } from './apps.ts'
+import {
+  copyFor,
+  pageLinksAt,
+  storeApi,
+  storing,
+  unwritten,
+  woven,
+} from './apps.ts'
 import {
   type App,
   appStore,
@@ -60,8 +67,14 @@ import { ours } from './asking.ts'
 import { compiled, pageInputs } from './esbuild.ts'
 import { configured } from './deploy_worker.ts'
 import { baseOf } from '@yaks/platform/woven'
-import { page as pagePath } from '@yaks/platform/files'
-import { fileBytes, prefixOf } from './files.ts'
+import {
+  page as pagePath,
+  pageMove,
+  sitemapPath,
+  sitemapResponse,
+} from '@yaks/platform/files'
+import { assetAtPage } from '@yaks/platform/kept'
+import { CLEAN_PAGE, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
@@ -1353,16 +1366,10 @@ let serve = async (
   }
   if (!app) return privateResponse(cors(previewWaiting(req, true)))
   signal?.throwIfAborted()
-  let worker = bearing(req)
-    ? null
-    : await ran(env, space, app, req, who, { preview: true })
-  // The worker's 404 is its pass, as on the released app (apps.ts): the
-  // draft's files answer behind it, and where they hold nothing either, that
-  // 404 is the app's answer.
-  let pass = worker?.status == 404 ? worker : null
-  if (pass) worker = null
-  let res = worker ??
-    await fileBytes(
+  let asset = assetAtPage(req, path)
+  let internal = bearing(req)
+  let read = () =>
+    fileBytes(
       env,
       app.eid,
       prefixOf(space, app),
@@ -1370,7 +1377,31 @@ let serve = async (
       app.source!,
       null,
       req.method,
+      asset,
     )
+  let worker = internal
+    ? null
+    : await ran(env, space, app, req, who, { preview: true })
+  // The worker's 404 is its pass, as on the released app (apps.ts): the
+  // draft's files answer behind it, and where they hold nothing either, that
+  // 404 is the app's answer.
+  let pass = worker?.status == 404 ? worker : null
+  if (pass) worker = null
+  let res = worker ?? await read()
+  if (!worker && !internal && !asset) {
+    let clean = res.status == 200 && pageMove(req, res.headers.get(CLEAN_PAGE))
+    let folder = res.status == 307 && res.headers.get('location')
+    if (clean || folder) {
+      await res.body?.cancel()
+      await pass?.body?.cancel()
+      return privateResponse(
+        new Response(null, {
+          status: clean ? 308 : 307,
+          headers: { location: clean || folder + new URL(req.url).search },
+        }),
+      )
+    }
+  }
   if (!worker && res.status == 404) {
     let generated = await unwritten(req, env, space, app, path, mount)
     if (generated) {
@@ -1401,6 +1432,8 @@ let serve = async (
       req.url,
       // The draft's own copy, so a preview shows the copy as drafted.
       await copyFor(env, space, app, req, mount),
+      undefined,
+      app.source,
     )
     // The URL already grants this preview. Its opaque-origin document
     // reads the same HTML with no credentials when a draft write arrives.
@@ -1410,6 +1443,13 @@ let serve = async (
         headers: { 'content-type': 'text/html; charset=utf-8' },
       }),
     ))
+  }
+  if (sitemapPath(path)) {
+    res = sitemapResponse(
+      path,
+      res,
+      await pageLinksAt(env, app, mount, req.url),
+    )
   }
   return privateResponse(new Response(res.body, res))
 }

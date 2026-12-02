@@ -164,6 +164,17 @@ test('Scroll restoration waits for an asynchronous view', async () => {
   equal([b.route()?.path, b.y()], ['photos', 480])
 })
 
+test('legacy page filenames become clean routes under the app mount', () => {
+  let b = browser('/cookbook/news.html?lang=es#lead')
+  let app = router(b.options)
+  app.start(b.draw)
+  equal(new URL(b.location.href).pathname, '/cookbook/news')
+  equal(b.route()?.hash, '#lead')
+  equal(app.href('news.html?lang=es#lead'), '/cookbook/news?lang=es#lead')
+  app.go('docs/index.html')
+  equal(b.route()?.path, 'docs/')
+})
+
 test('Rapid replacements draw every year and write the final year within the history budget', async () => {
   let b = browser('/cookbook/tree?year=1700')
   let app = router(b.options)

@@ -13,6 +13,7 @@ import { Button, Empty, Notice, Rows } from '@yaks/ui/parts'
 import { read } from '@yaks/yaml'
 import { readOnly, titleOf } from '@yaks/data-editor'
 import type { Step } from '@yaks/builders/workflow'
+import { servedAt } from './files.ts'
 
 // How the Operator writes a new app so this column shows it being made, in
 // order and in plain words, is the base persona's
@@ -153,7 +154,7 @@ let text = (html: string) =>
 export let pagesOf = (files: [string, string][]): Page[] =>
   files.filter(([path]) => path.endsWith('.html') && path != '404.html')
     .map(([path, html]) => {
-      let at = path.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')
+      let at = servedAt({}, path)!
       let named = (tag: string) =>
         text(
           new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, 'i')

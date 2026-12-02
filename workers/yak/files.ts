@@ -33,8 +33,10 @@ import {
   uploads,
 } from '@yaks/platform/uploads'
 import {
+  aliasLocation,
   inside,
   missingOf,
+  pageAlias,
   pretty,
   resolve,
   rootOf,
@@ -111,6 +113,7 @@ export let prefixOf = (
 // other characters and the gateway writes it into a base href
 // (@yaks/platform/woven `baseOf`).
 export let FILE = 'x-yak-file'
+export let CLEAN_PAGE = 'x-yak-clean-page'
 let encoded = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/')
 
@@ -178,7 +181,6 @@ export let holding = async (
 export let whereIn = (at: string, config: Config) => {
   let dir = config.assets?.directory
   let where = (path: string) => {
-    if (!dir) return `${at}${path}`
     let addr = servedAt(config, path)
     return addr == null
       ? `source only, not on the web (the app serves ${dir}/)`
@@ -304,20 +306,19 @@ let fileRequest = (
   })
 
 // The addresses a browser opens for a release's files, pages first: a page
-// at its directory, the rest at their own encoded paths, never the app's
+// at its clean address, the rest at their own encoded paths, never the app's
 // inside, and WARMED of them at most.
 ///
 /// warmed(['index.html', 'sub/index.html']) -> ['/', '/sub/']
 /// warmed(['a b.css', 'index.html']) -> ['/', '/a%20b.css']
 /// warmed(['worker.js', 'vocab.json', 'seed.json']) -> []
 let WARMED = 64
-let INDEX = 'index.html'
 export let warmed = (paths: string[]) => {
-  let page = (path: string) => path == INDEX || path.endsWith(`/${INDEX}`)
+  let page = (path: string) => /\.html$/i.test(path)
   let address = (path: string) =>
     new URL(path, 'https://files.invalid/').pathname
   return [
-    ...paths.filter(page).map((p) => address(p.slice(0, -INDEX.length))),
+    ...paths.filter(page).map((p) => address(servedAt({}, p)!)),
     ...paths.filter((p) => !page(p)).map(address).filter((p) => !inside(p)),
   ].slice(0, WARMED)
 }
@@ -764,7 +765,18 @@ let fileFetch = async (req: Request, env: Env, c: Clock): Promise<Response> => {
     })
   }
   if (!found) return path == ICON ? icon(env, blobs, root, eid) : missing()
-  return served(found.file, mimeOf(found.path), found.path, found.status)
+  let response = served(
+    found.file,
+    mimeOf(found.path),
+    found.path,
+    found.status,
+  )
+  let clean = found.status == 200 && `/${found.path}` == at &&
+    pageAlias(at, config.assets)
+  if (clean && !await blobs.has(root + clean)) {
+    response.headers.set(CLEAN_PAGE, aliasLocation(clean))
+  }
+  return response
 }
 
 // An app's icon.png, where it wrote none, is its icon.svg drawn (raster.ts).

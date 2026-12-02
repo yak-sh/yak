@@ -20,9 +20,12 @@ import { script } from '@yaks/tracker/script'
 import type { Options } from './lent.ts'
 import { loadsAsset } from './kept.ts'
 import {
+  aliasLocation,
   decoded,
   inside,
   missingOf,
+  pageAlias,
+  pageMove,
   resolve,
   rootOf,
   type Serving,
@@ -112,6 +115,13 @@ export let fileAt = async (
   if (!found) return missing()
   if ('to' in found) {
     return new Response(null, { status: 307, headers: { location: found.to } })
+  }
+  let clean = found.status == 200 && !loadsAsset(req) &&
+    `/${found.path}` == at &&
+    pageAlias(at, config.assets)
+  let move = clean && pageMove(req, aliasLocation(clean))
+  if (move && !await file(root + clean)) {
+    return new Response(null, { status: 308, headers: { location: move } })
   }
   return answer(req, found.file, found.path, reporter, found.status)
 }

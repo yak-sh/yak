@@ -17,3 +17,5 @@ Something is broken in {{app}} on yaks.app. Find out what — start with
 app_errors, and read the breaks nobody has looked at yet — then fix it and
 deploy the fix. Tell me what was wrong in one line, and say so plainly if the
 fix is something only I can do.
+
+When you edit links to app pages, use the address without `.html` by default.

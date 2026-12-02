@@ -20,6 +20,9 @@ Start from the yaks app standard in guide with page culture.
 Before building, call guide with page sharing and follow "Building an
 installable app".
 
+Link pages without `.html` by default. A file named `news.html` opens at `news`,
+and `docs/index.html` opens at `docs/`.
+
 Build it as an app there — its own address, its own store — and give me the link
 once app_deploy has released it and it opens; don't tell me it exists before
 then. Keep whatever it saves in the app's own store, so it is the same on my

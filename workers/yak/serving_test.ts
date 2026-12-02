@@ -2909,6 +2909,78 @@ let site = (written: Record<string, string>) => {
 }
 let doc = (text: string) => `<!doctype html><head></head><body>${text}</body>`
 
+test('public page filenames move permanently under either app mount', async () => {
+  await using k = await router()
+  k.put('ada/cookbook/news.html', doc('News'))
+  k.put('ada/garden/guide/index.html', doc('Guide'))
+  for (
+    let [old, clean] of [
+      ['/news.html', '/news'],
+      ['/garden/guide/index.html', '/garden/guide/'],
+    ]
+  ) {
+    let suffix = '?lang=en#lead'
+    let res = await k.at(old + suffix)
+    assertEquals(res.status, 308)
+    assertEquals(
+      new URL(res.headers.get('location')!, `https://ada.yaks.app${old}`).href,
+      `https://ada.yaks.app${clean}${suffix}`,
+    )
+    let page = await k.at(clean)
+    assertEquals(page.status, 200)
+    await page.body?.cancel()
+  }
+})
+
+test('served canonical, Open Graph and language URLs use clean paths', async () => {
+  await using k = await router()
+  k.put(
+    'ada/cookbook/news.html',
+    `<!doctype html><head>
+    <link rel="canonical" href="https://ada.yaks.app/news.html">
+    <link rel="alternate" hreflang="es" href="/news.html?lang=es">
+    <meta property="og:url" content="https://ada.yaks.app/news.html">
+    </head><body>News</body>`,
+  )
+  k.put(
+    'ada/cookbook/sitemap.xml',
+    '<urlset><url><loc>https://ada.yaks.app/news.html</loc></url></urlset>',
+  )
+  let page = await (await k.at('/news')).text()
+  assertStringIncludes(page, 'rel="canonical" href="https://ada.yaks.app/news"')
+  assertStringIncludes(page, 'hreflang="es" href="/news?lang=es"')
+  assertStringIncludes(
+    page,
+    'property="og:url" content="https://ada.yaks.app/news"',
+  )
+  assertStringIncludes(
+    await (await k.at('/sitemap.xml')).text(),
+    '<loc>https://ada.yaks.app/news</loc>',
+  )
+})
+
+test('intentional HTML filenames and colliding clean paths keep their own bytes', async () => {
+  await using k = await router()
+  k.put(
+    'ada/cookbook/wrangler.jsonc',
+    '{"assets":{"html_redirect_exclude":["/receipt.html"]}}',
+  )
+  k.put('ada/cookbook/receipt.html', doc('Receipt'))
+  k.put('ada/cookbook/news.html', doc('Newsletter'))
+  k.put('ada/cookbook/news', 'Existing data')
+  for (
+    let [path, contents] of [
+      ['/receipt.html', 'Receipt'],
+      ['/news.html', 'Newsletter'],
+      ['/news', 'Existing data'],
+    ]
+  ) {
+    let res = await k.at(path)
+    assertEquals(res.status, 200, path)
+    assertStringIncludes(await res.text(), contents)
+  }
+})
+
 // What a path of a build answers: its status, the file that answered, and the
 // text of the page. One request a test, which is what keeps each cheap.
 let build = () =>

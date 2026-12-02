@@ -7,6 +7,7 @@ import {
   cacheWorkerPaths,
   firsts,
   folder,
+  htmlRedirectPaths,
   jsonc,
   NOT_FOUND,
   publicAssets,
@@ -312,6 +313,7 @@ export let allowlist = (value: unknown): Parsed => {
           'public',
           'run_worker_first',
           'cache_worker',
+          'html_redirect_exclude',
         ],
         'assets.',
       )
@@ -367,6 +369,17 @@ export let allowlist = (value: unknown): Parsed => {
           )
         } else {
           config.assets = { ...config.assets, cache_worker: shared }
+        }
+      }
+      if ('html_redirect_exclude' in assets) {
+        let exact = htmlRedirectPaths(assets.html_redirect_exclude)
+        if (exact == null) {
+          no(
+            'assets.html_redirect_exclude',
+            'expected exact app paths such as ["/receipt.html"]',
+          )
+        } else if (exact.length) {
+          config.assets = { ...config.assets, html_redirect_exclude: exact }
         }
       }
     }
