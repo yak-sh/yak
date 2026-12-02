@@ -71,6 +71,17 @@ export type Waited = {
   bytes: number
 }
 
+/** The main thread's long animation frames before a page was usable: how
+ * many, their whole time and the part past 50 ms each that held input, and
+ * the longest scripts in them: the file, how it was invoked
+ * (PerformanceScriptTiming.invokerType) and its time. */
+export type Busy = {
+  frames: number
+  total: number
+  blocking: number
+  scripts: { name: string; invoker: string; ms: number }[]
+}
+
 export type Open = {
   source: typeof OPEN_SOURCES[number]
   picture: boolean
@@ -101,6 +112,8 @@ export type Open = {
   // The scripts and sheets whose last bytes came last before the page was
   // usable: what a slow open waited on.
   waited?: Waited[]
+  // What held the main thread before the page was usable.
+  busy?: Busy
 }
 export type Batch = { id: string; at: number; points: Point[]; open?: Open }
 export type Phases = Pick<Point, 'input' | 'server' | 'script' | 'render'>

@@ -3,6 +3,7 @@ import { derivedEid, minted } from '@yaks/graph/identity'
 import type { Bundle } from '@yaks/graph'
 import {
   type Batch,
+  type Busy,
   DEVICES,
   interactionName,
   interactionRows,
@@ -75,6 +76,45 @@ let waitedLine = (files: Waited[]) =>
     } ${bytes} B`
   ).join('; ')
 
+let INVOKER = /^[a-z-]{1,24}$/
+let count = (n: unknown): n is number =>
+  Number.isSafeInteger(n) && (n as number) > 0
+
+// The long frames before usable, with at most three of their scripts.
+let busyOf = (value: unknown): Busy | undefined => {
+  if (!OBJECT(value)) return
+  let { frames, total, blocking, scripts } = value
+  if (
+    !count(frames) || !duration(total) || !duration(blocking) ||
+    !Array.isArray(scripts) || scripts.length > 3
+  ) return
+  let named = scripts.map((script) => {
+    if (!OBJECT(script)) return
+    let { name, invoker, ms } = script
+    if (
+      typeof name != 'string' || name && !FILE.test(name) ||
+      typeof invoker != 'string' || !INVOKER.test(invoker) || !duration(ms)
+    ) return
+    return { name, invoker, ms }
+  })
+  if (named.every((s) => s != null)) {
+    return { frames, total, blocking, scripts: named }
+  }
+}
+
+// What held the main thread, as a line: the long frames, then each of the
+// longest scripts in them, its file (the page's own for an inline one) and
+// how it was invoked.
+let busyLine = ({ frames, total, blocking, scripts }: Busy) =>
+  [
+    `${frames} long frames ${Math.round(total)} ms (${
+      Math.round(blocking)
+    } blocking)`,
+    ...scripts.map(({ name, invoker, ms }) =>
+      `${name || 'page'} ${invoker} ${Math.round(ms)} ms`
+    ),
+  ].join('; ')
+
 let opening = (value: unknown): Open | undefined => {
   if (!OBJECT(value)) return
   let {
@@ -114,6 +154,7 @@ let opening = (value: unknown): Open | undefined => {
   let navigation = navigationOf(value.navigation)
   let ray = rayOf(value.ray)
   let waited = waitedOf(value.waited)
+  let busy = busyOf(value.busy)
   return {
     source,
     picture,
@@ -134,6 +175,7 @@ let opening = (value: unknown): Open | undefined => {
     ...unseen ? { unseen } : {},
     ...gateway == null ? {} : { gateway },
     ...waited ? { waited } : {},
+    ...busy ? { busy } : {},
   }
 }
 
@@ -294,6 +336,7 @@ let slowOpen = (
         ...open.left ? { left: true } : {},
         ...open.hidden ? { hidden: true } : {},
         ...open.waited ? { waited: waitedLine(open.waited) } : {},
+        ...open.busy ? { busy: busyLine(open.busy) } : {},
         account: 'person',
         entrypoint: 'browser interaction',
       },

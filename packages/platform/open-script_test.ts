@@ -396,6 +396,61 @@ test('a slow open names the files of its own that arrived last before it was usa
   )
 })
 
+test('a slow open says what held its main thread before it was usable', async () => {
+  let script = (sourceURL: string, invokerType: string, duration: number) => ({
+    sourceURL,
+    invokerType,
+    duration,
+  })
+  let frames = [
+    {
+      startTime: 300,
+      duration: 900,
+      blockingDuration: 850,
+      scripts: [
+        script('https://yaks.app/_yak/chunk-A.js', 'module-script', 700),
+        script('https://yaks.app/manage/checks/people', 'classic-script', 60),
+      ],
+    },
+    {
+      startTime: 1500,
+      duration: 2100,
+      blockingDuration: 2050,
+      scripts: [
+        script('https://yaks.app/_yak/_people.js', 'user-callback', 1900),
+        script('', 'resolve-promise', 80),
+      ],
+    },
+    {
+      startTime: 4200,
+      duration: 500,
+      blockingDuration: 450,
+      scripts: [
+        script('https://yaks.app/_yak/late.js', 'event-listener', 480),
+      ],
+    },
+  ]
+  let b = browser()
+  Object.assign(b.window, {
+    PerformanceObserver: class {
+      static supportedEntryTypes: string[] = ['long-animation-frame']
+      observe() {}
+      takeRecords = () => frames
+      disconnect() {}
+    },
+  })
+  b.run()
+  b.parsed(4000)
+  b.frame(4100)
+  let rows = await reported(b, { page: 'people' })
+  equal(
+    incidents(rows).map(({ tags }) => (tags as { busy?: string }).busy),
+    Array(2).fill(
+      '2 long frames 3000 ms (2900 blocking); _people.js user-callback 1900 ms; chunk-A.js module-script 700 ms; page resolve-promise 80 ms',
+    ),
+  )
+})
+
 test('a slow open of an app page names its app', async () => {
   let b = browser('https://ada.yaks.app/explore/')
   b.run()

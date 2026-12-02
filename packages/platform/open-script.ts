@@ -106,6 +106,29 @@ let OPENING = `(endpoint, source) => {
           bytes: r.transferSize,
         }))
       if (waited.length) open.waited = waited
+      // What held the main thread before then.
+      if (busyObserver) {
+        frames.push(...busyObserver.takeRecords())
+        busyObserver.disconnect()
+        let busy = frames.filter((f) => f.startTime < until)
+        if (busy.length) {
+          let file = (url) => {
+            try {
+              return new URL(url).pathname.split('/').pop().replace(/[^\\w.-]/g, '').slice(0, 64)
+            } catch {
+              return ''
+            }
+          }
+          open.busy = {
+            frames: busy.length,
+            total: busy.reduce((n, f) => n + f.duration, 0),
+            blocking: busy.reduce((n, f) => n + f.blockingDuration, 0),
+            scripts: busy.flatMap((f) => [...(f.scripts ?? [])])
+              .sort((a, b) => b.duration - a.duration).slice(0, 3)
+              .map((s) => ({ name: file(s.sourceURL), invoker: s.invokerType, ms: s.duration })),
+          }
+        }
+      }
       open.ray ??= nav?.serverTiming?.findLast((t) => t.name == '${RAY_TIMING}')?.description
       // A page from the network says the server's own time on it: the
       // gateway's, or the front's when the front answered or passed it on.
@@ -126,6 +149,14 @@ let OPENING = `(endpoint, source) => {
       open.estimated = estimated
       if (picture) performance.mark('yak-picture-paint', { startTime: ms })
       send()
+    }
+    // Long frames, from before this script ran, to tell a busy main thread
+    // from a slow network.
+    let frames = []
+    let busyObserver
+    if (window.PerformanceObserver?.supportedEntryTypes?.includes('long-animation-frame')) {
+      busyObserver = new window.PerformanceObserver((list) => frames.push(...list.getEntries()))
+      busyObserver.observe({ type: 'long-animation-frame', buffered: true })
     }
     let first = saw()
     if (first != null) paint(first, false)
