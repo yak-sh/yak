@@ -53,6 +53,10 @@ export let clock = (now: () => number = Date.now) => {
   let born = now()
   let mark = (name: string, ms: number, desc?: string | null) =>
     marks.push(`${name};dur=${ms}${desc ? `;desc=${desc}` : ''}`)
+  let stages = () => [
+    ...marks,
+    ...[...sums].map(([name, ms]) => `${name};dur=${ms}`),
+  ]
   return {
     measure: <T>(name: string, work: () => T): T => {
       let at = now()
@@ -108,11 +112,11 @@ export let clock = (now: () => number = Date.now) => {
     // threaded down to them (hops.ts): run the whole request in here and
     // everything it awaits lands on this clock's tally.
     counting: <T>(work: () => T) => tallying(tally, work),
+    stages: () => stages().join(', '),
     header: (prefix = '') => {
       let { hops, r2 } = counts(tally)
       return [
-        ...marks,
-        ...[...sums].map(([name, ms]) => `${name};dur=${ms}`),
+        ...stages(),
         `hops;dur=${hops}`,
         `stmts;dur=${tally.get('stmts') ?? 0}`,
         ...(tally.has('rows') ? [`rows;dur=${tally.get('rows')}`] : []),

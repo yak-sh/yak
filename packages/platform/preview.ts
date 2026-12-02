@@ -348,6 +348,32 @@ export let scriptOf = (app: string, link: string): string =>
 export type Built = { worker: string | null; previous?: string | null }
 export let RECORD = `${BUILT}.preview.json`
 
+/** The snapshot a preview alarm prepares. The private link credential stays
+ * at the gateway. The alarm reads the named draft or release again. */
+export type PreviewWork =
+  & {
+    space: string
+    app: string
+    person: string
+    link: string
+    source: string
+    via?: string
+    actor?: string
+    viewer?: boolean
+  }
+  & (
+    | { version: number }
+    | { draft: string; branch?: number }
+  )
+
+export type PreparedPreview =
+  & { timing?: string }
+  & (
+    | { built: Built }
+    | { standing: true }
+    | { failed: { code: string; reason: string } }
+  )
+
 /** The files a state is built from: the draft's, with what the state before
  * it compiled carried over, so a page script is compiled once per sha. */
 /// starting({ 'a.js': '1' }, { 'a.js': '0', 'esbuild/x': '9', [RECORD]: '8' }) -> { 'a.js': '1', 'esbuild/x': '9', [RECORD]: '8' }

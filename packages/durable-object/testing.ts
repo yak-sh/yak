@@ -277,6 +277,9 @@ let restored = (
     // table the runtime keeps it in, so a transaction that unwinds takes back
     // what it put, as the runtime's does.
     kv: {
+      delete: (key) => {
+        run('delete from _cf_KV where key = ?', [key])
+      },
       get: (key) => {
         try {
           let [row] = run('select value from _cf_KV where key = ?', [key])

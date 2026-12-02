@@ -623,6 +623,7 @@ let ceilings = new WeakMap<object, Ceiling>()
 export type Kv = {
   get(key: string): unknown
   put(key: string, value: unknown): void
+  delete?(key: string): boolean | void
 }
 
 // Where an object keeps what its windows spent.

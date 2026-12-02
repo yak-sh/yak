@@ -36,7 +36,7 @@ import {
 } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
-import { background, caught } from './defects.ts'
+import { caught, defect } from './defects.ts'
 import {
   bearing,
   carried,
@@ -67,7 +67,11 @@ import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
 import { ModelError } from '@yaks/model'
-import { system, within as waitWithin } from '@yaks/fp'
+import { system } from '@yaks/fp'
+import { BucketUnavailable } from '@yaks/blob'
+import { Unavailable } from '@yaks/cloudflare/api'
+import { evicted, jittered, retried } from '@yaks/durable-object/resets'
+import { Unsent } from '@yaks/host/senders'
 import { mint } from '@yaks/graph/identity'
 import { filesIn, staged } from './release.ts'
 import { loaded, pinned } from './seed.ts'
@@ -82,7 +86,9 @@ import {
   linkFor,
   linkMount,
   outside,
+  type PreparedPreview,
   PREVIEW_PATH_HELP,
+  type PreviewWork,
   PRIVATE,
   reading,
   RECORD,
@@ -110,7 +116,7 @@ import {
   rejected,
 } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
-import { misfit } from '@yaks/graph/errors'
+import { misfit, unheard } from '@yaks/graph/errors'
 import { addressed, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { unbase64 } from './bytes.ts'
@@ -123,6 +129,7 @@ import {
   drafting,
   draftsOf,
   newest,
+  openDraft,
   overlaid,
   previewed,
   served,
@@ -384,10 +391,8 @@ let built = async (
   space: Space,
   app: App,
   link: string,
-  branch: number | null,
   d: Pick<Draft, 'files' | 'rows'>,
   source: string,
-  mount: string,
 ): Promise<Built> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
   let had = await recorded(raw, source)
@@ -420,7 +425,7 @@ let built = async (
     compiled(
       ctx,
       space,
-      previewing(app, link, source, mount, branch),
+      { ...app, source },
       parsed.config,
       keys,
       files.files,
@@ -505,6 +510,153 @@ let states = new Map<string, Built>()
 let branchesReady = new Map<string, void>()
 let HELD = 256
 
+/** Passing storage, compiler, and upload failures keep the job preparing. */
+export let retryPreview = (error: unknown): number | undefined =>
+  error instanceof Unsent
+    ? error.retry.after
+    : error instanceof BucketUnavailable || error instanceof Unavailable ||
+        evicted(error) || unheard(error) ||
+        error instanceof CallError && error.code == 'unavailable' ||
+        (error as { status?: number } | null)?.status == 503
+    ? 1_000
+    : undefined
+
+export let failedPreview = (
+  work: PreviewWork,
+  reason: string,
+  error?: unknown,
+): PreparedPreview => {
+  if (!(error instanceof CallError) || retryPreview(error) != null) {
+    defect(error ?? Error(reason), {
+      request: 'prepare a preview',
+      space: work.space,
+      app: work.app,
+      stage: 'branch' in work ? 'branch' : 'build',
+    })
+  }
+  return {
+    failed: {
+      code: error instanceof CallError ? error.code : 'unavailable',
+      reason,
+    },
+  }
+}
+
+/** Reopen the admitted target and build only the snapshot the caller asked
+ * for. A newer edit gets its own job and never inherits this result. */
+export let buildPreview = async (
+  env: Env,
+  work: PreviewWork,
+): Promise<PreparedPreview> => {
+  let dir = directoryAt(env)
+  let { space, app, role } = await dir.target(work.space, work.person, work.app)
+  if (!space || !app || space.trashed || app.trashed || !writes(role)) {
+    throw refuse('missing', 'This preview is no longer available.')
+  }
+  let raw = r2RawObjects(env.BLOBS)
+  let draft = 'draft' in work ? await openDraft(dir, app, work.draft) : null
+  let d = 'version' in work
+    ? await dir.deployAt(app, work.version).then((release) =>
+      release && { files: release.files, rows: [] }
+    )
+    : await drafting(raw, dir, app, draft)
+  if (!d || stateOf(space.store, app.eid, work.link, d.files) != work.source) {
+    throw refuse(
+      'conflict',
+      'The preview changed while preparing. Open the link again.',
+    )
+  }
+  let timing = clock()
+  let ctx = { env, dir, person: work.person, clock: timing }
+  let { source, link } = work
+  if (!('branch' in work) || work.branch == null) {
+    let state = await built(ctx, space, app, link, d, source)
+    return { built: state, timing: timing.stages() }
+  }
+  let branch = work.branch
+  if (draft?.branch != branch) {
+    throw refuse('conflict', 'The preview branch changed. Open the link again.')
+  }
+  let state = await recorded(raw, source)
+  if (!state) throw Error('The preview files are missing before branch setup.')
+  await standing(
+    env,
+    space,
+    app,
+    previewing(app, link, source, '', branch, !!state.worker),
+    link,
+    d.files,
+    state,
+    branch,
+    {
+      person: work.person,
+      role: work.viewer ? 'viewer' : role,
+      via: work.via,
+      actor: work.actor,
+    },
+  )
+  return { standing: true }
+}
+
+let prepare = async (
+  ctx: Ctx,
+  work: PreviewWork,
+  deadline?: number,
+): Promise<PreparedPreview | null> => {
+  let { env } = ctx
+  let objects = env.OUTLAST!
+  let id = objects.idFromName(
+    `preview:${work.source}:${'branch' in work ? work.branch : 'files'}`,
+  )
+  let time = env.CLOCK ?? system
+  let ask = (wait: number) =>
+    retried(
+      () => objects.get(id).preparePreview(work, wait),
+      true,
+      evicted,
+      jittered(time),
+    )
+  let out = await ask(0)
+  while (!out) {
+    let wait = deadline == null ? 30_000 : Math.max(0, deadline - time.now())
+    if (!wait) return null
+    out = await waiting('preview_prepare', () => ask(wait))
+    if (deadline != null) break
+  }
+  ctx.clock?.include(out?.timing ?? null)
+  if (out && 'failed' in out) throw refuse(out.failed.code, out.failed.reason)
+  return out
+}
+
+let previewFiles = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  d: Pick<Draft, 'files' | 'rows'>,
+  work: PreviewWork,
+  deadline?: number,
+): Promise<Built | null> => {
+  let { source, link } = work
+  let state = states.get(source)
+  if (state) return state
+  if (!ctx.env.OUTLAST) {
+    return sharing(
+      states,
+      source,
+      () => built(ctx, space, app, link, d, source),
+      HELD,
+    )
+  }
+  state = await recorded(r2RawObjects(ctx.env.BLOBS), source) ?? undefined
+  if (!state) {
+    let out = await prepare(ctx, work, deadline)
+    if (!out) return null
+    if (!('built' in out)) throw Error('The preview build omitted its files.')
+    state = out.built
+  }
+  return sharing(states, source, () => Promise.resolve(state), HELD)
+}
+
 /** The app as a draft stands now, built for the link where no isolate has
  * served this state before, or as released once it is closed; or as an
  * earlier `release` shipped it, built the same way over the live rows. */
@@ -518,27 +670,18 @@ let following = async (
   who: Who,
   release: Version | null = null,
   staticFile = false,
-) => {
+  deadline?: number,
+): Promise<App | null> => {
+  let target = { space: space.eid, app: app.eid, person: ctx.person, link }
   if (!of && release && release.version != app.version) {
     let { files } = release
     let source = stateOf(space.store, app.eid, link, files)
-    let state = sharing(
-      states,
+    let state = await previewFiles(ctx, space, app, { files, rows: [] }, {
+      ...target,
       source,
-      () =>
-        built(
-          ctx,
-          space,
-          app,
-          link,
-          null,
-          { files, rows: [] },
-          source,
-          mount,
-        ),
-      HELD,
-    )
-    return previewing(app, link, source, mount, null, !!(await state).worker)
+      version: release.version,
+    }, deadline)
+    return state && previewing(app, link, source, mount, null, !!state.worker)
   }
   // A closed draft's link shows what was released, which the app already
   // serves built: its release's files and its own worker. Building that
@@ -555,26 +698,38 @@ let following = async (
   let d = await drafting(r2RawObjects(ctx.env.BLOBS), ctx.dir, app, of)
   let branch = of.branch
   let source = stateOf(space.store, app.eid, link, d.files)
-  let state = await sharing(
-    states,
-    source,
-    () =>
-      previewStage(
-        ctx,
-        'preview_build',
-        () => built(ctx, space, app, link, branch, d, source, mount),
-      ),
-    HELD,
-  )
+  let work = { ...target, source, draft: of.eid }
+  let state = await previewFiles(ctx, space, app, d, work, deadline)
+  if (!state) return null
   let candidate = previewing(app, link, source, mount, branch, !!state.worker)
   if (
     branch != null && state.previous !== undefined &&
     (!staticFile || state.worker)
   ) {
     ctx.doing?.('the draft data branch is being prepared')
+    let key = readyAt(source, branch)
+    if (ctx.env.OUTLAST) {
+      if (branchesReady.has(key)) return candidate
+      let raw = r2RawObjects(ctx.env.BLOBS)
+      if (!await raw.read(key)) {
+        let out = await prepare(ctx, {
+          ...work,
+          branch,
+          via: who.via,
+          actor: who.actor,
+          viewer: who.role == 'viewer',
+        }, deadline)
+        if (!out) return null
+        if (!('standing' in out)) {
+          throw Error('The preview branch did not finish setup.')
+        }
+      }
+      await sharing(branchesReady, key, () => Promise.resolve(), HELD)
+      return candidate
+    }
     await sharing(
       branchesReady,
-      readyAt(source, branch),
+      key,
       () =>
         previewStage(ctx, 'preview_branch_setup', () =>
           standing(
@@ -1131,6 +1286,7 @@ let serve = async (
   req: Request,
   env: Env,
   signal?: AbortSignal,
+  deadline?: number,
 ): Promise<Response> => {
   let found = await waiting('preview_admission', () => target(req, env))
   signal?.throwIfAborted()
@@ -1166,9 +1322,9 @@ let serve = async (
       ),
     )
   }
-  let app: App
+  let app: App | null
   try {
-    let build = waiting('preview_prepare', () =>
+    app = await waiting('preview_target', () =>
       following(
         { env, dir, person: found.person },
         space,
@@ -1179,31 +1335,8 @@ let serve = async (
         who,
         found.release,
         found.staticFile,
+        deadline,
       ))
-    // A slow build can finish for the next visit. A timed-out page no longer
-    // needs to call the draft worker or read the files the build published.
-    let finish = () => {
-      let tags = {
-        request: 'finish a preview build',
-        space: space.slug,
-        app: found.app.slug,
-      }
-      // Report a build that still has no result before the runtime could
-      // abandon the detached work. A build finishing here needs no incident.
-      background(
-        waitWithin(build, 25_000, env.CLOCK).then((ready) => {
-          if (!ready) {
-            caught(Error('The detached preview build did not finish'), tags)
-          }
-        }, (error) => caught(error, tags)),
-      )
-    }
-    signal?.addEventListener('abort', finish, { once: true })
-    try {
-      app = await build
-    } finally {
-      signal?.removeEventListener('abort', finish)
-    }
   } catch (e) {
     // What stops a state being built is the draft's to fix, said where the
     // person watching it will read it.
@@ -1215,6 +1348,7 @@ let serve = async (
       }),
     )
   }
+  if (!app) return privateResponse(previewWaiting(req, true))
   signal?.throwIfAborted()
   let worker = bearing(req)
     ? null
@@ -1278,7 +1412,13 @@ let serve = async (
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   previewRead(req)
     ? byDeadline(
-      (signal) => serve(req, env, signal),
+      (signal) =>
+        serve(
+          req,
+          env,
+          signal,
+          (env.CLOCK ?? system).now() + previewWait.kernel,
+        ),
       previewWait.kernel,
       (elapsed, waits) => {
         if (waits.some(({ name }) => name == 'preview_prepare')) {

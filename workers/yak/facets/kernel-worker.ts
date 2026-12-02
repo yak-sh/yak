@@ -200,6 +200,7 @@ export let OUTLAST = [
   'invoke',
   'invokeOperator',
   'effect',
+  'preparePreview',
   ...DURABLE,
 ] as const
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const

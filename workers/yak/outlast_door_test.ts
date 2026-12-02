@@ -1,6 +1,7 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
 import { clock, test } from '@yaks/testing'
+import { system } from '@yaks/fp'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { texts } from '@yaks/tools'
@@ -45,7 +46,24 @@ let outlasts = (
           acceptWebSocket() {},
           getWebSockets: () => [],
         }
-        objects.set(name, new Outlast(ctx, env, time))
+        let object = new Outlast(ctx, env, time)
+        objects.set(name, object)
+        if (name.startsWith('preview:')) {
+          let timer = time ?? system
+          let set = storage.setAlarm, clear = storage.deleteAlarm
+          let ring = async (at: number) => {
+            if (objects.get(name) != object || await storage.getAlarm() != at) {
+              return
+            }
+            await clear()
+            await object.alarm()
+          }
+          storage.setAlarm = async (at) => {
+            await set(at)
+            if (at <= timer.now()) queueMicrotask(() => void ring(at))
+            else timer.after(at - timer.now(), () => void ring(at))
+          }
+        }
       }
       let object = objects.get(name)!
       return {
@@ -53,6 +71,7 @@ let outlasts = (
         invokeOperator: (target, key, asked) =>
           object.invokeOperator(target, key, asked),
         effect: (attempt) => object.effect(attempt),
+        preparePreview: (work, wait) => object.preparePreview(work, wait),
         invoke: (target, key, asked) => {
           let send = () => object.invoke(target, key, asked)
           return invoke ? invoke(send, key) : send()
@@ -644,9 +663,12 @@ test('a private preview link reports preparation while draft files build', async
   let time = clock(Date.now())
   let compiling = Promise.withResolvers<void>()
   let compiled = Promise.withResolvers<void>()
+  let builds = 0
+  let errors: string[] = []
   let bindings!: Env
   let k = await fresh({}, (env) => {
     bindings = env
+    outlasts(env, undefined, time)
     let assets = env.ASSETS
     env.ASSETS = {
       fetch: (req) =>
@@ -657,6 +679,7 @@ test('a private preview link reports preparation while draft files build', async
     env.ESBUILD = {
       strip,
       fetch: async () => {
+        builds++
         compiling.resolve()
         await compiled.promise
         return Response.json({
@@ -664,7 +687,7 @@ test('a private preview link reports preparation while draft files build', async
           assets: {},
           installed: [],
           notes: [],
-          errors: [],
+          errors,
         })
       },
     }
@@ -706,12 +729,26 @@ test('a private preview link reports preparation while draft files build', async
     assertEquals(waiting.status, 202)
     assertEquals(waiting.headers.get('retry-after'), '2')
     assertEquals(waiting.headers.get('referrer-policy'), 'no-referrer')
+    await time.advance(30_000)
     compiled.resolve()
     await k.flushReports()
     await k.deliveries()
     let retried = await read()
     assertEquals(retried.status, 200)
     assertStringIncludes(await retried.text(), '<h1>Updated</h1>')
+    assertEquals(builds, 1)
+
+    errors = ['main.ts cannot resolve its import']
+    await agent.tool('app_files', {
+      ...args,
+      files: [{ path: 'main.ts', content: 'let number: number = 43' }],
+    })
+    for (let attempt of [1, 2]) {
+      let failed = await read()
+      assertEquals(failed.status, 409, `visit ${attempt}`)
+      assertStringIncludes(await failed.text(), errors[0])
+    }
+    assertEquals(builds, 2)
     assertEquals(k.reported.some((row) => row.error), false)
   } finally {
     compiled.resolve()

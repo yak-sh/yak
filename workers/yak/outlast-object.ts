@@ -9,6 +9,8 @@ import { provenanceDoc } from '@yaks/provenance/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick } from '@yaks/vocab/runtime'
 import { Durable, type State } from '@yaks/durable-object/object'
+import { job } from '@yaks/durable-object'
+import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Clock } from '@yaks/fp'
 import { running } from './agent.ts'
 import { caught, toolTags } from './defects.ts'
@@ -22,6 +24,7 @@ import {
   type Calls,
   type Ended,
   type Heard,
+  KEPT,
   type KeptRun,
   outlasting,
   type Receipt,
@@ -136,11 +139,20 @@ export class Outlast extends Durable {
   #once: Calls<Replay>
   #receipts: ReturnType<typeof receipting>
   #env: Env
+  #preview: ReturnType<typeof job<PreviewWork, PreparedPreview>> | undefined
   constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `outlast ${entry}` }),
       open: () =>
-        Promise.resolve({ works: { results: () => results.sweep() } }),
+        Promise.resolve({
+          works: {
+            results: () => results.sweep(),
+            preview: () =>
+              ctx.storage.kv?.get('preview-job')
+                ? preparing().then((work) => work.work())
+                : null,
+          },
+        }),
       alarm: { now: time?.now },
     })
     let store = storage(ctx.storage, vocab)
@@ -160,6 +172,36 @@ export class Outlast extends Durable {
       time?.now,
     )
     this.#env = env
+    let preparing = async () => {
+      if (this.#preview) return this.#preview
+      let { buildPreview, failedPreview, retryPreview } = await import(
+        './preview.ts'
+      )
+      return this.#preview ??= job(
+        ctx.storage.kv!,
+        'preview-job',
+        (at) => this.clock.arm(at),
+        (input) => buildPreview(env, input),
+        failedPreview,
+        retryPreview,
+        { time, keep: KEPT },
+      )
+    }
+    this.#preparing = preparing
+  }
+
+  #preparing: () => Promise<
+    ReturnType<typeof job<PreviewWork, PreparedPreview>>
+  >
+
+  preparePreview(
+    work: PreviewWork,
+    wait: number,
+  ): Promise<PreparedPreview | null> {
+    return this.enter(
+      'preparePreview',
+      async () => (await this.#preparing()).ask(work, wait),
+    )
   }
 
   invoke(object: string, key: string, asked: Asked): Promise<Heard> {

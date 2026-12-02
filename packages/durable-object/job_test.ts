@@ -1,0 +1,78 @@
+import { clock, equal, test } from '@yaks/testing'
+import { job } from './job.ts'
+
+let kept = (rows = new Map<string, unknown>()) => ({
+  get: (key: string) => rows.get(key),
+  put: (key: string, value: unknown) => void rows.set(key, value),
+  delete: (key: string) => rows.delete(key),
+})
+
+let failed = (_input: string, reason: string) => ({ failed: reason })
+type Outcome = { built: string } | { failed: string }
+
+test('a replacement takes over a recorded job and backs off on a passing failure', async () => {
+  let time = clock()
+  let rows = new Map<string, unknown>()
+  let alarms: number[] = []
+  let arm = (at: number) => Promise.resolve(void alarms.push(at))
+  let started = Promise.withResolvers<void>()
+  let stopped = Promise.withResolvers<{ built: string }>()
+  let first = job<string, Outcome>(
+    kept(rows),
+    'job',
+    arm,
+    () => (started.resolve(), stopped.promise),
+    failed,
+    () => undefined,
+    { time, keep: 5000 },
+  )
+  equal(await first.ask('saved', 0), null)
+  equal(alarms, [0])
+  let interrupted = first.work()
+  await started.promise
+
+  let calls: string[] = []
+  let second = job<string, Outcome>(
+    kept(new Map(rows)),
+    'job',
+    arm,
+    (input) => {
+      calls.push(input)
+      if (calls.length == 1) throw Error('temporarily unavailable')
+      return Promise.resolve({ built: input })
+    },
+    failed,
+    () => 500,
+    { time, keep: 5000 },
+  )
+  equal(await second.work(), 1000)
+  equal(await second.ask('ignore this duplicate', 0), null)
+  equal(await second.work(), 1000)
+  equal(calls, ['saved'])
+  await time.advance(1000)
+  equal(await second.work(), 6000)
+  equal(await second.ask('saved', 0), { built: 'saved' })
+  equal(calls, ['saved', 'saved'])
+  stopped.resolve({ built: 'saved' })
+  await interrupted
+})
+
+test('an exhausted retry keeps its reason for the next reader', async () => {
+  let time = clock()
+  let keys = kept()
+  let arm = () => Promise.resolve()
+  let run = () => Promise.reject(Error('compiler unavailable'))
+  let preview = () =>
+    job<string, Outcome>(keys, 'job', arm, run, failed, () => 500, {
+      time,
+      attempts: 2,
+      keep: 5000,
+    })
+  let first = preview()
+  equal(await first.ask('draft', 0), null)
+  equal(await first.work(), 500)
+  await time.advance(500)
+  equal(await first.work(), 5500)
+  let replacement = preview()
+  equal(await replacement.ask('draft', 0), { failed: 'compiler unavailable' })
+})

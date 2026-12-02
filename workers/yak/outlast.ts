@@ -20,6 +20,7 @@ import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
 import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
+import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
 import { opened, seal } from './lib/token.ts'
 
@@ -44,14 +45,26 @@ export type Asked = {
   run?: string
 }
 
+type ToolRun = {
+  call(asked: Asked): Promise<Heard>
+  invoke(object: string, key: string, asked: Asked): Promise<Heard>
+  invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
+}
+
+type Runs = {
+  idFromName(name: string): unknown
+  get(id: unknown): ToolRun
+}
+
 /** The objects calls outlast their callers in (index.ts `Outlast`). */
 export type Outlasts = {
   idFromName(name: string): unknown
-  get(id: unknown): {
-    call(asked: Asked): Promise<Heard>
-    invoke(object: string, key: string, asked: Asked): Promise<Heard>
-    invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
+  get(id: unknown): ToolRun & {
     effect(attempt: string): Promise<void>
+    preparePreview(
+      work: PreviewWork,
+      wait: number,
+    ): Promise<PreparedPreview | null>
   }
 }
 
@@ -60,7 +73,7 @@ export type ScriptAttempt = { object: string; id: string }
 export type ScriptRun = { attempt: ScriptAttempt; before(): Promise<void> }
 
 let heardFrom = async (
-  objects: Outlasts,
+  objects: Runs,
   object: string,
   asked: Asked,
   time: Clock,
@@ -133,7 +146,7 @@ let scopeOf = (who?: Caller) =>
 /** The door's half: the call, run in the object for its key, and its answer
  * as the caller hears it. */
 export let outlasted = async (
-  objects: Outlasts,
+  objects: Runs,
   key: string,
   asked: Asked,
   progress?: string,
@@ -199,7 +212,7 @@ export let outlasted = async (
 
 /** A handle belongs to the person and credential scope that started the run. */
 export let resultOf = async (
-  objects: Outlasts | undefined,
+  objects: Runs | undefined,
   secret: string | undefined,
   handle: string,
   person: string | null,
