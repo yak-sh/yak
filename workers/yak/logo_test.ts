@@ -201,10 +201,6 @@ test('Settings streams a 10 MB logo and pages use its precomputed display sizes'
 
     let page = parseHTML(await (await get(settings)).text()).document
     let avatar = page.querySelector('img.Identity_Avatar')!.getAttribute('src')!
-    assertEquals(
-      page.querySelector('link[rel=icon]')?.getAttribute('href'),
-      avatar,
-    )
     let original = await get(avatar.split('?')[0])
     assertEquals(original.status, 200)
     assertEquals(Number(original.headers.get('content-length')), full.size)

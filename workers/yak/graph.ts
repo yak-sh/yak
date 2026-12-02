@@ -3005,22 +3005,29 @@ export class Store extends Durable {
     // before it is queued. A reply can use the address its provider delivered
     // to. The Gmail sender checks that Google verified that address.
     let replying = async (bundles: Bundle[], tx: Tx): Promise<Bundle[]> => {
-      let own = this.#get('mail'),
+      let own = this.#get('mail') ?? '',
         app = this.#get('app'),
         space = this.#get('space')
-      if (!own || !app || !this.#bind.STORE) return bundles
-      let ours = bundles.filter((b) =>
+      let letters = bundles.filter((b) =>
         mailOf(b)?.from == own || sending(b) && mailOf(b)
       )
-      if (!ours.length) return bundles
-      let box = space && ours.some(sending)
+      if (!letters.length) return bundles
+      let ours = new Set(letters)
+      let stamped = (b: Bundle, from: string, connection?: string): Bundle => ({
+        ...b,
+        [MAIL]: { ...mailOf(b), from, ...(connection ? { connection } : {}) },
+      })
+      if (!own || !app || !this.#bind.STORE) {
+        return bundles.map((b) => ours.has(b) ? stamped(b, own) : b)
+      }
+      let box = space && letters.some(sending)
         ? await (await import('./gmail-mailbox.ts')).activeMailboxFor(
           { ...this.#bind, STORE: this.#bind.STORE },
           space,
         )
         : undefined
       let gmail = box && box.app == app ? box : undefined
-      let drafted = ours.filter((b) => !mailOf(b)?.reply_to)
+      let drafted = letters.filter((b) => !mailOf(b)?.reply_to)
       let kept = new Map(
         (drafted.length
           ? await tx.get(drafted.map((b) => b.entity.eid), [MAIL])
@@ -3028,7 +3035,7 @@ export class Store extends Durable {
       )
       let answers = (b: Bundle) =>
         refOf(mailOf(b)?.reply_to ?? kept.get(b.entity.eid))
-      let asked = [...new Set(ours.map(answers).filter((e) => e != null))]
+      let asked = [...new Set(letters.map(answers).filter((e) => e != null))]
       let dir = this.#directory()
       let from = new Map<string, string>()
       let via = new Map<string, string>()
@@ -3041,7 +3048,7 @@ export class Store extends Durable {
         }
       }
       return bundles.map((b) => {
-        if (!ours.includes(b)) return b
+        if (!ours.has(b)) return b
         let mail = mailOf(b)!
         let reply = answers(b) ?? ''
         let at = from.get(reply) ?? own
@@ -3049,12 +3056,9 @@ export class Store extends Durable {
           at = mail.from && mail.from != own
             ? String(mail.from)
             : via.get(reply) ?? gmail.address
-          return {
-            ...b,
-            [MAIL]: { ...mail, from: at, connection: gmail.connection },
-          }
+          return stamped(b, at, gmail.connection)
         }
-        return { ...b, [MAIL]: { ...mail, from: at } }
+        return stamped(b, at)
       })
     }
     return {
