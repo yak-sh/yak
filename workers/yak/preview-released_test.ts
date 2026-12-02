@@ -284,6 +284,7 @@ test('an expired preview step shows what was on the page and stops later steps',
         space,
         app: 'shut',
         released: true,
+        screenshot: false,
         wait: 0,
         steps: [{ wait: 0 }, { tap: '#missing' }, { press: 'Enter' }],
       }),
@@ -293,6 +294,8 @@ test('an expired preview step shows what was on the page and stops later steps',
   assertStringIncludes(refusal.message, 'visible element matching "#missing"')
   assertStringIncludes(refusal.message, 'The shut release')
   assertStringIncludes(refusal.message, 'In steps[1], replace "#missing"')
+  assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')
+  equal(visits.at(-1)?.screenshot, false)
   equal(did.slice(start), [])
 })
 
