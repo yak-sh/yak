@@ -15,7 +15,7 @@ export let binnedDomain = async (dir: Directory, host: Host, who: Who) => {
   }
   return `${host.name} is in the trash. Its hostname, certificate and mail domain ` +
     'stay held so it can be restored. domain_attach with the same hostname restores it. ' +
-    'Only the owner can permanently release it, through the confirmation page ' +
+    'Only an owner can permanently release it, through the confirmation page ' +
     'requested by domain_detach with purge: true.'
 }
 

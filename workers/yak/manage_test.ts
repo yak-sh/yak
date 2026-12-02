@@ -11,6 +11,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import {
+  accepted,
   client,
   connector,
   fresh,
@@ -823,7 +824,7 @@ let sharedPicker = await (async () => {
   }
 })()
 
-test('the Operator frame draws shared space owners from its first directory trip', async () => {
+test('the Operator frame draws shared spaces from its first directory trip', async () => {
   let before = sharedPicker.reads.length
   let response = await sharedPicker.open()
   assertEquals(response.status, 200)
@@ -831,8 +832,50 @@ test('the Operator frame draws shared space owners from its first directory trip
   let choice = document.querySelector(
     `[data-space-choice="${sharedPicker.slug}"]`,
   )
-  assertStringIncludes(choice?.textContent ?? '', 'Jules’s space')
+  assertStringIncludes(choice?.textContent ?? '', 'You’re a member')
   assertEquals(sharedPicker.reads.slice(before), ['/reads'])
+})
+
+test('owners invited through People can manage the space and invite others', async () => {
+  let second = await signIn(k)
+  let third = await signIn(k)
+  let space = 'coowners'
+  await owned(k, them.person, space)
+  let people = managePath('people', space)
+  let page = parseHTML(await (await get(people)).text())
+  assert(page.document.querySelector('#invite-role option[value="owner"]'))
+
+  let invite = await post(people, { invite: second.email, role: 'owner' })
+  assertEquals(invite.status, 303)
+  await accepted(k, second.email, second.cookie)
+  for (let view of ['selling', 'billing', 'connections', 'people'] as const) {
+    let page = await get(managePath(view, space), second.cookie)
+    assertEquals(page.status, 200, view)
+    await page.body?.cancel()
+  }
+  assertEquals(
+    (await post(people, { invite: third.email, role: 'editor' }, second.cookie))
+      .status,
+    303,
+  )
+  await accepted(k, third.email, third.cookie)
+  let members = (await k.dir.space(space))!
+  assertEquals(await k.dir.role(members, third.person), 'editor')
+  assertEquals(
+    (await post(people, { invite: third.email, role: 'owner' }, second.cookie))
+      .status,
+    303,
+  )
+  assertEquals(await k.dir.role(members, third.person), 'owner')
+  let remove = (email: string) =>
+    connector(k, third.cookie).tool('member_remove', { space, email })
+  await remove(them.email)
+  let departures = await Promise.allSettled([
+    remove(second.email),
+    remove(third.email),
+  ])
+  assertEquals(departures.filter((r) => r.status == 'fulfilled').length, 1)
+  assertEquals((await k.dir.owners(members)).length, 1)
 })
 
 test('a named chat leaves its composer and missing page to the conversation read', async () => {

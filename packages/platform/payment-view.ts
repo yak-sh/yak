@@ -420,13 +420,13 @@ let billedLine = (plan: PlanCard, payer?: Payer) => {
     return plan.tier == 'free' ? h(Form.Hint, null, 'Nothing is billed.') : null
   }
   let through = plan.provider ? ` through ${plan.provider}` : ''
-  return payer?.email
+  return payer?.email || payer?.name
     ? h(
       'p',
       null,
       'Billed to ',
-      h('b', null, payer.email),
-      payer.name ? ` (${payer.name})` : '',
+      h('b', null, payer.email || payer.name),
+      payer.email && payer.name ? ` (${payer.name})` : '',
       `${through}. Manage billing changes the card, the address and who receives the receipts.`,
     )
     : h(

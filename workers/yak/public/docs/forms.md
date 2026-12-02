@@ -255,7 +255,7 @@ Sign-ups by text are not screened: the platform had the text from the number.
 
 What a form does _not_ do is anything later or anything that needs judgment: a
 reminder two days on if nobody has answered, a reply that depends on what was
-asked. That is the Operator's work. The space's owner asks it once, in words
+asked. That is the Operator's work. An owner of the space asks it once, in words
 ("when a pavilion request comes in and I haven't answered in two days, remind
 me"), and it keeps a subscription of its own on the sign-ups
 (<https://yaks.app/docs/wakes.md>, "The Operator's subscriptions").

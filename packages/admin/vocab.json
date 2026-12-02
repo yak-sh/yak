@@ -84,7 +84,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -208,7 +208,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true
@@ -237,7 +237,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -269,7 +269,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -299,7 +299,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -327,7 +327,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -358,7 +358,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -379,7 +379,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "readOnly": true,
@@ -410,7 +410,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -442,7 +442,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -467,7 +467,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -501,7 +501,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "openWorld": true,
@@ -588,7 +588,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -616,7 +616,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         },
         "restore": {
           "type": "boolean",
@@ -668,7 +668,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -693,7 +693,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -741,7 +741,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -779,7 +779,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -832,7 +832,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": ["where"],
@@ -888,7 +888,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -1110,7 +1110,7 @@
       "input": {
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "readOnly": true,
@@ -1133,7 +1133,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "readOnly": true,
@@ -1151,7 +1151,7 @@
       "input": {
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "readOnly": true,
@@ -1170,7 +1170,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "destructive": true,
@@ -1192,7 +1192,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "destructive": true,
@@ -1253,7 +1253,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -1389,7 +1389,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
         }
       },
       "required": [

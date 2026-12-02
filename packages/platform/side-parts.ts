@@ -290,14 +290,7 @@ export let choice = (
             'data-space-choice': s.slug,
             'aria-current': s.slug == here.slug ? 'true' : undefined,
           },
-          box(
-            s,
-            s.owner
-              ? ''
-              : s.whose
-              ? `${s.whose}’s space · you’re a member`
-              : 'You’re a member',
-          ),
+          box(s, s.owner ? '' : 'You’re a member'),
           counted
             ? acrossBadge(
               s.slug,

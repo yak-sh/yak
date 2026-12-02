@@ -186,7 +186,7 @@ export default { fetch: rooms({ line, open, seat, act, relay }) }
 
 The worker answers `room`, the address an invitation opens, with `room.html`
 (set `ROOM_PAGE` in wrangler.json's `vars` for another page), and serves the
-manifest and icons to a signed-out guest. Only the app's owner or an editor
+manifest and icons to a signed-out guest. Only an owner of the app or an editor
 hosts. On the page, join the room the address names or host one, then watch it:
 
 ```ts ignore

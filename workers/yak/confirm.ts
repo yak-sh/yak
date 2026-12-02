@@ -149,7 +149,7 @@ export let letter = <T>(
     until: k.until(t),
     link,
     what: k.reversible
-      ? 'It stays recoverable until restored or its owner confirms a purge. What stops:'
+      ? 'It stays recoverable until restored or an owner confirms a purge. What stops:'
       : 'It cannot be undone. It destroys:',
     lines: k.lines(space, t, env),
   }),

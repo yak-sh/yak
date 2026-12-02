@@ -290,7 +290,7 @@ test('an app is published by name, and the name is one app', async () => {
           }),
         Error,
       )).message,
-      'not the owner of',
+      'not an owner of',
     )
 
     // Withdrawn: the app stands, the name is free again, the offer is gone.

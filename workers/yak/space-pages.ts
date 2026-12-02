@@ -224,7 +224,7 @@ let settle = async (
     if (set.faceRecognition && who.administrative) {
       throw new CallError(
         'access',
-        'Only the space’s owner turns on face recognition.',
+        'Only an owner of this space turns on face recognition.',
       )
     }
     await dir.apply({
@@ -267,7 +267,7 @@ export let spaceApply = async (
 ): Promise<Bundle[]> => {
   let mine = await owned(dir, person, eid)
   if (!mine) {
-    throw new CallError('access', 'Only the space’s owner changes this.')
+    throw new CallError('access', 'Only an owner of this space changes this.')
   }
   let as = { ...who, ...mine.who, via: who.via } as Who
   let space = mine.space

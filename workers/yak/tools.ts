@@ -271,7 +271,6 @@ import {
   drop as unGallery,
   feature,
   letter as galleryLetter,
-  owned as ownerOf,
   pictureOf,
   review as reviewCode,
   saying,
@@ -1276,8 +1275,9 @@ let inspectsApp = async (ctx: Ctx, args: Args, forInspection = false) => {
       }
       throw refuse(
         'access',
-        e.message + ' Store inspection requires the space owner: connect ' +
-          "with that owner's account, then retry with space and app from app_list().",
+        e.message +
+          ' Store inspection requires an owner of the space. Connect ' +
+          'with your owner account, then retry with space and app from app_list().',
       )
     }
     throw e
@@ -3173,7 +3173,7 @@ let JOIN = {
   description:
     'Who may join this app without an invitation. Uses the join shape in ' +
     "the Sharing guide. An installed copy uses its space owner's policy. " +
-    'Set {} to clear the owner policy. Only the space owner may set it.',
+    'Set {} to clear the join policy. Only an owner may set it.',
 }
 
 // The `join` app_set was given, checked against the words the app declares,
@@ -4277,7 +4277,7 @@ let sells = (space: Space, cut: string) => {
   return state == 'ready'
     ? `It takes payments, ${kept}.`
     : state == 'setup'
-    ? `Selling waits on the owner finishing at Stripe (space_sell gives the link again); then ${kept}.`
+    ? `Selling waits on an owner completing setup at Stripe (space_sell gives the link again); then ${kept}.`
     : `It takes no payments yet (space_sell sets that up on the Plus plan; ${kept}).`
 }
 
@@ -6847,7 +6847,7 @@ let OURS: Row[] = [
         ...SKIP,
         screenshot: str(
           "an image among this app's uploads, for its gallery card and the " +
-            `homepage examples: ${shotFrom()}. Only the space owner may set it; ` +
+            `homepage examples: ${shotFrom()}. Only an owner may set it; ` +
             "'' clears it",
         ),
         theme_color: str(
@@ -6866,7 +6866,7 @@ let OURS: Row[] = [
             'true runs it in a browser origin of its own, reaching only its ' +
             "own data; false lets it out to run like the space's own apps, " +
             'including a copy installed sandboxed because nobody reviewed ' +
-            'its release. Only the space owner can set it',
+            'its release. Only an owner can set it',
         },
         forget: FORGET,
       },
@@ -6917,7 +6917,7 @@ let OURS: Row[] = [
       // Who may join is the space owner's, the way membership is: a join is
       // a seat in the app, which member_add gives.
       if (args.join != null && who.role != 'owner') {
-        throw refuse('access', `not the owner of ${space.slug}`)
+        throw refuse('access', `not an owner of ${space.slug}`)
       }
       let join = args.join == null
         ? undefined
@@ -6927,7 +6927,7 @@ let OURS: Row[] = [
       // (@yaks/platform/installs).
       if (wall != null) {
         if (who.role != 'owner') {
-          throw refuse('access', `not the owner of ${space.slug}`)
+          throw refuse('access', `not an owner of ${space.slug}`)
         }
         if (!app.installed) {
           throw refuse(
@@ -6942,18 +6942,18 @@ let OURS: Row[] = [
       // editor writes the app rather than deciding what its addresses are.
       if (drop != null) {
         if (who.role != 'owner') {
-          throw refuse('access', `not the owner of ${space.slug}`)
+          throw refuse('access', `not an owner of ${space.slug}`)
         }
         forgotten(app.slug, app.slugs, drop)
       }
       // Being shown is the space owner's, the way publishing is: an editor
       // writes the app, and putting it on our own front page is not that.
       if (show != null && who.role != 'owner') {
-        throw refuse('access', `not the owner of ${space.slug}`)
+        throw refuse('access', `not an owner of ${space.slug}`)
       }
       if (image != null) {
         if (who.role != 'owner') {
-          throw refuse('access', `not the owner of ${space.slug}`)
+          throw refuse('access', `not an owner of ${space.slug}`)
         }
         if (image == '' && onGallery(app) == 'listed' && show != false) {
           throw refuse(
@@ -6977,7 +6977,7 @@ let OURS: Row[] = [
       // everyone who is given the space lands there, so it is the owner's
       // to move, the way publishing and membership are (`ownsApp` above).
       if (home != null && who.role != 'owner') {
-        throw refuse('access', `not the owner of ${space.slug}`)
+        throw refuse('access', `not an owner of ${space.slug}`)
       }
       let moving = to != null && to != app.slug
       let claims = moving ? await taking(ctx, space, to!, who, app.eid) : []
@@ -7180,7 +7180,7 @@ let OURS: Row[] = [
           } stops answering and its commands have gone ` +
           'with it; ' +
           'its slug is free immediately. Nothing it saved was touched. app_restore(app: ' +
-          `'${app.eid}') brings it back whole until its owner confirms permanent erasure.`,
+          `'${app.eid}') brings it back whole until an owner confirms permanent erasure.`,
         space,
       }
     },
@@ -7543,7 +7543,7 @@ let OURS: Row[] = [
         let home = apps.find((a) => a.home)
         lines.push(
           `${space.slug} — ${at}${home ? ` opens ${home.title}` : ''} — you ` +
-            `are ${role == 'owner' ? 'the owner' : `a ${role}`}${
+            `are ${an(role)} ${role}${
               space.trashed
                 ? ` — in the trash: ${
                   spaceRestoreHint(space.slug, role == 'owner')
@@ -7865,7 +7865,7 @@ let OURS: Row[] = [
             ? `${host} already serves another address in this space — move it from Domains`
             : `${host} is attached to another space on this platform. If it ` +
               "is the person's domain, whoever attached it has to " +
-              'release it through domain_detach with purge: true and the owner’s confirmation page first',
+              'release it through domain_detach with purge: true and an owner’s confirmation page first',
         )
       }
       reachable(ctx.env)
@@ -7994,7 +7994,7 @@ let OURS: Row[] = [
         if (row.trashed) {
           lines.push(
             `${row.name} — in the trash. Its hostname and mail domain stay held. ` +
-              'domain_attach with the same hostname restores it; domain_detach with purge: true asks the owner to release it for good.',
+              'domain_attach with the same hostname restores it; domain_detach with purge: true asks an owner to release it for good.',
           )
           continue
         }
@@ -8049,7 +8049,7 @@ let OURS: Row[] = [
         purge: {
           type: 'boolean',
           description:
-            'ask the owner to permanently release a domain already in the trash',
+            'ask an owner to permanently release a domain already in the trash',
         },
       },
       required: ['hostname'],
@@ -8887,8 +8887,8 @@ let OURS: Row[] = [
           type: 'string',
           enum: [...ROLES],
           description:
-            'editor (the default) reads and writes, viewer only reads, ' +
-            'owner may invite others too when the membership is space-wide',
+            'editor (the default) reads and writes, viewer only reads, and ' +
+            'owner manages the space when no app is named',
         },
       },
     },
@@ -8906,7 +8906,7 @@ let OURS: Row[] = [
       // their address (T-34236).
       let [owned, named] = await c.time('owns', () =>
         Promise.allSettled([
-          inSpace(ctx, args, true),
+          owns(ctx, args),
           (async () => {
             let email = address(await recipientOf(ctx.dir, ctx.person, args))
             let name = args.name == null
@@ -8954,9 +8954,6 @@ let OURS: Row[] = [
         ]))
       if (here.status == 'rejected') throw here.reason
       let [had, held, standing] = here.value
-      if (person == ctx.person && had) {
-        throw refuse('arguments', `${email} is you, and you own ${space.slug}`)
-      }
       // One app, or the space (T-37615). A seat is read space-wide — that is
       // what the roster is — so the way to invite somebody to a single app is
       // the other rung: a grant on that app, which gives them its page and its
@@ -8966,9 +8963,7 @@ let OURS: Row[] = [
       if (app && had) {
         throw refuse(
           'conflict',
-          `${email} is already ${
-            had.role == 'owner' ? 'an' : 'a'
-          } ${had.role}` +
+          `${email} is already ${an(had.role)} ${had.role}` +
             ` of ${space.slug}, which reaches every app in it — ` +
             `member_remove takes the seat back, and then this invitation is ` +
             `${app.slug} alone`,
@@ -8978,13 +8973,14 @@ let OURS: Row[] = [
       let seat = app ? held : had
       if (seat) {
         await Promise.all([
-          ctx.dir.apply({
-            entities: [
-              app
-                ? { entity: { eid: seat.eid }, grant: { access: want } }
-                : { entity: { eid: seat.eid }, member: { role: want } },
-            ],
-          }, vouched(who)),
+          app
+            ? ctx.dir.apply({
+              entities: [{
+                entity: { eid: seat.eid },
+                grant: { access: want },
+              }],
+            }, vouched(who))
+            : ctx.dir.changeMember(had!, want, vouched(who)),
           them.write.length && stamp(ctx.env, { entities: them.write }),
         ])
         let was = held ? held.access : had!.role
@@ -9068,7 +9064,7 @@ let OURS: Row[] = [
       required: ['email'],
     },
     run: async (ctx, args) => {
-      let { space, who } = await inSpace(ctx, args, true)
+      let { space, who } = await owns(ctx, args)
       let email = address(args.email)
       let person = await ctx.dir.personAt(email)
       // The other rung, taken back (T-37615): a guest of one app holds a
@@ -9111,12 +9107,7 @@ let OURS: Row[] = [
       if (!had) {
         throw refuse('missing', `${email} is not a member of ${space.slug}`)
       }
-      if (had.role == 'owner' && (await ctx.dir.owners(space)).length < 2) {
-        throw refuse('conflict', `${email} is the only owner of ${space.slug}`)
-      }
-      await ctx.dir.apply({
-        entities: [{ entity: { eid: had.eid }, tombstone: {} }],
-      }, vouched(who))
+      await ctx.dir.changeMember(had, null, vouched(who))
       // Nor do the Operators their seat let in (operator-reach.ts, T-708).
       let unreached = await leftWith(
         ctx.dir,
@@ -9587,8 +9578,7 @@ let OURS: Row[] = [
         verdict,
         findings: text(args.findings, 'findings'),
       }
-      let owner = await ctx.dir.nameAt(await ownerOf(ctx.dir, at.space)) ??
-        at.space.slug
+      let owner = at.space.title || at.space.slug
       // The letter first, as an ask sends it: a review recorded with no
       // letter would leave its owner never asked.
       await mail(ctx.env)(

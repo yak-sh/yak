@@ -25,7 +25,7 @@ The codes an endpoint returns, and what each means:
 
 - **`not_a_writer`** — 401 signed out, with `signIn`; 403 signed in. The app's
   `access` does not accept a write from this person. Signed out, send them to
-  `signIn`. Signed in, only the owner can grant write access, and the message
+  `signIn`. Signed in, only an owner can grant write access, and the message
   says so.
 - **`not_a_reader`** — 401 signed out, with `signIn`; 403 signed in. A `private`
   app answering someone who is not a member.
@@ -400,7 +400,7 @@ restored app keeps its files, store and deploys; the new app at its old address
 keeps its own data.
 
 Nothing an assistant does erases an app. Every `app_delete` goes to the trash,
-and only the owner's separate confirmation erases it. When the person chooses
+and only an owner’s separate confirmation erases it. When the person chooses
 permanent erasure from trash, `app_erase(app)` mails them a link, good for an
 hour; opening it and pressing the button erases the app, with no undo. Until
 then `app_restore` still brings it back.
@@ -421,10 +421,10 @@ answers nothing, its apps stop offering their commands and their pages and fire
 none of their wakes, and email to any address under it bounces. `space_restore`
 takes it out of the trash and all of that works as it did before.
 
-`space_delete` is the one deletion **you cannot complete yourself**. It mails
-the owner a link, good for an hour, and reports what that link would take
-offline; tell them to check their email. They can also do it themselves, signed
-in, at `https://yaks.app/space/<slug>/delete`.
+`space_delete` is the one deletion **you cannot complete yourself**. It mails an
+owner a link, good for an hour, and reports what that link would take offline;
+tell them to check their email. They can also do it themselves, signed in, at
+`https://yaks.app/space/<slug>/delete`.
 
     space_delete(space: 'oldlab')
     → nothing is deleted. oldlab is still there, and an assistant cannot delete

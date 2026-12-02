@@ -28,15 +28,15 @@ thing:
 - **`"models": "open"`** lets anyone who may write the app ask its models, which
   on an `open` app is anyone with the link. Every answer spends the space's
   budget (<https://yaks.app/docs/models.md>, "Who may call a model").
-- **`"blob": {"floor": "editor"}`** keeps uploads to the owner and editors.
-  Without it, an `open` app takes a visitor's upload, and a visitor's PDF would
-  become part of the library and be cited in answers. A visitor's upload is
-  refused before any bytes are kept:
+- **`"blob": {"floor": "editor"}`** keeps uploads to owners and editors. Without
+  it, an `open` app takes a visitor's upload, and a visitor's PDF would become
+  part of the library and be cited in answers. A visitor's upload is refused
+  before any bytes are kept:
 
       someone signed out may not write attachment in <app> — editor is the least that may: a grant of editor on the app, which an owner of the app or of its space gives
 
-Add the people who keep the library as editors with `member_add`. The owner is
-an editor already.
+Add the people who keep the library as editors with `member_add`. Owners can
+already manage the library.
 
 ## Filling the library from an agent
 
@@ -107,7 +107,7 @@ editor's page takes many files at once and uploads them one at a time:
       subscribe('.attachment&?document_text&?failed', draw)
     </script>
 
-`me()` answers the person's `role`, so the file input shows for the owner and
+`me()` answers the person's `role`, so the file input shows for owners and
 editors and stays hidden for everyone else, whom the floor refuses anyway.
 Uploading one file at a time keeps a dropped folder of fifty sermons from making
 fifty requests at once. Extraction takes seconds for a text PDF and longer for a
@@ -264,7 +264,7 @@ model calls on the space's budget.
 ## What limits a visitor's questions
 
 Every answer is a model call that spends the space's budget, and when the budget
-is spent, `ask` is refused `429` until the owner raises it or the month turns. A
+is spent, `ask` is refused `429` until an owner raises it or the month turns. A
 stranger who is not signed in is also limited to 300 requests per minute from
 one address for the app's data, `ask` included; past that the answer is `429`
 with `Retry-After: 60`.
@@ -272,7 +272,7 @@ with `Retry-After: 60`.
 `pace` does not limit asking. It limits how often one writer may change one
 component on one row (<https://yaks.app/docs/components.md>, "Write permissions
 and rate limits: `floor` and `pace`"), and a question to `./api/documents/ask`
-writes no row. If the app saves each visitor's questions so the owner can read
+writes no row. If the app saves each visitor's questions so an owner can read
 them, give that component a `pace` to keep one visitor from rewriting a row in a
 loop; it does not stop them adding new rows.
 

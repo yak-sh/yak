@@ -34,8 +34,8 @@ Back to the map: <https://yaks.app/docs.md>
 No app becomes the front page automatically, not even the first one created.
 Until someone sets one, a space has no front page, and its bare address lists
 the apps a visitor may open; `app_list` reports which app is the front page, if
-any. Only the space owner may change it, since everyone given the space's
-address lands there.
+any. Only an owner may change it, since everyone given the space's address lands
+there.
 
 **Finding and opening apps.** <https://yaks.app/manage> is the dashboard. Your
 account's pages are at `/manage/account/<page>`: your profile, your agents, and
@@ -52,7 +52,7 @@ is copied, no file moves, no address is rewritten. What changes is which app
 answers the bare hostname, and the front page's own `/<app>/` path, which
 becomes a redirect to the bare hostname.
 
-That redirect is temporary, not permanent, because the owner can move `home` to
+That redirect is temporary, not permanent, because an owner can move `home` to
 another app at any time. Share the bare address; an existing link to `/<app>/`
 still works.
 
@@ -115,7 +115,7 @@ be in a space with no app called garden, or claim the path with `first`.
 ## Routing other apps' paths to the front page: `first`
 
 `first` is a list of globs: the paths the front page's worker receives before
-the app whose slug owns them. It is off until the owner sets it.
+the app whose slug owns them. It is off until an owner sets it.
 
     app_set(app: 'home', first: ['/recipes/*', '/*/print'])
 
@@ -221,9 +221,9 @@ A title, of a space or an app, is its display name: one line, up to 80
 characters. A newline in a title is converted to a space, and a longer title is
 refused with its character count.
 
-Only the space's owner may change the address, at any time, with `space_set` or
-from the address card on the space's settings page. Every app in the space moves
-with the address, with its files and data, and each keeps its path, so
+Only an owner of the space may change the address, at any time, with `space_set`
+or from the address card on the space's settings page. Every app in the space
+moves with the address, with its files and data, and each keeps its path, so
 `ada.yaks.app/cookbook/` becomes `ada-cooks.yaks.app/cookbook/`.
 
 An app rename also keeps the old path redirecting until another app takes it
@@ -283,7 +283,7 @@ the sender knows to write to `<space>.<app>@yaks.app` instead.
 ## What a front page does not do
 
 - **It does not take over another app's paths by default.** Step 2 is the rule;
-  `first` is the exception the owner sets explicitly, glob by glob, and it is
+  `first` is the exception an owner sets explicitly, glob by glob, and it is
   refused wherever it names a reserved path.
 - **It has no more rights than the visitor.** It routes as the visitor. If the
   visitor may not read the app the request was going to, neither may the front

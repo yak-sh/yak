@@ -153,7 +153,7 @@ export let trashedApp: Kind<App> = {
   typed: (a) => a.slug,
   title: (a) => `Erase ${a.title || a.slug} for good?`,
   until: () =>
-    'It stays in the trash until restored or its owner confirms erasure.',
+    'It stays in the trash until restored or an owner confirms erasure.',
   stop: (a) =>
     a.trashed ? '' : `${a.slug} is not in the trash. An app is erased only ` +
       'from the trash: delete it first, then choose permanent erasure separately.',

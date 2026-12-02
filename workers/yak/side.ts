@@ -124,8 +124,7 @@ export let shared = async (
 // The spaces the side's selector offers: every one this person may work in,
 // the platform's own `yak` among them for its owners, as the admin's
 // directory lists their seats, the one they open first at the top, then
-// those they own, then those they are a member of, each named by whose it
-// is: every owner's name in one read.
+// those they own, then those they are a member of.
 export let pickable = async (
   dir: Directory,
   person: string,
@@ -143,7 +142,6 @@ export let pickable = async (
     title: s.space.title,
     owner: s.role == 'owner',
     own: s.own,
-    whose: s.role == 'owner' ? undefined : s.ownerName,
     operator: s.space.operator,
     logo: logoPath(s.space),
   }))

@@ -516,7 +516,7 @@ command**. Three rules follow from that, and they are the whole security model:
 - **The app's `access` decides.** A `public` app accepts a write from an owner
   or editor of the space; an `open` one from anyone who can reach it. A viewer
   running a write command gets the same message the page would have shown them:
-  "you can read this app but not change it — its owner can make you an editor".
+  "you can read this app but not change it — an owner can make you an editor".
 - **`created.by` names them**, so `.created` on the rows a command wrote reports
   who ran it.
 - **A command grants no access beyond what the caller has on the page.**
@@ -748,5 +748,5 @@ Removing a connection or replacing its key keeps the old credential in private
 vault trash. Open the space's Connections page and click **Saved credentials in
 the trash**. **Restore credential** makes that saved version available again;
 choose which apps use the restored connection. No key is printed or sent to an
-agent. **Erase saved credential…** opens the owner's confirmation page and
-erases only that saved version. There is no automatic purge.
+agent. **Erase saved credential…** opens an owner’s confirmation page and erases
+only that saved version. There is no automatic purge.

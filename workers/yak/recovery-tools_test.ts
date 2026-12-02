@@ -241,7 +241,7 @@ test('an editor cannot inspect a trashed store or its retained writes', async ()
   for (let name of ['store_inspect', 'store_writes']) {
     await throws(
       () => editor.tool(name, { space, app: trash }),
-      `not the owner of ${space}`,
+      `not an owner of ${space}`,
     )
   }
 })

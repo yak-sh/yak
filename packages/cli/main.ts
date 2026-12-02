@@ -66,7 +66,7 @@ let TAIL =
   --host <host>   an MCP server to call over /mcp instead, for a graph this
                   machine cannot open as a file (default $YAKS_HOST, else
                   ${HOST})
-  --as <account>  select an owner's yaks.app connection by its whole address
+  --as <account>  select a saved yaks.app account by its whole address
                   or the part before @; list them with
                   \`yak connection list <owner>\` (owner id or name), and use
                   a yaks.app entry’s account.

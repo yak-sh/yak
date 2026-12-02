@@ -430,16 +430,18 @@ export type AppInfo = {
 }
 export type Role = 'owner' | 'editor' | 'viewer'
 
+export let LAST_OWNER =
+  'Add or promote another owner on the People page first. ' +
+  'If you invite someone new, wait for them to accept.'
+
 /** A person's place in a space: the space, what they are in it, the seat's
- * eid, whether the space is their own (`member.own`, {@link directory}'s
- * `own`), and who owns it. */
+ * eid and whether it is their default space (`member.own`, {@link directory}'s
+ * `own`). */
 export type Seat = {
   space: Space
   role: Role
   seat: string
   own: boolean
-  owner?: string
-  ownerName?: string
 }
 
 /** A space reached by another's Operator, or the Operator's space a space let
@@ -2577,51 +2579,36 @@ let paged = (
 
 let seatMatch = (person: string) => {
   let mine = line`.members_space.member.person=${person}`
-  return line`(.member.person=${person})|(.space&${
-    sub(mine)
-  })|(.member.role=owner&.member.space${sub(mine)})`
+  return line`(.member.person=${person})|(.space&${sub(mine)})`
 }
 
-/** Read the person's seats, their spaces, and the owners' seats during a
- * write, including sign-in (`seatsOf`). */
+/** Read the person's seats and their spaces during a write, including
+ * sign-in (`seatsOf`). */
 export let seatsLine = (person: string) => line`${sub(seatMatch(person))}&*`
 
-// The space picker gets its owner names from the same read as its seats.
-let namedSeatsLine = (person: string) =>
+let pickedSeatsLine = (person: string) =>
   line`${sub(seatMatch(person))}&.fields=${[
     'member',
     'space.slug',
     'space.store',
     ...SPACE_PARTS,
-    'member.person.doc.title',
-    'member.person.email.address',
   ]}`
 
-/** A person's seats among the rows `seatsLine` read: each space they sit in
- * with their own seat in it and the seat of whoever owns it. */
+/** A person's seats among the rows `seatsLine` read. */
 export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
   let seats = rows.filter((r) => r.member)
   let held = new Map(
     seats.filter((r) => idOf(r.member!.person) == person)
       .map((r) => [idOf(r.member!.space), r]),
   )
-  let owners = new Map(
-    seats.filter((r) => r.member!.role == 'owner')
-      .map((r) => [idOf(r.member!.space), idOf(r.member!.person)]),
-  )
-  let names = personsOf(rows)
   return rows.flatMap((r) => {
     let seat = r.space && held.get(r.entity.eid)
     if (!seat || role && seat.member!.role != role) return []
-    let owner = owners.get(r.entity.eid)
-    let name = owner && owner != person ? names.get(owner)?.name : undefined
     return [{
       space: spaceOf(r),
       role: seat.member!.role as Role,
       seat: seat.entity.eid,
       own: !!seat.member!.own,
-      owner,
-      ...name !== undefined ? { ownerName: name } : {},
     }]
   })
 }
@@ -3147,7 +3134,7 @@ export let directoryRows = (rows: {
     }
     return releases
   }
-  let decided = decisions(query, namedSeatsLine)
+  let decided = decisions(query, pickedSeatsLine)
   let held = (to: string, person: string) => {
     let invited = found()?.invited
     return invited?.person == person && invited.at == wrote(META_STORE)
@@ -4654,6 +4641,27 @@ export let directoryRows = (rows: {
     },
     role: async (space: Pick<Space, 'eid'>, person: string) =>
       (await self.member(space, person))?.role ?? null,
+    changeMember: async (
+      seat: { eid: string; role: Role },
+      role: Role | null,
+      headers: Record<string, string>,
+    ) => {
+      try {
+        await write({
+          entities: [{
+            entity: { eid: seat.eid },
+            $was: { member: { role: token(seat.role) } },
+            ...role ? { member: { role } } : { tombstone: {} },
+          }],
+        }, headers)
+      } catch (error) {
+        if (
+          error instanceof Error && error.name == 'Refused' &&
+          error.message == LAST_OWNER
+        ) throw new CallError('conflict', LAST_OWNER)
+        throw error
+      }
+    },
     // What one person holds on one app, by a grant rather than a seat
     // (T-37615): a guest invited to this app and nothing else in the space.
     // The same guard as `member` — an empty person is a caller who has not
@@ -4796,8 +4804,7 @@ export let directoryRows = (rows: {
           ? [{ person: idOf(r.member.person)!, role: r.member.role as Role }]
           : []
       ),
-    // Who owns a space, by person eid: so removing a member can refuse to
-    // leave it with none.
+    // Everyone who owns a space, by person eid.
     owners: async (space: Space): Promise<string[]> =>
       (await query(line`.member.space=${space.eid}&.member.role=owner`))
         .map((r) => r.member && idOf(r.member.person))

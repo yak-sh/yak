@@ -1042,7 +1042,7 @@ let kept = async (
   png: string,
 ) => {
   if (who.role != 'owner') {
-    throw refuse('access', `not the owner of ${space.slug}`)
+    throw refuse('access', `not an owner of ${space.slug}`)
   }
   let release = await ctx.dir.deployAt(app, app.version!)
   if (!release) {

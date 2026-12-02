@@ -8,7 +8,7 @@ import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { derivedEid } from '@yaks/graph/identity'
-import { connector, fresh, kernel, seed, unique } from './probe.ts'
+import { connector, fresh, kernel, seed, signIn, unique } from './probe.ts'
 import { storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -45,6 +45,13 @@ let MINUTES = {
 }
 
 test("an app's worker tells its Operator, and a key told again is one request", async () => {
+  let second = await signIn(k)
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      member: { space: space.eid, person: second.person, role: 'owner' },
+    }],
+  })
   let request = derivedEid(`operator-app|${app.eid}|${MINUTES.key}`)
   assertEquals(await said(await tell(MINUTES)), [202, { request }])
   assertEquals(await said(await tell(MINUTES)), [200, { request }])
@@ -55,23 +62,24 @@ test("an app's worker tells its Operator, and a key told again is one request", 
       String((await connector(k, cookie).answer('operator_read', args)).text),
     )
   assertEquals((await read({ space: slug })).conversations, [])
-  let [owner] = await k.dir.owners(space)
-  let response = await k.builder(space.eid).fetch(
-    new Request('https://builder/operator/updates', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-person': owner,
-        'x-space-eid': space.eid,
-      },
-      body: '{}',
-    }),
-  )
-  let { updates } = await response.json()
-  assertEquals(
-    updates.map((u: { words: string; about: string }) => [u.words, u.about]),
-    [[`The app township says: ${MINUTES.say}`, app.eid]],
-  )
+  for (let owner of await k.dir.owners(space)) {
+    let response = await k.builder(space.eid).fetch(
+      new Request('https://builder/operator/updates', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-person': owner,
+          'x-space-eid': space.eid,
+        },
+        body: '{}',
+      }),
+    )
+    let { updates } = await response.json()
+    assertEquals(
+      updates.map((u: { words: string; about: string }) => [u.words, u.about]),
+      [[`The app township says: ${MINUTES.say}`, app.eid]],
+    )
+  }
 })
 
 let owner = crypto.randomUUID()

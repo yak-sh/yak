@@ -49,6 +49,7 @@ import {
   directorySeed,
   idOf,
   inside,
+  LAST_OWNER,
   type Row,
   SEED_DIRECTORY,
 } from '../directory.ts'
@@ -95,9 +96,12 @@ let departures = (bundles: Bundle[], owners: OwnerSeat[], killed: string[]) => {
     return killed.includes(eid) || killed.includes(space) ||
       killed.includes(person) ||
       patch?.member === null ||
-      member?.role != null && member.role != 'owner' ||
-      !!member?.space && idOf(member.space) != space ||
-      !!member?.person && idOf(member.person) != person
+      !!member && (
+          'role' in member && member.role != 'owner' ||
+          'space' in member && (!member.space || idOf(member.space) != space) ||
+          'person' in member &&
+            (!member.person || idOf(member.person) != person)
+        )
   })
 }
 
@@ -306,17 +310,27 @@ export let seatsHeard = (
   let commit = hook(keys, (applied, tx, _err, context) => {
     let at = context?.transaction
     let prior = at && before.get(at)
-    if (!prior?.connectors.length) return applied
+    if (!prior) return applied
+    let killed = new Set(killing(applied))
+    let spaces = [...new Set(prior.owners.map((s) => s.space))]
+      .filter((space) => !killed.has(space))
     return after(
-      unshared(
-        tx,
-        store.env as Env,
-        prior.connectors,
-        new Set(killing(applied)),
+      together(
+        spaces.map((space) =>
+          tx.read(line`.member.space=${space}&.member.role=owner .limit=1`)
+        ),
       ),
-      (letters) => {
-        if (letters.length) prior.letters = letters
-        return applied
+      (remaining) => {
+        if (remaining.some((owners) => !owners.length)) {
+          throw new Refused(LAST_OWNER)
+        }
+        return after(
+          unshared(tx, store.env as Env, prior.connectors, killed),
+          (letters) => {
+            if (letters.length) prior.letters = letters
+            return applied
+          },
+        )
       },
     )
   })

@@ -752,7 +752,12 @@ test('an app says who may read it and who may write it', async () => {
     await assertRejects(
       () => agent.tool('member_remove', { space: club70, email }),
       Error,
-      `the only owner of ${club70}`,
+      'Add or promote another owner on the People page first.',
+    )
+    await assertRejects(
+      () => agent.tool('member_add', { space: club70, email, role: 'editor' }),
+      Error,
+      'Add or promote another owner on the People page first.',
     )
 
     // The word is not fixed at birth: a list the whole club may add to, and

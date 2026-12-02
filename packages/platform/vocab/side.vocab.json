@@ -30,10 +30,6 @@
           "$id": "urn:uuid:a72ba2ec-db14-458c-8317-29d0c61848af",
           "type": "boolean"
         },
-        "whose": {
-          "$id": "urn:uuid:a24687e7-7ff4-4a5c-b241-a639f846af24",
-          "type": "string"
-        },
         "operator": {
           "$id": "urn:uuid:5b10a3fd-818e-4194-9bb8-e3fecc42c245",
           "type": "string"

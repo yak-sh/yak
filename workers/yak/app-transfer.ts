@@ -174,7 +174,7 @@ let appUpdates = async (
           held.space.eid != idOf(offer.from))
     ) return null
     let name = held.app.title || held.app.slug
-    let person = giver || 'The owner'
+    let person = giver || 'An owner'
     let needs = !response
     return {
       eid: row.entity.eid,

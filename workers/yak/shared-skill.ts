@@ -39,15 +39,7 @@ import {
   upstreamOf,
 } from '@yaks/platform/upstream'
 import { type Host, replyTo } from '@yaks/platform/host'
-import {
-  ask,
-  decide,
-  door,
-  owned,
-  review,
-  ticket,
-  type Verdict,
-} from './gallery.ts'
+import { ask, decide, door, review, ticket, type Verdict } from './gallery.ts'
 import { ours } from './gallery-demo.ts'
 import { mail } from './mail.ts'
 import { SLUG } from '@yaks/platform/names'
@@ -672,8 +664,7 @@ export let codeReviewed = async (
     throw refuse('arguments', 'verdict is approve or reject')
   }
   let code: Verdict = { verdict, findings: text(args.findings, 'findings') }
-  let owner = await ctx.dir.nameAt(await owned(ctx.dir, at.space)) ??
-    at.space.slug
+  let owner = at.space.title || at.space.slug
   await mail(ctx.env)(await ownerLetter(ctx.env, { ...at, owner }, code))
   await review(ctx.env, at.skill, code, actor, null)
   return {

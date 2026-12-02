@@ -56,10 +56,10 @@ let signInAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
     return `${title} (${page}?detail=${encodeURIComponent(eid)})`
   }))
   let directions = choices.length
-    ? `Ask the space owner to open ${
+    ? `Ask an owner to open ${
       choices.join(' or ')
     } in Connections and save the sign-in details.`
-    : `Ask the space owner to open Connections (${page}) and save the site’s sign-in details.`
+    : `Ask an owner to open Connections (${page}) and save the site’s sign-in details.`
   let [one] = shown
   let retry = shown.length == 1
     ? `browser_start ${
@@ -157,10 +157,9 @@ let recovery = (
   let connections = manageAt(space.slug, 'connections', ctx.env)
   let operator = url(ctx.env, chatPath(space.slug))
   return {
-    connection:
-      `Ask the space owner to open Connections (${connections}?detail=${
-        encodeURIComponent(connection)
-      }), check and save the sign-in details, then retry with ${start}.`,
+    connection: `Ask an owner to open Connections (${connections}?detail=${
+      encodeURIComponent(connection)
+    }), check and save the sign-in details, then retry with ${start}.`,
     verify:
       `Ask the person to open the Operator (${operator}), find this run in Connected agents, select Take over, finish signing in or verifying on the site, and select Hand back. Then call ${status} and continue when mode is agent.`,
     status: `Wait for the browser to be ready, then call ${status}.`,

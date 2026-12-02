@@ -211,6 +211,13 @@ test('billing shows each allowance and whom it bills', () => {
     }),
     'Billed to ada@x.test (Ada) through Paybox',
   )
+  has(
+    said(view, {
+      plan: paying,
+      payer: { email: '', name: 'Accounts Payable' },
+    }),
+    'Billed to Accounts Payable through Paybox',
+  )
   has(said(view, { plan: paying }), 'Billed through Paybox.')
 })
 

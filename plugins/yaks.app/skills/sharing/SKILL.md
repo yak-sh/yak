@@ -35,7 +35,7 @@ defaults or sample rows suitable for every installer.
 
 Make the first screen usable with an empty store or only the shipped seed. Give
 the installer a way to add or import their own data and set any names the app
-displays. Publish only at the owner's request. Before publishing, check that the
+displays. Publish only at an owner’s request. Before publishing, check that the
 app works at another address with its own store. After `app_publish`, people can
 install from **Make your own copy** on the listing or call `app_install`.
 
@@ -62,19 +62,19 @@ owner can grant write access.
 **`open`** — anyone with the link can also write, signed in or not. Use it for a
 vote page, a guest book or a signup sheet. A visitor (anyone the app lets write
 who is not its owner or an editor) can add rows, and can change or delete only
-the rows they wrote; a write to anybody else's row is refused. The owner and
+the rows they wrote; a write to anybody else's row is refused. Owners and
 editors can change any row. So in a shared list that visitors tick off together,
 each tick is a row of its own, written by the visitor who ticked it, rather than
 an edit to somebody else's item.
 
 A visitor cannot write three of the platform's components under any access
-setting: `product` is written only by the owner and editors, an `order`'s
+setting: `product` is written only by owners and editors, an `order`'s
 properties only by the platform (<https://yaks.app/docs/selling.md>), and
-`deliver`, the request to send an email, only by the owner and editors
+`deliver`, the request to send an email, only by owners and editors
 (<https://yaks.app/docs/mail.md>). A component you declare in `vocab.json` can
 set the same kind of limit: `"floor": "person"` accepts writes only from someone
-signed in, `"floor": "editor"` only from the owner and editors, and
-`"pace": "1s"` accepts one write per second from each writer
+signed in, `"floor": "editor"` only from owners and editors, and `"pace": "1s"`
+accepts one write per second from each writer
 (<https://yaks.app/docs/components.md>, "Write permissions and rate limits:
 `floor` and `pace`"). The same `floor` in the manifest's `blob` says who may
 upload a file (<https://yaks.app/docs/files.md>, "Upload and read permissions").
@@ -115,7 +115,7 @@ see "A stranger at a private published app" below.
 
 Sharing an app does not have to share what each person writes in it. A component
 you declare with `personal` makes each person's rows readable only by that
-person, and the owner and editors cannot read them either:
+person, and owners and editors cannot read them either:
 <https://yaks.app/docs/components.md>, "Private per-person rows: `personal`".
 
 One rule applies under all three settings: **only a member can write an app's
@@ -127,12 +127,16 @@ accepts a visitor's rows, never a visitor's deploy.
     member_add(email, app?, name?, note?, role?, space?)
     member_remove(email, app?, space?)
 
-Only the space owner may invite; an editor can write the app's data and its
-files but cannot invite anyone.
+Any owner can invite people. A space can have multiple owners with the same
+permissions. Each owner can manage Billing, Selling and Stripe setup,
+Connections, membership, and deletion. Billing shows who the payment provider
+bills for the subscription.
 
-`role` is `editor` (the default: reads and writes), `viewer` (reads only), or
-`owner` (may also invite). Inviting an address that is already a member changes
-their role, and the answer reports what it was before.
+Choose **Owner**, **Editor**, or **Viewer** under **They can** on the People
+page. To add an owner to the space, choose **Every app here**. With
+`member_add`, pass `role: 'owner'` and omit `app`. Editors can read and write,
+and viewers can read. Inviting an address that is already a member changes their
+role immediately.
 
 An invitation is pending until the invited person accepts it by clicking the
 link in the invitation email while signed in with the address it was sent to. If
@@ -151,7 +155,7 @@ In each space the caller owns, `app_list` lists every invitation not yet
 accepted, with the date its latest email was sent, and counts everyone else.
 When someone says they cannot get in, read this first. `app_list(app)` names
 everyone who can open that app, and `app_list(people: true)` names the members
-and each app's guests in every space the caller owns. The owner sees them all on
+and each app's guests in every space the caller owns. An owner sees them all on
 the People page of their dashboard (yaks.app/manage/people), where a waiting
 invitation has a button that sends its email again.
 
@@ -227,10 +231,10 @@ space can invite as many people as it likes; one person may send 50 invitations
 an hour. Changing the role of somebody who has already accepted sends no email
 and counts against nothing.
 
-`member_remove` refuses to remove the last owner, because a space with nobody to
-decide who belongs could never be opened again. Removing someone leaves their
-sign-in working: they lose access to this space, not to the platform.
-`member_remove(email, app)` removes access to that one app and leaves the rest.
+Before removing or demoting the last owner, promote an existing member or invite
+another owner and wait for them to accept. Removing someone from a space leaves
+their yaks.app sign-in working. `member_remove(email, app)` removes access to
+that one app and leaves the rest.
 
 ## Inviting a friend to yaks.app
 
@@ -276,11 +280,11 @@ without the `@`. `role` is `viewer` (the default) or `editor`. `join` needs
 `emails`, `phones`, `domain` or some of them, and takes effect with the next
 `app_deploy`.
 
-The space owner can set the join policy with `app_set(app, join: {...})`. It
-overrides the policy in the original app's vocab.json. Pass `join: {}` to clear
-the owner policy. Installed copies start with joining disabled and use only the
-policy set by the installer’s space owner. Updating an installed copy preserves
-its owner policy.
+An owner can set the join policy with `app_set(app, join: {...})`. It overrides
+the policy in the original app's vocab.json. Pass `join: {}` to clear the join
+policy. Installed copies start with joining disabled and use only the policy set
+by the installer’s space owner. Updating an installed copy preserves its owner
+policy.
 
 Somebody signed in with a listed address or number who opens the private app
 sees a Join button instead of "Nothing here yet." (or, when the app is
@@ -613,8 +617,8 @@ Only the app's own files are copied: the pages, the stylesheets, the
 
     connection_lend(app, integration, cap, space?)
 
-Only the space owner can lend a connection their space owns and the app uses.
-Set `cap` to a positive whole number of calls per month for each installed copy:
+Only an owner can lend a connection their space owns and the app uses. Set `cap`
+to a positive whole number of calls per month for each installed copy:
 
     connection_lend(app, integration: 'ESV', cap: 100)
 
@@ -674,7 +678,7 @@ it can: the space is the trust boundary.
 Any other copy, such as one installed by a link to a stranger's app nobody
 reviewed, is installed in the sandbox, and the install's answer says so.
 
-**The sandbox.** The space's owner can let a sandboxed copy out with
+**The sandbox.** An owner of the space can let a sandboxed copy out with
 `app_set(app, sandboxed: false)`, and isolate any installed app with
 `sandboxed: true`. Every response the app serves then carries
 `Content-Security-Policy: sandbox allow-scripts allow-forms allow-popups`, so
@@ -768,7 +772,7 @@ Four cases where `app_update` does not update:
 - It is already at that version — answered, not refused: "nothing to update".
 - It runs out of the sandbox and no newer release has been reviewed or made by
   somebody in the space — answered, not refused, naming the version that waits.
-  It moves once a review passes, or once the space's owner sandboxes it.
+  It moves once a review passes, or once an owner of the space sandboxes it.
 
 ## Installing instead of building
 

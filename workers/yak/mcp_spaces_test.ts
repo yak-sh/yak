@@ -66,7 +66,7 @@ test('only a space owner can inspect and retry held store writes', async () => {
       let args = { space: slug, app: 'notes', seq: 1 }
       assertStringIncludes(
         (await assertRejects(() => editor.tool(name, args), Error)).message,
-        `not the owner of ${slug}`,
+        `not an owner of ${slug}`,
       )
     }
     // A space owner/editor is not the platform admin. Trace control cannot
@@ -238,7 +238,7 @@ test('the front page moves, and only the owner moves it', async () => {
           }),
         Error,
       )).message,
-      `not the owner of ${frontSpace}`,
+      `not an owner of ${frontSpace}`,
     )
     let still = await bare()
     assertEquals(still.status, 200)
@@ -454,7 +454,7 @@ test('the platform admin trashes and restores an app without a seat', async () =
       await assertRejects(
         () => admin.tool('space_delete', { space, forever }),
         Error,
-        'not the owner',
+        'not an owner',
       )
     }
 
@@ -797,7 +797,7 @@ test(
           "ask the space's owner to restore it",
         )
         assertNotMatch(error.message, /space_restore/)
-        await assertRejects(() => restore(caller), Error, 'not the owner')
+        await assertRejects(() => restore(caller), Error, 'not an owner')
       }
       assertEquals(await k.dir.role(space, colleague.person), 'editor')
       assertEquals(await k.dir.role(space, them.person), 'owner')

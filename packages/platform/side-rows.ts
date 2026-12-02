@@ -17,15 +17,13 @@ import type { VocabDoc } from '@yaks/vocab'
 import type { MarkedApp } from './routes.ts'
 import sideJson from './vocab/side.vocab.json' with { type: 'json' }
 
-/** A space the side's selector offers: whether it is the person's to own,
- * whether it is the one they open first (`member.own`), and of one they are
- * only a member of, its owner's name. */
+/** A space the side's selector offers, with the caller's owner standing
+ * and whether it is the space they open first (`member.own`). */
 export type Picked = {
   slug: string
   title: string
   owner: boolean
   own: boolean
-  whose?: string
   /** What its Operator is called. */
   operator?: string
   /** Where its logo is drawn from (./routes.ts `logoPath`), where it has one. */

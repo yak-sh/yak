@@ -44,8 +44,8 @@ Two more rules follow from the same design:
   completed.
 
 Both rules hold under every `access` mode. On an `open` app a visitor can add
-rows of their own, but only the owner and editors can write a `product`, and
-only the platform can write an `order`'s properties.
+rows of their own, but only owners and editors can write a `product`, and only
+the platform can write an `order`'s properties.
 
 ## Connecting a Stripe account
 
@@ -167,7 +167,7 @@ writes one row into the app's own store:
 
 `order` is one of the platform's own components, so every app already has it and
 no `vocab.json` declares it. Only the platform writes its properties: no page,
-member or visitor can write one, and the owner may delete an order row. `status`
+member or visitor can write one, and an owner may delete an order row. `status`
 starts as `paid` and then follows the charge: `partially_refunded` or `refunded`
 when the seller gives money back, `disputed` while a buyer's dispute is open,
 then `paid` again if the seller wins the dispute or `lost` if the buyer's bank
@@ -368,7 +368,7 @@ Choose **Live** after connecting the space's live Stripe account.
 An owner of a connected account can share it for donations from **Shared
 donation accounts** on the Selling page, or with `space_donation_account`. The
 borrowing space's name is the default designation. The grant applies to new
-donations until the owner withdraws it or the borrowing space connects its own
+donations until an owner withdraws it or the borrowing space connects its own
 ready account. Existing monthly gifts keep their account and designation.
 
 For a custom giving page, write the platform's `fund` and `fund_receipt`

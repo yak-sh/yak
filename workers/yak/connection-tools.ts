@@ -305,7 +305,7 @@ let CONNECTIONS: Row[] = [
     run: async (ctx, args) => {
       let { space, app, who } = await inApp(ctx, args)
       if (who.role != 'owner') {
-        throw refuse('access', 'Only the app owner publishes a service')
+        throw refuse('access', 'Only an owner publishes a service')
       }
       let { tools } = await declarationOf(ctx.env, space, app)
       if (
@@ -375,7 +375,7 @@ let CONNECTIONS: Row[] = [
       if (who.role != 'owner') {
         throw refuse(
           'access',
-          `only the owner of ${space.slug} changes what its integrations say`,
+          `only an owner of ${space.slug} changes what its integrations say`,
         )
       }
       let name = text(args.integration, 'integration')

@@ -114,7 +114,7 @@ export let unaffordable = (
   // overshoot it by a rounding.
   if (dollars <= left(space, now, visitor) + 1e-9) return null
   if (visitor) {
-    return `This app's visitors have spent what its owner sets aside for ` +
+    return `This app's visitors have spent what an owner sets aside for ` +
       `them this month, so it cannot answer you now. It answers visitors ` +
       `again on the 1st`
   }
@@ -247,6 +247,9 @@ export let billing = (
     : null
   let credit = space.credit ? creditOf(space, now) : 0
   let trial = trialSaid(space, now.getTime())
+  let billed = payer?.email && payer.name
+    ? `${payer.name} <${payer.email}>`
+    : payer?.name || payer?.email
   return `${space.slug} is on ${
     [
       planName(space.tier),
@@ -257,7 +260,7 @@ export let billing = (
       `${dollars(Math.max(0, credit - drawnOf(space, now)))} of ${
         dollars(credit)
       } AI credit left this month`,
-      payer && `billed to ${payer.name || payer.email} <${payer.email}>`,
+      billed && `billed to ${billed}`,
     ].filter(Boolean).join(', ')
   }.`
 }

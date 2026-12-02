@@ -647,8 +647,8 @@ contained.
     app_files(app, op: 'history', path: 'index.html')
     → index.html in yourname/recipes:
       now — 4213 bytes, sha256 9f2a…
-      - until 2026-09-06T14:20:11Z — 3980 bytes, sha256 c41d…, by the owner
-      - until 2026-09-04T09:02:47Z — 1204 bytes, sha256 7b19…, by the owner
+      - until 2026-09-06T14:20:11Z — 3980 bytes, sha256 c41d…, by an owner
+      - until 2026-09-04T09:02:47Z — 1204 bytes, sha256 7b19…, by an owner
 
 Each entry means **"the file was these bytes until this time"**: the time and
 the name belong to the write that replaced those bytes. So the top entry is the
@@ -1174,7 +1174,7 @@ upload fails:
 A refused upload throws an error carrying the platform's own message:
 `sign in to change this app` to a stranger, with `signIn` on it, and, to a
 member who is only a viewer,
-`you can read this app but not change it — its owner can make you an editor`:
+`you can read this app but not change it — an owner can make you an editor`:
 
     try { await upload(file) }
     catch (e) { e.signIn ? location = e.signIn : show(e.message) }
@@ -1420,7 +1420,7 @@ publishes its posts, a private notebook publishes one page for a friend.
   the free plan, the badge, as every page of the app is.
 - **Publishing the same path again replaces the file.** It is part of no
   release, so a deploy or a rollback never moves it.
-- **Only the app's owner and editors publish**, as writing its files is theirs:
+- **Only the app's owners and editors publish**, as writing its files is theirs:
   never a visitor of an `open` app, a guest invited to the one app, or a
   sandboxed copy's page.
 - **It is static**: the bytes as published, the same for everyone. To show newer

@@ -299,7 +299,7 @@ export let browserObject = (
       let space = await spaceFor(env, lease.person, lease.space)
       if (!space) {
         throw new BrowserActionError(
-          'Space access ended. Ask the space owner for access before starting another browser.',
+          'Space access ended. Ask an owner for access before starting another browser.',
         )
       }
       let dollars = managedBrowserDollars(

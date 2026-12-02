@@ -1781,13 +1781,14 @@ export let handleChannels = (
       // A worker's words carry no person's authority, including a request
       // queued by older code. Relay them without reading the owner's context
       // or starting a turn that could use their tools.
-      if (request.channel == 'app') {
+      if (request.channel == 'app' && space) {
         let { told } = await import('./app-operator.ts')
         await told(
           operator.store,
           request,
           row.entity.eid,
           String(part<Comp>(row, 'doc')?.body ?? ''),
+          await dir.owners(space),
         )
         return
       }

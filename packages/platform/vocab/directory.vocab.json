@@ -751,12 +751,13 @@
             "owner",
             "editor",
             "viewer"
-          ]
+          ],
+          "description": "Owners have the same permissions as one another. A space can have multiple owners."
         },
         "own": {
           "$id": "urn:uuid:c8edc01e-c988-44ac-bd73-e3b11f00e1dc",
           "type": "boolean",
-          "description": "The space is the person's own: the one minted for them, which their settings and an unnamed tool call mean. A rename leaves it standing.",
+          "description": "The person's default space, minted for them. Settings and unnamed tool calls use this space even after a rename.",
           "$comment": "directory.ts `own`"
         }
       }

@@ -393,7 +393,7 @@ export let checkout = async (
     return json(
       403,
       'not_the_owner',
-      `only ${space.slug}'s owner may pay for it`,
+      `only an owner of ${space.slug} may pay for it`,
     )
   }
   // One subscription per space: a second would charge twice. A change of
@@ -475,7 +475,7 @@ export let invoice = async (env: Env, req: Request, space: Space, to: To) => {
   }
   let dir = dirOf(env)
   if (await dir.role(space, person) != 'owner') {
-    return `Only ${space.slug}'s owner may pay for it`
+    return `Only an owner of ${space.slug} may pay for it`
   }
   let free = freeThrough(space, INVOICED.tier)
   if (alreadyPaid(space, free)) {
@@ -567,7 +567,7 @@ export let setCap = async (
   let person = await buyer(env, req)
   if (!person) return 'Sign in first'
   if (await dirOf(env).role(space, person) != 'owner') {
-    return `Only ${space.slug}'s owner may set its cap`
+    return `Only an owner of ${space.slug} may set its cap`
   }
   if (!CREDITED.includes(space.tier ?? 'free')) {
     return `AI credit comes with ${planName('pro')}`
@@ -596,7 +596,7 @@ export let buy = async (env: Env, req: Request, at?: Space) => {
     return json(
       403,
       'not_the_owner',
-      `only ${space.slug}'s owner may buy its credit`,
+      `only an owner of ${space.slug} may buy its credit`,
     )
   }
   if (!CREDITED.includes(space.tier ?? 'free')) {
@@ -745,7 +745,7 @@ export let buyDomain = async (
     return json(
       403,
       'not_the_owner',
-      `only ${space.slug}'s owner may buy its domains`,
+      `only an owner of ${space.slug} may buy its domains`,
     )
   }
   if (!domainsWith(space)) {
@@ -1005,7 +1005,7 @@ export let portal = async (env: Env, req: Request, at?: Space) => {
     return json(
       403,
       'not_the_owner',
-      `only ${space.slug}'s owner may manage it`,
+      `only an owner of ${space.slug} may manage it`,
     )
   }
   let customer = space.plan?.customer

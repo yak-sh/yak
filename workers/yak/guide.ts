@@ -178,11 +178,11 @@ notice. Call guide with page files for the rules and a custom-notice example
 (${url(env, '/docs/files.md')}).
 
 Some things are the person's to do, and a tool returns what they need for
-it rather than doing it: space_delete emails the owner a confirmation link,
+it rather than doing it: space_delete emails the requesting owner a confirmation link,
 space_sell returns the payment provider's onboarding link, domain_attach returns the DNS
 record to add at their registrar, app_set and space_set return the new
 address, grant returns the one line to paste. Hand those over as they come
-back. Every app_delete goes to retained trash. Only the owner
+back. Every app_delete goes to retained trash. Only an owner
 can confirm permanent erasure from trash. Forgetting an old address, submitting an app to
 the gallery, and sending an email from an app are the person's decisions;
 read an email back to them before it goes, since nothing recalls it. A
@@ -362,14 +362,14 @@ vectorize, vpc_services and ai. D1 databases, R2 buckets and Vectorize indexes b
 are created at deploy; a new Vectorize index names dimensions and metric, or a
 preset. app_deploy reports unsupported settings and names the bindings, and
 so does app_list(app). Removing a binding keeps its resource and data until
-the owner confirms permanent erasure of the app from trash.
+an owner confirms permanent erasure of the app from trash.
 
 Durable Object deleted_classes migrations keep the retiring class's storage
 under a separate class name, so a new class may reuse the old name. Erasing
-that retired storage needs the space owner's confirmation on the page sent
+that retired storage needs an owner's confirmation on the page sent
 to their email; the deploy itself goes ahead.
 
-vpc_services ({binding}) reaches the paths the space owner opened on a machine the space has
+vpc_services ({binding}) reaches the paths an owner opened on a machine the space has
 a tunnel to, as env.BINDING.fetch(url); an installed app, or a space with no
 tunnel, is refused it. ai ({binding}) gives the worker env.BINDING.run(model,
 input), the models the space's budget pays for (page models), never the
@@ -504,7 +504,7 @@ somebody has already made. A copy of a release yaks.app reviewed, or one
 somebody in the space made, runs like the space's own apps, with the browser's
 own localStorage, sessionStorage and IndexedDB. Any other copy is installed
 sandboxed, in a browser origin of its own where it reaches only its own data
-and the platform supplies its storage, until the space owner's
+and the platform supplies its storage, until an owner's
 app_set(sandboxed: false) lets it out; app_set(sandboxed: true) walls any copy
 off.
 
@@ -519,12 +519,12 @@ A trashed app releases its slug immediately, so a new app may use it. Restore
 uses the old slug when free, otherwise a free numbered slug and says so.
 Never trash or replace someone's app to rebuild it: change the existing app.
 Space slugs, phone numbers, domains and hostnames belong to shared namespaces
-and remain held in trash. Only the owner's separate confirmation purges trash.
+and remain held in trash. Only an owner’s separate confirmation purges trash.
 
 number_release stops calls and texts and keeps the number recoverable. Its
-monthly price continues until the owner confirms returning it to the phone
+monthly price continues until an owner confirms returning it to the phone
 company. Restore it in the manage page's Trash tab to recover its assignment.
-Calling number_release for an already trashed number emails its owner the
+Calling number_release for an already trashed number emails the requesting owner a
 confirmation link for a permanent return. A number a person connected from their
 own account is never cancelled by yaks.app: number_release takes only numbers
 a space bought.
@@ -532,7 +532,7 @@ a space bought.
 Every file write keeps what it replaced (app_files op history and op restore),
 every deploy can be rolled back, and store_restore can put saved rows back to
 any moment in the last 30 days. Deleted apps and spaces stay in trash until
-restored or the owner confirms a purge.
+restored or an owner confirms a purge.
 
 When they ask whether anyone is reading the thing, app_stats answers: visits a
 day for the last month, the pages opened, the sites that linked there, the

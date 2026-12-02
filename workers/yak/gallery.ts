@@ -899,17 +899,6 @@ export let feature = (env: Env, eid: string, on: boolean, actor: Actor) =>
 
 // ---- the doors ---------------------------------------------------------
 
-// The space's owner, for the byline in the letter and on the review page. The
-// first owner on the roster: a space has one in every case that matters, and a
-// space with several is one where any of them is the answer to "whose app is
-// this".
-export let owned = async (dir: Directory, space: Space) => {
-  for (let person of await dir.members(space)) {
-    if (await dir.role(space, person) == 'owner') return person
-  }
-  return ''
-}
-
 // The review address this file answers at the apex. The public listing and
 // its pictures are drawn behind the Site entrypoint (site.ts), outside the
 // review ticket door.
@@ -977,7 +966,7 @@ export let answer = async (
     )
   }
   let space = at?.space ?? skill!.space
-  let owner = await dir.nameAt(await owned(dir, space)) ?? space.slug
+  let owner = space.title || space.slug
   let title = at?.app.title ?? skill!.skill.title
   let said = {
     title,

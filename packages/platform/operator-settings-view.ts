@@ -191,7 +191,7 @@ export let elsewhere = (beyond: Elsewhere[], pa: boolean) => {
       : changes
       ? ['It can also work in ', changes, ', and change things there.']
       : ['It can also look at ', looks, ', but not change anything there.'],
-    pa ? null : ' Each space’s owner chooses this on its People page.',
+    pa ? null : ' An owner of each space chooses this on its People page.',
   )
 }
 

@@ -307,7 +307,7 @@ export let notMember = async (
   refuse(
     'access',
     `not a member of ${space.slug} — if this is the space you need, ` +
-      `ask its owner to invite you with member_add or connect with an account ` +
+      `ask an owner to invite you with member_add or connect with an account ` +
       `that already belongs. ${await yours(
         ctx,
         seats,
@@ -822,7 +822,7 @@ let below = (space: Space, need: Role) =>
   refuse(
     'access',
     need == 'owner'
-      ? `not the owner of ${space.slug} — ask the space's owner to make this call, ` +
+      ? `not an owner of ${space.slug} — ask an owner to make this call, ` +
         'or reconnect with your owner account if you own the space.'
       : `not a writer of ${space.slug}`,
   )
@@ -830,7 +830,7 @@ let below = (space: Space, need: Role) =>
 export let spaceRestoreHint = (slug: string, canRestore: boolean) =>
   canRestore
     ? `space_restore(space: '${slug}') brings it back`
-    : "ask the space's owner to restore it"
+    : 'ask an owner of the space to restore it'
 
 // Something in the trash (erase.ts) is asleep: its store answers nothing
 // (graph.ts `#sleep`) and its addresses serve nothing, so a door that names

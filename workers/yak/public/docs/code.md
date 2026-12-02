@@ -492,7 +492,7 @@ keeps it in a closure, so no header a caller sends can become one.
 
 Two limits:
 
-- **It is not the owner.** An editor writes the app's data and never its list of
+- **It is not an owner.** An editor writes the app's data and never its list of
   members. A batch (everything written in one `apply` call) that touches
   `member`, `grant` or `access` is refused through this binding as through any
   other, so a worker cannot promote anyone, itself included.
@@ -513,7 +513,7 @@ Store a **hash** of the code, never the code itself. The codes are printed on
 cards sent by post, while the graph is something you will export, back up and
 show on a screen, and a leaked code gives access to that household's row.
 
-    // Seeding, once, as the owner: a household per card.
+    // Seeding, once, as an owner: a household per card.
     { entity: { eid: '$h' },
       doc: { title: 'The Okonkwos' },
       household: { code: '<sha-256 of the code>', seats: 2 } }
@@ -624,13 +624,13 @@ confirmed permanent purge removes them. A declared binding keeps its name,
 including `STORE`, `FILES` or `APP`; otherwise those names are the bindings
 described above.
 
-`vpc_services` connects the worker to a machine the space's owner runs, such as
-a server on their computer, without opening a port on it. The owner first gives
-the space a tunnel to the machine and opens the paths apps may reach; then
+`vpc_services` connects the worker to a machine an owner of the space runs, such
+as a server on their computer, without opening a port on it. An owner first
+gives the space a tunnel to the machine and opens the paths apps may reach; then
 `"vpc_services": [{ "binding": "BOX" }]` gives the worker `env.BOX`, and
 `env.BOX.fetch('http://localhost/mail/inbound', init)` is a request to that path
 on the machine, made as the app. Only the path and query are forwarded, and a
-path the owner has not opened is answered 403. Any `service_id` in the config is
+path an owner has not opened is answered 403. Any `service_id` in the config is
 ignored: the machine is always the space's. A space with no tunnel, and an app
 installed from another space, are refused it.
 
@@ -716,8 +716,8 @@ choose the app and the binding name its code reads, and click **Attach to app**.
 Use this when `store_connection_need` is not among your tools: tell the person
 the binding name the code reads and the hosts, and they do the rest. A
 connection the space already has is attached the same way, or with
-`connection_attach`. Attaching is the owner's grant: at first only the app's
-members can use the connection, and the app receives a sentinel. The owner can
+`connection_attach`. Attaching is an owner’s grant: at first only the app's
+members can use the connection, and the app receives a sentinel. An owner can
 separately allow the app's visitors to use it, on the same page.
 
 A connection that is made or attached is available to the app immediately,
@@ -752,7 +752,7 @@ you share the app with, and their agent, can get their own key: `instructions`,
 in markdown, written for the person and for the agent helping them (where to
 sign up, which page issues the key, what to paste), with a `title`, a one-line
 `tagline` and its https `site`. Pass them when `store_connection_need` creates
-the integration; afterwards the space's owner changes them with
+the integration; afterwards an owner of the space changes them with
 `integration_set`, or under the connection on the connections page. They are
 shown beside the connection on every connections page that needs that key, above
 the input on the page where a person connects their own key, and in the
@@ -796,7 +796,7 @@ connection it uses: anything else bounces.
 [yaks.app/integrations](/integrations) lists every integration built into
 yaks.app, and every one a space created and listed, each with instructions for
 getting its key and a button that adds it to one of the reader's own spaces.
-`integration_list` searches it, signed in or not. The owner of the space that
+`integration_list` searches it, signed in or not. An owner of the space that
 created an integration lists it with `integration_set(listed: true)` or from its
 card on the connections page, and removes it with `listed: false`. Anyone who
 adds it connects their own key; the integration carries no credential, only its
@@ -890,7 +890,7 @@ The publisher can instead lend a shared connection to installed copies:
 
     connection_lend(app, integration: 'ESV', cap: 100)
 
-Only the owner of the app's space can lend a connection their space owns. A copy
+Only an owner of the app’s space can lend a connection their space owns. A copy
 installed afterwards borrows it under a cap of 100 calls per month, using the
 same binding and the same page or worker code. The key stays in the vault and is
 swapped for the sentinel only at egress; the borrower never receives it.

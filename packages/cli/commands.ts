@@ -91,7 +91,7 @@ let called = async (
 }
 
 let ABOUT = `Run a connector tool or one of an app's own commands. ` +
-  `--as selects an owner's yaks.app connection by its whole address or the part before @; ` +
+  `--as selects a saved yaks.app account by its whole address or the part before @; ` +
   `\`yak connection list <owner>\` lists connections (owner id or name); use a yaks.app entry’s account. ` +
   `On a box with an admin forwarder, a session uses the platform admin by default. ` +
   `Outside a session, it is your own email, else the oldest connection. ` +

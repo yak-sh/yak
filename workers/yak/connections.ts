@@ -493,7 +493,7 @@ export let carried = async (
     said:
       (borrowed.length
         ? `\nborrows ${borrowed.join(', ')} from the app's maker; no key ` +
-          'or data is copied. Its owner can connect their own instead.'
+          'or data is copied. An owner can connect a separate account for the space.'
         : '') +
       (shared.length
         ? `\nasks for ${shared.join(', ')}: the person pastes each key or ` +
@@ -1128,7 +1128,7 @@ let attached = async (
   if (
     who.role != 'owner' || !at || at.app.trashed || at.space.eid != space.eid
   ) {
-    throw refuse('access', 'Only this space’s owner can connect its app.')
+    throw refuse('access', 'Only an owner of this space can connect its app.')
   }
   let c = ctxOf(env, who)
   let bundles = await attach(c.graph.read, {
@@ -1502,7 +1502,7 @@ export let connecting = async (
     givenOf(form, fieldsOf(await known(c.graph.read, integration)))
   // The page is its space owner's alone (apps.ts `manage`).
   if (who.role != 'owner') {
-    return no('Only this space’s owner can change its connections.')
+    return no('Only an owner of this space can change its connections.')
   }
   if (['key', 'add', 'own'].includes(act) && !vaulted(env)) {
     return no("Keys can't be saved here yet.")

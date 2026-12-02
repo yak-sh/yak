@@ -267,10 +267,10 @@ test('app_list says the caller’s role in each space it lists', async () => {
       .split('\n')
       .filter((l) => l.includes(' — you are '))
       .map((l) => [l.split(' — ')[0], l.split(' — you are ')[1]])
-  assertEquals(await seen(ada), [['ada', 'the owner']])
+  assertEquals(await seen(ada), [['ada', 'an owner']])
   // Hers is her own; his is the seat she gave him, said as the directory
   // says it — never guessed at from the fact that he can see it at all.
-  assertEquals(await seen(bo), [['ada', 'a viewer'], ['bo', 'the owner']])
+  assertEquals(await seen(bo), [['ada', 'a viewer'], ['bo', 'an owner']])
   // A custom-domain visitor may hold a session for a space without a seat
   // in it. Naming that space never makes the visitor its owner.
   let his = (await dir.space('bo'))!

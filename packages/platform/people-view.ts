@@ -3,9 +3,8 @@
  * (./people-rows.ts): the way to invite someone, then who is a member of the
  * whole space and who is invited to it, the Operators of the owner's other
  * spaces working here, and a list for each app anybody is a guest of or
- * invited to. Beside each person is what the owner may do: send an
- * invitation's letter again, and take anyone but an owner off, which for an
- * invitation withdraws it. The server draws it for the first paint, and the
+ * invited to. Beside each person an owner can resend an invitation,
+ * withdraw it, or remove a member. The server draws it for the first paint, and the
  * browser draws it again as the rows move (./people-browser.ts).
  *
  * Each form is a plain post to the page's address too, named by
@@ -237,9 +236,11 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         h(
           Select,
           { id: 'invite-role', name: 'role' },
-          option('editor', 'Change things', draft.role != 'viewer'),
-          option('viewer', 'Only look', draft.role == 'viewer'),
+          option('editor', 'Editor', !draft.role || draft.role == 'editor'),
+          option('viewer', 'Viewer', draft.role == 'viewer'),
+          option('owner', 'Owner', draft.role == 'owner'),
         ),
+        'Owners invited to the whole space can manage billing, connections, and people.',
       ),
       labeled(
         'invite-note',
@@ -311,8 +312,8 @@ let pressing = (
     said(),
   )
 
-// What the owner may do to one person: send an invitation again, and take
-// anyone but an owner off, which for an invitation withdraws it.
+// What an owner may do to one person: resend or withdraw an invitation, or
+// remove someone who already has access.
 let actions = (at: PeopleView, p: Holder, app?: string) => {
   let them = p.email ?? p.name
   let waits = p.held == 'invite'
@@ -325,7 +326,7 @@ let actions = (at: PeopleView, p: Holder, app?: string) => {
       `Send the invitation to ${them} again`,
     )
     : null
-  let off = p.email && (p.held != 'seat' || p.role != 'owner')
+  let off = p.email
     ? pressing(
       at,
       'memberRemove',

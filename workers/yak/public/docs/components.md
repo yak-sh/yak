@@ -723,9 +723,8 @@ tasting{stars}`.
 In an app shared between members (<https://yaks.app/docs/sharing.md>), every
 member reads every row. A component that declares **`personal`** beside its
 `properties` is the exception: each of its rows is private to one person, so a
-friend can use the same app and never see another person's rows. The owner and
-the editors also read only their own, and a guest who is not signed in reads
-none.
+friend can use the same app and never see another person's rows. Owners and the
+editors also read only their own, and a guest who is not signed in reads none.
 
 `personal` takes one of two values.
 

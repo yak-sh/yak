@@ -62,7 +62,7 @@ space_new:
     done: 'Created the space %{slug}'
   description: >-
     Create another space, a group of apps sharing an address and membership,
-    at <slug>.yaks.app, with the signed-in person as its owner. Signing in
+    at <slug>.yaks.app, with the signed-in person as its first owner. Signing in
     already gave them one; this makes a second. Pass a slug (the short name
     in the URL) and a title (its name). Returns the space name, entity id,
     URL and its Operator's name. Other tools infer the space when only one
@@ -100,10 +100,9 @@ space_set:
     conversation to make that picture the space's logo (a PNG, JPEG, WebP
     or GIF, no SVG), or logo_base64 with a picture's bytes; logo
     "none" takes it off. The logo stands in for the space's first letter
-    wherever the space shows (its owner's space switcher, its list of
-    spaces, the Operator's chat). Its owner can choose it on the space's
-    Settings page. Only the owner may
-    set it. Returns the current address and a summary of the changes.
+    wherever the space shows (the space switcher, its list of
+    spaces, the Operator's chat). An owner can set it on the space's
+    Settings page. Returns the current address and a summary of the changes.
     Documentation: https://yaks.app/docs/home.
 space_delete:
   title: Delete a space
@@ -113,10 +112,10 @@ space_delete:
   description: >-
     Move a space to recoverable trash. Its apps stop serving, but their files
     and saved data stay intact. The space slug and shared domains, hostnames
-    and phone numbers remain held. The tool emails the owner a confirmation
-    link valid for one hour; only their confirmation trashes the space.
+    and phone numbers remain held. The tool emails the requesting owner a confirmation link valid for one hour.
+    Confirming the request moves the space to trash.
     space_restore brings it back at any time. With forever: true on a space
-    already in trash, ask the owner to confirm permanent erasure separately.
+    already in trash, ask an owner to confirm permanent erasure separately.
     A live space always enters trash first. Only ask for permanent erasure
     when the person specifically chose it. Documentation: https://yaks.app/docs/errors.
 space_restore:
@@ -137,7 +136,7 @@ space_sell:
     done: 'Set up payments for your space'
   description: >-
     Connect this space to Stripe so its apps can take payments. Requires the
-    Plus plan and the space owner. This makes them a new Stripe account;
+    Plus plan. Any owner can start setup for a new Stripe account.
     someone who already has one connects it on their space's Selling page
     instead, so ask first. The tool returns a link where the person
     finishes setting up with Stripe (their name, their bank account,
@@ -175,7 +174,7 @@ app_new:
 
     Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
     its title (its name). Creating it does not choose a front page for
-    the space; the owner can do that with app_set(home: true). It stages a
+    the space; an owner can do that with app_set(home: true). It stages a
     full-screen index.html with a toolbar. Build on it with app_files or pass
     starter: false when supplying a complete build. app_deploy releases a
     version. Pass access when the
@@ -307,7 +306,7 @@ app_files:
     Write shared page markup once under _partials/. Include
     _partials/footer.html on any page with <template data-include="footer"></template>.
     Mark the shared words with data-copy too.
-    Move an existing app's text into copy.json only when its owner asks.
+    Move an existing app's text into copy.json only when an owner asks.
     The app's icon, wherever yaks.app lists it and on a home screen, is its
     icon.png: a PNG fetched there with op: fetch, or else an icon.svg
     written as content (a square viewBox, no <text>), which the platform
@@ -701,7 +700,7 @@ store_restore:
     named moment is lost, so the latest moment that will do costs the least.
     The app is briefly restarted to pick up the restored store. The app's
     files are not part of this; app_rollback and app_files op: restore put
-    those back. With operator: true instead of app, the space's owner puts
+    those back. With operator: true instead of app, an owner of the space puts
     the space's Operator back the same way: its tasks, comments,
     conversations and whatever operator_remove removed. To undo: another store_restore, to the moment just before
     this one, which the response names. Documentation:
@@ -731,7 +730,7 @@ store_inspect:
     returned next as after until next is null, adding the page counts.
     Name seq to dry-run one held write and
     report phase durations and bundle count. Only
-    the space owner can use this tool; platform admins can call
+    an owner can use this tool; platform admins can call
     admin_store_inspect with the same arguments.
     Use app_list() to find the space. Set app to an active app slug in
     app_list(space: '<space slug>'), or use an eid from that space's trash list
@@ -758,7 +757,7 @@ store_writes:
     writes that a storage reset stopped. Name seq to inspect one write's
     original body and final outcome. Set recent to list the newest 100 writes,
     including applied writes, with a kernel flag but never request headers.
-    Only the space owner can inspect these private writes; connect with that
+    Only an owner can inspect these private writes; connect with that
     owner's account. Send the space slug and active app slug from app_list(),
     or a trash eid from app_list(space)'s trash list to inspect retained writes
     without restoring the app. A store handle is not an app id. Nothing is retried.
@@ -783,7 +782,7 @@ store_effect_retry:
     allowance, after fixing what failed them, so the store works them again:
     a document's extraction, an upload's deletion, a builder's install. Takes
     a handler name, such as document_extract, for all its failed runs, or one
-    run's id. Only the space owner can retry. A run that fails again is left
+    run's id. Only an owner can retry. A run that fails again is left
     failed again.
 builder_choose:
   title: Choose an output take
@@ -849,8 +848,8 @@ app_set:
     localStorage supplied by the platform; false lets it out, including a
     copy installed sandboxed because nobody reviewed its release. join sets
     who may join without an invitation. Installed copies use the policy set
-    by their space owner. An empty join object clears the owner policy. Only
-    the space owner may set home, screenshot, forget, sandboxed or join. Returns the
+    by an owner of their space. An empty join object clears the join policy. Only
+    an owner may set home, screenshot, forget, sandboxed or join. Returns the
     current URL and a summary of the changes. Documentation:
     https://yaks.app/docs/home.
 connection_attach:
@@ -862,7 +861,7 @@ connection_attach:
     Give an app access to one connected connection its space already owns.
     A connection the space holds is the space's to use: look with
     store_connection_list before asking the person for a new key, and attach
-    it. Only the space's owner may do this. The app starts members-only, receives
+    it. Only an owner of the space may do this. The app starts members-only, receives
     a sentinel rather than the credential, and reads it by binding (the name
     its code reads, env.NAME in worker.js and from ./api/env in a page): the
     one given, else any it already asked for, else the service's name in
@@ -920,7 +919,7 @@ store_attach:
     is using it, with their own role in that app, never more. A sandboxed
     app reaches that one store and nothing else of the space; an app out of
     the sandbox already reaches its siblings, so attaching only tells it
-    which. Only the space's owner may do this. detach: true takes the store
+    which. Only an owner of the space may do this. detach: true takes the store
     away, and the app is refused there at its next request. Documentation:
     https://yaks.app/docs/sharing.
 connection_lend:
@@ -930,7 +929,7 @@ connection_lend:
     done: 'Shared a connection with copies of %{app}'
   description: >-
     Lend a shared connection this app uses to copies installed from it. Only
-    the owner of the app's space may lend its own connection. Each copy gets
+    an owner of the app’s space may lend its own connection. Each copy gets
     a sentinel and a cap of calls per month, never the key or the source app's
     data. A new cap also changes copies already borrowing it. cap: null stops
     lending and gives every copy borrowing through this app a connection
@@ -957,7 +956,7 @@ integration_publish:
     Publish the app's service commands in the integration directory. A declared
     command opts in with service: {pricing: "its pricing terms"}. The listing
     exposes its description, input schema, revision and permission floor from
-    the current app release. Only the app owner publishes it. listed: false
+    the current app release. Only an owner publishes it. listed: false
     withdraws discovery and preserves customer orders and connections.
 platform_connection_import:
   title: Import a platform provider key
@@ -975,7 +974,7 @@ integration_set:
     Change what a custom integration this space made says about itself: its
     title, a one-line tagline, its https site, and instructions, markdown for
     a person and the agent helping them on how to get its key (where to sign
-    up, which page issues the key, what to paste). Only the space's owner may
+    up, which page issues the key, what to paste). Only an owner of the space may
     do this, and only for an integration this space made with
     store_connection_need; a built one is the platform's. An empty value
     clears it. Where its key may be sent never changes. The instructions show
@@ -1083,9 +1082,9 @@ app_erase:
     doing: 'Asking you to confirm erasing %{app}…'
     done: 'Asked you to confirm erasing %{app}'
   description: >-
-    Ask the owner to permanently erase an app already in trash, only when
+    Ask an owner to permanently erase an app already in trash, only when
     they specifically chose permanent erasure. The tool erases nothing:
-    it emails a confirmation link valid for one hour. Only the owner's
+    it emails a confirmation link valid for one hour. Only an owner’s
     confirmation purges its files, versions and saved data. Pass the app eid
     from app_delete or app_list. Until confirmed, app_restore brings it back.
     Documentation: https://yaks.app/docs/errors.
@@ -1139,7 +1138,7 @@ app_list:
     counts everyone else; people: true names them. Name an app to list it
     alone and in full: its email address, version, open draft ids, bindings, month's usage
     and everyone who can open it. Deleted apps are listed with what they still
-    hold until app_restore brings them back or the owner confirms permanent
+    hold until app_restore brings them back or an owner confirms permanent
     erasure.
     Documentation: https://yaks.app/docs.
 commands:
@@ -1231,8 +1230,8 @@ domain_detach:
     domain stay held, and it stops serving the app or space. The app's data,
     files and yaks.app address remain. domain_attach with the same hostname
     restores it without reclaiming its certificate. With purge: true, asks
-    the owner by email to permanently release an attachment already in the
-    trash. Only the owner's confirmation page releases its shared name and
+    an owner by email to permanently release an attachment already in the
+    trash. Only an owner’s confirmation page releases its shared name and
     removes the mail domain. Do not remove DNS records for a recoverable
     detach. Documentation: https://yaks.app/docs/domains.
 domain_search:
@@ -1243,7 +1242,7 @@ domain_search:
   description: >-
     Search live registrar availability for a domain name or a few words.
     Results include common endings and related names, with first-year and
-    renewal prices or a reason a name is unavailable. The owner buys from
+    renewal prices or a reason a name is unavailable. An owner buys from
     Domains in the space settings. The first year costs the registrar's price
     with no markup. The Pro plan, and the Plus plan billed yearly, cover up to
     $12 per year toward one domain renewal. Other domains renew at the registrar's
@@ -1290,9 +1289,9 @@ number_buy:
     front and its first month are spent from the space's monthly budget at
     once. The monthly price is the provider's monthly charge plus $1 at
     purchase. Each later month that price is spent on the day of the month
-    it was bought, including while it is in the trash, until its owner
+    it was bought, including while it is in the trash, until an owner
     confirms returning it to the provider. A local number's calls are spent
-    from the budget too, each by the minute. Only the space owner may buy;
+    from the budget too, each by the minute. Only an owner may buy;
     tell the person both prices before buying. A bought number texts nothing
     until number_assign puts it on the space or one of its apps. Use a number
     only for what number_status says it is approved for: calls, texts to
@@ -1315,7 +1314,7 @@ number_assign:
     from anyone without a seat is told to the space's owners in their Updates
     and the way they chose to be alerted, and nobody answers it. With a
     campaign or toll-free verification, such a text signs them up with the
-    Operator instead. Only the space owner may assign.
+    Operator instead. Only an owner may assign.
 number_release:
   title: Release a phone number
   step:
@@ -1327,10 +1326,9 @@ number_release:
     keeps paying its monthly price until the provider confirms its return.
     Restore it on the manage page to bring back its assignment and softphone
     sign-ins. There is no
-    automatic purge. Calling this again for a trashed number emails the owner
-    a confirmation link, valid for one hour; only their confirmation returns
-    it to the provider. A returned number may never be bought back. Only the
-    space owner may release. It releases only numbers the space bought: a
+    automatic purge. Calling this again for a trashed number emails an owner
+    a confirmation link valid for one hour. Confirming returns the number to
+    the provider. A returned number may never be bought back. Any owner may release it. It releases only numbers the space bought: a
     number you connected from your own account is never cancelled by
     yaks.app. Disconnecting that account on the connections page is how
     yaks.app stops using it, which puts its texts back where they went
@@ -1383,7 +1381,7 @@ number_status:
     stands, read from the provider now, and what it is approved for: calls,
     texts to people who know it, and texts to many people. A trashed number shows
     which call directions the provider has shut off. Leave number out for
-    every number the space holds. With a number and login true, the space owner
+    every number the space holds. With a number and login true, an owner
     gets a signed-in page to reveal their own softphone (SIP) username and
     password.
 app_publish:
@@ -1401,7 +1399,7 @@ app_publish:
     under the name it already has; a name is claimed once, and only an
     explicit new name moves it, which leaves the old name resolving to
     nothing. Nobody who installed it moves to the new version until they
-    call app_update. Only the space owner may publish. price sells each
+    call app_update. Only an owner may publish. price sells each
     copy for that many dollars, paid once or, with interval, each month or
     year; it needs a space on the Plus plan whose payment account is ready,
     which space_sell connects. Publishing again keeps the price unless it
@@ -1431,7 +1429,7 @@ app_transfer:
     Offer to give an app you own to another yaks.app user. Use when the person
     asks to give or transfer their app. Name a confirmed friend by friend
     (their person id from friend_list); ask for the recipient’s sign-in email
-    only when they are not a friend. When the owner asks to give a named app to a named
+    only when they are not a friend. When an owner asks to give a named app to a named
     recipient, call this tool directly to send the offer. The app stays
     where it is until that person accepts in
     their Updates. Acceptance moves the app, its data, files, releases and
@@ -1447,7 +1445,7 @@ app_unpublish:
     Stop offering the app for install. It stays exactly as it is, and so
     does every copy anyone installed, since their data is theirs, but nobody
     new can install it, and the name is free again. It leaves the gallery at
-    the same moment, if it was on it. Only the space owner may unpublish. To
+    the same moment, if it was on it. Only an owner may unpublish. To
     undo: app_publish, which publishes it again under the same name unless
     somebody else has taken it meanwhile. Returns a confirmation, including
     whether its gallery listing or submission was removed. Documentation:
@@ -1493,7 +1491,7 @@ app_install:
     runs like the space's own apps, with the browser's own storage and
     access to everything in the space. Any other copy is installed
     sandboxed, in a browser origin of its own reaching only its own data,
-    and the answer says so; the space owner's app_set(sandboxed: false)
+    and the answer says so; an owner's app_set(sandboxed: false)
     lets it out, and app_set(sandboxed: true) walls any copy off. Returns the installed version, file count, new URL
     and deployment details. Documentation:
     https://yaks.app/docs/sharing.
@@ -1546,7 +1544,8 @@ member_add:
   description: >-
     Invite someone by email address, or a confirmed friend by friend (their
     person id from friend_list): an editor writes, a viewer only reads,
-    and a space owner may also invite. Name the app and that one app is all
+    and an owner can manage billing, Selling, connections, and people. Spaces
+    can have multiple owners with the same permissions. Name the app and that one app is all
     they get, its page and its data (how a player joins one game, or a
     household one list); leave it out and they join the space, reaching
     every app in it. They are mailed an invitation, and nothing is theirs
@@ -1557,7 +1556,7 @@ member_add:
     invitation opened. name, whenever you know it, is what their apps show
     beside what they write; left out, they go by the front of their address
     until they change it in their own settings.
-    Nothing to install, no account to make first. Only the space owner may
+    Nothing to install, no account to make first. Only an owner may
     invite. For an app everyone with the link may write to without signing
     in, set access 'open' (app_set) instead. Inviting someone who already
     accepted changes their role and sends nothing. Invitations never count
@@ -1581,9 +1580,9 @@ member_remove:
     app slug to revoke its app-specific invitation, or omit app to revoke
     space-wide membership. Independent app
     invitations and space-wide membership do not revoke each other. Either
-    way the person keeps their sign-in. Only the space owner may remove, and
-    the last owner cannot be removed, since a space with no owner is one
-    nobody can ever open again. To undo: member_add with the same address,
+    way the person keeps their sign-in. Any owner can remove someone. Before
+    removing the last owner, promote another member or invite another owner
+    and wait for them to accept. To undo, call member_add with the same address,
     which puts them back where they were. Returns a removal confirmation.
     App-specific removal revokes an app invitation, not access inherited
     from space membership. Documentation: https://yaks.app/docs/sharing.
@@ -1875,7 +1874,7 @@ gallery_review:
     Every submission goes to the platform's owner for review, so decide one
     only when he asks you to, and record him: by is his address, via is the
     session, reason records why. app names the offer as space/app. A decline
-    leaves the app published and lets its owner submit again. Listing an app
+    leaves the app published and lets an owner submit again. Listing an app
     without review, which also waits for him to ask, is app_set(app,
     gallery: true, review: false).
 
@@ -1916,7 +1915,7 @@ operator_chat:
     writes this space's apps with the same tools your agent uses, including rows
     and deployments, and charges model use to the space's budget. The operator
     on your own space is your personal assistant: it also reaches your other
-    spaces, with your role in each. Any space's owner may let another space's
+    spaces, with your role in each. An owner of a space may let another space's
     operator work there too, from its People page. Returns the
     private task and session ids, its answer and model cost in dollars. After 25
     seconds of work it returns progress while the task continues; use
@@ -2018,7 +2017,7 @@ operator_remove:
     conversation's session with its own lines, a line, or a wake-up or
     subscription with the turns it fired and what they told in Updates. You
     remove your own; the platform's admin anyone's. Answers the eids removed.
-    To undo: the space's owner puts the Operator back to a moment before it
+    To undo: an owner of the space puts the Operator back to a moment before it
     with store_restore(operator: true), within 30 days.
 library_add:
   title: Add documents to an app's library
@@ -2076,7 +2075,7 @@ library_remove:
     Remove documents from an app's library by their eids, from library_list:
     each one's row and extracted text leave search and answers, and remain
     in recoverable graph trash. Its original file stays in the app's storage
-    until the owner confirms a purge. store_restore to a moment before removal
+    until an owner confirms a purge. store_restore to a moment before removal
     also brings the document back within the store's history window. To replace a document with a newer copy, library_add with
     replaces instead.
 operator_stop:

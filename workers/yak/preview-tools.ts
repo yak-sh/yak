@@ -102,7 +102,7 @@ export let tools = [worded(
         keep: {
           type: 'boolean',
           description:
-            "with released: true, keeps the screenshot as the picture of the live version, which stays that version's when the app moves on; the space owner's",
+            "with released: true, keeps the screenshot as the picture of the live version, which stays that version's when the app moves on; an owner's",
         },
       },
       required: ['app'],

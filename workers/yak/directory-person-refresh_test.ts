@@ -17,7 +17,9 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
     let exec = ctx.storage.sql.exec.bind(ctx.storage.sql)
     let reads = 0
     ctx.storage.sql.exec = (query, ...bindings) => {
-      if (query.includes('"__back0"') && bindings.includes('owner')) {
+      if (
+        query.includes('as "member.space"') && query.includes('as "space.slug"')
+      ) {
         reads++
       }
       return exec(query, ...bindings)
@@ -92,12 +94,12 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
         } else {
           assert(frame?.bundles)
           assertEquals(
-            pickedOf(frame.bundles).map(({ slug, title, whose }) => [
+            pickedOf(frame.bundles).map(({ slug, title, owner }) => [
               slug,
               title,
-              whose,
+              owner,
             ]),
-            [['ada', title, undefined], ['bea', 'bea', 'bea']],
+            [['ada', title, true], ['bea', 'bea', false]],
           )
         }
       }
@@ -122,10 +124,8 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
       let frame = ws.sent.find((f) => f.id == 'spaces')
       assert(frame?.bundles)
       assertEquals(
-        pickedOf(frame.bundles).map(({ slug, whose }) => [slug, whose]),
-        slug == 'ada'
-          ? [['ada', undefined], ['bea', 'bea']]
-          : [['bea', undefined]],
+        pickedOf(frame.bundles).map(({ slug, owner }) => [slug, owner]),
+        slug == 'ada' ? [['ada', true], ['bea', false]] : [['bea', true]],
       )
     }
   } finally {

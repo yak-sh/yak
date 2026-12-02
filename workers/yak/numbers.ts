@@ -759,7 +759,7 @@ export let numberTools: Row[] = [
         login: {
           type: 'boolean',
           description:
-            "with number, the sign-in a softphone uses to call and take calls on it; the space owner's only",
+            'with number, the sign-in a softphone uses to call and take calls on it; for owners of the space',
         },
       },
     },

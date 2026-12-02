@@ -90,7 +90,7 @@ A paid order that cannot be registered is refunded in full.
   already attached to the same place, this one sends every visitor there instead
   of serving the place itself. Attaching an attached domain again sets `to`,
   finishes its mail if that could not be set up before, and restores an
-  attachment from the trash. Only the space owner may attach a domain.
+  attachment from the trash. Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, how far
   provisioning has progressed, as the four steps that can be outstanding
   (described below), and which of its mail records have arrived. Omit `hostname`
@@ -98,7 +98,7 @@ A paid order that cannot be registered is refunded in full.
 - `domain_detach(hostname)` — moves the attachment to the trash. The shared
   hostname, certificate and mail domain stay held. The app keeps its data, files
   and `<space>.yaks.app` address. `domain_attach` restores the attachment.
-  `domain_detach(hostname, purge: true)` asks the owner to release it for good
+  `domain_detach(hostname, purge: true)` asks an owner to release it for good
   through the confirmation page.
 
 A domain points at one space or app, and a hostname can be attached to only one
@@ -302,11 +302,11 @@ than changing anything.
 
 `domain_detach(hostname)` puts the attachment in the trash and stops serving its
 app or space there. The hostname, certificate and mail domain remain held until
-the owner chooses to purge it. Keep its DNS records if it may be restored:
+an owner chooses to purge it. Keep its DNS records if it may be restored:
 `domain_attach` with the same hostname restores the attachment.
 
 To release the shared name permanently, call `domain_detach` with `purge: true`
-for an attachment already in the trash. It emails the owner a confirmation page.
+for an attachment already in the trash. It emails an owner a confirmation page.
 Only their confirmation releases the hostname and removes its mail domain. After
 that, remove its CNAME, ownership TXT and mail records wherever its DNS is
 managed. The app and its data remain at `<space>.yaks.app`.

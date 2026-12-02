@@ -4,6 +4,7 @@ import { brokerKey } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
 import { fromBase64url, toBase64url } from '@yaks/fp'
 import { mailboxId, mailboxQuery } from '@yaks/platform/gmail-mailbox'
+import { line } from '@yaks/query'
 import { counting } from '../../packages/d1/testing.ts'
 import { connecting } from './connections.ts'
 import { KERNEL, meta } from './meta.ts'
@@ -228,7 +229,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
 
   let ctx = await operatorContext(
     env,
-    { person, role: 'owner', space: eid },
+    { person },
     space,
   )
   await mailSend(env, ctx, space, operator).run({
@@ -247,5 +248,8 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
     await meta(env).query(mailboxQuery(space.eid), { trusted: true }),
     [],
   )
-  assert(!(await meta(env).query(`#${mailboxId(space.eid)} ?wake`))[0]?.wake)
+  assert(
+    !(await meta(env).query(line`.entity.eid=${mailboxId(space.eid)}&?wake`))[0]
+      ?.wake,
+  )
 })

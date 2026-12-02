@@ -1704,7 +1704,7 @@ test(
         (await agent.tool('app_list', { space: jeff_work54 })).split('\n')
       assertEquals(
         work,
-        `${jeff_work54} — https://${jeff_work54}.yaks.app/ — you are the owner`,
+        `${jeff_work54} — https://${jeff_work54}.yaks.app/ — you are an owner`,
       )
       assert(workDetails.includes('- no apps yet'))
       let trash = workDetails.find((line) => line.startsWith('In the trash:'))!

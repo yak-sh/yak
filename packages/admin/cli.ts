@@ -72,7 +72,7 @@ export let commands: CliCommand[] = [{
       as: {
         type: 'string',
         description:
-          'the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is your own email, else the oldest connection',
+          'a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account',
       },
     },
     required: [
@@ -106,7 +106,7 @@ export let commands: CliCommand[] = [{
       as: {
         type: 'string',
         description:
-          'the owner’s yaks.app connection, matched by whole address or the part before @. Default is your own email, else the oldest connection',
+          'a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account',
       },
     },
     required: ['name', 'key'],

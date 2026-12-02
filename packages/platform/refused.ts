@@ -36,9 +36,9 @@ export let SAYS: Record<string, string> = {
 /** The same refusals to someone who is signed in: signing in is no longer
  * the way through, so the sentence says whose it is to grant. */
 export let MEMBER: Record<string, string> = {
-  not_a_writer: 'you can read this app but not change it — its owner can ' +
+  not_a_writer: 'you can read this app but not change it — an owner can ' +
     'make you an editor',
-  not_a_reader: "this app is its owner's — they can let you in",
+  not_a_reader: 'an owner of this app can let you in',
 }
 
 /** Signed in and refused, with an invitation they have not accepted: the

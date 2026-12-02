@@ -34,7 +34,7 @@ let space = (slug: string, more: Partial<Picked> = {}) => ({
   ...more,
 })
 let ada = space('ada')
-let club = space('club', { owner: false, whose: 'Bea' })
+let club = space('club', { owner: false })
 let app = (slug: string, title = slug) => ({
   eid: `app-${slug}`,
   slug,
