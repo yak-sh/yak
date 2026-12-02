@@ -1,7 +1,13 @@
 import { equal, test } from '@yaks/testing'
-import { askOf, connectionsPage, pageAsked } from './connections-page.ts'
+import {
+  askOf,
+  connectionsPage,
+  inspected,
+  type McpServer,
+  pageAsked,
+} from './connections-page.ts'
 import { holds } from './connections-view.ts'
-import { connections, page, SPACE } from './connections_fixture_test.ts'
+import { connections, page, shown, SPACE } from './connections_fixture_test.ts'
 
 // What the dialog shows of `page`: its key, and the body's heading.
 let dialog = (root: HTMLElement) => {
@@ -71,4 +77,39 @@ test('a free space at its connections is offered the Plus plan at checkout, and 
     true,
   )
   equal(said?.includes('adds $100 of building credit'), true)
+})
+
+test('an inspected page shows each MCP server by its origin, and no text on it holds a path or query', () => {
+  let url = 'https://mcp.notes.test/k%20ey/mcp?key=s3cr3t'
+  let server: McpServer = {
+    id: 'm',
+    name: 'Notes',
+    url,
+    enabled: true,
+    trashed: false,
+    everyone: false,
+    status: 'broken',
+    apps: [],
+  }
+  let c = inspected(connections({
+    list: [{
+      ...shown('weather'),
+      failed: `401 from ${url}, ${decodeURI(url)}, /k%20ey/mcp?key=s3cr3t`,
+    }],
+    mcp: {
+      servers: [server, {
+        ...server,
+        id: 'n',
+        url: '/local/mcp?t=s3cr3t',
+        machine: 'box',
+      }],
+    },
+  }))
+  equal(c.mcp!.servers.map((s) => s.url), ['https://mcp.notes.test', '/…'])
+  equal(
+    c.list[0].failed,
+    '401 from https://mcp.notes.test, https://mcp.notes.test, /…',
+  )
+  equal(JSON.stringify(c).includes('s3cr3t'), false)
+  equal(inspected(connections()), connections())
 })

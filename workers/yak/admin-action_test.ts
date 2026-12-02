@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { audit } from './admin-action.ts'
+import { audit, recorded } from './admin-action.ts'
 import { within } from './defects.ts'
 import type { Env } from './env.ts'
 
@@ -34,4 +34,11 @@ test('an audit outage reports its cause and lets the action continue', async () 
     ),
     true,
   )
+})
+
+test('a read that must be recorded learns the record failed', async () => {
+  let who = { person: crypto.randomUUID(), role: 'owner' as const }
+  await within(env, { request: 'admin audit proof' }, async () => {
+    equal(await recorded(env, who, { operation: 'connections_inspect' }), false)
+  })
 })

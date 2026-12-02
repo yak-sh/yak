@@ -1459,7 +1459,7 @@
       "journal": false,
       "wire": false,
       "type": "object",
-      "description": "An authorized request to inspect Operator conversations, run a store move or read the directory's graves. Kept in the platform directory; created records the actor, instrument and time, while person identifies the administrator whose authority was used. The record names the requested operation and targets, never conversation content.",
+      "description": "An authorized request to inspect Operator conversations or a person's Connections page, run a store move or read the directory's graves. Kept in the platform directory; created records the actor, instrument and time, while person identifies the administrator whose authority was used. The record names the requested operation and targets, never conversation content.",
       "properties": {
         "person": {
           "$id": "urn:uuid:cd22972c-8e9d-4d9f-8fcc-971dad4dcbe1",
@@ -1485,7 +1485,7 @@
           "$id": "urn:uuid:66dec9ac-cbde-41ac-a158-1446e41e1fb4",
           "type": "string",
           "stamped": true,
-          "description": "the task or conversation id requested, including a short handle"
+          "description": "the task or conversation id requested, including a short handle, or the person whose Connections page was inspected"
         },
         "store": {
           "$id": "urn:uuid:3a9ad0ac-cc4c-4059-b96c-9cf51a95548b",

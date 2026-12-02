@@ -274,7 +274,11 @@ To inspect a space's Connections page, open its entry under **Spaces** in
 `/admin` and follow **View Connections as** for its owner. Pass the resulting
 address to `yak admin browse --as admin` to check it in an isolated browser.
 Catalog search and connection details use the selected owner's data. The view is
-read-only and uses the admin's sign-in.
+read-only and uses the admin's sign-in. It shows each MCP server by its origin
+alone, and no text on it holds a server's path or query, where a hosted server's
+URL may carry the account's secret. Each inspection is recorded as an
+`admin_action` (`connections_inspect`, naming the space and the person) before
+it is drawn, and one that cannot be recorded is refused.
 
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no

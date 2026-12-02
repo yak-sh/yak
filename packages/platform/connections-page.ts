@@ -360,6 +360,47 @@ export let movedRow = (person: string, space: string): Bundle => ({
 
 export let connectionsWords: VocabDoc = connectionsJson as VocabDoc
 
+/** A person's page as the platform's admin inspects it: each MCP server by
+ * its origin alone, and no other text on the page (a failure, a title)
+ * holding a server's path or query. A hosted server's URL may carry the
+ * account's secret there, which makes the URL the credential. */
+export let inspected = (c: Connections): Connections => {
+  let cuts = (c.mcp?.servers ?? []).flatMap((s) => cutsOf(s.url))
+    .sort(([a], [b]) => b.length - a.length)
+  let scrub = (v: unknown): unknown =>
+    typeof v == 'string'
+      ? cuts.reduce((t, [from, to]) => t.replaceAll(from, to), v)
+      : Array.isArray(v)
+      ? v.map(scrub)
+      : v && typeof v == 'object'
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)]))
+      : v
+  return cuts.length ? scrub(c) as Connections : c
+}
+
+// What of `url` is cut, each way it may be written, and what replaces it: the
+// whole by its origin, and its path and query alone by an ellipsis. A path
+// with no origin (a server on a machine) is all path.
+let cutsOf = (url: string): [string, string][] => {
+  let u = URL.canParse(url) ? new URL(url) : null
+  let origin = u?.origin ?? ''
+  let rest = u ? u.href.slice(origin.length) : url
+  let forms = (s: string) => [s, decoded(s)]
+  return [
+    ...u ? [url, ...forms(u.href)].map((s) => [s, origin]) : [],
+    ...forms(rest).map((s) => [s, '/…']),
+  ].filter(([s], i, all) =>
+    s && s != '/' && all.findIndex(([t]) => t == s) == i
+  ) as [string, string][]
+}
+let decoded = (s: string) => {
+  try {
+    return decodeURI(s)
+  } catch {
+    return s
+  }
+}
+
 /** The Connections page of `space` as `ask` asks it, as a row. */
 export let pageRow = (space: string, ask: string, c: Connections): Bundle => ({
   entity: { eid: derivedEid(`connectionsPage|${space}|${ask}`) },

@@ -84,7 +84,8 @@ import {
 } from '@yaks/platform/meter'
 import { freeBudgetOf } from '@yaks/platform/budget'
 import { DAILY, opened, PER_BUILD, PER_SOURCE } from './newcomer.ts'
-import { sessionAt } from './session.ts'
+import { sessionAt, type Who } from './session.ts'
+import { recorded } from './admin-action.ts'
 import { drawn } from './render/mod.ts'
 import { type Ref, type Uses } from './render/directory.ts'
 import {
@@ -102,7 +103,7 @@ import {
 } from 'react'
 import { Button, Card, Empty, Field, Group } from '@yaks/ui/parts'
 import { day, esc, markup, raw } from './html.ts'
-import { lost, shell } from './pages.ts'
+import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
 import { FRAMED } from './frame.ts'
 import { LIVE } from '@yaks/web/picture'
@@ -2228,8 +2229,15 @@ let namedBy = (referrals: Row[], starters: Row[]) => ({
 
 /** The admin's directory, at {@link PATH}, or null for any other path. */
 // The subject is used only for the page's read model. The caller remains
-// the platform admin and never receives a session for the subject.
-let inspectConnections = async (asked: URL, env: Env, dir: Directory) => {
+// the platform admin and never receives a session for the subject. Each
+// inspection is recorded before it is drawn, and one that cannot be is
+// refused.
+let inspectConnections = async (
+  asked: URL,
+  env: Env,
+  dir: Directory,
+  who: Who,
+) => {
   let slug = asked.searchParams.get('space') ?? ''
   let person = asked.searchParams.get('person') ?? ''
   if (!SLUG.test(slug) || !minted(person)) return lost(env)
@@ -2237,6 +2245,9 @@ let inspectConnections = async (asked: URL, env: Env, dir: Directory) => {
   let seat = seats.find(({ space }) => !space.trashed && space.slug == slug)
   if (!seat || !await dir.hasPerson(person)) return lost(env)
   let { space } = seat
+  let operation = 'connections_inspect'
+  let action = { operation, space: space.eid, target: person }
+  if (!await recorded(env, who, action)) return oops(env, undefined, true)
   let [{ desk }, { connectionsRow }, { pickable }] = await Promise.all([
     import('./desk-pages.ts'),
     import('./connections.ts'),
@@ -2288,11 +2299,13 @@ export let answer = async (
   // but the platform's admin: nothing is here, the same as a wrong address.
   let visitor = reading && await browsingAdmin(req, env)
   let who: string | null
+  let via: string | undefined
   if (inspection && reading && req.headers.has('authorization')) {
     let meta = await dir.space(META.space)
     let offered = meta &&
       await adminWho(env, req, (person) => dir.role(meta, person))
     who = offered?.role == 'owner' ? offered.person : ''
+    via = offered?.via
   } else {
     who = visitor
       ? await admin({ dir, person: visitor }) ? visitor : ''
@@ -2309,7 +2322,10 @@ export let answer = async (
     })
   }
   if (!who || !reading) return lost(env)
-  if (inspection) return inspectConnections(asked, env, dir)
+  if (inspection) {
+    let by: Who = { person: who, role: 'owner', ...via ? { via } : {} }
+    return inspectConnections(asked, env, dir, by)
+  }
   let rest = path.slice(PATH.length + 1) || 'people'
   let tests = asked.searchParams.has('tests')
   let q = asked.searchParams.get('q') ?? ''

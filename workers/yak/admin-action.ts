@@ -19,7 +19,15 @@ export let audit = async (
   env: Env,
   who: Who,
   action: Action,
-): Promise<void> => {
+): Promise<void> => void await recorded(env, who, action)
+
+/** {@link audit}, answering whether the record was written: a read of a
+ * customer's data that would leave no record is refused rather than shown. */
+export let recorded = async (
+  env: Env,
+  who: Who,
+  action: Action,
+): Promise<boolean> => {
   try {
     await stamp(env, {
       entities: [{
@@ -27,10 +35,12 @@ export let audit = async (
         admin_action: { person: who.person, ...action },
       }],
     }, { actor: { by: who.actor ?? who.person!, via: who.via } })
+    return true
   } catch (error) {
     defect(error, {
       request: 'admin action record',
       operation: action.operation,
     })
+    return false
   }
 }

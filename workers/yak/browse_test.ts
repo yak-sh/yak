@@ -30,7 +30,8 @@ import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { ADMIN } from '@yaks/platform/bots'
 import { adminConnectionsPath, managePath } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
-import type { Comp } from '@yaks/graph'
+import { type Comp, mint } from '@yaks/graph'
+import { line } from '@yaks/query'
 
 let time = clock()
 let visits: Visit[] = []
@@ -502,6 +503,39 @@ test('the admin bot can inspect a space owner’s Connections page with read-onl
   })
   equal(ordinary.status, 200)
   equal((await ordinary.text()).includes('data-connections-view='), true)
+})
+
+test('the admin’s inspection shows an MCP server by its origin alone, and is recorded', async () => {
+  let space = 'inspect-mcp'
+  let eid = await owned(k, stranger.person, space)
+  let secret = 's3cr3t-path/mcp?key=s3cr3t-query'
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: mint() },
+      mcp_server: {
+        owner: stranger.person,
+        name: 'Notes',
+        url: `https://mcp.notes.test/${secret}`,
+      },
+    }],
+  })
+  let bot = await signIn(k, ADMIN)
+  let bearer = `Bearer ${await bearerFor(k, bot.cookie)}`
+  let page = await k.at(k.host, adminConnectionsPath(space, stranger.person), {
+    headers: { authorization: bearer },
+  })
+  equal(page.status, 200)
+  let text = await page.text()
+  equal(text.includes('https://mcp.notes.test'), true)
+  equal(text.includes('s3cr3t'), false)
+  let [action] = await k.dir.read(
+    line`.admin_action.space=${eid} .admin_action.target=${stranger.person}&*`,
+  )
+  match(action.admin_action, {
+    person: bot.person,
+    operation: 'connections_inspect',
+    space: eid,
+  })
 })
 
 test('a page opens holding the permissions asked for, as a person who allowed them', async () => {

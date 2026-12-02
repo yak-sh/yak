@@ -13,6 +13,7 @@ import {
   type Catalog,
   type Connections,
   type Face,
+  inspected,
   type McpPage,
   type Offered,
   pageRow,
@@ -1049,7 +1050,7 @@ export let connectionsRow = async (
     trash: q.has('trash'),
     deferSettlement: !q.has('detail'),
   })
-  return pageRow(space.eid, ask, c)
+  return pageRow(space.eid, ask, readOnly ? inspected(c) : c)
 }
 
 // What an integration says at length (@yaks/connections `Prose`).
