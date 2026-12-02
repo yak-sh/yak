@@ -227,6 +227,8 @@ app_files:
           done: 'Restored %{path}'
   description: >-
     Write, read and change an app's code, configuration and interface assets.
+    Find the app's manifest at vocab.json or vocab.yml in the app root, if it
+    has one. When both exist, vocab.yml is used.
     Keep photos, PDFs, archives and other source data in uploads at ./api/blob.
     Use app_upload for a ChatGPT attachment or app_upload_link for local bytes.
     Store structured records as app rows and refer to uploads by blob eid.
@@ -398,11 +400,15 @@ attachment_read:
     done: 'Read what you attached'
   description: >-
     Read original UTF-8 text from a message or file by its attachment id in
-    this space. Call inside code_mode: structuredContent.result[0].output.value.text contains
+    this space. Use the id from the conversation, or list your attachments
+    with graph_query using the same space, self true and q ".attachment&*".
+    Pass a row's attachment.artifact value as attachment.
+    Call inside code_mode: structuredContent.result[0].output.value.text contains
     the complete text, preserving whitespace, with no truncation. Parse,
     reconcile and verify in the script; return only counts or concise
-    differences. This does not wake the sandbox. Binary or invalid UTF-8
-    files are refused; sandbox_write with attachment can write their bytes.
+    differences. This does not wake the sandbox. Set encoding to base64 to
+    read binary or invalid UTF-8 files, or use sandbox_write with attachment
+    to write their bytes into the sandbox.
 sandbox_write:
   title: Write a sandbox file
   step:

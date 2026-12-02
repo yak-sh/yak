@@ -484,6 +484,7 @@ test('a plain write answers as it did, in the one draft it opened', async () => 
       out.value!.draft
     }; it holds copy.json, seed.json`,
   ) as Error
+  ok(absent.message.includes('No vocab.json or vocab.yml manifest here.'))
   equal(
     (await run('app_files', recovery(absent.message, 'app_files'))).value!
       .draft,
@@ -515,9 +516,15 @@ test('a plain write answers as it did, in the one draft it opened', async () => 
 
 test('missing reads and patches point to the files in the tree they searched', async () => {
   let app = await made('missing-files')
-  await run('app_files', { app, files: sent({ 'index.html': '<p>Hi</p>' }) })
+  await run('app_files', {
+    app,
+    files: sent({ 'index.html': '<p>Hi</p>', 'vocab.json': '{}' }),
+  })
   await run('app_deploy', { app })
-  let written = await run('app_files', { app, path: 'draft.txt', content: 'x' })
+  let written = await run('app_files', {
+    app,
+    files: sent({ 'draft.txt': 'x', 'vocab.yml': '{}' }),
+  })
   let draft = String(written.value!.draft)
   for (
     let args of [
@@ -526,15 +533,21 @@ test('missing reads and patches point to the files in the tree they searched', a
     ]
   ) {
     for (
-      let [target, tree, paths] of [
-        [draft, `draft ${draft}`, ['draft.txt', 'index.html']],
-        ['new', 'live v1', ['index.html']],
+      let [target, tree, paths, manifest] of [
+        [
+          draft,
+          `draft ${draft}`,
+          ['draft.txt', 'index.html', 'vocab.json', 'vocab.yml'],
+          'vocab.yml',
+        ],
+        ['new', 'live v1', ['index.html', 'vocab.json'], 'vocab.json'],
       ] as const
     ) {
       let { message } = await throws(
         () => run('app_files', { app, draft: target, ...args }),
         `no file missing.html in ${tree}; it holds ${paths.join(', ')}`,
       ) as Error
+      ok(message.includes(`The app manifest is ${manifest}.`), message)
       let listed = await run('app_files', recovery(message, 'app_files'))
       equal(
         (listed.value!.files as { path: string }[]).map((f) => f.path),
@@ -578,7 +591,12 @@ let assets = Object.fromEntries(
 )
 await run('app_files', {
   app: crowded,
-  files: sent({ ...assets, 'index.html': '<p>Hi</p>', 'wrangler.jsonc': '{}' }),
+  files: sent({
+    ...assets,
+    'index.html': '<p>Hi</p>',
+    'wrangler.jsonc': '{}',
+    'vocab.json': '{}',
+  }),
 })
 await run('app_deploy', { app: crowded })
 
@@ -600,8 +618,9 @@ test('a missing file in a long live list gets the count and nearby whole paths',
           path: 'wrangler.json',
           ...args,
         }),
-      'in live v1; it holds 48 files. Closest paths: wrangler.jsonc',
+      'in live v1; it holds 49 files. Closest paths: wrangler.jsonc',
     ) as Error
+    ok(message.includes('The app manifest is vocab.json.'), message)
     let recoveryArgs = recovery(message, 'app_files')
     equal([recoveryArgs.app, recoveryArgs.draft, recoveryArgs.op], [
       crowded,

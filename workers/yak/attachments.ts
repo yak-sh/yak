@@ -68,7 +68,14 @@ export let openedAttachment = async (env: Env, space: Space, id: string) => {
 
 let present = <T>(space: Space, id: string, value: T | null): T => {
   if (value == null) {
-    throw refuse('missing', `${space.slug} keeps no attachment ${id}`)
+    throw refuse(
+      'missing',
+      `${space.slug} keeps no attachment ${id}. Use the attachment id from ` +
+        'the conversation or list your attachments in this space and use ' +
+        `their attachment.artifact values.\ngraph_query ${
+          JSON.stringify({ space: space.slug, self: true, q: '.attachment&*' })
+        }`,
+    )
   }
   return value
 }

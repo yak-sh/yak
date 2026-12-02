@@ -665,11 +665,10 @@ test('source text reads refuse absent, foreign, malformed and non-text attachmen
   let binary = await digest(invalid)
   await env!.BLOBS.put(attachmentKey(sourceSpace, binary), invalid)
   await service.store.g.apply(
-    attachmentRows(sourceRequest, [{
-      address: binary,
-      name: 'invalid.txt',
-      media_type: 'text/plain',
-    }]),
+    attachmentRows(sourceRequest, [
+      { address: reference, name: 'input.csv', media_type: 'text/csv' },
+      { address: binary, name: 'invalid.txt', media_type: 'text/plain' },
+    ]),
     { trusted: true },
   )
   for (
@@ -690,6 +689,28 @@ test('source text reads refuse absent, foreign, malformed and non-text attachmen
     })
     equal(out.isError, true)
     ok(JSON.stringify(out).includes(reason), JSON.stringify(out))
+    if (reason != 'keeps no attachment') continue
+    let advice = out.content[0].text.split('\n').find((line: string) =>
+      line.startsWith('graph_query ')
+    )
+    ok(advice, out.content[0].text)
+    let listing = JSON.parse(advice.slice('graph_query '.length))
+    equal(
+      listing.space,
+      client == agent ? sourceSpace.slug : 'code-mode-person',
+    )
+    let found = await client.call('tools/call', {
+      name: 'graph_query',
+      arguments: listing,
+    })
+    ok(!found.isError, JSON.stringify(found))
+    equal(
+      found.structuredContent.result.some((row: Bundle) =>
+        (row.attachment as Comp | undefined)?.artifact == reference
+      ),
+      client == agent,
+      JSON.stringify(found),
+    )
   }
 })
 test('nested calls discover new app vocabulary and data without naming a store', async () => {

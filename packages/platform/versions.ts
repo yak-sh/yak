@@ -22,6 +22,7 @@
 // (workers/yak/versions.ts `record`).
 import type { Blobs, Objects } from '@yaks/blob'
 import { score } from '@yaks/names'
+import { VOCABS } from './manifest.ts'
 import type { Reload } from './release.ts'
 
 /** A version's file set: the path the app serves it at, and the name of its
@@ -132,7 +133,8 @@ let namedFiles = (path: string, there: string[]) => {
   return `; it holds ${names.length} files. Closest paths: ${shown.join(', ')}`
 }
 
-/** A missing path, the files in the tree searched, and how to list them. */
+/** A missing path and the files in the tree searched. With an app listing,
+ * name the manifest in that tree and give the exact call to list it. */
 export let noFile = (
   path: string,
   there: string[],
@@ -141,12 +143,16 @@ export let noFile = (
   where = path,
 ) => {
   let missed = `no file ${where}${tree ? ` in ${tree}` : ''}`
-  return `${missed}${namedFiles(path, there)}. ` +
-    (listing
-      ? `This call lists the files.\napp_files ${
-        JSON.stringify({ ...listing, op: 'list' })
-      }`
-      : "app_files(op: 'list') lists the files.")
+  let found = `${missed}${namedFiles(path, there)}. `
+  if (!listing) return found + "app_files(op: 'list') lists the files."
+  let manifest = VOCABS.find((file) => there.includes(file))
+  let declared = manifest
+    ? `The app manifest is ${manifest}. `
+    : 'No vocab.json or vocab.yml manifest here. '
+  return found + declared +
+    `This call lists the files.\napp_files ${
+      JSON.stringify({ ...listing, op: 'list' })
+    }`
 }
 
 /** The one key space pinned bytes live in: the sha alone, so two apps holding
