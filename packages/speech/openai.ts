@@ -41,29 +41,31 @@ let wire = (format: Raw) =>
     ? { type: 'audio/pcmu' }
     : { type: 'audio/pcm', rate: format.rate }
 
-// What a turn cost, from the usage `response.done` reports, at the model's
-// list prices in dollars a million tokens (cached input read at the audio
-// price, a little over).
+// What a response cost, from its input, cached input and output tokens.
+type Tokens = { audio_tokens?: number; text_tokens?: number }
 type Usage = {
-  input_token_details?: {
-    audio_tokens?: number
-    text_tokens?: number
-    cached_tokens?: number
-  }
-  output_token_details?: { audio_tokens?: number; text_tokens?: number }
+  input_token_details?: Tokens & { cached_tokens_details?: Tokens }
+  output_token_details?: Tokens
 }
-let PRICES: Record<
-  string,
-  { audioIn: number; audioOut: number; textIn: number; textOut: number }
-> = {
+let PRICES = {
   'gpt-realtime-2.1-mini': {
     audioIn: 10,
+    audioCached: 0.3,
     audioOut: 20,
     textIn: 0.6,
+    textCached: 0.06,
     textOut: 2.4,
   },
-  'gpt-realtime-2.1': { audioIn: 32, audioOut: 64, textIn: 4, textOut: 24 },
+  'gpt-realtime-2.1': {
+    audioIn: 32,
+    audioCached: 0.4,
+    audioOut: 64,
+    textIn: 4,
+    textCached: 0.4,
+    textOut: 24,
+  },
 }
+let TRANSCRIBE_MINUTE = 0.017
 
 // The larger models GPT-Live hands its work to on OpenAI's side, in dollars
 // per million tokens: input, cached input, cache writes and output.
@@ -87,11 +89,27 @@ let backendCost = (model: string, u: Used = {}) => {
   return (((u.input_tokens ?? 0) - reused - wrote) * input + reused * cached +
     wrote * written + (u.output_tokens ?? 0) * output) / 1e6
 }
-let costOf = (model: string, usage: Usage = {}) => {
-  let p = PRICES[model] ?? PRICES['gpt-realtime-2.1']
+let priceOf = (model: string) =>
+  Object.entries(PRICES).find(([name]) =>
+    model == name || model.startsWith(name + '-')
+  )?.[1]
+
+let inputCost = (tokens = 0, hit = 0, input: number, cached: number) => {
+  let reused = Math.min(hit, tokens)
+  return (tokens - reused) * input + reused * cached
+}
+
+let costOf = (model: string, usage: Usage = {}, named = '') => {
+  let p = priceOf(named) ?? priceOf(model) ?? PRICES['gpt-realtime-2.1']
   let i = usage.input_token_details ?? {}, o = usage.output_token_details ?? {}
-  return ((i.audio_tokens ?? 0) * p.audioIn +
-    (i.text_tokens ?? 0) * p.textIn +
+  let reused = i.cached_tokens_details ?? {}
+  return (inputCost(
+    i.audio_tokens,
+    reused.audio_tokens,
+    p.audioIn,
+    p.audioCached,
+  ) +
+    inputCost(i.text_tokens, reused.text_tokens, p.textIn, p.textCached) +
     (o.audio_tokens ?? 0) * p.audioOut +
     (o.text_tokens ?? 0) * p.textOut) / 1e6
 }
@@ -106,6 +124,7 @@ type Event = {
   item_id?: string
   item?: { id?: string; phase?: string }
   response?: { usage?: Usage }
+  usage?: { type?: string; seconds?: number }
   error?: { message?: string; code?: string }
 }
 
@@ -260,9 +279,14 @@ export let OPENAI: Provider = {
         case 'input_audio_buffer.speech_stopped':
           said.push({ stopped: true })
           break
-        case 'conversation.item.input_audio_transcription.completed':
+        case 'conversation.item.input_audio_transcription.completed': {
           said.push({ heard: e.transcript?.trim() ?? '' })
+          let seconds = e.usage?.seconds
+          if (e.usage?.type == 'duration' && seconds && seconds > 0) {
+            said.push({ spent: seconds / 60 * TRANSCRIBE_MINUTE })
+          }
           break
+        }
         // Words not heard are none.
         case 'conversation.item.input_audio_transcription.failed':
           said.push({ heard: '' })
@@ -301,7 +325,7 @@ export let OPENAI: Provider = {
           break
         case 'response.done': {
           let usage = e.response?.usage
-          if (usage) said.push({ spent: costOf(modelOf(e) || model, usage) })
+          if (usage) said.push({ spent: costOf(model, usage, modelOf(e)) })
           said.push({ done: true })
           break
         }

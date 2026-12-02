@@ -424,6 +424,35 @@ test('a talk stream is set up with the voice, tools and μ-law, then hears and s
   equal(stream.close(), { seconds: 2 / 8000, dollars: 2 })
 })
 
+test('realtime usage charges cached audio and text at their cached rate, plus transcription', () => {
+  let { s, stream, event } = talking(() => Promise.resolve(''))
+  s.fire('open')
+  event({
+    type: 'conversation.item.input_audio_transcription.completed',
+    transcript: 'Hello',
+    usage: { type: 'duration', seconds: 60 },
+  })
+  event({
+    type: 'response.done',
+    response: {
+      model: 'gpt-realtime-2.1-mini-2026-09-30',
+      usage: {
+        input_token_details: {
+          audio_tokens: 100_000,
+          text_tokens: 100_000,
+          cached_tokens_details: {
+            audio_tokens: 100_000,
+            text_tokens: 100_000,
+          },
+        },
+        output_token_details: { audio_tokens: 50_000 },
+      },
+    },
+  })
+  equal(stream.spent().dollars.toFixed(6), '1.053000')
+  stream.close()
+})
+
 test('a tool the model asks for is answered with its output, and it goes on', async () => {
   let asked: string[] = []
   let { s, event } = talking((name, args) => {
