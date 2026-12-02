@@ -1,13 +1,92 @@
 import { stub } from '@std/testing/mock'
-import { clockReply, type Frame, receive, subscriptions } from '@yaks/api'
+import {
+  api,
+  attach,
+  clockReply,
+  type Frame,
+  receive,
+  subscriptions,
+} from '@yaks/api'
 import { type Bundle, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { clock, equal, test, throws } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { parseHTML } from 'linkedom'
+import { pair } from '../sync/testing.ts'
 import * as engine from './_client-replica.js'
 import { appClient } from './app-client.ts'
 import { morph, store } from './client.js'
+
+test('a page subscription uses the Store window and its cursor despite other cached rows', async () => {
+  let vocab = loadVocab({
+    $defs: {
+      kinship: { component: true, properties: { rank: { type: 'number' } } },
+    },
+  })
+  let g = graph({ vocab, storage: ram(vocab) })
+  let input = Array.from({ length: 130 }, (_, rank) => ({
+    entity: { eid: mint() },
+    kinship: { rank },
+  }))
+  await g.apply(input)
+  let time = clock()
+  let live = subscriptions(g)
+  let door = api({ graph: g, subs: live })
+  let read = async (q: string): Promise<Bundle[]> =>
+    await (await door(
+      new Request(`https://archive.test/query?q=${encodeURIComponent(q)}`),
+    )).json()
+  let { client, server } = pair()
+  server.emit('open')
+  client.emit('open')
+  attach(live, server, (fn, ms) => time.after(ms, fn), time.now)
+  let page = appClient({
+    url: 'https://archive.test/api/',
+    clock: time,
+    connect: () => client,
+    fetch: () => Promise.reject(new Error('Unexpected request')),
+    read,
+    line: (q) => q,
+    vocabulary: () => Promise.resolve(vocab.docs),
+    identity: () => Promise.resolve(null),
+    send: () => Promise.reject(new Error('Unexpected write')),
+    recover: false,
+    engine: () => Promise.resolve(engine),
+  })
+  let ids = (rows: Bundle[]) => rows.map((row) => row.entity.eid)
+  let watched = async (
+    q: string,
+    n: number,
+    draw = (_rows: Bundle[]) => {},
+  ) => {
+    let off = page.subscribe(q, (rows) => draw(rows as Bundle[]))
+    let result = ids(await off.ready as Bundle[])
+    equal(result.length, n)
+    equal(result, ids(await read(q)))
+    return result
+  }
+  try {
+    await page.prepareEdits()
+    let q = '.kinship&.limit=128'
+    // Another subscription can load an old row after most of the window.
+    await watched('.kinship.rank>2', 127)
+    await watched(`.entity.eid=${input[0].entity.eid}&.kinship`, 1)
+    let latest: Bundle[] = []
+    let initial = await watched(q, 128, (rows) => latest = rows)
+    let rest = await watched(`${q}&.after=${initial.at(-1)}`, 2)
+    equal(new Set([...initial, ...rest]).size, input.length)
+    await watched(`${q}&.after=${rest.at(-1)}`, 0)
+
+    let newer = { entity: { eid: mint() }, kinship: { rank: 130 } }
+    await g.apply([newer])
+    equal(ids(latest), ids(await read(q)))
+    await g.apply([{ entity: newer.entity, $delete: true }])
+    equal(ids(latest), initial)
+  } finally {
+    page.close()
+    live.stop()
+  }
+})
 
 test('a page paces Store reads and still shares identical queries', async () => {
   let requested: string[] = []

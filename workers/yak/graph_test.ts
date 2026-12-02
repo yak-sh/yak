@@ -1395,6 +1395,49 @@ test('a subscription is answered, and a commit reaches the socket', async () => 
   assertEquals(pushed.bundles[0].entity.eid, CAKE)
 })
 
+test('limited Store subscriptions page in HTTP query order', async () => {
+  let { ctx, store } = await recipe(env)
+  let input = Array.from({ length: 130 }, (_, serves) => ({
+    entity: { eid: crypto.randomUUID() },
+    recipe: { serves },
+    doc: { title: serves % 2 ? 'Kinship relationships ' + serves : 'Kinship' },
+  }))
+  assertEquals((await post(store, '/apply', input, seated)).status, 200)
+  let ws = await watcher(store)
+  ctx.live.push(ws)
+  let ids = (bundles: Bundle[]) => bundles.map((b) => b.entity.eid)
+  try {
+    for (let filter of ['.recipe', 'kinship']) {
+      let line = `${filter}&.limit=128`
+      let page = async (q: string, count: number) => {
+        let answer = await get(
+          store,
+          `/query?listing=1&q=${encodeURIComponent(q)}`,
+          seated,
+        )
+        let rows = ids(await answer.json())
+        assertEquals(rows.length, count, q)
+        let n = ws.sent.length
+        await store.webSocketMessage(
+          ws,
+          JSON.stringify({ subscribe: q, id: 'page' }),
+        )
+        await heard(ws, n + 1)
+        let frame = ws.sent[n]
+        assertEquals(frame.refused, undefined, q)
+        assertEquals(ids(frame.bundles!), rows, q)
+        return rows
+      }
+      let first = await page(line, 128)
+      let rest = await page(`${line}&.after=${first.at(-1)}`, 2)
+      assertEquals(new Set([...first, ...rest]).size, input.length, filter)
+      await page(`${line}&.after=${rest.at(-1)}`, 0)
+    }
+  } finally {
+    await store.webSocketClose(ws)
+  }
+})
+
 test('a viewer subscribed to rows kept by conditions is sent the others, and no patch of a kept one', async () => {
   let ctx = state()
   let store = await watched(

@@ -1451,20 +1451,13 @@ test('local ordered windows query members and births, refill from unseen rows af
   assertEquals(reads, [window])
 })
 
-// A window with room over three books, put in the store before it opens, and
-// one commit to it: the window reads the commit's own facts, never asks
-// again, and sends the member the commit touched alone.
-let underfilled: [string, Bundle, (f: Frame) => string[] | undefined][] = [
-  ['a born member', { entity: { eid: 'new-under' }, book: { price: 1 } }, ids],
-  ['an edited member', { entity: { eid: 'underC' }, book: { price: 20 } }, ids],
-  [
-    'a member that left',
-    { entity: { eid: 'underC' }, book: null },
-    (f) => f.gone,
-  ],
+let underfilled: [string, Bundle, string[]][] = [
+  ['a birth', { entity: { eid: 'new-under' }, book: { price: 1 } }, []],
+  ['an edit', { entity: { eid: 'underC' }, book: { price: -1 } }, []],
+  ['a member leaves', { entity: { eid: 'underC' }, book: null }, ['underC']],
 ]
-for (let [what, change, sent] of underfilled) {
-  test(`underfilled local windows use commit facts and send only ${what}`, () => {
+for (let [what, change, gone] of underfilled) {
+  test(`an underfilled window keeps query order after ${what}`, () => {
     let g = shop(), reads: string[] = []
     g.storage.tx((tx) =>
       tx.patch(Array.from({ length: 3 }, (_, i) => ({
@@ -1477,11 +1470,20 @@ for (let [what, change, sent] of underfilled) {
       read: (q, o) => (reads.push(String(q)), g.read(q, o)),
     }
     let s = subscriptions(spy), e = ear()
-    s.open(e.to, 'under', '.book&.order=book.price&.limit=10')
+    let query = '.book&.order=book.price&.limit=10' as const
+    s.open(e.to, 'under', query)
     e.take()
     reads = []
     g.apply([change])
-    assertEquals([reads, e.take().map(sent)], [[], [[change.entity.eid]]])
+    let [frame] = e.take()
+    assertEquals(frame.reset, true)
+    assertEquals(frame.gone, gone)
+    assertEquals(
+      ids(frame),
+      (g.read(query) as Bundle[]).map((b) => b.entity.eid),
+    )
+    assertEquals(reads.length, 1)
+    assert(reads[0].startsWith(query + '&.entity.eid='))
   })
 }
 

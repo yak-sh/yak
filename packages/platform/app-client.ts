@@ -355,7 +355,11 @@ export let appClient = (opts: Options) => {
       let plan = planFor(line, page)
       cut = plan?.cut
       inner = page.watch(line, {
-        evaluate: plan?.test && !plan.projected ? 'local' : 'server',
+        // The replica can hold rows from other queries in a different
+        // order. A window uses the Store's membership and sequence.
+        evaluate: plan?.test && !plan.projected && plan.limit == null
+          ? 'local'
+          : 'server',
       })
       inner.subscribe(draw)
       draw()

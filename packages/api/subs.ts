@@ -69,7 +69,15 @@ import {
 import { comps } from '@yaks/graph/bundle'
 import { Refused } from '@yaks/graph/errors'
 import { matcher, net, rows as matchRows } from '@yaks/match'
-import { type And, bare, drifts, line, parse, whole as said } from '@yaks/query'
+import {
+  type And,
+  bare,
+  drifts,
+  line,
+  parse,
+  whole as said,
+  windowOf,
+} from '@yaks/query'
 import { paceOf, saveOf, syncOf } from '@yaks/vocab'
 import { published } from './publish.ts'
 import { cares, type Interest, interest, refers } from './interest.ts'
@@ -97,7 +105,7 @@ export type Frame = {
   resay?: true
   /** the token a socket subscriber echoes after applying this frame */
   ack?: string
-  /** a whole answer after a hibernating socket wakes */
+  /** a whole answer replacing the subscriber's previous membership and order */
   reset?: boolean
   transient?: TransientFrame[]
   transientReset?: Eid[]
@@ -279,6 +287,7 @@ type Sub = {
   /** the query string (empty for a raw feed) */
   query: string
   ast?: And
+  window?: boolean
   view?: ReadView
   opts?: ReadOpts
   /** who opened it, whom its reads after a commit answer too */
@@ -1220,6 +1229,11 @@ export let subscriptions = (graph: Graph, opts: {
       return leaf && graph.vocab.prop(leaf.comp, leaf.prop)?.scalar
     })
 
+  let windowed = (ast: And) => {
+    let { limit, after } = windowOf(ast)
+    return limit != null || after != null
+  }
+
   let parallel = <T>(items: T[], run: (item: T) => void | Promise<void>) => {
     let work = items.map(run).filter(isPromise)
     if (work.length) return Promise.all(work).then(() => {})
@@ -1322,6 +1336,7 @@ export let subscriptions = (graph: Graph, opts: {
         if (view) {
           sub.view = view
           sub.ast = view.original
+          sub.window = windowed(view.original)
           sub.reads = dependencies(
             interest(view.original, view.vocab, graph.worn),
             readOpts,
@@ -1363,6 +1378,7 @@ export let subscriptions = (graph: Graph, opts: {
           (q) => {
             let ast = typeof q == 'string' ? parsed : q
             if (typeof q != 'string') sub.ast = ast
+            sub.window = windowed(ast)
             sub.reads = dependencies(
               interest(ast, graph.vocab, graph.worn),
               readOpts,
@@ -1573,7 +1589,13 @@ export let subscriptions = (graph: Graph, opts: {
       }
       let frame = framed(sub, changed, answer)
       if (changed.length || gone.length || frame.peerGone) {
-        return sub.send({ id: sub.id, ...frame, gone, ...hail(sub, joined) })
+        return sub.send({
+          id: sub.id,
+          ...frame,
+          ...sub.window && !scope && !joinsOnly ? { reset: true } : {},
+          gone,
+          ...hail(sub, joined),
+        })
       }
     })
   }
@@ -1646,7 +1668,7 @@ export let subscriptions = (graph: Graph, opts: {
       return s.send({
         id: s.id,
         ...framed(s, set, answer),
-        ...reset ? { reset: true } : {},
+        ...reset || s.window ? { reset: true } : {},
         gone,
         ...hail(s, joined),
       })
@@ -1786,20 +1808,20 @@ export let subscriptions = (graph: Graph, opts: {
                     if (local) {
                       if (
                         s.members.size < limit.n &&
-                        [...s.members].filter((id) => !local.has(id)).length +
-                              local.size <= limit.n
+                        local.size == 1 &&
+                        [...s.members].every((id) => local.has(id)) &&
+                        !s.plan?.reaches.length
                       ) {
-                        // The window has room for every affected row. Its
-                        // authoritative commit facts already contain what the
-                        // local query needs; apply the caller's policies before
-                        // deciding membership, just as routed watches do.
+                        // Commit facts can answer the whole window when only
+                        // one entity can belong to it. Otherwise the Store
+                        // must put affected and unchanged rows in query order.
                         return after(
                           graph.answer(
                             now.filter((b) => local.has(b.entity.eid)),
                             { ...s.opts, native: true },
                           ),
                           (rows) =>
-                            push(s, local, () =>
+                            push(s, undefined, () =>
                               answered(
                                 matcher(queryOf(s), graph.vocab, s.opts)(rows)
                                   .map(s.cut),
@@ -2329,7 +2351,7 @@ export let subscriptions = (graph: Graph, opts: {
                   () => {
                     if (s.view) return push(s)
                     if (s.routed) return send(s, routing.get(s))
-                    if (!s.ref) return push(s)
+                    if (!s.ref || s.window) return push(s)
                     let roots = new Set(
                       bundles.filter((b) => s.ref!.comp in b)
                         .map((b) => b.entity.eid),
