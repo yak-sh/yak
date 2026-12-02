@@ -331,7 +331,7 @@
           }
         }
       },
-      "description": "Read vocabulary JSON Schema. No arguments returns a component/property index; component returns full declarations, types, refs and write examples. When a name is absent, the tool looks for those words in the vocabulary's names and descriptions. kind returns its definition and associated components, taking precedence over component; a kind's name sent as component is that kind. https://yaks.app/docs/components",
+      "description": "Read vocabulary JSON Schema. No arguments returns the index of components and kinds. Each component name returns its types, refs and write example. A kind name in component returns the kind when no component shares its name. Use kind to read a kind's definition and associated components, taking precedence over component. When a name is absent, the tool looks for those words in the vocabulary's names and descriptions. https://yaks.app/docs/components",
       "input": {
         "component": {
           "anyOf": [
@@ -345,7 +345,7 @@
               }
             }
           ],
-          "description": "Component name or names, e.g. [\"task\",\"doc\"]."
+          "description": "Component or kind names, e.g. [\"task\",\"doc\"]."
         },
         "kind": {
           "type": "string",

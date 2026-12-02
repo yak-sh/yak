@@ -135,6 +135,10 @@ let lending = loadVocab([...shop.docs, {
       with: { doc: true, ledger: { state: 'out' } },
       examples: [{ book: {}, borrower: {}, doc: { title: 'Emma' } }],
     },
+    training: {
+      description: 'an award for learning a skill',
+      is: ['borrower', 'ledger'],
+    },
   },
 }])
 
@@ -174,10 +178,50 @@ test('a kind is said as declared: what makes one, what it carries, an example', 
 })
 
 test('a kind no component is named for is asked for as a kind', async () => {
-  let { doc } = await asked({ kind: 'loan' }, {
+  let opts = {
     graph: graph({ storage: ram(lending), vocab: lending }),
-  })
+  }
+  let explicit = await asked({ kind: 'loan' }, opts)
+  assertEquals(await asked({ component: 'loan' }, opts), explicit)
+  let { doc, said } = await asked(
+    { component: ['loan', 'training', 'doc'] },
+    opts,
+  )
   assertEquals(Object.keys(doc.$defs), ['book', 'borrower', 'doc', 'ledger'])
+  assertEquals(doc.kinds!.loan, explicit.doc.kinds!.loan)
+  assertEquals(doc.kinds!.training.is, ['borrower', 'ledger'])
+  assert(doc.$defs.doc.examples)
+  assert(doc.$defs.ledger.examples)
+  assertStringIncludes(said, explicit.said)
+  assertStringIncludes(said, '# training (kind)')
+  assertEquals(
+    await asked({ kind: 'loan', component: 'training' }, opts),
+    explicit,
+  )
+})
+
+test('a kind is answered alongside suggestions for unresolved names', async () => {
+  let opts = {
+    graph: graph({ storage: ram(lending), vocab: lending }),
+  }
+  let { doc, error, said } = await asked(
+    { component: ['award', 'badge', 'loan'] },
+    opts,
+  )
+  let explicit = await asked(
+    { kind: 'loan', component: ['award', 'badge'] },
+    opts,
+  )
+  assertEquals({ doc, error, said }, explicit)
+  assertEquals(error, '')
+  let loan = (await asked({ kind: 'loan' }, opts)).doc
+  assertEquals(doc.$defs, loan.$defs)
+  assertEquals(doc.kinds, loan.kinds)
+  assertStringIncludes(
+    said,
+    "no component 'award' (closest: training), 'badge' —",
+  )
+  assertStringIncludes(said, 'index of components and kinds')
 })
 
 test('a JSON text property is exampled as valid JSON text', () => {

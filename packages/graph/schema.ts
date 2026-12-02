@@ -21,6 +21,7 @@ import {
   isBinary,
   type KindDecl,
   namesKind,
+  nearest,
   type PropSchema,
   typesOf,
   type Vocab,
@@ -31,9 +32,11 @@ import {
  * knows nothing about a guide, so that program supplies this function. */
 export type Guide = (comp: string) => string | undefined
 
-/** What is being asked about: nothing for the index, components by name, or a
- * kind. */
-export type About = { comps?: string[]; kind?: string }
+/** What is being asked about: nothing for the index, or names of components
+ * and kinds. */
+export type About = { comps?: string[]; kind?: string; kinds?: string[] }
+
+let kindsOf = ({ kind, kinds = [] }: About) => kind ? [kind] : kinds
 
 let terms = (text: unknown): string[] => {
   if (typeof text != 'string') return []
@@ -47,7 +50,11 @@ let terms = (text: unknown): string[] => {
 // Vocabulary names and descriptions supply the words a caller uses for a
 // thing. Match whole words, preferring what a component is over what one of
 // its properties happens to mention.
-export let related = (v: Vocab, word: string, kind = false): string[] => {
+export let related = (
+  v: Vocab,
+  word: string,
+  scope: 'component' | 'kind' | 'all' = 'component',
+): string[] => {
   let asked = terms(word)
   if (!asked.length) return []
   let position = (text = '') => {
@@ -55,7 +62,13 @@ export let related = (v: Vocab, word: string, kind = false): string[] => {
     let places = asked.map((term) => said.indexOf(term))
     return places.includes(-1) ? Infinity : Math.max(...places)
   }
-  return (kind ? v.kinds : v.all).flatMap((name) => {
+  let candidates = [
+    ...scope == 'kind' ? [] : v.all.map((name) => ({ name, kind: false })),
+    ...scope == 'component'
+      ? []
+      : v.kinds.map((name) => ({ name, kind: true })),
+  ]
+  let ranked = candidates.flatMap(({ name, kind }) => {
     let def = kind ? v.kind(name)! : v.def(name)!
     let fields = [name, def.title, def.description]
     let props = v.def(name)?.properties
@@ -74,8 +87,16 @@ export let related = (v: Vocab, word: string, kind = false): string[] => {
     let score = Math.min(...scores)
     return Number.isFinite(score) ? [{ name, score }] : []
   }).sort((a, b) => a.score - b.score || a.name.localeCompare(b.name))
-    .slice(0, 4).map(({ name }) => name)
+  return [...new Set(ranked.map(({ name }) => name))].slice(0, 4)
 }
+
+export let schemaHints = (v: Vocab, word: string): string[] =>
+  [
+    ...new Set([
+      ...related(v, word, 'all'),
+      ...nearest(word, [...new Set([...v.all, ...v.kinds])]),
+    ]),
+  ].slice(0, 3)
 
 /** A vocabulary document: the components under one `$defs`, and the kinds
  * they make under `kinds`. */
@@ -179,15 +200,17 @@ let parts = (vocab: Vocab, name: string) => {
 
 // The components an answer is about, each at the size it is asked for.
 let entries = (vocab: Vocab, about: About): [string, PropSchema][] => {
-  if (about.kind) {
-    let { is, carried } = parts(vocab, about.kind)
-    return [
-      ...is.map((n): [string, PropSchema] => [n, whole(vocab, n)]),
-      ...carried.map((n): [string, PropSchema] => [n, cut(vocab, n)]),
-    ]
-  }
-  if (about.comps?.length) return about.comps.map((n) => [n, whole(vocab, n)])
-  return vocab.all.map((n) => [n, cut(vocab, n)])
+  let kinds = kindsOf(about).map((name) => parts(vocab, name))
+  let full = new Set([
+    ...kinds.flatMap(({ is }) => is),
+    ...about.comps ?? [],
+  ])
+  let names = new Set(kinds.flatMap(({ is, carried }) => [...is, ...carried]))
+  for (let name of about.comps ?? []) names.add(name)
+  return (names.size ? [...names] : vocab.all).map((name) => [
+    name,
+    full.has(name) ? whole(vocab, name) : cut(vocab, name),
+  ])
 }
 
 /** The vocabulary, or the part of it asked about, as one JSON Schema document:
@@ -199,7 +222,7 @@ export let schemaOf = (vocab: Vocab, about: About = {}): SchemaDoc => {
     ...vocab.docs.map((d) => d.$vocabulary ?? {}),
   ) as Record<string, boolean>
   let $defs = Object.fromEntries(entries(vocab, about))
-  let index = !about.kind && !about.comps?.length
+  let index = !kindsOf(about).length && !about.comps?.length
   // A component said whole as it was declared may name its kind itself, and
   // a document that declares a kind twice is refused.
   let kinds = vocab.kinds.filter((k) =>
@@ -396,10 +419,11 @@ export let proseOf = (
   about: About = {},
   guide?: Guide,
 ): string => {
-  if (about.kind) return kindPage(vocab, about.kind, guide)
-  if (about.comps?.length) {
-    return about.comps.map((n) => page(vocab, n, guide)).join('\n\n')
-  }
+  let pages = [
+    ...kindsOf(about).map((n) => kindPage(vocab, n, guide)),
+    ...(about.comps ?? []).map((n) => page(vocab, n, guide)),
+  ]
+  if (pages.length) return pages.join('\n\n')
   return [
     '# Components',
     [

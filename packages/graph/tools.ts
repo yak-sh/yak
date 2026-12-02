@@ -50,7 +50,6 @@ import {
 } from '@yaks/query/core'
 import { toolsIn, toolsSaid } from '@yaks/vocab/tools'
 import type { Keywords, VocabDoc } from '@yaks/vocab'
-import { nearest } from '@yaks/vocab'
 import { aggregate, reduced } from './aggregate.ts'
 import { hit } from './hit.ts'
 import { named } from './projection.ts'
@@ -62,7 +61,13 @@ import { minted } from './mint.ts'
 import { declared, graphDoc, MOST, queryPages } from './vocab.ts'
 import { formed } from './admit.ts'
 import { Refused, SHOW_MISSING } from './errors.ts'
-import { type Guide, proseOf, related, schemaOf } from './schema.ts'
+import {
+  type Guide,
+  proseOf,
+  related,
+  schemaHints,
+  schemaOf,
+} from './schema.ts'
 import { type Edit, edited } from './changes.ts'
 import { type Link, linked } from './links.ts'
 import { readTrash } from './trash-read.ts'
@@ -667,41 +672,35 @@ export let runs = (seams: Seams = {}): Runs => {
       )
       let kind = str(args.kind) || set.find((m) => m?.[1] == 'kind')?.[2] ||
         ''
-      // A kind's name sent alone as a component is the kind: the kinds index
-      // lists `app`, and an `app` is often no component of that name.
-      if (!kind && named.length == 1 && !v.comp(named[0]) && v.kind(named[0])) {
-        kind = named.pop()!
-      }
+      let kinds = new Set<string>()
       let unknown: string[] = []
       let comps = named.flatMap((name) => {
         if (v.comp(name)) return [name]
+        if (v.kind(name)) {
+          kinds.add(name)
+          return []
+        }
         let matches = related(v, name)
         if (!matches.length) unknown.push(name)
         return matches
       })
       if (kind && !v.kind(kind) && !v.comp(kind)) {
-        let [match] = related(v, kind, true)
+        let [match] = related(v, kind, 'kind')
         if (match) kind = match
         else unknown.push(kind)
       }
+      let notice = ''
       if (unknown.length) {
-        let names = named.length == 1 && !kind
-          ? [...new Set([...v.all, ...v.kinds])]
-          : v.all
         let missing = unknown.map((name) => {
-          let near = nearest(name, name == kind ? v.kinds : names, 3, {
-            fallback: true,
-          })
+          let near = schemaHints(v, name)
           return `'${name}'${
             near.length ? ` (closest: ${near.join(', ')})` : ''
           }`
         })
-        throw new Refused(
-          `no component ${
-            missing.join(', ')
-          } — call graph_schema with no arguments for the index of every ` +
-            `word this graph knows`,
-        )
+        notice = `no component ${
+          missing.join(', ')
+        } — call graph_schema with no arguments for the index of components and kinds`
+        if (kind ? !v.kind(kind) : !kinds.size) throw new Refused(notice)
       }
       if (kind && !v.kind(kind)) {
         throw new Refused(
@@ -709,10 +708,17 @@ export let runs = (seams: Seams = {}): Runs => {
             `${v.kinds.join(', ')}; ask for it as component instead`,
         )
       }
-      let about = kind ? { kind } : { comps: [...new Set(comps)] }
+      let about = kind
+        ? { kind }
+        : { comps: [...new Set(comps)], kinds: [...kinds] }
       return [{
         entity: { eid: '$said' },
-        content: { body: proseOf(v, about, seams.guide) },
+        content: {
+          body: [
+            proseOf(v, about, seams.guide),
+            ...(notice ? ['## Unresolved names', notice] : []),
+          ].join('\n\n'),
+        },
         output: { source: call.entity.eid, value: schemaOf(v, about) },
       }]
     },

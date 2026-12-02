@@ -131,9 +131,19 @@ test('graph_schema reads several components however the names are sent', () => {
     Refused,
     "no component 'shelv' (closest: shelf) — call graph_schema",
   )
-  assertThrows(() => read('training_entry'), Refused, '(closest: library')
+  assertThrows(
+    () => read('training_entry'),
+    Refused,
+    "no component 'training_entry' — call graph_schema",
+  )
   // a kind's name, as the kinds index lists it, is the kind
   assertEquals(read('library'), ['shelf', 'book'])
+  assertEquals(read(['library', 'book']), ['shelf', 'book'])
+  assertThrows(
+    () => read(['libray', 'bok']),
+    Refused,
+    "'libray' (closest: library), 'bok' (closest: book)",
+  )
 })
 
 test('graph_schema answers what its output schema admits', () => {
