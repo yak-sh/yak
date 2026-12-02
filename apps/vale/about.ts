@@ -48,7 +48,7 @@ export let about = (panel: Panel) =>
         }, 'See Mossvale’s code'),
         h(
           Button,
-          { href: './guide.html' },
+          { href: './guide' },
           'Explore the UI guide',
         ),
       ),
