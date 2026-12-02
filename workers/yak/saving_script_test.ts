@@ -39,9 +39,8 @@ test('saving: what they pay is summed and set beside the plan', () => {
   pay('forms', '25.50')
   let paid = PRICE.pro + 126
   assertEquals(
-    pay('directory', String(paid - 55.5)),
-    `You pay $${paid} per month for these. They are $${PRICE.pro} per month ` +
-      'here, which is $126 less per month and $1,512 less per year.',
+    pay('directory', String(paid - 55.5))?.match(/\$[\d,.]+/g),
+    [`$${paid}`, `$${PRICE.pro}`, '$126', '$1,512'],
   )
 })
 

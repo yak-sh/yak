@@ -328,7 +328,10 @@ test('a message shows as sent at once, its draft spent, and a refusal puts the w
     operator: false,
   })
   equal(drafts.kept.get('person-bo'), 'Hi')
-  equal(text(p.root.querySelector('[data-said]')), 'Not a friend.')
+  equal(
+    text(p.root.querySelector('[data-friend-message] [role=alert]')),
+    'Not a friend.',
+  )
 })
 
 test('a message that comes while its conversation is not on screen says so quietly, then goes', async () => {

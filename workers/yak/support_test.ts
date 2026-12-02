@@ -465,7 +465,7 @@ test("an answer rides the agent's next result once, and the person's Updates lea
   let shown = await opened(new URL(link!).pathname, me.cookie)
   equal(shown.status, 200)
   let text = shown.document.body.textContent ?? ''
-  for (let words of ['The chart is blank.', reply, 'marked this done']) {
+  for (let words of ['The chart is blank.', reply, 'Marked done']) {
     assertStringIncludes(text, words)
   }
 })

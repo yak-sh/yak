@@ -221,6 +221,10 @@ test('a sign-out refused says why, and stays on the page', async () => {
   )
   submit(root, window, 'all')
   await flush()
-  let said = root.querySelector<HTMLElement>('[data-said]')!
-  equal([said.textContent, said.hidden, left], ['Sign in again.', false, 0])
+  let said = root.querySelector('[data-sign-out="all"]')!
+    .closest('.Card')?.querySelector('[role=alert]')
+  equal(
+    [said?.textContent, said?.closest('[hidden]') ?? null, left],
+    ['Sign in again.', null, 0],
+  )
 })

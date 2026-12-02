@@ -704,8 +704,10 @@ let linking = await (async () => {
   let doc = root.ownerDocument
   let { Event } = doc.defaultView!
   let offered = () =>
-    [...doc.querySelectorAll('.Relate_Row')].map((r) => r.textContent)
-  let find = () => root.querySelector<HTMLInputElement>('.Relate_Find')!
+    [...doc.querySelectorAll('[role=listbox] [role=option]')].map((r) =>
+      r.textContent
+    )
+  let find = () => root.querySelector<HTMLInputElement>('[role=combobox]')!
   try {
     root.querySelector('.Relate_Verb')!
       .dispatchEvent(new Event('click', { bubbles: true }))

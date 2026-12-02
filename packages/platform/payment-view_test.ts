@@ -78,7 +78,7 @@ test('each plan has one action and checkout uses an available price', () => {
   let all = billing({})
   equal(
     [...all.querySelectorAll('.Plan')].map((card) =>
-      card.querySelectorAll('button').length
+      card.querySelectorAll('button:not([hidden])').length
     ),
     [1, 1, 1],
   )

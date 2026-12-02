@@ -705,7 +705,7 @@ test('the Manage pages put their primary actions beside the page title', async (
   for (
     let [view, title, action] of [
       ['apps', 'Apps', '+ New app'],
-      ['connections', 'Connections', 'New connection'],
+      ['connections', 'Connections', null],
       ['operator', 'Operator', 'Open chat'],
       ['billing', 'Billing', null],
     ] as const
@@ -720,6 +720,9 @@ test('the Manage pages put their primary actions beside the page title', async (
       heading.querySelector('.Head_Row .Head_Actions a')?.textContent ?? null,
       action,
     )
+    if (view == 'connections') {
+      assert(document.querySelector('#find form[role="search"]'))
+    }
   }
 })
 

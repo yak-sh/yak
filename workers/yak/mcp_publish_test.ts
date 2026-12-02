@@ -636,7 +636,7 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     // to list, and it says so rather than stamping a row nothing points at.
     let stale = await k.at('yaks.app', yes, { headers: admin })
     assertEquals(stale.status, 409)
-    assertStringIncludes(await stale.text(), 'no longer on offer')
+    assertStringIncludes(await stale.text(), 'The app is no longer available.')
 
     // Asked again, and declined this time: the ask is cleared and nothing is
     // shown.

@@ -182,7 +182,7 @@ test("a listed skill's page shows its text, and what a person picked in the plat
   let before = await page('pitch-copy')
   assertEquals(before.status, 200)
   assertStringIncludes(before.html, 'Lead with what the reader gets.')
-  assertStringIncludes(before.html, 'Not measured yet.')
+  assertStringIncludes(before.html, 'No trial results yet.')
 
   // A round of the skill the platform ran, a row it did not, and a pick.
   let g = storeOf(kitchen).g
@@ -235,7 +235,7 @@ test("a listed skill's page shows its text, and what a person picked in the plat
   assertStringIncludes(after, 'Your office, sorted.')
   assertStringIncludes(after, 'A desk for small offices')
   assertEquals(after.includes('Forged headline'), false)
-  assertStringIncludes(after, 'offered no tools')
+  assertStringIncludes(after, 'writing without tools')
   // A winner is a version once it became the skill's text.
   assertEquals(after.includes('Versions'), false)
   await g.apply([{
