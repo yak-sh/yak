@@ -134,6 +134,7 @@ test("the apex's pages are the home app's, kept and purged with it", () => {
 })
 
 test("the manifest its pages link is the home app's, naming the apex's icons", () => {
+  assertEquals(front.text.match(/<link rel="icon"/g)?.length, 1)
   assertStringIncludes(
     front.text,
     '<link rel="manifest" href="/_web/install/manifest.webmanifest"',

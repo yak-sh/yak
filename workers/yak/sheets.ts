@@ -136,6 +136,7 @@ let NAMING = /\b(src|href)=(["'])\/?([\w.-]+)\2/g
 export let sheeted = (html: string, env: Host, names = NAMES) => {
   let sheet = html.match(SHEET)?.[1]
   let woven = WOVEN.test(html)
+  let favicon = !/<link\s+rel=["'](?:shortcut )?icon["']/i.test(html)
   let preload = sheet ? styleHint(asset(env, sheet, names)) : undefined
   let body = html.replace(
     /<head>/i,
@@ -149,7 +150,7 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
     .replace(
       SHEET,
       (_, name: string) =>
-        `${links(env, name, names, undefined, woven)}\n${
+        `${links(env, name, names, undefined, woven, favicon)}\n${
           island(
             asset(env, '_ready.js', names),
             woven ? asset(env, 'edit.js', names) : undefined,
