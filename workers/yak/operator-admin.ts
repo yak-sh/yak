@@ -1,4 +1,4 @@
-import { request } from '@yaks/tracker/remote'
+import { refused, request } from '@yaks/tracker/remote'
 import type { TurnPart } from '@yaks/timing/operator'
 import { line } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
@@ -60,7 +60,13 @@ export let operatorTimings = async (
     {},
     go,
   )
-  if (!answer.ok) throw Error('Tracker could not read Operator timings')
+  if (!answer.ok) {
+    await answer.body?.cancel()
+    throw refused(
+      answer,
+      `Tracker could not read Operator timings (${answer.status})`,
+    )
+  }
   let rows: Bundle[] = await answer.json()
   return rows.map((row) => row.turn_part as TurnPart)
 }

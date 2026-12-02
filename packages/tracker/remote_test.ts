@@ -308,3 +308,14 @@ test('a redirect is answered as a refusal and never followed with the ticket', a
   await server.shutdown()
   equal([response.status, asked], [302, ['/bugs']])
 })
+
+test('a request naming no scope asks the platform scope its ticket is signed for', async () => {
+  let asked: URL[] = []
+  let go = ((input: string | URL) => {
+    asked.push(new URL(String(input)))
+    return Promise.resolve(Response.json([]))
+  }) as typeof fetch
+  await request(remote, 'query', new URLSearchParams({ q: '.bug' }), {}, go)
+  await request(remote, 'bugs', new URLSearchParams({ scope: 's' }), {}, go)
+  equal(asked.map((u) => u.searchParams.get('scope')), ['platform', 's'])
+})

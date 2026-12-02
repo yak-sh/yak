@@ -138,10 +138,15 @@ export let request = async (
     url.protocol == 'http:' &&
       !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
   ) throw new Misconfigured('Remote tracker address is invalid')
-  url.pathname = `${url.pathname.replace(/\/$/, '')}/${path}`
-  url.search = params.toString()
-  url.hash = ''
+  // The Worker routes by the scope the address names, so the address names
+  // the one the ticket is signed for: the platform's where none is said.
   let scope = params.get('scope') ?? 'platform'
+  url.pathname = `${url.pathname.replace(/\/$/, '')}/${path}`
+  url.search = new URLSearchParams([
+    ...params,
+    ...params.has('scope') ? [] : [['scope', scope]],
+  ]).toString()
+  url.hash = ''
   let claims = {
     scope: scope == 'platform' ? platform : scope,
     person: 'box-tracker',
