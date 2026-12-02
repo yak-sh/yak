@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./addr": "./addr.ts",
     "./vocab": "./vocab.ts",
     "./answers": "./answers.ts",
     "./graph": "./graph.ts",

@@ -22,7 +22,7 @@
 // (workers/yak/versions.ts `record`).
 import type { Blobs, Objects } from '@yaks/blob'
 import { score } from '@yaks/names'
-import { VOCABS } from './manifest.ts'
+import { VOCABS } from './names.ts'
 import type { Reload } from './release.ts'
 
 /** A version's file set: the path the app serves it at, and the name of its

@@ -17,6 +17,7 @@ import {
 } from '@yaks/vocab'
 import { docs as lensDocs } from '@yaks/lens/vocab'
 import { url } from './host.ts'
+import { VOCABS } from './names.ts'
 import { sessionLens } from './lenses.ts'
 import { noticeEffects } from './notices-vocab.ts'
 
@@ -256,9 +257,8 @@ export let kindErrors = (kinds: unknown): string[] => {
   })
 }
 
-/** The files an app's words may be written in, the one read when both
- * are there first. */
-export let VOCABS: string[] = ['vocab.yml', 'vocab.json']
+/** The files an app's words may be written in (./names.ts). */
+export { VOCABS }
 
 /** The component declarations for a live app that shipped without a manifest. */
 export let repairManifest = (source: string): string => {

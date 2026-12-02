@@ -59,6 +59,10 @@ export let closestApps = (asked: string, names: string[]): string => {
   return close.length ? ` Closest app names: ${close.join(', ')}.` : ''
 }
 
+/** The files an app's words may be written in, the one read when both
+ * are there first (./manifest.ts). */
+export let VOCABS: string[] = ['vocab.yml', 'vocab.json']
+
 /** The directory's immutable app store handle.
  *
  * A store's name is addressing rather than vocabulary: consumers can name

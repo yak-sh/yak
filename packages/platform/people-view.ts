@@ -19,7 +19,7 @@ import {
   type ReactNode as Kids,
   useState,
 } from 'react'
-import { sendable } from '@yaks/mail'
+import { sendable } from '@yaks/mail/addr'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
 import { Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
