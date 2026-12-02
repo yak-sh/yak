@@ -548,7 +548,7 @@ let used = (over: Partial<Using> = {}): Using => ({
   borrower: null,
   ...over,
 })
-// Each button on the first card matching `at`, read off its markup (a
+// Each submit button on the first card matching `at`, read off its markup (a
 // document costs a millisecond to parse): its label, its `do`, and the app and
 // cap its form posts, the form a `form` attribute names or the one around it.
 let buttons = async (
@@ -575,7 +575,9 @@ let buttons = async (
   return {
     card,
     text: card.textContent ?? '',
-    pressed: [...card.querySelectorAll('form button')].map((b) => {
+    pressed: [
+      ...card.querySelectorAll('form button:not([type=button], [type=reset])'),
+    ].map((b) => {
       let named = b.getAttribute('form')
       let form = named ? document.getElementById(named)! : b.closest('form')!
       return [
