@@ -4,6 +4,15 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from '@yaks/extension/wire'
 import type { VocabDoc } from '@yaks/vocab'
+import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
+import {
+  attentive,
+  editing,
+  goNotice,
+  goOnce,
+  goUrl,
+} from './operator-go-browser.ts'
+import { destination, type Go } from './operator-go.ts'
 import { overlays } from '@yaks/ui/overlays'
 import { BROWSER_ZONE } from './local-time.ts'
 import { pageDrafts } from './operator-drafts-browser.ts'
@@ -39,13 +48,14 @@ export type Panel = {
   root: string
   person: string
   space: string
+  slug: string
   standing: string
   until: number
   asking: Asking
   place: string
 }
 
-type ReplyStep = { task: string; at?: string; refresh?: boolean }
+type ReplyStep = { task: string; at?: string; refresh?: boolean; go?: Go[] }
 
 type Talk = {
   task: () => string | undefined
@@ -482,6 +492,37 @@ export let mountPanel = (
   let conversation = pageTalk(space, person, root, {
     graph: graph([operatorTalkWords]),
   })
+  let isEditing = editing(doc, signal.signal)
+  let once = goOnce(window, panel.slug)
+  let phone = () => matchMedia('(max-width: 700px)').matches
+  entityPopups(
+    doc,
+    (request, init) =>
+      sendTo(
+        at + '?item=' + new URL(String(request)).searchParams.get('item'),
+        init,
+      ),
+  )
+  let movePage = (moves?: Go[]) => {
+    for (let move of moves ?? []) {
+      let to = destination(move.to)
+      if (!to || move.app != app.slug || !once(move.turn)) continue
+      let address = goUrl(to, panel.slug, location.origin, undefined, phone())
+      let popup = to.kind == 'entity'
+      let allowed = shown && attentive(doc) && !isEditing()
+      let take = () => {
+        if (popup) openEntity(doc, address)
+        else post('go', { to, chosen: true })
+      }
+      if (allowed && popup) openEntity(doc, address)
+      else {
+        if (allowed) post('go', { to })
+        goNotice(doc, address, false, take)
+      }
+      if (!shown) post('unread', { unread: true })
+      return
+    }
+  }
   let opening = '', stepped = 0, writing = ''
   let unhear = conversation.hear((told) => {
     if (opening != told.opened) {
@@ -499,6 +540,7 @@ export let mountPanel = (
         talk.heard(step)
         newest()
       }
+      if (step?.task == root) movePage(step.go)
     }
     let mark = told.writingChat
     if (!told.typing || !mark) return void (writing = '')
@@ -570,7 +612,10 @@ export let mountPanel = (
   }, { signal: signal.signal })
   doc.addEventListener('click', (event) => {
     let link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
-    if (!link || link.hash && link.pathname == location.pathname) return
+    if (
+      !link || event.defaultPrevented || link.closest('.Toast') ||
+      link.hash && link.pathname == location.pathname
+    ) return
     if (
       link.pathname == at && link.origin == location.origin &&
       new URL(link.href).searchParams.has('attachment')

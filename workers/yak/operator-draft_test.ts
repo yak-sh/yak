@@ -18,6 +18,7 @@ import {
   storeAnswer,
 } from './operator-page.ts'
 import { type StoreDoor } from '@yaks/platform/routes'
+import { rootOf } from './operator-root.ts'
 import { REACH } from '@yaks/platform/page-graph'
 import { talkAsked, talkRow, type Told } from '@yaks/platform/operator-talk'
 import {
@@ -1182,8 +1183,18 @@ test('a chat with no app beside it stays as it is when the Operator changes one'
 })
 
 // A step that worked on these apps, as the Operator's socket tells it.
-let working = (...worked: object[]) => ({
-  operator: { task: 'x', rows: [], now: '', worked },
+let working = (task: string, app: string, following: 'started' | 'worked') => ({
+  operator: {
+    task,
+    rows: [],
+    now: '',
+    go: [{
+      turn: crypto.randomUUID(),
+      at: task + ':1',
+      following,
+      to: { kind: 'app', app },
+    }],
+  },
 })
 let files = (person: string, app: string, ...written: [string, unknown][]) =>
   TOOLS.find((t) => t.name == 'app_files')!.run(
@@ -1227,9 +1238,13 @@ test("a newcomer's chat goes to the app their Operator is making, by its address
   await files(newcomer, 'recipes', ['vocab.json', {
     $defs: { recipe: { properties: { serves: { type: 'number' } } } },
   }])
-  await page.hear(working({ space: '', app: 'recipes' }))
-  assert(await until(() => page.went.length > 0))
-  assertEquals(new URL(page.went[0]).searchParams.get('app'), 'recipes')
+  let task = rootOf(eid, newcomer)
+  await page.hear(working(task, 'recipes', 'worked'))
+  let link = await until(() => page.document.querySelector('.Toast a'))
+  assertEquals(
+    new URL(link.getAttribute('href')!).searchParams.get('app'),
+    'recipes',
+  )
   assertEquals(page.document.querySelector('[data-app]'), null)
   page.leave()
   let apps = [{ eid: '', slug: 'recipes', title: 'Recipe box' }]
@@ -1254,15 +1269,16 @@ test("a newcomer's chat goes to the app their Operator is making, by its address
 
 test('a signed-in person’s chat goes to an app their Operator starts there, and not one it only works on', async () => {
   let page = await load(storage())
-  await page.hear(working({ space: '', app: 'notes' }))
+  let task = rootOf(eid, person)
+  await page.hear(working(task, 'notes', 'worked'))
   await tick()
-  assertEquals(page.went, [])
-  let recipes = { space: '', app: 'recipes' }
-  await page.hear({
-    operator: { ...working(recipes).operator, started: [recipes] },
-  })
-  assert(await until(() => page.went.length > 0))
-  assertEquals(new URL(page.went[0]).searchParams.get('app'), 'recipes')
+  assertEquals(page.document.querySelector('.Toast a'), null)
+  await page.hear(working(task, 'recipes', 'started'))
+  let link = await until(() => page.document.querySelector('.Toast a'))
+  assertEquals(
+    new URL(link.getAttribute('href')!).searchParams.get('app'),
+    'recipes',
+  )
   assertEquals(page.document.querySelector('[data-app]'), null)
   page.leave()
 })

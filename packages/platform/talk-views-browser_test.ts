@@ -7,7 +7,11 @@ import { type Heard, pageTalk } from './operator-talk-browser.ts'
 import { operatorTalk } from './operator-talk.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import { CANVAS_CHANGED, type CanvasChoice, SLOT } from './app-canvas-view.ts'
-import { released, view as canvas } from './app-canvas_fixture_test.ts'
+import {
+  page as openedCanvas,
+  released,
+  view as canvas,
+} from './app-canvas_fixture_test.ts'
 import { bindCanvas } from './app-canvas-browser.ts'
 
 let view = (here: string, title: string, more: Partial<TalkView> = {}) =>
@@ -73,8 +77,8 @@ ${
 }
 
 // What the page draws of `path` itself, drawn.
-let press = (doc: Document, path: string) => {
-  let asked: Drawing = { to: new URL(path, 'https://y.test') }
+let press = (doc: Document, path: string, from?: Document) => {
+  let asked: Drawing = { to: new URL(path, 'https://y.test'), from }
   doc.dispatchEvent(new (doc.defaultView!.CustomEvent)(DRAW, { detail: asked }))
   asked.draw?.()
   return !!asked.draw
@@ -220,6 +224,25 @@ test('opening an app shows its shell before mounting its frame and keeps the cha
   equal(selected(doc), [['/club', 'page', true]])
   equal(doc.querySelector('[data-conversation]') === conversation, true)
   equal(text.value, 'Keep my draft')
+})
+
+test('an app that has just been created opens from its fetched canvas and keeps the chat mounted', () => {
+  let doc = page(true)
+  switching(doc, () => {})
+  let field = doc.querySelector('textarea')!
+  let conversation = doc.querySelector('[data-conversation]')
+  field.value = 'Keep these words'
+  let app = { ...released(), slug: 'new-recipes' }
+  let next = openedCanvas(canvas(app)).ownerDocument
+  equal(press(doc, '/club?app=new-recipes'), false)
+  equal(press(doc, '/club?app=new-recipes', next), true)
+  equal(
+    doc.querySelector('[data-app]')?.getAttribute('data-app'),
+    'new-recipes',
+  )
+  equal(doc.querySelector('[data-conversation]'), conversation)
+  equal(doc.querySelector('textarea'), field)
+  equal(field.value, 'Keep these words')
 })
 
 test('the sidebar selection follows the canvas when reselecting, switching and closing apps', () => {

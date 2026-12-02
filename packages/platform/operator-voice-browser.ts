@@ -61,6 +61,9 @@ let active: {
   move: (next: URL) => void
 } | undefined
 
+/** Tell the call which app the conversation now has open. */
+export let moveVoice = (next: URL): void => active?.move(next)
+
 let start = async (
   template: HTMLTemplateElement,
   { at, worklet, style }: Door,
@@ -221,7 +224,7 @@ export let mountVoice = (
     !globalThis.AudioWorkletNode || !navigator.mediaDevices?.getUserMedia
   ) return
   trigger.hidden = false
-  active?.move(new URL(door.at, location.href))
+  moveVoice(new URL(door.at, location.href))
   trigger.addEventListener('click', () => {
     if (active) {
       return void active.bar.querySelector<HTMLElement>('[data-call-end]')

@@ -1,3 +1,5 @@
+import { goSteps } from '@yaks/platform/operator-go-step'
+import { type Go } from '@yaks/platform/operator-go'
 import {
   chatMarks,
   chatRequest,
@@ -28,6 +30,7 @@ import type { Frame, Opening, Sink } from '@yaks/api'
 import type { Reached } from '@yaks/api/reached'
 import { refusal } from '@yaks/api/refuse'
 import {
+  covers,
   stand,
   type Talk,
   talkAsked,
@@ -1722,9 +1725,10 @@ export let frameOf = async (
   called?: string,
   opens?: string,
   threaded = false,
+  space = '',
 ) => {
   let [row] = await store.g.read(
-    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person`,
+    q`.entity.eid=${session}&.session&.fields=entity.eid,spawned.parent,spawned.call,spawned.quiet,operator_session.person,fork.request`,
   )
   if (!row) return null
   // Every session is read from its own newest lines, and those past the
@@ -1734,6 +1738,27 @@ export let frameOf = async (
     0,
     ...entries.map((b) => Number(comp(b, 'entry')?.seq ?? 0)),
   )
+  let go = goSteps(
+    entries,
+    from ?? seq - TAIL,
+    space,
+    comp(row, 'fork')?.request as string | undefined,
+  )
+  if (go.length) {
+    let inputs = await store.g.get([...new Set(go.map((move) => move.turn))], [
+      'intake',
+    ])
+    let byTurn = new Map(inputs.map((input) => [input.entity.eid, input]))
+    let apps = await Promise.all(go.map(async (move) => {
+      let input = byTurn.get(move.turn)
+      let request = input && await chatRequest(store.g, input)
+      return comp(request, 'operator_request')?.app
+    }))
+    go = go.map((move, i) => ({
+      ...move,
+      ...typeof apps[i] == 'string' ? { app: String(apps[i]) } : {},
+    }))
+  }
   // The session's own conversation: the steps it changed that started
   // helpers are drawn with what each was told inside.
   let own = async (line?: HelperLine) => {
@@ -1776,7 +1801,7 @@ export let frameOf = async (
   }
   let parent = String(comp(row, 'spawned')?.parent ?? '')
   if (!parent || comp(row, 'spawned')?.quiet != null) {
-    return { seq, frame: await own() }
+    return { seq, go, frame: await own() }
   }
   let call = comp(row, 'spawned')?.call as string | undefined
   // What a helper was told changes only at an ask: only then is the step
@@ -1804,6 +1829,7 @@ export let frameOf = async (
   let helper = { ...lines, line }
   return {
     seq,
+    go,
     frame: hushed(
       from,
       helperFrame(
@@ -1831,7 +1857,12 @@ let hushed = <F extends { operator: { said: string[] } }>(
 
 /** Where the Operator's conversations are drawn from: its name, and where a
  * conversation opens by its id (build.ts). */
-export type Opens = { called?: string; opens?: string; threaded?: boolean }
+export type Opens = {
+  called?: string
+  opens?: string
+  threaded?: boolean
+  slug?: string
+}
 
 // One watch of a conversation (@yaks/platform/operator-talk): whose, what its
 // line asks, its answer's `opened` and steps since (`n`), whether that answer
@@ -1846,6 +1877,7 @@ type Watch = {
   n: number
   ready: boolean
   missed: boolean
+  standing?: string
   typing?: { session: string; id: string; seq: number }
 }
 
@@ -1934,7 +1966,12 @@ export let operatorFrames = (
     return owner ? all().filter((w) => w.person == owner.person) : []
   }
   // A step's frame on each of `watches`, ending the reply it wrote.
-  let step = (watches: Watch[], frame: unknown, session?: string) => {
+  let step = (
+    watches: Watch[],
+    frame: Record<string, unknown>,
+    session?: string,
+    go?: Go[],
+  ) => {
     for (let w of watches) {
       if (!w.ready) {
         w.missed = true
@@ -1942,8 +1979,11 @@ export let operatorFrames = (
       }
       let end = ending(w, session)
       w.n++
+      let onward = go?.filter((move) => !covers(w.standing, move.at))
       send(w, {
-        bundles: [row(w, { step: frame as Record<string, unknown> })],
+        bundles: [row(w, {
+          step: onward?.length ? { ...frame, go: onward } : frame,
+        })],
         ...end.length ? { transient: end } : {},
       })
     }
@@ -1979,6 +2019,7 @@ export let operatorFrames = (
         : undefined
       if (!current()) return
       // A step told meanwhile is in no answer: the page reads it.
+      w.standing = standing
       let stands = w.missed ? undefined : standing
       let [writing] = [...replies].filter(([, r]) => r.person == w.person)
       let hearing = writing && begin(w, writing[0])
@@ -2056,7 +2097,7 @@ export let operatorFrames = (
         replies.delete(session)
         let watches = await ownersOf(session)
         if (!watches.length) return
-        let { called, opens, threaded } = await place()
+        let { called, opens, threaded, slug } = await place()
         let made = await frameOf(
           store,
           session,
@@ -2065,6 +2106,7 @@ export let operatorFrames = (
           called,
           opens,
           threaded,
+          slug,
         )
         if (!made) return
         told.set(session, made.seq)
@@ -2073,7 +2115,7 @@ export let operatorFrames = (
         // saying where the session stands after it.
         let at = stand(session, made.seq)
         for (let frame of made.own ? [made.frame, made.own] : [made.frame]) {
-          step(watches, { ...frame.operator, at }, session)
+          step(watches, { ...frame.operator, at }, session, made.go)
         }
       }),
     /** words of a reply written in a session, stored, until its step lands */

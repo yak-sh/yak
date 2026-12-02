@@ -978,6 +978,7 @@ export class Builder extends Durable {
           return space
             ? {
               called: space.operator,
+              slug: space.slug,
               opens: managePath('operator', space.slug),
               threaded: threadChat(this.#env.OPERATOR_THREAD_SPACES, space.eid),
             }

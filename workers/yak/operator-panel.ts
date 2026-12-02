@@ -1,7 +1,13 @@
 // Carry an app writer's existing browser session into the platform frame.
 import { writes } from '@yaks/member'
+import { minted } from '@yaks/graph'
 import { apex, url } from '@yaks/platform/host'
-import { ADDRESS, hostOf, type StoreDoor } from '@yaks/platform/routes'
+import {
+  ADDRESS,
+  hostOf,
+  type StoreDoor,
+  taskEntityPath,
+} from '@yaks/platform/routes'
 import {
   PANEL,
   PANEL_START,
@@ -164,6 +170,20 @@ export let answerPanel = async (
     }
   }
   if (door) return storeAnswer(req, env, space, who, door)
+  let item = address.searchParams.get('item')
+  if (item && minted(item) && req.method == 'GET') {
+    let detail = new URL(taskEntityPath(space.slug, item), address)
+    detail.searchParams.set('popup', '')
+    let { tasksPage } = await import('./tasks.ts')
+    return tasksPage(
+      req,
+      env,
+      space,
+      { ...who, person: ticket.person },
+      () => Promise.resolve({}),
+      detail,
+    )
+  }
   let headers = new Headers(req.headers)
   headers.delete('authorization')
   return await operatorAnswer(

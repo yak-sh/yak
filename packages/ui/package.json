@@ -52,6 +52,7 @@
     "./contributions": "./contributions.ts",
     "./guide": "./guide.ts",
     "./history": "./history.ts",
+    "./slide": "./slide.ts",
     "./navigate": "./navigate.ts",
     "./overlays": "./overlays.ts",
     "./menus-browser": "./menus-browser.ts",

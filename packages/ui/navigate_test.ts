@@ -27,6 +27,7 @@ import {
   swap,
   type Swapped,
   TITLE,
+  visit,
   WARM,
 } from './navigate.ts'
 
@@ -428,6 +429,36 @@ test('a ready document falls back to native navigation when the server revokes a
   await settled()
   assertEquals(entered, [])
   assertEquals(b.loaded, ['https://y.test/chat'])
+})
+
+test('a proposed page waits for its answer and checks attention again before drawing', async () => {
+  let b = browsing(site)
+  let reading = true
+  b.slow()
+  let opened = visit(
+    b.doc,
+    new URL('https://y.test/updates'),
+    () => reading,
+    () => b.doc.querySelector('main'),
+  )
+  reading = false
+  await b.answer()
+  assertEquals(await opened, false)
+  assertEquals(b.entries, [])
+  reading = true
+  assertEquals(
+    await visit(
+      b.doc,
+      new URL('https://y.test/updates'),
+      () => reading,
+      () => b.doc.querySelector('main'),
+    ),
+    true,
+  )
+  assertEquals(b.entries.map((entry) => entry.path), ['/updates'])
+  b.back('/apps')
+  await b.answer()
+  assertEquals(b.doc.title, 'apps')
 })
 
 test('a click on a link of the site swaps its page in and keeps the shell', async () => {

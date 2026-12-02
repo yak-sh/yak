@@ -7,9 +7,14 @@ import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 // lines a step changed to the page's socket (`frame`) as the entries each
 // draws, which the page draws again over what it was drawn (operator-talk-browser.ts
 // `mountTalk`).
+import {
+  appChanges as CHANGES,
+  appStarts as STARTS,
+  appWork as WORKS,
+  appWrites as WRITES,
+} from '@yaks/platform/operator-go-step'
 import type { Bundle, Comp } from '@yaks/graph'
 import { statusOf } from '@yaks/session/status'
-import { toolEid } from '@yaks/tools/result'
 import { blocks, parse } from '@yaks/markdown/structural'
 import type { H } from '@yaks/render'
 import { createElement as h } from 'react'
@@ -457,26 +462,6 @@ let doingNow = (entries: Bundle[], names: Names) => ({
 /** An app a step put out a new version of: the space its call named ('' for
  * the Operator's own) and the app's slug. */
 export type Changed = { space: string; app: string }
-
-// The tools that put out a new version of an app, by the id a call points
-// at (@yaks/tools `toolEid`), each with the argument that names the app.
-// Writing files only stages them; app_deploy releases them.
-let RELEASING = {
-  app_new: 'slug',
-  app_deploy: 'app',
-  app_rollback: 'app',
-  app_update: 'app',
-}
-let byEid = (tools: Record<string, string>) =>
-  new Map(Object.entries(tools).map(([name, arg]) => [toolEid(name), arg]))
-let CHANGES = byEid(RELEASING)
-// The tools that work on an app: those, and those that read or write the
-// files of its draft.
-let WORKS = byEid({ ...RELEASING, app_files: 'app', sandbox_ship: 'app' })
-// The tool that starts a new app.
-let STARTS = byEid({ app_new: 'slug' })
-// The tools that change an app's draft without releasing it.
-let WRITES = byEid({ app_files: 'app', sandbox_ship: 'app' })
 
 // Each call to one of `tools` whose answer came back past `from` (by
 // `entry.seq`) and was not refused: the app it named, and when it answered.

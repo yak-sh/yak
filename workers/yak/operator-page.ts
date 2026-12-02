@@ -1881,6 +1881,7 @@ export let panelPage = async (
     root: talked.root,
     person: who.person!,
     space: space.eid,
+    slug: space.slug,
     standing: talked.standing,
     until: who.until!,
     asking,
@@ -2213,7 +2214,7 @@ let chatParts = async (
       mentions,
       primary,
       deferUpdates ? talked.task : undefined,
-      !!app || threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
+      threadChat(env.OPERATOR_THREAD_SPACES, space.eid),
     ),
     chat,
     app,
@@ -2743,11 +2744,11 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
-import { mountVoice } from '${file('voice.js')}'
+import { mountVoice, moveVoice } from '${file('voice.js')}'
 // Imports may arrive after a second navigation has already replaced this page,
 // and a conversation standing hidden as one of its page's views starts when
 // a press first shows it, and runs on while another view shows
@@ -2902,6 +2903,7 @@ if (selection) field.setSelectionRange(...selection)
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
   selectedApp = e.detail.app
+  moveVoice(new URL('${at}?voice=1' + appQuery(), location.href))
   talk?.focus?.(selectedApp)
 }, { signal })
 let form = document.querySelector('#ask')
@@ -2913,13 +2915,14 @@ let talk = mountTalk({
   mentions,
   pane: () => content,
   older: (take) => { taking = take; read().catch(unread) },
-  threaded: ${
-    threaded
-      ? '{ ...' +
-        script({ root, operator: space.operator, space: space.slug }) +
-        ', app: given?.asking.app }'
-      : 'undefined'
-  },
+  threaded: { ...${
+    script({
+      root,
+      operator: space.operator,
+      space: space.slug,
+      enabled: threaded,
+    })
+  }, app: given?.asking.app },
   unfold: async (line, reading) => {
     let start = selectedApp ? null : talk.from()
     let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + appQuery() + '&line=' + encodeURIComponent(line) + (start == null ? '' : '&from=' + encodeURIComponent(start)) + (taking ? '&take=' + taking : ''), AbortSignal.any([signal, reading]))
@@ -2944,28 +2947,14 @@ let titled = (title) => {
 }
 // The app open beside the chat (T-140509) is drawn again from the page graph
 // as the Operator works on it (@yaks/platform/app-canvas-browser), and its
-// live preview loaded again when the Operator changes it. With none open, the
-// page goes to the one the Operator is making, by its address (D-146737): any
-// it works on for a newcomer, else one it starts while they watch
-// (\`following\`), each a frame's list.
+// live preview loaded again when the Operator changes it.
 let here = ${JSON.stringify(space.slug)}
-let follows = ${JSON.stringify(follows)}
 let canvas = () => document.querySelector('[data-app]')
 frames(globalThis, document, signal)
 let ours = (apps = []) => apps.filter((c) => !c.space || c.space == here).map((c) => c.app)
 let changing = (o) => {
   let app = canvas(), shown = app?.querySelector('[data-frame=live]')
   if (shown && ours(o.changed).includes(app.dataset.app)) shown.src = shown.getAttribute('src')
-  if (app) return
-  let opening = follows ? ours(o[follows]) : []
-  // Another view of the page showing, the person is not watching it work.
-  if (opening.length && !box.closest('[hidden]')) {
-    let to = new URL(location.href)
-    to.searchParams.set('app', opening.at(-1))
-    let go = window[Symbol.for('yaks.navigator')]
-    if (go) void go(to).catch((error) => globalThis.reportError?.(error))
-    else location.assign(to)
-  }
 }
 // Approve or Decline on an approval's card acts in place: the card says what
 // came of it at once, and is drawn again as its row now stands.
@@ -3317,8 +3306,15 @@ let read = async () => {
 // draws as the server does (operator-talk.ts); a conversation the page has
 // not drawn yet (a request just taken up) reads the page again, and another
 // one's step is not this page's.
+let movePage = pageGo(document, here, open == root ? 'new' : open, signal,
+  () => !box.closest('[hidden], [inert]') && !document.activeElement?.closest('#menu, dialog[open]'),
+  () => selectedApp?.slug,
+  ${JSON.stringify(follows)})
 let hear = (o) => {
   changing(o)
+  if ((talk.task() ?? root) == o.task && o.go?.length) {
+    queueMicrotask(() => movePage(o.go).catch((error) => globalThis.reportError?.(error)))
+  }
   if (!talk.task()) return void read().catch(unread)
   if (o.refresh) return void read().catch(unread)
   if (talk.task() != o.task) return

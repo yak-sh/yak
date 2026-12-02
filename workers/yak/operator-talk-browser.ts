@@ -134,11 +134,16 @@ export let mountTalk = (
       app?: AppView
       space?: string
       onlyApp?: boolean
+      enabled?: boolean
     }
     graph?: typeof pageGraph
   },
 ) => {
   let app = threaded?.app
+  let threads = (task: string) =>
+    threaded && task == threaded.root && (threaded.enabled !== false || app)
+      ? threaded
+      : undefined
   let front = graph(pageWords(words), person)
   // What the store sent, and what the page holds of its own, put in the page
   // graph as @yaks/sync puts a server's rows there (its `replicate`), so none
@@ -225,12 +230,12 @@ export let mountTalk = (
           beside,
         }),
         e: state(talk.task),
-        ...talk.task == threaded?.root
+        ...threads(talk.task)
           ? {
             threaded: {
-              operator: threaded.operator,
+              operator: threaded!.operator,
               app,
-              onlyApp: threaded.onlyApp,
+              onlyApp: threaded!.onlyApp,
             },
           }
           : {},
@@ -247,7 +252,7 @@ export let mountTalk = (
     if (fresh) render(null, box), box.replaceChildren(), mounted = false
     if (mounted) return render(tree(sending(held)), box)
     mounted = true
-    if (threaded?.root == held.task) box.replaceChildren()
+    if (threads(held.task)) box.replaceChildren()
     ;(box.firstChild ? hydrate : render)(tree(sending(held)), box)
   }
   draw()
@@ -448,7 +453,7 @@ export let mountTalk = (
     sent: (request: string, text: string, files: string[] = []) => {
       if (!held) return () => {}
       let eid = inputOf(request), back = false
-      let chat = threaded?.root == held.task
+      let chat = threads(held.task)
         ? { app: app?.slug, origin: app?.origin }
         : undefined
       put([{

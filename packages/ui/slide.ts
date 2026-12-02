@@ -1,0 +1,41 @@
+/** Show a newly drawn view entering from the right. */
+export let slideIn = (view: Element | null | undefined): void => {
+  let win = view?.ownerDocument.defaultView
+  if (
+    !view?.animate ||
+    win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return
+  }
+  view.animate(
+    [{ transform: 'translateX(2rem)', opacity: .65 }, {
+      transform: 'none',
+      opacity: 1,
+    }],
+    { duration: 200, easing: 'ease-out' },
+  )
+}
+
+let ARRIVING = '#yak-slide:'
+
+/** Carry the entering animation across a document navigation. */
+export let slideAddress = (to: URL): URL => {
+  let address = new URL(to)
+  address.hash = ARRIVING + to.hash.slice(1)
+  return address
+}
+
+/** Animate an arriving document and restore its ordinary fragment. */
+export let slideArrival = (doc: Document, content: string): void => {
+  let win = doc.defaultView
+  if (!win?.location.hash.startsWith(ARRIVING)) return
+  let anchor = win.location.hash.slice(ARRIVING.length)
+  if (anchor) win.location.replace('#' + anchor)
+  else {win.history.replaceState(
+      win.history.state,
+      '',
+      win.location.pathname + win.location.search,
+    )}
+  let view = anchor && doc.getElementById(anchor) || doc.querySelector(content)
+  slideIn(view)
+}

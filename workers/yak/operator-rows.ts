@@ -84,3 +84,5 @@ export { pageTalk } from '@yaks/platform/operator-talk-browser'
 export { covers } from '@yaks/platform/operator-talk'
 
 export { turnClock } from '@yaks/platform/operator-timing-browser'
+
+export { pageGo } from '@yaks/platform/operator-go-browser'

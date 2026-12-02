@@ -1,5 +1,9 @@
 /** The Operator's panel on an app page. @module */
 import { dismissOverlay, openOverlay } from '@yaks/ui/overlays'
+import { slideAddress } from '@yaks/ui/slide'
+import { attentive, editing, goUrl } from './operator-go-browser.ts'
+import { destination } from './operator-go.ts'
+import { managed, spaced } from './routes.ts'
 import { snapshotOf } from './operator-page-context.ts'
 import {
   type PageContext,
@@ -59,7 +63,11 @@ type Corner = {
 export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
   let doc = button.ownerDocument
   let win = doc.defaultView!
-  let platform = new URL(ask).origin
+  let chat = new URL(ask)
+  let platform = chat.origin
+  let at = spaced(chat.pathname) ?? managed(chat.pathname)
+  let space = at && 'space' in at ? at.space : undefined
+  let isEditing = editing(doc, new AbortController().signal)
   let key = 'yaks:operator-panel:' + ask
   let snapshot = snapshotOf(doc, ask)
   let host = doc.createElement('yaks-operator-chat')
@@ -177,6 +185,16 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
           void capture(event.data.id)
         }
         break
+      case 'go': {
+        let to = destination(event.data.to)
+        if (!open || !space || !to || !attentive(doc)) break
+        let chosen = event.data.chosen === true
+        if (!chosen && (doc.activeElement != host || isEditing())) break
+        let phone = win.matchMedia?.('(max-width: 700px)').matches
+        let address = goUrl(to, space, platform, undefined, phone)
+        win.location.assign(slideAddress(address))
+        break
+      }
       case 'renew':
         launch()
         break

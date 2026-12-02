@@ -1,3 +1,4 @@
+import { goTo } from '@yaks/platform/operator-go-tool'
 import {
   measuredModel,
   modelStarting,
@@ -751,6 +752,7 @@ let OWN_WORDS = new Set([
   'trial_adopt',
   'trial_pairs',
   'trial_pick',
+  'go_to',
   'task_new',
   'task_list',
   'task_update',
@@ -2927,6 +2929,7 @@ export let operating = (
     // What a member's turn holds beyond the space's tools: their alerts,
     // texts, mail, numbers, wakes and subscriptions.
     let mine = () => [
+      ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
       platformBug(ctx, space),
       textSend(env, ctx, space),
       whereaboutsShow(env, ctx.person!, space.eid, dir),

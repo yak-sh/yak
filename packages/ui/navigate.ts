@@ -32,6 +32,7 @@
  * @module
  */
 
+import { slideIn } from './slide.ts'
 import { type Clock, system } from '@yaks/fp'
 import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
@@ -380,6 +381,8 @@ export let SHOWN = 'yak-shown'
  * A view can put the content's focus after paint when it keeps its layout. */
 export type Drawing = {
   to: URL
+  /** The destination's fetched frame, when it supplies data for an in-place draw. */
+  from?: Document
   draw?: () => void
   focusAfterPaint?: boolean
 }
@@ -438,6 +441,27 @@ export let WARM = 'data-warm'
  * opening the page does (marking what it shows read): the page is asked for
  * again once it is opened. */
 export let AGAIN = 'x-yak-again'
+type Visit = {
+  to: URL
+  allowed: () => boolean
+  view: () => Element | null
+  result?: Promise<boolean>
+}
+let VISIT = 'yak-visit'
+
+/** Open a proposed page with the document's navigator. Check that the person
+ * is still ready for it when the destination is drawn. */
+export let visit = (
+  doc: Document,
+  to: URL,
+  allowed: Visit['allowed'],
+  view: Visit['view'],
+): Promise<boolean> => {
+  let asked: Visit = { to, allowed, view }
+  tell(doc, VISIT, asked)
+  return asked.result ?? Promise.resolve(false)
+}
+
 /** Heard on the document as a click sets out for a page it does not hold,
  * its detail when (`{ began }`): the frame drawn then is the click's first. */
 export let GOING = 'yak-going'
@@ -822,12 +846,15 @@ export let start = (
     began: number,
     wait: number,
     pop: boolean,
+    visit?: Visit,
   ) => {
     if (!answer.page.querySelector(`script[${TAKES}]`)) return false
     let at = new URL(answer.url)
     at.hash = to.hash
     let change = () => swap(doc, answer.page, ran, rerun, at.href)
-    return land(at, change, from, began, wait, pop)
+    let drawn = land(at, change, from, began, wait, pop)
+    if (drawn && visit) slideIn(visit.view())
+    return drawn
   }
   // The page at `to` laid over its frame as it comes, pressed at `began`, or
   // loaded where it cannot be; left be where another press came since.
@@ -840,8 +867,8 @@ export let start = (
     }
   }
   // How the page on screen draws `to` itself, where it can (`DRAW`).
-  let drawing = (to: URL) => {
-    let asked: Drawing = { to }
+  let drawing = (to: URL, from?: Document) => {
+    let asked: Drawing = { to, from }
     tell(doc, DRAW, asked)
     let own = asked.draw
     return own && {
@@ -927,6 +954,39 @@ export let start = (
       load(new URL(newer.url), true)
     }
   }
+  doc.addEventListener(VISIT, (event) => {
+    let asked = (event as CustomEvent<Visit>).detail
+    let { to, allowed, view } = asked
+    asked.result = (async () => {
+      if (to.origin != win.location.origin || !allowed() || stays(doc)) {
+        return false
+      }
+      if (to.href == win.location.href) return true
+      let mine = ++turn
+      let began = now()
+      let show = (
+        own: NonNullable<ReturnType<typeof drawing>>,
+        wait: number,
+      ) => {
+        let shown = land(to, own.change, 'drawn', began, wait, false)
+        if (shown) slideIn(view())
+        return shown
+      }
+      let own = drawing(to)
+      if (own) return show(own, 0)
+      let using = pages.get(page(to)) ?? ask(to)
+      using.used = true
+      let answer = await using.answer
+      if (!answer || !enterable(answer) || mine != turn || !allowed()) {
+        return false
+      }
+      let wait = now() - began
+      own = drawing(to, answer.page)
+      return own
+        ? show(own, wait)
+        : draw(to, answer, 'fetch', began, wait, false, asked)
+    })()
+  })
   let readyLinks = () => {
     let linked = (mark: string) =>
       [...doc.querySelectorAll<HTMLAnchorElement>(`a[${mark}][href]`)]

@@ -1,6 +1,7 @@
 /** The frame around an app's Operator conversation. @module */
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Chip, ErrorNotice, Icon, Modal, Notice } from '@yaks/ui/parts'
+import { EntityPopup } from '@yaks/ux/entity-popup'
 import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
@@ -84,6 +85,7 @@ export let panelView = (
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
+    h(EntityPopup, null),
     h(Modal.Head, {
       as: 'header',
       className: 'OperatorPanel_Header',

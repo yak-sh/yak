@@ -36,7 +36,12 @@ import type { UpdatesView } from './updates-view.ts'
 import { pageGraph } from './page-graph.ts'
 import { SIDE } from './side-browser.ts'
 import { canvasAt, canvases, chooseCanvas } from './app-canvas-browser.ts'
-import { type CanvasSlot, SLOT, VIEW as CANVAS } from './app-canvas-view.ts'
+import {
+  type CanvasRoot,
+  type CanvasSlot,
+  SLOT,
+  VIEW as CANVAS,
+} from './app-canvas-view.ts'
 import { PART, type TalkView, VIEW, viewAt, VIEWED } from './talk-views.ts'
 
 /** The mark a view's script sets on itself once it started. */
@@ -169,8 +174,21 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
     let tab = to.searchParams.get('tab')
     if (to.searchParams.has('app')) to.searchParams.delete('tab')
     let appLink = to.pathname + to.search
-    let app = to.searchParams.has('app') ? canvasAt(doc, appLink) : undefined
-    if (to.searchParams.has('app') && !app) return
+    let slot = doc.querySelector<HTMLElement>(`[${SLOT}]`)
+    let chat = slot && JSON.parse(slot.dataset.canvasSlot!) as CanvasSlot
+    let slug = to.searchParams.get('app')
+    let app = slug ? canvasAt(doc, appLink) : undefined
+    if (slug && !app && chat && asked.from) {
+      let next = asked.from.querySelector<HTMLElement>(CANVAS)
+      let data = next && JSON.parse(next.dataset.canvasView!) as CanvasRoot
+      if (
+        data && data.person == chat.person && data.space == chat.space &&
+        data.app.slug == slug
+      ) {
+        app = data.app
+      }
+    }
+    if (slug && !app) return
     if (app) to.searchParams.delete('app')
     let views = [...doc.querySelectorAll<HTMLElement>(`[${VIEW}]`)]
     let at = viewAt(
@@ -180,8 +198,6 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
       }),
       to.pathname + to.search,
     )
-    let slot = doc.querySelector<HTMLElement>(`[${SLOT}]`)
-    let chat = slot && JSON.parse(slot.dataset.canvasSlot!) as CanvasSlot
     let sameChat = chat && chat.here == to.pathname + to.search
     if (app ? !sameChat : !at && !sameChat) return
     asked.focusAfterPaint = !!sameChat && (!!app || !at?.el.hidden)
