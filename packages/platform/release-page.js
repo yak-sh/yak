@@ -31,18 +31,13 @@ let attributes = (el, skip) =>
 let scriptText = (el, at) => {
   let text = el.textContent
   if (el.getAttribute('type') != 'importmap') return text
-  let asset = at.pathname + 'api/assets/'
-  return text.replace(
-    /"([^"]+)"/g,
-    (whole, ref) =>
-      ref.startsWith(asset)
-        ? '"' + asset +
-          ref.slice(asset.length).replace(
-            /^(?:[a-f0-9]{64}|[a-f0-9-]{36})\//,
-            '',
-          ) + '"'
-        : whole,
-  )
+  return text.replace(/"([^"]+)"/g, (whole, ref) => {
+    if (!ref.startsWith(at.pathname)) return whole
+    let stable = ref.slice(at.pathname.length)
+      .replace(/^(api\/assets\/)(?:[a-f0-9]{64}|[a-f0-9-]{36})\//, '$1')
+      .replace(/^api\/client\.[a-f0-9]{10}\.js$/, 'api/client.js')
+    return JSON.stringify(at.pathname + stable)
+  })
 }
 
 let watchedScripts = (doc, base, at) =>
