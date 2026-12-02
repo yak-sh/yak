@@ -48,7 +48,7 @@ export class VideoPoster extends PosterWorkflow {
   override async run({ payload }: { payload: PosterInput }, step: PosterStep) {
     let { workPoster } = await import('@yaks/platform/stream-posters')
     let { r2RawObjects } = await import('./lib/objects.ts')
-    let { within } = await import('./defects.ts')
+    let { caught, within } = await import('./defects.ts')
     let env = this.env
     return within(
       env,
@@ -65,6 +65,11 @@ export class VideoPoster extends PosterWorkflow {
           payload,
           env.SESSION_SECRET,
           env.APEX,
+          (error, video) =>
+            within(env, { video }, () => {
+              caught(error, {})
+              return Promise.resolve()
+            }),
         )
       },
     )

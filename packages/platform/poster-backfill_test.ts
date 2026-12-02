@@ -98,7 +98,10 @@ test('a page stops at its time budget and the next resumes after the last key it
   equal(pages.flatMap((p) => p.queued).sort(), [...files.keys()].sort())
 })
 
-let step: PosterStep = { do: (_, __, run) => run() }
+let step: PosterStep = {
+  do: (_, __, run) => run(),
+  sleep: () => Promise.resolve(),
+}
 let jpeg = () =>
   new Response('still', { headers: { 'content-type': 'image/jpeg' } })
 let mediaAnswering = (answer: () => Response): Media => ({
@@ -168,6 +171,8 @@ test('short videos seek to an earlier frame and Media timeouts fall through to S
 test('a Stream ingest that stops moving is deleted and started again, then fails loudly', async () => {
   let uploads = 0
   let deleted: string[] = []
+  let reported: string[] = []
+  let waits: string[] = []
   let stuck = {
     upload: () => Promise.resolve({ id: `v${++uploads}` }),
     video: (id: string) => ({
@@ -176,13 +181,16 @@ test('a Stream ingest that stops moving is deleted and started again, then fails
           id,
           thumbnail: '',
           readyToStream: false,
-          status: { state: 'downloading', pctComplete: '0' },
+          status: id == 'v2'
+            ? { state: 'error', errorReasonCode: 'ERR_FETCH_ORIGIN_ERROR' }
+            : { state: 'downloading', pctComplete: '0' },
         }),
       generateToken: () => Promise.resolve('t'),
       delete: () => Promise.resolve(void deleted.push(id)),
     }),
   } as unknown as Stream
   let retrying: PosterStep = {
+    sleep: (name) => Promise.resolve(void waits.push(name)),
     do: async (_, settings, run) => {
       for (let n = 0;; n++) {
         try {
@@ -199,8 +207,13 @@ test('a Stream ingest that stops moving is deleted and started again, then fails
     storeOf(new Map()),
     { key: key('big'), mime: 'video/mp4' },
     'secret',
+    undefined,
+    (_, id) => Promise.resolve(void reported.push(id)),
   ).catch((e: Error) => e.message)
   equal(uploads, 3)
   equal(deleted, ['v1', 'v2', 'v3'])
-  equal(String(error).startsWith('Stream ingest stalled 3 times'), true)
+  equal(reported, ['v1', 'v2'])
+  equal(waits.filter((name) => name.startsWith('Wait for video 2.')), [])
+  equal(waits.length, 14)
+  equal(error, 'Stream video poster download failed after 3 attempts')
 })
