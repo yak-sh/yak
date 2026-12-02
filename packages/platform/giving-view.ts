@@ -11,6 +11,7 @@ import {
 import { type Choice, type Fund, money, type Rates, totalOf } from './giving.ts'
 import { labeled } from './page-parts.ts'
 import { perUnit } from './price.ts'
+import type { PaymentSession } from '@yaks/host/payments'
 
 export type Tally = { gifts: number; cents: number }
 
@@ -129,6 +130,7 @@ export let reviewForm = (
   total: number,
   covered: number,
   provider: string,
+  embedded: boolean,
 ) =>
   h(
     Card,
@@ -161,9 +163,79 @@ export let reviewForm = (
         h(
           Button,
           { type: 'submit', value: 'checkout', name: 'act' },
-          `Continue to ${provider}`,
+          embedded ? 'Continue to payment' : `Continue to ${provider}`,
         ),
         h('a', { href: `${route}?fund=${eid}` }, 'Edit gift'),
+      ),
+    ),
+  )
+
+export let paymentForm = (
+  edit: string,
+  done: string,
+  choice: Choice,
+  total: number,
+  checkout: PaymentSession,
+) =>
+  h(
+    Card,
+    null,
+    h(
+      'p',
+      null,
+      h(
+        'strong',
+        null,
+        choice.monthly ? perUnit(money(total), 'month') : money(total),
+      ),
+    ),
+    h(
+      Form,
+      { 'data-payment': JSON.stringify(checkout), 'data-payment-done': done },
+      h('div', { 'data-wallets': '', hidden: true }),
+      labeled(
+        'gift-name',
+        'Name',
+        h(Field, {
+          id: 'gift-name',
+          name: 'name',
+          placeholder: '',
+          autoComplete: 'name',
+          required: true,
+        }),
+      ),
+      labeled(
+        'gift-email',
+        'Email for your receipt',
+        h(Field, {
+          id: 'gift-email',
+          name: 'email',
+          type: 'email',
+          placeholder: '',
+          autoComplete: 'email',
+          required: true,
+        }),
+      ),
+      h('div', { 'data-payment-element': '' }),
+      h(
+        Notice,
+        { role: 'status', 'data-payment-status': '' },
+        'Loading payment details…',
+      ),
+      h(
+        Form.Actions,
+        null,
+        h(
+          Button,
+          { type: 'submit', mod: 'go', disabled: true },
+          choice.monthly ? 'Start monthly gift' : 'Donate',
+        ),
+        h('a', { href: edit }, 'Edit gift'),
+      ),
+      h(
+        'noscript',
+        null,
+        'Enable JavaScript to enter payment details securely.',
       ),
     ),
   )

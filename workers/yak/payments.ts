@@ -4,12 +4,14 @@
 // its use. Nothing here names a provider: billing.ts sells a space its plan
 // and reward.ts moves an invite's month through the plans it lends, and
 // sell.ts connects a seller and opens their checkouts through its shops.
-import type { Payments, Plans, Shops } from '@yaks/host/payments'
+import type { Payments, Plans, Sale, Shops } from '@yaks/host/payments'
+import { CallError } from '@yaks/tools/errors'
 import { borrowedDonation, donationSeller } from '@yaks/platform/donation-loans'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { sharing } from './lib/shared.ts'
 import { directory, fetch, type Space } from './directory.ts'
 import { bound, type Env } from './env.ts'
+import { caught } from './defects.ts'
 
 // One lending per environment. Its options read the environment as they are
 // used, so a key put after the first call is used by the next.
@@ -70,6 +72,29 @@ export let plans = async (env: object): Promise<Plans> =>
 /** The shops a space sells through on an account of its own. */
 export let shops = async (env: object): Promise<Shops> =>
   (await payments(env)).shops
+
+/** Open one checkout either on the provider's page or for its secured fields
+ * on the app. Wallet registration and the checkout can start together. */
+export let openCheckout = async (
+  shops: Shops,
+  account: string,
+  sale: Sale,
+  inPage: boolean,
+  domain: string,
+) => {
+  if (!inPage) return { url: await shops.checkout(account, sale) }
+  let pay = shops.embedded
+  if (!pay?.on()) {
+    throw new CallError('unavailable', 'In-page payments are unavailable.')
+  }
+  let [checkout] = await Promise.all([
+    pay.checkout(account, sale),
+    pay.walletDomain(account, domain).catch((error) => {
+      caught(error, { request: 'payment wallet domain', domain })
+    }),
+  ])
+  return { checkout }
+}
 
 /** The name a seller's row gives its provider (`seller{via}`). */
 export let via = config.via

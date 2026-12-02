@@ -43,6 +43,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { moved } from './billing.ts'
 import {
   donationAccount,
+  openCheckout,
   payments,
   sandboxPayments,
   shops,
@@ -87,7 +88,7 @@ import { whoIs } from './session.ts'
 import { type Host, url as hostUrl } from '@yaks/platform/host'
 import { adminWho } from './asking.ts'
 import { refuse } from './tool.ts'
-import { caught, defect, refusing } from './defects.ts'
+import { caught, defect, refused, refusing } from './defects.ts'
 import {
   checkedQuote,
   checkoutQuote,
@@ -564,6 +565,7 @@ export let buying = async (
     space: Space
     app: string
     root: string
+    paymentDomain?: string
     buyer?: string | null
     via?: string | null
     source?: string
@@ -671,14 +673,17 @@ export let buying = async (
         via: at.via,
         source: at.source,
       })
-    let url = await lent.checkout(
+    let checkout = await openCheckout(
+      lent,
       // The seller's account, which makes it their charge rather than ours;
       // the house's is the platform's own, ''.
       at.space.seller!.account,
       { ...made, descriptor: at.space.title || at.space.slug },
+      (body as { embedded?: unknown })?.embedded === true,
+      at.paymentDomain ?? new URL(at.root).hostname,
     )
     return Response.json({
-      url,
+      ...checkout,
       ...(quote
         ? {
           quote: quote.id,
@@ -686,8 +691,15 @@ export let buying = async (
           receipt: `${at.root.replace(/\/$/, '')}/api/pay/orders/${quote.id}`,
         }
         : {}),
-    })
+    }, { headers: { 'cache-control': 'private, no-store' } })
   } catch (e) {
+    if (refused(e)) {
+      return json(
+        refusing(e, { request: 'app checkout' }),
+        'refused',
+        (e as Error).message,
+      )
+    }
     defect(e, { request: `POST /${at.app}/api/pay/checkout` })
     return json(
       502,
@@ -1244,6 +1256,7 @@ export let giving = async (
     space: Space
     app: string
     root: string
+    paymentDomain?: string
     buyer?: string | null
     via?: string | null
   },
@@ -1291,14 +1304,15 @@ export let giving = async (
     let email = String(asked.email ?? '').trim()
     let { designation } = target
     let description = designation && `Designated: ${designation}`
-    let name = `${
-      priced.asked.monthly ? 'Monthly gift' : 'Gift'
-    } to ${fund.title}`
+    let name = `${priced.asked.monthly ? 'Monthly gift' : 'Gift'} to ${
+      designation ?? fund.title
+    }`
     made = {
       lines: [{
-        name: description && priced.asked.monthly
-          ? Array.from(`${description} · ${name}`).slice(0, 250).join('')
-          : name,
+        name,
+        ...(designation && designation != fund.title
+          ? { description: fund.title }
+          : {}),
         cents: priced.charge.total,
         qty: 1,
       }],
@@ -1308,7 +1322,7 @@ export let giving = async (
       bps: 0,
       ...(email ? { email } : {}),
       descriptor: at.space.title || at.space.slug,
-      ...(description ? { description } : {}),
+      ...(description ? { description, statementSuffix: designation } : {}),
       done: backAt(at.root, asked.success),
       cancel: backAt(at.root, asked.cancel),
       tags: {
@@ -1345,10 +1359,24 @@ export let giving = async (
     )
   }
   try {
-    return Response.json({
-      url: await target.shops.checkout(target.account, made),
-    })
+    return Response.json(
+      await openCheckout(
+        target.shops,
+        target.account,
+        made,
+        (body as { embedded?: unknown })?.embedded === true,
+        at.paymentDomain ?? new URL(at.root).hostname,
+      ),
+      { headers: { 'cache-control': 'private, no-store' } },
+    )
   } catch (e) {
+    if (refused(e)) {
+      return json(
+        refusing(e, { request: 'donation checkout' }),
+        'refused',
+        (e as Error).message,
+      )
+    }
     defect(e, { request: `POST /${at.app}/api/pay/give` })
     return json(
       502,

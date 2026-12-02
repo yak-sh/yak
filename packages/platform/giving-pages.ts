@@ -3,6 +3,7 @@ import { Card, Form, Notice } from '@yaks/ui/parts'
 import { bodyOf, holding } from '@yaks/blob'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
 import { type Line, line } from '@yaks/query'
+import type { PaymentSession } from '@yaks/host/payments'
 import {
   type Choice,
   type Fund,
@@ -12,7 +13,13 @@ import {
   type Rates,
   suggested,
 } from './giving.ts'
-import { donorForm, fundForm, reviewForm, totalsView } from './giving-view.ts'
+import {
+  donorForm,
+  fundForm,
+  paymentForm,
+  reviewForm,
+  totalsView,
+} from './giving-view.ts'
 
 type Store = {
   read: (line: Line) => Promise<Bundle[]>
@@ -32,7 +39,7 @@ type Giving = {
   link: string
   provider: string
   mode: 'test' | 'live' | undefined
-  connected: (test: boolean) => Promise<boolean>
+  connected: (test: boolean) => Promise<{ embedded: boolean } | null>
   rates: Rates
 }
 
@@ -93,7 +100,15 @@ export let givingPage = async (
   let urlFor = new URL(at.link)
   urlFor.searchParams.set('fund', eid)
   let test = fund.test || mode == 'test'
-  let available = await at.connected(test)
+  let account = await at.connected(test)
+  if (request.method == 'GET' && url.searchParams.has('status')) {
+    return Response.json({
+      fund: eid,
+      title: fund.title,
+      test,
+      embedded: account?.embedded ?? false,
+    }, { headers: { 'cache-control': 'private, no-store' } })
+  }
   let draw = (part: ReactNode, status = 200) =>
     at.page({
       title: fund.title,
@@ -113,10 +128,10 @@ export let givingPage = async (
   let fields = chosen(fund, body)
   let edit = (error?: string, status = 200) =>
     draw(
-      donorForm(fund, eid, route, fields, rates, provider, available, error),
+      donorForm(fund, eid, route, fields, rates, provider, !!account, error),
       status,
     )
-  if (!available) {
+  if (!account) {
     return edit(
       test
         ? 'Test checkout opens when a sandbox account is connected.'
@@ -133,7 +148,15 @@ export let givingPage = async (
     body.get('act') != 'checkout' || body.get('priced') != String(charge.total)
   ) {
     return draw(
-      reviewForm(route, eid, fields, charge.total, charge.covered, provider),
+      reviewForm(
+        route,
+        eid,
+        fields,
+        charge.total,
+        charge.covered,
+        provider,
+        account.embedded,
+      ),
     )
   }
   let cancel = urlFor.href
@@ -144,10 +167,17 @@ export let givingPage = async (
     key: fields.key,
     success: urlFor.href,
     cancel,
+    ...(account.embedded ? { embedded: true } : {}),
   })
   let result = await response.json() as {
     url?: string
+    checkout?: PaymentSession
     error?: { message?: string }
+  }
+  if (response.ok && result.checkout) {
+    return draw(
+      paymentForm(cancel, urlFor.href, fields, charge.total, result.checkout),
+    )
   }
   return response.ok && result.url ? move(result.url) : edit(
     result.error?.message ?? 'Checkout is unavailable. Try again later.',
@@ -189,7 +219,7 @@ export let donationSettings = async (
   let configured = await funds(store)
   let today = new Date(now).getUTCFullYear()
   let year = yearOf(search.get('year'), today)
-  let canLive = at.mode == 'live' && await at.connected(false)
+  let canLive = at.mode == 'live' && !!await at.connected(false)
   let view = async (say?: string, status = 200) => {
     let tally = configured.length ? await totals(store, year) : null
     return draw(status, [

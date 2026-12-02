@@ -1064,7 +1064,15 @@ enabled. In the same Stripe sandbox, create a Connected accounts webhook at
 
 A test fund uses this account for Checkout and its receipt's cancel link.
 Selling shows test totals separately and excludes them from live year-end
-statements. A live fund uses the space's own connected account.
+statements. A live fund uses the space's connected account or an account shared
+with it for donations.
+
+In-page payments use the publishable key from the same Stripe account and mode
+as the server key. Set `STRIPE_PUBLISHABLE_KEY` for the main provider and
+`STRIPE_SANDBOX_PUBLISHABLE_KEY` for the separate sandbox. The merchant
+registers its checkout domains in Stripe to show eligible wallets. For automatic
+registration, set `STRIPE_WALLET_KEY` or `STRIPE_SANDBOX_WALLET_KEY` to a
+restricted key with Payment Method Domains write access on connected accounts.
 
 ## Verifying a deploy
 

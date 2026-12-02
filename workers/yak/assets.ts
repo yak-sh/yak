@@ -80,6 +80,11 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/platform/giving-browser'),
     named: true,
   },
+  {
+    name: '_embedded-payment.js',
+    bundle: of('@yaks/platform/embedded-payment'),
+    named: true,
+  },
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   { name: '_dates.js', bundle: here('./dates-browser.ts'), named: true },

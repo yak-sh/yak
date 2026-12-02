@@ -1,4 +1,5 @@
 import { totalOf } from './giving.ts'
+import { mountPayment } from './embedded-payment.ts'
 
 export let mountGiving = (form: HTMLFormElement) => {
   let rates = JSON.parse(form.dataset.giving!)
@@ -28,4 +29,12 @@ export let mountGiving = (form: HTMLFormElement) => {
 if (typeof document != 'undefined') {
   let form = document.querySelector<HTMLFormElement>('form[data-giving]')
   if (form) mountGiving(form)
+  let payment = document.querySelector<HTMLFormElement>('form[data-payment]')
+  if (payment) {
+    void mountPayment(
+      payment,
+      JSON.parse(payment.dataset.payment!),
+      () => location.assign(payment.dataset.paymentDone!),
+    )
+  }
 }

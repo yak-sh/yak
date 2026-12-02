@@ -275,7 +275,12 @@ export type Seller = {
 
 /** One line of a sale: what the buyer reads it as, its price in the
  * currency's smallest unit, and how many. */
-export type Line = { name: string; cents: number; qty: number }
+export type Line = {
+  name: string
+  description?: string
+  cents: number
+  qty: number
+}
 
 /** The delivery address verified when a physical service was quoted. */
 export type Shipping = {
@@ -337,6 +342,8 @@ export type Sale = {
    * host's on a sale on the host's own account; a seller's own account
    * already names them there */
   descriptor?: string
+  /** A card statement suffix requested for a one-time payment. */
+  statementSuffix?: string
   /** The description in the provider's payment or subscription records. */
   description?: string
   /** where the provider hands the buyer back when they paid, and when they
@@ -348,6 +355,13 @@ export type Sale = {
   /** carried on the checkout and the payment it makes, so every event about
    * either says whose sale it is, each no longer than {@link Shops.tag} */
   tags: Tags
+}
+
+/** A checkout a buyer can complete with the provider's Elements on the app page. */
+export type PaymentSession = {
+  clientSecret: string
+  publishableKey: string
+  account?: string
 }
 
 /** A completed checkout, as its provider reads it. */
@@ -577,6 +591,12 @@ export type Shops = {
   authorized: (code: string) => Promise<Seller>
   /** the address of a hosted checkout on a seller's account */
   checkout: (account: string, sale: Sale) => Promise<string>
+  /** Checkout using provider-owned payment fields on the app's page. */
+  embedded?: {
+    on: () => boolean
+    checkout: (account: string, sale: Sale) => Promise<PaymentSession>
+    walletDomain: (account: string, domain: string) => Promise<void>
+  }
   /** a checkout on a seller's account as it stands, read back by its id,
    * completed or not; null where the provider holds none by that id */
   paid: (account: string, checkout: string) => Promise<Paid | null>

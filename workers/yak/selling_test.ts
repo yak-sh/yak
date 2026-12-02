@@ -1215,6 +1215,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     STRIPE_KEY: 'rk_live_fixture',
     STRIPE_CONNECT_WEBHOOK_SECRET: WHSEC,
     STRIPE_SANDBOX_KEY: 'rk_test_fixture',
+    STRIPE_SANDBOX_PUBLISHABLE_KEY: 'pk_test_fixture',
     STRIPE_SANDBOX_WEBHOOK_SECRET: WHSEC,
     STRIPE_SANDBOX_ACCOUNT: sandbox,
   }
@@ -1289,16 +1290,21 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
       account: new Headers(init?.headers).get('stripe-account'),
       form: new URLSearchParams(String(init?.body)),
     })
+    let elements = requests.at(-1)!.form.get('ui_mode') == 'elements'
     return Promise.resolve(
-      Response.json({ url: 'https://checkout.stripe.com/test' }),
+      Response.json(
+        elements
+          ? { client_secret: 'cs_test_connected_secret' }
+          : { url: 'https://checkout.stripe.com/test' },
+      ),
     )
   })
-  let checkout = (id: string, monthly = false) =>
+  let checkout = (id: string, monthly = false, embedded = false) =>
     apps.fetch(
       visit('/shop/api/pay/give', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ fund: id, cents: 2500, monthly }),
+        body: JSON.stringify({ fund: id, cents: 2500, monthly, embedded }),
       }),
       env,
     )
@@ -1313,6 +1319,18 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   let once = requests.at(-1)!
   assertEquals(once.account, account)
   assertEquals(
+    once.form.get('line_items[0][price_data][product_data][name]'),
+    'Gift to Community Pantry',
+  )
+  assertEquals(
+    once.form.get('line_items[0][price_data][product_data][description]'),
+    'Food relief',
+  )
+  assertEquals(
+    once.form.get('payment_intent_data[statement_descriptor_suffix]'),
+    'COMMUNITY PANTRY',
+  )
+  assertEquals(
     once.form.get('payment_intent_data[description]'),
     'Designated: Community Pantry',
   )
@@ -1324,6 +1342,10 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   assertEquals(monthly.status, 200, await monthly.text())
   let recurring = requests.at(-1)!
   assertEquals(
+    recurring.form.get('line_items[0][price_data][product_data][name]'),
+    'Monthly gift to Community Pantry',
+  )
+  assertEquals(
     recurring.form.get('subscription_data[description]'),
     'Designated: Community Pantry',
   )
@@ -1332,10 +1354,36 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     'Community Pantry',
   )
 
-  let trial = await checkout(testFund)
-  assertEquals(trial.status, 200, await trial.text())
+  let trial = await checkout(testFund, false, true)
+  assertEquals(trial.status, 200)
+  assertEquals(await trial.json(), {
+    checkout: {
+      clientSecret: 'cs_test_connected_secret',
+      publishableKey: 'pk_test_fixture',
+      account: sandbox,
+    },
+  })
   let trialRequest = requests.at(-1)!
   assertEquals(trialRequest.account, sandbox)
+  assertEquals(trialRequest.form.get('ui_mode'), 'elements')
+  assert(
+    trialRequest.form.get('return_url')?.startsWith('https://ada.yaks.app/'),
+  )
+  assertEquals(trialRequest.form.get('success_url'), null)
+  assertEquals(
+    trialRequest.form.get('name_collection[individual][enabled]'),
+    'true',
+  )
+  let status = await apps.fetch(
+    visit(`/shop/api/pay/give?status=1&fund=${testFund}`),
+    env,
+  )
+  assertEquals(await status.json(), {
+    fund: testFund,
+    title: 'Sandbox food relief',
+    test: true,
+    embedded: true,
+  })
 
   let withdraw = await pressed(
     env,
@@ -1412,10 +1460,9 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   let receipts = await store.query(line`.mail&?doc`)
   assertEquals(receipts.length, 3)
   for (let row of receipts) {
-    assertStringIncludes(
-      (row.doc as { body: string }).body,
-      'Designated: Community Pantry',
-    )
+    let doc = row.doc as { title: string; body: string }
+    assertStringIncludes(doc.title, 'Your gift to Community Pantry')
+    assertStringIncludes(doc.body, 'Designated: Community Pantry')
   }
 
   await call(grantAsOwner, 'space_donation_account', {
@@ -1431,4 +1478,10 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   assertEquals((await checkout(fund)).status, 200)
   assertEquals(requests.at(-1)!.account, 'acct_own')
   assertEquals(requests.at(-1)!.form.get('metadata[designation]'), null)
+  assertEquals(
+    requests.at(-1)!.form.get(
+      'payment_intent_data[statement_descriptor_suffix]',
+    ),
+    null,
+  )
 })

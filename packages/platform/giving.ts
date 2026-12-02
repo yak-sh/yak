@@ -149,7 +149,9 @@ export let receipt = (
   gift: Received & { test?: boolean; designation?: string },
   cancel?: string,
 ) => ({
-  title: `${gift.test ? 'Test receipt: ' : ''}Your gift to ${fund.title}`,
+  title: `${gift.test ? 'Test receipt: ' : ''}Your gift to ${
+    gift.designation ?? fund.title
+  }`,
   body: [
     ...(gift.test ? ['This was a test gift. No money moved.', ''] : []),
     `Thank you. ${fund.holder} received your ${

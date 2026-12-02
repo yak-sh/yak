@@ -398,6 +398,8 @@ export let payments: Config & { via: string } = {
     facets: ['graph'],
     with: {
       key: { secret: 'STRIPE_KEY' },
+      publishableKey: { secret: 'STRIPE_PUBLISHABLE_KEY' },
+      walletKey: { secret: 'STRIPE_WALLET_KEY' },
       invoiceKey: { secret: 'STRIPE_INVOICE_KEY' },
       client: { secret: 'STRIPE_CLIENT_ID' },
       clock: { binding: 'CLOCK' },
@@ -427,6 +429,8 @@ export let sandboxPayments: typeof payments = {
     facets: ['graph'],
     with: {
       key: { secret: 'STRIPE_SANDBOX_KEY' },
+      publishableKey: { secret: 'STRIPE_SANDBOX_PUBLISHABLE_KEY' },
+      walletKey: { secret: 'STRIPE_SANDBOX_WALLET_KEY' },
       clock: { binding: 'CLOCK' },
       doors: { connect: { secret: 'STRIPE_SANDBOX_WEBHOOK_SECRET' } },
     },

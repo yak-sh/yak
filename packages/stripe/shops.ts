@@ -78,7 +78,11 @@ export let DASHBOARD = 'https://dashboard.stripe.com/'
 /** What the shops are lent: the key and clock, and the platform's Connect
  * `client_id` (ca_…), which a seller connects an account they already have
  * through; without one they can only open a new one. */
-export type Options = Keyed & { client?: string }
+export type Options = Keyed & {
+  client?: string
+  publishableKey?: string
+  walletKey?: string
+}
 
 /// authorizeAt('ca_1', 's1', 'https://yaks.app/selling/callback') -> 'https://connect.stripe.com/oauth/authorize?response_type=code&client_id=ca_1&scope=read_write&state=s1&redirect_uri=https%3A%2F%2Fyaks.app%2Fselling%2Fcallback'
 /** The address of Stripe's page where a seller connects an account they
@@ -272,7 +276,9 @@ export let cut = (sale: Pick<Sale, 'lines' | 'shipping' | 'bps'>): number => {
 // not be told whose it was.
 let once = (sale: Sale, house: boolean) => {
   let fee = house ? 0 : cut(sale)
-  let suffix = house && sale.descriptor ? descriptor(sale.descriptor) : ''
+  let suffix = descriptor(
+    sale.statementSuffix ?? (house ? sale.descriptor ?? '' : ''),
+  )
   return {
     ...(house ? { managed_payments: { enabled: false } } : {}),
     ...(sale.shipping
@@ -344,7 +350,11 @@ let marked = (tags: Tags): Tags => ({ ...tags, [HOUSE]: 'true' })
  * well, with the house's mark on a house sale. Lines go out as inline
  * `price_data`, numbered as Stripe's form encoding numbers a list.
  */
-export let session = (sale: Sale, house = false): Record<string, unknown> => ({
+export let session = (
+  sale: Sale,
+  house = false,
+  embedded = false,
+): Record<string, unknown> => ({
   mode: sale.per ? 'subscription' : 'payment',
   ...(sale.cardOnly
     ? { payment_method_types: ['card'], adaptive_pricing: { enabled: false } }
@@ -355,14 +365,22 @@ export let session = (sale: Sale, house = false): Record<string, unknown> => ({
   line_items: Object.fromEntries(sale.lines.map((l, i) => [i, {
     price_data: {
       currency: sale.currency,
-      product_data: { name: l.name },
+      product_data: {
+        name: l.name,
+        ...(l.description ? { description: l.description } : {}),
+      },
       unit_amount: l.cents,
       ...(sale.per ? { recurring: { interval: sale.per } } : {}),
     },
     quantity: l.qty,
   }])),
-  success_url: back(sale.done),
-  cancel_url: back(sale.cancel),
+  ...(embedded
+    ? {
+      ui_mode: 'elements',
+      return_url: back(sale.done),
+      name_collection: { individual: { enabled: true } },
+    }
+    : { success_url: back(sale.done), cancel_url: back(sale.cancel) }),
   ...(sale.email ? { customer_email: sale.email } : {}),
   metadata: house ? marked(sale.tags) : sale.tags,
   ...(sale.per ? renewing(sale) : once(sale, house)),
@@ -416,6 +434,39 @@ type Event = {
 /** Stripe's shops, every call made with `options` as they read at the
  * time. */
 export let shops = (options: Options): Shops => {
+  let mode = () =>
+    /^(?:sk|rk)_test_/.test(options.key ?? '')
+      ? 'test'
+      : /^(?:sk|rk)_live_/.test(options.key ?? '')
+      ? 'live'
+      : undefined
+  let embedded = () =>
+    !!mode() &&
+    options.publishableKey?.startsWith(`pk_${mode()}_`) === true
+  let domains = new Map<string, Promise<void>>()
+  let walletDomain = async (on: string, domain: string) => {
+    let key = options.walletKey
+    if (!key) return
+    let credentials = { key, clock: options.clock }
+    let path = '/v1/payment_method_domains'
+    let listed = await ask(
+      credentials,
+      `${path}?${new URLSearchParams({ domain_name: domain })}`,
+      undefined,
+      on,
+    )
+    let [held] = listed.data as { id: string; enabled: boolean }[]
+    if (!held) {
+      await ask(
+        credentials,
+        path,
+        { domain_name: domain },
+        on,
+        'POST',
+        `wallet|${domain}`,
+      )
+    }
+  }
   // The address of what one POST made, which Stripe always answers with.
   let made = async (
     what: string,
@@ -434,12 +485,7 @@ export let shops = (options: Options): Shops => {
     on: () => !!options.key,
     costs: COSTS,
     minimum,
-    mode: () =>
-      /^(?:sk|rk)_test_/.test(options.key ?? '')
-        ? 'test'
-        : /^(?:sk|rk)_live_/.test(options.key ?? '')
-        ? 'live'
-        : undefined,
+    mode,
     tag: TAG,
     open: async (who) => {
       let a = await ask(options, '/v1/accounts', account(who)) as Account
@@ -487,6 +533,48 @@ export let shops = (options: Options): Shops => {
         on,
         sale.key,
       )
+    },
+    embedded: {
+      on: embedded,
+      checkout: async (on, sale) => {
+        if (!embedded()) {
+          throw new Error('stripe checkout publishable key unavailable')
+        }
+        if (!on && sale.per) {
+          throw new Error('the house sells nothing that renews')
+        }
+        let made = await ask(
+          options,
+          '/v1/checkout/sessions',
+          session(sale, !on, true),
+          on,
+          'POST',
+          sale.key ? `elements|${sale.key}` : undefined,
+        )
+        let clientSecret = made.client_secret
+        if (typeof clientSecret != 'string' || !clientSecret) {
+          throw new Error(
+            'stripe made an in-page checkout without a client secret',
+          )
+        }
+        return {
+          clientSecret,
+          publishableKey: options.publishableKey!,
+          ...(on ? { account: on } : {}),
+        }
+      },
+      walletDomain: (on, domain) => {
+        let key = JSON.stringify([mode(), on, domain])
+        let held = domains.get(key)
+        if (held) return held
+        if (domains.size >= 256) domains.delete(domains.keys().next().value!)
+        let registered = walletDomain(on, domain).catch((error) => {
+          domains.delete(key)
+          throw error
+        })
+        domains.set(key, registered)
+        return registered
+      },
     },
     paid: async (on, checkout) => {
       let o = await found(

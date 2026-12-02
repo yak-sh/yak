@@ -2000,6 +2000,7 @@ let appDoor = async (
       space,
       app: app.slug,
       root: urlOf(space, app, env),
+      paymentDomain: new URL(req.url).hostname,
       buyer: who.service?.person ?? who.person,
       via: who.via,
     }, await req.json().catch(() => null))
@@ -2014,6 +2015,7 @@ let appDoor = async (
         space,
         app: app.slug,
         root: urlOf(space, app),
+        paymentDomain: new URL(req.url).hostname,
         buyer: who.service?.person ?? who.person,
         via: who.via,
         source: who.service?.app ?? app.eid,
@@ -2271,6 +2273,9 @@ export let storeApi = async (
 ) => {
   // The store client and its named modules come from the platform's assets.
   if (path == '/client.js') return platformFile(req, env, '/_client.js')
+  if (path == '/embedded-payment.js') {
+    return platformFile(req, env, '/_embedded-payment.js')
+  }
   if (NAMED_CLIENT.test(path)) return namedClient(req, env, path)
   if (CLIENT.includes(path)) return platformFile(req, env, path)
   let ask = apiAsk(req, env, dir, space, app, path, who)

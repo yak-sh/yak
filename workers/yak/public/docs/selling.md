@@ -377,6 +377,12 @@ Choose **Test** to open a fund without taking live payments. A test fund can
 open Checkout only when the deployment and the space both use Stripe's sandbox.
 Choose **Live** after connecting the space's live Stripe account.
 
+An owner of a connected account can share it for donations from **Shared
+donation accounts** on the Selling page, or with `space_donation_account`. The
+borrowing space's name is the default designation. The grant applies to new
+donations until the owner withdraws it or the borrowing space connects its own
+ready account. Existing monthly gifts keep their account and designation.
+
 For a custom giving page, write the platform's `fund` and `fund_receipt`
 components:
 
@@ -415,6 +421,29 @@ Pass `monthly=true` in the quote request for a monthly gift.
 `success`, `cancel` and `email` work as they do for a cart. A gift below
 Stripe's minimum (50¢) or above $10,000 is refused. Stripe's page offers Apple
 Pay and Google Pay on devices that have them.
+
+### In-page payments
+
+Send `embedded: true` to either `POST ./api/pay/give` or
+`POST ./api/pay/checkout` to receive
+`{ checkout: { clientSecret,
+publishableKey, account? } }`. Import
+`mountPayment` from `./api/embedded-payment.js` and call it with your payment
+form, `checkout`, and a callback that shows the app's confirmation. The form
+supplies `name` and `email` inputs, a submit button, and containers marked
+`data-payment-element`, `data-wallets`, and `data-payment-status`. Pass
+`{ appearance: { variables: { colorPrimary: '#153d2a' } } }` as the fourth
+argument to match the app's design.
+
+The card fields run in Stripe's frames. Apple Pay and Google Pay appear on
+supported devices once the payment account has registered the app's domain. The
+`success` URL stays in the app and also serves as the return URL when Stripe
+needs extra authentication. Use the server-written gift or order to confirm a
+payment.
+
+For donations, `GET ./api/pay/give?status=1&fund=<eid>` returns the fund's name,
+test mode, and whether in-page payments are available. Omit `fund` to ask about
+the first fund.
 
 Every payment writes one `gift` row into the app's store: a one-time gift when
 its checkout completes, and a monthly gift once for each month's paid invoice.

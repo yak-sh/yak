@@ -222,6 +222,7 @@
     "./sales": "./sales.ts",
     "./giving": "./giving.ts",
     "./giving-browser": "./giving-browser.ts",
+    "./embedded-payment": "./embedded-payment.ts",
     "./giving-view": "./giving-view.ts",
     "./giving-pages": "./giving-pages.ts",
     "./meter": "./meter.ts",

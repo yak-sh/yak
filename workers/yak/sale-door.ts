@@ -394,9 +394,11 @@ let givingOf = async (at: GivingAt) => {
     link: new URL('api/pay/give', root).href,
     provider,
     mode: shops.mode(),
-    connected: async (test: boolean) =>
-      (test || !refusedSell(space, env)) &&
-      !!await donationAccount(env, space, test),
+    connected: async (test: boolean) => {
+      if (!test && refusedSell(space, env)) return null
+      let account = await donationAccount(env, space, test)
+      return account && { embedded: account.shops.embedded?.on() ?? false }
+    },
     rates: {
       card: shops.costs.card,
       recurring: shops.costs.recurring,
@@ -441,6 +443,7 @@ export let showGiving = async (at: Asked) =>
         space: at.space,
         app: at.app.slug,
         root: appUrl(at.space, at.app, at.env),
+        paymentDomain: new URL(at.req.url).hostname,
         buyer: at.who.service?.person ?? at.who.person,
         via: at.who.via,
       }, body),
