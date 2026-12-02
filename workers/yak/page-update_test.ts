@@ -21,7 +21,21 @@ let page = (version: number, text: string, css = 'one', script = '') =>
    <dialog id="info"><input id="detail"></dialog>
    </body></html>`
 
-let fixture = (initial: string, revised: string) => {
+// A browser's fetch: a redirect is a network error unless asked for by hand.
+let served = (revised: string | Response, init: RequestInit) => {
+  if (typeof revised == 'string') {
+    return new Response(revised, { headers: { 'content-type': 'text/html' } })
+  }
+  if (init.redirect == 'error') throw new TypeError('Failed to fetch')
+  return {
+    type: 'opaqueredirect',
+    status: 0,
+    ok: false,
+    headers: new Headers(),
+  }
+}
+
+let fixture = (initial: string, revised: string | Response) => {
   let { window: win } = new JSDOM(initial, {
     url: at.href,
     runScripts: 'outside-only',
@@ -35,13 +49,9 @@ let fixture = (initial: string, revised: string) => {
     document: doc,
     DOMParser: win.DOMParser,
     location: win.location,
-    fetch: () => {
+    fetch: (_url: string, init: RequestInit) => {
       fetches++
-      return Promise.resolve(
-        new Response(revised, {
-          headers: { 'content-type': 'text/html' },
-        }),
-      )
+      return Promise.try(served, revised, init)
     },
     addEventListener: win.addEventListener.bind(win),
     sessionStorage: win.sessionStorage,
@@ -120,6 +130,12 @@ test('changing a script file or an inline script leaves live markup and code alo
     false,
   )
   equal(fetches(), 0)
+  equal(await changes({ version: 2, styles: false, scripts: [] }), false)
+  equal(doc.querySelector('h1')!.textContent, 'Before')
+})
+
+test('a page whose address now redirects asks for a reload instead of failing', async () => {
+  let { doc, changes } = fixture(page(1, 'Before'), Response.redirect(at, 308))
   equal(await changes({ version: 2, styles: false, scripts: [] }), false)
   equal(doc.querySelector('h1')!.textContent, 'Before')
 })

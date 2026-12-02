@@ -151,7 +151,8 @@ export let pageUpdates = (win, at, link, morph = Idiomorph.morph) => {
       cache: 'no-store',
       credentials: link ? 'omit' : 'same-origin',
       headers: { accept: 'text/html' },
-      redirect: 'error',
+      // A page whose address now redirects reloads to land on its new one.
+      redirect: 'manual',
       signal,
     })
     if (link && response.status == 202) return 'retry'
