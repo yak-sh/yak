@@ -6,9 +6,12 @@ import {
   type Images,
   transformImage,
 } from './blob-images.ts'
+import type { PosterInput } from './stream-posters.ts'
 import { json } from './refused.ts'
 
 export const MEDIA_INPUT_LIMIT = 100_000_000
+
+export const uploadKey = /^.+\/blobs\/[0-9a-f]{64}$/
 
 export type Media = {
   input(stream: ReadableStream<Uint8Array>): {
@@ -66,27 +69,58 @@ let kept = async (
 export let posterKey = (prefix: string, sha: string) =>
   `${prefix}.posters/v1/${sha}`
 
+let frameKey = (key: string) =>
+  posterKey(key.slice(0, -64), key.slice(-64)) + '/frame.jpg'
+
+export let keepPosterFrame = (store: PosterStore, key: string, make: Frame) =>
+  kept(store, frameKey(key), 'image/jpeg', make)
+
+export class PosterPending extends Error {}
+
+export type QueuePoster = (input: PosterInput) => Promise<void>
+
+let extract = async (
+  video: NonNullable<Awaited<ReturnType<Source>>>,
+  media: Media,
+) => {
+  if (video.size >= MEDIA_INPUT_LIMIT) throw new PosterTooLarge(video.size)
+  return await media.input(await video.read()).transform({
+    width: 2000,
+    height: 2000,
+    fit: 'scale-down',
+  }).output({ mode: 'frame', time: '2s', format: 'jpg' }).response()
+}
+
 export let posterFrame = (
   store: PosterStore,
-  key: string,
+  input: PosterInput,
   media: Media,
-  source: Source,
+  queue?: QueuePoster,
 ) =>
-  kept(store, `${key}/frame.jpg`, 'image/jpeg', async () => {
-    let video = await source()
-    if (!video) throw new Error(`Missing source for ${key}`)
-    if (video.size >= MEDIA_INPUT_LIMIT) throw new PosterTooLarge(video.size)
-    return await media.input(await video.read()).transform({
-      width: 2000,
-      height: 2000,
-      fit: 'scale-down',
-    }).output({ mode: 'frame', time: '2s', format: 'jpg' }).response()
+  keepPosterFrame(store, input.key, async () => {
+    let video = await store.open(input.key)
+    if (!video) throw new Error(`Missing source for ${input.key}`)
+    try {
+      let frame = await extract(video, media)
+      if (frame.ok) return frame
+      await frame.body?.cancel()
+      let code = Number(frame.headers.get('cf-media-error'))
+      throw Object.assign(new Error(`Media returned ${frame.status}`), { code })
+    } catch (error) {
+      if (
+        !queue || !(error instanceof PosterTooLarge ||
+          [9401, 9402, 9412].includes(Number(Object(error).code)))
+      ) throw error
+      await queue(input)
+      throw new PosterPending('Cloudflare Stream is preparing this poster')
+    }
   })
 
 export type Poster = (
   request: Request,
   sha: string,
   width: number,
+  mime: string,
 ) => Promise<Response>
 
 export let videoPoster = (
@@ -94,8 +128,9 @@ export let videoPoster = (
   prefix: string,
   media: Media | undefined,
   images: Images | undefined,
+  queue?: QueuePoster,
 ): Poster =>
-async (request, sha, width) => {
+async (request, sha, width, mime) => {
   let key = posterKey(prefix, sha)
   try {
     return await imageReply(request, width, `poster-v1-${sha}`, async () => {
@@ -107,9 +142,9 @@ async (request, sha, width) => {
         async () => {
           let frame = await posterFrame(
             store,
-            key,
+            { key: prefix + sha, mime },
             media,
-            () => store.open(prefix + sha),
+            queue,
           )
           return await transformImage(await frame.read(), width, images)
         },
@@ -122,7 +157,13 @@ async (request, sha, width) => {
       })
     })
   } catch (error) {
-    if (!(error instanceof PosterTooLarge)) throw error
-    return json(415, 'poster_size', error.message)
+    if (error instanceof PosterTooLarge) {
+      return json(415, 'poster_size', error.message)
+    }
+    if (!(error instanceof PosterPending)) throw error
+    let reply = json(503, 'poster_pending', error.message)
+    reply.headers.set('cache-control', 'private, no-store')
+    reply.headers.set('retry-after', '5')
+    return reply
   }
 }

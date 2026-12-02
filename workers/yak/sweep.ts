@@ -62,6 +62,7 @@ import { graves } from '@yaks/platform/graves'
 import { inspect } from './store-inspect.ts'
 import { ICONS } from '@yaks/platform/app-icon'
 import { backfill, VIDEO_POSTERS } from '@yaks/platform/poster-backfill'
+import { queuePoster } from '@yaks/platform/stream-posters'
 import { r2RawObjects } from './lib/objects.ts'
 import { caught } from './defects.ts'
 export { ICONS, VIDEO_POSTERS }
@@ -463,6 +464,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
         url.searchParams.get('after') ?? undefined,
         ({ key }, error) =>
           caught(error, { request: VIDEO_POSTERS, blob: key }),
+        queuePoster(env.POSTERS),
       ),
       { headers: { 'cache-control': 'private, no-store' } },
     )

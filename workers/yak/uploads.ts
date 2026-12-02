@@ -38,6 +38,7 @@ import {
   imageSource,
   imageVariant,
 } from '@yaks/platform/blob-images'
+import { queuePoster } from '@yaks/platform/stream-posters'
 import { videoPoster } from '@yaks/platform/blob-posters'
 import { blobPrefix, uploadPrefix } from './blob-key.ts'
 import { declarationOf } from './declaration.ts'
@@ -345,7 +346,13 @@ export let blobDoor = async (
       env.IMAGES,
       env.SESSION_SECRET,
       undefined,
-      videoPoster(objects, prefix, env.MEDIA, env.IMAGES),
+      videoPoster(
+        objects,
+        prefix,
+        env.MEDIA,
+        env.IMAGES,
+        queuePoster(env.POSTERS),
+      ),
     ),
     unavailable: busyImage,
     missing: (request, error, answer) => {

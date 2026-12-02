@@ -257,7 +257,7 @@ async (request, sha, meta, read) => {
   }
   let mime = meta.mime
   if (poster && mime?.startsWith('video/')) {
-    return await poster(request, sha, width)
+    return await poster(request, sha, width, mime)
   }
   if (!mime || !isRaster(mime)) {
     return json(415, 'image_type', 'This file has no image sizes.')

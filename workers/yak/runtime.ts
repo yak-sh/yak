@@ -33,6 +33,8 @@ export class WorkerEntrypoint<E = unknown> {
 
 export class DurableObject<E = unknown> extends WorkerEntrypoint<E> {}
 
+export class WorkflowEntrypoint<E = unknown> extends WorkerEntrypoint<E> {}
+
 export class RpcTarget {}
 export let exports = {}
 

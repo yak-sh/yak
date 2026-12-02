@@ -48,6 +48,8 @@ import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
 import * as support from './support-door.ts'
 import * as supportPage from './support-page.ts'
+import { POSTER_SOURCE, posterSource } from '@yaks/platform/stream-posters'
+import { r2RawObjects } from './lib/objects.ts'
 import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
@@ -229,6 +231,9 @@ let atApex = async (req: Request, env: Env, path: string) => {
   // The tunnel a space has to a machine (tunnel.ts, T-39585): the owner's own
   // door, before the connector for the same reason as the fee's.
   if (path == '/api/tunnel') return tunnel.fetch(req, env)
+  if (path == POSTER_SOURCE) {
+    return posterSource(req, r2RawObjects(env.BLOBS), env.SESSION_SECRET)
+  }
   // The store mover's sweep (sweep.ts, D-45640): the owner's door onto every
   // store's rehearsal and wake, before the connector for the same reason.
   if (

@@ -3,16 +3,23 @@ import { type Bucket, patient } from '@yaks/blob/object'
 import {
   type Media,
   posterFrame,
-  posterKey,
+  PosterPending,
   type PosterStore,
   PosterTooLarge,
+  type QueuePoster,
+  uploadKey,
 } from './blob-posters.ts'
 
 export const VIDEO_POSTERS = '/api/video-posters'
 const sampleSize = 4100
-const blobKey = /^(.+\/blobs\/)[0-9a-f]{64}$/
 
-type Entry = { key: string; size: number; mime?: string; error?: string }
+type Entry = {
+  key: string
+  size: number
+  mime?: string
+  pending?: boolean
+  error?: string
+}
 export type PosterPage = {
   next: string | null
   scanned: number
@@ -25,10 +32,11 @@ export let backfill = async (
   media: Media,
   cursor: string | undefined,
   failed: (entry: Entry, error: unknown) => void,
+  queue?: QueuePoster,
 ): Promise<PosterPage> => {
   let page = await patient(() => bucket.list({ prefix: '', cursor, limit: 96 }))
   let videos: Entry[] = []
-  let entries = page.objects.filter(({ key }) => blobKey.test(key))
+  let entries = page.objects.filter(({ key }) => uploadKey.test(key))
   let next = 0
   let scan = async () => {
     for (let item; (item = entries[next++]);) {
@@ -46,13 +54,14 @@ export let backfill = async (
         )
         if (!mime.startsWith('video/')) continue
         entry.mime = mime
-        let prefix = key.slice(0, -64)
-        let poster = posterKey(prefix, key.slice(-64))
-        await posterFrame(store, poster, media, () => store.open(key))
+        await posterFrame(store, { key, mime }, media, queue)
         videos.push(entry)
       } catch (error) {
-        if (!(error instanceof PosterTooLarge)) failed(entry, error)
-        entry.error = String(error)
+        if (error instanceof PosterPending) entry.pending = true
+        else {
+          if (!(error instanceof PosterTooLarge)) failed(entry, error)
+          entry.error = String(error)
+        }
         videos.push(entry)
       }
     }
