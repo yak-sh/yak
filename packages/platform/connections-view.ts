@@ -20,8 +20,6 @@ import {
   type ReactNode as Kids,
   useContext,
 } from 'react'
-// @ts-types="@yaks/ui/lucide"
-import X from 'lucide/dist/esm/icons/x.mjs'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Cards } from '@yaks/ui/Cards'
@@ -31,7 +29,6 @@ import { Chips } from '@yaks/ui/Chips'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Group } from '@yaks/ui/Group'
-import { Icon } from '@yaks/ui/Icon'
 import { Loading } from '@yaks/ui/Loading'
 import { Logo } from '@yaks/ui/Logo'
 import { Modal } from '@yaks/ui/Modal'
@@ -293,7 +290,7 @@ let connection = (
   c: Shown,
   on: boolean,
   action: string,
-  close: Kids,
+  close: Record<string, unknown>,
   context: Kids,
   env: Host,
 ) => {
@@ -623,10 +620,11 @@ let connection = (
   return h(
     Modal.Body,
     { 'data-connection': c.eid },
-    heading(c.face.title, {
+    h(Modal.Head, {
+      title: c.face.title,
       mark: logo(c.face, env),
       status: stands,
-      actions: close,
+      close,
     }),
     h(
       Modal.Main,
@@ -658,7 +656,7 @@ let borrowing = (
   env: Host,
   on: boolean,
   action: string,
-  close: Kids,
+  close: Record<string, unknown>,
   mine?: Shown,
 ) => {
   let form = (kids: Kids, connection = b.eid, edit = false, part = '') =>
@@ -707,11 +705,13 @@ let borrowing = (
   return h(
     Modal.Body,
     { 'data-borrowed': b.eid },
-    heading(b.face.title, {
+    h(Modal.Head, {
+      title: b.face.title,
       mark: logo(b.face, env),
       status: status(`Borrowed from ${b.lender}`, 'positive'),
-      actions: [actions, close],
+      close,
     }),
+    actions ? h(Card.Actions, null, actions) : null,
     own,
     h(
       Section,
@@ -1348,19 +1348,17 @@ export let connectionsView = (
   let closing = inspection ? base : `${base}#`
   // The service the page was opened to add: a key to paste, or a sign-in to
   // start, and which space it goes to.
-  let close = h(Modal.Close, {
+  let close = {
     href: closing,
-    mod: 'quiet',
     'data-modal-close': '',
-    'data-tip': 'Close',
-    'aria-label': 'Close connection details',
     autofocus: true,
-  }, h(Icon, { of: X }))
+  }
   let offer = (i: Offered) =>
     h(Modal.Body, null, [
-      heading(`Connect ${i.face.title}`, {
+      h(Modal.Head, {
+        title: `Connect ${i.face.title}`,
         mark: logo(i.face, env),
-        actions: close,
+        close,
       }),
       detail(i.face, i.keyed),
       to('Destination space', inspection ? undefined : addTo(i.name)),
@@ -1676,7 +1674,7 @@ export let connectionsView = (
   // an agent sends a person to sign in at (@yaks/connections `authorization`).
   let serving = (s: McpPage['servers'][number]) =>
     h(Modal.Body, null, [
-      heading(s.name, { mark: logo(s), actions: close }),
+      h(Modal.Head, { title: s.name, mark: logo(s), close }),
       h(Card.Sub, null, s.url),
       mcpCredential(s, c.on, action) ??
         h('p', null, `${s.name} needs no sign-in.`),
@@ -1699,8 +1697,9 @@ export let connectionsView = (
       h(
         Modal.Body,
         null,
-        heading('New connection', {
-          actions: cloneElement(close, { autofocus: undefined }),
+        h(Modal.Head, {
+          title: 'New connection',
+          close: { ...close, autofocus: undefined },
         }),
         h(
           Modal.Main,
@@ -1727,7 +1726,7 @@ export let connectionsView = (
         h(
           Modal.Body,
           null,
-          heading('Add an API key', { actions: close }),
+          h(Modal.Head, { title: 'Add an API key', close }),
           h(
             Modal.Main,
             null,
@@ -1768,7 +1767,7 @@ export let connectionsView = (
     bodies.push([
       opened,
       h(Modal.Body, null, [
-        heading('Connection details', { actions: close }),
+        h(Modal.Head, { title: 'Connection details', close }),
         h(Loading, { state: 'connection', as: 'p' }, 'Loading connection…'),
       ]),
     ])

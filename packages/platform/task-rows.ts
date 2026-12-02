@@ -1,7 +1,6 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 
-export let taskTitleLimit = 160
 export let breakTask = (app: string): string =>
   derivedEid('operator-task|error|' + app)
 

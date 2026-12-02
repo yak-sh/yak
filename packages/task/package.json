@@ -7,6 +7,7 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./tools": "./tools.ts",
+    "./text": "./text.ts",
     "./form": "./DecisionForm.ts",
     "./views": "./views.ts"
   },

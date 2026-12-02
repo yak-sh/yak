@@ -1131,6 +1131,12 @@ export class Builder extends Durable {
             let { ownerBackfill } = await import('./owner-move.ts')
             return backfill(ownerBackfill(store))
           },
+          taskText: async () => {
+            let { taskTextBackfill } = await import(
+              '@yaks/platform/operator-task-text'
+            )
+            return backfill(taskTextBackfill(store))
+          },
           // Each person's share of what the Operator spent before spends
           // named a person (spend-move.ts).
           spentPeople: async () => {

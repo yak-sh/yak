@@ -119,11 +119,11 @@
       "input": {
         "title": {
           "type": "string",
-          "description": "One-line task title."
+          "description": "Short, one-line summary of the work."
         },
         "body": {
           "type": "string",
-          "description": "Request and detail links, as Markdown: steps a numbered list, several items a bulleted list.",
+          "description": "Full request and details as Markdown. Include the original words when filing a task from a message.",
           "short": "b"
         },
         "project": {

@@ -9,6 +9,7 @@ export let CLIENT_MODULES = {
   vault: '_client-vault.js',
   blobs: '_client-blobs.js',
   review: '_client-review.js',
+  modal: '_client-modal.js',
 } as const
 
 /** Compatibility entries share the same code as the app's bound client.

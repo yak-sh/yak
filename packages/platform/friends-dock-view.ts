@@ -25,14 +25,13 @@ import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
+import { Modal } from '@yaks/ui/Modal'
 import { Rows } from '@yaks/ui/Rows'
 import { Transcript } from '@yaks/ui/Transcript'
 // @ts-types="@yaks/ui/lucide"
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Users from 'lucide/dist/esm/icons/users.mjs'
-// @ts-types="@yaks/ui/lucide"
-import X from 'lucide/dist/esm/icons/x.mjs'
 import type { Befriended, FriendMessage } from './account-rows.ts'
 import { appTile } from './app-tile.ts'
 import { empty, said, send } from './page-parts.ts'
@@ -152,19 +151,7 @@ export let barLauncher = (
   )
 }
 
-let close = () =>
-  h(
-    Button,
-    {
-      mod: 'quiet',
-      type: 'button',
-      popovertarget: PANEL,
-      popovertargetaction: 'hide',
-      title: 'Close friends',
-      'aria-label': 'Close friends',
-    },
-    glyph(X),
-  )
+let close = { popovertarget: PANEL, popovertargetaction: 'hide' }
 
 let face = (f: Befriended) => {
   let activity = activityOf(f.seen)
@@ -248,21 +235,18 @@ let list = (
 ) => {
   let here = friends?.filter((f) => online(f.seen)).length ?? 0
   return [
-    h(
-      Dock.Head,
-      null,
-      h(
-        Dock.Title,
-        null,
-        h(Identity.Name, null, 'Friends'),
-        h(
+    h(Modal.Head, {
+      as: Dock.Head,
+      title: 'Friends',
+      subtitle: friends?.length
+        ? h(
           Identity.Note,
-          { as: 'p' },
-          friends?.length ? `${here} of ${friends.length} online` : '',
-        ),
-      ),
-      close(),
-    ),
+          { className: 'Dock_Title' },
+          `${here} of ${friends.length} online`,
+        )
+        : null,
+      close,
+    }),
     h(
       Dock.Body,
       null,
@@ -338,10 +322,9 @@ let conversation = (
   let talk = between(messages, view.person, f.person)
   let seen = seenWords(f.seen, now)
   return [
-    h(
-      Dock.Head,
-      null,
-      h(
+    h(Modal.Head, {
+      as: Dock.Head,
+      leading: h(
         Button,
         {
           mod: 'quiet',
@@ -352,23 +335,19 @@ let conversation = (
         },
         glyph(ChevronLeft),
       ),
-      h(
-        Dock.Title,
-        null,
+      title: h(
+        Identity,
+        { as: 'span', className: 'Dock_Who' },
+        face(f),
         h(
-          Identity,
-          { as: 'div', className: 'Dock_Who' },
-          face(f),
-          h(
-            Identity.Text,
-            null,
-            h(Identity.Name, null, f.name),
-            seen ? h(Identity.Note, null, seen) : null,
-          ),
+          Identity.Text,
+          null,
+          h(Identity.Name, null, f.name),
+          seen ? h(Identity.Note, null, seen) : null,
         ),
       ),
-      close(),
-    ),
+      close,
+    }),
     h(
       Dock.Body,
       { 'data-dock-said': f.person },

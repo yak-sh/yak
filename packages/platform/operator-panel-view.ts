@@ -1,26 +1,18 @@
 /** The frame around an app's Operator conversation. @module */
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Chip, Icon } from '@yaks/ui/parts'
-
-let close: Parameters<typeof Icon>[0]['of'] = [
-  ['path', { d: 'm6 6 12 12M18 6 6 18' }],
-]
+import { Button, Chip, Icon, Modal } from '@yaks/ui/parts'
+import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
 body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Main { height: 100%; min-height: 0; }
 .OperatorPanel_Chat { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .OperatorPanel_Header {
-  display: flex;
   flex: none;
-  justify-content: space-between;
-  align-items: center;
-  gap: .75rem;
   border-bottom: 1px solid var(--line);
   padding: .625rem .75rem;
 }
-.OperatorPanel_Title { display: grid; min-width: 0; }
-.OperatorPanel_App { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.OperatorPanel_App { flex-basis: 100%; }
 .OperatorPanel_History { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .OperatorPanel_Empty { padding: 1rem; }
 .OperatorPanel_Write { flex: none; padding: 0 .625rem max(.625rem, env(safe-area-inset-bottom)); }
@@ -92,29 +84,19 @@ export let panelView = (
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
-    h(
-      'header',
-      { className: 'OperatorPanel_Header' },
-      h(
-        'div',
-        { className: 'OperatorPanel_Title' },
-        h('strong', null, operator),
-        h('a', {
-          href: chat,
-          className: 'OperatorPanel_App',
-          target: '_blank',
-          rel: 'noopener noreferrer',
-          title: 'Open in Operator chat',
-        }, title),
-      ),
-      h(Button, {
-        type: 'button',
-        mod: 'quiet',
-        'data-panel-close': '',
-        'aria-label': 'Close chat',
-        title: 'Close chat',
-      }, h(Icon, { of: close })),
-    ),
+    h(Modal.Head, {
+      as: 'header',
+      className: 'OperatorPanel_Header',
+      title: operator,
+      subtitle: h('a', {
+        href: chat,
+        className: 'OperatorPanel_App',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        title: 'Open in Operator chat',
+      }, title),
+      close: { 'data-panel-close': '' },
+    }),
     h(
       'div',
       { className: 'OperatorPanel_History', id: 'panel-history' },
@@ -169,7 +151,7 @@ export let panelView = (
           'data-panel-remove': '',
           'aria-label': 'Remove page context',
           title: 'Remove page context',
-        }, h(Icon, { of: close })),
+        }, h(Icon, { of: closeIcon })),
       ),
       h('p', {
         className: 'OperatorPanel_Status',

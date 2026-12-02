@@ -777,11 +777,11 @@ test('connection dialogs have one card with the title and close in its head', as
       assertEquals(pressed(acts, 'disconnect'), 'Disconnect')
       assertEquals(pressed(head, 'disconnect'), undefined)
     }
-    let close = head.querySelector('.Card_Actions [data-modal-close]')!
+    let close = head.querySelector('.Modal_Close[data-modal-close]')!
     assert(close.querySelector('svg.Icon'))
     assertEquals(close.textContent, '')
     assertEquals(close.getAttribute('data-tip'), 'Close')
-    assertEquals(close.getAttribute('aria-label'), 'Close connection details')
+    assertEquals(close.getAttribute('aria-label'), 'Close')
     assertEquals(close.getAttribute('href'), '/manage/ada/connections#')
   }
 })

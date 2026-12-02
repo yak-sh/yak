@@ -67,8 +67,7 @@ body {
   color: var(--brand);
   border-bottom-color: var(--brand);
 }
-.Desk_Heading,
-.Editor_Heading {
+.Desk_Heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -200,10 +199,10 @@ body {
 .Editor::backdrop {
   background: #13291e8c;
 }
-.Editor_Heading {
+.Editor .Modal_Head {
   margin-bottom: .8rem;
 }
-.Editor_Heading h2 {
+.Editor .Modal_Title {
   margin: 0;
   font-size: 1.3rem;
 }

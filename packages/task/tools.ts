@@ -22,6 +22,7 @@ import { answer, check, type Choice, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Refused } from '@yaks/graph/errors'
 import { conjoin, type Line, line, whole } from '@yaks/query'
+import { taskText } from './text.ts'
 
 // Where the work is filed, as arguments. The two that name an entity arrive
 // as eids: a person types `P-19`, and the runner resolves every argument the
@@ -153,7 +154,15 @@ let plans = (args: Args): Bundle[] => {
       })),
     ]
     return [
-      { entity: { eid }, task: {}, ...fields(task) },
+      {
+        entity: { eid },
+        task: {},
+        ...fields(task),
+        doc: taskText(
+          task.title,
+          typeof task.body == 'string' ? task.body : undefined,
+        ),
+      },
       ...links.map((l, n) => link(l, fresh(`$task-link-${i}-${n}`))),
     ]
   })

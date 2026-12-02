@@ -17,7 +17,6 @@ import {
   type TaskItem,
   taskItem,
   taskPart as part,
-  taskTitleLimit,
   taskWord as word,
 } from './task-rows.ts'
 
@@ -67,10 +66,9 @@ let add = (
       h(Field, {
         type: 'text',
         name: 'title',
-        'aria-label': 'Task title',
+        'aria-label': 'Task description',
         placeholder: 'What needs doing?',
         defaultValue: draft.title,
-        maxLength: taskTitleLimit,
         required: true,
       }),
       h(Button, { type: 'submit', mod: 'go' }, 'Add task'),

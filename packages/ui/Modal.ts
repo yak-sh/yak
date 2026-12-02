@@ -1,10 +1,19 @@
 /** A dialog over the page, holding a card and a link back to what opened it. */
 import type { Sheet } from '@yaks/tui/theme'
-import { createElement as h } from 'react'
-import { block, type Part } from './el.ts'
+import { createElement as h, type ReactElement, type ReactNode } from 'react'
+import { block, type Part, type Props } from './el.ts'
 import { Card } from './Card.ts'
 import { Button } from './Button.ts'
+import { Icon } from './Icon.ts'
 import { layer } from './Layer.ts'
+import {
+  closeIcon,
+  closeLabel,
+  closeStyle,
+  headStyle,
+  iconStyle,
+  titleStyle,
+} from './modal-head.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A dialog's frame, its card, and the backdrop that closes it. Under the
@@ -18,19 +27,70 @@ import type { Colors, Specimen } from './theme.ts'
  * and its backdrop and close are buttons naming it with
  * `popovertargetaction: 'hide'`. Escape closes it as well. At a phone's width
  * it is a `Layer`, sliding up from the foot as it opens. */
-export let Modal:
-  & Part
-  & Record<'Body' | 'Backdrop' | 'Close' | 'Main' | 'Actions', Part> = block(
-    layer('dialog'),
-    'Modal',
-    { Body: Card, Backdrop: 'a', Close: Button, Main: 'div', Actions: 'aside' },
+type Parts = Record<
+  'Body' | 'Backdrop' | 'Title' | 'Close' | 'Main' | 'Actions',
+  Part
+>
+let Frame = block(layer('dialog'), 'Modal', {
+  Body: Card,
+  Backdrop: 'a',
+  Head: 'header',
+  Title: Card.Title,
+  Close: Button,
+  Main: 'div',
+  Actions: 'aside',
+})
+let Header = Frame.Head
+
+/** The title wraps in its own column. The caller supplies how Close acts. */
+let Head = (
+  { title, titleId, mark, status, leading, subtitle, close, ...at }: {
+    title: ReactNode
+    titleId?: string
+    mark?: ReactNode
+    status?: ReactNode
+    leading?: ReactNode
+    subtitle?: ReactNode
+    close: Props
+  } & Omit<Props, 'title'>,
+): ReactElement =>
+  h(
+    Header,
+    { as: Card.Head, ...at, style: headStyle },
+    h(
+      Card.Name,
+      null,
+      leading,
+      mark,
+      h(Frame.Title, { id: titleId, style: titleStyle }, title),
+      status &&
+        h(Card.Status, null, h(Card.Sep, { 'aria-hidden': true }, '·'), status),
+      subtitle,
+    ),
+    h(
+      Frame.Close,
+      {
+        ...close.href ? {} : { type: 'button' },
+        ...close,
+        ...closeLabel,
+        mod: 'quiet',
+        style: closeStyle,
+      },
+      h(Icon, { of: closeIcon, style: iconStyle }),
+    ),
   )
+
+export let Modal: Part & Parts & { Head: typeof Head } = Object.assign(Frame, {
+  Head,
+})
 
 export let description = 'A dialog holding one card above the page.'
 
 export let sheet = (_c: Colors): Sheet => ({
   Modal: { col: true, gap: true },
   Modal_Backdrop: { hidden: true },
+  Modal_Head: { row: true, spaced: true },
+  Modal_Title: { bold: true },
   Modal_Main: { col: true, gap: true },
   Modal_Actions: { row: true, spaced: true },
 })
@@ -53,12 +113,7 @@ export let specimens = (): Specimen[] => [[
     h(
       Modal.Body,
       null,
-      h(
-        Card.Head,
-        null,
-        h(Card.Title, null, 'Weather API'),
-        h(Card.Actions, null, h(Modal.Close, { href: '#' }, 'Close')),
-      ),
+      h(Modal.Head, { title: 'Weather API', close: { href: '#' } }),
       h(
         Modal.Main,
         null,

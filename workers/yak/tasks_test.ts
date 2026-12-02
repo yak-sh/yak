@@ -76,17 +76,22 @@ test('Tasks reads the Operator store and files one task and chat request per sub
     })
   let id = mint()
   assertEquals((await ask(outsider.cookie, id, 'Hidden work')).status, 404)
-  let first = await ask(viewer.cookie, id, 'Find a recipe for Sunday')
-  let repeat = await ask(viewer.cookie, id, 'Find a recipe for Sunday')
+  let title = 'Find a recipe for Sunday.'
+  let body = title + ' ' +
+    'It should feed the whole group. '.repeat(8).trimEnd()
+  let first = await ask(viewer.cookie, id, body)
+  let repeat = await ask(viewer.cookie, id, body)
   assertEquals([first.status, repeat.status], [303, 303])
   assertEquals(first.headers.get('location'), repeat.headers.get('location'))
   assertStringIncludes(first.headers.get('location')!, `${here}?item=`)
   let { rows } = await run('task_list', { query: '.task.status=open,wip' })
-  assertEquals(
-    rows.filter((b) => taskPart(b, 'doc')?.title == 'Find a recipe for Sunday')
-      .length,
-    1,
+  let added = rows.filter((b) => taskPart(b, 'doc')?.title == title)
+  assertEquals(added.map((b) => b.doc), [{ title, body }])
+  let addedPopup = await get(
+    taskEntityPath(slug, added[0].entity.eid) + '&popup',
+    viewer.cookie,
   )
+  assertStringIncludes(await addedPopup.text(), body)
   let sent = await ask(owner.cookie, mint(), 'Share the meal plan')
   assertEquals(sent.status, 303)
   assertStringIncludes(sent.headers.get('location')!, `/${slug}/operator/`)

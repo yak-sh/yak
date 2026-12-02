@@ -6,7 +6,7 @@ import { type Bundle, mint, minted } from '@yaks/graph'
 import { writes } from '@yaks/member'
 import { Head } from '@yaks/ui/parts'
 import { EntityDetail } from '@yaks/ux/entity-popup'
-import { taskItem, taskTitleLimit } from '@yaks/platform/task-rows'
+import { taskItem } from '@yaks/platform/task-rows'
 import { taskDetail, tasksView } from '@yaks/platform/tasks-view'
 import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
 import { apex, url } from '@yaks/platform/host'
@@ -46,9 +46,9 @@ export let tasksPage = async (
     : { id: mint(), title: '', error: '' }
   if (req.method == 'POST' && draft && !item && !popup) {
     let form = await req.formData()
-    let title = String(form.get('title') ?? '').trim()
+    let title = String(form.get('title') ?? '')
     let id = String(form.get('id') ?? '')
-    if (title && title.length <= taskTitleLimit && minted(id)) {
+    if (title.trim() && minted(id)) {
       let { request, task } = await operatorDoor(env, space, who, 'tasks', {
         add: { id, title },
       }) as { request: string; task: string }
@@ -67,9 +67,7 @@ export let tasksPage = async (
     draft = {
       id: minted(id) ? id : draft.id,
       title,
-      error: title.length > taskTitleLimit
-        ? 'Shorten the task title.'
-        : 'Enter a task title.',
+      error: 'Enter what needs doing.',
     }
   } else if (req.method != 'GET' && req.method != 'HEAD') {
     return nothingHere(env)

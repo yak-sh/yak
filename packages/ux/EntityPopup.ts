@@ -1,5 +1,4 @@
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
-import { heading } from '@yaks/ui/Card'
 import { Modal } from '@yaks/ui/Modal'
 
 /** A link that opens an entity over the current page when enhanced. */
@@ -40,14 +39,13 @@ export let EntityPopup = (): ReactElement =>
     h(
       Modal.Body,
       null,
-      heading('Details', {
-        id: 'entity-popup-title',
-        actions: h(Modal.Close, {
-          type: 'button',
-          mod: 'quiet',
+      h(Modal.Head, {
+        title: 'Details',
+        titleId: 'entity-popup-title',
+        close: {
           'data-entity-close': '',
           autoFocus: true,
-        }, 'Close'),
+        },
       }),
       h(Modal.Main, { 'data-entity-content': '', 'aria-live': 'polite' }),
     ),

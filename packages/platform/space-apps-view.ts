@@ -15,12 +15,9 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
-import { Icon } from '@yaks/ui/Icon'
 import { Modal } from '@yaks/ui/Modal'
 import { Rows } from '@yaks/ui/Rows'
 import { Time } from '@yaks/ui/Time'
-// @ts-types="@yaks/ui/lucide"
-import X from 'lucide/dist/esm/icons/x.mjs'
 import { appTile, fixId } from './app-tile.ts'
 import {
   copyable,
@@ -184,19 +181,10 @@ export let fixing = (a: Broken, space: string) => {
     h(
       Modal.Body,
       { className: 'Fix' },
-      heading(title, {
+      h(Modal.Head, {
+        title,
         status: status(n == 1 ? '1 error' : `${n} errors`, 'negative'),
-        actions: h(
-          Modal.Close,
-          {
-            ...shut,
-            mod: 'quiet',
-            'aria-label': 'Close',
-            'data-tip': 'Close',
-            autofocus: true,
-          },
-          h(Icon, { of: X }),
-        ),
+        close: { ...shut, autofocus: true },
       }),
       h(
         Rows,
@@ -273,7 +261,11 @@ let confirmTrash = (app: Listed) => {
     h(
       Modal.Body,
       null,
-      heading(`Move ${named(app)} to trash?`, { id: `${id}-title` }),
+      h(Modal.Head, {
+        title: `Move ${named(app)} to trash?`,
+        titleId: `${id}-title`,
+        close: cancel,
+      }),
       h(
         'p',
         { id: `${id}-description` },

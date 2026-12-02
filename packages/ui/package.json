@@ -21,6 +21,7 @@
     "./Identity": "./Identity.ts",
     "./Menu": "./Menu.ts",
     "./Modal": "./Modal.ts",
+    "./modal-head": "./modal-head.ts",
     "./SideNav": "./SideNav.ts",
     "./Rows": "./Rows.ts",
     "./Report": "./Report.ts",

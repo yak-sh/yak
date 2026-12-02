@@ -48,7 +48,16 @@ let Frame:
 export let Card:
   & Part
   & Record<
-    'Head' | 'Mark' | 'Title' | 'Link' | 'Actions' | 'Form' | 'Sub',
+    | 'Head'
+    | 'Name'
+    | 'Mark'
+    | 'Title'
+    | 'Status'
+    | 'Sep'
+    | 'Link'
+    | 'Actions'
+    | 'Form'
+    | 'Sub',
     Part
   > = Frame
 

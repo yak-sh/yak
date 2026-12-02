@@ -23,7 +23,7 @@ test('a new task is task{} plus the words, filed where the line said', async () 
     ...asked({ title: 'ship it', project: 'p19', priority: 2 }),
   ) as Bundle[]
   assertEquals(comp(said, 'task'), {})
-  assertEquals(comp(said, 'doc'), { title: 'ship it' })
+  assertEquals(comp(said, 'doc'), { title: 'ship it', body: 'ship it' })
   assertEquals(comp(said, 'filed'), { project: 'p19', priority: 2 })
 })
 
@@ -32,6 +32,21 @@ test('a task nobody filed wears no filing', async () => {
     ...asked({ title: 'a microtask' }),
   ) as Bundle[]
   assertEquals(Object.keys(said).sort(), ['doc', 'entity', 'task'])
+})
+
+test('task_new keeps a request in full under a short title', async () => {
+  let title = 'Print the recipes. ' + 'Use one sheet on both sides. '.repeat(8)
+  let [made, filed] = await tools.task_new!(...asked({
+    tasks: [
+      { title },
+      { title: 'Send the meal plan', body: 'Use the latest plan.' },
+    ],
+  })) as Bundle[]
+  assertEquals(made.doc, { title: 'Print the recipes.', body: title })
+  assertEquals(filed.doc, {
+    title: 'Send the meal plan',
+    body: 'Use the latest plan.',
+  })
 })
 
 test('a listing always says .task, and open unless told otherwise', () => {

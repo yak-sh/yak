@@ -1,4 +1,5 @@
 import { overlays } from '@yaks/ui/overlays'
+import { modalHead } from '@yaks/ui/modal-head'
 import type { appClient } from './app-client.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import { comps } from '@yaks/graph/bundle'
@@ -85,6 +86,9 @@ export let review = (
   let dialog = doc.createElement('dialog')
   overlays(doc)
   dialog.setAttribute('aria-label', 'Unsaved changes')
+  let title = doc.createElement('h2')
+  title.textContent = 'Unsaved changes'
+  let header = modalHead(title, () => dialog.close())
   let action = (text: string, run: () => void) => {
     let button = doc.createElement('button')
     button.type = 'button'
@@ -93,8 +97,7 @@ export let review = (
     return button
   }
   let open = () => {
-    let close = action('Close', () => dialog.close())
-    dialog.replaceChildren(close)
+    dialog.replaceChildren(header)
     for (let entry of outbox.pending()) {
       if (entry.state !== 'refused') continue
       let form = doc.createElement('form')

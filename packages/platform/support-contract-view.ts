@@ -1,16 +1,5 @@
 import { createElement as h, type ReactNode } from 'react'
-import {
-  Button,
-  Card,
-  Field,
-  Form,
-  Group,
-  Icon,
-  Modal,
-  Select,
-} from '@yaks/ui/parts'
-// @ts-types="@yaks/ui/lucide"
-import X from 'lucide/dist/esm/icons/x.mjs'
+import { Button, Card, Field, Form, Group, Modal, Select } from '@yaks/ui/parts'
 import {
   type Billing,
   type Contract,
@@ -144,18 +133,10 @@ let dialog = (title: string, body: ReactNode) => {
     h(
       Modal.Body,
       null,
-      heading(title, {
-        id: TERMS + '-title',
-        actions: h(
-          Modal.Close,
-          {
-            ...shut,
-            mod: 'quiet',
-            'aria-label': 'Close',
-            'data-tip': 'Close',
-          },
-          h(Icon, { of: X }),
-        ),
+      h(Modal.Head, {
+        title,
+        titleId: TERMS + '-title',
+        close: shut,
       }),
       h(Modal.Main, null, body),
     ),

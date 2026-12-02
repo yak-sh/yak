@@ -20,6 +20,7 @@ import { caught } from './defects.ts'
 import { refuse } from './tool.ts'
 import { toolsIn } from '@yaks/vocab/tools'
 import { taskDoc } from '@yaks/task/vocab'
+import { taskText } from '@yaks/task/text'
 import { runs as taskRuns } from '@yaks/task/tools'
 import { goalDoc } from '@yaks/goal/vocab'
 import { runs as goalRuns } from '@yaks/goal/tools'
@@ -29,11 +30,7 @@ import { kernelDoc } from '@yaks/kernel/vocab'
 import { runs as commentRuns } from '@yaks/kernel/tools'
 import { derivedEid, minted } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
-import {
-  conversationTask,
-  taskTitleLimit,
-  taskWord,
-} from '@yaks/platform/task-rows'
+import { conversationTask, taskWord } from '@yaks/platform/task-rows'
 import { writes } from '@yaks/member'
 import type { Held } from './build-door.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -195,26 +192,28 @@ let detailOf = async (store: OperatorStore, who: Held, item: string) => {
 let addFromPage = async (store: OperatorStore, who: Held, given: unknown) => {
   let form = given as { id?: unknown; title?: unknown }
   let id = taskWord(form?.id)
-  let title = taskWord(form?.title)?.trim()
-  if (!id || !minted(id) || !title || title.length > taskTitleLimit) {
-    throw refuse('arguments', 'Enter a task title.')
+  let text = taskWord(form?.title)
+  if (!id || !minted(id) || !text?.trim()) {
+    throw refuse('arguments', 'Enter what needs doing.')
   }
   if (who.administrative) throw refuse('access', 'Use your seat to add a task.')
   let { space, person } = who
   let request = derivedEid(
-    'tasks-page|' + JSON.stringify([space, person, id, title]),
+    'tasks-page|' + JSON.stringify([space, person, id, text.trim()]),
   )
   let task = derivedEid(`tasks-page-task|${request}`)
+  let doc = taskText(text)
   await receive(
     store,
     { space, person, channel: 'chat', task, about: task },
-    title,
+    text,
     {
       id: request,
+      title: doc.title,
       first: [{
         entity: { eid: task },
         task: {},
-        doc: { title },
+        doc,
         filed: { project: space },
         $actor: { by: person },
       }],

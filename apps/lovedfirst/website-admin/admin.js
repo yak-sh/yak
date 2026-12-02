@@ -1,9 +1,18 @@
 import { me, syncStatus } from './api/client.js'
+import { modalHead } from './api/_client-modal.js'
 import { media } from './media.js'
 import { news } from './news.js'
 import { facebook } from './facebook.js'
 import { fundraisers } from './fundraisers.js'
 import { why } from './fields.js'
+
+for (let id of ['editor', 'fundraiser-sales']) {
+  let dialog = document.getElementById(id)
+  modalHead(
+    document.getElementById(dialog.getAttribute('aria-labelledby')),
+    () => dialog.close(),
+  )
+}
 
 let access = document.querySelector('#access')
 let pages = { news, media, fundraisers, facebook }

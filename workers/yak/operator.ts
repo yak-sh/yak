@@ -110,6 +110,7 @@ import { runs as memoryRuns } from '@yaks/memory/tools'
 import { memoryAudience } from '@yaks/platform/operator-memory'
 import { held, workNames } from './operator-tasks.ts'
 import { conversationTask } from '@yaks/platform/task-rows'
+import { taskText } from '@yaks/task/text'
 import { worded } from '@yaks/tools'
 import { keepResult, resultValue } from './results.ts'
 import { outputView } from '@yaks/context'
@@ -3883,7 +3884,7 @@ export let operating = (
       old ? { entity: { eid: task }, completed: null, cancelled: null } : {
         entity: { eid: task },
         task: {},
-        doc: { title: text.split('\n')[0].slice(0, 160), body: text },
+        doc: taskText(text),
         filed: { project: space.eid },
         $actor: { by },
       },
@@ -4125,7 +4126,7 @@ export let operating = (
         await g.apply([{
           entity: { eid: task },
           task: {},
-          doc: { title: body.split('\n')[0].slice(0, 160), body },
+          doc: taskText(body),
           filed: { project: space.eid },
           $actor: { by: held.person },
         }], { trusted: true })
