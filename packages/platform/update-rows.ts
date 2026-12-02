@@ -148,6 +148,12 @@ export let updatesIn = (rows: Bundle[], space: string): Update[] =>
   ).sort((a, b) => newsOrder(a.update, b.update) || a.rank - b.rank)
     .map((h) => h.update)
 
+/** The most Updates a page draws, the first of them in `newsOrder`: every
+ * space's together drew each one's 50, 435 KB for 200 cards across 13
+ * spaces, and its server's render grew with them (T-3422). Search finds the
+ * rest. */
+export let SHOWN = 50
+
 /** The order a page lists Updates in: what needs the person first, then the
  * newest. */
 export let newsOrder = (

@@ -6,6 +6,7 @@ import { bindUpdates } from './updates-list-browser.ts'
 import { cardsView, type UpdatesView } from './updates-view.ts'
 import {
   offerRows,
+  SHOWN,
   type Update,
   updateCards,
   updateOffers,
@@ -80,6 +81,28 @@ test('the Updates cards draw again as the Operator and the directory write: what
   equal(shown(root), ['ask', 'friend', 'old'])
   g.set(updateCards(SPACE), updateRows(ADA, SPACE, [old]))
   equal(shown(root), ['friend', 'old'], 'an answered question leaves')
+})
+
+test('a page draws the first SHOWN Updates and says search finds the rest, as drawn and drawn again', () => {
+  let many = Array.from(
+    { length: SHOWN + 2 },
+    (_, i) => update(`u${i}`, String(28 - (i % 28)).padStart(2, '0')),
+  )
+  let root = page(many)
+  let note = () => root.querySelector('.Note')?.textContent
+  equal([shown(root).length, note()], [
+    SHOWN,
+    `The newest ${SHOWN}. Search finds the rest.`,
+  ])
+  let g = held(many.slice(0, 1))
+  bindUpdates(root, g)
+  g.set(updateCards(SPACE), updateRows(ADA, SPACE, many))
+  equal([shown(root).length, note()], [
+    SHOWN,
+    `The newest ${SHOWN}. Search finds the rest.`,
+  ])
+  g.set(updateCards(SPACE), updateRows(ADA, SPACE, many.slice(0, SHOWN)))
+  equal([shown(root).length, note()], [SHOWN, undefined])
 })
 
 test('a card drawn again keeps its actions’ id, and what was new when the page opened stays new', () => {

@@ -32,6 +32,7 @@ import { entityLink } from '@yaks/ux/entity-popup'
 import type { Bundle } from '@yaks/graph'
 import {
   newsOrder,
+  SHOWN,
   type Shown,
   type Update,
   updateAnchor,
@@ -620,32 +621,43 @@ let whereFrom = (space: Spot) =>
     `${space.title || space.slug} · ${space.operator}`,
   )
 
-/** The cards of the person's `updates`, each with the apps of its space
- * (`apps`), or that there are none yet. */
+/** The cards of the person's `updates`, the first `SHOWN` of them, each
+ * with the apps of its space (`apps`), or that there are none yet. */
 export let cardsView = (
   view: UpdatesView,
   updates: Placed[],
   apps: (space: Spot) => Apps,
 ): ReactNode =>
   updates.length
-    ? updates.map((u) =>
-      card(
-        {
-          space: u.space,
-          apex: view.apex,
-          back: view.here ?? view.back,
-          history: !!view.filter,
-        },
-        u.dismissed ? { ...u, unread: false } : u,
-        apps(u.space),
-        h(
-          Fragment,
-          null,
-          view.back ? whereFrom(u.space) : null,
-          view.filter?.q && u.dismissed ? h(State, null, 'Archived') : null,
-        ),
-      )
-    )
+    ? [
+      ...updates.slice(0, SHOWN).map((u) =>
+        card(
+          {
+            space: u.space,
+            apex: view.apex,
+            back: view.here ?? view.back,
+            history: !!view.filter,
+          },
+          u.dismissed ? { ...u, unread: false } : u,
+          apps(u.space),
+          h(
+            Fragment,
+            null,
+            view.back ? whereFrom(u.space) : null,
+            view.filter?.q && u.dismissed ? h(State, null, 'Archived') : null,
+          ),
+        )
+      ),
+      updates.length > SHOWN
+        ? h(
+          'p',
+          { key: 'more', className: 'Note' },
+          view.filter?.q
+            ? `The newest ${SHOWN} that match. A narrower search finds the rest.`
+            : `The newest ${SHOWN}. Search finds the rest.`,
+        )
+        : null,
+    ]
     : view.filter
     ? h(
       Empty.Title,

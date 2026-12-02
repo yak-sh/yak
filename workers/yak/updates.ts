@@ -39,6 +39,7 @@ import {
   matchesUpdate,
   newsOrder,
   offerRows,
+  SHOWN,
   type UpdateFilter,
   updateRows,
 } from '@yaks/platform/update-rows'
@@ -50,7 +51,7 @@ import { daySlot } from '@yaks/platform/updates-day'
 export { type Apps, bySha, chatAt, draftAt }
 import { lastDay } from './views.ts'
 import { PICTURES } from '@yaks/session/conversation'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import { attachmentKey } from './attachment-key.ts'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { EID, inApp } from './tool.ts'
@@ -98,16 +99,22 @@ type Asking = { seen?: boolean; filter?: UpdateFilter; dir?: Directory }
  * them first and then newest first, each with its space, and how many wait
  * on them in all and in each space (`by`, by slug). A space whose Operator
  * did not answer is left out, its failure in `missed` for the caller. One space's Updates
- * are this read of that space alone (`updatesOf`). */
+ * are this read of that space alone (`updatesOf`). `seen` marks read what a
+ * page draws of them (`SHOWN`), behind the answer. */
 export let updatesAcross = async (
   env: Env,
   seats: Seat[],
   { seen = false, filter = {}, dir }: Asking = {},
 ): Promise<
-  Updates & { by: Map<string, number>; missed: Missed[]; read: Read[] }
+  Updates & {
+    by: Map<string, number>
+    missed: Missed[]
+    read: Read[]
+    marked: Promise<void>
+  }
 > => {
   let { q, archived } = filter
-  let args = q || archived ? filter : seen ? { seen } : {}
+  let args = q || archived ? filter : {}
   let index = archived
     ? undefined
     : dir ?? directory(bound(env.DIRECTORY, fetch, env))
@@ -133,17 +140,39 @@ export let updatesAcross = async (
     }
   }))
   let updates = read.flatMap((r) => r.updates).sort(newsOrder)
+  let marked = seen && !q && !archived
+    ? markSeen(env, seats, read, updates)
+    : Promise.resolve()
   return {
     updates,
     waiting: read.reduce((n, r) => n + r.waiting, 0),
     by: new Map(read.map((r) => [r.space.slug, r.waiting])),
     missed,
     read,
+    marked,
   }
 }
 
+// The unread Operator Updates a page draws, marked read in each one's space
+// behind the read, which no page waits for. One past what it draws stays
+// new.
+let markSeen = (env: Env, seats: Seat[], read: Read[], news: Placed[]) => {
+  let drawn = new Set(news.slice(0, SHOWN).map((u) => u.eid))
+  let marked = Promise.all(seats.map(({ space, who }, i) => {
+    let seen = read[i].cards.filter((u) => u.unread && drawn.has(u.eid))
+      .map((u) => u.eid)
+    return seen.length &&
+      operatorDoor(env, space, who, 'updates', { seen }).catch((error) =>
+        caught(error, { request: 'updates seen', space: space.slug })
+      )
+  })).then(() => {})
+  background(marked)
+  return marked
+}
+
 /** A person's Updates in one space, and what it read (`read`): the
- * Operator's and the directory's. `seen` marks what they read now as read. */
+ * Operator's and the directory's. `seen` marks what they read now as read,
+ * and answers once it has. */
 export let updatesOf = async (
   env: Env,
   space: Space,
@@ -151,11 +180,12 @@ export let updatesOf = async (
   seen = false,
   dir?: Directory,
 ): Promise<Updates & { read: Read[] }> => {
-  let { updates, waiting, missed, read } = await updatesAcross(env, [{
+  let { updates, waiting, missed, read, marked } = await updatesAcross(env, [{
     space,
     who,
   }], { seen, dir })
   if (missed.length) throw missed[0].error
+  await marked
   return { updates, waiting, read }
 }
 
@@ -341,9 +371,10 @@ let listed = (
     apex: apex(env),
     ...back ? { back } : {},
   }
+  let shown = new Set(updates.slice(0, SHOWN).map((u) => u.eid))
   let rows = read.flatMap(({ space, cards, offers }) => [
-    ...updateRows(person, space.eid, cards),
-    ...offerRows(person, space.eid, offers),
+    ...updateRows(person, space.eid, cards.filter((u) => shown.has(u.eid))),
+    ...offerRows(person, space.eid, offers.filter((u) => shown.has(u.eid))),
     ...appRows(person, space.eid, apps(space)),
   ])
   return h(

@@ -899,6 +899,20 @@ test('Updates shown in place are read, as opening their page reads them', async 
   assertEquals(await unread(), 0)
 })
 
+test('a page marks read only the Updates it drew', async () => {
+  let [drawn, past] = ['drawn', 'past'].map((id) =>
+    notification({ to: eid, words: `Seen ${id}.`, by: bo, id })
+  )
+  await store.g.apply([drawn, past], { trusted: true })
+  let unread = async () =>
+    (await read(ada)).updates.filter((u) =>
+      u.unread && [drawn, past].some((n) => n.entity.eid == u.eid)
+    ).map((u) => u.words)
+  assertEquals(await unread(), ['Seen past.', 'Seen drawn.'])
+  await updating(store, as(ada), { seen: [drawn.entity.eid] })
+  assertEquals(await unread(), ['Seen past.'])
+})
+
 test('All Updates sends its heading before the cards and carries the cards in the same page', async () => {
   let words = 'A notice waiting for the All Updates cards.'
   await store.g.apply([notification({ to: ada, words })], { trusted: true })

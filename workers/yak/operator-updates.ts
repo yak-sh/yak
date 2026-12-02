@@ -27,6 +27,7 @@ import { type Choice, showing, shown as shownBy } from '@yaks/task'
 import {
   matchesUpdate,
   type Place,
+  SHOWN,
   type Shown,
   type Update,
   type UpdateFilter,
@@ -198,7 +199,7 @@ let shownOf = async (store: Store, rows: (Bundle | undefined)[]) => {
 // nothing else; how a task stands is the chat's. Their chats land in
 // Replies, which is the chat app's, so they are never read here.
 let WITHIN = ['decision', 'notification']
-let MOST = 50
+let MOST = SHOWN
 
 // Their threads in Updates, the dismissed among them where `all`.
 let threadsOf = async (
@@ -609,7 +610,8 @@ export let handledOf = async (store: Store, person: string, eids: string[]) => {
 
 /**
  * What a person does in their Updates: reads them (`{}`, or `{seen}` to
- * mark what they read now as read, or `{dismissed}` for the notices they
+ * mark what they read now as read, `{seen: [eid…]}` to mark only those of
+ * them, the ones a page drew, or `{dismissed}` for the notices they
  * dismissed, or `{count}` for how many wait on them alone), reads one (`{open}`), dismisses a notice (`{dismiss}`), reads
  * a file one of their questions shows (`{shown, eid}`: its address and
  * media type), answers a question with a choice (`{choose, choice}`), or
@@ -655,7 +657,7 @@ export let updating = async (
   }
   let q = str('q').trim()
   if (q || args.archived === true) {
-    return await updatesOf(store, person, space, Infinity, {
+    return await updatesOf(store, person, space, q ? Infinity : MOST, {
       q: q || undefined,
       archived: args.archived === true,
     })
@@ -675,8 +677,11 @@ export let updating = async (
   let about = str('choose') || str('reply')
   if (!about) {
     let read = await updatesOf(store, person, space)
-    let unread = read.updates.filter((u) => u.unread)
-    if (args.seen === true && unread.length) {
+    let drawn = Array.isArray(args.seen) ? new Set(args.seen) : null
+    let unread = read.updates.filter((u) =>
+      u.unread && (args.seen === true || !!drawn?.has(u.eid))
+    )
+    if (unread.length) {
       await store.g.apply(
         (await Promise.all(unread.map((u) => opening(store, person, u.eid))))
           .flat(),
