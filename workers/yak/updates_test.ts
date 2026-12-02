@@ -275,6 +275,7 @@ test('All updates sits above the space picker and opens with that space still se
   assertEquals(links, [
     dashboardPath(club.slug),
     chatPath(club.slug),
+    talkPath('tasks', club.slug),
     updates,
     `${chatPath(club.slug, 'new')}?app=notes`,
     `${chatPath(club.slug, 'new')}?app=meetings`,

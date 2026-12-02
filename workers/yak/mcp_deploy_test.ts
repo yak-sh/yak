@@ -232,7 +232,9 @@ test('an app names no app, and the copy works at its own address', async () => {
     }
 
     // The page that brought its own base keeps it, alone.
-    let own = await (await k.at(host, '/sisters/own.html')).text()
+    let kept = await k.at(host, '/sisters/own')
+    assertEquals(kept.status, 200)
+    let own = await kept.text()
     assertEquals(own.split('<base href=').length - 1, 1)
     assertStringIncludes(own, '<base href="/elsewhere/">')
 

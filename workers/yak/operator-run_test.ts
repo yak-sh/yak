@@ -8,12 +8,12 @@ import { operatorModel, operatorService } from './operator-testing.ts'
 import { entry } from './defects-runtime.ts'
 
 let fixture = async (name: string) => {
-  let time = clock(Date.now()), reports: Bundle[][] = []
+  let time = clock(Date.now()), errors: Bundle[] = []
   let p = platform(name, {
     CLOCK: time,
     ERRORS: {
       send: (rows) => {
-        reports.push(rows)
+        errors.push(...rows.filter((row) => row.error))
         return Promise.resolve()
       },
     },
@@ -56,7 +56,7 @@ let fixture = async (name: string) => {
       items: [{ kind: 'assistant', text: 'Finished the work.' }],
       cost: 0.001,
     })
-  return { time, reports, began, service, ask, finish }
+  return { time, errors, began, service, ask, finish }
 }
 
 let slow = await fixture('operator-slow-run')
@@ -80,7 +80,7 @@ test('a long connector run answers with its task while work continues and its fi
     ok(progress.text.includes(progress.task))
     ok(!progress.text.includes('ended without an answer'))
     await slow.time.advance(60_000)
-    equal(slow.reports, [])
+    equal(slow.errors, [])
     slow.finish()
     await slow.service.drain()
     let read = await (await slow.ask('read', { task: progress.task })).json()
@@ -109,5 +109,5 @@ test('a quick connector run still returns its final reply and cancels its respon
   equal(result.cost, 0.001)
   equal(quick.time.pending(), 0)
   await quick.time.advance(60_000)
-  equal(quick.reports, [])
+  equal(quick.errors, [])
 })

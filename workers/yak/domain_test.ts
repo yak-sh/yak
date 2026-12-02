@@ -145,7 +145,16 @@ test('a hostname finds its app, and only one app', async () => {
     assertEquals(shot.status, 200)
     assertEquals(await shot.text(), 'not really a png')
     // And a path below it is that app's path, not a space's.
-    let menu = await k.at(herbusiness101, '/menu.html')
+    let oldMenu = await k.at(herbusiness101, '/menu.html')
+    assertEquals(oldMenu.status, 308)
+    assertEquals(
+      new URL(
+        oldMenu.headers.get('location')!,
+        `https://${herbusiness101}/menu.html`,
+      ).href,
+      `https://${herbusiness101}/menu`,
+    )
+    let menu = await k.at(herbusiness101, '/menu')
     assertEquals(menu.status, 200)
     assertStringIncludes(await menu.text(), 'The menu')
     // A domain is the app's outright, `/.well-known/` included (@yaks/platform/routes
@@ -268,7 +277,8 @@ test('a domain on the space opens the space, apps and all', async () => {
     let root = await k.at(ourbookclub102, '/', { redirect: 'manual' })
     assertEquals(root.status, 200)
     assertStringIncludes(await root.text(), 'The book club')
-    let about = await k.at(ourbookclub102, '/about.html')
+    let about = await k.at(ourbookclub102, '/about')
+    assertEquals(about.status, 200)
     assertStringIncludes(await about.text(), 'Who we are')
     // And every other app of the space at its own directory, the address it
     // has on `<space>.yaks.app` — apps are directories of the domain.

@@ -67,8 +67,11 @@ test('a page whose module will not link or load reports it, tagged with the page
         '))</script>',
     )
     await agent.tool('app_deploy', app)
-    let served = async (path: string) =>
-      opened(await (await k.at(host, `/site/${path}`)).text(), site + path)
+    let served = async (path: string) => {
+      let page = await k.at(host, `/site/${path}`)
+      assertEquals(page.status, 200)
+      return opened(await page.text(), site + path)
+    }
     let filed = (body: Blob) =>
       k.at(host, '/site/api/report', {
         method: 'POST',
@@ -88,7 +91,7 @@ test('a page whose module will not link or load reports it, tagged with the page
     linked.raise({}, linked.main)
     // A script that 404s, as the door answers it.
     assertEquals((await k.at(host, '/site/gone.js')).status, 404)
-    let gone = await served('gone.html')
+    let gone = await served('gone')
     let added = gone.document.createElement('script')
     added.setAttribute('src', new URL('gone.js', site).href)
     gone.document.head.append(added)
@@ -101,7 +104,7 @@ test('a page whose module will not link or load reports it, tagged with the page
     assertEquals(sent.map((b) => broken(b)[0].request), [
       'page /site/',
       'page /site/',
-      'page /site/gone.html',
+      'page /site/gone',
     ])
     for (let body of bodies) assertEquals((await filed(body)).status, 204)
 
@@ -114,7 +117,7 @@ test('a page whose module will not link or load reports it, tagged with the page
     )
     assertMatch(
       listed,
-      /page \/site\/gone\.html — failed to load script .*\/gone\.js/,
+      /page \/site\/gone — failed to load script .*\/gone\.js/,
     )
   } finally {
     await k.stop()
