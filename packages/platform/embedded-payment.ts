@@ -1,5 +1,5 @@
 import type { PaymentSession } from '@yaks/host/payments'
-import { BANK_FIRST, bankSavings, type GiftRates } from './giving.ts'
+import { BANK_FIRST, bankSavings, type GiftRates } from './gift-savings.ts'
 
 type Appearance = {
   theme?: 'stripe' | 'night'
