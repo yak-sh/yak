@@ -560,6 +560,45 @@ test('a fetch with no answer the page catches and reports is not filed', async (
   equal(await p.said(), [])
 })
 
+// The page's `import()` fails with the browser's words, and the page leaves it
+// uncaught (`error`), unhandled (`unhandledrejection`) or reports it itself:
+// what was filed.
+let imported = async (files: Files, message: string) => {
+  let p = page(files)
+  let error = new TypeError(message)
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  await p.heard.get('error')!({ target: p.win, error, filename: at, lineno: 9 })
+  await p.heard.get('unhandledrejection')!({ reason: error })
+  await report(Error('no chat', { cause: error }), 'chat')
+  return (await p.said()).length
+}
+let safari = 'Importing a module script failed.'
+let chrome = `Failed to fetch dynamically imported module: ${entry}`
+let firefox = `error loading dynamically imported module: ${entry}`
+
+test('an import that fails while the server cannot be reached is not filed', async () =>
+  equal(
+    [await imported({}, safari), await imported({}, chrome)],
+    [0, 0],
+  ))
+
+test('an import whose graph answers was stopped, not missing', async () =>
+  equal(
+    await imported({
+      [entry]: source,
+      [dep('hl.js')]: 200,
+      [dep('repl.js')]: 200,
+      [more]: 200,
+    }, firefox),
+    0,
+  ))
+
+test('an import the server refuses is filed', async () =>
+  equal(await imported({ [entry]: 404 }, chrome), 3))
+
+test('an import that fails naming nothing while the server answers is filed', async () =>
+  equal(await imported({ [at]: 200 }, safari), 3))
+
 test('the page says it is reconnecting while the client waits', () => {
   let p = page({})
   let reconnecting = p.heard.get('yak-reconnecting')!

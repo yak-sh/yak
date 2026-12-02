@@ -250,6 +250,39 @@
   }
   let module = (el) => el.tagName == 'SCRIPT' && el.type == 'module'
 
+  // A module `import()` that fails says no more than a module element's miss:
+  // its graph did not load. So it is judged the same way, asked again, and it
+  // is news only where the server refuses a file of it. Chrome and Firefox name
+  // the entry. Safari names nothing, so there the app's own server is asked
+  // whether it answers at all: one that cannot be reached is the connection
+  // gone, and one that answers leaves the failure news. An entry on another
+  // origin is not asked about; it is said as it comes.
+  let IMPORT =
+    /^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed\.)(?::\s*(\S+))?/
+  let root = new URL(script.dataset.yakAt, location.href).href
+  let importOf = (reason) => {
+    for (let r = reason, n = 0; r && typeof r == 'object' && n < 5; n++) {
+      let m = IMPORT.exec(said(r))
+      if (m) return { url: m[1] ? at(m[1]) : null }
+      r = r.cause
+    }
+    return null
+  }
+  let passed = ({ url }) =>
+    url
+      ? refused(url).then((missing) => !missing, () => true)
+      : plain(root, { cache: 'no-store' }).then((r) => {
+        r.body?.cancel()
+        return false
+      }, () => true)
+  // Files the failure `reason` with `file` at once, or, where it holds a
+  // failed import, once that import asked again is news.
+  let news = (reason, file) => {
+    let failed = importOf(reason)
+    if (!failed || unasked() || failed.url && !mine(failed.url)) return file()
+    return passed(failed).then((gone) => gone ? undefined : file())
+  }
+
   // What the fetch below already answered for: a rejection it judged (no
   // answer, or one the page gave up on, said there). The caller hears it
   // either way, and one it leaves uncaught, as itself or as another's cause,
@@ -309,14 +342,15 @@
     if (foreign(e) || stranger(e) || decided(e.error)) return
     // A notice the browser raises itself, such as a ResizeObserver loop, has
     // no error: its own message is the one that says what happened.
-    broke({
+    let body = {
       message: (e.error == null && e.message) || said(e.error),
       stack: muted(e) ? mutedStack() : placed(e),
       cause: causes(e.error),
       url: e.filename || location.href,
       line: e.lineno,
       mechanism: 'onerror',
-    })
+    }
+    return news(e.error, () => broke(body))
   }
   addEventListener('error', error, true)
 
@@ -326,14 +360,15 @@
   let rejection = (e) => {
     if (decided(e.reason)) return
     let status = e.reason && e.reason.status
-    ;(status < 500 ? send : broke)({
+    let body = {
       message: `unhandled rejection: ${said(e.reason)}`,
       stack: e.reason && e.reason.stack,
       cause: causes(e.reason),
       url: location.href,
       status,
       mechanism: 'onunhandledrejection',
-    })
+    }
+    return news(e.reason, () => (status < 500 ? send : broke)(body))
   }
   addEventListener('unhandledrejection', rejection)
 
@@ -343,14 +378,15 @@
   // rejected.
   globalThis[Symbol.for('yaks.report-caught')] = (error, place, tags) => {
     if (decided(error)) return
-    send({
+    let body = {
       message: `${place}: ${said(error)}`,
       stack: error?.stack,
       cause: error && causes(error),
       url: location.href,
       mechanism: 'catch',
       tags: { place, ...tags },
-    })
+    }
+    return news(error, () => send(body))
   }
 
   let consoleError = globalThis.console?.error
@@ -374,8 +410,10 @@
         url: location.href,
         mechanism: 'console',
       }
-      remember(body)
-      send(body)
+      news(error, () => {
+        remember(body)
+        send(body)
+      })
       consoleError.apply(console, args)
     }
   }
