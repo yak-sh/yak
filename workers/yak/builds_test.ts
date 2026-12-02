@@ -134,6 +134,22 @@ test('builds: the error names its statement, place and code', () => {
     ]),
     { step: 'Workers Builds setup', reason: 'repository fetch failed' },
   )
+  assertEquals(
+    failure([
+      'Executing user build command: ../../bin/build-yak install',
+      'Segmentation fault',
+      'Failed: error occurred while running build command',
+    ]),
+    { step: 'build command', reason: 'segmentation fault' },
+  )
+  assertEquals(
+    failure([
+      'Build failed: Your build is configured with a build token that ' +
+      'belongs to a user who has left your organization. This token is no ' +
+      'longer valid and cannot be managed by other members.',
+    ]).reason,
+    'build token invalid',
+  )
 })
 
 test('builds: a hook failure gets its checked-out commit from the log', async () => {

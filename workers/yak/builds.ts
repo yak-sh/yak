@@ -148,6 +148,7 @@ export let scrub = (line: string) =>
 /// scrub('API_TOKEN=abc123 Bearer xyz') -> 'API_TOKEN=[redacted] Bearer [redacted]'
 
 let STEPS: [RegExp, string][] = [
+  [/Executing user build command/, 'build command'],
   [/--- installing deno/, 'install Deno'],
   [/--- deno task check/, 'deno task check'],
   [/--- deno task test/, 'deno task test'],
@@ -185,6 +186,10 @@ let labelOf = (line: string) => {
     ? 'test failure'
     : /\bwhile fetching repository\b/i.test(line)
     ? 'repository fetch failed'
+    : /\bSegmentation fault\b/.test(line)
+    ? 'segmentation fault'
+    : /\bbuild token\b.*\bno longer valid\b/i.test(line)
+    ? 'build token invalid'
     : undefined
 }
 

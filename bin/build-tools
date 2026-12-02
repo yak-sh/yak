@@ -19,8 +19,9 @@ if ! command -v deno >/dev/null 2>&1; then
   # this build needs is the line below, not a login shell's. The installer
   # finishes by running jsr:@deno/installer-shell-setup, which would read the
   # repo's deno.json and refuse its frozen lockfile, so it runs from npm's
-  # cache, outside the repo.
-  if [ ! -x "$DENO_INSTALL/bin/deno" ]; then
+  # cache, outside the repo. A restore that fails partway leaves a truncated
+  # executable behind, so the cached one must run, not just exist.
+  if ! "$DENO_INSTALL/bin/deno" --version >/dev/null 2>&1; then
     echo "--- installing deno (not on the Workers Builds image)"
     mkdir -p "$cache"
     (cd "$cache" &&
