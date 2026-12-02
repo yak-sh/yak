@@ -58,7 +58,9 @@
   },
   "foot": {
     "mission": "Christian education in Nakasongola, Uganda.",
-    "contact": "Email Loved First"
+    "contact": "Email Loved First",
+    "navigation": "Footer",
+    "fund": "Gifts go to the sponsoring church’s Loved First fund."
   },
   "gallery": {
     "label": "From Nakasongola, Uganda",
