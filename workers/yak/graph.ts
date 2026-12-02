@@ -44,6 +44,7 @@ import {
   appListing,
   appRead,
   queryPage,
+  storedWindow,
   subscriptionPages,
 } from '@yaks/platform/app-read'
 import { plainListing, storeListing } from '@yaks/platform/store-listing'
@@ -7004,6 +7005,8 @@ export class Store extends Durable {
       (read) =>
         this.#queryMemory(read, { signal: request.signal, admission: 'wide' }),
       () => revision(this.#sql, 'data'),
+      (line) =>
+        storedWindow(this.#graph, wholeLine(line), this.#callerRead(request)),
     )
 
   #directoryAsked = async (

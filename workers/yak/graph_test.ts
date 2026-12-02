@@ -575,10 +575,10 @@ let wide = await (async () => {
     }], owner)
     assertEquals(answer.status, 200, (await answer.text()).slice(0, 160))
   }
-  let read = (line: string, listing = true) =>
+  let read = (line: string, listing = true, live = false) =>
     get(
       store,
-      `/query?q=${encodeURIComponent(line)}&listing=${+listing}`,
+      `/query?q=${encodeURIComponent(line)}&listing=${+listing}&live=${+live}`,
       owner,
     )
   return { ctx, store, read, ids, notes }
@@ -625,6 +625,18 @@ test('wide app listings stop at the last match in default order', async () => {
   assertEquals(answer.status, 200)
   let rows = await answer.json()
   assertEquals(rows.map((row: Bundle) => row.entity.eid), wide.ids.toReversed())
+})
+
+test('wide stored live queries recover pages in query order', async () => {
+  let answer = await wide.read(
+    '.recipe&.fields=recipe.notes&.limit=5000',
+    true,
+    true,
+  )
+  assertEquals(answer.status, 200)
+  let rows = await answer.json() as Bundle[]
+  assertEquals(rows.map((row) => row.entity.eid), wide.ids.toReversed())
+  assert(rows.every((row) => (row.recipe as Comp).notes === wide.notes))
 })
 
 test('a wide subscription opens and refreshes in its original order and window', async () => {

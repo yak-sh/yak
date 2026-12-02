@@ -20,6 +20,7 @@ import {
 } from './write-owner.ts'
 import { friendsOver } from './friends-at.ts'
 import { lineOf } from './page-query.ts'
+import { wordsOf } from './client-words.ts'
 import {
   UPLOAD_CLIENT,
   UPLOAD_OWNER,
@@ -334,18 +335,8 @@ export let store = (base, {
       when: busy,
       tries: Infinity,
     }).then((docs) => {
-      documents = docs
-      let defs = {}
-      for (let doc of docs) {
-        for (let [name, def] of Object.entries(doc.$defs ?? {})) {
-          defs[name] = {
-            ...defs[name],
-            ...def,
-            properties: { ...defs[name]?.properties, ...def.properties },
-          }
-        }
-      }
-      return definitions = defs
+      documents = wordsOf(docs)
+      return definitions = documents.definitions
     }).catch((error) => {
       vocabulary = undefined
       throw error

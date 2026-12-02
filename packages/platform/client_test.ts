@@ -15,6 +15,7 @@ import { parseHTML } from 'linkedom'
 import { pair } from '../sync/testing.ts'
 import * as engine from './_client-replica.js'
 import { appClient } from './app-client.ts'
+import { wordsOf } from './client-words.ts'
 import { morph, store } from './client.js'
 
 test('a page subscription uses the Store window and its cursor despite other cached rows', async () => {
@@ -47,7 +48,7 @@ test('a page subscription uses the Store window and its cursor despite other cac
     fetch: () => Promise.reject(new Error('Unexpected request')),
     read,
     line: (q) => q,
-    vocabulary: () => Promise.resolve(vocab.docs),
+    vocabulary: () => Promise.resolve(wordsOf(vocab.docs)),
     identity: () => Promise.resolve(null),
     send: () => Promise.reject(new Error('Unexpected write')),
     recover: false,
@@ -169,14 +170,25 @@ test('a cold watch paints its fill before the replica and hands off without a re
     },
     line: (query) => query,
     vocabulary: () =>
-      Promise.resolve([{
+      Promise.resolve(wordsOf([{
         $defs: {
           recipe: {
             component: true,
             properties: { title: { type: 'string' } },
           },
+          note: {
+            component: true,
+            sync: 'none',
+            properties: { body: { type: 'string' } },
+          },
+          cursor: {
+            component: true,
+            sync: 'peers',
+            durable: 'connection',
+            properties: { x: { type: 'number' } },
+          },
         },
-      }]),
+      }])),
     identity: () => Promise.resolve(null),
     send: () => Promise.reject(new Error('Unexpected write')),
     recover: false,

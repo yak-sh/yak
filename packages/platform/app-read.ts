@@ -14,9 +14,18 @@ import { personalsIn } from '@yaks/member'
 import { type Line, parse, whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { kinded } from './app-subs.ts'
+import { storedQuery } from './client-words.ts'
 import { asking, screened } from './listing.ts'
 
 export { queryPage, subscriptionPages } from './query-page.ts'
+
+/** The storage revision also covers live queries over stored components. */
+export let storedWindow = async (
+  graph: Graph,
+  line: Line,
+  opts: ReadOpts,
+): Promise<boolean> =>
+  storedQuery(line, graph.vocab.def) && !await graph.view(line, opts)
 
 type Agg = 'count' | 'distinct' | 'tally'
 let AGGS: Agg[] = ['count', 'distinct', 'tally']

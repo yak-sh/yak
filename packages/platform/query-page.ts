@@ -118,18 +118,20 @@ export let queryPage = async (
   read: Handler,
   reserve: Reserve,
   revision: () => number,
+  storedWindow?: (query: string) => boolean | Promise<boolean>,
 ): Promise<Response> => {
   let first = await read(request)
   if (first.status != 400) return first
   let url = new URL(request.url)
-  if (
-    url.searchParams.get('listing') != '1' ||
-    url.searchParams.get('live') == '1'
-  ) return first
+  if (url.searchParams.get('listing') != '1') return first
   let refused = await budgetRefusal(first)
   if (!refused) return first
-  let window = windowed(parse(url.searchParams.get('q') ?? ''))
+  let line = url.searchParams.get('q') ?? ''
+  let window = windowed(parse(line))
   if (!window) return first
+  if (
+    url.searchParams.get('live') == '1' && !await storedWindow?.(line)
+  ) return first
   try {
     return await stable(
       () =>

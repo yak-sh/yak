@@ -4,10 +4,10 @@ import { composed, comps, dead } from '@yaks/graph/bundle'
 import { isAlias, mint } from '@yaks/graph/identity'
 import { type Clock, same } from '@yaks/fp'
 import { type Fetch, type Frame, type SyncOpts, WriteRefused } from '@yaks/sync'
-import type { VocabDoc } from '@yaks/vocab'
 import { stringify } from '@yaks/vocab/wire'
 import { appOutbox } from './app-outbox.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
+import { storedQuery, type Words } from './client-words.ts'
 import { named, unnamed } from './listing.ts'
 
 type BundleMeta = { $was?: Bundle['$was']; kind?: Bundle['kind'] }
@@ -24,7 +24,7 @@ type Options = {
   clock: Clock
   connect: SyncOpts['connect']
   fetch: Fetch
-  vocabulary: () => Promise<VocabDoc[]>
+  vocabulary: () => Promise<Words>
   line: (query: string) => string
   read: (query: string) => Promise<Snapshot>
   identity: () => Promise<string | null>
@@ -65,7 +65,7 @@ export let appClient = (opts: Options) => {
   let sending = new AbortController()
   let closed = false
   let engine: Engine | undefined
-  let documents: Promise<VocabDoc[]> | undefined
+  let documents: Promise<Words> | undefined
   let words = () =>
     documents ??= opts.vocabulary().catch((error) => {
       documents = undefined
@@ -137,7 +137,7 @@ export let appClient = (opts: Options) => {
   }
   let build = async (): Promise<Client> => {
     if (closed) throw new Error('client is closed')
-    let [docs, runtime] = await Promise.all([
+    let [{ docs }, runtime] = await Promise.all([
       words(),
       (opts.engine ?? replicaModule)(),
     ])
@@ -380,16 +380,13 @@ export let appClient = (opts: Options) => {
       let answer = filling.get(line)!
       let seed = Promise.all([answer, words(), opts.recover ? restore() : []])
         .then(
-          ([value, docs, queued]) => {
+          ([value, words, queued]) => {
             if (
               shut || inner || queued.some((entry) =>
                 entry.state === 'pending'
               ) ||
-              docs.some((doc) =>
-                Object.values(doc.$defs ?? {}).some((def) =>
-                  def.sync === 'none' || def.sync === 'peers'
-                )
-              )
+              words.mixed &&
+                !storedQuery(line, (name) => words.definitions[name])
             ) return false
             provisional = structuredClone(value)
             rows = Array.isArray(provisional) ? provisional : []
