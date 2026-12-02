@@ -478,6 +478,17 @@ let [recipe] = (await owner.answer('graph_apply', {
   }],
 })).rows
 
+test('graph_query returns a runnable correction for a misspelled projected property', async () => {
+  let ask = (q: string) => owner.answer('graph_query', { app: shelf, q })
+  let { message } = await throws(
+    () => ask(`.eid=${recipe.entity.eid}&.fields=doc.titel`),
+    'unknown property: doc.titel',
+  ) as Error
+  let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
+  ok(retry, message)
+  equal((await ask(JSON.parse(retry!))).rows.map((row) => row.doc), [recipeDoc])
+})
+
 test('graph_query reads a standalone handle within its app and filters', async () => {
   let eid = recipe.entity.eid
   let handle = short(eid)

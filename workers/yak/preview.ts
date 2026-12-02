@@ -126,6 +126,7 @@ import {
   type Ctx,
   inApp,
   integerIn,
+  reacquire,
   refuse,
   rejected,
 } from './tool.ts'
@@ -571,13 +572,20 @@ export let buildPreview = async (
     throw refuse('missing', 'This preview is no longer available.')
   }
   let raw = r2RawObjects(env.BLOBS)
-  let draft = 'draft' in work ? await openDraft(dir, app, work.draft) : null
+  let draft = 'draft' in work
+    ? await openDraft(dir, app, work.draft).catch((e) => {
+      if (e instanceof CallError && e.code == 'missing') return null
+      throw e
+    })
+    : null
+  if ('draft' in work && !draft) return { moved: true }
   let d = 'version' in work
     ? await dir.deployAt(app, work.version).then((release) =>
       release && { files: release.files, rows: [] }
     )
     : await drafting(raw, dir, app, draft)
   if (!d || stateOf(space.store, app.eid, work.link, d.files) != work.source) {
+    if (draft) return { moved: true }
     throw refuse(
       'conflict',
       'The preview changed while preparing. Open the link again.',
@@ -591,9 +599,7 @@ export let buildPreview = async (
     return { built: state, timing: timing.stages() }
   }
   let branch = work.branch
-  if (draft?.branch != branch) {
-    throw refuse('conflict', 'The preview branch changed. Open the link again.')
-  }
+  if (draft?.branch != branch) return { moved: true }
   let state = await recorded(raw, source)
   if (!state) throw Error('The preview files are missing before branch setup.')
   await standing(
@@ -615,6 +621,13 @@ export let buildPreview = async (
   return { standing: true }
 }
 
+let RESELECT = 3
+class PreviewMoved extends CallError {
+  constructor() {
+    super('conflict', 'The draft kept changing during preview preparation.')
+  }
+}
+
 let prepare = async (
   ctx: Ctx,
   work: PreviewWork,
@@ -622,8 +635,11 @@ let prepare = async (
 ): Promise<PreparedPreview | null> => {
   let { env } = ctx
   let objects = env.OUTLAST!
+  let revision = 'draft' in work && work.revision ? `:${work.revision}` : ''
   let id = objects.idFromName(
-    `preview:${work.source}:${'branch' in work ? work.branch : 'files'}`,
+    `preview:${work.source}:${
+      'branch' in work ? work.branch : 'files'
+    }${revision}`,
   )
   let time = env.CLOCK ?? system
   let ask = (wait: number) =>
@@ -641,6 +657,7 @@ let prepare = async (
     if (deadline != null) break
   }
   ctx.clock?.include(out?.timing ?? null)
+  if (out && 'moved' in out) throw new PreviewMoved()
   if (out && 'failed' in out) throw refuse(out.failed.code, out.failed.reason)
   return out
 }
@@ -715,7 +732,10 @@ let following = async (
   let d = await drafting(r2RawObjects(ctx.env.BLOBS), ctx.dir, app, of)
   let branch = of.branch
   let source = stateOf(space.store, app.eid, link, d.files)
-  let work = { ...target, source, draft: of.eid }
+  // A new write can restore an earlier file hash. Its preparation must not
+  // reuse the moved result of a job that observed the intervening edit.
+  let revision = `${app.version ?? 0}:${newest(d.rows)[0]?.eid ?? ''}`
+  let work = { ...target, source, draft: of.eid, revision }
   let state = await previewFiles(ctx, space, app, d, work, deadline)
   if (!state) return null
   let candidate = previewing(app, link, source, mount, branch, !!state.worker)
@@ -938,6 +958,55 @@ let shownDraft = async (
     )
   }
   return d
+}
+
+let preparedDraft = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  who: Who,
+  of: AppDraft,
+  args: Args,
+) => {
+  for (let attempt = 0;; attempt++) {
+    ctx.doing?.('the private draft link is being prepared')
+    let held = await previewStage(
+      ctx,
+      'preview_link',
+      () => linkOf(ctx, space, app, who, of),
+    )
+    let { draft, link, mount } = held
+    ctx.doing?.('the draft is building for its private link')
+    try {
+      await previewStage(
+        ctx,
+        'preview_draft',
+        () => following(ctx, space, app, draft, link, mount, who),
+      )
+      return { ...held, space, app }
+    } catch (e) {
+      if (!(e instanceof PreviewMoved)) throw e
+      if (attempt == RESELECT) {
+        throw refuse(
+          e.code,
+          `${e.message} When writes settle, retry app_preview ${
+            JSON.stringify({
+              ...args,
+              space: space.slug,
+              app: app.slug,
+              draft: of.eid,
+            })
+          }`,
+        )
+      }
+    }
+    ctx.dir.reread()
+    let now = await reacquire(ctx, space, app)
+    space = now.space
+    app = now.app!
+    who = now.who
+    of = await shownDraft(ctx, space, app, of.eid)
+  }
 }
 
 // A page as yak-browser rendered it, held on the space's budget for the most
@@ -1183,18 +1252,16 @@ export let preview = async (ctx: Ctx, args: Args) => {
     throw refuse('arguments', "draft: the id of one of the app's drafts")
   }
   let of = await shownDraft(ctx, space, app, draftId)
-  ctx.doing?.('the private draft link is being prepared')
-  let { draft, link, mount, at } = await previewStage(
+  let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
     ctx,
-    'preview_link',
-    () => linkOf(ctx, space, app, who, of),
+    space,
+    app,
+    who,
+    of,
+    args,
   )
-  ctx.doing?.('the draft is building for its private link')
-  await previewStage(
-    ctx,
-    'preview_draft',
-    () => following(ctx, space, app, draft, link, mount, who),
-  )
+  space = readySpace
+  app = readyApp
   let url = at + path
   let value: Record<string, unknown> = {
     url,
@@ -1341,6 +1408,7 @@ let serve = async (
   env: Env,
   signal?: AbortSignal,
   deadline?: number,
+  attempt = 0,
 ): Promise<Response> => {
   let found = await waiting('preview_admission', () => target(req, env))
   signal?.throwIfAborted()
@@ -1392,6 +1460,12 @@ let serve = async (
         deadline,
       ))
   } catch (e) {
+    if (e instanceof PreviewMoved) {
+      dir.reread()
+      return attempt < RESELECT
+        ? serve(req, env, signal, deadline, attempt + 1)
+        : privateResponse(cors(previewWaiting(req, true)))
+    }
     // What stops a state being built is the draft's to fix, said where the
     // person watching it will read it.
     if (!(e instanceof CallError)) throw e

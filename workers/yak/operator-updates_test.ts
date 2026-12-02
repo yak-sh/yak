@@ -187,6 +187,7 @@ let FIXING = {
   app_deploy: true,
   app_errors: true,
   notification_send: true,
+  subscription_cancel: true,
   mail_send: false,
   graph_apply: false,
   code_mode: false,
@@ -194,8 +195,15 @@ let FIXING = {
 }
 
 test('a fixed break tells its person only what the Operator wrote them, linked to its chat', async () => {
+  let subscription = crypto.randomUUID()
+  await store.g.apply([{
+    entity: { eid: subscription },
+    wake: { for: ada },
+    watch: { query: '.doc' },
+  }], { trusted: true })
   script.push(
-    call('tool_load', { names: ['code_mode'] }),
+    call('tool_load', { names: ['code_mode', 'subscription_cancel'] }),
+    call('subscription_cancel', { subscription }),
     call('notification_send', {
       subject: 'Recipes: printing works again',
       text: 'The print button stopped working. I fixed it; nothing to do.',
@@ -218,6 +226,12 @@ test('a fixed break tells its person only what the Operator wrote them, linked t
   assertStringIncludes(
     asked.at(-1)!,
     "code_mode is not held in this turn: this turn answers words that are not the person's own",
+  )
+  assertEquals(
+    (await store.g.get([subscription])).some((row) =>
+      row.watch && !row.tombstone
+    ),
+    false,
   )
   let all = (await read(ada)).updates
   let fixed = all.find((u) => u.subject == 'Recipes: printing works again')!

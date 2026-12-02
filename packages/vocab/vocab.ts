@@ -730,6 +730,14 @@ let edits = (a: string, b: string): number => {
   return row[b.length]
 }
 
+// Adjacent letters entered in the opposite order are one spelling slip.
+let swapped = (a: string, b: string): boolean => {
+  if (a.length != b.length) return false
+  let i = [...a].findIndex((letter, j) => letter != b[j])
+  return i >= 0 && a[i] == b[i + 1] && a[i + 1] == b[i] &&
+    a.slice(i + 2) == b.slice(i + 2)
+}
+
 /**
  * The names closest to a word nothing declares, best first and at most
  * `most`: a slip (within a third of the word in edits; one edit from a
@@ -773,7 +781,7 @@ export let nearest = (
     let compound = words.length > 1 && words.length == parts.length &&
       (words.filter((word, i) => word == parts[i]).length == words.length - 1 ||
         words.toSorted().join('_') == parts.toSorted().join('_'))
-    let d = part ? 1 : edits(w, n)
+    let d = part || swapped(w, n) ? 1 : edits(w, n)
     // One edit is half a two-letter word, so it is a slip only of a name
     // that holds it whole: `id` of `eid`, but `in` of neither `on` nor `id`.
     let slip = w.length >= 3

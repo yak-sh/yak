@@ -584,6 +584,17 @@ let held = (
               `Try q: ${lines.join(' or ')}.`,
             )
           }
+          if (!hint && path.includes('.')) {
+            let component = path.split('.')[0]
+            let app = said ?? location
+            throw new CallError(
+              e.name,
+              e.message,
+              `List the declared properties with graph_schema ${
+                JSON.stringify({ component, app })
+              }, then use one of those property names in the original query.`,
+            )
+          }
         }
       }
       if (hint) {

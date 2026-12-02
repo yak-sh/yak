@@ -600,7 +600,7 @@ let OUTSIDE =
   "visitors wrote, another thread's note, or what an app's page sent), so " +
   'it holds reads, telling ' +
   'the person, and for a break app_files, app_preview, app_deploy and ' +
-  "app_errors; do the work with those. The person's own next message gives " +
+  "app_errors, plus subscription_cancel for the person's subscriptions. The person's own next message gives " +
   'back every tool.'
 
 // Why a member's turn on RCS (operator-channels.ts `UNPROVEN`) holds only
@@ -3072,7 +3072,9 @@ export let operating = (
         ...member
           ? holding(
             [...mine(), ...await accounts],
-            (t) => !!t.readOnly || TELLING.has(t.name),
+            (t) =>
+              !!t.readOnly || TELLING.has(t.name) ||
+              (channel == 'error' && t.name == 'subscription_cancel'),
             why,
           )
           : [],

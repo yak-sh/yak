@@ -72,13 +72,17 @@ export let crossedPaths = (
 export let current = <D extends Draft>(drafts: D[]) =>
   drafts.filter((d) => !d.behind)
 
-/** A named draft or the app's only current one. */
-let pick = <D extends Draft>(drafts: D[], asked?: string | null) =>
-  asked
-    ? drafts.find((d) => d.eid == asked)
-    : current(drafts).length == 1
-    ? current(drafts)[0]
-    : undefined
+/** A named draft, the caller's only current one, or the app's only current one. */
+let pick = <D extends AppDraft>(
+  drafts: D[],
+  asked?: string | null,
+  owns?: (draft: AppDraft) => boolean,
+) => {
+  if (asked) return drafts.find((d) => d.eid == asked)
+  let open = current(drafts)
+  let mine = owns ? open.filter(owns) : []
+  return mine.length == 1 ? mine[0] : open.length == 1 ? open[0] : undefined
+}
 
 type Retry = (draft: string) => string
 
@@ -224,13 +228,14 @@ export let toolDraft = (
   asked?: string | null,
   clock: Clock = system,
   hint = 'Choose a draft by calling:',
+  owns?: (draft: AppDraft) => boolean,
 ) =>
 async <A extends App, D extends AppDraft>(
   history: History<A>,
   app: A,
   drafts: D[],
 ) => {
-  let picked = pick(drafts, asked)
+  let picked = pick(drafts, asked, owns)
   if (picked || !asked && !current(drafts).length) return picked ?? null
   let [released, options] = await Promise.all([
     asked ? history.draftRelease(app, asked) : null,

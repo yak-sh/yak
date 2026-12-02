@@ -51,9 +51,11 @@ the row.
 ### Drafts
 
 - Every write returns its draft id. Use `draft: '<id>'` to choose among several
-  open drafts. If you omit `draft` when there are several, the tool lists their
-  ids, ages and changed paths. It selects the only open draft automatically.
-  With none open, a read sees the live files and a write opens a draft.
+  open drafts. With `draft` omitted, the tool selects this conversation's only
+  current draft, or the app's only current draft. If the choice is ambiguous,
+  the tool lists draft ids, author sessions, changed paths and calls to inspect
+  them. With no current draft, a read sees the live files and a write opens a
+  draft.
 - A release of a draft leaves behind every draft opened before it and not
   written to since, such as the Options it did not take. A Save or a version put
   back leaves every draft as it was. Such a draft stays open, and `op: 'list'`

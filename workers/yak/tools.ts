@@ -441,6 +441,7 @@ import {
   modifying,
   NEW,
   openDraft,
+  ownBy,
   releasing,
   replaced,
   replayed,
@@ -650,7 +651,8 @@ let FILES_INPUT: Shape = {
     draft: str(
       'Pass an open draft id when several drafts are open, or to choose ' +
         'the draft to discard or use as the base for drafts. Omit draft ' +
-        'to use the only open draft. With none open, a read sees the live ' +
+        "to use this conversation's only current draft or the app's only current draft. " +
+        'With none current, a read sees the live ' +
         'files and a write opens a draft. Released or discarded ids are ' +
         'closed. Use an open id or write without draft if none are open. ' +
         'Use new to read or list live files, or to start a separate draft from them on a write.',
@@ -5123,8 +5125,9 @@ let OURS: Row[] = [
           id,
           ctx.env.CLOCK,
           write
-            ? 'Inspect a draft with the call below, then set draft to that id in your original call.'
+            ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
             : undefined,
+          ownBy(who),
         )
       let asked = id == NEW
         ? anew(NEW, ctx.fileDraftCall ?? ctx.call)

@@ -363,7 +363,7 @@ export type PreviewWork =
   }
   & (
     | { version: number }
-    | { draft: string; branch?: number }
+    | { draft: string; branch?: number; revision?: string }
   )
 
 export type PreparedPreview =
@@ -371,6 +371,7 @@ export type PreparedPreview =
   & (
     | { built: Built }
     | { standing: true }
+    | { moved: true }
     | { failed: { code: string; reason: string } }
   )
 

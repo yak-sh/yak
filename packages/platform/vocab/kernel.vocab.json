@@ -154,6 +154,7 @@
       "component": true,
       "type": "object",
       "kind": true,
+      "description": "An attached file. Filter by its media type with .attachment.mime, for example .attachment.mime=image/png.",
       "before": [
         "doc"
       ],

@@ -21,6 +21,8 @@ import type { Env } from './env.ts'
 import { strip } from '@yaks/esbuild/strip'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from './testing.ts'
+import { buildPreview } from './preview.ts'
+import { apart } from './lib/hops.ts'
 import { crossed } from '../../packages/durable-object/testing.ts'
 
 let outlasts = (
@@ -472,6 +474,68 @@ test('app_deploy through the door runs in its object, one per arguments, and ans
     assertEquals(keys.length, 2)
     assertStringIncludes(keys[0], '|app_deploy|')
     assertEquals(keys[0] == keys[1], false)
+  } finally {
+    await k.stop()
+  }
+})
+
+test('app_preview follows the same draft after an edit supersedes its build', async () => {
+  let edit: () => Promise<void>
+  let sources: string[] = []
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: async (work) => {
+          if (!('branch' in work)) {
+            sources.push(work.source)
+            if (sources.length == 1) await edit()
+          }
+          return apart(() => buildPreview(env, work))
+        },
+      }),
+    }
+  })
+  try {
+    let space = unique('preview-moved')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let write = (content: string, draft?: string) =>
+      agent.answer('app_files', {
+        ...scope,
+        path: 'index.html',
+        content,
+        draft,
+      })
+    let first = await write('<h1>Before</h1>')
+    let draft = String(first.value?.draft)
+    edit = async () => {
+      let wrote = await write('<h1>After</h1>', draft)
+      assertEquals(wrote.value?.draft, draft, wrote.text)
+      let read = await agent.answer('app_files', {
+        ...scope,
+        draft,
+        op: 'read',
+        path: 'index.html',
+      })
+      assertEquals(read.value?.content, '<h1>After</h1>', read.text)
+    }
+    let preview = await agent.answer('app_preview', {
+      ...scope,
+      draft,
+      screenshot: false,
+    })
+    assertEquals(preview.value?.draft, draft, preview.text)
+    assertEquals(sources.length, 2)
+    assertEquals(new Set(sources).size, 2)
+    let link = new URL(String(preview.value?.url))
+    let page = await k.at(link.host, link.pathname)
+    assertEquals(page.status, 200)
+    assertStringIncludes(await page.text(), '<h1>After</h1>')
   } finally {
     await k.stop()
   }

@@ -237,6 +237,38 @@ test("an app with a live version keeps what live holds in every draft, and each 
   }
 })
 
+test("files select this session's only current draft among other sessions' drafts", async () => {
+  let app = await made('session-draft')
+  let who = (instrument: string): Ctx['who'] => ({
+    person: ADA,
+    agent: 'Claude',
+    via: 'oauth',
+    instrument,
+  })
+  let alice = who(crypto.randomUUID())
+  let bob = who(crypto.randomUUID())
+  let write = (content: string, caller: Ctx['who'], draft?: string) =>
+    run(
+      'app_files',
+      { app, path: 'index.html', content, draft },
+      undefined,
+      caller,
+    )
+  let a = (await write('original', alice, 'new')).value?.draft as string
+  let b = (await write('other session', bob, 'new')).value?.draft as string
+  let wrote = await write('updated', alice)
+  equal(wrote.value?.draft, a)
+  let read = (draft?: string) =>
+    run(
+      'app_files',
+      { app, op: 'read', path: 'index.html', draft },
+      undefined,
+      alice,
+    )
+  equal((await read()).value?.content, 'updated')
+  equal((await read(b)).value?.content, 'other session')
+})
+
 test('draft-only apps are listed, and a trashed one names the drafts and how to recover them', async () => {
   let app = await made('draft-only')
   let args = { app: `${space.slug}/${app}`, op: 'list' }

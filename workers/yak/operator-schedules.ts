@@ -389,7 +389,7 @@ export let subscriptionTools = (
       done: 'Stopped a watch for changes',
     },
     description:
-      'Cancel a subscription of the person you work for by its id from subscription_set or subscription_list. Available when acting on the subscription owner’s own request. Use subscription_list in turns triggered by a subscription, an app page, an error report, or another person’s thread.',
+      'Cancel a subscription of the person you work for by its id from subscription_set or subscription_list. Available on the subscription owner’s own request or in a turn fixing a break. Use subscription_list in turns triggered by a subscription, an app page, or another person’s thread.',
     parameters: {
       type: 'object',
       properties: {
