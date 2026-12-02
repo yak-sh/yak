@@ -239,6 +239,53 @@ export let mountPanel = (
     }
     return response
   }
+  let attachments = new Map<string, Promise<string | null>>()
+  let images = new Set<string>()
+  let loadImage = (path: string) => {
+    let held = attachments.get(path)
+    if (held) return held
+    let loading = sendTo(at + path).then(async (response) => {
+      if (response.status == 404) return null
+      if (!response.ok) throw new Error('Chat image read: ' + response.status)
+      if (!response.headers.get('content-type')?.startsWith('image/')) {
+        return null
+      }
+      let image = await response.blob()
+      if (signal.signal.aborted) return null
+      let address = URL.createObjectURL(image)
+      images.add(address)
+      return address
+    }).catch((error) => {
+      attachments.delete(path)
+      disconnected(error)
+      return null
+    })
+    attachments.set(path, loading)
+    return loading
+  }
+  let showImages = () => {
+    for (
+      let image of box.querySelectorAll<HTMLImageElement>(
+        'img[src^="?attachment="]',
+      )
+    ) {
+      let path = image.getAttribute('src')!
+      image.removeAttribute('src')
+      let link = image.closest('a')
+      void loadImage(path).then((address) => {
+        if (!address || !image.isConnected) return
+        image.src = address
+        if (link) link.href = address
+      })
+    }
+  }
+  let observer = new MutationObserver(showImages)
+  observer.observe(box, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['src'],
+  })
   let turns = turnClock((part) => {
     void sendTo(at + '?turn-timing=1', {
       method: 'POST',
@@ -521,6 +568,14 @@ export let mountPanel = (
   doc.addEventListener('click', (event) => {
     let link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
     if (!link || link.hash && link.pathname == location.pathname) return
+    if (
+      link.pathname == at && link.origin == location.origin &&
+      new URL(link.href).searchParams.has('attachment')
+    ) {
+      let target = new URL(panel.asking.here, location.origin)
+      target.search = link.search
+      link.href = target.href
+    }
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
   }, { capture: true, signal: signal.signal })
@@ -541,7 +596,10 @@ export let mountPanel = (
   signal.signal.addEventListener('abort', () => {
     clearTimeout(renewal)
     if (picture) URL.revokeObjectURL(picture)
+    observer.disconnect()
+    for (let image of images) URL.revokeObjectURL(image)
   }, { once: true })
+  showImages()
   box.hidden = false
   post('ready')
   newest()

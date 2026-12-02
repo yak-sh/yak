@@ -251,6 +251,7 @@ export let gitConfig: Config = {
  */
 export let operatorConfig: Config = {
   plugins: [
+    { use: '@yaks/api', facets: ['graph'] },
     { use: '@yaks/kernel', facets: ['vocab'] },
     provenance,
     { use: '@yaks/doc', facets: ['vocab'] },

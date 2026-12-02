@@ -1,4 +1,8 @@
-import { chatMarks, recentAppInputs } from '@yaks/platform/operator-replies'
+import {
+  chatMarks,
+  chatRequest,
+  recentAppInputs,
+} from '@yaks/platform/operator-replies'
 import { recallLinks } from './operator-recall.ts'
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
@@ -2653,6 +2657,18 @@ export let operatorRequest = async (
   if (path == '/operator/attachment') {
     let id = String(args.id ?? ''), at = Number(args.file)
     let [row] = await store.g.get([id])
+    let session = comp(row, 'entry')?.session
+    if (typeof args.app == 'string' && row) {
+      let request = comp(
+        row.operator_request ? row : await chatRequest(store.g, row),
+        'operator_request',
+      )
+      if (request?.channel != 'chat' || request.app != args.app) {
+        return Response.json({ message: 'That attachment is missing.' }, {
+          status: 404,
+        })
+      }
+    }
     let [use] = await store.g.get([attachmentOf(id, at)], ['attachment'])
     let named = comp(use, 'attachment')
     let sent = moved(store) ? undefined : (row?.operator_files ??
@@ -2665,7 +2681,6 @@ export let operatorRequest = async (
         address: String(named.artifact),
       }
       : old && { name: old.name, mime: old.mime, address: attachmentId(old) }
-    let session = comp(row, 'entry')?.session
     return file && row && await own(session ? String(session) : row.entity.eid)
       ? Response.json(file)
       : Response.json({ message: 'That attachment is missing.' }, {

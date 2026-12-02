@@ -406,7 +406,7 @@ test('a conversation’s watch hears where it stands, each step, and a reply as 
     await until(() => typed(again) == 'On it')
     await write([{
       entity: { eid: id() },
-      entry: { session: adas.root, seq: 3 },
+      entry: { session: adas.root },
       content: { body: 'On it' },
     }])
     await frames.tell(adas.root)

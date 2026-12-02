@@ -450,10 +450,15 @@ export let operatorAnswer = async (
     return empty
   }
   if (
-    panel && !(req.method == 'GET' && q.has('talk') &&
-        [...q.keys()].every((key) =>
-          ['talk', 'line', 'from', 'take'].includes(key)
-        ) ||
+    panel && !(req.method == 'GET' &&
+        (q.has('talk') &&
+            [...q.keys()].every((key) =>
+              ['talk', 'line', 'from', 'take'].includes(key)
+            ) ||
+          q.has('attachment') &&
+            [...q.keys()].every((key) =>
+              ['attachment', 'file'].includes(key)
+            )) ||
       req.method == 'POST' && !q.size)
   ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on
@@ -481,6 +486,7 @@ export let operatorAnswer = async (
     let file = await operatorDoor(env, space, who, 'attachment', {
       id: q.get('attachment'),
       file: Number(q.get('file')),
+      ...panel ? { app: panel.app } : {},
     }).catch((e) => e?.status == 404 ? null : Promise.reject(e)) as
       | { name: string; mime: string; address: string }
       | null
@@ -1903,7 +1909,6 @@ export let panelPage = async (
   let given = {
     at: PANEL,
     ticket,
-    chat: here,
     app: asking.app,
     operator: space.operator,
     parentOrigin,

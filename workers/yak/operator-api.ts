@@ -40,7 +40,7 @@ import {
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
-import type { Bundle, Graph, ReadOpts } from '@yaks/graph'
+import type { Bundle, ReadOpts } from '@yaks/graph'
 import { mayWrite, sight } from './operator-access.ts'
 import { spaceOf } from './operator-root.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -351,22 +351,18 @@ export let operatorApi = (
       },
     },
   )
-  // The store as `who` writes it: what is theirs, or nothing in the batch.
-  let writing = (who: Asker): Graph => ({
-    ...store.g,
-    apply: async (bundles, opts) => {
-      let routed = operatorWrite(bundles)
-      let rows = routed?.space == who.space ? routed.bundles : bundles
-      await mayWrite(store, who, rows)
-      return store.g.apply(rows, opts)
-    },
-  })
   let as = (who: Asker): Handler =>
     api({
-      graph: writing(who),
+      graph: store.g,
       subs,
       authenticate: () => ({ by: who.person }),
       read: () => sight(store, { person: who.person, member: true }),
+      write: async (_request, bundles) => {
+        let routed = operatorWrite(bundles)
+        let rows = routed?.space == who.space ? routed.bundles : bundles
+        await mayWrite(store, who, rows)
+        return rows
+      },
     })
   return {
     /** `/api/apply`, `/api/query` or `/api/ws`, asked by `who`. */

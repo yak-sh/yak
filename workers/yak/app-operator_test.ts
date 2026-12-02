@@ -27,7 +27,7 @@ import { system } from '@yaks/fp'
 
 let k = await kernel()
 let slug = unique('clerk')
-let { cookie } = await seed(k, [{ slug, apps: ['township'] }])
+let { cookie } = await seed(k, [{ slug, apps: ['township', 'elsewhere'] }])
 let space = (await k.dir.space(slug))!
 let app = (await k.dir.app(space, 'township'))!
 let itself = { [GRANT]: await owning(k.secret, storeName(space, app), app) }
@@ -526,7 +526,20 @@ test('the app’s browser session opens its platform frame and sends into the sa
   form.set('say', 'Make it June.')
   form.set('app', 'wrong-app')
   form.set('page', page)
-  form.set('context', JSON.stringify({ title: 'Dues', section: 'Meetings' }))
+  form.set(
+    'context',
+    JSON.stringify({
+      title: 'Dues',
+      section: 'Meetings',
+      screenshot: 'Page snapshot.jpg',
+    }),
+  )
+  let snapshot = Uint8Array.of(255, 216, 255, 217)
+  form.set(
+    'page_snapshot',
+    new Blob([snapshot], { type: 'image/jpeg' }),
+    'Page snapshot.jpg',
+  )
   let headers = { authorization: 'Bearer ' + frame.searchParams.get('ticket') }
   let [owner] = await k.dir.owners(space)
   let place = 'operator:new'
@@ -534,12 +547,21 @@ test('the app’s browser session opens its platform frame and sends into the sa
     entity: { eid: draftEid(owner, place) },
     draft: { by: owner, place, text: 'Words in the panel' },
   }
-  let saved = await k.at(frame.hostname, frame.pathname + '/apply', {
-    method: 'POST',
-    headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify(draftRows(space.eid, [draft])),
-  })
-  assertEquals(saved.status, 200, await saved.text())
+  let draftWrite = () =>
+    k.at(frame.hostname, frame.pathname + '/apply', {
+      method: 'POST',
+      headers: {
+        ...headers,
+        'content-type': 'application/json',
+        'idempotency-key': request,
+      },
+      body: JSON.stringify(draftRows(space.eid, [draft])),
+    })
+  let saved = await draftWrite()
+  assertEquals(saved.status, 200, await saved.clone().text())
+  let replayed = await draftWrite()
+  assertEquals(replayed.status, 200, await replayed.clone().text())
+  assertEquals(await replayed.json(), await saved.json())
   let forged = await k.at(frame.hostname, frame.pathname, {
     method: 'POST',
     body: form,
@@ -570,6 +592,26 @@ test('the app’s browser session opens its platform frame and sends into the sa
     `Their note from the page ${page} of the app township`,
   )
   assertStringIncludes(words.channel.framing, '"section":"Meetings"')
+  let image = `${frame.pathname}?attachment=${request}&file=0`
+  let loaded = await k.at(frame.hostname, image, { headers })
+  assertEquals(loaded.status, 200, await loaded.clone().text())
+  assertEquals(loaded.headers.get('content-type'), 'image/jpeg')
+  assertEquals(new Uint8Array(await loaded.arrayBuffer()), snapshot)
+  let withoutTicket = await k.at(frame.hostname, image, {
+    headers: { 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' },
+  })
+  assertEquals(withoutTicket.status, 403)
+  let other = await k.at(appHost, '/elsewhere/api/operator/panel', {
+    headers: { cookie, ...embedded },
+    redirect: 'manual',
+  })
+  let otherFrame = new URL(other.headers.get('location')!)
+  let outside = await k.at(frame.hostname, image, {
+    headers: {
+      authorization: 'Bearer ' + otherFrame.searchParams.get('ticket'),
+    },
+  })
+  assertEquals(outside.status, 404)
   let talk = await k.at(frame.hostname, frame.pathname + '?talk=1', { headers })
   assertEquals(talk.status, 200)
   assertStringIncludes((await talk.json()).html, 'Make it June.')
