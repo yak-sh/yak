@@ -6,6 +6,7 @@ import {
   bucketObjects,
   BucketUnavailable,
   objectBlobs,
+  ObjectChanged,
   patient,
   wholeObject,
 } from './object.ts'
@@ -325,8 +326,7 @@ test('a resumed stream refuses bytes from a different object version', async () 
   let opened = await bucketObjects(bucket, immediate).open('abc')
   await assertRejects(
     async () => new Response(await opened!.read()).text(),
-    Error,
-    'changed while reading',
+    ObjectChanged,
   )
   assertEquals(gets, 2)
 })

@@ -2,7 +2,7 @@
 
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { fromChunks, gathered, type Objects } from '@yaks/blob'
+import { fromChunks, gathered, ObjectChanged, type Objects } from '@yaks/blob'
 import type { History } from './objects.ts'
 import { storedPacks } from './pack-store.ts'
 
@@ -44,9 +44,9 @@ let fixture = () => {
           yield new Uint8Array(32)
         })()),
     }) as unknown as History
-  let packs = (tip: string) =>
-    storedPacks(history(tip), bucket, tip, () => Promise.resolve(tip))
-  return { packs, seen }
+  let packs = (tip: string, key = tip, at = bucket) =>
+    storedPacks(history(tip), at, key, () => Promise.resolve(tip))
+  return { packs, seen, bucket }
 }
 
 test('refreshes started together build one pack at a time, each tip once', async () => {
@@ -60,4 +60,31 @@ test('refreshes started together build one pack at a time, each tip once', async
     b.refresh(B),
   ])
   assertEquals([seen.built.sort(), seen.most], [[A, B], 1])
+})
+
+test('a pack another process replaces during a refresh is read again', async () => {
+  let { packs, seen, bucket } = fixture(), other = fixture()
+  await packs(A, 'main').refresh(A)
+  await other.packs(B, 'main').refresh(B)
+  let theirs = await (await other.bucket.open('main'))!.read()
+  // Between this process opening A's pack and reading its catalog, another
+  // publishes B's.
+  let raced = false
+  let racing = {
+    ...bucket,
+    open: async (key: string) => {
+      let object = await bucket.open(key)
+      return object && {
+        ...object,
+        read: async (range?: { from: number; to: number }) => {
+          if (!range?.from || raced) return object.read(range)
+          raced = true
+          await bucket.put('main', { stream: theirs })
+          throw new ObjectChanged(key)
+        },
+      }
+    },
+  } as Objects
+  await packs(B, 'main', racing).refresh(B)
+  assertEquals([raced, seen.built], [true, [A]])
 })

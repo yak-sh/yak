@@ -159,6 +159,15 @@ export let patient = async <T>(
   }
 }
 
+/** An object replaced by another writer between opening it and reading its
+ * bytes. Its reader holds a stale version: open the key again. */
+export class ObjectChanged extends Error {
+  override name = 'ObjectChanged'
+  constructor(key: string) {
+    super(`object at ${key} changed while reading`)
+  }
+}
+
 /** A stored object's length and validator, with its body read on demand. */
 export type Opened = {
   size: number
@@ -240,7 +249,7 @@ let reading = async (
             if (!object) throw new Error(`no object at ${key}`)
             if (object.etag != head.etag) {
               await object.body.cancel().catch(() => {})
-              throw new Error(`object at ${key} changed while reading`)
+              throw new ObjectChanged(key)
             }
             reader = object.body.getReader()
           }

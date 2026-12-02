@@ -1,4 +1,9 @@
-import { fromChunks, gathered, type Objects as Bucket } from '@yaks/blob'
+import {
+  fromChunks,
+  gathered,
+  ObjectChanged,
+  type Objects as Bucket,
+} from '@yaks/blob'
 import { system, turns } from '@yaks/fp'
 import {
   type Catalog,
@@ -69,6 +74,21 @@ async function* withIndex(
 
 class RefMoved extends Error {}
 
+// `alone` keeps one process from racing itself, but another process (a
+// clone's Worker, another store's alarm) can publish the pack while this one
+// reads it. Its read then holds a stale version: begin the step again, which
+// reads the newer pack, most often finding it already made for the tip.
+let AGAIN = 3
+let anew = async <T>(step: () => Promise<T>): Promise<T> => {
+  for (let i = 1;; i++) {
+    try {
+      return await step()
+    } catch (error) {
+      if (!(error instanceof ObjectChanged) || i >= AGAIN) throw error
+    }
+  }
+}
+
 export type StoredPacks = {
   refresh: (tip: string) => Promise<void>
   /** Drop the stored pack, and rebuild it for `tip` while the ref is there. */
@@ -128,11 +148,13 @@ export let storedPacks = (
   // Read in its turn, so a refresh that waited behind another for the same
   // tip finds the pack made and makes no second one.
   let refresh = (tip: string) =>
-    alone(async () => {
-      if (await current() != tip) return
-      let prior = await saved()
-      if (prior?.tip != tip) await make(tip, prior)
-    })
+    alone(() =>
+      anew(async () => {
+        if (await current() != tip) return
+        let prior = await saved()
+        if (prior?.tip != tip) await make(tip, prior)
+      })
+    )
 
   return {
     refresh,
@@ -147,33 +169,27 @@ export let storedPacks = (
       ...from,
       pack: async (wants, haves = []) => {
         let [tip] = wants
-        if (wants.length == 1 && tip == await current()) {
-          try {
+        let stored = wants.length == 1 && tip == await current()
+          ? await anew(async () => {
             let prior = await saved()
             if (haves.length) {
-              if (prior) {
-                let links = prior.tip == tip
-                  ? await prior.catalog()
-                  : await from.catalog(tip, await prior.catalog())
-                if (haves.every((oid) => links.has(oid))) {
-                  let held = reachable(links, haves)
-                  let missing = [...links.keys()].filter((oid) =>
-                    !held.has(oid)
-                  )
-                  return from.packObjects(missing)
-                }
-              }
-            } else if (prior?.tip == tip) return await prior.pack()
-            else {
-              await refresh(tip)
-              let now = await saved()
-              if (now?.tip == tip) return await now.pack()
+              if (!prior) return null
+              let links = prior.tip == tip
+                ? await prior.catalog()
+                : await from.catalog(tip, await prior.catalog())
+              if (!haves.every((oid) => links.has(oid))) return null
+              let held = reachable(links, haves)
+              return from.packObjects(
+                [...links.keys()].filter((oid) => !held.has(oid)),
+              )
             }
-          } catch (error) {
-            failed?.(error)
-          }
-        }
-        return from.pack(wants, haves)
+            if (prior?.tip == tip) return await prior.pack()
+            await refresh(tip)
+            let now = await saved()
+            return now?.tip == tip ? await now.pack() : null
+          }).catch((error) => void failed?.(error))
+          : null
+        return stored ?? from.pack(wants, haves)
       },
     }),
   }
