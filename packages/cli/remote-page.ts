@@ -7,7 +7,7 @@ import { context, type Plugin, type PluginBuild } from 'esbuild'
 import { denoPlugins, urlToEsbuildResolution } from '@luca/esbuild-deno-loader'
 import * as disk from '@yaks/file/io'
 import { released } from './release.ts'
-import { type Bundling, compiled, type Written } from './page.ts'
+import { type Bundling, compiled, pageExternals, type Written } from './page.ts'
 
 export let bundle = async (
   entry: URL | Written,
@@ -26,7 +26,6 @@ export let bundle = async (
       absWorkingDir: dir,
       entryPoints: [from.href],
       bundle: true,
-      external: opts.external,
       alias: opts.alias,
       format: opts.format ?? 'esm',
       platform: 'browser',
@@ -38,6 +37,7 @@ export let bundle = async (
       write: false,
       logLevel: 'silent',
       plugins: [
+        pageExternals(opts.external),
         ...entry instanceof URL ? [] : [{
           name: 'written',
           setup(build: PluginBuild) {

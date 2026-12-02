@@ -11,6 +11,7 @@ import {
   CHUNK,
   compiled,
   finished,
+  pageExternals,
   type Written,
 } from './page.ts'
 
@@ -67,8 +68,7 @@ export let bundle = async (
         loader: 'ts',
       },
     },
-    plugins: [FILE_URLS],
-    external: opts.external,
+    plugins: [pageExternals(opts.external), FILE_URLS],
     ...BROWSER,
     alias: opts.alias,
     format: opts.format ?? BROWSER.format,
@@ -94,8 +94,7 @@ export let split = async (
         [name, at],
       ) => [name.replace(/\.js$/, ''), fileURLToPath(at)]),
     ),
-    plugins: [FILE_URLS],
-    external: opts.external,
+    plugins: [pageExternals(opts.external), FILE_URLS],
     splitting: true,
     outdir: out,
     entryNames: '[name]',

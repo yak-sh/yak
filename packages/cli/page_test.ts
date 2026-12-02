@@ -1,5 +1,5 @@
 import { test, tick } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertMatch } from '@std/assert'
 import {
   ahead,
   type Body,
@@ -232,6 +232,21 @@ test('a bundled page carries a package it reaches only by a dynamic import', asy
     at: new URL('./.page.ts', import.meta.url),
   })
   assertEquals(code.includes('a document separator is expected'), true)
+})
+
+test('a shared browser package leaves only the specifiers its import map names', async () => {
+  let at = new URL('./.page.ts', import.meta.url)
+  let code = await bundle(
+    {
+      at,
+      code:
+        `import React from 'react'; import { jsx } from 'react/jsx-runtime'; console.log(React.version, jsx('div', {}));`,
+    },
+    undefined,
+    { external: ['react'] },
+  )
+  assertMatch(code, /from\s*["']react["']/)
+  assertEquals(/from\s*["']react\/jsx-runtime["']/.test(code), false)
 })
 
 test('a body made ahead is found under its key, and only there', async () => {

@@ -224,6 +224,28 @@ export type Bundling = {
   format?: 'esm' | 'cjs'
 }
 
+/** Import maps name exact specifiers. An external root does not cover its subpaths. */
+export let pageExternals = (
+  specifiers: string[] = [],
+): import('esbuild').Plugin => {
+  let exact = specifiers.map((specifier) =>
+    specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  )
+  return {
+    name: 'page-externals',
+    setup(build: import('esbuild').PluginBuild) {
+      if (!exact.length) return
+      build.onResolve(
+        { filter: new RegExp(`^(${exact.join('|')})$`) },
+        (args) =>
+          args.kind == 'entry-point'
+            ? undefined
+            : { path: args.path, external: true },
+      )
+    },
+  }
+}
+
 // Deno fetches every import it can read in a module's source with the module
 // graph, a dynamic one that never runs included, so the bundlers are imported
 // by a computed address: a host serving only bodies made ahead downloads no
