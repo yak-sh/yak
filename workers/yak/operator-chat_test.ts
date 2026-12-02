@@ -405,13 +405,14 @@ test('the sidebar and Apps page ask for the same app icons', () => {
   )
 })
 
-test('the side holds the space, its Dashboard, the Operator, Updates, the apps and Manage', () => {
+test('the side holds the space, its Dashboard, the Operator, Tasks, Updates, the apps and Manage', () => {
   let op = space.operator
   assertEquals(owner.said, [
     'yaks.app',
     'Township',
     'Dashboard',
     op,
+    'Tasks',
     'Updates',
     'Edit apps',
     'Recipe box',
@@ -428,6 +429,7 @@ test('the side holds the space, its Dashboard, the Operator, Updates, the apps a
     Township: null,
     Dashboard: dashboardPath('clerk'),
     [op]: chatPath('clerk'),
+    Tasks: talkPath('tasks', 'clerk'),
     Updates: talkPath('updates', 'clerk'),
     'Edit apps': null,
     'Recipe box': aboutPath('clerk', 'app0'),
