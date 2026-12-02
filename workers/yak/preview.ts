@@ -58,11 +58,7 @@ import {
 import { bound, type Env } from './env.ts'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
-import {
-  firstPreview,
-  toolDraft,
-  WRITE_DRAFT,
-} from '@yaks/platform/draft-choice'
+import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
 import { writes } from '@yaks/member'
 import { ours } from './asking.ts'
 import { compiled, pageInputs } from './esbuild.ts'
@@ -936,9 +932,12 @@ let shownDraft = async (
   ctx: Ctx,
   space: Space,
   app: App,
-  asked?: string | null,
+  asked: unknown,
   options: Args = {},
 ) => {
+  if (asked != null && typeof asked != 'string') {
+    throw refuse('arguments', "draft: the id of one of the app's drafts")
+  }
   let retry = (draft: string | null) =>
     `app_preview ${
       JSON.stringify({
@@ -951,7 +950,7 @@ let shownDraft = async (
       })
     }`
   let who = ctx.entered?.who
-  let d = await toolDraft(
+  return await toolDraft(
     retry,
     asked,
     ctx.env.CLOCK,
@@ -963,17 +962,6 @@ let shownDraft = async (
     app,
     await draftsOf(ctx.dir, app),
   )
-  if (!d) {
-    let name = `${space.slug}/${app.slug}`
-    throw refuse(
-      'missing',
-      app.version
-        ? `${name} has no open draft. ${WRITE_DRAFT} ` +
-          'Call app_preview with released: true to see the live app.'
-        : firstPreview(name, []),
-    )
-  }
-  return d
 }
 
 let preparedDraft = async (
@@ -1021,7 +1009,7 @@ let preparedDraft = async (
     space = now.space
     app = now.app!
     who = now.who
-    of = await shownDraft(ctx, space, app, of.eid, args)
+    of = (await shownDraft(ctx, space, app, of.eid, args))!
   }
 }
 
@@ -1172,6 +1160,7 @@ let released = async (
   steps: Step[],
   screenshot: boolean,
   keep: boolean,
+  fallback: boolean,
 ) => {
   let at = appUrl(space, app, ctx.env) + path
   let value: Record<string, unknown> = {
@@ -1180,7 +1169,9 @@ let released = async (
     ...view,
     cost: 0,
   }
-  let where = `Released ${space.slug}/${app.slug} v${app.version}: ${at}`
+  let where =
+    (fallback ? 'No current draft is open. Showing the live release.\n' : '') +
+    `Released ${space.slug}/${app.slug} v${app.version}: ${at}`
   if (!screenshot && !steps.length) {
     return {
       text:
@@ -1258,12 +1249,13 @@ export let preview = async (ctx: Ctx, args: Args) => {
       'keep: true keeps a picture of the release, so it needs released: true and a screenshot',
     )
   }
-  if (live && !app.version) {
+  let of = live ? null : await shownDraft(ctx, space, app, args.draft, args)
+  if (!of && !app.version) {
     throw refuse(
       'missing',
       firstPreview(
         `${space.slug}/${app.slug}`,
-        writes(who.role) ? await draftsOf(ctx.dir, app) : null,
+        live ? writes(who.role) ? await draftsOf(ctx.dir, app) : null : [],
       ),
     )
   }
@@ -1273,14 +1265,20 @@ export let preview = async (ctx: Ctx, args: Args) => {
       'Cloudflare Browser Rendering is not configured',
     )
   }
-  if (live) {
-    return released(ctx, space, app, who, path, view, steps, screenshot, keep)
+  if (!of) {
+    return released(
+      ctx,
+      space,
+      app,
+      who,
+      path,
+      view,
+      steps,
+      screenshot,
+      keep,
+      !live,
+    )
   }
-  let draftId = args.draft ?? undefined
-  if (draftId !== undefined && typeof draftId != 'string') {
-    throw refuse('arguments', "draft: the id of one of the app's drafts")
-  }
-  let of = await shownDraft(ctx, space, app, draftId, args)
   let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
     ctx,
     space,

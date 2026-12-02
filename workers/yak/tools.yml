@@ -510,15 +510,15 @@ app_preview:
           doing: 'Opening %{app} at phone size…'
           done: 'Opened %{app} at phone size'
   description: >-
-    Open a page of the app in a browser on Cloudflare: the staged draft,
-    built privately, before app_deploy, or with released: true the released
-    app at its own address with its live data, to check what people see after
-    app_deploy or after rows were written. Pass draft with an open draft id
-    to choose a draft. Omit it to show this conversation's only current
-    draft or the app's only current draft.
-    Released or discarded draft ids are closed. Pass draft: null or
-    released: true to see the live app. When no draft is open, an app_files write without draft
-    opens one. Returns the address, a PNG
+    Open a page of the app in a browser on Cloudflare. Pass an open draft id
+    to preview that draft privately before app_deploy. Omit draft to show
+    this conversation's only current draft or the app's only current draft.
+    When no current draft is open, the preview shows the released app at its
+    own address with its live data and says so. Pass draft: null or
+    released: true to open the released app directly, for example after
+    app_deploy or after writing rows. Released or discarded draft ids are
+    closed. When no draft is open, an app_files write without draft opens one.
+    Returns the address, a PNG
     screenshot the client displays, the page's visible text, and console
     messages, JavaScript errors, the page's HTTP status, whether the page fits
     the window's width (and what reaches past its edge when it scrolls

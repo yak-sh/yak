@@ -89,8 +89,10 @@ export let tools = [worded(
         draft: {
           type: ['string', 'null'],
           description:
-            'Pass an open draft id when several drafts are open. Omit draft to ' +
-            'show the only open draft, or pass null to see the live release. ' +
+            'Pass an open draft id to choose a draft. Omit draft to show ' +
+            "this conversation's only current draft or the app's only current draft. " +
+            'When no current draft is open, the preview shows the live release. ' +
+            'Pass null to open the live release directly. ' +
             'Released or discarded ids are closed. Write with app_files ' +
             'without draft to open a new draft when none are open.',
         },

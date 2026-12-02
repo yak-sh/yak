@@ -149,6 +149,24 @@ test('a null draft previews the live app without opening a browser', async () =>
   equal(preview.value, live.value)
 })
 
+test('a preview with no current draft returns the live address and says why', async () => {
+  let args = { space, app: 'shut', screenshot: false, path: 'details.html' }
+  let live = await agent.answer('app_preview', { ...args, released: true })
+  let count = visits.length
+  let preview = await agent.answer('app_preview', args)
+  equal(preview.value, live.value)
+  equal(visits.length, count)
+  assertStringIncludes(String(preview.text), 'No current draft is open.')
+})
+
+test('a preview with no current draft renders the private release signed in', async () => {
+  let preview = await agent.answer('app_preview', { space, app: 'shut' })
+  equal(visits.at(-1)?.url, `https://${space}.${k.host}/shut/`)
+  assertStringIncludes(String(preview.text), 'No current draft is open.')
+  assertStringIncludes(String(preview.text), 'as you see it signed in')
+  assertStringIncludes(String(preview.text), 'The shut release')
+})
+
 test('a private release opens signed in as the caller, for its space alone', async () => {
   let said = await opened('shut')
   let visit = visits.at(-1)!
@@ -377,10 +395,15 @@ test('an unreleased app points a live preview call to its private draft', async 
 })
 
 test('a draft preview keeps the page path under its private link', async () => {
-  let args = { ...unreleased, draft }
-  let root = (await agent.answer('app_preview', args)).value!.url
+  let preview = await agent.answer('app_preview', unreleased)
+  equal(preview.value?.draft, draft)
+  let root = preview.value!.url
   let page = 'guide/details.html?tab=2#top'
-  let said = await agent.answer('app_preview', { ...args, path: `/${page}` })
+  let said = await agent.answer('app_preview', {
+    ...unreleased,
+    draft,
+    path: `/${page}`,
+  })
   equal(said.value?.url, `${root}${page}`)
 })
 
