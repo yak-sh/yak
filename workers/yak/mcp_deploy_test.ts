@@ -874,6 +874,7 @@ test('deploy keeps every break open until explicitly fixed', async () => {
     assertStringIncludes(stillOpen, 'failed to load script /weather/w.css')
     // Beside what broke, what the vocabulary leaves unsaid, until it is said.
     assertStringIncludes(stillOpen, 'warning: no description yet: reading')
+    assertStringIncludes(stillOpen, 'warning: Add an app icon as icon.svg')
     assertStringIncludes(
       await agent.tool('app_list', { space }),
       '2 open errors',
@@ -888,12 +889,20 @@ test('deploy keeps every break open until explicitly fixed', async () => {
 
     await agent.tool('app_files', {
       ...app,
-      path: 'vocab.json',
-      content: words('A temperature taken, on the forecast page'),
+      files: [{
+        path: 'vocab.json',
+        content: words('A temperature taken, on the forecast page'),
+      }, {
+        path: 'icon.svg',
+        content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">' +
+          '<rect width="1" height="1" fill="blue"/></svg>',
+      }],
     })
     await agent.tool('app_deploy', app)
     let said = await agent.tool('app_errors', app)
     assert(!said.includes('warning:'), said)
+    assertStringIncludes(said, 'weather v1: page /weather/ — failed to load')
+    assertStringIncludes(said, 'weather v2: page /weather/ — boom')
   } finally {
     await k.stop()
   }

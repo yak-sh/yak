@@ -49,18 +49,20 @@ test('app_errors lists a break whose stored stack is null', async () => {
   })
   assertStringIncludes(current.text, 'new tracked break')
   // Each report's id remains an archive argument.
-  let ids = current.text.split('\n').map((line) => line.split(' ')[1])
+  let ids = current.text.split('\n').filter((line) => line.startsWith('- #'))
+    .map((line) => line.split(' ')[1])
   let archived = await call({ env, dir, person: ADA }, 'app_errors', {
     space: 'ada',
     app: 'cookbook',
     fixed: ids,
   })
-  assertEquals(archived.text, 'archived 2')
+  assertEquals(archived.text.split('\n')[0], 'archived 2')
+  assertStringIncludes(archived.text, '\nwarning: Add an app icon')
   assertEquals(
     (await call({ env, dir, person: ADA }, 'app_errors', {
       space: 'ada',
       app: 'cookbook',
-    })).text,
+    })).text.split('\n')[0],
     'no open errors',
   )
 })

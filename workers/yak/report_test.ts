@@ -718,13 +718,25 @@ let platformBreak = await (async () => {
     // Notes, so saying what the app is reads its bytes from the bucket.
     await agent.tool('app_files', {
       ...app,
-      files: [{
-        path: 'vocab.json',
-        // Described, so app_errors answers its breaks and no warning.
-        content: JSON.stringify({
-          $defs: { note: { description: 'A note', properties: { body: txt } } },
-        }),
-      }, { path: 'NOTES.md', content: 'A shop.' }],
+      files: [
+        {
+          path: 'vocab.json',
+          // Describe the vocabulary and supply artwork so app_errors shows
+          // only the app's breaks.
+          content: JSON.stringify({
+            $defs: {
+              note: { description: 'A note', properties: { body: txt } },
+            },
+          }),
+        },
+        { path: 'NOTES.md', content: 'A shop.' },
+        {
+          path: 'icon.svg',
+          content:
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">' +
+            '<rect width="1" height="1" fill="blue"/></svg>',
+        },
+      ],
     })
     await agent.tool('app_deploy', app)
     return {

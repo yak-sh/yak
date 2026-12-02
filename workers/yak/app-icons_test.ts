@@ -1,13 +1,20 @@
 import { equal, test } from '@yaks/testing'
 import { type IconPage, ICONS } from '@yaks/platform/app-icon'
+import { encode } from 'fast-png'
 import { connector, fresh, seed } from './probe.ts'
 
 let svg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>'
-let generated = new Uint8Array([1, 2, 3])
-let custom = new Uint8Array([4, 5, 6])
+let png = (red: number) =>
+  new Uint8Array(encode({
+    width: 1,
+    height: 1,
+    data: Uint8Array.of(red, 0, 0, 255),
+  }))
+let generated = png(64)
+let custom = png(192)
 
-test('releases and the backfill draw missing icons and serve them without replacing custom artwork', async () => {
+test('releases use the default icon until backfill and preserve custom artwork', async () => {
   let asked: number[] = []
   let k = await fresh({
     OPENAI_OPERATOR_API_KEY: 'probe',
@@ -48,8 +55,12 @@ test('releases and the backfill draw missing icons and serve them without replac
       })
     },
     RASTER: {
-      fetch: async (req: Request) =>
-        new Response((await req.text()) == svg ? generated : custom),
+      fetch: async (req: Request) => {
+        let input = await req.text()
+        let made = input == svg ||
+          input.includes(`data:image/png;base64,${generated.toBase64()}`)
+        return new Response(made ? generated : custom)
+      },
     },
   })
   try {
@@ -81,6 +92,18 @@ test('releases and the backfill draw missing icons and serve them without replac
       }],
     })
     await k.settled()
+    equal(asked, [])
+
+    let fallback = await k.at(k.host, '/connector-512.png')
+    let installed = (app: string) =>
+      k.at(`${space}.${k.host}`, `/${app}/_web/install/icon-512.png`)
+    let pending = await installed('notes')
+    equal([pending.status, pending.headers.get('content-type')], [
+      200,
+      'image/png',
+    ])
+    equal(await pending.bytes(), await fallback.bytes())
+
     let icon = async (app: string, display = true) => {
       let r = await k.at(
         `${space}.${k.host}`,
@@ -92,11 +115,7 @@ test('releases and the backfill draw missing icons and serve them without replac
       equal(r.status, 200)
       return new Uint8Array(await r.arrayBuffer())
     }
-    equal(await icon('notes'), generated)
-    equal(await icon('notes', false), generated)
     equal(await icon('recipes'), custom)
-    equal(asked.length, 2)
-    equal(asked[1] > asked[0], true)
 
     let inventory = async (method: string): Promise<IconPage> => {
       let r = await k.at(k.host, `${ICONS}?owner_of=${space}`, {
@@ -109,15 +128,21 @@ test('releases and the backfill draw missing icons and serve them without replac
       (await inventory('GET')).apps.map(({ app, icon }) => [app, icon]).sort(),
       [
         ['legacy', 'missing'],
-        ['notes', 'generated'],
+        ['notes', 'missing'],
         ['recipes', 'authored'],
       ],
     )
-    equal((await inventory('POST')).queued, 1)
+    equal((await inventory('POST')).queued, 2)
     await k.settled()
+    equal(await icon('notes'), generated)
+    equal(await icon('notes', false), generated)
     equal(await icon('legacy'), generated)
+    equal(await icon('recipes'), custom)
+    equal(await (await installed('notes')).bytes(), generated)
+    equal(await (await installed('recipes')).bytes(), custom)
     equal((await inventory('POST')).queued, 0)
     equal(asked.length, 3)
+    equal(asked.filter((tokens) => tokens > asked[0]).length, 1)
   } finally {
     await k.stop()
   }

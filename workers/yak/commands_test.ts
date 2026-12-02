@@ -53,14 +53,25 @@ let vocab = {
     },
   },
 }
-let make = async (slug: string, words: VocabDoc = vocab, kinds = false) => {
+let make = async (
+  slug: string,
+  words: VocabDoc = vocab,
+  { kinds = false, icon = true } = {},
+) => {
   let eid = crypto.randomUUID()
   let source = `kitchen/.releases/${eid}/${crypto.randomUUID()}`
   let staging = staged(r2RawObjects(env.BLOBS), {}, source)
+  let bytes = new TextEncoder()
   await staging.files.put(
     `${source}/NOTES.md`,
-    new TextEncoder().encode('Weights in grams.'),
+    bytes.encode('Weights in grams.'),
   )
+  if (icon) {
+    await staging.files.put(
+      `${source}/icon.svg`,
+      bytes.encode('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    )
+  }
   await staging.finish()
   await dir.apply({
     entities: [{
@@ -113,7 +124,7 @@ await make('quiet', {
       },
     },
   },
-}, true)
+}, { kinds: true, icon: false })
 let quiet = await call(ctx, 'commands', { app: 'quiet' })
 await make('meals', {
   $defs: {
@@ -129,7 +140,7 @@ await make('meals', {
     },
   },
   kinds: { meal: { is: ['dish'], with: { doc: true, tasting: { stars: 0 } } } },
-}, true)
+}, { kinds: true })
 let meals = await call(ctx, 'commands', { app: 'meals' })
 let editor = crypto.randomUUID()
 await dir.apply({
@@ -208,7 +219,9 @@ test('what an app leaves undescribed is a warning wherever an agent looks', () =
     'reference points at and what each flag means',
   ]
   ok(
-    quiet.text!.endsWith(`### Warnings\n${warned.join('\n')}`),
+    quiet.text!.includes(
+      `### Warnings\n${warned.join('\n')}\nAdd an app icon as icon.svg`,
+    ),
     quiet.text,
   )
   // Written, there is nothing to warn of.

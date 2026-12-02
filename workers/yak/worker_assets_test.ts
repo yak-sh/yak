@@ -1,6 +1,6 @@
 // What a page an app's worker made loads of the release's files is kept by
 // the browser for good, as a file page's loads are (T-3170): its fonts,
-// pictures and icon move to the release's address, its stylesheet's too, and
+// pictures and stylesheets move to the release's address, and
 // what the worker answers with a validator is answered 304 when held.
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertMatch } from '@std/assert'
@@ -151,12 +151,12 @@ let at = (path: string, init: RequestInit = {}) => k.at(host, path, init)
 let release = (path: string) =>
   new RegExp(`/made/api/assets/[0-9a-f]{64}/${path}`)
 
+let faviconOf = (html: string) =>
+  /<link rel="icon"[^>]+href="([^"]+)"/.exec(html)?.[1] ?? ''
+
 test("a worker's page names release files by their hashes", async () => {
   let html = await (await at('/made/made')).text()
-  assertMatch(
-    html,
-    new RegExp(`<link rel="icon" href="${release('icon.svg').source}"`),
-  )
+  assertMatch(faviconOf(html), /^\/made\/_web\/install\/favicon\.png\?v=.+$/)
   assertMatch(
     html,
     new RegExp(`as="font" href="${release('fonts/f.ttf').source}"`),
@@ -237,12 +237,21 @@ test("a home app's mounted icon and stylesheet lead to their fingerprints", asyn
 })
 
 test('the home worker links from the root at both of its page addresses', async () => {
-  let icon = /href="(\/api\/assets\/[a-f0-9]{64}\/icon\.svg)"/
+  let icons = []
   for (let path of ['/home-page', '/front/home-page']) {
     let page = await at(path)
     equal(page.status, 200)
-    assertMatch(await page.text(), icon)
+    let icon = faviconOf(await page.text())
+    assertMatch(icon, /^\/_web\/install\/favicon\.png\?v=.+$/)
+    icons.push(icon)
   }
+  equal(icons[0], icons[1])
+  let favicon = await at(icons[0])
+  equal([favicon.status, favicon.headers.get('content-type')], [
+    200,
+    'image/png',
+  ])
+  await favicon.body?.cancel()
 })
 
 test('a private release serves its public assets without dispatching', async () => {
