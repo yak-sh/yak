@@ -169,6 +169,9 @@ export let BUDGET: Record<Tier, number> = {
   pro: 35,
 }
 
+/** The included support channel, where a plan provides one. */
+export let PLAN_SUPPORT: Partial<Record<Tier, 'email'>> = { pro: 'email' }
+
 export let FREE_BUDGET_FROM: string = '2026-12'
 
 let MONTHLY: Record<string, Partial<Record<Tier, number>>> = {

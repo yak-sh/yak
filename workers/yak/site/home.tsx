@@ -19,6 +19,7 @@ import {
   CURRENCY,
   domainCredit,
   NAMES,
+  PLAN_SUPPORT,
   PRICE,
   type Tier,
   TIERS,
@@ -37,6 +38,7 @@ let offer = (plan: Tier) => ({
   'description': `${
     said(`home.data.${plan}.offer`, {
       ...planFacts(plan),
+      support: PLAN_SUPPORT[plan] ?? '',
       ...(plan == 'free' ? {} : { year: planPrice(plan, 'year') }),
     })
   } ${said(`home.cost.${plan}.credit`, { credit: buildingCredit(plan) })} ${
@@ -308,6 +310,7 @@ export let SupportContract = () => (
   <p
     className='Note Note-small'
     {...text('pricing.plans.support', {
+      support: <span>{PLAN_SUPPORT.pro}</span>,
       mail: <a href='mailto:hello@yaks.app'>hello@yaks.app</a>,
     })}
   />

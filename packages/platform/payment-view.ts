@@ -42,6 +42,7 @@ import {
   DOMAIN_RENEWAL,
   NAMES,
   paid,
+  PLAN_SUPPORT,
   planName,
   type Tier,
   TIERS,
@@ -174,6 +175,7 @@ let planAction = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
 let offer = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
   let current = tier == plan.tier
   let action = planAction(plan, tier, per, space)
+  let support = PLAN_SUPPORT[tier]
   let { ai, apps, visitors, data, files, emails } = planFacts(tier)
   let lines = [
     apps,
@@ -182,7 +184,7 @@ let offer = (plan: PlanCard, tier: Tier, per: Interval, space: string) => {
     emails,
     visitors,
     ai,
-    tier == 'pro' ? 'Email support' : '',
+    support ? `Support by ${support}` : '',
     tier == 'plus'
       ? `${
         buildingCredit(tier)

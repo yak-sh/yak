@@ -55,7 +55,7 @@ test('a paying space keeps its billing portal and can compare its next plan', ()
   has(plus.querySelector('#plan-plus')!.textContent!, 'Current plan')
   has(
     plus.querySelector('#plan-pro')!.textContent!,
-    'Email support',
+    'Support by email',
     '10,000 emails per month',
   )
 })

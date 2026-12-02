@@ -233,7 +233,7 @@
         "offer": "For one space: %{apps} and %{connections}, %{visitors}, %{data}, %{files}, %{emails}, and a custom domain. Or %{year}."
       },
       "pro": {
-        "offer": "For one space: %{apps} and %{connections}, where staff ask for a change by email or chat and yaks.app makes it, document search, notices by email, email support, %{visitors}, %{data}, %{files}, %{emails}, and a custom domain. Or %{year}."
+        "offer": "For one space: %{apps} and %{connections}, where staff ask for a change by email or chat and yaks.app makes it, document search, notices by email, support by %{support}, %{visitors}, %{data}, %{files}, %{emails}, and a custom domain. Or %{year}."
       }
     },
     "story": {
@@ -912,7 +912,7 @@
     },
     "plans": {
       "title": "Each space is free or on a paid plan.",
-      "support": "The Pro plan includes support by email. For more hands-on help, such as a set number of hours of building each month, ask us about a support contract at %{mail}.",
+      "support": "The Pro plan includes support by %{support}. For more hands-on help, such as a set number of hours of building each month, ask us about a support contract at %{mail}.",
       "renewal": "An included domain gets up to %{credit} toward renewal when registered through yaks.app. The first year and other domains’ renewals are at the registrar’s price, with no markup."
     },
     "always": {
