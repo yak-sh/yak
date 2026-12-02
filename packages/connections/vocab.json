@@ -746,6 +746,55 @@
       "tries": 24,
       "description": "owed with every brokered grant held for the account that approved it: it waits until the hold is a day old, then forgets the grant at the broker and clears the mark, whether or not anyone read the connection. A broker that does not answer is tried again an hour later"
     },
+    "credential_purge": {
+      "$id": "urn:uuid:69fc6c93-6cba-45bb-84e6-ee598b32e35c",
+      "component": true,
+      "type": "object",
+      "description": "permanent erasure of a saved broker credential, with enough to forget its grant after the credential itself has gone",
+      "additionalProperties": false,
+      "required": ["connection", "version", "broker", "integration", "id"],
+      "properties": {
+        "connection": {
+          "$id": "urn:uuid:3e9f4446-fb4b-4285-b8a6-7b9ca5efd7fc",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true
+        },
+        "version": {
+          "$id": "urn:uuid:911ae677-73bb-4f7c-95e7-f4637d3b82b6",
+          "type": "string",
+          "stamped": true
+        },
+        "broker": {
+          "$id": "urn:uuid:25041569-c88c-4949-940f-4515431d1e70",
+          "type": "string",
+          "stamped": true
+        },
+        "integration": {
+          "$id": "urn:uuid:efbbb94a-61e6-4b37-ba72-ea4b0ff21a85",
+          "type": "string",
+          "stamped": true
+        },
+        "id": {
+          "$id": "urn:uuid:e6b5a9e5-0e66-4f38-9353-f9b9d3fa643c",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
+    "credential_purged": {
+      "effect": true,
+      "created": ["credential_purge"],
+      "tries": 24,
+      "description": "erase the selected saved credential and forget its grant when neither a live connection nor another saved version can still use it"
+    },
+    "connection_owner_gone": {
+      "effect": true,
+      "removed": ["space", "person"],
+      "tries": 24,
+      "description": "owed by permanent space or account erasure: forget grants kept for restoring its previously disconnected connections"
+    },
     "connection_gone": {
       "effect": true,
       "removed": [

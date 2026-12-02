@@ -84,6 +84,7 @@ export {
   told,
 } from './integrations.ts'
 export { CONNECTION, INTEGRATION, integrationEid, USES } from './identity.ts'
+export { connectionHistory } from './history.ts'
 export { through } from './graph.ts'
 export { configuredConnections, configuredSignIns } from './sign-in.ts'
 export {

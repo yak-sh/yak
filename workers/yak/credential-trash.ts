@@ -1,7 +1,8 @@
 // A retained credential is private vault data; the graph says whose it is.
 // Only its owner sees its metadata, restores it, or confirms a permanent purge.
 import type { Bundle, Comp } from '@yaks/graph'
-import type { TrashPage } from '@yaks/graph/trash'
+import { connectionHistory } from '@yaks/connections'
+import { purgingCredential } from '@yaks/connections/effects'
 import type { Trashed } from '@yaks/secrets'
 import { line } from '@yaks/query'
 import type { Kind } from './confirm.ts'
@@ -33,22 +34,10 @@ export let retainedCredentials = async (
   if (!eids.length) return []
   let live = await dir.read(line`.entity.eid=${eids}&.connection&?secret`)
   let current = new Map(live.map((b) => [b.entity.eid, b]))
-  let missing = new Set(eids.filter((eid) => !current.has(eid)))
-  let previous = new Map<string, Bundle>()
-  let before: TrashPage['before']
-  while (missing.size) {
-    let history = await dir.trash([...missing], { limit: 20, before })
-    if (!history.length) break
-    for (let entry of history) {
-      for (let b of entry.bundles) {
-        if (!b.connection || !missing.delete(b.entity.eid)) continue
-        previous.set(b.entity.eid, b)
-      }
-    }
-    let last = history.at(-1)!
-    if (last.id == before?.id) break
-    before = { id: last.id, at: last.at }
-  }
+  let previous = await connectionHistory(
+    dir.trash,
+    eids.filter((eid) => !current.has(eid)),
+  )
   return saved.flatMap((one) => {
     let row = current.get(one.eid) ?? previous.get(one.eid)
     let c = comp(row, 'connection')
@@ -76,34 +65,35 @@ export let credentialAt = async (
   ) ?? null
 
 /** Restore its connection and chosen value without disturbing later app bindings. */
-export let restoreCredential = async (
+export let restoreCredential = (
   env: Env,
   dir: Directory,
   one: Credential,
   who: Who,
-) => {
-  let saved = await vaultOf(env).past(one.id)
-  if (!saved) {
-    throw refuse(
-      'conflict',
-      'This saved credential is no longer available. Choose another saved version.',
-    )
-  }
-  await dir.apply({
-    entities: [{
-      entity: { eid: one.eid },
-      connection: {
-        ...one.deleted ? one.row.connection as Comp : {},
-        status: 'connected',
-      },
-      secret: {
-        ...comp(one.row, 'secret'),
-        value: saved.value ?? saved.op ?? '',
-      },
-    }],
-  }, vouched(who))
-  return `${one.integration}'s saved credential is restored. Its connection is available on this page; choose which apps use it.`
-}
+) =>
+  vaultOf(env).lock(one.eid, async () => {
+    let saved = await vaultOf(env).past(one.id)
+    if (!saved) {
+      throw refuse(
+        'conflict',
+        'This saved credential is no longer available. Choose another saved version.',
+      )
+    }
+    await dir.apply({
+      entities: [{
+        entity: { eid: one.eid },
+        connection: {
+          ...one.deleted ? one.row.connection as Comp : {},
+          status: 'connected',
+        },
+        secret: {
+          ...comp(one.row, 'secret'),
+          value: saved.value ?? saved.op ?? '',
+        },
+      }],
+    }, vouched(who))
+    return `${one.integration}'s saved credential is restored. Its connection is available on this page; choose which apps use it.`
+  })
 
 export let trashedCredential: Kind<Credential> = {
   kind: 'credentialerase',
@@ -120,16 +110,25 @@ export let trashedCredential: Kind<Credential> = {
     'the chance to restore this saved version; its current connection and other saved versions remain',
   ],
   press: () => 'Erase this saved credential forever',
-  act: async (env, dir, _space, one) => {
+  act: async (env, dir, _space, one, who) => {
     let vault = vaultOf(env)
-    await vault.purge(one.id)
-    let [active, saved] = await Promise.all([
-      vault.read(one.eid),
-      vault.trash(),
-    ])
-    if (!active && !saved.some((s) => s.eid == one.eid)) {
-      await dir.purgeTrashEntities([one.eid])
-    }
+    await vault.lock(one.eid, async () => {
+      let work = purgingCredential(
+        one.eid,
+        one.id,
+        await vault.past(one.id),
+        comp(one.row, 'connection')?.broker,
+      )
+      if (work.length) await dir.stamp({ entities: work }, vouched(who))
+      await vault.purge(one.id)
+      let [active, saved] = await Promise.all([
+        vault.read(one.eid),
+        vault.trash(),
+      ])
+      if (!active && !saved.some((s) => s.eid == one.eid)) {
+        await dir.purgeTrashEntities([one.eid])
+      }
+    })
     return `The saved ${one.integration} credential version is permanently erased.`
   },
 }

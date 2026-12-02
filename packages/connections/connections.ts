@@ -1668,42 +1668,76 @@ export let ended = async (
     return
   }
   let at = (await known(read, String(was.integration)))?.broker
-  let kept = await retained(c.vault, connection)
+  let kept = was.broker ? await retainedGrants(c.vault, connection) : []
   let owned = (await read(line`.entity.eid=${String(was.owner)}`)).length > 0
-  let keep = owned ? kept?.id : undefined
   // Without the broker's key, nothing can be asked of it: a grant the vault
   // kept says one is there, and asks with the key it lacks, which is reported.
   let broker = at && await brokerOf(c.vault, at.name, c.fetch)
   let found = at && broker
     ? (await broker.grants(at.integration, connection))
-      .map(({ id }) => ({ ...at, id }))
+      .map(({ id }) => ({ broker: at.name, integration: at.integration, id }))
     : []
-  let all = kept?.id && kept.broker && kept.integration
-    ? [...found, {
-      name: kept.broker,
-      integration: kept.integration,
-      id: kept.id,
-    }]
-    : found
-  let seen = new Set<string>()
-  for (let g of all) {
-    let key = `${g.name} ${g.integration} ${g.id}`
-    if (g.id == keep || seen.has(key)) continue
+  let seen = new Set(owned ? kept.map(grantKey) : [])
+  for (let g of [...found, ...kept]) {
+    let key = grantKey(g)
+    if (seen.has(key)) continue
     seen.add(key)
-    await (await brokering(c, g.name)).forget(g.integration, g.id)
+    await forgetGrant(c, g)
   }
 }
 
-// What the vault retains of a dead connection's brokered grant: the newest
-// version of its credential that names one.
-let retained = async (vault: Vault, eid: Eid): Promise<Kept | undefined> => {
+type BrokerGrant = Required<Kept>
+
+/** The locator in a vaulted broker credential. Only these fields can leave
+ * the vault as part of cleanup work. */
+export let grantOf = (value: string | undefined): BrokerGrant | undefined => {
+  if (!value?.trimStart().startsWith('{')) return
+  let kept: Kept | undefined
+  try {
+    kept = JSON.parse(value)
+  } catch {
+    return
+  }
+  let { broker, integration, id } = kept ?? {}
+  if (
+    typeof broker == 'string' && broker &&
+    typeof integration == 'string' && integration &&
+    typeof id == 'string' && id
+  ) return { broker, integration, id }
+}
+
+let grantKey = ({ broker, integration, id }: BrokerGrant) =>
+  JSON.stringify([broker, integration, id])
+
+let forgetGrant = async (c: Ctx, g: BrokerGrant): Promise<void> =>
+  (await brokering(c, g.broker)).forget(g.integration, g.id)
+
+let retainedGrants = async (vault: Vault, eid: Eid): Promise<BrokerGrant[]> => {
+  let grants: BrokerGrant[] = []
   for (let t of await vault.trash()) {
     if (t.eid != eid) continue
-    let value = (await vault.past(t.id))?.value
-    if (!value?.trimStart().startsWith('{')) continue
-    let kept = JSON.parse(value) as Kept
-    if (kept.id) return kept
+    let grant = grantOf((await vault.past(t.id))?.value)
+    if (grant) grants.push(grant)
   }
+  return grants
+}
+
+/** Forget a purged version's grant after checking the current restore paths. */
+export let forgetPurged = async (
+  c: Ctx,
+  eid: Eid,
+  grant: BrokerGrant,
+): Promise<void> => {
+  if ((await c.graph.read(line`.entity.eid=${eid}&.${CONNECTION}`)).length) {
+    return
+  }
+  let key = grantKey(grant)
+  let active = grantOf((await c.vault.read(eid))?.value)
+  if (active && grantKey(active) == key) return
+  if ((await retainedGrants(c.vault, eid)).some((g) => grantKey(g) == key)) {
+    return
+  }
+  await forgetGrant(c, grant)
 }
 
 // How long the hold `waiting` has left at `now`, in ms.

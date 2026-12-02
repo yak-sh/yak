@@ -23,13 +23,14 @@ import {
   need,
   settle,
 } from './mod.ts'
-import { effects } from './effects.ts'
+import { effects, purgingCredential } from './effects.ts'
 
 let DAY = 86_400_000
 
 let here: VocabDoc = {
   $defs: {
     space: { component: true, type: 'object', properties: {} },
+    person: { component: true, type: 'object', properties: {} },
     app: { component: true, type: 'object', properties: {} },
   },
 }
@@ -82,7 +83,7 @@ let FORGOT = 'DELETE /connections/n1?provider_config_key=google-mail'
 
 // A connection held for bob, in a graph that keeps a durable effect pool on
 // a clock the test moves.
-let held = async () => {
+let held = async (owner: 'space' | 'person' = 'space') => {
   let time = clock(Date.parse('2026-12-01T00:00:00Z'))
   let vault = ramVault()
   let eid = ''
@@ -97,7 +98,7 @@ let held = async () => {
       writer,
     ],
   })
-  await g.apply([{ entity: { eid: 'space' }, space: {} }, {
+  await g.apply([{ entity: { eid: owner }, [owner]: {} }, {
     entity: { eid: 'app' },
     app: {},
   }])
@@ -105,7 +106,7 @@ let held = async () => {
     trusted: true,
   })
   let [made] = await g.apply(
-    await need(g.read, { owner: 'space', app: 'app', integration: 'mail' }),
+    await need(g.read, { owner, app: 'app', integration: 'mail' }),
   )
   eid = made.entity.eid
   let c: Ctx = { graph: g, vault, fetch: broker.fetch, now: time.now }
@@ -124,7 +125,7 @@ let held = async () => {
   let mark = async () => (await row()).approving
   let status = async () => ((await row()).connection as Comp).status
   let work = () => worker.work(g, undefined, 1)
-  return { g, c, eid, time, worker, work, broker, mark, status }
+  return { g, c, eid, time, worker, work, vault, broker, mark, status }
 }
 
 test('a held grant nobody reads is forgotten at the broker a day after it was held', async () => {
@@ -239,4 +240,69 @@ test('a broker down during a disconnect forgets the held grant once it answers',
   await work()
   await work()
   assertEquals(forgot(broker.asked), 2)
+})
+
+let disconnected = async (owner: 'space' | 'person' = 'space') => {
+  let s = await held(owner)
+  await approve(s.c, s.eid, 'n1')
+  let saved = (await s.c.vault.read(s.eid))!
+  await disconnect(s.c, s.eid)
+  await s.work()
+  await s.work()
+  assertEquals(forgot(s.broker.asked), 0)
+  let versions = () =>
+    s.vault.trash().filter((t) => t.eid == s.eid).map((t) => t.id)
+  let purge = (version: string) =>
+    s.g.apply(purgingCredential(s.eid, version, saved, 'nango'), {
+      trusted: true,
+    })
+  return { ...s, saved, versions, purge }
+}
+
+for (let owner of ['space', 'person'] as const) {
+  test(`erasing a ${owner} forgets its previously disconnected grant`, async () => {
+    let { g, work, broker } = await disconnected(owner)
+    await g.apply([{ entity: { eid: owner }, tombstone: {} }])
+    await work()
+    assertEquals(forgot(broker.asked), 1)
+  })
+}
+
+test('a saved grant survives a partial purge and the final purge retries after the vault copy is gone', async () => {
+  let { vault, eid, saved, versions, purge, work, broker, time } =
+    await disconnected()
+  vault.seal(eid, saved)
+  vault.drop(eid)
+  let [first, last] = versions()
+  await purge(first)
+  await work()
+  assertEquals(versions(), [last])
+  assertEquals(forgot(broker.asked), 0)
+
+  broker.at.down = true
+  await purge(last)
+  await work()
+  assertEquals(versions(), [])
+  assertEquals(forgot(broker.asked), 1)
+  broker.at.down = false
+  await time.advance(3_600_000)
+  await work()
+  assertEquals(forgot(broker.asked), 2)
+})
+
+test('purging a saved version keeps the grant of a restored connection', async () => {
+  let { g, eid, saved, versions, purge, work, broker } = await disconnected()
+  let [version] = versions()
+  let [row] = (await g.storage.trash!([eid]))[0].bundles.filter((b) =>
+    b.entity.eid == eid && b.connection
+  )
+  await purge(version)
+  await g.apply([{
+    entity: { eid },
+    connection: row.connection,
+    secret: { ...(row.secret as Comp), value: saved.value },
+  }], { trusted: true })
+  await work()
+  assertEquals(versions(), [])
+  assertEquals(forgot(broker.asked), 0)
 })

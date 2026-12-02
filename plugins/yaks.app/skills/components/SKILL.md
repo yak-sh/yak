@@ -853,8 +853,9 @@ The complete list of reserved names:
     chat_hears chat_message chat_post chat_private chat_room chat_serves
     checkout chosen cites clear_face_templates cli_grant code_review comment
     commit comp compat completed connection connection_given connection_gone
-    connection_hold_lapse connection_holds contains content conversation
-    cost counted created credit credit_block decided decision decision_ask
+    connection_hold_lapse connection_holds connection_owner_gone contains
+    content conversation cost counted created credential_purge
+    credential_purged credit credit_block decided decision decision_ask
     delegates delete_retired_files delete_upload deliver delivered demo
     deploy desk_aside desk_sidebar directory_indexed directory_order
     dismissed_suggestions dispatch doc document_extract document_page

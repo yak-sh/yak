@@ -430,10 +430,15 @@ broker in the background. The status updates after the broker confirms sign-in.
   grant for restoration. Calls through the trashed connection are refused.
 - A connection's death, by a disconnect or with the space or person that owned
   it, owes the effect `connection_gone` (`ended`). It asks the broker for every
-  grant it holds under the connection's eid and forgets each, the held one among
-  them, but the kept one while the connection can still be restored: while its
-  owner stands and the vault retains its credential. A broker that does not
-  answer is asked again an hour later, 24 times.
+  grant it holds under the connection's eid, including grants held for approval.
+  Grants in saved vault versions remain available for restore while the owner
+  exists.
+- Purging a saved broker credential queues `credential_purged` before erasing
+  the vault version. It forgets the grant once the connection is disconnected
+  and the vault has no other copy of that grant. Permanent space or account
+  erasure queues `connection_owner_gone` for grants retained by previously
+  disconnected connections. Broker cleanup retries an hour apart with up to 24
+  attempts.
 - `signsInWith(vault, read, i)` is what `connectable` is asked with: the broker
   once its key is kept, else the OAuth client.
 

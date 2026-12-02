@@ -58,6 +58,7 @@ import type { Asked } from './apps.ts'
 import { desk } from './desk-pages.ts'
 import { signedOut, type Who } from './session.ts'
 import { vaultOf } from './vault.ts'
+import { retainedCredentials, trashedCredential } from './credential-trash.ts'
 import { within } from './defects.ts'
 import { logoDoor } from './catalog.ts'
 import { tallying } from './lib/hops.ts'
@@ -2038,6 +2039,28 @@ test("a Gmail connect approved by the beginner's own address connects at once, a
     'ada@example.com',
   ])
   assertEquals(await s.mailed(), [])
+})
+
+test('confirmed credential purge forgets the grant kept by a disconnected Gmail connection', async () => {
+  using s = await brokered()
+  await s.post({ do: 'add', integration: 'gmail' })
+  s.nango.approved = 'ada@example.com'
+  let connection = (await s.gmail())!
+  assertEquals(connection.status, 'connected')
+  await s.post({ do: 'disconnect', connection: connection.eid })
+  await s.p.settled()
+  assertEquals(s.nango.forgot, [])
+
+  let { env } = s.p
+  let [saved] = await retainedCredentials(env, s.dir, s.space, s.person)
+  assertEquals(saved.eid, connection.eid)
+  await trashedCredential.act(env, s.dir, s.space, saved, {
+    person: s.person,
+    role: 'owner',
+  })
+  assertEquals(await retainedCredentials(env, s.dir, s.space, s.person), [])
+  await s.p.settled()
+  assertEquals(s.nango.forgot, ['n-ada@example.com'])
 })
 
 test('the connection owner can upload and replace their custom service icon', async () => {
