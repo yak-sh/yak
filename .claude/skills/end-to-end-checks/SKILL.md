@@ -112,6 +112,19 @@ It reads the rows the change wrote: a turn's `using{provider, model}` and
 `cost{dollars}` (`conversation_read --lines`), spend rows, the entities it
 changed. What a model says about itself is not evidence, so never ask it.
 
+### Checking a customer's app
+
+Agents never join a customer's space or app for a check. Even temporary
+viewer access can announce the join in the customer's Updates. Use the
+platform admin's read-only view to inspect production. For Connections,
+open the space under **Spaces** in `/admin`, choose **View Connections as**
+for the owner, and open that address with `yak admin browse <address> --as admin`.
+For app records, use `yak admin query <space>/<app> '<query>' --as admin`.
+
+For a member's view or anything that can write, send, or trigger an
+integration, use a copy in `checks` with test data. Invite a test account
+to that copy for the role you need to exercise.
+
 ### Acting as checks
 
 Every yaks.app tool is a `yak` command, and `--as checks` signs that call in
@@ -361,9 +374,9 @@ using the code mailed to this graph (packages/admin/account.ts). A browser
 visit defaults to checks. For `/admin` pages, run
 `yak admin browse /admin/spending --as admin`. The private forwarder uses the
 admin bot's OAuth grant. The remote browser receives a short-lived cookie for
-`/admin` pages. To see a page as a member, invite a test bot in
-the role you're checking, accept the invitation with `yak admin accept`, and
-pass that bot's account to `--as`. Visits can open pages on yaks.app's own
+`/admin` pages. To see a page as a member of a test copy in `checks`, accept
+the test account's invitation with `yak admin accept` and pass that account
+to `--as`. Visits can open pages on yaks.app's own
 hosts. For a page off yaks.app, thum.io renders a public URL
 (`https://image.thum.io/get/png/width/<w>/<url>`), but never narrower than
 500px.

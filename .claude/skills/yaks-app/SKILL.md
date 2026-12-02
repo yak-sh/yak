@@ -644,7 +644,9 @@ subscription, the Operator) runs in `checks`, the agents' own space,
 `--as checks`, never through the session's yaks.app MCP tools, which are Jeff's
 (end-to-end-checks has the recipe). `operator_chat --space checks --as checks`
 reaches its Operator. `checks` is in idle-spaces.ts `PROTECTED`, so the sweep
-never takes it. Nothing an agent tests runs in `jeff` or another person's space.
+never takes it. Inspect production through the platform admin's read-only
+view. Use a copy in `checks` for member roles and write flows. Agents never
+join a customer's space or app for a check (end-to-end-checks).
 A game or app built for Jeff to open goes in `yourname`, where checks is an
 editor, never in a new space (end-to-end-checks).
 

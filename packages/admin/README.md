@@ -248,8 +248,10 @@ is written to `--to` (default `.scratch/browse`), the last as `end.png`; the
 answer says the status, the page's errors and its text. The window is a phone's,
 390 × 844 with touch, unless named. `browse` defaults to `checks@bot.yak.sh` and
 takes any account the fleet holds: a test account, the demo account `yourname`
-or the admin. Use `--as admin` for `/admin` pages. To view an app as a member,
-invite a test bot with the member's role, accept its invitation, and select its
+or the admin. Use `--as admin` for `/admin` pages and read-only inspection of a
+customer's space. Agents never join a customer's space or app for a check. To
+check a member's view or a write flow, invite a test account to a copy in
+`checks` with the role to exercise, accept the invitation, and select that
 account with `--as`. `--html <file>` shows a page as a checkout draws it, before
 it deploys: the browser answers the page's first load with the file
 (@yaks/platform/still makes one), and everything else comes from yaks.app.
