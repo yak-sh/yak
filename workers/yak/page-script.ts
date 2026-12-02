@@ -74,7 +74,11 @@ let read = (assets: Assets) =>
     if (!res.ok) throw new Error(`page script ${path}: ${res.status}`)
     let source = await res.text()
     return await inline(
-      path == '/report.js' ? `${source}\n;${openScript()}` : source,
+      path == '/report.js'
+        ? `${source}\n;${openScript()}`
+        : path == '/release.js'
+        ? `;(() => {\n${source}\n})()`
+        : source,
     )
   }))
 

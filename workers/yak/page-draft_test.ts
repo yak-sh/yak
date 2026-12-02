@@ -3,9 +3,8 @@
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 
-let code = await Deno.readTextFile(
-  new URL('./public/release.js', import.meta.url),
-)
+import { listen } from '../../packages/platform/release-browser.js'
+import { tick } from './page-release_fixture.ts'
 let AT = 'https://ada.yaks.app/cookbook/_preview/t/'
 
 class Socket {
@@ -59,8 +58,8 @@ let load = (
     String,
     name,
     scrollX: 0,
-    scrollY: 640,
-    scrollTo: (x: number, y: number) => scrolled.push(x, y),
+    scrollY: name ? 0 : 640,
+    scrollTo: ({ left, top }: ScrollToOptions) => scrolled.push(left!, top!),
     location: { href: AT + page, reload: () => reloads++ },
     sessionStorage: {
       getItem: sandboxed,
@@ -85,8 +84,7 @@ let load = (
     setTimeout: (fn: () => void) => timers.push(fn),
     fetch: () => Promise.reject(new Error('no network')),
   }
-  world.globalThis = world
-  new Function('world', `with (world) { ${code} }`)(world)
+  listen(world, () => () => Promise.resolve(false))
   let socket = Socket.made[0]
   let wrote = (
     files: { path: string; sha: string | null; entries?: string[] }[],
@@ -115,7 +113,7 @@ let load = (
 let sheets = (document: Document) =>
   [...document.querySelectorAll('link')].map((l) => l.getAttribute('href'))
 
-test('a preview page swaps a stylesheet it links in place, removing the old one once the new has loaded', () => {
+test('a preview page swaps a stylesheet it links in place, removing the old one once the new has loaded', async () => {
   let p = load('<link rel="stylesheet" href="../style.css"><p>Soup</p>')
   equal(String(p.socket.url), 'wss://ada.yaks.app/cookbook/_preview/t/api/ws')
   p.wrote([{ path: 'style.css', sha: 'abc' }])
@@ -125,13 +123,16 @@ test('a preview page swaps a stylesheet it links in place, removing the old one 
     `${AT}style.css?yak-draft=abc`,
   ])
   p.document.querySelectorAll('link')[1].dispatchEvent(new p.Event('load'))
+  await tick()
   equal(sheets(p.document), [`${AT}style.css?yak-draft=abc`])
   p.wrote([{ path: 'style.css', sha: 'def' }])
   equal(sheets(p.document).at(-1), `${AT}style.css?yak-draft=def`)
   equal(p.reloads(), 0)
+  p.document.querySelectorAll('link')[1].dispatchEvent(new p.Event('load'))
+  await tick()
 })
 
-test('any other write reloads the page, keeping its scroll and typed fields in the window name a sandboxed page has', () => {
+test('any other write reloads the page, keeping its scroll and typed fields in the window name a sandboxed page has', async () => {
   let p = load(
     '<link rel="stylesheet" href="../style.css"><input id="title"><input type="checkbox" name="hot">',
   )
@@ -139,9 +140,10 @@ test('any other write reloads the page, keeping its scroll and typed fields in t
   title.value = 'Soup'
   hot.checked = true
   p.wrote([{ path: 'style.css', sha: 'abc' }, { path: 'main.js', sha: 'x' }])
+  await tick()
   equal(p.reloads(), 1)
   let name = String(p.world.name)
-  ok(name.startsWith('yak-draft:/cookbook/_preview/t/'), name)
+  ok(name.startsWith('yak-draft:/cookbook/_preview/t/about/'), name)
   let next = load('<input id="title"><input type="checkbox" name="hot">', {
     name,
   })
@@ -151,6 +153,7 @@ test('any other write reloads the page, keeping its scroll and typed fields in t
   equal(next.world.name, '')
   let deleted = load('<link rel="stylesheet" href="../style.css">')
   deleted.wrote([{ path: 'style.css', sha: null }])
+  await tick()
   equal(deleted.reloads(), 1)
 })
 
@@ -179,12 +182,15 @@ test("a page that cancels yak-draft takes the write itself, told where each file
   equal(next.document.querySelector('input')!.value, 'Soup')
 })
 
-test("a release reloads the page to show what was released, and the next draft's writes are still its", () => {
+test("a release reloads the page to show what was released, and the next draft's writes are still its", async () => {
   let p = load('<link rel="stylesheet" href="../style.css">')
   p.wrote([], 'D', null)
+  await tick()
   equal(p.reloads(), 1)
   p.wrote([{ path: 'style.css', sha: 'abc' }], 'D', 'next')
   equal([p.reloads(), sheets(p.document).length], [1, 2])
+  p.document.querySelectorAll('link')[1].dispatchEvent(new p.Event('load'))
+  await tick()
 })
 
 test('a socket that drops, as every deploy makes it, comes back without reloading the page', () => {

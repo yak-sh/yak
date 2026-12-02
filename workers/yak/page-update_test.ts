@@ -1,0 +1,157 @@
+import { createRequire } from 'node:module'
+import { JSDOM } from 'jsdom'
+import { equal, ok, test } from '@yaks/testing'
+import { pageUpdates } from '../../packages/platform/release-page.js'
+import { reloadState } from '../../packages/platform/release-state.js'
+import { tick } from './page-release_fixture.ts'
+
+let resolve = createRequire(import.meta.resolve('@yaks/platform')).resolve
+let idiomorph = await Deno.readTextFile(
+  resolve('idiomorph/dist/idiomorph.min.js'),
+)
+let at = new URL('https://ada.yaks.app/cookbook/')
+let page = (version: number, text: string, css = 'one', script = '') =>
+  `<!doctype html><html lang="en"><head>
+   <base href="${at.href}">
+   <script data-yak-at="/cookbook/" data-yak-version="${version}"></script>
+   <link rel="stylesheet" href="api/assets/${css}/style.css">
+   ${script}
+   </head><body><h1 data-copy="title">${text}</h1>
+   <label>Note <textarea id="note">Suggested note</textarea></label>
+   <dialog id="info"><input id="detail"></dialog>
+   </body></html>`
+
+let fixture = (initial: string, revised: string) => {
+  let { window: win } = new JSDOM(initial, {
+    url: at.href,
+    runScripts: 'outside-only',
+  })
+  let doc = win.document
+  let morph = (win.eval(idiomorph + '\nIdiomorph') as {
+    morph: Parameters<typeof pageUpdates>[3]
+  }).morph
+  let fetches = 0
+  let world = {
+    document: doc,
+    DOMParser: win.DOMParser,
+    location: win.location,
+    fetch: () => {
+      fetches++
+      return Promise.resolve(
+        new Response(revised, {
+          headers: { 'content-type': 'text/html' },
+        }),
+      )
+    },
+    addEventListener: win.addEventListener.bind(win),
+    sessionStorage: win.sessionStorage,
+    scrollX: 0,
+    scrollY: 0,
+  }
+  return {
+    doc,
+    world,
+    changes: pageUpdates(
+      world,
+      at,
+      '',
+      morph,
+    ),
+    fetches: () => fetches,
+  }
+}
+
+test('a changed stylesheet waits for load, then swaps without redrawing form or copy', async () => {
+  let { doc, changes } = fixture(page(1, 'Before'), page(2, 'After', 'two'))
+  let note = doc.querySelector('textarea')!
+  note.value = 'My draft'
+  let pending = changes({ version: 2, styles: true, scripts: [] })
+  await tick()
+  let [was, next] = doc.querySelectorAll('link')
+  ok(was.href.endsWith('/one/style.css'))
+  ok(next.href.endsWith('/two/style.css'))
+  equal(next.media, 'not all')
+  next.dispatchEvent(new doc.defaultView!.Event('load'))
+  equal(await pending, true)
+  ok(!was.isConnected)
+  equal(next.media, '')
+  equal(note.value, 'My draft')
+  equal(doc.querySelector('h1')!.textContent, 'Before')
+})
+
+test('an updated page morphs copy and preserves an open dialog, typed fields, focus and selection', async () => {
+  let { doc, changes } = fixture(page(1, 'Before'), page(2, 'After'))
+  let note = doc.querySelector('textarea')!
+  let dialog = doc.querySelector('dialog')!
+  let detail = doc.querySelector('input')!
+  note.value = 'My draft'
+  detail.value = 'In the dialog'
+  dialog.open = true
+  detail.focus()
+  detail.setSelectionRange(2, 5)
+  equal(await changes({ version: 2, styles: false, scripts: [] }), true)
+  equal(doc.querySelector('h1')!.textContent, 'After')
+  equal(doc.querySelector('textarea'), note)
+  equal(note.value, 'My draft')
+  equal(dialog.open, true)
+  equal(doc.activeElement, detail)
+  equal([detail.value, detail.selectionStart, detail.selectionEnd], [
+    'In the dialog',
+    2,
+    5,
+  ])
+})
+
+test('changing a script file or an inline script leaves live markup and code alone', async () => {
+  let { doc, changes, fetches } = fixture(
+    page(1, 'Before', 'one', '<script>let text = "before"</script>'),
+    page(2, 'After', 'one', '<script>let text = "after"</script>'),
+  )
+  equal(
+    await changes({ version: 2, styles: false, scripts: ['main.js'] }),
+    false,
+  )
+  equal(fetches(), 0)
+  equal(await changes({ version: 2, styles: false, scripts: [] }), false)
+  equal(doc.querySelector('h1')!.textContent, 'Before')
+})
+
+test('the tab restores its draft after a requested reload', () => {
+  let first = fixture(page(1, 'Before'), '')
+  let second = fixture(page(2, 'After'), '')
+  second.world.sessionStorage = first.world.sessionStorage
+  let note = first.doc.querySelector('textarea')!
+  note.value = 'My draft'
+  note.focus()
+  note.setSelectionRange(2, 4)
+  ok(reloadState(first.world, at)())
+  reloadState(second.world, at)
+  second.doc.defaultView!.dispatchEvent(
+    new second.doc.defaultView!.Event('load'),
+  )
+  let next = second.doc.querySelector('textarea')!
+  equal([next.value, next.selectionStart, next.selectionEnd], [
+    'My draft',
+    2,
+    4,
+  ])
+  equal(second.doc.activeElement, next)
+})
+
+test('a module opted in on both pages loads from the new release exactly once', async () => {
+  let moduleTag = (sha: string) =>
+    `<script type="module" data-yak-hot src="api/assets/${sha}/main.js"></script>`
+  let { doc, changes } = fixture(
+    page(1, 'Before', 'one', moduleTag('one')),
+    page(2, 'After', 'one', moduleTag('two')),
+  )
+  let pending = changes({ version: 2, styles: false, scripts: ['main.js'] })
+  await tick()
+  let next = doc.querySelector<HTMLScriptElement>(
+    'script[src*="/two/main.js"]',
+  )!
+  ok(next)
+  next.dispatchEvent(new doc.defaultView!.Event('load'))
+  equal(await pending, true)
+  equal(doc.querySelectorAll('script[src]').length, 1)
+})

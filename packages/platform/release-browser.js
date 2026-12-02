@@ -1,22 +1,12 @@
-// Every HTML page hears releases without changing its client or opening a
-// socket of its own. Nothing here reloads until the person presses Reload.
-// Woven inline into the page beside the reporter (page-script.ts).
-//
-// A page from an app's preview link (preview.ts, `data-yak-draft` naming the
-// link) follows the app's draft instead: it opens a socket of its own, and
-// takes each write the link's store tells it of (`{"draft":…}`), across
-// deploys; a release comes as one naming no files, and reloads the page to
-// show what was released. A cancelable `yak-draft` event
-// goes first, so a page can take the write itself (@yaks/preact/host takes
-// a write of its views module so) and still reload if it cannot; else a
-// write of only stylesheets the page links swaps each in place, and any other
-// reloads the page, keeping the window's scroll and the values typed into its
-// fields. A socket that drops and comes back reloads nothing: the next write
-// draws the draft as it stands. A framed page tells its frame each write first (`{"yak-draft":…}`),
-// so a TV showing it (screen.ts) can say what just changed; to any origin,
-// since only the app's space and yaks.app may frame it (@yaks/platform/kept
-// `sealed`).
-;(() => {
+import { isCode } from './release-code.js'
+import { pageUpdates } from './release-page.js'
+import { reloadState } from './release-state.js'
+import { previewSheets, swapSheets } from './release-sheets.js'
+
+// Keep the app's existing socket and events as the delivery paths for updates.
+export let listen = (win, updater = pageUpdates) => {
+  let { document, location } = win
+  let on = (...args) => win.addEventListener(...args)
   let script = document.currentScript
   if (!script) return
   let version = Number(script.dataset.yakVersion)
@@ -28,103 +18,76 @@
   // (@yaks/platform/interaction-browser `reloaded`).
   let stamp = (cause) => {
     try {
-      sessionStorage.setItem('yak-reload', cause)
+      win.sessionStorage.setItem('yak-reload', cause)
     } catch { /* a sandboxed page's reload is counted without its cause */ }
   }
   let api = new URL(
     script.dataset.yakApi || script.dataset.yakAt,
     location.href,
   )
-  let following = (link) => {
-    // What a reload keeps, in sessionStorage, or in the window's name where a
-    // sandboxed page has no storage: both outlive a reload of the tab.
-    let KEY = `yak-draft:${at.pathname}`
-    let put = (value) => {
+  let save = reloadState(win, at)
+  let reload = (cause) => {
+    if (!save()) return false
+    stamp(cause)
+    location.reload()
+    return true
+  }
+  let report = (error) =>
+    win[Symbol.for('yaks.report-caught')]?.(error, 'app page update')
+  let link = script.dataset.yakDraft
+  let apply = updater(win, at, link)
+  let timer = win.setTimeout.bind(win)
+  let clear = (id) => win.clearTimeout?.(id)
+  let ready = (fn) => {
+    if (document.readyState == 'loading') {
+      document.addEventListener('DOMContentLoaded', fn, { once: true })
+    } else fn()
+  }
+  let following = () => {
+    let framed = win.parent != null && win.parent != win
+    let queue
+    let pending
+    let edits = new Map()
+    let reloadDraft = () => reload('draft')
+    let follow = async (news) => {
+      if (!news.files.length) return reloadDraft()
+      let signal = AbortSignal.timeout(12000)
       try {
-        sessionStorage.setItem(KEY, value)
-      } catch {
-        name = KEY + value
-      }
-    }
-    let take = () => {
-      let value = null
-      try {
-        value = sessionStorage.getItem(KEY)
-        sessionStorage.removeItem(KEY)
-      } catch { /* the window's name holds it instead */ }
-      if (value == null && name.startsWith(KEY)) {
-        value = name.slice(KEY.length)
-        name = ''
-      }
-      try {
-        return value && JSON.parse(value)
-      } catch {
-        return null
-      }
-    }
-    let SKIP = ['password', 'file', 'hidden', 'submit', 'button', 'reset']
-    // Each field by its id or name, and its place among those sharing it.
-    let fields = () => {
-      let seen = {}
-      return [...document.querySelectorAll('input, textarea, select')]
-        .filter((el) => !SKIP.includes(el.type))
-        .map((el) => {
-          let key = el.id || el.name || el.tagName
-          seen[key] = (seen[key] ?? 0) + 1
-          return [`${key}:${seen[key]}`, el]
-        })
-    }
-    let reload = () => {
-      stamp('draft')
-      put(JSON.stringify({
-        x: scrollX,
-        y: scrollY,
-        fields: fields().map(([key, el]) => [key, el.value, el.checked]),
-      }))
-      location.reload()
-    }
-    let kept = take()
-    if (kept) {
-      let restore = () => {
-        let typed = new Map(kept.fields.map(([key, ...v]) => [key, v]))
-        for (let [key, el] of fields()) {
-          if (!typed.has(key)) continue
-          let [value, checked] = typed.get(key)
-          if (el.type == 'checkbox' || el.type == 'radio') el.checked = checked
-          else el.value = value
+        let pairs = previewSheets(document, at, news.files)
+        if (pairs) {
+          await swapSheets(pairs, signal)
+          return
         }
-        scrollTo(kept.x, kept.y)
+        let scripts = news.files.filter(({ path }) => isCode(path))
+          .flatMap(({ path, entries }) => entries?.length ? entries : [path])
+        let took = await apply(
+          { styles: false, scripts, edits: [...edits.values()] },
+          signal,
+        )
+        if (took == 'retry') {
+          timer(() => {
+            if (news == pending) applyDraft(news)
+          }, 2000)
+          return
+        }
+        if (took) return
+      } catch (error) {
+        report(error)
+        return
       }
-      if (document.readyState == 'complete') restore()
-      else addEventListener('load', restore, { once: true })
+      reloadDraft()
     }
-    let path = (url) => new URL(url, document.baseURI).pathname
-    // The link each stylesheet in `files` names, the newest where a swap is
-    // still loading; none unless the page links every one.
-    let sheets = (files) => {
-      let links = [...document.querySelectorAll('link[rel~="stylesheet"]')]
-      let found = files.map((file) =>
-        file.sha && /\.css$/i.test(file.path)
-          ? links.filter((link) =>
-            path(link.href) == path(new URL(file.path, at))
-          ).at(-1)
-          : undefined
-      )
-      return found.length && found.every(Boolean) ? found : null
+    let applyDraft = (news) => {
+      let work = queue ? queue.then(() => follow(news)) : follow(news)
+      queue = work
+      work.finally(() => {
+        if (queue == work) queue = undefined
+      })
     }
-    let swap = (link, sha) => {
-      let next = link.cloneNode()
-      let url = new URL(link.href, document.baseURI)
-      url.searchParams.set('yak-draft', sha)
-      next.href = String(url)
-      next.addEventListener('load', () => link.remove(), { once: true })
-      link.after(next)
-    }
-    let framed = globalThis.parent != null && globalThis.parent != globalThis
     let took = (news) => {
       if (news.link != link || !Array.isArray(news.files)) return
       if (framed) {
-        globalThis.parent.postMessage({
+        win.parent.postMessage({
           'yak-draft': {
             files: news.files.map((f) => ({ path: f.path, sha: f.sha })),
             at: news.at,
@@ -142,21 +105,21 @@
           }
           : {}),
       }))
-      let event = new CustomEvent('yak-draft', {
+      let event = new win.CustomEvent('yak-draft', {
         detail: { ...news, files },
         cancelable: true,
       })
-      event.reload = reload
-      if (!dispatchEvent(event)) return
-      let links = sheets(news.files)
-      if (links) links.forEach((link, i) => swap(link, news.files[i].sha))
-      else reload()
+      event.reload = reloadDraft
+      if (!win.dispatchEvent(event)) return
+      for (let file of news.files) edits.set(file.path, file)
+      pending = news
+      applyDraft(news)
     }
     let door = new URL('api/ws', api)
     door.protocol = door.protocol == 'https:' ? 'wss:' : 'ws:'
     let wait = 1000
     let connect = () => {
-      let socket = new WebSocket(door)
+      let socket = new win.WebSocket(door)
       socket.addEventListener('open', () => {
         wait = 1000
       })
@@ -167,15 +130,16 @@
         } catch { /* a malformed packet is not a write */ }
       })
       socket.addEventListener('close', () => {
-        setTimeout(connect, wait)
+        timer(connect, wait)
         wait = Math.min(wait * 2, 30000)
       })
     }
     connect()
   }
-  if (script.dataset.yakDraft) return following(script.dataset.yakDraft)
+  if (link) return following()
   let door = new URL('api/release', api)
   door.searchParams.set('version', String(version))
+  door.searchParams.set('hot', '1')
   let socketDoor = new URL('api/ws', api)
   let latest = version
   let busy = false
@@ -187,18 +151,14 @@
   let box
   let dismissed = (n) => {
     try {
-      return sessionStorage.getItem(`yak-release:${door.pathname}:${n}`) ==
+      return win.sessionStorage.getItem(`yak-release:${door.pathname}:${n}`) ==
         'dismissed'
     } catch {
       return false
     }
   }
-  let ready = (fn) => {
-    if (document.body) fn()
-    else document.addEventListener('DOMContentLoaded', fn, { once: true })
-  }
-  let notice = ({ version: n, reload }) => {
-    if (reload == 'optional' && dismissed(n)) return
+  let notice = ({ version: n, reload: level }) => {
+    if (level == 'optional' && dismissed(n)) return
     ready(() => {
       if (n != latest) return
       box?.remove()
@@ -206,7 +166,7 @@
       box.id = 'yak-release'
       box.setAttribute('role', 'status')
       // In document flow, never an overlay: input stays reachable and copyable.
-      let dark = globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches
+      let dark = win.matchMedia?.('(prefers-color-scheme: dark)').matches
       box.style.cssText =
         'display:flex;align-items:center;gap:1rem;flex-wrap:wrap;' +
         'padding:.7rem 1rem;box-sizing:border-box;' +
@@ -215,7 +175,7 @@
           ? 'background:#2b231f;color:#f1e6d8'
           : 'background:#fdf7ee;color:#523828')
       let words = document.createElement('span')
-      words.textContent = reload == 'required'
+      words.textContent = level == 'required'
         ? 'This app has changed. Reload to keep using it'
         : 'A new version of this app is out'
       let button = (text, press) => {
@@ -230,14 +190,16 @@
       box.append(
         words,
         button('Reload', () => {
-          stamp('release')
-          location.reload()
+          if (!reload('release')) {
+            words.textContent =
+              'Save or clear password and file fields before reloading.'
+          }
         }),
       )
-      if (reload == 'optional') {
+      if (level == 'optional') {
         box.append(button('Dismiss', () => {
           try {
-            sessionStorage.setItem(
+            win.sessionStorage.setItem(
               `yak-release:${door.pathname}:${n}`,
               'dismissed',
             )
@@ -252,7 +214,7 @@
   // unanswered check in a visible tab without polling on a healthy page.
   let later = () => {
     if (retry != null || document.visibilityState != 'visible') return
-    retry = setTimeout(() => {
+    retry = timer(() => {
       retry = undefined
       if (document.visibilityState == 'visible') check()
     }, delay)
@@ -263,13 +225,13 @@
       again = true
       return
     }
-    clearTimeout(retry)
+    clear(retry)
     retry = undefined
     busy = true
     let stop = new AbortController()
-    let deadline = setTimeout(() => stop.abort(), 10000)
+    let deadline = timer(() => stop.abort(), 10000)
     try {
-      let res = await fetch(door, {
+      let res = await win.fetch(door, {
         cache: 'no-store',
         credentials: 'same-origin',
         signal: stop.signal,
@@ -278,20 +240,46 @@
       if (!failed) delay = 1000
       if (!res.ok) return
       let release = await res.json()
-      if (!Number.isSafeInteger(release.version) || release.version <= latest) {
+      if (!Number.isSafeInteger(release.version) || release.version == latest) {
         return
       }
-      latest = release.version
-      if (release.reload != 'optional' && release.reload != 'required') return
-      let event = new CustomEvent('yak-release', {
+      let accept = () => {
+        latest = version = release.version
+        door.searchParams.set('version', String(version))
+        box?.remove()
+        box = undefined
+      }
+      if (release.reload != 'optional' && release.reload != 'required') {
+        return accept()
+      }
+      let event = new win.CustomEvent('yak-release', {
         detail: release,
         cancelable: true,
       })
-      if (dispatchEvent(event)) notice(release)
-    } catch {
+      event.reload = () => reload('release')
+      if (!win.dispatchEvent(event)) {
+        latest = release.version
+        return
+      }
+      if (release.update && release.reload == 'optional') {
+        await new Promise(ready)
+        let took = await apply(
+          { ...release.update, version: release.version },
+          stop.signal,
+        )
+        if (took == 'retry') {
+          failed = true
+          return
+        }
+        if (took) return accept()
+      }
+      latest = release.version
+      notice(release)
+    } catch (error) {
+      report(error)
       failed = true
     } finally {
-      clearTimeout(deadline)
+      clear(deadline)
       busy = false
       if (again) {
         again = false
@@ -299,9 +287,9 @@
       } else if (failed) later()
     }
   }
-  let Native = globalThis.WebSocket
+  let Native = win.WebSocket
   if (Native) {
-    globalThis.WebSocket = new Proxy(Native, {
+    win.WebSocket = new Proxy(Native, {
       construct(target, args, next) {
         let socket = Reflect.construct(target, args, next)
         let url = new URL(args[0], location.href)
@@ -320,7 +308,7 @@
             }
             try {
               let n = JSON.parse(data).release?.version
-              if (Number.isSafeInteger(n) && n > latest) check()
+              if (Number.isSafeInteger(n) && n != latest) check()
             } catch { /* a malformed packet is not a release */ }
           })
         }
@@ -330,16 +318,16 @@
   }
   let returned = () => {
     if (document.visibilityState != 'visible') return
-    let now = Date.now()
+    let now = (win.Date ?? Date).now()
     if (!failed && now - visibleAt < 60000) return
     visibleAt = now
     check()
   }
   document.addEventListener('visibilitychange', returned)
-  addEventListener('online', () => {
+  on('online', () => {
     if (failed && document.visibilityState == 'visible') check()
   })
-  addEventListener('pageshow', (event) => {
+  on('pageshow', (event) => {
     if (event.persisted) returned()
   })
-})()
+}

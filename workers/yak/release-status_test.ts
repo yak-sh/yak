@@ -138,3 +138,64 @@ test('crossing a required release raises the reload level even with equal vocab 
   })
   assertEquals(await get(3), { version: 1, reload: 'required' })
 })
+
+test('the hot release check sends a file-hash update plan while older clients still see the reload level', async () => {
+  await using scenario = platform()
+  let { env } = scenario
+  let { app } = await seeded(env)
+  let releases = [
+    { 'index.html': 'one', 'style.css': 'one', 'main.js': 'one' },
+    { 'index.html': 'one', 'style.css': 'two', 'main.js': 'one' },
+    {
+      'index.html': 'one',
+      'style.css': 'two',
+      'main.js': 'one',
+      'copy.json': 'one',
+    },
+    {
+      'index.html': 'one',
+      'style.css': 'two',
+      'main.js': 'two',
+      'copy.json': 'one',
+    },
+  ]
+  await stamp(env, {
+    entities: releases.map((files, i) => ({
+      entity: { eid: crypto.randomUUID() },
+      deploy: { app: app.eid, version: i + 1, files: JSON.stringify(files) },
+    })),
+  })
+  let get = async (was: number, version: number, hot = true) => {
+    await stamp(env, {
+      entities: [{ entity: { eid: app.eid }, app: { version } }],
+    })
+    return await (await apps.fetch(
+      visit(`/cookbook/api/release?version=${was}${hot ? '&hot=1' : ''}`),
+      env,
+    )).json()
+  }
+  assertEquals(await get(1, 2), {
+    version: 2,
+    reload: 'optional',
+    update: {
+      styles: true,
+      scripts: [],
+      edits: [{ path: 'style.css', sha: 'two' }],
+    },
+  })
+  assertEquals(await get(2, 3), {
+    version: 3,
+    reload: 'optional',
+    update: {
+      styles: false,
+      scripts: [],
+      edits: [{ path: 'copy.json', sha: 'one' }],
+    },
+  })
+  assertEquals(await get(3, 4), {
+    version: 4,
+    reload: 'optional',
+    update: { styles: false, scripts: ['main.js'], edits: [] },
+  })
+  assertEquals(await get(3, 4, false), { version: 4, reload: 'optional' })
+})

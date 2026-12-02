@@ -1,3 +1,4 @@
+import { listen } from '../../packages/platform/release-browser.js'
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { handler } from './kernel.ts'
@@ -253,9 +254,6 @@ test('the person reads the code out, and their agent pairs the TV with screen_pa
 // The TV's own script on its page, framing the draft's page with
 // public/release.js in it: no network, no browser. `wrote` is a write the
 // link's socket tells the framed page of; `said` what the TV shows over it.
-let release = await Deno.readTextFile(
-  new URL('./public/release.js', import.meta.url),
-)
 let watch = async (tvPage: Document, url: string) => {
   let ears: ((e: { data: unknown; source: unknown }) => void)[] = []
   let timers = new Map<number, () => void>()
@@ -294,7 +292,7 @@ let watch = async (tvPage: Document, url: string) => {
   Object.defineProperty(document, 'baseURI', { value: url })
   Object.defineProperty(document, 'readyState', { value: 'complete' })
   let socket: Record<string, (e: { data: string }) => void> = {}
-  running(
+  listen(
     Object.assign(inside, {
       document,
       URL,
@@ -327,7 +325,7 @@ let watch = async (tvPage: Document, url: string) => {
           ears.forEach((fn) => fn({ data, source: inside })),
       },
     }),
-    release,
+    () => () => Promise.resolve(false),
   )
   let line = tvPage.querySelector('.Tv_Said')!
   return {

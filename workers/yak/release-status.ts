@@ -40,11 +40,11 @@ export let releaseStatus = async (
     },
   }
   // A page on the serving release reads nothing, so nothing is kept for it.
-  if (version == now) return status(kept, version, now)
+  if (version == now) return status(kept, version, now, true)
   let cache = held.get(env)
   if (!cache) held.set(env, cache = new Map())
   return await sharing(cache, `${app.eid}:${version}:${now}`, async () => {
-    let said = await status(kept, version, now)
+    let said = await status(kept, version, now, true)
     if (!said) throw NONE
     return said
   }, 1024).catch((e) => e === NONE ? null : Promise.reject(e))

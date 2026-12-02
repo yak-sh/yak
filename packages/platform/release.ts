@@ -1,5 +1,6 @@
 import { changed } from '@yaks/vocab'
 import type { VocabDoc } from '@yaks/vocab'
+import { type Update, updateOf } from './release-update.ts'
 import type { Version } from './versions.ts'
 
 /** The files and vocabulary a page was built with. */
@@ -23,7 +24,7 @@ export let reloadLevel = (
 
 /** What an open page is told of the release it was built with: the version
  * serving now, and the reload it owes where it owes one. */
-export type Status = { version: number; reload?: Reload }
+export type Status = { version: number; reload?: Reload; update?: Update }
 
 /** What a host keeps of an app's versions, as a release check reads them:
  * every one, and the manifest a version's files declare. */
@@ -44,6 +45,7 @@ export let status = async (
   kept: Kept,
   was: number,
   now: number,
+  hot = false,
 ): Promise<Status | null> => {
   if (was == now) return { version: now }
   let all = await kept.versions()
@@ -60,5 +62,11 @@ export let status = async (
       v.version > Math.min(was, now) && v.version <= Math.max(was, now)
     ),
   )
-  return { version: now, ...(reload ? { reload } : {}) }
+  return {
+    version: now,
+    ...(reload ? { reload } : {}),
+    ...(hot && reload == 'optional'
+      ? { update: updateOf(from.files, to.files) }
+      : {}),
+  }
 }

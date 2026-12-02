@@ -1,10 +1,7 @@
-import * as io from '@yaks/file/io'
+import { listen } from '../../packages/platform/release-browser.js'
 import { clock } from '@yaks/testing'
 // A local page environment for the served release script. No network or live store.
 
-let code = await io.readTextFile(
-  new URL('./public/release.js', import.meta.url),
-)
 export let tick = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
@@ -88,6 +85,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     body: { prepend: (n: Element) => nodes.unshift(n) },
     createElement: node,
     addEventListener: ears,
+    readyState: 'complete',
   }
   let world = {
     document,
@@ -108,6 +106,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     sessionStorage: {
       getItem: (k: string) => storage.get(k),
       setItem: (k: string, v: string) => storage.set(k, v),
+      removeItem: (k: string) => storage.delete(k),
     },
     WebSocket: Socket,
     fetch: (url: URL) => {
@@ -125,8 +124,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     },
     addEventListener: ears,
   }
-  Object.assign(world, { globalThis: world })
-  new Function('world', `with (world) { ${code} }`)(world)
+  listen(world)
   return {
     world,
     document,

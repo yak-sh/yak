@@ -5309,6 +5309,7 @@
             "npm:@yaks/yaml@0.2.24",
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
+            "npm:idiomorph@0.8.0",
             "npm:isbot@5.2.4",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",

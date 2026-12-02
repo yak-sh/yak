@@ -176,9 +176,10 @@ Vectorize and Durable Object bindings are unavailable in a draft preview.
 Leave the preview URL open, on a laptop or a TV, and each write to the draft
 shows there as it lands, without calling `app_preview` again:
 
-- a write of only stylesheets the page links swaps each one in place;
-- any other write reloads the page, keeping its scroll position and what was
-  typed into its fields;
+- stylesheets, markup and copy update in place, keeping the page's scroll
+  position, focus, open dialogs and typed values;
+- script changes reload the preview and restore typed values. Modules marked
+  `data-yak-hot` can run again in place;
 - a change to `worker.js`, `vocab.json` or a seed file sets up the preview's
   worker or branch again first. A seed file applied again rewrites the rows it
   seeded rather than adding new ones;
@@ -531,28 +532,38 @@ source releases it crosses. The identical-files rule still takes precedence.
 Neither operation rolls back saved data; plan any store migration with the
 release.
 
-### The default reload notice
+### Updates in an open page
 
-The platform emits a cancelable **`yak-release` event on `window`**, once for
-each newly noticed version. Its `detail` includes `{version, reload}`: `version`
-is the latest release number and `reload` is `'optional'` or `'required'`. More
-fields may be added; read the ones you use rather than assuming that is the
-whole object.
+A stylesheet update loads the new sheets before swapping them in. Changes to
+HTML, `copy.json` and the assets they reference update the document in place,
+keeping focus, scroll, open dialogs and typed values. Draft previews apply these
+edits as each write arrives.
 
-Unless the app draws its own notice, an optional notice says **"A new version of
-this app is out"**, with Reload and Dismiss. Dismiss holds for that version in
-that tab. A required notice says **"This app has changed. Reload to keep using
-it"**, with Reload only, and stays until the person reloads. Neither notice
-covers the page's input. **There is no automatic reload**, even for required
-changes: let the person save or copy unfinished work before choosing Reload.
+A script change shows a reload notice by default. To opt a same-origin module
+into running again on an open page, declare it in the HTML:
+
+```html
+<script type="module" src="./theme.js" data-yak-hot></script>
+```
+
+Use this for an entry that can run again safely, such as a module that sets a
+class from the current theme. The declaration must be present on both versions
+of the page. Changed inline scripts, other script entries, and required releases
+still need a reload.
+
+The platform emits a cancelable **`yak-release` event on `window`** when it
+learns of a changed release. Its `detail` includes `{version, reload}`. An
+optional notice says **"A new version of this app is out"**, with Reload and
+Dismiss. A required notice says **"This app has changed. Reload to keep using
+it"**, with Reload. Reload saves the current tab's typed values before
+reloading. Save or clear passwords and selected files before reloading.
 
 ### Custom reload notice
 
 Call `event.preventDefault()` **synchronously in the listener** to suppress the
-platform notice, then draw your own. Canceling the event does not acknowledge
-the release; it hands the notice to your app, which must then show the person a
-notice and a Reload action. Keep a required notice visible, and let only an
-optional notice be dismissed. Do not clear or replace the form while drawing it.
+platform notice, then draw your own. Canceling hands the update to your app.
+Keep a required notice visible, and let only an optional notice be dismissed.
+Use `event.reload()` for the Reload action to preserve the open tab's drafts.
 
 For example, put this notice in normal page flow, beside (not over) your form:
 
@@ -585,7 +596,7 @@ window.addEventListener('yak-release', (event) => {
     notice.hidden = true
   }
   reload.onclick = () => {
-    window.location.reload()
+    event.reload ? event.reload() : window.location.reload()
   }
   notice.hidden = false
 })

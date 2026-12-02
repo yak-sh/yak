@@ -1885,7 +1885,13 @@ let appDoor = async (
     let { releaseStatus } = await import('./release-status.ts')
     let said = await releaseStatus(env, dir, app, version, !mayUse)
     if (!said) return json(404, 'no_such_release')
-    return Response.json(said, { headers: { 'cache-control': 'no-store' } })
+    let { version: live, reload } = said
+    return Response.json(
+      new URL(req.url).searchParams.get('hot') == '1'
+        ? said
+        : { version: live, ...reload ? { reload } : {} },
+      { headers: { 'cache-control': 'no-store' } },
+    )
   }
   if (path == '/service' || path.startsWith('/service/')) {
     if (!mayUse && !(path == '/service/verify' && itsApp(who, app))) {

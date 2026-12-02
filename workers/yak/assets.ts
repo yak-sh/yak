@@ -89,6 +89,10 @@ export let ASSETS: Asset[] = [
   { name: 'chart.js', bundle: here('./chart.js'), named: true },
   { name: 'data.js', bundle: of('@yaks/data-editor/editor') },
   { name: '_dates.js', bundle: here('./dates-browser.ts'), named: true },
+  {
+    name: 'release.js',
+    bundle: here('../../packages/platform/release-entry.js'),
+  },
   cornerPiece('badge.js'),
   cornerPiece('edit.js'),
   // Edit mode on an app's page, loaded by its pencil.

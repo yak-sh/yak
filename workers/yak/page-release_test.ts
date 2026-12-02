@@ -17,7 +17,9 @@ test('page release watches only own sockets, forwards frames untouched, and neve
   assertEquals(b.asks.length, 0)
   socket.fire('message', { data: '{"release":{"version":2}}' })
   await tick()
-  assertEquals(b.asks, ['https://ada.yaks.app/cookbook/api/release?version=1'])
+  assertEquals(b.asks, [
+    'https://ada.yaks.app/cookbook/api/release?version=1&hot=1',
+  ])
   assertEquals(b.events[0].options, {
     detail: { version: 2, reload: 'optional' },
     cancelable: true,
@@ -117,5 +119,5 @@ test("a page whose tag names its api elsewhere asks that api of its releases and
   assertEquals(b.asks, [])
   new b.world.WebSocket('wss://yaks.app/home/api/ws').fire('open')
   await tick()
-  assertEquals(b.asks, ['https://yaks.app/home/api/release?version=1'])
+  assertEquals(b.asks, ['https://yaks.app/home/api/release?version=1&hot=1'])
 })

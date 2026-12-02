@@ -152,7 +152,12 @@ import { walled } from '@yaks/platform/installs'
 import { screen as screenAt } from './screen.ts'
 import { sharing } from './lib/shared.ts'
 import { browserDollars } from '@yaks/platform/meter'
-import { previewRead, previewWait, previewWaiting } from '@yaks/platform/routes'
+import {
+  cors,
+  previewRead,
+  previewWait,
+  previewWaiting,
+} from '@yaks/platform/routes'
 import { waiting, watching as byDeadline } from './lib/waits.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)
@@ -1160,7 +1165,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       appUrl(space, app, ctx.env)
     }, the address to hand the person, not this draft's link.`
   let follows =
-    `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, a stylesheet in place and anything else by reloading, keeping its scroll and typed fields, and once app_deploy releases the draft shows what was released, read-only. The link opens for at least ${
+    `It shows draft ${draft.eid} over the app's live rows as they stood when it was first previewed, on a branch of its own: what its pages write stays there, out of the live app, until app_deploy merges it with rows: all; a release without it takes only the draft's files and keeps those rows on the branch until merged or discarded. An open page takes each write to that draft as it lands, keeping its scroll and typed fields as styles and markup update in place, and reloading when scripts change, and once app_deploy releases the draft shows what was released, read-only. The link opens for at least ${
       LASTS / 3600
     } hours; app_preview again gives a new one once it has expired, and anyone holding it can open it, so hand it only to whom it is for. Each draft of the app has its own link and branch; discarding the draft drops its branch.${first}`
   if (!screenshot) {
@@ -1346,7 +1351,7 @@ let serve = async (
       }),
     )
   }
-  if (!app) return privateResponse(previewWaiting(req, true))
+  if (!app) return privateResponse(cors(previewWaiting(req, true)))
   signal?.throwIfAborted()
   let worker = bearing(req)
     ? null
@@ -1397,12 +1402,14 @@ let serve = async (
       // The draft's own copy, so a preview shows the copy as drafted.
       await copyFor(env, space, app),
     )
-    return privateResponse(
+    // The URL already grants this preview. Its opaque-origin document
+    // reads the same HTML with no credentials when a draft write arrives.
+    return privateResponse(cors(
       new Response(req.method == 'HEAD' ? null : encode(html), {
         status: res.status,
         headers: { 'content-type': 'text/html; charset=utf-8' },
       }),
-    )
+    ))
   }
   return privateResponse(new Response(res.body, res))
 }
@@ -1420,14 +1427,14 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
       previewWait.kernel,
       (elapsed, waits) => {
         if (waits.some(({ name }) => name == 'preview_prepare')) {
-          return privateResponse(previewWaiting(req, true))
+          return privateResponse(cors(previewWaiting(req, true)))
         }
         caught(Error('The preview link missed its response deadline'), {
           request: 'preview link',
           elapsed_ms: String(elapsed),
           waiting: waits.length ? JSON.stringify(waits) : 'handler',
         })
-        return privateResponse(previewWaiting(req))
+        return privateResponse(cors(previewWaiting(req)))
       },
       env.CLOCK,
     )
