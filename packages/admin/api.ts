@@ -425,18 +425,25 @@ export let unlink = async (session: string, id: string): Promise<string[]> =>
 
 /** What the platform takes from a sale, in basis points, and the rate as a
  * person reads it (workers/yak/sell.ts `fees`). */
-export type Fee = { bps: number; rate: string }
+export type Fee = { bps: number; rate: string; space?: string }
 
 export let FEE = '/api/fee'
 
+let feePath = (space?: string) =>
+  space == null ? FEE : `/api/space-fee?space=${encodeURIComponent(space)}`
+
 /** The rate as it stands. Any signed-in account may ask; only an owner of the
  * `yak` space is answered. */
-export let feeNow = (session: string): Promise<Fee> =>
-  said(sent(apex(FEE), session))
+export let feeNow = (session: string, space?: string): Promise<Fee> =>
+  said(sent(apex(feePath(space)), session))
 
 /** Set it. Whole basis points — 250 is 2.5%, 0 takes nothing. */
-export let setFee = (session: string, bps: number): Promise<Fee> =>
-  said(posted(apex(FEE), { bps: String(bps) }, session))
+export let setFee = (
+  session: string,
+  bps: number,
+  space?: string,
+): Promise<Fee> =>
+  said(posted(apex(feePath(space)), { bps: String(bps) }, session))
 
 /** Whether a space sells as the house, on the platform's own account
  * (workers/yak/sell.ts `houses`). */

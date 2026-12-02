@@ -265,10 +265,8 @@ export type Space = Metered & {
   // carrying it: its subdomain, set up the first time a Plus plan space uses
   // mail (space-mail.ts, D-415). Null until then.
   mail?: MailDomain | null
-  // What the platform takes from a sale here, in basis points (sell.ts
-  // `feeOf`). It is asked of one space — `yak`, the platform's own row — and
-  // 0 on every other, where nobody has ever written one.
-  fee: number
+  // Basis points set for this space. An unset fee inherits the platform rate.
+  fee?: number | null
   // The site the box was given when it opened a build here, and when
   // (newcomer.ts `previewing`); null for every space no box was given an
   // address for, which is almost all of them.
@@ -1807,7 +1805,7 @@ export let spaceOf = (r: Row): Space => ({
   ...(r.comp ? { comp: { ...r.comp, by: idOf(r.comp.by) } } : {}),
   seller: sellerOf(r),
   mail: mailOf(r),
-  fee: r.fee?.bps ?? 0,
+  fee: r.fee?.bps ?? null,
   preview: previewOf(r),
   told: r.notified != null,
   trashed: trashedOf(r),

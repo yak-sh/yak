@@ -290,9 +290,13 @@
       "idempotent": true,
       "noun": "admin",
       "verb": "fee",
-      "title": "Read or set the platform’s fee",
-      "description": "What the platform takes from a sale, in basis points: read it, or set it. The rate is the platform’s, so the selected account must have the platform role.\n\n  yak admin fee --as admin@bot.yak.sh\n  yak admin fee 250 --as admin@bot.yak.sh",
+      "title": "Read or set a platform fee",
+      "description": "Read or set the platform fee in basis points. With a space, read its effective fee or set an override. Without a space, read or set the platform default. The selected account must own the platform.\n\n  yak admin fee --as admin@bot.yak.sh\n  yak admin fee 0 --space example --as admin@bot.yak.sh",
       "input": {
+        "space": {
+          "type": "string",
+          "description": "the space, by its slug"
+        },
         "bps": {
           "type": "string",
           "description": "the new rate, in whole basis points"

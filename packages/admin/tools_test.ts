@@ -98,16 +98,30 @@ test('fee uses computed own account by default and --as selects another bearer',
     await kept('probe@bot.yak.sh', 'probe-bearer')
     await kept('own@example.com', 'own-bearer')
     let sent: string[] = []
-    await answering((_url, init) => {
+    await answering((url, init) => {
       let headers = new Headers(init?.headers)
       equal(headers.get('cookie'), null)
       sent.push(headers.get('authorization')!)
+      if (init?.method == 'POST') {
+        equal(new URL(url).pathname, '/api/space-fee')
+        equal(new URL(url).searchParams.get('space'), 'example')
+        equal(new URLSearchParams(String(init.body)).get('bps'), '0')
+        return Response.json({ space: 'example', bps: 0, rate: '0%' })
+      }
       return Response.json({ bps: 250, rate: '2.5%' })
     }, async () => {
       equal(body(await ask('admin_fee')), '250 bps — 2.5% per sale')
       await ask('admin_fee', { as: 'probe' })
+      equal(
+        body(await ask('admin_fee', { space: 'example', bps: '0' })),
+        'example · 0 bps — 0% per sale',
+      )
     })
-    equal(sent, ['Bearer own-bearer', 'Bearer probe-bearer'])
+    equal(sent, [
+      'Bearer own-bearer',
+      'Bearer probe-bearer',
+      'Bearer own-bearer',
+    ])
   } finally {
     await host.close()
   }

@@ -1810,7 +1810,7 @@
       "$id": "urn:uuid:d63cb30e-c5a3-4ab4-8d75-2a48d88064c3",
       "component": true,
       "type": "object",
-      "description": "What the platform takes from one sale, in basis points, on the platform's own space row (`yak`). Unset reads as 0. Only the platform's owner writes it.",
+      "description": "The platform fee for a space, in basis points. The platform's space (`yak`) sets the default. A space can override it, including with zero. Only a platform owner writes it.",
       "properties": {
         "bps": {
           "$id": "urn:uuid:4b6c675d-1746-4d8e-ba82-d48aef6f0249",

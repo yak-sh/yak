@@ -19,7 +19,12 @@ type Graph = {
   apply: (rows: Bundle[]) => Promise<unknown>
 }
 
-type Payment = { account: string; shops: Shops; designation?: string }
+type Payment = {
+  account: string
+  shops: Shops
+  designation?: string
+  bps: number
+}
 
 export type FundraisingDoor = {
   graph: Graph
@@ -202,13 +207,18 @@ let proposed = async (
   order.designation = target.designation || door.designation
   order.account = target.account
   order.expires = new Date(now(door) + 35 * 60_000).toISOString()
-  let sale = saleFor(order, {
-    space: door.space,
-    app: door.app,
-    gift_app: door.app,
-    gift_mode: offer.test ? 'test' : 'live',
-    fundraiser: eid,
-  }, door.back(asked.success))
+  let sale = saleFor(
+    order,
+    {
+      space: door.space,
+      app: door.app,
+      gift_app: door.app,
+      gift_mode: offer.test ? 'test' : 'live',
+      fundraiser: eid,
+    },
+    door.back(asked.success),
+    target.bps,
+  )
   sale.tags.donation_route = await door.sign(target.account, sale.tags)
   // The client secret is disclosed only after this session holds inventory.
   let checkout = await door.checkout(target, { ...sale, key: mint() })

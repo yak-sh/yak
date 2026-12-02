@@ -551,10 +551,16 @@ export let runs = (
         )
       }
       let at = await acting(a)
+      let space = word(a, 'space')
       let now = bps == null
-        ? await feeNow(at.bearer)
-        : await setFee(at.bearer, Number(bps))
-      return [said(call, `${now.bps} bps — ${perUnit(now.rate, 'sale')}`)]
+        ? await feeNow(at.bearer, space)
+        : await setFee(at.bearer, Number(bps), space)
+      return [said(
+        call,
+        `${now.space ? now.space + ' · ' : ''}${now.bps} bps — ${
+          perUnit(now.rate, 'sale')
+        }`,
+      )]
     }),
 
     // Whether a space sells on the platform's own account, the house: read

@@ -4819,7 +4819,7 @@ let OURS: Row[] = [
           text: `${space.slug} is already selling: ${name} has them ready to ` +
             `take payments, and every app here can charge through POST ` +
             `/api/pay/checkout. We take ${
-              rate(await platformFee(ctx.env))
+              rate(space.seller?.house ? 0 : await platformFee(ctx.env, space))
             } of ` +
             `each sale.`,
           space,
@@ -4838,7 +4838,7 @@ let OURS: Row[] = [
           `can be sold in ${space.slug} until they have been through it. They ` +
           `are the merchant: their charge, their money, their name on the ` +
           `statement, and refunds and disputes are theirs. We take ` +
-          `${perUnit(rate(await platformFee(ctx.env)), 'sale')}. ` +
+          `${perUnit(rate(await platformFee(ctx.env, space)), 'sale')}. ` +
           `Call space_sell again for a fresh link — it opens the ` +
           `same ${name} account, never a second one.` +
           (await linkable(ctx.env, space)
@@ -7454,10 +7454,8 @@ let OURS: Row[] = [
             })
           : null,
         seats.some((s) => s.role == 'owner')
-          ? listing.fee == null
-            ? platformFee(ctx.env).then(rate)
-            : rate(listing.fee)
-          : '',
+          ? listing.fee ?? platformFee(ctx.env)
+          : 0,
       ])
       let draftList = (app: App) => {
         let ids = listing.drafts.get(app.eid)
@@ -7566,7 +7564,7 @@ let OURS: Row[] = [
           // Its plan and whom it bills, and whether it takes payments, as
           // its Billing and Selling pages say them.
           billing(space, now, payer) +
-            (role == 'owner' ? ` ${sells(space, cut)}` : ''),
+            (role == 'owner' ? ` ${sells(space, rate(space.fee ?? cut))}` : ''),
           // Where the space stands this month (T-32758), so the agent knows
           // before it makes the sixth app, not when the door says no.
           ...alive

@@ -441,8 +441,17 @@ test('both checkout modes file orders and a sale can be refunded or disputed', a
 // code, and this is the whole of what that has to mean: an owner of `yak` sets
 // it, nobody else can, the next request is charged the new rate with nothing
 // deployed, and the pricing page says what is being charged.
-let feeAt = (env: Env, init: RequestInit = {}) =>
-  sell.fees(new Request('https://yaks.app/api/fee', init), env)
+let feeAt = (env: Env, init: RequestInit = {}, space?: string) =>
+  sell.fees(
+    new Request(
+      space == null
+        ? 'https://yaks.app/api/fee'
+        : `https://yaks.app/api/space-fee?space=${space}`,
+      init,
+    ),
+    env,
+    space != null,
+  )
 
 let setting = (cookie: string, bps: string): RequestInit => ({
   method: 'POST',
@@ -494,6 +503,24 @@ test('the fee is an owner’s to set, and is charged on the next request', async
     bps: 250,
     rate: '2.5%',
   })
+  let read = { headers: { cookie } }
+  assertEquals(await (await feeAt(env, read, 'ada')).json(), {
+    space: 'ada',
+    bps: 250,
+    rate: '2.5%',
+  })
+  assertEquals((await feeAt(env, setting(cookie, '0'), 'unknown')).status, 404)
+  assertEquals(await (await feeAt(env, setting(cookie, '0'), 'ada')).json(), {
+    space: 'ada',
+    bps: 0,
+    rate: '0%',
+  })
+  assertEquals(await (await feeAt(env, read, 'ada')).json(), {
+    space: 'ada',
+    bps: 0,
+    rate: '0%',
+  })
+  assertEquals(await sell.feeOf(dir), 250)
   // And the page a seller reads says the number the checkout will take.
   let page = await sell.priceAt(
     dir,
@@ -1390,6 +1417,9 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     STRIPE_SANDBOX_WEBHOOK_SECRET: WHSEC,
     STRIPE_SANDBOX_ACCOUNT: sandbox,
   }
+  await seated(env, k.dir)
+  let cookie = await as(ADA)
+  assertEquals((await feeAt(env, setting(cookie, '100'))).status, 200)
   await stamp(env, {
     entities: [
       { entity: { eid: owner }, person: {} },
@@ -1398,6 +1428,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
         doc: { title: 'Community Trust' },
         space: { slug: 'trust', store: 'trust' },
         seller: { via: 'stripe', account, ready: true },
+        fee: { bps: 200 },
       },
       {
         entity: { eid: crypto.randomUUID() },
@@ -1490,6 +1521,10 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   let once = requests.at(-1)!
   assertEquals(once.account, account)
   assertEquals(
+    once.form.get('payment_intent_data[application_fee_amount]'),
+    '25',
+  )
+  assertEquals(
     once.form.get('line_items[0][price_data][product_data][name]'),
     'Gift to Community Pantry',
   )
@@ -1525,6 +1560,18 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
     'Community Pantry',
   )
 
+  assertEquals(
+    recurring.form.get('subscription_data[application_fee_percent]'),
+    '1',
+  )
+  assertEquals((await feeAt(env, setting(cookie, '0'), 'ada')).status, 200)
+  assertEquals((await checkout(fund, true)).status, 200)
+  let waived = requests.at(-1)!
+  assertEquals(waived.account, account)
+  assertEquals(
+    waived.form.get('subscription_data[application_fee_percent]'),
+    null,
+  )
   let trial = await checkout(testFund, false, true)
   assertEquals(trial.status, 200)
   assertEquals(await trial.json(), {
@@ -1536,6 +1583,10 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   })
   let trialRequest = requests.at(-1)!
   assertEquals(trialRequest.account, sandbox)
+  assertEquals(
+    trialRequest.form.get('payment_intent_data[application_fee_amount]'),
+    null,
+  )
   assertEquals(trialRequest.form.get('ui_mode'), 'elements')
   assert(
     trialRequest.form.get('return_url')?.startsWith('https://ada.yaks.app/'),

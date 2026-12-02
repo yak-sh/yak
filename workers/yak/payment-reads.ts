@@ -78,7 +78,7 @@ export let paymentRead = async (
     if (!pay.shops.on()) return []
     let [linked, fee, donations] = await Promise.all([
       linkable(env, space),
-      feeOf(dir),
+      space.seller?.house ? 0 : feeOf(dir, space),
       donationAccounts ?? donationsOf(dir, space, via),
     ])
     return [sellingRow(space.eid, {

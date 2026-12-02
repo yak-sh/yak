@@ -114,36 +114,21 @@ import {
 
 // ---- the fee ---------------------------------------------------------------
 
-/**
- * What the platform takes from one sale, in basis points — hundredths of a
- * percent, so 250 is 2.5%. It is a setting and not a number in this file
- * (T-34554): `fee.bps` on the platform's own space row (vocab.ts), read at
- * request time, so the owner changes what we charge with `yak admin fee 250` and the
- * next sale pays the new rate with nothing deployed.
- *
- * It is one property because it is said in four places — the fee each checkout
- * names, the pricing page, the terms, and the sentence
- * `space_sell` answers with — and four copies of a number drift the first time
- * one moves. Unset it reads 0, which means every sale goes to the seller whole
- * and nothing is taken. Zero is the honest default: a fee nobody chose, charged
- * to somebody's customer, is worse than no fee at all.
- *
- * The most anybody may set is the whole sale, `MOST` — a rate above 100% is a
- * typo every time, and the provider would refuse the charge it made.
- */
-export let MOST = 10_000
+// A fee is at most the whole sale.
+let MOST = 10_000
 
-/** The platform's cut, as the directory holds it. Nothing is kept between
- * requests: what is read here is what the owner's door last wrote, and that
- * door empties the read cache. */
+/** A space's configured fee, or the platform default. A zero overrides the
+ * default. The platform itself takes nothing when its rate is unset. */
 export let feeOf = async (
   dir: { space: (slug: string) => Promise<Space | null> },
-) => (await dir.space(dirPart.META.space))?.fee ?? 0
+  space?: Pick<Space, 'fee'>,
+) => space?.fee ?? (await dir.space(dirPart.META.space))?.fee ?? 0
 
 /** The platform's cut, read through the kernel's own directory: a caller's
  * view may not reach the platform's row (an Operator's reads only its
  * person's spaces, where `feeOf` finds none and answers 0). */
-export let platformFee = (env: Env) => feeOf(dirOf(env))
+export let platformFee = (env: Env, space?: Pick<Space, 'fee'>) =>
+  feeOf(dirOf(env), space)
 
 /**
  * The rate as the pricing page says it. The page is a file — hand-written,
@@ -654,7 +639,7 @@ export let buying = async (
     // charged what the owner set a moment ago, never what a cached row still
     // says. The house pays none: it would be paid to the platform itself.
     let house = !!at.space.seller!.house
-    let bps = house ? 0 : await platformFee(env)
+    let bps = house ? 0 : await platformFee(env, at.space)
     let made = quote
       ? await checkoutQuote(store!, quote, {
         space: at.space.eid,
@@ -1267,7 +1252,7 @@ let settled = async (
 // ---- gifts (T-3630) --------------------------------------------------------
 //
 // A gift is a sale of nothing: the donor gives to one of the app's `fund`
-// rows, on its own or a lent account, with no platform fee. A
+// rows, on its own or a lent account, at the receiving space's rate. A
 // one-time gift is a payment-mode checkout; a monthly one a subscription,
 // each month of which arrives as a paid invoice. Each payment is one `gift`
 // row and one receipt letter, written when the provider says it was paid
@@ -1350,7 +1335,7 @@ export let giving = async (
       currency: 'usd',
       cardOnly: true,
       ...(priced.asked.monthly ? { per: 'month' as const } : {}),
-      bps: 0,
+      bps: await platformFee(env, at.space),
       ...(email ? { email } : {}),
       descriptor: at.space.title || at.space.slug,
       ...(description ? { description, statementSuffix: designation } : {}),
@@ -1449,7 +1434,7 @@ export let fundraising = async (
           let upgrade = refusedSell(at.space, env)
           if (upgrade) throw refuse('forbidden', upgrade)
         }
-        return target
+        return target && { ...target, bps: await platformFee(env, at.space) }
       },
       provider: async (test) => {
         let primary = await shops(env)
@@ -1795,8 +1780,9 @@ export let priceAt = async (dir: Directory, file: Response) => {
 }
 
 /**
- * `GET /api/fee` reads the platform's cut and `POST /api/fee` (`bps=250`) sets
- * it — `yak admin fee` on the owner's box, and the only writer of the property.
+ * `/api/fee` reads or sets the platform default. `/api/space-fee?space=…`
+ * reads a space's effective fee or sets its override. The separate path keeps
+ * a scoped write from reaching an older release's platform-wide writer.
  *
  * The gate is A seat in `yak`, the platform's own space: whoever owns that row
  * owns the platform, which is the same authority `space_sell` and the meter
@@ -1810,10 +1796,19 @@ export let priceAt = async (dir: Directory, file: Response) => {
  * anybody's space could aim a form at this door and the owner's cookie would
  * ride along. A CLI sends no `Origin` at all and is unaffected.
  */
-export let fees = async (req: Request, env: Env) => {
+export let fees = async (req: Request, env: Env, scoped = false) => {
   let at = await owner(req, env, 'the fee is set')
   if (at instanceof Response) return at
-  let { meta, who } = at
+  let { dir, meta, who } = at
+  let slug = scoped ? new URL(req.url).searchParams.get('space') : null
+  let space = scoped ? slug && await dir.space(slug) : meta
+  if (!space) return json(404, 'no_space', 'no space has that name')
+  let shown = (bps: number) =>
+    Response.json({
+      bps,
+      rate: rate(bps),
+      ...(scoped ? { space: space.slug } : {}),
+    })
   if (req.method == 'POST') {
     // Read as digits and not as a number: `Number('')` and `Number(null)` are
     // both 0, so a post that named no rate at all would otherwise read as the
@@ -1830,15 +1825,14 @@ export let fees = async (req: Request, env: Env) => {
       )
     }
     await stamp(env, {
-      entities: [{ entity: { eid: meta.eid }, fee: { bps } }],
+      entities: [{ entity: { eid: space.eid }, fee: { bps } }],
     }, { actor: { by: who.actor ?? who.person!, via: who.via } })
-    return Response.json({ bps, rate: rate(bps) })
+    return shown(bps)
   }
   if (req.method != 'GET') {
     return json(405, 'method_not_allowed', 'get the fee, or post one')
   }
-  let bps = meta.fee
-  return Response.json({ bps, rate: rate(bps) })
+  return shown(await feeOf(dir, space))
 }
 
 // The platform's own space and the caller, where the caller owns it, which is

@@ -89,13 +89,14 @@ export let saleFor = (
   order: Purchase,
   tags: Sale['tags'],
   done: string,
+  bps: number,
 ): Sale => ({
   lines: [{
     name: order.names ? order.title + ' · ' + order.item : order.item,
     cents: order.price_cents,
     qty: 1,
   }],
-  bps: 0,
+  bps,
   currency: 'usd',
   cardOnly: true,
   expires: order.expires,

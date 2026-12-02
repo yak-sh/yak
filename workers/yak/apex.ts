@@ -204,6 +204,7 @@ let atApex = async (req: Request, env: Env, path: string) => {
   // this is not a tool — the connector's roster is fixed and public (T-34541),
   // and a rate is the owner's own door, not a thing an agent may move.
   if (path == '/api/fee') return sell.fees(req, env)
+  if (path == '/api/space-fee') return sell.fees(req, env, true)
   // Which spaces sell on the platform's own account (sell.ts `houses`), the
   // same owner's door for the same reason.
   if (path == '/api/house') return sell.houses(req, env)

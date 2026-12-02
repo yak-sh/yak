@@ -21,6 +21,7 @@ import { budgetLines, freeBudgetLine } from '@yaks/platform/budget'
 import { rate } from '@yaks/platform/fee'
 import { perUnit } from '@yaks/platform/price'
 import { refuse } from './tool.ts'
+import { feeOf } from './sell.ts'
 
 let text = (v: unknown) => typeof v == 'string' ? v.trim() : ''
 
@@ -215,14 +216,27 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
     name: 'admin_fee',
     title: "Read yaks.app's fee",
     step: { doing: "Reading yaks.app's fee…", done: "Read yaks.app's fee" },
-    description:
-      'What yaks.app takes from each sale, in basis points and as a rate.',
-    parameters: { type: 'object', properties: {} },
+    description: 'Read the platform’s default fee or a space’s effective fee.',
+    parameters: {
+      type: 'object',
+      properties: { space: { type: 'string', description: 'Space slug.' } },
+    },
     readOnly: true,
-    run: async () => {
-      let meta = await dir.space(META.space)
-      if (!meta) throw refuse('missing', 'the directory has not seeded yet')
-      return `${meta.fee} bps — ${perUnit(rate(meta.fee), 'sale')}`
+    run: async (args) => {
+      let slug = text(args.space)
+      let space = await dir.space(slug || META.space)
+      if (!space) {
+        throw refuse(
+          'missing',
+          slug
+            ? `no space is called "${slug}"`
+            : 'the directory has not seeded yet',
+        )
+      }
+      let bps = await feeOf(dir, space)
+      return `${slug ? space.slug + ' · ' : ''}${bps} bps — ${
+        perUnit(rate(bps), 'sale')
+      }`
     },
   },
 ]
