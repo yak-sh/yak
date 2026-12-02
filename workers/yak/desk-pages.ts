@@ -13,7 +13,6 @@ import { FRAME, TITLE } from '@yaks/ui/navigate'
 import {
   type ConnectionsView,
   connectionsView,
-  NEW_CONNECTION,
 } from '@yaks/platform/connections-view'
 import { pageOf } from '@yaks/platform/connections-page'
 import { markup, raw } from './html.ts'
@@ -278,15 +277,8 @@ let connectionsPage = (at: DeskPage, env: Host, inspection?: string) => {
     ask: row.ask,
     inspection,
   }
-  let opened = c.open ?? c.asked?.name ??
-    (inspection && new URLSearchParams(row.ask).has('catalog')
-      ? NEW_CONNECTION
-      : null)
-  let { catalog, content } = connectionsView(view, c, opened)
-  return {
-    catalog,
-    content: inspection ? content : deskView('connections', view, at, content),
-  }
+  let content = connectionsView(view, c)
+  return inspection ? content : deskView('connections', view, at, content)
 }
 
 // Friends (Your account): what the person sets about friends, drawn from
@@ -527,7 +519,7 @@ export let desk = (
   let connections = view == 'connections'
     ? connectionsPage(at, env, inspection?.path)
     : null
-  if (connections) body = connections.content
+  if (connections) body = connections
   if (view == 'people') body = peoplePage(at)
   // The Operator's page is drawn by operator-page.ts, as markup.
   if (view == 'operator') body = at.operator ? raw(at.operator) : null
@@ -575,7 +567,7 @@ export let desk = (
               h(Icon, { of: icons['message-circle'] }),
               'Open chat',
             )
-            : connections?.catalog,
+            : undefined,
         },
         inspection
           ? h(Head.Sub, null, `Read-only view as ${inspection.name}.`)

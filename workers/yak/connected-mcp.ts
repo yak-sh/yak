@@ -191,7 +191,7 @@ export let mcpPage = async (
         ),
     }
     : undefined
-  let tools = open
+  let tools = open && shown.some((s) => s.id == open && !s.alternative)
     ? await remote.tools(open).then(
       (list) => ({ server: open, list }),
       (e: unknown) => {

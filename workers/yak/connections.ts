@@ -12,6 +12,7 @@ import { friendPermissions } from '@yaks/platform/app-friends'
 import {
   type Borrowed,
   type Catalog,
+  type CatalogEntry,
   type Connections,
   type Face,
   inspected,
@@ -22,7 +23,6 @@ import {
   SHOWN,
   type Shown,
   type Using,
-  wantsCatalog,
 } from '@yaks/platform/connections-page'
 // Connections on yaks.app (D-38019): what the dashboard's connections page
 // shows and does, the door an outside service sends a person back to after
@@ -85,7 +85,6 @@ import {
   integrationEid,
   keyed,
   kind,
-  kinds,
   known,
   knownAll,
   knownIn,
@@ -794,16 +793,16 @@ export let connectionsOf = async (
     if (!(await configured)?.integrations.has(i.name)) return false
     return !i.chat_grant || !!await signsInWith(vault, read, i)
   }
-  let card = async (i: Integration, brief = true): Promise<Offered> => ({
+  let card = async (i: Integration): Promise<Offered> => ({
     name: i.name,
     keyed: keyed(i),
-    face: await faceOf(i.name, i, brief ? '' : await instructionsOf(env, i)),
+    face: await faceOf(i.name, i, await instructionsOf(env, i)),
   })
   // What is offered, each client read from the vault at once and beside the
   // reads below.
   let offers = Promise.all(
     built.filter((i) => i.built).map(async (i) =>
-      await offered(i) ? [await card(i, false)] : []
+      await offered(i) ? [await card(i)] : []
     ),
   ).then((each) => each.flat().sort((a, b) => a.name.localeCompare(b.name)))
   offers.catch(() => {})
@@ -813,11 +812,9 @@ export let connectionsOf = async (
     if (at.catalog == false) {
       return [{
         q: '',
-        featured: [],
+        groups: [],
         found: [],
         matched: 0,
-        total: 0,
-        kinds: [],
       }, []]
     }
     let [all, offered, brokered] = await Promise.all([
@@ -830,16 +827,13 @@ export let connectionsOf = async (
       o.built ? ready.has(o.name) : !taken.has(o.name) &&
         (o.broker ? brokered : vaulted(env))
     )
-    let found = at.find?.trim() ? find(can, at.find) : []
+    let q = at.find?.trim() ?? ''
+    let found = q ? find(can, q) : []
     return [{
-      q: at.find?.trim() ?? '',
-      featured: await Promise.all(
-        can.filter((o) => o.featured).map((o) => card(o)),
-      ),
-      found: await Promise.all(found.slice(0, SHOWN).map((o) => card(o))),
+      q,
+      groups: q ? [] : catalogGroups(can),
+      found: found.slice(0, SHOWN).map(catalogEntry),
       matched: found.length,
-      total: can.length,
-      kinds: kinds(can).map((name) => ({ name, label: kind(name) })),
     }, can]
   })()
   catalog.catch(() => {})
@@ -955,11 +949,11 @@ export let connectionsOf = async (
     ? wanted
     : undefined
   let asked = listedHere
-    ? await card(wanted!, false)
+    ? await card(wanted!)
     : fromCatalog
-    ? await card(fromCatalog, false)
+    ? await card(fromCatalog)
     : described
-    ? { ...await card(described, false), available: false }
+    ? { ...await card(described), available: false }
     : undefined
   reached('connections_asked', asked)
   return reached('connections_drawn', {
@@ -1000,10 +994,7 @@ export let connectionsOf = async (
     built: (await offers).filter((b) => b.name != asked?.name),
     ...at.catalog !== false
       ? {
-        catalog: {
-          ...shelf,
-          featured: shelf.featured.filter((b) => b.name != asked?.name),
-        },
+        catalog: shelf,
       }
       : {},
     ...at.open ? { open: at.open } : {},
@@ -1035,7 +1026,6 @@ export let connectionsRow = async (
   let c = await connectionsOf(env, space, person, {
     dir,
     readOnly,
-    catalog: wantsCatalog(q),
     servers: true,
     by: walkTo(space.slug, space.eid).path,
     own: personalSpace(dir, space, person),
@@ -1066,6 +1056,34 @@ export let connectionsRow = async (
   })
   return pageRow(space.eid, ask, readOnly ? inspected(c) : c)
 }
+
+// A service appears once, under its primary category.
+let catalogGroups = (offers: Offer[]): Catalog['groups'] => {
+  let groups = new Map<string, Catalog['groups'][number]>()
+  for (let o of offers) {
+    let category = o.categories[0] ?? ''
+    let group = groups.get(category)
+    if (!group) {
+      groups.set(
+        category,
+        group = {
+          label: category ? kind(category) : 'Other',
+          entries: [],
+        },
+      )
+    }
+    group.entries.push(catalogEntry(o))
+  }
+  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label))
+}
+
+let catalogEntry = (o: Offer): CatalogEntry => ({
+  name: o.name,
+  title: o.title || o.name,
+  tagline: o.tagline ?? '',
+  logo: o.logo ?? '',
+  image: o.image ?? '',
+})
 
 // What an integration says at length (@yaks/connections `Prose`).
 let prose = (i: Integration) =>
@@ -1538,6 +1556,22 @@ export let connecting = async (
         )
       // A server found to take a sign-in goes straight to it.
       if (typeof said == 'object' && said) {
+        if ('alternative' in said) {
+          let { name, title } = said.alternative
+          let i = await known(c.graph.read, name)
+          if (
+            !i?.built ||
+            !connectable(i, await signsInWith(c.vault, c.graph.read, i))
+          ) {
+            return no(`${title} sign-in is currently unavailable.`)
+          }
+          let to = new URL(enabling(pageOf(env, space.slug), enabled(req)))
+          to.searchParams.set('detail', name)
+          return new Response(null, {
+            status: 303,
+            headers: { location: to.href },
+          })
+        }
         return await signingIn(req, env, c, space, who, said.signIn)
       }
       if (said != null) return { say: said, no: false }

@@ -4,7 +4,6 @@ import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { bindConnections } from './connections-browser.ts'
-import { CATALOG_ACTION } from './connections-view.ts'
 import {
   actedRow,
   type Connections,
@@ -134,8 +133,7 @@ let bound = (
         { button: 0 },
       ),
     )
-  let catalog = () => click(doc.querySelector(`[${CATALOG_ACTION}]`)!)
-  return { root, g, held, asked, went, win, shownBody, press, click, catalog }
+  return { root, g, held, asked, went, win, shownBody, press, click }
 }
 let ok = (b: Bundle[]) =>
   Promise.resolve([actedRow(b[0].entity.eid, { say: 'Saved.' })])
@@ -165,30 +163,27 @@ test('the hash opens what the row holds at once, and asks the server for the res
   equal(b.shownBody(), 'Connect HubSpot')
 })
 
-test('the catalog is read when the New connection dialog opens', () => {
-  let { root, asked, catalog, held, shownBody } = bound({ seeded: true })
-  equal(asked, [connectionsPage(SPACE, '')])
-  catalog()
-  equal(shownBody(), 'New connection')
-  equal(asked.at(-1), connectionsPage(SPACE, 'catalog=1'))
-  equal(
-    root.querySelector('[data-yak-loading="connection-search"]')?.textContent,
-    'Loading connections…',
-  )
-  held(
-    'catalog=1',
-    connections({
+test('the catalog shows an unfeatured service before any dialog opens', () => {
+  let hubspot = offered('hubspot')
+  let { root, asked, click, shownBody } = bound({
+    seeded: true,
+    c: connections({
+      list: [],
       catalog: {
         q: '',
-        featured: [],
+        groups: [{ label: 'CRM', entries: [hubspot.face] }],
         found: [],
         matched: 0,
-        total: 1,
-        kinds: [{ name: 'crm', label: 'CRM' }],
       },
     }),
-  )
-  equal(root.querySelector('.Chip[href*="q=crm"]')?.textContent, 'CRM')
+  })
+  equal([shownBody(), asked.length], [null, 1])
+  let tile = root.querySelector('#find a[href$="#hubspot"]')!
+  equal(!!tile, true)
+  equal(tile.querySelector('button, form'), null)
+  click(tile)
+  equal(shownBody(), 'Connection details')
+  equal(asked.at(-1), connectionsPage(SPACE, 'detail=hubspot'))
 })
 
 test('a hash naming a place on the page, as the frame’s menu does, opens nothing', () => {
@@ -276,41 +271,27 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
   equal(away.went, ['https://service.test/authorize'])
 })
 
-test('New connection opens search and the custom form in the same dialog', () => {
-  let { asked, click, root, shownBody, win, catalog } = bound({
-    c: connections({
-      catalog: {
-        q: '',
-        featured: [],
-        found: [],
-        matched: 0,
-        total: 3,
-        kinds: [{ name: 'crm', label: 'CRM' }],
-      },
-    }),
-  })
-  catalog()
-  equal(shownBody(), 'New connection')
+test('MCP and unlisted API key cards open their own dialogs and preserve catalog search', () => {
+  let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
   let dialog = root.querySelector('dialog')!
-  equal(dialog.querySelector<HTMLInputElement>('[name=q]')?.value, '')
-  click(root.querySelector('.Chip[href*="q=crm"]')!)
-  equal(asked.at(-1), connectionsPage(SPACE, 'q=crm'))
-  equal(shownBody(), 'New connection')
-  click(dialog.querySelector('a[href$="#new%3Acustom"]')!)
+  equal(dialog.hasAttribute('open'), false)
+  equal(root.querySelector<HTMLInputElement>('#find [name=q]')?.value, 'crm')
+  click(root.querySelector('#find a[href$="#new%3Amcp"]')!)
+  equal(shownBody(), 'Add an MCP server')
+  equal(dialog.querySelector('[name=url]')?.hasAttribute('required'), true)
+  win.history.back()
+  equal(shownBody(), null)
+  click(root.querySelector('#find a[href$="#new%3Acustom"]')!)
   equal(root.querySelector('dialog'), dialog)
   equal(shownBody(), 'Add an API key')
   equal(
     dialog.querySelector(
       '.Modal_Body:not([hidden]) form[data-save-reset] [name=key]',
-    )?.getAttribute(
-      'type',
-    ),
+    )?.getAttribute('type'),
     'password',
   )
-  win.history.back()
-  equal(shownBody(), 'New connection')
   click(dialog.querySelector('.Modal_Body:not([hidden]) [data-modal-close]')!)
-  equal([shownBody(), win.location.search], [null, ''])
+  equal([shownBody(), win.location.search], [null, '?q=crm'])
 })
 
 test('Trash follows the URL when opened, closed before the read answers, and reopened with Back', () => {

@@ -48,7 +48,7 @@ import { inFlight } from './lib/shared.ts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { refuse } from './tool.ts'
-import { vaultOf } from './vault.ts'
+import { vaulted, vaultOf } from './vault.ts'
 import { KERNEL, meta } from './meta.ts'
 
 /** The broker whose catalog is offered. */
@@ -97,6 +97,7 @@ export let keepListings = (env: Env, listings: Listing[]) =>
 
 // The list asked of the broker and kept, or none while its key is not.
 let asked = async (env: Env, previous?: Kept): Promise<Kept | undefined> => {
+  if (!vaulted(env)) return undefined
   let broker = await brokerOf(vaultOf(env), BROKER)
   if (!broker) return undefined
   let listings = await broker.catalog()

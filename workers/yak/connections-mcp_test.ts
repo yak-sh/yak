@@ -5,13 +5,14 @@ import { pageRow } from '@yaks/platform/connections-page'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { D1Like } from '@yaks/d1'
+import { registration } from '@yaks/connections'
 import { parseHTML } from 'linkedom'
 import { d1 } from '../../packages/d1/testing.ts'
 import { fixture } from '../../packages/mcp-client/testing.ts'
 import { connecting } from './connections.ts'
 import { mcpPage } from './connected-mcp.ts'
 import { directory, over } from './directory.ts'
-import { meta } from './meta.ts'
+import { KERNEL, meta } from './meta.ts'
 import { desk } from './desk-pages.ts'
 import { platform } from './testing.ts'
 import type { Who } from './session.ts'
@@ -301,18 +302,55 @@ test('a server whose sign-in page fails for its client is said in words, not sen
   assertStringIncludes(said.say, 'Sign-in to canva.test could not start.')
 })
 
+test('the legacy Canva MCP address opens Canva without adding an MCP server', async () => {
+  await at.apply([registration('canva', { id: 'fixture' })], KERNEL)
+  let before = (await page()).servers
+  let response = await post({
+    do: 'mcp-add',
+    url: 'https://mcp.canva.com/mcp',
+  }) as Response
+  assertEquals(response.status, 303)
+  let target = new URL(response.headers.get('location')!)
+  assertEquals(target.pathname, '/manage/ada/connections')
+  assertEquals(target.searchParams.get('detail'), 'canva')
+  assertEquals((await page()).servers, before)
+})
+
+test('a saved legacy Canva server offers no sign-in even before it is removed', async () => {
+  let eid = crypto.randomUUID()
+  await at.apply([{
+    entity: { eid },
+    mcp_server: {
+      owner: person,
+      space: club.eid,
+      name: 'Canva',
+      url: 'https://mcp.canva.com/mcp',
+      enabled: true,
+    },
+  }], KERNEL)
+  let mcp = await page(eid, club)
+  let server = mcp.servers.find((s) => s.id == eid)!
+  assertEquals([server.status, server.alternative?.name], [
+    'unavailable',
+    'canva',
+  ])
+  assertEquals(mcp.tools, undefined)
+  await at.apply([{ entity: { eid }, trashed: {} }], KERNEL)
+})
+
 test('adding a server asks only for its address, with the rest behind Advanced', async () => {
   let html = await (await desk({
     space: 'ada',
     apps: [],
     view: 'connections',
-    drawn: [pageRow('space', '', {
+    drawn: [pageRow('space', 'detail=new%3Amcp', {
       on: true,
       list: [],
       services: [],
       built: [],
       borrowed: [],
       mcp: { servers: [] },
+      open: 'new:mcp',
     })],
   })).text()
   let form = parseHTML(html).document.querySelector('input[value="mcp-add"]')!

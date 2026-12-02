@@ -44,14 +44,11 @@ import {
   connectionsWords,
   pageOf,
   sentOf,
-  wantsCatalog,
 } from './connections-page.ts'
 import {
-  CATALOG_ACTION,
   type ConnectionsView,
   connectionsView,
   holds,
-  NEW_CONNECTION,
 } from './connections-view.ts'
 
 /** The Connections view. */
@@ -70,8 +67,8 @@ let KEPT = {
     name == 'open' && e.hasAttribute('data-save-fold'),
 }
 
-/** What the address's hash opens, if anything: `#find` opens the catalog, and
- * a place on the page (`placed`: the frame's `#menu`, a skip link's
+/** What the address's hash opens, if anything. A place on the page
+ * (`placed`: the frame's `#menu`, a skip link's
  * `#main`, a contents link to a heading) opens nothing. */
 export let openedIn = (
   hash: string,
@@ -79,8 +76,8 @@ export let openedIn = (
 ): string | undefined => {
   try {
     let key = decodeURIComponent(hash.slice(1))
-    return key && !placed(key)
-      ? key == 'find' ? NEW_CONNECTION : key
+    return key && key != 'find' && key != 'new:connection' && !placed(key)
+      ? key
       : undefined
   } catch {
     return undefined
@@ -107,7 +104,7 @@ export let drawConnections = (
   let doc = root.ownerDocument
   let next = root.cloneNode(false) as HTMLElement
   next.append(
-    fragment(doc, connectionsView(view, c, opened).content),
+    fragment(doc, connectionsView(view, c, opened)),
   )
   let opening = !!next.querySelector('#connect[open]')
   let dialog = root.querySelector<HTMLDialogElement>('#connect')
@@ -184,15 +181,11 @@ export let bindConnections = (
       : search.get('detail') ?? (mcp ? `mcp:${mcp}` : undefined)
     // One the row was not read for is asked of the server, drawn loading
     // until it answers.
-    if (key == NEW_CONNECTION && !held.catalog) {
-      let asked = new URLSearchParams(base)
-      if (!wantsCatalog(asked)) asked.set('catalog', '1')
-      asking(askOf(asked))
-    } else if (key && !holds(held, key)) {
+    if (key && !holds(held, key)) {
       let asked = new URLSearchParams(base)
       asked.set('detail', key)
       asking(askOf(asked))
-    } else if (!key && new URLSearchParams(ask).has('catalog')) {
+    } else if (!key && ask != base) {
       asking(base)
     }
     drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
@@ -254,7 +247,6 @@ export let bindConnections = (
     now.hash = ''
     now.searchParams.delete('detail')
     now.searchParams.delete('mcp')
-    now.searchParams.delete('q')
     go(now)
   }
   // The plan offered at the space's connections leaves for its checkout.
@@ -300,7 +292,6 @@ export let bindConnections = (
   let searching = (form: HTMLFormElement) => {
     let to = new URL(form.action, win.location.href)
     for (let [k, v] of new FormData(form)) to.searchParams.set(k, String(v))
-    to.hash = encodeURIComponent(NEW_CONNECTION)
     go(to, false)
   }
   let typed = (e: Event) => {
@@ -357,8 +348,6 @@ export let bindConnections = (
     if (within(asked.to)) asked.draw = () => go(asked.to, false)
   }
   root.ownerDocument.addEventListener(DRAW, drawing)
-  let catalog = root.ownerDocument.querySelector(`[${CATALOG_ACTION}]`)
-  catalog?.addEventListener('click', click)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
   root.addEventListener('input', typed)
@@ -370,7 +359,6 @@ export let bindConnections = (
   return () => {
     clearTimeout(timer)
     root.removeEventListener('click', click)
-    catalog?.removeEventListener('click', click)
     root.removeEventListener('cancel', cancel, true)
     root.removeEventListener('input', typed)
     root.removeEventListener('submit', sent)

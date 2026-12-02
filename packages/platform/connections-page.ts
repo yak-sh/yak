@@ -27,6 +27,7 @@ import { line } from '@yaks/query'
 import type { VocabDoc } from '@yaks/vocab'
 import type { VisitorPolicy } from '@yaks/connections'
 import type { Tier } from './plans.ts'
+import type { Shown as RemoteServer } from '@yaks/connections/mcp'
 
 /** One thing a person gives to connect a pasted-key service, and the one a
  * service that declares none asks for: its key (@yaks/connections `Field`). */
@@ -179,20 +180,21 @@ export type Offered = {
   available?: boolean
 }
 
+/** A catalog card carries only what it draws. Details are read on open. */
+export type CatalogEntry = Pick<
+  Face,
+  'name' | 'title' | 'tagline' | 'logo' | 'image'
+>
+
 /** The catalog, as the page shows it. */
 export type Catalog = {
   /** what the page was asked to find (`?q=`) */
   q: string
-  featured: Offered[]
+  groups: { label: string; entries: CatalogEntry[] }[]
   /** what the search found, best first, at most `SHOWN` */
-  found: Offered[]
+  found: CatalogEntry[]
   /** how many it found in all */
   matched: number
-  /** how many services the catalog holds */
-  total: number
-  /** the kinds of service it holds, the most common first, each by its
-   * name and as a person reads it */
-  kinds: { name: string; label: string }[]
 }
 
 /** The most a search shows at once. */
@@ -212,22 +214,7 @@ export type Grantee = {
 
 /** One MCP server the person keeps, as the page shows it
  * (@yaks/connections/mcp `Shown`), with the apps it is granted to. */
-export type McpServer = {
-  id: string
-  name: string
-  url: string
-  machine?: string
-  enabled: boolean
-  allow?: string[]
-  header?: string
-  trashed: boolean
-  /** whether it serves everyone the space's Operator works with */
-  everyone: boolean
-  status: 'open' | 'machine' | 'needed' | 'connected' | 'broken'
-  connection?: string
-  /** whether its credential is a key the person gives, rather than a
-   * sign-in; absent where it asked for neither */
-  keyed?: boolean
+export type McpServer = RemoteServer & {
   apps: Grantee[]
 }
 
@@ -279,9 +266,7 @@ export type Connections = {
   /** the integration whose hash was opened (`?detail=<name>`), while this
    * space has none through it */
   asked?: Offered
-  /** the catalog: what is featured, and what the page's search found, of
-   * everything nothing here is connected to yet and this deploy can
-   * connect */
+  /** The available services grouped by category, or the current search results. */
   catalog?: Catalog
   /** the connection whose hash was opened (`?detail=<eid>`), shown whole
    * where the rest are cards */
@@ -305,12 +290,7 @@ export let ASKS = [
   'at',
   'trash',
   'enable',
-  'catalog',
 ]
-
-/** The catalog is read when browsing, searching, or opening an offer. */
-export let wantsCatalog = (params: URLSearchParams): boolean =>
-  !!(params.get('catalog') || params.get('q') || params.get('detail'))
 
 /** What `params` ask of the page, as one text the same asks always give. */
 export let askOf = (params: URLSearchParams): string => {

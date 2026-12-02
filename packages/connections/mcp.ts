@@ -42,6 +42,7 @@ import { integrationEid } from './identity.ts'
 import { registration } from './clients.ts'
 import { keyed, known } from './integrations.ts'
 import { mcpIntegration as integration } from './mcp-retirement.ts'
+import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
 let refuse = (code: string, text: string) => new CallError(code, text)
 
@@ -136,7 +137,8 @@ export type Shown = {
   trashed: boolean
   /** whether it serves everyone the space's Operator works with */
   everyone: boolean
-  status: 'open' | 'machine' | 'needed' | 'connected' | 'broken'
+  status: 'open' | 'machine' | 'needed' | 'connected' | 'broken' | 'unavailable'
+  alternative?: { name: string; title: string }
   connection?: string
   /** whether its credential is a key the person gives, rather than a
    * sign-in; absent where it asked for neither */
@@ -516,6 +518,8 @@ export let remoteCommands = (
     challenge: MCPAuthorizationRequired['challenge'] = {},
   ): Promise<Out> => {
     await owned(s.id)
+    let alternative = !s.server.machine && mcpAlternative(s.server.url)
+    if (alternative) throw refuse('rejected', useIntegration(alternative))
     let name = integration(s.id)
     let i = await known(host.graph.read, name)
     if (i && (i.owner != whose(s) || i.resource != s.server.url)) {
@@ -820,6 +824,8 @@ export let remoteCommands = (
       )
     }
     let url = machine ? settings.url : https(settings.url)
+    let alternative = !machine && mcpAlternative(url)
+    if (alternative) throw refuse('rejected', useIntegration(alternative))
     let all = [...await rows(), ...await shared()]
     // The same server again, one in the trash too, which this brings back;
     // one kept without a space moves to this one.
@@ -1118,6 +1124,10 @@ export let remoteCommands = (
             pick(host.graph.read, person, name),
             known(host.graph.read, name),
           ])
+          let status = (comp(held, 'connection').status as Shown['status']) ??
+            'open'
+          let alternative = !c.machine && status != 'connected' &&
+            !c.header && (!i || !keyed(i)) && mcpAlternative(String(c.url))
           return {
             id: row.entity.eid,
             name: String(c.name),
@@ -1130,7 +1140,10 @@ export let remoteCommands = (
             trashed: !!row.trashed,
             status: c.machine
               ? 'machine'
-              : (comp(held, 'connection').status as Shown['status']) ?? 'open',
+              : alternative
+              ? 'unavailable'
+              : status,
+            ...alternative ? { alternative } : {},
             ...held ? { connection: held.entity.eid } : {},
             ...i ? { keyed: keyed(i) } : {},
           }
@@ -1167,7 +1180,9 @@ let addedAs = (name: string, one: Shown | undefined) =>
 
 /** What a page form did: what the page says, and the connection whose
  * sign-in it goes straight to, where adding a server found it takes one. */
-export type Acted = string | { say: string; signIn: string }
+export type Acted = string | { say: string; signIn: string } | {
+  alternative: NonNullable<Shown['alternative']>
+}
 
 /** What a form on a person's connections page does to their MCP servers,
  * named by `do` (`mcp-add`, `mcp-key`, `mcp-client`, `mcp-name`, `mcp-tools`, `mcp-everyone`,
@@ -1181,13 +1196,17 @@ export let acted = async (
 ): Promise<Acted | null> => {
   let id = field('server')
   if (act == 'mcp-add') {
+    let url = field('url')
+    let machine = field('machine')
+    let alternative = !machine && mcpAlternative(https(url))
+    if (alternative) return { alternative }
     // Only the address is asked; the rest is the Advanced settings. Unchosen,
     // who it is for follows what it turns out to take (`Settings.everyone`).
     let chosen = field('for')
     let made = await remote.configure({
-      url: field('url'),
+      url,
       ...field('name') ? { name: field('name') } : {},
-      ...field('machine') ? { machine: field('machine') } : {},
+      ...machine ? { machine } : {},
       ...field('client_id') ? { client_id: field('client_id') } : {},
       ...field('header') ? { header: field('header') } : {},
       ...chosen

@@ -72,12 +72,11 @@ export let connectionsViewOf = (ask = ''): ConnectionsView => ({
 
 /** The page as the server draws it, in a document of its own. */
 export let page = (view = connectionsViewOf(), c = connections()) => {
-  let { catalog, content } = connectionsView(view, c)
+  let content = connectionsView(view, c)
   let html = renderToString(
     h(
       'div',
       null,
-      catalog,
       h(
         'div',
         {

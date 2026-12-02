@@ -36,7 +36,6 @@ that has them, and resizing a plan with premium features.
 
 ## Canva's MCP server
 
-Canva's MCP server (mcp.canva.com) takes only the OAuth clients Canva lists for
-it. A client made in Canva's Developer Portal is refused there: its authorize
-page answers 500. That client works with the REST API, which is why this package
-exists.
+The legacy `mcp.canva.com` sign-in rejects the yaks.app OAuth client. Entering
+that server's address on Connections opens the Canva integration, which uses the
+same client with Canva's REST API.

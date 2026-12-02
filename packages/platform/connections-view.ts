@@ -26,8 +26,6 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Cards } from '@yaks/ui/Cards'
 import { Check } from '@yaks/ui/Check'
-import { Chip } from '@yaks/ui/Chip'
-import { Chips } from '@yaks/ui/Chips'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
@@ -52,7 +50,6 @@ import { planPrice } from './price.ts'
 import { choice } from './side-parts.ts'
 import type { Picked } from './side-rows.ts'
 import {
-  empty,
   fieldsOf,
   heading,
   held,
@@ -76,6 +73,7 @@ import {
 } from './connect-parts.ts'
 import type {
   Borrowed,
+  CatalogEntry,
   Connections,
   Face,
   Grantee,
@@ -836,7 +834,7 @@ let card = (
 ) =>
   h(
     Card,
-    { mod: 'button', href },
+    { key: href, mod: 'button', href },
     heading(face.title, { mark: logo(face, env), status: stands }),
     line ? h(Card.Sub, null, line) : null,
   )
@@ -894,12 +892,16 @@ let credentialTrash = (
   )
 
 // What each of a server's states says, beside its name.
-let MCP_STATE: Record<string, [string, 'positive' | 'negative' | undefined]> = {
+let MCP_STATE: Record<
+  McpPage['servers'][number]['status'],
+  [string, 'positive' | 'negative']
+> = {
   open: ['Connected', 'positive'],
   machine: ['On your machine', 'positive'],
   connected: ['Connected', 'positive'],
   needed: ['Waiting for a key or sign-in', 'negative'],
   broken: ['Its key or sign-in was refused', 'negative'],
+  unavailable: ['Unavailable', 'negative'],
 }
 
 // One grant's button on the connections page: the app, the source and the
@@ -1102,6 +1104,7 @@ let mcpDetails = (
   on: boolean,
   action: string,
   chooseTools: string,
+  alternative: string | undefined,
   close: Record<string, unknown>,
 ) => {
   let form = (kids: Kids, part?: string) => mcpForm(action, s.id, kids, part)
@@ -1192,7 +1195,18 @@ let mcpDetails = (
         ? h(Card.Sub, null, `Its key goes in the ${s.header} header.`)
         : null,
       mcpCredential(s, on, action, m.redirect),
-      s.enabled ? tools() : null,
+      s.alternative
+        ? h(
+          Notice,
+          null,
+          'This MCP server cannot sign in through yaks.app. ',
+          alternative
+            ? h('a', { href: alternative }, `Open ${s.alternative.title}`)
+            : null,
+        )
+        : s.enabled
+        ? tools()
+        : null,
       h(
         More,
         null,
@@ -1228,179 +1242,141 @@ let mcpDetails = (
   )
 }
 
-let mcpServers = (
-  m: McpPage,
-  on: boolean,
-  action: string,
-  tile: (s: McpPage['servers'][number]) => Kids,
-) => {
-  let live = m.servers.filter((s) => !s.trashed)
-  let trashed = m.servers.filter((s) => s.trashed)
-  return [
-    h(Group, { id: 'mcp' }, 'MCP servers'),
-    live.length ? h(Cards, null, live.map(tile)) : h(
-      Card.Sub,
-      null,
-      'An MCP server provides tools to the space Operator and any apps you allow. Choose whether the Operator uses the server only with you or with everyone the Operator works with.',
+let addMcp = (on: boolean, action: string, redirect?: string) =>
+  h(
+    ConnectionForm,
+    { method: 'post', action },
+    held('do', 'mcp-add'),
+    labeled(
+      'mcp-url',
+      'Address',
+      h(Field, {
+        id: 'mcp-url',
+        name: 'url',
+        inputmode: 'url',
+        autocomplete: 'off',
+        spellcheck: 'false',
+        required: true,
+        placeholder: 'https://example.com/mcp',
+      }),
+      'yaks.app names the server and checks whether the server requires a sign-in or key.',
+    ),
+    labeled(
+      'mcp-for-everyone',
+      'Who can use the server through the space Operator',
+      [
+        [
+          'everyone',
+          'Everyone the Operator works with, using your sign-in or key',
+        ],
+        ['me', 'Only me'],
+      ].map(([value, label]) =>
+        h(
+          Check,
+          null,
+          h(Check.Input, {
+            type: 'radio',
+            name: 'for',
+            id: `mcp-for-${value}`,
+            value,
+          }),
+          label,
+        )
+      ),
+      'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
     ),
     h(
       More,
       null,
-      h(More.Summary, null, 'Add an MCP server'),
+      h(More.Summary, null, 'Advanced'),
       h(
         More.Body,
         null,
-        h(
-          ConnectionForm,
-          { method: 'post', action },
-          held('do', 'mcp-add'),
-          labeled(
-            'mcp-url',
-            'Address',
+        labeled(
+          'mcp-name',
+          'Name',
+          h(Field, {
+            id: 'mcp-name',
+            name: 'name',
+            placeholder: 'e.g. Calendar tools',
+          }),
+          'Leave blank to use the server’s name or hostname.',
+        ),
+        labeled(
+          'mcp-client',
+          'OAuth client id',
+          h(Field, {
+            id: 'mcp-client',
+            name: 'client_id',
+            placeholder: 'Paste the ID from your provider',
+          }),
+          `For a server you sign in to that registers no client for yaks.app: one made in its developer portal, with the redirect URI ${redirect}.`,
+        ),
+        on
+          ? labeled(
+            'mcp-client-secret',
+            'OAuth client secret',
             h(Field, {
-              id: 'mcp-url',
-              name: 'url',
-              inputmode: 'url',
+              id: 'mcp-client-secret',
+              placeholder: 'Paste the secret from your provider',
+              name: 'client_secret',
+              type: 'password',
               autocomplete: 'off',
-              spellcheck: 'false',
-              required: true,
-              placeholder: 'https://example.com/mcp',
             }),
-            'yaks.app names the server and checks whether the server requires a sign-in or key.',
-          ),
-          labeled(
-            'mcp-for-everyone',
-            'Who can use the server through the space Operator',
-            [
-              [
-                'everyone',
-                'Everyone the Operator works with, using your sign-in or key',
-              ],
-              ['me', 'Only me'],
-            ].map(([value, label]) =>
-              h(
-                Check,
-                null,
-                h(Check.Input, {
-                  type: 'radio',
-                  name: 'for',
-                  id: `mcp-for-${value}`,
-                  value,
-                }),
-                label,
-              )
-            ),
-            'Left unchosen: only you for a server you sign in to, everyone for one that takes a key or nothing.',
-          ),
-          h(
-            More,
-            null,
-            h(More.Summary, null, 'Advanced'),
-            h(
-              More.Body,
-              null,
-              labeled(
-                'mcp-name',
-                'Name',
-                h(Field, {
-                  id: 'mcp-name',
-                  name: 'name',
-                  placeholder: 'e.g. Calendar tools',
-                }),
-                'Leave blank to use the server’s name or hostname.',
-              ),
-              labeled(
-                'mcp-client',
-                'OAuth client id',
-                h(Field, {
-                  id: 'mcp-client',
-                  name: 'client_id',
-                  placeholder: 'Paste the ID from your provider',
-                }),
-                `For a server you sign in to that registers no client for yaks.app: one made in its developer portal, with the redirect URI ${m.redirect}.`,
-              ),
-              on
-                ? labeled(
-                  'mcp-client-secret',
-                  'OAuth client secret',
-                  h(Field, {
-                    id: 'mcp-client-secret',
-                    placeholder: 'Paste the secret from your provider',
-                    name: 'client_secret',
-                    type: 'password',
-                    autocomplete: 'off',
-                  }),
-                  'Kept in the vault and never shown again.',
-                )
-                : null,
-              on
-                ? labeled(
-                  'mcp-key',
-                  'Key',
-                  h(Field, {
-                    id: 'mcp-key',
-                    placeholder: 'Paste the server’s access key',
-                    name: 'key',
-                    type: 'password',
-                    autocomplete: 'off',
-                  }),
-                  'Enter the header for the server’s key. Leave blank to let yaks.app check whether the server requires a key.',
-                )
-                : null,
-              labeled(
-                'mcp-header',
-                'Header',
-                h(Field, {
-                  id: 'mcp-header',
-                  name: 'header',
-                  placeholder: 'Authorization',
-                }),
-                'The header its key goes in, such as X-API-Key. Left empty, a key is sent as a bearer token.',
-              ),
-              h(
-                Check,
-                null,
-                h(Check.Input, {
-                  type: 'checkbox',
-                  name: 'machine',
-                  id: 'mcp-machine',
-                  value: 'here',
-                }),
-                'Connect to a server on the space’s machine through the tunnel. Enter the server path, such as /mcp. Only you can use the connection, and no key is required.',
-              ),
-            ),
-          ),
-          h(
-            Form.Actions,
-            null,
-            h(Button, { type: 'submit', mod: 'go' }, 'Add'),
-          ),
+            'Kept in the vault and never shown again.',
+          )
+          : null,
+        on
+          ? labeled(
+            'mcp-key',
+            'Key',
+            h(Field, {
+              id: 'mcp-key',
+              placeholder: 'Paste the server’s access key',
+              name: 'key',
+              type: 'password',
+              autocomplete: 'off',
+            }),
+            'Enter the header for the server’s key. Leave blank to let yaks.app check whether the server requires a key.',
+          )
+          : null,
+        labeled(
+          'mcp-header',
+          'Header',
+          h(Field, {
+            id: 'mcp-header',
+            name: 'header',
+            placeholder: 'Authorization',
+          }),
+          'The header its key goes in, such as X-API-Key. Left empty, a key is sent as a bearer token.',
+        ),
+        h(
+          Check,
+          null,
+          h(Check.Input, {
+            type: 'checkbox',
+            name: 'machine',
+            id: 'mcp-machine',
+            value: 'here',
+          }),
+          'Connect to a server on the space’s machine through the tunnel. Enter the server path, such as /mcp. Only you can use the connection, and no key is required.',
         ),
       ),
     ),
-    trashed.length
-      ? h(
-        More,
-        null,
-        h(More.Summary, null, 'MCP servers in the trash'),
-        h(
-          More.Body,
-          null,
-          h(Cards, null, trashed.map(tile)),
-        ),
-      )
-      : null,
-  ]
-}
+    h(
+      Form.Actions,
+      null,
+      h(Button, { type: 'submit', mod: 'go' }, 'Add'),
+    ),
+  )
 
-export let NEW_CONNECTION = 'new:connection'
-export let CATALOG_ACTION = 'data-connection-catalog'
+let NEW_MCP = 'new:mcp'
 let CUSTOM_CONNECTION = 'new:custom'
 
 /** Whether `c` holds what `opened` names, or was read for it: a dialog the
  * page draws without asking the server again. */
 export let holds = (c: Connections, opened: string): boolean =>
-  opened == NEW_CONNECTION || opened == CUSTOM_CONNECTION || c.open == opened ||
+  opened == NEW_MCP || opened == CUSTOM_CONNECTION || c.open == opened ||
   c.list.some((one) => one.eid == opened || one.integration == opened) ||
   c.borrowed.some((b) => b.eid == opened) ||
   !!c.mcp?.servers.some((s) => mcpKey(s) == opened) ||
@@ -1437,18 +1413,14 @@ export let connectionsView = (
   let opening = (path: string, key: string) => {
     if (!inspection) return openedOn(path, key)
     let to = new URL(path, context)
-    if (key == NEW_CONNECTION) to.searchParams.set('catalog', '1')
-    else to.searchParams.set('detail', key)
+    to.searchParams.set('detail', key)
     return pathOf(to)
   }
   let ordinary = pathOf(context)
   context.searchParams.set('trash', '1')
   let withTrash = pathOf(context)
   let action = trashOpen ? withTrash : ordinary
-  if (!trashOpen) context.searchParams.delete('trash')
-  context.searchParams.delete('q')
-  let base = pathOf(context)
-  let closing = inspection ? base : `${base}#`
+  let closing = inspection ? action : `${action}#`
   // The service the page was opened to add: a key to paste, or a sign-in to
   // start, and which space it goes to.
   let close = {
@@ -1586,11 +1558,10 @@ export let connectionsView = (
     servers.find((s) => s.connection == one.eid || mcpKey(s) == one.integration)
   let integrations = c.list.filter((one) => !serverFor(one))
   // What agents asked for and nobody connected: an app's ask, never the
-  // space's side of an ask each person answers with their own. A service the
-  // space began connecting and did not finish, which no app asks for, is
-  // nobody's ask, and its catalog card connects it.
+  // space's side of an ask each person answers with their own.
   let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
   let asks = integrations.filter((one) => started(one) && one.apps.length)
+  let pending = integrations.filter((one) => started(one) && !one.apps.length)
   let rest = integrations.filter((one) => !started(one))
   // The one the page was opened on, drawn whole: a connection, a loan, a
   // server, or a service to add.
@@ -1630,9 +1601,7 @@ export let connectionsView = (
           : 'negative',
       ),
     )
-  let grid = (cards: Kids[], props: Record<string, string> | null = null) =>
-    cards.length ? h(Cards, props, cards) : null
-  let finds = { 'data-found': '' }
+  let grid = (cards: Kids[]) => cards.length ? h(Cards, null, cards) : null
   let group = (title: Kids, ...kids: Kids[]) =>
     kids.some(Boolean) ? h(Stack, null, h(Group, null, title), kids) : null
   let yours = [
@@ -1660,17 +1629,10 @@ export let connectionsView = (
       )
     ),
   ]
-  // The catalog: a search box over every service, what it found or the
-  // featured ones, and the kinds to look through.
+  // The available services, grouped on the page and searchable by name or category.
   let cat = c.catalog
-  let tile = (i: Offered) =>
-    card(
-      env,
-      i.face,
-      i.face.tagline,
-      opening(action, i.name),
-      status(STATUS.needed, 'negative'),
-    )
+  let tile = (i: CatalogEntry) =>
+    card(env, i, i.tagline, opening(action, i.name))
   let finding = h(
     ConnectionForm,
     {
@@ -1680,10 +1642,8 @@ export let connectionsView = (
       'data-find': '',
     },
     inspection
-      ? [
-        ...new URL(inspection, context).searchParams.entries(),
-        ['catalog', '1'],
-      ].map(([name, value]) => h(Form.Hidden, { key: name, name, value }))
+      ? [...new URL(inspection, context).searchParams.entries()]
+        .map(([name, value]) => h(Form.Hidden, { key: name, name, value }))
       : null,
     c.enable?.length ? held('enable', c.enable.join(',')) : null,
     trashOpen ? held('trash', '1') : null,
@@ -1696,20 +1656,11 @@ export let connectionsView = (
         value: q,
         placeholder: 'Search connections',
         'aria-label': 'Search connections',
-        autofocus: true,
         autocomplete: 'off',
       }),
       h(Button, { type: 'submit' }, 'Search'),
     ),
   )
-  let browse = (k: { name: string; label: string }) => {
-    let query = new URLSearchParams(context.search)
-    query.set('q', k.name)
-    return h(Chip, {
-      as: 'a',
-      href: opening(`${context.pathname}?${query}`, NEW_CONNECTION),
-    }, k.label)
-  }
   let found = cat && cat.q != q
     ? h(Loading, { as: 'p', state: 'connection-search' }, 'Searching…')
     : cat?.q
@@ -1729,20 +1680,13 @@ export let connectionsView = (
             } “${cat.q}”.`
           : `No connections match “${cat.q}”. You can add an API key below.`,
       ),
-      grid(cat.found.map(tile), finds),
+      grid(cat.found.map(tile)),
     ]
     : cat
-    ? [
-      grid(cat.featured.map(tile), finds),
-      cat.kinds.length
-        ? h(Chips, null, cat.kinds.slice(0, 16).map(browse))
-        : null,
-    ]
-    : h(
-      Loading,
-      { as: 'p', state: 'connection-search' },
-      'Loading connections…',
+    ? cat.groups.map(({ label, entries }) =>
+      group(label, grid(entries.map(tile)))
     )
+    : null
   // The selected service says which space it goes to, in the space switcher
   // that offers the others.
   let current = at.spaces?.find((s) => s.slug == at.space)
@@ -1793,6 +1737,11 @@ export let connectionsView = (
       c.on,
       action,
       opening(pathOf(to), mcpKey(s)),
+      s.alternative &&
+        (c.list.some((i) => i.integration == s.alternative?.name) ||
+          c.built.some((i) => i.name == s.alternative?.name))
+        ? opening(action, s.alternative.name)
+        : undefined,
       close,
     )
   }
@@ -1808,56 +1757,28 @@ export let connectionsView = (
   let named = server
     ? mcpKey(server)
     : offered?.name ?? (open && keyOf(open)) ?? loan?.eid ?? opened
-  let additions: [string, ReactElement<Record<string, unknown>>][] = [
-    [
-      NEW_CONNECTION,
-      h(
-        Modal.Body,
-        null,
-        h(Modal.Head, {
-          title: 'New connection',
-          close: { ...close, autofocus: undefined },
-        }),
+  let additions: [string, ReactElement<Record<string, unknown>>][] = c.on
+    ? [
+      [
+        NEW_MCP,
         h(
-          Modal.Main,
+          Modal.Body,
           null,
-          finding,
-          found,
-          c.on
-            ? h(
-              Form.Actions,
-              null,
-              h(
-                Button,
-                { href: opening(action, CUSTOM_CONNECTION) },
-                'Add an API key',
-              ),
-            )
-            : null,
+          h(Modal.Head, { title: 'Add an MCP server', close }),
+          h(Modal.Main, null, addMcp(c.on, action, c.mcp?.redirect)),
         ),
-      ),
-    ],
-    ...(c.on
-      ? [[
+      ],
+      [
         CUSTOM_CONNECTION,
         h(
           Modal.Body,
           null,
           h(Modal.Head, { title: 'Add an API key', close }),
-          h(
-            Modal.Main,
-            null,
-            h(
-              Button,
-              { mod: 'quiet', href: opening(action, NEW_CONNECTION) },
-              'Back',
-            ),
-            add,
-          ),
+          h(Modal.Main, null, add),
         ),
-      ]] satisfies [string, ReactElement<Record<string, unknown>>][]
-      : []),
-  ]
+      ],
+    ]
+    : []
   let bodies: [string, ReactElement<Record<string, unknown>>][] = [
     ...offers.map((
       i,
@@ -1949,8 +1870,8 @@ export let connectionsView = (
       'data-modal-key': showing,
       'aria-label': offered
         ? `Connect ${offered.face.title}`
-        : showing == NEW_CONNECTION
-        ? 'New connection'
+        : showing == NEW_MCP
+        ? 'Add an MCP server'
         : showing == CUSTOM_CONNECTION
         ? 'Add an API key'
         : 'Manage connection',
@@ -1973,18 +1894,33 @@ export let connectionsView = (
     ),
   )
   let catalog = h(
-    Button,
-    {
-      mod: 'go',
-      href: inspection
-        ? opening(base, NEW_CONNECTION)
-        : openedOn('', NEW_CONNECTION),
-      [CATALOG_ACTION]: '',
-      'aria-controls': 'connect',
-      'aria-haspopup': 'dialog',
-    },
-    'New connection',
+    Stack,
+    { id: 'find' },
+    h(Group, null, 'Available connections'),
+    finding,
+    c.on
+      ? group(
+        'Other connections',
+        grid([
+          card(
+            env,
+            serviceFace('MCP server'),
+            'Connect by its address',
+            opening(action, NEW_MCP),
+          ),
+          card(
+            env,
+            serviceFace('API key'),
+            'For a service that isn’t listed',
+            opening(action, CUSTOM_CONNECTION),
+          ),
+        ]),
+      )
+      : null,
+    h(Stack, { 'data-found': '' }, found),
   )
+  let liveServers = servers.filter((s) => !s.trashed)
+  let trashedServers = servers.filter((s) => s.trashed)
   let content = h(
     Inspection.Provider,
     { value: !!inspection },
@@ -2018,22 +1954,20 @@ export let connectionsView = (
           'API keys and sign-in details can’t be saved right now.',
         ),
       ),
-      group('Requested by agents', grid(asks.map(shown))),
       group('Yours', grid(yours)),
-      c.mcp
-        ? h(Stack, null, mcpServers(c.mcp, c.on, action, serverTile))
-        : null,
       group(yours.length ? `Connected for ${host}` : 'Connected', grid(here)),
-      asks.length || rest.length || c.services.length || c.borrowed.length
-        ? null
-        : empty(
-          'No connections yet',
-          h(
-            'p',
-            null,
-            'No app connection requests yet.',
-          ),
-        ),
+      group('MCP servers', grid(liveServers.map(serverTile))),
+      group('Requested by agents', grid(asks.map(shown))),
+      group('Finish connecting', grid(pending.map(shown))),
+      catalog,
+      trashedServers.length
+        ? h(
+          More,
+          null,
+          h(More.Summary, null, 'MCP servers in the trash'),
+          h(More.Body, null, grid(trashedServers.map(serverTile))),
+        )
+        : null,
       c.on || trashOpen
         ? credentialTrash(
           trashOpen ? ordinary : withTrash,
@@ -2052,5 +1986,5 @@ export let connectionsView = (
     ]),
     modal,
   )
-  return { catalog, content }
+  return content
 }

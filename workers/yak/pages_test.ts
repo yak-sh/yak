@@ -294,9 +294,12 @@ test('connections: first a grid of cards, theirs on their own space and then the
   )
   let groups = [...document.querySelectorAll('.Group')]
   assertEquals(groups.map((g) => g.textContent), [
-    'Requested by agents',
     'Yours',
     'Connected for ada.yaks.fyi',
+    'Requested by agents',
+    'Finish connecting',
+    'Available connections',
+    'Other connections',
   ])
   // Each group's cards, and the one link each card's button follows.
   let under = (g: Element) =>
@@ -305,13 +308,16 @@ test('connections: first a grid of cards, theirs on their own space and then the
       c.getAttribute('href'),
     ])
   assertEquals(under(groups[0]), [
-    ['Maps', '/manage/ada/connections#Maps'],
-  ])
-  assertEquals(under(groups[1]), [
     ['Mail', '/manage/ada/connections#Mail'],
   ])
-  assertEquals(under(groups[2]), [
+  assertEquals(under(groups[1]), [
     ['Weather', '/manage/ada/connections#Weather'],
+  ])
+  assertEquals(under(groups[2]), [
+    ['Maps', '/manage/ada/connections#Maps'],
+  ])
+  assertEquals(under(groups[3]), [
+    ['Discord', '/manage/ada/connections#Discord'],
   ])
   assertEquals(document.querySelector('[data-found] .Card'), null)
   // A card whose service has no logo leads with the neutral mark.
@@ -330,7 +336,13 @@ test('connections: first a grid of cards, theirs on their own space and then the
   let other = parseHTML(await drawn(undefined, false)).document
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
-    ['Requested by agents', 'Connected'],
+    [
+      'Connected',
+      'Requested by agents',
+      'Finish connecting',
+      'Available connections',
+      'Other connections',
+    ],
   )
   // Opened on one, it is drawn whole at the top, saying which space it is
   // connected for, and every form there posts to the page it is on.
@@ -973,7 +985,7 @@ test('connections: a built integration is offered by its face, and a site is lin
     return desk({
       ...page,
       view: 'connections',
-      drawn: [pageRow('space', asked ? 'detail=cal' : 'catalog=1', {
+      drawn: [pageRow('space', asked ? 'detail=cal' : '', {
         on: true,
         borrowed: [],
         list: [],
@@ -981,11 +993,9 @@ test('connections: a built integration is offered by its face, and a site is lin
         built: asked ? [] : [cal],
         catalog: {
           q: '',
-          featured: asked ? [] : [cal],
+          groups: [{ label: 'Calendars', entries: [cal.face] }],
           found: [],
-          total: 1,
           matched: 0,
-          kinds: [],
         },
         asked: asked ? cal : undefined,
       })],
@@ -1064,10 +1074,8 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     let catalog = {
       q: 'calendar',
       found: [],
-      featured: [],
-      total: 1,
+      groups: [],
       matched: 0,
-      kinds: [],
     }
     let html = await desk({
       ...page,
@@ -1138,11 +1146,11 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     assertEquals(form.getAttribute('action'), `${back}&q=calendar`)
     assertEquals(
       modal.querySelector('[data-modal-close]')?.getAttribute('href'),
-      `${back}#`,
+      `${back}&q=calendar#`,
     )
     assertEquals(
       modal.querySelector('.Modal_Backdrop')?.getAttribute('href'),
-      `${back}#`,
+      `${back}&q=calendar#`,
     )
     assert(document.querySelector('[data-connections]')?.hasAttribute('inert'))
     assert(!modal.closest('[inert]'))

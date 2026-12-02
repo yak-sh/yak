@@ -476,19 +476,18 @@ test('the admin bot can inspect a space owner’s Connections page with read-onl
   equal(page.headers.get('set-cookie'), null)
   let { document: root } = parseHTML(await page.text())
   equal(!!root.querySelector('[data-connections-view]'), false)
-  let link = root.querySelector('a[href*="catalog=1"]')!.getAttribute('href')!
-  let catalog = await open(link, headers)
-  equal(catalog.status, 200)
-  let { document: dialog } = parseHTML(await catalog.text())
   equal(
-    dialog.querySelector('dialog[open]')?.getAttribute('aria-label'),
-    'New connection',
-  )
-  equal(
-    dialog.querySelector('form[role="search"] input[name="person"]')
+    root.querySelector('form[role="search"] input[name="person"]')
       ?.getAttribute('value'),
     stranger.person,
   )
+  let link = root.querySelector('#find a[href*="detail="]')!.getAttribute(
+    'href',
+  )!
+  let catalog = await open(link, headers)
+  equal(catalog.status, 200)
+  let { document: dialog } = parseHTML(await catalog.text())
+  equal(!!dialog.querySelector('dialog[open]'), true)
   equal(dialog.querySelectorAll('form[method="post"]:not([inert])').length, 0)
   equal((await open(path, { cookie: stranger.cookie })).status, 404)
   equal(

@@ -110,6 +110,7 @@ import { pasted } from './paste.ts'
 import { loginFields } from './field.ts'
 import { clientOf } from './clients.ts'
 import { type Broker, BrokerError, brokerOf, type Grant } from './brokers.ts'
+import { mcpAlternative, useIntegration } from './mcp-signin.ts'
 
 let SECRET = 'secret'
 let RECONNECTING = 'reconnecting'
@@ -1471,6 +1472,8 @@ export let begin = async (
   let b = await held(c.graph.read, connection)
   if (!again) await admitting(c, b)
   let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
+  let alternative = mcpAlternative(i?.resource)
+  if (alternative) throw new CallError('rejected', useIntegration(alternative))
   if (i?.broker) {
     // A broker's sign-in returns to the broker, not to us: `settle` finds
     // it there afterwards by the connection's eid.

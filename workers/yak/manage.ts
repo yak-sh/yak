@@ -30,7 +30,7 @@ import {
 import { paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { type DeskPage, nothingHere, sentence } from './pages.ts'
-import { askOf, wantsCatalog } from '@yaks/platform/connections-page'
+import { askOf } from '@yaks/platform/connections-page'
 import { desk as deskPage } from './desk-pages.ts'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
@@ -898,7 +898,6 @@ let rowsAhead = (
           all.some((s) => s.own && s.space.slug == at.slug)
         ),
         add: at.search.get('detail') ?? undefined,
-        catalog: wantsCatalog(at.search),
         servers: true,
       },
     ),

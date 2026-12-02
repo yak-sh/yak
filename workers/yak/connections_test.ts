@@ -1709,15 +1709,18 @@ test('the catalog offers what its broker lists, a search finds it, and Connect m
     assertEquals(
       found.catalog!.found.map((o) => [
         o.name,
-        o.face.title,
-        integrationLogo(o.face),
+        o.title,
+        integrationLogo(o),
       ]),
       [['hubspot', 'HubSpot', 'https://yaks.app/connections/logo/hubspot']],
     )
     let page = await connectionsOf(s.p.env, s.space, s.person)
-    let featured = page.catalog!.featured.map((o) => o.name)
-    assert(featured.includes('hubspot'))
-    assertEquals(featured.includes('google-mail'), false)
+    let catalog = page.catalog!.groups.flatMap((group) =>
+      group.entries.map((o) => o.name)
+    )
+    assert(catalog.includes('hubspot'))
+    assert(catalog.includes('abyssale'))
+    assertEquals(catalog.includes('google-mail'), false)
     assertEquals(page.catalog!.found, [])
     // The broker is asked once, and the list kept for the next page.
     assertEquals(asked.filter((a) => a.endsWith('/providers')).length, 1)
