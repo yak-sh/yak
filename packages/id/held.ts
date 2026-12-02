@@ -14,6 +14,10 @@
 // component, so only the kinds ordered before it can decide, and only those
 // are read: never its body, which is most of what a whole entity holds (a get
 // of every held entity whole read 10.8 MB and waited 22 s on a cold disk).
+//
+// A series is counted before it is read, and one too big to hold is never
+// read: its newest page is sorted from every entity in it, which for 33,233
+// sessions waited 10.3 s on a cold disk only to be thrown away.
 
 import type { Eid, Tx } from './types.ts'
 import type { Vocab } from '@yaks/vocab'
@@ -21,6 +25,13 @@ import { format, prefixes } from './id.ts'
 
 /** A series with fewer entities than this is held whole. */
 export let SMALL = 1000
+
+/** A reader that also answers an aggregate (`.count`) as its raw rows. */
+type Counts = {
+  rows(
+    query: string,
+  ): Record<string, unknown>[] | Promise<Record<string, unknown>[]>
+}
 
 /** What a store calls each entity of its small series, by eid. */
 export type Known = (eid: Eid) => string | undefined
@@ -38,7 +49,7 @@ export type Held = (eids?: Iterable<Eid>) => Promise<Known>
  */
 export let held = (
   vocab: Vocab,
-  tx: Pick<Tx, 'read'>,
+  tx: Pick<Tx, 'read'> & Counts,
   { fresh = 60_000, now = Date.now, small = SMALL }: {
     fresh?: number
     now?: () => number
@@ -52,13 +63,12 @@ export let held = (
   let loading: Promise<void> | undefined
   let load = async () => {
     let names = Object.keys(table)
-    let series = await Promise.all(
-      names.map((comp) =>
-        tx.read(
-          `.${comp}&.fields=entity.num,entity.prefix&.limit=${small}`,
-        )
-      ),
-    )
+    let series = await Promise.all(names.map(async (comp) => {
+      let [counted] = await tx.rows(`.${comp}&.count`)
+      return Number(counted?.n ?? 0) < small
+        ? tx.read(`.${comp}&.fields=entity.num,entity.prefix&.limit=${small}`)
+        : []
+    }))
     // Each numbered entity by the series it is found in that comes first in
     // kind order, the one it is numbered in (@yaks/id `seriesOf`), unless it
     // stored its letter when it was numbered.
