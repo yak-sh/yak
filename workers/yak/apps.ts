@@ -65,12 +65,12 @@ import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import {
   apiOut,
+  assetLoads,
   assetMaps,
   assetUrl,
   cssUrls,
-  linked,
-  LOADS,
 } from '@yaks/platform/asset-url'
+import { decodeHTMLAttribute } from 'entities'
 import {
   addressed as pinnedAsset,
   assetPath,
@@ -667,32 +667,12 @@ let released = (
 ) => {
   let id = releaseId(source)
   if (!id) return page
-  let rewrite = new HTMLRewriter()
-  let based = false
-  if (streamed) {
-    rewrite.on('base[href]', { element: () => void (based = true) })
-  }
-  let move = (attr: string) => ({
-    element: (el: {
-      getAttribute(name: string): string | null
-      setAttribute(name: string, value: string): void
-    }) => {
-      let ref = el.getAttribute(attr)
-      if (!ref || based) return
-      let next = assetUrl(ref, at, bare, id, platformPath, base, holds, assets)
-      if (next != ref) el.setAttribute(attr, next)
-    },
-  })
-  for (let [tag, attr] of LOADS) rewrite.on(`${tag}[${attr}]`, move(attr))
-  rewrite.on('link[href]', {
-    element: (el) => {
-      let rel = el.getAttribute('rel') ?? '', as = el.getAttribute('as') ?? ''
-      if (linked(rel, as)) {
-        move('href').element(el)
-      }
-    },
-  })
-  return rewrite.transform(page)
+  return assetLoads(
+    new HTMLRewriter(),
+    (ref) => assetUrl(ref, at, bare, id, platformPath, base, holds, assets),
+    decodeHTMLAttribute,
+    streamed,
+  ).transform(page)
 }
 
 // Pages revalidate to follow the live release and the visitor's standing.

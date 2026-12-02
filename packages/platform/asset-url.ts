@@ -2,7 +2,9 @@
 // versioned path that resolves them belong to the same mount. Which release
 // an address names is @yaks/platform/versions' (`releaseId`, `assetPath`).
 import type { Assets } from './fingerprint.ts'
+import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
+import type { LinkRewriter } from './page-links.ts'
 
 /** Where a release asset's reference to the app's API belongs. A release
  * holds the app's files and never its API, but a module's `./api/client.js`
@@ -381,6 +383,49 @@ export let linked = (rel: string, as: string): boolean => {
     rels.some((r) => ICONS.includes(r)) ||
     rels.includes('preload') &&
       ['style', 'script', 'font', 'image', 'audio', 'video'].includes(as)
+}
+
+/** Point the page's subresources at their release. Inline CSS needs the
+ * page's address even when a custom property is used by a release stylesheet. */
+export let assetLoads = (
+  rewrite: LinkRewriter,
+  move: (ref: string) => string,
+  decode: (attribute: string) => string,
+  streamed: boolean,
+): LinkRewriter => {
+  let based = false
+  if (streamed) {
+    rewrite.on('base[href]', { element: () => void (based = true) })
+  }
+  let attr = (name: string, change = move) => ({
+    element: (el: {
+      getAttribute(name: string): string | null
+      setAttribute(name: string, value: string): void
+    }) => {
+      let value = el.getAttribute(name)
+      if (!value || based) return
+      let next = change(value)
+      if (next != value) el.setAttribute(name, next)
+    },
+  })
+  for (let [tag, name] of LOADS) rewrite.on(`${tag}[${name}]`, attr(name))
+  let href = attr('href')
+  return rewrite
+    .on('link[href]', {
+      element: (el) => {
+        if (linked(el.getAttribute('rel') ?? '', el.getAttribute('as') ?? '')) {
+          href.element(el)
+        }
+      },
+    })
+    .on(
+      '[style]',
+      attr('style', (value) => {
+        let css = decode(value)
+        let next = cssUrls(css, move)
+        return next == css ? value : esc(next)
+      }),
+    )
 }
 
 /** A reference a release's page or module makes to a file the release does

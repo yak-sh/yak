@@ -206,6 +206,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
           {
             path: 'docs/index.html',
             content: '<link rel="stylesheet" href="../styles/main.css">' +
+              '<section style="--photo: url(&quot;../images/bg.svg?a=1&amp;b=2&quot;)"></section>' +
               '<h1>docs</h1><img src="../images/kept.svg">',
           },
           {
@@ -299,6 +300,14 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
     let docs = await (await at('/page/docs/')).text()
     assertStringIncludes(docs, '<base href="/page/docs/">')
     assertStringIncludes(docs, `href="${css1}"`)
+    let photo = `/page/api/assets/${await digest(
+      '<svg>first</svg>',
+    )}/images/bg.svg?a=1&b=2`
+    assertStringIncludes(
+      docs,
+      `style="--photo: url(&quot;${photo.replace('&', '&amp;')}&quot;)"`,
+    )
+    assertEquals(await (await at(photo)).text(), '<svg>first</svg>')
     let custom = await (await at('/page/custom')).text()
     assertStringIncludes(custom, '<base href="https://cdn.example/">')
     assertStringIncludes(custom, '<script src="./scripts/main.js">')
