@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   simulator:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 12
     steps:
       - name: Boot iPhone
