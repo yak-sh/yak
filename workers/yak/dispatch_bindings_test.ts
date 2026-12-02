@@ -59,6 +59,64 @@ test('staging app workers and their secrets stay in their own namespace', async 
   }
 })
 
+test('a release binds to the existing Durable Object in its dispatch namespace', async () => {
+  let was = globalThis.fetch
+  let owner = 'app_abc123'
+  let uploads: {
+    method: string
+    path: string
+    bindings: unknown
+    migrations?: unknown
+  }[] = []
+  let config = {
+    durable_objects: { bindings: [{ name: 'WORLD', class_name: 'Room' }] },
+    migrations: history,
+  }
+  globalThis.fetch = (async (input: string | Request, init?: RequestInit) => {
+    let req = new Request(input as string, init)
+    let body = init?.body as FormData | undefined
+    let sent = body && JSON.parse(await (body.get('metadata') as File).text())
+    uploads.push({
+      method: req.method,
+      path: new URL(req.url).pathname,
+      bindings: sent?.bindings,
+      migrations: sent?.migrations,
+    })
+    return Response.json({ success: true, result: { version_id: 'release' } })
+  }) as typeof fetch
+  try {
+    for (let dispatch of [undefined, 'yak-apps-staging']) {
+      let result = await upload(
+        { ...env, DISPATCH_NAMESPACE: dispatch },
+        'release',
+        modules,
+        config,
+        [],
+        owner,
+      )
+      assertEquals(result.worker, 'release')
+    }
+  } finally {
+    globalThis.fetch = was
+  }
+  assertEquals(
+    uploads,
+    ['yak-apps', 'yak-apps-staging'].map((dispatch) => ({
+      method: 'PUT',
+      path:
+        `/client/v4/accounts/acct/workers/dispatch/namespaces/${dispatch}/scripts/release`,
+      bindings: [{
+        type: 'durable_object_namespace',
+        name: 'WORLD',
+        class_name: 'Room',
+        script_name: owner,
+        dispatch_namespace: dispatch,
+      }],
+      migrations: undefined,
+    })),
+  )
+})
+
 test('uploads retain old namespaces while allowing the same class name again', async () => {
   let was = globalThis.fetch
   let saved = retiredName('v2', 'Room')

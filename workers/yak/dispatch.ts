@@ -1152,7 +1152,10 @@ export let upload = async (
       archives = archived(details?.script ?? {})
     }
   }
-  let settings = metadata(config, bound, tag, durableOwner, secrets)
+  let owner = durableOwner
+    ? { script_name: durableOwner, dispatch_namespace: namespace(env) }
+    : undefined
+  let settings = metadata(config, bound, tag, owner, secrets)
   let planned = new Set(retirements(config.migrations).map((r) => r.to))
   let retired: Retirement[] =
     settings.migrations?.steps.flatMap((step) =>

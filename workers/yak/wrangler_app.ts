@@ -520,7 +520,7 @@ export let metadata = (
   config: Config = {},
   bound: Bound[] = [],
   tag?: string,
-  durableOwner?: string,
+  durableOwner?: { script_name: string; dispatch_namespace: string },
   secrets: Record<string, string> = {},
 ) => {
   let bindings: Record<string, unknown>[] = []
@@ -546,7 +546,7 @@ export let metadata = (
     bindings.push({
       type: 'durable_object_namespace',
       ...binding,
-      ...(durableOwner ? { script_name: durableOwner } : {}),
+      ...durableOwner,
     })
   }
   for (let [name, text] of Object.entries(secrets)) {
