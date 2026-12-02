@@ -12,6 +12,8 @@ import {
 
 export const VIDEO_POSTERS = '/api/video-posters'
 const sampleSize = 4100
+const compiled = '__packages/'
+const afterCompiled = '__packages0'
 
 type Entry = {
   key: string
@@ -34,7 +36,17 @@ export let backfill = async (
   failed: (entry: Entry, error: unknown) => void,
   queue?: QueuePoster,
 ): Promise<PosterPage> => {
-  let page = await patient(() => bucket.list({ prefix: '', cursor, limit: 96 }))
+  let page = await patient(() =>
+    bucket.list({
+      prefix: '',
+      limit: 96,
+      ...cursor == afterCompiled ? { startAfter: afterCompiled } : { cursor },
+    })
+  )
+  // Compiled public modules occupy a contiguous range of keys.
+  let nextPage = page.objects.at(-1)?.key.startsWith(compiled)
+    ? afterCompiled
+    : page.cursor
   let videos: Entry[] = []
   let entries = page.objects.filter(({ key }) => uploadKey.test(key))
   let next = 0
@@ -68,7 +80,7 @@ export let backfill = async (
   }
   await Promise.all(Array.from({ length: 4 }, scan))
   return {
-    next: page.truncated ? page.cursor ?? null : null,
+    next: page.truncated ? nextPage ?? null : null,
     scanned: entries.length,
     videos,
   }
