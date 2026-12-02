@@ -148,7 +148,7 @@ let card = (store, status, source, parts) => {
 let query =
   '(.facebook_post|.facebook_news|.facebook_media_link|.facebook_event_link|.facebook_job_done|.facebook_media|.lovedfirst_media|.fundraiser_page)' +
   '&?facebook_post&?facebook_review&?facebook_feedback&?facebook_job_current&?facebook_job_done' +
-  '&?facebook_news&?website_news&?facebook_media_link&?lovedfirst_media&?facebook_media' +
+  '&?facebook_news&?website_news&?facebook_media_link&?lovedfirst_media&?lovedfirst_media_file&?facebook_media' +
   '&?facebook_event_link&?facebook_event&?fundraiser_page&?fundraiser_published&?lovedfirst_event&?lovedfirst_campaign' +
   '&.limit=3000'
 

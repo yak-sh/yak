@@ -13,6 +13,53 @@
     "floor": "editor"
   },
   "$defs": {
+    "lovedfirst_media_file": {
+      "title": "Media file history",
+      "description": "The file taken out of use by each replacement, recoverable through the Media Library.",
+      "floor": "editor",
+      "readers": "editor",
+      "properties": {
+        "revision": {
+          "type": "string"
+        },
+        "page_source": {
+          "type": "string"
+        },
+        "trash": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "asset": {
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "admin_blob": {
+                "type": "string"
+              },
+              "blob_hash": {
+                "type": "string"
+              },
+              "jpeg_coarse": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "at"
+            ]
+          }
+        },
+        "jpeg_coarse": {
+          "type": "boolean"
+        }
+      }
+    },
     "lovedfirst_media": {
       "title": "School media",
       "description": "Photos, films and source links for the website.",

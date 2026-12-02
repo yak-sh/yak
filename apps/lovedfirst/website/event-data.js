@@ -1,3 +1,5 @@
+import { isAddress, websiteAddress } from './media-file.js'
+
 export let uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -83,8 +85,8 @@ export let picture = ({ lovedfirst_media: media } = {}) => {
   if (media?.kind !== 'Photo') return null
   let src = /^[0-9a-f]{64}$/.test(media.admin_blob ?? '')
     ? '../website-admin/gallery-media/' + media.admin_blob
-    : /^[0-9a-f]{64}$/.test(media.blob_hash ?? '')
-    ? 'api/blob/' + media.blob_hash
+    : isAddress(websiteAddress(media))
+    ? 'api/blob/' + websiteAddress(media) + '?width=960'
     : /^media\/[a-z0-9-]+\.(?:webp|png|jpe?g)$/i.test(media.asset ?? '')
     ? media.asset
     : ''

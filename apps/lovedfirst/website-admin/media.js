@@ -1,4 +1,9 @@
-import { apply, subscribe, upload, videoCover } from './api/client.js'
+import { query as adminQuery, videoCover } from './api/client.js'
+import { mediaQuery, photoHash, uploadedFile } from '/media-file.js'
+import { checkFile, mime, replace, trash, website } from './replace-file.js'
+import { lowResolution } from './photo-quality.js'
+
+let { apply, subscribe, upload } = website
 import { button, editor, el, field, https, patch, why } from './fields.js'
 
 let sections = [
@@ -10,18 +15,35 @@ let sections = [
   'Campus history',
   'From the foundation',
 ]
-let mime =
-  'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime'
 let hash = (value) => /^[0-9a-f]{64}$/.test(value ?? '')
-let legacy = (path) =>
-  /^(media|archive)\/[\w./-]+$/.test(path ?? '') ? '../' + path : ''
+let galleryPath = (path) =>
+  /^(?:(?:media|archive)\/[\w./-]+|api\/blob\/[0-9a-f]{64}(?:\/(?:[0-9a-f]{64}|[0-9a-f-]{36}))?(?:\?width=(?:360|960))?)$/
+      .test(path ?? '')
+    ? '../' + path
+    : ''
 let src = (item, thumb = false) =>
   hash(item.admin_blob)
     ? './api/blob/' + item.admin_blob
     : hash(item.blob_hash)
     ? '../api/blob/' + item.blob_hash +
       (thumb && item.kind === 'Photo' ? '?width=480' : '')
-    : legacy(thumb ? item.thumb || item.asset : item.asset)
+    : galleryPath(thumb ? item.thumb || item.asset : item.asset)
+let preview = (item) => {
+  let file = view(item)
+  let hash = photoHash(item)
+  if (!hash) return file
+  let meta = el('p', { cls: 'Card_Info' })
+  website.metadata(hash).then((details) => {
+    meta.textContent = [
+      details?.taken_at ? 'Taken ' + details.taken_at.slice(0, 10) : '',
+      [details?.camera_make, details?.camera_model].filter(Boolean).join(' '),
+    ].filter(Boolean).join(' · ')
+  }).catch((error) => {
+    meta.textContent = why(error, 'Could not load file details.')
+  })
+  return el('div', {}, ...(file ? [file] : []), meta)
+}
+
 let view = (item, thumb = false) => {
   let address = src(item, thumb)
   if (!address) return
@@ -98,34 +120,7 @@ let edit = (row, status) => {
       await apply(patch(row.entity.eid, 'lovedfirst_media', changes))
       status.textContent = 'Media details saved.'
     },
-    view(item),
-  )
-}
-
-let resized = async (file) => {
-  if (!file.type.startsWith('image/')) return file
-  let bitmap = await createImageBitmap(file)
-  let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
-  let canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext('2d', { alpha: false }).drawImage(
-    bitmap,
-    0,
-    0,
-    canvas.width,
-    canvas.height,
-  )
-  bitmap.close()
-  return await new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) =>
-        blob
-          ? resolve(blob)
-          : reject(new Error('The photo could not be opened.')),
-      'image/jpeg',
-      .86,
-    )
+    preview(item),
   )
 }
 
@@ -143,9 +138,7 @@ let add = (rows, status) =>
     'Upload',
     async ({ file, ...form }, progress) => {
       let changes = checked(form)
-      if (!mime.split(',').includes(file.type) || file.size > 104857600) {
-        throw new Error('Choose a photo or video under 100 MB.')
-      }
+      checkFile(file)
       let kind = file.type.startsWith('image/') ? 'Photo' : 'Film'
       if (kind === 'Photo' && !changes.alt) {
         throw new Error(
@@ -153,15 +146,10 @@ let add = (rows, status) =>
         )
       }
       progress.textContent = 'Uploading…'
-      let bytes = await resized(file)
-      let ext = { 'video/webm': 'webm', 'video/quicktime': 'mov' }[file.type] ??
-        'mp4'
-      let saved = await upload(bytes, {
-        name: kind === 'Photo' ? 'school-photo.jpg' : 'school-film.' + ext,
-      })
+      let saved = await upload(file)
       if (
         rows().some(({ lovedfirst_media: item }) =>
-          item.admin_blob === saved.eid
+          photoHash(item) === saved.eid
         )
       ) {
         throw new Error('This file is already in the library.')
@@ -170,7 +158,7 @@ let add = (rows, status) =>
         ...changes,
         kind,
         section: kind === 'Film' ? 'Films' : changes.section,
-        admin_blob: saved.eid,
+        ...uploadedFile(saved, kind === 'Photo'),
         position: Date.now(),
       }))
       status.textContent = 'Upload added to the gallery.'
@@ -205,7 +193,7 @@ let gallerySwitch = (row, status) => {
   return el('label', { cls: 'Gallery_Switch' }, control, 'Show in gallery')
 }
 
-export let mediaCard = (row, status) => {
+export let mediaCard = (row, status, low = false) => {
   let item = row.lovedfirst_media
   let preview = view(item, true)
   return el(
@@ -214,7 +202,9 @@ export let mediaCard = (row, status) => {
     ...(preview ? [preview] : []),
     el('p', {
       cls: 'Card_Info',
-      text: [item.kind, item.section].filter(Boolean).join(' · '),
+      text: [item.kind, item.section, low ? 'Low resolution' : ''].filter(
+        Boolean,
+      ).join(' · '),
     }),
     el('h2', { cls: 'Card_Title', text: item.title }),
     gallerySwitch(row, status),
@@ -222,8 +212,33 @@ export let mediaCard = (row, status) => {
       'div',
       { cls: 'Card_Actions' },
       button('Edit', () => edit(row, status)),
+      ...(['Photo', 'Film'].includes(item.kind)
+        ? [button('Replace file', () => replace(row, status, view(item)))]
+        : []),
+      ...(row.lovedfirst_media_file?.trash?.length
+        ? [button('Trash', () => trash(row, status))]
+        : []),
     ),
   )
+}
+
+let dimensions = async (rows, read, address) => {
+  let hashes = [
+    ...new Set(
+      rows.map(({ lovedfirst_media: item }) =>
+        item.kind === 'Photo' ? address(item) : undefined
+      ).filter(Boolean),
+    ),
+  ]
+  let slices = []
+  for (let at = 0; at < hashes.length; at += 64) {
+    slices.push(
+      read(
+        '.entity.eid=' + hashes.slice(at, at + 64).join(',') + '&?image&?blob',
+      ),
+    )
+  }
+  return (await Promise.all(slices)).flat()
 }
 
 export let media = () => {
@@ -231,29 +246,57 @@ export let media = () => {
   let status = document.querySelector('#media-status')
   let filter = document.querySelector('#filter')
   let entries = document.querySelector('#entries')
+  let quality = el('input', { type: 'checkbox' })
+  filter.closest('label').after(
+    el('label', { cls: 'Gallery_Switch' }, quality, 'Low resolution only'),
+  )
+  let sizes = new Map()
+  let low = ({ lovedfirst_media: item, lovedfirst_media_file: history }) => {
+    let file = sizes.get(item.admin_blob ?? photoHash(item))
+    return item.kind === 'Photo' &&
+      lowResolution(file?.image, file?.blob?.bytes, history?.jpeg_coarse)
+  }
   let draw = () => {
     let search = filter.value.trim().toLowerCase()
-    let found = rows.filter(({ lovedfirst_media: item }) =>
-      [
+    let found = rows.filter((row) => {
+      let item = row.lovedfirst_media
+      return (!quality.checked || low(row)) && [
         item.title,
         item.section,
         item.kind,
       ]
         .join(' ').toLowerCase().includes(search)
+    })
+    entries.replaceChildren(
+      ...found.map((row) => mediaCard(row, status, low(row))),
     )
-    entries.replaceChildren(...found.map((row) => mediaCard(row, status)))
     status.textContent = rows.length
       ? found.length + ' of ' + rows.length + ' items'
       : 'No media yet.'
   }
   filter.addEventListener('input', draw)
+  quality.addEventListener('change', draw)
   document.querySelector('#new-media').onclick = () => add(() => rows, status)
   status.textContent = 'Loading media…'
   return subscribe(
-    '.lovedfirst_media&.order=-lovedfirst_media.position&.limit=1000',
+    mediaQuery + '&.order=-lovedfirst_media.position&.limit=1000',
     (next) => {
       rows = next
       draw()
+      Promise.all([
+        dimensions(
+          next,
+          website.query,
+          (item) => item.admin_blob ? undefined : photoHash(item),
+        ),
+        dimensions(next, adminQuery, (item) => item.admin_blob),
+      ]).then((groups) => {
+        if (rows !== next) return
+        sizes = new Map(groups.flat().map((row) => [row.entity.eid, row]))
+        draw()
+      }).catch((error) => {
+        status.textContent = why(error, 'Could not read photo sizes.')
+      })
     },
   ).ready.catch((error) => {
     status.textContent = why(

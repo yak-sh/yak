@@ -1,11 +1,14 @@
 import { facebook } from './facebook-worker.js'
 import { events } from './events-worker.js'
+import { mediaFile } from './media-file.js'
 
 let page = '61563538588702'
 let connection = 'f9b7dee6-a9a9-8bee-86b7-b7ec504957d7'
 
 export default {
   async fetch(request, env) {
+    let file = await mediaFile(request, env)
+    if (file) return file
     let imported = await facebook(request, env)
     if (imported) return imported
     let eventResponse = await events(request, env)

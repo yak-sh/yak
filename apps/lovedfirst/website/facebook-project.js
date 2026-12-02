@@ -1,3 +1,4 @@
+import { photoHash } from './media-file.js'
 import { assetsOf, hashOf } from './facebook-plan.js'
 import { apply, at, guard, hash, query, row } from './facebook-store.js'
 import { projectEvents } from './facebook-events.js'
@@ -27,7 +28,8 @@ let gallery = async (app, source, post, plan, images) => {
       app,
       [
         '(.lovedfirst_media.blob_hash=' + [...files.keys()].join(',') +
-        '|.lovedfirst_media.admin_blob=' + [...files.keys()].join(',') + ')',
+        '|.lovedfirst_media.admin_blob=' + [...files.keys()].join(',') +
+        '|.facebook_media.blob=' + [...files.keys()].join(',') + ')',
         '?facebook_media',
         '?lovedfirst_media',
       ].join('&'),
@@ -36,7 +38,7 @@ let gallery = async (app, source, post, plan, images) => {
   let existing = new Map(held.map((r) => [
     r.facebook_media?.blob ?? r.lovedfirst_media.blob_hash ??
       r.lovedfirst_media.admin_blob,
-    r.entity.eid,
+    r,
   ]))
   let links = await query(
     app,
@@ -46,13 +48,15 @@ let gallery = async (app, source, post, plan, images) => {
   let changes = [], uses = [], release = []
   for (let [blob, file] of files) {
     let image = images.findIndex((m) => hashOf(m) === blob)
-    let media = existing.get(blob) ?? '$media' + uses.length
+    let saved = existing.get(blob)
+    let media = saved?.entity.eid ?? '$media' + uses.length
     let link = linked.get(blob)
     let withheld = plan.withheld.includes(image + 1)
     if (!withheld) release.push(blob)
     linked.delete(blob)
     uses.push({
       blob,
+      current: photoHash(saved?.lovedfirst_media ?? {}) ?? blob,
       media,
       film: file.kind === 'video',
       alt: plan.alt[image],
@@ -132,8 +136,8 @@ let news = async (app, source, post, plan, uses) => {
       ...(safeLink(post.permalink)
         ? { permalink: safeLink(post.permalink) }
         : {}),
-      media: uses.filter((u) => !u.withheld).map(({ blob, film, alt }) => ({
-        blob,
+      media: uses.filter((u) => !u.withheld).map(({ current, film, alt }) => ({
+        blob: current,
         film,
         alt,
       })),
