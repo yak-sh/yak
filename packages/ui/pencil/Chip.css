@@ -66,6 +66,10 @@ a.Chip:focus-visible {
   --chip-font: var(--mono);
   --chip-size: var(--small);
 }
+.Chip-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .Chip-accent {
   --chip-hue: var(--accent);
   --chip-fill: color-mix(in srgb, var(--accent) 22%, var(--bg));

@@ -1,15 +1,8 @@
 /** A field that turns matching choices or typed values into removable tokens. @module */
-import { Button, Chip, Chips, Choices, Field } from '@yaks/ui/parts'
-import {
-  createElement as h,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactElement,
-  useRef,
-  useState,
-} from 'react'
+import { Button, Chip, Chips, Combobox, Stack } from '@yaks/ui/parts'
+import { createElement as h, type ReactElement, useState } from 'react'
 
-export type Token = { value: string; label: string }
+export type Token = { value: string; label: string; note?: string }
 
 type Props = {
   id: string
@@ -17,6 +10,7 @@ type Props = {
   initial?: string
   placeholder: string
   choices: readonly Token[]
+  find?: (text: string) => readonly Token[]
   tokens: readonly Token[]
   onTokens: (tokens: Token[]) => void
   typed: (text: string) => Token | undefined
@@ -24,44 +18,36 @@ type Props = {
 
 /** A multi-select with keyboard navigation and optional type-in choices. */
 export let TokenPicker = (
-  { id, name, initial = '', placeholder, choices, tokens, onTokens, typed }:
-    Props,
+  {
+    id,
+    name,
+    initial = '',
+    placeholder,
+    choices,
+    find,
+    tokens,
+    onTokens,
+    typed,
+  }: Props,
 ): ReactElement => {
-  let field = useRef<HTMLInputElement>(null)
   let [text, setText] = useState(initial)
-  let [open, setOpen] = useState(false)
-  let [active, setActive] = useState(0)
   let q = text.trim().toLocaleLowerCase()
   let free = typed(text.trim())
   let picked = new Set(tokens.map((t) => t.value))
-  let matches = open && q
-    ? choices.filter((t) =>
-      !picked.has(t.value) && t.label.toLocaleLowerCase().includes(q)
-    ).slice(0, 8)
+  let matches = q
+    ? (find?.(q) ??
+      choices.filter((t) => t.label.toLocaleLowerCase().includes(q))).filter((
+        t,
+      ) => !picked.has(t.value)).slice(0, 8)
     : []
   if (
-    open && free && !picked.has(free.value) &&
+    free && !picked.has(free.value) &&
     !matches.some((t) => t.value == free.value)
-  ) matches.push(free)
-  let pick = (token: Token) => {
-    onTokens([...tokens, token])
-    setText('')
-    setActive(0)
-  }
-  let press = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (matches.length && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
-      e.preventDefault()
-      setActive(
-        (active + matches.length + (e.key == 'ArrowDown' ? 1 : -1)) %
-          matches.length,
-      )
-    } else if (e.key == 'Enter' && matches[active]) {
-      e.preventDefault()
-      pick(matches[active])
-    }
+  ) {
+    matches.push(free)
   }
   return h(
-    'div',
+    Stack,
     null,
     tokens.length
       ? h(
@@ -70,7 +56,7 @@ export let TokenPicker = (
         tokens.map((token) =>
           h(
             Chip,
-            { key: token.value },
+            { key: token.value, mod: 'wrap' },
             token.label,
             h(Button, {
               type: 'button',
@@ -83,57 +69,17 @@ export let TokenPicker = (
         ),
       )
       : null,
-    h(Field, {
+    h(Combobox, {
       id,
       name,
-      elRef: field,
       value: text,
       placeholder,
-      autoComplete: 'off',
-      role: 'combobox',
-      'aria-expanded': !!matches.length,
-      'aria-controls': matches.length ? id + '-choices' : undefined,
-      'aria-activedescendant': matches[active]
-        ? id + '-choice-' + active
-        : undefined,
-      'aria-autocomplete': 'list',
-      onFocus: () => setOpen(true),
-      onBlur: () => setOpen(false),
-      onInput: (e: FormEvent<HTMLInputElement>) => {
-        setText(e.currentTarget.value)
-        setActive(0)
-        setOpen(true)
+      options: matches,
+      onText: setText,
+      onChoose: (_value, index) => {
+        onTokens([...tokens, matches[index]])
+        setText('')
       },
-      onKeyDown: press,
     }),
-    matches.length
-      ? h(
-        Choices,
-        {
-          id: id + '-choices',
-          role: 'listbox',
-          onCancel: () => setOpen(false),
-          overlay: { opener: field.current, blur: false },
-        },
-        matches.map((token, i) =>
-          h(
-            Choices.Item,
-            {
-              as: 'button',
-              key: token.value,
-              mod: i == active ? 'on' : undefined,
-              type: 'button',
-              role: 'option',
-              tabIndex: -1,
-              id: id + '-choice-' + i,
-              'aria-selected': i == active,
-              onPointerDown: (e: PointerEvent) => e.preventDefault(),
-              onClick: () => pick(token),
-            },
-            token.label,
-          )
-        ),
-      )
-      : null,
   )
 }

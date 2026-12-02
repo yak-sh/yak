@@ -367,37 +367,6 @@
   width: 24px;
   height: 24px;
 }
-.FaceReview_Options {
-  min-height: 0;
-  max-height: min(10rem, 33cqh);
-  overflow: auto;
-  overscroll-behavior: contain;
-  display: flex;
-  flex-direction: column;
-  gap: var(--half-gap, .5rem);
-}
-.FaceReview .FaceReview_Option {
-  flex: none;
-  align-items: center;
-  gap: .45rem;
-  text-align: start;
-  overflow-wrap: anywhere;
-  min-height: 36px;
-  padding: .3rem;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--face-ink);
-  background: transparent;
-  line-height: 1.25;
-}
-.FaceReview .FaceReview_Option:is(:hover, [aria-selected=true]) {
-  background: #dcebdd;
-  border-color: #a6bcab;
-}
-.FaceReview_Option .FaceReview_Avatar {
-  width: 28px;
-  height: 28px;
-}
 .FaceReview_Details {
   display: block;
   color: var(--face-muted);
@@ -504,10 +473,6 @@
     overflow: auto;
     overscroll-behavior: contain;
     align-content: start;
-  }
-  .FaceReview_Options {
-    max-height: none;
-    overflow: visible;
   }
   .FaceReview_Suggestion {
     max-width: 100%;

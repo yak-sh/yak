@@ -10,6 +10,11 @@
   padding: 2px;
   box-shadow: var(--shadow);
 }
+.Choices[role=listbox] {
+  max-inline-size: calc(100vw - 12px);
+  max-block-size: min(22rem, 45dvh);
+  overflow: auto;
+}
 .Choices_Item {
   display: flex;
   align-items: baseline;

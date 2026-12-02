@@ -118,7 +118,10 @@ export let Float: FunctionComponent<FloatProps> = (
   // A terminal's document has no body: children stay in the flow. Hooks
   // still run in either host, but only the browser attaches a portal.
   let host = useRef<HTMLDivElement | null>(null)
-  if (!host.current && globalThis.document?.body) {
+  if (
+    !host.current && globalThis.document?.body &&
+    typeof ResizeObserver == 'function'
+  ) {
     host.current = document.createElement('div')
     host.current.className = 'Overlay'
   }
@@ -128,22 +131,23 @@ export let Float: FunctionComponent<FloatProps> = (
 
   // Live for the life of the component: attach on mount, tear the portal
   // down on unmount. A ResizeObserver re-places when the children resize —
-  // a picker's list grows without the parent hearing of it — and a
-  // window resize re-places too. We don't chase scroll: the trigger's own
-  // blur/selection closes an overlay before that matters.
+  // a picker's list grows without the parent hearing of it. Window resizes
+  // and scrolling containers can also move the anchor.
   useLayoutEffect(() => {
     let el = host.current
     if (!el) return
     let layer = anchor.current?.closest('dialog[open], [popover]') ??
       document.body
     layer.appendChild(el)
-    let ro = new ResizeObserver(() => put(el))
+    let follow = () => put(el)
+    let ro = new ResizeObserver(follow)
     ro.observe(el)
-    let onResize = () => put(el)
-    addEventListener('resize', onResize)
+    addEventListener('resize', follow)
+    addEventListener('scroll', follow, { capture: true, passive: true })
     return () => {
       ro.disconnect()
-      removeEventListener('resize', onResize)
+      removeEventListener('resize', follow)
+      removeEventListener('scroll', follow, true)
       el.remove()
     }
   }, [])

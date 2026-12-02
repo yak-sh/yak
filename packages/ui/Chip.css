@@ -56,6 +56,10 @@
 .Chip-code {
   --hue: var(--text);
 }
+.Chip-wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* what the name is a kind of, after it */
 .Chip_Tag {
   margin-left: var(--half-gap);

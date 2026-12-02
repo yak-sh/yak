@@ -204,7 +204,7 @@ test('an owner invites a friend by picking them, never typing their email', asyn
     let form = root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
     assertEquals(
       form.querySelector('.Chip')?.textContent,
-      choice.textContent + '×',
+      choice.querySelector('.Choices_Text')?.textContent + '×',
     )
     for (let option of form.querySelectorAll('[name=app] option')) {
       option.toggleAttribute('selected', option.getAttribute('value') == 'gift')

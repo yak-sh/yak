@@ -1165,16 +1165,13 @@ html {
   opacity: 0.5; /* the faded invitation; full ink on hover or armed */
 }
 /* Each verb wears its edge's color — the same paint the sentence gets. */
-.Relate_Verb-requires,
-.Relate_Row-requires {
+.Relate_Verb-requires {
   color: var(--requires);
 }
-.Relate_Verb-contains,
-.Relate_Row-contains {
+.Relate_Verb-contains {
   color: var(--contains);
 }
-.Relate_Verb-reads,
-.Relate_Row-reads {
+.Relate_Verb-reads {
   color: var(--reads);
 }
 .Relate_Verb:hover,
@@ -1194,35 +1191,6 @@ html {
   outline: 0;
   border-bottom: 1px dashed var(--border2);
   width: min(260px, 100%);
-}
-.Relate_Pop {
-  /* portaled into an .Overlay (@yaks/ui Float) — box only, no positioning */
-  min-width: 240px;
-  max-width: 320px;
-  max-height: 50vh; /* every declared relation is a long list */
-  overflow-y: auto;
-  display: grid;
-  padding: 2px;
-  background: var(--surface);
-  border: 1px solid var(--border2);
-  border-radius: calc(var(--radius) - 2px);
-}
-.Relate_Row,
-.Relate_New {
-  padding: 2px 6px;
-  cursor: pointer;
-  font-size: var(--small);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.Relate_Row-sel,
-.Relate_New-sel {
-  background: var(--soft);
-}
-.Relate_New {
-  color: var(--dim);
-  font-style: italic;
 }
 .Show_Runs,
 .Show_Boards,
@@ -1522,45 +1490,6 @@ html {
 }
 .Status_Verb-known {
   color: var(--accent);
-}
-/* The command menu, opening UPWARD from the bar — column-reverse keeps
-   the best match nearest where you type. */
-.Status_Hints {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  display: flex;
-  flex-direction: column-reverse;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  padding: var(--half-gap) var(--gap);
-  max-height: 50vh;
-  overflow-y: auto;
-}
-/* A hint is a ROW to tap on a phone (the vocabulary, listed) as much as a
-   completion to arrow through, so it takes the tap floor. */
-.Status_Hint {
-  display: flex;
-  align-items: center; /* the floor below would strand a baseline at the top */
-  gap: var(--half-gap);
-  padding: 2px var(--half-gap);
-  min-height: var(--tap);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-.Status_Hint-pick {
-  background: var(--soft);
-}
-.Status_Name {
-  color: var(--text);
-}
-.Status_Args {
-  color: var(--muted);
-}
-.Status_About {
-  color: var(--muted);
-  margin-left: auto;
 }
 .Status_Msg {
   color: var(--muted);

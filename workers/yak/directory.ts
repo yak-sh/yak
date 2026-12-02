@@ -4756,6 +4756,26 @@ export let directoryRows = (rows: {
       eligible.delete(person)
       return new Map([...personsOf(rows)].filter(([id]) => eligible.has(id)))
     },
+    // Public handles from each person's own space, read together.
+    personHandles: async (people: string[]): Promise<Map<string, string>> => {
+      if (!people.length) return new Map()
+      let rows = await query(line`
+        (.member.own=true&.member.person=${people})
+        |(.space&!trashed&.members_space.member.person=${people})
+      `)
+      let slugs = new Map(
+        rows.flatMap((r) =>
+          r.space ? [[r.entity.eid, r.space.slug] as const] : []
+        ),
+      )
+      return new Map(rows.flatMap(({ member }) => {
+        if (!member) return []
+        let slug = slugs.get(idOf(member.space))
+        return slug && slug != META.space
+          ? [[idOf(member.person), slug] as const]
+          : []
+      }))
+    },
     // How many invitations this person has sent in the hour it names. Fresh:
     // two invitations a second apart must not both read the same count.
     inviting: async (person: string) =>

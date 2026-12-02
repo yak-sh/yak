@@ -113,6 +113,10 @@
           "$id": "urn:uuid:76297b38-05c0-4c92-ad4d-503d59271d7b",
           "type": "string"
         },
+        "handle": {
+          "$id": "urn:uuid:90745de0-0089-441f-965a-0ee2aeadc8b5",
+          "type": "string"
+        },
         "email": {
           "$id": "urn:uuid:0de5897e-003e-46cd-bfbb-5541b780c4e1",
           "type": "string"

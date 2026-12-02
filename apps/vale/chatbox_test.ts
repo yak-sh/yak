@@ -460,7 +460,8 @@ test('chat slash choices use graph references and accept through native input', 
     let candidate = h.choices().find((c) =>
       c.textContent!.includes('Bog Beast')
     )!
-    assertEquals(h.event(candidate, 'mousedown').defaultPrevented, true)
+    assertEquals(h.event(candidate, 'pointerdown').defaultPrevented, true)
+    h.event(candidate, 'click')
     assertEquals(h.input.value, '/spawn --beast="Bog Beast"')
     assertEquals(h.input.selectionStart, h.input.value.length)
     assertEquals(inputs.at(-1), h.input.value)

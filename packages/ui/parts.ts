@@ -1,3 +1,4 @@
+export { Combobox, comboboxAttrs, type Suggestion } from './Combobox.ts'
 /**
  * @yaks/ui/parts: every part, without the looks. A host that draws parts and
  * serves its look from elsewhere, as a Worker rendering pages to HTML does,

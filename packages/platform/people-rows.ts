@@ -51,7 +51,42 @@ export type Holder = {
 }
 
 /** A person an invitation may name. An email names someone from a roster. */
-export type Invitable = { person: string; name: string; email?: string }
+export type Invitable = {
+  person: string
+  name: string
+  handle?: string
+  email?: string
+}
+
+let words = (text: string) =>
+  text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(
+    /[\p{L}\p{N}]+/gu,
+  ) ?? []
+
+/** Rank word-prefix name matches before handle and email matches. */
+export let matchInvitable = (
+  all: readonly Invitable[],
+  query: string,
+): Invitable[] => {
+  let wanted = words(query)
+  if (!wanted.length) return []
+  let prefix = query.toLowerCase().trim().replace(/^@/, '')
+  return all.flatMap((person) => {
+    let name = words(person.name)
+    let rank = !query.startsWith('@') && wanted.every((part) =>
+        name.some((word) =>
+          word.startsWith(part)
+        )
+      )
+      ? 0
+      : person.handle?.toLowerCase().startsWith(prefix)
+      ? 1
+      : person.email?.toLowerCase().startsWith(prefix)
+      ? 2
+      : -1
+    return rank < 0 ? [] : [{ person, rank }]
+  }).sort((a, b) => a.rank - b.rank).map(({ person }) => person)
+}
 
 /** Another space's Operator let in to work here. */
 export type Admitted = {

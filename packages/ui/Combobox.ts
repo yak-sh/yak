@@ -1,0 +1,206 @@
+/** A field and its anchored list of suggestions. @module */
+import {
+  createElement as h,
+  type FormEvent,
+  Fragment,
+  type FunctionComponent,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { Choices } from './Choices.ts'
+import { Field, type FieldProps } from './Field.ts'
+import { Float, type FloatProps } from './float.ts'
+import { escapeOverlay } from './overlays.ts'
+
+export type Suggestion = {
+  value: string
+  label: string
+  note?: string
+  content?: ReactNode
+}
+
+type ListProps = {
+  id: string
+  anchor: { current: HTMLInputElement | HTMLTextAreaElement | null }
+  options: readonly Suggestion[]
+  active: number
+  onChoose: (value: string, index: number) => void
+  onDismiss: () => void
+  onHover?: (index: number) => void
+  side?: FloatProps['side']
+  Float?: FunctionComponent<
+    Omit<FloatProps, 'anchor'> & { anchor: ListProps['anchor'] }
+  >
+}
+
+let optionId = (list: string, index: number) => list + '-' + index
+
+/** Wires a separately hosted field to its suggestion list. */
+export let comboboxAttrs = (
+  id: string,
+  options: readonly Suggestion[],
+  active: number,
+): {
+  role: 'combobox'
+  'aria-autocomplete': 'list'
+  'aria-expanded': boolean
+  'aria-controls'?: string
+  'aria-activedescendant'?: string
+} => ({
+  role: 'combobox',
+  'aria-autocomplete': 'list',
+  'aria-expanded': options.length > 0,
+  'aria-controls': options.length ? id : undefined,
+  'aria-activedescendant': options[active] ? optionId(id, active) : undefined,
+})
+
+/** Floating results for a field whose value and keyboard are managed by its host. */
+let List = (
+  {
+    id,
+    anchor,
+    options,
+    active,
+    onChoose,
+    onDismiss,
+    side = 'below',
+    Float: Floating = Float,
+    onHover,
+  }: ListProps,
+): ReactElement | null => {
+  let list = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    list.current?.children[active]?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
+  return options.length
+    ? h(
+      Floating,
+      { anchor, side },
+      h(
+        Choices,
+        {
+          id,
+          role: 'listbox',
+          elRef: list,
+          onCancel: onDismiss,
+          overlay: { opener: anchor.current, blur: false },
+        },
+        options.map(({ value, label, note, content }, i) =>
+          h(
+            Choices.Item,
+            {
+              as: 'button',
+              type: 'button',
+              key: value,
+              id: optionId(id, i),
+              mod: i == active ? 'on' : undefined,
+              role: 'option',
+              'aria-selected': i == active,
+              tabIndex: -1,
+              onPointerDown: (e: PointerEvent) => e.preventDefault(),
+              onClick: () => onChoose(value, i),
+              onMouseEnter: onHover && (() => onHover(i)),
+            },
+            content ?? h(
+              Fragment,
+              null,
+              h(Choices.Text, null, label),
+              note && h(Choices.Note, null, note),
+            ),
+          )
+        ),
+      ),
+    )
+    : null
+}
+
+type Props = FieldProps & {
+  id?: string
+  options: readonly Suggestion[]
+  onChoose: (value: string, index: number) => void
+  onText: (text: string) => void
+  elRef?: { current: HTMLInputElement | null }
+  active?: number
+  onActive?: (index: number) => void
+  onKey?: (e: KeyboardEvent<HTMLInputElement>) => void
+}
+
+let Input = (
+  { id, options, onChoose, onText, elRef, active, onActive, onKey, ...props }:
+    Props,
+): ReactElement => {
+  let uid = useId()
+  let list = (id ?? uid) + '-choices'
+  let own = useRef<HTMLInputElement>(null)
+  let anchor = elRef ?? own
+  let [open, setOpen] = useState(!!props.autoFocus)
+  let [index, setIndex] = useState(0)
+  let shown = open && !props.disabled ? options : []
+  let pick = Math.min(active ?? index, Math.max(0, shown.length - 1))
+  let move = onActive ?? setIndex
+  let choose = (value: string, index: number) => {
+    setOpen(false)
+    move(0)
+    onChoose(value, index)
+  }
+  return h(
+    Fragment,
+    null,
+    h(Field, {
+      ...props,
+      id,
+      ...comboboxAttrs(list, shown, pick),
+      elRef: anchor,
+      autoComplete: 'off',
+      onFocus: () => setOpen(true),
+      onBlur: () => setOpen(false),
+      onInput: (e: FormEvent<HTMLInputElement>) => {
+        setOpen(true)
+        move(0)
+        onText(e.currentTarget.value)
+      },
+      onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+        let native = e.nativeEvent ?? e as unknown as globalThis.KeyboardEvent
+        if (native.isComposing) return
+        if (e.key == 'Escape' && shown.length) {
+          escapeOverlay(e.currentTarget.ownerDocument, native)
+          if (!native.defaultPrevented) {
+            e.preventDefault()
+            setOpen(false)
+          }
+          return
+        }
+        let step = e.key == 'ArrowDown' ? 1 : e.key == 'ArrowUp' ? -1 : 0
+        if (step && options.length && !e.altKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault()
+          setOpen(true)
+          if (shown.length) move((pick + step + shown.length) % shown.length)
+        } else if (
+          e.key == 'Enter' && shown[pick] && !e.altKey && !e.ctrlKey &&
+          !e.metaKey && !e.shiftKey
+        ) {
+          e.preventDefault()
+          choose(shown[pick].value, pick)
+        } else onKey?.(e)
+      },
+    }),
+    h(List, {
+      id: list,
+      anchor,
+      options: shown,
+      active: pick,
+      onChoose: choose,
+      onDismiss: () => setOpen(false),
+    }),
+  )
+}
+
+/** A text field and its suggestions, or just the list for a host-owned field. */
+export let Combobox: ((props: Props) => ReactElement) & {
+  List: (props: ListProps) => ReactElement | null
+} = Object.assign(Input, { List })

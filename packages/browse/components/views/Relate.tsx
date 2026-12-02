@@ -1,11 +1,11 @@
 /** @jsxImportSource react */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { relations, reversed } from '@yaks/edge/vocab'
 import { type Ent, uuid, vocab } from '../../types.ts'
 import { link } from '../../edge.ts'
 import { up } from './Dependency.tsx'
 import { spec, taskChanges } from '../../client.ts'
-import { block, Field, Float } from '@yaks/ui'
+import { block, Combobox, comboboxAttrs, Field } from '@yaks/ui'
 import { label, pickLine, useHits } from '@yaks/ux'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { bundlesOf } from '../../wire.ts'
@@ -15,11 +15,8 @@ import { ux } from '../registry.ts'
 let Frame = block('span', 'Relate', {
   Verb: 'button',
   Anchor: 'span',
-  Pop: 'span',
-  Row: 'span',
-  New: 'span',
 })
-let { Verb, Anchor, Pop, Row, New } = Frame
+let { Verb, Anchor } = Frame
 
 // A sentence an entity grows a link by: a relation, and which end the entity
 // is (out: it is the parent), the same grammar Dependency renders.
@@ -68,6 +65,7 @@ export let Relate = ({ e }: { e: Ent }) => {
   let [pick, setPick] = useState(0)
   // The Find input doubles as the picker's anchor; focus it when a verb
   // opens it (it only mounts then), the way Search takes the palette.
+  let list = useId() + '-relations'
   let find = useRef<HTMLInputElement>(null)
   let trigger = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -127,21 +125,37 @@ export let Relate = ({ e }: { e: Ent }) => {
     ]))
     close()
   }
+  let suggestions = [
+    ...options.map((v) => ({
+      value: said(v),
+      label: said(v),
+      take: () => choose(v),
+    })),
+    ...hits.map((t) => ({
+      value: t.entity.eid,
+      label: label(ux, t),
+      take: () => tie(t.entity.eid),
+    })),
+    ...fresh
+      ? [{ value: '', label: '+ new “' + fresh + '”', take: create }]
+      : [],
+  ]
+  let active = Math.min(pick, suggestions.length - 1)
   let key = (ev: KeyboardEvent) => {
+    if (ev.isComposing) return
     if (ev.key == 'Enter') {
       ev.preventDefault()
-      if (choosing) return options[pick] && choose(options[pick])
-      return hits[pick] ? tie(hits[pick].entity.eid) : create()
+      suggestions[active]?.take()
+      return
     }
     let d = ev.key == 'ArrowDown' ? 1 : ev.key == 'ArrowUp' ? -1 : 0
-    if (!d) return
+    if (!d || !suggestions.length) return
     ev.preventDefault()
-    let last = choosing ? options.length - 1 : hits.length - (fresh ? 0 : 1)
-    setPick((p) => Math.min(Math.max(p + d, 0), last))
+    setPick(Math.max(0, Math.min(active + d, suggestions.length - 1)))
   }
-  let grab = (ev: MouseEvent, go: () => void) => {
-    ev.preventDefault() // keep focus — the click must land before any blur
-    go()
+  let dismiss = () => {
+    spend()
+    close()
   }
 
   if (!verb && !choosing) {
@@ -159,15 +173,13 @@ export let Relate = ({ e }: { e: Ent }) => {
         {verb ? said(verb) : '+ link'}
       </Verb>
       <Anchor
-        onCancel={() => {
-          spend()
-          close()
-        }}
+        onCancel={dismiss}
         overlay={{ opener: trigger.current }}
       >
         <Field
           className='Relate_Find'
           elRef={find}
+          {...comboboxAttrs(list, suggestions, active)}
           placeholder={verb ? 'entity…' : 'relation…'}
           onInput={(ev: InputEvent) => {
             let el = ev.currentTarget as HTMLInputElement
@@ -178,44 +190,15 @@ export let Relate = ({ e }: { e: Ent }) => {
           onKeyDown={key}
           onBlur={close}
         />
-        {(options.length || hits.length || fresh) && (
-          <Float anchor={find} side='below'>
-            <Pop>
-              {options.map((v, i) => (
-                <Row
-                  key={said(v)}
-                  mod={[v.type, i == pick && 'sel']}
-                  onMouseEnter={() => setPick(i)}
-                  onMouseDown={(ev: MouseEvent) =>
-                    grab(ev, () =>
-                      choose(v))}
-                >
-                  {said(v)}
-                </Row>
-              ))}
-              {hits.map((t, i) => (
-                <Row
-                  key={t.entity.eid}
-                  mod={i == pick && 'sel'}
-                  onMouseEnter={() => setPick(i)}
-                  onMouseDown={(ev: MouseEvent) =>
-                    grab(ev, () => tie(t.entity.eid))}
-                >
-                  {label(ux, t)}
-                </Row>
-              ))}
-              {fresh && (
-                <New
-                  mod={pick == hits.length && 'sel'}
-                  onMouseEnter={() => setPick(hits.length)}
-                  onMouseDown={(ev: MouseEvent) => grab(ev, create)}
-                >
-                  + new “{fresh}”
-                </New>
-              )}
-            </Pop>
-          </Float>
-        )}
+        <Combobox.List
+          id={list}
+          anchor={find}
+          options={suggestions}
+          active={active}
+          onHover={setPick}
+          onChoose={(_value, index) => suggestions[index].take()}
+          onDismiss={dismiss}
+        />
       </Anchor>
     </Frame>
   )

@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
-import { useState } from 'react'
-import { type Ent, type Hit, uuid } from '../../types.ts'
+import { useRef, useState } from 'react'
+import { type Ent, type Hit, idOf, uuid } from '../../types.ts'
 import { backlinks, ent, mutate } from '../../live.ts'
 import { useQueryEids } from '../useQuery.ts'
-import { block, Button, Choices, Field } from '@yaks/ui'
+import { block, Button, Combobox } from '@yaks/ui'
 import { resolve } from '../registry.ts'
 import { Entity } from '../Entity.tsx'
 import { panEvents } from '../Canvas.tsx'
@@ -114,12 +114,12 @@ let PaneActs = ({ eid, layout }: { eid: string; layout: string }) => {
 // the pick stores the target's default view, spawnHit's convention.
 let Fill = ({ eid, layout }: { eid: string; layout: string }) => {
   let [hits, setHits] = useState<Hit[]>([])
+  let latest = useRef(0)
   let seek = async (q: string) => {
-    let found: Hit[] = []
-    if (q.trim()) {
-      found = await queryHits(q)
-    }
-    setHits(found)
+    let request = ++latest.current
+    setHits([])
+    let found = q.trim() ? await queryHits(q) : []
+    if (request == latest.current) setHits(found.slice(0, 12))
   }
   let pick = (h: Hit) =>
     mutate(...setContent(
@@ -130,27 +130,17 @@ let Fill = ({ eid, layout }: { eid: string; layout: string }) => {
     ))
   return (
     <FillEl>
-      <Field
+      <Combobox
         className='Layout_Input'
         placeholder='fill this pane — search the graph…'
-        onInput={(e: InputEvent) =>
-          seek((e.currentTarget as HTMLInputElement).value)}
+        onText={seek}
+        options={hits.map((h) => ({
+          value: h.eid,
+          label: h.title || idOf(h),
+          note: h.title ? idOf(h) : undefined,
+        }))}
+        onChoose={(_value, index) => pick(hits[index])}
       />
-      <Choices>
-        {hits.slice(0, 12).map((h) => (
-          <Choices.Item
-            key={h.eid}
-            role='button'
-            tabIndex={0}
-            onClick={() => pick(h)}
-            onKeyDown={(ev: KeyboardEvent) => {
-              if (ev.key == 'Enter' || ev.key == ' ') pick(h)
-            }}
-          >
-            <Entity eid={h.eid} view='Layout.Pick.List.Tile' />
-          </Choices.Item>
-        ))}
-      </Choices>
     </FillEl>
   )
 }

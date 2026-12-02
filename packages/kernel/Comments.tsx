@@ -1,9 +1,17 @@
 /** @jsxImportSource react */
-import { type JSX, useRef, useState } from 'react'
+import { type JSX, useId, useRef, useState } from 'react'
 // Comments and reply branches, rendered through the registry on every host.
 // The composer is a Say line with a Field; its words are durable drafts.
 import type { Bundle, Comp } from '@yaks/graph'
-import { Button, Choices, Field, Notes, Say, Time } from '@yaks/ui'
+import {
+  Button,
+  Combobox,
+  comboboxAttrs,
+  Field,
+  Notes,
+  Say,
+  Time,
+} from '@yaks/ui'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { commentHost } from './comment-host.ts'
 import { type Branch, branches, type CommentRow, writers } from './comments.ts'
@@ -113,6 +121,14 @@ export let Composer = ({
     setPick(0)
     onPost?.()
   }
+  let list = useId() + '-commands'
+  let [dismissed, dismiss] = useState(false)
+  let options = dismissed ? [] : hints.slice(0, 6).map((hint) => ({
+    value: hint.name,
+    label: ':' + hint.name + ' ' + hint.args,
+    note: hint.about,
+  }))
+  let active = Math.min(pick, options.length - 1)
   let key = (e: KeyboardEvent) => {
     if (e.key == 'Enter' && !e.shiftKey) {
       e.preventDefault()
@@ -123,11 +139,11 @@ export let Composer = ({
       e.preventDefault()
       return box.current?.blur()
     }
-    if (!hints.length) return
+    if (!options.length) return
     if (e.key == 'Tab') {
       e.preventDefault()
-      let hint = hints[pick]
-      if (hint) put(`:${hint.name} `)
+      let hint = options[active]
+      if (hint) put(`:${hint.value} `)
     } else if (e.key == 'ArrowUp' || e.key == 'ArrowDown') {
       e.preventDefault()
       setPick((p) =>
@@ -140,24 +156,16 @@ export let Composer = ({
   }
   return (
     <>
-      {!!hints.length && (
-        <Choices>
-          {hints.slice(0, 6).map((hint, i) => (
-            <Choices.Item
-              key={hint.name}
-              mod={i == pick && 'on'}
-              onMouseEnter={() => setPick(i)}
-              onMouseDown={(e: MouseEvent) => {
-                e.preventDefault()
-                put(`:${hint.name} `)
-              }}
-            >
-              <Choices.Text>:{hint.name} {hint.args}</Choices.Text>
-              <Choices.Note>{hint.about}</Choices.Note>
-            </Choices.Item>
-          ))}
-        </Choices>
-      )}
+      <Combobox.List
+        id={list}
+        anchor={box}
+        side='above'
+        options={options}
+        active={active}
+        onHover={setPick}
+        onChoose={(value) => put(`:${value} `)}
+        onDismiss={() => dismiss(true)}
+      />
       <Say
         onSubmit={(e: Event) => {
           e.preventDefault()
@@ -167,11 +175,13 @@ export let Composer = ({
         <Field
           lines
           elRef={box}
+          {...comboboxAttrs(list, options, active)}
           data-eid={eid}
           rows={1}
           onInput={(e: InputEvent) => {
             let el = e.currentTarget as HTMLTextAreaElement
             sync(el)
+            dismiss(false)
             setLine(el.value)
             setPick(0)
           }}

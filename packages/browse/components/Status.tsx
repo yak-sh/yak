@@ -33,7 +33,7 @@ import { navigate, screenTarget } from './nav.tsx'
 import { pickLine, useDraft, useHits, useObserved } from '@yaks/ux'
 import { typing } from '@yaks/ux/keys'
 import { spawnOf } from './Run.tsx'
-import { block } from '@yaks/ui'
+import { block, Combobox } from '@yaks/ui'
 import { Entity } from './Entity.tsx'
 import { Id } from './views/Inline.tsx'
 import { hits } from './hits.ts'
@@ -52,11 +52,6 @@ let Frame = block('footer', 'Status', {
   Was: 'i',
   Verb: 'span',
   Msg: 'span',
-  Hints: 'div',
-  Hint: 'div',
-  Name: 'b',
-  Args: 'span',
-  About: 'span',
   You: 'span',
   Person: 'button',
 })
@@ -71,11 +66,6 @@ let {
   Was,
   Verb,
   Msg,
-  Hints,
-  Hint,
-  Name,
-  Args,
-  About,
   You,
   Person,
 } = Frame
@@ -384,7 +374,7 @@ export let Status = () => {
   }, [line])
 
   // The hints the line offers, and which is picked (0 = the best match).
-  let hints = active == 'command' ? suggest(line, all()) : []
+  let hints = active == 'command' ? suggest(line, all()).slice(0, 8) : []
   let [, pre, verb, rest] = line.match(/^(\s*)(\S+)(.*)$/s) ?? []
   let faded = ghost(line, all())
   let put = (v: string) => {
@@ -421,7 +411,7 @@ export let Status = () => {
       e.preventDefault() // the caret would jump home instead
       // empty line: recall. Otherwise walk the list, away from the bar.
       if (!v) put(last.value)
-      else setPick((p) => Math.min(p + 1, hints.length - 1))
+      else if (hints.length) setPick((p) => Math.min(p + 1, hints.length - 1))
     } else if (e.key == 'ArrowDown' && !multi) {
       e.preventDefault()
       setPick((p) => Math.max(p - 1, 0))
@@ -467,25 +457,20 @@ export let Status = () => {
                   onInput={() => setPick(0)}
                 />
               </Line>
-              {hints.length > 0 && (
-                <Hints>
-                  {hints.slice(0, 8).map(([name, c], i) => (
-                    <Hint
-                      key={name}
-                      mod={i == pick && 'pick'}
-                      onMouseEnter={() => setPick(i)}
-                      onMouseDown={(e: MouseEvent) => {
-                        e.preventDefault() // keep the input's focus
-                        put(`${name} `)
-                      }}
-                    >
-                      <Name>{name}</Name>
-                      {c.args.length > 0 && <Args>{slotsOf(c.args)}</Args>}
-                      <About>{c.about}</About>
-                    </Hint>
-                  ))}
-                </Hints>
-              )}
+              <Combobox.List
+                id={CMD + '-verbs'}
+                anchor={input}
+                side='above'
+                options={hints.map(([name, c]) => ({
+                  value: name,
+                  label: [name, slotsOf(c.args)].filter(Boolean).join(' '),
+                  note: c.about,
+                }))}
+                active={pick}
+                onHover={setPick}
+                onChoose={(name) => put(`${name} `)}
+                onDismiss={close}
+              />
             </>
           )
           : (

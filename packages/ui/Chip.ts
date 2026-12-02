@@ -41,7 +41,7 @@ export let sheet = (c: Colors): Sheet => ({
   Chip_Tag: { fg: c.muted },
 })
 
-/** Every hue, a ghost, a quiet one, words to copy, and a link with a tag. */
+/** Every hue, variants for different labels, and a link with a tag. */
 export let specimens = (): Specimen[] => [
   ['Chip', h(Chip, {}, 'entity')],
   [
@@ -58,6 +58,7 @@ export let specimens = (): Specimen[] => [
   ['Chip-ghost', h(Chip, { mod: 'ghost' }, '+ memory')],
   ['Chip-quiet', h(Chip, { mod: 'quiet' }, 'ada.yaks.app/recipes')],
   ['Chip-code', h(Chip, { mod: 'code' }, 'https://yaks.app/mcp')],
+  ['Chip-wrap', h(Chip, { mod: 'wrap' }, 'recipe-collection@example.com')],
   ['Chip-accent', h(Chip, { mod: 'accent' }, 'Helper')],
   [
     'Chip, href, Tag',

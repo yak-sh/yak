@@ -22,7 +22,7 @@ import { drawnRows } from './page-graph.ts'
 import { appRows, spaceRows } from './side-rows.ts'
 
 export let ADA = 'person-ada'
-export let SPACE = { eid: 'space-gift', slug: 'gift' }
+export let SPACE = { eid: 'space-gift', slug: 'gift', title: 'Gift shop' }
 export let view: PeopleView = { person: ADA, space: SPACE }
 export let DIARY = { eid: 'app-diary', slug: 'diary', title: 'Diary' }
 

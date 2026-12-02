@@ -12,7 +12,7 @@ import {
   SPACE,
   watched,
 } from './people_fixture_test.ts'
-import { admitted, holderRows, holders } from './people-rows.ts'
+import { admitted, holderRows, holders, invitableRows } from './people-rows.ts'
 
 let names = (root: Element) =>
   [...root.querySelectorAll('.Rows_Name')].map((n) => n.textContent)
@@ -173,6 +173,44 @@ test('a named recipient and an email are invited together with the chosen role',
     { space: SPACE.eid, email: 'bo@example.com', role: 'editor' },
   ])
   equal(form.querySelector('[aria-label="Remove fay"]'), null)
+})
+
+test('recipient suggestions rank name, handle and email', async () => {
+  let at = bound({
+    ...watched(),
+    friends: invitableRows('person-ada', [
+      { person: 'admin', name: 'Admin', handle: 'admin' },
+      { person: 'email', name: 'Alix', email: 'm@example.com' },
+      { person: 'handle', name: 'Blair', handle: 'maker' },
+      { person: 'graham', name: 'Graham', handle: 'graham' },
+      { person: 'name', name: 'Riley Morgan', handle: 'riley' },
+    ], SPACE.eid),
+  })
+  let field = at.root.querySelector<HTMLInputElement>('[role=combobox]')!
+  let options = () =>
+    [...at.root.querySelectorAll('[role=option]')]
+      .map((
+        option,
+      ) => [
+        option.querySelector('.Choices_Text')?.textContent,
+        option.querySelector('.Choices_Note')?.textContent,
+      ])
+  field.value = 'm'
+  field.dispatchEvent(new at.window.Event('input', { bubbles: true }))
+  await flush()
+  equal(options(), [
+    ['Riley Morgan', '@riley'],
+    ['Blair', '@maker'],
+    ['Alix', 'm@example.com'],
+  ])
+  at.root.querySelector('[role=option]')!.dispatchEvent(
+    new at.window.Event('click', { bubbles: true }),
+  )
+  await flush()
+  equal(options(), [])
+  equal(at.root.querySelector('.Chip')?.textContent, 'Riley Morgan×')
+  equal(field.value, '')
+  equal(at.g.wrote, [])
 })
 
 test('each row button writes its act, naming the row', async () => {

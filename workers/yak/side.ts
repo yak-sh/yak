@@ -254,9 +254,14 @@ export let personRows = async (
         })
       }
     }
+    let handles = await dir.personHandles([...choices.keys()])
     return invitableRows(
       person,
-      [...choices.values()].sort((a, b) => a.name.localeCompare(b.name)),
+      [...choices.values()].sort((a, b) => a.name.localeCompare(b.name))
+        .map((choice) => {
+          let handle = handles.get(choice.person)
+          return handle ? { ...choice, handle } : choice
+        }),
       inviting,
     )
   }

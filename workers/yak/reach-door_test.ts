@@ -640,10 +640,11 @@ test('People offers members of other owned spaces only to the destination owner'
   try {
     let choices = (who: Tab, space: string) =>
       rowsOf(who, invitable(space)).then(invitableOf)
-    equal(
-      (await choices(ada, adas.eid)).find((p) => p.person == cy.person)?.email,
-      cy.email,
+    let own = await k.dir.own(cy.person)
+    let recipient = (await choices(ada, adas.eid)).find((p) =>
+      p.person == cy.person
     )
+    equal([recipient?.email, recipient?.handle], [cy.email, own.slug])
     equal(
       (await choices(ada, other.eid)).some((p) => p.person == cy.person),
       false,

@@ -181,11 +181,13 @@ test('an imperative input binds to generic Choices, accepts at its caret, and cl
     })
     input.dispatchEvent(key)
     assertEquals(key.defaultPrevented, false)
-    let click = new window.Event('mousedown', {
+    let click = new window.Event('pointerdown', {
       bubbles: true,
       cancelable: true,
     })
-    root.querySelectorAll('.Choices_Item')[1].dispatchEvent(click)
+    let option = root.querySelectorAll('.Choices_Item')[1]
+    option.dispatchEvent(click)
+    option.dispatchEvent(new window.Event('click', { bubbles: true }))
     await tick()
     assert(click.defaultPrevented)
     assertEquals(input.value, 'peach')

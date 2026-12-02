@@ -17,7 +17,12 @@ import {
   useRef,
 } from 'react'
 import type { Bundle } from '@yaks/graph'
-import { Choices, Field as Input } from '@yaks/ui/parts'
+import {
+  Combobox,
+  comboboxAttrs,
+  Field as Input,
+  type Suggestion,
+} from '@yaks/ui/parts'
 import type { Drafts as HostDrafts } from './host.ts'
 import type { Result } from './completion-state.ts'
 import {
@@ -64,7 +69,7 @@ export type Opts = {
   component?: string
   /** where what is typed in each field is kept, by the field's name */
   drafts: Drafts
-  /** where the list floats (default: in the flow, under the field) */
+  /** where the list floats (default: below the field) */
   Float?: Float
 }
 
@@ -127,7 +132,6 @@ export type Controller = {
 }
 
 // The list in the flow, under the field.
-let Inline: Float = ({ children }) => h(Fragment, null, children)
 
 // A key with a modifier is always the host's: ⌘⏎ opens a tab, ⇧⏎ a new line.
 let modified = (e: KeyboardEvent) =>
@@ -135,7 +139,7 @@ let modified = (e: KeyboardEvent) =>
 
 /** Bind completion to a front-end graph and to what its host knows. */
 export let completion = (front: Front, opts: Opts): Controller => {
-  let { Float = Inline, component = 'Completion' } = opts
+  let { Float, component = 'Completion' } = opts
   // One watch for every field; each field reads its own row of it, so a
   // keystroke repaints the field it landed in and whoever reads that one.
   // Choices and carets stay on this interface even on a connected graph.
@@ -264,37 +268,30 @@ export let completion = (front: Front, opts: Opts): Controller => {
   }
   let press = (id: string, name: string) => key(id, name)
 
+  let choices = (r?: Row): Suggestion[] =>
+    (r?.cands ?? []).map((c) => ({
+      value: c.text,
+      label: c.text,
+      note: c.kind,
+    }))
+
+  let listId = (id: string) => id + '-completion'
+
   let ChoicesList = (
     { id, r, anchor }: { id: string; r: Row; anchor: Anchor },
   ) =>
-    h(
+    h(Combobox.List, {
+      id: listId(id),
+      anchor,
+      options: choices(r),
+      active: r.pick,
       Float,
-      { anchor },
-      h(
-        Choices,
-        {
-          onCancel: () => dismiss(id),
-          overlay: { opener: anchor.current, blur: false },
-        },
-        r.cands.map((c, i) =>
-          h(
-            Choices.Item,
-            {
-              key: c.text,
-              mod: i == r.pick && 'on',
-              // mousedown, prevented: taken without the field losing focus
-              onMouseDown: (e: MouseEvent) => {
-                e.preventDefault()
-                if (anchor.current) take(id, anchor.current, i)
-                else accept(id, i)
-              },
-            },
-            h(Choices.Text, {}, c.text),
-            h(Choices.Note, {}, c.kind),
-          )
-        ),
-      ),
-    )
+      onDismiss: () => dismiss(id),
+      onChoose: (_value, i) => {
+        if (anchor.current) take(id, anchor.current, i)
+        else accept(id, i)
+      },
+    })
 
   let List = ({ id, anchor }: { id: string; anchor: Anchor }) => {
     let r = useLive(id)
@@ -373,6 +370,7 @@ export let completion = (front: Front, opts: Opts): Controller => {
         className: p.className ?? p.class,
         placeholder: p.placeholder ?? 'Type to search…',
         'aria-label': p['aria-label'],
+        ...comboboxAttrs(listId(p.id), choices(r), r?.pick ?? 0),
         value: text,
         caret: p.active ? r?.caret ?? text.length : undefined,
         onInput: (e: InputEvent) => {

@@ -41,6 +41,7 @@ import {
   type Invitable,
   invitable,
   invitableOf,
+  matchInvitable,
   type PeopleAct,
   type PeopleFields,
 } from './people-rows.ts'
@@ -154,10 +155,11 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
   sendInvites?: SendInvites
 }) => {
   let draft = at.invite ?? {}
-  let choices = friends.map((p) => ({
+  let choice = (p: Invitable): Token => ({
     value: p.email ?? `friend:${p.person}`,
     label: p.name,
-  }))
+    note: p.handle ? '@' + p.handle : p.email,
+  })
   let [tokens, setTokens] = useState<Token[]>([])
   let [rev, clear] = useState(0)
   let [busy, setBusy] = useState(false)
@@ -211,7 +213,8 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
           name: 'invite',
           initial: rev ? undefined : draft.email,
           placeholder: 'Find a person or enter an email',
-          choices,
+          choices: friends.map(choice),
+          find: (text: string) => matchInvitable(friends, text).map(choice),
           tokens,
           onTokens: setTokens,
           typed,
@@ -223,16 +226,16 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         h(
           Select,
           { id: 'invite-app', name: 'app' },
-          option('', 'Every app here', !draft.app),
+          option('', 'All of ' + named(at.space), !draft.app),
           apps.map((a) =>
             option(a.slug, a.title || a.slug, a.slug == draft.app)
           ),
         ),
-        'Invited to one app, they can open that app and nothing else here.',
+        'Whole-space invitations include every app, the Operator, and Tasks. Single-app invitations open only the selected app.',
       ),
       labeled(
         'invite-role',
-        'They can',
+        'Role',
         h(
           Select,
           { id: 'invite-role', name: 'role' },
@@ -240,7 +243,7 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
           option('viewer', 'Viewer', draft.role == 'viewer'),
           option('owner', 'Owner', draft.role == 'owner'),
         ),
-        'Owners invited to the whole space can manage billing, connections, and people.',
+        'Owners of the whole space can also manage billing, connections, and people.',
       ),
       labeled(
         'invite-note',

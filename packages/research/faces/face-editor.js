@@ -1,6 +1,6 @@
-import { h } from 'preact'
+import { Fragment, h } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Button, Field, IconButton, Tile } from '@yaks/ui/parts'
+import { Button, Choices, Combobox, IconButton } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
   faceSuggestions,
@@ -143,8 +143,6 @@ export function FaceEditor({
   const [merging, setMerging] = useState(false)
   const [answers, setAnswers] = useState({ people: [], peers: [] })
   const field = useRef(null)
-  const results = useRef(null)
-  const id = 'FaceReview_Options'
   const automatic = active.identified?.score != null
   useEffect(() => {
     field.current?.focus({ preventScroll: true })
@@ -247,18 +245,6 @@ export function FaceEditor({
       event.preventDefault()
       void dismissMatch(suggested[0].person)
     } else if (
-      ['ArrowDown', 'ArrowUp'].includes(event.key) && text && hits.length
-    ) {
-      event.preventDefault()
-      const next =
-        (index + hits.length + (event.key === 'ArrowDown' ? 1 : -1)) %
-        hits.length
-      setCursor(next)
-      results.current?.children[next]?.scrollIntoView({
-        block: 'nearest',
-        inline: 'nearest',
-      })
-    } else if (
       event.key === 'Tab' ||
       !text &&
         ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
@@ -338,64 +324,36 @@ export function FaceEditor({
         }),
       ),
     ),
-    h(Field, {
+    h(Combobox, {
       elRef: field,
       className: 'FaceReview_Field',
       type: 'search',
-      role: 'combobox',
       'aria-label': 'Search people in the tree',
-      'aria-controls': text.trim() ? id : undefined,
-      'aria-expanded': !!text && !!hits.length,
-      'aria-activedescendant': text && hits[index]
-        ? id + '-' + index
-        : undefined,
-      'aria-autocomplete': 'list',
-      autoComplete: 'off',
       placeholder: 'Find a person…',
       value: text,
       disabled: busy,
-      onInput: (event) => input(event.currentTarget.value),
-      onKeyDown: keys,
+      options: matches.map(({ person, row }) => ({
+        value: person,
+        label: options.name(row),
+        content: h(
+          Fragment,
+          null,
+          h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
+          h(Choices.Text, null, options.name(row)),
+          h(Choices.Note, null, details(row)),
+        ),
+      })),
+      active: index,
+      onActive: setCursor,
+      onText: input,
+      onKey: keys,
+      onChoose: (person) => void save(person),
     }),
     h(
       'div',
       { className: 'FaceReview_PopContent' },
-      text.trim() && h(
-        'div',
-        {
-          ref: results,
-          id,
-          role: 'listbox',
-          className: 'FaceReview_Options',
-          'aria-label': 'Matching people',
-        },
-        hits.length
-          ? hits.map(({ person, row }, i) =>
-            h(
-              Tile,
-              {
-                id: id + '-' + i,
-                key: person,
-                role: 'option',
-                'aria-selected': i === index,
-                className: 'FaceReview_Option',
-                mod: i === index ? 'on' : undefined,
-                tabIndex: -1,
-                disabled: busy,
-                onPointerDown: (event) => event.preventDefault(),
-                onClick: () => save(person),
-              },
-              h(
-                Tile.Icon,
-                {},
-                h(Avatar, { src: row.photo && options.photoUrl(row.photo) }),
-              ),
-              h(Tile.Title, { mod: 'wrap' }, options.name(row)),
-              details(row) && h(Tile.Sub, { mod: 'wrap' }, details(row)),
-            )
-          )
-          : h('span', { className: 'FaceReview_Empty' }, 'No matching people'),
-      ),
+      text.trim() && !matches.length &&
+        h('span', { className: 'FaceReview_Empty' }, 'No matching people'),
       group && text.trim() && h(Button, {
         type: 'button',
         className: 'FaceReview_Clue',
