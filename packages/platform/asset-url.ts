@@ -2,6 +2,7 @@
 // versioned path that resolves them belong to the same mount. Which release
 // an address names is @yaks/platform/versions' (`releaseId`, `assetPath`).
 import type { Assets } from './fingerprint.ts'
+import { installFile } from './install-icons.ts'
 
 /** Where a release asset's reference to the app's API belongs. A release
  * holds the app's files and never its API, but a module's `./api/client.js`
@@ -41,10 +42,10 @@ let localAsset = (
     : url.pathname.startsWith(bare)
     ? url.pathname.slice(bare.length)
     : null
-  // The icon is the platform's to answer at the app's address, drawn where
-  // the release holds none, and named by what draws it (`iconAt`).
+  // Install artwork belongs to the platform's own routes at the app's
+  // address, including the icon drawn from a release's artwork.
   return path == null || path.startsWith('api/') || path.startsWith('~') ||
-      path == 'icon.png'
+      path == 'icon.png' || installFile('/' + path)
     ? null
     : { path, url }
 }
@@ -65,6 +66,7 @@ let versioned = (
  * release, so it holds everything the page names, but a worker's page or
  * stylesheet names addresses the worker may answer itself, and only the
  * release's own files move. */
+/// assetUrl('/desk/_web/install/favicon.png?v=1', '/desk/', '/desk/', 'v1') -> '/desk/_web/install/favicon.png?v=1'
 export let assetUrl = (
   ref: string,
   mount: string,
