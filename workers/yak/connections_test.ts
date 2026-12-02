@@ -615,7 +615,7 @@ test('the owner can attach a connected space key to a live app from the page', a
     // What acts on a connection is behind its Manage, on the page opened on it.
     drawn: [pageRow('space', '', { ...before, open: connected.eid })],
   })).text()
-  assertStringIncludes(page, 'Let an app use it')
+  assertStringIncludes(page, 'Grant app access')
   assertStringIncludes(
     page,
     'Only app members can use this connection by default.',

@@ -360,7 +360,7 @@ test('a row is added, listed, edited, linked, given a file and removed', async (
   )
   await p.press('Click again to delete')
   await p.go('#announcement')
-  assertStringIncludes(p.text(), 'No apps at this address')
+  assertStringIncludes(p.text(), 'No records yet.')
 })
 
 test('a form says what the store refused and keeps what was typed', async () => {

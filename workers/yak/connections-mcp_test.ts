@@ -225,7 +225,7 @@ test('a missing detail says why beside the list and leaves the page usable', asy
     drawn.querySelector('[data-connections] .Notice[role=status]')
       ?.textContent ??
       '',
-    'it was removed, or it belongs to another space',
+    'The requested connection was removed or belongs to another space.',
   )
 })
 
@@ -315,12 +315,17 @@ test('adding a server asks only for its address, with the rest behind Advanced',
       mcp: { servers: [] },
     })],
   })).text()
-  let form = html.slice(html.indexOf('value="mcp-add"'))
-  form = form.slice(0, form.indexOf('</form>'))
-  let advanced = form.slice(form.indexOf('>Advanced<'))
-  assertEquals(form.match(/required/g)?.length, 1)
+  let form = parseHTML(html).document.querySelector('input[value="mcp-add"]')!
+    .closest('form')!
+  let advanced = form.querySelector('details')!
+  assertEquals(
+    [...form.querySelectorAll('input[required]')].map((input) =>
+      input.getAttribute('name')
+    ),
+    ['url'],
+  )
   for (let name of ['name', 'client_id', 'key', 'header', 'machine']) {
-    assertStringIncludes(advanced, `name="${name}"`)
+    assert(advanced.querySelector(`[name="${name}"]`), name)
   }
-  assert(!/<details[^>]*open/.test(form))
+  assert(!advanced.hasAttribute('open'))
 })

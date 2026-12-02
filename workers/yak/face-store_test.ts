@@ -782,7 +782,10 @@ test('only a current owner of the space turns recognition on, and only their acc
     }, ADA_OWNS)
 
   // The platform's admin holds no seat here: their press is refused.
-  await throws(() => set(root, true), 'Only an owner of this space')
+  await throws(
+    () => set(root, true),
+    'Only a space owner can turn on face recognition.',
+  )
   equal((await dir.at(space.eid))?.faceRecognition, undefined)
   // A row an admin already wrote starts no indexing.
   await consent(root)

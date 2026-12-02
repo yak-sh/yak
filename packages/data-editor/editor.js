@@ -138,7 +138,7 @@ export let open = ({ root, client, kinds: all, accepts, view, files }) => {
             oninput: (e) => fill(e.target.value),
           })
           : null,
-        rows.length ? items : h('p', {}, 'Nothing here yet.'),
+        rows.length ? items : h('p', {}, 'No records yet.'),
         rows.length == MAX
           ? h('p', { class: 'Form_Hint' }, `The newest ${MAX} rows.`)
           : null,

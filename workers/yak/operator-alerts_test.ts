@@ -428,7 +428,7 @@ test('the conversation offers alerts on this device in one press, once yaks.app 
   assertStringIncludes(chatOffered, 'data-alerts-offer')
   assertStringIncludes(chatOffered, 'data-at="/manage/ana/operator"')
   assertStringIncludes(chatOffered, '_alerts')
-  assertStringIncludes(chatOffered, 'add this page to your Home Screen first')
+  assertStringIncludes(chatOffered, 'tap Share, then Add to Home Screen')
   assertEquals(chatOffered.includes('data-on'), false)
   assertStringIncludes(chatOn, 'data-on')
   assertMatch(chatOn, /data-badge="0"/)

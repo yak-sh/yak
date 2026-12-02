@@ -223,7 +223,7 @@ test('a paired TV with no draft to show says so', async () => {
   let page = await doc(await screen.open())
   ok(
     page.querySelector('.Empty')!.textContent!.includes(
-      'Nothing is being built',
+      'No draft is being built.',
     ),
   )
 })

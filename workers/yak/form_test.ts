@@ -71,6 +71,6 @@ test('a form cut short is refused', async () => {
       }
     },
     Error,
-    'stopped before it finished',
+    'The file upload did not finish.',
   )
 })
