@@ -210,19 +210,19 @@ let gallerySwitch = (row) => {
   return el('label', { cls: 'Gallery_Switch' }, control, 'Show in gallery')
 }
 
-export let mediaCard = (row, status, low = false) => {
+let mediaInfo = (item, low = false) =>
+  [item.kind, item.section, low ? 'Low resolution' : ''].filter(Boolean).join(
+    ' · ',
+  )
+
+export let mediaCard = (row, status) => {
   let item = row.lovedfirst_media
   let preview = view(item, true)
   return el(
     'article',
     { cls: 'Card Card_Media' },
     ...(preview ? [preview] : []),
-    el('p', {
-      cls: 'Card_Info',
-      text: [item.kind, item.section, low ? 'Low resolution' : ''].filter(
-        Boolean,
-      ).join(' · '),
-    }),
+    el('p', { cls: 'Card_Info', text: mediaInfo(item) }),
     el('h2', { cls: 'Card_Title', text: item.title }),
     gallerySwitch(row),
     el(
@@ -275,20 +275,25 @@ export let media = () => {
   }
   let draw = () => {
     let search = filter.value.trim().toLowerCase()
-    let found = rows.filter((row) => {
+    let found = 0
+    for (let [i, row] of rows.entries()) {
       let item = row.lovedfirst_media
-      return (!quality.checked || low(row)) && [
+      let small = low(row)
+      let match = (!quality.checked || small) && [
         item.title,
         item.section,
         item.kind,
       ]
         .join(' ').toLowerCase().includes(search)
-    })
-    entries.replaceChildren(
-      ...found.map((row) => mediaCard(row, status, low(row))),
-    )
+      let card = entries.children[i]
+      card.hidden = !match
+      let info = card.querySelector('.Card_Info')
+      let text = mediaInfo(item, small)
+      if (info.textContent !== text) info.textContent = text
+      if (match) found++
+    }
     status.textContent = rows.length
-      ? found.length + ' of ' + rows.length + ' items'
+      ? found + ' of ' + rows.length + ' items'
       : 'No media yet.'
   }
   filter.addEventListener('input', draw)
@@ -299,6 +304,7 @@ export let media = () => {
     mediaQuery + '&.order=-lovedfirst_media.position&.limit=1000',
     (next) => {
       rows = next
+      entries.replaceChildren(...rows.map((row) => mediaCard(row, status)))
       draw()
       Promise.all([
         dimensions(
