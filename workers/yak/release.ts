@@ -12,6 +12,7 @@ import {
   plainAssets,
 } from '@yaks/platform/fingerprint'
 import { rootOf, type Serving, serving } from '@yaks/platform/files'
+import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from './lib/hops.ts'
 import { addressed, BUILT, type Files, own, SHA } from '@yaks/platform/versions'
 import {
@@ -101,7 +102,10 @@ let textOf = (bytes: Uint8Array) => {
   }
 }
 let ranked = (path: string) =>
-  [path.split('/').length, /(?:^|\/)index\.html$/.test(path) ? 0 : 1] as const
+  path == PREVIEW_RECORD ? [0, 0] as const : [
+    path.split('/').length,
+    /(?:^|\/)index\.html$/.test(path) ? 0 : 1,
+  ] as const
 
 /** The index with the text of the files a first view reads, as far as
  * PACKED goes: each is read once here, so a reader of the index has it. */
@@ -111,7 +115,9 @@ export let packed = async (
   previous: Index | null = null,
   texts: Record<string, string> = {},
 ): Promise<Index> => {
-  let paths = Object.keys(index).filter((path) => FIRST.test(path))
+  let paths = Object.keys(index).filter((path) =>
+    path == PREVIEW_RECORD || FIRST.test(path)
+  )
     .sort((a, b) => {
       let [x, y] = [ranked(a), ranked(b)]
       return x[0] - y[0] || x[1] - y[1] || (a < b ? -1 : 1)

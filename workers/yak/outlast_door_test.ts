@@ -22,6 +22,8 @@ import { strip } from '@yaks/esbuild/strip'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from './testing.ts'
 import { buildPreview } from './preview.ts'
+import { RECORD } from '@yaks/platform/preview'
+import { decode, META } from '@yaks/platform/release-index'
 import { apart } from './lib/hops.ts'
 import { crossed } from '../../packages/durable-object/testing.ts'
 
@@ -836,6 +838,23 @@ test('a private preview link reports preparation while draft files build', async
       screenshot: false,
     })
     let link = new URL(String(first.value?.url))
+    let record: string | undefined
+    let recordReads = 0
+    let get = bindings.BLOBS.get.bind(bindings.BLOBS)
+    bindings.BLOBS.get = (key, options) => {
+      if (key == record) recordReads++
+      return get(key, options)
+    }
+    let put = bindings.BLOBS.put.bind(bindings.BLOBS)
+    bindings.BLOBS.put = (key, bytes) => {
+      if (
+        key.includes('/.releases/') && key.endsWith(META) &&
+        bytes instanceof Uint8Array
+      ) {
+        record = decode(bytes)[RECORD]?.key ?? record
+      }
+      return put(key, bytes)
+    }
     await agent.tool('app_files', {
       ...args,
       files: [
@@ -871,6 +890,8 @@ test('a private preview link reports preparation while draft files build', async
     assertEquals(retried.status, 200)
     assertStringIncludes(await retried.text(), '<h1>Updated</h1>')
     assertEquals(builds, 1)
+    assertEquals(typeof record, 'string')
+    assertEquals(recordReads, 0)
 
     errors = ['main.ts cannot resolve its import']
     await agent.tool('app_files', {

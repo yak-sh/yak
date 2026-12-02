@@ -77,7 +77,7 @@ import {
 import { assetAtPage } from '@yaks/platform/kept'
 import { CLEAN_PAGE, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
-import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
 import { ModelError } from '@yaks/model'
@@ -385,9 +385,8 @@ export let unbranched = async (
   }
 }
 
-let recorded = async (raw: Objects, source: string) => {
-  let files = await filesIn(raw, source)
-  let bytes = files?.[RECORD] && await raw.read(addressed(files[RECORD]))
+let recorded = async (env: Env, source: string) => {
+  let bytes = await servedObjects(env).read(`${source}/${RECORD}`)
   return bytes ? JSON.parse(decode(bytes)!) as Built : null
 }
 
@@ -413,7 +412,7 @@ let built = async (
   source: string,
 ): Promise<Built> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
-  let had = await recorded(raw, source)
+  let had = await recorded(ctx.env, source)
   if (had) return had
   let last = newest(d.rows)[0]?.at
   let before = stateOf(
@@ -423,7 +422,7 @@ let built = async (
     overlaid(await served(raw, app), d.rows.filter((w) => w.at != last)),
   )
   let prev = before == source ? null : await filesIn(raw, before)
-  let was = prev && await recorded(raw, before)
+  let was = prev && await recorded(ctx.env, before)
   let start = starting(d.files, prev)
   let files = staged(raw, start, source)
   let read = (path: string) => files.files.read(`${source}/${path}`)
@@ -467,18 +466,23 @@ let built = async (
   }
   ctx.doing?.('the draft preview files are being published')
   let record: Built = { worker, previous: before == source ? null : before }
-  await files.files.put(`${source}/${RECORD}`, encode(JSON.stringify(record)))
-  await previewStage(ctx, 'preview_publish_files', () => files.finish())
+  let text = JSON.stringify(record)
+  await files.files.put(`${source}/${RECORD}`, encode(text))
+  await previewStage(
+    ctx,
+    'preview_publish_files',
+    () => files.finish({}, null, { [RECORD]: text }),
+  )
   return record
 }
 
 let readyAt = (source: string, branch: number) =>
   `${source}/.preview-branch-${branch}`
 
-let stood = async (raw: Objects, source: string, branch: number) => {
-  let record = await recorded(raw, source)
+let stood = async (env: Env, raw: Objects, source: string, branch: number) => {
+  let record = await recorded(env, source)
   return record && (record.previous === undefined ||
-    !!await raw.read(readyAt(source, branch)))
+    await raw.has(readyAt(source, branch)))
 }
 
 // The preview branch takes the words and seed rows of the file state before
@@ -497,9 +501,9 @@ let standing = async (
 ) => {
   let raw = r2RawObjects(env.BLOBS)
   let source = candidate.source!
-  if (await raw.read(readyAt(source, branch))) return
+  if (await raw.has(readyAt(source, branch))) return
   let before = record.previous
-  let prev = before && await stood(raw, before, branch)
+  let prev = before && await stood(env, raw, before, branch)
     ? await filesIn(raw, before)
     : null
   let read = (path: string) =>
@@ -600,7 +604,7 @@ export let buildPreview = async (
   }
   let branch = work.branch
   if (draft?.branch != branch) return { moved: true }
-  let state = await recorded(raw, source)
+  let state = await recorded(env, source)
   if (!state) throw Error('The preview files are missing before branch setup.')
   await standing(
     env,
@@ -681,7 +685,7 @@ let previewFiles = async (
       HELD,
     )
   }
-  state = await recorded(r2RawObjects(ctx.env.BLOBS), source) ?? undefined
+  state = await recorded(ctx.env, source) ?? undefined
   if (!state) {
     let out = await prepare(ctx, work, deadline)
     if (!out) return null
@@ -748,7 +752,7 @@ let following = async (
     if (ctx.env.OUTLAST) {
       if (branchesReady.has(key)) return candidate
       let raw = r2RawObjects(ctx.env.BLOBS)
-      if (!await raw.read(key)) {
+      if (!await raw.has(key)) {
         let out = await prepare(ctx, {
           ...work,
           branch,
