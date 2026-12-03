@@ -51,8 +51,9 @@ With one member, a read is that member's own answer. With several:
 1. The line is cut on its `&` seams into one part per component named, and each
    part is asked of the members that declare that word (every member, for a word
    none declares).
-2. The eids every part selected are the answer. A part that only asks for a
-   component (`?loan`) is fetched, never intersected.
+2. Conjunctions intersect matching eids. Disjunctions (`|`) take the union
+   across alternatives before counting or applying a result window. A part that
+   only asks for a component (`?loan`) is fetched, never intersected.
 3. Each eid is gathered from every member and composed into one bundle. The
    first member in reach order to answer a component owns it, and the first to
    hold the entity gives its spine. `_stores` names each component's home when a

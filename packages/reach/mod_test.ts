@@ -7,7 +7,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type PropSchema, type VocabDoc } from '@yaks/vocab'
-import { type Frame, type Member, reach } from './mod.ts'
+import { borrowed, type Frame, type Member, reach } from './mod.ts'
 
 let text = { type: 'string' }
 let core: VocabDoc = {
@@ -64,6 +64,48 @@ test('a read spans members as one bundle per eid', async () => {
   assertEquals(await fan.read(both, '.book&.count'), { count: 2 })
   assertEquals(
     eids(await fan.read(both, '.book&.order=-book.pages&.limit=1')),
+    [
+      'dune',
+    ],
+  )
+})
+
+test('grouped alternatives route borrowed paths, not quoted values', () => {
+  let uses = { book: 'books', loan: 'loans' }
+  assertEquals(borrowed('(.book|.loan.to=".book")&.limit=2', uses), [
+    'book',
+    'loan',
+  ])
+  assertEquals(borrowed('(.doc.title=".book|.loan"|.entity)', uses), [])
+  assertEquals(borrowed('.book.author->ada', uses), ['book'])
+  assertEquals(borrowed('(.doc|.book.author->ada)', uses), ['book'])
+})
+
+test('alternatives select across homes before counting, ordering or paging', async () => {
+  let { fan, both, loans } = await setup()
+  await loans.apply([{ entity: { eid: 'late' }, loan: { to: 'Ann' } }], false)
+  let query = '(.book|.loan.to=Ann)'
+  assertEquals(eids(await fan.read(both, query)), ['dune', 'emma', 'late'])
+  assertEquals(eids(await fan.read(both, `${query}&.limit=1`)), ['dune'])
+  assertEquals(eids(await fan.read(both, `${query}&.after=dune&.limit=1`)), [
+    'emma',
+  ])
+  assertEquals(await fan.read(both, `${query}&.limit=1&.count`), { count: 3 })
+  assertEquals(
+    eids(await fan.read(both, `${query}&.order[last]=book.pages&.limit=1`)),
+    [
+      'emma',
+    ],
+  )
+  assertEquals(
+    eids(await fan.read(both, '.book&(.loan.to=Ann|.book.pages=300)')),
+    [
+      'dune',
+      'emma',
+    ],
+  )
+  assertEquals(
+    eids(await fan.read(both, '(.book&.loan.to=Ann)|.loan.to=Bob')),
     [
       'dune',
     ],
@@ -249,6 +291,19 @@ test('a watch across members answers as the read does, and again when any member
   let counted = watching(fan, both, '.book&.count')
   await until(() => counted.frames.at(-1)?.count == 2)
   counted.stop()
+})
+
+test('a watch on alternatives follows changes in a borrowed home', async () => {
+  let { fan, both, loans } = await setup()
+  let watch = watching(fan, both, '(.book|.loan.to=Ann)')
+  try {
+    await until(() => watch.now().length == 2)
+    await loans.apply([{ entity: { eid: 'late' }, loan: { to: 'Ann' } }], false)
+    await until(() => watch.now().length == 3)
+    assertEquals(watch.now(), ['dune', 'emma', 'late'])
+  } finally {
+    watch.stop()
+  }
 })
 
 test('a watch of one member is its own, and a line every member refuses is refused', async () => {

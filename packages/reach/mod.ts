@@ -13,8 +13,8 @@
 // planted ("unknown prop: .book"), so `.recipe&.book` cannot be asked of
 // either whole. The line is cut on its own `&` seams, one part per component
 // named, each part asked of every member that speaks it, and the eids in
-// common are the answer. The grammar is untouched: every part is an ordinary
-// filter line, and a member that cannot speak one is silent about it.
+// common are the answer. For a disjunction, the alternatives contribute
+// their union of eids. Every member reads ordinary filter lines.
 //
 // Two things this does that no single member can. An order over a spanning
 // answer is settled over the merged bundles, with @yaks/match: each member can
@@ -29,7 +29,16 @@ import { derivedEid, identities, isAlias, resolve } from '@yaks/graph/identity'
 import { flat, projection } from '@yaks/graph/read'
 import { keys } from '@yaks/key'
 import { matcher, rows } from '@yaks/match'
-import { bareLine, parse, tokens } from '@yaks/query'
+import {
+  and,
+  bareLine,
+  type Clause,
+  directive,
+  parse,
+  stringify,
+  tokens,
+  windowOf,
+} from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import {
   loadVocab,
@@ -221,7 +230,7 @@ let every = (line: string) => {
 let ORDERS = ['order', 'limit', 'after']
 
 let orderWord = (seg: string) => {
-  let w = /^\.([a-z0-9_]+)=/i.exec(seg)?.[1] ?? ''
+  let w = /^\.([a-z0-9_]+)(?:\[last\])?=/i.exec(seg)?.[1] ?? ''
   return ORDERS.includes(w) ? w : ''
 }
 
@@ -291,6 +300,26 @@ export let split = (line: string): {
   return { parts, global }
 }
 
+// Only the head of a path is in the store being asked. A reverse clause's
+// child condition is about a different row, not another top-level filter.
+let head = (c: Clause): string | undefined => {
+  if (c.kind != 'pred' && c.kind != 'walk') return
+  let name = c.path[0]
+  if (!LINE.includes(name)) return name
+}
+
+let namesIn = (c: Clause): string[] => {
+  if (c.kind == 'or' || c.kind == 'and') return c.clauses.flatMap(namesIn)
+  let name = head(c)
+  return name ? [name] : []
+}
+
+let disjunction = (line: string) => {
+  if (!line.includes('|')) return
+  let q = parse(bareLine(line))
+  if (q.clauses.some((c) => c.kind == 'or')) return q
+}
+
 /** The words a line names that another member keeps (`uses`, word → its
  * home), in the line's order.
  *
@@ -306,8 +335,16 @@ export let split = (line: string): {
 export let borrowed = (
   line: string,
   uses: Record<string, string>,
-): string[] =>
-  [...split(line).parts.keys()].filter((name) => Object.hasOwn(uses, name))
+): string[] => {
+  let q
+  try {
+    q = disjunction(line)
+  } catch {
+    // Syntax refusals still come from the read door.
+  }
+  let names = q ? new Set(namesIn(q)) : split(line).parts.keys()
+  return [...names].filter((name) => Object.hasOwn(uses, name))
+}
 
 /** Whether a line names a word another member keeps, which one member cannot
  * answer alone.
@@ -524,6 +561,71 @@ type WriteOpts = {
   check?: boolean
   /** The caller's own space, considered when a write has no home. */
   defaultSpace?: DefaultSpace
+}
+
+// Keep same-component predicates together for the store, but evaluate ORs
+// across homes on entity ids. Top-level text and spine filters ride every
+// part, just as in an ordinary spanning conjunction.
+type Selection =
+  | { kind: 'ask'; name?: string; line: string }
+  | { kind: 'and' | 'or'; parts: Selection[] }
+
+let optional = (c: Clause) =>
+  c.kind == 'pred' && c.op == '?' &&
+  c.path.length == 1 && !c.where && !c.not
+
+let oneWord = (c: Clause): string | undefined => {
+  if (c.kind != 'and' && c.kind != 'or') return head(c)
+  let [first, ...rest] = c.clauses.map(oneWord)
+  return first && rest.every((word) => word == first) ? first : undefined
+}
+
+let selectionOf = (clauses: Clause[], rides: Clause[] = []): Selection => {
+  let by = new Map<string, Clause[]>()
+  let global = [...rides]
+  let mixed: Clause[][] = []
+  for (let c of clauses) {
+    if (optional(c)) continue
+    let name = oneWord(c)
+    if (name) by.set(name, [...by.get(name) ?? [], c])
+    else if (c.kind == 'or') mixed.push(c.clauses)
+    else global.push(c)
+  }
+  let ask = (cs: Clause[], name?: string): Selection => ({
+    kind: 'ask',
+    name,
+    line: stringify(and(...cs)),
+  })
+  let parts = [...by].map(([name, cs]) => ask([...cs, ...global], name))
+  for (let arms of mixed) {
+    parts.push({
+      kind: 'or',
+      parts: arms.map((c) =>
+        selectionOf(c.kind == 'and' ? c.clauses : [c], global)
+      ),
+    })
+  }
+  if (parts.length == 1) return parts[0]
+  if (parts.length) return { kind: 'and', parts }
+  return ask(global.length ? global : parse('.entity').clauses)
+}
+
+let selectors = (clauses: Clause[]) =>
+  selectionOf(clauses.filter((c) => !directive(c) || c.kind == 'near'))
+
+let intersect = ([first, ...rest]: string[][]): string[] =>
+  rest.reduce((kept, set) => {
+    let have = new Set(set)
+    return kept.filter((e) => have.has(e))
+  }, first ?? [])
+
+let selected = async (
+  selection: Selection,
+  ask: (name: string | undefined, line: string) => Promise<string[]>,
+): Promise<string[]> => {
+  if (selection.kind == 'ask') return ask(selection.name, selection.line)
+  let sets = await Promise.all(selection.parts.map((p) => selected(p, ask)))
+  return selection.kind == 'or' ? [...new Set(sets.flat())] : intersect(sets)
 }
 
 /** A composition over a shared language: the operations every set of
@@ -878,15 +980,17 @@ export let reach = (words: Words): Reach => {
     live = false,
   ): Promise<unknown> => {
     if (members.length == 1) return await members[0].read(line, { live })
-    let agg = aggOf(line)
+    let or = disjunction(line)
+    let shaped = or ? stringify(or) : line
+    let agg = aggOf(shaped)
     if (agg && agg != 'count') {
       throw refuse(
         `a ${agg} reads one app at a time and this reads them all — ask for ` +
           'the rows and reduce them',
       )
     }
-    let { parts, global } = split(line)
-    let orders = window(line)
+    let { parts, global } = split(shaped)
+    let orders = window(shaped)
     // A projection is read off the merge (`projected`), so the members are
     // asked only which entities the filter selects.
     let plain = global.filter((s) =>
@@ -907,34 +1011,37 @@ export let reach = (words: Words): Reach => {
       ) => [speak(name), [...part.segs, ...plain].join('&')])
       : [[members, plain.join('&')]]
     let ranks = new Map<string, unknown>()
-    let sets = await Promise.all(
-      lines.map(async ([who, one]) => {
-        let heard = await asked(who, one, undefined, live)
-        for (let [eid, rank] of ranksIn(heard)) ranks.set(eid, rank)
-        return ordered(heard)
-      }),
-    )
-    let [first, ...rest] = sets
-    let eids = rest.reduce(
-      (kept, set) => kept.filter((e) => set.includes(e)),
-      first ?? [],
-    )
-    let limit = limitOf(line)
-    // The window is cut here only while the sequence is already settled. An
-    // order moves that decision past the merge, so every candidate is
-    // gathered and `sorted` cuts.
-    if (!orders.order && limit != null && eids.length > limit) {
-      eids = eids.slice(0, limit)
+    let matches = async (who: Member[], query: string) => {
+      let heard = await asked(who, query, undefined, live)
+      for (let [eid, rank] of ranksIn(heard)) ranks.set(eid, rank)
+      return ordered(heard)
     }
-    // `.count` over a fan-out is how many entities the filter selects:
-    // summing each member's own count would count an entity two hold twice.
+    let eids = or
+      ? await selected(
+        selectors(or.clauses),
+        (name, query) =>
+          matches(name ? speak(name) : members, `${query}&.fields=entity.eid`),
+      )
+      : intersect(
+        await Promise.all(lines.map(([who, query]) => matches(who, query))),
+      )
+    let { limit, after } = or ? windowOf(or) : { limit: limitOf(line) }
+    // An OR's window belongs to the union, not to any arm. An eid cursor
+    // already identifies the anchor in that sequence; a numeric cursor needs
+    // the composed spine. An explicit order is settled on the merged rows.
+    let numeric = or && !orders.order && typeof after == 'number'
+    if (or && agg == 'count') return { count: eids.length }
+    if (!orders.order && !numeric) {
+      let start = typeof after == 'string' ? eids.indexOf(after) + 1 : 0
+      eids = eids.slice(start, limit == null ? undefined : start + limit)
+    }
     if (agg == 'count') return { count: eids.length }
     // The bundle is read from the members that speak a word the line named,
     // and carries those components (@yaks/graph `wanted`). A part this cannot
     // confirm is a component asks for the whole bundle rather than guess, and
     // `*` is the grammar's widest projection. A `.fields` projection reads
     // its properties off the whole merge, wherever they live.
-    let named = [...parts.keys()]
+    let named = or ? [...new Set(namesIn(or))] : [...parts.keys()]
     let want = named.length && !every(line) && !p &&
         named.every((n) => words.has(n) || core.all.includes(n))
       ? new Set(named)
@@ -943,7 +1050,9 @@ export let reach = (words: Words): Reach => {
     // member holding the entity gives its spine, and so its `num`.
     let by = orderedBy(orders, vocab)
     let asks = new Set([...named, ...(by ? [by] : [])].flatMap(speak))
-    let from = named.length && !p ? members.filter((m) => asks.has(m)) : members
+    let from = !or && named.length && !p
+      ? members.filter((m) => asks.has(m))
+      : members
     let bundles = await composed(
       from,
       eids,
@@ -951,7 +1060,9 @@ export let reach = (words: Words): Reach => {
         want: want && by ? new Set([...want, by]) : want,
         apart,
         said: by ? `${line}&?${by}` : line,
-        must: need.map(([name]) => name),
+        must: or
+          ? or.clauses.flatMap((c) => !optional(c) && head(c) ? [head(c)!] : [])
+          : need.map(([name]) => name),
         live,
       },
     )
@@ -961,6 +1072,10 @@ export let reach = (words: Words): Reach => {
         return rank ? { ...b, rank } : b
       }),
     )
+    if (numeric) {
+      let start = out.findIndex((b) => b.entity.num == after) + 1
+      out = out.slice(start, limit == null ? undefined : start + limit)
+    }
     if (p) return await projected(members, vocab, p, out, live)
     return by ? out.map(unasked(by, want, line)) : out
   }
@@ -1289,6 +1404,21 @@ export let reach = (words: Words): Reach => {
     line: string,
   ): Promise<[Member, string][]> => {
     let live = members.filter((m) => m.watch)
+    let or = disjunction(line)
+    if (or) {
+      let { words } = await spoken(live)
+      let homes = (name?: string) => name && words.get(name) || live
+      let watch = (s: Selection): [Member, string][] =>
+        s.kind == 'ask'
+          ? homes(s.name).map((m) => [m, s.line])
+          : s.parts.flatMap(watch)
+      return [
+        ...watch(selectors(or.clauses)),
+        ...or.clauses.filter(optional).flatMap((c) =>
+          homes(head(c)).map((m): [Member, string] => [m, `.${head(c)}`])
+        ),
+      ]
+    }
     let { parts, global } = split(line)
     let rides = global.filter((s) =>
       ![...RIDERS, ...AGGS].includes(firstWord(s))

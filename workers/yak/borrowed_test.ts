@@ -94,6 +94,31 @@ test('a read naming a borrowed word is answered from its home', async () => {
   )
 })
 
+test('a page joins local and borrowed alternatives when a local property has the borrowed name', async () => {
+  let roster = await deployed('roster', {
+    book,
+    absence: { component: true, properties: { book: text } },
+  })
+  await ask(roster, '/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: '$out' },
+      absence: { book: 'Dune' },
+    }]),
+  })
+  let res = await serve(
+    visit('/roster/api/query?(.absence%7C.book)&.limit=200', {
+      headers: { cookie: await as(ADA) },
+    }),
+    env,
+  )
+  let answer = await res.json()
+  equal([res.status, res.ok ? null : answer], [200, null])
+  equal(answer.length, 2)
+  equal(answer.find((b: Bundle) => b.absence)?.absence, { book: 'Dune' })
+  equal(answer.find((b: Bundle) => b.book)?.book, { title: 'Dune' })
+})
+
 test('a write carrying a borrowed word lands at its home', async () => {
   let applied = await ask(loans, '/apply', {
     method: 'POST',
@@ -271,6 +296,13 @@ test('a grantee reads and rehearses writes with their standing at the home', asy
   let { read, check } = page({ cookie: await as(person) })
   let work = { book: { title: 'Kindred' } }
   equal((await read()).error?.message, UNLENT)
+  let mixed = await serve(
+    visit('/loans/api/query?(.loan%7C.book)&.limit=200', {
+      headers: { cookie: await as(person) },
+    }),
+    env,
+  )
+  equal([mixed.status, (await mixed.json()).error?.message], [403, UNLENT])
   equal(await check(work), false)
   equal(await check({ loan: { to: 'Bo' } }), true)
 
@@ -286,6 +318,72 @@ test('a grantee reads and rehearses writes with their standing at the home', asy
   equal(await check(work), false)
   await grantAtHome('editor')
   equal(await check(work), true)
+})
+
+test('a borrowed reference walk still needs access to its home, including in an alternative', async () => {
+  await dir.apply({
+    entities: [{ entity: { eid: space.eid }, plan: { tier: 'plus' } }],
+  }, KERNEL)
+  let link = {
+    component: true,
+    properties: { next: { type: 'string', ref: 'chain', death: 'detach' } },
+  }
+  let home = await deployed('chain-home', { chain: link })
+  let app = await deployed('chain-reader', {
+    chain: link,
+    waypoint: { component: true, properties: { label: text } },
+  })
+  let target = crypto.randomUUID(), source = crypto.randomUUID()
+  let local = crypto.randomUUID()
+  await ask(home, '/apply', {
+    method: 'POST',
+    body: JSON.stringify([
+      { entity: { eid: target }, chain: {} },
+      { entity: { eid: source }, chain: { next: target } },
+    ]),
+  })
+  await ask(app, '/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: local },
+      waypoint: { label: 'Rest' },
+    }]),
+  })
+  await access(home.slug, 'private')
+  await access(app.slug, 'private')
+  let person = crypto.randomUUID()
+  let grant = (where: App) => ({
+    entity: { eid: crypto.randomUUID() },
+    grant: { app: where.eid, person, access: 'viewer' },
+  })
+  await dir.apply({
+    entities: [{ entity: { eid: person }, person: {} }, grant(app)],
+  }, KERNEL)
+  let headers = { cookie: await as(person) }
+  let read = async (q: string) => {
+    let response = await serve(
+      visit(`/chain-reader/api/query?q=${encodeURIComponent(q)}`, { headers }),
+      env,
+    )
+    return [response.status, await response.json()] as const
+  }
+  let walk = `.chain.next[<=1]->${target}`
+  let mixed = `(.waypoint|${walk})&.limit=200`
+  for (let q of [walk, mixed]) {
+    let [status, answer] = await read(q)
+    equal([status, answer.error?.message], [
+      403,
+      ".chain is borrowed from chain-home, which is private, so it can't be read here now",
+    ])
+  }
+  await dir.apply({ entities: [grant(home)] }, KERNEL)
+  for (let [q, eids] of [[walk, [source]], [mixed, [local, source]]] as const) {
+    let [status, answer] = await read(q)
+    equal([
+      status,
+      status == 200 ? answer.map((b: Bundle) => b.entity.eid).sort() : answer,
+    ], [200, [...eids].sort()])
+  }
 })
 
 test("the app's worker can rehearse its own writes and has no standing at a private home", async () => {
