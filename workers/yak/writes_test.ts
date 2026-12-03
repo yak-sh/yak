@@ -798,7 +798,7 @@ test('an ordinary receipt expires with its parts once its window has passed', as
   let sweep = queryMemory(
     () => o.ctx.storage,
     (answer, release) => (release(), answer),
-    16_000,
+    { page: 16_000 },
   )
   await sweep(() => {
     receipt('last', [titled('z', 'last')])

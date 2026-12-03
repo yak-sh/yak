@@ -11,8 +11,7 @@ test('queued reads get page space and a wide read can use it for its subpages', 
       ends.set(answer, end)
       return answer
     },
-    10,
-    20,
+    { page: 10, store: 20 },
   )
   let page = (name: string) =>
     read((spend) => {
@@ -62,8 +61,7 @@ test('a disconnect frees the Store while its read or body is still held', async 
       ended = release
       return answer
     },
-    10,
-    10,
+    { page: 10, store: 10 },
   )
   let page = (signal?: AbortSignal) =>
     read((spend) => {
@@ -106,8 +104,7 @@ test('a disconnect during the handoff returns the granted read space', async () 
       release = end
       return answer
     },
-    10,
-    10,
+    { page: 10, store: 10 },
   )
   let page = (signal?: AbortSignal) =>
     read((spend) => {
@@ -132,4 +129,34 @@ test('a disconnect during the handoff returns the granted read space', async () 
   )
   await throws(() => queued, 'aborted')
   await next
+})
+
+test('a read waits for room inside its owner’s admission wait', async () => {
+  let connection = {}, waits: string[] = []
+  let release!: () => void
+  let read = queryMemory(() => connection, (answer, end) => {
+    release = end
+    return answer
+  }, {
+    page: 10,
+    store: 10,
+    admitting: async (wait) => {
+      waits.push('waiting')
+      let leave = await wait()
+      waits.push('admitted')
+      return leave
+    },
+  })
+  let page = () =>
+    read((spend) => {
+      spend(10)
+      return new Response('page')
+    }, { admission: 'page' })
+  await page()
+  let queued = page()
+  await new Promise((done) => setImmediate(done))
+  equal(waits, ['waiting', 'admitted', 'waiting'])
+  release()
+  await queued
+  equal(waits, ['waiting', 'admitted', 'waiting', 'admitted'])
 })

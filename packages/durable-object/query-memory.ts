@@ -144,14 +144,26 @@ let room = (store: number) => {
   }
 }
 
+type Sizes = {
+  /** The most one read may hold. */
+  page?: number
+  /** The most every read in flight holds together. */
+  store?: number
+  /** The wait for room, as its owner names and times its waits. */
+  admitting?: (wait: () => Promise<() => void>) => Promise<() => void>
+}
+
 /** The shared memory allowance for one Store's query pages, including pages
  * still being sent. A read can charge bytes it assembles outside the SQL
  * cursor. `hold` releases a page when its body ends or is cancelled. */
 export let queryMemory = (
   connection: () => object,
   hold: (answer: Response, release: () => void) => Response,
-  page = 12 * 1024 * 1024,
-  store = 24 * 1024 * 1024,
+  {
+    page = 12 * 1024 * 1024,
+    store = 24 * 1024 * 1024,
+    admitting = (wait) => wait(),
+  }: Sizes = {},
 ): QueryMemory => {
   let admit = room(store)
   let used = 0
@@ -164,7 +176,9 @@ export let queryMemory = (
     let parent = spending.getStore()
     let nested = parent?.active && parent.connection === at
     let leave = admission && !nested
-      ? await admit(admission == 'wide' ? store : Math.min(page, store), signal)
+      ? await admitting(() =>
+        admit(admission == 'wide' ? store : Math.min(page, store), signal)
+      )
       : undefined
     let bytes = 0
     let reservation = {

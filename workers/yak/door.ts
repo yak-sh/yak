@@ -231,6 +231,7 @@ export let BRANCH = 'x-yak-branch'
 // the app.
 let vouched = (req: Request, name: string, app?: Served) => {
   stamp(req.headers)
+  req.headers.set(SENT, String(Date.now()))
   req.headers.set('x-store', name)
   if (!app) return
   req.headers.set('x-yak-app', app.eid)
@@ -344,6 +345,51 @@ let stamped = (req: Request) => (stamp(req.headers), req)
 type QueryVocab = () => Promise<Vocab>
 
 let GRAPH_WAIT = 10_000
+
+/** When the door sent a request to a store, in ms since the epoch. */
+export let SENT = 'x-yak-sent'
+
+/**
+ * Watch a graph request the store is answering for its caller leaving first.
+ * Once a caller leaves after waiting half the door's deadline or more, from
+ * when it sent the request, `report` hears how long the request took to arrive
+ * (unknown without {@link SENT}) and how long the store has held it, so a
+ * timeout says whether the store's own work held it or it waited to arrive.
+ * The returned function forgets the request once it is answered.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let at = 9_000, heard: unknown[] = []
+ * let caller = new AbortController()
+ * let req = new Request('http://store/query', {
+ *   headers: { [SENT]: '1000' },
+ *   signal: caller.signal,
+ * })
+ * left(req, () => at, (arrived, held) => heard.push([arrived, held]))
+ * at = 11_000
+ * caller.abort()
+ * await new Promise((r) => setTimeout(r, 0))
+ * assertEquals(heard, [[8_000, 2_000]])
+ * ```
+ */
+export let left = (
+  request: Request,
+  now: () => number,
+  report: (arrived: number | undefined, held: number) => void,
+): () => void => {
+  let received = now()
+  let sent = Number(request.headers.get(SENT) ?? NaN)
+  let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : undefined
+  // After the read's own abort handlers, so the waits they end are counted.
+  let leave = () =>
+    setTimeout(() => {
+      let held = now() - received
+      if ((arrived ?? 0) + held >= GRAPH_WAIT / 2) report(arrived, held)
+    }, 0)
+  if (request.signal.aborted) leave()
+  else request.signal.addEventListener('abort', leave, { once: true })
+  return () => request.signal.removeEventListener('abort', leave)
+}
 
 let queryVocab = async (name: string, req: Request, load?: QueryVocab) => {
   if (name == PLATFORM_STORE) {

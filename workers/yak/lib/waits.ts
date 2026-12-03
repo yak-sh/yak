@@ -33,6 +33,15 @@ export let waiting = async <T>(
   }
 }
 
+/** What a scope stands on now and what it has finished, summed by name. */
+let stands = ({ time, pending, waited }: Scope) => ({
+  waits: [...pending.values()].map((w) => ({
+    name: w.name,
+    ms: time.now() - w.at,
+  })),
+  waited: [...waited].map(([name, ms]) => ({ name, ms })),
+})
+
 /** Answer with the elapsed time, the pending waits and the completed ones,
  * summed by name, if the handler stalls. */
 export let watching = (
@@ -41,20 +50,20 @@ export let watching = (
   expired: (elapsed: number, waits: Wait[], waited: Wait[]) => Response,
   time: Clock = system,
 ): Promise<Response> => {
-  let pending: Scope['pending'] = new Map(), waited = new Map<string, number>()
-  return here.run(
-    { time, pending, waited },
-    () =>
-      answerBy(run, ms, (elapsed) =>
-        expired(
-          elapsed,
-          [...pending.values()].map((w) => ({
-            name: w.name,
-            ms: time.now() - w.at,
-          })),
-          [...waited].map(([name, ms]) => ({ name, ms })),
-        ), time),
-  )
+  let scope: Scope = { time, pending: new Map(), waited: new Map() }
+  return here.run(scope, () =>
+    answerBy(run, ms, (elapsed) => {
+      let { waits, waited } = stands(scope)
+      return expired(elapsed, waits, waited)
+    }, time))
+}
+
+/** The waits of the work running now, read when asked: for a handler that
+ * learns later that it stalled, such as when its caller leaves. Nothing
+ * outside a watched scope. */
+export let standing = (): () => { waits: Wait[]; waited: Wait[] } => {
+  let scope = here.getStore()
+  return () => scope ? stands(scope) : { waits: [], waited: [] }
 }
 
 /** Waits as a tag: JSON, or `none`. */

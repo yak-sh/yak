@@ -74,8 +74,7 @@ test('query pages stop draining the cursor and share the allowance until sent', 
       sent = release
       return answer
     },
-    2_000,
-    2_600,
+    { page: 2_000, store: 2_600 },
   )
   let read = (limit?: number) =>
     guard(() =>

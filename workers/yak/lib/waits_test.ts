@@ -1,6 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { type Wait, waiting, watching } from './waits.ts'
+import { standing, type Wait, waiting, watching } from './waits.ts'
 
 test('a stalled request names its pending waits and the time its finished ones took', async () => {
   let time = clock()
@@ -28,4 +28,29 @@ test('a stalled request names its pending waits and the time its finished ones t
     [{ name: 'directory_wait', ms: 7_000 }],
   ])
   stuck.resolve(null)
+})
+
+test('a handler reads what it stands on when it learns late that it stalled', async () => {
+  let time = clock()
+  let read = Promise.withResolvers()
+  let stands: ReturnType<typeof standing> | undefined
+  let answer = watching(
+    async () => {
+      stands = standing()
+      await waiting('admission_wait', () => read.promise)
+      return new Response('done')
+    },
+    60_000,
+    () => new Response('late'),
+    time,
+  )
+  await time.advance(4_000)
+  assertEquals(stands!(), {
+    waits: [{ name: 'admission_wait', ms: 4_000 }],
+    waited: [],
+  })
+  read.resolve(null)
+  await answer
+  assertEquals(stands!().waited, [{ name: 'admission_wait', ms: 4_000 }])
+  assertEquals(standing()(), { waits: [], waited: [] })
 })

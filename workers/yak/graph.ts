@@ -430,6 +430,7 @@ import {
   HEARD,
   HEED,
   HEED_OPERATOR,
+  left,
   placed,
   STATIC_QUERY,
   storeOf,
@@ -463,7 +464,8 @@ import { type Relocating, relocation } from './relocate.ts'
 import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
-import { caught, defect, refusing, stopped } from './defects.ts'
+import { bound, caught, defect, refusing, stopped } from './defects.ts'
+import { standing, tagged } from './lib/waits.ts'
 import {
   apart,
   elapsed,
@@ -5364,7 +5366,14 @@ export class Store extends Durable {
       () =>
         this.#traced(
           routeKind(request),
-          async () => this.#unskewed(request, await this.#fetch(request)),
+          async () => {
+            let forget = this.#leaving(request)
+            try {
+              return await this.#unskewed(request, await this.#fetch(request))
+            } finally {
+              forget?.()
+            }
+          },
           request,
         ),
     )
@@ -5431,6 +5440,39 @@ export class Store extends Durable {
     // the same code (running.ts). Its refusals retry through #unskewed while
     // Cloudflare moves it.
     return await this.#door(request, waking, woke)
+  }
+
+  // A graph request whose caller gave up on it (door.ts `left`): what this
+  // object was still waiting on and had waited on, and how late the request
+  // arrived. Beside the door's own timeout, which knows none of this, it says
+  // whether the store's work held the request or the request reached a store
+  // that was not running. A timeout with no such report never ran here.
+  #leaving(request: Request): (() => void) | undefined {
+    let path = new URL(request.url).pathname
+    let store = request.headers.get('x-store')
+    if (!store || (path != '/query' && path != '/apply')) return
+    let stands = standing()
+    return left(
+      request,
+      () => this.#now(),
+      bound((arrived, held) => {
+        let { waits, waited } = stands()
+        defect(
+          Error(
+            'The Store had not answered a graph request when its caller left',
+          ),
+          {
+            request: `store ${path}`,
+            store,
+            arrived_ms: arrived == null ? 'unknown' : String(arrived),
+            held_ms: String(held),
+            waiting: tagged(waits, 'nothing'),
+            waited: tagged(waited, 'none'),
+          },
+          { fault: 'store graph timeout' },
+        )
+      }),
+    )
   }
 
   // An ordinary page wake can open the listing reader without starting the
@@ -7032,7 +7074,9 @@ export class Store extends Durable {
     { route: () => '/query', tags: () => this.#tags() },
   )
 
-  #queryMemory = queryMemory(() => this.#ctx.storage, onceRead)
+  #queryMemory = queryMemory(() => this.#ctx.storage, onceRead, {
+    admitting: (wait) => elapsed('admission_wait', wait),
+  })
 
   #subscriptionPages = subscriptionPages(
     this.#queryMemory,

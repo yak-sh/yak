@@ -6,7 +6,10 @@ import { subscriptionPages } from './query-page.ts'
 
 test('an oversized subscription reads smaller windows past the last entity', async () => {
   let connection = {}
-  let memory = queryMemory(() => connection, (response) => response, 2500, 5000)
+  let memory = queryMemory(() => connection, (response) => response, {
+    page: 2500,
+    store: 5000,
+  })
   let read = subscriptionPages(memory, () => 1)
   let rows = Array.from({ length: 6 }, () => ({ entity: { eid: mint() } }))
   let pages: number[] = []
