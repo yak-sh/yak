@@ -73,7 +73,7 @@ export let reachedApply = async (
     }
   }
   for (let line of moved) {
-    answered.push(...await personRows(dir, person, line))
+    answered.push(...await personRows(dir, person, line, env))
   }
   return answered
 }

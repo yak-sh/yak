@@ -1139,7 +1139,7 @@ let desk = async (
             person: owner,
             space: { eid: space.eid, slug: space.slug },
           }),
-        ).map((l) => personRows(dir, owner, l)),
+        ).map((l) => personRows(dir, owner, l, env)),
       ).then((all) => all.flat())
       : view == 'selling' || view == 'billing'
       ? paymentDrawn(env, dir, space, owner, view)
@@ -1272,7 +1272,7 @@ let paymentDrawn = async (
   let lines = view == 'billing' ? [allowancesLine(space.eid)] : []
   return (await Promise.all([
     ...parts.map((part) => paymentRead(env, dir, space, part)),
-    ...lines.map((line) => personRows(dir, person, line)),
+    ...lines.map((line) => personRows(dir, person, line, env)),
   ])).flat()
 }
 

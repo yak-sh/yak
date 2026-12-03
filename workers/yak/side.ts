@@ -178,7 +178,7 @@ export let personRows = async (
   dir: Directory,
   person: string,
   line: string,
-  env: Env = {} as Env,
+  env: Env,
 ): Promise<Bundle[]> => {
   if (line == ACCOUNT) {
     let [name, email, hidden] = await Promise.all([
@@ -290,7 +290,7 @@ export let visitsRows = async (
   eid: string,
   bots = false,
 ): Promise<{ apps: Bundle[]; counts: Bundle[] }> => {
-  let apps = await personRows(dir, person, appsLine(eid))
+  let apps = await personRows(dir, person, appsLine(eid), env)
   let counts = await visitRows(
     env,
     eid,
@@ -308,7 +308,7 @@ export let visitDay = async (
   person: string,
   eid: string,
 ): Promise<Bundle[]> => {
-  let apps = await personRows(dir, person, appsLine(eid))
+  let apps = await personRows(dir, person, appsLine(eid), env)
   return visitDayRows(env, eid, appsOf(apps, eid).map((a) => a.eid))
 }
 

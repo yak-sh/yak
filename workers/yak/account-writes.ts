@@ -61,7 +61,7 @@ export let accountApply = async (
         await hidePresence(dir, { person, role: 'owner' }, person, said.hidden)
       }
       if (said.first) await openFirst(dir, person, said.first)
-      answered.push(...await personRows(dir, person, ACCOUNT))
+      answered.push(...await personRows(dir, person, ACCOUNT, env))
     } else if (b.signOut) {
       let { session } = b.signOut as { session: string }
       if (session == 'all') await endAll(env, person)

@@ -1,5 +1,8 @@
 import { type Bundle, mint } from '@yaks/graph'
+import { appRolesOf } from '@yaks/platform/people-rows'
+import { managePath } from '@yaks/platform/routes'
 import { equal, test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
 import {
   accepted,
   connector,
@@ -186,6 +189,21 @@ test('the People page saves roles and can restore a removed assignment', async (
   equal(await read(first, line), [playerA])
   equal(await pick('coach,scheduler'), { status: 200, said: 'Saved roles.' })
   equal(await read(first, line), [playerA, practiceB].sort())
+})
+
+test('People renders the app roles that are available on first paint', async () => {
+  let page = await k.at('yaks.app', managePath('people', space), {
+    headers: { cookie: owner.cookie },
+  })
+  equal(page.status, 200)
+  let { document } = parseHTML(await page.text())
+  let data = document.querySelector('script[data-page-graph]')?.textContent
+  let { rows } = JSON.parse(data!) as { rows: Bundle[] }
+  equal(
+    appRolesOf(rows).filter((role) => role.app == made.value?.eid)
+      .map((role) => role.title).sort(),
+    ['Coach', 'Scheduler'],
+  )
 })
 
 test('retiring a role takes away its abilities while keeping other grants', async () => {

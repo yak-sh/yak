@@ -1161,9 +1161,9 @@ export let operatorBody = async (
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
     phoneAddress(env, seen.sender),
     phoneAddress(env),
-    personRows(dir, person, ALERTING),
-    personRows(dir, person, TEXTING),
-    personRows(dir, person, ACCOUNT),
+    personRows(dir, person, ALERTING, env),
+    personRows(dir, person, TEXTING, env),
+    personRows(dir, person, ACCOUNT, env),
     // A chat platform that cannot be offered leaves the rest of the page.
     who.role == 'owner'
       ? Promise.all([
@@ -2585,9 +2585,13 @@ export let dashboardPage = async (
     spared('updates', updatesOf(env, space, who, false, dir), null),
   ])
   let [apps, work, offered, beside] = await Promise.all([
-    spared('apps', personRows(dir, person, spaceApps(space.eid)), []),
-    spared('work', personRows(dir, person, agentWork(space.eid)), []),
-    spared('suggestions', personRows(dir, person, suggestions(space.eid)), []),
+    spared('apps', personRows(dir, person, spaceApps(space.eid), env), []),
+    spared('work', personRows(dir, person, agentWork(space.eid), env), []),
+    spared(
+      'suggestions',
+      personRows(dir, person, suggestions(space.eid), env),
+      [],
+    ),
     Promise.resolve(side).then((out) => reached('dashboard_side', out)),
   ])
   let view = dashboardAt(env, space, who)

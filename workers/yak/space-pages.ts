@@ -139,7 +139,7 @@ export let spaceHeld = async (
   let searching = page == 'domains' && query ? query : undefined
   let [settings, apps, rows, offers] = await Promise.all([
     spaceRows(env, dir, person, spaceSettings(eid)),
-    personRows(dir, person, sideApps(eid)),
+    personRows(dir, person, sideApps(eid), env),
     page == 'domains'
       ? spaceRows(env, dir, person, spaceDomains(eid))
       : page == 'trash'
