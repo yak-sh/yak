@@ -1,78 +1,79 @@
 @layer yak-app {
-/* The village list: a quiet paper card beside Mossvale's moss and stone. */
-:root {
-  font: var(--size)/1.5 var(--font);
-  color: var(--text);
-  background: var(--bg);
-}
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-}
-main {
-  width: min(100% - 2rem, 42rem);
-  margin: 0 auto;
-  padding: 2rem 0 5rem;
-}
-header {
-  padding: 1.5rem 0 2rem;
-}
-h1,
-h2,
-p {
-  margin: 0;
-}
-h1 {
-  font-size: clamp(2.5rem, 8vw, 4.5rem);
-  line-height: 1.1;
-}
-.Intro {
-  margin-top: 1rem;
-  max-width: 30rem;
-  line-height: 1.5;
-}
-.Hero {
-  color: var(--accent);
-  font-weight: 700;
-}
-.Back {
-  display: inline-block;
-  margin-bottom: 2rem;
-}
-.Eyebrow,
-.Task_Who {
-  color: var(--muted);
-  font-size: .82rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-.Eyebrow {
-  margin-bottom: .6rem;
-}
-.Task {
-  padding: 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--card);
-  box-shadow: 0 .6rem 2rem #253e2d12;
-}
-.Task .Task_Title {
-  margin-top: .4rem;
-  font-size: 1.45rem;
-}
-.Task > .Task_Body {
-  margin-top: .8rem;
-  line-height: 1.5;
-}
-.Task .Button { margin-top: 1.5rem; }
-a {
-  color: var(--link);
-}
-.Status {
-  line-height: 1.5;
-}
-
+  /* The village list: a quiet paper card beside Mossvale's moss and stone. */
+  :root {
+    font: var(--size)/1.5 var(--font);
+    color: var(--text);
+    background: var(--bg);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+  }
+  main {
+    width: min(100% - 2rem, 42rem);
+    margin: 0 auto;
+    padding: 2rem 0 5rem;
+  }
+  header {
+    padding: 1.5rem 0 2rem;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 8vw, 4.5rem);
+    line-height: 1.1;
+  }
+  .Intro {
+    margin-top: 1rem;
+    max-width: 30rem;
+    line-height: 1.5;
+  }
+  .Hero {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .Back {
+    display: inline-block;
+    margin-bottom: 2rem;
+  }
+  .Eyebrow,
+  .Task_Who {
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .Eyebrow {
+    margin-bottom: .6rem;
+  }
+  .Task {
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--card);
+    box-shadow: 0 .6rem 2rem #253e2d12;
+  }
+  .Task .Task_Title {
+    margin-top: .4rem;
+    font-size: 1.45rem;
+  }
+  .Task > .Task_Body {
+    margin-top: .8rem;
+    line-height: 1.5;
+  }
+  .Task .Button {
+    margin-top: 1.5rem;
+  }
+  a {
+    color: var(--link);
+  }
+  .Status {
+    line-height: 1.5;
+  }
 }

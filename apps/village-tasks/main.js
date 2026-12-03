@@ -45,7 +45,9 @@ let draw = () => {
       <p class=Task_Who>From ${esc(name)}</p>
       <h2 class=Task_Title>${esc(t.title)}</h2>
       <p class=Task_Body>${esc(t.body)}</p>
-      <button class="Button Button-go" data-task="${esc(r.entity.eid)}" ${disabled ? 'disabled' : ''}>
+      <button class="Button Button-go" data-task="${esc(r.entity.eid)}" ${
+      disabled ? 'disabled' : ''
+    }>
         ${
       doneHere
         ? 'Done for this hero'
