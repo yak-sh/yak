@@ -74,9 +74,15 @@ test('continuing findings and replayed events file once and share a knock', asyn
     (row.monitor_finding as Comp).key == event.key
   )
   equal((history?.monitor_finding as Comp | undefined)?.firstSeen, event.at)
-  let notifications = await g.read('.knock')
+  let notifications = await g.read('.knock&?doc')
   equal(notifications.length, 1)
   equal((notifications[0].knock as Comp).target, operator)
+  let body = (notifications[0].doc as Comp).body as string
+  for (let task of tasks) {
+    ok(body.includes(`#${task.entity.eid}`))
+    let [work] = await g.get([task.entity.eid], ['doc'])
+    ok(String((work.doc as Comp).body).includes(`#${eid}`))
+  }
 })
 
 test('a healthy sample preserves open work and a later regression reopens verified work', async () => {

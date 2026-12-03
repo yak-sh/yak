@@ -44,9 +44,7 @@ let taskBody = (
 ) =>
   [
     finding.detail,
-    `Observed at ${at}. For the latest measurements, see #${
-      monitor.slice(0, 10)
-    }.`,
+    `Observed at ${at}. For the latest measurements, see #${monitor}.`,
     `Use \`${runbook}\` to investigate. Fix the cause and verify it live before completing this task.`,
   ].join('\n\n')
 
@@ -119,7 +117,7 @@ export let observe = async (
         }
         : {},
     })
-    if (opening) opened.push(`- #${id.slice(0, 10)} ${finding.title}`)
+    if (opening) opened.push(`- #${id} ${finding.title}`)
   }
 
   if (opened.length) {
