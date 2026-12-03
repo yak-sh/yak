@@ -423,7 +423,6 @@ export function FaceWorkspace(
   }
   const setAside = photo.eid && options.writable && h(Button, {
     type: 'button',
-    className: 'FaceReview_SetAside',
     onClick: () => {
       if (!review) select(undefined)
       say('')
@@ -503,6 +502,7 @@ export function FaceWorkspace(
       title: photo.alt || 'Photo',
       subtitle: h('small', { className: 'FaceReview_Meta' }, scanStatus),
       className: 'FaceReview_Head',
+      'data-yak-kit': '',
       leading: back && h(FaceAction, {
         icon: 'back',
         label: anchorPerson ? 'Back to person suggestions' : 'Back to document',
@@ -670,6 +670,7 @@ export function PersonSuggestions({ options, person, open, close }) {
         'Suggested photos',
       ),
       className: 'FaceReview_Head',
+      'data-yak-kit': '',
       close: { onClick: close },
     }),
     h(

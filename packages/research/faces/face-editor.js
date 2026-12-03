@@ -36,7 +36,6 @@ const glyphs = {
 export const FaceAction = ({ icon, label, ...props }) =>
   h(IconButton, {
     ...props,
-    className: 'FaceReview_Icon',
     label,
     of: [['path', { d: glyphs[icon] }]],
   })

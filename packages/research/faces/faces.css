@@ -58,12 +58,12 @@
 .FaceReview .FaceReview_Head {
   margin: 0;
   align-content: center;
-  border-bottom: 1px solid #394740;
+  border-bottom: 1px solid var(--border2);
   padding: max(.2rem, env(safe-area-inset-top))
     max(.6rem, env(safe-area-inset-right)) .2rem
     max(.6rem, env(safe-area-inset-left));
-  background: #292f2b;
-  color: inherit;
+  background: var(--surface);
+  color: var(--text);
 }
 .FaceReview_Head .Card_Name {
   align-items: center;
@@ -75,14 +75,7 @@
   color: inherit;
 }
 .FaceReview_Meta {
-  color: #c0cbc3;
-}
-.FaceReview .FaceReview_SetAside {
-  flex: none;
-  color: inherit;
-  background: transparent;
-  border-color: #707e75;
-  white-space: nowrap;
+  color: var(--muted);
 }
 .FaceReview_Finds {
   max-height: min(12rem, 30vh);
@@ -272,33 +265,6 @@
   object-fit: cover;
   background: var(--soft);
   color: var(--text);
-}
-.FaceReview .FaceReview_Icon {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: var(--tap);
-  border-radius: 7px;
-  border: 1px solid transparent;
-  padding: 6px;
-  background: transparent;
-  color: inherit;
-}
-.FaceReview .FaceReview_Icon:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-color: currentColor;
-}
-.FaceReview .FaceReview_Icon:disabled {
-  opacity: .38;
-}
-.FaceReview_Icon .Icon {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-  stroke-linecap: round;
 }
 .FaceReview_Status {
   position: absolute;
