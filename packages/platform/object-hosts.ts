@@ -72,7 +72,6 @@ let shared = [
   'analytics_engine_datasets',
   'browser',
   'd1_databases',
-  'dispatch_namespaces',
   'images',
   'kv_namespaces',
   'media',
@@ -99,6 +98,13 @@ export let objectHostConfig = (
   let services: Service[] = [
     ...from.services ?? [],
     { binding: 'ASSETS', service: kernel, entrypoint: 'ObjectAssets' },
+    ...from.dispatch_namespaces
+      ? [{
+        binding: 'APP_DISPATCH',
+        service: kernel,
+        entrypoint: 'AppDispatch',
+      }]
+      : [],
     ...kind == 'Store'
       ? [{ binding: 'GIT_PACKS', service: kernel, entrypoint: 'GitPacks' }]
       : [],
@@ -108,7 +114,11 @@ export let objectHostConfig = (
     let at = owners[binding.class_name as ObjectHost] ?? script_name ?? kernel
     return { ...rest, ...at != name ? { script_name: at } : {} }
   })
-  let vars: Record<string, unknown> = { ...from.vars, WORKER_NAME: name }
+  let vars: Record<string, unknown> = {
+    ...from.vars,
+    WORKER_NAME: name,
+    ...kind == 'Store' ? { STORE_RELEASE_OWNER: name } : {},
+  }
   return {
     ...Object.fromEntries(
       shared.filter((key) => key in from).map((key) => [key, from[key]]),

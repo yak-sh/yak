@@ -14,6 +14,7 @@ export default yak.default
 export let {
   Store,
   ObjectAssets,
+  AppDispatch,
   GitPacks,
   Wire,
   Builder,

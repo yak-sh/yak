@@ -196,6 +196,7 @@ export type Env = {
   // REST APIs name these resources explicitly; bindings alone cannot keep
   // app uploads and analytics reads on this deployment.
   WORKER_NAME?: string
+  STORE_RELEASE_OWNER?: string
   DISPATCH_NAMESPACE?: string
   VIEWS_DATASET?: string
   // Who visited an app (views.ts, T-34496): the Analytics Engine dataset one
@@ -235,6 +236,7 @@ export type Env = {
   // (tunnel.ts), which binds a VPC Service, so it also holds the Connectivity
   // Directory Bind role.
   DISPATCH?: Dispatch
+  APP_DISPATCH?: Fetcher
   CF_WORKERS_TOKEN?: string
   // The account API is directed to the probe's Cloudflare stand-in in tests.
   WORKERS_API?: string

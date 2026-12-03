@@ -37,7 +37,7 @@ import type { Refusal as RefusalBody } from '@yaks/api/refuse'
 // Cloudflare's per-deploy id wherever the runtime gives none.
 export let VERSION = '0.1.0'
 
-export type Version = { id: string; at: string }
+export type Version = { id: string; at: string; worker?: string }
 
 /** The binding's shape, as env.ts declares it. */
 type Meta = { id?: string; timestamp?: string }
@@ -46,6 +46,7 @@ type Meta = { id?: string; timestamp?: string }
  * `x-yak-version`, which is a page's own version (client.js, lenses.ts). */
 export let WORKER_VERSION = 'x-yak-worker-version'
 export let WORKER_VERSION_AT = 'x-yak-worker-version-at'
+let WORKER_NAME = 'x-yak-worker-name'
 
 /**
  * The binding as a version, when it says enough to compare.
@@ -64,10 +65,20 @@ export let versionOf = (meta?: Meta | null): Version | null =>
   meta?.id && meta.timestamp ? { id: meta.id, at: meta.timestamp } : null
 
 let here: Version | null = null
+let releaseOwner: string | undefined
 
 /** Note the version this isolate runs, from the first invocation that says. */
-export let learn = (meta?: Meta | null): void => {
-  here ??= versionOf(meta)
+export let learn = (
+  meta?: Meta | null,
+  worker?: string,
+  owner?: string,
+): void => {
+  if (here) return
+  let version = versionOf(meta)
+  if (version) {
+    here = { ...version, ...worker ? { worker } : {} }
+    releaseOwner = owner
+  }
 }
 
 /** The version this isolate runs, or null where the runtime names none. */
@@ -78,9 +89,11 @@ export let running = (): Version | null => here
 export let stamp = (headers: Headers, version = running()): void => {
   headers.delete(WORKER_VERSION)
   headers.delete(WORKER_VERSION_AT)
+  headers.delete(WORKER_NAME)
   if (!version) return
   headers.set(WORKER_VERSION, version.id)
   headers.set(WORKER_VERSION_AT, version.at)
+  if (version.worker) headers.set(WORKER_NAME, version.worker)
 }
 
 /** The caller's version, as a request to a store says it. */
@@ -239,12 +252,14 @@ let SKEWED =
  * assertEquals(e?.retryable, true)
  * assertEquals(await skewed(new Headers(), mine, no), null)
  * assertEquals(await skewed(newer, mine, new Response('ok')), null)
+ * assertEquals(await skewed(newer, mine, no, 'yak-store'), null)
  * ```
  */
 export let skewed = async (
   headers: Headers,
   mine: Meta | null | undefined,
   answer: Response,
+  owner = releaseOwner,
 ): Promise<
   | (Error & {
     retryable: true
@@ -256,6 +271,9 @@ export let skewed = async (
 > => {
   let theirs = caller(headers), here = versionOf(mine)
   if (answer.status != 400 && answer.status != 404) return null
+  // An independent Store can stay on the same version across later kernel
+  // releases. Only its own upload timestamps describe its code updates.
+  if (owner && headers.get(WORKER_NAME) != owner) return null
   if (!theirs || !here || !newer(theirs, here)) return null
   let said = await refusalOf(answer)
   if (!refuses(answer.status, said)) return null

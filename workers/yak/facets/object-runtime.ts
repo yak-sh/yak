@@ -1,10 +1,17 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { Deferred } from '@yaks/workerd'
 import type { Env } from '../env.ts'
+import { dispatchThrough } from '@yaks/platform/app-outbound'
+import type { Caller } from '@yaks/egress'
 
 export let openFiles = () => caches.open('Files')
-export let filed = (env: Env): Env =>
-  env.FILES ? { ...env, FILE_CACHE: openFiles } : env
+export let filed = (env: Env): Env => ({
+  ...env,
+  ...env.FILES ? { FILE_CACHE: openFiles } : {},
+  ...env.APP_DISPATCH
+    ? { DISPATCH: dispatchThrough<Caller>(env.APP_DISPATCH) }
+    : {},
+})
 // A Worker's isolates multiply with its traffic, so they share the colo's
 // marks of what the platform store took (used.ts). An object is one instance
 // and holds its own.

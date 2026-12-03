@@ -107,7 +107,7 @@ export let entry = <T>(
   http?: Request,
   state?: unknown,
 ): T => {
-  learn(env.CF_VERSION_METADATA)
+  learn(env.CF_VERSION_METADATA, env.WORKER_NAME, env.STORE_RELEASE_OWNER)
   return observed(env, request, run, http, state)
 }
 

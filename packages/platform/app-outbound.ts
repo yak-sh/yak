@@ -1,5 +1,6 @@
 import { apex, type Host } from './host.ts'
 import { bearing, queryRequest } from './routes.ts'
+import type { Bound } from '@yaks/workerd/fetch'
 
 export let upgrading = (req: Request): boolean =>
   req.headers.get('upgrade')?.toLowerCase() === 'websocket'
@@ -64,4 +65,45 @@ export let incoming = <T>(
   }
   headers.delete(CALLER)
   return serve(new Request(req, { headers }), JSON.parse(caller) as T)
+}
+
+type DispatchOptions<Caller> = {
+  outbound: { CALLER: Caller }
+  limits?: { cpuMs: number; subRequests: number }
+}
+
+export type Dispatch<Caller> = {
+  get(
+    name: string,
+    args: Record<string, unknown>,
+    options: DispatchOptions<Caller>,
+  ): Bound
+}
+
+let DISPATCH = 'x-yak-dispatch'
+
+/** Keep the account's outbound Worker attached to dispatch when object
+ * hosts call through the kernel. HTTP carries upgrade responses as well. */
+export let dispatchThrough = <Caller>(service: Bound): Dispatch<Caller> => ({
+  get: (name, args, options) => ({
+    fetch: (request, init) => {
+      let headers = new Headers(request.headers)
+      headers.set(DISPATCH, JSON.stringify([name, args, options]))
+      return service.fetch(new Request(request, { headers }), init)
+    },
+  }),
+})
+
+export let dispatchIn = <Caller>(
+  ns: Dispatch<Caller>,
+  request: Request,
+): Promise<Response> => {
+  let headers = new Headers(request.headers)
+  let arg = headers.get(DISPATCH)
+  if (!arg) return Promise.resolve(new Response(null, { status: 400 }))
+  headers.delete(DISPATCH)
+  let [name, args, options]: Parameters<Dispatch<Caller>['get']> = JSON.parse(
+    arg,
+  )
+  return ns.get(name, args, options).fetch(new Request(request, { headers }))
 }
