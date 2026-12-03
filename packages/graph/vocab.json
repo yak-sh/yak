@@ -23,7 +23,7 @@
           }
         }
       },
-      "description": "Combine bundles, q, edits, id with text, and links in one atomic write, in that order. Omit entity to let the graph assign the id, as in bundles: [{\"doc\":{\"title\":\"Example\"}}]. Use an existing entity.eid to patch a row or a distinct $name to refer to a new row elsewhere in this call. Use q for a one-entity patch in query syntax, edits to set fields, edit text or trash by id, id with text to replace a whole text property, and links to add or remove relations. In bundles, $was guards stored values and $delete moves entities to recoverable trash. Use check to preview the whole batch. Returns applied bundles with resolved entity.eid, stamps and any caller-supplied $alias. https://yaks.app/docs/store",
+      "description": "Combine bundles, q, edits, id with text, and links in one atomic write, in that order. Omit entity to let the graph assign the id, as in bundles: [{\"doc\":{\"title\":\"Example\"}}]. Use an existing entity.eid to patch a row or a distinct $name to refer to a new row elsewhere in this call. Use q for a one-entity patch in query syntax, edits to set fields, edit text or trash by id, id with text to replace a whole text property, and links to add or remove relations. In bundles, $was guards stored values and $delete moves entities to recoverable trash. Omit read-only components and server-owned properties such as effect.state. Send only the fields you intend to change. Use check to preview the whole batch. Returns applied bundles with resolved entity.eid, stamps and any caller-supplied $alias. https://yaks.app/docs/store",
       "input": {
         "q": {
           "type": "string",
@@ -331,7 +331,7 @@
           }
         }
       },
-      "description": "Read vocabulary JSON Schema. No arguments returns the index of components and kinds. Each component name returns its types, refs and write example. A kind name in component returns the kind when no component shares its name. Use kind to read a kind's definition and associated components, taking precedence over component. When a name is absent, the tool looks for those words in the vocabulary's names and descriptions. https://yaks.app/docs/components",
+      "description": "Read vocabulary JSON Schema. No arguments returns the index of components and kinds. Each component name returns its types, refs, and an example when available. Read-only components and server-owned properties are marked. A kind name in component returns the kind when no component shares its name. Use kind to read a kind's definition and associated components, taking precedence over component. When a name is absent, the tool looks for those words in the vocabulary's names and descriptions. https://yaks.app/docs/components",
       "input": {
         "component": {
           "anyOf": [

@@ -27,12 +27,46 @@ import { FREE } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/platform/meter'
 import type { Listed } from './tools.ts'
 import { minted } from './mcp-probe.ts'
-import { type Bundle, token } from '@yaks/graph'
+import { type Bundle, type Comp, token } from '@yaks/graph'
 import { short } from '@yaks/id'
 import { Ajv } from 'ajv'
 import type { Hit } from '@yaks/graph/hit'
 import { declarationOf, keepDeclaration } from './declaration.ts'
 import type { Env } from './env.ts'
+
+test('the directory exposes effects for reads and keeps their state server-owned', async () => {
+  let k = await kernel()
+  try {
+    let app = 'yak/platform'
+    let admin = connector(k, k.owner.cookie)
+    let schema = await admin.call('tools/call', {
+      name: 'graph_schema',
+      arguments: { app, component: 'effect' },
+    })
+    let effect = schema.structuredContent.$defs.effect
+    assertEquals(effect.wire, false)
+    assertEquals(effect.properties.state.stamped, true)
+    assertEquals(effect.examples, undefined)
+
+    let eid = crypto.randomUUID()
+    await k.dir.stamp({
+      entities: [{
+        entity: { eid },
+        effect: { handler: 'unhandled_fixture', state: 'failed' },
+      }],
+    })
+    await assertRejects(
+      () => meta(k).apply([{ entity: { eid }, effect: { state: 'pending' } }]),
+      Error,
+      'Leave effect out of the patch',
+    )
+    await meta(k).apply([{ entity: { eid }, effect: null }])
+    let [row] = await meta(k).query(`.entity.eid=${eid} .fields=effect.state`)
+    assertEquals((row.effect as Comp | undefined)?.state, 'failed')
+  } finally {
+    await k.stop()
+  }
+})
 
 // A client holds every answer to the output schema its tool is listed with
 // and refuses the whole answer when one row does not fit. Every row here says

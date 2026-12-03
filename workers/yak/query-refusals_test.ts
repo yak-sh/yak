@@ -165,6 +165,22 @@ test('graph_query refusals in a checks app speak its words', async () => {
       )),
       true,
     )
+    let effect = await assertRejects(
+      () =>
+        admin.tool('graph_query', { app, q: '.effect .order=-effect.updated' }),
+      Error,
+      'Use effect.at for when the run was recorded',
+    )
+    let correctedEffect = /q: ("[^"]+")/.exec(effect.message)![1]
+    assertEquals(
+      Array.isArray(JSON.parse(
+        await admin.tool('graph_query', {
+          app,
+          q: JSON.parse(correctedEffect),
+        }),
+      )),
+      true,
+    )
     let handler = await assertRejects(
       () =>
         admin.tool('graph_query', {

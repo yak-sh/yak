@@ -125,6 +125,14 @@ For a member's view or anything that can write, send, or trigger an
 integration, use a copy in `checks` with test data. Invite a test account
 to that copy for the role you need to exercise.
 
+When cleaning up former check access, select each confirmed customer space by
+its directory eid in `yak admin query yak/platform`. Use these filters with
+the customer eid and the check account's address. They keep `checks` out of
+the selection even if its eid is passed.
+
+- Seats use `.member.space=<eid> .member.space.space.slug!=checks .member.person.email.address=<email>`.
+- App grants use `.grant.app.app.space=<eid> .grant.app.app.space.space.slug!=checks .grant.person.email.address=<email>`.
+
 ### Acting as checks
 
 Every yaks.app tool is a `yak` command, and `--as checks` signs that call in
@@ -133,10 +141,13 @@ sign-in step:
 
 ```sh
 yak about --as checks                  # "You are signed in as checks <checks@bot.yak.sh>"
-yak app_list --as checks               # the space's apps and how full it is
+yak app_list --space checks --as checks # the space's apps and how full it is
 yak app_files app=roster space=checks op=list --as checks
 yak operator_chat --space checks --as checks
 ```
+
+Use `--as checks` on `app_new` in this space. The platform admin connection
+used for directory inspection has a separate identity.
 
 A tool's own arguments are written `name=value`, and `name=@file` reads a
 value from a file (JSON for an array such as `drafts`). Every call made with

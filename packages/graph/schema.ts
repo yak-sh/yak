@@ -161,6 +161,7 @@ let cut = (vocab: Vocab, name: string): PropSchema => {
   return {
     component: true,
     type: 'object',
+    ...(def.wire === false ? { wire: false } : {}),
     ...(def.description ? { description: def.description } : {}),
     properties: Object.fromEntries(
       Object.entries(def.properties ?? {}).map((
@@ -168,6 +169,7 @@ let cut = (vocab: Vocab, name: string): PropSchema => {
       ) => [p, {
         type: s.type,
         ...(s.contentEncoding ? { contentEncoding: s.contentEncoding } : {}),
+        ...(s.stamped ? { stamped: true } : {}),
       }]),
     ),
   }
@@ -180,10 +182,13 @@ let cut = (vocab: Vocab, name: string): PropSchema => {
 // know whose views draw it (@yaks/cli `--host`).
 let whole = (vocab: Vocab, name: string): PropSchema => {
   let def = vocab.def(name)!
-  let from = vocab.comp(name)?.namespace?.label
+  let info = vocab.comp(name)!
+  let from = info.namespace?.label
+  let examples = def.examples ??
+    (info.wire ? [example(vocab, name)] : undefined)
   return {
     ...def,
-    examples: def.examples ?? [example(vocab, name)],
+    ...(examples ? { examples } : {}),
     ...(from ? { label: from } : {}),
   }
 }
@@ -352,6 +357,7 @@ let page = (
     hd(depth, name),
     [
       def.description && sentence(def.description),
+      !info.wire && 'Read-only component.',
       !part && info.kind &&
       `A kind: an entity with it is shown as a ${name}` +
         (before.length ? `, even beside ${listed(before)}.` : '.'),
@@ -364,7 +370,9 @@ let page = (
     hd(depth + 1, 'Properties') + '\n\n' +
       props.map(([p, s]) => property(vocab, name, p, s)).join('\n'),
     into.length && hd(depth + 1, 'Referenced by') + '\n\n' + into.join('\n'),
-    !part && hd(depth + 1, 'Example') + '\n\n    ' + inline(bundle),
+    !part && (info.wire || def.examples?.length) &&
+    hd(depth + 1, info.wire ? 'Example' : 'Read example') + '\n\n    ' +
+      inline(bundle),
     url && `Documentation: ${url}`,
   ].filter(Boolean).join('\n\n')
 }

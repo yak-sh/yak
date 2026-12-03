@@ -10,6 +10,7 @@
       "$id": "urn:uuid:08192132-d4a8-4912-aa88-2222c18dbb4b",
       "component": true,
       "fence": "own",
+      "wire": false,
       "index": [
         ["handler", "state", "at"],
         [
@@ -33,7 +34,7 @@
       ],
       "type": "object",
       "journal": false,
-      "description": "one run a commit owes, written in the commit's own transaction and claimed by whichever process runs it",
+      "description": "read-only record of a background run owed by a commit. To list recent runs, query .effect .order=-effect.at .limit=20",
       "properties": {
         "handler": {
           "$id": "urn:uuid:cf0ea4db-e5e8-418f-9122-a83f3044a2f4",
@@ -93,7 +94,7 @@
             "failed"
           ],
           "stamped": true,
-          "description": "how far the run got — pending until a worker settles it",
+          "description": "set by the worker that runs the effect. It stays pending until the worker settles it. To retry a failed run after fixing its cause, use the store's effect retry command",
           "index": true
         },
         "attempts": {

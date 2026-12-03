@@ -81,6 +81,13 @@ export let queryRefusal = async (
         'q: ".deploy .fields=deploy.version,created.at .order=-created.at .limit=10".',
     )
   }
+  if (/unknown propert(?:y|ies): [^—]*\beffect\.updated\b/.test(message)) {
+    return explain(
+      'Use effect.at for when the run was recorded and effect.state for its ' +
+        'current status. For recent runs, send q: ' +
+        '".effect .fields=effect.handler,effect.state,effect.at .order=-effect.at .limit=20".',
+    )
+  }
   if (
     at == PLATFORM_STORE && /unknown property: app\.screenshot\b/.test(message)
   ) {
