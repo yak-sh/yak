@@ -74,6 +74,7 @@
     "npm:highlight.js@11.11.1": "11.11.1",
     "npm:html-rewriter-wasm@0.4.1": "0.4.1",
     "npm:html2canvas-pro@2.6.6": "2.6.6",
+    "npm:idiomorph@0.8.0": "0.8.0",
     "npm:isbot@5.2.4": "5.2.4",
     "npm:jsdom@26.1.0": "26.1.0",
     "npm:jsdom@^26.1.0": "26.1.0",
@@ -2398,6 +2399,9 @@
       "dependencies": [
         "safer-buffer"
       ]
+    },
+    "idiomorph@0.8.0": {
+      "integrity": "sha512-R47JBL+6jHDQvcnbppIUtXXcxi5h6+wuCEEZXnRhUltsgzPFKzThL5PuHppP9ypJuy+7WawcY1TsSBD/iQbMhw=="
     },
     "ieee754@1.2.1": {
       "integrity": "sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA=="
