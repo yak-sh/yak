@@ -1,0 +1,13 @@
+:root {
+  --bg: light-dark(#f3f5f0, #1d2420);
+  --card: light-dark(#ffffff, #27302b);
+  --text: light-dark(#1f2a24, #e6ece8);
+  --muted: light-dark(#56645b, #a9b5ad);
+  --accent: light-dark(#2f6b4f, #8fd1ae);
+  --negative: light-dark(#a3412b, #f0a08c);
+  --font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --size: 17px;
+  --small: 15px;
+  --radius: 10px;
+  --gap: 1rem;
+}
