@@ -31,6 +31,10 @@ export let workers = (account: string, headers: HeadersInit) => {
         if (rows.length < 100) return all
       }
     },
+    bindings: async (name: string) =>
+      (await call<{
+        bindings: { name: string; namespace_id?: string }[]
+      }>(script(name) + '/settings')).bindings,
     upload: async (
       name: string,
       metadata: Record<string, unknown>,

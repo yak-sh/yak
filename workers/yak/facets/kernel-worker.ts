@@ -156,6 +156,9 @@ export let classes: Record<string, Deferred> = {
       ),
   ),
   Store: storeWorker(withGitPacks),
+  ObjectAssets: entered(WorkerEntrypoint, ['fetch'], (_ctx, env) => ({
+    fetch: (req: Request) => env.ASSETS.fetch(req),
+  })),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('../gitobj.ts')
     return {

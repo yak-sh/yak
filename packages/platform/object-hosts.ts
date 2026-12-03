@@ -14,3 +14,124 @@ export let objectHosts = {
 } as const
 
 export type ObjectHost = keyof typeof objectHosts
+
+export type ObjectOwners = Partial<Record<ObjectHost, string>>
+
+export let objectScript = (kernel: string, kind: ObjectHost) =>
+  `yak-${kind.toLowerCase()}${kernel.slice('yak'.length)}`
+
+/** Resolve the particular namespaces the kernel binds. Existing bindings
+ * follow a transfer, but a new upload must name the current owner. */
+export let objectOwners = (
+  kernel: string,
+  namespaces: { id: string; class: string; script: string }[],
+  bindings: { name: string; namespace_id?: string }[],
+): ObjectOwners =>
+  Object.fromEntries(
+    Object.entries(objectHosts).flatMap(([kind, { binding }]) => {
+      let id = bindings.find(({ name }) => name == binding)?.namespace_id
+      let owner = namespaces.find((ns) => ns.id == id && ns.class == kind)
+      return owner && owner.script != kernel ? [[kind, owner.script]] : []
+    }),
+  )
+
+type ObjectConfig = {
+  durable_objects?: {
+    bindings?: { name: string; class_name: string; script_name?: string }[]
+  }
+  env?: Record<string, ObjectConfig>
+}
+
+export let bindObjectHosts = (
+  config: ObjectConfig,
+  env: string | undefined,
+  owners: ObjectOwners,
+) => {
+  let chosen = env ? config.env?.[env] : config
+  let changed = false
+  for (let binding of chosen?.durable_objects?.bindings ?? []) {
+    let owner = owners[binding.class_name as ObjectHost]
+    if (!owner || owner == binding.script_name) continue
+    binding.script_name = owner
+    changed = true
+  }
+  return changed
+}
+
+type Service = { binding: string; service: string; entrypoint?: string }
+type HostConfig = ObjectConfig & Record<string, unknown> & {
+  services?: Service[]
+  vars?: Record<string, unknown>
+  queues?: { producers?: unknown[]; consumers?: unknown[] }
+  workflows?: { name: string; class_name: string; script_name?: string }[]
+  env?: Record<string, HostConfig>
+}
+
+let shared = [
+  'ai',
+  'analytics_engine_datasets',
+  'browser',
+  'd1_databases',
+  'dispatch_namespaces',
+  'images',
+  'kv_namespaces',
+  'media',
+  'r2_buckets',
+  'ratelimits',
+  'send_email',
+  'stream',
+  'version_metadata',
+  'worker_loaders',
+]
+
+/** Compose an object host from the kernel's environment. It serves no
+ * routes. Kernel assets and workflows stay with the Worker that serves
+ * them, and each object namespace keeps its own lifecycle. */
+export let objectHostConfig = (
+  config: HostConfig,
+  env: string | undefined,
+  kernel: string,
+  kind: ObjectHost,
+  owners: ObjectOwners,
+) => {
+  let from = env ? config.env?.[env] ?? config : config
+  let name = objectScript(kernel, kind)
+  let services: Service[] = [
+    ...from.services ?? [],
+    { binding: 'ASSETS', service: kernel, entrypoint: 'ObjectAssets' },
+    ...kind == 'Store'
+      ? [{ binding: 'GIT_PACKS', service: kernel, entrypoint: 'GitPacks' }]
+      : [],
+  ]
+  let bindings = from.durable_objects?.bindings?.map((binding) => {
+    let { script_name, ...rest } = binding
+    let at = owners[binding.class_name as ObjectHost] ?? script_name ?? kernel
+    return { ...rest, ...at != name ? { script_name: at } : {} }
+  })
+  let vars: Record<string, unknown> = { ...from.vars, WORKER_NAME: name }
+  return {
+    ...Object.fromEntries(
+      shared.filter((key) => key in from).map((key) => [key, from[key]]),
+    ),
+    name,
+    main: objectHosts[kind].entry,
+    account_id: from.account_id ?? config.account_id,
+    compatibility_date: from.compatibility_date ?? config.compatibility_date,
+    compatibility_flags: from.compatibility_flags ?? config.compatibility_flags,
+    limits: from.limits ?? config.limits,
+    observability: from.observability ?? config.observability,
+    workers_dev: false,
+    preview_urls: false,
+    services,
+    vars,
+    durable_objects: {
+      bindings,
+      code_update_strategy: objectHosts[kind].update,
+    },
+    queues: { producers: from.queues?.producers ?? [] },
+    workflows: from.workflows?.map((workflow) => ({
+      ...workflow,
+      script_name: workflow.script_name ?? kernel,
+    })),
+  }
+}

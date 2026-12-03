@@ -38,6 +38,16 @@ import {
 import { WATCHED } from '@yaks/admin/watched'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
 import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
+import { workers } from '@yaks/cloudflare/staged-worker'
+import {
+  bindObjectHosts,
+  type ObjectHost,
+  objectHostConfig,
+  objectHosts,
+  type ObjectOwners,
+  objectOwners,
+  objectScript,
+} from '@yaks/platform/object-hosts'
 import {
   commits,
   credentials,
@@ -63,6 +73,23 @@ let repo = fileURLToPath(new URL('../../', import.meta.url))
 // for: every read waits for pnpm to install the pinned Wrangler first.
 let deployHeaders = once(() => credentials(WRANGLER, dir))
 let cloudflare = reads(dir, deployHeaders)
+
+let servingOwners = async (args: string[]): Promise<ObjectOwners> => {
+  if (!siblings(args).length || args.includes('--dry-run')) return {}
+  let { account, name } = script(
+    io.readTextFileSync(join(dir, 'wrangler.toml')),
+    namedEnvironment(envs(args)),
+  )
+  if (!account || !name) return {}
+  let api = workers(account, await deployHeaders())
+  let bindings = await api.bindings(name).catch((error) => {
+    if (error?.status == 404) return []
+    throw error
+  })
+  if (!bindings.some((binding) => binding.namespace_id)) return {}
+  let namespaces = await api.namespaces()
+  return objectOwners(name, namespaces, bindings)
+}
 
 type R2Config = { r2_buckets?: { binding: string; bucket_name: string }[] }
 
@@ -610,11 +637,12 @@ let graphOf = (message: string) => /^graph:([a-f0-9]{64})$/m.exec(message)?.[1]
  * asked. */
 export let kernelStep = async (
   argv: string[],
-  { args, output, executor, graph }: {
+  { args, output, executor, graph, owners }: {
     args: string[]
     output?: string
     executor?: string
     graph?: string
+    owners?: ObjectOwners
   },
   read: Reads = cloudflare,
   root = dir,
@@ -634,6 +662,7 @@ export let kernelStep = async (
     JSON.stringify({
       config: io.readTextFileSync(join(root, 'wrangler.toml')),
       executor,
+      ...owners && Object.keys(owners).length ? { owners } : {},
     }),
     argv,
     files,
@@ -957,6 +986,14 @@ let unbundled = async (
   let path = join(root, from)
   let parsed = parse(io.readTextFileSync(path))
   await fit(parsed)
+  return preparedConfig(path, parsed, { entry, output })
+}
+
+let preparedConfig = (
+  path: string,
+  parsed: Record<string, unknown>,
+  { entry, output }: Bundle,
+) => {
   // The prepared JavaScript has already used the source compiler settings.
   delete parsed.tsconfig
   Object.assign(parsed, {
@@ -996,6 +1033,7 @@ export let bundled = async (
   args: string[],
   make: (output: string, meta: string) => Promise<void>,
   root = dir,
+  owners: ObjectOwners = {},
 ) => {
   if (
     !siblings(args).length ||
@@ -1037,7 +1075,10 @@ export let bundled = async (
       'wrangler.toml',
       { entry: join(output, 'index.js'), output },
       root,
-      (parsed) => direct(parsed, names),
+      (parsed) => {
+        bindObjectHosts(parsed, namedEnvironment(envs(args)), owners)
+        direct(parsed, names)
+      },
     )
     return { args: [...upload, '-c', config], output, meta, remove }
   } catch (error) {
@@ -1054,6 +1095,7 @@ export type PreparedSibling = {
   code?: number
   refresh?: string[]
   bundle?: Bundle
+  owners?: ObjectOwners
   remove: () => void
 }
 
@@ -1071,6 +1113,7 @@ export let prepareSibling = async (
       stderr: 'piped',
     }).output(),
   read: Reads = cloudflare,
+  owners: ObjectOwners = {},
 ): Promise<PreparedSibling> => {
   let config = args[args.indexOf('-c') + 1]
   let started = performance.now()
@@ -1134,8 +1177,15 @@ export let prepareSibling = async (
       }
     }
     Object.assign(modules, images(config, root), served(config, root))
+    let text = io.readTextFileSync(join(root, config))
+    let deployConfig = parse(text)
+    let rebound = bindObjectHosts(
+      deployConfig,
+      namedEnvironment(envs(args)),
+      owners,
+    )
     let digest = inputsOf(
-      io.readTextFileSync(join(root, config)),
+      rebound ? stringify(deployConfig) : text,
       args,
       modules,
     )
@@ -1190,7 +1240,7 @@ export let prepareSibling = async (
         annotated[message + 1].slice(0, 40),
       )
     } else annotated.push('--message', siblingMessage(digest))
-    return { args: annotated, config, root, started, bundle, remove }
+    return { args: annotated, config, root, started, bundle, owners, remove }
   } catch (error) {
     remove()
     throw error
@@ -1200,7 +1250,8 @@ export let prepareSibling = async (
 /** Upload only a changed, successfully prepared sibling. Image preparation
  * remains on this side of the deploy guard. */
 export let uploadSibling = async (
-  { args, config, root, started, code, refresh, bundle }: PreparedSibling,
+  { args, config, root, started, code, refresh, bundle, owners }:
+    PreparedSibling,
   run: (args: string[], unpinned?: boolean) => Promise<number>,
   wrangler = WRANGLER,
   ensure = imaged,
@@ -1215,7 +1266,15 @@ export let uploadSibling = async (
   let result: number
   let artifact: string | undefined
   try {
-    if (bundle) artifact = await unbundled(image.config, bundle, root)
+    if (bundle) {
+      artifact = await unbundled(
+        image.config,
+        bundle,
+        root,
+        (config) =>
+          bindObjectHosts(config, namedEnvironment(envs(args)), owners ?? {}),
+      )
+    }
     annotated[annotated.indexOf('-c') + 1] = artifact ?? image.config
     result = await run(annotated, true)
   } finally {
@@ -1228,6 +1287,57 @@ export let uploadSibling = async (
     }s`,
   )
   return result
+}
+
+let uploadObjectHost = async (
+  kind: ObjectHost,
+  argv: string[],
+  owners: ObjectOwners,
+  executor: string | undefined,
+  run: (args: string[], unpinned?: boolean) => Promise<number>,
+) => {
+  let path = join(dir, 'wrangler.toml')
+  let text = io.readTextFileSync(path)
+  let env = namedEnvironment(envs(argv))
+  let { name: kernel } = script(text, env)
+  if (!kernel || owners[kind] != objectScript(kernel, kind)) return 0
+  let config = objectHostConfig(parse(text), env, kernel, kind, owners)
+  if (executor && !env) {
+    config.services.push({ binding: 'MODEL', service: executor })
+  }
+  let output = scratch(dir, kind.toLowerCase() + '-')
+  let entryPoint = objectHosts[kind].entry
+  let meta = join(output, 'metafile.json')
+  let file: string | undefined
+  try {
+    await generated(kind + ' modules', [
+      join(dir, 'bundle.ts'),
+      output,
+      meta,
+      entryPoint,
+    ])
+    let entry = join(output, entryPoint.replace(/\.ts$/, '.js'))
+    let digest = inputsOf(stringify(config), [], contents(output, shipped))
+    file = preparedConfig(path, config, { entry, output })
+    if (
+      await sameServing(
+        digest,
+        await cloudflare.deployments(file),
+        async (id) => await cloudflare.version(file!, id) ?? null,
+      )
+    ) return 0
+    let commit = argv[argv.indexOf('--message') + 1]?.slice(0, 40)
+    return await run([
+      'deploy',
+      '-c',
+      file,
+      '--message',
+      siblingMessage(digest, commit),
+    ], true)
+  } finally {
+    if (file) io.removeSync(file)
+    io.removeSync(output, { recursive: true })
+  }
 }
 
 // What Workers Builds pins to this Worker. Inherited by another Worker's
@@ -1578,7 +1688,6 @@ if (import.meta.main) {
     : undefined
   let inspect = async () => door ? await door.first() : true
   // Probed beside preparation; the kernel's step that goes live takes it.
-  let mode = guarded ? updateMode(argv) : Promise.resolve([])
   let still = async () => door ? await door.still() : true
   if (command(argv) === 'deploy') {
     // Versions carry their commit so `yak admin deploys` need not infer it by
@@ -1705,6 +1814,10 @@ if (import.meta.main) {
   let readied = made.dependencies.then(() => {
     // Choose after pnpm has installed: a cold checkout has this pin now too.
   })
+  let owners = readied.then(() => servingOwners(argv))
+  let mode = guarded
+    ? owners.then((owners) => owners.Store ? [] : updateMode(argv))
+    : Promise.resolve([])
   let inspected = inspect()
   let uploads = new Map(
     siblings(argv).map((args) => {
@@ -1715,7 +1828,15 @@ if (import.meta.main) {
       let work = preflight(
         () => args.at(-1) == SITE ? made.all : Promise.all([readied, made.cli]),
         async () => await start.promise && await inspected,
-        () => prepareSibling(args, wrangler),
+        async () =>
+          prepareSibling(
+            args,
+            wrangler,
+            dir,
+            undefined,
+            cloudflare,
+            await owners,
+          ),
         async (prepared) => uploadSibling(await prepared, run, wrangler),
         () => made.all,
       )
@@ -1732,6 +1853,7 @@ if (import.meta.main) {
     () => Promise.all([readied, made.client]),
     () => inspected,
     async () => {
+      let current = await owners
       let named = argv.some((a) => /^(-c|--config)(=|$)/.test(a))
         ? Promise.resolve(undefined)
         : executor(argv)
@@ -1748,6 +1870,8 @@ if (import.meta.main) {
                   meta,
                 ]),
             ),
+          dir,
+          current,
         ),
         named,
       ])
@@ -1761,7 +1885,8 @@ if (import.meta.main) {
           args: composed.args,
           output: bundle.output,
           executor: served.value,
-          graph: bundle.meta && !argv.includes('--dry-run')
+          owners: current,
+          graph: bundle.meta && !current.Store && !argv.includes('--dry-run')
             ? await graphDigest(dir, bundle.meta)
             : undefined,
           remove: () => {
@@ -1786,12 +1911,25 @@ if (import.meta.main) {
         },
         async () => {
           let built = await bundle
+          for (let kind of Object.keys(built.owners) as ObjectHost[]) {
+            let code = await uploadObjectHost(
+              kind,
+              argv,
+              built.owners,
+              built.executor,
+              run,
+            )
+            if (code) throw new Error(`${kind} deploy failed with code ${code}`)
+          }
           let args = await kernelStep(
             argv,
             built,
             cloudflare,
             dir,
-            (serving) => pendingFixes((...args) => git(dir, ...args), serving),
+            built.owners.Store
+              ? undefined
+              : (serving) =>
+                pendingFixes((...args) => git(dir, ...args), serving),
           )
           if (
             built.output && command(args) == 'deploy' &&
