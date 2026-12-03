@@ -1,10 +1,9 @@
-# SQLite syntax-node yardstick — October 16, 2026
+# Syntax-node storage yardstick
 
-Baseline only for D-126429 / T-126525. No Rust, new engine, or store changes.
-The reproducible emitter, graph workload and raw samples are
-`yardstick-tree.ts`, `yardstick.ts`, and
-`~/shared/bench/yardstick.results.json`. This is not a proposed budget passing:
-SQLite misses load, small-edit and subtree targets on this shared box.
+The October 16, 2026 SQLite baseline is for D-126429 / T-126525. The
+reproducible emitter, graph workload and raw samples are `yardstick-tree.ts`,
+`yardstick.ts`, and `~/shared/bench/yardstick.results.json`. SQLite misses the
+load, small-edit and subtree targets on this shared box.
 
 ## Corpus and composition
 
@@ -174,8 +173,84 @@ Measurement engine/package code is pinned to corpus/base commit
 `64debacbd3129ba0bcb08bd5de583bd36d57172b`. Landing rebased the harness onto
 newer main (including SQL changes); the reported full-corpus numbers are **not**
 measurements of that newer main. The focused suite, type check and two-file
-end-to-end smoke were repeated after rebasing. For engine comparisons use the
-pinned engine code and identical corpus/grammar hashes, not floating main.
+end-to-end smoke were repeated after rebasing. The comparison below pairs both
+adapters at one pinned revision using the original corpus and grammar.
+
+## Matched SQLite and RAM replays (T-162319)
+
+Both adapters replay the same spool through the same `graph.apply()` calls,
+vocabulary, stamps and batches of up to 1,000 bundles. There is one run per
+adapter, in serial order with RAM first. Each run opens a fresh store in its own
+Deno process. Load time is the sum of the apply batches. Spool reads, edit
+preparation, the final SQLite checkpoint and reopen are outside that sum.
+Process CPU time is the primary comparison on the shared host and includes V8
+garbage collection. The historical full-corpus SQLite results above use elapsed
+time and a different package revision.
+
+Both runs use package code at `d5cbe54f298a69c9e4fcfc3c0180aed2ad025a05`, Deno
+2.9.8 and SQLite 3.54.1 on the same i7-8700K host. The spool matches the full
+corpus hash above. The RAM run used a 4,096 MiB sampled load RSS target to leave
+room for edit and read allocations and other processes in the shared 13 GiB
+application slice. The matched slice is the first **1,906** files in sorted
+manifest order, ending at `packages/query/binary.ts`, plus `workers/yak/rtc.ts`
+and `workers/yak/tools.ts`. It contains **1,908 files, 3,693,631 syntax nodes
+and 328,008 references**. `apps/vale/hud.ts` is already in the prefix. The RAM
+run reached the target on this prefix, then loaded the two extra files. SQLite
+replayed the same slice in a fresh process.
+
+The estimated SQLite share is **31.1% of load CPU**. The difference was 118.41 s
+of CPU out of 380.67 s on SQLite, using
+`1 − RAM apply time / SQLite apply time`. The elapsed-time share was 32.1% under
+changing host load. This measures the net cost of the adapter swap. The RAM time
+includes shared graph work, Map storage and garbage collection. SQLite maintains
+its declared indexes during load. RAM builds property indexes on first query and
+maintains them on subsequent writes. The first file query happens during edit
+verification. The first reference queries include building their respective RAM
+indexes. The RAM matcher also builds an entity-order map over the whole store
+for the subtree and reverse-reference queries on each read. The same ordering
+work runs during edit verification, outside the apply timer.
+
+| Measure                                        |                      SQLite |                                  RAM |
+| ---------------------------------------------- | --------------------------: | -----------------------------------: |
+| Load apply CPU                                 |                   380.668 s |                            262.260 s |
+| Load apply elapsed                             |                   443.168 s |                            300.787 s |
+| Nodes per second of apply CPU                  |                       9,703 |                               14,084 |
+| Load batch CPU p50 / p95 (ms)                  |            53.252 / 124.191 |                      26.072 / 49.734 |
+| Sampled load peak RSS (MiB)                    |                       586.6 |                              4,118.7 |
+| Whole replay peak RSS (MiB)                    |                     1,081.4 |                              4,673.4 |
+| Whole replay elapsed                           |                   10m 3.6 s |                           31m 50.3 s |
+| Small edit apply CPU p50 / p95 (ms)            |           134.102 / 827.771 |                  618.807 / 6,790.719 |
+| Large edit apply CPU p50 / p95 (s)             |              5.975 / 10.439 |                      19.560 / 47.459 |
+| File subtree first / warm p50 / p95 (ms)       | 202.797 / 121.164 / 161.826 | 32,632.266 / 30,436.594 / 35,439.481 |
+| Reverse references first / warm p50 / p95 (ms) |      17.944 / 2.135 / 5.278 | 24,816.912 / 29,350.508 / 32,351.214 |
+| Forward reference first / warm p50 / p95 (ms)  |       1.406 / 0.117 / 0.328 |           14,212.029 / 0.023 / 0.127 |
+
+Both runs applied 6,619 load batches. The rate counts syntax nodes and includes
+reference writes in the denominator. Each edit has seven samples with the same
+822 small-file and 50,449 large-file changed bundles. Each read has one
+first-use and 21 warm samples. Both runs returned 10,098 subtree rows, 480
+reverse references and one forward reference, with identical serialized byte
+counts. SQLite's fresh-process reopen returned the same subtree count. The host
+lowered the RAM process's CPU and I/O priority during the run after a disk
+warning. The whole replay elapsed figures include verification and restoration
+after the edits, and SQLite's reopen check.
+
+To reproduce a matched slice, use the same corpus checkout and spool for both
+commands. The prefix counts files in the spool manifest's sorted order. Both
+runs also include the edit and subtree fixture files wherever they occur in the
+manifest.
+
+```sh
+prefix=1906
+deno run -A bench/yardstick.ts ram /path/to/spool /path/to/ram.json "$prefix"
+deno run -A bench/yardstick.ts run /path/to/spool /path/to/fresh.db /path/to/sqlite.json "$prefix"
+```
+
+To find a prefix within a memory budget, pass the full file count as the prefix
+to `ram` and add the sampled load RSS target in MiB as the final argument.
+Replay stops advancing the prefix at the end of the first file that reaches the
+target and continues with any remaining fixtures. Leave room for the rest of
+that file, the fixtures, and indexes built during reads.
 
 ## File and declaration JSONB grains (T-126603)
 

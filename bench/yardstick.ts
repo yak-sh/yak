@@ -1,6 +1,7 @@
-/** SQLite-only baseline. Parse to a file spool first; replay it in fresh processes.
+/** Storage yardstick. Parse to a file spool, then replay it in fresh processes.
  * deno run -A bench/yardstick.ts parse <repo> <spool>
- * deno run -A bench/yardstick.ts run <spool> <db> <result.json>
+ * deno run -A bench/yardstick.ts run <spool> <db> <result.json> [prefix-files]
+ * deno run -A bench/yardstick.ts ram <spool> <result.json> [prefix-files] [target-rss-mib]
  * deno run -A bench/yardstick.ts coarse <spool> <db> <result.json> file|declaration
  * deno run -A bench/yardstick.ts restart <db> <file> <expected count>
  */
@@ -9,6 +10,7 @@ import { backgroundCheck } from '../bin/check-work.ts'
 import { stopwatch } from '@yaks/benchmark'
 import { type Bundle, graph } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { ram } from '@yaks/ram'
 import { storage } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
 import {
@@ -158,10 +160,10 @@ function ordered(g: ReturnType<typeof graph>, file: string) {
   ) as Bundle[]
   let children = new Map<string | null, Bundle[]>()
   for (let row of rows) {
-    let n = row.node as { parent: string | null }
-    let group = children.get(n.parent) ?? []
+    let parent = (row.node as { parent?: string | null }).parent ?? null
+    let group = children.get(parent) ?? []
     group.push(row)
-    children.set(n.parent, group)
+    children.set(parent, group)
   }
   for (let group of children.values()) {
     group.sort((a, b) =>
@@ -196,13 +198,7 @@ async function parse(repo: string, spool: string) {
   let errors = 0
   let peakRss = Deno.memoryUsage().rss
   let hash = createHash('sha256')
-  let manifest: {
-    file: string
-    nodes: number
-    references: number
-    bytes: number
-    numeric: boolean
-  }[] = []
+  let manifest: SpoolFile[] = []
   for (let [i, file] of files.entries()) {
     let source = await Deno.readTextFile(`${repo}/${file}`)
     let input = new TextEncoder().encode(source)
@@ -251,28 +247,76 @@ async function parse(repo: string, spool: string) {
   )
   console.log(JSON.stringify({ ...report, files: files.length }))
 }
-async function run(spool: string, db: string, out: string) {
+type SpoolFile = {
+  file: string
+  nodes: number
+  references: number
+  bytes: number
+  numeric: boolean
+}
+
+function fixtures(files: SpoolFile[]) {
+  let indices = files.map((_, i) => i)
+  let numeric = indices.filter((i) => files[i].numeric)
+  let near = (count: number) => (a: number, b: number) =>
+    Math.abs(files[a].nodes - count) - Math.abs(files[b].nodes - count)
+  return {
+    small: numeric.toSorted(near(1000))[0],
+    large: numeric.toSorted((a, b) => files[b].nodes - files[a].nodes)[0],
+    subtreeIndex: indices.toSorted(near(10000))[0],
+  }
+}
+
+type Replay = { db?: string; prefix?: number; targetRss?: number }
+
+async function fresh(db: string) {
   try {
     await Deno.stat(db)
     throw new Error(`load requires a fresh database: ${db}`)
   } catch (error) {
     if (!(error instanceof Deno.errors.NotFound)) throw error
   }
+}
+
+async function run(spool: string, out: string, replay: Replay) {
+  let { db, targetRss } = replay
+  if (
+    targetRss !== undefined && !(Number.isFinite(targetRss) && targetRss > 0)
+  ) {
+    throw new Error('target-rss-mib must be a positive number')
+  }
+  if (db !== undefined) await fresh(db)
   let manifest = JSON.parse(await Deno.readTextFile(`${spool}/manifest.json`))
+  let files: SpoolFile[] = manifest.files
+  let prefix = replay.prefix ?? files.length
+  if (!Number.isInteger(prefix) || prefix < 0 || prefix > files.length) {
+    throw new Error(`prefix-files must be between 0 and ${files.length}`)
+  }
+  let { small, large, subtreeIndex } = fixtures(files)
+  let probes = new Set([small, large, subtreeIndex])
+  let selected = (i: number) => i < prefix || probes.has(i)
+  let indices = files.map((_, i) => i).filter(selected)
   let env = await environment()
   let start = stopwatch()
-  let { driver, g } = connect(db)
+  let sql = db === undefined ? undefined : connect(db)
+  let driver = sql?.driver
+  let g = sql?.g ?? graph({ storage: ram(vocab), vocab })
   let openMs = start().cpu
-  let pragmas = ['journal_mode', 'synchronous', 'page_size', 'cache_size'].map((
-    name,
-  ) => ({ name, value: driver.query({ t: 'pragma', name }) }))
+  let pragmas = driver && [
+    'journal_mode',
+    'synchronous',
+    'page_size',
+    'cache_size',
+  ].map((name) => ({ name, value: driver.query({ t: 'pragma', name }) }))
   let applyMs = 0
+  let applyWallMs = 0
   let spoolReadMs = 0
   let peakRss = Deno.memoryUsage().rss
   let batchTimes: number[] = []
   // All parent targets in a preorder batch already exist or are in that batch.
-  // Reference edges follow nodes; JS never retains the whole corpus.
-  for (let i = 0; i < manifest.files.length; i++) {
+  // Reference edges follow nodes. Replay buffers only one spool file at a time.
+  for (let [position, i] of indices.entries()) {
+    if (!selected(i)) continue
     start = stopwatch()
     let tree: FileTree = JSON.parse(
       await Deno.readTextFile(`${spool}/${i}.json`),
@@ -283,41 +327,52 @@ async function run(spool: string, db: string, out: string) {
         let bundles: Bundle[] = rows.slice(j, j + 1000)
         start = stopwatch()
         await g.apply(bundles)
-        let ms = start().cpu
-        applyMs += ms
-        batchTimes.push(ms)
+        let { cpu, value: wall } = start()
+        applyMs += cpu
+        applyWallMs += wall
+        batchTimes.push(cpu)
         peakRss = Math.max(peakRss, Deno.memoryUsage().rss)
       }
     }
-    if (i % 200 == 0) {
+    if (position % 100 == 0) {
       console.error(
-        `load ${i}/${manifest.files.length}, apply ${Math.round(applyMs)}ms`,
+        `load ${position + 1}/${indices.length}, apply ${
+          Math.round(applyMs)
+        } ms, RSS ${Math.round(peakRss / 2 ** 20)} MiB`,
+      )
+    }
+    if (targetRss !== undefined && peakRss >= targetRss && i + 1 < prefix) {
+      prefix = i + 1
+      console.error(
+        `RSS target reached at ${prefix} prefix files; finishing fixtures`,
       )
     }
   }
-  driver.query({ t: 'pragma', name: 'wal_checkpoint' })
-  let bytes = (await Deno.stat(db)).size
+  let loaded = indices.filter(selected)
+  let nodes = loaded.reduce((n, i) => n + files[i].nodes, 0)
+  let references = loaded.reduce((n, i) => n + files[i].references, 0)
+  driver?.query({ t: 'pragma', name: 'wal_checkpoint' })
+  let bytes = db === undefined ? undefined : (await Deno.stat(db)).size
   await Deno.writeTextFile(
     out + '.load.json',
-    JSON.stringify({ env, applyMs, spoolReadMs, peakRss, bytes }),
+    JSON.stringify({
+      env,
+      prefixFiles: prefix,
+      files: loaded.length,
+      nodes,
+      references,
+      applyMs,
+      applyWallMs,
+      spoolReadMs,
+      peakRss,
+      bytes,
+    }),
   )
-  let small =
-    manifest.files.map((f: { numeric: boolean }, i: number) =>
-      f.numeric ? i : -1
-    ).filter((i: number) => i >= 0).sort((a: number, b: number) =>
-      Math.abs(manifest.files[a].nodes - 1000) -
-      Math.abs(manifest.files[b].nodes - 1000)
-    )[0]
-  let large =
-    manifest.files.map((f: { numeric: boolean }, i: number) =>
-      f.numeric ? i : -1
-    ).filter((i: number) => i >= 0).sort((a: number, b: number) =>
-      manifest.files[b].nodes - manifest.files[a].nodes
-    )[0]
   let edits = []
   await init()
   for (let i of [small, large]) {
-    let file = manifest.files[i].file
+    let file = files[i].file
+    console.error(`edit ${file}`)
     let before: FileTree = JSON.parse(
       await Deno.readTextFile(`${spool}/${i}.json`),
     )
@@ -336,12 +391,12 @@ async function run(spool: string, db: string, out: string) {
       }
     }
     for (let n = 0; n < 7; n++) {
-      let sizeBefore = (await Deno.stat(db)).size
+      let sizeBefore = db === undefined ? 0 : (await Deno.stat(db)).size
       start = stopwatch()
       await g.apply(diff.writes)
       samples.push(start().cpu)
-      growth.push((await Deno.stat(db)).size - sizeBefore)
-      // Compare actual read content, not just timing an unanswered query.
+      if (db !== undefined) growth.push((await Deno.stat(db)).size - sizeBefore)
+      // Check every expected node after each edit.
       let actual = g.read(line`.node.file=${file}&.limit=1000000`) as Bundle[]
       let expected = new Map(
         diff.after.nodes.map((r) => [r.entity.eid, r.node]),
@@ -350,7 +405,9 @@ async function run(spool: string, db: string, out: string) {
       for (let r of actual) {
         let want = expected.get(r.entity.eid)
         let got = r.node as Record<string, unknown>
-        if (!want || Object.entries(want).some(([k, v]) => got[k] !== v)) {
+        if (
+          !want || Object.entries(want).some(([k, v]) => (got[k] ?? null) !== v)
+        ) {
           throw new Error(`edit content ${r.entity.eid}`)
         }
       }
@@ -366,16 +423,10 @@ async function run(spool: string, db: string, out: string) {
       fileGrowthBytes: growth,
     })
   }
-  let subtreeIndex = manifest.files.map((_f: unknown, i: number) => i).sort((
-    a: number,
-    b: number,
-  ) =>
-    Math.abs(manifest.files[a].nodes - 10000) -
-    Math.abs(manifest.files[b].nodes - 10000)
-  )[0]
-  let subtreeFile = manifest.files[subtreeIndex].file
-  let subtree = await timedRead(() => ordered(g, subtreeFile))
-  if (subtree.rows != manifest.files[subtreeIndex].nodes) {
+  let subtreeFile = files[subtreeIndex].file
+  console.error(`read subtree ${subtreeFile}`)
+  let subtree = timedRead(() => ordered(g, subtreeFile))
+  if (subtree.rows != files[subtreeIndex].nodes) {
     throw new Error('subtree count')
   }
   let edgeTree: FileTree = JSON.parse(
@@ -390,17 +441,19 @@ async function run(spool: string, db: string, out: string) {
     counts.set(r.reference.target, (counts.get(r.reference.target) ?? 0) + 1)
   }
   let [target, expected] = [...counts].sort((a, b) => b[1] - a[1])[0]
-  let reverse = await timedRead(() =>
+  console.error(`read reverse references ${target}`)
+  let reverse = timedRead(() =>
     g.read(line`.reference.target=${target}&.limit=1000000`)
   )
   if (reverse.rows != expected) throw new Error('reverse reference count')
   let source = edges.find((r) => r.reference.target == target)!.reference.source
-  let forward = await timedRead(() => g.read(line`.reference.source=${source}`))
+  console.error(`read forward reference ${source}`)
+  let forward = timedRead(() => g.read(line`.reference.source=${source}`))
   if (forward.rows != 1) throw new Error('forward reference count')
   let rss = Deno.memoryUsage().rss
-  driver.close?.()
+  driver?.close?.()
   let restartStart = stopwatch()
-  let restart = JSON.parse(
+  let restart = db === undefined ? undefined : JSON.parse(
     await command(Deno.execPath(), [
       'run',
       '-A',
@@ -411,25 +464,29 @@ async function run(spool: string, db: string, out: string) {
       String(subtree.rows),
     ]),
   )
-  let restartProcessMs = restartStart().cpu
+  let restartProcessMs = restart && restartStart().cpu
   let report = {
     env,
+    adapter: db === undefined ? 'ram' : 'sqlite',
+    engineSha: await command('git', ['rev-parse', 'HEAD']),
     corpusSha: manifest.sha,
     corpusHash: manifest.corpusHash,
-    files: manifest.files.length,
-    nodes: manifest.nodes,
-    references: manifest.references,
+    prefixFiles: prefix,
+    files: loaded.length,
+    nodes,
+    references,
     openMs,
     pragmas,
     spoolReadMs,
     applyMs,
+    applyWallMs,
     batchMs: summary(batchTimes),
-    nodesPerSecond: manifest.nodes / (applyMs / 1000),
+    nodesPerSecond: nodes / (applyMs / 1000),
     bytes,
-    bytesPerNode: bytes / manifest.nodes,
+    bytesPerNode: bytes === undefined ? undefined : bytes / nodes,
     peakRss,
     rss,
-    rssPerNode: rss / manifest.nodes,
+    rssPerNode: rss / nodes,
     edits,
     subtreeFile,
     subtree,
@@ -458,12 +515,7 @@ async function coarse(
   grain: 'file' | 'declaration',
 ) {
   if (!['file', 'declaration'].includes(grain)) throw new Error('coarse grain')
-  try {
-    await Deno.stat(db)
-    throw new Error(`load requires a fresh database: ${db}`)
-  } catch (e) {
-    if (!(e instanceof Deno.errors.NotFound)) throw e
-  }
+  await fresh(db)
   let manifest = JSON.parse(await Deno.readTextFile(`${spool}/manifest.json`))
   let env = await environment()
   let start = stopwatch()
@@ -963,8 +1015,19 @@ if (import.meta.main) {
   await backgroundCheck()
   let [mode, a, b, c] = Deno.args
   if (mode == 'parse') await parse(a, b)
-  else if (mode == 'run') await run(a, b, c)
-  else if (mode == 'coarse') {
+  else if (mode == 'run') {
+    await run(a, c, {
+      db: b,
+      prefix: Deno.args[4] === undefined ? undefined : Number(Deno.args[4]),
+    })
+  } else if (mode == 'ram') {
+    await run(a, b, {
+      prefix: c === undefined ? undefined : Number(c),
+      targetRss: Deno.args[4] === undefined
+        ? undefined
+        : Number(Deno.args[4]) * 2 ** 20,
+    })
+  } else if (mode == 'coarse') {
     await coarse(a, b, c, Deno.args[4] as 'file' | 'declaration')
   } else if (mode == 'restart') {
     let start = stopwatch()
@@ -985,5 +1048,5 @@ if (import.meta.main) {
       }),
     )
     driver.close?.()
-  } else throw new Error('usage: yardstick.ts parse|run|restart ...')
+  } else throw new Error('usage: yardstick.ts parse|run|ram|coarse|restart ...')
 }
