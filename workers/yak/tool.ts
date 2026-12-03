@@ -134,6 +134,8 @@ export type Ctx = {
   outlast?: true
   /** The verified Operator scope an outlasting call must reopen. */
   operatorScope?: OperatorScope
+  /** The only app an error-triggered Operator turn may roll back. */
+  rollbackApp?: string
   /** The Operator uses a separate roster for privileged platform reads. */
   surface?: 'operator'
   // The least role the tool being run declares (`Tool.role`), set by the

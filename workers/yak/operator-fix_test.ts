@@ -271,3 +271,108 @@ test("the Operator's draft names its session, not the owner's hand", async () =>
     await k.stop()
   }
 })
+
+test('a broken release reaches the Operator, which can roll back only that app', async () => {
+  let model = ai([
+    { calls: [{ name: 'app_versions', arguments: { app: 'recipes' } }] },
+    { calls: [{ name: 'app_rollback', arguments: { app: 'garden' } }] },
+    {
+      calls: [{
+        name: 'app_rollback',
+        arguments: { app: 'recipes', version: 1 },
+      }],
+    },
+    { text: 'Restored the previous recipe release.' },
+  ])
+  let k = await fresh({ AI: model as Env['AI'] })
+  try {
+    let slug = unique('releasefix')
+    let host = `${slug}.yaks.app`
+    let { cookie, eids } = await seed(k, [{
+      slug,
+      apps: ['recipes', 'garden'],
+    }])
+    let agent = connector(k, cookie)
+    let space = (await k.dir.at(eids[slug]))!
+    let live = async (app = 'recipes') => (await k.dir.app(space, app))!.version
+    let deploy = async (app: string, content: string) => {
+      await agent.tool('app_files', {
+        space: slug,
+        app,
+        path: 'index.html',
+        content,
+      })
+      await agent.tool('app_deploy', { space: slug, app })
+    }
+    await deploy('recipes', '<h1>Recipe book</h1>')
+    await deploy('garden', '<h1>Seedlings</h1>')
+
+    let args = { space: slug, app: 'recipes' }
+    assertEquals(await live(), 1)
+    assertStringIncludes(
+      await (await k.at(host, '/recipes/')).text(),
+      'Recipe book',
+    )
+    await k.settled()
+    assertEquals(model.asked.length, 0)
+
+    // A dynamic import cannot always be resolved from the release's files.
+    await agent.tool('app_files', {
+      ...args,
+      files: [
+        {
+          path: 'index.html',
+          content:
+            '<h1>New recipes</h1><script type="module" src="./main.js"></script>',
+        },
+        { path: 'main.js', content: "import('./' + 'missing.js')" },
+      ],
+    })
+    await agent.tool('app_deploy', args)
+    let page = await k.at(host, '/recipes/')
+    assertEquals(page.status, 200)
+    assertStringIncludes(await page.text(), 'New recipes')
+    assertEquals(await live(), 2)
+    await k.settled()
+    assertEquals(model.asked.length, 0)
+
+    let file = `https://${host}/recipes/missing.js`
+    let missing = await k.at(host, '/recipes/missing.js')
+    assertEquals(missing.status, 404)
+    await missing.body?.cancel()
+    let report = await k.at(host, '/recipes/api/report', {
+      method: 'POST',
+      body: JSON.stringify({
+        version: 2,
+        page: `https://${host}/recipes/`,
+        url: file,
+        message: `failed to load script https://${host}/recipes/main.js`,
+      }),
+    })
+    assertEquals(report.status, 204)
+    await until(async () => {
+      await k.settled()
+      return model.asked.length >= 4
+    })
+    assertEquals(await live(), 1)
+    assertEquals(await live('garden'), 1)
+    let [first, versions, refused] = model.asked.map(({ input }) =>
+      JSON.stringify(input)
+    )
+    assertStringIncludes(first, file)
+    assertStringIncludes(first, 'in version 2')
+    assertStringIncludes(first, 'app_rollback')
+    assertStringIncludes(versions, 'v2 (live)')
+    assertStringIncludes(
+      refused,
+      'this recovery can only roll back the app that broke',
+    )
+    assertStringIncludes(await agent.tool('app_errors', args), 'recipes v2:')
+    assertStringIncludes(
+      await (await k.at(host, '/recipes/')).text(),
+      'Recipe book',
+    )
+  } finally {
+    await k.stop()
+  }
+})

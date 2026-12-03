@@ -11,6 +11,7 @@
 // rows are the `app_errors` answer, one line each.
 import type { Fixing, Plain } from '@yaks/platform/space-apps'
 import type { DispatchTiming } from '@yaks/platform/app-worker'
+import { recoveryBrief } from '@yaks/platform/operator-brief'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { cmp } from '@yaks/fp'
@@ -174,11 +175,14 @@ export type Breaks = (bundles: Bundle[]) => Promise<unknown>
 // A file the browser could not load says only its address, which a fault's
 // normalization erases, so every space's broken image would be one bug. Its
 // fault names the app instead: each app's missing file is its own bug.
+let missedKind = (message: string) =>
+  /^failed to load (\w+)\b/.exec(message)?.[1]
+
 let missFault = (
   message: string,
   reached: Record<string, string | undefined>,
 ) => {
-  let tag = /^failed to load (\w+)\b/.exec(message)?.[1]
+  let tag = missedKind(message)
   return tag
     ? `exception:failed to load ${tag}@${reached.space}/${reached.app}`
     : undefined
@@ -261,6 +265,7 @@ export let noted = async (
     stack?: string
     mechanism?: Break['mechanism']
     breadcrumbs?: Break['breadcrumbs']
+    file?: string
     dispatch?: DispatchTiming
     // The app's own write or query refused at its door: never the platform's.
     mistake?: boolean
@@ -285,6 +290,7 @@ export let noted = async (
     request: redacted(broke.request),
     message: redacted(broke.message),
     stack: broke.stack && redacted(broke.stack),
+    file: broke.file && redacted(broke.file),
     breadcrumbs: broke.breadcrumbs?.map((c) => ({
       ...c,
       message: redacted(c.message),
@@ -321,6 +327,7 @@ export let noted = async (
       }
       : {}),
     ...broke.command ? { command: broke.command } : {},
+    ...broke.file && missedKind(broke.message) ? { file: broke.file } : {},
     ...account ? { account } : {},
     ...viewer ? { user_id: viewer } : {},
   }
@@ -377,6 +384,7 @@ export let noted = async (
         stack: broke.stack,
         request: broke.request,
         version: broke.version,
+        file: reached.file,
       },
     }).catch((why) => caught(why, { request: 'start a fix' }))
   }
@@ -412,6 +420,7 @@ type Broke = {
   stack?: string | null
   request?: string
   version?: number | null
+  file?: string
   // Occurrences one tracker sample stands for; none means one.
   hits?: number | null
 }
@@ -462,8 +471,14 @@ let said = (hit: Hit) => broke(hit).message || hit.content?.body || ''
 
 // What makes two occurrences one break: the same facet at the same place with
 // the same message. A page that threw on every load is one thing to fix.
-let same = (hit: Hit) =>
-  `${hit.exception ? 'exception' : 'error'} ${where(hit)} ${said(hit)}`
+// A later release missing the same file needs its own recovery request.
+let same = (hit: Hit) => {
+  let { file, version } = broke(hit)
+  let key = `${hit.exception ? 'exception' : 'error'} ${where(hit)} ${
+    said(hit)
+  }`
+  return file ? JSON.stringify([key, file.split(/[?#]/, 1)[0], version]) : key
+}
 
 let newest = (a: Seen, b: Seen) =>
   cmp(String(broke(b.hit).at ?? ''), String(broke(a.hit).at ?? ''))
@@ -537,8 +552,7 @@ let fix = async (env: Env, space: Space, app: App, hit: Hit) => {
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let [owner] = await dir.owners(space)
   if (!owner) return
-  let e = broke(hit)
-  let at = where(hit)
+  let { file, version } = broke(hit)
   let { builderOf, SPACE } = await import('./build-door.ts')
   let response = await builderOf(env, space.eid)(() =>
     new Request('https://builder/operator/receive', {
@@ -549,25 +563,15 @@ let fix = async (env: Env, space: Space, app: App, hit: Hit) => {
         [SPACE]: space.eid,
       },
       body: JSON.stringify({
-        say:
-          `Fix this error in ${app.slug}: ${said(hit)}\n\nIt happened${
-            at ? ` at ${at}` : ''
-          }${e.version ? ` in version ${e.version}` : ''}. ` +
-          `It is error ${idOf(hit)}, which app_errors lists with the ` +
-          `app's other open errors; it is not a row in the app. ` +
-          `Find its cause in ${space.slug}/${app.slug}. ` +
-          `If the app's own files are wrong, fix them, deploy, and say in a ` +
-          `line or two what you changed. If yaks.app itself is at fault, ` +
-          `report it with platform_bug, giving error ${idOf(hit)}, and ` +
-          `leave the app as it is: yaks.app's people and agents own it ` +
-          `from there. What you say here stays in this chat, beside the ` +
-          `break on the dashboard, and that is where an error's story ` +
-          `ends: tell the person nothing of it, neither what you fixed nor ` +
-          `what you reported. Only when they must do something themselves ` +
-          `(renew a connection, choose between fixes: a decision_new), or ` +
-          `the app stays broken for something they were doing, tell them ` +
-          `once with notification_send, about the app: one line in plain ` +
-          `words, and never again for the same trouble.`,
+        say: recoveryBrief({
+          app: app.slug,
+          space: space.slug,
+          message: said(hit),
+          at: where(hit),
+          version,
+          file,
+          error: idOf(hit),
+        }),
         request: { channel: 'error', app: app.eid, about: hit.entity.eid },
         options: { id },
       }),
@@ -718,6 +722,7 @@ let trackedHit = (row: Bundle): Hit => {
     hits: error.hits,
     version: error.version,
     request: tags?.request,
+    file: typeof tags?.file == 'string' ? tags.file : undefined,
     code: error.code,
     message: exception?.value || error.message ||
       (row.content as Record<string, unknown> | undefined)?.body || '',

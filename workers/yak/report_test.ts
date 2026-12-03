@@ -792,6 +792,10 @@ test("the platform's own break is ours, not the app's", async () => {
     assertEquals(ours.length, 1)
     assertEquals(((ours[0].error as Comp).tags as Comp).request_id, requestId)
     assertEquals(typeof (ours[0].during as Comp).request, 'string')
+    let recovered = await k.at(`${acme64}.yaks.app`, '/shop/')
+    assertEquals(recovered.status, 200)
+    await recovered.body?.cancel()
+    assertStringIncludes(await agent.tool('app_versions', app), 'v1 (live)')
 
     // A platform failure while answering a page's query still belongs to
     // the platform, rather than being attributed to the app's release.

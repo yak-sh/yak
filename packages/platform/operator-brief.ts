@@ -47,3 +47,30 @@ export let standingBrief = async (
     section('Recent actions', actions, 'Earlier answer'),
   ].filter(Boolean).join('\n\n')
 }
+
+/** Give a space's Operator the evidence and tools for an app's reported break. */
+export let recoveryBrief = ({ app, space, message, at, version, file, error }: {
+  app: string
+  space: string
+  message: string
+  at: string
+  version?: number | null
+  file?: string
+  error: string
+}): string =>
+  `Fix this error in ${app}: ${message}\n\nIt happened${at ? ` at ${at}` : ''}${
+    version != null ? ` in version ${version}` : ''
+  }. ` +
+  (file
+    ? `The browser reported that this file could not load: ${file}. `
+    : '') +
+  `Read error ${error} with app_errors. Find its cause in ${space}/${app}. ` +
+  `Use app_versions to check what is live and verify what still affects visitors. ` +
+  `If the current release is healthy, record that and keep it serving. ` +
+  `If the app's files caused the break, decide whether to deploy a fix or use ` +
+  `app_rollback to restore a known good version of the affected app. ` +
+  `Verify what serves after your change. If yaks.app itself is at fault, ` +
+  `report it with platform_bug, giving error ${error}, and leave the app as it is. ` +
+  `Record your findings here, beside the break on the dashboard. ` +
+  `Use notification_send once if the person has to act or the app still blocks their work. ` +
+  `If they need to choose a fix, use decision_new.`

@@ -605,6 +605,7 @@ let RELEASING = new Set([
   'app_files',
   'app_preview',
   'app_deploy',
+  'app_rollback',
   'app_errors',
 ])
 
@@ -615,7 +616,7 @@ let OUTSIDE =
   "this turn answers words that are not the person's own (a break, what " +
   "visitors wrote, another thread's note, or what an app's page sent), so " +
   'it holds reads, telling ' +
-  'the person, and for a break app_files, app_preview, app_deploy and ' +
+  'the person, and for a break app_files, app_preview, app_deploy, app_rollback and ' +
   "app_errors, plus subscription_cancel for the person's subscriptions. The person's own next message gives " +
   'back every tool.'
 
@@ -2878,6 +2879,11 @@ export let operating = (
     if (persona.length) await g.apply(persona, { trusted: true })
     reached('persona', persona)
     let ctx = await context
+    let recovery = channel == 'error'
+      ? (await requestAt(store, session))?.request
+      : undefined
+    let rollbackApp = recovery?.channel == 'error' ? recovery.app : undefined
+    if (rollbackApp) ctx = { ...ctx, rollbackApp }
     // The platform admin's sessions also read the platform: who they are is
     // read through the whole directory, which the Operator's is not.
     let whole = (options.directory ?? opening(env))()
@@ -3122,7 +3128,9 @@ export let operating = (
             consulting,
             ...roster,
           ],
-          (t) => !!t.readOnly || (channel == 'error' && RELEASING.has(t.name)),
+          (t) =>
+            !!t.readOnly || channel == 'error' && RELEASING.has(t.name) &&
+              (t.name != 'app_rollback' || !!rollbackApp),
           why,
         ),
         // A member keeps telling themselves.

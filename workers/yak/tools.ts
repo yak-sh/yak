@@ -6669,6 +6669,12 @@ let OURS: Row[] = [
     },
     run: async (ctx, args) => {
       let { space, app, who, store } = await inApp(ctx, args, true, true)
+      if (ctx.rollbackApp && ctx.rollbackApp != app.eid) {
+        throw refuse(
+          'access',
+          'this recovery can only roll back the app that broke',
+        )
+      }
       let all = await versions(ctx.dir, app)
       let live = all.find((v) => v.version == app.version)
       let asked = args.version == null ? undefined : Number(args.version)
