@@ -60,9 +60,10 @@ test('remote transport reads the credential at each call, not when the door is m
   equal(seen, ['Bearer one', 'Bearer two'])
 })
 
-test('the box connector forwards its agent account and keeps explicit and sandbox sign-ins', async () => {
+test('the box connector defaults agents to checks and keeps explicit and sandbox sign-ins', async () => {
   let a = memoryAccounts()
-  a.connected('person-token', 'owner@example.test')
+  a.connected('person-token', 'owner@example.test', '2026-01-01T00:00:00Z')
+  a.connected('checks-token', 'checks@bot.yak.sh', '2026-01-02T00:00:00Z')
   a.config.plugins!.push({
     use: '@yaks/admin',
     with: { forward: 'http://127.0.0.1:5176/' },
@@ -84,6 +85,7 @@ test('the box connector forwards its agent account and keeps explicit and sandbo
   try {
     let answer = bridge(ask({ agent: true }), () => Promise.resolve(''))
     await answer({ id: 1, method: 'tools/list' })
+    await ask({ agent: true, as: 'admin' })('tools/list')
     await ask({ agent: true, as: 'owner' })('tools/list')
     await ask({ agent: false })('tools/list')
     await ask({
@@ -91,6 +93,7 @@ test('the box connector forwards its agent account and keeps explicit and sandbo
       env: (name) => name == 'YAKS_TOKEN' ? 'sandbox-token' : undefined,
     })('tools/list')
     equal(seen, [
+      ['https://yaks.app/mcp', 'Bearer checks-token', null],
       [
         'http://127.0.0.1:5176/?url=https%3A%2F%2Fyaks.app%2Fmcp',
         null,

@@ -106,24 +106,35 @@ Every commit on main deploys the yak worker through Workers Builds and runs CI
 asynchronously. Work is done when its affected tests pass and it lands; no agent
 waits for those background runs. `admin_deploys` as admin says what is live,
 `admin_errors` what broke, and a new failure reaches the tracker when it happens
-(M-37965). A live check of the platform runs in the agents' own space,
-`checks` (checks.yaks.app), as its owner `checks@bot.yak.sh`, and never as Jeff.
-It reads the rows the change wrote: a turn's `using{provider, model}` and
+(M-37965). A live check reads the rows the change wrote, including a turn's `using{provider, model}` and
 `cost{dollars}` (`conversation_read --lines`), spend rows, the entities it
 changed. What a model says about itself is not evidence, so never ask it.
 
-### Checking a customer's app
+### Platform checks and app drafts
 
-Agents never join a customer's space or app for a check. Even temporary
-viewer access can announce the join in the customer's Updates. Use the
-platform admin's read-only view to inspect production. For Connections,
+Jeff, 2026-12-02 (T-5271):
+
+> let's just not use any real accounts for testing
+
+> or spaces and apps, i mean
+
+> what? i mean you can work directly on it. you're allowed to test on the app when you're working on it
+
+> isn't that the point of drafts?
+
+Run platform checks in `checks` (`checks.yaks.app`) with dedicated test
+accounts and fixture apps with made-up data. Use `checks@bot.yak.sh` for the
+owner view and invite another test account to a fixture app to exercise a
+member role. Keep customer, personal and demo spaces out of platform tests.
+
+When your task is to change an app, build in that app's draft and exercise it
+with `app_preview` before releasing. Use your assigned access to the app.
+Draft preview uses its own branch of app data. For a platform check, keep
+join, submit, post and send steps in the test space. When investigating a
+production report, use the platform admin's read-only view. For Connections,
 open the space under **Spaces** in `/admin`, choose **View Connections as**
 for the owner, and open that address with `yak admin browse <address> --as admin`.
 For app records, use `yak admin query <space>/<app> '<query>' --as admin`.
-
-For a member's view or anything that can write, send, or trigger an
-integration, use a copy in `checks` with test data. Invite a test account
-to that copy for the role you need to exercise.
 
 When cleaning up former check access, select each confirmed customer space by
 its directory eid in `yak admin query yak/platform`. Use these filters with
@@ -135,9 +146,10 @@ the selection even if its eid is passed.
 
 ### Acting as checks
 
-Every yaks.app tool is a `yak` command, and `--as checks` signs that call in
-as checks@bot.yak.sh. The connection is already on this box, so there is no
-sign-in step:
+Every yaks.app tool is a `yak` command. On the shared box, a session defaults
+to `checks@bot.yak.sh` for yaks.app calls. Pass `--as checks` in scripts and
+examples to name the account even when running outside a session. The connection
+is already set up.
 
 ```sh
 yak about --as checks                  # "You are signed in as checks <checks@bot.yak.sh>"
@@ -146,22 +158,19 @@ yak app_files app=roster space=checks op=list --as checks
 yak operator_chat --space checks --as checks
 ```
 
-Use `--as checks` on `app_new` in this space. The platform admin connection
-used for directory inspection has a separate identity.
+Use `--space checks` on `app_new` and other space tools. Run checks for platform
+admin operations such as `admin_fee` against an in-memory kernel with a
+fixture admin and fixture data.
 
 A tool's own arguments are written `name=value`, and `name=@file` reads a
 value from a file (JSON for an array such as `drafts`). Every call made with
 `--as checks` on this box is one conversation, so drafts and other
 per-conversation state carry from one call to the next.
 
-The `mcp__…yaks_app__*` tools in an agent session are Jeff's claude.ai
-connector, signed in as him, with no way to pick another account. A live check
-never calls them: anything they write (`feedback` included) is written as Jeff,
-lands in his conversation, Updates and task list, and a chat with his Operator
-forks his conversation, where he sees it (one timing run left dozens of "ok"
-probes in his). Reading through them is fine. Never
-check in the `jeff` space or any person's, and never drive a person's Operator
-to measure or exercise it.
+The yaks.app connector in a Jeff-authenticated session writes as Jeff, including
+feedback, posts in Updates and chats with his Operator. Use the `yak` commands
+above for live checks. A timing run that drove his Operator left dozens of
+"ok" probes in his conversation.
 
 `operator_chat` and `conversation_start`/`conversation_send` speak as an
 outside agent (`entry.from`), in a fork under a task: never the person's own
@@ -176,21 +185,17 @@ between calls. Give every app a check creates a name and slug unique to that
 run, and keep the app ID it returns. When the run ends, even if the check
 fails, use `app_delete space=checks app=<id> --as checks` on only the apps
 created by that run. This moves them to recoverable trash. Discard the drafts
-the run opens (`op=discard draft=<id>`). A check that needs an account
-with nothing in it runs `yak admin throwaway '<command>'`, which puts its spaces
-in the trash once that command exits and so cuts off any Operator work still
-running. The account and its data remain recoverable until the person chooses
-permanent erasure through the confirmation page.
+the run opens (`op=discard draft=<id>`). To exercise a new member, use
+`yak admin throwaway '<command>'` for a fresh test account and invite it to
+the fixture app in `checks`. A flow that creates its own space can run over an
+in-memory kernel. `throwaway` puts the temporary account in recoverable trash
+when the command exits.
 
 ### A build Jeff will open
 
-A game or app you build to link Jeff to is built where he can open it signed
-in as himself: `yourname`, where checks is an editor (`app_new space=yourname`,
-`operator_chat --space yourname --as checks`). Never make a space for it:
-checks.yaks.app and every space checks owns are closed to him, and a clean
-slate is not a reason to create another space or raise checks' free-space
-allowance. Leave a linked build in place when the run ends; the cleanup
-above is for apps nobody was linked to.
+Build an app Jeff will open in `yourname`, where he can open it signed in as
+himself. Use that app's draft and preview, then release the version he will
+open. Leave a linked build in place when the run ends.
 
 An Operator's model varies from run to run, so one run of a behavior proves little:
 send the same kind of request three or more times and count. Comparing two
@@ -382,10 +387,9 @@ website session in its vault record beside its OAuth grant. The platform
 slides it forward as it is used. A website act signs checks in again when the
 session is missing or expired. `admin browse` also retries a rejected session
 using the code mailed to this graph (packages/admin/account.ts). A browser
-visit defaults to checks. For `/admin` pages, run
-`yak admin browse /admin/spending --as admin`. The private forwarder uses the
-admin bot's OAuth grant. The remote browser receives a short-lived cookie for
-`/admin` pages. To see a page as a member of a test copy in `checks`, accept
+visit defaults to the `checks` space and account. For read-only investigation
+of a production report on an `/admin` page, use e.g.
+`yak admin browse /admin/spending --as admin`. To see a page as a member of a fixture app in `checks`, accept
 the test account's invitation with `yak admin accept` and pass that account
 to `--as`. Visits can open pages on yaks.app's own
 hosts. For a page off yaks.app, thum.io renders a public URL

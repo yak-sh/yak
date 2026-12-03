@@ -50,21 +50,21 @@ wakes.
 
 ## Browser checks
 
-When checking a customer's live app, use the platform admin's read-only view
-where available. For member roles, form submissions, and other actions that can
-write data or send messages, use a copy in the `checks` space with test data.
-Join only the test copy. A temporary invitation to the customer's app can
-announce the join in the space's Updates.
+Run platform tests against fixture apps with made-up data and dedicated test
+accounts. Platform maintainers use the `checks` space and invite test accounts
+there for the roles they need. Investigate reports about a live app through the
+platform admin's read-only view where available.
 
-Use `app_preview` for a draft or a release in the test space. Its `steps`
-argument can tap controls and fill fields. Steps on a release act on that
-release's data.
+When working on an app, use `app_preview` with that app's draft before
+releasing. Its `steps` argument can tap controls and fill fields. A draft
+preview writes to its own branch of app data. Steps on a release act on that
+release's data, and external services can receive requests from either version.
 
 For a scripted check, use `code_mode`'s `browser`, a headless Chrome on
 Cloudflare that puppeteer drives (see
 [JavaScript and TypeScript Scripts](https://yaks.app/docs/code#javascript-and-typescript-scripts)).
 Open the draft address from `app_preview({app, screenshot: false})`, or a test
-account's invitation to the copy in a fresh page.
+account's invitation to a fixture app in a fresh page.
 
 The sandbox's Playwright is for a check that needs software WebGL, such as a 3D
 scene. Run a CommonJS file with Node and load Playwright with

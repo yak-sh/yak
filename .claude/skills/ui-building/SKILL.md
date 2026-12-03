@@ -386,13 +386,10 @@ stylesheet is compiled into the worker (apps/crayonbloom/look/look.ts). Never
 compose it from `env.FILES` reads: each is a trip through the gateway, about 30
 ms, and a new isolate pays all of them again. A page script is found only
 through a static `.html` file that names it, so a screen drawn in the browser
-keeps one. `app_preview` returns a screenshot of a pushed app's page, which is
-how a look is checked without a browser on the box: push a copy to the `checks`
-space, then
-`yak command app_preview --as checks --space checks --app <copy> --path <page> --json`,
-whose JSON carries the PNG in base64 (the plain output leaves the image out).
-The preview's sandbox answers no app door, so a screen that reads its rows
-through one shows empty there.
+keeps one. When working on a yaks app, `app_preview` opens its draft before
+release. For platform UI checks, use a fixture app in `checks` and pass
+`--as checks --space checks`. The preview JSON carries the screenshot in base64.
+See `end-to-end-checks` for account selection and production investigation.
 
 ## What a person reads and presses
 
@@ -507,10 +504,9 @@ screen, the way reading your diff is, not a gate or a check script
    `--width 1280 --height 800 --touch=false`. Read the screenshots in
    `.scratch/browse/`, fix what looks wrong, look again. Seconds, no deploy. The
    file has no scripts, so it shows what the server draws.
-2. **Once it is live:** after the deploy that carries it, open each changed page
-   with `yak admin browse <path>` at both widths, with the steps that reach a
-   changed menu, panel or dialog. Scripts run there, on the owner's kind of
-   data. Fix what looks off, forward.
+2. **Platform checks after deployment:** open the changed page in `checks`
+   with `yak admin browse <path>` at both widths. Use fixture data and steps
+   that reach the changed menu, panel or dialog. Fix what looks off, forward.
 3. **Keep the screenshots to yourself.** Jeff looks at the site; he wants no
    screenshots sent to him (#302292486b).
 

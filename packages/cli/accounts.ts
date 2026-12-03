@@ -16,7 +16,7 @@ import {
 } from './config.ts'
 import type { Reader } from './reader.ts'
 import { type Env, stateDir } from './store.ts'
-import { adminForward } from './account-forward.ts'
+import { adminForward, boxAccount } from './account-forward.ts'
 
 export let personalPath = (state: string): string => `${state}/accounts.json`
 /** Make the personal graph only on explicit auth. Domain plugins are secrets
@@ -138,10 +138,12 @@ export let accounts = <H extends AccountHost>(
     let path = opts.config ?? configPath(undefined, env) ?? personalPath(state)
     let config = await doors.config(path)
     let url = new URL((await import('./rpc.ts')).doorUrl(hostName))
+    let as = opts.as
     if (
       config && opts.agent !== undefined && url.origin == 'https://yaks.app'
     ) {
-      let forwarded = adminForward(config, opts.as, opts.agent)
+      as = boxAccount(config, as, opts.agent)
+      let forwarded = adminForward(config, as)
       if (forwarded) return forwarded
     }
     if (!config?.person) return null
@@ -151,7 +153,7 @@ export let accounts = <H extends AccountHost>(
     let direct =
       /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(config.person) ||
       /^(?:[a-z]+-)?[0-9]+$/i.test(config.person)
-    if (!opts.as && direct) {
+    if (!as && direct) {
       let r = await accountReader(
         config,
         // A prefixed ID is checked against every kind its owner carries. Its
@@ -181,7 +183,7 @@ export let accounts = <H extends AccountHost>(
       { graph: h.graph, vault: h.vault },
       owner,
       integration,
-      opts.as,
+      as,
     ))?.bearer ?? null
   }
   return { host, close, token }

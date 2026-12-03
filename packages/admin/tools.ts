@@ -16,6 +16,7 @@ import { said } from '@yaks/tools/result'
 import { valued } from '@yaks/tools/value'
 import type { Host } from '@yaks/host'
 import { person } from '@yaks/cli/host'
+import { CHECKS_ACCOUNT } from '@yaks/cli/account-forward'
 import { given, read as configAt, used } from '@yaks/cli/config'
 import type { Options as TrackerOptions } from '@yaks/tracker/routes'
 import { type Account, account } from './account.ts'
@@ -109,6 +110,8 @@ import type { Rows } from '@yaks/platform/operator-model'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 type Args = Record<string, unknown>
+
+let CHECKS_SPACE = 'checks'
 
 // The vault name a machine's tunnel token is kept under, which the box's
 // config names for @yaks/tunnel's service.
@@ -365,10 +368,16 @@ export let runs = (
     'vault' | 'config' | 'graph' | 'stopping' | 'fetch' | 'report'
   >,
 ): Runs => {
-  let acting = (a: Args) => account(host)(word(a, 'as'))
-  // A write is recorded as its account, and an agent's write is the agent's
-  // (M-31958): the platform admin, unless --as names the person's own.
-  let writing = (a: Args) => account(host)(word(a, 'as') ?? ADMIN)
+  let acting = (a: Args, fallback?: string) =>
+    account(host)(word(a, 'as') ?? fallback)
+  let atStore = (a: Args, target: unknown, fallback?: string) =>
+    acting(
+      a,
+      String(target).split('/')[0] == CHECKS_SPACE ? CHECKS_ACCOUNT : fallback,
+    )
+  // Writes in checks use its test account. Production operations default to
+  // the platform identity so their audit rows name the agent (M-31958).
+  let writing = (a: Args, target?: unknown) => atStore(a, target, ADMIN)
   // Infrastructure uses the box's Cloudflare/GitHub logins. Only the platform
   // admin or the configured person's own account may act on them.
   let platform = async (a: Args) => {
@@ -414,7 +423,7 @@ export let runs = (
 
     admin_accept: verb(async (call, _vault, _keep, graph) => {
       let a = argsOf(call)
-      let at = await acting(a)
+      let at = await acting(a, CHECKS_ACCOUNT)
       let session = await website(at)
       let letter = String(a.letter)
       let eid = (await graph.address([letter])).get(letter) ?? letter
@@ -458,15 +467,17 @@ export let runs = (
     // steps a person takes on it; its screenshots written beside the caller.
     admin_browse: verb(async (call) => {
       let a = argsOf(call)
-      let at = await account(host)(word(a, 'as') ?? 'checks@bot.yak.sh')
+      let at = await acting(a, CHECKS_ACCOUNT)
       if (!isFleetAddress(at.address)) {
         throw new CallError(
           'access',
           'Choose a bot account for a browser visit',
         )
       }
-      let page = String(a.url ?? '/')
       let directory = word(a, 'mockup')
+      let page = String(
+        a.url ?? (directory ? '/' : `https://${CHECKS_SPACE}.${zone()}/`),
+      )
       let file = word(a, 'html')
       if (directory != null && file != null) {
         throw new CallError('browse_files', 'Choose either --mockup or --html.')
@@ -934,7 +945,7 @@ export let runs = (
 
     admin_query: verb(async (call) => {
       let a = argsOf(call)
-      let at = await acting(a)
+      let at = await atStore(a, a.where)
       let filters = (a.filters ?? []) as string[]
       let rows = a.operator === true
         ? await operatorGraph(at.bearer, String(a.where), {
@@ -946,14 +957,14 @@ export let runs = (
 
     admin_schema: verb(async (call) => {
       let a = argsOf(call)
-      let at = await acting(a)
+      let at = await atStore(a, a.where)
       let doc = await storeSchema(at.bearer, String(a.where))
       return [valued(call, { result: doc })]
     }),
 
     admin_faces: verb(async (call) => {
       let a = argsOf(call)
-      let at = await acting(a)
+      let at = await atStore(a, a.where)
       return [valued(call, {
         result: await storeFaces(at.bearer, String(a.where), {
           face: word(a, 'face'),
@@ -972,7 +983,7 @@ export let runs = (
 
     admin_apply: verb(async (call) => {
       let a = argsOf(call)
-      let at = await writing(a)
+      let at = await writing(a, a.where)
       let applied = a.operator === true
         ? await operatorGraph(at.bearer, String(a.where), {
           bundles: a.bundles as Bundle[],
@@ -999,7 +1010,7 @@ export let runs = (
       let customer = a.private
         ? { buyer: word(a, 'buyer'), via: word(a, 'via') }
         : undefined
-      let at = await writing(a)
+      let at = await writing(a, where)
       let path = String(a.path)
       let bytes = await fs.readFile(path).catch((error) => {
         if (fs.isNotFound(error)) throw new Refused(`No local file at ${path}`)
@@ -1031,7 +1042,7 @@ export let runs = (
       if (where.split('/').length != 2) {
         throw new CallError('where', 'name an app as space/app')
       }
-      let at = await acting(a)
+      let at = await atStore(a, where)
       let eid = String(a.blob)
       let bytes = await storeBlob(at.bearer, where, eid)
       if (!bytes) {
@@ -1052,16 +1063,16 @@ export let runs = (
         )
       }
       let dir = String(a.dir).replace(/\/+$/, '')
-      let at = await writing(a)
-      note(`reading ${dir}…`)
-      let files = await read(dir)
-      note(`read ${files.length} local files`)
       let to = {
         app: word(a, 'app') ?? dir.slice(dir.lastIndexOf('/') + 1),
         space: word(a, 'space'),
         title: word(a, 'title'),
         access: word(a, 'access') as Target['access'],
       }
+      let at = await writing(a, to.space)
+      note(`reading ${dir}…`)
+      let files = await read(dir)
+      note(`read ${files.length} local files`)
       let known = await versions(
         homeOf(host.config.db),
         JSON.stringify([

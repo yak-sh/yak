@@ -634,21 +634,18 @@ implementing packages and working apps, not just against other prose.
 
 ## Debugging an app
 
-These commands pick a yaks.app account with `--as`. Without it they act as the
-configured person's own account, which on this box is the owner's. A write is
-stamped with the account that made it, and his name belongs only on an act he
-asked for (M-31958), so platform work goes `--as admin@bot.yak.sh`: the
-platform's admin, an owner of `yak`, which stands as an owner in every space
-through the connector's graph tier (tool.ts `roleIn`). A live check (an app, a
-subscription, the Operator) runs in `checks`, the agents' own space,
-`--as checks`, never through the session's yaks.app MCP tools, which are Jeff's
-(end-to-end-checks has the recipe). `operator_chat --space checks --as checks`
-reaches its Operator. `checks` is in idle-spaces.ts `PROTECTED`, so the sweep
-never takes it. Inspect production through the platform admin's read-only
-view. Use a copy in `checks` for member roles and write flows. Agents never
-join a customer's space or app for a check (end-to-end-checks).
-A game or app built for Jeff to open goes in `yourname`, where checks is an
-editor, never in a new space (end-to-end-checks).
+Use `--space checks --as checks` for platform checks. The box's agent CLI
+defaults yaks.app connector calls to that account. Use fixture apps with
+made-up data in `checks` and dedicated test accounts for the roles you need
+(`end-to-end-checks`). `operator_chat --space checks --as checks` reaches its
+Operator. Live reports are investigated through the platform admin's read-only
+view. `--as admin` selects the platform's identity for production operations.
+Jeff-authenticated connectors write as Jeff. His name belongs on acts he asked
+to have recorded as his (M-31958).
+
+When changing an app, test the changes in its own draft with `app_preview`
+before releasing. Build and preview in `yourname` when Jeff needs a link to
+the app itself.
 
 A call to the Operator is checked the same way, from a number of our own:
 `scripts/test-call.ts` beside this skill dials the platform's number from the

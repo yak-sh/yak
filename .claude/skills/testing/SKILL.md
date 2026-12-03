@@ -232,8 +232,9 @@ directory. Platform behavior belongs at the small generic effect boundary;
 check our decisions by handing that boundary controlled inputs.
 
 In workers/yak, `kernel()` and `fresh()` from probe.ts compose in-memory
-kernels. Tests on a shared kernel keep apart through their own people, spaces
-and hostnames. Test payment decisions through the payment interface with
+kernels. Tests on a shared kernel keep apart through their own fixture accounts,
+spaces and hostnames. For live platform checks, `end-to-end-checks` covers
+dedicated test accounts and fixture apps in `checks`. Test payment decisions through the payment interface with
 controlled responses; tests never charge a sandbox or obtain credentials. A
 kernel answers without a network hop, so work a request leaves running (a
 deploy's post-commit effects) has not happened when the answer arrives: await

@@ -58,12 +58,14 @@ export let gitCredentialCommand: Command = {
   run: async ({ operation }, ctx) => {
     let input = await ctx.reads.stdin()
     if (operation != 'get' || !spaceOf(input)) return 0
-    // Use the selected account. The shared box's admin forwarder is a
-    // transport for platform administration, not this person's Git login.
     let credential = await gitCredential(
       input,
       () =>
-        accountToken('yaks.app', ctx.state, { config: ctx.config, as: ctx.as }),
+        accountToken('yaks.app', ctx.state, {
+          config: ctx.config,
+          as: ctx.as,
+          agent: !!ctx.via,
+        }),
       (token) => rpc({ url: doorUrl('yaks.app'), token }),
     ).catch(() => undefined)
     if (credential) ctx.out(credential)

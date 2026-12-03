@@ -811,10 +811,10 @@ config has it. A machine with no graph creates a small personal graph in its CLI
 state directory on its first `yak auth`.
 
 `--as <account>` is optional on commands that reach yaks.app. An agent session
-on a box with an admin forwarder uses that account by default. For other CLI
-calls, the connection whose account matches the configured person's own address
-wins, with the oldest connection as fallback. `YAKS_TOKEN` still supplies a
-sandbox bearer without opening a graph.
+on the shared box defaults to `checks@bot.yak.sh`. Select `--as admin` for
+platform operations. For other CLI calls, the connection whose account matches
+the configured person's own address wins, with the oldest connection as
+fallback. `YAKS_TOKEN` still supplies a sandbox bearer without opening a graph.
 
 Global flags stay separate from tool arguments. For a tool property with the
 same name, use `name=value`. This selects the installer's account and names the
@@ -906,8 +906,8 @@ commands; no separate admin forwarding command is needed.
 
 ```sh
 yak where matt
-yak app_list --as admin@bot.yak.sh
-yak app_errors --space yourname --app vale
+yak app_list --space checks --as checks
+yak app_errors --space checks --app vale --as checks
 ```
 
 ### Reporting outside the watched graph

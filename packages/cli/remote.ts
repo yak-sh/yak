@@ -11,7 +11,7 @@ import type { Result } from './roster.ts'
 import type { Host } from '@yaks/host'
 import { located, person } from './config.ts'
 import type { AccountOptions } from './accounts.ts'
-import { adminForward, forwarded } from './account-forward.ts'
+import { adminForward, boxAccount, forwarded } from './account-forward.ts'
 
 type Selection = {
   as?: string
@@ -132,7 +132,8 @@ export let delivery = (
     if (explicit) return explicit
     let url = new URL(doorUrl(name))
     if (url.origin == 'https://yaks.app') {
-      let forwarded = adminForward(host.config, as, agent)
+      as = boxAccount(host.config, as, agent)
+      let forwarded = adminForward(host.config, as)
       if (forwarded) return forwarded
     }
     let owner = await person(host)

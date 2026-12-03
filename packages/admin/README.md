@@ -90,11 +90,11 @@ On the shared box, `@yaks/admin` config names `forward` as
 passes requests through `bin/admin-forward.ts`; a CLI or MCP process receives
 only this transport address. The admin's connection is removed from the shared
 graph and vault after migration. Ordinary account selection, including the
-owner's own connection, stays with @yaks/connections. On this box, a CLI call to
-yaks.app from an agent session also uses the forwarder. A local MCP client can
-run `yak mcp --host yaks.app --as admin` to select the agent sign-in explicitly.
-For an exact act the owner asked to have recorded as theirs, use `--as` with
-their email. Their separate sign-in stays available.
+owner's own connection, stays with @yaks/connections. On this box, a connector
+call to yaks.app from an agent session defaults to `checks@bot.yak.sh`. A local
+MCP client can set up checks with `yak mcp --host yaks.app --as checks`. For an
+exact act the owner asked to have recorded as theirs, use `--as` with their
+email. Their separate sign-in stays available.
 
 `yak-admin-forward.service` runs a bundled copy of that entry under the separate
 `yak-admin` Unix identity. Its root-owned code and runtime live in
@@ -168,7 +168,7 @@ outside that command's process tree runs as the account. The account enters
 recoverable trash on yaks.app when the command ends, retaining what it made.
 
 ```sh
-yak admin throwaway 'yak admin query reviewer/notes .doc' --name reviewer
+yak admin throwaway 'yak about' --name reviewer
 ```
 
 A name that already has a connection uses it and leaves it in place. A process
@@ -180,7 +180,7 @@ keep across commands is an ordinary sign-in:
 
 ```sh
 yak auth yaks.app --as reviewer@bot.yak.sh
-yak admin query reviewer/notes '.doc' --as reviewer
+yak admin query checks/notes '.doc' --as reviewer
 ```
 
 ## Moving a far store
@@ -246,15 +246,16 @@ directory. It takes the steps a person would: tap, type, press a key, swipe,
 open a phone's keyboard, clear a field, wait, take a screenshot. Each screenshot
 is written to `--to` (default `.scratch/browse`), the last as `end.png`; the
 answer says the status, the page's errors and its text. The window is a phone's,
-390 × 844 with touch, unless named. `browse` defaults to `checks@bot.yak.sh` and
-takes any account the fleet holds: a test account, the demo account `yourname`
-or the admin. Use `--as admin` for `/admin` pages and read-only inspection of a
-customer's space. Agents never join a customer's space or app for a check. To
-check a member's view or a write flow, invite a test account to a copy in
-`checks` with the role to exercise, accept the invitation, and select that
-account with `--as`. `--html <file>` shows a page as a checkout draws it, before
-it deploys: the browser answers the page's first load with the file
-(@yaks/platform/still makes one), and everything else comes from yaks.app.
+390 × 844 with touch, unless named. `browse` defaults to the `checks` space as
+`checks@bot.yak.sh`. Platform tests use fixture apps with made-up data in
+`checks`. Invite a dedicated test account to a fixture app to exercise a member
+role, accept its invitation and select the account with `--as`. When working on
+an app, use its draft and `app_preview`. Use `--as admin` for read-only
+investigation of production reports on `/admin` pages. App store commands
+targeting `checks` also default to `checks@bot.yak.sh`. `--html <file>` shows a
+page as a checkout draws it, before it deploys: the browser answers the page's
+first load with the file (@yaks/platform/still makes one), and everything else
+comes from yaks.app.
 
 Use `--mockup <directory>` to open a mockup with its own stylesheets, scripts,
 and images. The page path is relative to the directory and defaults to
@@ -274,7 +275,7 @@ yak admin browse https://checks.yaks.app/ --width 1280 --height 800 --touch=fals
 
 To inspect a space's Connections page, open its entry under **Spaces** in
 `/admin` and follow **View Connections as** for its owner. Pass the resulting
-address to `yak admin browse --as admin` to check it in an isolated browser.
+address to `yak admin browse --as admin` to inspect it in an isolated browser.
 Catalog search and connection details use the selected owner's data. The view is
 read-only and uses the admin's sign-in. It shows each MCP server by its origin
 alone, and no text on it holds a server's path or query, where a hosted server's

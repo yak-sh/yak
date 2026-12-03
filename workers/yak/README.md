@@ -615,10 +615,10 @@ consumer.
 
 ### Staging admin requests
 
-For a billing check, sign in to `https://yaks.fyi` with the staging platform
-admin account and use that session on the staging apex. These operations are
-served over the admin HTTP API. The matching tools run through the box's local
-tasks MCP or the local `yak admin` CLI.
+Test admin billing changes through the in-memory kernel with a fixture admin,
+fixture spaces and controlled payment responses. For staging operations,
+`https://yaks.fyi` serves the admin HTTP API with staging credentials. The box's
+local tasks MCP and `yak admin` CLI expose the matching commands.
 
 | Operation                                | Staging read                     | Local tasks MCP | Local CLI                  |
 | ---------------------------------------- | -------------------------------- | --------------- | -------------------------- |

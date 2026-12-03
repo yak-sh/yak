@@ -397,11 +397,12 @@ test("a store's rows are answered as data, their eids whole wherever the answer 
   }
 })
 
-test('a store write is recorded as the platform admin unless --as names another account', async () => {
+test('store calls use checks for a test copy and honor an explicit account', async () => {
   let { host, kept, ask } = await box()
   try {
     await kept('own@example.com', 'own-bearer')
     await kept(ADMIN, 'admin-bearer')
+    await kept('checks@bot.yak.sh', 'checks-bearer')
     let seen: string[] = []
     await answering(
       (_url, init) => {
@@ -409,15 +410,22 @@ test('a store write is recorded as the platform admin unless --as names another 
         return Response.json({ result: { structuredContent: { result: [] } } })
       },
       async () => {
-        await ask('admin_apply', { where: 'jeff/recipes', bundles: [] })
+        await ask('admin_query', { where: 'checks/recipes', filters: ['.doc'] })
+        await ask('admin_apply', { where: 'checks/recipes', bundles: [] })
+        await ask('admin_apply', { where: 'grove/recipes', bundles: [] })
         await ask('admin_apply', {
-          where: 'jeff/recipes',
+          where: 'grove/recipes',
           bundles: [],
           as: 'own@example.com',
         })
       },
     )
-    equal(seen, ['Bearer admin-bearer', 'Bearer own-bearer'])
+    equal(seen, [
+      'Bearer checks-bearer',
+      'Bearer checks-bearer',
+      'Bearer admin-bearer',
+      'Bearer own-bearer',
+    ])
   } finally {
     await host.close()
   }
@@ -584,7 +592,7 @@ test('delete and accept explain browser OAuth has no website session before maki
     }, async () => {
       for (let name of ['admin_delete', 'admin_accept']) {
         await assertRejects(
-          () => ask(name, { space: 'example', letter: 'missing' }),
+          () => ask(name, { space: 'example', letter: 'missing', as: 'own' }),
           Refused,
           'no website session',
         )

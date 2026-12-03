@@ -10,30 +10,24 @@
 //
 //   deno task app-deploy:time
 //
-// It holds a temporary test account for NAME and mints a
-// one-hour grant narrowed to that account's own space for the run: never the
-// owner's account, never an account key. The grant is read from `yak grant`'s
-// answer, kept in memory, never printed, and revoked at the end. HOST defaults
-// to production because staging (yaks.fyi) cannot sign anyone in until it can
-// mail (T-34979). The app is a throwaway, deleted forever at the end; this
-// records and never commits or pushes. The account and its local connection
-// end with the run unless they were already connected before it.
+// The checks account mints a one-hour grant narrowed to the checks space.
+// The grant stays in memory and is revoked at the end. HOST defaults to
+// yaks.app. Each run puts its temporary app into recoverable trash.
 import { RECORD, type Row, type Stat } from '../bench/app-deploy.ts'
+import { CHECKS_ACCOUNT } from '@yaks/cli/account-forward'
 
-let who = Deno.env.get('NAME') ?? 'app-deploy-bench'
-let space = who
+let space = 'checks'
 let host = Deno.env.get('HOST') ?? 'yaks.app'
-let app = Deno.env.get('APP') ?? `bench-${Date.now().toString(36)}`
+let app = `bench-${crypto.randomUUID().slice(0, 8)}`
 let runs = Number(Deno.env.get('RUNS') ?? 5)
 let record = RECORD
 let mcp = `https://${host}/mcp`
 let id = 0
 
-// `yak` as the throwaway: its connector tools, answered as JSON. It signs the
-// account in when it has no connection yet.
+// The saved checks connection, with any inherited sandbox bearer cleared.
 let yak = async (...args: string[]) => {
   let out = await new Deno.Command('yak', {
-    args: ['--host', host, '--as', who, '--json', ...args],
+    args: ['--host', host, '--as', CHECKS_ACCOUNT, '--json', ...args],
     env: { YAKS_TOKEN: '' },
     stdout: 'piped',
     stderr: 'piped',
@@ -45,15 +39,16 @@ let yak = async (...args: string[]) => {
 }
 
 // The run's grant, minted once. Its token only ever sits in `grant`.
-let grant = ''
 let mint = async () => {
   let said = await yak('grant', '--space', space)
   let body: string = JSON.parse(said).result?.[0]?.content?.body ?? ''
-  let m = body.match(/^yak login (\S+)/)
-  if (!m) throw new Error('grant: no token in the answer')
-  grant = m[1]
+  let bearer = /^yak login (\S+)/.exec(body)?.[1]
+  let id = /grant with revoke ([a-f0-9]+)\./.exec(body)?.[1]
+  if (!bearer || !id) {
+    throw new Error('grant: expected a token and revocation id')
+  }
+  return { bearer, id }
 }
-let token = () => grant
 
 // `name;dur=N` entries → ms by stage.
 export let stages = (header: string | null) =>
@@ -64,34 +59,35 @@ export let stages = (header: string | null) =>
     }),
   ) as Record<string, number>
 
-let call = async (name: string, args: Record<string, unknown>) => {
-  let res = await fetch(mcp, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      authorization: `Bearer ${token()}`,
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: ++id,
-      method: 'tools/call',
-      params: { name, arguments: args },
-    }),
-  })
-  let text = await res.text()
-  if (!res.ok) throw new Error(`${name}: ${res.status} ${text.slice(0, 300)}`)
-  // streamable http may answer SSE; take the last data: line
-  let data = text.startsWith('event:') || text.startsWith('data:')
-    ? text.split('\n').filter((l) => l.startsWith('data:')).pop()!.slice(5)
-    : text
-  let json = JSON.parse(data)
-  if (json.error) throw new Error(`${name}: ${JSON.stringify(json.error)}`)
-  if (json.result?.isError) {
-    throw new Error(`${name}: ${JSON.stringify(json.result.content)}`)
+let connector =
+  (bearer: string) => async (name: string, args: Record<string, unknown>) => {
+    let res = await fetch(mcp, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${bearer}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: ++id,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
+    })
+    let text = await res.text()
+    if (!res.ok) throw new Error(`${name}: ${res.status} ${text.slice(0, 300)}`)
+    // streamable http may answer SSE; take the last data: line
+    let data = text.startsWith('event:') || text.startsWith('data:')
+      ? text.split('\n').filter((l) => l.startsWith('data:')).pop()!.slice(5)
+      : text
+    let json = JSON.parse(data)
+    if (json.error) throw new Error(`${name}: ${JSON.stringify(json.error)}`)
+    if (json.result?.isError) {
+      throw new Error(`${name}: ${JSON.stringify(json.result.content)}`)
+    }
+    return stages(res.headers.get('server-timing'))
   }
-  return stages(res.headers.get('server-timing'))
-}
 
 let url = (path: string) => `https://${space}.${host}/${app}/${path}`
 
@@ -163,6 +159,7 @@ type Hops = Record<string, number>[]
 // One change until it is live: app_files stages it, app_deploy releases it,
 // and the clock stops when `path` answers with `marker`.
 let ship = async (
+  call: ReturnType<typeof connector>,
   lap: Lap,
   hops: { files: Hops; deploy: Hops },
   files: Record<string, unknown>,
@@ -172,7 +169,13 @@ let ship = async (
   let t0 = performance.now()
   hops.files.push(await call('app_files', { app, space, ...files }))
   let t1 = performance.now()
-  hops.deploy.push(await call('app_deploy', { app, space }))
+  hops.deploy.push(
+    await call('app_deploy', {
+      app,
+      space,
+      message: 'Release the deploy timing fixture',
+    }),
+  )
   lap.write.push(t1 - t0)
   lap.deploy.push(performance.now() - t1)
   lap.live.push(await live(path, marker, t0))
@@ -184,52 +187,30 @@ let summary = (lap: Lap) => ({
   live: stats(lap.live),
 })
 
-let measure = async () => {
-  console.log(`app ${space}.${host}/${app}/ runs=${runs}`)
-  await mint()
-  await call('app_new', { slug: app, title: 'bench (throwaway)', space })
-  let version = (await fetch(`https://${host}/`, { method: 'HEAD' })).headers
-    .get('x-yak-version')
-
+let measure = async (call: ReturnType<typeof connector>) => {
   let first: Lap = { write: [], deploy: [], live: [] }
   let edit: Lap = { write: [], deploy: [], live: [] }
   let hops = {
     ship: { files: [], deploy: [] },
     edit: { files: [], deploy: [] },
   }
-  try {
-    for (let i = 0; i < runs; i++) {
-      let m = `w${i}-${Math.random().toString(36).slice(2)}`
-      await ship(first, hops.ship, { files: three(m) }, 'index.html', m)
+  for (let i = 0; i < runs; i++) {
+    let m = `w${i}-${Math.random().toString(36).slice(2)}`
+    await ship(call, first, hops.ship, { files: three(m) }, 'index.html', m)
 
-      let s = `s${i}-${Math.random().toString(36).slice(2)}`
-      await ship(
-        edit,
-        hops.edit,
-        { path: 'app.js', content: `console.log('${s}')` },
-        'app.js',
-        s,
-      )
-    }
-  } finally {
-    // The throwaway goes whatever happened above; a delete that fails must not
-    // hide the error that stopped the runs, so it is said beside it.
-    try {
-      await call('app_delete', { app, space, forever: true })
-      let gone = await fetch(url('index.html'), { cache: 'no-store' })
-      await gone.text()
-      console.log(`deleted forever; GET index.html → ${gone.status}`)
-    } catch (e) {
-      console.error(
-        `app_delete failed — delete ${space}/${app} by hand: ${
-          e instanceof Error ? e.message : e
-        }`,
-      )
-    }
-    // The grant ends itself, and nothing else: a revoke by the token it names.
-    await call('grant', { revoke: grant }).catch(() => {})
+    let s = `s${i}-${Math.random().toString(36).slice(2)}`
+    await ship(
+      call,
+      edit,
+      hops.edit,
+      { path: 'app.js', content: `console.log('${s}')` },
+      'app.js',
+      s,
+    )
   }
 
+  let version = (await fetch(`https://${host}/`, { method: 'HEAD' })).headers
+    .get('x-yak-version')
   let row: Row = {
     at: new Date().toISOString(),
     host,
@@ -250,17 +231,22 @@ let measure = async () => {
 }
 
 export let main = async () => {
-  let { accountHost, closeAccounts } = await import(
-    '../packages/cli/accounts.ts'
-  )
-  let { configPath } = await import('@yaks/cli/config')
-  let { temporary } = await import('../packages/admin/throwaway.ts')
-  let path = configPath()
-  if (!path) throw new Error('A configured graph is required to sign in')
+  console.log(`app ${space}.${host}/${app}/ runs=${runs}`)
+  let { bearer, id } = await mint()
+  let call = connector(bearer)
   try {
-    await temporary(await accountHost(path), who, measure)
+    await call('app_new', { slug: app, title: 'Deploy timing', space })
+    try {
+      await measure(call)
+    } finally {
+      await call('app_delete', { app, space }).catch((e) => {
+        console.error(`app_delete failed for ${space}/${app}: ${e}`)
+      })
+    }
   } finally {
-    await closeAccounts()
+    await yak('grant', '--revoke', id).catch((e) => {
+      console.error(`revoking the timing grant failed: ${e}`)
+    })
   }
 }
 

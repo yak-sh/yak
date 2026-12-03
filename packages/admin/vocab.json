@@ -76,7 +76,7 @@
       "noun": "admin",
       "verb": "accept",
       "title": "Accept an invitation addressed to this account",
-      "description": "Accept the signed invitation link in a local mail entity using this account’s session. The link and session are never printed.\n\n  yak admin accept E-41217 --as admin@bot.yak.sh\n\nRequires the website session retained by a code sign-in; browser OAuth sign-ins have none.",
+      "description": "Accept the signed invitation link in a local mail entity using this account’s session. The link and session are never printed.\n\n  yak admin accept E-41217 --as checks\n\nRequires the website session retained by a code sign-in; browser OAuth sign-ins have none.",
       "input": {
         "letter": {
           "type": "string",
@@ -84,7 +84,7 @@
         },
         "as": {
           "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to checks@bot.yak.sh. Select a dedicated test account for an invitation to a fixture app in checks"
         }
       },
       "required": [
@@ -101,11 +101,11 @@
       "noun": "admin",
       "verb": "browse",
       "title": "Open a page of yaks.app or a local mockup in Cloudflare’s browser",
-      "description": "Opens a page of yaks.app in Cloudflare's browser, signed in as the selected test bot or platform admin, takes the steps a person would, and writes each screenshot to <to>/<name>.png, the last as end.png. The answer says the HTTP status, the files, the dialogs the page opened and its errors, then its visible text. The window is a phone's (390 × 844, touch) unless named. Defaults to checks@bot.yak.sh. Use the platform admin's read-only view to inspect a customer's space. For a member's view or a write flow, select a test account with access to a copy in the checks space. Use --as admin to open /admin pages. Use --stranger to see a page as somebody not signed in does. Use --html to see a page as your checkout renders it, before it deploys: the page's first load answers with that file (made with @yaks/platform/still), and everything else comes from yaks.app. Use --record to film the steps: a frame each time the page changes, written as rec-<ms>.jpg, for a demo video. Use --mockup <directory> to visit a local mockup with its own assets. Name a page relative to that directory, or omit the page to open index.html.\n\nSteps, a JSON array taken in order after the page loads: {\"tap\": selector} (the first one shown), {\"hover\": selector} (rests the mouse on it, as before a press), {\"type\": text, \"into\": selector}, {\"clear\": selector}, {\"press\": key}, {\"swipe\": [x1, y1, x2, y2]}, {\"keyboard\": pixels} (a phone's on-screen keyboard opens over that many pixels, which shrinks the window; 0 closes it), {\"wait\": ms}, {\"shot\": name}, {\"open\": path} (opens it again, through what the first open cached: a warm open), {\"push\": message} (pushes that JSON to the site's service worker, as its push service would), {\"offline\": true|false} (takes the page and its service worker off the network, or back onto it at the view's speed), {\"eval\": expression} (runs it in the page as its own scripts run, awaited, and says what it came to as JSON on an eval line: a measure taken or a change tried in place). The answer's timings say where a load went: DNS, connect, the server's wait and its own hops, the HTML's bytes, first paint, the CSS, JS and fonts it fetched, and when the page marked itself usable. Each long animation frame is a `frame` line: its render, its style and layout, and the scripts that held it with the layout each forced; --trace adds a `task` line for each long task, its time split by what it was spent on. A wait that expires ends the visit with a refusal naming what it waited for. Other step errors can end the steps and return a screenshot and page diagnostics. An alert, confirm or prompt the page opens is dismissed (a confirm answers false, a prompt null) and listed in the answer.\n\n  yak admin browse /admin/spending --as admin\n  yak admin browse /manage/checks/operator --as checks\n  yak admin browse /manage/checks/operator --steps '[{\"tap\":\"textarea\"},{\"keyboard\":336},{\"shot\":\"keyboard\"}]' --as checks\n  yak admin browse https://checks.yaks.app/roster/ --width 1280 --height 800 --touch=false --as checks\n  yak admin browse /manage/checks/people --width 1280 --height 800 --touch=false --dark --as checks\n  yak admin browse '/login?return=/install?name=recipes' --stranger\n  yak admin browse /checks/updates --html .scratch/updates.html --width 1280 --height 800 --touch=false\n  yak admin browse /checks --cold --cpu 4 --network fast-4g --width 375 --height 812 --steps '[{\"open\":\"/checks\"}]'",
+      "description": "Opens a page of yaks.app in Cloudflare's browser, signed in as the selected test bot or platform admin, takes the steps a person would, and writes each screenshot to <to>/<name>.png, the last as end.png. The answer says the HTTP status, the files, the dialogs the page opened and its errors, then its visible text. The window is a phone's (390 × 844, touch) unless named. Defaults to the checks space as checks@bot.yak.sh. Run platform checks on fixture apps with made-up data in checks and select a test account for the role. When changing an app, test it in its own draft with app_preview. Use --as admin on /admin pages for read-only investigation of production reports. Use --stranger to see a page as somebody not signed in does. Use --html to see a page as your checkout renders it, before it deploys: the page's first load answers with that file (made with @yaks/platform/still), and everything else comes from yaks.app. Use --record to film the steps: a frame each time the page changes, written as rec-<ms>.jpg, for a demo video. Use --mockup <directory> to visit a local mockup with its own assets. Name a page relative to that directory, or omit the page to open index.html.\n\nSteps, a JSON array taken in order after the page loads: {\"tap\": selector} (the first one shown), {\"hover\": selector} (rests the mouse on it, as before a press), {\"type\": text, \"into\": selector}, {\"clear\": selector}, {\"press\": key}, {\"swipe\": [x1, y1, x2, y2]}, {\"keyboard\": pixels} (a phone's on-screen keyboard opens over that many pixels, which shrinks the window; 0 closes it), {\"wait\": ms}, {\"shot\": name}, {\"open\": path} (opens it again, through what the first open cached: a warm open), {\"push\": message} (pushes that JSON to the site's service worker, as its push service would), {\"offline\": true|false} (takes the page and its service worker off the network, or back onto it at the view's speed), {\"eval\": expression} (runs it in the page as its own scripts run, awaited, and says what it came to as JSON on an eval line: a measure taken or a change tried in place). The answer's timings say where a load went: DNS, connect, the server's wait and its own hops, the HTML's bytes, first paint, the CSS, JS and fonts it fetched, and when the page marked itself usable. Each long animation frame is a `frame` line: its render, its style and layout, and the scripts that held it with the layout each forced; --trace adds a `task` line for each long task, its time split by what it was spent on. A wait that expires ends the visit with a refusal naming what it waited for. Other step errors can end the steps and return a screenshot and page diagnostics. An alert, confirm or prompt the page opens is dismissed (a confirm answers false, a prompt null) and listed in the answer.\n\n  yak admin browse /admin/spending --as admin\n  yak admin browse /manage/checks/operator --as checks\n  yak admin browse /manage/checks/operator --steps '[{\"tap\":\"textarea\"},{\"keyboard\":336},{\"shot\":\"keyboard\"}]' --as checks\n  yak admin browse https://checks.yaks.app/roster/ --width 1280 --height 800 --touch=false --as checks\n  yak admin browse /manage/checks/people --width 1280 --height 800 --touch=false --dark --as checks\n  yak admin browse '/login?return=/install?name=recipes' --stranger\n  yak admin browse /checks/updates --html .scratch/updates.html --width 1280 --height 800 --touch=false\n  yak admin browse /checks --cold --cpu 4 --network fast-4g --width 375 --height 812 --steps '[{\"open\":\"/checks\"}]'",
       "input": {
         "url": {
           "type": "string",
-          "description": "the page: a path on yaks.app or an https address on its zone, or a relative page path with --mockup (default /)"
+          "description": "the page: a path on yaks.app or an https address on its zone, or a relative page path with --mockup (default https://checks.yaks.app/, or index.html for a mockup)"
         },
         "steps": {
           "type": "array",
@@ -182,7 +182,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the test bot’s yaks.app connection, matched by whole address or the part before @ (default checks@bot.yak.sh), or admin for /admin pages"
+          "description": "a dedicated test account matched by whole address or the part before @ (default checks@bot.yak.sh). Use admin for read-only investigation on /admin pages"
         }
       },
       "openWorld": true,
@@ -291,7 +291,7 @@
       "noun": "admin",
       "verb": "fee",
       "title": "Read or set a platform fee",
-      "description": "Read or set the platform fee in basis points. With a space, read its effective fee or set an override. Without a space, read or set the platform default. The selected account must own the platform.\n\n  yak admin fee --as admin@bot.yak.sh\n  yak admin fee 0 --space example --as admin@bot.yak.sh",
+      "description": "Read or set the platform fee in basis points. With a space, read its effective fee or set an override. Without a space, read or set the platform default. The selected account must own the platform. Exercise fee changes in an in-memory kernel with a fixture admin. These commands read production settings.\n\n  yak admin fee --as admin\n  yak admin fee --space <space> --as admin",
       "input": {
         "space": {
           "type": "string",
@@ -749,7 +749,7 @@
         },
         "as": {
           "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to checks@bot.yak.sh in the checks space. Elsewhere it selects your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -787,7 +787,7 @@
         },
         "as": {
           "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to checks@bot.yak.sh in the checks space. Elsewhere it selects your own email, then the oldest saved account"
         }
       },
       "required": [
@@ -840,7 +840,7 @@
         },
         "as": {
           "type": "string",
-          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to checks@bot.yak.sh in the checks space. Elsewhere it selects your own email, then the oldest saved account"
         }
       },
       "required": ["where"],
@@ -948,7 +948,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is the platform admin, admin@bot.yak.sh, so an agent's write is recorded as the agent; name the person's own account only for a write they asked for"
+          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Defaults to checks@bot.yak.sh in the checks space and to the platform admin, admin@bot.yak.sh, for production operations; name the person's own account only for a write they asked for"
         }
       },
       "required": [
@@ -990,7 +990,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is the platform admin, admin@bot.yak.sh, so an agent's write is recorded as the agent; name the person's own account only for a write they asked for"
+          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Defaults to checks@bot.yak.sh in the checks space and to the platform admin, admin@bot.yak.sh, for production operations; name the person's own account only for a write they asked for"
         },
         "private": {
           "type": "boolean",
@@ -1098,7 +1098,7 @@
         },
         "as": {
           "type": "string",
-          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Default is the platform admin, admin@bot.yak.sh, so an agent's write is recorded as the agent; name the person's own account only for a write they asked for"
+          "description": "the owner’s yaks.app connection, matched by whole address or the part before @; list the owner’s connections with connection_list(owner), or yak connection list <owner> (owner id or name), and use a yaks.app entry’s account. Defaults to checks@bot.yak.sh in the checks space and to the platform admin, admin@bot.yak.sh, for production operations; name the person's own account only for a write they asked for"
         }
       },
       "required": [
