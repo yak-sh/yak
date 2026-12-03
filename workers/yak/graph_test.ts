@@ -672,6 +672,25 @@ test('a wide subscription opens and refreshes in its original order and window',
   }
 })
 
+test('a listing names a person by title whatever their doc weighs', async () => {
+  let store = await cookbook(
+    state(),
+    JSON.stringify({ $defs: { meal: { component: true, properties: {} } } }),
+  )
+  await post(store, '/apply', [{ entity: { eid: CAKE }, meal: {} }], owner)
+  let body = 'x'.repeat(2_200_000)
+  let doc = { title: 'Ada', body }
+  await post(store, '/apply', [{ entity: { eid: ADA }, doc }], owner)
+  let answer = await get(
+    store,
+    `/query?q=${encodeURIComponent('.meal&?created&.limit=5')}&listing=1`,
+    owner,
+  )
+  assertEquals(answer.status, 200)
+  let [row] = await answer.json()
+  assertEquals(row.created.by, { eid: ADA, name: 'Ada' })
+})
+
 test('a Store commits a large delete within its operation budget', async () => {
   let ctx = state()
   using _db = ctx.storage

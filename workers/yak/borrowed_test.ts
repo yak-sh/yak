@@ -357,3 +357,20 @@ test('an app tells the Operator whose subscription read it of each commit, until
   await new Promise((done) => setTimeout(done, 300))
   equal(told.spaces, [space.eid, space.eid])
 })
+
+// Last, since its wide books would join every listing of `.book` after it.
+test('a listing of a borrowed word wider than the read budget pages across its homes', async () => {
+  let title = 'w'.repeat(100_000)
+  let rows = Array.from({ length: 40 }, () => ({
+    entity: { eid: crypto.randomUUID() },
+    book: { title, author: 'Wide' },
+  }))
+  await ask(shelf, '/apply', { method: 'POST', body: JSON.stringify(rows) })
+  let line = `/query?q=${
+    encodeURIComponent('.book.author=Wide&?doc&.limit=30')
+  }&listing=1`
+  let ids = (out: Bundle[]) => out.map((b) => b.entity.eid)
+  let home = await ask(shelf, line, {}, false)
+  equal(home.length, 30)
+  equal(ids(await ask(loans, line)), ids(home))
+})

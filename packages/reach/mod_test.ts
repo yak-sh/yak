@@ -289,3 +289,16 @@ test('a watch says each member revision under its address, and a read again says
   assertEquals(Object.keys(last).sort(), ['me/books', 'me/loans'])
   lent.stop()
 })
+
+test('a member refusal the words say stops the read fails it, and another leaves the member out', async () => {
+  let { both: [books, loans] } = await setup()
+  let full = new Error('page too big')
+  let refusing = { ...loans, read: () => Promise.reject(full) }
+  let fan = reach({ core: loadVocab([core]), stops: (e) => e === full })
+  await assertRejects(() => fan.read([books, refusing], '.book&?loan'))
+  let quiet = reach({ core: loadVocab([core]) })
+  assertEquals(
+    eids(await quiet.read([books, refusing], '.book&?loan')).sort(),
+    ['dune', 'emma'],
+  )
+})

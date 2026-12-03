@@ -142,6 +142,10 @@ export type Words = {
   hidden?: (comp: string, line: string) => boolean
   /** A member left out of a read because it refused or failed. */
   silent?: (error: unknown, member: Member) => void
+  /** Whether a member's failure fails the whole read rather than leaving the
+   * member out: it holds rows it could not send, such as a page over its
+   * read budget, so an answer without them would be short. */
+  stops?: (error: unknown) => boolean
 }
 
 /** A refusal of the caller's own line. */
@@ -525,7 +529,8 @@ type WriteOpts = {
 /** A composition over a shared language: the operations every set of
  * members is asked through. */
 export let reach = (words: Words): Reach => {
-  let { core, hidden = () => false, silent = () => {} } = words
+  let { core, hidden = () => false, silent = () => {}, stops = () => false } =
+    words
   let union = words.union ??
     ((defs: Record<string, PropSchema>) =>
       loadVocab([...core.docs, { title: 'space', $defs: defs }]))
@@ -533,7 +538,8 @@ export let reach = (words: Words): Reach => {
   // One line, asked of every member at once. One that refuses contributes
   // nothing (the word is another's, or this one is not the caller's to read),
   // but a line every member refuses is a line nobody can answer, and then the
-  // first member's refusal is what the caller reads.
+  // first member's refusal is what the caller reads. A member that is down,
+  // or that `stops` the read, fails it: its rows exist and were not sent.
   let asked = async (
     members: Member[],
     line: string,
@@ -554,7 +560,7 @@ export let reach = (words: Words): Reach => {
         return { at: m.at, why: e }
       }
     }))
-    let gone = tried.find((t) => 'why' in t && down(t.why)) as
+    let gone = tried.find((t) => 'why' in t && (down(t.why) || stops(t.why))) as
       | { why: unknown }
       | undefined
     if (gone) throw gone.why

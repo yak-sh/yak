@@ -366,6 +366,7 @@ import {
 import {
   and,
   eq as equals,
+  fields as projecting,
   type Line,
   line,
   list,
@@ -373,7 +374,6 @@ import {
   present,
   retired,
   sub,
-  want,
   whole as wholeLine,
 } from '@yaks/query'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
@@ -5983,19 +5983,24 @@ export class Store extends Durable {
       let env = this.#bind as Env
       let url = new URL(request.url)
       try {
+        // A wide listing across homes pages within the read budget as this
+        // store's own listing does: each window is one member read.
         if (url.pathname == '/query') {
-          return await this.#queryMemory(
-            async () =>
-              Response.json(
+          return await this.#appQueryPage(request, async (page) => {
+            let at = new URL(page.url)
+            try {
+              return Response.json(
                 await read(
                   env,
                   reach,
-                  wholeLine(url.searchParams.get('q') ?? ''),
-                  url.searchParams.get('live') == '1',
+                  wholeLine(at.searchParams.get('q') ?? ''),
+                  at.searchParams.get('live') == '1',
                 ),
-              ),
-            { signal: request.signal, admission: 'page' },
-          )
+              )
+            } catch (e) {
+              return this.#refusal(e)
+            }
+          })
         }
         if (url.pathname == '/apply') {
           let said = (name: string) => {
@@ -7171,19 +7176,22 @@ export class Store extends Durable {
     // Only a person is named, so the read asks for one: a query that
     // requires `person` can match no description of the vocabulary, which
     // the graph would otherwise derive on an isolate's first answer to rule
-    // the eids out (@yaks/code `describing`).
-    let read = missing.length
+    // the eids out (@yaks/code `describing`). A name is the title alone: the
+    // read is charged to the page it names (@yaks/durable-object
+    // `queryRows`), and a person's whole doc can outweigh any page. A store
+    // without `doc` holds no titles to read.
+    let read = missing.length && graph.vocab.comp('doc')
       ? graph.read(and(
         equals('entity.eid', list(...missing)),
         present('person'),
-        want('doc'),
+        projecting('doc.title'),
       ))
       : []
     return after(read, (found) => {
       for (let eid of missing) this.#people.set(eid, null)
       for (let b of found) {
         let title = (b.doc as { title?: string } | undefined)?.title
-        if (b.person && title) this.#people.set(b.entity.eid, title)
+        if (title) this.#people.set(b.entity.eid, title)
       }
       let names: Record<string, string> = {}
       for (let eid of eids) {
