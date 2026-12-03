@@ -376,7 +376,7 @@ export let browse = (
   file?: BrowseFile,
   signal?: AbortSignal,
   transport?: typeof fetch,
-  id?: string,
+  id = crypto.randomUUID(),
 ) =>
   sent(
     apex(BROWSE),
@@ -388,7 +388,7 @@ export let browse = (
         accept: WIRE,
         'content-type': file ? WIRE : 'application/json',
         [PROGRESS]: '1',
-        ...id ? { [BROWSE_ID]: id } : {},
+        [BROWSE_ID]: id,
       },
       ...file
         ? { upload: () => packet({ head: asked, ...file() }) }

@@ -1,12 +1,13 @@
 // yak-front: what it answers itself from Site's cache, and that everything else
 // and every failure of its own reach the kernel unchanged.
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
 import type { Conversion } from '../arrival.ts'
-import { previewWait } from '@yaks/platform/routes'
+import { ADMIN_BROWSE, BROWSE, previewWait } from '@yaks/platform/routes'
+import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { SITE_CHECKED } from '../kept-page.ts'
 import { FRONT_VIEW } from '../view-point.ts'
@@ -228,6 +229,63 @@ test('a front request returns a timeout and reports a pending kernel or Site', a
     await time.advance(0)
     assertEquals(time.pending(), 0)
   }
+})
+
+test('the front relays browse bytes before the result and reports lost upstream replies', async () => {
+  let time = clock()
+  let source!: ReadableStreamDefaultController<Uint8Array>
+  let body = new ReadableStream<Uint8Array>({
+    start: (controller) => source = controller,
+  })
+  let f = front(
+    () => page(),
+    () => new Response(body, { headers: { 'content-type': WIRE } }),
+  )
+  f.env.CLOCK = time
+  let id = crypto.randomUUID()
+  let answer = await f.go('https://yaks.app' + BROWSE, {
+    method: 'POST',
+    headers: { [BROWSE_ID]: id },
+  })
+  assertEquals(answer.status, 200)
+  let reader = answer.body!.getReader()
+  await time.advance(12)
+  source.enqueue(Uint8Array.of(1, 2, 3))
+  assertEquals((await reader.read()).value, Uint8Array.of(1, 2, 3))
+  await time.advance(20)
+  source.error(new Error('kernel stream cut short'))
+  await assertRejects(() => reader.read(), Error, 'kernel stream cut short')
+  await Promise.all(f.retained)
+  let [[{ error }]] = f.errors as {
+    error: { fault: string; tags: Record<string, string> }
+  }[][]
+  assertEquals(error.tags.browse_id, id)
+  assertEquals(error.tags.browse_bytes, '3')
+  assertEquals(error.tags.browse_last_byte_ms, '12')
+  assertEquals(error.tags.browse_elapsed_ms, '32')
+})
+
+test('cancelling a browse reply ends its pending kernel read', async () => {
+  let stopped = Promise.withResolvers<unknown>()
+  let reading = Promise.withResolvers<void>()
+  let body = new ReadableStream<Uint8Array>({
+    pull() {
+      reading.resolve()
+    },
+    cancel: stopped.resolve,
+  }, { highWaterMark: 0 })
+  let f = front(
+    () => page(),
+    () => new Response(body, { headers: { 'content-type': WIRE } }),
+  )
+  let answer = await f.go('https://yaks.app' + ADMIN_BROWSE, { method: 'POST' })
+  let reader = answer.body!.getReader()
+  let pending = reader.read()
+  await reading.promise
+  await reader.cancel('client left')
+  assertEquals((await pending).done, true)
+  assertEquals(await stopped.promise, 'client left')
+  assertEquals(f.errors, [])
 })
 
 test('a stalled preview link answers before the front resends the page read', async () => {

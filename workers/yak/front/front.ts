@@ -58,7 +58,9 @@ import {
 } from '../view-point.ts'
 import { type Conversion, conversionOf, keep } from '../arrival.ts'
 import {
+  ADMIN_BROWSE,
   appControlsRead,
+  BROWSE,
   collapsed,
   foreign,
   guarded,
@@ -77,6 +79,7 @@ import {
   spaceDoor,
   timedOut,
 } from '@yaks/platform/routes'
+import { BROWSE_ID, relayBrowseBody, WIRE } from '@yaks/platform/browser-wire'
 import { type Clock, within } from '@yaks/fp'
 import { VERSION } from '@yaks/workerd/worker'
 import {
@@ -89,7 +92,12 @@ import { workerWaits } from '@yaks/platform/app-worker'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
 import type { Namespace } from '@yaks/durable-object/door'
-import { rayOf, rayTiming, socketAttempt } from '@yaks/trace/browser'
+import {
+  browserRequestId,
+  rayOf,
+  rayTiming,
+  socketAttempt,
+} from '@yaks/trace/browser'
 
 /** The header the front's own deploy is said in, beside the kernel's. */
 export let FRONT_VERSION = 'x-yak-front-version'
@@ -478,6 +486,54 @@ let report = (
   )
 }
 
+let browseBody = (
+  req: Request,
+  path: string,
+  res: Response,
+  env: FrontEnv,
+  ctx: Lent,
+) => {
+  if (
+    req.method != 'POST' || (path != BROWSE && path != ADMIN_BROWSE) ||
+    res.headers.get('content-type') != WIRE || !res.body
+  ) return res.body
+  let browse_id = browserRequestId(req.headers.get(BROWSE_ID))
+  let ray = rayOf(req.headers.get('cf-ray'))
+  console.log({ message: 'Browse front opened the reply body', browse_id, ray })
+  return relayBrowseBody(res.body, env.CLOCK?.now ?? Date.now, (delivery) => {
+    let { bytes, last_byte_ms, elapsed_ms, outcome } = delivery
+    console.log({
+      message: 'Browse front ended the reply body',
+      browse_id,
+      ray,
+      outcome,
+      bytes,
+      last_byte_ms,
+      elapsed_ms,
+      ...delivery.outcome == 'cancelled' ? { waiting: delivery.waiting } : {},
+    })
+    if (delivery.outcome == 'failed') {
+      report(
+        delivery.error,
+        env,
+        ctx,
+        'front browse body',
+        req,
+        {
+          ...browse_id ? { browse_id } : {},
+          ...ray ? { ray } : {},
+          browse_bytes: String(bytes),
+          browse_elapsed_ms: String(elapsed_ms),
+          ...last_byte_ms == null
+            ? {}
+            : { browse_last_byte_ms: String(last_byte_ms) },
+        },
+        'Browse front lost its upstream body',
+      )
+    }
+  })
+}
+
 // Record only the route stage of the answer the front hands back. A retry
 // or a query passed to the kernel counts once, and the point identifies
 // neither its app nor its caller.
@@ -703,7 +759,7 @@ let serving = async (
   }
   // Every answer says the time it spent here, beside the gateway's: a page's
   // open timing counts the rest of its wait as the visitor's network.
-  let out = new Response(res.body, res)
+  let out = new Response(browseBody(req, path, res, env, ctx), res)
   out.headers.delete(UNKEPT_AT)
   let view = out.headers.get(FRONT_VIEW)
   out.headers.delete(FRONT_VIEW)

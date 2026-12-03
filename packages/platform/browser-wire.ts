@@ -53,6 +53,69 @@ export let packet = <H extends object>({ head, size, body }: Frame<H>): Bytes =>
 
 export class IncompleteBrowse extends Error {}
 
+type DeliveryEnd =
+  | { outcome: 'complete' }
+  | { outcome: 'cancelled'; waiting: 'upstream' | 'downstream' }
+  | { outcome: 'failed'; error: unknown }
+
+export type BrowseDelivery = DeliveryEnd & {
+  bytes: number
+  last_byte_ms?: number
+  elapsed_ms: number
+}
+
+/** Relay the body on demand and account for the bytes the next hop was handed. */
+export let relayBrowseBody = (
+  body: Bytes,
+  now: () => number,
+  ended: (delivery: BrowseDelivery) => void,
+): Bytes => {
+  let reader = body.getReader()
+  let start = now()
+  let bytes = 0
+  let last: number | undefined
+  let reading = false
+  let finished = false
+  let finish = (end: DeliveryEnd) => {
+    finished = true
+    reader.releaseLock()
+    ended({ ...end, bytes, last_byte_ms: last, elapsed_ms: now() - start })
+  }
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      let part
+      reading = true
+      try {
+        part = await reader.read()
+      } catch (error) {
+        if (finished) return
+        controller.error(error)
+        finish({ outcome: 'failed', error })
+        return
+      }
+      reading = false
+      if (finished) return
+      if (part.done) {
+        controller.close()
+        finish({ outcome: 'complete' })
+        return
+      }
+      bytes += part.value.byteLength
+      last = now() - start
+      controller.enqueue(part.value)
+    },
+    async cancel(reason) {
+      // Cancel settles a read that was waiting on the upstream binding.
+      let cancel = reader.cancel(reason)
+      finish({
+        outcome: 'cancelled',
+        waiting: reading ? 'upstream' : 'downstream',
+      })
+      await cancel
+    },
+  }, { highWaterMark: 0 })
+}
+
 export let frames = async function* <H>(
   body: Bytes | null,
 ): AsyncGenerator<Frame<H>> {
