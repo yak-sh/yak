@@ -38,14 +38,15 @@ export let theme = (church) => {
   font(church?.heading_font)
   font(church?.body_font)
   let vars = {
-    '--paper': paper,
-    '--card': mix(paper, '#ffffff', 0.6),
-    '--ink': ink,
-    '--muted': mix(ink, paper, 0.42),
-    '--line': mix(ink, paper, 0.86),
-    '--accent': accent,
-    '--accent-ink': light(accent) > 0.4 ? '#161512' : '#ffffff',
-    '--soft': mix(accent, paper, 0.9),
+    '--church-paper': paper,
+    '--church-card': mix(paper, '#ffffff', 0.6),
+    '--church-ink': ink,
+    '--church-muted': mix(ink, paper, 0.42),
+    '--church-line': mix(ink, paper, 0.86),
+    '--church-accent': accent,
+    '--church-accent-dark': mix(accent, '#ffffff', 0.66),
+    '--church-accent-ink': light(accent) > 0.4 ? '#161512' : '#ffffff',
+    '--church-soft': mix(accent, paper, 0.9),
     ...(church?.heading_font
       ? { '--hf': `'${church.heading_font}', Georgia, serif` }
       : {}),

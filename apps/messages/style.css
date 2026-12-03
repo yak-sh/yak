@@ -1,22 +1,5 @@
+@layer yak-app {
 /* Messages: every colour and font is a variable theme.js sets from the church's row. */
-:root {
-  color-scheme: light;
-  --paper: #faf8f3;
-  --card: #fdfcf9;
-  --ink: #1d1b17;
-  --muted: #77726a;
-  --line: #e2ddd2;
-  --accent: #2f5d50;
-  --accent-ink: #fff;
-  --soft: #e5ebe5;
-  --bad: #a33a2b;
-  --negative: var(--bad);
-  --text: var(--ink);
-  --tap: 48px;
-  --hf: Georgia, serif;
-  --bf: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --top: 64px;
-}
 * {
   box-sizing: border-box;
 }
@@ -207,10 +190,6 @@ main {
 
 .send-action {
   width: 100%;
-  min-height: 56px;
-}
-.Button-go {
-  --ink: var(--accent-ink);
 }
 .delete-list {
   margin-top: 28px;
@@ -235,11 +214,6 @@ textarea,
 input[type=search],
 input:not([type]) {
   width: 100%;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-  font-size: 18px;
 }
 textarea {
   resize: vertical;
@@ -436,4 +410,5 @@ blockquote {
 }
 .add .add_Input {
   margin: 12px 0;
+}
 }

@@ -1,0 +1,24 @@
+html {
+  color-scheme: light dark;
+  --paper: light-dark(var(--church-paper, #faf8f3), #1d2420);
+  --card: light-dark(var(--church-card, #fdfcf9), #27312b);
+  --ink: light-dark(var(--church-ink, #1d1b17), #eef3ef);
+  --muted: light-dark(var(--church-muted, #77726a), #b7c9bf);
+  --line: light-dark(var(--church-line, #e2ddd2), #5e6d63);
+  --accent: light-dark(var(--church-accent, #2f5d50), var(--church-accent-dark, #a6d8c6));
+  --accent-ink: light-dark(var(--church-accent-ink, #fff), #1d2420);
+  --soft: light-dark(var(--church-soft, #e5ebe5), #34453b);
+  --bg: var(--paper);
+  --surface: var(--card);
+  --text: var(--ink);
+  --border: var(--line);
+  --border2: var(--line);
+  --bad: light-dark(#a33a2b, #f4a79a);
+  --negative: var(--bad);
+  --tap: 48px;
+  --hf: Georgia, serif;
+  --bf: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font: var(--bf);
+  --size: 17px;
+  --top: 64px;
+}
