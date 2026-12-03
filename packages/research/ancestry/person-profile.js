@@ -152,7 +152,7 @@ let groups = (
 let fields = ({ escape: E, writable }) => (key, title, value, event) => {
   let text = E(value)
   return writable
-    ? '<button type="button" class="Profile_Value" data-profile-field="' +
+    ? '<button type="button" class="Button Button-quiet Profile_Value" data-profile-field="' +
       E(key) + '"' +
       (event ? ' data-profile-event="' + E(event.eid) + '"' : '') +
       ' aria-label="' + E('Edit ' + title + ': ' + value) + '">' + text +
@@ -324,7 +324,7 @@ export let renderPersonProfile = (p, options) => {
   return '<article class="Profile' + (research ? ' Profile-research' : '') +
     '">' +
     heading({ p, birth, death, options, value }) +
-    '<div class="Profile_Tools"><a class="Profile_Switch" href="' +
+    '<div class="Profile_Tools"><a class="Button Surface_Press Profile_Switch" href="' +
     E(options.switchHref) + '">' +
     (research ? '‹ Back to profile' : 'Research') +
     '</a><div id="profile-actions" class="Profile_Actions actions profile-actions"></div></div>' +

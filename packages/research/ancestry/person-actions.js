@@ -1,4 +1,4 @@
-import { Menu, menus } from '@yaks/ui/parts'
+import { Button, Menu, menus } from '@yaks/ui/parts'
 import { Fragment, h, render } from 'preact'
 
 let menuId = 'person-actions-menu'
@@ -19,17 +19,17 @@ let PersonActions = (
     Fragment,
     null,
     h(
-      'button',
-      { type: 'button', className: 'primary', 'data-focus': id },
+      Button,
+      { type: 'button', mod: 'go', 'data-focus': id },
       'Their tree',
     ),
     writable && research &&
       h(
-        'button',
+        Button,
         { type: 'button', 'data-action': 'edit', 'data-id': id },
         'Edit',
       ),
-    h(Menu.Trigger, {
+    h(Button, {
       type: 'button',
       'aria-label': 'More person actions',
       'aria-haspopup': 'menu',

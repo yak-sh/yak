@@ -2,6 +2,12 @@
    controls without changing the size or line height of the shell. */
 body.Ancestry {
   font: inherit;
+  --text: var(--archive-ink, #243a35);
+  --bg: var(--archive-bg, #f7f5ef);
+  --accent: var(--green);
+  --border2: var(--line);
+  --soft: var(--archive-hover, #edf2eb);
+  --tap: 36px;
 }
 
 .Ancestry_Header {
@@ -21,13 +27,14 @@ body.Ancestry {
   align-items: center;
 }
 
-.Ancestry_WorkspaceTabs {
+.Ancestry_Tabs {
   --radius: 10px;
-  --tap: 36px;
-  --border2: var(--line);
   --soft: color-mix(in srgb, var(--text) 10%, var(--surface-fill));
-  flex: none;
-  flex-wrap: nowrap;
+  gap: 3px;
+}
+
+.Ancestry_Tab {
+  padding-inline: .5rem;
 }
 
 .Ancestry_Tab,
@@ -60,6 +67,11 @@ body.Ancestry {
     scrollbar-width: thin;
     padding: 4px;
     margin-inline: -4px;
+  }
+
+  .Ancestry_Tabs {
+    flex: none;
+    flex-wrap: nowrap;
   }
 
   .Ancestry_Profile {

@@ -1,3 +1,5 @@
+import { buttonFiles } from './prepare-buttons.ts'
+
 type File = { path: string; content: string }
 
 let replace = (
@@ -59,18 +61,27 @@ let shellPage = (html: string) => {
 
 let page = (html: string) => {
   html = shellPage(html)
-  if (html.includes('Ancestry_WorkspaceTabs')) return html
-  html = replace(
-    html,
-    '<link rel="stylesheet" href="./navigation.css">',
-    '<link rel="stylesheet" href="https://yaks.app/_tabs.css"><link rel="stylesheet" href="./navigation.css">',
+  if (html.includes('class="Tabs Ancestry_Tabs"')) return html
+  if (!html.includes('href="https://yaks.app/_tabs.css"')) {
+    html = replace(
+      html,
+      '<link rel="stylesheet" href="./navigation.css">',
+      '<link rel="stylesheet" href="https://yaks.app/_tabs.css"><link rel="stylesheet" href="./navigation.css">',
+    )
+  }
+  html = html.replace(
+    /<div class="Tabs Ancestry_WorkspaceTabs"[^>]*>(.*?)<\/div>/s,
+    '$1',
   )
   return replace(
     html,
-    /<button data-tab="tree" class="Ancestry_Tab">Tree<\/button><button data-tab="map" class="Ancestry_Tab">Map<\/button>/,
-    '<div class="Tabs Ancestry_WorkspaceTabs" role="group" aria-label="Workspace view">' +
-      '<button type="button" data-tab="tree" class="Tabs_Tab Ancestry_Tab">Tree</button>' +
-      '<button type="button" data-tab="map" class="Tabs_Tab Ancestry_Tab">Map</button></div>',
+    /(?:<button (?:type="button" )?data-tab="[^"]+" class="(?:Tabs_Tab )?Ancestry_Tab">[^<]+<\/button>\s*)+/,
+    (buttons) =>
+      '<div class="Tabs Ancestry_Tabs" role="group" aria-label="Archive views">' +
+      buttons.replace(
+        /<button (?:type="button" )?(data-tab="[^"]+") class="(?:Tabs_Tab )?Ancestry_Tab">/g,
+        '<button type="button" $1 class="Tabs_Tab Ancestry_Tab">',
+      ) + '</div>',
   )
 }
 
@@ -125,5 +136,10 @@ export let navigationFiles = (shell: string): Promise<File[]> =>
 
 if (import.meta.main) {
   let [shell] = Deno.args
-  console.log(JSON.stringify(await navigationFiles(shell)))
+  let navigation = await navigationFiles(shell)
+  let buttons = await buttonFiles(shell, navigation)
+  let files = new Map(
+    [...navigation, ...buttons].map((file) => [file.path, file]),
+  )
+  console.log(JSON.stringify([...files.values()]))
 }

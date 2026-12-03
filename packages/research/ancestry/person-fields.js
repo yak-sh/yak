@@ -1,3 +1,5 @@
+import { drawButton } from '@yaks/ui/parts'
+
 let personFields = {
   name: [['first', 'Given names', 'required'], ['last', 'Surname']],
   born: [['born', 'Birth date']],
@@ -93,12 +95,18 @@ let field = (doc, [key, title, type], value) => {
   return { label, input, key, title, type }
 }
 
-let control = (doc, title, type) => {
-  let button = doc.createElement('button')
-  button.type = type
-  button.textContent = title
-  return button
-}
+let control = (doc, title, type) =>
+  drawButton(
+    (tag, props, text) => {
+      let button = doc.createElement(tag)
+      button.type = props.type
+      button.className = props.class
+      button.textContent = text
+      return button
+    },
+    { type, mod: type === 'submit' ? 'go' : undefined },
+    title,
+  )
 
 export let bindPersonFields = (root, { read, save, redraw, report }) => {
   let doc = root.ownerDocument

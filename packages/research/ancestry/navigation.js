@@ -26,22 +26,16 @@ export let routeTab = ({ path }) => {
 }
 
 export let paintTab = (tab) => {
-  for (let button of document.querySelectorAll('.Ancestry_Tab')) {
+  let nav = document.querySelector('.Ancestry_Nav')
+  let selected
+  for (let button of nav.querySelectorAll('.Ancestry_Tab')) {
     let current = button.dataset.tab === tab
-    if (button.classList.contains('Tabs_Tab')) {
-      button.classList.toggle('Tabs_Tab-on', current)
-      button.setAttribute('aria-pressed', String(current))
-    } else {
-      button.classList.toggle('active', current)
-      if (current) button.setAttribute('aria-current', 'page')
-      else button.removeAttribute('aria-current')
-    }
-    if (current) {
-      let nav = button.closest('.Ancestry_Nav')
-      if (nav.scrollWidth > nav.clientWidth) {
-        button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      }
-    }
+    button.classList.toggle('Tabs_Tab-on', current)
+    button.setAttribute('aria-pressed', String(current))
+    if (current) selected = button
+  }
+  if (selected && nav.scrollWidth > nav.clientWidth) {
+    selected.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 }
 

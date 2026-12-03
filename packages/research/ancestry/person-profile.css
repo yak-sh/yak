@@ -122,18 +122,11 @@
 .Profile_Switch {
   display: inline-flex;
   align-items: center;
-  min-height: 38px;
-  padding: 6px 10px;
-  border: 1px solid var(--profile-rule);
-  border-radius: 8px;
-  color: var(--profile-accent);
-  font-weight: 650;
   text-decoration: none;
 }
 
 .Profile_Actions.actions {
-  flex: 1;
-  margin: 0;
+  display: contents;
 }
 
 .Profile_Section {
@@ -192,8 +185,7 @@
   text-decoration: none;
 }
 
-.Profile_Card:hover,
-.Profile_Switch:hover {
+.Profile_Card:hover {
   border-color: var(--profile-accent);
 }
 
