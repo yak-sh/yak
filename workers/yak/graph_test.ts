@@ -621,10 +621,15 @@ test('wide app listings stop at the last match in default order', async () => {
   let compact = await wide.read('.recipe&.fields=entity&.limit=5000', false)
   assertEquals(compact.status, 200)
   assertEquals((await compact.json()).length, wide.ids.length)
-  let answer = await wide.read('.recipe&.fields=recipe.notes&.limit=5000')
-  assertEquals(answer.status, 200)
-  let rows = await answer.json()
-  assertEquals(rows.map((row: Bundle) => row.entity.eid), wide.ids.toReversed())
+  for (let line of ['.recipe&.fields=recipe.notes&.limit=5000', '.recipe']) {
+    let answer = await wide.read(line)
+    assertEquals(answer.status, 200)
+    let rows = await answer.json()
+    assertEquals(
+      rows.map((row: Bundle) => row.entity.eid),
+      wide.ids.toReversed(),
+    )
+  }
 })
 
 test('wide stored live queries recover pages in query order', async () => {

@@ -432,12 +432,12 @@ limits.
 The Store charges for the rows it materializes and the memory used to prepare
 the answer. The estimate includes copies and JSON escaping. A window of 5,000
 IDs can fit with `.fields=entity` while the same window of whole components
-exceeds the budget. When a stored listing or subscription with an explicit
-`.limit` can be split at an entity cursor, the Store retries it in smaller
-windows and assembles the requested result in order. The assembled answer also
-has a 12 MiB budget. Ranked searches, aggregates, projections that follow
-references, and `live=1` snapshots that read held peer values use their own
-query semantics and can require a narrower query.
+exceeds the budget. When a stored listing or subscription can be split at an
+entity cursor, the Store retries it in smaller windows and assembles the
+requested result in order: its `.limit` rows, or every match when it has none.
+The assembled answer also has a 12 MiB budget. Ranked searches, aggregates,
+projections that follow references, and `live=1` snapshots that read held peer
+values use their own query semantics and can require a narrower query.
 
 A budget refusal gives the budget and the estimated bytes charged when the read
 stopped. Use the suggested `.limit`, or select only the properties you draw with

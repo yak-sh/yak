@@ -28,15 +28,18 @@ let canPage = (clause: Clause): boolean =>
   (clause.kind != 'fields' ||
     clause.fields.every(({ path }) => path.length < 3))
 
+// A query without `.limit` asks for every match: its window is unbounded, and
+// it is read in pages until one comes back short.
 let windowed = (query: And) => {
   let window = windowOf(query)
   let clauses = query.clauses.filter((c) =>
     c.kind != 'after' && c.kind != 'limit'
   )
-  let n = window.limit
+  let n = window.limit ?? Infinity
   if (
-    n == null || !Number.isSafeInteger(n) || n < 2 ||
-    query.clauses.length - clauses.length != (window.after == null ? 1 : 2)
+    !(n == Infinity || Number.isSafeInteger(n)) || n < 2 ||
+    query.clauses.length - clauses.length !=
+      +(window.limit != null) + +(window.after != null)
   ) return
   let pageable = true
   map({ ...query, clauses }, (clause) => {
@@ -48,6 +51,9 @@ let windowed = (query: And) => {
 
 type Window = NonNullable<ReturnType<typeof windowed>>
 
+// The first window of an unbounded read whose refusal named no smaller limit.
+let OPENING = 256
+
 let smaller = (n: number, fit?: number) =>
   Math.max(1, Math.min(Math.floor(n / 2), fit || Infinity))
 
@@ -58,7 +64,7 @@ let pages = async <R extends Row>(
   first: unknown,
   estimatedLimit?: number,
 ): Promise<void> => {
-  let size = smaller(left, estimatedLimit)
+  let size = smaller(left == Infinity ? 2 * OPENING : left, estimatedLimit)
   let fit = 0
   while (left > 0) {
     let n = Math.min(size, left)
