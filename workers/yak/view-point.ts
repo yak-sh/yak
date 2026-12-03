@@ -11,6 +11,9 @@ import { lookingAhead } from '@yaks/ui/navigate'
 
 export type { Visited }
 
+/** A hedged kernel read returns the view's identity to the front. */
+export let FRONT_VIEW = 'x-yak-front-view'
+
 // A blob is capped rather than trusted: a path is whatever the visitor typed,
 // and 16 KB is the budget for all six of them together.
 let CAP = 512

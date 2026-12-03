@@ -9,6 +9,7 @@ import type { Conversion } from '../arrival.ts'
 import { previewWait } from '@yaks/platform/routes'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { SITE_CHECKED } from '../kept-page.ts'
+import { FRONT_VIEW } from '../view-point.ts'
 
 let body = (claims: unknown) => `${btoa(JSON.stringify(claims))}.mac`
 let days = (n: number) => Date.now() / 1000 + n * 24 * 60 * 60
@@ -108,6 +109,43 @@ let front = (
     told,
   }
 }
+
+test('a public Site miss and the kernel compete after the cache glance', async () => {
+  let racedApp = JSON.stringify({
+    app: 'hedged-app',
+    space: 'ada',
+    slug: 'cookbook',
+  })
+  for (let fromSite of [true, false]) {
+    let site = Promise.withResolvers<Response>()
+    let kernel = Promise.withResolvers<Response>()
+    let time = clock()
+    let f = front(() => page(), () => kernel.promise)
+    f.env.CLOCK = time
+    f.env.PUBLIC_SITE = { fetch: () => site.promise }
+    let visit = f.go(at)
+    await time.advance(60)
+    assertEquals(f.forwarded.length, 1)
+    assertEquals(f.forwarded[0].headers.get(FRONT_VIEW), '1')
+    let main = () =>
+      kernel.resolve(
+        new Response('kernel', {
+          headers: { 'content-type': 'text/html', [FRONT_VIEW]: racedApp },
+        }),
+      )
+    if (fromSite) site.resolve(page({ [SEEN]: racedApp }))
+    else main()
+    let answer = await visit
+    assertEquals(await answer.text(), fromSite ? '<body>kept</body>' : 'kernel')
+    assertEquals(answer.headers.has(FRONT_VIEW), false)
+    if (fromSite) {
+      assertEquals(f.forwarded[0].signal.aborted, true)
+      main()
+    } else site.resolve(page({ [SEEN]: racedApp }))
+    await Promise.all(f.retained)
+    assertEquals(f.points.length, 1)
+  }
+})
 
 test('the front serves immutable public packages from Site without forwarding credentials', async () => {
   let path = `/__packages/${'a'.repeat(64)}/entry.js`

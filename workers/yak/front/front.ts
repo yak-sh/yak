@@ -39,6 +39,7 @@ import {
   releaseAddress,
   scope,
   sealed,
+  type Seen,
   shareable,
   stranger,
   UNKEPT_AT,
@@ -47,6 +48,7 @@ import {
 import { cookieValue, HOST_COOKIE } from '@yaks/platform/cookie'
 import {
   badgeFollowed,
+  FRONT_VIEW,
   isHome,
   isPage,
   isView,
@@ -76,7 +78,12 @@ import {
 } from '@yaks/platform/routes'
 import { type Clock, within } from '@yaks/fp'
 import { VERSION } from '@yaks/workerd/worker'
-import { answerBy, hedged, resending } from '@yaks/workerd/fetch'
+import {
+  answerBy,
+  hedged,
+  readWithFallback,
+  resending,
+} from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
@@ -167,7 +174,6 @@ let browser = (req: Request, env: Host): boolean => {
 // the gateway uses for its own.
 let served = 0
 let SITE_WAIT = 60
-let PUBLIC_SITE_WAIT = 350
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
 let finished = (
@@ -237,6 +243,7 @@ export let kept = (
   ctx: Lent,
   said: string[] = [],
   signal?: AbortSignal,
+  countView: (count: () => void) => void = (count) => count(),
 ): Promise<Response | number | null> | null => {
   let host = hostOf(req, env), path = new URL(req.url).pathname
   if (
@@ -312,33 +319,34 @@ export let kept = (
     host,
     null,
     timer(said),
-    (answer, at) => {
-      // Site's accepted answer names the Store for the page's first data call.
-      if (person && req.method == 'GET' && at.store && opens(answer)) {
-        let store = at.store
-        ctx.waitUntil(
-          wakeStore(
-            env.STORE,
-            store,
-            (error) => report(error, env, ctx, 'front wake', req),
-            env.CLOCK?.now(),
-          ),
-        )
-      }
-      if (env.VIEWS && isView(answer)) {
-        env.VIEWS.writeDataPoint(pointOf(req as Visited, answer, at))
-      }
-      if (
-        answer.status < 400 && (!read || read == 'query') &&
-        recordsUse(req) && !remembered(at.app)
-      ) {
-        ctx.waitUntil(
-          Promise.resolve(env.USES.used(at.app)).catch((e) =>
-            report(e, env, ctx, 'front used', req)
-          ),
-        )
-      }
-    },
+    (answer, at) =>
+      countView(() => {
+        // Site's accepted answer names the Store for the page's first data call.
+        if (person && req.method == 'GET' && at.store && opens(answer)) {
+          let store = at.store
+          ctx.waitUntil(
+            wakeStore(
+              env.STORE,
+              store,
+              (error) => report(error, env, ctx, 'front wake', req),
+              env.CLOCK?.now(),
+            ),
+          )
+        }
+        if (env.VIEWS && isView(answer)) {
+          env.VIEWS.writeDataPoint(pointOf(req as Visited, answer, at))
+        }
+        if (
+          answer.status < 400 && (!read || read == 'query') &&
+          recordsUse(req) && !remembered(at.app)
+        ) {
+          ctx.waitUntil(
+            Promise.resolve(env.USES.used(at.app)).catch((e) =>
+              report(e, env, ctx, 'front used', req)
+            ),
+          )
+        }
+      }),
     person,
     signal,
     (read == 'query' || read == 'vocab') && browser(req, env) ? {} : undefined,
@@ -365,8 +373,7 @@ let withSite = (env: FrontEnv, host: string): FrontEnv['SITE'] => {
   return door
 }
 
-// The split Worker can complete a cold public read inside this wait. Other
-// requests keep the existing short cache glance before using the kernel.
+// Other routes let Site fill the cache behind the kernel's answer.
 let glance = async (
   req: Request,
   env: FrontEnv,
@@ -375,17 +382,10 @@ let glance = async (
 ) => {
   let stop = new AbortController()
   let at = (env.CLOCK?.now ?? Date.now)()
-  let host = hostOf(req, env)
-  let patience = publicSite(env, host) && !session(req, env) &&
-      !foreign(host, env) &&
-      splitPath(new URL(req.url).pathname) &&
-      !req.headers.has('Cloudflare-Workers-Version-Overrides')
-    ? PUBLIC_SITE_WAIT
-    : SITE_WAIT
   let work = Promise.resolve(kept(req, env, ctx, said, stop.signal))
     .then((answer) => ({ answer }))
   try {
-    let ready = await within(work, patience, env.CLOCK)
+    let ready = await within(work, SITE_WAIT, env.CLOCK)
     if (ready) return ready.answer
     stop.abort()
     ctx.waitUntil(work.catch((error) => {
@@ -395,6 +395,59 @@ let glance = async (
   } finally {
     said.push(`site;dur=${(env.CLOCK?.now ?? Date.now)() - at}`)
   }
+}
+
+let publicReadRace = async (
+  req: Request,
+  env: FrontEnv,
+  ctx: Lent,
+  said: string[],
+  waiting: (name: string) => void,
+  signal: AbortSignal,
+) => {
+  let count = () => {}
+  let now = env.CLOCK?.now ?? Date.now
+  let began = now()
+  let sent = began
+  waiting('site_wait')
+  let answer = await readWithFallback(
+    async (signal) => {
+      try {
+        let page = await kept(
+          req,
+          env,
+          ctx,
+          said,
+          signal,
+          (view) => count = view,
+        )
+        return page instanceof Response ? page : null
+      } catch (error) {
+        if (!signal.aborted) report(error, env, ctx, 'front Site fill', req)
+        return null
+      }
+    },
+    (signal) => {
+      sent = now()
+      waiting('kernel_wait')
+      let headers = new Headers(req.headers)
+      headers.set(SITE_CHECKED, '1')
+      headers.set(FRONT_VIEW, '1')
+      return resending(
+        env.KERNEL,
+        new Request(req, { headers, signal }),
+        env.CLOCK,
+        workerWaits.page + 5_000,
+      )
+    },
+    SITE_WAIT,
+    AbortSignal.any([req.signal, signal]),
+    (work) => ctx.waitUntil(work),
+    env.CLOCK,
+  )
+  said.push(`site;dur=${(answer.primary ? now() : sent) - began}`)
+  if (answer.primary) count()
+  return answer
 }
 
 let report = (
@@ -488,6 +541,11 @@ let serving = async (
   signal: AbortSignal,
   preview: boolean,
 ) => {
+  if (req.headers.has(FRONT_VIEW)) {
+    let headers = new Headers(req.headers)
+    headers.delete(FRONT_VIEW)
+    req = new Request(req, { headers })
+  }
   if (preview) {
     waiting('kernel_wait')
     return await env.KERNEL.fetch(
@@ -522,41 +580,50 @@ let serving = async (
   let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
+  let race = appLoad && publicSite(env, host) && !session(req, env) &&
+    !foreign(host, env) && splitPath(path) &&
+    !req.headers.has('Cloudflare-Workers-Version-Overrides')
   let refused: number | null = null
-  try {
-    if (cli(req, env)) {
-      waiting('cli_wait')
-      return await env.CLI.fetch(req)
-    }
-    if (host == apex(env) && packagePath(path)) {
-      waiting('site_package_wait')
-      let asset = await shared(req, env.SITE, path)
-      if (asset) return finished(asset, req, env, at, cold, said)
-    }
-    if (
-      manageRequest && manage && !('moved' in manage) && !('door' in manage) &&
-      !routedCookie(req, env)
-    ) {
-      return finished(
-        signInReturn(manageRequest, env),
-        req,
-        env,
-        at,
-        cold,
-        said,
-      )
-    }
-    waiting('site_wait')
-    let page = appLoad
-      ? await glance(req, env, ctx, said)
-      : await kept(req, env, ctx, said)
-    if (page instanceof Response) {
-      return finished(page, req, env, at, cold, said)
-    }
-    refused = page
-  } catch (error) {
-    report(error, env, ctx, 'front fetch', req)
-  }
+  let fallback: Response | undefined
+  if (race) {
+    let raced = await publicReadRace(req, env, ctx, said, waiting, signal)
+    if (raced.primary) return finished(raced.response, req, env, at, cold, said)
+    fallback = raced.response
+  } else {try {
+      if (cli(req, env)) {
+        waiting('cli_wait')
+        return await env.CLI.fetch(req)
+      }
+      if (host == apex(env) && packagePath(path)) {
+        waiting('site_package_wait')
+        let asset = await shared(req, env.SITE, path)
+        if (asset) return finished(asset, req, env, at, cold, said)
+      }
+      if (
+        manageRequest && manage && !('moved' in manage) &&
+        !('door' in manage) &&
+        !routedCookie(req, env)
+      ) {
+        return finished(
+          signInReturn(manageRequest, env),
+          req,
+          env,
+          at,
+          cold,
+          said,
+        )
+      }
+      waiting('site_wait')
+      let page = appLoad
+        ? await glance(req, env, ctx, said)
+        : await kept(req, env, ctx, said)
+      if (page instanceof Response) {
+        return finished(page, req, env, at, cold, said)
+      }
+      refused = page
+    } catch (error) {
+      report(error, env, ctx, 'front fetch', req)
+    }}
   // Give app pages time to finish or reach their deadline before resending a
   // lost kernel hop. Platform doors keep the shorter retry interval.
   let app = hostOf(req, env) != apex(env) || homed(path) ||
@@ -574,7 +641,7 @@ let serving = async (
     forwarded = new Request(req, { headers })
   }
   let query: Response | undefined
-  if (env.QUERY && queryRequest(forwarded, env)) {
+  if (!fallback && env.QUERY && queryRequest(forwarded, env)) {
     waiting('query_wait')
     try {
       let answer = await resending(env.QUERY, forwarded, env.CLOCK, retry)
@@ -587,7 +654,7 @@ let serving = async (
     }
   }
   if (!query) waiting('kernel_wait')
-  let res = query ?? (connections
+  let res = fallback ?? query ?? (connections
     ? await hedged(
       env.KERNEL,
       new Request(forwarded, {
@@ -637,6 +704,17 @@ let serving = async (
   // open timing counts the rest of its wait as the visitor's network.
   let out = new Response(res.body, res)
   out.headers.delete(UNKEPT_AT)
+  let view = out.headers.get(FRONT_VIEW)
+  out.headers.delete(FRONT_VIEW)
+  if (fallback && view && env.VIEWS && isView(out)) {
+    try {
+      env.VIEWS.writeDataPoint(
+        pointOf(req as Visited, out, JSON.parse(view) as Seen),
+      )
+    } catch (error) {
+      report(error, env, ctx, 'front view', req)
+    }
+  }
   let timing = [
     out.headers.get('server-timing'),
     ...said,

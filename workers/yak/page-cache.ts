@@ -52,6 +52,7 @@ import { seen, viewed } from './views.ts'
 import { browserOf } from './session.ts'
 import { possiblePerson } from './directory-copy.ts'
 import { caught } from './defects.ts'
+import { FRONT_VIEW, isView } from './view-point.ts'
 
 /** What a page of an app owes as the gateway answers it: its count
  * (views.ts), and its store booted where a browser goes on to run it, since
@@ -63,11 +64,17 @@ export let shown = (
   page: Response,
   at: Seen,
   signedIn: boolean,
-) => {
+): Response => {
+  if (req.headers.get(FRONT_VIEW) == '1' && !signedIn && isView(page)) {
+    let out = new Response(page.body, page)
+    out.headers.set(FRONT_VIEW, JSON.stringify(at))
+    return out
+  }
   viewed(env, req, page, at)
   if (signedIn && req.method == 'GET' && at.store && opens(page)) {
     wake(env, at.store)
   }
+  return page
 }
 
 /** An answer Site may keep (@yaks/platform/kept `keep`), saying which app it

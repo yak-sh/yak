@@ -51,6 +51,10 @@ anonymous app pages, documentation, and immutable release files. The kernel
 keeps access checks for its file requests. Its Purger sends directory
 invalidations to both Site caches under one account quota.
 
+For anonymous app pages and addressed release files, the front gives Site 60 ms
+before starting the kernel read. The first response goes to the visitor, and
+Site can finish a cache fill behind a kernel response.
+
 `yak-query` deploys after the kernel and `yak-front` deploys last. The pinned
 Wrangler bundles once, including node compatibility code and source maps; the
 upload reads those generated modules without bundling again.

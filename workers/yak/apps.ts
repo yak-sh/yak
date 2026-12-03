@@ -3216,8 +3216,7 @@ let aheadOfApp = async (
   // counted as the home app's page view — at the bare hostname, which is
   // where the home app is mounted.
   if (early) {
-    shown(env, req, early.page, seen(space, early.app), !!who.person)
-    let page = early.page
+    let page = shown(env, req, early.page, seen(space, early.app), !!who.person)
     if (
       page.body &&
       page.headers.get('content-type')?.startsWith('text/html')
@@ -3533,8 +3532,7 @@ let served = async (
     }
     let page = reporting(open, req, bare, app)
     if (edge) return keep(page, space, app)
-    shown(env, req, page, seen(space, app), !!person)
-    return page
+    return shown(env, req, page, seen(space, app), !!person)
   }
   // The legacy root base applies to worker-backed apps too. A crawler can
   // otherwise receive the same shell at each nested address and load its
@@ -4070,7 +4068,7 @@ let served = async (
   // what an app answered: the `/api/` doors returned above, a file that is not
   // HTML is not a page, and the platform's own pages — the space index, the
   // trash, a wrong address — never come back through here.
-  shown(env, req, page, seen(space, app), !!who.person)
+  page = shown(env, req, page, seen(space, app), !!who.person)
   if (page.status < 400) scheduleBy(env, who, app.eid)
   if (page.headers.has(LANGUAGES)) {
     page = new Response(page.body, page)

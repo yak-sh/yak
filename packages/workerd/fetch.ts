@@ -1,7 +1,7 @@
 // A service hop can lose a request without answering or throwing. A read
 // unanswered after five seconds is sent once more. Its caller owns the
 // overall response deadline.
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, system, within } from '@yaks/fp'
 
 /** A service binding's fetch door. */
 export type Bound = {
@@ -105,6 +105,55 @@ export let resending = async (
   if (answer) return answer
   req.signal.throwIfAborted()
   return door.fetch(req)
+}
+
+type Read = (signal: AbortSignal) => Promise<Response | null>
+type Answer = { primary: boolean; response: Response }
+
+/** Give the primary read a head start. A pass starts the fallback immediately.
+ * After the grace period, either route can answer. A primary that lost may
+ * finish filling its cache while its response body is discarded. */
+export let readWithFallback = async (
+  read: Read,
+  fallback: (signal: AbortSignal) => Promise<Response>,
+  grace: number,
+  signal: AbortSignal,
+  retain: (work: Promise<void>) => void,
+  time: Clock = system,
+): Promise<Answer> => {
+  let first = new AbortController(), second = new AbortController()
+  let ask = (stop: AbortController) => AbortSignal.any([signal, stop.signal])
+  let primary = read(ask(first))
+  let early = await within(
+    primary.then((response) => ({ response })),
+    grace,
+    time,
+  )
+  if (early) {
+    return early.response
+      ? { primary: true, response: early.response }
+      : { primary: false, response: await fallback(ask(second)) }
+  }
+  let backup = fallback(ask(second))
+  let winner: Answer | undefined
+  try {
+    winner = await Promise.race([
+      primary.then((response) =>
+        response ? { primary: true, response } : new Promise<never>(() => {})
+      ),
+      backup.then((response) => ({ primary: false, response })),
+    ])
+    return winner
+  } finally {
+    let [stop, other] = winner?.primary ? [second, backup] : [first, primary]
+    stop.abort()
+    retain(
+      other.then((response) => response?.body?.cancel()).then(
+        () => {},
+        () => {},
+      ),
+    )
+  }
 }
 
 /** Give a read one more route to an answer after its grace period. The first
