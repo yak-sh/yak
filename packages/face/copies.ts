@@ -78,6 +78,30 @@ let sameImage = (a: Frame, b: Frame, map: Transform) => {
   return (cross - sumA * sumB / count) / Math.sqrt(varianceA * varianceB)
 }
 
+let softened = (frame: Frame): Frame => {
+  let image = frame.image
+  let weights = [1, 2, 1]
+  for (let pass = 0; pass < 2; pass++) {
+    image = image.map((_, i) => {
+      let x = i % SIDE, y = Math.floor(i / SIDE), sum = 0, total = 0
+      for (let row = -1; row <= 1; row++) {
+        for (let col = -1; col <= 1; col++) {
+          if (
+            x + col < 0 || x + col >= SIDE || y + row < 0 || y + row >= SIDE
+          ) {
+            continue
+          }
+          let weight = weights[col + 1] * weights[row + 1]
+          total += weight
+          sum += weight * image[(y + row) * SIDE + x + col]
+        }
+      }
+      return sum / total
+    })
+  }
+  return { ...frame, image }
+}
+
 let center = ({ x, y, w, h }: Rect) => [x + w / 2, y + h / 2]
 let flat = { x: 0, y: 0, w: 1, h: 1 }
 
@@ -116,9 +140,15 @@ export let alignment = (
   b: Frame,
   seed?: { from: Rect; to: Rect },
 ): Transform | undefined => {
+  let first: Frame | undefined, second: Frame | undefined
+  let scoreAt = (map: Transform, flip = false) => {
+    if ((flip ? sameImage(b, a, map) : sameImage(a, b, map)) < 0.87) return 0
+    first ??= softened(a)
+    second ??= softened(b)
+    return flip ? sameImage(second, first, map) : sameImage(first, second, map)
+  }
   if (
-    Math.abs(Math.log(a.aspect / b.aspect)) < 0.07 &&
-    sameImage(a, b, flat) >= 0.96
+    Math.abs(Math.log(a.aspect / b.aspect)) < 0.07 && scoreAt(flat) >= 0.965
   ) {
     return flat
   }
@@ -129,7 +159,7 @@ export let alignment = (
   let best: Transform | undefined
   let score = 0.965
   for (let option of options) {
-    let found = flip ? sameImage(b, a, option) : sameImage(a, b, option)
+    let found = scoreAt(option, flip)
     if (found < score) continue
     score = found
     best = flip ? inverse(option) : option
@@ -151,10 +181,10 @@ let pairs = (rows: Bundle[], other: Bundle[], map: Transform) => {
     let match = other.filter((candidate) => {
       let cb = rect(candidate)
       let [cx, cy] = center(cb)
-      return Math.abs(map.x + x * map.w - cx) < cb.w * 0.3 &&
-        Math.abs(map.y + y * map.h - cy) < cb.h * 0.3 &&
-        Math.abs(Math.log(map.w * box.w / cb.w)) < 0.45 &&
-        Math.abs(Math.log(map.h * box.h / cb.h)) < 0.45
+      return Math.abs(map.x + x * map.w - cx) < cb.w * 0.4 &&
+        Math.abs(map.y + y * map.h - cy) < cb.h * 0.4 &&
+        Math.abs(Math.log(map.w * box.w / cb.w)) < 0.65 &&
+        Math.abs(Math.log(map.h * box.h / cb.h)) < 0.65
     })
     if (match.length == 1) result.push([row, match[0]])
   }
