@@ -9,13 +9,15 @@
 // Here the digest is fed as the stream goes past, so a packfile of any size
 // costs one 64-byte block.
 //
+// Every byte of a pack passes through it, so it is the runtime's own hash
+// wherever the runtime has one: `node:crypto`, which Deno, Node and workerd
+// (`nodejs_compat`) all supply, reached at run time so a browser bundle needs
+// none. In workerd it is about ten times as fast as script and makes no
+// garbage. A browser falls back to `portableSha1`.
+//
 // SHA-1 is a name here and never a security claim, the same as the object ids
 // in ./oid.ts: it is what the packfile format specifies, so it is what we
 // write.
-//
-// The algorithm is FIPS 180-4 section 6.1.2 verbatim, in 32-bit integer
-// arithmetic: the `| 0` after every addition is what keeps a JavaScript number
-// a machine word.
 
 /** A digest in progress: bytes in, the twenty bytes that name them out. */
 export type Sha1 = {
@@ -25,24 +27,58 @@ export type Sha1 = {
   digest: () => Uint8Array<ArrayBuffer>
 }
 
+type Hash = { update: (bytes: Uint8Array) => unknown; digest: () => Uint8Array }
+type Builtins = { getBuiltinModule?: (id: string) => unknown }
+
+// The runtime's streaming SHA-1, where it has `node:crypto`.
+let hashing = (() => {
+  let process = (globalThis as { process?: Builtins }).process
+  let crypto = process?.getBuiltinModule?.('node:crypto') as
+    | { createHash?: (algorithm: string) => Hash }
+    | undefined
+  let create = crypto?.createHash
+  return create && (() => create('sha1'))
+})()
+
+let native = (start: () => Hash): Sha1 => {
+  let hash = start()
+  return {
+    update: (bytes) => void hash.update(bytes),
+    digest: () => new Uint8Array(hash.digest()),
+  }
+}
+
+/** Start a SHA-1: the runtime's own where it has one, else
+ * {@link portableSha1}. */
+export let sha1 = (): Sha1 => hashing ? native(hashing) : portableSha1()
+
 let rotl = (x: number, n: number): number => (x << n) | (x >>> (32 - n))
 
-/** Start a SHA-1. */
-export let sha1 = (): Sha1 => {
-  let h = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0]
+/** Start a SHA-1 in script, for a runtime without `node:crypto`. The
+ * algorithm is FIPS 180-4 section 6.1.2 verbatim, in 32-bit integer
+ * arithmetic: the `| 0` after every addition is what keeps a JavaScript number
+ * a machine word. */
+export let portableSha1 = (): Sha1 => {
+  let h = new Int32Array([
+    0x67452301,
+    0xefcdab89,
+    0x98badcfe,
+    0x10325476,
+    0xc3d2e1f0,
+  ])
   let block = new Uint8Array(64)
   let view = new DataView(block.buffer)
-  let w = new Uint32Array(80)
+  let w = new Int32Array(80)
   let at = 0 // bytes waiting in the block
   let len = 0 // bytes seen, all told
 
   // One 64-byte block: the message schedule, then eighty rounds of it.
   let round = () => {
-    for (let i = 0; i < 16; i++) w[i] = view.getUint32(i * 4)
+    for (let i = 0; i < 16; i++) w[i] = view.getInt32(i * 4)
     for (let i = 16; i < 80; i++) {
       w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1)
     }
-    let [a, b, c, d, e] = h
+    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4]
     for (let i = 0; i < 80; i++) {
       let f = i < 20
         ? (b & c) | (~b & d)
@@ -65,7 +101,11 @@ export let sha1 = (): Sha1 => {
       b = a
       a = t
     }
-    h = [h[0] + a | 0, h[1] + b | 0, h[2] + c | 0, h[3] + d | 0, h[4] + e | 0]
+    h[0] += a
+    h[1] += b
+    h[2] += c
+    h[3] += d
+    h[4] += e
   }
 
   let update = (bytes: Uint8Array) => {

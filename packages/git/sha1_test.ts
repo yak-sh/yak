@@ -1,17 +1,26 @@
-// The open-state digest against the platform's closed one: same bytes, same
-// twenty, however the bytes arrive.
+// The open-state digests, the runtime's and the portable one, against the
+// platform's closed one: same bytes, same twenty, however the bytes arrive.
 
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { hex } from './oid.ts'
-import { sha1 } from './sha1.ts'
+import { portableSha1, type Sha1, sha1 } from './sha1.ts'
 
 let subtle = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
   hex(new Uint8Array(await crypto.subtle.digest('SHA-1', bytes)))
 
+let digests: [string, () => Sha1][] = [
+  ['runtime', sha1],
+  ['portable', portableSha1],
+]
+
 // The same message, fed in runs of these lengths.
-let fed = (bytes: Uint8Array, runs: number[]): string => {
-  let sum = sha1()
+let fed = (
+  bytes: Uint8Array,
+  runs: number[],
+  start: () => Sha1 = sha1,
+): string => {
+  let sum = start()
   let at = 0
   for (let i = 0; at < bytes.length; i++) {
     let n = Math.min(runs[i % runs.length], bytes.length - at)
@@ -34,14 +43,16 @@ let padding = await Promise.all(
 )
 let bytes = some(1000), want = await subtle(bytes)
 
-test("the digest is the platform's, at every padding boundary", () => {
-  for (let { n, bytes, want } of padding) {
-    assertEquals(fed(bytes, [n || 1]), want, `${n} bytes`)
-  }
-})
+for (let [name, start] of digests) {
+  test(`the ${name} digest is the platform's, at every padding boundary`, () => {
+    for (let { n, bytes, want } of padding) {
+      assertEquals(fed(bytes, [n || 1], start), want, `${n} bytes`)
+    }
+  })
 
-for (let runs of [[1], [7], [63], [64], [65], [1, 100, 3], [500]]) {
-  test(`incremental digest accepts byte runs of ${runs.join('+')}`, () => {
-    assertEquals(fed(bytes, runs), want, runs.join('+'))
+  test(`the ${name} digest accepts the message in runs of any length`, () => {
+    for (let runs of [[1], [7], [63], [64], [65], [1, 100, 3], [500]]) {
+      assertEquals(fed(bytes, runs, start), want, runs.join('+'))
+    }
   })
 }
