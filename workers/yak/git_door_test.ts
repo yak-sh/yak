@@ -12,7 +12,8 @@ import { effectInvocation } from '@yaks/effects'
 import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { r2Objects } from './lib/objects.ts'
-import { directory } from './directory.ts'
+import { directory, releaseOf } from './directory.ts'
+import { keepDeclaration } from './declaration.ts'
 import * as dirPart from './directory.ts'
 import type { App, Space } from './directory.ts'
 import type { Env } from './env.ts'
@@ -315,20 +316,20 @@ let loadPack = async (env: Env, token: string, want: string, have?: string) => {
   return unpack(concat(parts), () => Promise.resolve(undefined))
 }
 
-let packKey = (space: Space) => `${space.store}/.git/pack`
+let packKey = (space: Space) => `${space.store}/.git/pack/head`
 
 let packHead = async (env: Env, space: Space) => {
-  let object = await env.BLOBS.get(packKey(space), {
-    range: { offset: 0, length: 40 },
-  })
-  return object && new TextDecoder().decode(await object.arrayBuffer())
+  let object = await env.BLOBS.get(packKey(space))
+  return object &&
+    JSON.parse(new TextDecoder().decode(await object.arrayBuffer())).tip
 }
 
-let pushNotes = async (
+let pushPage = async (
   env: Env,
   token: string,
   before: string,
   page: string,
+  slug = 'notes',
 ) => {
   let clone = await loadPack(env, token, before)
   let root = treeEntries(
@@ -350,8 +351,8 @@ let pushNotes = async (
   let folder = await add(
     'tree',
     treeBody(
-      [...apps.filter(({ name }) => name != 'notes'), {
-        name: 'notes',
+      [...apps.filter(({ name }) => name != slug), {
+        name: slug,
         mode: DIR,
         oid: notes,
       }],
@@ -369,7 +370,7 @@ let pushNotes = async (
       author,
       committer: author,
       parents: [before],
-      message: 'Edit notes\n',
+      message: `Edit ${slug}\n`,
     }),
   )
   let chunks: Uint8Array[] = [
@@ -392,19 +393,25 @@ let pushNotes = async (
   return after
 }
 
-test('space ref moves refresh the clone pack and a fetch sends only missing objects', async () => {
+test('a space push writes only its new objects and clones and fetches see them', async () => {
   let refreshes: string[] = []
+  let refreshing = false
   let p = platform(SECRET, {
     GIT_PACKS: {
-      refresh: (space, tip) => {
+      refresh: async (space, tip) => {
         refreshes.push(tip)
         let { BLOBS, STORE, CLOCK } = p.env
-        return refreshSpacePack({ BLOBS, STORE, CLOCK }, space, tip)
+        refreshing = true
+        try {
+          await refreshSpacePack({ BLOBS, STORE, CLOCK }, space, tip)
+        } finally {
+          refreshing = false
+        }
       },
     },
   })
   let { env } = p
-  let { space, app } = await standing(env, 'private')
+  let { dir, space, app } = await standing(env, 'private')
   let token = await tokenFor(env, ADA)
   let tip = async () => {
     let commit = await refAt(held(meta(env)), space.eid)
@@ -412,24 +419,47 @@ test('space ref moves refresh the clone pack and a fetch sends only missing obje
     return commit
   }
   await deploy(p, app, 1, { 'index.html': '<h1>first</h1>' }, true)
+  let released = (await dir.app(space, app.slug))!
+  await keepDeclaration(env, space, released, releaseOf(released), {
+    vocab: {},
+    tools: {},
+  })
   let before = await tip()
   assertEquals(await packHead(env, space), before)
   let initial = await loadPack(env, token, before)
 
-  await deploy(p, app, 2, { 'index.html': '<h1>second</h1>' }, true)
-  let after = await tip()
-  assertEquals(await packHead(env, space), after)
-  assertEquals(refreshes, [before, after])
-  let read = env.BLOBS.get.bind(env.BLOBS)
+  let get = env.BLOBS.get.bind(env.BLOBS)
+  let put = env.BLOBS.put.bind(env.BLOBS)
+  let packReads: string[] = []
+  let packWrites: string[] = []
   let objectReads: string[] = []
   env.BLOBS.get = (key, options) => {
+    if (refreshing && key.endsWith('/pack')) packReads.push(key)
     if (key.startsWith('git/') || key.startsWith('sha/')) objectReads.push(key)
-    return read(key, options)
+    return get(key, options)
   }
+  env.BLOBS.put = (key, body) => {
+    if (key.endsWith('/pack')) packWrites.push(key)
+    return put(key, body)
+  }
+  let after = await pushPage(env, token, before, '<h1>second</h1>', 'recipes')
+  await p.settled()
+  assertEquals(await tip(), after)
+  assertEquals(await packHead(env, space), after)
+  assertEquals(refreshes, [before, after])
+  assertEquals(packReads, [])
+  assertEquals(packWrites.length, 1)
+  objectReads.length = 0
   let full = await loadPack(env, token, after)
   assertEquals(objectReads, [])
   let extra = await loadPack(env, token, after, before)
   assertEquals(extra.has(after), true)
+  let segment = (await get(packWrites[0]))!
+  let added = await unpack(
+    new Uint8Array(await segment.arrayBuffer()),
+    () => Promise.resolve(undefined),
+  )
+  assertEquals([...added.keys()].sort(), [...extra.keys()].sort())
   assertEquals(
     [...extra.keys()].sort(),
     [...full.keys()].filter((oid) => !initial.has(oid)).sort(),
@@ -494,8 +524,16 @@ test('a fresh space clone after app erasure contains only the surviving apps’ 
   let oldTip = await tip()
   assertEquals(await packHead(env, space), oldTip)
 
+  let archive = async () =>
+    (await env.BLOBS.list({
+      prefix: `${space.store}/.git/pack/archive/`,
+    })).objects.map(({ key }) => key)
+  let oldArchive = await archive()
+  assert(oldArchive.length)
   let replacementTip = await refAt(held(meta(env)), replacement.eid)
   await erased(env, dir, space, (await dir.binned(space, app.eid))!, WHO)
+  let keptKeys = new Set(await archive())
+  assertEquals(oldArchive.filter((key) => keptKeys.has(key)), [])
   assertEquals(await dir.binned(space, app.eid), null)
   assertEquals(await refAt(held(meta(env)), app.eid), null)
   assertEquals(await refAt(held(meta(env)), replacement.eid), replacementTip)
@@ -677,7 +715,7 @@ let busy = async (
       by,
     )
   }
-  await pushNotes(env, token, (await tip())!, 'First notes')
+  await pushPage(env, token, (await tip())!, 'First notes')
   await p.settled()
   let old = (await tip())!
   let pushed: string[] = []
@@ -689,7 +727,7 @@ let busy = async (
       // The writer's own push writes too, and pushes nothing more.
       pushing = true
       let page = `Pushed ${pushed.length}`
-      pushed.push(await pushNotes(env, token, (await tip())!, page))
+      pushed.push(await pushPage(env, token, (await tip())!, page))
       pushing = false
     }
     return saved

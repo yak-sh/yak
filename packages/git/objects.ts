@@ -71,7 +71,13 @@ export let reachable = (from: Catalog, roots: string[]): Set<string> => {
   return found
 }
 
+export type Membership = (oids: string[]) => Promise<Set<string>>
+
 export type History = Objects & {
+  additions?: (tip: string, held: Membership) => Promise<{
+    links: Catalog
+    met: Set<string>
+  }>
   catalog: (tip: string, prior?: Catalog) => Promise<Catalog>
   packObjects: (
     oids: string[],
@@ -203,6 +209,49 @@ export let objects = (
   let packObjects: History['packObjects'] = (oids, prior) =>
     pack(oids.length + (prior?.count ?? 0), streamed(oids), prior)
 
+  // Walk immutable bodies only up to the packed frontier. A held tree
+  // covers its whole subtree, and a held commit covers its entire ancestry.
+  let additions: NonNullable<History['additions']> = async (tip, held) => {
+    let links: Catalog = new Map()
+    let met = new Set<string>()
+    let seen = new Set<string>()
+    let front = async (oids: string[]) => {
+      let fresh = oids.filter((oid) => !seen.has(oid) && (seen.add(oid), true))
+      let known = await held(fresh)
+      for (let oid of known) met.add(oid)
+      return fresh.filter((oid) => !known.has(oid))
+    }
+    let commits = [tip]
+    let trees: string[] = []
+    while (commits.length) {
+      let batch = await front(commits)
+      commits = []
+      let at = 0
+      for await (let obj of read(batch)) {
+        let { tree, parents } = commitParts(obj.bytes)
+        links.set(batch[at++], [tree, ...parents])
+        trees.push(tree)
+        for (let parent of parents) commits.push(parent)
+      }
+    }
+    let blobs = new Set<string>()
+    while (trees.length) {
+      let batch = await front(trees)
+      trees = []
+      let at = 0
+      for await (let obj of read(batch)) {
+        let entries = treeEntries(obj.bytes)
+        links.set(batch[at++], entries.map((e) => e.oid))
+        for (let entry of entries) {
+          if (entry.mode == DIR) trees.push(entry.oid)
+          else blobs.add(entry.oid)
+        }
+      }
+    }
+    for (let oid of await front([...blobs])) links.set(oid, [])
+    return { links, met }
+  }
+
   // One graph walk gets the commit frontier; its bodies name the tree
   // frontier. Previously packed objects already carry their immutable links.
   let catalog = async (tip: string, prior: Catalog = new Map()) => {
@@ -304,6 +353,7 @@ export let objects = (
       for await (let object of read(ids)) found.set(ids[i++], object.bytes)
       return found
     },
+    additions,
     catalog,
     common: async (wants, haves) => {
       let known = new Set(wants)

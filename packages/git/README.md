@@ -410,10 +410,12 @@ requires, holding everything the `want` lines reach minus everything the `have`
 lines reach.
 
 A host can wrap its object reader with `storedPacks` and refresh it after its
-main ref moves. It keeps one clone pack and reachability index per repository. A
-clone of that tip streams the stored pack. A fetch uses the index to pack only
-missing objects, and a fast-forward refresh copies the compressed entries it
-already holds and adds the new ones.
+main ref moves. A fast-forward writes a pack segment for the newly reachable
+objects, plus the affected shards of an immutable reachability index. A clone
+streams the segments as one Git pack. A fetch from the immediately preceding tip
+can use the stored segment directly. Other fetches use the index to select the
+objects the client needs. A history rewrite can discard the old segments and
+rebuild from the rewritten ref.
 
 Only what is implemented is advertised: `ls-refs`, `fetch`, `object-format=sha1`
 and `server-option`. A client that is never told about shallow clones,

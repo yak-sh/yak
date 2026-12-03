@@ -5,28 +5,25 @@ import {
   type Objects as Bucket,
 } from '@yaks/blob'
 import { system, turns } from '@yaks/fp'
+import { mint } from '@yaks/graph'
 import {
   type Catalog,
   type History,
   type Objects,
   reachable,
 } from './objects.ts'
-import { concat } from './oid.ts'
+import { pack } from './pack.ts'
+import { packIndex } from './pack-index.ts'
 
 let encode = new TextEncoder()
 let decode = new TextDecoder()
-let HEADER = 44 // SHA-1 hex followed by the index length as a uint32.
+let HEADER = 44
 let INDEX_LIMIT = 8 * 1024 * 1024
 let PACK_HEADER = 12
 let PACK_TRAILER = 20
 
-// A pack build holds a few of its multipart pieces (@yaks/blob `publishing`)
-// beside its catalog: tens of MB. A process builds one pack at a time,
-// whatever repository it is for, so refreshes started together (a deploy's
-// start-up drain of every space's owed refresh) never add up past an
-// isolate's memory. A build that runs longer than HOLD gives up its turn.
-let HOLD = 5 * 60_000
-let turn = turns(system, 1_000, HOLD)
+// Limit multipart buffering to one build per isolate.
+let turn = turns(system, 1_000, 5 * 60_000)
 let alone = async <T>(build: () => Promise<T>): Promise<T> => {
   let mine = turn()
   try {
@@ -37,7 +34,7 @@ let alone = async <T>(build: () => Promise<T>): Promise<T> => {
   }
 }
 
-let opened = async (bucket: Bucket, key: string) => {
+let legacyPack = async (bucket: Bucket, key: string) => {
   let object = await bucket.open(key)
   if (!object) return null
   let range = (from: number, to: number) => object.read({ from, to })
@@ -60,31 +57,26 @@ let opened = async (bucket: Bucket, key: string) => {
   }
 }
 
-async function* withIndex(
-  tip: string,
-  index: Uint8Array,
-  data: ReadableStream<Uint8Array>,
-) {
-  let header = new Uint8Array(HEADER)
-  header.set(encode.encode(tip))
-  new DataView(header.buffer).setUint32(40, index.length)
-  yield concat([header, index])
-  yield* data
+// The head is the only mutable object. Everything it names is written first.
+// Segments contain ordinary, non-delta Git pack entries and never change.
+type Head = {
+  tip: string
+  generation: string
+  segment: string
+  index: string
+  count: number
+  added: number
+  previousTip?: string
+  legacyTip?: string
 }
+type Segment = { previous: string | null }
 
-class RefMoved extends Error {}
-
-// `alone` keeps one process from racing itself, but another process (a
-// clone's Worker, another store's alarm) can publish the pack while this one
-// reads it. Its read then holds a stale version: begin the step again, which
-// reads the newer pack, most often finding it already made for the tip.
-let AGAIN = 3
 let anew = async <T>(step: () => Promise<T>): Promise<T> => {
   for (let i = 1;; i++) {
     try {
       return await step()
     } catch (error) {
-      if (!(error instanceof ObjectChanged) || i >= AGAIN) throw error
+      if (!(error instanceof ObjectChanged) || i >= 3) throw error
     }
   }
 }
@@ -96,87 +88,175 @@ export type StoredPacks = {
   objects: (failed?: (error: unknown) => void) => Objects
 }
 
-/**
- * One replaceable pack and reachability index for a repository's main ref.
- * The two share an object so every range comes from the same publication.
- */
+/** A chain of immutable packs and a sharded reachability index for main. */
 export let storedPacks = (
   from: History,
   bucket: Bucket,
   key: string,
   current: () => Promise<string | null>,
 ): StoredPacks => {
-  let saved = () => opened(bucket, key)
-  let make = async (
-    tip: string,
-    prior: Awaited<ReturnType<typeof saved>>,
-  ) => {
-    let before = await prior?.catalog()
-    let links = await from.catalog(tip, before)
-    let index = encode.encode(JSON.stringify([...links]))
-    if (index.length > INDEX_LIMIT) return
-    let reuse =
-      prior && before && [...before.keys()].every((oid) => links.has(oid))
-        ? { count: before.size, entries: await prior.entries() }
-        : undefined
-    let missing = [...links.keys()].filter((oid) => !reuse || !before!.has(oid))
-    let sent = {
-      stream: fromChunks(
-        withIndex(tip, index, from.packObjects(missing, reuse)),
-      ),
-    }
-    let check = async () => {
-      if (await current() != tip) throw new RefMoved()
-    }
-    try {
-      if (bucket.publish) await bucket.publish(key, sent, check)
-      else {
-        await check()
-        await bucket.put(key, sent)
-      }
-    } catch (error) {
-      if (!(error instanceof RefMoved)) throw error
-      return
-    }
-    // Completing an upload can race a ref change after its publication
-    // check. Remove that upload if it is still the one under this key.
-    if (await current() != tip && (await saved())?.tip == tip) {
-      await bucket.delete(key)
-    }
+  let headKey = key + '/head'
+  let archive = key + '/archive/'
+  let saved = async (): Promise<Head | null> => {
+    let bytes = await bucket.read(headKey)
+    return bytes && JSON.parse(decode.decode(bytes))
+  }
+  let legacy = () => legacyPack(bucket, key)
+  let segment = async (prefix: string, id: string): Promise<Segment> =>
+    JSON.parse(decode.decode(await bucket.get(prefix + id + '/segment')))
+
+  let packed = async (prefix: string, id: string) => {
+    let object = await bucket.open(prefix + id + '/pack')
+    if (!object) throw new ObjectChanged(headKey)
+    return object
   }
 
-  // Read in its turn, so a refresh that waited behind another for the same
-  // tip finds the pack made and makes no second one.
+  async function* entries(
+    held: Head,
+    base: Awaited<ReturnType<typeof legacy>>,
+  ) {
+    let prefix = archive + held.generation + '/'
+    let id: string | null = held.segment
+    while (id) {
+      let part = await segment(prefix, id)
+      let object = await packed(prefix, id)
+      if (object.size > PACK_HEADER + PACK_TRAILER) {
+        yield* await object.read({
+          from: PACK_HEADER,
+          to: object.size - PACK_TRAILER - 1,
+        })
+      }
+      id = part.previous
+    }
+    if (base) yield* await base.entries()
+  }
+
+  let linksAfter = async (
+    tip: string,
+    old: Head | null,
+    catalog: ReturnType<typeof packIndex> | undefined,
+    before: Catalog | undefined,
+    priorTip: string | undefined,
+  ) => {
+    if (priorTip && from.additions) {
+      let held = old && catalog
+        ? catalog.membership(old.index)
+        : (oids: string[]) =>
+          Promise.resolve(new Set(oids.filter((oid) => before?.has(oid))))
+      let { links, met } = await from.additions(tip, held)
+      if (met.has(priorTip)) return { links, append: true }
+      return { links: await from.catalog(tip), append: false }
+    }
+    before ??= old && catalog ? await catalog.catalog(old.index) : undefined
+    let links = await from.catalog(tip, before)
+    let append = !!before && [...before.keys()].every((oid) => links.has(oid))
+    if (append && before) {
+      for (let oid of before.keys()) links.delete(oid)
+    }
+    return { links, append }
+  }
+
+  let make = async (
+    tip: string,
+    old: Head | null,
+    prior: Awaited<ReturnType<typeof legacy>>,
+  ) => {
+    let before = await prior?.catalog()
+    let readIndex = old && packIndex(bucket, archive + old.generation + '/')
+    let { links, append } = await linksAfter(
+      tip,
+      old,
+      readIndex ?? undefined,
+      before,
+      old?.tip ?? prior?.tip,
+    )
+    let build = mint()
+    let generation = append && old ? old.generation : build
+    let prefix = archive + generation + '/'
+    let index = generation == old?.generation && readIndex
+      ? readIndex
+      : packIndex(bucket, prefix)
+    let inherited = append && before ? new Map([...before, ...links]) : links
+    let written = await index.write(
+      build,
+      inherited,
+      append ? old?.index : undefined,
+    )
+    await bucket.put(prefix + build + '/pack', {
+      stream: from.packObjects([...links.keys()]),
+    })
+    let part: Segment = { previous: append ? old?.segment ?? null : null }
+    await bucket.put(
+      prefix + build + '/segment',
+      encode.encode(JSON.stringify(part)),
+    )
+
+    if (await current() != tip) {
+      await bucket.delete(await bucket.list(prefix + build + '/'))
+      return
+    }
+    let next: Head = {
+      tip,
+      generation,
+      segment: build,
+      index: written,
+      count: links.size + (append ? old?.count ?? before?.size ?? 0 : 0),
+      added: links.size,
+      previousTip: append ? old?.tip ?? prior?.tip : undefined,
+      legacyTip: append ? old?.legacyTip ?? prior?.tip : undefined,
+    }
+    await bucket.put(headKey, encode.encode(JSON.stringify(next)))
+  }
+
   let refresh = (tip: string) =>
     alone(() =>
       anew(async () => {
         if (await current() != tip) return
-        let prior = await saved()
-        if (prior?.tip != tip) await make(tip, prior)
+        let old = await saved()
+        let prior = old?.legacyTip || !old ? await legacy() : null
+        // An older Worker can still replace the legacy key during rollout.
+        // Its replacement cannot be combined with an already published delta.
+        if (old?.legacyTip && prior?.tip != old.legacyTip) {
+          await make(tip, null, null)
+        } else if ((old?.tip ?? prior?.tip) != tip) {
+          await make(tip, old, old ? null : prior)
+        }
       })
     )
 
   return {
     refresh,
-    // Drop the stored pack, whatever tip it was made for, and make it again
-    // while `tip` is still the ref's: a moved ref builds its own when asked.
-    repack: (tip: string | null) =>
+    repack: (tip) =>
       alone(async () => {
-        await bucket.delete(key)
-        if (tip && await current() == tip) await make(tip, null)
+        await bucket.delete([headKey, key, ...await bucket.list(archive)])
+        if (tip && await current() == tip) await make(tip, null, null)
       }),
-    objects: (failed?: (error: unknown) => void): Objects => ({
+    objects: (failed): Objects => ({
       ...from,
       pack: async (wants, haves = []) => {
         let [tip] = wants
         let stored = wants.length == 1 && tip == await current()
           ? await anew(async () => {
-            let prior = await saved()
+            let old = await saved()
+            let prior = old ? null : await legacy()
             if (haves.length) {
-              if (!prior) return null
-              let links = prior.tip == tip
-                ? await prior.catalog()
-                : await from.catalog(tip, await prior.catalog())
+              if (
+                old?.tip == tip && haves.length == 1 &&
+                haves[0] == old.previousTip
+              ) {
+                let prefix = archive + old.generation + '/'
+                return (await packed(prefix, old.segment)).read()
+              }
+              let links = old
+                ? await packIndex(
+                  bucket,
+                  archive + old.generation + '/',
+                ).catalog(old.index)
+                : await prior?.catalog()
+              if (!links) return null
+              if ((old?.tip ?? prior?.tip) != tip) {
+                links = await from.catalog(tip, links)
+              }
               if (!haves.every((oid) => links.has(oid))) return null
               let held = reachable(links, haves)
               return from.packObjects(
@@ -184,9 +264,25 @@ export let storedPacks = (
               )
             }
             if (prior?.tip == tip) return await prior.pack()
-            await refresh(tip)
-            let now = await saved()
-            return now?.tip == tip ? await now.pack() : null
+            let base = old?.legacyTip ? await legacy() : null
+            if (
+              old?.tip != tip || (old.legacyTip && base?.tip != old.legacyTip)
+            ) {
+              await refresh(tip)
+              old = await saved()
+              base = old?.legacyTip ? await legacy() : null
+            }
+            if (
+              old?.tip != tip || (old.legacyTip && base?.tip != old.legacyTip)
+            ) return null
+            if (old.added == old.count) {
+              let prefix = archive + old.generation + '/'
+              return (await packed(prefix, old.segment)).read()
+            }
+            return pack(old.count, [], {
+              count: old.count,
+              entries: fromChunks(entries(old, base)),
+            })
           }).catch((error) => void failed?.(error))
           : null
         return stored ?? from.pack(wants, haves)
