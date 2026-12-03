@@ -261,10 +261,34 @@ export let retention = (
       members: [...sub.members],
       peers: [...sub.peers],
     })
-    if (current && opts.vault?.saveAnswers) {
-      stage(current)
-      pending.answers = true
+    stageAnswers()
+  }
+  let stageAnswers = () => {
+    if (!current || !opts.vault?.saveAnswers) return
+    stage(current)
+    pending.answers = true
+  }
+  // A saved answer vouches for each entity as the server delivered it. Once
+  // memory unloads part of that delivery, the answer can no longer restore
+  // the entity: a reopened watch would show a row without what its query
+  // matched on (a `.face` answer with no `face`). It waits for the server.
+  let unvouch = (lost: Map<Eid, [string, string?][]>) => {
+    let kept = (entries: [Eid, Coverage][]) =>
+      entries.filter(([eid, scope]) =>
+        !lost.get(eid)?.some(([name, prop]) => covers(scope, name, prop))
+      )
+    let changed = false
+    for (let answer of answers.values()) {
+      let members = kept(answer.members)
+      let peers = kept(answer.peers)
+      if (
+        members.length == answer.members.length &&
+        peers.length == answer.peers.length
+      ) continue
+      answers.put({ ...answer, members, peers })
+      changed = true
     }
+    if (changed) stageAnswers()
   }
   // Memberships restored from disk are there so the page has something to
   // show, not evidence that any property is current. They are intersected with
@@ -367,7 +391,7 @@ export let retention = (
     // covering subscription omitted; and ordinary row eviction bounds this
     // too.
     if (opts.retainUnownedProps) return
-    let changed: Eid[] = []
+    let lost = new Map<Eid, [string, string?][]>()
     for (let eid of eids) {
       if (!protectedByOwner(eid) || pins.has(eid) || awaiting.has(eid)) {
         continue
@@ -376,27 +400,31 @@ export let retention = (
       if (!b || dead(b)) continue
       let cuts: Bundle = { entity: b.entity }
       let rest: Bundle = { entity: b.entity }
+      let gone: [string, string?][] = []
       for (let [name, comp] of comps(b)) {
         // A relayed value is no subscription's field: it rides with the
         // member it belongs to, and leaves when the member does.
         if (!stored(graph.vocab, name)) continue
         if (!covered(eid, name)) {
           cuts[name] = null
+          gone.push([name])
           continue
         }
-        let kept = Object.fromEntries(
-          Object.entries(comp ?? {}).filter(([p]) => covered(eid, name, p)),
-        )
-        if (Object.keys(kept).length !== Object.keys(comp ?? {}).length) {
+        let props = Object.keys(comp ?? {})
+        let kept = props.filter((p) => covered(eid, name, p))
+        if (kept.length !== props.length) {
           cuts[name] = null
-          rest[name] = kept
+          rest[name] = Object.fromEntries(kept.map((p) => [p, comp![p]]))
+          for (let p of props) if (!kept.includes(p)) gone.push([name, p])
         }
       }
-      if (!comps(cuts).length) continue
+      if (!gone.length) continue
       store.tx((tx) => tx.patch([cuts, rest]))
-      changed.push(eid)
+      lost.set(eid, gone)
     }
+    let changed = [...lost.keys()]
     if (changed.length) {
+      unvouch(lost)
       save(changed)
       changedRows(changed)
       void watches.invalidate(changed)

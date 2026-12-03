@@ -638,6 +638,28 @@ test('retained membership never restores evicted payloads or crosses semantic op
   c.close()
 })
 
+// `titles` holds `a`'s title alone; `whole` delivered all of `a`, then closed.
+let unloading = fixture()
+let titles = unloading.c.watch('titles', server)
+unloading.frame({
+  id: 's1',
+  bundles: [row('a')],
+  coverage: { a: { doc: true } },
+})
+let wholeRows = unloading.c.watch('whole', server)
+unloading.frame({ id: 's2', bundles: [{ ...row('a'), recipe: { serves: 4 } }] })
+wholeRows.close()
+test('a retained answer never restores a member whose delivered fields were unloaded', () => {
+  let { c, frame } = unloading
+  assertEquals(c.ent('a'), row('a'))
+  let again = c.watch('whole', server)
+  assertEquals(again.value, [])
+  frame({ id: 's3', bundles: [{ ...row('a'), recipe: { serves: 4 } }] })
+  assertEquals(comp(again.value[0], 'recipe').serves, 4)
+  titles.close()
+  c.close()
+})
+
 test('late answer hydration cannot revive an empty reply or an obsolete epoch', async () => {
   for (let mode of ['empty', 'epoch', 'close']) {
     let base = wireStash()
