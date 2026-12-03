@@ -30,6 +30,7 @@ let browser = (
 ) => {
   let document = Object.assign(new EventTarget(), {
     readyState: 'loading',
+    visibilityState: 'visible',
     querySelector: (_selector: string): object | null => null,
   })
   let window = Object.assign(new EventTarget(), { origin })
@@ -472,6 +473,28 @@ test('a slow open begun hidden is counted but never filed as slow', async () => 
   let rows = await reported(b, { page: 'dashboard' })
   equal(rows.filter((row) => row.error), [])
   equal(rows.some((row) => row.timing), true)
+})
+
+test('an open put behind another tab as it loads is sent as unseen', () => {
+  let b = browser()
+  b.run()
+  b.document.visibilityState = 'hidden'
+  b.document.dispatchEvent(new Event('visibilitychange'))
+  b.document.visibilityState = 'visible'
+  b.document.dispatchEvent(new Event('visibilitychange'))
+  b.parsed(7800)
+  b.frame(7850)
+  equal(b.sent.map(({ open }) => open?.unseen), [true])
+})
+
+test('an open hidden only after it was sent stays seen', () => {
+  let b = browser()
+  b.run()
+  b.parsed(200)
+  b.frame(250, 220)
+  b.document.visibilityState = 'hidden'
+  b.document.dispatchEvent(new Event('visibilitychange'))
+  equal(b.sent.map(({ open }) => open?.unseen), [undefined])
 })
 
 test('a picture and its replacement report one paired sample and use the picture paint budget', async () => {

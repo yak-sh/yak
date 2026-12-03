@@ -284,9 +284,10 @@ let networkWait = (open: Open, milestone: string): number | undefined => {
   return open.server - open.gateway + body
 }
 
-// An open begun hidden (a tab opened behind the one in front) paints only
-// once it is shown: its times are how long it stood unseen, which nobody
-// waited for, so they are counted but never judged against a budget. So is
+// An open hidden before it was sent (a tab opened behind the one in front,
+// or put behind another as it loaded) is held back by the browser: its times
+// are how long it stood unseen, which nobody waited for, so they are counted
+// but never judged against a budget. So is
 // a milestone whose budget the visitor's network spent alone delivering the
 // page it waits on: every byte after it waits as long, and nothing on the
 // page runs before it arrives.

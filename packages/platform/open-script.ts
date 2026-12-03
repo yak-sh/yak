@@ -53,8 +53,12 @@ let OPENING = `(endpoint, source) => {
       estimated: false,
       controlled: self.origin !== 'null' && !!navigator.serviceWorker?.controller,
     }
-    // Begun hidden: a page has no frame to paint until it shows.
+    // Hidden before it was sent, from its start or put behind another tab as
+    // it loaded: the browser holds back a hidden page, and nobody waited.
     if (document.visibilityState == 'hidden') open.unseen = true
+    document.addEventListener('visibilitychange', () => {
+      if (!sent && document.visibilityState == 'hidden') open.unseen = true
+    })
     // Read as it is sent, when the response has ended. A picture's says how
     // long its worker took to start and to answer with it.
     let navigation = () => nav && {
