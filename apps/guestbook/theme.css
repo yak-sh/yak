@@ -1,0 +1,20 @@
+html {
+  color-scheme: light dark;
+  --font: Georgia, 'Iowan Old Style', serif;
+  --bg: light-dark(#fff9d6, #282020);
+  --sun: light-dark(#fff3b0, #322527);
+  --butter: light-dark(#ffe066, #4e3944);
+  --card: light-dark(#fff, #392a32);
+  --surface: light-dark(#fffdf0, #44323c);
+  --text: light-dark(#3b2f12, #f4e6ee);
+  --ink: var(--text);
+  --muted: light-dark(#6b5a1f, #d8b7ca);
+  --gold: light-dark(#7a5a00, #f6cd8f);
+  --title: light-dark(#5b1d44, #f5b7dc);
+  --accent: light-dark(#9c2c72, #ffadcf);
+  --border: light-dark(#d9c36a, #8a6378);
+  --border2: var(--border);
+  --soft: light-dark(#e9f5df, #364533);
+  --pea: light-dark(#c2418f, #d483ad);
+  --leaf: light-dark(#4d7a3a, #a6c896);
+}
