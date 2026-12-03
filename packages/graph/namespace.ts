@@ -371,7 +371,8 @@ export let namespaceViews = (base: Graph): Graph['in'] => {
             answer: (bs) => after(view.answer(into().bundles(bs)), names.read),
           }
         }),
-      answer: (bs, o) => after(base.answer(keep(bs), into().opts(o)), show),
+      answer: (bs, o, screened) =>
+        after(base.answer(keep(bs), into().opts(o), screened), show),
       read: (q, o) =>
         after(base.read(into().query(q) as never, into().opts(o)), show),
       rows: (q, o) =>

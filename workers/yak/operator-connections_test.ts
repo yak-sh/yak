@@ -16,17 +16,17 @@ let headers = { 'x-yak-person': person, 'x-yak-role': 'owner' }
 let eid = await dir.mint(person, 'catalog', 'Catalog', headers)
 let space = (await dir.at(eid))!
 let integration = {
-  name: 'youtube',
-  title: 'YouTube',
+  name: 'stream-library',
+  title: 'Stream Library',
   hosts: ['www.googleapis.com'],
   categories: ['video'],
   tagline: 'Watch and publish videos.',
   description: 'Channels and livestreams.',
   details: 'Read thumbnails, titles, descriptions and playlist series.',
-  site: 'https://youtube.com',
-  docs: 'https://developers.google.com/youtube/v3',
+  site: 'https://stream-library.example',
+  docs: 'https://stream-library.example/api',
   connects: 'signin',
-  broker: { name: 'nango', integration: 'youtube' },
+  broker: { name: 'nango', integration: 'stream-library' },
 }
 await dir.apply({
   entities: [{
@@ -37,8 +37,8 @@ await dir.apply({
 }, KERNEL)
 // Nango lists it, so a connections page can add it.
 await keepListings(env, [{
-  name: 'youtube',
-  title: 'YouTube',
+  name: integration.name,
+  title: integration.title,
   logo: '',
   categories: ['video'],
   hosts: ['www.googleapis.com'],
@@ -70,10 +70,13 @@ let viewer = await operator.tools({
 }, space)
 
 await tools.run('app_new', { slug: 'videos', title: 'Videos' })
-await tools.run('connection_need', { app: 'videos', integration: 'youtube' })
+await tools.run('connection_need', {
+  app: 'videos',
+  integration: integration.name,
+})
 let connections = await tools.run('connection_list', {})
 let page = await connectionsOf(env, space, person)
-let wanted = page.list.find((c) => c.integration == 'youtube')!
+let wanted = page.list.find((c) => c.integration == integration.name)!
 let source = 'export let sync = async (videos, save) => save(videos)\n'
 await tools.run('app_files', {
   app: 'videos',
@@ -107,7 +110,7 @@ test('the requested connection appears on the person’s Connections page while 
   assertEquals(wanted.apps.map((a) => a.slug), ['videos'])
   assertEquals(wanted.face.details, integration.details)
   assertEquals(wanted.keyed, false)
-  assertStringIncludes(connections, 'youtube')
+  assertStringIncludes(connections, integration.name)
   assertStringIncludes(connections, 'needed')
   assertStringIncludes(files, source.trim())
 })
@@ -116,9 +119,12 @@ let failures = await Promise.all([
   tools.run('store_connection_need', {
     app: 'videos',
     owner: stranger,
-    integration: 'youtube',
+    integration: integration.name,
   }),
-  viewer.run('connection_need', { app: 'videos', integration: 'youtube' }),
+  viewer.run('connection_need', {
+    app: 'videos',
+    integration: integration.name,
+  }),
 ].map((run) => run.catch((e) => String(e))))
 
 test('Operator connection tools cannot request for another person or write for a viewer', () => {

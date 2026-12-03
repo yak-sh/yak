@@ -1190,6 +1190,7 @@ export let journal = (
   }
   return {
     name: opts.name ?? '@yaks/journal',
+    namespace: null,
     purge: (_graph, eids) => n.purge(eids),
     retained: (_graph, values) => n.retained(values),
     admission: () => true,

@@ -586,11 +586,15 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       if (
         effect.call === false && addresses.length && 'plan' in slot && slot.plan
       ) {
-        let subject = slot.plan.patterns[0]
-        subject.filter = and(
+        let [subject, ...rest] = slot.plan.patterns
+        let filter = and(
           ...subject.filter.clauses,
           ne('call.to', list(...addresses)),
         )
+        slot = {
+          ...slot,
+          plan: { ...slot.plan, patterns: [{ ...subject, filter }, ...rest] },
+        }
       }
       at(slot)
     }

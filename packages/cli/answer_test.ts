@@ -257,7 +257,10 @@ test('a held answer is drawn by a plugin’s terminal views first', async () => 
     (p) => Promise.resolve(modules[p] ?? null),
     (p) => Promise.resolve(p == '@yaks/task' ? { views: define([app]) } : null),
   )
-  assertEquals(resolve(held, t9, 'Page', vocab), app)
+  assertEquals(resolve(held, t9, 'Page', vocab), {
+    ...app,
+    namespace: { label: '@yaks/task' },
+  })
   // A printed answer never reaches a component: it is not text.
   assertEquals(said(t9).includes('Fix the bar'), true)
 })
@@ -444,9 +447,18 @@ test('answer registries report loaded metadata without drawing a renderer', asyn
     'views',
   ])
   assertEquals(seen.find((o) => o.package == '@yaks/tools')?.loaded, false)
-  assert(views.renderers.includes(part))
-  assert(views.renderers.includes(held))
-  assertEquals(resolve(views, t9, 'Thread.Note', vocab), face)
+  assert(views.renderers.some((r) =>
+    r.view == 'Tile' && 'render' in r &&
+    r.render === part.render && r.namespace?.label == 'shop'
+  ))
+  assert(views.renderers.some((r) =>
+    r.view == 'Page' && 'Render' in r &&
+    r.Render === held.Render && r.namespace?.label == 'shop'
+  ))
+  assertEquals(resolve(views, t9, 'Thread.Note', vocab), {
+    ...face,
+    namespace: { label: 'shop' },
+  })
 })
 
 test('printed tiles leave undisplayed provenance references unread', async () => {

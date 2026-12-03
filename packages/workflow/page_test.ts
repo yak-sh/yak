@@ -147,7 +147,7 @@ test('the map is the steps in stages, each after what feeds it', () => {
   ok(step('ask').includes('starts a case'))
   ok(step('ship').includes('after Pack'))
   // A step with no title is named by its match.
-  ok(step('check').startsWith('$s .shipment, made.case=$kafter Ship'))
+  ok(step('check').startsWith('$s&.shipment&.made.case=$kafter Ship'))
   ok(html.textContent?.includes('Pack and ship'))
 })
 

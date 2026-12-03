@@ -415,7 +415,11 @@ export type Graph = {
   /** Run core addressing and plugin query rewrites; unchanged text stays text. */
   ask: (query: Query, opts?: ReadOpts) => Query | Promise<Query>
   /** Run plugin answer rewrites, also used by subscription transports. */
-  answer: (bundles: Bundle[], opts?: ReadOpts) => Bundle[] | Promise<Bundle[]>
+  answer: (
+    bundles: Bundle[],
+    opts?: ReadOpts,
+    screened?: boolean,
+  ) => Bundle[] | Promise<Bundle[]>
   /** A caller view with canonical candidates and its addressed original query,
    * or null when ordinary storage reads answer this caller directly. */
   view: (
@@ -1944,7 +1948,7 @@ export let graph = (opts: Options): Graph => {
     rewrites: (o) => rewrites(o),
     scope: (o) => reads.scope(o),
     ask: (q, o) => ask(q, o),
-    answer: (bs, o) => after(answer(bs, o), label),
+    answer: (bs, o, screened) => after(answer(bs, o, screened), label),
     view: (q, o) => view(q, o),
     use: (plugin) => {
       plugins.push(plugin)

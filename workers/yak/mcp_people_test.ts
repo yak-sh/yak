@@ -377,11 +377,12 @@ test(
       let seen = letters(k, ana).length
       await his.tool('member_add', { email: ana, role: 'editor' })
       await accepted(k, ana, hers.cookie, seen)
-      await assertRejects(
-        () => his.tool('member_add', { email: ana, app: 'arena' }),
-        Error,
-        'reaches every app in it',
-      )
+      await his.tool('member_add', { email: ana, app: 'arena', role: 'viewer' })
+      let sibling = await k.at(host, '/ledger/api/who', {
+        headers: { cookie: hers.cookie },
+      })
+      assertEquals(sibling.status, 200)
+      assertEquals((await sibling.json()).role, 'editor')
     } finally {
       await k.stop()
     }

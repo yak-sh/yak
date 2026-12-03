@@ -87,7 +87,7 @@ test('a narrowed grant confines the directory reach', () => {
 })
 test('app routing returns a visitor’s app grant alongside their seat', () => {
   equal(page.role, null)
-  equal([...page.grants!], [['app-one', 'viewer']])
+  equal([...page.grants!], [['app-one', ['viewer']]])
 })
 
 let backed = directory(fixture({

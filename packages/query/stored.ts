@@ -98,13 +98,12 @@ let rewritten = (q: string, turn: Turn): string => {
       : (part.none ? '![' : '[') + part.parts.map(print).join('; ') + ']'
   let parts: MatchPart[]
   try {
-    parts = [{ kind: 'pattern', query: parse(q, opts) }]
+    // The text parser can accept a collection as free text or part of a
+    // property's value. Read the match structure before allowing text terms.
+    parts = parseMatch(q, { ...opts, text: false })
   } catch (error) {
-    try {
-      parts = parseMatch(q, opts)
-    } catch {
-      throw error
-    }
+    if (!(error instanceof SyntaxError)) throw error
+    parts = [{ kind: 'pattern', query: parse(q, opts) }]
   }
   let out = parts.map(rewrite)
   return changed ? out.map(print).join('; ') : q

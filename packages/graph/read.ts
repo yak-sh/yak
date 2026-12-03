@@ -720,7 +720,8 @@ export let reader = (opts: {
     prose,
     scope: scoped,
     ask: (q, o) => ask(q, scoped(o)),
-    answer: (bs, o) => continuing(answer(bs, o), label),
+    answer: (bs, o, screened) =>
+      continuing(answer(bs, o, undefined, false, screened), label),
     view: (q, o) => view(q, scoped(o)),
     rewrites,
     read: (q, o) => continuing(read(q, scoped(o)), label),

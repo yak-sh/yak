@@ -60,7 +60,7 @@ let screened = async (
     }
     out.push(row)
   }
-  return await graph.answer(out, opts)
+  return await graph.answer(out, opts, true)
 }
 
 /** Read saved deletion groups, applying the graph's mandatory read scopes.

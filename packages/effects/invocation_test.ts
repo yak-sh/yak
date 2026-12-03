@@ -60,6 +60,14 @@ let fixture = () => {
   return { g, fx, observed }
 }
 
+test('registries sharing a vocabulary keep the same graph call plan', () => {
+  let vocab = loadVocab([toolsDoc, effectDoc, effect])
+  let plan = () =>
+    effects(vocab).slots().find((slot) => slot.id == 'call_ready')!.plan
+  let before = structuredClone(plan())
+  equal(plan(), before)
+})
+
 test('calls to a callable effect leave one result without running a graph tool', async () => {
   let { g, fx, observed } = fixture()
   let eid = mint()

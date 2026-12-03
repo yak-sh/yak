@@ -8,7 +8,7 @@ import {
   type PropSchema,
   type VocabDoc,
 } from '@yaks/vocab'
-import { identified, labeled, parse } from './mod.ts'
+import { identified, labeled, parse, parseMatch } from './mod.ts'
 
 let ids = () => crypto.randomUUID()
 let [MODEL, TRIP, COST, TRIP_COST, DOLLARS, EUROS, WHO, NOTE, ABOUT, SAID] =
@@ -103,4 +103,22 @@ test('a kept query refuses a bare label that means several words', () => {
   assertThrows(() => identified('.cost.euros>10', v), Ambiguous)
   // A query naming nothing with an identity is kept as written.
   equal(identified('.doc.title=x  moss', v), '.doc.title=x  moss')
+})
+
+test('a kept match preserves nested collections across namespace renames', () => {
+  let v = loadVocab([model, trip()]).in(IN_TRIP)
+  let q = '$c .cost.euros>10; [$n .note.about=$c; ![.note.said=$n]]'
+  let kept = identified(q, v)
+  equal(
+    parseMatch(kept),
+    parseMatch(
+      `$c .${C}.${E}>10; [$n .${NOTE}.${ABOUT}=$c; ![.${NOTE}.${SAID}=$n]]`,
+    ),
+  )
+  let renamed = loadVocab([model, trip('spend', 'amount')]).in(IN_TRIP)
+  equal(
+    parseMatch(labeled(kept, renamed)),
+    parseMatch('$c .spend.amount>10; [$n .note.about=$c; ![.note.said=$n]]'),
+  )
+  equal(identified('.note.said=check]', v), `.${NOTE}.${SAID}=check]`)
 })

@@ -36,30 +36,28 @@ let spaceId = await dir.mint(person, 'weekly-sermons', 'Weekly sermons', {
   'x-yak-role': 'owner',
 })
 let space = (await dir.at(spaceId))!
-await meta(env).apply([{
-  entity: { eid: integrationEid('youtube') },
-  integration: {
-    name: 'youtube',
-    title: 'YouTube',
-    hosts: ['www.googleapis.com'],
-    categories: ['video'],
-    description: 'Video channels and livestreams',
-    details: 'Read videos, thumbnails and descriptions.',
-    docs: 'https://developers.google.com/youtube/v3',
-    connects: 'signin',
-    broker: { name: 'nango', integration: 'youtube' },
-  },
-  unchecked: {},
-}], KERNEL)
-// Nango lists it, so a connections page can add it.
-await keepListings(env, [{
-  name: 'youtube',
-  title: 'YouTube',
+// Use a catalog fixture that does not share the shipped YouTube entry's name.
+let integration = {
+  name: 'sermon-video',
+  title: 'Sermon Video',
   logo: '',
   categories: ['video'],
   hosts: ['www.googleapis.com'],
-  connects: 'signin',
-}])
+  connects: 'signin' as const,
+}
+let details = 'Read videos, thumbnails and descriptions.'
+await meta(env).apply([{
+  entity: { eid: integrationEid(integration.name) },
+  integration: {
+    ...integration,
+    description: 'Video channels and livestreams',
+    details,
+    docs: 'https://developers.google.com/youtube/v3',
+    broker: { name: 'nango', integration: integration.name },
+  },
+  unchecked: {},
+}], KERNEL)
+await keepListings(env, [integration])
 
 // App code is built while the connection is requested. The fixture supplies
 // the API fetch boundary; it does not exercise an OAuth connection.
@@ -157,7 +155,7 @@ return {videos:videos.length,upserted:bundles.length};
 let helper =
   'Verify the weekly sermon import: inspect church sermon rows and report whether thumbnail, title, series, link and description are present.'
 let plan: [string, object][] = [
-  ['integration_list', { words: 'youtube' }],
+  ['integration_list', { words: integration.name }],
   ['connection_list', {}],
   ['app_new', { slug: 'church', title: 'Church sermons' }],
   ['app_files', {
@@ -171,7 +169,7 @@ let plan: [string, object][] = [
     app: 'church',
     message: 'Release the requested church changes.',
   }],
-  ['connection_need', { app: 'church', integration: 'youtube' }],
+  ['connection_need', { app: 'church', integration: integration.name }],
   ['wake_set', {
     every: '0 9 * * 6 America/Detroit',
     tool: 'code_mode',
@@ -284,7 +282,7 @@ test('Jeff’s exact request builds against an unconnected requested catalog ser
     ),
   )
   let youtube = requested.list.find((connection) =>
-    connection.integration == 'youtube'
+    connection.integration == integration.name
   )!
   equal(youtube.status, 'needed')
   ok(youtube.apps.some((app) => app.slug == 'church'))
@@ -292,11 +290,7 @@ test('Jeff’s exact request builds against an unconnected requested catalog ser
   equal((schedule.wake as Comp).every, '0 9 * * 6 America/Detroit')
   equal((schedule.wake as Comp).for, person)
   ok(
-    asked.some((request) =>
-      JSON.stringify(request.items).includes(
-        'Read videos, thumbnails and descriptions.',
-      )
-    ),
+    asked.some((request) => JSON.stringify(request.items).includes(details)),
   )
 })
 
