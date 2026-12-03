@@ -3232,8 +3232,7 @@ export class Store extends Durable {
       let photo = query.get('photo')
       if (photo) {
         let finds = index
-          ? await this.#faceReads.run(
-            this.#faceIndex(graph),
+          ? await index.search(
             () => notableFinds(graph, photo, index.get, store.read),
           )
           : []
@@ -3254,8 +3253,7 @@ export class Store extends Durable {
         )
         return Response.json({ enabled: true, ...page })
       }
-      let found = await this.#faceReads.run(
-        this.#faceIndex(graph),
+      let found = await index.search(
         () =>
           person
             ? personSuggestions(
@@ -3328,6 +3326,7 @@ export class Store extends Durable {
         let index = this.#faceIndex(graph)
         return {
           get: index.get,
+          search: (run) => this.#faceReads.run(index, run),
           drop: index.drop,
           keep: async (vectors) => {
             if (await activation() != accepted) {

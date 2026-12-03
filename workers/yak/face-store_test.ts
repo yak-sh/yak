@@ -679,6 +679,76 @@ test('a confirmed tag matches earlier indexed faces and leaves uncertain suggest
   equal(paths, ['/scan', '/index'])
 })
 
+test('automatic matching groups indexed faces across different photos', async () => {
+  let vector = new Float32Array(512)
+  vector[0] = 1
+  await using p = platform({
+    ONNX: {
+      fetch: () => Promise.resolve(new Response(vector.buffer)),
+    } as Env['ONNX'],
+  })
+  let { app, space, dir } = await seeded(p.env, 'private')
+  await spaceApply(
+    [settingsRow(space.eid, {
+      slug: space.slug,
+      title: space.title,
+      home: '',
+      byline: false,
+      paying: false,
+      included: false,
+      faceRecognition: true,
+    })],
+    p.env,
+    dir,
+    { person: ADA, role: 'owner' },
+    ADA,
+    space.eid,
+  )
+  let cookie = await as(ADA)
+  let store = appStore(p.env.STORE, space, app)
+  let call = async (name: string, args: Comp) => {
+    let res = await store('/call', {
+      method: 'POST',
+      body: JSON.stringify({ name, args }),
+    }, { ...ADA_OWNS, ...KERNEL })
+    equal(res.status, 200, await res.text())
+  }
+  let faces = [mint(), mint()]
+  for (let [i, face] of faces.entries()) {
+    let res = await apps.fetch(
+      visit('/cookbook/api/blob', {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'image/jpeg' },
+        body: i ? portrait : original,
+      }),
+      p.env,
+    )
+    equal(res.status, 200)
+    let { eid: photo } = await res.json()
+    let seeded = await store('/apply', {
+      method: 'POST',
+      body: JSON.stringify([
+        { entity: { eid: photo }, photo_signature: { aspect: 1 } },
+        { entity: { eid: face }, face: { photo, ...detection } },
+      ]),
+    }, { ...ADA_OWNS, ...KERNEL })
+    equal(seeded.status, 200, await seeded.text())
+    await call('face_embed', { face, authorized: true })
+  }
+  await call('face_match', { face: faces[0], group: true })
+  let tagged = await store(
+    '/query?' + new URLSearchParams({
+      q: '.face .identified .identified.person.face_group.sample',
+    }),
+    {},
+    ADA_OWNS,
+  )
+  equal(tagged.status, 200)
+  let rows = await tagged.json() as Bundle[]
+  equal(rows.map(({ entity }) => entity.eid).sort(), faces.sort())
+  equal(new Set(rows.map((row) => (row.identified as Comp).person)).size, 1)
+})
+
 test('only a current owner of the space turns recognition on, and only their acceptance indexes', async () => {
   let embedded = 0
   let vector = new Float32Array(512)

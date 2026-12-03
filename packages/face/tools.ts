@@ -267,7 +267,7 @@ let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
   let best = confident(found, rejected)
   if (!best?.person) {
     return group === true
-      ? await groupMatch(call, graph, at, eid, index.get)
+      ? await index.search(() => groupMatch(call, graph, at, eid, index.get))
       : []
   }
   return [{

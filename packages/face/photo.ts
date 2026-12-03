@@ -31,6 +31,7 @@ export type FaceStore = {
   recognition?: () => Promise<
     {
       get: (eid: string) => Float32Array | null
+      search: <T>(run: () => T) => T
       keep: (vectors: Map<string, Float32Array>) => Promise<Set<string>>
       drop: (eid: string) => void
     } | undefined

@@ -98,7 +98,7 @@ export let effects = (
         : undefined
       let rows = done ? [] : await indexPhoto(graph, at, photo, index!)
       let copies = comp!.copies === true
-        ? await linkCopies(graph, at, photo, index!.get)
+        ? await index!.search(() => linkCopies(graph, at, photo, index!.get))
         : []
       await write(
         signed([...rows, ...copies, { entity, completed: {} }], actor ?? null),
