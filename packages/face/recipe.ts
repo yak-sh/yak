@@ -140,7 +140,7 @@ export let automaticPhotoRecipe = (group = false): Bundle[] =>
       title: 'Apply confident matches',
       match:
         '$face .face .face_embedded !identified !face_copy .face.photo=$photo; $photo !faces_set_aside' +
-        (group ? ' .photo_signature' : ''),
+        (group ? ' .photo_signature.aspect=$aspect' : ''),
       write: [call('face_match', { face: '$face', ...group ? { group } : {} })],
     },
     {
@@ -148,7 +148,13 @@ export let automaticPhotoRecipe = (group = false): Bundle[] =>
       title: 'Match a confirmed tag to earlier photos',
       match:
         '$face .face .face_embedded .identified.at=$tagged !identified.score !identified.person.face_group.sample !face.photo.faces_set_aside.at',
-      write: [call('face_match', { face: '$face', from_tag: true })],
+      write: [
+        call('face_match', {
+          face: '$face',
+          from_tag: true,
+          ...group ? { group } : {},
+        }),
+      ],
     },
   ], ['index'])
 

@@ -215,6 +215,46 @@ function Evidence(
     active,
     uploads,
   )
+  const [copy] = useRows(
+    options.store,
+    `.entity.eid=${photo.eid} .photo_copy`,
+  )
+  const original = copy?.photo_copy.original ?? photo.eid
+  const copies = useRows(
+    options.store,
+    `.photo_copy.original=${original} .limit=25`,
+  )
+  for (
+    const id of new Set([
+      original,
+      ...copies.map(({ entity }) => entity.eid),
+    ])
+  ) {
+    if (id === photo.eid) continue
+    const record = options.photoContext(id)
+    clues.push({
+      label: record.title,
+      text: [
+        'Another copy of this photograph',
+        record.date,
+        record.place,
+        record.row?.doc.body,
+      ]
+        .filter(Boolean).join(' · '),
+      href: options.clueSource({ source: id, image: id }, id).href,
+    })
+  }
+  const subject = active.identified?.person
+  const earlier = useRows(
+    options.store,
+    subject ? `.face_merged.person=${subject} .face_note .limit=25` : '',
+  )
+  for (const row of earlier) {
+    clues.push({
+      label: 'Note from an earlier group',
+      text: row.face_note.text,
+    })
+  }
   return h(
     'section',
     {
@@ -464,7 +504,7 @@ export function FaceEditor({
           button('Different person', () => different(anchor), busy),
         ),
       h(Combobox, {
-        type: 'search',
+        type: 'text',
         'aria-label': 'Search people in the tree',
         placeholder: 'Find a person…',
         value: text,
