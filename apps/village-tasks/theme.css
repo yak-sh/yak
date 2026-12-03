@@ -1,0 +1,13 @@
+:root {
+  --bg: light-dark(#e9edda, #202c23);
+  --card: light-dark(#fafbf3, #2e3e2f);
+  --surface: var(--card);
+  --text: light-dark(#253e2d, #e4edd8);
+  --accent: light-dark(#315836, #a5c497);
+  --muted: light-dark(#4f684b, #b6c9ad);
+  --border: light-dark(#b5c8a8, #566d50);
+  --border2: light-dark(#879e7e, #849e7b);
+  --link: var(--accent);
+  --font: system-ui, sans-serif;
+  --size: 16px;
+}

@@ -1,8 +1,9 @@
+@layer yak-app {
 /* The village list: a quiet paper card beside Mossvale's moss and stone. */
 :root {
-  font-family: system-ui, sans-serif;
-  color: #253e2d;
-  background: #e9edda;
+  font: var(--size)/1.5 var(--font);
+  color: var(--text);
+  background: var(--bg);
 }
 * {
   box-sizing: border-box;
@@ -33,7 +34,7 @@ h1 {
   line-height: 1.5;
 }
 .Hero {
-  color: #416b44;
+  color: var(--accent);
   font-weight: 700;
 }
 .Back {
@@ -42,7 +43,7 @@ h1 {
 }
 .Eyebrow,
 .Task_Who {
-  color: #54754e;
+  color: var(--muted);
   font-size: .82rem;
   font-weight: 700;
   letter-spacing: .08em;
@@ -53,9 +54,9 @@ h1 {
 }
 .Task {
   padding: 1.5rem;
-  border: 1px solid #b5c8a8;
+  border: 1px solid var(--border);
   border-radius: 1rem;
-  background: #fafbf3;
+  background: var(--card);
   box-shadow: 0 .6rem 2rem #253e2d12;
 }
 .Task .Task_Title {
@@ -66,28 +67,12 @@ h1 {
   margin-top: .8rem;
   line-height: 1.5;
 }
-button {
-  margin-top: 1.5rem;
-  padding: .75rem 1.2rem;
-  border: 0;
-  border-radius: .6rem;
-  background: #416b44;
-  color: white;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-button:hover:not(:disabled) {
-  background: #315836;
-}
-button:disabled {
-  background: #b5c8a8;
-  color: #253e2d;
-  cursor: default;
-}
+.Task .Button { margin-top: 1.5rem; }
 a {
-  color: #315836;
+  color: var(--link);
 }
 .Status {
   line-height: 1.5;
+}
+
 }
