@@ -309,7 +309,10 @@ test('app bindings survive redeploy, removal and trash until permanent deletion'
 
     await k.tool('app_delete')
     assertEquals(k.calls.filter((c) => c.method == 'DELETE').length, 0)
-    await k.tool('app_restore')
+    let space = (await k.dir.space(where.space))!
+    assertEquals(await k.dir.app(space, where.app), null)
+    assert((await k.dir.appId(k.app.eid, space))?.trashed)
+    await k.tool('app_restore', { app: k.app.eid })
     await k.write(configuration)
     await k.tool('app_deploy')
     assertEquals(creates().length, 3)

@@ -48,7 +48,7 @@ import {
 } from './sandbox.ts'
 import { SENTINEL } from '@yaks/secrets'
 import { HELD, named } from '@yaks/sandbox/cloudflare'
-import { doomed, erase } from './erase.ts'
+import { doomed, erase, trashSpace } from './erase.ts'
 import { meta } from './meta.ts'
 import { type Ctx, TOOLS } from './tools.ts'
 import { PUBLISHED } from './published.ts'
@@ -930,8 +930,8 @@ let twoSpaces = await (async () => {
 test('a free space holds one sandbox awake, and each space counts its own', async () => {
   await using fixture = twoSpaces
   let { env, box, space, other } = fixture
-  let ada: Ctx = { env, dir: dirOf(env), person: ADA }
-  let bob: Ctx = { ...ada, person: BOB }
+  let ada = ctxOf(env)
+  let bob: Ctx = { ...ctxOf(env), person: BOB }
   await tool('sandbox_shell').run(ada, { space: 'ada', command: 'ls' })
   let no = await assertRejects(
     () => tool('sandbox_exec').run(bob, { space: 'ada', cmd: 'ls' }),
@@ -955,19 +955,11 @@ test('a free space holds one sandbox awake, and each space counts its own', asyn
 
   // Erasing the space gives back every place in it at once, Ada's included,
   // and takes every member's container with it.
-  let gone = (await ada.dir.space('ada'))!
-  await ada.dir.apply({
-    entities: [{ entity: { eid: gone.eid }, trashed: {} }],
-  })
-  await erase(
-    env,
-    ada.dir,
-    await doomed(ada.dir, (await ada.dir.space('ada'))!),
-    {
-      person: ADA,
-      role: 'owner',
-    },
-  )
+  let who = { person: ADA, role: 'owner' } as const
+  await trashSpace(env, ada.dir, space, who)
+  let trashed = await ada.dir.at(space.eid)
+  assert(trashed?.trashed)
+  await erase(env, ada.dir, await doomed(ada.dir, trashed), who)
   assertEquals(await ada.dir.space('ada'), null)
   assert(![...box.alive].some((n) => n.includes(space.eid)))
   assertEquals(await meta(env).query(line`.lent.within=${space.eid}`), [])

@@ -10,6 +10,7 @@ import { next } from '@yaks/wake'
 import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { staged } from './release.ts'
 import { addressed } from '@yaks/platform/versions'
+import { mint } from '@yaks/graph'
 import { digest } from '@yaks/graph/sha256'
 import { blobPrefix, receiptPrefix, uploadPrefix } from './blob-key.ts'
 import type { Wire } from '@yaks/durable-object'
@@ -798,10 +799,12 @@ test('the sweep keeps a reviewer space and its trash', async () => {
 test(
   'the sweep keeps old space trash and trashes idle test spaces',
   async () => {
-    let { env } = platform('a probe secret')
+    await using fixture = platform('a probe secret')
+    let { env } = fixture
     let { dir } = await owned(env)
+    let now = Date.now()
     let ago = (days: number) => ({
-      trashed: { at: new Date(Date.now() - days * day).toISOString(), by: ADA },
+      trashed: { at: new Date(now - days * day).toISOString(), by: ADA },
     })
     let app = async (space: Space, slug: string) => {
       await dir.apply({
@@ -826,7 +829,7 @@ test(
     await app(await makes(dir, 'fresh', ago(29)), 'notes')
     await app(await makes(dir, 'old', ago(31)), 'notes')
 
-    assertEquals(await collected(env), 0)
+    assertEquals(await collected(env, new Date(now)), 0)
     assert((await dir.space('old'))?.trashed)
     assert(await dir.space('fresh'))
     assert(await dir.space('ada'))
@@ -837,8 +840,8 @@ test(
     assertEquals(keys.some((k) => k.startsWith('fresh/')), true)
     // A second run has nothing to do, and the space still in its days waits
     // for its own day: the clock is the argument.
-    assertEquals(await collected(env), 0)
-    assertEquals(await collected(env, new Date(Date.now() + 2 * day)), 0)
+    assertEquals(await collected(env, new Date(now)), 0)
+    assertEquals(await collected(env, new Date(now + 2 * day)), 0)
     assert((await dir.space('fresh'))?.trashed)
     assert(await dir.space('ada'))
     // An idle test space goes through the same permanent erase, including
@@ -855,22 +858,25 @@ test(
     // Plus spaces have no app limit. The activity read must fit the
     // directory's 100-parameter ceiling, including the last app's writes.
     let many = Array.from({ length: 100 }, (_, i) => ({
-      entity: { eid: `probe-app-${i}` },
+      entity: { eid: mint() },
       app: { space: probe.eid, slug: `app-${i}`, access: 'private' },
     }))
+    let lastApp = many.at(-1)!.entity.eid
+    let lastWrite = mint()
+    let recent = new Date(after.getTime() - day).toISOString()
     await meta(env).apply(many, KERNEL)
     await meta(env).apply(
       [{
-        entity: { eid: 'last-app-write' },
-        grant: { app: 'probe-app-99', person: ADA, access: 'viewer' },
-        created: { at: new Date(after.getTime() - day).toISOString(), by: ADA },
+        entity: { eid: lastWrite },
+        grant: { app: lastApp, person: ADA, access: 'viewer' },
+        created: { at: recent, by: ADA },
       }],
       KERNEL,
       { stamp: false },
     )
     assertEquals(await abandoned(env, after, probe.eid), [])
     await meta(env).apply(
-      [{ entity: { eid: 'last-app-write' }, $delete: true }],
+      [{ entity: { eid: lastWrite }, $delete: true }],
       KERNEL,
     )
     assertEquals(await abandoned(env, after, probe.eid), [probe.eid])
@@ -879,12 +885,13 @@ test(
       KERNEL,
     )
     // A recent memory write is use too, without touching the space row.
+    let memory = mint()
     await meta(env).apply(
       [{
-        entity: { eid: 'recent-memory' },
+        entity: { eid: memory },
         memory: { space: probe.eid },
         doc: { title: 'Still in use' },
-        created: { at: new Date(after.getTime() - day).toISOString(), by: ADA },
+        created: { at: recent, by: ADA },
       }],
       KERNEL,
       { stamp: false },
@@ -892,7 +899,7 @@ test(
     await collected(env, after)
     assert(await dir.space('idle-probe'))
     await meta(env).apply(
-      [{ entity: { eid: 'recent-memory' }, $delete: true }],
+      [{ entity: { eid: memory }, $delete: true }],
       KERNEL,
     )
     await collected(env, after)
