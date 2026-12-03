@@ -232,7 +232,7 @@ import type { Access as FaceAccess } from '@yaks/face/tools'
 import { roomFor, Untaken } from '@yaks/blob/upload'
 import { CallError } from '@yaks/tools/errors'
 import { ModelError } from '@yaks/model'
-import { blobKey, keptAt } from './uploads.ts'
+import { blobKey, filed as fileUpload, keptAt } from './uploads.ts'
 import { tabbed } from './model-spend.ts'
 import {
   col,
@@ -356,6 +356,15 @@ import {
 } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { misfit, Refused, status } from '@yaks/graph/errors'
+import { fetchEffect } from '@yaks/egress/effects'
+import { workspaceEffects } from '@yaks/machine/effects'
+import { recordedWorkspace } from '@yaks/machine/recorded'
+import { bodyOf } from '@yaks/blob'
+import { mailRequest } from '@yaks/platform/mail-request'
+import { bound as boundService } from './env.ts'
+import { fromApp } from './outbound.ts'
+import { GRANT, owning } from './dispatch.ts'
+import { storeWorkspace } from './sandbox.ts'
 import { DELIVER, MAIL } from '@yaks/mail'
 import { subscription } from './notices.ts'
 import { door as formDoor, FORM } from '@yaks/forms/routes'
@@ -368,6 +377,7 @@ import {
   personalsIn,
   policy,
   reads,
+  writes as mayWrite,
 } from '@yaks/member'
 import {
   and,
@@ -461,7 +471,12 @@ import {
 } from './homes.ts'
 import { type Reach, read, written } from './reach.ts'
 import { vouched, vouchedAs, type Who } from './session.ts'
-import { type Role, SEED_DIRECTORY, whereaboutsAsked } from './directory.ts'
+import {
+  mailbox,
+  type Role,
+  SEED_DIRECTORY,
+  whereaboutsAsked,
+} from './directory.ts'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
@@ -2024,6 +2039,124 @@ export class Store extends Durable {
         }),
       ],
       effects: () => fx,
+      operations: (made) => {
+        if (!app || !env.STORE || storeKind(name) != 'app') return {}
+        let graph = this.#kernelGraph(made.graph)
+        let caller = async (actor: Actor | undefined) => {
+          let dir = this.#directory()
+          let held = await dir.appAt(app)
+          if (!held || held.app.trashed || held.space.trashed) {
+            throw new Refused('The app is unavailable.')
+          }
+          let authority = this.#authority(actor)
+          let person = authority?.person ?? actor?.by ??
+            (actor?.via ? null : app)
+          let level = person == app
+            ? 'editor' as const
+            : person && !authority?.visit
+            ? await dir.role(held.space, person) ??
+              (await dir.grant(held.app, person))?.access ?? null
+            : null
+          return { held, person, level }
+        }
+        return {
+          fetch: async (args, context) => {
+            let { actor, id } = context
+            let { held, person, level } = await caller(actor)
+            let { space, app: target } = held
+            let base = appUrl(space, target, env)
+            let mail = new URL('api/mail/send', base).href
+            let fetch = fetchEffect(
+              async (req) => {
+                if (req.url == mail) {
+                  if (!mayWrite(level)) {
+                    throw new Refused('Sending mail requires an app editor.')
+                  }
+                  return mailRequest(
+                    req,
+                    mailbox(space, target, env),
+                    lending.senders.worker,
+                    id,
+                  )
+                }
+                return await fromApp(
+                  req,
+                  env as Env,
+                  { app, person, level },
+                  async (asked) => {
+                    if (!mayWrite(level)) {
+                      throw new Refused(
+                        'Calling as the app requires an app editor.',
+                      )
+                    }
+                    let api = new URL('api/', base)
+                    let at = new URL(asked.url)
+                    if (
+                      env.SESSION_SECRET && at.origin == api.origin &&
+                      at.pathname.startsWith(api.pathname) &&
+                      !asked.headers.has(GRANT)
+                    ) {
+                      let headers = new Headers(asked.headers)
+                      headers.set(
+                        GRANT,
+                        await owning(env.SESSION_SECRET, name, target),
+                      )
+                      asked = new Request(asked, { headers })
+                    }
+                    return boundService(
+                      env.APPS,
+                      (await import('./apps.ts')).fetch,
+                      env as Env,
+                    ).fetch(asked)
+                  },
+                )
+              },
+              env.BLOBS
+                ? async (response, limit) => {
+                  let file = await fileUpload(
+                    env as Env,
+                    space,
+                    target,
+                    { query: async (line) => await graph.read(line as Line) },
+                    bodyOf(response),
+                    response.headers.get('content-type') ??
+                      'application/octet-stream',
+                    '',
+                    undefined,
+                    { limit },
+                  )
+                  await graph.apply(file.bundles, { trusted: true })
+                  return {
+                    blob: file.sha,
+                    size: file.bytes,
+                    url: new URL('api/blob/' + file.path, base).href,
+                  }
+                }
+                : made.artifacts,
+            )
+            return await fetch(args, context)
+          },
+          ...workspaceEffects(graph, async (workspace, actor, run) => {
+            let { held, level } = await caller(actor)
+            if (!mayWrite(level)) {
+              throw new Refused('Workspace access requires an app editor.')
+            }
+            let [row] = await graph.get([workspace], [
+              'workspace',
+              'released',
+            ])
+            if (!row?.workspace || row.released) {
+              throw new Refused('Workspace is unavailable.')
+            }
+            return await storeWorkspace(
+              env as Env,
+              held.space,
+              app,
+              (port) => run(recordedWorkspace(graph, workspace, port)),
+            )
+          }),
+        }
+      },
       branches: (made) => {
         let kept = made.storage.branches
         if (!kept) return undefined

@@ -947,6 +947,19 @@
         "idempotent": {
           "type": "boolean"
         },
+        "call": {
+          "type": "boolean",
+          "description": "True for an effect addressable by call.to, false to limit a match to graph tool calls."
+        },
+        "owe": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The callable effect this match owes."
+        },
+        "args": {
+          "type": "object",
+          "description": "Arguments for the owed effect. $name reads a value bound by the match."
+        },
         "fifo": {
           "type": "boolean",
           "description": "For commit-triggered effects, work only the oldest pending run."
@@ -963,6 +976,10 @@
         "effect"
       ],
       "anyOf": [
+        {
+          "required": ["call"],
+          "properties": { "call": { "const": true } }
+        },
         {
           "required": [
             "created"

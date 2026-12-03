@@ -36,6 +36,7 @@ import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
 import { doomed } from '@yaks/graph/read'
 import type { Vocab } from '@yaks/vocab'
+import type { Invocation } from './invocation.ts'
 
 /** What triggered a handler: one of the three things that can happen to a
  * component, or a pattern that is now true over what the batch committed. */
@@ -53,6 +54,10 @@ export type Kind = 'created' | 'changed' | 'removed' | 'matched' | 'started'
 export type Event = {
   /** When the committed change owed this durable run, preserved across retries. */
   at?: string
+  /** This execution's durable pool row. */
+  run?: Eid
+  /** Inputs captured when the declared match committed. */
+  invocation?: Invocation
   /** what happened */
   kind: Kind
   /** the entity it happened to, with the `num` storage minted */

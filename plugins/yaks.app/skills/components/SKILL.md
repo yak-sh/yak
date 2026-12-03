@@ -863,13 +863,13 @@ The complete list of reserved names:
     domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
     domain_transfer_answer donation_loan draft draft_rows draft_writer
     durable_retirement edge effect email entity entry error event exception
-    execution face face_copy face_embed_request face_embed_work
+    execution exit face face_copy face_embed_request face_embed_work
     face_embedded face_group face_import face_index_batch face_index_expand
     face_index_request face_index_work face_merged face_name_request
     face_name_suggestion face_note face_recognition face_rejection
     face_review face_scan_request face_scan_work faces_set_aside failed
-    favorite featured fee feed feedback file file_retirement filed finding
-    fired form form_guest form_mail form_phone form_post former
+    favorite featured fee feed feedback fetch file file_retirement filed
+    finding fired form form_guest form_mail form_phone form_post former
     free_ai_budget free_spaces friend_invite fund fund_receipt
     fundraiser_confirmed fundraiser_offer fundraiser_page
     fundraiser_published fundraiser_purchase fundraiser_released
@@ -890,29 +890,30 @@ The complete list of reserved names:
     page_purge parent pending pending_upload pending_upload_failed person
     person_name persona phone phone_line phone_login phone_release
     phone_slow photo_copy photo_indexed photo_scanned photo_signature plan
-    play_invite portrait preview price pro_grant product project proposed
-    provider provisional public_file published purge_pages push_subscription
-    quarantined question questions rating reads recalled recipient
-    reconnecting ref referenced refund_failed refund_request refund_retry
-    refund_sale refund_sent refusal refusal_report register_domain
-    register_writes registration relationship release_remake release_view
-    renew_domain_order renew_domains renew_transferred_domain report
-    report_refusals repository representation requires restored result
-    retired revision role_free_spaces rtc rtc_lapse sale_access
-    sale_artifact satisfies screen screenshot secret seeded seller sender
-    sending serves service_checkout service_quote session session_input
-    session_result session_resume session_run sessions_ended sfu shared
-    signed_in signin signin_miss skill sms_consent space space_logo
-    speech_hear spend staged standing_link started starter step step_due
-    step_fire step_run stop stream_item submitted subscribed subscription
-    supersedes supervises support support_contract support_contract_billing
+    play_invite portrait preview price pro_grant process product project
+    proposed provider provisional public_file published purge_pages
+    push_subscription quarantined question questions rating read reads
+    recalled recipient reconnecting ref referenced refund_failed
+    refund_request refund_retry refund_sale refund_sent refusal
+    refusal_report register_domain register_writes registration relationship
+    release_remake release_view renew_domain_order renew_domains
+    renew_transferred_domain report report_refusals repository
+    representation requires restored result retired revision
+    role_free_spaces rtc rtc_lapse runtime sale_access sale_artifact
+    satisfies screen screenshot secret seeded seller sender sending serves
+    service_checkout service_quote session session_input session_result
+    session_resume session_run sessions_ended sfu shared shell signed_in
+    signin signin_miss skill sms_consent space space_logo speech_hear spend
+    staged standing_link started starter step step_due step_fire step_run
+    stop stream_item submitted subscribed subscription supersedes supervises
+    support support_contract support_contract_billing
     support_contract_pending support_contract_time sweep switched task test
     text text_post theme told tool tool_refusal topic trashed tree_entry
     trend tunnel tunnel_trashed typed unchecked untrashed updated upstream
     usage uses using verified visit visitor_build visitor_calls
-    visitor_share volume waitlisted wake wake_run wants watch web
+    visitor_share volume wait waitlisted wake wake_run wants watch web
     whereabouts withdrawn work_review_send work_spend worked workflow
-    workflow_case worktree written yaks_account
+    workflow_case workspace worktree write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

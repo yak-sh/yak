@@ -12,13 +12,15 @@
 // model wrote after reading outside words, and lands it.
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
 import { sha256, token } from '@yaks/graph/sha256'
 import * as io from '@yaks/file/io'
 import { human } from '@yaks/id'
 import { settle, type Workspace } from '@yaks/machine'
 import { machineTools } from '@yaks/machine/tools'
+import { processWorkspace } from '@yaks/machine/targets'
+import { workspaceTool } from './tools.ts'
 import { command } from '@yaks/process/command'
 import { line } from '@yaks/query'
 import {
@@ -382,8 +384,8 @@ export let sandboxed = (g: Graph, sandbox: SandboxProvider) => {
       let previous = await current(root)
       let at = request(previous ?? root)
       try {
-        let { workspace } = await sandbox.request!(at)
-        return { at, workspace }
+        let { workspace, root } = await sandbox.request!(at)
+        return { at, workspace, root }
       } catch (error) {
         if (!(error instanceof SandboxReleased)) throw error
         await replace(root, at.id, previous)
@@ -562,7 +564,11 @@ let NOTE =
  * place of the host's tools, persona tool lists and remote servers, and the
  * runner's instructions with {@link NOTE} after them. Every other session
  * keeps `runner`. */
-export let isolate = (g: Graph, isolation: Isolation = {}) => {
+export let isolate = (
+  g: Graph,
+  isolation: Isolation = {},
+  workspaceEffects = false,
+): (session: Eid, runner: Runner) => Promise<Runner> => {
   let box = isolation.sandbox && sandboxed(g, isolation.sandbox)
   let allowed = new Set(isolation.tools ?? READS)
   return async (session: Eid, runner: Runner): Promise<Runner> => {
@@ -578,6 +584,29 @@ export let isolate = (g: Graph, isolation: Isolation = {}) => {
           ...machineTools(
             async (ctx) => (await box.open(ctx?.session ?? session)).workspace,
             { cwd: () => '/workspace' },
+          ).map((tool) =>
+            workspaceEffects
+              ? workspaceTool(g, tool, async (args) => {
+                if (tool.name == 'wait' || tool.name == 'stop') {
+                  let home = await box.ref(session)
+                  if (
+                    await processWorkspace(g, String(args.process)) != home.id
+                  ) {
+                    throw new Refused(
+                      'The process belongs to another workspace.',
+                    )
+                  }
+                  return args
+                }
+                let { at, root } = await box.open(session)
+                await g.apply([{
+                  entity: { eid: at.id },
+                  workspace: { root },
+                  isolated_sandbox: {},
+                }], { trusted: true })
+                return { ...args, workspace: at.id, cwd: root }
+              })
+              : tool
           ),
           submitPatch(g, box, isolation.landing),
         ]

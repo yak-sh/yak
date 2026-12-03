@@ -145,6 +145,7 @@ import type { Report, Slot } from './registry.ts'
 import type { Event, Kind } from './trace.ts'
 import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
+import { callRun } from './invocation.ts'
 import { finishedRun } from './cleanup.ts'
 import { except, firstPending, ready } from './ready.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
@@ -653,6 +654,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let before = row.before as Comp | undefined
       let event: Event = {
         at: String(row.at),
+        run: eid,
+        invocation: row.invocation as Event['invocation'],
         kind,
         entity,
         name,
@@ -700,9 +703,16 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let ended: (() => unknown) | undefined
       try {
         if (!s?.run) throw new Error(`no effect is handled as ${row.handler}`)
-        let eligible = !s.eligible || await s.eligible(entity.eid, tx)
-        if (eligible) {
-          await s.run(
+        let match = event.invocation?.match
+        let chosen = match
+          ? ctx.slots().find((slot) =>
+            slot.id == row.handler && slot.declaration == match && slot.run
+          )
+          : s
+        let eligible = chosen &&
+          (!chosen.eligible || await chosen.eligible(entity.eid, tx))
+        if (eligible && chosen) {
+          await chosen.run!(
             event,
             tx,
             ctx.writer(
@@ -1342,9 +1352,12 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let rows: Bundle[] = []
       let mine: Owed[] = []
       for (let [s, e] of found) {
-        let key = [s.id, e.entity.eid, e.name, e.kind].join('|')
-        if (seen.has(key)) continue
-        seen.add(key)
+        let key = e.invocation?.call ??
+          (e.invocation
+            ? undefined
+            : [s.id, e.entity.eid, e.name, e.kind].join('|'))
+        if (key && seen.has(key)) continue
+        if (key) seen.add(key)
         let ours = !opts.defer && !s.effect?.fifo && !!s.run &&
           mine.length < page &&
           room(mine.length)
@@ -1354,6 +1367,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           comp: e.name,
           kind: e.kind,
           touched: e.touched,
+          ...e.invocation ? { invocation: e.invocation } : {},
           ...e.before ? { before: Object.fromEntries(comps(e.before)) } : {},
           state: 'pending',
           attempts: ours ? 1 : 0,
@@ -1362,11 +1376,23 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
           ...e.actor ? { actor: e.actor } : {},
           ...(ours ? claim() : {}),
         }
-        let eid = mint()
+        let eid = e.invocation?.call ? callRun(e.invocation.call) : mint()
         rows.push({ entity: { eid }, [EFFECT]: row })
         if (ours) mine.push({ eid, row })
       }
-      return after(tx.patch(rows), () => mine)
+      let calls = found.flatMap(([, e]) =>
+        e.invocation?.call ? [callRun(e.invocation.call)] : []
+      )
+      let persist = (held: Bundle[]) => {
+        let existing = new Set(held.map((b) => b.entity.eid))
+        return after(
+          tx.patch(rows.filter((b) => !existing.has(b.entity.eid))),
+          () => mine.filter((run) => !existing.has(run.eid)),
+        )
+      }
+      return calls.length
+        ? after(tx.get(calls, [EFFECT]), persist)
+        : persist([])
     },
     start: (owed) =>
       apart(() => {

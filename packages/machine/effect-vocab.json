@@ -1,0 +1,40 @@
+{
+  "title": "workspace effects",
+  "$defs": {
+    "shell": {
+      "effect": true,
+      "call": true,
+      "tries": 1,
+      "idempotent": false,
+      "description": "Start a command in a workspace and return its output and process receipt."
+    },
+    "wait": {
+      "effect": true,
+      "call": true,
+      "tries": 3,
+      "idempotent": true,
+      "description": "Read a workspace process output and exit when it ends or the wait times out."
+    },
+    "stop": {
+      "effect": true,
+      "call": true,
+      "tries": 3,
+      "idempotent": true,
+      "description": "Stop a workspace process and read its exit."
+    },
+    "read": {
+      "effect": true,
+      "call": true,
+      "tries": 3,
+      "idempotent": true,
+      "description": "Read a file or stat paths in a workspace."
+    },
+    "write": {
+      "effect": true,
+      "call": true,
+      "tries": 1,
+      "idempotent": false,
+      "description": "Replace a file in a workspace."
+    }
+  }
+}

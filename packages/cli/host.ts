@@ -446,6 +446,13 @@ let composed = async (
       'a host opens a graph — its roles include graph',
     )
   }
+  let uses = new Set(config.plugins?.map(used))
+  if (load == facet && !uses.has('@yaks/egress')) {
+    config = { ...config, plugins: [...config.plugins ?? [], '@yaks/egress'] }
+  }
+  let platformOperations = roles.includes('effects')
+    ? (await import('./platform_effects.ts')).platformEffects
+    : undefined
   let path = dbOf(config)
   let clock = opts.clock ?? system
   let report = reporter(
@@ -730,6 +737,7 @@ let composed = async (
     }
     let unforked = () => Promise.all([...forks.keys()].map(unfork))
     let built = plan.bind({
+      operations: platformOperations,
       options: (plugin, options) => {
         let lent = opts.options?.(plugin, options) ?? options
         return plugin == '@yaks/tracker' ? trackerOptions(lent) : lent

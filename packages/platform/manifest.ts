@@ -72,7 +72,7 @@ export let rehome = <B extends Borrower>(
  * (./app-commands.ts). A manifest that declares `kinds` says which its kinds are, so
  * there a component is one only where it says `kind: true` itself. */
 let mine = (schema: PropSchema, implicit: boolean): PropSchema =>
-  schema.lens === true ? schema : ({
+  schema.lens === true || schema.effect === true ? schema : ({
     // `component: true` is the marker @yaks/vocab wants on a component, and it
     // is put on here rather than asked of the person: an app manifest's $defs
     // entries are its components, save the ones marked `tool: true`, and a store

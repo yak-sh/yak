@@ -12,8 +12,7 @@ import {
 import { absent, and, eq, line as query, or, present } from '@yaks/query'
 import { entryStatus, reach } from './reach.ts'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
-import { UnfinishedCall } from '@yaks/tools/errors'
-import { CallError } from '@yaks/tools/errors'
+import { Busy, CallError, UnfinishedCall } from '@yaks/tools/errors'
 import { toolEid } from '@yaks/tools/result'
 import type { InputText } from './source.ts'
 import type { Steps } from '@yaks/tools/title'
@@ -149,6 +148,8 @@ export type ToolContext = {
   call: Bundle
   entries: Bundle[]
   signal?: AbortSignal
+  /** This call can yield its claim and check for its durable answer later. */
+  deferred?: boolean
 }
 
 // What a tool's wait gives up on: the step withdrawn, or the process leaving.
@@ -226,6 +227,8 @@ export type Tool = Declared & {
    * never outlasts its patience, however long it runs, so only its result or
    * something else new starts the model's next turn ({@link PATIENCE}). */
   waits?: boolean
+  /** This invocation can be taken up again after yielding for its own result. */
+  defers?: (call: Bundle) => boolean | Promise<boolean>
   /** It only reads, as the graph tool it serves declares (`readOnly`): an id
    * it is handed that names nothing is its own to answer about rather than a
    * refusal of the call, and its answer is the result's words, not an entity
@@ -1689,6 +1692,7 @@ export let react = async (
   }
   if (open.length) {
     const added: Bundle[] = []
+    let deferredCall: Eid | undefined
     // The runner is what runs a call — here and everywhere else (@yaks/tools).
     // A session tool answers a string and this is where that becomes bundles:
     // the text it returned, carrying `output{source}` so the result names the
@@ -1727,6 +1731,7 @@ export let react = async (
                   call,
                   entries,
                   signal: halting(deps),
+                  deferred: call.entity.eid == deferredCall,
                 })
               } finally {
                 let ask = deps.observe &&
@@ -1793,6 +1798,19 @@ export let react = async (
       }, deps.patience ?? PATIENCE)
       try {
         return await work()
+      } catch (error) {
+        if (
+          error instanceof Busy && call.entity.eid == deferredCall &&
+          !entries.some((b) =>
+            comp(b, 'tool_progress')?.call == call.entity.eid
+          )
+        ) {
+          let since = Date.parse(String(comp(call, 'created')?.at))
+          if (now() - since >= (deps.patience ?? PATIENCE)) {
+            await outlasted(call, pending)
+          }
+        }
+        throw error
       } finally {
         clearTimeout(timer)
         let held = deps.held ?? HELD
@@ -1918,9 +1936,15 @@ export let react = async (
             }], { trusted: true })
           }
         }
+        let defer = deps.runCall && deps.attempt?.defer &&
+            await tool?.defers?.(pending)
+          ? deps.attempt.defer
+          : undefined
+        deferredCall = defer ? pending.entity.eid : undefined
         added.push(
           ...await run.run(pending.entity.eid, {
             redrive: !!tool?.readOnly,
+            defer,
           }),
         )
       } catch (error) {

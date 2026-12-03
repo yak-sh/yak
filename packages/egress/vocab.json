@@ -5,6 +5,13 @@
   },
   "title": "egress",
   "$defs": {
+    "fetch": {
+      "effect": true,
+      "call": true,
+      "tries": 1,
+      "idempotent": false,
+      "description": "Send an HTTP request through egress and record the response."
+    },
     "calls": {
       "$id": "urn:uuid:bb4c65c9-cb8e-4161-8cb3-26bc90222f76",
       "component": true,

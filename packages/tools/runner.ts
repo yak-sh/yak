@@ -277,7 +277,10 @@ export type Runner = {
    * same promise if it is in flight here, nothing if a live process holds it,
    * and {@link UnfinishedCall} if it was claimed anonymously and never
    * answered */
-  run: (call: Eid, opts?: { redrive?: boolean }) => Promise<Bundle[]>
+  run: (
+    call: Eid,
+    opts?: { redrive?: boolean; defer?: Defer },
+  ) => Promise<Bundle[]>
   /** run one call a rule selected, if it is this runner's to take: what an
    * effect handler calls. A held call, including one in flight here, or one
    * removed since selection returns an empty answer. */
@@ -713,7 +716,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
     }
   }
 
-  let run = (id: Eid, o: { redrive?: boolean } = {}): Promise<Bundle[]> =>
+  let run: Runner['run'] = (id, o = {}) =>
     inflight.get(id) ?? tracked(id, () => perform(id, o))
 
   let due = async (

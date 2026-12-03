@@ -53,6 +53,12 @@ export type EffectDecl = {
   /** a query over what committed: a run is owed wherever a batch made it hold
    * for an entity the batch touched */
   match?: string
+  /** True for an operation addressed by call.to; false for a graph-tool match. */
+  call?: boolean
+  /** The callable effect that this match owes, in place of its own handler. */
+  owe?: string
+  /** Argument literals and references to values bound by the match ($name). */
+  args?: Record<string, unknown>
   /** the most attempts a run gets before it is left `failed` */
   tries?: number
   /** `false` where running it twice is not the same as running it once */
@@ -94,10 +100,18 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
           'option',
           'target',
           'eligible',
+          'owe',
         ] as const
       ) {
         let said = entry[key]
         if (typeof said == 'string') decl[key] = said
+      }
+      if (typeof entry.call == 'boolean') decl.call = entry.call
+      if (
+        entry.args && typeof entry.args == 'object' &&
+        !Array.isArray(entry.args)
+      ) {
+        decl.args = entry.args as Record<string, unknown>
       }
       if (entry.start === true) decl.start = true
       if (entry.fifo === true && !decl.start) decl.fifo = true
@@ -107,7 +121,7 @@ export let effectsIn = (input: VocabDoc | VocabDoc[]): EffectDecl[] => {
       }
       if (
         !decl.created && !decl.changed && !decl.removed && !decl.match &&
-        !decl.start
+        !decl.start && decl.call !== true
       ) {
         throw new Error(`effect '${name}' is owed by nothing`)
       }

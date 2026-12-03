@@ -30,8 +30,8 @@ let safeId = (id: string) => {
   }
   return id
 }
-let encode = (text: string) => {
-  let bytes = new TextEncoder().encode(text), out = ''
+let encode = (bytes: Uint8Array) => {
+  let out = ''
   for (let byte of bytes) out += String.fromCharCode(byte)
   return btoa(out)
 }
@@ -110,6 +110,18 @@ else printf 'pending'; fi`,
     }
     if (state != 'pending') throw new Error('Invalid process receipt')
     return {}
+  }
+  let writeBytes: NonNullable<Workspace['writeBytes']> = async (
+    path,
+    content,
+  ) => {
+    let file = fileAt(root, path),
+      parent = file.slice(0, file.lastIndexOf('/')) || '/'
+    await transport.execute(
+      `set -eu; mkdir -p -- ${quote(parent)}; printf '%s' ${
+        quote(encode(content))
+      } | base64 -d > ${quote(file)}`,
+    )
   }
   return {
     poll: transport.poll,
@@ -245,14 +257,8 @@ fi`)
     },
     stat: (paths) =>
       shellStat(transport.execute)(paths.map((path) => fileAt(root, path))),
-    write: async (path, content) => {
-      let file = fileAt(root, path),
-        parent = file.slice(0, file.lastIndexOf('/')) || '/'
-      await transport.execute(
-        `set -eu; mkdir -p -- ${quote(parent)}; printf '%s' ${
-          quote(encode(content))
-        } | base64 -d > ${quote(file)}`,
-      )
-    },
+    writeBytes,
+    write: (path, content) =>
+      writeBytes(path, new TextEncoder().encode(content)),
   }
 }

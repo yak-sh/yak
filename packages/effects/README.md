@@ -63,6 +63,36 @@ equal(announced, ['created'])
 `handle` throws for a name the vocabulary does not declare. Registrations can be
 added before or after graph construction.
 
+## Callable effects
+
+A **callable effect** declares `effect: true` and `call: true` in its
+vocabulary. The host supplies its operation and the effects pool applies the
+declaration's `tries` and `idempotent` policy. Use `effectEid(name)` from
+`@yaks/effects/invocation` as `call{to}` and put the operation's inputs in
+`call{args}`. A scheduled call runs after its wake fires. Each recurring wake
+creates a separate call and result.
+
+A declared match can also owe a callable effect. This declaration supplies a
+literal HTTP method and takes the URL from the match's `$url` binding.
+
+```json
+{
+  "request_fetch": {
+    "effect": true,
+    "match": "*request, .request.url=$url",
+    "owe": "fetch",
+    "args": { "method": "GET", "url": "$url" }
+  }
+}
+```
+
+The commit captures the arguments before dispatch. Each invocation records
+`result{ms, call}`, `output{source, id, value}` and `content{body}` on one
+entity. Query `.result.call=<call-eid>` for a call's answer. A match that owes
+an effect directly records its subject in `output.source` and its declaration in
+`output.value.match`. Streaming progress updates the answer entity until
+`result.ms` is written.
+
 ## Install
 
 ```sh

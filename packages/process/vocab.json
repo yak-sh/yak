@@ -66,6 +66,12 @@
           },
           "description": "the roles it serves, where it opened a graph: graph, web, effects, or a plugin's service by its name; absent for a program that opened none"
         },
+        "handle": {
+          "$id": "urn:uuid:332a776d-b11c-428c-9054-54e1f347e44a",
+          "type": "string",
+          "stamped": true,
+          "description": "the workspace backend's process handle, when different from the graph process id"
+        },
         "workspace": {
           "$id": "urn:uuid:f446209c-0bb2-4fdb-9778-c4a01e48a47d",
           "type": "string",

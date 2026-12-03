@@ -13,7 +13,7 @@
           "type": "string",
           "ref": "tool",
           "death": "keep",
-          "description": "the tool entity called"
+          "description": "the graph tool or callable effect addressed by this invocation"
         },
         "name": {
           "$id": "urn:uuid:224e92b0-fbe3-4ef7-9f4b-5f20c35754dd",
@@ -231,11 +231,13 @@
     },
     "call_ready": {
       "effect": true,
+      "call": false,
       "match": "$call .call, !execution, !results, !wake, !tool_async; +result.call=$call",
       "description": "a call nobody has claimed and nobody scheduled: run the tool it names and attach the result. A call written already claimed (the caller runs it) owes nothing, and nor does one its writer runs by an effect of its own (`tool_async`, @yaks/session): that effect runs it with the tools its writer offered. In a graph that does not load the word, every unclaimed call is due"
     },
     "call_woken": {
       "effect": true,
+      "call": false,
       "match": "$call .call, .wake, *fired, !results; +result.call=$call",
       "description": "Run a scheduled call when its wake writes fired, if the call has no result. In a graph without wake components, call_ready handles every unclaimed call."
     },

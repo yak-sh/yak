@@ -41,13 +41,16 @@ import type {
 } from '@yaks/graph'
 import { core } from '@yaks/mcp/tools'
 import { inputSchemaOf } from '@yaks/tools/schema'
+import { effectResult, requestEffect } from '@yaks/effects/invocation'
+import { argsOf, who } from '@yaks/graph'
 import { workspaceTools } from '@yaks/machine/tools'
-import { sessionHome, type Workspaces } from '@yaks/machine/targets'
+import { sessionHome, targetFor, type Workspaces } from '@yaks/machine/targets'
 import {
   type ChildLimits,
   sessionTools,
   speaking,
   type Tool,
+  type ToolContext,
   ToolError,
 } from '@yaks/session'
 
@@ -139,6 +142,58 @@ export let graphTools = (
 export let skillTools = (g: Graph, reply?: Reply): Tool[] =>
   graphTools(g, { reply, tools: [skillRead] })
 
+let workspaceAnswer = (answer: Bundle): string => {
+  if (answer.refusal || answer.exception) throw failure(answer)
+  return String((answer.content as Comp | undefined)?.body ?? '')
+}
+
+let workspaceCall = (call: Bundle) =>
+  derivedEid('workspace effect|' + call.entity.eid)
+
+/** Keep a session tool's transcript interface over a durable operation. */
+export let workspaceTool = (
+  g: Graph,
+  tool: Tool,
+  target: (
+    args: Comp,
+    ctx: ToolContext,
+  ) => Promise<Comp>,
+): Tool => {
+  let requested = async (call: Bundle) => {
+    let [request] = await g.get([workspaceCall(call)], ['call'])
+    return !!request?.call
+  }
+  let asked = (
+    ctx: ToolContext,
+    args: Comp | (() => Promise<Comp>),
+  ) =>
+    requestEffect(g, tool.name, args, {
+      id: workspaceCall(ctx.call),
+      source: ctx.call.entity.eid,
+      actor: who(ctx.call),
+      signal: ctx.signal,
+      defer: ctx.deferred,
+    })
+  return {
+    ...tool,
+    defers: (call) => !call.execution || requested(call),
+    run: async (args, ctx) =>
+      ctx
+        ? workspaceAnswer(await asked(ctx, () => target(args, ctx)))
+        : await tool.run(args, ctx),
+    ...tool.recover
+      ? {
+        recover: async (args: Comp, ctx: ToolContext) => {
+          let [answer] = await g.get([effectResult(workspaceCall(ctx.call))])
+          if (answer?.result) return workspaceAnswer(answer)
+          if (!await requested(ctx.call)) return await tool.recover!(args, ctx)
+          return workspaceAnswer(await asked(ctx, args))
+        },
+      }
+      : {},
+  }
+}
+
 /** The machine, delegation, and the graph, with one wait for all three targets.
  * react records every tool's wall-clock and projects it after output bounding;
  * these raw answers remain parseable JSON for non-model callers. */
@@ -152,6 +207,7 @@ export let harnessTools = (
       /** the root a task child's checkout is cut under */
       machines?: SessionMachines
       workspaces?: Workspaces
+      workspaceEffects?: boolean
       /** what a direct graph tool call is owed beside its answer (the
        * harness's `reply`) */
       reply?: Reply
@@ -164,24 +220,36 @@ export let harnessTools = (
       throw new Error('This host lends no workspace execution binding')
     },
   }
-  let machine = workspaceTools(g, selected).map((tool) => ({
-    ...tool,
-    run: async (
-      args: Record<string, unknown>,
-      ctx?: import('@yaks/session').ToolContext,
-    ) => {
-      if (
-        !args.workspace && ctx && ['shell', 'read', 'write'].includes(tool.name)
-      ) await binding.home(ctx.session)
-      return tool.run(args, ctx)
-    },
-  }))
+  let machine: Tool[] = workspaceTools(g, selected).map((tool) => {
+    let fileOrCommand = ['shell', 'read', 'write'].includes(tool.name)
+    let home = async (args: Comp, ctx?: ToolContext) => {
+      if (!args.workspace && ctx && fileOrCommand) {
+        await binding.home(ctx.session)
+      }
+    }
+    return opts.workspaceEffects
+      ? workspaceTool(g, tool, async (args, ctx) => {
+        await home(args, ctx)
+        return fileOrCommand
+          ? { ...args, ...await targetFor(g, ctx.session, args) }
+          : args
+      })
+      : {
+        ...tool,
+        run: async (args, ctx) => {
+          await home(args, ctx)
+          return tool.run(args, ctx)
+        },
+      }
+  })
   let session = sessionTools(g, { ...binding.limits, ...opts })
   let processWait = machine.find((t) => t.name == 'wait')!
   let childWait = session.find((t) => t.name == 'wait')!
   let wait: Tool = {
     name: 'wait',
     waits: true,
+    defers: (call) =>
+      argsOf(call).process != null && (processWait.defers?.(call) ?? false),
     description:
       'Wait for a process OR named child sessions OR tasks, with a timeout in milliseconds.',
     parameters: {

@@ -313,6 +313,12 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
   let lend = (ref: SandboxRef): SandboxConnection => {
     let commandId = (call: string) =>
       derivedEid(`sandbox ${ref.id} call ${call}`)
+    let writeBytes = (path: string, bytes: Uint8Array) =>
+      rpc<void>(ref, {
+        op: 'write',
+        path: guestPath(path),
+        bytes: bytes.toBase64(),
+      })
     let workspace: Workspace = {
       poll: 25,
       start: async (command, cwd, call, session) => {
@@ -353,11 +359,8 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
           ? rpc<Stat[]>(ref, { op: 'stat', paths: paths.map(guestPath) })
           : Promise.resolve([]),
       write: (path, content) =>
-        rpc<void>(ref, {
-          op: 'write',
-          path: guestPath(path),
-          bytes: new TextEncoder().encode(content).toBase64(),
-        }),
+        writeBytes(path, new TextEncoder().encode(content)),
+      writeBytes,
     }
     return { workspace, root: '/workspace' }
   }

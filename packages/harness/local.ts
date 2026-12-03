@@ -159,6 +159,8 @@ export let here = async (
         ...harnessTools(h.g, {
           ...opts,
           machines: binding,
+          workspaceEffects: !opts.workspaces &&
+            h.fx.slots().some((s) => s.id == 'shell' && !!s.run),
           workspaces: opts.workspaces ?? h.workspaces,
           artifacts: h.artifacts,
           reply: h.reply,

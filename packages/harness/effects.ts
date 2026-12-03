@@ -17,6 +17,7 @@ import { type Built, line, sub } from '@yaks/query'
 import { openingFor } from './instructions.ts'
 import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
+import { recordedWorkspace } from '@yaks/machine/recorded'
 
 import { recall, type Runner, running, starting } from '@yaks/session'
 import { usingFor } from './default.ts'
@@ -107,10 +108,31 @@ export let effects = (
   let g = host.graph
   // A sandbox config that cannot be built is reported, and exposed sessions
   // keep their host tools alone; every other session goes on as it was.
-  let isolated = isolation(options.isolation).catch(async (error) => {
+  let isolationOf = isolation(options.isolation).catch(async (error) => {
     await made.then((h) => h.report(error, { phase: 'isolation' }), () => {})
     return { tools: options.isolation?.tools }
-  }).then((i) => isolate(g, i))
+  }) as Promise<Isolation>
+  let workspaces = host.workspaces
+  if (workspaces && options.isolation?.dir) {
+    host.workspaces = {
+      connect: async (id) => {
+        let [row] = await g.get([id], ['isolated_sandbox'])
+        if (!row?.isolated_sandbox) return await workspaces.connect(id)
+        let { sandbox } = await isolationOf
+        if (!sandbox) {
+          throw new Refused('The isolated workspace is unavailable.')
+        }
+        return recordedWorkspace(
+          g,
+          id,
+          (await sandbox.connect({ id })).workspace,
+        )
+      },
+    }
+  }
+  let isolated = isolationOf.then((i) =>
+    isolate(g, i, host.fx.slots().some((s) => s.id == 'shell' && !!s.run))
+  )
   let scoped = async (session: string, runner: Runner) =>
     (await isolated)(session, runner)
   let entries = (session: string, q: Built) =>

@@ -57,6 +57,7 @@ import type {
 import { after, each, isPromise, over } from '@yaks/fp'
 import { during, link, peek, unlink } from '@yaks/trace'
 import { asked, match, reads } from '@yaks/graph/declared'
+import { boundArgs, effectEid, invocationOf } from './invocation.ts'
 import { writers } from '@yaks/graph/provenance'
 import { filter } from '@yaks/match'
 import {
@@ -66,6 +67,8 @@ import {
   type Clause,
   fields,
   limit,
+  list,
+  ne,
   parse,
 } from '@yaks/query'
 import {
@@ -145,6 +148,9 @@ export type Slot = Policy & {
   gone?: string[]
   /** the declaration, for a declared effect */
   effect?: EffectDecl
+  /** A call or a match that supplies a callable effect's inputs. */
+  invocation?: true | Record<string, unknown>
+  declaration?: string
   /** Whether this subject still owes the work at dispatch. */
   eligible?: (eid: Eid, tx: ReadTx) => boolean | Promise<boolean>
   /** the code: always for an observer, once handled for an effect */
@@ -535,17 +541,34 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       return effect
     })
   })
+  let callable = new Map(
+    declared.filter((e) => e.call).map((e) => [e.name, e]),
+  )
+  let addresses = [...callable.keys()].map(effectEid)
   for (let effect of declared) {
     let query = effect.eligible
     let eligible: Slot['eligible'] = query
       ? (eid, tx) =>
         after(subjects(query, [eid], tx), (found) => !!found.length)
       : undefined
+    let operation = effect.owe ? callable.get(effect.owe) : undefined
+    // Some hosts select only the words they serve.
+    if (effect.owe && !operation) continue
     let at = (s: Omit<Slot, 'id' | 'effect'>) =>
       slots.push({
         ...s,
-        id: effect.name,
-        effect,
+        id: operation?.name ?? effect.name,
+        effect: operation
+          ? {
+            ...operation,
+            target: effect.target,
+            active: effect.active,
+            eligible: effect.eligible,
+          }
+          : effect,
+        ...operation
+          ? { declaration: effect.name, invocation: effect.args ?? {} }
+          : {},
         eligible,
         doc: effect.description,
       })
@@ -558,7 +581,28 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     }
     for (let [comp, props] of changed) at({ comp, kind: 'changed', props })
     for (let comp of effect.removed ?? []) at({ comp, kind: 'removed' })
-    if (effect.match) at(planned(effect.match))
+    if (effect.match) {
+      let slot = planned(effect.match)
+      if (
+        effect.call === false && addresses.length && 'plan' in slot && slot.plan
+      ) {
+        let subject = slot.plan.patterns[0]
+        subject.filter = and(
+          ...subject.filter.clauses,
+          ne('call.to', list(...addresses)),
+        )
+      }
+      at(slot)
+    }
+    if (effect.call && vocab.comp('call') && vocab.comp('result')) {
+      let to = `.call.to=${
+        effectEid(effect.name)
+      }, !execution, !results, !interrupted, !cut`
+      at({ ...planned(`*call, ${to}, !wake`), invocation: true })
+      if (vocab.comp('wake') && vocab.comp('fired')) {
+        at({ ...planned(`*fired, ${to}, .wake`), invocation: true })
+      }
+    }
     // Start-up work: owed by a worker joining the pool (./pool.ts), and by
     // no commit, so its slot watches nothing.
     if (effect.start) at({ comp: '', kind: 'started' })
@@ -714,8 +758,13 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
     // Who wrote each event's entity in this batch, carried on the event so a
     // run can write on that commit's behalf (`Event.actor`).
     let wrote = writers(bundles)
-    let signing = (e: Event): Event => {
-      let { by, via } = wrote(e.entity.eid)
+    let touched: Set<Eid> | undefined
+    let signing = (e: Event, bound = false): Event => {
+      if (bound) touched ??= new Set(bundles.map((b) => b.entity.eid))
+      let source = bound
+        ? e.binding?.entities.find((id) => id && touched!.has(id))
+        : undefined
+      let { by, via } = wrote(source ?? e.entity.eid)
       return by || via
         ? { ...e, actor: { ...by ? { by } : {}, ...via ? { via } : {} } }
         : e
@@ -798,7 +847,34 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
               (scoped) =>
                 scoped
                   ? after(enabled(pair[0]), (yes) => {
-                    if (yes) out.push([pair[0], signing(pair[1])])
+                    if (!yes) return out
+                    let [s, e] = pair
+                    let event = signing(
+                      e,
+                      !!s.invocation && s.invocation !== true,
+                    )
+                    if (s.invocation === true) {
+                      let eid = e.entity.eid
+                      return after(tx.get([eid]), ([call]) => {
+                        if (call?.call) {
+                          out.push([s, {
+                            ...event,
+                            invocation: invocationOf(call),
+                          }])
+                        }
+                        return out
+                      })
+                    }
+                    if (s.invocation) {
+                      event = {
+                        ...event,
+                        invocation: {
+                          args: boundArgs(s.invocation, e.vars ?? {}),
+                          match: s.declaration,
+                        },
+                      }
+                    }
+                    out.push([s, event])
                     return out
                   })
                   : out,
@@ -887,7 +963,9 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       matched(
         bundles,
         tx,
-        (s) => !!s.effect && !disabled.has(s.id) && (owesAll || !!s.run),
+        (s) =>
+          !!s.effect && !disabled.has(s.id) &&
+          !disabled.has(s.declaration ?? '') && (owesAll || !!s.run),
       ),
       (found) =>
         !found.length ? bundles : after(

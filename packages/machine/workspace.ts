@@ -29,6 +29,7 @@ export type Workspace = {
   stat(paths: string[]): Promise<Stat[]>
   /** replaces what the path held, making its directory where it has none */
   write(path: string, content: string): Promise<void>
+  writeBytes?: (path: string, bytes: Uint8Array) => Promise<void>
   /** how soon a waiting call first looks again (ms, default 100); later
    * looks come further apart, see `settle` */
   poll?: number

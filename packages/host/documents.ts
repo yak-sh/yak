@@ -70,8 +70,21 @@ export let docsOf = (docs: VocabDoc[]): VocabDoc[] => {
   // Hosts lend machines and the files on them; their durable records and commit
   // references are host words, even when no plugin separately contributes
   // these vocabulary facets.
+  let effects = new Set(
+    docs.flatMap((doc) =>
+      Object.keys(doc.$defs ?? {}).filter((name) =>
+        doc.$defs![name].effect === true
+      )
+    ),
+  )
   let intrinsic = [...machineDocs, ...fileDocs, gitDoc].map((doc) =>
-    narrow(doc, (name) => !supplied.has(name))
+    narrow(
+      doc,
+      (name) =>
+        doc.$defs![name].effect === true
+          ? !effects.has(name)
+          : !supplied.has(name),
+    )
   )
   docs = [
     ...intrinsic.filter((doc) => Object.keys(doc.$defs!).length),

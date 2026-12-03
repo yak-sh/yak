@@ -513,9 +513,7 @@ export let cloudflareProvider = (
     put: async (ref, { path, bytes }) => {
       let box = boxOf(ref)
       let at = path.startsWith('/') ? path : `${CWD}/${path}`
-      let dir = at.slice(0, at.lastIndexOf('/'))
-      if (dir) await box.mkdir(dir, { recursive: true })
-      await box.writeFile(at, base64(bytes), { encoding: 'base64' })
+      await writeFile(box, at, base64(bytes), 'base64')
     },
     export: async function* (ref, paths) {
       // Absolute paths are kept for sandbox_ship's published contract. Relative
@@ -578,9 +576,17 @@ let workspaceOf = (box: Box): Workspace => ({
   },
   read: async (path) => (await box.readFile(path)).content,
   stat: shellStat((script) => checked(box, `cd ${CWD} || exit 1\n${script}`)),
-  write: async (path, content) => {
-    let dir = path.slice(0, path.lastIndexOf('/'))
-    if (dir) await box.mkdir(dir, { recursive: true })
-    await box.writeFile(path, content)
-  },
+  write: (path, content) => writeFile(box, path, content),
+  writeBytes: (path, bytes) => writeFile(box, path, base64(bytes), 'base64'),
 })
+
+let writeFile = async (
+  box: Box,
+  path: string,
+  content: string,
+  encoding?: 'base64',
+) => {
+  let dir = path.slice(0, path.lastIndexOf('/'))
+  if (dir) await box.mkdir(dir, { recursive: true })
+  await box.writeFile(path, content, encoding ? { encoding } : undefined)
+}

@@ -247,7 +247,10 @@ export let storable = (doc: VocabDoc): string[] => {
     // all, and only a marked component is checked as a table. An entry with
     // properties and no marker is a forgotten marker, reported here so a deploy
     // fails where the message can still teach.
-    if (!object(schema) || schema.tool === true || schema.rule === true) {
+    if (
+      !object(schema) || schema.tool === true || schema.rule === true ||
+      schema.effect === true
+    ) {
       continue
     }
     if (schema.component !== true) {

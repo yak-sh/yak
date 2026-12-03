@@ -19,6 +19,10 @@ import { toolsIn } from '@yaks/vocab/tools'
 import { effectsIn } from '@yaks/vocab'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Effects, Handlers } from '@yaks/effects'
+import {
+  answering as operationHandler,
+  type Operation,
+} from '@yaks/effects/invocation'
 import type { Extension, History, Stmt } from '@yaks/sql'
 import { gather } from '@yaks/ui/contributions'
 import type {
@@ -78,6 +82,8 @@ export type Binding = {
     history?: History,
   ) => Host['storage']
   effects: (host: Host, disabled: string[]) => Effects
+  /** The concrete host's implementations of callable effects. */
+  operations?: (host: Host) => Record<string, Operation>
   /** Host clause compilers follow the plugins' compilers. */
   extend?: (host: Host) => Extension[]
   /** Construct the graph with any additional hooks and options the host owns. */
@@ -692,6 +698,17 @@ export let assemble = (
               )
             }
           }
+        }
+        let operations = new Set(
+          effectsIn(vocab.docs).filter((e) => e.call).map((e) => e.name),
+        )
+        for (
+          let [name, run] of Object.entries(binding.operations?.(host) ?? {})
+        ) {
+          if (!operations.has(name)) continue
+          if (by.has(name)) throw twice('host', [by.get(name)!, name])
+          code[name] = operationHandler(name, run)
+          by.set(name, 'host')
         }
         fx.handle(code)
         observed.effects(by, true)

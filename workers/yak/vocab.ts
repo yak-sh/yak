@@ -393,7 +393,7 @@ let growing = (
   let retyped: string[] = []
   for (let name of dropped) delete defs[name]
   for (let [name, schema] of Object.entries(theirs)) {
-    if (schema.lens === true) {
+    if (schema.lens === true || schema.effect === true) {
       defs[name] = schema
       continue
     }

@@ -42,6 +42,12 @@
           "stamped": true,
           "description": "the declared effect it runs, by name"
         },
+        "invocation": {
+          "$id": "urn:uuid:2335b9ab-78cb-4de4-bb9d-00fd94c5639c",
+          "type": "object",
+          "stamped": true,
+          "description": "call or match arguments captured in the commit that owed the operation"
+        },
         "target": {
           "$id": "urn:uuid:742ba7de-da47-4b52-9799-e9e82718e46c",
           "type": "string",

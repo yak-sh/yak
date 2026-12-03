@@ -1,4 +1,5 @@
 // File-and-command verbs over workspace targets; timeout never disposes a command.
+import type { EffectAnswer } from '@yaks/effects/invocation'
 import type { Bundle } from '@yaks/graph'
 
 /** Structural tool interface, independent of a transcript runner. */
@@ -195,13 +196,46 @@ export let machineTools = (
     }))
   }
   let m = source
+  let runs = machineOperations(m, o)
+  let lines = o.lines ?? Number.MAX_SAFE_INTEGER
+  let recover = async (_args: Record<string, unknown>, ctx?: ToolContext) => {
+    let call = ctx?.call.entity.eid ?? o.call
+    return await shellReceipt(m, call, lines) ??
+      'Shell execution has no process receipt; inspect before retrying.'
+  }
+  return machineDeclared(o).map((d) => ({
+    ...d,
+    run: async (args, ctx) => (await runs[d.name](args, ctx)).body ?? '',
+    ...d.name == 'shell' ? { recover } : {},
+  }))
+}
+
+let processValue = (id: string, p: Proc): Comp => ({
+  process: id,
+  ...p.pid == null ? {} : { pid: p.pid },
+  ...p.exit ? { exit: p.exit } : {},
+})
+
+/** File and process operations over one workspace. */
+export let machineOperations = (
+  m: Machine,
+  o: MachineOpts = {},
+): Record<
+  string,
+  (
+    args: Record<string, unknown>,
+    ctx?: ToolContext,
+  ) => Promise<EffectAnswer>
+> => {
   let lines = o.lines ?? Number.MAX_SAFE_INTEGER
   let here = async (ctx?: ToolContext) => await o.cwd?.(ctx)
 
-  let told = async (id: string, head: string) =>
-    [head, ...await m.tail(id, lines)].join('\n')
+  let told = async (id: string, head: string, p: Proc) => ({
+    body: [head, ...await m.tail(id, lines)].join('\n'),
+    value: processValue(id, p),
+  })
 
-  let runs: Record<string, Tool['run']> = {
+  return {
     shell: async (args, ctx) => {
       let ms = Number(args.timeout ?? o.budget ?? BUDGET)
       // The timeout covers the whole call, the start included; a child that
@@ -217,13 +251,22 @@ export let machineTools = (
         ms: end - Date.now(),
         signal: ctx?.signal,
       }) ?? {}
-      return shellResult(m, id, p, lines, ctx?.signal?.aborted ? undefined : ms)
+      return {
+        body: await shellResult(
+          m,
+          id,
+          p,
+          lines,
+          ctx?.signal?.aborted ? undefined : ms,
+        ),
+        value: processValue(id, p),
+      }
     },
     wait: async (args, ctx) => {
       let id = String(args.process ?? '')
       let ms = Number(args.timeout ?? 60_000)
       let p = await settle(m, id, { ms, signal: ctx?.signal })
-      if (!p) return `no such process: ${id}`
+      if (!p) return { body: `no such process: ${id}` }
       return told(
         id,
         p.exit
@@ -231,13 +274,19 @@ export let machineTools = (
           : `process ${id} still running${pid(p)}${
             ctx?.signal?.aborted ? '' : ` after ${ms}ms`
           }`,
+        p,
       )
     },
     stop: async (args) => {
       let id = String(args.process ?? '')
       let p = await m.look(id)
-      if (!p) return `no such process: ${id}`
-      if (p.exit) return `process ${id} ${code(p.exit.code)} already`
+      if (!p) return { body: `no such process: ${id}` }
+      if (p.exit) {
+        return {
+          body: `process ${id} ${code(p.exit.code)} already`,
+          value: processValue(id, p),
+        }
+      }
       let grace = Number(args.grace ?? o.grace ?? 2000)
       await m.kill(id, 'SIGTERM')
       p = await settle(m, id, { ms: grace })
@@ -245,14 +294,23 @@ export let machineTools = (
         await m.kill(id, 'SIGKILL')
         p = await settle(m, id, { ms: grace })
       }
-      return p?.exit
-        ? `process ${id} ${code(p.exit.code)}`
-        : `process ${id} signalled, no exit recorded yet`
+      return {
+        body: p?.exit
+          ? `process ${id} ${code(p.exit.code)}`
+          : `process ${id} signalled, no exit recorded yet`,
+        value: processValue(id, p ?? {}),
+      }
     },
     read: async (args, ctx) => {
-      let path = under(await here(ctx), String(args.path ?? ''))
+      let cwd = await here(ctx)
+      if (Array.isArray(args.paths)) {
+        let paths = args.paths.map((path) => under(cwd, String(path)))
+        let stats = await m.stat(paths)
+        return { body: JSON.stringify(stats), value: { paths, stats } }
+      }
+      let path = under(cwd, String(args.path ?? ''))
       try {
-        return await m.read(path)
+        return { body: await m.read(path) }
       } catch (e) {
         // A path that names no file is the caller's to correct, however the
         // machine said so; any other failure is the machine's own.
@@ -263,20 +321,13 @@ export let machineTools = (
     },
     write: async (args, ctx) => {
       let path = String(args.path ?? '')
-      await m.write(under(await here(ctx), path), String(args.content ?? ''))
-      return `wrote ${path}`
+      await m.write(
+        under(await here(ctx), path),
+        String(args.body ?? args.content ?? ''),
+      )
+      return { body: `wrote ${path}` }
     },
   }
-  let recover = async (_args: Record<string, unknown>, ctx?: ToolContext) => {
-    let call = ctx?.call.entity.eid ?? o.call
-    return await shellReceipt(m, call, lines) ??
-      'Shell execution has no process receipt; inspect before retrying.'
-  }
-  return machineDeclared(o).map((d) => ({
-    ...d,
-    run: runs[d.name],
-    ...d.name == 'shell' ? { recover } : {},
-  }))
 }
 
 let shellResult = async (

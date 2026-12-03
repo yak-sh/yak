@@ -100,6 +100,17 @@ export let appConfig: Config = {
     },
     provenance,
     ...machine(),
+    {
+      use: '@yaks/machine',
+      facets: ['vocab'],
+      words: ['workspace', 'shell', 'wait', 'stop', 'read', 'write'],
+    },
+    { use: '@yaks/egress', facets: ['vocab'], words: ['fetch'] },
+    {
+      use: '@yaks/process',
+      facets: ['vocab'],
+      words: ['process', 'exit', 'runtime'],
+    },
     // Who wrote the words a row still holds.
     { use: 'yak/authorship', facets: ['graph'] },
     // Apps have no numbers, but every store accepts human ids on input.

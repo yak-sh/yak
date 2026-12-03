@@ -93,10 +93,12 @@ import type { Clock } from '@yaks/fp'
 import { type Grant, ledger, mint, tokenOf } from './grants.ts'
 import { apex, type Host, spaceHost, url } from '@yaks/platform/host'
 import { refuse } from './tool.ts'
-import { sandboxBusy } from '@yaks/platform/standing'
+import { refusedSpend, sandboxBusy } from '@yaks/platform/standing'
 import { caught } from './defects.ts'
 import { elapsed } from './lib/hops.ts'
 import { type Meta, meta } from './meta.ts'
+import { countedSpend } from './meter.ts'
+import type { Workspace } from '@yaks/machine'
 
 /**
  * The container time one build has spent, and when it started spending it.
@@ -529,4 +531,38 @@ export let paid = async (
   spend.since = null
   await count(spent)
   return spent
+}
+
+/** A store's workspace lives in its own container. Its commands wear no
+ * person's workbench credential. */
+export let storeWorkspace = async <T>(
+  env: Bound & Pick<Env, 'STORE'>,
+  space: Space,
+  app: string,
+  use: (workspace: Workspace) => Promise<T>,
+): Promise<T> => {
+  let ns = env.WORKBENCH
+  if (!ns) throw refuse('workspace', NO_BOX)
+  let id = named(space.eid, app)
+  let now = () => env.CLOCK?.now() ?? Date.now()
+  let no = refusedSpend(space, 'seconds', env, 0, new Date(now()))
+  if (no) throw refuse('limit', no)
+  await awake(env, space, app, now())
+  let provider = cloudflareProvider(ns, {
+    ephemeral: true,
+    retry: retrying(env),
+    clock: env.CLOCK,
+    sleepError: (e) => caught(e, { request: 'store sandbox sleep', app }),
+  })
+  let spend = spending()
+  spend.since = now()
+  try {
+    return await use((await provider.request!({ id })).workspace)
+  } finally {
+    await paid(
+      spend,
+      (seconds) => countedSpend(env, space, 0, seconds, new Date(now())),
+      now,
+    )
+  }
 }

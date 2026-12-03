@@ -4251,6 +4251,7 @@
         "packageJson": {
           "dependencies": [
             "npm:@jsr/std__assert@1",
+            "npm:@yaks/blob@0.2.30",
             "npm:@yaks/connections@0.2.28",
             "npm:@yaks/edge@0.2.24",
             "npm:@yaks/effects@0.2.33",
@@ -4260,6 +4261,7 @@
             "npm:@yaks/ram@0.2.24",
             "npm:@yaks/secrets@0.2.28",
             "npm:@yaks/testing@0.2.30",
+            "npm:@yaks/tools@0.2.30",
             "npm:@yaks/vocab@0.2.32"
           ]
         }
@@ -4851,6 +4853,7 @@
       "packages/machine": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/effects@0.2.33",
             "npm:@yaks/fp@0.2.23",
             "npm:@yaks/graph@0.2.33",
             "npm:@yaks/harness@0.2.33",
