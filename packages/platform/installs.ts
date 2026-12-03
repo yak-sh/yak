@@ -227,23 +227,27 @@ export let bearerOf = (req: Request) =>
 /** A sibling's address as a sandboxed page asks it: with the page's own
  * token after the sibling's slug, which opens the sibling's `/api/` where the
  * page's app is attached to it (store_attach). `page` is the page client's
- * own address, which carries the token as `/<app>/~<token>/`; any other
- * address, and one on another host, is left as it was.
+ * own address, which carries the sealed token as `/<app>/~<body>.<mac>/`.
+ * A draft preview uses a short code for its own app. Its sibling queries
+ * use the public query door without that code.
  *
  * ```ts
  * import { carried } from '@yaks/platform/installs'
  * import { assertEquals } from '@std/assert'
- * let page = new URL('https://ada.yaks.app/office/~t0k/api/client.js')
+ * let page = new URL('https://ada.yaks.app/office/~body.mac/api/client.js')
  * let at = (path: string, from = page) =>
  *   carried(new URL(path, 'https://ada.yaks.app'), from).pathname
- * assertEquals(at('/shop/api/'), '/shop/~t0k/api/')
- * assertEquals(at('/office/~t0k/api/'), '/office/~t0k/api/')
+ * assertEquals(at('/shop/api/'), '/shop/~body.mac/api/')
+ * assertEquals(at('/office/~body.mac/api/'), '/office/~body.mac/api/')
  * assertEquals(at('/shop/api/', new URL('https://ada.yaks.app/office/api/')), '/shop/api/')
+ * let draft = new URL('https://ada.yaks.app/office/~k3f9x2ab7q1z/api/client.js')
+ * assertEquals(at('/shop/api/', draft), '/shop/api/')
+ * assertEquals(at('/office/~k3f9x2ab7q1z/api/', draft), '/office/~k3f9x2ab7q1z/api/')
  * assertEquals(at('/'), '/')
  * ```
  */
 export let carried = (at: URL, page: URL): URL => {
-  let token = /^\/[^/]+\/(~[^/]+)\//.exec(page.pathname)?.[1]
+  let token = /^\/[^/]+\/(~[\w-]+\.[\w-]+)\//.exec(page.pathname)?.[1]
   if (!token || at.host != page.host || /^\/[^/]+\/~/.test(at.pathname)) {
     return at
   }
