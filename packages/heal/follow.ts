@@ -148,13 +148,13 @@ export let follow = (
   let web = options.trackers?.find((at) => /^https?:/.test(at))
   // Both reads and marks name their owning tracker explicitly. A harness's
   // inherited remote host must not redirect a command.
+  let cli = `env -u YAKS_HOST ${options.cli ?? 'yak'}`
   let command = (
     verb: 'show' | 'resolve',
     bug: string,
     url: string,
     scope?: string,
   ) => {
-    let cli = `env -u YAKS_HOST ${options.cli ?? 'yak'}`
     let source = url == 'yaks.app'
       ? `yaks.app${scope ? ` --scope ${scope}` : ''}`
       : 'box'
@@ -163,17 +163,22 @@ export let follow = (
   // What a fixer does last: resolve its bug in the tracker, explained, which
   // completes the task once the follower hears it. A bug is resolved only
   // with its explanation, so the fixer, who knows why, writes it.
-  let last = (bug: string, url: string, scope?: string) =>
+  let last = (bug: Bundle, url: string, scope?: string) =>
     [
       `Read this bug from its tracker at ${url}${
         scope ? `, in space ${scope}` : ''
       }.`,
-      `\`${command('show', bug, url, scope)}\``,
-      rollout(bug, url),
+      `\`${command('show', bug.entity.eid, url, scope)}\``,
+      url == 'yaks.app' && !scope &&
+        str(comp(bug, 'bug')?.fault).startsWith('operator turn|')
+        ? `Read its timings with \`${cli} tracker turn <error.tags.turn>\`. ` +
+          'The timing rows name the space and session when recorded; do not scan spaces.'
+        : '',
+      rollout(bug.entity.eid, url),
       'Once the fix is live, your last step is to resolve the bug with its ' +
       'explanation, which completes this task.',
       `\`${
-        command('resolve', bug, url, scope)
+        command('resolve', bug.entity.eid, url, scope)
       } --broke '…' --cause '…' --since <sha> --fix <sha> --recur '…'\``,
       'Run the read command again to verify the resolution.',
       'Write each for the owner in plain words, a sentence or two: what ' +
@@ -269,7 +274,7 @@ export let follow = (
         `${kind} your work raised${
           owner.task ? ` on ${human(g.vocab)(owner.task)}` : ''
         }: ${what} (${where})\n\nFix it forward first, before any other ` +
-        `work.\n\n${last(evidence, url, scope)}`
+        `work.\n\n${last(bug, url, scope)}`
       let eid = heard(bug, undid)
       let resumed = owner.ended
         ? (await handing(g, owner.ended, task, yours, { eid }))
@@ -367,7 +372,7 @@ export let follow = (
             opening: str(comp(bug, 'regressed')?.at),
             open: true,
             handed: !!session,
-            last: last(evidence, url, scope),
+            last: last(bug, url, scope),
             writes: reopen
               ? [{
                 entity: task.entity,
@@ -417,7 +422,7 @@ export let follow = (
           bug: evidence,
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
           handed: !!session,
-          last: last(evidence, url, scope),
+          last: last(bug, url, scope),
           writes: [task, link(eid, 'about', evidence)],
           knocks,
         }

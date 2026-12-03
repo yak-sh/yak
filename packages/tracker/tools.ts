@@ -2,6 +2,7 @@
 
 import { type Bundle, type Graph, reduced } from '@yaks/graph'
 import { argsOf, referenced, who } from '@yaks/graph/call'
+import { minted } from '@yaks/graph/identity'
 import { after } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import {
@@ -25,7 +26,7 @@ import { CallError } from '@yaks/tools/errors'
 import { valued } from '@yaks/tools/value'
 import { comp, str } from './model.ts'
 import { type Options, read } from './routes.ts'
-import { drop, mark as upstream, retry } from './remote.ts'
+import { drop, mark as upstream, request, retry } from './remote.ts'
 import { type Explanation, explanation } from './resolution.ts'
 import { survivor } from './merge.ts'
 import { occurring } from './reading.ts'
@@ -329,6 +330,51 @@ export let runs = (
     bug_resolve: mark('resolved'),
     bug_archive: mark('archived'),
     bug_reopen: mark('reopened'),
+    tracker_turn: async (call) => {
+      let args = argsOf(call)
+      let turn = str(args.turn), cursor = str(args.after)
+      let n = Number(args.limit ?? 50)
+      if (!minted(turn)) {
+        throw new CallError('turn', 'Name an Operator turn eid')
+      }
+      if (cursor && !minted(cursor)) {
+        throw new CallError('after', 'Use the previous page’s next eid')
+      }
+      if (!Number.isSafeInteger(n) || n < 1 || n > 100) {
+        throw new CallError('limit', 'limit must be 1..100')
+      }
+      let q = stringify(and(
+        eq('turn_part.turn', turn),
+        fields('turn_part'),
+        order('turn_part.at'),
+        ...cursor ? [past(cursor)] : [],
+        limit(n + 1),
+      ))
+      let found: Bundle[]
+      try {
+        let res = await request(
+          options.remote ?? {},
+          'query',
+          new URLSearchParams({ q }),
+          {},
+          go,
+        )
+        if (!res.ok) {
+          await res.body?.cancel()
+          throw Error(`Remote tracker refused the turn read (${res.status})`)
+        }
+        found = await res.json()
+        if (!Array.isArray(found)) {
+          throw Error('Remote tracker answered no rows')
+        }
+      } catch (error) {
+        throw new CallError('remote', (error as Error).message)
+      }
+      return answer(call, {
+        rows: found.slice(0, n),
+        ...found.length > n ? { next: found[n - 1].entity.eid } : {},
+      }, 'yaks.app')
+    },
     tracker_retry: async (call) => {
       let of = str(argsOf(call).of)
       let retried

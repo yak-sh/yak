@@ -1801,6 +1801,23 @@ for (
   })
 }
 
+test('a fixer for an Operator timing bug gets the direct trace read', async () => {
+  let f = await fixture({ cli: 'yak --config /srv/tracker.json' })
+  let [evidence] = await f.tracker.get([bug])
+  evidence.bug = {
+    ...comp(evidence, 'bug'),
+    fault: 'operator turn|tool app_preview',
+  }
+  await alone(f.g, f.config)(evidence, PLATFORM, (rows) => put(f.tracker, rows))
+  let [entry] = await rows(f.g, 'entry')
+  ok(
+    String(comp(entry, 'content').body).includes(
+      'env -u YAKS_HOST yak --config /srv/tracker.json tracker turn <error.tags.turn>',
+    ),
+  )
+  f.close()
+})
+
 // A manually claimed native task need not wear fixer history. Its completed
 // local task is not proof that the authoritative tracker was resolved.
 let untagged = await settledCase()

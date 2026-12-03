@@ -651,6 +651,33 @@
         "bug"
       ]
     },
+    "tracker_turn": {
+      "tool": true,
+      "surfaces": ["cli"],
+      "noun": "tracker",
+      "verb": "turn",
+      "title": "Read an Operator turn’s timings",
+      "description": "Read the parts of one Operator turn in order from the yaks.app platform tracker, using the turn eid from a Slow turn occurrence’s error.tags.turn. The rows include the tool timings, stages, and the space and session eids when recorded. For more parts use the returned next eid as --after; no space lookup is needed.",
+      "input": {
+        "turn": {
+          "type": "string",
+          "description": "the Operator turn eid from error.tags.turn, not its session eid"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "how many parts to read, 50 by default"
+        },
+        "after": {
+          "type": "string",
+          "description": "the previous page’s next eid"
+        }
+      },
+      "readOnly": true,
+      "required": ["turn"],
+      "positional": ["turn"]
+    },
     "tracker_retry": {
       "tool": true,
       "destructive": false,

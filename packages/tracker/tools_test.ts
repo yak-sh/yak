@@ -1,6 +1,7 @@
 // Bug reads cross the signed Worker door while remote entities stay outside
 // the box graph. The declared tools exercise the same arguments as CLI/MCP.
 import { equal, ok, test, throws } from '@yaks/testing'
+import { turnPart } from '@yaks/timing/operator'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
 import { short } from '@yaks/id'
@@ -244,6 +245,42 @@ test('platform bug show reads retained occurrences without local ids or writes',
   )
   equal(await box.read('.entity *'), before)
 })
+test('tracker turn reads one turn in order through the signed tracker door', async () => {
+  let turn = crypto.randomUUID(), session = crypto.randomUUID()
+  let part = (phase: string, at: string, request = turn) =>
+    turnPart({ turn: request, phase, at, ms: 80, space, session })
+  let tool = part('tool', '2026-12-02T20:30:00Z')
+  let model = part('model', '2026-12-02T20:29:00Z')
+  await remote.graph.apply([
+    tool,
+    part('tool', '2026-12-02T20:28:00Z', crypto.randomUUID()),
+    model,
+  ], { trusted: true })
+  let first = valueIn(await ask('tracker_turn', { turn, limit: 1 }))!
+  equal(first.source, 'yaks.app')
+  equal(first.next, model.entity.eid)
+  equal((first.rows as Bundle[]).map((row) => row.entity.eid), [
+    model.entity.eid,
+  ])
+  let second = valueIn(
+    await ask('tracker_turn', {
+      turn,
+      after: first.next,
+      limit: 1,
+    }),
+  )!
+  equal(second.next, undefined)
+  equal((second.rows as Bundle[]).map((row) => row.entity.eid), [
+    tool.entity.eid,
+  ])
+  let [row] = second.rows as Bundle[]
+  equal([comp(row, 'turn_part').space, comp(row, 'turn_part').session], [
+    space,
+    session,
+  ])
+  equal(await box.read('.entity *'), before)
+})
+
 let boxList = await ask('bug_list')
 let [boxBug] = rows(boxList)
 let boxShows = await Promise.all([
