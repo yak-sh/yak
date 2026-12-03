@@ -108,7 +108,10 @@ import {
 } from '@yaks/platform/credential-draft-move'
 import type { Context as Reported } from '@yaks/tracker/report'
 import { planting } from './provider-names.ts'
-import { bookmarks, RESTORING } from './bookmarks.ts'
+import { APP_REWIND, bookmarks, RESTORING } from './bookmarks.ts'
+import { handoff } from '@yaks/durable-object/rewind'
+import { mint, minted as mintedEid } from '@yaks/graph/mint'
+import { replaySales, salesForRestore } from '@yaks/platform/sale-recovery'
 import { embeddings } from './metered.ts'
 import { attributed } from './attribution.ts'
 import { backed as journalBacked, type Choice, merge } from '@yaks/journal'
@@ -819,6 +822,7 @@ type Listening = 'borrowers' | 'operators'
 type Word =
   | 'directory-revision'
   | 'regional-route-leases'
+  | 'rewind'
   // The serving copy the directory fences (directory-copy.ts `handover`).
   | 'serving-copy'
   | 'policy'
@@ -932,6 +936,7 @@ let routes = new Set([
   '/tools',
   '/graph',
   '/restore',
+  APP_REWIND,
   '/writes',
   '/effects',
   MOURN,
@@ -1230,6 +1235,8 @@ export class Store extends Durable {
   #visits = 0
   #quiet: (() => void) | null = null
   #draft: Promise<void> | null = null
+  #restoring = 0
+  #rewound = false
   #useScope = new AsyncLocalStorage<
     {
       kernel: boolean
@@ -1327,8 +1334,8 @@ export class Store extends Durable {
   #checking: Promise<boolean> | null = null
   #expires: Expiry | undefined
 
-  #ensureStarted(request?: Request): Promise<void> {
-    return this.#started.run(() =>
+  async #ensureStarted(request?: Request): Promise<void> {
+    await this.#started.run(() =>
       tallying(this.#pending, async () => {
         try {
           await this.#stage(
@@ -1340,6 +1347,15 @@ export class Store extends Durable {
         }
       })
     )
+    if (!this.#refused && !this.#dormant) {
+      await this.#restored.run(() =>
+        this.ceiling.free(() => this.#replayRewind()).catch((error) => {
+          this.#restored.forget()
+          caught(error, { request: 'replay app rewind', store: this.#name() })
+          throw error
+        })
+      )
+    }
   }
 
   // A start, a settle or a replay (lib/stage.ts) is a phase of the store's
@@ -1473,6 +1489,7 @@ export class Store extends Durable {
     this.#versioned = requirements(this.#sql).includes(versions.use)
     let remembered = this.#get('name')
     let name = request?.headers.get('x-store') ?? remembered ?? ''
+    if (!this.#dormant) this.#pendingRewind(name)?.catch(() => {})
     // The directory is never stopped, only told of: every door reads it, so
     // stopping it would stop the whole platform. The runtime's object is
     // spared before its first statement, by its id (defects-runtime.ts
@@ -2793,6 +2810,12 @@ export class Store extends Durable {
 
   async #enter(draft: boolean): Promise<() => void> {
     while (this.#draft) await this.#draft
+    if (this.#rewound) {
+      throw Object.assign(new Error(RESTORING), {
+        retryable: true,
+        durableObjectReset: true,
+      })
+    }
     if (!draft) {
       this.#visits++
       return () => {
@@ -5041,7 +5064,10 @@ export class Store extends Durable {
 
   // The pool at work, started only from the alarm (`#owedEffects`).
   #workingEffects = () => {
-    if (this.#dormant || !this.#effectsReady || !this.#vocab.comp('effect')) {
+    if (
+      this.#restoring || this.#dormant || !this.#effectsReady ||
+      !this.#vocab.comp('effect')
+    ) {
       return
     }
     let pool = this.#effects
@@ -5499,6 +5525,10 @@ export class Store extends Durable {
     if (!app || this.#get('name') != name || this.#get('copied')) {
       return this.#fell(name, 'unnamed')
     }
+    this.#listingExpiry ??= this.#ctx.storage.get<Expiry>?.('expires')
+    if (await this.#pendingRewind(name)?.catch(() => true)) {
+      return this.#fell(name, 'rewind')
+    }
     // A store that keeps versions is shaped and planned with them, as `#build`
     // would. Its live tables are what a read on main reads (@yaks/sqlite
     // history.ts), and a branch's or an earlier version's read names its
@@ -5532,7 +5562,6 @@ export class Store extends Durable {
       : null
     if (why) return this.#fell(name, why)
 
-    this.#listingExpiry ??= this.#ctx.storage.get<Expiry>?.('expires')
     if (await this.#listingExpiry) return this.#fell(name, 'expires')
     if (this.#started.ran || this.#dormant) return null
 
@@ -5646,6 +5675,11 @@ export class Store extends Durable {
   ): Promise<Response> {
     let url = new URL(request.url), path = url.pathname
     let kernel = request.headers.get('x-yak-kernel') == '1'
+    if (
+      this.#rewound && kernel && path == '/restart' && request.method == 'POST'
+    ) {
+      return this.#restart()
+    }
     let notice = path == '/released' ? await releaseVersion(request) : null
     if (notice instanceof Response) return notice
     if (path == '/apply' && request.method == 'POST') {
@@ -5782,9 +5816,17 @@ export class Store extends Durable {
     let run = () =>
       tallying(tally, async () => {
         let base = request.headers.get('x-yak-base-release')
-        let leave = await this.#enter(base != null)
+        let restore = kernel && (path == APP_REWIND || path == '/restore') &&
+          request.method == 'POST' &&
+          !!name && !!this.#rewindOf(name)
+        if (restore) this.#restoring++
+        let leave: (() => void) | undefined
         let answer: Response
         try {
+          // An effect can call this store. Let it finish before taking the
+          // exclusive visit, while the alarm holds off new effects.
+          if (restore) await Promise.all(this.#effectWork)
+          leave = await this.#enter(base != null || restore)
           if (writing) {
             answer = await elapsed('apply_wait', () => this.#log.write(request))
             // The runtime already holds the directory's response for SQLite.
@@ -5841,7 +5883,10 @@ export class Store extends Durable {
             }
           } finally {
             this.#profile?.flush()
-            leave()
+            leave?.()
+            if (restore && --this.#restoring == 0 && !this.#rewound) {
+              this.#owedEffects()
+            }
           }
         }
         if (
@@ -6745,7 +6790,7 @@ export class Store extends Durable {
     // T-34507). Kernel only, like the erase: a whole store going backwards is
     // the platform's act on behalf of a member who may write it, and a client
     // never writes a store's path.
-    if (path == '/restore') {
+    if (path == APP_REWIND || path == '/restore') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       return this.#recovery(request)
     }
@@ -6753,8 +6798,7 @@ export class Store extends Durable {
     // is failed by it, and the caller reads that as done (recover.ts).
     if (path == '/restart' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
-      this.#ctx.abort?.(RESTORING)
-      return json({ ok: true })
+      return this.#restart()
     }
     // Come back now for whatever the wakes are owed (`tick`): what a restore
     // says to an app out of the trash (erase.ts `untrash`), which armed
@@ -7336,22 +7380,130 @@ export class Store extends Durable {
   // lexicon forgotten first, since the rows a restore brings back may hold
   // words it never had, so the store is asked until its next write finds it
   // gone (`#telling`).
-  #recovery(request: Request): Promise<Response> {
+  async #recovery(request: Request): Promise<Response> {
     if (request.method != 'GET' && this.#get('name') == PLATFORM_STORE) {
-      return Promise.resolve(refuse(
+      return refuse(
         new Refused('The directory cannot be restored through the app door'),
-      ))
+      )
+    }
+    let name = this.#get('name') ?? ''
+    let rewind = this.#rewindOf(name)
+    let url = new URL(request.url)
+    if (url.pathname == APP_REWIND && !rewind) {
+      throw new Refused('This store cannot carry sales through a rewind')
+    }
+    if (rewind && request.method == 'POST') {
+      return await this.#rewindApp(request, rewind)
+    }
+    let carried = url.searchParams.get('carried')
+    if (carried) {
+      let done = this.#rewindMark()
+      if (done?.id != carried || done.orders == null) {
+        throw new Error('The app store did not finish its rewind')
+      }
+      return Response.json({ orders: done.orders })
     }
     return bookmarks(
       this.#ctx.storage,
       request,
-      this.#get('name') ?? '',
-      async () => {
-        if (this.#lexis) {
-          await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
-        }
-      },
+      name,
+      () => this.#forgetLexicon(),
     )
+  }
+
+  async #forgetLexicon() {
+    if (this.#lexis) {
+      await lexiconOf(this.#bind.LEXICON!).forget(this.#name() ?? '')
+    }
+  }
+
+  #rewindOf(name: string) {
+    let bucket = this.#bind.BLOBS
+    return bucket && name && storeKind(name) == 'app'
+      ? handoff(bucket, name)
+      : null
+  }
+
+  #rewindRead?: ReturnType<ReturnType<typeof handoff>['read']>
+  #restored = once()
+
+  #pendingRewind(name: string) {
+    return this.#rewindRead ??= this.#rewindOf(name)?.read().catch((error) => {
+      this.#rewindRead = undefined
+      throw error
+    })
+  }
+
+  #rewindMark(): { id: string; orders?: number } | null {
+    return JSON.parse(this.#get('rewind') ?? 'null')
+  }
+
+  async #rewindApp(request: Request, rewind: ReturnType<typeof handoff>) {
+    let { bookmark, carry } = await request.json() as {
+      bookmark?: unknown
+      carry?: unknown
+    }
+    if (
+      typeof bookmark != 'string' || !bookmark ||
+      carry != null && !(typeof carry == 'string' && mintedEid(carry))
+    ) {
+      throw new Refused('/restore takes a bookmark and a rewind identity')
+    }
+    let { storage, abort } = this.#ctx
+    if (!storage.onNextSessionRestoreBookmark || !abort) {
+      throw new Refused('This store does not offer point-in-time recovery')
+    }
+    let id = typeof carry == 'string' ? carry : mint()
+    try {
+      await this.#forgetLexicon()
+      this.#put('rewind', JSON.stringify({ id }))
+      await storage.sync?.()
+      await rewind.save(id, salesForRestore(this.#graph))
+    } catch (error) {
+      this.#restored.forget()
+      this.#rewindRead = undefined
+      caught(error, { request: 'prepare app rewind', store: this.#name() })
+      throw error
+    }
+    // A failed response can leave scheduling uncertain. Restart either way:
+    // the marker on the next incarnation determines which file it has.
+    let undo: string
+    try {
+      undo = await storage.onNextSessionRestoreBookmark(bookmark)
+    } catch (error) {
+      caught(error, { request: 'schedule app rewind', store: this.#name() })
+      this.#rewound = true
+      return this.#restart()
+    }
+    this.#rewound = true
+    // Older callers still collect the undo bookmark before asking for restart.
+    if (carry == null) return Response.json({ undo })
+    return this.#restart()
+  }
+
+  #restart() {
+    this.#ctx.abort?.(RESTORING)
+    return Response.json({ ok: true })
+  }
+
+  async #replayRewind() {
+    let name = this.#get('name') ?? ''
+    let held = await this.#pendingRewind(name)
+    if (!held) return
+    let rewind = this.#rewindOf(name)!
+    let before = this.#rewindMark()
+    // The marker was committed after the target bookmark was chosen. If it
+    // survived, the restart came before scheduling, or replay already landed.
+    if (before?.id != held.id) {
+      await rewind.replay(
+        held,
+        (rows: Bundle[]) => replaySales(this.#kernelGraph(this.#graph), rows),
+      )
+      this.#put('rewind', JSON.stringify({ id: held.id, orders: held.count }))
+    }
+    await this.#ctx.storage.sync?.()
+    await rewind.clear(held)
+    this.#rewindRead = Promise.resolve(null)
   }
 
   // The platform's providers, stood up before a seed is checked or applied.

@@ -118,6 +118,35 @@ test('nothing is written down when the store cannot be read', async () => {
   assertEquals(wrote, 0)
 })
 
+test('app recovery never falls back to a bare rewind on an older store', async () => {
+  let asked: string[] = []
+  let store = doorOf((req) => {
+    let path = new URL(req.url).pathname
+    asked.push(path)
+    return Promise.resolve(
+      path == '/restore'
+        ? Response.json({ from: 'at-now', to: 'at-then' })
+        : new Response('no route', { status: 404 }),
+    )
+  }, 'ada/cookbook')
+  let wrote = 0
+  await assertRejects(
+    () =>
+      putBack(
+        store,
+        () => Promise.resolve(void wrote++),
+        new Date(NOW),
+        'ada',
+        new Date(NOW),
+        true,
+      ),
+    Error,
+    'no route',
+  )
+  assertEquals(asked, ['/restore-app'])
+  assertEquals(wrote, 0)
+})
+
 test('the record is one entity per restore, about the app', () => {
   assertEquals(
     recorded({ app: 'app-1' }, {

@@ -31,6 +31,10 @@ export type Bookmarked = {
 /** What `/restart` resets the object with: the reason the runtime logs. */
 export let RESTORING = 'restarting to wake at a restored bookmark'
 
+/** App recovery uses this door so a caller reaching an older Store cannot
+ * schedule a rewind without first capturing its sales. */
+export let APP_REWIND = '/restore-app'
+
 // What a back end with no point-in-time recovery says. Local workerd offers
 // `getCurrentBookmark` and refuses the other two in very nearly these words, so
 // one sentence covers both the method that is missing and the method that

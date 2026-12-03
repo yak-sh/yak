@@ -4,6 +4,7 @@ import { durable } from './testing.ts'
 import type { Env } from './env.ts'
 import { driver } from '@yaks/durable-object'
 import { col, eq, lit, select, table } from '@yaks/sql'
+import { memoryBucket } from '../../packages/blob/testing.ts'
 
 let fixture = (name = `preview/${crypto.randomUUID()}`) => {
   let time = clock(1_000)
@@ -13,7 +14,8 @@ let fixture = (name = `preview/${crypto.randomUUID()}`) => {
   let ctx = { storage, getWebSockets: () => [], acceptWebSocket() {} }
   let env = {
     BLOBS: {
-      delete: (key: string) => {
+      ...memoryBucket().bucket,
+      delete: (key: string | string[]) => {
         removed.push(...[key].flat())
         return Promise.resolve()
       },

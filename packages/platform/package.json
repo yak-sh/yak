@@ -254,6 +254,7 @@
     "./price": "./price.ts",
     "./fee": "./fee.ts",
     "./sales": "./sales.ts",
+    "./sale-recovery": "./sale-recovery.ts",
     "./fundraising": "./fundraising.ts",
     "./fundraising-orders": "./fundraising-orders.ts",
     "./giving": "./giving.ts",

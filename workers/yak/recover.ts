@@ -12,11 +12,13 @@
 // asking for a moment just before it. Without that the way back is a bookmark
 // nobody kept, and "put it back" becomes a thing you get exactly one of.
 //
-// Nothing here deletes: a restore is a store going backwards, so the data
-// written since the moment asked for is what it costs, and the trail is how
-// that is bought back.
+// An app Store carries accepted sales across the rewind before it serves.
+// An Operator uses the bookmark and restart alone.
 import type { Bundle } from '@yaks/graph'
+import { mint } from '@yaks/graph/mint'
 import type { Door } from '@yaks/durable-object/door'
+import { evicted } from '@yaks/durable-object/resets'
+import { APP_REWIND } from './bookmarks.ts'
 import { KERNEL } from './meta.ts'
 import { refuse, rejected } from './tool.ts'
 
@@ -86,7 +88,19 @@ export let moment = (said: string, now = Date.now()): Date => {
  * (build-door.ts `operatorRecovery`). */
 export type Restorable = Pick<Door, 'consume'>
 
-let asked = (store: Restorable, path: string, init?: RequestInit) => {
+type RecoveryAnswer = {
+  from: string
+  to: string
+  undo?: string
+  orders?: number
+}
+
+let asked = (
+  store: Restorable,
+  path: string,
+  init?: RequestInit,
+  replayable?: boolean,
+) => {
   return store.consume(
     path,
     async (r) => {
@@ -101,10 +115,11 @@ let asked = (store: Restorable, path: string, init?: RequestInit) => {
         })()
         throw rejected(r.status, said || body)
       }
-      return JSON.parse(body) as { from: string; to: string; undo?: string }
+      return JSON.parse(body) as RecoveryAnswer
     },
     init,
     KERNEL,
+    { replayable },
   )
 }
 
@@ -127,10 +142,12 @@ export let putBack = async (
   at: Date,
   by: string,
   now = new Date(),
-): Promise<Restore & { undo: string }> => {
+  carrySales = false,
+): Promise<Restore & { undo: string; orders?: number }> => {
+  let path = carrySales ? APP_REWIND : '/restore'
   let { from, to } = await asked(
     store,
-    `/restore?at=${encodeURIComponent(at.toISOString())}`,
+    `${path}?at=${encodeURIComponent(at.toISOString())}`,
   )
   let record: Restore = {
     at: now.toISOString(),
@@ -139,6 +156,9 @@ export let putBack = async (
     from,
   }
   await write(record)
+  if (carrySales) {
+    return { ...record, ...await carrying(store, to) }
+  }
   let { undo = '' } = await asked(store, '/restore', {
     method: 'POST',
     body: JSON.stringify({ bookmark: to }),
@@ -146,6 +166,24 @@ export let putBack = async (
   })
   await restarted(store)
   return { ...record, undo }
+}
+
+let carrying = async (store: Restorable, bookmark: string) => {
+  let id = mint()
+  let undo = ''
+  try {
+    let answer = await asked(store, APP_REWIND, {
+      method: 'POST',
+      body: JSON.stringify({ bookmark, carry: id }),
+      headers: { 'content-type': 'application/json' },
+    }, false)
+    undo = answer.undo ?? ''
+  } catch (error) {
+    if (!reset(error) && !evicted(error)) throw error
+  }
+  let { orders } = await asked(store, `${APP_REWIND}?carried=${id}`)
+  if (orders == null) throw new Error('The app store did not finish its rewind')
+  return { undo, orders }
 }
 
 /**

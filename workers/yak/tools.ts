@@ -6689,17 +6689,22 @@ let OURS: Row[] = [
         },
         at,
         ctx.person,
+        new Date(),
+        !operator,
       )
       // Uploads made after `at` are named by no row now, though nothing
       // deleted them.
       if (!operator) await withdrew(ctx.env, of.eid)
       let when = at.toISOString()
       return {
-        text: `${name} is being put back to ${when}. It restarts to pick ` +
-          'it up, so give it a moment before you read it. Everything ' +
-          `written after ${when} is gone from it — to undo this restore, ` +
-          `${again}, at: '${done.at}'), which is the moment just before it ` +
-          'happened.' + story,
+        text:
+          (operator
+            ? `${name} is being put back to ${when}. It restarts to pick it up.`
+            : `${name} was put back to ${when}. Kept ${done.orders} ` +
+              `order${
+                done.orders == 1 ? '' : 's'
+              } along with payment records and buyer access.`) +
+          ` To undo this restore, ${again}, at: '${done.at}').` + story,
         space,
       }
     },

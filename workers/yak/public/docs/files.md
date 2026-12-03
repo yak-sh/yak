@@ -688,8 +688,8 @@ still lists.
 
 File history restores one file, or one write. The other restore tools:
 `app_rollback` restores every file of a whole deploy at once, `store_restore`
-restores everything the app has _saved_, and `app_restore` restores an app that
-was deleted.
+restores saved app data while keeping orders, refunds, buyer access and sale
+receipt delivery status, and `app_restore` restores an app that was deleted.
 
 ## The app's icon: `icon.png` and `icon.svg`
 
