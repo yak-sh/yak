@@ -150,7 +150,7 @@ let makingOf = async (
   let starter = app.version ? null : appStarter(app.title, env)
   let kit = app.version || !draft.files['main.tsx']
     ? null
-    : kitStarter(app.title)
+    : kitStarter(app.title, env)
   let kitPage = kit && draft.files['main.tsx'] === await digest(kit['main.tsx'])
     ? kit['index.html']
     : null
@@ -165,7 +165,8 @@ let makingOf = async (
         ],
       ),
     )).filter(([path, html]) =>
-      path != 'index.html' || (html != starter && html != kitPage)
+      path != 'style-guide.html' &&
+      (path != 'index.html' || (html != starter && html != kitPage))
     ),
   )
   let shown = !!pages.length && draft.unreleased && !!env.SESSION_SECRET &&

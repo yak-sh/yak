@@ -329,7 +329,7 @@ import { billedTo } from './billing.ts'
 import { PRICE, pricing, refusedPrice } from './pricing.ts'
 import { INTERVALS, perUnit, priceTag } from '@yaks/platform/price'
 import { pair } from './screen.ts'
-import { appStarter, kitStarter } from '@yaks/platform/app-starter'
+import { kitStarter, plainStarter } from '@yaks/platform/app-starter'
 import { mailFrom } from '@yaks/platform/host'
 import {
   apex as platformHost,
@@ -4923,7 +4923,7 @@ let OURS: Row[] = [
         kit: {
           type: 'boolean',
           description:
-            'Use true for interactive apps. Stage a working @yaks/ui and @yaks/ux starter with routing and styles already wired. Omit for a plain HTML page.',
+            'Use true for an interactive app with @yaks/ui and @yaks/ux components. Both starters include kit controls, a theme and a style guide.',
         },
       },
       required: ['slug', 'title'],
@@ -5003,8 +5003,8 @@ let OURS: Row[] = [
         step(ctx.env, 'first_app', undefined, await stepper(ctx))
       }
       let seed = args.kit === true
-        ? kitStarter(app.title)
-        : { 'index.html': appStarter(app.title, ctx.env) }
+        ? kitStarter(app.title, ctx.env)
+        : plainStarter(app.title, ctx.env)
       let starter = args.starter === false ? null : await wroteAt(
         ctx.env,
         space,
@@ -5046,8 +5046,9 @@ let OURS: Row[] = [
           }${
             starter
               ? (args.kit === true
-                ? '\nThe UI kit starter is staged. Edit main.tsx and see guide with page kits for shared controls.'
+                ? '\nThe UI kit starter is staged. Edit main.tsx.'
                 : '\nA full-screen HTML starter is staged.') +
+                ' Open style-guide in the draft before editing theme.css. See guide with page kits for shared controls.' +
                 landedIn(app, who, starter.draft, starter.drafts)
               : ''
           }`,

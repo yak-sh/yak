@@ -1,6 +1,6 @@
 /* A press: a small bordered word in the accent. The variants re-point its
    colour and its border, never its size. */
-.Button {
+:is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --ink: var(--accent);
   --line: var(--border2);
   --pencil: var(--line);
@@ -16,30 +16,59 @@
   justify-self: start;
   min-height: var(--tap);
   white-space: nowrap;
-}
-/* an icon sits a little apart from its words */
-.Button:has(> .Icon) {
-  display: inline-flex;
-  align-items: center;
-  gap: .35em;
-}
-.Button[hidden] {
-  display: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  .Button:hover {
-    background: var(--soft);
+
+  :where([data-yak-kit]) & {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    --button-size: max(44px, var(--tap));
+    min-block-size: var(--button-size) !important;
+    block-size: auto !important;
+    max-block-size: none !important;
+    padding: var(--button-padding, 2px var(--half-gap)) !important;
+    font: var(--small)/1.25 var(--font) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: var(--radius) !important;
+    background: var(--button-fill, none) !important;
+    color: var(--ink) !important;
+    appearance: none;
   }
-}
-.Button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-/* sent, and waiting on its answer */
-.Button[aria-busy='true'] {
-  opacity: 0.6;
-  cursor: progress;
-  pointer-events: none;
+  :where([data-yak-kit]) &[hidden] {
+    display: none;
+  }
+  /* an icon sits a little apart from its words */
+  &:has(> .Icon) {
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+  }
+  &[hidden] {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--soft);
+      --button-fill: var(--soft);
+    }
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* sent, and waiting on its answer */
+  &[aria-busy='true'] {
+    opacity: 0.6;
+    cursor: progress;
+    pointer-events: none;
+  }
+  :where([data-yak-kit]) &[aria-pressed='true'] {
+    --line: var(--accent);
+    --button-fill: color-mix(in srgb, var(--accent) 15%, var(--bg));
+    --ink: var(--accent);
+  }
+  :where(.KitGuide) &[data-example='hover'] {
+    --button-fill: var(--soft);
+  }
 }
 /* offers what is not there yet */
 .Button-add {
@@ -58,11 +87,13 @@
 .Button-go {
   --ink: var(--bg);
   --line: var(--accent);
+  --button-fill: var(--accent);
   background: var(--accent);
 }
 @media (hover: hover) and (pointer: fine) {
   .Button-go:hover {
     background: color-mix(in srgb, var(--accent) 85%, var(--text));
+    --button-fill: color-mix(in srgb, var(--accent) 85%, var(--text));
   }
 }
 /* a glyph that waits for the pointer */
@@ -70,6 +101,10 @@
   --ink: var(--muted);
   --pencil: transparent;
   padding: 0 4px;
+  --button-padding: 0 4px;
+}
+:where([data-yak-kit]) .Button-quiet {
+  --line: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
   .Button-quiet:hover {

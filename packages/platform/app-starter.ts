@@ -1,26 +1,33 @@
 import { esc } from './escape.ts'
 import { type Host, url } from './host.ts'
+import { appStyleGuide } from './app-style-guide.ts'
+
+export { appSpecimens } from './app-style-guide.ts'
 
 export let APP_SHELL_CSS = '/_app-shell.css'
+export let APP_CONTROLS_CSS = '/_app-controls.css'
+export let APP_SPECIMENS_JS = '/_app-specimens.js'
 
-let head = (title: string) =>
+let head = (title: string, host: Host) =>
   `<!doctype html>
-<html lang="en">
+<html lang="en" data-yak-kit>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${esc(title)}</title>`
+    <title>${esc(title)}</title>
+    <link rel="stylesheet" href="${esc(url(host, APP_CONTROLS_CSS))}">
+    <link rel="stylesheet" href="./theme.css">`
 
 /** The editable first page of a newly created app. */
 export let appStarter = (title: string, host: Host): string =>
-  `${head(title)}
+  `${head(title, host)}
     <link rel="stylesheet" href="${esc(url(host, APP_SHELL_CSS))}">
   </head>
   <body style="margin:0;font:1rem system-ui,sans-serif">
     <div class="AppShell">
       <header class="AppShell_Bar">
         <h1 class="AppShell_Label">${esc(title)}</h1>
-        <!-- Add the app's most-used controls here. -->
+        <a class="Button" href="./style-guide">Style guide</a>
       </header>
       <main class="AppShell_Main">
         <section data-view="">
@@ -42,8 +49,8 @@ export let appStarter = (title: string, host: Host): string =>
 </html>
 `
 
-let kitPage = (title: string): string =>
-  `${head(title)}
+let kitPage = (title: string, host: Host): string =>
+  `${head(title, host)}
   </head>
   <body>
     <div id="app"></div>
@@ -54,7 +61,7 @@ let kitPage = (title: string): string =>
 
 let kitModule = `import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { AppShell } from '@yaks/ui'
+import { AppShell, Button } from '@yaks/ui'
 import { kits, themes } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
 
@@ -72,7 +79,7 @@ app.start(({ path }: { path: string }) => {
     <AppShell>
       <AppShell.Bar>
         <AppShell.Label as="h1">{document.title}</AppShell.Label>
-        {/* Add the most-used controls from @yaks/ui here. */}
+        <Button as="a" href="./style-guide">Style guide</Button>
       </AppShell.Bar>
       <AppShell.Main>
         {path === '' && <section>{/* Draw the app's first view here. */}</section>}
@@ -82,9 +89,31 @@ app.start(({ path }: { path: string }) => {
 })
 `
 
+let guideFiles = (title: string, host: Host): Record<string, string> => ({
+  'theme.css': ':root {\n  /* Set shared color and type tokens here. */\n}\n',
+  'style-guide.html': appStyleGuide(
+    title,
+    url(host, APP_CONTROLS_CSS),
+    url(host, APP_SPECIMENS_JS),
+  ),
+})
+
+/** The HTML starter, its theme, and the style guide share one draft. */
+export let plainStarter = (
+  title: string,
+  host: Host,
+): Record<string, string> => ({
+  'index.html': appStarter(title, host),
+  ...guideFiles(title, host),
+})
+
 /** The editable kit starter, staged together in one draft. */
-export let kitStarter = (title: string): Record<string, string> => ({
-  'index.html': kitPage(title),
+export let kitStarter = (
+  title: string,
+  host: Host,
+): Record<string, string> => ({
+  'index.html': kitPage(title, host),
+  ...guideFiles(title, host),
   'main.tsx': kitModule,
   'package.json': JSON.stringify(
     {

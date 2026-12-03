@@ -34,27 +34,7 @@ Take visual cues from the subject itself and the things people already use for
 it: its printed forms, its signs, the places it happens. A choice that would fit
 any app equally well is a default, not a decision.
 
-## Plan before code
-
-Write a short plan before the first page, and check it against the three answers
-above:
-
-- four to six colors, each named for its role (background, surface, text, muted
-  text, accent, danger) with its hex value;
-- one typeface, or two that are clearly different, and what each is used for;
-- the layout of the first screen at 390 and at 1280 pixels wide, drawn as a
-  small text wireframe;
-- what the first screen shows first, and the one thing on it that is memorable.
-
-Then review the plan against the request. Picture the app you would make for a
-similar request from someone else (a different sport, a different bread): any
-part of the plan that would be the same there is a default, so replace it with a
-choice made for this one. Put the colors and sizes in CSS custom properties at
-the top of the stylesheet, so every page shares them and a later change is one
-line. Use the names the platform's UI kits paint with, so their parts wear the
-plan too: `--bg`, `--surface`, `--card`, `--border`, `--text`, `--muted`,
-`--accent`, `--negative`, `--font`, `--size`, `--small`, `--gap` and `--radius`
-([kits](https://yaks.app/docs/kits.md), Colours and type).
+Open the app's living `style-guide` before editing its theme or controls.
 
 ## The first screen
 
@@ -74,54 +54,11 @@ them act, or is content they asked for. A heading that names what is plainly
 below it, a subtitle restating the title, a badge or a number that decorates
 nothing: leave them out.
 
-## Type
-
-- Choose typefaces on purpose. The system stack (`system-ui, sans-serif`) is a
-  fine choice for a tool; a typeface with character suits a page whose voice
-  matters. Where type is the page's main visual, treat it as part of the design
-  (its weight, width and spacing), not only as a carrier for the words. A web
-  font is a request to another server on every first visit, so use at most two
-  families and `font-display: swap`.
-- Set a type scale of a few steps (for example 0.875, 1, 1.25, 1.6 and 2.25 rem)
-  and use only those sizes. Body text is at least 16 px on a phone.
-- Keep lines of body text under about 75 characters (`max-width: 65ch`), with a
-  line height around 1.5; a serif face wants a little more.
-- Write headings in sentence case. Labels in capitals, a single accented word in
-  a headline, and a small label above every heading add noise without
-  information.
-
-## Color
-
-- Choose a palette that fits the subject, and check every text and background
-  pair for contrast (4.5:1 for body text, 3:1 for large text and controls).
-  `app_preview` reports the pairs that fail.
-- Use the accent for what can be pressed or what needs attention, not for
-  decoration.
-- Support a dark theme with `prefers-color-scheme` when the app is used at night
-  or for long sessions, by giving the custom properties a second set of values.
-
-## Parts from the kits
-
-Draw forms, buttons, notices, lists and empty states with the parts of the
-platform's UI kits ([kits](https://yaks.app/docs/kits.md)) rather than writing
-each one: a field comes with its label, a form keeps what a person types, and a
-save says when it failed. Check them against this page's rules like any other
-markup. The design is in what the plan chose: the colours and type the parts
-wear, the layout they sit in, what the first screen shows and the one bold
-element. A part a kit lacks (a calendar grid, a map, a drawing) is the app's
-own, styled from the same custom properties.
-
 ## Layout
 
 - Build for the phone first, then let the layout widen at 1280 pixels: a second
   column, a wider list, the same content. Check both with
   `app_preview(app, width: 390)` and `app_preview(app, width: 1280)`.
-- Make every control at least 44 by 44 pixels to press, with space between
-  neighbors.
-- Use borders, numbers, dividers and labels only where they carry information:
-  numbered steps for a sequence, a divider between groups that differ.
-- Keep CSS specific enough that a rule for one part does not undo another's
-  spacing: a class for each component, and spacing set in one place.
 
 ## Pictures
 

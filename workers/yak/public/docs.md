@@ -20,7 +20,9 @@ uses it for in-app links, Back and Forward, scroll restoration and direct links.
 See [App navigation](https://yaks.app/docs/files.md#app-navigation).
 
 Use `app_new` with `kit: true` for an interactive app. Its `main.tsx` is ready
-to build on with the [shared UI kit](https://yaks.app/docs/kits.md). Follow
+to build on with the [shared UI kit](https://yaks.app/docs/kits.md). Both
+starters include kit-styled HTML controls. Open the app's `style-guide` before
+editing its `theme.css`. Follow
 [Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
 when making a new app.
 

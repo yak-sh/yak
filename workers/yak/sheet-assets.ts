@@ -4,6 +4,7 @@
 // point at under `_ui/`. The build writes them beside the rest of the site's
 // files (assets.ts), gitignored as `_client.js` is.
 import {
+  appStylesheet,
   buttonStylesheet,
   type Composition,
   kit as parts,
@@ -12,7 +13,12 @@ import {
   sheets,
 } from '@yaks/ui'
 import { dressed } from '@yaks/ui/routes'
-import { APP_SHELL_CSS } from '@yaks/platform/app-starter'
+import {
+  APP_CONTROLS_CSS,
+  APP_SHELL_CSS,
+  APP_SPECIMENS_JS,
+  appSpecimens,
+} from '@yaks/platform/app-starter'
 import {
   SKINS,
   skinSheet,
@@ -154,11 +160,14 @@ export let kit = async (): Promise<Asset[]> => {
   )
   let css = filed(pieces.join('\n'))
   let buttons = await buttonStylesheet()
+  let appControls = filed(await appStylesheet())
   let guides = (await guide()).map(([name, sheet]) => {
     let body = filed(sheet)
     return { name, body: () => body }
   })
   return [
+    { name: APP_CONTROLS_CSS.slice(1), body: () => appControls },
+    { name: APP_SPECIMENS_JS.slice(1), body: appSpecimens },
     { name: '_button.css', body: () => buttons },
     { name: '_feedback.css', body: () => feedback },
     {

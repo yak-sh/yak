@@ -76,6 +76,8 @@ test('a new app has an editable workspace waiting in its first draft', async () 
   let { document } = parseHTML(String((await read()).value?.content))
   equal(document.querySelector('header h1')?.textContent, title)
   ok(document.querySelector('main'))
+  ok(document.documentElement.hasAttribute('data-yak-kit'))
+  ok(document.querySelector('link[href$="/_app-controls.css"]'))
   let content = '<main>Your plans</main>'
   let wrote = await run('app_files', { app, path: 'index.html', content })
   equal(wrote.value?.draft, made.value?.draft)
@@ -97,6 +99,19 @@ test('the UI kit starter stages a module page and its dependencies in one draft'
   }
   let { document } = parseHTML(await read('index.html'))
   equal(document.querySelector('title')?.textContent, title)
+  let guide = parseHTML(await read('style-guide.html')).document
+  for (
+    let selector of [
+      'link[href$="/_app-controls.css"]',
+      'link[href="./theme.css"]',
+    ]
+  ) {
+    let sheet = document.querySelector(selector)?.getAttribute('href')
+    ok(sheet)
+    equal(guide.querySelector(selector)?.getAttribute('href'), sheet)
+  }
+  ok(guide.querySelector('#kit-specimens'))
+  ok(guide.querySelector('script[src$="/_app-specimens.js"]'))
   let module = document.querySelector('script[type="module"]')!
   let entry = module.getAttribute('src')!.replace(/^\.\//, '')
   let source = await read(entry)

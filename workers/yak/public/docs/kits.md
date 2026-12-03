@@ -20,14 +20,12 @@ guide:
 
 Start from the [yaks app standard](https://yaks.app/docs/culture.md). In the
 connector, use `guide` with `page: 'culture'`.
+[All guides](https://yaks.app/docs.md).
 
 ## Start an app
 
-For an interactive app, call `app_new` with `kit: true`. Its draft already
-contains `index.html`, `main.tsx` and `package.json`. Edit `main.tsx` to build
-the views in `AppShell`. The starter imports the kit, loads its styles and uses
-`router()` from the app client for direct links and Back and Forward. Use the
-plain HTML starter for pages that are mostly reading.
+Call `app_new` with `kit: true` for an interactive app. Both starters include
+kit controls and a `style-guide` page. Open it before editing `theme.css`.
 
 ## Component lookup
 
@@ -72,23 +70,6 @@ version):
   [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with
   file and folder pickers, a progress list and automatic resume.
 
-Build an app's forms and lists from the kits. An app that writes its own form
-has to write its own fields, labels, buttons, saved and failed states and draft
-keeping, and most leave some out; the kits have them once, for every app. The
-parts take the app's own colours and type, so an app built on them still looks
-like its subject (Colours and type, below).
-
-What it costs: the page is a TypeScript module that `app_deploy` compiles, with
-a `package.json`; and the screen is drawn by the module, so it appears once the
-module and the kit's stylesheets have loaded. A page that is mostly reading (an
-article, a menu, a landing page) gains little and stays plain HTML. A plain page
-still keeps typed input with `drafts` from `./api/client.js`
-(<https://yaks.app/docs/storage.md>, Keeping typed input).
-
-Back to the map: <https://yaks.app/docs.md>. Compiling TypeScript and npm
-imports: <https://yaks.app/docs/code.md>. The look of a page:
-<https://yaks.app/docs/design.md>.
-
 ## App shell
 
 Put the work in `AppShell.Main` so it scrolls independently under the toolbar.
@@ -119,77 +100,15 @@ accessible name and the tooltip for hover and keyboard focus. The starter
 `index.html` uses the shell's CSS classes, so plain HTML apps can build on it
 too.
 
-## The files
-
-`package.json` names the kits and the React runtime:
-
-```json
-{
-  "dependencies": {
-    "@yaks/ui": "platform",
-    "@yaks/ux": "platform",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
-  }
-}
-```
-
-`index.html` holds what is fixed (the title, a heading) and an element for the
-module to draw in, and loads the module:
-
-```html
-<!doctype html>
-<html lang="en">
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Visitors' book</title>
-  <link rel="stylesheet" href="style.css">
-  <main>
-    <h1 data-copy="title"></h1>
-    <p data-copy="intro"></p>
-    <div id="app"></div>
-  </main>
-  <script type="module" src="main.ts"></script>
-</html>
-```
-
-`main.ts` imports `./api/client.js` at runtime, by its address beside the page,
-because it is served by the store rather than compiled into the module:
-
-```ts ignore
-let { default: app, apply, drafts } = await import(
-  new URL('api/client.js', document.baseURI).href
-)
-```
-
-The visitors' book below reads live rows with `useRows(app, filter)` and saves
-with `apply`. Follow
-[Live data and collaboration](https://yaks.app/docs/store.md#live-data-and-collaboration)
-for the app client and its live query API.
-
 ## Stylesheets for server-rendered pages
 
-Declare `"@yaks/ui": "platform"` in `package.json` and link the kit stylesheets
-from `__packages/@yaks/ui/` under the app's mount. The compiler supplies those
-files for apps with a Worker. Put app stylesheets in the release and link them
-from the same `<head>`. For example, a page at the app's root with a custom
-theme can link the following files.
+The HTML starter links `/_app-controls.css` and `theme.css`.
+`<html data-yak-kit>` gives native controls their kit appearance. Put app layout
+in `@layer yak-app`.
 
-```html
-<link rel="stylesheet" href="./theme.css">
-<link rel="stylesheet" href="./__packages/@yaks/ui/derived.css">
-<link rel="stylesheet" href="./__packages/@yaks/ui/base.css">
-<link rel="stylesheet" href="./__packages/@yaks/ui/Button.css">
-<link rel="stylesheet" href="./style.css">
-```
-
-Link the stylesheets for the parts the page uses. For a page on a nested route,
-build the stylesheet URLs from the app's mount. The platform rewrites these
-links to immutable release asset URLs. The kit stylesheets are served to every
-visitor, a private app's too, without reaching the app's Worker. If a private
-app's Worker serves the page to visitors, pass its own stylesheet requests
-through to `env.FILES` along with the page's other visitor-facing assets, or
-list them in `assets.public` ([Files and Uploads](files.md)).
+The guide renders the kit's `specimens()`. Declare the same export beside an app
+component and render its kit entry with `Worn` from `@yaks/ui/guide` in the
+guide's `#app-specimens` section.
 
 ## Colours and type
 
@@ -205,7 +124,7 @@ import { wear } from '@yaks/ui/wear'
 await wear(composition)
 ```
 
-Each part reads the properties the app sets in `style.css` according to its
+Each part reads the properties the app sets in `theme.css` according to its
 design plan (<https://yaks.app/docs/design.md>, Plan before code).
 
 | Property                      | What it colours or sets                       |

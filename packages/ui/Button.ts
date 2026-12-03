@@ -11,8 +11,11 @@
 import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
+import { Icon } from './Icon.ts'
 import { classes, el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
+// @ts-types="./lucide.d.ts"
+import plus from 'lucide/dist/esm/icons/plus.mjs'
 
 /** A button. */
 export let Button: Part = el(Surface.Press, 'Button')
@@ -64,8 +67,26 @@ export let native = (c: Colors): Native => ({
 /** Every variant. */
 export let specimens = (): Specimen[] => [
   ['Button', h(Button, { type: 'button' }, 'send')],
+  ['Native button', h('button', { type: 'button' }, 'Send')],
+  ['Submit', h('input', { type: 'submit', value: 'Save changes' })],
   ['Button-add', h(Button, { type: 'button', mod: 'add' }, '+ component')],
   ['Button-danger', h(Button, { type: 'button', mod: 'danger' }, 'delete')],
   ['Button-go', h(Button, { type: 'button', mod: 'go' }, 'save')],
   ['Button-quiet', h(Button, { type: 'button', mod: 'quiet' }, '×')],
+  [
+    'With an icon',
+    h(Button, { type: 'button' }, h(Icon, { of: plus }), 'Add item'),
+  ],
+  ['Long label', h(Button, { type: 'button' }, 'Add another item to the list')],
+  ['Hover', h(Button, { type: 'button', 'data-example': 'hover' }, 'Send')],
+  [
+    'Keyboard focus',
+    h(Button, { type: 'button', 'data-example': 'focus' }, 'Send'),
+  ],
+  [
+    'Selected',
+    h(Button, { type: 'button', 'aria-pressed': 'true' }, 'Selected'),
+  ],
+  ['Disabled', h(Button, { type: 'button', disabled: true }, 'Send')],
+  ['Saving', h(Button, { type: 'button', 'aria-busy': 'true' }, 'Saving…')],
 ]

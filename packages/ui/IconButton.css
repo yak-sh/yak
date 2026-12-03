@@ -5,6 +5,10 @@
   min-width: max(44px, var(--tap, 0px));
   padding: 0;
 }
+:where([data-yak-kit]) .IconButton {
+  --button-padding: 0;
+  inline-size: var(--button-size) !important;
+}
 
 .IconButton_Label {
   position: absolute;
@@ -18,4 +22,6 @@
 .IconButton[aria-expanded='true'] {
   background: var(--soft);
   color: var(--text);
+  --button-fill: var(--soft);
+  --ink: var(--text);
 }

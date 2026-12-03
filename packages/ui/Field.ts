@@ -210,10 +210,17 @@ export let native = (c: Colors): Native => ({
 
 /** Empty, typed in, typed in with the caret shown, picked in, and bare. */
 export let specimens = (): Specimen[] => [
-  ['Field, empty', h(Field, { value: '', placeholder: 'filter…' })],
+  [
+    'Field, empty',
+    h(Field, { value: '', placeholder: 'filter…', 'aria-label': 'Filter' }),
+  ],
   [
     'Field',
-    h(Field, { placeholder: 'Filter by status…', value: '.task.status=open' }),
+    h(Field, {
+      placeholder: 'Filter by status…',
+      value: '.task.status=open',
+      'aria-label': 'Filter by status',
+    }),
   ],
   [
     'Field, caret',
@@ -221,13 +228,14 @@ export let specimens = (): Specimen[] => [
       placeholder: 'Filter by status…',
       value: '.task.status=open',
       caret: 12,
+      'aria-label': 'Filter by status',
     }),
   ],
   [
     'Select',
     h(
       Select,
-      { defaultValue: 'open' },
+      { defaultValue: 'open', 'aria-label': 'Status' },
       h('option', { value: 'open' }, 'open'),
       h('option', { value: 'done' }, 'done'),
     ),
@@ -239,6 +247,15 @@ export let specimens = (): Specimen[] => [
       lines: true,
       placeholder: 'Write a note…',
       value: 'set',
+      'aria-label': 'Note',
+    }),
+  ],
+  [
+    'Invalid',
+    h(Field, {
+      placeholder: 'Name',
+      'aria-label': 'Name',
+      'aria-invalid': 'true',
     }),
   ],
 ]

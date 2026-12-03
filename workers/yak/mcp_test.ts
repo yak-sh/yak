@@ -37,6 +37,8 @@ let landed = (said: string) => {
 }
 // An app_files listing begins with file paths and hashes, followed by
 // draft status and recent release notes.
+let starterPaths = 'index.html\nstyle-guide.html\ntheme.css'
+
 let paths = (said: string) => {
   let lines = said.split('\n')
   let end = lines.findIndex((line) => !/ — sha256 [a-f0-9]{64}$/.test(line))
@@ -91,8 +93,9 @@ test('a platform vocabulary repair preserves the live app and its owner’s draf
   )
   await platform.tool('app_deploy', repair)
   let second = (await k.dir.deployAt(identity, 2))!
-  assertEquals(second.files['index.html'], first.files['index.html'])
-  assertEquals(Object.keys(second.files).sort(), ['index.html', 'vocab.json'])
+  let { ['vocab.json']: vocabulary, ...otherFiles } = second.files
+  assert(vocabulary)
+  assertEquals(otherFiles, first.files)
   assert(second.by && second.by != owner.person)
   assertEquals((await k.dir.drafts(identity)).map((d) => d.eid), [draft])
   assertEquals(await read('.doc.title="Keep this"'), kept)
@@ -678,7 +681,7 @@ test(
       )
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        'index.html',
+        starterPaths,
       )
       await owned(k, person, jeff_work54, 'Work')
       await assertRejects(
@@ -692,7 +695,7 @@ test(
       // it names an app nobody has yet.
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        'index.html',
+        starterPaths,
       )
       // The generic tier reads the caller's whole reach and names no app, so
       // a person with nothing saved anywhere reads nothing (T-33812).
@@ -715,7 +718,7 @@ test(
       await agent.tool('app_delete', { space: jeff_work54, app: 'garden' })
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
-        'index.html',
+        starterPaths,
       )
 
       // Schema descriptions are installed by deployment, not a first read.
@@ -766,7 +769,7 @@ test(
       })
       assertEquals(
         paths(await agent.tool('app_files', { ...app, op: 'list' })),
-        'css/site.css\nindex.html',
+        `css/site.css\n${starterPaths}`,
       )
       // A whole app in one call, and one answer naming every file it wrote
       // (C-32624 item 5). Written out rather than spread, because the point
@@ -795,7 +798,7 @@ test(
       )
       assertEquals(
         paths(await agent.tool('app_files', app)),
-        'app.js\ncss/site.css\nimg/logo.svg\nindex.html',
+        `app.js\ncss/site.css\nimg/logo.svg\n${starterPaths}`,
       )
       assertEquals(
         await agent.tool('app_files', {
@@ -1645,7 +1648,7 @@ test(
       assertEquals((await asked('/cookbook/')).status, 200)
       assertEquals(
         paths(await agent.tool('app_files', { ...moved, op: 'list' })),
-        'css/site.css\nindex.html\nvocab.json\nvocab.yml',
+        `css/site.css\n${starterPaths}\nvocab.json\nvocab.yml`,
       )
       let still = JSON.parse(
         await agent.tool('graph_query', { ...moved, query: `id=${cake}` }),
@@ -1779,7 +1782,7 @@ test(
       })
       assertEquals(
         paths(await agent.tool('app_files', { ...scratch, op: 'list' })),
-        'index.html',
+        starterPaths,
       )
       // The generic tier reads every app at once, and the trashed one is out
       // of reach: the new app at its address has a store of its own.
