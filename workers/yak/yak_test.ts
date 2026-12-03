@@ -2,6 +2,7 @@
 // apex and its soft 404, a space and app born in the directory and served,
 // the session cookie forged and signed, the file door, the graph API, and a
 // route that threw becoming an error entity behind a soft page.
+import { MODES } from '@yaks/member'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -450,7 +451,9 @@ test('an app says who may read it and who may write it', async () => {
     await assertRejects(
       () => born('junk', 'sideways'),
       Error,
-      'access: wants one of "public", "open", "private", not "sideways"',
+      `access: wants one of ${
+        MODES.map((m) => `"${m}"`).join(', ')
+      }, not "sideways"`,
     )
 
     let owner = (app: string) => client(k, `${club70}.yaks.app`, app, cookie)
