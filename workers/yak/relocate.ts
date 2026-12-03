@@ -348,12 +348,21 @@ export let relocation = (o: {
       }
     })()
 
-  let look = (store: string) =>
-    looked ??= (async () => {
-      let storage = o.storage()
-      moved = await storage.get<string | false>?.('relocated') || null
-      if (moved) return
-      let leaving = await storage.get<Leaving | false>?.('relocating')
+  // The marks are read once an incarnation, by whichever request lands its
+  // read first. Until one lands, each request reads for itself: a read that
+  // failed keeps nothing, and no request waits on a read another one lost.
+  // What the marks start (a relocation's give-up) is shared, and kept only
+  // once it has finished.
+  let look = async (store: string) => {
+    if (looked) return await looked
+    let storage = o.storage()
+    let relocated = await storage.get<string | false>?.('relocated') || null
+    let leaving = relocated
+      ? false
+      : await storage.get<Leaving | false>?.('relocating')
+    if (looked) return await looked
+    moved = relocated
+    looked = (async () => {
       if (!leaving) return
       if (leaving.tries < TRIES) void begin(leaving)
       else {
@@ -366,7 +375,12 @@ export let relocation = (o: {
         await storage.setAlarm(Date.now() + SOON)
         o.resume()
       }
-    })()
+    })().catch((e) => {
+      looked = null
+      throw e
+    })
+    await looked
+  }
 
   return async (request: Request): Promise<Response | null> => {
     let path = new URL(request.url).pathname

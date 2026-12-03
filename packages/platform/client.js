@@ -256,6 +256,11 @@ let busy = (e) =>
 // Whether the request never had an answer: the connection, not the platform.
 let unanswered = (e) => e.status == null
 
+// Whether no answer came in time: a gateway, or a store's door that stopped
+// waiting for a store still starting (door.ts `StoreTimeout`, as after a
+// deploy). The store may answer the same read a moment later.
+let late = (e) => e.status == 504
+
 // Each page hears its first dropped connection and its last recovery
 // (`yak-reconnecting`). Its reporter (@yaks/tracker/page) shows the wait.
 let waiting = new WeakMap()
@@ -271,9 +276,10 @@ let wait = (events, by) => {
   }
 }
 
-// A read: asked again only while it has no answer, since a refusal or a
-// platform failure answers the same the next time.
-let READ = { when: unanswered }
+// A read: asked again only while it has no answer, or none in time, since a
+// refusal or a platform failure answers the same the next time. A write keeps
+// its own answer (the outbox).
+let READ = { when: (e) => unanswered(e) || late(e) }
 
 // Sent again while the way there failed (`when`, by default `busy`), which
 // waits for the browser to say it is back online. A refusal is thrown at once.
@@ -324,7 +330,8 @@ export let store = (base, {
   let once = door(base, fetch)
   let again = retrying(clock, events)
   // A read is asked again while it has no answer, so a page that loads as
-  // the connection drops gets its rows once it is back, not an empty page.
+  // the connection drops, or as its store starts after a deploy, gets its
+  // rows once they come, not an empty page.
   let rawAsk = (path, init, read = READ) =>
     init ? once(path, init) : again(() => once(path), read)
   // The store's words: each component it declares, by name, its documents

@@ -149,6 +149,53 @@ test('a page paces Store reads and still shares identical queries', async () => 
   }
 })
 
+test('a read the door timed out is asked again while the store starts, and thrown once its time runs out', async () => {
+  let time = clock()
+  let late = () =>
+    Response.json({
+      error: {
+        code: 'refused',
+        message: 'The Store is taking longer than usual. Try again shortly.',
+        name: 'StoreTimeout',
+      },
+    }, { status: 504 })
+  let replies = new Map([['.starting', [late, late]], ['.stuck', []]])
+  let asked: string[] = []
+  let page = store(new URL('https://late.test/api/'), {
+    clock: time,
+    events: new EventTarget(),
+    fetch: (url: URL) => {
+      if (url.pathname.endsWith('/who')) {
+        return Promise.resolve(Response.json({ person: 'reader' }))
+      }
+      let query = url.search.slice(1)
+      asked.push(query)
+      let next = replies.get(query)!.shift()
+      return Promise.resolve(
+        next?.() ?? (query == '.starting' ? Response.json([1]) : late()),
+      )
+    },
+  })
+  try {
+    let starting = page.query('.starting')
+    let said: string | undefined
+    let stuck = page.query('.stuck').then(
+      () => said = 'answered',
+      (e) => said = e.message,
+    )
+    for (let s = 0; said == null && s < 300; s++) await time.advance(1000)
+    equal(await starting, [1])
+    equal(
+      await stuck,
+      'The Store is taking longer than usual. Try again shortly.',
+    )
+    equal(asked.filter((q) => q == '.starting').length, 3)
+    equal(asked.filter((q) => q == '.stuck').length, 8)
+  } finally {
+    page.close()
+  }
+})
+
 test('a cold watch paints its fill before the replica and hands off without a redraw', async () => {
   let rows = [{ entity: { eid: mint() }, recipe: { title: 'Dal' } }]
   let clockAt = clock()

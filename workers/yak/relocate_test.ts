@@ -175,6 +175,33 @@ test('a restart at the new object is sent again, body and all', async () => {
   equal(sent, ['write', 'write'])
 })
 
+test('a mark read that failed holds no later request', async () => {
+  let reads = 0
+  let answer = relocation({
+    storage: () =>
+      ({
+        get: () =>
+          ++reads == 1
+            ? Promise.reject(new Error('Network connection lost.'))
+            : Promise.resolve(undefined),
+      }) as unknown as Relocating,
+    object: () => ({ fetch: () => Promise.resolve(new Response()) }),
+    leave: () => Promise.resolve(),
+    resume: () => {},
+    report: (e) => {
+      throw e
+    },
+  })
+  let ask = () =>
+    answer(
+      new Request('http://store/query', {
+        headers: { 'x-store': PLATFORM_STORE },
+      }),
+    ).then((r) => r, (e: Error) => e.message)
+  equal(await ask(), 'Network connection lost.')
+  equal([await ask(), await ask(), reads], [null, null, 3])
+})
+
 test('a copy of an app store stands under its own name, owing nothing, while the source serves', async () => {
   let time = clock(Date.now())
   await using p = probe({ CLOCK: time })
