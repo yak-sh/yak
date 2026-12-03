@@ -1181,15 +1181,16 @@ let mailboxes = (
   space: Space,
   app: App | null,
   apps: App[],
-  env: Env,
 ) => {
   if (app) return `Every address at ${mail} reaches ${place(space, app)}.`
   let named = apps.filter((a) => !a.trashed).map((a) => `${a.slug}@${mail}`)
   return `An app's name at ${mail} reaches that app` +
     (named.length ? ` (${named.join(', ')})` : '') + `, and any other name, ` +
-    `such as clerk@${mail}, reaches the space's own mailbox, as ` +
-    `${mailFrom(space.slug, null, env)} does.`
+    `such as clerk@${mail}, reaches the space's home app inbox and its Operator.`
 }
+
+let dmarc = (mail: string) =>
+  `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
 
 // Why a mail domain has no records to show yet, and the verb that finishes it.
 let unready = (host: string, mail: string, m: Mail) =>
@@ -8005,12 +8006,12 @@ let OURS: Row[] = [
                 space,
                 app,
                 await ctx.dir.apps(space),
-                ctx.env,
               )
             }\n\n` +
             (recs.length
               ? `Its records, where ${host}'s DNS is managed:\n\n` +
-                recs.map(recordLine).join('\n')
+                recs.map(recordLine).join('\n') +
+                (m.records.length ? `\n\n${dmarc(mail.name)}` : '')
               : unready(host, mail.name, m)),
           space,
         }
@@ -8080,9 +8081,9 @@ let OURS: Row[] = [
             m.records.length
               ? `The records from ${m.records[0].name} on are its own. `
               : unready(host, mail.name, m) + ' '
-          }${
-            mailboxes(mail.name, space, app, await ctx.dir.apps(space), ctx.env)
-          }\n\nDNS usually takes minutes and can take a day; ` +
+          }${mailboxes(mail.name, space, app, await ctx.dir.apps(space))}\n\n${
+            m.records.length ? dmarc(mail.name) + '\n\n' : ''
+          }DNS usually takes minutes and can take a day; ` +
           'the certificate is issued within minutes of the record ' +
           `resolving. domain_status(hostname: '${host}') says where it is.`,
         space,
@@ -8133,18 +8134,18 @@ let OURS: Row[] = [
             'again gives it mail'
         }
         let m = await readMail(ctx.env, mail)
-        let them = mailboxes(mail.name, space, app, apps, ctx.env)
+        let them = mailboxes(mail.name, space, app, apps)
         if (!m.records.length) {
           return `${m.failed ? '✗' : '…'} mail: ${unready(host, mail.name, m)}`
         }
         if (ready(m)) {
-          return `✓ mail: every record at ${mail.name} has arrived, so mail ` +
-            `goes both ways. ${them}`
+          return `✓ mail: every record at ${mail.name} has arrived. ` +
+            `${them}\n${dmarc(mail.name)}`
         }
         let arrived = m.records.filter((r) => r.arrived).length
         return `… mail: ${arrived} of ${m.records.length} records at ` +
           `${mail.name} have arrived. ${them}\n` +
-          m.records.map(arrival).join('\n')
+          m.records.map(arrival).join('\n') + `\n${dmarc(mail.name)}`
       }
       let lines = []
       for (let row of rows) {

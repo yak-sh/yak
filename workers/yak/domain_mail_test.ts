@@ -53,6 +53,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     )
     assertStringIncludes(said, `recipes@${bare}`)
     assertStringIncludes(said, `such as clerk@${bare}`)
+    assertStringIncludes(said, `TXT _dmarc.${bare} → v=DMARC1; p=none`)
     assertEquals(held(), [bare])
 
     // Status reads each record's arrival from the provider.

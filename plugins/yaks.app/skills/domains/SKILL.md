@@ -150,19 +150,20 @@ An attached domain takes mail for the place it serves, so a township can have
   `to: 'www.example.org'` to send its visitors to www).
 
 At a space's domain, an app's name is that app's address (`recipes@example.org`)
-and any other name (`clerk@`, `treasurer@`) is the space's own mailbox, which
-reaches the space as `<space>@yaks.app` does. At an app's domain every address
-is the app's. `domain_attach` and `domain_status` both say which addresses the
-place has.
+and any other name (`hello@`, `office@`) reaches the home app's inbox and the
+space's Operator. The Operator receives incoming correspondence as an update and
+answers requests from authenticated editors and owners. At an app's domain every
+address is the app's. A space owner can choose a sender address at the verified
+mail domain when asking the Operator to write a letter. Replies from the inbox
+use the address that received the original letter.
 
-The mail records are five, at the mail domain: a DKIM TXT record at
+Resend provides five DNS records for the mail domain. Add the DKIM TXT record at
 `resend._domainkey`, an MX and an SPF TXT record at `send`, a CNAME at `rsend`,
-and the MX that receives mail at the mail domain itself. Add them with the web
-records, copying each name, value and MX priority exactly. They take no part in
-serving the web; mail starts once all of them have arrived, which
-`domain_status` reads from the mail provider. If the mail domain could not be
-set up when the domain was attached, both tools say why, and attaching the
-domain again finishes it.
+and the receiving MX at the mail domain itself. Copy each name, value and MX
+priority from `domain_attach`. If the mail domain has no DMARC policy, add a TXT
+record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`. See Resend's
+verification status with `domain_status`. If setting up the mail domain failed,
+both tools give the reason. Attaching the domain again retries setup.
 
 ## Adding the records at each registrar
 

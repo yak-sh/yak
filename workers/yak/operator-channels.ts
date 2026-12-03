@@ -1410,7 +1410,7 @@ export let mailSend = (
       from: {
         type: 'string',
         description:
-          'For an owner of a space with a Gmail mailbox, whose letters leave from it: a verified Send mail as address to send as instead of its primary. Left out for anyone else.',
+          'A space owner can choose an address at the space’s verified mail domain or a verified Gmail Send mail as address. Leave this out to use the default sender.',
       },
       name: {
         type: 'string',
@@ -1470,11 +1470,20 @@ export let mailSend = (
     if (from && !sendable(from)) {
       throw refuse(
         'arguments',
-        'Choose a Send mail as address on the space’s Gmail mailbox.',
+        'Choose a valid sender address for this space.',
       )
     }
     let { operatorFrom } = await import('./gmail-mailbox.ts')
-    let mailbox = await operatorFrom(env, ctx.dir, space, ctx.person, from)
+    let custom = from && await operatorReplyAddress(env, space, from)
+    if (custom && await ctx.dir.role(space, ctx.person) != 'owner') {
+      throw refuse(
+        'arguments',
+        'Only a space owner can choose its sender address.',
+      )
+    }
+    let mailbox = custom
+      ? { from: custom }
+      : await operatorFrom(env, ctx.dir, space, ctx.person, from)
     let letter = crypto.randomUUID()
     let [recipient, written] = await letterRows(env, space, {
       eid: letter,

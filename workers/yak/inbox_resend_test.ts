@@ -154,6 +154,40 @@ test('a letter Resend received files once in the app its address named, attachme
   }
 })
 
+test('a space’s custom alias reaches the home inbox and the Operator’s Updates', async () => {
+  let slug = unique('shared-mail')
+  let app = 'front'
+  let them = await seed(k, [{ slug, apps: [app] }])
+  let agent = connector(k, them.cookie)
+  await agent.tool('app_set', { space: slug, app, home: true })
+  let host = `${slug}.example`
+  let to = `hello@mail.${host}`
+  await meta(k).apply([{
+    hostname: { name: host, serves: them.eids[slug], stage: 'active' },
+    mail_domain: { name: `mail.${host}`, via: 'resend' },
+  }])
+  await posted({
+    from: 'ana@books.example',
+    to: [to],
+    subject: 'Question for the office',
+    text: 'Is this the right address?',
+  })
+  let [letter] = await client(k, `${slug}.yaks.app`, app, them.cookie)
+    .get('.mail&?doc') as unknown as {
+      mail: { to: string }
+      doc: { body: string }
+    }[]
+  assertEquals(letter.mail?.to, to)
+  assertEquals(letter.doc?.body, 'Is this the right address?')
+  let updates = await k.at(k.host, `/${slug}/updates`, {
+    headers: { cookie: them.cookie },
+  })
+  assertEquals(updates.status, 200)
+  assertStringIncludes(await updates.text(), 'New inbox email')
+  let [row] = await meta(k).query(`.entity.eid=${them.eids[slug]}&?meter`)
+  assertEquals((row?.meter as { emails?: number }).emails, 1)
+})
+
 test('a letter Resend received for nobody here is answered with why, once its domain vouches for its sender', async () => {
   let nobody = unique('nobody')
   let { first } = await posted({

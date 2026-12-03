@@ -73,7 +73,7 @@ import {
 import { bound, type Env, type Inbound } from './env.ts'
 import { signupAddress, url } from '@yaks/platform/host'
 import { KERNEL, meta, metaOf } from './meta.ts'
-import { mailedTo } from './post.ts'
+import { type Mailbox, mailedTo } from './post.ts'
 import { mailFrom } from '@yaks/platform/host'
 import { counted } from './meter.ts'
 import { usedMail } from './space-mail.ts'
@@ -90,37 +90,6 @@ export class Refused extends Error {}
 // space that exists with no front page is a real answer — the address is
 // spelled right and there is nothing behind it — so it says that, rather than
 // the same sentence a typo gets.
-let opened = async (
-  env: Env,
-  to: string,
-): Promise<{ space: Space; app: App }> => {
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-  // Where the address lands follows the web (post.ts `mailedTo`, D-415): an
-  // address a space or app has left still finds it, as its old hostname does
-  // (apps.ts `served`, T-34658), until another place takes the name, which
-  // then wins it (directory.ts `answering`, D-131924). A space or app in the
-  // trash has no mailboxes at all (erase.ts, T-34431, T-34430): the address
-  // is spelled right and nothing is behind it, and the sender is nobody we
-  // owe the news that somebody deleted it.
-  let box = await mailedTo(to, dir, env)
-  if (!box) throw new Refused(`no mailbox for ${to}`)
-  let { space } = box
-  // The space's own mailbox, written by anyone who is not asking its
-  // Operator (`operatorMail`), is its front page's: a trashed app is not the
-  // front page (directory.ts `home`), so a space with none says so.
-  let app = box.app ?? await dir.home(space)
-  if (!app) {
-    throw new Refused(
-      `${space.slug} has no front page: ` +
-        `write to ${mailFrom(space.slug, '<app>', env)}`,
-    )
-  }
-  return { space, app }
-}
-
 // An html-only letter, as words. Not a renderer and not a sanitizer: the
 // markup is cut, because a body is prose that a person and a search index
 // both read, and nothing downstream is asked to be careful with it.
@@ -218,9 +187,51 @@ let carried = async (
  */
 export let arrived = async (mail: Incoming, env: Env): Promise<string> => {
   await keepMail(env, mail)
-  let requested = await signingUp(mail, env) ?? await operatorMail(mail, env)
-  if (requested) return requested
-  return await deposited(env, await opened(env, mail.to), mail, { kept: true })
+  let signup = await signingUp(mail, env)
+  if (signup) return signup
+  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+    copy: copyOf(env),
+    time: env.CLOCK,
+  })
+  let box = await mailedTo(mail.to, dir, env)
+  if (!box) throw new Refused(`no mailbox for ${mail.to}`)
+  let { space } = box
+  let shared = box.custom && !box.app
+  if (!shared) {
+    let requested = await operatorMail(mail, env, box)
+    if (requested) return requested
+  }
+  let app = box.app ?? await dir.home(space)
+  if (!app) {
+    let requested = shared && await operatorMail(mail, env, box)
+    if (requested) return requested
+    throw new Refused(
+      `${space.slug} has no front page. Write to ${
+        mailFrom(space.slug, '<app>', env)
+      }.`,
+    )
+  }
+  let id = await deposited(env, { space, app }, mail, { kept: true })
+  if (shared) {
+    let requested = await operatorMail(mail, env, box, false).catch((why) => {
+      if (why instanceof Refused) return null
+      throw why
+    })
+    if (!requested) {
+      let [owner] = await dir.owners(space)
+      if (owner) {
+        let { recordUpdate } = await import('./operator-updates.ts')
+        await recordUpdate(env, space.eid, {
+          id,
+          to: owner,
+          subject: 'New inbox email',
+          words: `Mail to ${mail.to} is in the ${app.slug} inbox.`,
+          about: id,
+        })
+      }
+    }
+  }
+  return id
 }
 
 /** File a letter in a mailbox the delivery already identified. */
@@ -366,15 +377,16 @@ let signingUp = async (
 let operatorMail = async (
   mail: Incoming,
   env: Env,
+  box: Mailbox,
+  count = true,
 ): Promise<string | null> => {
   let dir = directoryOf(env.STORE)
-  let box = await mailedTo(mail.to, dir, env)
-  if (!box || box.app) return null
+  if (box.app) return null
   let { space } = box
   let from = author(mail).trim().toLowerCase()
   let person = await dir.personAt(from)
   if (!person || !writes(await dir.role(space, person))) {
-    return await replied(mail, env, space, from)
+    return await replied(mail, env, space, from, false, count)
   }
   if (!mail.vouched) {
     throw new Refused(
@@ -383,7 +395,7 @@ let operatorMail = async (
   }
   return await asked(mail, env, space, '/operator/receive', {
     'x-yak-person': person,
-  }, { verified: true })
+  }, { verified: true, count })
 }
 
 // Whether a machine wrote the letter (an auto-responder, a bounce), which
@@ -417,6 +429,7 @@ let replied = async (
   space: Space,
   from: string,
   unproven = false,
+  count = true,
 ): Promise<string | null> => {
   let thread = threadOf(m)
   if (!thread.length) return null
@@ -458,7 +471,7 @@ let replied = async (
       'x-yak-kernel': '1',
       ...told ? {} : { 'x-yak-person': await personOf(meta(env), from) },
     },
-    { reply: letter, heard: unproven },
+    { reply: letter, heard: unproven, count },
     { address: from, thread },
   )
 }
@@ -493,7 +506,12 @@ let asked = async (
   space: Space,
   path: string,
   who: Record<string, string>,
-  arrival: { verified?: boolean; reply?: string; heard?: boolean },
+  arrival: {
+    verified?: boolean
+    reply?: string
+    heard?: boolean
+    count?: boolean
+  },
   extra: { address?: string; thread?: string[]; signup?: boolean } = {},
 ): Promise<string> => {
   let { keepFile, requestId } = await import('./operator-channels.ts')
@@ -552,7 +570,7 @@ let asked = async (
   if (!response.ok) {
     throw new Error('Operator email intake failed: ' + await response.text())
   }
-  if (response.status == 202) {
+  if (response.status == 202 && arrival.count !== false) {
     await counted(env, space)
     await usedMail(env, space)
   }

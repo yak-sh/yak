@@ -90,7 +90,7 @@ export let addressed = (address: string, env: Host = {}): Addressed | null => {
 }
 
 /** A mailbox: the space, and its app, or `null` for the space's own. */
-export type Mailbox = { space: Space; app: App | null }
+export type Mailbox = { space: Space; app: App | null; custom?: true }
 
 /** The directory's reads a mailbox is found by. */
 export type Reads = Pick<
@@ -125,9 +125,12 @@ export let mailedTo = async (
     let aimed = await dir.serves(at.host) ??
       (at.host.startsWith('mail.') ? await dir.serves(at.host.slice(5)) : null)
     if (!aimed || aimed.space.trashed) return null
-    return aimed.app
+    let mailbox = aimed.app
       ? opened(aimed.space, aimed.app)
       : await within(dir, aimed.space, at.local)
+    return mailbox && aimed.host.mail?.name == at.host
+      ? { ...mailbox, custom: true }
+      : mailbox
   }
   let space = await dir.answering(at.space)
   if (!space || space.trashed) return null
