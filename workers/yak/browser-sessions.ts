@@ -1,10 +1,8 @@
 import { identityEid } from '@yaks/graph/identity'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { placeOf, type Whereabouts } from '@yaks/platform/place'
-import { type Directory, directory } from './directory.ts'
-import { copyOf } from './directory-copy.ts'
-import * as dirPart from './directory.ts'
-import { bound, type Env } from './env.ts'
+import { type Directory, directoryAt } from './directory.ts'
+import type { Env } from './env.ts'
 import type { Claims } from './lib/token.ts'
 import type { Bundle } from '@yaks/graph'
 import { background, caught } from './defects.ts'
@@ -39,12 +37,6 @@ export let sessionRow = (seed: SessionSeed, person: string): Bundle => ({
   },
 })
 
-export let sessions = (env: Env) =>
-  directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-
 /** Old cookies and page tokens find the same session before they name a row. */
 export let prior = (person: string, via: string) =>
   identityEid('browser_session', [person, instrumentEid(via)])
@@ -59,7 +51,7 @@ export let unheld = async (
   person: string,
   via: string,
   session?: string,
-  dir: Directory = sessions(env),
+  dir: Directory = directoryAt(env),
 ): Promise<string | null> => {
   let { cancelled, ended, present, session: kept } = await dir
     .browserSession(
@@ -100,7 +92,7 @@ export let keep = async (
       connected(env, claims.person, req)
     ).catch((e) => caught(e, { request: 'sign-in located' })),
   )
-  await sessions(env).stamp({
+  await directoryAt(env).stamp({
     entities: [
       sessionRow({
         eid: claims.session,
@@ -128,10 +120,10 @@ let ending = (session: BrowserSession): Bundle[] => {
 }
 
 export let end = (env: Env, session: BrowserSession) =>
-  sessions(env).stamp({ entities: ending(session) })
+  directoryAt(env).stamp({ entities: ending(session) })
 
 export let browsers = (env: Env, person: string) =>
-  sessions(env).browserSessions(person)
+  directoryAt(env).browserSessions(person)
 
 /** Cancel every held browser and all rowless legacy copies in one write. */
 export let ended = (person: string, all: BrowserSession[]): Bundle[] => [
@@ -140,7 +132,7 @@ export let ended = (person: string, all: BrowserSession[]): Bundle[] => [
 ]
 
 export let endAll = async (env: Env, person: string) => {
-  await sessions(env).stamp({
+  await directoryAt(env).stamp({
     entities: ended(person, await browsers(env, person)),
   })
 }

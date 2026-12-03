@@ -1,4 +1,4 @@
-import type { Env } from './env.ts'
+import { bound, type Env } from './env.ts'
 import { builtIn, roleLevel } from '@yaks/member'
 import {
   ABOUT,
@@ -45,6 +45,7 @@ import type { Door as Entry } from './arrival.ts'
 import type { DeclarationStorage } from './declaration.ts'
 import { jittered } from '@yaks/durable-object/resets'
 import {
+  copyOf,
   EPOCH,
   MEND,
   READS,
@@ -5397,6 +5398,14 @@ export let directoryRows = (rows: {
   }
   return self
 }
+
+/** The directory a signed-in page reads, with its fenced serving copy available
+ * if the primary stalls. */
+export let directoryAt = (env: Env): Directory =>
+  directory(bound(env.DIRECTORY, fetch, env), {
+    copy: copyOf(env),
+    time: env.CLOCK,
+  })
 
 // The directory as a Store object reads it: the same client the kernel's own
 // callers hold, over the meta store directly, since a Durable Object is handed

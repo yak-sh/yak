@@ -26,7 +26,7 @@ import {
 import { runConnectedCommands } from './connected-mcp.ts'
 import { type Asked, reachedIn } from '@yaks/connections/mcp'
 import { caught } from './defects.ts'
-import { directoryOf } from './directory.ts'
+import { directoryAt, directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { answerAsTheirs } from './operator-relay.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -150,7 +150,7 @@ let mentionsIn = (servers: Bundle[]) =>
 /** The link template for a conversation refresh, which draws no lists. */
 export let mentionsOf = async (env: Env, person: string, space: string) =>
   mentionsIn(
-    (await directoryOf(env.STORE).mentionServers(person))
+    (await directoryAt(env).mentionServers(person))
       .filter((server) => reaches(server, space)),
   )
 

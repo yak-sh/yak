@@ -16,8 +16,8 @@ import {
 import { instrumentEid } from '@yaks/platform/instrument'
 import { sandboxed } from '@yaks/platform/installs'
 import type { Answer } from './apps.ts'
-import * as dirPart from './directory.ts'
-import { bound, type Env } from './env.ts'
+import { directoryAt } from './directory.ts'
+import type { Env } from './env.ts'
 import { opened, seal } from './lib/token.ts'
 import { carried } from './protocol.ts'
 import { sessionAt, type Who } from './session.ts'
@@ -136,7 +136,7 @@ export let answerPanel = async (
     env.SESSION_SECRET,
   )
   if (!ticket || ticket.exp <= Date.now() / 1000) return problem('restore', 401)
-  let dir = dirPart.directory(bound(env.DIRECTORY, dirPart.fetch, env))
+  let dir = directoryAt(env)
   let [{ space, app, role }, signed] = await Promise.all([
     dir.target(ticket.space, ticket.person, ticket.app),
     held(env, ticket.person, ticket.via, ticket.session, dir),

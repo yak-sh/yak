@@ -27,6 +27,8 @@ import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { pageModule } from './page-module-probe.ts'
 import { PANEL_MESSAGE } from '@yaks/platform/operator-panel'
+import { fetch as directoryFetch } from './directory.ts'
+import { servingCopy } from './serving-probe.ts'
 
 let k = await kernel()
 let slug = unique('clerk')
@@ -655,6 +657,73 @@ test('the app’s browser session opens its platform frame and sends into the sa
   let talk = await k.at(frame.hostname, frame.pathname + '?talk=1', { headers })
   assertEquals(talk.status, 200)
   assertStringIncludes((await talk.json()).html, 'Make it June.')
+})
+
+test('a panel opens from current authority during directory overload and honors sign-out', async () => {
+  let copy = servingCopy()
+  let crowded = false
+  let dropping = false
+  let refused = 0
+  let platform = await fresh({}, (env) => {
+    env.SERVING_COPY = { idFromName: (name) => name, get: () => copy }
+    env.DIRECTORY = {
+      fetch: (req) => {
+        if ((crowded || dropping) && req.method == 'GET') {
+          dropping = false
+          refused++
+          return Promise.reject(
+            Object.assign(
+              new Error(
+                'Durable Object is overloaded. Requests queued for too long.',
+              ),
+              {
+                overloaded: true,
+              },
+            ),
+          )
+        }
+        return directoryFetch(req, env)
+      },
+    }
+  })
+  let space = unique('panel')
+  let { cookie, person } = await seed(platform, [{
+    slug: space,
+    apps: ['hall'],
+  }])
+  let launch = await platform.at(
+    `${space}.yaks.app`,
+    '/hall/api/operator/panel',
+    {
+      headers: { cookie, ...embedded },
+      redirect: 'manual',
+    },
+  )
+  assertEquals(launch.status, 303)
+  let frame = new URL(launch.headers.get('location')!)
+  await launch.body?.cancel()
+  let open = () =>
+    platform.at(frame.hostname, frame.pathname + frame.search, {
+      headers: embedded,
+    })
+  await platform.settled()
+  assertStringIncludes(await (await open()).text(), 'data-panel-context')
+  await platform.deliveries()
+
+  crowded = true
+  let served = await open()
+  assertEquals(served.status, 200)
+  assertStringIncludes(await served.text(), 'data-panel-context')
+  assertEquals(refused > 0, true)
+
+  crowded = false
+  let [session] = await platform.dir.browserSessions(person)
+  await platform.dir.stamp({
+    entities: [{ entity: { eid: session.eid }, cancelled: {} }],
+  })
+  dropping = true
+  let signedOut = await open()
+  assertStringIncludes(await signedOut.text(), 'The chat session ended.')
 })
 
 test('a send is refused to a reader who does not write the space, and says something', async () => {

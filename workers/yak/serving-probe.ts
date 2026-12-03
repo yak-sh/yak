@@ -23,6 +23,7 @@ export let servingCopy = (): ServingCopyDoor => {
       Promise.resolve(copy.settle(revision, committed)),
     put: (...args) => Promise.resolve(copy.put(...args)),
     get: (key) => Promise.resolve().then(() => copy.get(key)),
+    read: (key) => Promise.resolve(copy.read(key)),
     valid: (revision) => Promise.resolve(copy.valid(revision)),
     publish: (...args) => Promise.resolve(copy.publish(...args)),
   }
