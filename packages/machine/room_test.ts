@@ -62,9 +62,19 @@ test('a pressed machine admits nothing, however much is free', async () => {
 
 test('sustained CPU pressure queues a start even with memory free', async () => {
   let host = text(16 * GB / 1024, 0)
-  let pressed = roomOf(host + 'CpuPressure: 11.5\nCpuPressure: 38.25\n')
+  let pressed = roomOf(host + 'cpu: 11.5\ncpu: 38.25\n')
   equal(pressed.cpuPressure, 38.25)
-  let samples = [pressed, roomOf(host + 'CpuPressure: 15\n')]
+  let samples = [pressed, roomOf(host + 'cpu: 15\n')]
+  let admit = admitter(() => Promise.resolve(samples.shift()!))
+  equal(await admit(), false)
+  equal(await admit(), true)
+})
+
+test('disk I/O pressure holds work until the machine has room again', async () => {
+  let host = text(16 * GB / 1024, 0)
+  let pressed = roomOf(host + 'cpu: 12\nio: 7\nio: 24\n')
+  equal(pressed.ioPressure, 24)
+  let samples = [pressed, roomOf(host + 'io: 8\n')]
   let admit = admitter(() => Promise.resolve(samples.shift()!))
   equal(await admit(), false)
   equal(await admit(), true)

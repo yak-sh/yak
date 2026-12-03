@@ -121,17 +121,16 @@ equal(await workspace.receipt!(mint()), undefined)
 
 `@yaks/machine/room` says whether a machine has room for one more run.
 `room(transport)` reads memory pressure (PSI `some avg10`) from the cgroup mount
-root or `/proc/pressure/memory`, CPU wait (PSI `some avg60`) from the cgroup
-root or `/proc/pressure/cpu`, and available bytes from `/proc/meminfo`. Without
-`MemAvailable`, `roomOf` estimates from free memory and cache, or from the
-cgroup limit and usage when meminfo reports only the total. `managedRoom()` also
-reads the limits and pressure where systemd starts a managed run.
+root or `/proc/pressure/memory`, CPU and disk I/O wait (PSI `some avg60`) from
+the cgroup root or `/proc/pressure`, and available bytes from `/proc/meminfo`.
+Without `MemAvailable`, `roomOf` estimates from free memory and cache, or from
+the cgroup limit and usage when meminfo reports only the total. `managedRoom()`
+also reads the limits and pressure where systemd starts a managed run.
 `reserving(read, need)` reports the room left after reserving memory for recent
 starts. `admitter(read, need)` answers, one call at a time, whether a run may
-start now: while memory and CPU pressure are within their limits and the memory
-available, less what runs admitted in the last `need.settle` ms were reserved,
-covers `need.memory`. `here()` is the admitter of the computer the process runs
-on. There is no count: light runs fit many to a machine, heavy ones few.
+start now. Memory, CPU and I/O pressure must be within their limits. The memory
+available after recent reservations must cover `need.memory`. `here()` supplies
+the admitter for the computer the process runs on.
 
 ## Exports
 

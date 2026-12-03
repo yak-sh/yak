@@ -3,6 +3,7 @@
 import { type Options, Regressed, run } from '@yaks/benchmark'
 import { throughput } from './throughput.ts'
 import { command } from './suite.ts'
+import { backgroundCheck } from '../bin/check-work.ts'
 
 export let main = async (args = Deno.args): Promise<number> => {
   let [name = 'throughput', action = 'run', ...rest] = args
@@ -167,6 +168,7 @@ let options = (
 }
 if (import.meta.main) {
   try {
+    await backgroundCheck()
     Deno.exit(await main())
   } catch (e) {
     if (e instanceof Regressed) {

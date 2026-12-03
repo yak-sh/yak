@@ -56,7 +56,10 @@ let describeRoom = (room: Room): string =>
   `${room.pressure}% memory pressure (PSI avg10)` +
   (room.cpuPressure == null
     ? ''
-    : `, ${room.cpuPressure}% CPU pressure (PSI avg60)`)
+    : `, ${room.cpuPressure}% CPU pressure (PSI avg60)`) +
+  (room.ioPressure == null
+    ? ''
+    : `, ${room.ioPressure}% I/O pressure (PSI avg60)`)
 
 /** What these handlers are given: the open graph, where a failure is told
  * (@yaks/cli `Host.report`), and where a release the host awaits before its

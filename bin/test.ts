@@ -11,7 +11,7 @@ import type { TestCommand } from './phases.ts'
 import type { Suite } from './test-budget.ts'
 import type { Survey } from '@yaks/testing/deps'
 import type { Examples } from '@yaks/testing/examples'
-import { localCheck, onRunner } from './check-work.ts'
+import { backgroundCheck, onRunner } from './check-work.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
 
 /** Set in a run's environment, naming the run: every process it starts
@@ -47,6 +47,7 @@ if (driver) {
   // keeps them, as a run here formats them. A report of past results reads
   // this checkout, and stays here.
   if (!reportOnly) {
+    await backgroundCheck()
     // A word without a `$id` gets one written into its vocab.json, for the
     // author to commit with it; the change then carries it, and is formatted
     // with the rest (packages/cli/vocab-ids.ts).
@@ -61,8 +62,6 @@ if (driver) {
     if (code != undefined) Deno.exit(code)
   }
 }
-
-using _checkCPU = driver && !reportOnly ? await localCheck() : undefined
 
 let { relative } = await import('node:path')
 let { fileURLToPath } = await import('node:url')

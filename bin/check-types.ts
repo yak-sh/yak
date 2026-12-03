@@ -39,7 +39,7 @@ import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
 import { compiler } from './check-compiler.ts'
 import { diagnostic, unavailable } from './check-imports.ts'
-import { localCheck, onRunner } from './check-work.ts'
+import { backgroundCheck, onRunner } from './check-work.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
 
 /** Where the checked modules live. */
@@ -961,9 +961,9 @@ export let types = async (
 }
 
 if (import.meta.main) {
+  await backgroundCheck()
   let code = await onRunner('check:types', Deno.args)
   if (code != undefined) Deno.exit(code)
-  using _checkCPU = await localCheck()
   let all = Deno.args.includes('--all')
   let paths = Deno.args.filter((a) => !a.startsWith('--'))
   let on = await hosts()

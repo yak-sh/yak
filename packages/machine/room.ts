@@ -1,7 +1,7 @@
-// A machine's room: available memory and pressure on memory and CPUs, read
-// in one control call and judged by pure functions. Whatever starts work on a machine
-// asks its {@link admitter} first, and work that does not fit waits for room
-// rather than taking the machine down.
+// A machine's room: available memory and CPU, I/O and memory pressure.
+// Read them in one control call and judge them with pure functions. Work
+// asks its {@link admitter} first and waits for room when it does not fit,
+// so the machine can finish what it already started.
 
 import type { ComputerTransport } from './workspace.ts'
 import { localConnector } from './connectors.ts'
@@ -11,8 +11,13 @@ import { quote } from './workspace.ts'
 /** What a machine has room for: the bytes it could give without swapping,
  * and the share of the last ten seconds some task waited
  * for memory (PSI `some avg10`, a percentage). On Linux it also carries the
- * share of the last minute some task waited for CPU. */
-export type Room = { available: number; pressure: number; cpuPressure?: number }
+ * share of the last minute some task waited for CPU or disk I/O. */
+export type Room = {
+  available: number
+  pressure: number
+  cpuPressure?: number
+  ioPressure?: number
+}
 
 /** What one more run needs of a machine, and how long a run admitted holds a
  * reservation before the machine's own reading counts it. */
@@ -23,6 +28,8 @@ export type Need = {
   pressure: number
   /** the sustained CPU pressure (PSI `some avg60`) that defers starts */
   cpuPressure?: number
+  /** the sustained disk I/O pressure (PSI `some avg60`) that defers starts */
+  ioPressure?: number
   /** ms a run admitted is reserved for: it starts small and grows */
   settle: number
 }
@@ -33,6 +40,7 @@ export let NEED: Need = {
   memory: 4 * 1024 ** 3,
   pressure: 10,
   cpuPressure: 30,
+  ioPressure: 20,
   settle: 300_000,
 }
 
@@ -40,18 +48,20 @@ export let NEED: Need = {
  * container the cgroup mount root covers the machine's work, including runs
  * outside the caller's own service cgroup. */
 export let SCRIPT = `cgroup=/sys/fs/cgroup
-cpu_pressure() {
-  if read -r kind ten minute rest 2>/dev/null <"$1"; then
+wait_pressure() {
+  label="$1"
+  file="$2"
+  if read -r kind ten minute rest 2>/dev/null <"$file"; then
     case "$kind:$minute" in
-      some:avg60=*) printf 'CpuPressure: %s\\n' "\${minute#avg60=}" ;;
+      some:avg60=*) printf '%s: %s\\n' "$label" "\${minute#avg60=}" ;;
     esac
   fi
 }
-if [ -r "$cgroup/cpu.pressure" ]; then
-  cpu_pressure "$cgroup/cpu.pressure"
-else
-  cpu_pressure /proc/pressure/cpu
-fi
+for resource in cpu io; do
+  path="$cgroup/$resource.pressure"
+  [ -r "$path" ] || path="/proc/pressure/$resource"
+  wait_pressure "$resource" "$path"
+done
 pressure=$(cat "$cgroup/memory.pressure" 2>/dev/null) || pressure=''
 case "$pressure" in
   'some avg10='*) printf '%s\\n' "$pressure" ;;
@@ -83,7 +93,8 @@ while [ -n "$group" ]; do
     ' "$path/memory.stat"
     sed -n 's/^some avg10=\\([^ ]*\\) .*/SlicePressure: \\1/p' "$path/memory.pressure"
   fi
-  cpu_pressure "$path/cpu.pressure"
+  wait_pressure cpu "$path/cpu.pressure"
+  wait_pressure io "$path/io.pressure"
   group=\${group%/*}
 done`
 
@@ -116,7 +127,15 @@ export let roomOf = (text: string): Room => {
   }
   let limits = [...text.matchAll(/^SliceMemory: (-?\d+)$/gm)]
   let pressures = [...text.matchAll(/^SlicePressure: (\d+(?:\.\d+)?)$/gm)]
-  let cpu = [...text.matchAll(/^CpuPressure: (\d+(?:\.\d+)?)$/gm)]
+  let wait = (resource: 'cpu' | 'io') => {
+    let readings = [
+      ...text.matchAll(new RegExp(`^${resource}: (\\d+(?:\\.\\d+)?)$`, 'gm')),
+    ]
+    if (readings.length) {
+      return Math.max(...readings.map(([, value]) => Number(value)))
+    }
+  }
+  let cpuPressure = wait('cpu'), ioPressure = wait('io')
   return {
     available: Math.max(
       0,
@@ -126,9 +145,8 @@ export let roomOf = (text: string): Room => {
       Number(some[1]),
       ...pressures.map(([, pressure]) => Number(pressure)),
     ),
-    ...cpu.length
-      ? { cpuPressure: Math.max(...cpu.map(([, v]) => Number(v))) }
-      : {},
+    ...cpuPressure == null ? {} : { cpuPressure },
+    ...ioPressure == null ? {} : { ioPressure },
   }
 }
 
@@ -143,6 +161,7 @@ export let room = async (
 export let fits = (r: Room, need: Need = NEED, held = 0): boolean =>
   r.pressure < need.pressure &&
   (r.cpuPressure ?? 0) < (need.cpuPressure ?? Infinity) &&
+  (r.ioPressure ?? 0) < (need.ioPressure ?? Infinity) &&
   r.available - held * need.memory >= need.memory
 
 /** Read the room left for a start, reserving its need for `settle` ms if it

@@ -5,6 +5,7 @@
  * deno run -A bench/yardstick.ts restart <db> <file> <expected count>
  */
 import { line } from '@yaks/query'
+import { backgroundCheck } from '../bin/check-work.ts'
 import { stopwatch } from '@yaks/benchmark'
 import { type Bundle, graph } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
@@ -959,6 +960,7 @@ async function coarse(
 }
 
 if (import.meta.main) {
+  await backgroundCheck()
   let [mode, a, b, c] = Deno.args
   if (mode == 'parse') await parse(a, b)
   else if (mode == 'run') await run(a, b, c)
