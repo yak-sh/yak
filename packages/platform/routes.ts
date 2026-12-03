@@ -672,6 +672,13 @@ export let enabling = (to: string, enable: string[] = []): string => {
 // the apex.
 export let OURS = '/_yaks'
 
+/** The kit stylesheet served at the root of an app's origin. */
+export let APP_CONTROLS_CSS = '/_app-controls.css'
+
+/** A read of the kit stylesheet at its shared address. */
+export let appControlsRead = (method: string, path: string): boolean =>
+  (method == 'GET' || method == 'HEAD') && path == APP_CONTROLS_CSS
+
 /** The platform admin's directory, on the platform's own host (admin.ts). */
 export let ADMIN = '/admin'
 export let ADMIN_CONNECTIONS = `${ADMIN}/connections`

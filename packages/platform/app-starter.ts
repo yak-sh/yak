@@ -1,11 +1,12 @@
 import { esc } from './escape.ts'
 import { type Host, url } from './host.ts'
 import { appStyleGuide } from './app-style-guide.ts'
+import { APP_CONTROLS_CSS } from './routes.ts'
 
 export { appSpecimens } from './app-style-guide.ts'
+export { APP_CONTROLS_CSS } from './routes.ts'
 
 export let APP_SHELL_CSS = '/_app-shell.css'
-export let APP_CONTROLS_CSS = '/_app-controls.css'
 export let APP_SPECIMENS_JS = '/_app-specimens.js'
 
 let head = (title: string, host: Host) =>

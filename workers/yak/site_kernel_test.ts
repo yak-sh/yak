@@ -6,13 +6,68 @@ import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { PAGES, uriOf, WHOLE } from './guide.ts'
-import { kernel } from './probe.ts'
+import { connector, kernel, meta, seed, unique } from './probe.ts'
 import { ADDRESSES } from './seo.ts'
 import type { Env } from './env.ts'
 import * as site from './site.ts'
 import { OPERATOR } from './variant.ts'
 import { UI_GUIDE } from './kept-page.ts'
 import { SHEETS } from './ui-guide.ts'
+
+test('an app can release and load the shared controls from its own origin', async () => {
+  let k = await kernel()
+  let space = unique('kit')
+  let app = 'controls'
+  let host = `${space}.yaks.app`
+  let custom = `${space}.test`
+  let sheet = '/_app-controls.css'
+  let { cookie, eids } = await seed(k, [{ slug: space, apps: [app] }])
+  let agent = connector(k, cookie)
+  await agent.tool('app_files', {
+    space,
+    app,
+    path: 'index.html',
+    content:
+      `<html data-yak-kit><head><link rel="stylesheet" href="${sheet}"></head><body><button>Save</button></body></html>`,
+  })
+  let preview = new URL(String(
+    (await agent.answer('app_preview', {
+      space,
+      app,
+      screenshot: false,
+    })).value?.url,
+  ))
+  let apex = await k.at('yaks.app', sheet)
+  assertEquals(apex.status, 200)
+  let css = await apex.text()
+  assertStringIncludes(css, '@layer yak-controls')
+  let loaded = async (name: string, path: string) => {
+    let page = await k.at(name, path)
+    assertEquals(page.status, 200)
+    let { document } = parseHTML(await page.text())
+    let link = document.querySelector('link[href$="/_app-controls.css"]')
+    assertEquals(link?.getAttribute('href'), sheet)
+    let styles = await k.at(name, sheet)
+    assertEquals(styles.status, 200)
+    assertStringIncludes(styles.headers.get('content-type') ?? '', 'text/css')
+    assertEquals(await styles.text(), css)
+    let etag = styles.headers.get('etag')
+    assert(etag)
+    let held = await k.at(name, sheet, { headers: { 'if-none-match': etag } })
+    assertEquals(held.status, 304)
+  }
+  await loaded(preview.host, preview.pathname)
+  await agent.tool('app_deploy', { space, app })
+  await loaded(host, `/${app}/`)
+  await meta(k).apply([{
+    hostname: {
+      name: custom,
+      serves: eids[`${space}/${app}`],
+      stage: 'active',
+    },
+  }])
+  await loaded(custom, '/')
+})
 
 // The generated addresses, through the kernel, at the apex and not on a space's
 // hostname — where robots.txt is the customer's own file (@yaks/platform/routes) and always

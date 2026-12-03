@@ -147,6 +147,20 @@ test('a public Site miss and the kernel compete after the cache glance', async (
   }
 })
 
+test('the front routes the shared controls directly to the kernel', async () => {
+  let f = front(() => page(), () =>
+    new Response('controls', {
+      headers: { 'content-type': 'text/css' },
+    }))
+  let address = 'https://ada.yaks.app/_app-controls.css'
+  let styles = await f.go(address, { headers: { 'if-none-match': '"kit"' } })
+  assertEquals(styles.headers.get('content-type'), 'text/css')
+  assertEquals(await styles.text(), 'controls')
+  assertEquals(f.asked, [])
+  assertEquals(f.forwarded.map((req) => req.url), [address])
+  assertEquals(f.forwarded[0].headers.get('if-none-match'), '"kit"')
+})
+
 test('the front serves immutable public packages from Site without forwarding credentials', async () => {
   let path = `/__packages/${'a'.repeat(64)}/entry.js`
   let asked: Request[] = []

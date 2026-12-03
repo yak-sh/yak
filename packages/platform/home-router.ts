@@ -1,5 +1,5 @@
 import { covers } from './files.ts'
-import { OURS } from './routes.ts'
+import { APP_CONTROLS_CSS, OURS } from './routes.ts'
 
 // A glob is read as an app's declared routes are (@yaks/platform/files
 // `covers`): `*` is any run of characters, slashes included.
@@ -9,7 +9,7 @@ export { covers }
  * The paths no `first` glob may name, and which the home app's router is never
  * asked about first (apps.ts `claims`). On a space's hostname the kernel
  * answers some of them itself (D-34197 rung 1): the store doors, `/_yaks` and
- * the webhooks under it, and a POST to `/deploy` (kernel.ts `serve`).
+ * the webhooks under it, the kit stylesheet, and a POST to `/deploy`.
  * `/login`, `/connect` and `/mcp` are the kernel's at the apex only; on a
  * space's hostname they reach the home app like any path no app claims.
  * `/api/*` is here beside `/<app>/api/*` because the home app is served at the
@@ -24,6 +24,7 @@ export let PLATFORM_PATHS = [
   '/mcp',
   '/api/*',
   '/*/api/*',
+  APP_CONTROLS_CSS,
   OURS,
   `${OURS}/*`,
 ]

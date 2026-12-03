@@ -58,6 +58,7 @@ import {
 } from '../view-point.ts'
 import { type Conversion, conversionOf, keep } from '../arrival.ts'
 import {
+  appControlsRead,
   collapsed,
   foreign,
   guarded,
@@ -546,7 +547,8 @@ let serving = async (
     headers.delete(FRONT_VIEW)
     req = new Request(req, { headers })
   }
-  if (preview) {
+  let url = new URL(req.url), path = url.pathname
+  if (preview || appControlsRead(req.method, path)) {
     waiting('kernel_wait')
     return await env.KERNEL.fetch(
       new Request(req, {
@@ -556,7 +558,6 @@ let serving = async (
   }
   let at = Date.now(), cold = served++ == 0, said: string[] = []
   let host = hostOf(req, env)
-  let url = new URL(req.url), path = url.pathname
   let socket = req.headers.get('upgrade') == 'websocket' && socketAttempt(url)
   if (socket) {
     console.log({
