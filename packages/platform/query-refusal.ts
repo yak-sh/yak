@@ -102,6 +102,24 @@ export let queryRefusal = async (
         'to return the title and slug, or .app&.order=doc.title to sort.',
     )
   }
+  if (at == PLATFORM_STORE && /^\.version is a property,/.test(message)) {
+    return explain(
+      'Use .app.version for the version currently served, .deploy.version for a release in the app’s history, or .published.version for the version offered to install.',
+    )
+  }
+  if (
+    at == PLATFORM_STORE &&
+    /unknown propert(?:y|ies): [^—]*\bapp\.live\b/.test(message)
+  ) {
+    return explain(
+      'Use .app.version to read the version currently served. To find apps with a live release, send q: ".app.version>0&!trashed".',
+    )
+  }
+  if (at == PLATFORM_STORE && word == 'listed') {
+    return explain(
+      'Use .app&.published&.gallery.listed_at&!trashed for gallery listings. Use .app&.published&!trashed for apps offered for installation.',
+    )
+  }
   if (/unknown property: deploy\.at\b/.test(message)) {
     return explain(
       'Release time is created.at on the same entity as deploy. Replace deploy.at ' +

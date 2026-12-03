@@ -131,7 +131,7 @@ let typeOf = (v: Vocab, comp: string, prop: string): PropType => {
   }
   if (p.category == 'enum') {
     return {
-      enum: p.values ?? [],
+      enum: p.values?.map(String) ?? [],
       ...(p.aliases ? { aliases: p.aliases } : {}),
     }
   }

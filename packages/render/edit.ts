@@ -65,7 +65,7 @@ let parse = (input: unknown, c: Prop): unknown => {
     let alias = Object.entries(c.aliases ?? {})
       .find(([key]) => key.toLowerCase() == text)?.[1]
     return c.values!.find((v) =>
-      v.toLowerCase() == (alias ?? text).toLowerCase()
+      String(v).toLowerCase() == (alias ?? text).toLowerCase()
     ) ??
       fail(c, `one of ${c.values!.join(', ')}`)
   }

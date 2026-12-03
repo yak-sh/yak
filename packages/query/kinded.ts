@@ -17,7 +17,7 @@ let slug = (c: Clause) =>
 
 // A selector can establish a kind for its conjunction. Across an alternation
 // it must establish the same kind in every arm to apply outside that group.
-let selects = (v: Kinds, c: Clause, comp: string): boolean => {
+export let selects = (v: Kinds, c: Clause, comp: string): boolean => {
   if (c.kind == 'and') return c.clauses.some((x) => selects(v, x, comp))
   if (c.kind == 'or') return c.clauses.every((x) => selects(v, x, comp))
   if (c.kind != 'pred' || c.not || c.where) return false

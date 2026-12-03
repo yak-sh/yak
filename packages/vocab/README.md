@@ -120,13 +120,15 @@ Binary query equality and list operands use standard base64 text. Byte values
 compare by content; ordering is lexicographic by unsigned byte, and ordinary
 text operations on binary properties are refused.
 
-Every property declares `type`. A reference or enum declares `type: 'string'`.
-An authored component name starts with a lowercase letter and contains letters,
-digits or underscores, up to 40 characters. Property names follow the same rule
-and cannot be `entity` or `eid`. CamelCase component names are accepted only
-with `sync: 'none'`, for [@yaks/ux](../ux/README.md) state. Names starting with
-`_` belong to the [meta vocabulary](#a-vocabulary-as-entities), and `storable`
-refuses them in authored vocabulary documents.
+Every property declares `type`. References use `type: 'string'`. An enum lists
+values of its declared type, which can be string, number or integer. Numeric
+enums store and query their members as numbers. An authored component name
+starts with a lowercase letter and contains letters, digits or underscores, up
+to 40 characters. Property names follow the same rule and cannot be `entity` or
+`eid`. CamelCase component names are accepted only with `sync: 'none'`, for
+[@yaks/ux](../ux/README.md) state. Names starting with `_` belong to the
+[meta vocabulary](#a-vocabulary-as-entities), and `storable` refuses them in
+authored vocabulary documents.
 
 The native JSON Schema keywords include `type`, `format`, `enum`, `const`,
 `default`, `description` and `examples`. `coreVocabulary` declares the yaks

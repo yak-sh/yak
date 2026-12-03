@@ -312,7 +312,7 @@ let slot = (at: At, hop: Hop, pre: string): Found => {
   if (hop.prop == 'eid') return ids(at, 'entity', pre)
   let p = at.v.prop(hop.comp, hop.prop)
   if (!p) return []
-  if (p.category == 'enum') return fits(cands(p.values ?? [], hop.prop), pre)
+  if (p.values) return fits(cands(p.values.map(String), hop.prop), pre)
   if (p.category == 'ref') return ids(at, p.ref || 'entity', pre)
   if (p.scalar == 'bool') {
     return fits(

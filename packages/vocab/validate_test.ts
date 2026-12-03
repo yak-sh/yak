@@ -103,7 +103,7 @@ test('storable refuses what a table cannot lower', () => {
     said.includes('Name it "bell_two", and read and write it by that name'),
   )
   assert(
-    said.includes('recipe.numbered is a closed set — its type is "string"'),
+    said.includes('recipe.numbered enum must list one or more number values'),
   )
 })
 

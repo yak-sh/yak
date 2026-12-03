@@ -47,6 +47,9 @@ export let valued = (f, raw) => {
 let stored = (f, text) => {
   if (f.control == 'bool') return text == 'true'
   if (text.trim() == '') return null
+  if (f.control == 'choice') {
+    return f.choices.find((choice) => String(choice) == text) ?? text
+  }
   if (f.control == 'number') {
     let n = Number(text)
     if (Number.isNaN(n)) throw new Error(`${f.label} should be a number`)

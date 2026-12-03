@@ -417,7 +417,7 @@ let propOf = (
   typed(comp, prop, s)
   let category: Prop['category'] = s.ref != null
     ? 'ref'
-    : s.enum != null
+    : s.enum != null && s.type == 'string'
     ? 'enum'
     : 'scalar'
   let scalar = category == 'scalar' ? scalarOf(s) : undefined
@@ -655,7 +655,7 @@ let FORMAT: Partial<Record<Scalar, string>> = {
   priority: 'priority',
 }
 let declared = (c: Prop): string => {
-  if (c.category == 'enum') return c.values!.join('|')
+  if (c.values) return c.values.join('|')
   if (c.category == 'ref') return `ref ${c.ref}`
   if (c.scalar == 'jsonb') return c.types!.join('|')
   if (c.scalar == 'binary') return 'bytes'
@@ -1734,6 +1734,11 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
           !(String(val) in (c.aliases ?? {}))
         ) {
           errs.push(`${comp}.${k} is one of ${c.values!.join(', ')}`)
+        } else if (
+          c.category == 'scalar' && c.values &&
+          (typeof val != 'number' || !c.values.includes(val))
+        ) {
+          errs.push(`${comp}.${k} is one of ${c.values.join(', ')}`)
         } else if (
           c.category == 'scalar' &&
           (c.scalar == 'number' || c.scalar == 'priority') &&

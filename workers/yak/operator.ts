@@ -2231,7 +2231,9 @@ export let operating = (
       if (!await served?.(from)) {
         throw refuse(
           'arguments',
-          `The Operator has no available ${from} provider.`,
+          `The Operator has no available ${from} provider for this account. ` +
+            'Sign in as a platform admin who owns the machine’s tunnel and can write in this space. ' +
+            'In the yak CLI, select that account with --as.',
         )
       }
       if (model || from == MACHINE_ONLY) {

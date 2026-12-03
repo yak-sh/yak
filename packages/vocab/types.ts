@@ -62,7 +62,7 @@ export type Prop = {
   description?: string
   category: 'scalar' | 'enum' | 'ref'
   scalar?: Scalar
-  values?: string[] // enum members
+  values?: (string | number)[] // enum members
   /** the JSON types a `jsonb` property holds, as declared (`['object']`,
    * `['string', 'array']`) */
   types?: string[]
@@ -286,7 +286,7 @@ export type PropSchema = {
   // native
   format?: string
   contentEncoding?: string
-  enum?: readonly string[]
+  enum?: readonly (string | number)[]
   const?: unknown
   default?: unknown
   description?: string

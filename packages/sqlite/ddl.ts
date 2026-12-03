@@ -223,10 +223,10 @@ let fallback = (c: Prop): Expr | undefined => {
 // admitted here too (an alias is an accepted input value), so the engine never
 // rejects what the loader accepted.
 let closed = (c: Prop): Expr | undefined =>
-  c.category == 'enum'
+  c.values
     ? among(
       col(field(c.prop)),
-      [...c.values!, ...Object.keys(c.aliases ?? {})].map(lit),
+      [...c.values, ...Object.keys(c.aliases ?? {})].map(lit),
     )
     : undefined
 

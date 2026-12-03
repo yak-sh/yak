@@ -1953,7 +1953,8 @@ operator_chat:
     With provider machine-only, model steps run on your machine, including
     for another space whose Operator you may use. Select the space that owns
     the app. This mode is available to platform admins with an owned tunnel
-    and has no paid hosted fallback.
+    and has no paid hosted fallback. In the yak CLI, use --as to select the
+    tunnel owner's saved account.
 conversation_projects:
   title: List the spaces you can talk in
   step:

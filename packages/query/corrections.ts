@@ -1,16 +1,18 @@
 import { nearest, type Vocab } from '@yaks/vocab'
 import { and, type Clause, compares, count, type Pred, present } from './ast.ts'
+import { selects } from './kinded.ts'
 import { map } from './map.ts'
 import { parse } from './parse.ts'
 import { stringify } from './stringify.ts'
 
-let alternatives = (vocab: Vocab, path: string): string[][] => {
+let alternatives = (vocab: Vocab, path: string, query: Clause): string[][] => {
   let [first, second, ...rest] = path.split('.')
   if (rest.length) return []
   if (second == null) {
-    return vocab.comp(first) || vocab.kind(first) || vocab.assoc(first)
-      ? []
-      : vocab.all.filter((c) => vocab.prop(c, first)).map((c) => [c, first])
+    if (vocab.comp(first) || vocab.kind(first) || vocab.assoc(first)) return []
+    let homes = vocab.all.filter((c) => vocab.prop(c, first))
+    let selected = homes.filter((c) => selects(vocab, query, c))
+    return (selected.length ? selected : homes).map((c) => [c, first])
   }
   if (!vocab.comp(first) || vocab.prop(first, second)) {
     return []
@@ -54,7 +56,7 @@ export let corrections = (
   let ast = parse(line)
   let places: Correction[] = correction
     ? [correction]
-    : alternatives(vocab, path).map((next) => ({
+    : alternatives(vocab, path, ast).map((next) => ({
       path: next,
       alongside: next.length == 1 && next[0] != comp ? comp : undefined,
     }))

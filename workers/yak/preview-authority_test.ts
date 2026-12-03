@@ -61,6 +61,15 @@ await tool('app_files', {
   path: 'index.html',
   content: '<html><body>A private draft</body></html>',
 })
+await tool('app_files', {
+  app: 'authority',
+  path: 'vocab.json',
+  content: JSON.stringify({
+    $defs: {
+      pledge: { properties: { amount: { type: 'number', enum: [5, 25] } } },
+    },
+  }),
+})
 let preview = await tool('app_preview', { app: 'authority', screenshot: false })
 let url = String(preview.value!.url)
 let request = (path: string, init?: RequestInit) =>
@@ -83,6 +92,24 @@ test('a draft preview carries serving authority to its store reads and writes', 
   equal(result.status, 200)
   equal(rows.length, 1)
   equal(rows[0].doc.title, 'Private')
+})
+
+test('a draft keeps numeric enum members as numbers and rejects other amounts', async () => {
+  let write = (amount: number) =>
+    request('api/apply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([{
+        entity: { eid: '$pledge' },
+        pledge: { amount },
+      }]),
+    })
+  equal((await write(25)).status, 200)
+  equal((await write(11)).status, 400)
+  let response = await request('api/query?q=.pledge.amount>10')
+  equal(response.status, 200)
+  let result = await response.json()
+  equal(result.map((row: { pledge: unknown }) => row.pledge), [{ amount: 25 }])
 })
 
 let { shim } = await import('./dispatch.ts')

@@ -190,7 +190,7 @@ export let ladders = (v: Vocab): Derived => {
     if (!l || !p) continue
     got[`${comp}.status`] = {
       tag: tagOf(p),
-      values: p.values,
+      values: p.values?.map(String),
       expr: (owner) =>
         when(
           l.rungs.map((

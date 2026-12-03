@@ -104,7 +104,7 @@ export let tools = [worded(
         keep: {
           type: 'boolean',
           description:
-            "with released: true, keeps the screenshot as the picture of the live version, which stays that version's when the app moves on; an owner's",
+            'Save the screenshot as the picture of the current release. Requires released: true (or draft: null) and screenshot: true (the default).',
         },
       },
       required: ['app'],

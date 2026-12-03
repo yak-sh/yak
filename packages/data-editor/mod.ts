@@ -45,7 +45,7 @@ export type Field = {
   control: Control
   hint?: string
   ref?: string
-  choices?: readonly string[]
+  choices?: readonly (string | number)[]
   readOnly?: true
 }
 

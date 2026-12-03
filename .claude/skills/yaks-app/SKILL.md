@@ -13,13 +13,15 @@ description: >
 For a task changing a hosted yaks app, use its space's Operator on the box:
 
 ```sh
-yak operator_chat --space <space> --provider machine-only --say @<task-brief>
+yak operator_chat --space <space> --as <tunnel-owner> --provider machine-only --say @<task-brief>
 ```
 
-Name the app and give the task's words and feedback. Use the account that owns
-the box's tunnel and has access to the app. Follow the returned task with
-`operator_read` in the same space, and keep `--provider machine-only` when
-sending follow-ups.
+On the shared box, the tunnel is on Jeff's personal space and its saved
+account is `jeff`. The default agent account is for checks. The selected
+account needs access to the app's space as well as ownership of the tunnel.
+Name the app and give the task's words and feedback. Follow the returned task
+with `operator_read` in the same space and under the same account. Keep
+`--provider machine-only` when sending follow-ups.
 
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them

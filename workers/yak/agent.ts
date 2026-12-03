@@ -569,7 +569,7 @@ let held = (
         let path = e.prop
         if (
           typeof path == 'string' &&
-          (!hint && path.includes('.') ||
+          (!hint && (at || path.includes('.')) ||
             at && e.message.startsWith(`.${path} is a property,`))
         ) {
           let vocab = location == META_STORE
@@ -581,8 +581,8 @@ let held = (
               ? `unknown property: ${path} — ${property.message}`
               : e.message)
           let fixes = corrections(vocab, one, path, property)
-          if (fixes.length) {
-            let lines = fixes.map((q) =>
+          if (fixes.length && (!hint || fixes.length <= 3)) {
+            let lines = fixes.slice(0, 3).map((q) =>
               JSON.stringify(
                 said ? conjoin(q, `.in=${said}`) : q,
               )

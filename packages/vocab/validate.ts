@@ -84,12 +84,24 @@ let storableProp = (
   if (s.items !== undefined && !said.includes('array')) {
     return [`${comp}.${prop} has items — say "type": "array"`]
   }
-  if ((s.ref != null || s.enum != null) && s.type != 'string') {
-    return [
-      `${comp}.${prop} is ${
-        s.ref != null ? 'a reference' : 'a closed set'
-      } — its type is "string"`,
-    ]
+  if (s.ref != null && s.type != 'string') {
+    return [`${comp}.${prop} is a reference — its type is "string"`]
+  }
+  if (s.enum != null) {
+    let number = s.type == 'number' || s.type == 'integer'
+    if (s.type != 'string' && (!number || s.ref != null || s.aliases != null)) {
+      return [
+        `${comp}.${prop} enum requires a string, number or integer property; references and aliases require strings`,
+      ]
+    }
+    let valid = (v: unknown) =>
+      number
+        ? typeof v == 'number' && Number.isFinite(v) &&
+          (s.type != 'integer' || Number.isInteger(v))
+        : typeof v == 'string'
+    if (!Array.isArray(s.enum) || !s.enum.length || !s.enum.every(valid)) {
+      return [`${comp}.${prop} enum must list one or more ${s.type} values`]
+    }
   }
   if (s.ref != null) {
     let words = ['cascade', 'detach', 'release', 'keep']

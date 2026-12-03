@@ -579,8 +579,10 @@ import {
   appDerived,
   appDoc,
   appVocab,
+  componentsOf,
   gitVocab,
   grew,
+  lentDocs,
   meant,
   metaKeywords,
   numbered,
@@ -7488,14 +7490,14 @@ export class Store extends Durable {
   async #taught(answer: Response): Promise<Response> {
     if (answer.ok || this.#get('name') == PLATFORM_STORE) return answer
     let said = await answer.json() as { error?: string; message?: string }
-    let defs = meant(this.#get('vocab')).$defs ?? {}
-    let own = Object.keys(defs).filter((c) =>
-      defs[c]?.tool !== true && defs[c]?.lens !== true
-    ).sort()
+    let manifest = meant(this.#get('vocab'))
+    let own = [...new Set(componentsOf([manifest, ...lentDocs(manifest)]))]
+      .sort()
+    let vocab = this.#graph.vocab
     let message = inAppWords(
       said.message ?? '',
       own,
-      (c) => Object.keys(defs[c]?.properties ?? {}),
+      (c) => vocab.props(c),
     )
     let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
     let taught = /^unknown (prop: \.\w|component)/.test(message) &&

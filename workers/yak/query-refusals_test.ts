@@ -49,6 +49,21 @@ test('graph_query refusals in a checks app speak its words', async () => {
       '.note',
       '.note is a property, not a component — try `.check.note`',
     )
+    let group = await refused(
+      '.face_name_request&.group',
+      '.face_name_request.group',
+    )
+    let groupRetry = /Try q: ("[^"]+")/.exec(group.message)?.[1]
+    assertEquals(
+      JSON.parse(
+        await agent.tool('graph_query', {
+          app: 'checks',
+          q: JSON.parse(groupRetry!),
+        }),
+      ),
+      [],
+    )
+    assertEquals(group.message.includes(' or "'), false)
     for (
       let [q, hint] of [
         ['.id', '.check.id'],
@@ -100,6 +115,25 @@ test('graph_query refusals in a checks app speak its words', async () => {
     )
     let admin = connector(k, k.owner.cookie)
     let app = 'yak/platform'
+    for (
+      let [query, fix] of [
+        ['.app&.version .limit=1', '.app&.app.version&.limit=1'],
+        ['.app.live', '.app.version>0&!trashed'],
+        ['.listed', '.app&.published&.gallery.listed_at&!trashed'],
+      ]
+    ) {
+      await assertRejects(
+        () => admin.tool('graph_query', { app, q: query }),
+        Error,
+        fix,
+      )
+      assertEquals(
+        Array.isArray(
+          JSON.parse(await admin.tool('graph_query', { app, q: fix })),
+        ),
+        true,
+      )
+    }
     await assertRejects(
       () => admin.tool('graph_query', { q: '.name .in=yak/platform' }),
       Error,
