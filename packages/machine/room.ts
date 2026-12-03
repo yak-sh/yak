@@ -1,6 +1,5 @@
-// A machine's room: the memory it has free and how hard it is pressed for
-// memory, read the same way on every computer (one control script over its
-// transport) and judged by pure functions. Whatever starts work on a machine
+// A machine's room: available memory and pressure on memory and CPUs, read
+// in one control call and judged by pure functions. Whatever starts work on a machine
 // asks its {@link admitter} first, and work that does not fit waits for room
 // rather than taking the machine down.
 
@@ -11,8 +10,9 @@ import { quote } from './workspace.ts'
 
 /** What a machine has room for: the bytes it could give without swapping,
  * and the share of the last ten seconds some task waited
- * for memory (PSI `some avg10`, a percentage). */
-export type Room = { available: number; pressure: number }
+ * for memory (PSI `some avg10`, a percentage). On Linux it also carries the
+ * share of the last minute some task waited for CPU. */
+export type Room = { available: number; pressure: number; cpuPressure?: number }
 
 /** What one more run needs of a machine, and how long a run admitted holds a
  * reservation before the machine's own reading counts it. */
@@ -21,18 +21,37 @@ export type Need = {
   memory: number
   /** the memory pressure (PSI `some avg10`) at or past which nothing starts */
   pressure: number
+  /** the sustained CPU pressure (PSI `some avg60`) that defers starts */
+  cpuPressure?: number
   /** ms a run admitted is reserved for: it starts small and grows */
   settle: number
 }
 
 /** A run on the box peaked at 3.6 GB (memory and swap) at p90 over 135 runs
  * (T-1463): its test run, not its agent. It reaches that within minutes. */
-export let NEED: Need = { memory: 4 * 1024 ** 3, pressure: 10, settle: 300_000 }
+export let NEED: Need = {
+  memory: 4 * 1024 ** 3,
+  pressure: 10,
+  cpuPressure: 30,
+  settle: 300_000,
+}
 
 /** Read the machine's pressure, then its memory, in one control call. In a
  * container the cgroup mount root covers the machine's work, including runs
  * outside the caller's own service cgroup. */
 export let SCRIPT = `cgroup=/sys/fs/cgroup
+cpu_pressure() {
+  if read -r kind ten minute rest 2>/dev/null <"$1"; then
+    case "$kind:$minute" in
+      some:avg60=*) printf 'CpuPressure: %s\\n' "\${minute#avg60=}" ;;
+    esac
+  fi
+}
+if [ -r "$cgroup/cpu.pressure" ]; then
+  cpu_pressure "$cgroup/cpu.pressure"
+else
+  cpu_pressure /proc/pressure/cpu
+fi
 pressure=$(cat "$cgroup/memory.pressure" 2>/dev/null) || pressure=''
 case "$pressure" in
   'some avg10='*) printf '%s\\n' "$pressure" ;;
@@ -64,6 +83,7 @@ while [ -n "$group" ]; do
     ' "$path/memory.stat"
     sed -n 's/^some avg10=\\([^ ]*\\) .*/SlicePressure: \\1/p' "$path/memory.pressure"
   fi
+  cpu_pressure "$path/cpu.pressure"
   group=\${group%/*}
 done`
 
@@ -96,6 +116,7 @@ export let roomOf = (text: string): Room => {
   }
   let limits = [...text.matchAll(/^SliceMemory: (-?\d+)$/gm)]
   let pressures = [...text.matchAll(/^SlicePressure: (\d+(?:\.\d+)?)$/gm)]
+  let cpu = [...text.matchAll(/^CpuPressure: (\d+(?:\.\d+)?)$/gm)]
   return {
     available: Math.max(
       0,
@@ -105,6 +126,9 @@ export let roomOf = (text: string): Room => {
       Number(some[1]),
       ...pressures.map(([, pressure]) => Number(pressure)),
     ),
+    ...cpu.length
+      ? { cpuPressure: Math.max(...cpu.map(([, v]) => Number(v))) }
+      : {},
   }
 }
 
@@ -118,6 +142,7 @@ export let room = async (
 /** Whether one more run fits, with `held` runs admitted but not yet grown. */
 export let fits = (r: Room, need: Need = NEED, held = 0): boolean =>
   r.pressure < need.pressure &&
+  (r.cpuPressure ?? 0) < (need.cpuPressure ?? Infinity) &&
   r.available - held * need.memory >= need.memory
 
 /** Read the room left for a start, reserving its need for `settle` ms if it

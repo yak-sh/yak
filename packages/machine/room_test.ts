@@ -60,6 +60,16 @@ test('a pressed machine admits nothing, however much is free', async () => {
   equal(await admitted(20, 10, [0]), 0)
 })
 
+test('sustained CPU pressure queues a start even with memory free', async () => {
+  let host = text(16 * GB / 1024, 0)
+  let pressed = roomOf(host + 'CpuPressure: 11.5\nCpuPressure: 38.25\n')
+  equal(pressed.cpuPressure, 38.25)
+  let samples = [pressed, roomOf(host + 'CpuPressure: 15\n')]
+  let admit = admitter(() => Promise.resolve(samples.shift()!))
+  equal(await admit(), false)
+  equal(await admit(), true)
+})
+
 test('a reservation lapses once its run has settled', async () => {
   equal(await admitted(5, 0, [0, 1, NEED.settle]), 2)
 })

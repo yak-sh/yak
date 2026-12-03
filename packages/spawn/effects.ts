@@ -53,7 +53,10 @@ export let WAIT = 15_000
 
 let describeRoom = (room: Room): string =>
   `${(room.available / 1024 ** 3).toFixed(1)} GiB available, ` +
-  `${room.pressure}% memory pressure (PSI avg10)`
+  `${room.pressure}% memory pressure (PSI avg10)` +
+  (room.cpuPressure == null
+    ? ''
+    : `, ${room.cpuPressure}% CPU pressure (PSI avg60)`)
 
 /** What these handlers are given: the open graph, where a failure is told
  * (@yaks/cli `Host.report`), and where a release the host awaits before its
