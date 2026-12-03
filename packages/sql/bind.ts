@@ -1386,10 +1386,18 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
   return best
 }
 
+/** The most entities a path's leaf component may be worn by for a presence
+ * at its far end to be read from them (`seekable`). */
+let WORN = 1024
+
 // Whether a path's equality can be read from its far end, one index seek per
 // hop: every hop a stored reference into the entity table, and the leaf a
-// stored reference compared with eids (every stored reference is indexed) or
-// an indexed column compared with a value.
+// stored reference compared with eids (every stored reference is indexed), an
+// indexed column compared with a value, or the presence of a component few
+// entities wear. Those few are its table's rows: `.entry .created.by.person`
+// seeks the box's eight people's 8,519 `created` rows by `created.by`, where
+// testing each of its 2.1 million entries for whom it was created by read
+// them all, 11 s on a cold page cache.
 let seekable = (ctx: Ctx, hops: Hop[], p: Pred): boolean => {
   let leaf = hops.at(-1)!
   // An unmasked archetype is a stored, indexed reference too. Seeking it
@@ -1402,9 +1410,15 @@ let seekable = (ctx: Ctx, hops: Hop[], p: Pred): boolean => {
     !computed(ctx.v, h.comp) &&
     ctx.v.prop(h.comp, h.prop)?.computed === false &&
     !ctx.derived[`${h.comp}.${h.prop}`]
-  return hops.length > 1 && opOf(p) == '' && flat(p.value) != '' &&
-    !!ctx.d.refCol && hops.every(stored) &&
-    hops.slice(0, -1).every((h) => !lands(ctx.v, h.comp, h.prop)) &&
+  let refs = hops.length > 1 && !!ctx.d.refCol &&
+    hops.slice(0, -1).every((h) => stored(h) && !lands(ctx.v, h.comp, h.prop))
+  if (!leaf.prop) {
+    return refs && opOf(p) == EXISTS && leaf.comp != 'entity' &&
+      !computed(ctx.v, leaf.comp) &&
+      (ctx.d.scoped || readsStored(ctx.d, ctx.v, leaf.comp)) &&
+      ctx.crowded?.(leaf.comp, WORN) === false
+  }
+  return refs && opOf(p) == '' && flat(p.value) != '' && stored(leaf) &&
     (isRef(ctx.v, leaf.comp, leaf.prop)
       ? !!literals(p.value)?.length
       : !!leading(ctx, leaf.comp, leaf.prop))
@@ -1437,7 +1451,20 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
       where,
     })
   let n = hops.length - 1, leaf = hops[n]
-  let key = inline(col(field(leaf.prop), at(n)), ctx.v)
+  let set = leaf.prop ? rows(n, leafTest(ctx, leaf, p, at(n))) : rows(n, TRUE)
+  for (let i = n - 1; i > 0; i--) {
+    set = rows(i, among(col(field(hops[i].prop), at(i)), set))
+  }
+  let [root] = hops
+  return and(
+    cond(ctx.d.presence(root.comp)),
+    among(raw(refKey(ctx, root.comp, root.prop)), set),
+  )
+}
+
+// The test a seekable path's leaf row passes: its property holds the value.
+let leafTest = (ctx: Ctx, leaf: Hop, p: Pred, alias: string): Cond => {
+  let key = inline(col(field(leaf.prop), alias), ctx.v)
   let def = ctx.v.prop(leaf.comp, leaf.prop)!
   if (def.category != 'ref') {
     opaque(tagOf(def), 'a filter on it', `${leaf.comp}.${leaf.prop}`)
@@ -1451,15 +1478,7 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
       `.${leaf.comp}.${leaf.prop} ${p.op}`,
     )
   }
-  let set = rows(n, cond(test))
-  for (let i = n - 1; i > 0; i--) {
-    set = rows(i, among(col(field(hops[i].prop), at(i)), set))
-  }
-  let [root] = hops
-  return and(
-    cond(ctx.d.presence(root.comp)),
-    among(raw(refKey(ctx, root.comp, root.prop)), set),
-  )
+  return cond(test)
 }
 
 let path = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
@@ -3759,7 +3778,7 @@ let indexedRelation = (
       if (
         comp == 'entity' || !p || p.computed || computed(ctx.v, comp) ||
         ctx.derived[`${comp}.${prop}`] || !needs(opOf(c), c.value) ||
-        opOf(c) == EXISTS || opOf(c) == '~'
+        opOf(c) == EXISTS && !hops || opOf(c) == '~'
       ) continue
       let choice = indexFor(ctx, comp, prop, clauses)
       let index = choice?.name
