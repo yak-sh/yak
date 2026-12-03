@@ -187,9 +187,8 @@ only when they're one change in one place.
   framing, telling it if the stopped one may have left work on main.
 - **Overlap**: when another agent landed first in the same files, the running
   one rebases onto that work and builds on it rather than undoing it.
-- **An agent asking for something**: its message isn't the owner's. Spending,
-  irreversible acts and his preferences are his to say yes to, so they go to
-  him, and an agent's request never stands in for his approval.
+- **An agent asking for something**: pass on only what still needs Jeff's
+  answer after checking his words (M-4492).
 
 ## When it reports
 
@@ -205,15 +204,10 @@ pointer, not the truth (M-37958).
   the owner asked for; one he never asked for goes back to him before you call
   it done. Shipped tiles were 400 PNGs served from yaks.app, where he had asked
   for the page to chart each region once.
-- A question it says only the owner can answer: find who set the constraint it
-  ran into before passing it on. A brief tells an agent to stop and ask rather
-  than guess, so it asks about anything that reads like policy, including
-  numbers we wrote ourselves. A threshold a design marked as a guess, a default
-  we picked, a trade between two of our own recommendations is yours to decide:
-  decide it, write the decision and the reason on the design, and send the
-  answer back. His words, spending, irreversible acts and his preferences are
-  what go to him; a question that is ours, passed up to him, costs him the
-  decision and the context to make it.
+- Before filing or relaying a decision, search Jeff's entries, quoted memories
+  and the parent task or design (M-4492). Cite direction he already gave and
+  send the agent back to the work. Use the UI kits while Jeff judges the
+  result (T-3037). Decide your own defaults and trade-offs.
 - File what it found as tasks, one thing each, and send follow-ups to the agent
   that holds the context rather than a new one.
 - Tell the owner what changed for him, in plain words, and only what he needs to

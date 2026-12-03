@@ -22,10 +22,9 @@ The detail an agent needs to build it (components, package boundaries,
 migration) goes into the tasks of the task tree, where the agent who builds it
 will look.
 
-He doesn't read them all and never blocks on one. When it looks good, decide it
-yourself, build, and adapt afterwards. Only a refactor of something key the
-system relies on is flagged to him, in one line. Priority goes to yaks.app over
-local harness experiments (M-38025).
+When a design looks good and can be undone, decide it yourself and start the
+build. Bring irreversible choices to Jeff. Prioritize yaks.app over local
+harness experiments (M-38025).
 
 It's the document around parts other skills shape: each component is shaped
 in `vocabulary`, each package and its boundary in `packages-and-plugins`, and
@@ -47,11 +46,11 @@ tree becomes work agents are briefed on (`agent-briefs`).
 - **His own words** (M-31946): the messages that shaped the design, verbatim
   and dated, as comments on it. Your summary of him is strictly less than
   what he said.
-- **His questions are few.** Before a question goes to him, ask whether the
-  answer is reversible, costs no money and turns on no preference only he
-  holds. If so it is yours: write the decision and its reason in the design, and
-  build (M-4492; "why is that blocked on me? by all means, add visit
-  tracking"). What remains carries the option you'd pick and why.
+- **His questions are few.** Search Jeff's entries, quoted memories and the
+  parent task or design before filing a decision (M-4492). Cite and follow
+  direction he already gave. Use the UI kits while he judges the result
+  (T-3037). Decide reversible choices within the authorized budget yourself.
+  Include your recommendation with any question that still needs him.
 
 ## The pulls that make designs wrong
 
@@ -202,8 +201,8 @@ yak task new --project P-1 --tasks @tasks.json --check
 yak task new --project P-1 --tasks @tasks.json
 ```
 
-The result names each filed task beside its local alias. A question only the
-owner can answer (irreversible, spends money, or a preference only he holds) is its own task with `assignee: "U-1"`.
+The result names each filed task beside its local alias. Assign an action only
+Jeff can perform to `U-1`. Ask remaining questions through `decision_new`.
 
 ## When an agent drafts it
 
