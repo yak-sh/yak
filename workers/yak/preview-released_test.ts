@@ -339,6 +339,16 @@ test('an expired preview step shows what was on the page and stops later steps',
   assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')
   equal(visits.at(-1)?.screenshot, false)
   equal(did.slice(start), [])
+
+  let inspection = await agent.answer('app_preview', {
+    space,
+    app: 'shut',
+    released: true,
+    screenshot: false,
+    steps: [{ wait: 0 }],
+  })
+  assertStringIncludes(String(inspection.text), 'button#refresh — "Refresh"')
+  equal(did.slice(start), [])
 })
 
 test('a released private preview executes steps in its signed-in browser', async () => {

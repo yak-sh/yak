@@ -11,6 +11,7 @@ import { validateToolInput } from '@yaks/vocab/tools'
 import { draftsOf, theirs } from './written.ts'
 import { making } from './canvas-read.ts'
 import { makingOf } from '@yaks/platform/app-canvas'
+import { type AppDraft, toolDraft } from '@yaks/platform/draft-choice'
 import { parseHTML } from 'linkedom'
 
 let runtime = platform(SECRET)
@@ -306,6 +307,56 @@ test("files select this session's only current draft among other sessions' draft
     )
   equal((await read()).value?.content, 'updated')
   equal((await read(b)).value?.content, 'other session')
+
+  let c = (await write('second draft', alice, 'new')).value?.draft as string
+  equal((await read(c)).value?.content, 'second draft')
+  equal((await read(a)).value?.content, 'updated')
+  let refusal = await choices(
+    () => write('unaddressed edit', alice),
+    [a, b, c].map((id) => [id, ['index.html']]),
+  )
+  let option = (id: string) =>
+    refusal.split('\n').findIndex((line) => line.startsWith(`- ${id}`))
+  ok(option(a) < option(b) && option(c) < option(b), refusal)
+})
+
+test('an implicit file read picks the latest edit among the caller’s drafts', async () => {
+  let draft = (eid: string, via: string, day: string): AppDraft => ({
+    eid,
+    via,
+    by: null,
+    at: `2026-12-${day}T01:00:00.000Z`,
+    base: 1,
+    previewed: null,
+    branch: null,
+  })
+  let first = draft(crypto.randomUUID(), 'caller', '01')
+  let second = draft(crypto.randomUUID(), 'caller', '02')
+  let other = draft(crypto.randomUUID(), 'other', '04')
+  let pick = toolDraft(
+    String,
+    undefined,
+    undefined,
+    undefined,
+    (d) => d.via == 'caller',
+    { latestOwn: true, retry: 'read live' },
+  )
+  equal(
+    await pick(
+      {
+        draftRelease: () => Promise.resolve(null),
+        written: (_, id) =>
+          Promise.resolve(
+            id == first.eid
+              ? [{ path: 'index.html', at: '2026-12-03T01:00:00.000Z' }]
+              : [],
+          ),
+      },
+      { slug: 'site', version: 1 },
+      [first, second, other],
+    ),
+    first,
+  )
 })
 
 test('draft-only apps are listed, and a trashed one names the drafts and how to recover them', async () => {
@@ -318,6 +369,7 @@ test('draft-only apps are listed, and a trashed one names the drafts and how to 
       run('app_files', { ...args, app: `${space.slug}/${app.slice(0, -1)}` }),
     new RegExp(`Active apps \\(closest first\\): [^.]*\\b${app}\\b`),
   ) as Error
+  ok(unknown.message.includes(JSON.stringify({ space: space.slug, app })))
   let listedSpace = unknown.message.match(/app_list\(space: '(.*?)'\)/)![1]
   let listing = () => run('app_list', { space: listedSpace })
   let spaces = (out: Awaited<ReturnType<typeof listing>>) =>

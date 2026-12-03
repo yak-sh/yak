@@ -1077,11 +1077,13 @@ let rendering = async (
           : rendered.loading == 'data'
           ? 'A page data request was still pending when captured.\n'
           : ''
-      }Text: ${JSON.stringify(text)}\nConsole: ${
-        JSON.stringify(rendered.console)
-      }\nErrors: ${JSON.stringify(rendered.errors)}\n${
-        rendered.fit ? fitted(rendered.fit) + '\n' : ''
-      }${
+      }Text: ${JSON.stringify(text)}\n${
+        rendered.elements?.length
+          ? `Visible controls\n${rendered.elements.join('\n')}\n`
+          : ''
+      }Console: ${JSON.stringify(rendered.console)}\nErrors: ${
+        JSON.stringify(rendered.errors)
+      }\n${rendered.fit ? fitted(rendered.fit) + '\n' : ''}${
         scroll
           ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
           : ''

@@ -435,7 +435,9 @@ export let noApp = async (
       local +
       (held.length
         ? ` Active apps (closest first): ${held.join(', ')}. ` +
-          `Retry with space: "${space.slug}" and app set to one of those slugs.`
+          `Retry with ${
+            JSON.stringify({ space: space.slug, app: held[0] })
+          } if that is the app you meant.`
         : '') +
       (exact.length
         ? elsewhere

@@ -88,11 +88,11 @@ type Retry = (draft: string) => string
 
 /** What an editor can choose, with a call naming each draft. */
 export let draftOptions = (
-  drafts: { draft: AppDraft; writes?: Write[] }[],
+  drafts: { draft: AppDraft; writes?: Write[]; own?: boolean }[],
   retry: Retry,
   now: number,
 ) =>
-  drafts.map(({ draft, writes }) => {
+  drafts.map(({ draft, writes, own }) => {
     let first = writes?.reduce<string | null>(
       (at, w) => w.at && (!at || w.at < at) ? w.at : at,
       null,
@@ -106,6 +106,7 @@ export let draftOptions = (
       (draftPaths(writes).join(', ') || 'no files changed')
     return [
       `- ${draft.eid} · ${age} · ${author} · ${base}` +
+      (own ? ' · yours' : '') +
       (draft.behind ? ' · left behind by a release' : '') +
       (changed ? ` · ${changed}` : ''),
       retry(draft.eid),
@@ -222,14 +223,15 @@ type History<A> = {
   written: (app: A, draft: string) => Promise<Write[]>
 }
 
-/** The draft app_files and app_preview use. Only a refusal reads history. */
+/** The draft app_files and app_preview use, reading history for recovery and
+ * to distinguish the caller's latest edits. */
 export let toolDraft = (
   retry: Retry,
   asked?: string | null,
   clock: Clock = system,
   hint = 'Choose a draft by calling:',
   owns?: (draft: AppDraft) => boolean,
-  live?: { onAmbiguity?: boolean; retry: string },
+  live?: { onAmbiguity?: boolean; latestOwn?: boolean; retry: string },
 ) =>
 async <A extends App, D extends AppDraft>(
   history: History<A>,
@@ -237,15 +239,37 @@ async <A extends App, D extends AppDraft>(
   drafts: D[],
 ) => {
   let picked = pick(drafts, asked, owns)
-  if (
-    picked || !asked && (!current(drafts).length ||
-        (!!app.version && live?.onAmbiguity))
-  ) return picked ?? null
+  if (picked) return picked
+  let open = current(drafts)
+  if (!asked && (!open.length || !!app.version && live?.onAmbiguity)) {
+    return null
+  }
+  let own = open.filter((d) => owns?.(d))
+  let writes = new Map<string, Promise<Write[]>>()
+  let written = (draft: AppDraft) => {
+    let held = writes.get(draft.eid)
+    if (!held) writes.set(draft.eid, held = history.written(app, draft.eid))
+    return held
+  }
+  if (!asked && live?.latestOwn && own.length > 1) {
+    let edits = await Promise.all(own.map(async (draft) => ({
+      draft,
+      at: editedAt(draft, await written(draft)) ?? '',
+    })))
+    edits.sort((a, b) => b.at.localeCompare(a.at))
+    if (edits[0].at > edits[1].at) return edits[0].draft
+  }
+  let ranked = [
+    ...own,
+    ...open.filter((d) => !owns?.(d)),
+    ...drafts.filter((d) => d.behind),
+  ]
   let [released, options] = await Promise.all([
     asked ? history.draftRelease(app, asked) : null,
-    Promise.all(drafts.map(async (draft) => ({
+    Promise.all(ranked.map(async (draft) => ({
       draft,
-      writes: await history.written(app, draft.eid),
+      own: owns?.(draft),
+      writes: await written(draft),
     }))),
   ])
   let choices = options.length

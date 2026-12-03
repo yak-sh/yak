@@ -83,7 +83,11 @@ import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
 import { pageAdvice, scope, unasked } from './query-line.ts'
 import { overBudget } from '@yaks/platform/directory-pages'
-import { QUERY_GUIDE, queryRefusal } from '@yaks/platform/query-refusal'
+import {
+  QUERY_GUIDE,
+  queryProperty,
+  queryRefusal,
+} from '@yaks/platform/query-refusal'
 import { apex, type Host, hosted, url as hostUrl } from '@yaks/platform/host'
 import {
   defaultSpace,
@@ -571,7 +575,12 @@ let held = (
           let vocab = location == META_STORE
             ? platformVocab()
             : await spoken(ctx, where)
-          let fixes = corrections(vocab, one, path)
+          let property = queryProperty(vocab, path, location)
+          let message = hint?.message ??
+            (property
+              ? `unknown property: ${path} — ${property.message}`
+              : e.message)
+          let fixes = corrections(vocab, one, path, property)
           if (fixes.length) {
             let lines = fixes.map((q) =>
               JSON.stringify(
@@ -580,7 +589,7 @@ let held = (
             )
             throw new CallError(
               e.name,
-              hint?.message ?? e.message,
+              message,
               `Try q: ${lines.join(' or ')}.`,
             )
           }
@@ -589,7 +598,7 @@ let held = (
             let app = said ?? location
             throw new CallError(
               e.name,
-              e.message,
+              message,
               `List the declared properties with graph_schema ${
                 JSON.stringify({ component, app })
               }, then use one of those property names in the original query.`,

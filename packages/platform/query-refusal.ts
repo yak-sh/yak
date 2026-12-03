@@ -1,11 +1,39 @@
 // Platform-specific advice for refused queries from app pages and agents.
 import { type Clause, map, parse, tokens } from '@yaks/query/core'
+import type { Correction } from '@yaks/query/corrections'
+import type { Vocab } from '@yaks/vocab'
 import { appList, PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
 
 type Advice = { message: string; code?: string }
 let advise = (message: string): Advice => ({ message })
+
+/** Common paths whose intended property lives in the platform's vocabulary. */
+export let queryProperty = (
+  vocab: Vocab,
+  path: string,
+  at?: string,
+): (Correction & { message: string }) | undefined => {
+  if (
+    path == 'draft.app' && at == PLATFORM_STORE &&
+    vocab.prop('app_draft', 'app')
+  ) {
+    return {
+      path: ['app_draft', 'app'],
+      message:
+        'Use .app_draft.app for the app eid on an open file draft, or .app_draft.app.app.slug to filter by slug.',
+    }
+  }
+  if (path == 'face.subject' && vocab.prop('identified', 'person')) {
+    return {
+      path: ['identified', 'person'],
+      alongside: 'face',
+      message:
+        'Use .face&.identified.person to find faces tagged with a person.',
+    }
+  }
+}
 
 let trashList = (space?: string) =>
   `${appList(space)} lists ` +

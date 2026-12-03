@@ -372,6 +372,7 @@ export type Rendered = {
   recorded?: number
   /** The page's visible text, its start and end within `TEXT` characters. */
   text: string
+  elements?: string[]
   console: { type: string; text: string }[]
   /** What each `eval` step came to, in order, as JSON or the error it
    * threw. */
@@ -968,10 +969,10 @@ class ElementWaitExpired extends Error {}
 
 // Runs in the isolated world, like pageText. Return selector hints without
 // copying markup, form values or link destinations.
-let pageAtWait = (selector: string) =>
+let pageElements = (selector?: string) =>
   `(() => {
-  let wanted = ${JSON.stringify(selector)}
-  let control = 'button, input, select, textarea, [role="button"], [role="combobox"]'
+  let wanted = ${JSON.stringify(selector ?? null)}
+  let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
   let visible = (el) => el.getClientRects().length &&
     getComputedStyle(el).visibility === 'visible'
   let name = (el) => [
@@ -986,13 +987,16 @@ let pageAtWait = (selector: string) =>
     .replace(/\\s+/g, ' ').slice(0, 80)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
-  let region = document.querySelector('[role="dialog"], dialog[open], main, [role="main"]')
+  let dialog = Array.from(document.querySelectorAll('dialog[open], [role="dialog"]'))
+    .find(visible)
+  let main = document.querySelector('main, [role="main"]')
   let elements = [
-    ...Array.from(region?.querySelectorAll(control) ?? []).slice(0, 100),
+    ...Array.from(dialog?.querySelectorAll(control) ?? []).slice(0, 100),
+    ...Array.from(main?.querySelectorAll(control) ?? []).slice(0, 100),
     ...Array.from(document.querySelectorAll(control)).slice(0, 100),
-    ...document.querySelectorAll('a[href], h1, nav, main')
+    ...Array.from(document.querySelectorAll('h1, nav, main')).slice(0, 20)
   ]
-  for (let el of elements.slice(0, 220)) {
+  for (let el of elements) {
     if (!visible(el)) continue
     let target = name(el)
     let parent = el.parentElement?.closest('[id], [class]')
@@ -1003,11 +1007,12 @@ let pageAtWait = (selector: string) =>
     hints.add(text ? target + ' — ' + JSON.stringify(text) : target)
     if (hints.size >= 16) break
   }
+  if (wanted === null) return [...hints]
   let hidden = ''
   try {
     let matches = document.querySelectorAll(wanted)
     if (matches.length && !Array.from(matches).some(visible)) {
-      hidden = 'The selector matched ' + matches.length + ' hidden element(s).'
+      hidden = 'The selector matched ' + matches.length + ' hidden element(s). Open the control before targeting it.'
     }
   } catch {
     // Puppeteer also accepts selectors beyond CSS.
@@ -1039,7 +1044,7 @@ let missing = async (
       async (signal) => {
         let world = await isolated(page, signal)
         signal.throwIfAborted()
-        return String(await world.evaluate(pageAtWait(selector)) ?? '').trim()
+        return String(await world.evaluate(pageElements(selector)) ?? '').trim()
       },
     ) || seen
   } catch (e) {
@@ -1049,17 +1054,14 @@ let missing = async (
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
-    }. Check the page diagnostics before retrying.`,
+    }.`,
     `${later ? later + '\n' : ''}${seen}\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
       `In steps[${at - 1}], replace ${
         JSON.stringify(selector)
-      } with a selector for the intended control from the rendered page. ` +
-      'If the selector matched a hidden control, add the step that opens it first. ' +
-      'If the control is on another page, set path to its app-relative route. ' +
-      'To read the page without repeating actions or taking a screenshot, send steps: [{wait: 0}], screenshot: false.',
+      } with a visible selector above. To inspect a page without actions or a screenshot, send steps: [{wait: 0}], screenshot: false.`,
   )
 }
 
@@ -1067,6 +1069,7 @@ type Reading = {
   accessibility?: Checked
   fit?: Fit
   text: string
+  elements?: string[]
   timings?: Timing[]
   scroll?: Scroll
 }
@@ -1079,6 +1082,7 @@ let checked = async (
   time: Clock,
   report: (error: unknown) => void,
   scroll: boolean,
+  preview: boolean,
 ): Promise<Reading> => {
   let read: Reading = { text: '' }
   let world: Awaited<ReturnType<typeof isolated>> | undefined
@@ -1153,6 +1157,13 @@ let checked = async (
         read.text = String(
           await evaluate('reading visible text', pageText(TEXT)),
         )
+        if (preview) {
+          let elements = await evaluate(
+            'reading visible controls',
+            pageElements(),
+          )
+          if (Array.isArray(elements)) read.elements = elements
+        }
         read.timings = await evaluate(
           'reading page timings',
           TIMELINE,
@@ -1166,7 +1177,10 @@ let checked = async (
 }
 
 type Loaded =
-  & Omit<Rendered, 'duration' | 'accessibility' | 'fit' | 'text' | 'timings'>
+  & Omit<
+    Rendered,
+    'duration' | 'accessibility' | 'fit' | 'text' | 'elements' | 'timings'
+  >
   & {
     page: Page
     traced?: Timing[]
@@ -1725,6 +1739,7 @@ export let capture = async (
         },
         !!visit.scroll && !shot.loading && shot.status >= 200 &&
           shot.status < 300,
+        preview,
       )
       browserTiming.diagnostics += time.now() - readingAt
       return {

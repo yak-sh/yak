@@ -427,6 +427,15 @@ test('graph_query gives a working rewrite for person.email and qualifies session
   equal(rows.map((r: { entity: { eid: string } }) => r.entity.eid), [
     them.person,
   ])
+  let projection = await throws(
+    () => ask(`.eid=${them.person}&.fields=person.email`),
+    'unknown property: person.email',
+  ) as Error
+  let retry = /Try q: ("[^"]+")/.exec(projection.message)?.[1]
+  ok(retry, projection.message)
+  equal(JSON.parse(await ask(JSON.parse(retry!)))[0].email, {
+    address: them.email,
+  })
 
   let session = await throws(
     () => ask('.session&.limit=1'),
@@ -443,6 +452,50 @@ test('graph_query gives a working rewrite for person.email and qualifies session
     ok(session.message.includes(corrected), session.message)
     ok(Array.isArray(JSON.parse(await ask(corrected))))
   }
+})
+
+test('graph_query distinguishes open file drafts from typed drafts', async () => {
+  let ask = (q: string) => admin.tool('graph_query', { app: 'yak/platform', q })
+  let app = them.eids[`${other}/shelf`]
+  let { value } = await owner.answer('app_files', {
+    space: other,
+    app: 'shelf',
+    path: 'draft.txt',
+    content: 'still editing',
+  })
+  let { message } = await throws(
+    () => ask(`.draft.app=${app}&.limit=5`),
+    '.app_draft.app',
+  ) as Error
+  let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
+  ok(retry, message)
+  let rows = JSON.parse(await ask(JSON.parse(retry!)))
+  ok(
+    rows.some((row: { entity: { eid: string } }) =>
+      row.entity.eid == value?.draft
+    ),
+  )
+})
+
+test('graph_query rewrites the guessed subject of a detected face', async () => {
+  let at = { space, app: 'faces' }
+  await owner.tool('app_new', { space, slug: at.app, title: 'Faces' })
+  await owner.tool('app_files', {
+    ...at,
+    path: 'package.json',
+    content: JSON.stringify({ dependencies: { '@yaks/face': 'platform' } }),
+  })
+  await owner.tool('app_deploy', at)
+  let ask = (q: string) => owner.answer('graph_query', { ...at, q })
+  let { message } = await throws(
+    () => ask(`.face.subject=${them.person}&.limit=5`),
+    '.identified.person',
+  ) as Error
+  let retry = /Try q: ("[^"]+")/.exec(message)?.[1]
+  ok(retry, message)
+  let q = JSON.parse(retry!)
+  ok(q.includes(`.face&.identified.person=${them.person}`), message)
+  equal((await ask(q)).rows, [])
 })
 
 test('graph_query explains how to scope a query with .in', async () => {

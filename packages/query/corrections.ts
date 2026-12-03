@@ -32,19 +32,15 @@ let alternatives = (vocab: Vocab, path: string): string[][] => {
   return [[second]]
 }
 
-let beside = (vocab: Vocab, c: Pred, comp: string): Clause => {
-  let path = [comp]
-  if (compares(c)) {
-    let props = vocab.props(comp).filter((p) => {
-      let scalar = vocab.prop(comp, p)?.scalar
-      return scalar && scalar != 'jsonb' && scalar != 'binary'
-    })
-    if (props.length != 1) return c
-    path.push(props[0])
-  }
-  let next = { ...c, path }
-  return c.path[0] == comp ? next : and(present(c.path[0]), next)
+let valueOf = (vocab: Vocab, comp: string) => {
+  let props = vocab.props(comp).filter((p) => {
+    let scalar = vocab.prop(comp, p)?.scalar
+    return scalar && scalar != 'jsonb' && scalar != 'binary'
+  })
+  return props.length == 1 ? [comp, props[0]] : undefined
 }
+
+export type Correction = { path: string[]; alongside?: string }
 
 /** Rewrite a refused path while keeping its value and the surrounding
  * query. Each possible owner of a bare property gets its own suggestion. */
@@ -52,10 +48,16 @@ export let corrections = (
   vocab: Vocab,
   line: string,
   path: string,
+  correction?: Correction,
 ): string[] => {
   let [comp, prop, ...rest] = path.split('.')
   let ast = parse(line)
-  let places = alternatives(vocab, path)
+  let places: Correction[] = correction
+    ? [correction]
+    : alternatives(vocab, path).map((next) => ({
+      path: next,
+      alongside: next.length == 1 && next[0] != comp ? comp : undefined,
+    }))
   if (
     prop == 'count' && !rest.length && vocab.comp(comp) &&
     !vocab.prop(comp, prop)
@@ -71,12 +73,13 @@ export let corrections = (
       return [stringify(and(...fixed, count()))]
     }
   }
-  return places.flatMap((place) => {
+  return places.flatMap(({ path: place, alongside }) => {
     let changed = false
+    let value = place.length > 1 ? place : valueOf(vocab, place[0])
     let rewrite = (p: string[]): string[] => {
-      if (p.join('.') != path || place.length < 2) return p
+      if (p.join('.') != path || !value) return p
       changed = true
-      return place
+      return value
     }
     let fix = (c: Clause): Clause => {
       if (c.kind == 'fields') {
@@ -97,10 +100,11 @@ export let corrections = (
         c.kind != 'pred' || c.where || c.not || c.op == '?' ||
         c.path.join('.') != path
       ) return c
-      if (place.length > 1) return { ...c, path: rewrite(c.path) }
-      let next = beside(vocab, c, place[0])
-      changed ||= next !== c
-      return next
+      let target = compares(c) ? value : place
+      if (!target) return c
+      changed = true
+      let next: Pred = { ...c, path: target }
+      return alongside ? and(present(alongside), next) : next
     }
     let next = map(ast, fix)
     return changed ? [stringify(next)] : []

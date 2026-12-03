@@ -658,7 +658,8 @@ let FILES_INPUT: Shape = {
       'Pass an open draft id when several drafts are open, or to choose ' +
         'the draft to discard or use as the base for drafts. Omit draft ' +
         "to use this conversation's only current draft or the app's only current draft. " +
-        'If several current drafts match, an op: list shows live files and all draft IDs when the app has a release. ' +
+        "Read and history prefer this conversation's most recently edited current draft. " +
+        'If the choice is still ambiguous, op: list shows the live files and draft IDs when the app has a release. ' +
         'With none current, a read sees the live ' +
         'files and a write opens a draft. Released or discarded ids are ' +
         'closed. Use an open id or write without draft if none are open. ' +
@@ -5141,7 +5142,13 @@ let OURS: Row[] = [
             ? `Inspect a draft with app_files op: "list" below. To apply your change, retry your original app_files call with op: "${op}" and add the chosen draft id as "draft", keeping its other arguments. To start separate work from live, use "draft": "new".`
             : undefined,
           ownBy(who),
-          !write ? { onAmbiguity: op == 'list', retry: retry(NEW) } : undefined,
+          !write
+            ? {
+              onAmbiguity: op == 'list',
+              latestOwn: op == 'read' || op == 'history',
+              retry: retry(NEW),
+            }
+            : undefined,
         )
       let asked = id == NEW
         ? anew(NEW, ctx.fileDraftCall ?? ctx.call)
