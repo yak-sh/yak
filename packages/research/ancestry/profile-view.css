@@ -1,0 +1,140 @@
+.Lightbox {
+  max-width: min(96vw, 1100px);
+  max-height: 94dvh;
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #111a17;
+  color: #f1efe7;
+  overflow: hidden;
+}
+.Lightbox::backdrop {
+  background: rgb(8 14 12 / .82);
+}
+.Lightbox_Figure {
+  margin: 0;
+  display: grid;
+}
+.Lightbox_Image {
+  display: block;
+  max-width: min(96vw, 1100px);
+  max-height: calc(94dvh - 52px);
+  width: auto;
+  height: auto;
+  margin: auto;
+  object-fit: contain;
+  cursor: zoom-out;
+}
+.Lightbox_Caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  padding: 10px 44px 12px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.Lightbox_Caption span {
+  color: #b9c2bc;
+}
+.Lightbox_Close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / .55);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.Lightbox_Close:focus-visible {
+  outline: 2px solid #af8042;
+  outline-offset: 2px;
+}
+.Profile_PortraitButton {
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: zoom-in;
+}
+.Profile_PortraitButton:focus-visible {
+  outline: 2px solid var(--archive-gold, #af8042);
+  outline-offset: 2px;
+}
+.Profile_PortraitButton:hover .Profile_Portrait {
+  filter: brightness(1.08);
+}
+
+/* Children grouped by their other parent */
+.Profile_ChildSet {
+  display: grid;
+  gap: 5px;
+}
+.Profile_ChildSet + .Profile_ChildSet {
+  margin-block-start: 6px;
+}
+.Profile_WithParent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.Profile_WithLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--profile-ink, inherit);
+  font-weight: 650;
+  text-decoration: none;
+}
+.Profile_WithLink:hover span {
+  text-decoration: underline;
+}
+.Profile_WithPortrait.av {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 50%;
+  font-size: 9px;
+}
+.Profile_WithAnd {
+  color: var(--muted);
+}
+.Profile_ChildSet:has(.Profile_WithParent) > .Profile_FamilyList {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--profile-rule, var(--line));
+}
+
+/* Life events as a table: dates in one column, descriptions aligned beside them */
+.Profile_Events .Profile_Event {
+  grid-template-columns: min(44%, calc(var(--date-chars, 10) * 7.4px + 8px))
+    minmax(0, 1fr);
+}
+.Profile_Events .Profile_EventDate {
+  font-variant-numeric: tabular-nums;
+}
+.Profile_Events .Profile_More {
+  font-size: inherit;
+  color: inherit;
+}
+.Profile_Events .Profile_More > summary {
+  color: var(--profile-accent);
+  font-size: 13px;
+  margin-block-end: 8px;
+}
+
+/* In Paintings mode, painted portraits wear a thin gold ring so the switch is visible */
+.av.av-painting {
+  box-shadow: 0 0 0 2px var(--archive-gold, #af8042);
+}

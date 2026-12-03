@@ -23,7 +23,7 @@ let PersonActions = (
       { type: 'button', mod: 'go', 'data-focus': id },
       'Their tree',
     ),
-    writable && research &&
+    writable &&
       h(
         Button,
         { type: 'button', 'data-action': 'edit', 'data-id': id },
@@ -50,7 +50,7 @@ let PersonActions = (
       link(ancestors, 'Ancestors'),
       self && !mine && action('pathme', 'How are we related?'),
       link(permalink, 'Permalink'),
-      writable && research && h(
+      writable && h(
         Fragment,
         null,
         h(Menu.Rule, { role: 'separator' }),
@@ -58,7 +58,7 @@ let PersonActions = (
         action('addparent', 'Add parent'),
         action('addspouse', 'Add spouse'),
         action('addchildlink', 'Link existing child'),
-        action('rel', 'Add relationship'),
+        research && action('rel', 'Add relationship'),
         action('event', 'Add life event'),
       ),
       writable && !mine && action('self', 'This is me'),

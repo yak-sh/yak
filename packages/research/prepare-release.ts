@@ -5,7 +5,11 @@ import {
   workspacePage,
   workspaceTree,
 } from './ancestry-workspace.ts'
-import { personProfileApp, personProfilePage } from './ancestry-profile.ts'
+import {
+  personProfileApp,
+  personProfileEvidence,
+  personProfilePage,
+} from './ancestry-profile.ts'
 import { manifest } from './manifest.ts'
 import { ancestryReview } from './ancestry-review.ts'
 import { researchApp, researchPage } from './ancestry-research-page.ts'
@@ -54,12 +58,16 @@ export let personProfileFiles = async (shell: string): Promise<File[]> => {
   return await Promise.all([
     patchFile(read, 'index.html', profilePage),
     patchFile(read, 'app.js', profileApp),
+    patchFile(read, 'fact-evidence.js', personProfileEvidence),
     personLinkFile(),
     ...[
       'person-actions.js',
       'person-fields.js',
+      'person-media.js',
       'person-profile.js',
       'person-profile.css',
+      'person-records.js',
+      'profile-view.css',
     ]
       .map(async (path) => ({
         path,
@@ -184,6 +192,7 @@ export let workspaceFiles = async (shell: string): Promise<File[]> => {
     ...await Promise.all([
       patchFile(read, 'index.html', (page) => profilePage(workspacePage(page))),
       patchFile(read, 'app.js', (app) => profileApp(workspaceApp(app))),
+      patchFile(read, 'fact-evidence.js', personProfileEvidence),
       patchFile(read, 'tree.js', workspaceTree),
     ]),
   ]

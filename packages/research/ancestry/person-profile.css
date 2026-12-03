@@ -15,6 +15,7 @@
   gap: 16px;
   min-width: 0;
   color: var(--profile-ink);
+  --card: var(--profile-paper);
 }
 
 .Profile-research {
@@ -46,6 +47,10 @@
 .Profile_Identity,
 .Profile_Fact {
   min-width: 0;
+}
+
+.Profile_Identity {
+  flex: 1;
 }
 
 .Profile_Title {
@@ -119,10 +124,12 @@
   border-bottom: 1px solid var(--profile-rule);
 }
 
-.Profile_Switch {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
+.Profile_Tabs {
+  gap: 2px;
+}
+
+.Profile_Tabs .Tabs_Tab {
+  padding-inline: 8px;
 }
 
 .Profile_Actions.actions {
@@ -141,6 +148,92 @@
   color: var(--profile-ink);
   letter-spacing: normal;
   text-transform: none;
+}
+
+.Profile_Narrative {
+  margin: 0;
+}
+
+.Profile_ArchiveList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.Profile_Photos {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr));
+}
+
+.Profile_Faces {
+  grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+}
+
+.Profile_ArchiveCard,
+.Profile_FaceCard {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  padding: 6px;
+  color: var(--profile-ink);
+  border: 1px solid var(--profile-rule);
+  text-decoration: none;
+}
+
+.Profile_ArchiveCard:hover,
+.Profile_FaceCard:hover {
+  border-color: var(--profile-accent);
+}
+
+.Profile_ArchiveName {
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.Profile_ArchiveMeta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.Profile_RecordCard {
+  padding: 9px;
+}
+
+.Profile_FaceCard {
+  padding: 0;
+  overflow: hidden;
+}
+
+.Profile_PhotoImage,
+.Profile_FaceImage {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.Profile_PhotoImage {
+  aspect-ratio: 4 / 3;
+  border-radius: 5px;
+}
+
+.Profile_FaceImage {
+  aspect-ratio: 1;
+}
+
+.Profile_ArchiveActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.Profile_PortraitImage {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
 }
 
 .Profile_FamilyGroup {
@@ -215,7 +308,6 @@
 .Profile_CardDates,
 .Profile_CardMeta,
 .Profile_CardKin,
-.Profile_Provisional,
 .Profile_Empty,
 .Profile_EventPlace,
 .Profile_EventDate {
@@ -223,13 +315,8 @@
   font-size: 13px;
 }
 
-.Profile_CardMeta,
-.Profile_Provisional {
+.Profile_CardMeta {
   font-size: 12px;
-}
-
-.Profile_Provisional {
-  font-style: italic;
 }
 
 .Profile_CardKin,
@@ -280,6 +367,7 @@
   font: inherit;
   color: inherit;
   text-align: start;
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 

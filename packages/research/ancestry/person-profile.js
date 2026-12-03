@@ -1,3 +1,5 @@
+import { archiveSections } from './person-media.js'
+
 let byYear = (value) => String(value ?? '').match(/\b\d{4}\b/)?.[0] ?? ''
 
 let yearLabel = (value) => {
@@ -25,6 +27,7 @@ export let personDetailsHref = (
   } else {
     q.set('selected', id)
   }
+  q.delete('photo')
   q.set('details', '1')
   if (research) q.set('profile', 'research')
   else q.delete('profile')
@@ -39,13 +42,13 @@ let lifeYears = ({ born, died }) => {
   return end ? 'Died ' + end : ''
 }
 
-export let viewerKin = (p, viewer, relationshipPath) => {
+export let viewerKin = (p, viewer, relationshipPath, qualify = true) => {
   if (!viewer) return ''
   if (p.eid === viewer) return 'Your profile'
   let path = relationshipPath(viewer, p.eid)
   if (!path) return ''
   if (['Family connection', 'Related through marriage'].includes(path.label)) {
-    return path.label + (path.provisional ? ' · provisional' : '')
+    return path.label + (qualify && path.provisional ? ' · provisional' : '')
   }
   let label = path.label.toLowerCase()
   let gender = p.gender?.trim().toLowerCase()
@@ -57,7 +60,7 @@ export let viewerKin = (p, viewer, relationshipPath) => {
   if (names) {
     label = label.replace(/(?:parent|child|sibling)$/, (term) => names[term])
   }
-  return 'Your ' + label + (path.provisional ? ' · provisional' : '')
+  return 'Your ' + label + (qualify && path.provisional ? ' · provisional' : '')
 }
 
 let dateParts = (value) => {
@@ -71,88 +74,97 @@ let chronological = (a, b) => dateParts(a.date).localeCompare(dateParts(b.date))
 let isBirth = (event) => /^b(?:orn|irth)\b(?!\s+of\b)/i.test(event.kind ?? '')
 let isDeath = (event) => /^d(?:ied|eath)\b(?!\s+of\b)/i.test(event.kind ?? '')
 
-export let personHistory = (p, events, marriages) => {
+let sameEvent = (a, b) => {
+  let key = (e) =>
+    isBirth(e)
+      ? 'birth'
+      : isDeath(e)
+      ? 'death'
+      : /^marriage(?: to |$)/i.test(e.kind)
+      ? 'marriage'
+      : e.kind?.toLowerCase()
+  if (key(a) !== key(b)) return false
+  if (isBirth(a) || isDeath(a)) return true
+  let first = dateParts(a.date), second = dateParts(b.date)
+  let dated = first !== '9999' && second !== '9999'
+  return dated && (first.startsWith(second) || second.startsWith(first)) &&
+    (!a.place || !b.place || a.place.toLowerCase() === b.place.toLowerCase())
+}
+
+let plainEvent = (event) =>
+  !/^(?:tentative|unverified|disputed|hypothesis|candidate|rejected|superseded)\b/i
+    .test(event.certainty?.trim() ?? '')
+
+export let personHistory = (p, events, marriages, supplements = []) => {
   let recorded = events.filter((event) => event.subject === p.eid).sort(
     chronological,
   )
-  let birth = recorded.find(isBirth)
-  let death = recorded.find(isDeath)
+  let known = recorded.filter(plainEvent)
+  let birth = known.find(isBirth)
+  let death = known.find(isDeath)
   let milestones = [
     !birth && (p.born || p.birthplace) &&
     { kind: 'Birth', date: p.born, place: p.birthplace },
     !death && p.died && { kind: 'Death', date: p.died },
-    ...marriages.filter(({ date }) =>
-      date && !recorded.some(
-        (event) =>
-          /^(?:marriage|married|wedding)\b/i.test(event.kind ?? '') &&
-          (event.date === date ||
-            (byYear(date) && byYear(date) === byYear(event.date))),
-      )
-    ),
+    ...marriages.filter(({ date }) => date),
   ].filter(Boolean)
+  let timeline = [...known]
+  for (let event of [...milestones, ...supplements]) {
+    let previous = timeline.findIndex((current) => sameEvent(current, event))
+    if (previous === -1) {
+      timeline.push(event)
+    } else {
+      let current = timeline[previous]
+      timeline[previous] = {
+        ...current,
+        date: current.date || event.date,
+        place: current.place || event.place,
+        sentence: current.sentence || event.sentence,
+      }
+    }
+  }
   return {
-    birth,
-    death,
+    birth: timeline.find(isBirth),
+    death: timeline.find(isDeath),
     recorded,
-    timeline: [...recorded, ...milestones].sort(chronological),
+    timeline: timeline.sort(chronological),
   }
 }
 
 let groups = (
   p,
-  {
-    people,
-    parentsOf,
-    childrenOf,
-    partnersOf,
-    parentAssertion,
-    marriageOf,
-    decisionOf,
-    name,
-  },
+  { people, parentsOf, childrenOf, partnersOf, marriageOf, name },
 ) => {
-  let provisional = (edge) => edge && decisionOf(edge) === 'provisional'
   let distinct = (rows) =>
     [...new Map(rows.map((row) => [row.eid, row])).values()]
       .filter((row) => row.eid !== p.eid)
   let byBirth = (a, b) =>
     dateParts(a.person.born).localeCompare(dateParts(b.person.born)) ||
     name(a.person).localeCompare(name(b.person))
-  let parents = distinct(parentsOf(p.eid)).map((parent) => ({
-    person: parent,
-    provisional: provisional(parentAssertion(parent.eid, p.eid)),
-  }))
+  let parents = distinct(parentsOf(p.eid)).map((person) => ({ person }))
   let spouses = distinct(partnersOf(p.eid)).flatMap(({ eid }) => {
     let spouse = people(eid)
-    let marriage = marriageOf(p.eid, eid)
     return spouse
-      ? [{
-        person: spouse,
-        date: marriage?.married,
-        provisional: provisional(marriage),
-      }]
+      ? [{ person: spouse, date: marriageOf(p.eid, eid)?.married }]
       : []
   }).sort(chronological)
   let children = distinct(childrenOf(p.eid)).map((child) => ({
     person: child,
-    provisional: provisional(parentAssertion(p.eid, child.eid)),
-    withParents: distinct(parentsOf(child.eid)).filter((parent) =>
-      parent.eid !== child.eid
-    )
-      .map((parent) =>
-        name(parent) +
-        (provisional(parentAssertion(parent.eid, child.eid))
-          ? ' (provisional)'
-          : '')
-      ),
+    others: distinct(parentsOf(child.eid)).filter(({ eid }) =>
+      eid !== child.eid
+    ),
   })).sort(byBirth)
-  return { parents, spouses, children }
+  let siblings = distinct(
+    parents.flatMap(({ person }) => childrenOf(person.eid)),
+  )
+    .map((person) => ({ person })).sort(byBirth)
+  return { parents, spouses, children, siblings }
 }
 
 let fields = ({ escape: E, writable }) => (key, title, value, event) => {
   let text = E(value)
   return writable
-    ? '<button type="button" class="Button Button-quiet Profile_Value" data-profile-field="' +
+    ? '<button type="button" class="Button Surface_Press Button-quiet Profile_Value" data-profile-field="' +
       E(key) + '"' +
       (event ? ' data-profile-event="' + E(event.eid) + '"' : '') +
       ' aria-label="' + E('Edit ' + title + ': ' + value) + '">' + text +
@@ -178,7 +190,7 @@ let biography = (text, value, E) => {
   return '<div class="Profile_Biography Profile_Fact">' +
     value('body', 'biography', summary + suffix) +
     (truncated
-      ? '<details class="Profile_More"><summary>Read biography</summary><p class="Profile_BioText">' +
+      ? '<details class="Profile_More" data-profile-disclosure="biography"><summary>Read biography</summary><p class="Profile_BioText">' +
         E(text.trim()) + '</p></details>'
       : '') +
     '</div>'
@@ -186,25 +198,21 @@ let biography = (text, value, E) => {
 
 let heading = ({ p, birth, death, options, value }) => {
   let { escape: E, avatar, name, viewer, relationshipPath, research } = options
-  let relative = viewerKin(p, viewer, relationshipPath)
+  let relative = viewerKin(p, viewer, relationshipPath, research)
+  let eventValue = (event, key, title) =>
+    event?.[key]
+      ? event.eid ? value(key, title, event[key], event) : E(event[key])
+      : ''
   let birthDate = p.born
     ? value('born', 'birth date', p.born)
-    : birth?.date
-    ? value('date', 'birth date', birth.date, birth)
-    : ''
+    : eventValue(birth, 'date', 'birth date')
   let birthPlace = p.birthplace
     ? value('birthplace', 'birthplace', p.birthplace)
-    : birth?.place
-    ? value('place', 'birthplace', birth.place, birth)
-    : ''
+    : eventValue(birth, 'place', 'birthplace')
   let deathDate = p.died
     ? value('died', 'death date', p.died)
-    : death?.date
-    ? value('date', 'death date', death.date, death)
-    : ''
-  let deathPlace = death?.place
-    ? value('place', 'place of death', death.place, death)
-    : ''
+    : eventValue(death, 'date', 'death date')
+  let deathPlace = eventValue(death, 'place', 'place of death')
   let fact = (part) => '<div class="Profile_Fact">' + part + '</div>'
   let vital = (label, first, second) =>
     first || second
@@ -214,7 +222,22 @@ let heading = ({ p, birth, death, options, value }) => {
         (first && second ? '<span aria-hidden="true">·</span>' : '') +
         (second ? fact(second) : '') + '</dd></div>'
       : ''
-  return '<div class="Profile_Hero">' + avatar(p, 'Profile_Portrait') +
+  let crop = options.media?.portrait
+  let portrait = crop
+    ? '<span class="Profile_Portrait av"><img class="Profile_PortraitImage" src="' +
+      E(options.cropUrl(crop.crop)) + '" alt=""></span>'
+    : avatar(p, 'Profile_Portrait')
+  let label = E('View a larger photo of ' + name(p))
+  if (crop?.photo) {
+    portrait = '<a class="Profile_PortraitButton" data-route href="' +
+      E(options.photoHref(crop.photo.eid)) + '" aria-label="' + label + '">' +
+      portrait + '</a>'
+  } else if (p.photo && options.enlarge) {
+    portrait =
+      '<button type="button" class="Button Surface_Press Button-quiet Profile_PortraitButton" data-profile-portrait="' +
+      E(p.eid) + '" aria-label="' + label + '">' + portrait + '</button>'
+  }
+  return '<div class="Profile_Hero">' + portrait +
     '<div class="Profile_Identity">' +
     (relative
       ? '<p class="Profile_Relationship">' + E(relative) + '</p>'
@@ -238,16 +261,18 @@ let heading = ({ p, birth, death, options, value }) => {
     '</div></div>'
 }
 
-let family = ({ parents, spouses, children }, options) => {
+let family = ({ parents, spouses, children, siblings }, options) => {
   let { escape: E, avatar, name, href, viewer, relationshipPath } = options
-  if (!parents.length && !spouses.length && !children.length) {
+  if (
+    !parents.length && !spouses.length && !children.length && !siblings.length
+  ) {
     return '<section class="Profile_Section"><h4 class="Profile_Heading">Family</h4>' +
-      '<p class="Profile_Empty">No parents, spouses or children recorded.</p></section>'
+      '<p class="Profile_Empty">No family links yet.</p></section>'
   }
-  let card = ({ person, provisional, date, withParents }) => {
+  let card = ({ person, date }) => {
     let years = lifeYears(person)
-    let kin = viewerKin(person, viewer, relationshipPath)
-    return '<li class="Profile_FamilyItem"><a class="Profile_Card" href="' +
+    let kin = viewerKin(person, viewer, relationshipPath, false)
+    return '<li class="Profile_FamilyItem"><a class="Card Profile_Card" href="' +
       E(href(person.eid)) + '">' +
       avatar(person, 'Profile_CardPortrait') +
       '<span class="Profile_CardText"><strong class="Profile_CardName">' +
@@ -257,14 +282,6 @@ let family = ({ parents, spouses, children }, options) => {
       (date
         ? '<span class="Profile_CardMeta">Married ' + E(date) + '</span>'
         : '') +
-      (withParents?.length
-        ? '<span class="Profile_CardMeta">Other parent' +
-          (withParents.length === 1 ? '' : 's') +
-          ' · ' + E(withParents.join(', ')) + '</span>'
-        : '') +
-      (provisional
-        ? '<span class="Profile_Provisional">Provisional link</span>'
-        : '') +
       '</span><span class="Profile_CardArrow" aria-hidden="true">›</span></a></li>'
   }
   let group = (title, list) =>
@@ -273,10 +290,36 @@ let family = ({ parents, spouses, children }, options) => {
         title + '</h5><ul class="Profile_FamilyList">' +
         list.map(card).join('') + '</ul></div>'
       : ''
+  // Children sharing the same other parent sit under one "With …" label.
+  let byOther = new Map()
+  for (let child of children) {
+    let key = child.others.map((o) => o.eid)
+      .sort().join('|')
+    if (!byOther.has(key)) byOther.set(key, { others: child.others, list: [] })
+    byOther.get(key).list.push(child)
+  }
+  let sets = [...byOther.values()]
+  let withLabel = ({ others }) => {
+    if (!others.length) return ''
+    return '<p class="Profile_WithParent"><span class="Profile_WithWord">With</span> ' +
+      others.map((person) =>
+        '<a class="Profile_WithLink" href="' + E(href(person.eid)) + '">' +
+        avatar(person, 'Profile_WithPortrait') +
+        '<span>' + E(name(person)) + '</span></a>'
+      ).join('<span class="Profile_WithAnd">&amp;</span>') + '</p>'
+  }
+  let childGroups = children.length
+    ? '<div class="Profile_FamilyGroup"><h5 class="Profile_GroupLabel">Children</h5>' +
+      sets.map((set) =>
+        '<div class="Profile_ChildSet">' + withLabel(set) +
+        '<ul class="Profile_FamilyList">' + set.list.map(card).join('') +
+        '</ul></div>'
+      ).join('') + '</div>'
+    : ''
   return '<section class="Profile_Section"><h4 class="Profile_Heading">Family</h4>' +
     group('Parents', parents) +
     group(spouses.length === 1 ? 'Spouse' : 'Spouses', spouses) +
-    group('Children', children) + '</section>'
+    childGroups + group('Siblings', siblings) + '</section>'
 }
 
 let lifeEvents = (timeline, value, E) => {
@@ -288,9 +331,7 @@ let lifeEvents = (timeline, value, E) => {
         fact('place', event.place) + '</div>'
       : ''
     return '<li class="Profile_Event"><div class="Profile_Fact Profile_EventDate">' +
-      (event.date
-        ? fact('date', event.date)
-        : '<span class="Profile_Undated">Undated</span>') +
+      (event.date ? fact('date', event.date) : '') +
       '</div>' +
       '<div class="Profile_Fact Profile_EventName">' +
       fact('kind', event.kind || 'Life event') + '</div>' +
@@ -299,18 +340,116 @@ let lifeEvents = (timeline, value, E) => {
   let list = (events) =>
     '<ol class="Profile_Timeline">' + events.map(item).join('') + '</ol>'
   let more = timeline.slice(5)
-  return '<section class="Profile_Section"><h4 class="Profile_Heading">Life events</h4>' +
+  // One date column width for both lists, so every description lines up.
+  let chars = Math.max(
+    7,
+    ...timeline.map((event) => String(event.date ?? '').length),
+  )
+  return '<section class="Profile_Section Profile_Events" style="--date-chars:' +
+    Math.min(chars, 18) + '"><h4 class="Profile_Heading">Life events</h4>' +
     (timeline.length
       ? list(timeline.slice(0, 5))
       : '<p class="Profile_Empty">No life events recorded.</p>') +
     (more.length
-      ? '<details class="Profile_More"><summary>Show ' + more.length +
+      ? '<details class="Profile_More" data-profile-disclosure="events"><summary>Show ' +
+        more.length +
         ' more ' +
         (more.length === 1 ? 'event' : 'events') + '</summary>' + list(more) +
         '</details>'
       : '') +
     '</section>'
 }
+
+let eventVerbs = {
+  birth: 'was born',
+  born: 'was born',
+  death: 'died',
+  died: 'died',
+  marriage: 'married',
+  burial: 'was buried',
+  baptism: 'was baptized',
+  residence: 'lived',
+  census: 'appeared in the census',
+  immigration: 'immigrated',
+  emigration: 'emigrated',
+  naturalization: 'was naturalized',
+}
+
+let sentence = (event, name) => {
+  let spouse = event.kind.match(/^Marriage to (.+)$/i)?.[1]
+  let child = event.kind.match(/^Marriage of (.+)$/i)?.[1]
+  let verb = event.sentence || (spouse && 'married ' + spouse) ||
+    eventVerbs[event.kind.toLowerCase()]
+  let text = child
+    ? child + ' married'
+    : verb
+    ? name + ' ' + verb
+    : 'The records list ' + event.kind.toLowerCase()
+  let date = event.date
+  let time = date
+    ? (/^\d{4}-\d{2}-\d{2}$|\b\d{1,2} [a-z]{3,} \d{4}\b/i.test(date)
+      ? ' on '
+      : ' in ') + date
+    : ''
+  return text + (event.place ? ' in ' + event.place : '') + time
+}
+
+let lifeStory = (p, timeline, relatives, options, value) => {
+  let E = options.escape
+  let name = options.name(p)
+  let dated = timeline.filter((event) =>
+    event.kind && (event.date || event.place)
+  )
+  let familyEvent = (event) => /^Marriage of /i.test(event.kind)
+  let summary = dated.filter((event) => !familyEvent(event))
+    .map((event) => sentence(event, name))
+  let spouses = relatives.spouses.filter(({ date }) => !date)
+  if (
+    spouses.length &&
+    !timeline.some((event) => /^marriage(?: to |$)/i.test(event.kind))
+  ) {
+    summary.push(
+      name + ' married ' +
+        spouses.map(({ person }) => options.name(person)).join(' and '),
+    )
+  }
+  let children = relatives.children.map(({ person }) => options.name(person))
+  if (children.length) {
+    let names = new Intl.ListFormat('en').format(children)
+    summary.push(
+      name + (children.length === 1 ? ' had a child, ' : ' had children, ') +
+        names,
+    )
+  }
+  summary.push(
+    ...dated.filter(familyEvent).map((event) => sentence(event, name)),
+  )
+  let bio = biography(p.doc?.body, value, E)
+  let stories = options.stories?.(p.eid) ?? ''
+  if (!bio && !summary.length && !stories) return ''
+  return '<section class="Profile_Section"><h4 class="Profile_Heading">Life story</h4>' +
+    bio +
+    (summary.length
+      ? '<p class="Profile_Narrative">' + E(summary.join('. ') + '.') + '</p>'
+      : '') +
+    stories + '</section>'
+}
+
+let profileTabs = ({ escape: E, readingHref, switchHref, research }) =>
+  '<nav class="Tabs Profile_Tabs" aria-label="Person view">' +
+  [['Person', research ? switchHref : readingHref, !research], [
+    'Research',
+    research ? readingHref : switchHref,
+    research,
+  ]]
+    .map(([label, href, selected]) =>
+      '<a class="Tabs_Tab' +
+      (selected ? ' Tabs_Tab-on' : '') + '" data-route href="' +
+      E(href || switchHref) + '"' +
+      (selected ? ' aria-current="page"' : '') + '>' + label + '</a>'
+    )
+    .join('') +
+  '</nav>'
 
 export let renderPersonProfile = (p, options) => {
   let { escape: E, events, research, historyHref } = options
@@ -320,22 +459,28 @@ export let renderPersonProfile = (p, options) => {
     kind: 'Marriage to ' + options.name(person),
     date,
   })) ?? []
-  let { birth, death, recorded, timeline } = personHistory(p, events, marriages)
+  let supplements = relatives ? options.recordEvents?.(relatives.children) : []
+  let { birth, death, recorded, timeline } = personHistory(
+    p,
+    events,
+    marriages,
+    supplements,
+  )
   return '<article class="Profile' + (research ? ' Profile-research' : '') +
     '">' +
     heading({ p, birth, death, options, value }) +
-    '<div class="Profile_Tools"><a class="Button Surface_Press Profile_Switch" href="' +
-    E(options.switchHref) + '">' +
-    (research ? '‹ Back to profile' : 'Research') +
-    '</a><div id="profile-actions" class="Profile_Actions actions profile-actions"></div></div>' +
+    '<div class="Profile_Tools">' + profileTabs(options) +
+    '<div id="profile-actions" class="Profile_Actions actions profile-actions"></div></div>' +
     (research
-      ? options.researchContent(p, recorded)
-      : biography(p.doc?.body, value, E) +
+      ? options.researchContent(p, recorded, options.archive)
+      : archiveSections(p, options) +
+        family(relatives, options) +
+        lifeStory(p, timeline, relatives, options, value) +
+        lifeEvents(timeline, value, E) +
         (historyHref
-          ? '<a class="Profile_History" rel="noreferrer" href="' +
+          ? '<a class="Button Button-quiet Profile_History" rel="noreferrer" href="' +
             E(historyHref) + '">Open History profile</a>'
-          : '') +
-        family(relatives, options) + lifeEvents(timeline, value, E)) +
+          : '')) +
     '</article>'
 }
 
@@ -351,9 +496,11 @@ export let bindPersonView = (host, menu) => {
       return
     }
     let focused = host.contains(host.ownerDocument.activeElement)
-    let expanded = moved
-      ? []
-      : [...host.querySelectorAll('.Profile_More')].map((item) => item.open)
+    let disclosures = '[data-profile-disclosure]'
+    let expanded = new Set(
+      moved ? [] : [...host.querySelectorAll(disclosures + '[open]')]
+        .map((item) => item.dataset.profileDisclosure),
+    )
     clear()
     shown = { markup, actionKey }
     host.innerHTML = markup
@@ -366,8 +513,8 @@ export let bindPersonView = (host, menu) => {
         host.querySelector('.Profile_Title')?.focus({ preventScroll: true })
       }
     } else {
-      host.querySelectorAll('.Profile_More').forEach((item, index) => {
-        item.open = !!expanded[index]
+      host.querySelectorAll(disclosures).forEach((item) => {
+        item.open = expanded.has(item.dataset.profileDisclosure)
       })
     }
   }

@@ -8,6 +8,11 @@ import {
   viewerKin,
 } from './ancestry/person-profile.js'
 import { fieldPatch, fieldSpec } from './ancestry/person-fields.js'
+import {
+  personMedia,
+  recordEvents,
+  relatedRecords,
+} from './ancestry/person-records.js'
 
 const figure = {
   eid: 'focus',
@@ -18,7 +23,8 @@ const figure = {
 const parent = { eid: 'parent', name: 'Parent B', died: '1912' }
 const spouse = { eid: 'spouse', name: 'Other Parent', born: '1854' }
 const child = { eid: 'child', name: 'Child', born: '1879', died: '1960' }
-const people = [figure, parent, spouse, child]
+const sibling = { eid: 'sibling', name: 'Sibling' }
+const people = [figure, parent, spouse, child, sibling]
 
 const options = {
   name: (p: { name: string }) => p.name,
@@ -26,12 +32,13 @@ const options = {
   people: (id: string) => people.find((p) => p.eid === id),
   parentsOf: (id: string) =>
     id === figure.eid ? [parent] : id === child.eid ? [figure, spouse] : [],
-  childrenOf: () => [child],
+  childrenOf: (id: string) =>
+    id === parent.eid ? [figure, sibling] : id === figure.eid ? [child] : [],
   partnersOf: () => [spouse],
   parentAssertion: () => ({ decision: 'accepted' }),
   marriageOf: () => ({ married: '1877', decision: 'provisional' }),
   decisionOf: (link: { decision: string }) => link.decision,
-  relationshipPath: () => ({ label: 'great-grandparent', provisional: false }),
+  relationshipPath: () => ({ label: 'great-grandparent', provisional: true }),
   events: [],
   viewer: child.eid,
   writable: true,
@@ -51,8 +58,9 @@ test('person reading shows family navigation and keeps research tools in Researc
   ok(reading.includes('href="#map?person=child"'))
   ok(reading.includes('data-portrait="child"'))
   ok(reading.includes('1879–1960'))
-  ok(reading.includes('Other parent · Other Parent'))
-  ok(reading.includes('Provisional link'))
+  ok(reading.includes('class="Profile_WithLink" href="#map?person=spouse"'))
+  ok(reading.includes('href="#map?person=sibling"'))
+  ok(!reading.toLowerCase().includes('provisional'))
   ok(reading.includes('Your great-grandparent'))
   ok(reading.includes('href="#map?profile=research"'))
   ok(!reading.includes('Add evidence') && !reading.includes('+ Annotation'))
@@ -103,6 +111,13 @@ test('life events combine recorded events with known vital dates without duplica
     { eid: 'c', subject: figure.eid, kind: 'Marriage', date: '1877-04-07' },
     { eid: 'd', subject: figure.eid, kind: 'Residence' },
     { eid: 'e', subject: parent.eid, kind: 'Death', date: '1912' },
+    {
+      eid: 'f',
+      subject: figure.eid,
+      kind: 'Died',
+      date: '1910',
+      certainty: 'Disputed',
+    },
   ]
   let model = personHistory(person, records, [{
     kind: 'Marriage to Other Parent',
@@ -116,8 +131,91 @@ test('life events combine recorded events with known vital dates without duplica
     'Residence',
   ])
   equal(model.birth?.place, 'Alder')
-  equal(model.recorded.length, 4)
+  equal(model.recorded.length, 5)
   equal(personHistory({ eid: 'sparse' }, [], []).timeline, [])
+})
+
+test('the person keeps tagged photos, identified crops and linked records together', () => {
+  let photos = [
+    { eid: 'photo', image: 'photo-file', doc: { title: 'Summer holiday' } },
+    {
+      eid: 'second',
+      face_blob: 'second-file',
+      image: 'second-image',
+      doc: { title: 'Garden' },
+    },
+  ]
+  let photoLinks = [{ subject: figure.eid, photo: 'photo' }]
+  let media = personMedia(
+    { ...figure, portraitPhoto: 'photo' },
+    photos,
+    photoLinks,
+    [
+      { face: { photo: 'second-file' }, portrait: { artifact: 'second-crop' } },
+      { face: { photo: 'photo' }, portrait: { artifact: 'first-crop' } },
+    ],
+    figure.name,
+  )
+  let sources = [{
+    eid: 'index',
+    doc: {
+      title: 'Marriage index',
+      body:
+        'Indexed fields (as transcribed by Ancestry):\n- SelfName: Child\n- Father: Parent A\n- SelfMarriageDate: 1902\n- SelfMarriagePlace: Alder',
+    },
+  }]
+  let archive = relatedRecords(figure.eid, {
+    photos,
+    photoLinks,
+    sources,
+    relations: [],
+    events: [],
+    evidence: [],
+    documents: [
+      {
+        eid: 'letter',
+        date: '1897',
+        kind: 'Letter',
+        doc: { title: 'Family letter' },
+      },
+      { eid: 'page', part_of: 'letter' },
+      {
+        eid: 'census',
+        date: '1880',
+        kind: 'Census',
+        doc: { title: 'Alder census' },
+      },
+    ],
+    documentLinks: [
+      { document: 'page', subject: figure.eid, role: 'Recipient' },
+      { document: 'census', subject: figure.eid, role: 'Household member' },
+    ],
+    facts: [{ eid: 'claim', subject: figure.eid }],
+    factCitations: [{ fact: 'claim', record: 'index' }],
+  })
+  equal([...archive.annotationIds].sort(), ['census', 'letter', 'page'])
+  let render = (research: boolean) =>
+    renderPersonProfile(figure, {
+      ...options,
+      archive,
+      media,
+      research,
+      cropUrl: (src: string) => '/blob/' + src,
+      photoHref: (id: string) => '#map?photo=' + id,
+      image: (row: { image: string }) => row.image,
+      recordHref: (view: string, id: string) => '#' + view + '?id=' + id,
+      recordEvents: () => recordEvents(archive, figure.name, [child.name]),
+    })
+  let reading = render(false)
+  ok(reading.includes('class="Profile_PortraitImage" src="/blob/first-crop"'))
+  ok(reading.includes('href="#map?photo=second"'))
+  ok(reading.includes('Family letter') && reading.includes('Marriage index'))
+  ok(reading.includes('Child married in Alder in 1902'))
+  ok(reading.includes('Census'))
+  let research = render(true)
+  ok(
+    !research.includes('Summer holiday') && !research.includes('Family letter'),
+  )
 })
 
 test('kinship captions keep viewer perspective and mark provisional links', () => {
