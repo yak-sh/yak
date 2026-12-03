@@ -3,13 +3,21 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
     <title>Visitors’ book style guide</title>
-    <link rel="stylesheet" href="https://yaks.app/_app-controls.css">
     <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="https://yaks.app/_app-controls.css">
     <link rel="stylesheet" href="./theme.css">
     <script defer src="https://yaks.app/_app-specimens.js"></script>
     <style>
-    .KitGuide {
+    html:has(#guide-light:checked) {
+      color-scheme: light;
+    }
+    html:has(#guide-dark:checked) {
+      color-scheme: dark;
+    }
+    body.KitGuide {
+      box-sizing: border-box;
       margin: 0 auto;
       padding: var(--gap);
       font: var(--size)/1.5 var(--font);
@@ -25,12 +33,6 @@
       background: var(--bg);
       border: 1px solid var(--border2);
     }
-    .KitGuide:has(#guide-light:checked) .KitGuide_Stage {
-      color-scheme: light;
-    }
-    .KitGuide:has(#guide-dark:checked) .KitGuide_Stage {
-      color-scheme: dark;
-    }
     .KitGuide:has(#guide-phone:checked) .KitGuide_Stage {
       inline-size: min(100%, 390px);
     }
@@ -40,6 +42,7 @@
       gap: var(--half-gap);
     }
     </style>
+    <script type="module" src="./style-guide.ts"></script>
   </head>
   <body class="KitGuide">
     <h1>Visitors’ book style guide</h1>

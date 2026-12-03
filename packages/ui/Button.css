@@ -1,6 +1,6 @@
 /* A press: a small bordered word in the accent. The variants re-point its
    colour and its border, never its size. */
-:is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
+:is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --ink: var(--accent);
   --line: var(--border2);
   --pencil: var(--line);

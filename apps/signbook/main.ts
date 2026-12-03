@@ -1,7 +1,7 @@
 /**
  * The visitors' book: a form that keeps what a visitor types until the book has
  * it, and the notes left so far. The look is @yaks/ui's parts in this app's
- * own colours (style.css); the form's behaviour is @yaks/ux's `Submit` and
+ * own colours (theme.css). The form uses @yaks/ux's `Submit` and
  * `Fields` over the store's drafts, so a half-written note survives a reload,
  * another tab and another device, and a failed save keeps it and says why.
  *
@@ -9,10 +9,8 @@
  */
 import { h, render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Button, Card, Empty, Form, Notice, Rows, Stack, Stamp } from '@yaks/ui'
+import { Button, Card, Empty, Form, Notice, Rows, Stack } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
-import { kits, themes } from '@yaks/ui/ui'
-import { wear } from '@yaks/ui/wear'
 import {
   type Bundle,
   Fields,
@@ -21,6 +19,7 @@ import {
   Submit,
   type Values,
 } from '@yaks/ux'
+import { SignatureRow } from './signature.ts'
 
 type Signature = {
   entity: { eid: string }
@@ -32,10 +31,7 @@ type Signature = {
 let { apply, drafts, subscribe } = await import(
   new URL('api/client.js', document.baseURI).href
 )
-let [copy] = await Promise.all([
-  fetch('copy.json').then((r) => r.json()),
-  wear({ kits, theme: themes.linen }),
-])
+let copy = await fetch('copy.json').then((r) => r.json())
 let desk = drafts()
 
 /** A snippet of copy.json, marked so the page's pencil can edit it. */
@@ -150,17 +146,11 @@ let Book = () => {
     Rows,
     {},
     signed.map((n) =>
-      h(
-        Rows.Item,
-        { key: n.entity.eid },
-        h(
-          Rows.Main,
-          {},
-          h(Rows.Name, {}, n.signature.name),
-          h(Rows.Meta, {}, n.signature.message),
-        ),
-        n.created ? h(Stamp, {}, relative(n.created.at, Date.now())) : null,
-      )
+      h(SignatureRow, {
+        key: n.entity.eid,
+        ...n.signature,
+        when: n.created && relative(n.created.at, Date.now()),
+      })
     ),
   )
 }

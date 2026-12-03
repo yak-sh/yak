@@ -96,7 +96,13 @@ export let specimens = (): Specimen[] => [
     'Menu-below',
     h(
       'div',
-      { style: { paddingBottom: '4rem' } } as HTMLAttributes<HTMLDivElement>,
+      {
+        style: {
+          inlineSize: '18rem',
+          maxInlineSize: '100%',
+          paddingBottom: '4rem',
+        },
+      } as HTMLAttributes<HTMLDivElement>,
       h(
         Menu.Fold,
         { open: true },
@@ -151,7 +157,7 @@ export let specimens = (): Specimen[] => [
     'Menu-float',
     h(
       Menu,
-      { mod: 'float', style: { position: 'static' } },
+      { mod: 'float', style: { position: 'relative' } },
       h(Item, { type: 'button' }, 'Copy'),
     ),
   ],
