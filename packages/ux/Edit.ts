@@ -155,7 +155,7 @@ let QueryEdit = (p: ControlProps) => {
 // A closed set's choices, and the one it holds: an enum's members, or a
 // flag's two values (a flag stored as 1 holds 'true').
 let choices = (host: Host, comp: string, prop: string): string[] =>
-  host.vocab.prop(comp, prop)?.values ?? ['true', 'false']
+  host.vocab.prop(comp, prop)?.values?.map(String) ?? ['true', 'false']
 let chosen = (host: Host, p: ControlProps): string | undefined => {
   let v = valueOf(p.e, p.comp, p.prop)
   return v == null
