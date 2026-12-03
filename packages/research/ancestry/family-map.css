@@ -14,6 +14,7 @@ body.Ancestry {
 }
 
 .Ancestry #treepage {
+  --canvas-dock-bottom: max(var(--gap, 1rem), env(safe-area-inset-bottom));
   position: relative;
 }
 
@@ -45,6 +46,7 @@ body.Ancestry {
 
 .Ancestry .canvas-dock {
   top: auto;
+  inset-block-end: var(--canvas-dock-bottom);
 }
 
 .Ancestry #tree-inspector {
@@ -163,8 +165,7 @@ body.Ancestry {
   }
 
   .family-year {
-    bottom: calc(max(6px, env(safe-area-inset-bottom)) + var(--tree-control) +
-      10px);
+    bottom: calc(var(--canvas-dock-bottom) + var(--tree-control) + 10px);
     left: 6px;
     transform: none;
     width: min(380px, calc(100% - 12px));
