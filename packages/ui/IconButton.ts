@@ -38,4 +38,18 @@ export let sheet = (_c: Colors): Sheet => ({})
 
 export let specimens = (): Specimen[] => [
   ['IconButton', h(IconButton, { of: plus, label: 'Add item' })],
+  [
+    'Hover',
+    h(IconButton, { of: plus, label: 'Add item', 'data-example': 'hover' }),
+  ],
+  [
+    'Keyboard focus',
+    h(IconButton, { of: plus, label: 'Add item', 'data-example': 'focus' }),
+  ],
+  [
+    'Selected',
+    h(IconButton, { of: plus, label: 'Add item', 'aria-pressed': 'true' }),
+  ],
+  ['Disabled', h(IconButton, { of: plus, label: 'Add item', disabled: true })],
+  ['Saving', h(IconButton, { of: plus, label: 'Saving', 'aria-busy': 'true' })],
 ]

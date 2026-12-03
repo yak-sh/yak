@@ -78,6 +78,44 @@ let groupTitle = (name: string): string =>
 type Dressed = { composition?: Composition }
 let { Figure, Caption, Stage } = Gallery
 
+/** Draw examples declared beside a component, in the kit or in an app. */
+export let SpecimenGallery = (
+  { entries }: {
+    entries: Record<string, Pick<Piece, 'description' | 'specimens'>>
+  },
+): ReactElement =>
+  h(
+    Catalog,
+    {},
+    ...Object.entries(entries).map(([name, entry]) =>
+      h(Example, { key: name, name: `app/${name}`, title: name, entry })
+    ),
+  )
+
+let Example = (
+  { name, title, entry, skin = 'kit', showSkin }: {
+    name: string
+    title: string
+    entry: Entry
+    skin?: 'skin' | 'kit'
+    showSkin?: boolean
+  },
+): ReactElement =>
+  h(
+    Catalog.Entry,
+    { id: name, 'data-skin': skin },
+    h(Catalog.Title, {}, title),
+    h(Catalog.Sub, {}, entry.description),
+    showSkin && h(Catalog.Sub, {}, `${skin} rendering`),
+    h(
+      Gallery,
+      {},
+      entry.specimens().map(([label, node]) =>
+        h(Figure, { key: label }, h(Caption, {}, label), h(Stage, {}, node))
+      ),
+    ),
+  )
+
 /** One entry, including whether the skin names this part. */
 export let Specimens = (
   { name, composition: c = composition }: Dressed & { name: string },
@@ -86,21 +124,13 @@ export let Specimens = (
   if (!part) throw new Error(`unknown guide entry: ${name}`)
   let uiName = part.part ?? (!part.title ? name : undefined)
   let skinned = !!uiName && !!part.kit && !!rendering(c, part.kit, uiName)
-  return h(
-    Catalog.Entry,
-    { id: name, 'data-skin': skinned ? 'skin' : 'kit' },
-    h(Catalog.Title, {}, part.title ?? name),
-    h(Catalog.Sub, {}, part.description),
-    c.skin && uiName &&
-      h(Catalog.Sub, {}, skinned ? 'skin rendering' : 'kit rendering'),
-    h(
-      Gallery,
-      {},
-      part.specimens().map(([label, node]) =>
-        h(Figure, { key: label }, h(Caption, {}, label), h(Stage, {}, node))
-      ),
-    ),
-  )
+  return Example({
+    name,
+    title: part.title ?? name,
+    entry: part,
+    skin: skinned ? 'skin' : 'kit',
+    showSkin: !!c.skin && !!uiName,
+  })
 }
 let Group = (
   { name, composition: c = composition, only }: Dressed & {

@@ -33,6 +33,19 @@ export let sheet = (c: Colors): Sheet => ({
 /** A complete example. */
 export let specimens = (): Specimen[] => [
   [
+    'Native popover',
+    h(
+      'div',
+      {},
+      h(
+        'button',
+        { type: 'button', popoverTarget: 'specimen-popover' },
+        'Show details',
+      ),
+      h('div', { id: 'specimen-popover', popover: 'auto' }, 'Nothing running'),
+    ),
+  ],
+  [
     'Popover, variants',
     h(
       Popover,

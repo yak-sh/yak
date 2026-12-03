@@ -15,7 +15,8 @@ specimens in `/ui` or `yak ui`. Use `Combobox` for autocomplete and
 `@yaks/ux/token-picker` for multiple values. For a floating panel use `Float` or
 the kit's `overlay` prop on a part such as `Choices` or `Menu`.
 
-For a hosted app's UI, start with the space's Operator (`yaks-app`).
+For a hosted app's UI, start with the space's Operator (`yaks-app`) and open the
+app's `style-guide` before editing its theme or controls.
 
 Everything a person sees here is drawn twice: once in a browser, once in a
 terminal, from the same Preact tree. That only works because interface is three
@@ -500,9 +501,9 @@ screen, the way reading your diff is, not a gate or a check script
    `--width 1280 --height 800 --touch=false`. Read the screenshots in
    `.scratch/browse/`, fix what looks wrong, look again. Seconds, no deploy. The
    file has no scripts, so it shows what the server draws.
-2. **Platform checks after deployment:** open the changed page in `checks`
-   with `yak admin browse <path>` at both widths. Use fixture data and steps
-   that reach the changed menu, panel or dialog. Fix what looks off, forward.
+2. **Platform checks after deployment:** open the changed page in `checks` with
+   `yak admin browse <path>` at both widths. Use fixture data and steps that
+   reach the changed menu, panel or dialog. Fix what looks off, forward.
 3. **Keep the screenshots to yourself.** Jeff looks at the site; he wants no
    screenshots sent to him (#302292486b).
 

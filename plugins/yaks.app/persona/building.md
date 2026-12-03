@@ -11,12 +11,8 @@ doc:
 
 Start from the yaks app standard in your briefing (`guide` with page `culture`).
 
-For an interactive app, call `app_new` with `kit: true` and build the views in
-its `main.tsx`. Read `guide` with page `kits` before writing views or controls
-for any app. Open the app's `style-guide` page before editing styles. It uses
-the same kit and `theme.css` as the app and shows its controls in light and
-dark. Edit shared color and type tokens in `theme.css`. Put page layout in
-`@layer yak-app` and choose control variants from the kit.
+Use `app_new` with `kit: true` for interactive apps. Open the app’s
+`style-guide` before editing its theme or controls.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version

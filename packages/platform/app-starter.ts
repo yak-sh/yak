@@ -21,9 +21,8 @@ let head = (title: string, host: Host) =>
 /** The editable first page of a newly created app. */
 export let appStarter = (title: string, host: Host): string =>
   `${head(title, host)}
-    <link rel="stylesheet" href="${esc(url(host, APP_SHELL_CSS))}">
   </head>
-  <body style="margin:0;font:1rem system-ui,sans-serif">
+  <body>
     <div class="AppShell">
       <header class="AppShell_Bar">
         <h1 class="AppShell_Label">${esc(title)}</h1>
@@ -62,13 +61,8 @@ let kitPage = (title: string, host: Host): string =>
 let kitModule = `import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { AppShell, Button } from '@yaks/ui'
-import { kits, themes } from '@yaks/ui/ui'
-import { wear } from '@yaks/ui/wear'
 
-let [{ router }] = await Promise.all([
-  import(new URL('api/client.js', document.baseURI).href),
-  wear({ kits, theme: themes.linen }),
-])
+let { router } = await import(new URL('api/client.js', document.baseURI).href)
 let mount = document.querySelector('#app')!
 let root = createRoot(mount)
 let app = router({ scroll: () => mount.querySelector('main') })
@@ -90,7 +84,19 @@ app.start(({ path }: { path: string }) => {
 `
 
 let guideFiles = (title: string, host: Host): Record<string, string> => ({
-  'theme.css': ':root {\n  /* Set shared color and type tokens here. */\n}\n',
+  'theme.css': `:root {
+  /* Set shared color and type tokens here. */
+}
+
+@layer yak-app {
+  body {
+    margin: 0;
+    font: var(--size)/1.5 var(--font);
+    color: var(--text);
+    background: var(--bg);
+  }
+}
+`,
   'style-guide.html': appStyleGuide(
     title,
     url(host, APP_CONTROLS_CSS),

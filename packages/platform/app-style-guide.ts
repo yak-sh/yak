@@ -24,17 +24,19 @@ export let appStyleGuide = (
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>${esc(title)} style guide</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="${esc(controls)}">
   <link rel="stylesheet" href="./theme.css">
   <script defer src="${esc(examples)}"></script>
   <style>
-    .KitGuide { margin: 0 auto; padding: var(--gap); font: var(--size)/1.5 var(--font);
+    html:has(#guide-light:checked) { color-scheme: light; }
+    html:has(#guide-dark:checked) { color-scheme: dark; }
+    body.KitGuide { box-sizing: border-box; margin: 0 auto; padding: var(--gap); font: var(--size)/1.5 var(--font);
       color: var(--text); background: var(--bg); max-width: 72rem; }
     .KitGuide_Stage { box-sizing: border-box; margin-block: var(--gap); padding: var(--gap);
       color: var(--text); background: var(--bg); border: 1px solid var(--border2); }
-    .KitGuide:has(#guide-light:checked) .KitGuide_Stage { color-scheme: light; }
-    .KitGuide:has(#guide-dark:checked) .KitGuide_Stage { color-scheme: dark; }
     .KitGuide:has(#guide-phone:checked) .KitGuide_Stage { inline-size: min(100%, 390px); }
     .KitGuide fieldset { display: inline-flex; flex-wrap: wrap; gap: var(--half-gap); }
   </style>

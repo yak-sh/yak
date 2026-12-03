@@ -71,14 +71,8 @@ none of that.
 
 ${hosted(APP_CULTURE, env)}
 
-For an interactive app, call app_new with kit: true. Edit its main.tsx using
-the shared UI kit. Open guide with page kits before writing views. It shows
-which components to use for menus, popovers, autocomplete, dialogs, cards,
-headers, buttons, tabs and notices (${
-    url(env, '/docs/kits.md#component-lookup')
-  }).
-Both starters supply kit-styled HTML controls and a living style-guide page.
-Open the app's style-guide page before editing its theme or controls.
+Use app_new with kit: true for interactive apps. Open the app’s style-guide
+before editing its theme or controls.
 
 Before making a new app, call guide with page sharing and follow
 "Building an installable app" (${

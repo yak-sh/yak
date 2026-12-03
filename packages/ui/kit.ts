@@ -395,11 +395,8 @@ export let buttonStylesheet = (): Promise<string> =>
   })
 
 /** The controls shown in every yaks app's style guide. */
-export let appGuideParts = [
-  'Button',
-  'IconButton',
-  'Field',
-  'Check',
+export let appGuideParts: string[] = [
+  ...Object.keys(groups.Controls),
   'Tabs',
   'Modal',
   'Popover',
@@ -409,25 +406,14 @@ export let appGuide: Composition = { kits, theme: linen }
 
 /** The control paint shared by app pages and their style guides. */
 export let appStylesheet = async (): Promise<string> => {
-  let names = [
-    'Surface',
-    ...appGuideParts,
-    'Icon',
-    'Layer',
-    'Card',
-    'Time',
-    'Catalog',
-    'Gallery',
-  ]
-  let each = await sheets({
-    ...appGuide,
-    kits: { base: Object.fromEntries(names.map((name) => [name, kit[name]])) },
-  })
-  let [[, theme], ...controls] = each
-  let native = await read(here('./app-controls.css'))
+  let [each, native] = await Promise.all([
+    sheets(appGuide),
+    read(here('./app-controls.css')),
+  ])
+  let [[, theme], ...parts] = each
+  let paint = parts.filter(([name]) => name != 'base')
+    .map(([, css]) => css).join('\n')
   return `@layer yak-defaults, yak-app, yak-controls;
 @layer yak-defaults {\n${theme}\n}
-@layer yak-controls {\n${
-    controls.map(([, css]) => css).join('\n')
-  }\n${native}\n}`
+@layer yak-controls {\n${paint}\n${native}\n}`
 }

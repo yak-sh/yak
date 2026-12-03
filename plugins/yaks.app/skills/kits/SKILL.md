@@ -1,6 +1,6 @@
 ---
 name: kits
-description: "UI Kits (yaks.app). Start an interactive app with app_new and kit: true. Build its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, dressing the page with wear(), giving the parts the app's own colours and type in the theme's custom property names, words from copy.json, and the visitors' book, a whole working example."
+description: "UI Kits (yaks.app). Start an interactive app with app_new and kit: true. Build its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, editing the app's theme and style guide, words from copy.json, and the visitors' book, a whole working example."
 ---
 
 # UI Kits
@@ -57,77 +57,28 @@ version):
   [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with
   file and folder pickers, a progress list and automatic resume.
 
-## App shell
+## The app’s style guide
 
-Put the work in `AppShell.Main` so it scrolls independently under the toolbar.
-For a map, editor or drawing, use `AppShell.Body` with `AppShell.Canvas` and
-`AppShell.Float` for controls that stay over it. Optional `AppShell.Panel` parts
-sit beside the canvas on desktop and overlay it on a phone. Give users a labeled
-control to open and close each panel. Use `AppShell.Status` when there is
-something to keep in view, such as a selection or connection state.
+The starter loads the shared kit and `theme.css` in both the app and its
+`style-guide` page. A plain `<button>`, field, dialog or popover already wears
+the kit. Edit shared palette and type tokens in `theme.css` while viewing the
+guide in light and dark. Put page layout in the starter’s `yak-app` layer. For
+another layout file, import it at the top of `theme.css` with
+`@import './layout.css' layer(yak-app);`.
+
+The guide renders the kit’s `specimens()`. For an app component, export
+`description` and `specimens()` beside the component. In the guide’s page
+module, render them with the same gallery:
 
 ```tsx ignore
-<AppShell>
-  <AppShell.Bar>
-    <AppShell.Label as='h1'>Drawing</AppShell.Label>
-  </AppShell.Bar>
-  <AppShell.Body as='main'>
-    <AppShell.Canvas aria-label='Drawing canvas'>
-      <AppShell.Float mod='bottom-start'>
-        <IconButton of={plus} label='Zoom in' onClick={zoomIn} />
-      </AppShell.Float>
-    </AppShell.Canvas>
-  </AppShell.Body>
-</AppShell>
+import { createRoot } from 'react-dom/client'
+import { SpecimenGallery } from '@yaks/ui/guide'
+import * as PhotoPicker from './photo-picker.tsx'
+
+createRoot(document.querySelector('#app-specimens')!).render(
+  <SpecimenGallery entries={{ PhotoPicker }} />,
+)
 ```
-
-Import `AppShell` and `IconButton` from `@yaks/ui` and dress the page with
-`wear()` as below. `IconButton` uses a Lucide icon, and its label supplies the
-accessible name and the tooltip for hover and keyboard focus. The starter
-`index.html` uses the shell's CSS classes, so plain HTML apps can build on it
-too.
-
-## Stylesheets for server-rendered pages
-
-The HTML starter links `/_app-controls.css` and `theme.css`.
-`<html data-yak-kit>` gives native controls their kit appearance. Put app layout
-in `@layer yak-app`.
-
-The guide renders the kit's `specimens()`. Declare the same export beside an app
-component and render its kit entry with `Worn` from `@yaks/ui/guide` in the
-guide's `#app-specimens` section.
-
-## Colours and type
-
-Every part paints with the same CSS custom properties. A **theme** sets them
-all; `wear({ kits, theme: themes.linen })` from `@yaks/ui/wear` links the
-theme's and the kit's stylesheets ahead of the page's own and resolves once they
-have loaded, so render after it. For the default Gouache theme and Paper skin,
-use the default composition:
-
-```ts ignore
-import { composition } from '@yaks/ui/ui'
-import { wear } from '@yaks/ui/wear'
-await wear(composition)
-```
-
-Each part reads the properties the app sets in `theme.css` according to its
-design plan (<https://yaks.app/docs/design.md>, Plan before code).
-
-| Property                      | What it colours or sets                       |
-| ----------------------------- | --------------------------------------------- |
-| `--bg`, `--surface`, `--card` | the page, a raised area, a card               |
-| `--border`, `--border2`       | faint lines, drawn lines                      |
-| `--text`, `--muted`, `--dim`  | what a thing says, what describes it, a blank |
-| `--accent`                    | the main action and what is selected          |
-| `--negative`, `--positive`    | a failure, a success                          |
-| `--font`, `--mono`            | the typeface, and the one for codes           |
-| `--size`, `--small`           | body text, the line under it                  |
-| `--gap`, `--radius`           | spacing, corner rounding                      |
-
-The kit's sizes are small for a phone (14 px body text), so set `--size` to 16
-px or more. Write a dark scheme the way the parts read it: each colour as
-`light-dark(light, dark)`.
 
 ## Words
 
@@ -155,8 +106,6 @@ drafts. Use a stable `place` for each queue page.
 ```ts ignore
 import { createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
-import { composition } from '@yaks/ui/ui'
-import { wear } from '@yaks/ui/wear'
 import { WorkQueue } from '@yaks/workflow/queue'
 
 let { default: app, apply, drafts, me } = await import(
@@ -165,7 +114,6 @@ let { default: app, apply, drafts, me } = await import(
 let root = createRoot(document.querySelector('#app')!)
 let desk = drafts()
 let identity = me()
-await wear(composition)
 
 let draw = (actor?: string) => {
   root.render(h(WorkQueue, { app, apply, drafts: desk, place: 'work', actor }))
@@ -191,8 +139,6 @@ import { createElement as h, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
-import { kits, themes } from '@yaks/ui/ui'
-import { wear } from '@yaks/ui/wear'
 import {
   type Bundle,
   Fields,
@@ -212,10 +158,7 @@ type Signature = {
 let { default: app, apply, drafts } = await import(
   new URL('api/client.js', document.baseURI).href
 )
-let [copy] = await Promise.all([
-  fetch('copy.json').then((r) => r.json()),
-  wear({ kits, theme: themes.linen }),
-])
+let copy = await fetch('copy.json').then((r) => r.json())
 let desk = drafts()
 
 /** A snippet of copy.json, marked so the page's pencil can edit it. */

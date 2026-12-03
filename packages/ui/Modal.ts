@@ -99,40 +99,50 @@ export let sheet = (_c: Colors): Sheet => ({
   Modal_Actions: { row: true, spaced: true },
 })
 
-export let specimens = (): Specimen[] => [[
-  'Modal, Body, Backdrop',
-  h(
-    Modal,
-    {
+export let specimens = (): Specimen[] => [
+  [
+    'Native dialog',
+    h('dialog', {
       open: true,
-      style: { position: 'relative', height: 'auto' },
-      'aria-label': 'Service details',
-    },
-    h(Modal.Backdrop, {
-      href: '#',
-      'aria-label': 'Close details',
-      tabIndex: -1,
-      style: { position: 'absolute' },
-    }),
+      'aria-label': 'Confirm changes',
+      style: { position: 'relative' },
+    }, h('form', { method: 'dialog' }, h('button', {}, 'Done'))),
+  ],
+  [
+    'Modal, Body, Backdrop',
     h(
-      Modal.Body,
-      null,
-      h(Modal.Head, { title: 'Weather API', close: { href: '#' } }),
+      Modal,
+      {
+        open: true,
+        style: { position: 'relative', height: 'auto' },
+        'aria-label': 'Service details',
+      },
+      h(Modal.Backdrop, {
+        href: '#',
+        'aria-label': 'Close details',
+        tabIndex: -1,
+        style: { position: 'absolute' },
+      }),
       h(
-        Modal.Main,
+        Modal.Body,
         null,
+        h(Modal.Head, { title: 'Weather API', close: { href: '#' } }),
         h(
-          Modal.Actions,
-          { 'aria-label': 'Actions' },
-          h(Button, { href: '#' }, 'Disconnect'),
-          h('a', { href: '#' }, 'Service homepage'),
-        ),
-        h(
-          'p',
+          Modal.Main,
           null,
-          'Forecasts for your apps, connected with your own API key.',
+          h(
+            Modal.Actions,
+            { 'aria-label': 'Actions' },
+            h(Button, { href: '#' }, 'Disconnect'),
+            h('a', { href: '#' }, 'Service homepage'),
+          ),
+          h(
+            'p',
+            null,
+            'Forecasts for your apps, connected with your own API key.',
+          ),
         ),
       ),
     ),
-  ),
-]]
+  ],
+]
