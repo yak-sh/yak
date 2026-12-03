@@ -47,6 +47,7 @@ import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
 import visitorDefaults from './visitor-defaults.json' with { type: 'json' }
+import youtube from './youtube.json' with { type: 'json' }
 
 export type VisitorPolicy = 'never' | 'off' | 'on'
 
@@ -194,6 +195,7 @@ let SEEDS: Integration[] = [
   { ...openrouter, answers: 'key' as const },
   { ...slack, scope_separator: slack.scope_separator as ',' },
   voipms,
+  youtube,
 ].map((seed): Integration => ({
   ...seed,
   visitors: seed.visitors as VisitorPolicy,
