@@ -156,7 +156,9 @@ export type Ranks = (q: And) => string | null
 // whose text may hold `needle` (every one that does, and perhaps some that
 // don't, so the test still reads each), and whether they are few enough that a
 // read is driven from them rather than from its own order. A read in its own
-// order still reads the text of only those owners. No owners: the index covers
+// order still reads the text of only those owners, and one that walks an
+// index of another test passes over the rows it finds that are not among
+// them before reading anything else of theirs. No owners: the index covers
 // the property but cannot name them yet (it is still being filled, or this
 // file does not hold it), so the read goes in its own order and tests every
 // text. Null declines: no index covers the property, or the needle is too

@@ -458,6 +458,9 @@ type Ctx = {
   screens?: Map<Extension, Screen>
   shared: Map<Query, { cte: Cte; source: Source }>
   identities: WeakMap<Pred, Cond>
+  /** each substring test whose owners are too many to drive the read, as
+   * written, with those owners and the text test alone (`narrowing`) */
+  narrows: WeakMap<Cond, { owners: Query; test: Cond }>
   present?: string
   owner?: string
   /** An owner probe needs a predicate, not global candidate selections. */
@@ -1192,6 +1195,7 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
       lit(0),
     )
     : cond(frag)
+  if (owners) ctx.narrows.set(text, { owners, test: cond(frag) })
   // A derived expression is opaque to SQLite's outer-join strength reduction.
   // Name its owning set explicitly; a CASE guard cannot make it seek that set.
   if (ctx.derived[`${hop.comp}.${hop.prop}`]) {
@@ -2030,6 +2034,23 @@ let holding = (where: Cond, known: Cond): Cond =>
     : where.t == 'op' && where.op == 'and'
     ? and(...where.parts.map((p) => holding(p, known)))
     : where
+
+// A condition whose substring tests (`narrows`) ask for their owners on `key`,
+// the row an index walk finds, ahead of every other test: SQLite tests a term
+// on the walked table alone before it reads another table for that row. As
+// written, the owners are asked of the entity, so every row the walk finds
+// read the entity and each component tested before it was passed over: a
+// session's 92,670 entries read their creation stamps and entities, 16,772
+// pages and 47 s from a cold disk, to keep its 1,125 calls named `~=session`
+// (bug 9adfe3b8). Under an OR or a NOT the test stays as it was.
+let narrowing = (ctx: Ctx, where: Cond, key: string): Cond => {
+  let narrow = ctx.narrows.get(where)
+  return narrow
+    ? and(among(raw(`+${key}`), narrow.owners), narrow.test)
+    : where.t == 'op' && where.op == 'and'
+    ? and(...where.parts.map((p) => narrowing(ctx, p, key)))
+    : where
+}
 
 let conjunctsOf = (c: Cond): Cond[] =>
   c.t == 'op' && c.op == 'and' ? c.parts.flatMap(conjunctsOf) : [c]
@@ -3896,6 +3917,9 @@ let indexedRelation = (
       ),
     }
   }
+  let where = root.index && s.where
+    ? narrowing(ctx, s.where, ctx.d.ownerKey(root.comp))
+    : s.where
   let indexed: Select = {
     ...s,
     from: gated
@@ -3907,10 +3931,10 @@ let indexedRelation = (
     // are many.
     where: ctx.present && root.comp != ctx.present
       ? and(
-        s.where ?? TRUE,
+        where ?? TRUE,
         root.index ? probed(ctx, ctx.present) : owned(ctx, ctx.present),
       )
-      : s.where,
+      : where,
     order: ctx.present || root.index
       ? s.order?.map((order) =>
         order.t == 'raw'
@@ -4375,6 +4399,7 @@ export let prepared = (
     tables: new Set(),
     shared: new Map(),
     identities: new WeakMap(),
+    narrows: new WeakMap(),
     archetypes: spine ? undefined : heard.archetypes,
     graves: opts.graves,
     counts: heard.counts ?? opts.census?.counts,

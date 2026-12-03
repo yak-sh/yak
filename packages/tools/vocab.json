@@ -19,6 +19,7 @@
           "$id": "urn:uuid:224e92b0-fbe3-4ef7-9f4b-5f20c35754dd",
           "type": "string",
           "index": true,
+          "contains": true,
           "description": "optional: the tool's name as the caller wrote it, which says what was asked for where `to` names a tool nobody serves, as a model's call to a tool it invented does"
         },
         "id": {
