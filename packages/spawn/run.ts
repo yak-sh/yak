@@ -866,12 +866,13 @@ let readOn = async (g: Graph, session: string, o: Opts): Promise<void> => {
   }
 }
 
-// Resume can find an exit recorded just before its watcher went away. Take
-// responsibility for the final import before asking the follower to read it.
-let finishWatching = async (g: Graph, session: string): Promise<boolean> => {
+// Another reboot can arrive after the watcher records the first one, before
+// it queues the continuation. Take responsibility for that final import.
+let finishReboot = async (g: Graph, session: string): Promise<boolean> => {
   let row = await ran(g, session)
+  if (comp(row, EXIT)?.reason != 'reboot') return false
   let watcher = await watcherOf(g, row)
-  if (!row?.[EXIT] || watcher == 'reading') return false
+  if (watcher == 'reading') return false
   if (watcher == 'self') return true
   let p = proc(row)
   try {
@@ -1029,21 +1030,21 @@ export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
     if (!(error instanceof disk.errors.NotFound)) throw error
   }
   let read = new Set(runs.map((r) => r.eid))
-  // Only their eids: every ended run's whole row is megabytes read cold at
-  // each start-up. More requests than stops only says where to look: a run
+  // Project the eids and exit reasons to keep start-up reads small. More
+  // requests than stops only says where to look: a run
   // carried on can end once for both, so one whose newest request has its
   // ending is over, and its report was given then.
-  let ended =
-    (await g.read(line`.${SESSION}&.${PROCESS}&.${EXIT}&.fields=entity.eid`))
-      .map((b) => b.entity.eid)
-      .filter((eid) => !read.has(eid))
-  for (let eid of ended) {
+  let ended = (await g.read(
+    line`.${SESSION}&.${PROCESS}&.${EXIT}&.fields=entity.eid,exit.reason`,
+  )).filter((row) => !read.has(row.entity.eid))
+  for (let row of ended) {
+    let eid = row.entity.eid
     let short = (asks.get(eid) ?? 0) > (over.get(eid) ?? 0)
     if (
       (
         logs.has(eid) ||
         short && !await answered(g, eid, await latestRequest(g, eid))
-      ) && await finishWatching(g, eid)
+      ) && (comp(row, EXIT)?.reason != 'reboot' || await finishReboot(g, eid))
     ) {
       await readOn(g, eid, o)
     }

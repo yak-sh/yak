@@ -1006,6 +1006,43 @@ test('a run carried on and ended once is over: a start-up does not report it aga
   }
 })
 
+test('start-up does not use an older watcher’s exit to answer a later request', async () => {
+  let { g, dir, close } = await logged([], 1)
+  let watcher = mint()
+  let releases: (() => Promise<void>)[] = []
+  let detach = detached((release) => void releases.push(release))
+  let told: string[] = []
+  try {
+    await g.apply([
+      { entity: { eid: watcher }, process: { pid: 1 }, exit: {} },
+      { entity: { eid: 'S1' }, process: { watcher } },
+      {
+        entity: { eid: mint() },
+        entry: { session: 'S1' },
+        ask: { through: 'E1' },
+        stop: {},
+      },
+      {
+        entity: { eid: mint() },
+        entry: { session: 'S1' },
+        content: { body: 'Carry on.' },
+        using: FAKE,
+      },
+    ])
+    await resume(g, {
+      dir,
+      adapters: { fake: claude },
+      detach,
+      report: heard(told),
+    })
+    for (let release of releases) await release()
+    assertEquals((await entries(g)).filter((row) => row.stop).length, 1)
+    assertEquals(told, [])
+  } finally {
+    close()
+  }
+})
+
 test('a host that closes waits out the reader a run left going', async () => {
   let { g, dir, close } = await logged(said)
   let releases: (() => Promise<void>)[] = []
